@@ -14,14 +14,21 @@
 
 KOYEB_KEYCHAIN="deploy-center-koyeb"
 KOYEB_API="${KOYEB_API:-https://app.koyeb.com/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$KOYEB_API" in https://*) ;; *) echo "Koyeb: KOYEB_API must be an https:// address; it is not used" >&2; KOYEB_API="https://refused.invalid" ;; esac
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _koyeb_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_koyeb_h" ] || . "$_koyeb_h"; unset _koyeb_h; }
 
 koyeb_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of koyeb 2>/dev/null)" || k=""
+  # Read once per list (koyeb_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_KOYEB_KEY:-}" ]; then printf '%s' "$_KOYEB_KEY"; return 0; fi
+  if declare -F key_of >/dev/null; then k="$(key_of koyeb)" || k=""
   elif [ -n "${KOYEB_TOKEN:-}" ]; then k="$KOYEB_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$KOYEB_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -36,9 +43,13 @@ koyeb_call() {
   k="$(koyeb_key)" || return 1
   [ -z "${KOYEB_TOKEN:-}" ] || fix="check KOYEB_TOKEN in the environment"
   e="$(mktemp)"
-  # HTTP_AUTH and HTTP_FIX are read by http_call: set for that one call only.
-  ( HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix" http_call "Koyeb" "$1" "$KOYEB_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # HTTP_AUTH and HTTP_FIX are read by http_call. local, not a prefix assignment: a prefix would
+  # export the token into the environment of curl and jq.
+  local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
+  : "$HTTP_AUTH$HTTP_FIX" # both read by http_call; this tells shellcheck they are used
+  ( http_call "Koyeb" "$1" "$KOYEB_API$2" "${3:-}" ) 2>"$e" || rc=$?
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -46,11 +57,11 @@ koyeb_call() {
 koyeb_valid() { case "$1" in ''|-*|*[!A-Za-z0-9-]*) return 1 ;; esac; }
 
 KOYEB_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
-    elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING)$") then "building"
-    elif . == "STASHED" or . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
-    elif . == "CANCELED" or . == "CANCELING" or . == "STOPPED" or . == "STOPPING" or . == "ERASED" or . == "ERASING" then "canceled"
+    elif test("^(PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING)$") then "building"
+    elif . == "ERRORING" or . == "ERROR" or . == "UNHEALTHY" or . == "DEGRADED" then "failed"
+    elif . == "CANCELED" or . == "CANCELING" or . == "STOPPED" or . == "STOPPING" or . == "ERASED" or . == "ERASING" or . == "DELETING" or . == "DELETED" or . == "STASHED" then "canceled"
     elif . == "HEALTHY" or . == "RUNNING" or . == "SLEEPING" then "ready"
     else null end;
 '
@@ -61,42 +72,75 @@ koyeb_meta() {
 
 koyeb_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && koyeb_key >/dev/null 2>&1; }
 
-# koyeb_services: every service as {"services":[...]}, 100 per page (limit/offset), at most 20 pages.
+# koyeb_services: every service as {"services":[...]}, 100 per page (limit/offset). A page that starts like
+# the one before (a host that ignores the offset) ends the read with a reason.
 koyeb_services() {
-  local out all='{"services":[]}' off=0 n page=0 q
+  local out pages="" off=0 n q first prev=""
   while :; do
     q="limit=100"; [ "$off" = 0 ] || q="$q&offset=$off"
     out="$(koyeb_call GET "/services?$q")" || return 1
     printf '%s' "$out" | jq -e '.services | type == "array"' >/dev/null 2>&1 || { echo "Koyeb answered without a service list" >&2; return 1; }
     n="$(printf '%s' "$out" | jq '.services | length')"
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '{services: ($a.services + .services)}')"
+    first="$(printf '%s' "$out" | jq -r '.services[0].id // ""')"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "Koyeb: the service list repeats a page; not all services were read" >&2; return 1; }
+    prev="$first"
+    # Pages are joined through stdin (jq -s), never as an --argjson argument: that is capped near 128 KiB.
+    pages="$pages$(printf '%s' "$out" | jq -c '.services')"$'\n'
     [ "$n" -ge 100 ] || break
-    page=$((page + 1)); [ "$page" -lt 20 ] || { echo "Koyeb: more than 2000 services, stopped reading" >&2; return 1; }
     off=$((off + n))
   done
-  printf '%s' "$all"
+  printf '%s' "$pages" | jq -cs '{services: (add // [])}'
 }
 
 koyeb_has() {
-  local id
+  local l id
   case "$1" in ''|*[!A-Za-z0-9._-]*) return 1 ;; esac
-  id="$(koyeb_services 2>/dev/null | jq -r --arg n "$1" '.services[] | select(.name == $n or .id == $n) | .id' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  l="$(koyeb_services)" || return 2
+  id="$(printf '%s' "$l" | jq -r --arg n "$1" '.services[] | select(.name == $n or .id == $n) | .id')"
+  [ -n "$id" ] || return 1
+  # Two services of one name (in two apps): never pick one at random.
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
+    || { echo "Several Koyeb services are named \"$1\"; use the service id: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
+  printf '%s\n' "$id"
 }
 
 koyeb_json() {
-  local out
+  local _KOYEB_KEY=""; _KOYEB_KEY="$(koyeb_key 2>/dev/null)" || _KOYEB_KEY=""
+  local out id d rows="" tmpd lim=4 n=0 pids=()
   out="$(koyeb_services)" || die "Could not list Koyeb services"
-  printf '%s' "$out" | jq "$KOYEB_JQ"'
-    [.services[] | . as $s
-      | {name:$s.name, id:$s.id, auto:false, deployable:true,
+  # The phase is the newest deployment's, not the service's: a service whose newest redeploy failed stays
+  # HEALTHY while the old deployment serves. One call per service, four at a time (DEPLOYS_PARALLEL).
+  tmpd="$(mktemp -d)"
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
+  while IFS= read -r id; do
+    [ -n "$id" ] && koyeb_valid "$id" || continue
+    n=$((n + 1))
+    (
+      if d="$(koyeb_call GET "/deployments?service_id=$id&limit=1" 2>&1)" \
+        && printf '%s' "$d" | jq -e '.deployments | type == "array"' >/dev/null 2>&1; then
+        printf '%s' "$d" | jq -c --arg i "$id" '{id:$i, dep:(.deployments[0] // null)}'
+      else jq -nc --arg i "$id" --arg e "$d" '{id:$i, dep:null, err:$e}'; fi > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    par_room "$lim"
+  done < <(printf '%s' "$out" | jq -r '.services[].id // empty')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  printf '%s' "$out" | jq --slurpfile rows <(printf '%s' "$rows") "$KOYEB_JQ"'
+    ($rows | map({(.id): .}) | add // {}) as $by
+    | [.services[] | . as $s | ($by[$s.id] // {}) as $x | ($x.dep // null) as $d
+      # A redeploy repeats a deployment: a service that never had one cannot be deployed from here.
+      | {name:$s.name, id:$s.id, auto:null,
+         deployable:((($s.latest_deployment_id // $s.active_deployment_id // "") | tostring) != ""),
          paused:(($s.status // "") | test("^(PAUSED|PAUSING)$")),
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
-         lastAt:(($s.updated_at // $s.created_at) | t), lastState:($s.status // null),
-         lastSha:($s.active_deployment_id // null), lastMsg:null,
-         fetchError:null, phase:(($s.status // null) | phase),
-         latestId:($s.latest_deployment_id // null)}]
+         lastAt:((($d.created_at) // $s.updated_at // $s.created_at) | t), lastState:(($d.status) // $s.status // null),
+         lastSha:null, lastMsg:null, liveId:($s.active_deployment_id // null),
+         fetchError:($x.err // null),
+         phase:(if $x.err then null else ((($d.status) // $s.status // null) | phase) end),
+         latestId:(($d.id) // $s.latest_deployment_id // null)}]
     | sort_by(.name | ascii_downcase)'
 }
 
@@ -140,7 +184,10 @@ koyeb_status() {
   printf '%s' "$m" | jq -e '.deployment | type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Koyeb answered without a deployment for $d"
   printf '%s\n' "$m" | jq -c '.deployment' | koyeb_tsv
 }
-koyeb_cli_status() { koyeb_call GET "/deployments/$2"; }
+koyeb_cli_status() {
+  koyeb_valid "${1:-}" && koyeb_valid "${2:-}" || die "Usage: status <service id> <deployment id>"
+  koyeb_call GET "/deployments/$2" || die "Koyeb: could not read deployment $2"
+}
 
 koyeb_latest() {
   local out
@@ -149,7 +196,27 @@ koyeb_latest() {
   printf '%s' "$out" | jq -e '.deployments | type == "array"' >/dev/null 2>&1 || die "Koyeb answered without a deployment list for $1"
   printf '%s' "$out" | jq -c '.deployments[0] // null' | koyeb_tsv
 }
-koyeb_cli_latest() { koyeb_call GET "/deployments?service_id=$1&limit=1"; }
+koyeb_cli_latest() {
+  koyeb_valid "${1:-}" || die "Koyeb: \"${1:-}\" is not a service id"
+  koyeb_call GET "/deployments?service_id=$1&limit=1" || die "Koyeb: could not read the deployments of $1"
+}
+
+# koyeb_history <service id> [n]: the last n deployments as a table for `deploys history`. COMMIT
+# and TRIGGER come from metadata.trigger where Koyeb fills it (a git push); TOOK runs from created
+# to succeeded (or terminated).
+koyeb_history() {
+  local n="${2:-20}" out
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  koyeb_valid "$1" || die "Koyeb: \"$1\" is not a service id"
+  out="$(koyeb_call GET "/deployments?service_id=$1&limit=$n")" || die "Koyeb: could not read the deployments of $1"
+  printf '%s' "$out" | jq -e '.deployments | type == "array"' >/dev/null 2>&1 || die "Koyeb answered without a deployment list for $1"
+  printf '%s' "$out" | jq -r "$KOYEB_JQ"'.deployments[] | [(.created_at | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+      ((.metadata.trigger.git.sha // "") | tostring | .[0:7]), ((.metadata.trigger.type // "") | tostring | ascii_downcase | gsub("[^a-z_]"; "")),
+      ((.created_at | t) as $x | ((.succeeded_at // .terminated_at) | t) as $y | if $x and $y then "\($y - $x)s" else "" end)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
 
 koyeb_url() {
   koyeb_valid "$1" || die "Koyeb: \"$1\" is not a service id"
@@ -163,9 +230,9 @@ koyeb_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys koyeb set-key"
-  case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Koyeb token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Koyeb token"
   ( KOYEB_TOKEN="$key"; key_of() { printf '%s' "$KOYEB_TOKEN"; }; koyeb_services >/dev/null ) || die "Koyeb did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$KOYEB_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$KOYEB_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Koyeb token saved and working."
 }
@@ -173,6 +240,8 @@ koyeb_set_key() {
 koyeb_doctor() {
   local src="missing" ok=false err="" n=null e
   if [ -n "${KOYEB_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${KOYEB_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$KOYEB_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     e="$(mktemp)"

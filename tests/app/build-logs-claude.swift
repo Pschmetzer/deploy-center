@@ -15,6 +15,14 @@ import AppKit
     expect("cap: dotted", ClaudeAI.parseCap("1.000.000") ?? 0, 1_000_000)
     expect("cap: Mio", ClaudeAI.parseCap("2 Mio") ?? 0, 2_000_000)
     expect("cap: k", ClaudeAI.parseCap("500k") ?? 0, 500_000)
+    expect("cap: decimal comma", ClaudeAI.parseCap("1,5m") ?? 0, 1_500_000)
+    expect("cap: decimal Mio", ClaudeAI.parseCap("1.5 Mio") ?? 0, 1_500_000)
+    expect("cap: thousands k", ClaudeAI.parseCap("500.000k") ?? 0, 500_000_000)
+    let cut = (["-----BEGIN PRIVATE KEY-----"] + (0..<100).map { "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC\($0)" } + ["-----END PRIVATE KEY-----"] + (0..<50).map { "error line \($0)" }).joined(separator: "\n")
+    expect("prompt: cut inside a key keeps no key", LogTools.claudePrompt(name: "x", repo: nil, ref: nil, sha: nil, message: nil, log: cut).contains("MIIEvQ"), false)
+    expect("exited with 0 is no error", LogTools.isErrorLine("process exited with 0"), false)
+    expect("exited with code 2 is", LogTools.isErrorLine("process exited with code 2"), true)
+    expect("exited with 10 is", LogTools.isErrorLine("exited with 10"), true)
     expect("cap: junk", ClaudeAI.parseCap("abc") == nil && ClaudeAI.parseCap("0") == nil && ClaudeAI.parseCap("") == nil, true)
     expect("bearer masked", LogTools.maskSecrets("Authorization: Bearer abc.def-123456"), "Authorization: Bearer [HIDDEN]")
     for k in ["shpat_0123456789abcdef0123", "hf_abcdefghijklmnopqrstuvwx", "gsk_abcdefghijkl", "r8_abcdefghijkl", "ntn_abcdefghijkl", "nfp_abcdefghijkl", "fo1_abcdefghijkl", "pscale_tkn_abcdefghij", "napi_abcdefghijkl", "123456789:ABCdefGHIjklMNOpqrSTUvwxYZ012345678"] {
@@ -47,7 +55,8 @@ import AppKit
     let f2 = Details.Commit(sha: "b", full: nil, url: nil, msg: "fix: Login loop", author: nil, bot: false, at: 0, pr: nil)
     let f3 = Details.Commit(sha: "c", full: nil, url: nil, msg: "Tidy up", author: nil, bot: false, at: 0, pr: nil)
     expect("release notes grouped", LogTools.releaseNotes(name: "web", commits: [f3, f2, f1]),
-           "## web\n\n### Features\n- Dark mode (#3)\n\n### Fixes\n- Login loop\n\n### Other\n- Tidy up")
+           L("## web\n\n### Features\n- Dark mode (#3)\n\n### Fixes\n- Login loop\n\n### Other\n- Tidy up",
+             "## web\n\n### Neue Funktionen\n- Dark mode (#3)\n\n### Fehlerbehebungen\n- Login loop\n\n### Sonstiges\n- Tidy up"))
 
     // Round 12: log lines, release-note marks, budget keys, the owner check.
     expect("error-boundary file name is no error", LogTools.isErrorLine("  dist/error-boundary.js  1.2 kB"), false)
@@ -65,7 +74,7 @@ import AppKit
     expect("a technical failure is not silent", OwnerCheck.silent(.biometryNotAvailable), false)
 
     // Decoding: one broken entry does not take the list with it.
-    let mixed = Data(#"[{"name":"ok","auto":false,"deployable":true},{"name":"broken"}]"#.utf8)
+    let mixed = Data(#"[{"name":"ok","auto":false,"deployable":true},{"auto":true}]"#.utf8)
     expect("lossy list keeps the good entry", ((try? decodeLossy(VercelProject.self, from: mixed, label: "test")) ?? []).map(\.name), ["ok"])
     let doc = try? JSONDecoder().decode(Doctor.self, from: Data(#"{"jq":true,"renderKey":true}"#.utf8))
     expect("doctor with missing fields", "\(doc?.jq ?? false) \(doc?.vercelLoggedIn ?? true) \(doc?.renderKey ?? false)", "true false true")

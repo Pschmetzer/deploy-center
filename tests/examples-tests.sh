@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for examples/: the ready-made config files and hooks (examples/config/validate.sh), the presets in
 # examples/presets/ and the new hooks. A throwaway config folder; no network, no account, nothing is started.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -68,7 +69,9 @@ bk() { env -i PATH="$PATH" HOME="$tmp" DEPLOYS_CONFIG="$cfg" DEPLOY_BACKUP_DIR="
 expect "backup: exits 0" "$(bk)" 0
 expect "backup: one tar with the settings" "$(tar -tf "$tmp"/bk/deploys-*.tar | sort | tr '\n' ' ')" "budget.json rules.json "
 expect "backup: private (0600)" "$(ls -l "$tmp"/bk/deploys-*.tar | cut -c1-10)" "-rw-------"
-bk >/dev/null; sleep 1; bk >/dev/null; sleep 1; bk >/dev/null
+# the names carry the time: a stand-in `date` gives each run a second of its own without waiting
+mkdir -p "$tmp/clock"; printf '#!/bin/sh\necho "$FAKE_STAMP"\n' > "$tmp/clock/date"; chmod +x "$tmp/clock/date"
+for n in 1 2 3; do bk PATH="$tmp/clock:$PATH" FAKE_STAMP="20991231T00000$n" >/dev/null; done
 expect "backup: keeps only the newest 2" "$(ls "$tmp"/bk/deploys-*.tar | wc -l | tr -d ' ')" 2
 expect "backup: stops the start when the folder cannot be made" "$(bk DEPLOY_BACKUP_DIR=/proc/nope/x)" 1
 empty="$tmp/empty"; mkdir -p "$empty"
@@ -87,5 +90,130 @@ echo '{}' > "$tmp/hcfg/window.json"
 res="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/hcfg" DEPLOY_BACKUP_DIR="$tmp/hbk" bash -c '. ./deploys; hook_run pre-deploy vercel example-web abc1234; echo rc=$?' 2>&1)"
 expect "hook_run: runs the backup and returns 0" "$(printf '%s\n' "$res" | grep -c 'rc=0')" 1
 expect "hook_run: the tar is there" "$(ls "$tmp"/hbk/deploys-*.tar 2>/dev/null | wc -l | tr -d ' ')" 1
+
+# The Telegram bot stops before any request here (no chats listed); a trace must not have printed the token.
+trace="$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN DEPLOYS_BOT_CHATS='' bash -x examples/telegram-waiting-bot.sh 2>&1)"
+expect "telegram bot: bash -x does not print the token" "$(printf '%s\n' "$trace" | grep -c SECRETTOKEN)" 0
+
+# The bot's api(): an empty body is `{}` (not `{\}` as `${2:-{\}}` gives under bash 3.2), and a 429 hands back the seconds Telegram asks for.
+mkdir -p "$tmp/tgbin"
+cat > "$tmp/tgbin/curl" <<'SH'
+#!/bin/bash
+cat > /dev/null
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s' "$a" > "$TGBODY"; prev="$a"; done
+if [ -n "${TG429:-}" ]; then printf '%s\n429' '{"ok":false,"error_code":429,"parameters":{"retry_after":17}}'; else printf '%s\n200' '{"ok":true,"result":[]}'; fi
+SH
+chmod +x "$tmp/tgbin/curl"
+sed -n '/^api() {/,/^}/p' examples/telegram-waiting-bot.sh > "$tmp/tg-api.sh"
+tgrun() { TGBODY="$tmp/tgbody" PATH="$tmp/tgbin:$PATH" TELEGRAM_BOT_TOKEN=1:fixture /bin/bash -c '. "$1"; shift; api "$@"; echo " rc=$?"' _ "$tmp/tg-api.sh" "$@"; }
+tgrun getMe >/dev/null
+expect "telegram bot: an empty body is {} (also under bash 3.2)" "$(cat "$tmp/tgbody")" "{}"
+expect "telegram bot: a 429 hands back retry_after" "$(TG429=1 tgrun getUpdates '{"a":1}')" "17 rc=2"
+
+# 9. post-deploy-github-deployment.sh: one deployment with a JSON body, then a status; a project not in the map is left alone
+mkdir -p "$tmp/ghbin" "$tmp/ghcfg"
+cat > "$tmp/ghbin/gh" <<'SH'
+#!/bin/bash
+echo "gh $*" >> "$GH_LOG"
+case "$*" in *"/deployments -X POST --input -"*) cat >> "$GH_LOG"; echo 42 ;; esac
+exit 0
+SH
+chmod +x "$tmp/ghbin/gh"
+echo '{"example-web":"example-org/example-web"}' > "$tmp/ghcfg/github-deployments.json"
+gd() { env -i PATH="$tmp/ghbin:$PATH" GH_LOG="$tmp/gh.log" DEPLOYS_CONFIG="$tmp/ghcfg" DEPLOYS_PLATFORM=vercel DEPLOYS_SHA=abc1234def "$@" bash examples/post-deploy-github-deployment.sh 2>/dev/null; }
+: > "$tmp/gh.log"; gd DEPLOYS_PROJECT=example-web DEPLOYS_STATE=BUILDING DEPLOYS_TARGET=production
+expect "github deployment: the body names the commit and the environment" "$(grep -o '"ref":"abc1234def","environment":"production"' "$tmp/gh.log" | wc -l | tr -d ' ')" 1
+expect "github deployment: a status in_progress for deployment 42" "$(grep -c 'deployments/42/statuses -X POST -f state=in_progress' "$tmp/gh.log")" 1
+: > "$tmp/gh.log"; gd DEPLOYS_PROJECT=example-web DEPLOYS_STATE=ERROR
+expect "github deployment: a failed start is a failure" "$(grep -c 'state=failure' "$tmp/gh.log")" 1
+: > "$tmp/gh.log"; gd DEPLOYS_PROJECT=other-app DEPLOYS_STATE=READY
+expect "github deployment: a project not in the map makes no call" "$(wc -c < "$tmp/gh.log" | tr -d ' ')" 0
+
+# 9b. post-deploy-grafana-annotation.sh: one POST, the token only on curl's stdin, https only; post-deploy-sentry-release.sh: a deploy on the sha
+mkdir -p "$tmp/grbin"
+cat > "$tmp/grbin/curl" <<'SH'
+#!/bin/bash
+echo "curl $*" >> "$GR_LOG"; cat >> "$GR_LOG"
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s\n' "$a" >> "$GR_LOG"; prev="$a"; done
+printf '200'
+SH
+cat > "$tmp/grbin/sentry-cli" <<'SH'
+#!/bin/bash
+echo "sentry-cli $*" >> "$GR_LOG"
+SH
+chmod +x "$tmp/grbin/curl" "$tmp/grbin/sentry-cli"
+gr() { env -i PATH="$tmp/grbin:$PATH" GR_LOG="$tmp/gr.log" DEPLOYS_PLATFORM=vercel DEPLOYS_PROJECT=example-web DEPLOYS_SHA=abc1234def "$@" bash "$EX"; }
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: one call to /api/annotations" "$(grep -c 'grafana.example.test/api/annotations' "$tmp/gr.log")" 1
+expect "grafana: the token is not on the command line" "$(grep '^curl ' "$tmp/gr.log" | grep -c glsa_fixture)" 0
+expect "grafana: the text names the project and the commit" "$(grep -q 'example-web started on vercel, abc1234' "$tmp/gr.log" && echo yes)" yes
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=http://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: an http address is refused, no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr
+expect "grafana: without a URL and token it does nothing" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_TARGET=preview
+expect "sentry: a deploy on the sha, in the environment" "$(grep -c 'sentry-cli releases deploys abc1234def new -e preview' "$tmp/gr.log")" 1
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_SHA='x; rm -rf /'
+expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+
+# 10. the gh extension hands every argument to deploys, with source gh
+printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
+expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
+
+# 11. every example script parses (bash -n), is named in examples/README.md and keeps its token off the command line
+for f in examples/*.sh; do
+  b="$(basename "$f")"
+  expect "$b parses (bash -n)" "$(bash -n "$f" 2>/dev/null; echo $?)" 0
+  expect "$b is named in examples/README.md" "$(grep -c "($b)" examples/README.md | sed 's/^0$/0/;s/^[1-9].*/1/')" 1
+done
+
+# 12. the new post-deploy hooks: one POST each, secrets only on curl's stdin, odd input makes no call
+mkdir -p "$tmp/hkbin"
+cat > "$tmp/hkbin/curl" <<'SH'
+#!/bin/bash
+echo "curl $*" >> "$HK_LOG"; cat >> "$HK_LOG"
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s\n' "$a" >> "$HK_LOG"; prev="$a"; done
+printf '%s' "${HK_CODE:-202}"
+SH
+chmod +x "$tmp/hkbin/curl"
+hk() { env -i PATH="$tmp/hkbin:$PATH" HK_LOG="$tmp/hk.log" DEPLOYS_PLATFORM=vercel DEPLOYS_PROJECT=example-web DEPLOYS_SHA=abc1234def "$@" bash "$EX" 2>&1; }
+: > "$tmp/hk.log"; EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture DD_SITE=datadoghq.eu >/dev/null
+expect "datadog: one call to the EU site's events API" "$(grep -c 'api.datadoghq.eu/api/v1/events' "$tmp/hk.log")" 1
+expect "datadog: the key is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c ddfixture)" 0
+expect "datadog: tags carry project and env" "$(grep -q '"project:example-web"' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture DD_SITE='x.test/../evil' >/dev/null
+expect "datadog: an odd site makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+expect "datadog: an error code is said, exit 0" "$(EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture HK_CODE=403 | grep -c 'HTTP 403')" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-honeycomb-marker.sh hk HONEYCOMB_API_KEY=hcfixture HONEYCOMB_DATASET=web-api >/dev/null
+expect "honeycomb: one call to the dataset's markers" "$(grep -c '1/markers/web-api' "$tmp/hk.log")" 1
+expect "honeycomb: the key is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c hcfixture)" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-honeycomb-marker.sh hk HONEYCOMB_API_KEY=hcfixture 'HONEYCOMB_DATASET=a/b' >/dev/null
+expect "honeycomb: an odd dataset makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture >/dev/null
+expect "cdn purge: the whole zone" "$(grep -q '"purge_everything":true' "$tmp/hk.log" && echo 1)" 1
+expect "cdn purge: the token is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c cffixture)" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture CDN_PURGE_URLS='https://example.test/a https://example.test/b' >/dev/null
+expect "cdn purge: the listed URLs only" "$(grep -q '"files":\["https://example.test/a","https://example.test/b"\]' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture DEPLOYS_TARGET=preview >/dev/null
+expect "cdn purge: a preview start purges nothing" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture CDN_PURGE_PROJECTS='other-app' >/dev/null
+expect "cdn purge: a project not on the list purges nothing" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-indexnow.sh hk INDEXNOW_HOST=www.example.test INDEXNOW_KEY=abc123 >/dev/null
+expect "indexnow: one call with host and key in the body" "$(grep -q '"host":"www.example.test","key":"abc123"' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-indexnow.sh hk INDEXNOW_HOST=www.example.test INDEXNOW_KEY=abc123 INDEXNOW_URLS='https://other.example.test/x' >/dev/null
+expect "indexnow: a URL on another host makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+
+# 13. pre-deploy-migration-check.sh: a stand-in npx and rails
+mkdir -p "$tmp/mg/prisma" "$tmp/mg/bin" "$tmp/mgrails/bin" "$tmp/mgbin"
+: > "$tmp/mg/prisma/schema.prisma"
+printf '#!/bin/bash\n[ "${MG_PENDING:-0}" = 1 ] && exit 1\nexit 0\n' > "$tmp/mgbin/npx"; chmod +x "$tmp/mgbin/npx"
+printf '#!/bin/bash\nif [ "${MG_PENDING:-0}" = 1 ]; then printf "  down  20260101000000  Add things\\n"; else printf "   up  20260101000000  Add things\\n"; fi\n' > "$tmp/mgrails/bin/rails"; chmod +x "$tmp/mgrails/bin/rails"
+mg() { env -i PATH="$tmp/mgbin:$PATH" DEPLOYS_PROJECT=example-web "$@" bash examples/pre-deploy-migration-check.sh >/dev/null 2>&1; echo $?; }
+expect "migration check: prisma, nothing pending" "$(mg MIGRATION_DIR="$tmp/mg")" 0
+expect "migration check: prisma, pending stops the start" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1)" 1
+expect "migration check: rails, a down migration stops the start" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails MG_PENDING=1)" 1
+expect "migration check: rails, all up" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails)" 0
+expect "migration check: a preview start is not checked" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1 DEPLOYS_TARGET=preview)" 0
+expect "migration check: no known app is no refusal" "$(mg MIGRATION_DIR="$tmp")" 0
 
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

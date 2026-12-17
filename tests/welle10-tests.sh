@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the round-10 fixes in `deploys`, lib/ and providers/: file modes, options, one risk list, token shapes,
 # paging, hooks, traps, escapes. No network, no real projects. Run: tests/welle10-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -56,7 +57,7 @@ expect "risk: every risky file is named by some reason (the two lists agree)" \
   "$(echo "$files" | jq -c "$RISK_DEF"' . as $d | ([risk.reasons[].files[]] | sort) == (risky_files | sort)')" "true"
 # 300 files is what GitHub lists at most: the answer is a floor, said so.
 many="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0}]}')"
-expect "risk: 300 files is partial" "$(echo "$many" | jq -c "$RISK_DEF"' risk | [.partial, .level]')" '[true,"red"]'
+expect "risk: 300 files is partial" "$(echo "$many" | jq -c "$RISK_DEF"' risk | [.partial, .level]')" '[true,"yellow"]'
 expect "risk: 20 files is not partial" "$(echo '{"files":[{"filename":"a"}]}' | jq -c "$RISK_DEF"' risk | .partial')" "false"
 cmp300="$(jq -nc '{files:[range(0;300) | {filename:"f\(.).txt", additions:1, deletions:0, patch:"@@ -0,0 +1 @@\n+hello"}]}')"
 expect "secret scan: 300 files is partial, not clean" "$(echo "$cmp300" | jq -c "$SECRETS_JQ"' | [.secrets, .secretsPartial]')" '[[],true]'
@@ -111,7 +112,7 @@ expect "schedule daily: without --weekdays one calendar entry, no Weekday" "$(gr
 for bad in "--only" "--max 0" "--max x" "--wait soon" "--platform nope" "--nope" "--only a/b"; do
   # shellcheck disable=SC2086  # the words are the point
   rc=0; sd 09:00 $bad >/dev/null 2>&1 || rc=$?
-  want=1; [ "$bad" != "--nope" ] || want=2   # an unknown option is a wrong call
+  want=1; case "$bad" in --nope|--max*|--platform*|--only|--wait*) want=2 ;; esac   # an unknown option or a bad number is a wrong call
   expect "schedule daily: [$bad] is refused" "$rc" "$want"
 done
 mkdir -p "$tmp/nolc"; for b in sed dirname basename; do ln -sf "$(command -v "$b")" "$tmp/nolc/$b"; done
@@ -178,7 +179,7 @@ hook_run post-deploy fake web abc 2>"$tmp/err"
 expect "hooks.d: a hook its group can write to is not run" "$(grep -c 'writable by its group' "$tmp/err"):$(wc -c < "$tmp/hook.log" | tr -d ' ')" "1:0"
 chmod 755 "$hd/post-deploy-1"; hook_run post-deploy fake web abc 2>/dev/null
 expect "hooks.d: a 755 hook of mine runs" "$(cat "$tmp/hook.log")" "ran"
-rm -f "$hd"/*
+rm -f "${hd:?}"/*
 printf '#!/bin/bash\nsleep 5\n' > "$hd/pre-deploy-1"; chmod 755 "$hd/pre-deploy-1"
 start=$SECONDS; DEPLOYS_HOOK_TIMEOUT=1 hook_run pre-deploy fake web abc 2>"$tmp/err"; rc=$?
 expect "hooks.d: a slow pre-deploy hook is stopped and refuses the start" "$rc:$(grep -c 'ran longer than 1s' "$tmp/err")" "1:1"
@@ -207,8 +208,64 @@ expect "ci.yml runs every shell suite (the app suite aside)" "$miss" ""
 miss=""
 for s in tests/*-tests.sh; do case "$s" in tests/app-tests.sh|tests/cli-tests.sh|tests/savings-tests.sh) continue ;; esac; grep -q "$s" tests/suites.txt || miss="$miss $s"; done
 expect "suites.txt (the list all.sh runs) names every shell suite" "$miss" ""
+miss=""
+# a file in tests/cli/ either runs inside tests/cli-tests.sh or is a suite of its own
+for s in tests/cli/*.sh; do grep -q "^\. $s$" tests/cli-tests.sh || grep -q "^$s" tests/suites.txt || miss="$miss $s"; done
+expect "every file in tests/cli/ runs (cli-tests.sh or suites.txt)" "$miss" ""
+miss=""
+for s in $(grep -v '^#' tests/suites.txt | awk 'NF {print $1}'); do grep -q "^$s " tests/suites-map.txt || miss="$miss $s"; done
+expect "suites-map.txt (all.sh --changed) has a row for every suite" "$miss" ""
+miss=""
+for s in $(sed 's/^[[:space:]]*#.*//' .github/workflows/ci.yml | grep -oE 'bash (\./)?tests/[A-Za-z0-9_-]+-tests\.sh' | awk '{print $2}' | sed 's|^\./||' | sort -u); do [ -f "$s" ] || miss="$miss $s"; done
+expect "ci.yml names only suites that exist" "$miss" ""
+miss=""
+for s in $(grep -v '^#' tests/suites.txt | awk 'NF {print $1}'); do [ -f "$s" ] || miss="$miss $s"; done
+expect "suites.txt names only suites that exist" "$miss" ""
+expect "all.sh --changed: a changed lib file picks the CLI suites, not the app" "$(CHANGED_FILES='lib/clean.sh' bash tests/all.sh --changed --list | grep -c 'clean-tests\|script-tests')/$(CHANGED_FILES='lib/clean.sh' bash tests/all.sh --changed --list | grep -c 'app-tests')" "2/0"
+expect "all.sh --changed: only a site file picks the release and site suites" "$(CHANGED_FILES='site/index.html' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/release-tests.sh tests/welle10-tests.sh tests/site-tests.sh "
+expect "all.sh --changed: a changed example picks the examples suite" "$(CHANGED_FILES='examples/config/budget.json' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/welle10-tests.sh tests/examples-tests.sh "
+expect "all.sh --changed: tests/cli-tests.sh picks script-tests.sh" "$(CHANGED_FILES='tests/cli-tests.sh' bash tests/all.sh --changed --list | tr '\n' ' ')" "tests/script-tests.sh "
+expect "all.sh --changed: no change, no suite" "$(CHANGED_FILES='' bash tests/all.sh --changed --list 2>/dev/null | wc -l | tr -d ' ')" "0"
+expect "all.sh --changed refuses an unknown base" "$(CHANGED_BASE=no-such-ref bash tests/all.sh --changed --list >/dev/null 2>&1; echo $?)" "2"
+expect "flaky-check.sh: a wrong call exits 2" "$(bash scripts/flaky-check.sh --runs 1 >/dev/null 2>&1; echo $?)" "2"
+expect "flaky-check.sh: two runs of a small suite agree" "$(bash scripts/flaky-check.sh --only clean-tests >/dev/null 2>&1; echo $?)" "0"
+# flaky-check --history: one line per run, the last --weeks as a table (a made-up all.sh whose second run differs)
+cat > "$tmp/fake-all.sh" <<'EOF2'
+n=$(($(cat "$FLAKY_COUNTER" 2>/dev/null || echo 0) + 1)); echo "$n" > "$FLAKY_COUNTER"
+echo "=== tests/a.sh"; echo "ok   stable one"
+if [ "${FLAKY_STABLE:-0}" = 1 ] || [ $((n % 2)) = 1 ]; then echo "ok   wobbly 12ms"; else echo "FAIL wobbly 15ms: timeout"; fi
+EOF2
+fk() { FLAKY_COUNTER="$tmp/fk-count" FLAKY_ALL_SH="$tmp/fake-all.sh" bash scripts/flaky-check.sh "$@"; }
+fo="$(fk --history "$tmp/fk-hist")"; frc=$?
+expect "flaky-check --history: a flaky run still exits 1" "$frc" "1"
+expect "flaky-check --history: one line per run, the test named once" "$(cut -f2- "$tmp/fk-hist")" "$(printf '1\t3\t[tests/a.sh] wobbly Nms')"
+expect "flaky-check --history: a table in Markdown" "$(echo "$fo" | grep -c '^| Date | Flaky | Compared | Tests |$')" "1"
+fo="$(FLAKY_STABLE=1 fk --history "$tmp/fk-hist" --weeks 1)"
+expect "flaky-check --history: a calm run is recorded as 0" "$(tail -1 "$tmp/fk-hist" | cut -f2,4)" "$(printf '0\t-')"
+expect "flaky-check --weeks 1: one row" "$(echo "$fo" | grep -c '^| [0-9]')" "1"
+for i in $(seq 1 60); do printf '2026-01-01\t0\t3\t-\n'; done >> "$tmp/fk-hist"
+FLAKY_STABLE=1 fk --history "$tmp/fk-hist" >/dev/null
+expect "flaky-check --history: keeps the last 52 runs" "$(wc -l < "$tmp/fk-hist" | tr -d ' ')" "52"
+# The same test name in two suites: a flip is blamed on the suite it happened in.
+cat > "$tmp/fake-all2.sh" <<'EOF2'
+n=$(($(cat "$FLAKY_COUNTER" 2>/dev/null || echo 0) + 1)); echo "$n" > "$FLAKY_COUNTER"
+echo "=== tests/a.sh"; if [ $((n % 2)) = 1 ]; then echo "ok   same name"; else echo "FAIL same name: x"; fi
+echo "=== tests/b.sh"; echo "FAIL same name: x"
+EOF2
+FLAKY_COUNTER="$tmp/fk-count2" FLAKY_ALL_SH="$tmp/fake-all2.sh" bash scripts/flaky-check.sh --history "$tmp/fk-hist2" >/dev/null
+expect "flaky-check: a flip is blamed on its own suite" "$(cut -f2,4 "$tmp/fk-hist2")" "$(printf '1\t[tests/a.sh] same name')"
+expect "flaky-check --weeks 0 is a wrong call" "$(fk --weeks 0 >/dev/null 2>&1; echo $?)" "2"
+expect "ci.yml: the weekly flaky job keeps its history in the cache" "$(sed -n '/^  flaky:/,/^  [a-z]/p' .github/workflows/ci.yml | grep -c -e 'actions/cache@' -e '--history')" "2"
 expect "CODEOWNERS: lib/ and site/install.sh" "$(grep -c '^/lib/ \|^/site/install.sh ' .github/CODEOWNERS)" "2"
 expect "examples pin the current release" "$(grep -h 'DEPLOYS_VERSION: "' examples/*.yml | grep -vc "\"$(cat VERSION)\"")" "0"
+
+# check-strings.py: a short German docs page has to link the English one near the top
+cs="$tmp/strings-root"; mkdir -p "$cs/scripts" "$cs/docs"; cp scripts/check-strings.py scripts/swiftstrings.py "$cs/scripts/"
+awk 'BEGIN { for (i = 0; i < 100; i++) print "a long English line" }' > "$cs/docs/X.md"
+printf '# X\n\nkurz\n' > "$cs/docs/X.de.md"
+python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: a short German page without the link fails" "$?" 1
+printf '# X\n\nKurzfassung, vollständig: [X.md](X.md).\n' > "$cs/docs/X.de.md"
+python3 -I "$cs/scripts/check-strings.py" >/dev/null 2>&1; expect "strings: with the link it passes" "$?" 0
 
 echo
 [ "$fails" -eq 0 ] && echo "All round-10 tests passed." || { echo "$fails failed."; exit 1; }

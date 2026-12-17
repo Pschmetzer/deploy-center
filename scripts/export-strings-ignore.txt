@@ -7,10 +7,13 @@ Claude Desktop
 DEMO
 Demo
 Deploy Center
+Haiku
 Live
 Mac
+Opus
 Render
 USD
+EUR
 Vercel
 \($0 == $0.rounded() ? String(Int($0)) : String($0)) h
 github.com/\(Updater.repo)
@@ -19,3 +22,9 @@ owner/repo
 rnd_…
 sk-ant-…
 trig_…
+Autofix: 
+Sonnet
+^rescue
+\(uiDate(Date(timeIntervalSince1970: rec.at), date: .numeric, time: .shortened)) · \(Demo.mask(rec.name)) \(rec.action.verb) · \(rec.effect(points))
+ChatGPT
+ChatGPT …

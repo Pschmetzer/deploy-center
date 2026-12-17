@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the iOS app's code without UIKit (the rule, the API clients, the snapshot) on this Mac:
-# compiles ios/App/Project.swift, Clients.swift, LogMask.swift, Spoken.swift, HistoryCache.swift, FollowedRuns.swift, FailureHint.swift, NotePlan.swift, DeployTimeline.swift, AdaptiveLayout.swift and shared/ with ios/Tests/main.swift for macOS
+# compiles ios/App/Project.swift, Clients.swift, LogMask.swift, Spoken.swift, HistoryCache.swift, FollowedRuns.swift, FailureHint.swift, NotePlan.swift, NoteRules.swift, DeployTimeline.swift, AdaptiveLayout.swift, SettingsFile.swift and shared/ with ios/Tests/main.swift for macOS
 # and runs it. Answers come from made-up JSON (ios/Tests), never the network. Needs swiftc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,8 +10,32 @@ if ! diff <(topics app/ErrorHelp.swift) <(topics ios/App/FailureHint.swift) >/de
   echo "FAIL ios/App/FailureHint.swift topics differ from app/ErrorHelp.swift"; exit 1
 fi
 echo "ok   FailureHint topics are ErrorHelp's"
+# Apple's required-reason APIs are all in the privacy manifest.
+python3 -I ios/Tests/check-privacy.py
+# Keys go to the three API hosts only, and no other host slips in.
+python3 -I ios/Tests/check-hosts.py
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
+# The screenshot comparison of ios/smoke.sh, on tiny made-up pictures.
+swiftc -o "$out/compare-shots" ios/compare-shots.swift
+python3 -I - "$out" <<'PY'
+import struct, sys, zlib
+def png(name, size, spot=None):
+    rows = b"".join(b"\0" + b"".join(b"\xff\0\0" if (x, y) == spot else b"\x80\x80\x80" for x in range(size)) for y in range(size))
+    chunk = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    head = struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0)
+    open(sys.argv[1] + "/" + name, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+png("a.png", 10); png("b.png", 10, (3, 4)); png("c.png", 12)
+PY
+compared() { local want="$1" rc=0; shift; "$out/compare-shots" "$@" >/dev/null || rc=$?; [ "$rc" = "$want" ] || { echo "FAIL compare-shots: exit $rc, wanted $want ($*)"; exit 1; }; }
+compared 0 "$out/a.png" "$out/a.png" "$out/diff.png"
+compared 0 "$out/a.png" "$out/b.png" "$out/diff.png" 2
+[ ! -e "$out/diff.png" ] || { echo "FAIL compare-shots: a diff picture within the tolerance"; exit 1; }
+compared 1 "$out/a.png" "$out/b.png" "$out/diff.png" 0.5
+[ -s "$out/diff.png" ] || { echo "FAIL compare-shots: no diff picture"; exit 1; }
+compared 1 "$out/a.png" "$out/c.png" "$out/diff.png"
+compared 2 "$out/a.png" "$out/missing.png" "$out/diff.png"
+echo "ok   compare-shots: tolerance, diff picture, sizes"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -o "$out/ios-tests" \
-  ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/Spoken.swift ios/App/HistoryCache.swift ios/App/FollowedRuns.swift ios/App/FailureHint.swift ios/App/NotePlan.swift ios/App/DeployTimeline.swift ios/App/AdaptiveLayout.swift ios/App/Keychain.swift ios/App/PhoneHealth.swift shared/*.swift ios/Tests/main.swift
+  ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/Spoken.swift ios/App/HistoryCache.swift ios/App/FollowedRuns.swift ios/App/FailureHint.swift ios/App/NotePlan.swift ios/App/NoteRules.swift ios/App/DeployTimeline.swift ios/App/AdaptiveLayout.swift ios/App/LockGrace.swift ios/App/Keychain.swift ios/App/PhoneHealth.swift ios/App/Contrast.swift ios/App/ListTools.swift ios/App/DemoExtras.swift ios/App/SetupPlan.swift ios/App/SettingsFile.swift shared/*.swift ios/App/Demo.swift ios/Tests/main.swift
 "$out/ios-tests"

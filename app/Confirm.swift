@@ -52,9 +52,86 @@ enum OwnerCheck {
     nonisolated static func needed(projects: Int) -> Bool { projects > 1 }
 }
 
+/// Keeps an alert's first button off until its condition holds (a typed name, a ticked box).
+@MainActor final class AlertGate: NSObject {
+    private weak var button: NSButton?
+    private let ok: () -> Bool
+    init(button: NSButton?, ok: @escaping () -> Bool) {
+        self.button = button; self.ok = ok
+        super.init()
+        button?.isEnabled = ok()
+    }
+    @objc func changed() { button?.isEnabled = ok() }
+    /// Checks again on every keystroke in the field. The observer goes with the gate; keep the gate
+    /// alive while the alert runs (`withExtendedLifetime`).
+    func watch(_ field: NSTextField) {
+        NotificationCenter.default.addObserver(self, selector: #selector(changed), name: NSControl.textDidChangeNotification, object: field)
+    }
+}
+
+/// A question with the safe answer as the default (Return): the action is the second button.
+@MainActor enum SafeAlert {
+    /// True when the person picked the action.
+    static func confirm(_ title: String, _ text: String, action: String, cancel: String) -> Bool {
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = text
+        a.addButton(withTitle: cancel)
+        a.addButton(withTitle: action)
+        NSApp.activate(ignoringOtherApps: true)
+        return a.runModal() == .alertSecondButtonReturn
+    }
+    static func confirm(_ title: String, _ text: String, action: String) -> Bool {
+        confirm(title, text, action: action, cancel: L("Cancel", "Abbrechen"))
+    }
+}
+
 /// Projects marked critical (row menu) go live only after their name is typed (FEA-030).
 /// An NSAlert of its own, so every way to a live deploy (row, palette, details, Dock, footer)
 /// passes the same check without a view to present it.
+/// The reason for a deploy inside a closed deploy window, where no window of the app can ask.
+enum ForceReason {
+    @MainActor static func confirm(_ closedBecause: String) -> String? {
+        let a = NSAlert()
+        a.messageText = L("Deploy window closed", "Deploy-Fenster geschlossen")
+        a.informativeText = (closedBecause.isEmpty ? "" : closedBecause + "\n\n")
+            + L("To deploy anyway, give a reason. It goes into the journal.", "Um trotzdem zu deployen, einen Grund angeben. Er kommt ins Journal.")
+        // A combo box: the last reasons are one pick away, and a new one can still be typed.
+        let field = NSComboBox(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.addItems(withObjectValues: recent)
+        field.completes = true
+        field.setAccessibilityLabel(L("Reason", "Grund"))
+        a.accessoryView = field
+        a.addButton(withTitle: L("Deploy anyway", "Trotzdem deployen"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.window.initialFirstResponder = field
+        let text = { field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let gate = AlertGate(button: a.buttons.first) { !text().isEmpty }
+        gate.watch(field)
+        NSApp.activate(ignoringOtherApps: true)
+        let answer = a.runModal()
+        withExtendedLifetime(gate) {}
+        guard answer == .alertFirstButtonReturn, !text().isEmpty else { return nil }
+        remember(text())
+        return text()
+    }
+
+    private static let recentKey = "forceReasonsRecent"
+    /// The last five reasons, newest first.
+    static var recent: [String] { UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
+    static func remember(_ reason: String, in d: UserDefaults = .standard) {
+        let list = [reason] + (d.stringArray(forKey: recentKey) ?? []).filter { $0 != reason }
+        d.set(Array(list.prefix(5)), forKey: recentKey)
+    }
+}
+
+/// The target of a link button in an alert.
+@MainActor private final class LinkTarget: NSObject {
+    let url: URL
+    init(_ url: URL) { self.url = url }
+    @objc func open() { SafeLink.open(url) }
+}
+
 enum NameCheck {
     /// Whether what was typed is the name as shown (masked in the demo), case and spaces aside.
     nonisolated static func matches(_ typed: String, _ name: String) -> Bool {
@@ -75,14 +152,29 @@ enum NameCheck {
             field.placeholderString = name
             field.setAccessibilityLabel(L("Project name", "Projektname"))
             a.accessoryView = field
-            a.addButton(withTitle: L("Deploy", "Deployen"))
+            a.addButton(withTitle: Wording.goLive)
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
             a.window.initialFirstResponder = field
+            // "Deploy" stays grey until the typed text is the name: no round trip through "That was not the name".
+            let gate = AlertGate(button: a.buttons.first) { matches(field.stringValue, name) }
+            gate.watch(field)
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return false }
+            let answer = a.runModal()
+            withExtendedLifetime(gate) {}
+            guard answer == .alertFirstButtonReturn else { return false }
             if matches(field.stringValue, name) { return true }
             wrong = true
         }
+    }
+}
+
+/// Which of several ticked projects go first (IDEEN-NACHTRAG 18): the ones that bring migrations, so the backend with
+/// the new tables is live before the web that needs them. Stable: the rest keeps its order. It only orders the queue;
+/// every question and every click stays as it was.
+enum MigrationOrder {
+    nonisolated static func first(_ items: [Item]) -> [Item] {
+        let m = items.filter { MigrationCheck.needed($0, sha: nil) }
+        return m + items.filter { !MigrationCheck.needed($0, sha: nil) }
     }
 }
 
@@ -102,10 +194,15 @@ enum MigrationCheck {
     /// clicked without the tick.
     @MainActor static func confirm(_ items: [Item]) -> Bool {
         let names = items.map { Demo.mask($0.name) }.joined(separator: ", ")
-        let files = items.compactMap { i -> String? in
+        let all = items.compactMap { i -> String? in
             guard let r = i.risk, let m = r.reasons.first(where: { $0.kind == "migrations" }) else { return nil }
             return r.text(m)
-        }.prefix(3).joined(separator: "\n")
+        }
+        let files = all.prefix(3).joined(separator: "\n")
+            + (all.count > 3 ? "\n" + L("… and \(all.count - 3) more", "… und \(all.count - 3) weitere") : "")
+        let compares = items.compactMap { i in i.compareURL.map { (name: Demo.mask(i.name), url: $0) } }
+        // One project: a button of the alert. Several: a link for each, under the box.
+        let compare = compares.count == 1 ? compares.first?.url : nil
         var unticked = false
         while true {
             let a = NSAlert()
@@ -116,11 +213,29 @@ enum MigrationCheck {
                 + (files.isEmpty ? "" : "\n\n" + Demo.scrub(files, items: items))
             let box = NSButton(checkboxWithTitle: L("I checked the migrations", "Ich habe die Migrationen geprüft"), target: nil, action: nil)
             box.setAccessibilityLabel(L("I checked the migrations", "Ich habe die Migrationen geprüft"))
-            a.accessoryView = box
-            a.addButton(withTitle: L("Deploy", "Deployen"))
+            let links: [(button: NSButton, target: LinkTarget)] = (compares.count > 1 ? compares : []).map { c in
+                let open = LinkTarget(c.url)
+                let b = NSButton(title: L("View changes: \(c.name)", "Änderungen ansehen: \(c.name)"), target: open, action: #selector(LinkTarget.open))
+                b.bezelStyle = .inline
+                return (button: b, target: open)
+            }
+            if links.isEmpty { a.accessoryView = box } else {
+                let stack = NSStackView(views: [box] + links.map(\.button))
+                stack.orientation = .vertical; stack.alignment = .leading
+                stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
+                a.accessoryView = stack
+            }
+            a.addButton(withTitle: Wording.goLive)
             a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            if compare != nil { a.addButton(withTitle: L("View changes", "Änderungen ansehen")) }
+            // "Deploy" stays grey until the box is ticked.
+            let gate = AlertGate(button: a.buttons.first) { box.state == .on }
+            box.target = gate; box.action = #selector(AlertGate.changed)
             NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return false }
+            let answer = a.runModal()
+            withExtendedLifetime((gate, links)) {}
+            if answer == .alertThirdButtonReturn, let u = compare { SafeLink.open(u); continue }
+            guard answer == .alertFirstButtonReturn else { return false }
             if box.state == .on { return true }
             unticked = true
         }

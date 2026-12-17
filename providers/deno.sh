@@ -6,6 +6,7 @@
 # redeploy of the newest deployment. So "deploy" here means "redeploy the newest deployment as
 # production", never "build another commit" (docs/providers/deno.md).
 #
+# Deno Deploy Classic (api.deno.com/v1): Deno has announced that it ends. This provider speaks only that API.
 # Contract (docs/PROVIDERS.md): deno_meta, _ready, _json, _has, _off, _deploy_json, _status,
 # _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
 #
@@ -15,8 +16,13 @@
 
 DENO_KEYCHAIN="deploy-center-deno"
 DENO_API="${DENO_API:-https://api.deno.com/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$DENO_API" in https://*) ;; *) echo "Deno Deploy: DENO_API must be an https:// address; it is not used" >&2; DENO_API="https://refused.invalid" ;; esac
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _deno_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_deno_h" ] || . "$_deno_h"; unset _deno_h; }
 
@@ -24,7 +30,9 @@ deno_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}
 
 deno_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of deno 2>/dev/null)" || k=""
+  # Read once per list (deno_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_DENO_KEY:-}" ]; then printf '%s' "$_DENO_KEY"; return 0; fi
+  if declare -F key_of >/dev/null; then k="$(key_of deno)" || k=""
   elif [ -n "${DENO_DEPLOY_TOKEN:-}" ]; then k="$DENO_DEPLOY_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$DENO_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -51,7 +59,8 @@ deno_call() {
   local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "Deno Deploy" "$1" "$DENO_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -61,14 +70,27 @@ deno_valid_id() { case "$1" in ''|*[!A-Za-z0-9_-]*) return 1 ;; esac; }
 
 # shellcheck disable=SC2016
 DENO_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif . == "failed" then "failed"
     elif . == "success" then "ready"
     elif . == "queued" then "queued"
     elif . == "pending" or . == "building" or . == "deploying" then "building"
     else null end;
+  # The deployments of the production branch, never a preview branch'"'"'s. Deno'"'"'s API does not name that
+  # branch: $set ("branches" in deno.json), else main, else master. One without a branch (deployctl) counts.
+  def prodbranch($set): if ($set // "") != "" then $set else
+    [.[].relatedCommit.branch // empty] as $b | if ($b | index("main")) then "main" elif ($b | index("master")) then "master" else "main" end end;
+  def prod($set): prodbranch($set) as $br | map(select((.relatedCommit.branch // null) == null or .relatedCommit.branch == $br));
 '
+
+# The "branches" object of deno.json ({"<project>":"<branch>"}), {} without one.
+deno_branches() {
+  local f out=""; f="$(deno_config_dir)/deno.json"
+  [ ! -f "$f" ] || out="$(jq -c '(.branches // {}) | objects' "$f" 2>/dev/null)" || out=""
+  [ -n "$out" ] || out='{}'
+  printf '%s' "$out"
+}
 
 deno_meta() {
   printf '{"id":"deno","label":"Deno Deploy","noun":"project","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$DENO_KEYCHAIN"
@@ -76,10 +98,10 @@ deno_meta() {
 
 deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && deno_key >/dev/null 2>&1 && deno_org >/dev/null 2>&1; }
 
-# deno_projects: every project as one array, 100 per page (limit/page), at most 20 pages. A page that
+# deno_projects: every project as one array, 100 per page (limit/page). A page that
 # repeats the first project of the one before (an API that ignores page) ends the read.
 deno_projects() {
-  local org out all="[]" page=1 n first prev=""
+  local org out pages="" page=1 n first prev=""
   org="$(deno_org)" || return 1
   while :; do
     out="$(deno_call GET "/organizations/$org/projects?limit=100$([ "$page" = 1 ] || printf '&page=%s' "$page")")" || return 1
@@ -87,44 +109,85 @@ deno_projects() {
     n="$(printf '%s' "$out" | jq 'length')"
     first="$(printf '%s' "$out" | jq -r '.[0].name // ""')"
     [ -z "$prev" ] || [ "$first" != "$prev" ] || break
-    all="$(printf '%s' "$out" | jq -c --argjson a "$all" '$a + .')"
+    pages="$pages$(printf '%s' "$out" | jq -c '.')"$'\n'  # joined through stdin below: --argjson is capped near 128 KiB
     [ "$n" -ge 100 ] || break
-    [ "$page" -lt 20 ] || { echo "Deno Deploy: more than 2000 projects, stopped reading" >&2; return 1; }
     prev="$first"; page=$((page + 1))
   done
-  printf '%s' "$all"
+  printf '%s' "$pages" | jq -cs 'add // []'
 }
 
-deno_deployments() {  # deno_deployments <project id>: newest first
+deno_deployments() {  # deno_deployments <project id> [n]: newest first (20 unless n is given)
   local out
-  out="$(deno_call GET "/projects/$1/deployments?limit=20")" || return 1
+  out="$(deno_call GET "/projects/$1/deployments?limit=${2:-20}&order=desc")" || return 1
   printf '%s' "$out" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Deno Deploy answered without a deployment list for $1" >&2; return 1; }
   printf '%s' "$out" | jq -c 'sort_by(.createdAt // "") | reverse'
 }
 
+# deno_deployments_prod <project>: the newest 20, or the newest 100 when those 20 are all of other
+# branches (previews), so a busy preview branch does not hide production.
+deno_deployments_prod() {
+  local ds
+  ds="$(deno_deployments "$1")" || return 1
+  if [ "$(printf '%s' "$ds" | jq --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'length >= 20 and (prod($br[$p]) | length) == 0' 2>/dev/null)" = true ]; then
+    ds="$(deno_deployments "$1" 100)" || return 1
+  fi
+  printf '%s' "$ds"
+}
+
+# deno_history <project> [n]: the last n deployments as a table for `deploys history`. The commit
+# message is not printed.
+deno_history() {
+  local n="${2:-20}" dep
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project id"
+  dep="$(deno_deployments "$1" "$n")" || die "Deno Deploy: could not read the deployments of $1"
+  printf '%s' "$dep" | jq -r "$DENO_JQ"'.[] | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+      ((.relatedCommit.hash // "") | tostring | .[0:7]), ((.relatedCommit.branch // "") | tostring | gsub("[^A-Za-z0-9._/+-]"; ""))]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tBRANCH\n'; cat) | table
+}
+
 deno_has() {
   deno_valid "$1" || return 1
-  local id
-  id="$(deno_projects 2>/dev/null | jq -r --arg n "$1" '.[] | select(.name == $n) | .name' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  local l id
+  l="$(deno_projects)" || return 2
+  id="$(printf '%s' "$l" | jq -r --arg n "$1" '.[] | select(.name == $n) | .name' | head -n 1)"
+  [ -n "$id" ] || return 1
+  printf '%s\n' "$id"
 }
 
 deno_json() {
-  local ps name ds rows="" row
+  local _DENO_KEY=""; _DENO_KEY="$(deno_key 2>/dev/null)" || _DENO_KEY=""
+  local ps name ds rows="" row tmpd lim n=0 pids=()
   ps="$(deno_projects)" || die "Could not list Deno Deploy projects"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if ds="$(deno_deployments "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ds "$ds" '{name:$n, ds:$ds}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if ds="$(deno_deployments_prod "$name" 2>&1)"; then row="$(printf '%s' "$ds" | jq -c --arg n "$name" '{name:$n, ds:.}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$ds" '{name:$n, ds:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    par_room "$lim"
   done < <(printf '%s' "$ps" | jq -r '.[].name')
-  printf '%s' "$rows" | jq -s "$DENO_JQ"'
-    map(. as $p | ($p.ds | first // null) as $new
-      | {name:$p.name, id:$p.name, auto:false, deployable:($p.ds | length > 0), paused:false,
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
+  printf '%s' "$rows" | jq -s --argjson br "$(deno_branches)" "$DENO_JQ"'
+    map(. as $p | ($p.ds | prod($br[$p.name])) as $live | ($live | first // null) as $new
+      | {name:$p.name, id:$p.name, auto:null, deployable:($live | length > 0), paused:false,
          repo:null, ref:null, domain:($p.name + ".deno.dev"), url:("https://" + $p.name + ".deno.dev"),
          dashboardUrl:("https://dash.deno.com/projects/" + $p.name),
          lastAt:($new.createdAt | t), lastState:($new.status // null),
-         lastSha:($new.relatedCommit.hash // null), lastMsg:($new.relatedCommit.message // null),
+         # what is live: the newest successful deployment, not a failed or running one
+         lastSha:(first($live[] | select(.status == "success")).relatedCommit.hash // null),
+         lastMsg:(first($live[] | select(.status == "success")).relatedCommit.message // null),
          fetchError:(.err // null),
          phase:(if .err then null else ($new.status | phase) end),
          latestId:($new.id // null)})
@@ -137,7 +200,7 @@ deno_cancel() { die "Deno Deploy cannot cancel a deployment from here"; }
 deno_rollback() { die "Deno Deploy cannot roll back from here: promote an earlier deployment in the dashboard"; }
 deno_logs() { die "Deno Deploy cannot show build logs from here: open the deployment in the dashboard"; }
 
-# deno_deploy_json <project>: redeploy the newest deployment as production.
+# deno_deploy_json <project>: redeploy the newest deployment of the production branch as production.
 deno_deploy_json() {
   local p="${1:-}" ds newest lock="" out
   shift || true
@@ -152,9 +215,16 @@ deno_deploy_json() {
   done
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi
-  ds="$(deno_deployments "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
-  newest="$(printf '%s' "$ds" | jq -r '.[0].id // empty')"
-  [ -n "$newest" ] || { rm -f "$lock"; die "Deno Deploy: $p has no deployment to redeploy"; }
+  ds="$(deno_deployments_prod "$p")" || { rm -f "$lock"; die "Deno Deploy: could not read the deployments of $p"; }
+  # Only a deployment of the production branch goes to production, never a preview branch's.
+  local f br; f="$(deno_config_dir)/deno.json"
+  br="$(printf '%s' "$ds" | jq -r --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'prodbranch($br[$p])')"
+  newest="$(printf '%s' "$ds" | jq -r --arg b "$br" "$DENO_JQ"'prod($b)[0].id // empty')"
+  if [ -z "$newest" ]; then
+    rm -f "$lock"
+    [ "$(printf '%s' "$ds" | jq 'length')" != 0 ] || die "Deno Deploy: $p has no deployment to redeploy"
+    die "Deno Deploy: $p has no deployment of its production branch $br, only of other branches. If production is another branch: {\"branches\":{\"$p\":\"<branch>\"}} in $f"
+  fi
   deno_valid_id "$newest" || { rm -f "$lock"; die "Deno Deploy: odd deployment id \"$newest\""; }
   if ! out="$(deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
     rm -f "$lock"; die "Deno Deploy: redeploying $p failed: $out"
@@ -174,15 +244,24 @@ deno_status() {
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "Deno Deploy answered without a deployment for $d"
   printf '%s\n' "$m" | deno_tsv
 }
-deno_cli_status() { deno_call GET "/deployments/$2"; }
+deno_cli_status() {
+  deno_valid "${1:-}" && deno_valid_id "${2:-}" || die "Usage: status <project> <deployment id>"
+  deno_call GET "/deployments/$2" || die "Deno Deploy: could not read deployment $2"
+}
 
 deno_latest() {
   local ds
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"
-  ds="$(deno_deployments "$1")" || die "Deno Deploy: could not read the deployments of $1"
-  printf '%s' "$ds" | jq -c '.[0] // null' | deno_tsv
+  ds="$(deno_deployments_prod "$1")" || die "Deno Deploy: could not read the deployments of $1"
+  printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'prod($br[$p])[0] // null' | deno_tsv
 }
-deno_cli_latest() { deno_deployments "$1"; }
+deno_cli_latest() {
+  deno_valid "${1:-}" || die "Deno Deploy: \"${1:-}\" is not a project name"
+  local ds
+  ds="$(deno_deployments_prod "$1")" || die "Deno Deploy: could not read the deployments of $1"
+  # Like the list: the production branch only, never a preview branch's (deploys deno history shows all).
+  printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$1" "$DENO_JQ"'prod($br[$p])'
+}
 
 deno_url() {
   deno_valid "$1" || die "Deno Deploy: \"$1\" is not a project name"
@@ -196,9 +275,9 @@ deno_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys deno set-key"
-  case "$key" in *[[:space:]]*|*\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Deno Deploy token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Deno Deploy token"
   ( DENO_DEPLOY_TOKEN="$key"; key_of() { printf '%s' "$DENO_DEPLOY_TOKEN"; }; deno_projects >/dev/null ) || die "Deno Deploy did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$DENO_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$DENO_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Deno Deploy token saved and working."
 }
@@ -207,6 +286,8 @@ deno_doctor() {
   local src="missing" ok=false err="" n=null e org=""
   org="$(deno_org 2>/dev/null)" || org=""
   if [ -n "${DENO_DEPLOY_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${DENO_DEPLOY_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$DENO_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ] && [ -n "$org" ]; then
     e="$(mktemp)"

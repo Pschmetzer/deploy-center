@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/hook.sh, the generic deploy-hook provider.
 # No network: curl, gh and security are stand-ins. Run: bash tests/providers/hook.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -60,6 +61,7 @@ export PATH="$tmp/bin:$PATH" KCDIR="$tmp/keychain"
 # shellcheck source=../../providers/hook.sh
 . ./providers/hook.sh
 set +e
+hook_resolve() { echo 93.184.216.34; }   # the stand-in lookup: every name is public
 
 SECRET="https://hooks.example.com/deploy/s3cr3t-T0KEN-abc"
 leaks() { grep -c 's3cr3t' <<< "$1"; }
@@ -67,10 +69,11 @@ leaks() { grep -c 's3cr3t' <<< "$1"; }
 # --- contract shape ---
 expect "meta names the provider" "$(hook_meta | jq -r .name)" "hook"
 expect "every cap is false" "$(hook_meta | jq -c '.caps | [.off, .sha, .cancel, .rollback, .logs, .preview] | unique')" "[false]"
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "hook_$f" >/dev/null || fail "contract function hook_$f" "missing"
+  declare -F "hook_$f" >/dev/null || { fail "contract function hook_$f" "missing"; missing=1; }
 done
-ok "all contract functions are defined"
+[ "$missing" = 0 ] && ok "all contract functions are defined"
 hook_ready; expect "not ready without hooks (opt-in)" "$?" "1"
 expect "an empty list without hooks" "$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c .)" "[]"
 
@@ -108,14 +111,23 @@ done
 for u in http://localhost:3000/x http://127.0.0.1/x "http://[::1]:8080/x"; do
   ( hook_check_url "$u" ) >/dev/null 2>&1; expect "plain http to $u is allowed (this Mac)" "$?" "0"
 done
-for u in https://169.254.169.254/latest https://metadata.google.internal/x https://10.0.0.5/h https://192.168.1.2/h https://172.16.0.1/h https://172.31.9.9/h https://127.0.0.2/h https://0.0.0.0/h https://2130706433/h https://0x7f.0.0.1/h https://017.0.0.1/h "https://[::1]/h" "https://[fd00:ec2::254]/h" "https://[fe80::1]/h" https://100.64.0.1/h https://intranet/h https://nas.local/h https://app.localhost/h; do
+for u in https://169.254.169.254/latest https://metadata.google.internal/x https://10.0.0.5/h https://192.168.1.2/h https://172.16.0.1/h https://172.31.9.9/h https://127.0.0.2/h https://0.0.0.0/h https://2130706433/h https://0x7f.0.0.1/h https://017.0.0.1/h "https://[::1]/h" "https://[fd00:ec2::254]/h" "https://[fe80::1]/h" https://100.64.0.1/h https://198.18.0.1/h https://198.19.255.1/h https://224.0.0.1/h https://255.255.255.255/h https://192.0.2.1/h "https://[ff02::1]/h" "https://[64:ff9b::808:808]/h" "https://[2002:7f00:1::]/h" "https://[fec0::1]/h" https://intranet/h https://nas.local/h https://app.localhost/h; do
   ( hook_check_url "$u" ) >/dev/null 2>&1; expect "https to $u is refused (private/metadata)" "$?" "1"
 done
 for u in https://hooks.example.com/x https://172.32.0.1/x https://8.8.8.8/x https://100.128.0.1/x https://api.github.com/x; do
   ( hook_check_url "$u" ) >/dev/null 2>&1; expect "https to $u is allowed" "$?" "0"
 done
+# A name with no lookup answer is refused (fail closed), unless private targets are allowed.
+hook_resolve() { :; }
+( hook_pin https://hooks.example.com/x ) >/dev/null 2>&1; expect "a name that cannot be looked up is refused" "$?" "1"
+( HOOK_ALLOW_PRIVATE=1 hook_pin https://hooks.example.com/x ) >/dev/null 2>&1; expect "... unless private targets are allowed" "$?" "0"
+hook_resolve() { echo 198.18.0.7; }
+( hook_pin https://hooks.example.com/x ) >/dev/null 2>&1; expect "a name that points into 198.18/15 is refused" "$?" "1"
+hook_resolve() { echo 93.184.216.34; }
+expect "a name with a public address is pinned" "$(hook_pin https://hooks.example.com/x)" 'resolve = "hooks.example.com:443:93.184.216.34"'
 ( HOOK_ALLOW_PRIVATE=1 hook_check_url https://10.0.0.5/h ) >/dev/null 2>&1; expect "private https with HOOK_ALLOW_PRIVATE" "$?" "0"
 hook_cli add priv "https://10.0.0.5/deploy/x" --allow-private >/dev/null 2>&1; expect "add --allow-private stores a private hook" "$?" "0"
+expect "add --allow-private is kept in hooks.json" "$(hook_entry priv | jq -r '.allowPrivate')" "true"
 unset HOOK_ALLOW_PRIVATE; hook_cli remove priv >/dev/null 2>&1
 out="$(hook_cli add priv2 "https://169.254.169.254/x" 2>&1)"; expect "add without the flag refuses metadata" "$?:$(grep -c 'private or local' <<< "$out")" "1:1"
 expect "a body over several lines stays one config value" "$(hook_cq "$(printf '{\n  "ref": "main"\n}')")" '"{\n  \"ref\": \"main\"\n}"'
@@ -167,12 +179,19 @@ j="$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c '.[0]')"
 expect "json after a failure: failed, last good sha kept" "$(echo "$j" | jq -r '"\(.phase)|\(.lastState)|\(.lastSha)|\(.triggeredSha)"')" "failed|trigger failed (HTTP 500)|aaaa|aaaa"
 unlock; out="$(HOOKSTUB=down hook_deploy_json site 2>&1)"
 expect "no answer is a failed trigger" "$?:$(grep -c 'no answer' <<< "$out")" "1:1"
+expect "no answer: curl's own error is shown" "$(grep -c 'Could not resolve host' <<< "$out")" "1"
 expect "curl was asked once per trigger (never retried)" "$(grep -c '^curl' "$CALLS")" "3"
+# curl's errors go to a temp file of its own (mktemp), not to a name next to the output file that a
+# link planted in a shared /tmp could catch; and nothing is left behind.
+mkdir -p "$tmp/td"; unlock; ( export TMPDIR="$tmp/td"; HOOKSTUB=down hook_deploy_json site >/dev/null 2>&1 )
+expect "temp files: none left in TMPDIR after a failed trigger" "$(find "$tmp/td" -type f | wc -l | tr -d ' ')" "0"
+expect "temp files: no <name>.err next to the output file" "$(grep -c '"\$out.err"' providers/hook.sh)" "0"
 
 # --- headers from the environment ---
 hook_cli add ci "https://api.github.com/repos/me/app/actions/workflows/deploy.yml/dispatches" \
   --header 'Authorization: Bearer $GH_DISPATCH' --header 'Accept: application/vnd.github+json' --body '{"ref":"main"}' >/dev/null
-out="$(env -u GH_DISPATCH bash -c '. ./deploys; . ./providers/hook.sh; hook_deploy_json ci' 2>&1)"
+# A shell of its own: the stand-in lookup again, so no real DNS answer (or its absence) decides the test.
+out="$(env -u GH_DISPATCH bash -c '. ./deploys; . ./providers/hook.sh; hook_resolve() { echo 93.184.216.34; }; hook_deploy_json ci' 2>&1)"
 expect "an unset header variable stops the trigger" "$?:$(grep -c 'needs $GH_DISPATCH' <<< "$out")" "1:1"
 unlock; out="$(GH_DISPATCH=tok-s3cr3t hook_deploy_json ci 2>&1)"
 expect "a header variable is expanded" "$?:$(grep -c '^header = "Authorization: Bearer tok-s3cr3t"' "$CURLCFG")" "0:1"
@@ -180,6 +199,19 @@ expect "the body is sent as JSON" "$(grep -c '^data = "{\\"ref\\":\\"main\\"}"' 
 expect "the token is not in hooks.json" "$(leaks "$(cat "$DEPLOYS_CONFIG/hooks.json")")" "0"
 expect "the token is not in the trigger's answer" "$(leaks "$out")" "0"
 expect "expansion is not eval" "$(X='$(touch '"$tmp"'/pwned)' hook_expand 'a $X b'; [ -e "$tmp/pwned" ] && echo " pwned")" 'a $(touch '"$tmp"'/pwned) b'
+# Which variables leave the machine is said, not hidden in hooks.json (names only, never values).
+out="$(GH_DISPATCH=tok-s3cr3t hook_cli add ci2 "https://api.github.com/repos/me/app/dispatches" --header 'Authorization: Bearer ${GH_DISPATCH}' --header 'X-Extra: $OTHER_VAR' 2>&1)"
+expect "hook add names the variables it sends and the host" "$(grep -c 'sends \$GH_DISPATCH, \$OTHER_VAR from the environment to https://api.github.com\.$' <<< "$out")" "1"
+expect "hook add never prints a value" "$(leaks "$out")" "0"
+expect "hook add without a variable says nothing about the environment" "$(printf '%s\n' https://hooks.example.com/b/1 | hook_cli add plain - 2>&1 | grep -c 'from the environment')" "0"
+expect "hook list has a SENDS column" "$(hook_cli list | grep -c 'SENDS')" "1"
+expect "hook list shows the variable names of a hook" "$(hook_cli list | grep -E '^ci2[[:space:]]' | grep -c '\$GH_DISPATCH,\$OTHER_VAR')" "1"
+expect "hook doctor lists the variables" "$(hook_doctor | jq -c '.hooks[] | select(.name == "ci2") | .env')" '["GH_DISPATCH","OTHER_VAR"]'
+out="$(hook_cli add ci3 "https://hooks.example.com/x" --header 'X-Key: $DEPLOYS_TASKS_TOKEN' 2>&1)"
+expect "hook add refuses a header with a DEPLOYS_ setting" "$?:$(grep -c 'never sent to a hook' <<< "$out")" "1:1"
+out="$(DEPLOYS_TASKS_TOKEN=tok-s3cr3t hook_expand 'Bearer ${DEPLOYS_TASKS_TOKEN}' 2>&1)"
+expect "a DEPLOYS_ variable is never expanded (hooks.json edited by hand)" "$?:$(leaks "$out"):$(grep -c 'never sent to a hook' <<< "$out")" "1:0:1"
+hook_cli remove ci2 >/dev/null; hook_cli remove plain >/dev/null
 
 # --- caps that are false die ---
 for f in off cancel rollback logs; do
@@ -213,6 +245,10 @@ expect "keychain: remove deletes it" "$([ -e "$KCDIR/deploy-center-hook-kc" ] &&
 export DEPLOYS_HOOK_STORE=file
 out="$(env -u DEPLOYS_LIB bash providers/hook.sh list 2>&1)"
 expect "providers/hook.sh runs on its own" "$?:$(grep -c '^ci' <<< "$out")" "0:1"
+
+hook_cli add st "https://hooks.example.com/st/s3cr3t-4" --status-url "https://status.example.com/s?token=s3cr3t-5" >/dev/null 2>&1
+out="$(hook_cli add st "https://hooks.example.com/st/s3cr3t-4" 2>&1)"
+expect "add again: the kept status URL is masked" "$out" "Hook st updated (https://hooks.example.com/•••); kept: statusUrl https://status.example.com/•••; method POST."
 
 echo
 if [ "$fails" = 0 ]; then echo "All hook provider tests passed."; else echo "$fails failed."; exit 1; fi

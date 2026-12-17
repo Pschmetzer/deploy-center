@@ -1,0 +1,101 @@
+// Deploy Center — Scanning alerts (`deploys scan-alerts`, lib/x-scan-alerts.sh): the open secret-scanning and
+// code-scanning alerts of each project's repo. A card in Settings → Platforms; it reads through the CLI (gh) on a
+// click. The secret itself never reaches the app: the CLI keeps only its type, date and validity.
+
+import SwiftUI
+
+struct ScanAlertsReport: Decodable, Equatable {
+    struct Secret: Decodable, Equatable { let number: Int; let type: String; let validity: String; let ageDays: Int?; let url: String? }
+    struct Code: Decodable, Equatable { let number: Int; let rule: String; let severity: String; let path: String? }
+    struct Repo: Decodable, Equatable {
+        let repo: String
+        let secrets: [Secret]
+        let code: [Code]
+        let high: Int
+    }
+    let repos: [Repo]
+    let secrets: Int
+    let active: Int
+    let code: Int
+    let high: Int
+    let secretsOff: [String]
+    let codeOff: [String]
+
+    /// What `deploys scan-alerts --json` prints; nil for anything else. Pure.
+    static func parse(_ data: Data?) -> ScanAlertsReport? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(ScanAlertsReport.self, from: data)
+    }
+
+    /// The headline after a check. Pure.
+    var summary: String {
+        if secrets + code == 0 { return L("No open secret-scanning or code-scanning alert.", "Keine offene Secret- oder Code-Scanning-Warnung.") }
+        var parts: [String] = []
+        if secrets > 0 {
+            parts.append(secrets == 1 ? L("1 leaked secret", "1 geleaktes Secret") : L("\(secrets) leaked secrets", "\(secrets) geleakte Secrets"))
+        }
+        if code > 0 {
+            parts.append(code == 1 ? L("1 code alert", "1 Code-Warnung") : L("\(code) code alerts", "\(code) Code-Warnungen"))
+        }
+        return parts.joined(separator: ", ") + (high > 0 ? L(" (\(high) critical or high)", " (\(high) kritisch oder hoch)") : "") + "."
+    }
+
+    /// One repo, one line: "Stripe API Key (still valid) · 1 high, 1 note". Pure.
+    static func line(_ r: Repo) -> String {
+        var parts = r.secrets.map { s in s.type + (s.validity == "active" ? L(" (still valid)", " (noch gültig)") : "") }
+        let counts = Dictionary(grouping: r.code, by: \.severity).mapValues(\.count)
+        let order = ["critical", "high", "error", "medium", "warning", "low", "note"]
+        let code = order.compactMap { k in counts[k].map { "\($0) \(k)" } }
+        if !code.isEmpty { parts.append(code.joined(separator: ", ")) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/security") : nil }
+}
+
+struct ScanAlertsCard: View {
+    @State private var report: ScanAlertsReport?
+    @State private var checking = false
+    @State private var failed = false
+
+    var body: some View {
+        Section(L("Scanning alerts", "Scanning-Warnungen")) {
+            HStack {
+                Text(report?.summary ?? L("Open secret-scanning and code-scanning alerts of each project's repo (read with gh; secrets stay hidden).",
+                                          "Offene Secret- und Code-Scanning-Warnungen im Repo jedes Projekts (per gh gelesen; Secrets bleiben verborgen)."))
+                    .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
+                Spacer()
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+                Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
+            }
+            if failed {
+                Text(L("Could not read the alerts. In the terminal: deploys scan-alerts", "Die Warnungen ließen sich nicht lesen. Im Terminal: deploys scan-alerts"))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
+            ForEach(report?.repos ?? [], id: \.repo) { r in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Demo.mask(r.repo)).font(.callout)
+                        Text(ScanAlertsReport.line(r)).font(.caption)
+                            .foregroundStyle(!r.secrets.isEmpty || r.high > 0 ? Color.warningText : Color.secondary)
+                    }
+                    Spacer()
+                    if let u = ScanAlertsReport.url(r.repo) { Link(L("Open", "Öffnen"), destination: u).font(.caption) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if (report?.secrets ?? 0) > 0 {
+                Text(L("Revoke a leaked secret at its provider first; removing it from the code is not enough.",
+                       "Ein geleaktes Secret zuerst beim Anbieter widerrufen; es aus dem Code zu löschen reicht nicht."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func check() async {
+        checking = true; failed = false
+        // --exit-zero: an open alert is an answer here, not a failure.
+        let r = ScanAlertsReport.parse(try? await Tool.run(["scan-alerts", "--json", "--exit-zero"], timeout: 240))
+        report = r; failed = r == nil; checking = false
+    }
+}

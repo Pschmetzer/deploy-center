@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agenten-Deploys einmal am Tag per Digest freigeben · Deploy Center</title>
+<meta name="description" content="Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Agenten-Deploys einmal am Tag per Digest freigeben · Deploy Center">
+<meta property="og:description" content="Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agenten-Deploys einmal am Tag per Digest freigeben · Deploy Center">
+<meta name="twitter:description" content="Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Agenten-Deploys einmal am Tag per Digest freigeben",
+  "description": "Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.",
+  "url": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Kann ein Agent seinen eigenen Deploy freigeben?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Der Workflow lehnt Bots ab, und nur Logins in DEPLOYS_APPROVERS zählen. Halte jedes Login, dessen Token ein Agent nutzt, von dieser Liste fern."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Deployt der Digest etwas?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Er liest und postet. Ein Deploy startet erst, wenn eine Person von der Liste das Label setzt oder den Workflow startet."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Welche Chat-Apps bekommen den Knopf?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Slack bekommt einen Knopf „Approve deploy“, Telegram und ntfy ebenfalls, Discord einen Link. GitHub kann die Projekte nicht aus einem Link ausfüllen, also öffnet der Knopf die Workflow-Seite; der Weg über das Issue braucht kein Tippen."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Täglicher Freigabe-Digest",
+    "item": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Agenten-Deploys einmal am Tag per Digest freigeben",
+  "description": "Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Zwei Workflows in einem ops-Repo",
+    "url": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/#setup"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Wer als Agent zählt",
+    "url": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/#agents"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Freigeben, und was dann passiert",
+    "url": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/#approve"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Agenten-Deploys einmal am Tag per Digest in Slack oder einem GitHub-Issue freigeben</h1>
+<p class="answer"><code>integrations/digest</code> schickt einen Digest am Tag: was je Projekt wartet, wie viele Commits von Agenten und wie viele von Menschen kamen, die Pull Requests und was zuerst zu prüfen ist (ein roter CI-Lauf, eine geänderte <code>package.json</code>). Er öffnet ein GitHub-Issue und kann mit einem Freigabe-Knopf an Slack posten. Ein Mensch gibt mit dem Label <code>deploy-approved</code> oder dem Knopf frei; ein Workflow in deinem eigenen Repo prüft diese Person gegen <code>DEPLOYS_APPROVERS</code> und deployt erst dann. Ein Server von uns ist nicht beteiligt.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/approve-agent-deploys-once-a-day-from-a-digest/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="setup">1. Zwei Workflows in einem ops-Repo</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Zwei Workflows in einem ops-Repo"><code class="language-bash"># in deinem ops-Repo, auf dem Standard-Branch
+.github/workflows/approve-deploy.yml   # aus integrations/digest/examples/
+.github/workflows/daily-digest.yml     # aus integrations/digest/examples/
+# secrets: VERCEL_TOKEN, RENDER_API_KEY, DEPLOYS_NOTIFY_URL
+# variables: DEPLOYS_REPOS_JSON, DEPLOYS_VERCEL_TEAM, DEPLOYS_APPROVERS=dev-one,dev-two</code></pre>
+<p>Kopier beide Beispiel-Workflows in ein Repo von dir, etwa ein privates <code>ops</code>-Repo, auf seinen Standard-Branch; GitHub zeigt „Run workflow“ nur für Workflows dort. Pinne ihre <code>uses:</code>-Zeilen auf ein Release-Tag oder einen Commit. Ohne <code>DEPLOYS_APPROVERS</code> wird nichts deployt, und ein Login, dessen Token ein Agent nutzt, gehört nicht auf diese Liste. Sind die Projekt-Repos privat, gib dem Digest-Schritt ein Token, das sie lesen kann.</p>
+<h2 id="agents">2. Wer als Agent zählt</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wer als Agent zählt"><code class="language-bash">DEPLOYS_DIGEST_REPO=example-org/ops integrations/digest/digest.sh --issue --post --dry-run
+DEPLOYS_AGENT_LABELS="ai-generated agent" integrations/digest/digest.sh   # eigene Labels</code></pre>
+<p>Ein Commit zählt als der eines Agenten, wenn GitHub seinen Autor als Bot markiert, der Autor oder ein <code>Co-Authored-By:</code>-Trailer zu <code>DEPLOYS_AGENT_AUTHORS</code> passt, sein Pull Request ein Label aus <code>DEPLOYS_AGENT_LABELS</code> hat oder von so einem Login geöffnet wurde, oder der Branch mit <code>claude/</code>, <code>cursor/</code>, <code>codex/</code>, <code>copilot/</code> oder <code>devin/</code> beginnt. Alles andere ist menschlich. <code>--dry-run</code> gibt das Issue und die Nachricht aus, statt sie zu senden.</p>
+<h2 id="approve">3. Freigeben, und was dann passiert</h2>
+<p>Setz am Issue des Tages das Label <code>deploy-approved</code>, oder drück den Knopf und trag die Projekte ein (oder <code>all</code>). Der Workflow lehnt Bots und Personen ab, die nicht auf der Liste stehen, lässt jedes nicht freigegebene Projekt aus und startet die GitHub Action mit <code>deploy: true</code>; jedes freigegebene Projekt wird mit dem Stand seines Branches in diesem Moment deployt. Der Lauf kommentiert das Ergebnis und schließt das Issue, wenn jeder Deploy gestartet ist. Der Digest schließt die Issues früherer Tage, damit keine alte Liste freigegeben werden kann. Freigegeben wird je Projekt, nicht je Commit: Was nach dem Digest gepusht wurde, geht mit. Für eine zweite Prüfung gib dem Job <code>environment: production</code> mit Pflicht-Reviewern.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Kann ein Agent seinen eigenen Deploy freigeben?</summary><p>Der Workflow lehnt Bots ab, und nur Logins in <code>DEPLOYS_APPROVERS</code> zählen. Halte jedes Login, dessen Token ein Agent nutzt, von dieser Liste fern.</p></details>
+  <details><summary>Deployt der Digest etwas?</summary><p>Nein. Er liest und postet. Ein Deploy startet erst, wenn eine Person von der Liste das Label setzt oder den Workflow startet.</p></details>
+  <details><summary>Welche Chat-Apps bekommen den Knopf?</summary><p>Slack bekommt einen Knopf „Approve deploy“, Telegram und ntfy ebenfalls, Discord einen Link. GitHub kann die Projekte nicht aus einem Link ausfüllen, also öffnet der Knopf die Workflow-Seite; der Weg über das Issue braucht kein Tippen.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/integrations/digest/">Agenten-Digest und Freigabe</a> · <a href="/de/docs/integrations/action/">GitHub Action</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/automatisch-deployen-nur-freigegebene-commits/">Von selbst deployen, aber nur wenn jeder wartende Commit freigegeben ist</a></li>
+  <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</a></li>
+  <li><a href="/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/">Jeden Deploy an Slack, Discord, Teams oder ntfy senden</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

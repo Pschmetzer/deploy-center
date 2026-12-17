@@ -10,7 +10,9 @@ export function repoKey(remote: string): string | null {
   if (!s) return null;
   s = s.replace(/\.git\/?$/i, "").replace(/\/+$/, "");
   let host: string, path: string;
-  const scp = /^[^/@:\s]+@([^/:\s]+):(.+)$/.exec(s);
+  // scp form, the user optional: "github-work:me/app" is an ssh alias with "User git" in ~/.ssh/config.
+  // Not "C:/…" (one letter, a Windows drive) and not "https://…".
+  const scp = /^(?:[^/@:\s]+@)?([^/:\s]{2,}):(?!\/\/)(.+)$/.exec(s);
   if (scp) { host = scp[1]; path = scp[2]; }
   else if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
     try { const u = new URL(s); host = u.hostname; path = u.pathname; } catch { return null; }
@@ -22,7 +24,9 @@ export function repoKey(remote: string): string | null {
   }
   const parts = path.split("/").filter(Boolean);
   if (parts.length < 2) return null;
-  return `${host.replace(/^www\./i, "")}/${parts.join("/")}`.replace(/\.git$/i, "").toLowerCase();
+  // GitHub's ssh over port 443 (ssh://git@ssh.github.com:443/me/app) is GitHub too.
+  const h = host.replace(/^www\./i, "").toLowerCase() === "ssh.github.com" ? "github.com" : host.replace(/^www\./i, "");
+  return `${h}/${parts.join("/")}`.replace(/\.git$/i, "").toLowerCase();
 }
 
 /** "owner/name" of a remote whose host has no dot (an ssh alias such as github-work), else null. */

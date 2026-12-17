@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ten agents, one main branch · Deploy Center</title>
+<meta name="description" content="When many Claude Code sessions merge into one repo, pull requests conflict, checkouts fall behind and work is left in old worktrees. Four habits that keep it calm.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/blog/ten-agents-one-main-branch/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/blog/ten-agents-one-main-branch/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/blog/zehn-agenten-ein-main-branch/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/blog/ten-agents-one-main-branch/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Ten agents, one main branch · Deploy Center">
+<meta property="og:description" content="When many Claude Code sessions merge into one repo, pull requests conflict, checkouts fall behind and work is left in old worktrees. Four habits that keep it calm.">
+<meta property="og:url" content="https://deploycenter.app/blog/ten-agents-one-main-branch/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ten agents, one main branch · Deploy Center">
+<meta name="twitter:description" content="When many Claude Code sessions merge into one repo, pull requests conflict, checkouts fall behind and work is left in old worktrees. Four habits that keep it calm.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/blog/feed.xml">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "Ten agents, one main branch",
+  "description": "When many Claude Code sessions merge into one repo, pull requests conflict, checkouts fall behind and work is left in old worktrees. Four habits that keep it calm.",
+  "url": "https://deploycenter.app/blog/ten-agents-one-main-branch/",
+  "mainEntityOfPage": "https://deploycenter.app/blog/ten-agents-one-main-branch/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does any of this merge or deploy on its own?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only what you switch on. The pull request pass resolves and merges only with autoResolve and autoMerge set, and deploy-changed starts nothing without --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it need an API key for Claude?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Conflict fixes run with the Claude Code CLI's own login, restricted, so the repo's own Claude settings and MCP servers are ignored."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can a rescue publish private work?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It says when the repo is public before it pushes, and the automatic mode never rescues into a public repo."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Blog",
+    "item": "https://deploycenter.app/blog/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Ten agents, one main branch",
+    "item": "https://deploycenter.app/blog/ten-agents-one-main-branch/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/blog/">Blog</a></p>
+<h1>Ten agents, one main branch</h1>
+<p class="answer">Many Claude Code sessions on one repo make three quiet messes: pull requests that stop merging, local checkouts that fall far behind <code>main</code>, and work left in worktrees nobody opens again. A conflict pass, a checkout sync with a rescue, and one deploy a day keep it in order.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/blog/zehn-agenten-ein-main-branch/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="what">What goes wrong</h2>
+<p>One session on one repo is easy. Ten sessions on the same repo, each in its own worktree or in the cloud, each opening a pull request, is a different job. Three things pile up quietly:</p>
+<ul>
+<li><b>Conflicts.</b> Every merge moves <code>main</code>, and the pull requests opened an hour ago no longer merge. Each one waits for someone to merge the base branch in.</li>
+<li><b>Stale checkouts.</b> The main checkout on your Mac stays on the branch it was last on. A few days later it is hundreds of commits behind, and the next local session starts from old code.</li>
+<li><b>Left-behind work.</b> A session that stopped, or was archived by mistake, leaves changes in its worktree that nobody committed.</li>
+</ul>
+<p>And at the end of the day there are thirty merges and, with auto-deploy on, thirty builds.</p>
+<h2 id="conflicts">1. Let a pass keep pull requests mergeable</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Let a pass keep pull requests mergeable"><code class="language-bash">deploys prs                       # every open pull request of yours and what blocks it
+deploys prs run --dry-run         # what one pass would do
+deploys prs set autoResolve on    # resolve conflicts (off by default)
+deploys prs schedule on           # a pass every 5 minutes</code></pre>
+<p>A pass merges the base branch into each conflicting pull request in a temporary worktree. When git cannot do it alone, a headless Claude resolves the conflict and runs the repo's checks; it pushes only when no marker is left and the checks pass. With <code>autoMerge</code> on, it merges the green ones. Both are off until you switch them on. Details: <a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">keep many pull requests free of conflicts</a>.</p>
+<h2 id="checkouts">2. Keep checkouts on origin, and rescue what was left</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Keep checkouts on origin, and rescue what was left"><code class="language-bash">deploys repos status              # what each checkout is and what a sync would do
+deploys repos sync --yes          # back on top of origin, only where nothing is lost
+deploys repos stranded            # folders with work nobody committed or pushed
+deploys repos rescue shop-web-wt --yes   # a new branch and a draft pull request</code></pre>
+<p><code>repos sync</code> moves a checkout only when that cannot lose anything; everything else is named and left for you. <code>rescue</code> never touches the folder: it builds the commit in a temporary index and pushes it as a new branch with a draft pull request, and refuses when the changes hold something that looks like a secret. Details: <a href="/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">keep local checkouts on origin/main</a>.</p>
+<h2 id="deploy">3. Deploy once, not per merge</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Deploy once, not per merge"><code class="language-bash">deploys sessions --summary        # today's cloud sessions: started, with a PR, merged, live
+deploys deploy-changed            # what is merged and not live; starts nothing
+deploys deploy-changed --when-green --yes   # one deploy per project, CI green</code></pre>
+<p>With auto-deploy off, merges cost nothing. One <code>deploy-changed</code> turns the day's merges into one build per project, and <code>--when-green</code> takes only commits whose CI passed. Nothing starts without <code>--yes</code> or a click.</p>
+<h2 id="watch">4. Look at the sessions, not only the code</h2>
+<p><code>deploys control list</code> shows which sessions on this Mac are stuck, wait for you or ask a permission question; <code>deploys local-sessions</code> adds idle time and the same task started twice. The Mac app's "Done today" bar lists the desktop sessions that finished today. That is where a stopped session is noticed before its worktree is forgotten. See <a href="/guides/keep-an-eye-on-claude-code-sessions/">keep an eye on many Claude Code sessions</a>.</p>
+<h2 id="faq">Questions</h2>
+  <details><summary>Does any of this merge or deploy on its own?</summary><p>Only what you switch on. The pull request pass resolves and merges only with <code>autoResolve</code> and <code>autoMerge</code> set, and <code>deploy-changed</code> starts nothing without <code>--yes</code>.</p></details>
+  <details><summary>Does it need an API key for Claude?</summary><p>No. Conflict fixes run with the Claude Code CLI's own login, restricted, so the repo's own Claude settings and MCP servers are ignored.</p></details>
+  <details><summary>Can a rescue publish private work?</summary><p>It says when the repo is public before it pushes, and the automatic mode never rescues into a public repo.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/guides/#agents">Claude, agents and pull requests guides</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">Keep many pull requests free of conflicts, and merge the green ones</a></li>
+  <li><a href="/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">Keep local checkouts on origin/main, and rescue work left behind</a></li>
+  <li><a href="/blog/agents-push-often-deploy-once/">Agents push often. Deploy once.</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

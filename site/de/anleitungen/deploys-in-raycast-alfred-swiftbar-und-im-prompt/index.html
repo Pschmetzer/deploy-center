@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploys in Raycast, Alfred, SwiftBar und im Prompt · Deploy Center</title>
+<meta name="description" content="Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Deploys in Raycast, Alfred, SwiftBar und im Prompt · Deploy Center">
+<meta property="og:description" content="Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Deploys in Raycast, Alfred, SwiftBar und im Prompt · Deploy Center">
+<meta name="twitter:description" content="Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Deploys in Raycast, Alfred, SwiftBar und im Prompt",
+  "description": "Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.",
+  "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Können Alfred, SwiftBar oder der Prompt einen Deploy starten?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Sie lesen nur. Ein Deploy bleibt in Raycast, der Mac-App oder dem Terminal, die vorher fragen."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Brauchen sie die Mac-App?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Jedes sucht deploys zuerst in der App und dann im PATH, die CLI allein reicht also; Links, die die App öffnen, tun ohne sie nichts."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Zählen ignorierte und zurückgestellte Projekte als wartend?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Wartend kommt aus deploys changed --json, das sie auslässt."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Raycast, Alfred, SwiftBar, Prompt",
+    "item": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Deploys in Raycast, Alfred, SwiftBar und im Prompt",
+  "description": "Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Raycast",
+    "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/#raycast"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Alfred",
+    "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/#alfred"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Die Menüleiste und der Prompt",
+    "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/#bar"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Deploys in Raycast, Alfred, SwiftBar und im Shell-Prompt</h1>
+<p class="answer">Vier kleine Oberflächen lesen dieselbe <code>deploys</code>-CLI. Die Raycast-Erweiterung listet, was wartet, und deployt, rollt zurück oder bricht einen Build ab, nach einer Rückfrage. Der Alfred-Workflow zeigt bauende, fehlgeschlagene und wartende Projekte und kopiert einen Build-Fehler oder Release Notes. Das SwiftBar- oder xbar-Plugin und das Prompt-Segment zeigen <code>✗1 ⚙1 ⏳3</code>: fehlgeschlagen, baut, wartet. Nur Raycast kann etwas starten, und nur, wenn du bestätigst.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/deploys-in-raycast-alfred-swiftbar-and-your-prompt/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="raycast">1. Raycast</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Raycast"><code class="language-bash">cd deploy-center/integrations/raycast
+npm ci &amp;&amp; npm run dev              # lädt sie in Raycast</code></pre>
+<p><b>Waiting Deploys</b> listet die Projekte mit Commits oder Pull Requests, die noch nicht live sind, mit dem Alter des ältesten; Deploy fragt vorher. <b>Deploy All Changed</b> startet nichts, bevor du ↵ drückst und eine Liste bestätigst, die jedes Projekt nennt. <b>Deploy Center Menu Bar</b> zeigt, wie viele Projekte warten, rot, wenn ein neuester Build fehlschlug. Weitere Befehle lesen nur: Timeline, Is It Live?, Site Checks, Repo Checks, Costs, Search Journal und Rollback Preview, dessen eigener Rollback vorher fragt.</p>
+<h2 id="alfred">2. Alfred</h2>
+<p>Leg einen Script Filter mit dem Schlüsselwort <code>dc</code> an, der <code>integrations/alfred/deploys-filter.sh</code> ausführt (die README nennt jeden Schritt). Bauende Projekte kommen zuerst, dann fehlgeschlagene, dann wartende mit ihrem Alter. ↵ zeigt das Projekt in Deploy Center, ⌘↵ öffnet seine Seite, ⌥↵ kopiert den ersten Fehler eines fehlgeschlagenen Builds als Prompt für Claude Code oder Cursor, ⌃↵ kopiert die Release Notes eines wartenden Projekts. Weitere Filter zeigen, was der nächste Deploy kostet (<code>dcp</code>) und wohin ein Rollback zurückginge (<code>dcr</code>). Alfred deployt nichts.</p>
+<h2 id="bar">3. Die Menüleiste und der Prompt</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Die Menüleiste und der Prompt"><code class="language-bash">cp integrations/swiftbar/deploys.5m.sh ~/SwiftBar/ &amp;&amp; chmod +x ~/SwiftBar/deploys.5m.sh
+cp integrations/prompt/deploys-prompt.sh ~/.local/bin/ &amp;&amp; chmod +x ~/.local/bin/deploys-prompt.sh
+# zsh, in ~/.zshrc
+setopt PROMPT_SUBST
+RPROMPT='$(~/.local/bin/deploys-prompt.sh)'
+# tmux, in ~/.tmux.conf
+set -g status-right '#(~/.local/bin/deploys-prompt.sh --tmux) %H:%M'</code></pre>
+<p>Das SwiftBar- oder xbar-Plugin ist für alle, die die CLI ohne die Mac-App nutzen: <code>✗1 ⚙1 ⏳3</code> in der Menüleiste, die Projekte in seinem Menü, <code>✓</code>, wenn alles live ist. Das <code>5m</code> im Dateinamen sagt, wie oft es läuft. Das Prompt-Segment lässt den Prompt nie warten: Es gibt aus, was die letzte Aktualisierung fand, und startet im Hintergrund eine neue, wenn die älter als 5 Minuten ist. Beide brauchen <code>jq</code>. Unter Linux gibt <code>deploys-prompt.sh --waybar</code> das JSON aus, das ein Waybar-Modul liest (die Zahlen, einen Tooltip in Worten und eine Klasse zum Einfärben), und Polybar oder i3blocks nehmen den einfachen Baustein. Auf dem Mac setzt <code>sketchybar-deploys.sh</code> dieselben Zahlen in einen SketchyBar-Eintrag, gefärbt nach dem schlimmsten Zustand und ausgeblendet, solange alles live ist. Hammerspoon und Übersicht zeigen sie als Menüleisten-Eintrag oder Schreibtisch-Widget, WezTerm, Zellij und Nushell in ihrer Statuszeile oder im Prompt; die Schnipsel stehen auf der <a href="/de/docs/integrations/prompt/">Seite der Prompt-Erweiterung</a>. Wer ein Projekt lieber auswählt, als den Namen zu tippen: <a href="/de/docs/integrations/fzf/"><code>deploys-fzf.sh</code></a> listet sie in fzf auf, mit <code>deploys why</code> in der Vorschau; Enter gibt <code>plattform:name</code> für <code>deploys logs "$(deploys-fzf.sh)"</code> aus, und Strg-D deployt erst nach einer j/N-Frage. Auf einem Linux-Desktop zeigt <a href="/de/docs/integrations/rofi/"><code>deploys-rofi.sh</code></a> dieselbe Liste in rofi, wofi, fuzzel oder dmenu, mit Warum, der Seite, dem Build-Log und einem Deploy hinter einem zweiten Menü, das auf Nein steht.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Können Alfred, SwiftBar oder der Prompt einen Deploy starten?</summary><p>Nein. Sie lesen nur. Ein Deploy bleibt in Raycast, der Mac-App oder dem Terminal, die vorher fragen.</p></details>
+  <details><summary>Brauchen sie die Mac-App?</summary><p>Nein. Jedes sucht <code>deploys</code> zuerst in der App und dann im <code>PATH</code>, die CLI allein reicht also; Links, die die App öffnen, tun ohne sie nichts.</p></details>
+  <details><summary>Zählen ignorierte und zurückgestellte Projekte als wartend?</summary><p>Nein. Wartend kommt aus <code>deploys changed --json</code>, das sie auslässt.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/integrations/raycast/">Raycast</a> · <a href="/de/docs/integrations/alfred/">Alfred</a> · <a href="/de/docs/integrations/swiftbar/">SwiftBar</a> · <a href="/de/docs/integrations/prompt/">Shell-Prompt</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/">Deploy-Status auf dem Linux-Desktop: eine Zahl in Waybar, Projekte in rofi, und tmux</a></li>
+  <li><a href="/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/">Aus VS Code, Cursor oder Windsurf sehen, was wartet, und deployen</a></li>
+  <li><a href="/de/anleitungen/deploy-widgets-auf-mac-und-iphone/">Deploy-Widgets auf dem Mac-Schreibtisch und dem iPhone-Home-Bildschirm</a></li>
+  <li><a href="/de/anleitungen/zurechtfinden-in-der-deploys-cli/">Zurechtfinden in der deploys-Kommandozeile</a></li>
+  <li><a href="/de/anleitungen/deploy-status-und-deploys-in-neovim/">Deploy-Status und Deploys von Hand in Neovim: was wartet, warum es nicht live ist, und eine Zahl in der Statuszeile</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

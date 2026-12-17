@@ -1,8 +1,9 @@
 #!/bin/bash
+# shellcheck disable=SC2016  # the $ in GraphQL queries and jq programs is theirs, never shell
 # providers/railway.sh — the Railway provider for `deploys` (opt-in: deploys providers enable railway).
 #
 # Railway has one GraphQL endpoint. A "project" there holds services; one service in one
-# environment (production, else the first) is one item here, and its id is
+# environment (RAILWAY_ENVIRONMENT, else production, else the first) is one item here, and its id is
 # "<service id>:<environment id>". A deploy is Railway's "redeploy" of the service's newest
 # deployment (the same source, built again); it never takes a commit, and it is not a preview.
 #
@@ -15,14 +16,21 @@
 
 RAILWAY_KEYCHAIN="deploy-center-railway"
 RAILWAY_API="${RAILWAY_API:-https://backboard.railway.com/graphql/v2}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$RAILWAY_API" in https://*) ;; *) echo "Railway: RAILWAY_API must be an https:// address; it is not used" >&2; RAILWAY_API="https://refused.invalid" ;; esac
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F curl_cfg_quote >/dev/null || { _ra_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ra_h" ] || . "$_ra_h"; unset _ra_h; }
 
 railway_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of railway 2>/dev/null)" || k=""
+  # Read once per list (railway_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_RAILWAY_KEY:-}" ]; then printf '%s' "$_RAILWAY_KEY"; return 0; fi
+  if declare -F key_of >/dev/null; then k="$(key_of railway)" || k=""
   elif [ -n "${RAILWAY_API_TOKEN:-}" ]; then k="$RAILWAY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$RAILWAY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -30,24 +38,43 @@ railway_key() {
   printf '%s' "$k"
 }
 
-# railway_gql <query> [<variables as JSON>]: the "data" object on stdout. Every call is a POST, so
-# none is repeated (one that timed out may have started a redeploy): this is curl on its own, not
+# railway_gql <query> [<variables as JSON>]: the "data" object on stdout. Every call is a POST. A
+# mutation is never repeated (one that timed out may have started a redeploy); a query only reads and
+# is asked again after a 429, a 5xx or no answer. This is curl on its own, not
 # http_call, which asks again after a 429. The token goes to curl on stdin. A GraphQL error comes
 # with HTTP 200, so it is checked here: the first message goes to stderr and the rc is 1.
 railway_gql() {
-  local q="$1" v="${2:-}" k qk body bf err out code hint="" fix="pbpaste | deploys railway set-key"
+  local q="$1" v="${2:-}" k qk body bf err hdr out code hint="" fix="pbpaste | deploys railway set-key"
   k="$(railway_key)" || return 1
   # Escaped for curl's config line; a control character is refused without a call (see heroku_call).
   qk="$(curl_cfg_quote "$k")" || { echo "Railway: the token has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
   [ -n "$v" ] || v='{}'
   [ -z "${RAILWAY_API_TOKEN:-}" ] || fix="check RAILWAY_API_TOKEN in the environment"
   body="$(jq -nc --arg q "$q" --argjson v "$v" '{query:$q, variables:$v}')" || return 1
-  bf="$(mktemp)"; err="$(mktemp)"; printf '%s' "$body" > "$bf"
-  out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --connect-timeout 10 --max-time 60 -X POST \
-    -H "Content-Type: application/json" -H "Accept: application/json" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
-  code="${out##*$'\n'}"; out="${out%$'\n'*}"
-  [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
-  rm -f "$bf" "$err"
+  bf="$(mktemp)"; err="$(mktemp)"; hdr="$(mktemp)"; printf '%s' "$body" > "$bf"
+  local try wait
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$bf" "$err" "$hdr"; exit 130' INT
+  trap 'rm -f "$bf" "$err" "$hdr"; exit 143' TERM
+  for try in 1 2 3; do
+    : > "$hdr"
+    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X POST \
+      -H "Content-Type: application/json" -H "Accept: application/json" -D "$hdr" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
+    code="${out##*$'\n'}"; out="${out%$'\n'*}"
+    [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
+    # Retry-After as http_call reads it: up to 60 s is waited out, more is reported at once.
+    case "$q:$code" in
+      query*:429) wait="$(declare -F http_retry_after >/dev/null && http_retry_after "$hdr" 2>/dev/null)"
+        if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then break; fi
+        [ "$try" -lt 3 ] && { sleep "${wait:-$((try * 2 + RANDOM % 3))}"; continue; } ;;
+      query*:5*|query*:000) [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
+    esac
+    break
+  done
+  rm -f "$bf" "$err" "$hdr"
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     case "$code" in
       000) hint=" (no answer: network or timeout)" ;;
@@ -64,24 +91,23 @@ railway_gql() {
   printf '%s' "$out" | jq -ce '.data | select(type == "object")' || { echo "Railway answered without data" >&2; return 1; }
 }
 
-# shellcheck disable=SC2016
-RAILWAY_LIST_Q='query { projects { edges { node { id name environments { edges { node { id name } } } services { edges { node { id name serviceInstances { edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
-# shellcheck disable=SC2016
+RAILWAY_LIST_Q='query($a: String) { projects(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name environments { pageInfo { hasNextPage } edges { node { id name } } } services { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } } } }'
+# The services after the first page of one project (the list query reads 50 or so per project).
+RAILWAY_SERVICES_Q='query($p: String!, $a: String) { project(id: $p) { services(first: 50, after: $a) { pageInfo { hasNextPage endCursor } edges { node { id name serviceInstances { pageInfo { hasNextPage } edges { node { environmentId latestDeployment { id status createdAt staticUrl meta } } } } } } } } }'
 RAILWAY_DEPLOYS_Q='query($s: String!, $e: String!) { deployments(first: 20, input: {serviceId: $s, environmentId: $e}) { edges { node { id status createdAt staticUrl meta canRollback } } } }'
 
 # jq helpers. The timestamps end in Z (with or without fractions).
-# shellcheck disable=SC2016
 RAILWAY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif test("^(INITIALIZING|QUEUED|WAITING|NEEDS_APPROVAL)$") then "queued"
     elif test("^(BUILDING|DEPLOYING)$") then "building"
-    elif . == "SUCCESS" then "ready"
+    elif . == "SUCCESS" or . == "SLEEPING" then "ready"
     elif test("^(FAILED|CRASHED)$") then "failed"
     elif test("^(REMOVED|REMOVING|SKIPPED)$") then "canceled"
     else null end;
   def host($d): ($d.staticUrl // null) | if . then sub("^https?://";"") else null end;
-  def dep_line: if . == null then "none\t\t?" else "\(.id)\t\(.status | phase // "")\t\(.status)" end;
+  def dep_line: if . == null then "none\t\tnone" else "\(.id)\t\(.status | phase // "")\t\(.status)" end;
 '
 
 railway_meta() {
@@ -100,12 +126,39 @@ railway_ids() {  # railway_ids <id>: sets RW_S and RW_E, rc 1 when it is not one
 
 # The services of every project as one flat list: {project, projectId, sname, sid, eid, dep}.
 railway_items() {
-  local d
-  d="$(railway_gql "$RAILWAY_LIST_Q")" || return 1
-  printf '%s' "$d" | jq -c '
+  local d all='{"projects":{"edges":[]}}' after="" more
+  # Projects come 50 at a time; pageInfo says whether another page follows (the same cursor twice ends it).
+  while :; do
+    d="$(railway_gql "$RAILWAY_LIST_Q" "$(jq -nc --arg a "$after" 'if $a == "" then {} else {a:$a} end')")" || return 1
+    # Both documents go in through stdin: --argjson is capped near 128 KiB, a 50-project page is not.
+    all="$(printf '%s\n%s\n' "$all" "$d" | jq -sc '.[0] as $a | .[1] as $b | $a | .projects.edges += ($b.projects.edges // [])' 2>/dev/null)" \
+      || { echo "Railway answered without a project list" >&2; return 1; }
+    more="$(printf '%s' "$d" | jq -r 'if .projects.pageInfo.hasNextPage == true then (.projects.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
+    [ -n "$more" ] && [ "$more" != "$after" ] || break
+    after="$more"
+  done
+  # A project with more services than the first page: the rest page by page (the same cursor twice ends it).
+  local pid cur pd
+  for pid in $(printf '%s' "$all" | jq -r '(.projects.edges // [])[].node | select(.services.pageInfo.hasNextPage == true and (.services.pageInfo.endCursor // "") != "") | .id' 2>/dev/null); do
+    case "$pid" in ''|*[!A-Za-z0-9-]*) continue ;; esac
+    cur="$(printf '%s' "$all" | jq -r --arg p "$pid" '(.projects.edges // [])[].node | select(.id == $p) | .services.pageInfo.endCursor')"
+    while [ -n "$cur" ]; do
+      pd="$(railway_gql "$RAILWAY_SERVICES_Q" "$(jq -nc --arg p "$pid" --arg a "$cur" '{p:$p, a:$a}')")" || break
+      all="$(printf '%s\n%s\n' "$all" "$pd" | jq -sc --arg p "$pid" '.[0] as $a | .[1] as $b | $a | .projects.edges |= map(if .node.id == $p then
+          .node.services.edges += ($b.project.services.edges // []) | .node.services.pageInfo = ($b.project.services.pageInfo // {hasNextPage:false}) else . end)' 2>/dev/null)" || break
+      more="$(printf '%s' "$pd" | jq -r 'if .project.services.pageInfo.hasNextPage == true then (.project.services.pageInfo.endCursor // "") else "" end' 2>/dev/null)"
+      [ "$more" != "$cur" ] || break
+      cur="$more"
+    done
+  done
+  # Environments and service instances: only the first page is read; say so when a project has more.
+  local cut; cut="$(printf '%s' "$all" | jq -r '[(.projects.edges // [])[].node | select(.environments.pageInfo.hasNextPage == true or .services.pageInfo.hasNextPage == true
+      or any((.services.edges // [])[]; .node.serviceInstances.pageInfo.hasNextPage == true)) | .name] | join(", ")' 2>/dev/null)" || cut=""
+  [ -z "$cut" ] || echo "Railway: the services or environments of $cut are not listed completely" >&2
+  printf '%s' "$all" | jq -c --arg want "${RAILWAY_ENVIRONMENT:-production}" '
     [ (.projects.edges // [])[].node as $p
       | ($p.environments.edges | map(.node)) as $envs
-      | ((($envs | map(select(.name == "production")) | .[0]) // $envs[0])) as $env
+      | ((($envs | map(select(.name == $want)) | .[0]) // $envs[0])) as $env
       | select($env != null)
       | $p.services.edges[].node as $s
       | {project:$p.name, projectId:$p.id, sname:$s.name, sid:$s.id, eid:$env.id, env:$env.name,
@@ -116,14 +169,19 @@ railway_items() {
 # A service by name ("web", or "project/web" where two share a name) or by id.
 railway_has() {
   local items id
-  items="$(railway_items 2>/dev/null)" || return 1
+  items="$(railway_items)" || return 2
   id="$(printf '%s' "$items" | jq -r --arg n "$1" '
     (map(.sname) | group_by(.) | map({(.[0]): length}) | add // {}) as $c
-    | [.[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n) | (.sid + ":" + .eid)] | .[0] // empty')"
-  [ -n "$id" ] && printf '%s\n' "$id"
+    | .[] | select((if $c[.sname] > 1 then .project + "/" + .sname else .sname end) == $n or (.sid + ":" + .eid) == $n or ($c[$n] > 1 and .sname == $n)) | (.sid + ":" + .eid)')"
+  [ -n "$id" ] || return 1
+  # Never pick one of several at random.
+  [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
+    || { echo "Several Railway services are named \"$1\"; use project/service or the service id: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
+  printf '%s\n' "$id"
 }
 
 railway_json() {
+  local _RAILWAY_KEY=""; _RAILWAY_KEY="$(railway_key 2>/dev/null)" || _RAILWAY_KEY=""
   local items
   items="$(railway_items)" || die "Could not list Railway services"
   printf '%s' "$items" | jq "$RAILWAY_JQ"'
@@ -131,13 +189,14 @@ railway_json() {
     | map(. as $i | ($i.dep // {}) as $d | ($d.meta // {}) as $m
       | ($d.status | phase) as $ph
       | {name:(if $c[$i.sname] > 1 then $i.project + "/" + $i.sname else $i.sname end),
-         id:($i.sid + ":" + $i.eid), auto:(($m.repo // null) != null), deployable:true, paused:false,
+         id:($i.sid + ":" + $i.eid), auto:(($m.repo // null) != null), deployable:($d.id != null), paused:false,
          repo:($m.repo // null), ref:($m.branch // null),
          domain:host($d), url:(host($d) | if . then "https://" + . else null end),
          dashboardUrl:("https://railway.com/project/" + $i.projectId + "/service/" + $i.sid + "?environmentId=" + $i.eid),
          lastAt:($d.createdAt | t), lastState:($d.status // null),
          lastSha:(if $ph == "ready" then ($m.commitHash // null) else null end),
-         lastMsg:(($m.commitMessage // null) | if . then split("\n")[0] else null end),
+         lastMsg:(if $ph == "ready" then (($m.commitMessage // null) | if . then split("\n")[0] else null end) else null end),
+         # A redeploy needs a deployment to build again: a service without one is shown, not deployable.
          fetchError:null, phase:$ph, latestId:($d.id // null), environment:$i.env})
     | sort_by(.name | ascii_downcase)'
 }
@@ -154,8 +213,40 @@ railway_deploys() {  # railway_deploys <id>
   printf '%s' "$d" | jq -ce '.deployments.edges | map(.node) | select(type == "array")' || { echo "Railway answered without deployments" >&2; return 1; }
 }
 
+# railway_history <id> <n>: the newest deployments as a table for `deploys history` (at most 100).
+# Newest first, as Railway sends them. Railway names no trigger and no end time in a deployment, so
+# TRIGGER is meta.reason where it is set and TOOK stays "-".
+railway_history() {
+  local n="${2:-20}" d
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  railway_ids "${1:-}" || die "Railway: \"${1:-}\" is not a service id (<service id>:<environment id>)"
+  # The query of railway_deploys, asking for n instead of 20 (n is a number: checked above).
+  d="$(railway_gql "${RAILWAY_DEPLOYS_Q/first: 20/first: $n}" \
+    "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')")" || die "Railway: could not read the deployments of $1"
+  printf '%s' "$d" | jq -e '.deployments.edges | type == "array"' >/dev/null 2>&1 || die "Railway answered without deployments for $1"
+  printf '%s' "$d" | jq -r --argjson n "$n" "$RAILWAY_JQ"'.deployments.edges | map(.node) | .[:$n][]
+      | (.meta // {}) as $m
+      | [(.createdAt | t | if . then strftime("%Y-%m-%d %H:%M") else null end), (.status // "?"),
+         (($m.commitHash // "") | tostring | .[0:7]), (($m.reason // "") | tostring | ascii_downcase | gsub("[^a-z_]"; "")), "-"]
+      | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
+
+# railway_newer <id> <previous newest>: a new deployment shows up a moment after the mutation; prints the
+# newest one once it is not the previous one, nothing when none appears.
+railway_newer() {
+  local n=0 one
+  while [ "$n" -lt "${DEPLOYS_RAILWAY_POLLS:-5}" ]; do
+    one="$(railway_deploys "$1" 2>/dev/null | jq -c --arg p "$2" '.[0] | select(. != null and .id != $p)')" || one=""
+    if [ -n "$one" ]; then printf '%s' "$one"; return 0; fi
+    n=$((n + 1)); sleep 2
+  done
+  return 0
+}
+
 railway_deploy_json() {
-  local id="${1:-}" prev new="" n=0 lock="" d one
+  local id="${1:-}" prev new="" lock="" d
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -170,16 +261,10 @@ railway_deploy_json() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$id")" || exit 1; fi
   d="$(railway_deploys "$id")" || { rm -f "$lock"; die "Railway: could not read the deployments of $id"; }
   prev="$(printf '%s' "$d" | jq -r '.[0].id // ""')"
-  # shellcheck disable=SC2016
   railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
     "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
     || { rm -f "$lock"; die "Railway did not start the redeploy of $id"; }
-  # The new deployment shows up a moment later: look for one that is not the previous newest.
-  while [ "$n" -lt "${DEPLOYS_RAILWAY_POLLS:-5}" ]; do
-    one="$(railway_deploys "$id" 2>/dev/null | jq -c --arg p "$prev" '.[0] | select(. != null and .id != $p)')" || one=""
-    if [ -n "$one" ]; then new="$one"; break; fi
-    n=$((n + 1)); sleep 2
-  done
+  new="$(railway_newer "$id" "$prev")"
   if [ -z "$new" ]; then
     echo "Railway: the redeploy is accepted but its deployment is not listed yet; see: deploys railway latest $id" >&2
     jq -nc '{id:null, url:null, state:"QUEUED", phase:"queued"}'
@@ -190,65 +275,106 @@ railway_deploy_json() {
 
 railway_status() {
   local id="$1" dep="${2:-}" d line
-  [ -n "$dep" ] || die "Usage: status <service id> <deployment id>"
+  case "$dep" in ''|*[!A-Za-z0-9-]*) die "Usage: status <service id> <deployment id>" ;; esac
   d="$(railway_deploys "$id")" || die "Railway: could not read the deployments of $id"
   line="$(printf '%s' "$d" | jq -r --arg d "$dep" "$RAILWAY_JQ"'(map(select(.id == $d)) | .[0]) // null | dep_line')"
-  [ "$line" != "$(printf 'none\t\t?')" ] || die "Railway: deployment $dep is not among the newest of $id"
+  [ "$line" != "$(printf 'none\t\tnone')" ] || die "Railway: deployment $dep is not among the newest of $id"
   printf '%s\n' "$line"
 }
-railway_cli_status() { railway_deploys "$1" | jq --arg d "$2" '.[] | select(.id == $d)'; }
+railway_cli_status() {
+  local d one
+  case "${2:-}" in ''|*[!A-Za-z0-9-]*) die "Usage: status <service id> <deployment id>" ;; esac
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  one="$(printf '%s' "$d" | jq --arg d "$2" '[.[] | select(.id == $d)][0] // empty')"
+  [ -n "$one" ] || die "Railway: deployment $2 is not among the newest of $1"
+  printf '%s\n' "$one"
+}
 
 railway_latest() {
   local d
   d="$(railway_deploys "$1")" || die "Railway: could not read the deployments of $1"
   printf '%s' "$d" | jq -r "$RAILWAY_JQ"'.[0] // null | dep_line'
 }
-railway_cli_latest() { railway_deploys "$1" | jq '.[0] // null'; }
+railway_cli_latest() {
+  local d
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  printf '%s' "$d" | jq '.[0] // null'
+}
 
 railway_cancel() {
   local dep="${2:-}"
   case "$dep" in ''|*[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
-  # shellcheck disable=SC2016
   railway_gql 'mutation($d: String!) { deploymentCancel(id: $d) }' "$(jq -nc --arg d "$dep" '{d:$d}')" \
     | jq -e '.deploymentCancel == true' >/dev/null 2>&1 || die "Railway did not cancel deployment $dep"
   jq -nc --arg d "$dep" '{id:$d, state:"canceled", phase:"canceled", message:"Railway: deployment \($d) canceled"}'
 }
 
-# The newest deployment after the live one that Railway still lets go back to.
+# railway_rollback_target <id>: the deployment a rollback goes back to (reads only), as
+# {id, sha, createdAt, wasLive, liveId}: the newest one after the live one that Railway still lets go back to.
+# A REMOVED one was live and replaced; for the others Railway does not say. railway_rollback uses it.
+railway_rollback_target() {
+  local d t
+  d="$(railway_deploys "${1:-}")" || die "Railway: could not read the deployments of ${1:-}"
+  t="$(printf '%s' "$d" | jq -c "$RAILWAY_JQ"'(map(.status == "SUCCESS" or .status == "SLEEPING") | index(true)) as $live
+    | if $live == null then empty else .[$live] as $l
+      # a rollback is a new deployment of an old commit: search behind the oldest one of the live commit
+      | ($l.meta.commitHash // null) as $c
+      | ([to_entries[] | select(.value.meta.commitHash == $c) | .key] | last) as $f
+      # only when another commit lies between: redeploys of one commit are no rollback
+      | (if $c != null and any(.[$live:$f][]; .meta.commitHash != $c) then $f else $live end) as $o
+      | ([.[($o + 1):][] | select(.canRollback == true)][0] // empty)
+      | {id, sha:(.meta.commitHash // null), createdAt:(.createdAt | t), wasLive:(if .status == "REMOVED" then true else null end), liveId:($l.id // null)} end')"
+  [ -n "$t" ] || die "Railway: $1 has no earlier deployment to go back to"
+  printf '%s\n' "$t"
+}
+
 railway_rollback() {
-  local d target
-  d="$(railway_deploys "$1")" || die "Railway: could not read the deployments of $1"
-  target="$(printf '%s' "$d" | jq -r '(map(.status) | index("SUCCESS")) as $live
-    | if $live == null then empty else [.[($live + 1):][] | select(.canRollback == true)][0].id // empty end')"
-  [ -n "$target" ] || die "Railway: $1 has no earlier deployment to go back to"
-  # shellcheck disable=SC2016
+  local t target prev new=""
+  if [ -n "${2:-}" ]; then
+    case "$2" in -*|*[!A-Za-z0-9-]*) die "Not a deployment id: $2" ;; esac
+    target="$2"
+  else
+    t="$(railway_rollback_target "$1")" || exit 1
+    target="$(printf '%s' "$t" | jq -r .id)"
+  fi
+  prev="$(railway_deploys "$1" 2>/dev/null | jq -r '.[0].id // empty')" || prev=""
   railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
     | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || die "Railway did not roll $1 back"
-  jq -nc --arg t "$target" '{id:$t, state:"rolling back", phase:"building", message:"Railway: going back to deployment \($t)"}'
+  # The rollback is a deployment of its own. Never the target's id: that one stays REMOVED, and watching it
+  # would report the rollback as canceled. Without a list from before, a new one cannot be told apart.
+  [ -z "$prev" ] || new="$(railway_newer "$1" "$prev")"
+  jq -nc --arg t "$target" --argjson d "${new:-null}" "$RAILWAY_JQ"'{id:($d.id // null), state:($d.status // "rolling back"),
+    phase:(($d.status // null | phase) // "building"), target:$t, message:"Railway: going back to deployment \($t)"}'
 }
 
 # railway_logs <id> <lines> [deployment id]: the end of the build log.
 railway_logs() {
   local id="$1" lines="${2:-200}" dep="${3:-}" out
   case "$lines" in ''|*[!0-9]*) die "Usage: logs <service id> <lines> [deployment id]" ;; esac
+  # jq's .[-0:] is the whole array, and 08 is no number to $((…)): 0 is refused, the rest read in base 10.
+  lines=$((10#$lines)); [ "$lines" -gt 0 ] || die "lines must be a number, 1 or more"
   if [ -z "$dep" ]; then
     dep="$(railway_deploys "$id" | jq -r '.[0].id // empty')" || die "Railway: could not read the deployments of $id"
     [ -n "$dep" ] || die "Railway: $id has no deployments yet"
   fi
   case "$dep" in *[!A-Za-z0-9-]*) die "Railway: \"$dep\" is not a deployment id" ;; esac
-  # shellcheck disable=SC2016
   out="$(railway_gql 'query($d: String!, $n: Int) { buildLogs(deploymentId: $d, limit: $n) { message } }' \
-    "$(jq -nc --arg d "$dep" --argjson n "$((lines + 0))" '{d:$d, n:$n}')")" || die "Railway: could not read the build log of $dep"
-  printf '%s' "$out" | jq -r --argjson n "$((lines + 0))" '(.buildLogs // []) | map(.message // "") | .[-$n:] | .[]'
+    "$(jq -nc --arg d "$dep" --argjson n "$lines" '{d:$d, n:$n}')")" || die "Railway: could not read the build log of $dep"
+  printf '%s' "$out" | jq -r --argjson n "$lines" '(.buildLogs // []) | map(.message // "") | .[-$n:] | .[]'
 }
 
+# The service's address, or its page at Railway (with --dashboard, or when it has no public domain).
 railway_url() {
-  local items
+  local items u
+  railway_ids "${1:-}" || die "Railway: \"${1:-}\" is not a service id (<service id>:<environment id>)"
   items="$(railway_items)" || die "Could not read Railway services"
-  printf '%s' "$items" | jq -r --arg i "$1" --arg dash "${2:-}" "$RAILWAY_JQ"'
-    map(select((.sid + ":" + .eid) == $i)) | .[0] // empty
-    | if $dash == "--dashboard" then "https://railway.com/project/" + .projectId + "/service/" + .sid + "?environmentId=" + .eid
-      else (host(.dep // {}) | if . then "https://" + . else "https://railway.com/project/" + $i end) end' | head -n 1
+  u="$(printf '%s' "$items" | jq -r --arg i "$1" --arg dash "${2:-}" "$RAILWAY_JQ"'
+    map(select((.sid + ":" + .eid) == $i)) | .[0] // empty | . as $x
+    | ("https://railway.com/project/" + $x.projectId + "/service/" + $x.sid + "?environmentId=" + $x.eid) as $page
+    | if $dash == "--dashboard" then $page
+      else (host($x.dep // {}) | if . then "https://" + . else $page end) end' | head -n 1)"
+  [ -n "$u" ] || die "Railway: no service $1"
+  printf '%s\n' "$u"
 }
 
 railway_setup_hint() { echo "pbpaste | deploys railway set-key   (an account or workspace token from railway.com/account/tokens, or set RAILWAY_API_TOKEN)"; }
@@ -258,9 +384,9 @@ railway_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys railway set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Railway token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Railway token"
   ( RAILWAY_API_TOKEN="$key"; key_of() { printf '%s' "$RAILWAY_API_TOKEN"; }; railway_items >/dev/null ) || die "Railway did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$RAILWAY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$RAILWAY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Railway token saved and working."
 }
@@ -268,6 +394,8 @@ railway_set_key() {
 railway_doctor() {
   local src="missing" ok=false err="" n=null e items
   if [ -n "${RAILWAY_API_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${RAILWAY_API_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$RAILWAY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     e="$(mktemp)"

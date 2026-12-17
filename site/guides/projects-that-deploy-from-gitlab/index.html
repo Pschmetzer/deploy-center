@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects on GitLab: what waits, and its merge requests · Deploy Center</title>
+<meta name="description" content="Count the commits and merge requests that are merged but not live for projects on gitlab.com or your own GitLab, with glab or a read_api token in the keychain.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/projects-that-deploy-from-gitlab/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/projects-that-deploy-from-gitlab/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/projects-that-deploy-from-gitlab/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Projects on GitLab: what waits, and its merge requests · Deploy Center">
+<meta property="og:description" content="Count the commits and merge requests that are merged but not live for projects on gitlab.com or your own GitLab, with glab or a read_api token in the keychain.">
+<meta property="og:url" content="https://deploycenter.app/guides/projects-that-deploy-from-gitlab/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Projects on GitLab: what waits, and its merge requests · Deploy Center">
+<meta name="twitter:description" content="Count the commits and merge requests that are merged but not live for projects on gitlab.com or your own GitLab, with glab or a read_api token in the keychain.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Projects on GitLab: what waits, and its merge requests",
+  "description": "Count the commits and merge requests that are merged but not live for projects on gitlab.com or your own GitLab, with glab or a read_api token in the keychain.",
+  "url": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Which repos count as GitLab?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "gitlab.com, the host in GITLAB_HOST, hosts listed in DEPLOYS_GITLAB_HOSTS, and any host with gitlab in its name. Bitbucket, Gitea and other hosts stay \"branch head unknown\"."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it need write access?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. The read_api scope is enough; Deploy Center only reads branches, comparisons, merge requests and commit statuses."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can I use two GitLab instances?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Yes. A second self-managed GitLab needs a token of its own, saved in the keychain under that host's name; it goes to that host only."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "GitLab as a source",
+    "item": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Projects on GitLab: what waits, and its merge requests",
+  "description": "Count the commits and merge requests that are merged but not live for projects on gitlab.com or your own GitLab, with glab or a read_api token in the keychain.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "With glab",
+    "url": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/#glab"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Or with a token",
+    "url": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/#token"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "What differs from GitHub",
+    "url": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/#diff"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Vercel projects on GitLab",
+    "url": "https://deploycenter.app/guides/projects-that-deploy-from-gitlab/#vercel"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Projects that deploy from GitLab: what waits, and its merge requests</h1>
+<p class="answer">For a project whose repo is on GitLab, on gitlab.com or your own instance, Deploy Center reads GitLab the same way it reads GitHub: the commits between the live commit and the branch, the merge requests among them, the open ones and the CI of the branch head. It needs either the GitLab CLI <code>glab</code>, logged in, or a personal access token with the <code>read_api</code> scope in the keychain. It only reads.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/projekte-die-von-gitlab-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="glab">1. With glab</h2>
+<pre tabindex="0" role="region" aria-label="Code example: With glab"><code class="language-bash">brew install glab
+glab auth login                            # or: glab auth login --hostname git.example.com</code></pre>
+<p>glab keeps its own login, so the Mac app can use it too.</p>
+<h2 id="token">2. Or with a token</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Or with a token"><code class="language-bash">pbpaste | deploys gitlab set-token          # a read_api token into the keychain
+export GITLAB_HOST=git.example.com         # for a self-managed GitLab (terminal only)
+deploys doctor                             # gitlabCli and gitlabLoggedIn</code></pre>
+<p>The token is tried first and saved only when GitLab takes it. It is sent only to <code>GITLAB_HOST</code> (gitlab.com when unset), never to another host a repo URL names, and it goes to curl on stdin, so it never shows in the process list. The app takes only <code>PATH</code> from your shell, so in the app use glab.</p>
+<h2 id="diff">3. What differs from GitHub</h2>
+<ul>
+  <li>No cache: a reload asks GitLab again. GitLab limits requests per minute, and a reload of a few dozen projects stays well below that.</li>
+  <li>All commits of a comparison are listed, not at most 250.</li>
+  <li>Open merge requests in the details carry no CI state.</li>
+  <li><code>.gitlab-ci.yml</code> counts as a risky file, next to GitHub workflows.</li>
+</ul>
+<h2 id="vercel">4. Vercel projects on GitLab</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Vercel projects on GitLab"><code class="language-bash">deploys vercel map shop-web gitlab.com/example-group/shop-web main</code></pre>
+<p>Turning auto-deploy off remembers a GitLab link, and a deploy then sends Vercel the GitLab source. For a project disconnected before, <code>deploys vercel map</code> says where it deploys from. Everything else is in the <a href="/docs/gitlab/">GitLab docs</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Which repos count as GitLab?</summary><p>gitlab.com, the host in <code>GITLAB_HOST</code>, hosts listed in <code>DEPLOYS_GITLAB_HOSTS</code>, and any host with gitlab in its name. Bitbucket, Gitea and other hosts stay "branch head unknown".</p></details>
+  <details><summary>Does it need write access?</summary><p>No. The <code>read_api</code> scope is enough; Deploy Center only reads branches, comparisons, merge requests and commit statuses.</p></details>
+  <details><summary>Can I use two GitLab instances?</summary><p>Yes. A second self-managed GitLab needs a token of its own, saved in the keychain under that host's name; it goes to that host only.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/gitlab/">GitLab as a source</a> · <a href="/docs/cli/">CLI reference</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/is-my-commit-live-yet/">Is my commit live yet?</a></li>
+  <li><a href="/guides/why-is-my-project-not-live/">Why is my project not live?</a></li>
+  <li><a href="/guides/disable-vercel-auto-deploy/">Turn off Vercel auto-deploy</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

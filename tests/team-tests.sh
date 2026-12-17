@@ -2,6 +2,7 @@
 # Tests for team mode (lib/team.sh): the merge order of the shared config, observer mode, and
 # the two-person rule. No network: `gh` and `vercel` are stand-ins that answer from
 # tests/fixtures/team. Run: tests/team-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 # No test may wait on the terminal: stand-ins such as the fake `security` read stdin.
@@ -15,6 +16,8 @@ hasnt() { case "$2" in *"$3"*) fail "$1" "[$3] in: $(printf '%s' "$2" | head -c 
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" FIX="$PWD/tests/fixtures/team" CALLS="$tmp/calls.log"
+# On a Mac the history is the app's own file, not one in DEPLOYS_CONFIG: keep the tests out of it.
+export DEPLOYS_JOURNAL="$tmp/config/journal.jsonl"
 export DEPLOYS_VERCEL_TEAM=tm1 GH_USER=dev-one GH_HEAD=""
 # A fixed clock inside the repo file's window (mon–thu 09:00–16:00 UTC): the tests must not
 # depend on when they run. Tests of the window itself set their own DEPLOYS_NOW (it counts
@@ -33,6 +36,11 @@ while [ $# -gt 0 ]; do
   case "$1" in --jq) jqx="$2"; shift;; -H|--cache) shift;; --paginate) ;; -*) ;; *) path="$1";; esac; shift
 done
 answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
+# The repo itself (not a path below it): readable unless named in GH_HIDDEN (a private repo seen as 404).
+if [[ "$path" =~ ^repos/[^/]+/[^/]+$ ]]; then
+  [ "$path" != "repos/${GH_HIDDEN:-}" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+  echo '{"full_name":"x"}' | answer; exit 0
+fi
 case "$path" in
   user) echo "{\"login\":\"$GH_USER\"}" | answer; exit 0 ;;
   repos/*/contents/*)
@@ -40,6 +48,10 @@ case "$path" in
     [ "$repo" != "${GH_DOWN:-}" ] || { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
     [ -f "$FIX/files/$repo/$file" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     jq -n --rawfile c "$FIX/files/$repo/$file" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
+  repos/*/collaborators/*/permission)
+    who="${path#*/collaborators/}"; who="${who%/permission}"
+    r=write; [ ! -f "$FIX/perm/$who" ] || r="$(cat "$FIX/perm/$who")"
+    jq -n --arg r "$r" '{role_name:$r}' | answer; exit 0 ;;
   repos/acme/shop/commits/main|repos/acme/shop/commits/release)
     [ -n "$GH_HEAD" ] || exit 1; echo "{\"sha\":\"$GH_HEAD\"}" | answer; exit 0 ;;
   # The commit checked before a pinned production deploy: on the branch (providers/vercel.sh).
@@ -73,13 +85,15 @@ cat > "$DEPLOYS_CONFIG/vercel-repos.json" <<'EOF'
 EOF
 echo '["old-site"]' > "$DEPLOYS_CONFIG/ignored.json"
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
-printf 'acme/tools\nacme/empty\n' > "$DEPLOYS_CONFIG/team-repos"
+printf 'acme/tools\nacme/empty\nacme/hidden\n' > "$DEPLOYS_CONFIG/team-repos"
 
+export GH_HIDDEN=acme/hidden
 cfg="$("${D[@]}" config --json)"; rc=$?
 expect "config --json answers" "$rc" "0"
 q() { echo "$cfg" | jq -r "$1"; }
 expect "a project's repo file is found through vercel-repos.json" "$(q '.sources[] | select(.repo=="acme/shop") | "\(.found) \(.path)"')" "true deploy-center.json"
 expect ".deploy-center.json is read when deploy-center.json is not there" "$(q '.sources[] | select(.repo=="acme/tools") | .path')" ".deploy-center.json"
+expect "397: a repo GitHub hides (404) is an error, not 'no file'" "$(q '.sources[] | select(.repo=="acme/hidden") | "\(.found) \(.error // "")"' | cut -c1-56)" "false could not read: the repo cannot be read (HTTP 404)"
 expect "a repo without a file is found:false, not an error" "$(q '.sources[] | select(.repo=="acme/empty") | "\(.found) \(.error)"')" "false null"
 expect "branch: vercel-repos.json wins over the repo file" "$(q '.projects.web.branch | "\(.value) \(.from)"')" "main vercel-repos.json"
 expect "health: overrides.json wins over the project entry" "$(q '.projects.web.health | "\(.value) \(.from)"')" "/up overrides.json"
@@ -113,14 +127,15 @@ expect "a higher local approvals number tightens" "$(q '.projects.web.approvals 
 expect "a higher local number for one project tightens it" "$(q '.projects.docs.approvals | "\(.value) \(.from)"')" "3 overrides.json"
 rm -f "$DEPLOYS_CONFIG/window.json"
 echo '{"projects":{"web":{"health":"/up","approvals":0},"playground":{"ignored":false}}}' > "$DEPLOYS_CONFIG/overrides.json"
+printf 'acme/tools\nacme/empty\n' > "$DEPLOYS_CONFIG/team-repos"; unset GH_HIDDEN   # an unreadable repo is never cached
 
 # The cache: read once in ten minutes; a failure keeps the old copy, marked stale.
 : > "$CALLS"; "${D[@]}" config --json >/dev/null
 expect "the shared files are cached (no second read)" "$(grep -c 'contents/' "$CALLS")" "0"
-c="$DEPLOYS_CONFIG/team-cache/acme__shop.json"; jq -c '.fetchedAt = 1577836800' "$c" > "$c.t" && mv "$c.t" "$c"; touch -t 202001010000 "$c"
+c="$DEPLOYS_CONFIG/team-cache/acme_shop.json"; jq -c '.fetchedAt = 1577836800' "$c" > "$c.t" && mv "$c.t" "$c"; touch -t 202001010000 "$c"
 cfg="$(GH_DOWN=acme/shop "${D[@]}" config --json)"
 expect "GitHub down: the old copy is used, marked stale" "$(q '.sources[] | select(.repo=="acme/shop") | "\(.found) \(.stale)"'):$(q '.projects.web.approvals.value')" "true true:1"
-rm -f "$DEPLOYS_CONFIG/team-cache/acme__tools.json"
+rm -f "$DEPLOYS_CONFIG/team-cache/acme_tools.json"
 cfg="$(GH_DOWN=acme/tools "${D[@]}" config --json)"
 has "GitHub down and no copy: the error is named" "$(q '.sources[] | select(.repo=="acme/tools") | .error')" "HTTP 500"
 cfg="$(DEPLOYS_NO_GITHUB=1 "${D[@]}" config --json)"
@@ -185,6 +200,10 @@ fresh
   expect "an approving review counts" "$(n aaaa111aaaa111aaaa111aaaa111aaaa111aaaa)" "dev-two"
   expect "the deployer's own review and a review later turned to changes do not count" "$(n bbbb222bbbb222bbbb222bbbb222bbbb222bbbb)" ""
   expect "a label counts only when its person added it" "$(n cccc333cccc333cccc333cccc333cccc333cccc)" "dev-four"
+  mkdir -p "$FIX/perm"; echo triage > "$FIX/perm/dev-two"
+  expect "an approval from an account without write access does not count" "$(n aaaa111aaaa111aaaa111aaaa111aaaa111aaaa)" ""
+  expect "a label from an account without write access does not count" "$(n dddd444dddd444dddd444dddd444dddd444dddd)" ""
+  rm -f "$FIX/perm/dev-two"
   expect "a label on an open issue naming the commit counts" "$(n dddd444dddd444dddd444dddd444dddd444dddd)" "dev-two"
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
@@ -192,6 +211,16 @@ fresh
   expect "290: a GitHub error is an error, not an empty list" "$(team_approvals acme/shop eeee555 dev-one | jq -r '.error')" "gh: Not Found (HTTP 404)"
   out="$(team_gate render api acme/shop main eeee555 2>&1)"; rc=$?
   expect "290: team_gate says GitHub could not be read" "$rc:$(echo "$out" | grep -c 'could not be read to check them'):$(echo "$out" | grep -c 'Found none')" "1:1:0"
+  # A freeze is checked again with the name the platform answered (a Render srv- id finds no project
+  # before), also when no approval is needed (docs needs 0).
+  cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.gate"
+  jq -c '. + {projects:((.projects // {}) + {docs:{freeze:{from:"2026-11-09", to:"2026-11-11", reason:"Audit"}}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+  out="$(team_gate render docs acme/shop main 2>&1)"; rc=$?
+  expect "freeze: team_gate refuses with 0 approvals needed" "$rc:$(echo "$out" | grep -c 'No deploys of docs now: the shared deploy freeze "Audit"')" "1:1"
+  out="$(forced=1 force_reason="hotfix" team_gate render docs acme/shop main 2>&1)"; rc=$?
+  expect "freeze: team_gate lets a forced start through and journals it" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name)"')" "0:forced docs"
+  cp "$tmp/overrides.gate" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   [ "$fails" = 0 ] || exit 1
 ) || fails=$((fails + 1))
 
@@ -205,6 +234,7 @@ has "it names the label" "$out" "deploy-approved-by:<their login>"
 has "it names --force" "$out" '--force "reason"'
 has "the verdict is the last line (the app shows the end)" "$(echo "$out" | tail -n 1)" "Error: web needs 1 approval(s)"
 expect "refused: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")" "0"
+expect "refused: journaled as skipped, with what it needs and the PR (for the chat)" "$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name) \(.detail)"')" "skipped web Waiting for approval: 0 of 1 for bbbb222bbbb222bbbb222bbbb222bbbb222bbbb (https://github.com/acme/shop/pull/13)"
 
 fresh; : > "$CALLS"
 out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
@@ -212,6 +242,75 @@ expect "approved: started" "$rc:$(echo "$out" | grep -c 'Vercel: web started')" 
 has "approved: it says by whom" "$out" "approved by dev-two (review on PR #12)"
 expect "the approved commit is the one deployed (pinned)" "$(grep 'vercel POST' "$CALLS")" "vercel POST sha=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa ref=main target=production"
 expect "an approved deploy is journaled" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.approvals[0].user)"')" "approved web dev-one dev-two"
+
+# team ask: what a deploy still needs, for the team chat. Starts nothing; the ask is journaled.
+fresh; : > "$CALLS"
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web 2>&1)"; rc=$?
+expect "team ask: not yet approved, says what counts" "$rc:$(echo "$out" | head -n 1)" "0:web at bbbb222 (acme/shop main): 0 of 1 approval(s)."
+has "team ask: the PR to approve" "$out" "Approve: an approving review on PR #13"
+expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
+expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: approved, with who and the button's link" "$(jq -c '[.ready, .need, [.have[].user], (.approveUrl | test("/pull/12$"))]' <<< "$j")" '[true,1,["dev-two"],true]'
+expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1)" "docs needs no approval."
+out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
+expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
+
+# A shared freeze: every Mac that reads the file refuses, even an approved commit; this Mac can add one, not lift one.
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
+jq -c '. + {freeze:[{from:"2026-11-09", to:"2026-11-11", reason:"Release week"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+cfg="$("${D[@]}" config --json)"
+expect "freeze: from overrides.json, with its source" "$(q '.projects.web.freeze.value | map("\(.reason) \(.source)") | join("|")')" "Release week overrides.json"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: an approved deploy is refused inside it" "$rc:$(echo "$out" | grep -c 'No deploys of web now: the shared deploy freeze "Release week" (until 2026-11-11')" "1:1"
+expect "freeze: nothing was sent to Vercel" "$(grep -c 'vercel POST' "$CALLS")" "0"
+jq -c '. + {freeze:[{from:"2026-11-11", to:"2026-11-12", reason:"Later"}]}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: outside it the deploy starts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 09:00", to:"2026-11-10 11:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: one project, by the hour (10:00 inside 09:00-11:00)" "$rc:$(echo "$out" | grep -c 'shared deploy freeze (until 2026-11-10 11:00')" "1:1"
+jq -c '. + {projects:(.projects + {web:(.projects.web + {freeze:{from:"2026-11-10 08:00", to:"2026-11-10 10:00"}})})}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "freeze: its last minute is included (10:00 with to 10:00)" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release fix" 2>&1)"; rc=$?
+expect "freeze: --force with a reason goes through" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
+# Approvals that expire: approvalsValidHours. The review of aaaa111 was given 2026-11-01 10:00, the clock says 2026-11-10 10:00.
+expect "an approved deploy journals when each approval was given" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '.approvals[0].at')" "2026-11-01T10:00:00Z"
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.keep"
+jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: an approval older than approvalsValidHours does not count" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+has "expiry: it says which expired and how old" "$out" "Expired (approvals count for 24 h): dev-two (review on PR #12, 216 h ago). Ask again."
+jq -c '. + {approvalsValidHours:300}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: within the hours it counts" "$rc:$(grep -c 'vercel POST' "$CALLS")" "0:1"
+expect "expiry: the journal says for how long approvals count" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.validHours, (.expired | length)]')" "[300,0]"
+jq -c '. + {approvalsValidHours:24}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh; : > "$CALLS"
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web --force "release needs it" 2>&1)"; rc=$?
+expect "expiry: --force journals the expired approvals" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.kind, .expired[0].user, .expired[0].ageHours]')" '0:["forced","dev-two",216]'
+jq -c '. + {approvalsValidHours:0}' "$tmp/overrides.keep" > "$DEPLOYS_CONFIG/overrides.json"
+fresh
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "expiry: 0 hours is refused as a broken file" "$rc:$(echo "$out" | grep -c 'it must be a whole number of hours')" "1:1"
+cp "$tmp/overrides.keep" "$DEPLOYS_CONFIG/overrides.json"
+# The merge itself: a shared limit can be shortened on this Mac, not lengthened.
+merge_hours() {  # merge_hours <shared hours> <local hours>
+  ( export CONFIG_DIR="$tmp/merge"; . lib/team.sh
+    jq -n --argjson files "[{\"repo\":\"acme/shop\",\"path\":\"deploy-center.json\",\"config\":{\"approvalsValidHours\":$1,\"projects\":{\"web\":{}}}}]" \
+      --argjson repos '{}' --argjson ign '[]' --argjson win null --argjson ov "{\"approvalsValidHours\":$2}" --argjson extra '{}' \
+      --arg ro "" --arg me "dev-one" --arg dir "$tmp" "$TEAM_MERGE" | jq -r '.projects.web.approvalsValidHours | "\(.value) \(.from)"' )
+}
+expect "expiry: this Mac can shorten the shared hours" "$(merge_hours 48 12)" "12 overrides.json"
+expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/shop:deploy-center.json"
 
 fresh
 out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web 2>&1)"; rc=$?
@@ -344,6 +443,54 @@ expect "FEA-052: team add refuses another host" "$rc:$(echo "$out" | grep -c 'Gi
 expect "FEA-052: team remove takes the same address" "$(grep -c '^acme/web$' "$DEPLOYS_CONFIG/team-repos")" "0"
 cp "$tmp/team-repos.keep" "$DEPLOYS_CONFIG/team-repos"
 # ===== end CLI track =====
+
+# --- validate and doctor ---
+for f in tests/fixtures/team/files/*/*/deploy-center.json; do
+  [ -f "$f" ] || continue
+  if jq -e . "$f" >/dev/null 2>&1; then expect "validate: the fixture $f has no problems" "$("${D[@]}" team validate "$f" 2>&1 | grep -c ': ok$')" "1"; fi
+done
+printf '{"version":2,"aprovals":1,"projects":{"web":{"approvals":"two","window":{"from":"9"}}},"observers":[5]}' > "$tmp/bad.json"
+out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
+expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
+has "validate: names the unknown key" "$out" "aprovals: unknown key"
+has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"a":' > "$tmp/broken.json"
+has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
+# The keys the check knows are the schema's.
+expect "validate: the top keys are the schema's" "$(jq -c '.properties | keys' docs/deploy-center.schema.json)" \
+  "$(grep -o 'unknown(\["\$schema"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.properties | keys' docs/deploy-center.schema.json)" \
+  "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+out="$("${D[@]}" team doctor 2>&1)"
+has "doctor: says who you are" "$out" "signed in as dev-one"
+
+# --- the cache folder, and names that are not read ---
+chmod 777 "$DEPLOYS_CONFIG/team-cache"
+out="$("${D[@]}" team refresh 2>&1)"
+expect "cache: a folder others could write is made private" "$(stat -c %a "$DEPLOYS_CONFIG/team-cache" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/team-cache")" "700"
+echo "gitlab.com/gr/sub/app" >> "$DEPLOYS_CONFIG/team-repos"
+out="$("${D[@]}" team refresh 2>&1)"
+has "a repo that is not owner/name is named, not dropped" "$out" "gitlab.com/gr/sub/app: not a GitHub owner/name"
+expect "and it is no error in the config's sources (the app shows every error)" "$("${D[@]}" config --json 2>/dev/null | jq '[.sources[] | select(.repo == "gitlab.com/gr/sub/app")] | length')" "0"
+# --- a repo without the file: the root listing answers for the second name ---
+(
+  # Its own folder: the shared stand-in stays for the tests after this one.
+  mkdir -p "$tmp/bin-bare"; export PATH="$tmp/bin-bare:$PATH"
+  cat > "$tmp/bin-bare/gh" <<'GH2'
+#!/bin/bash
+echo "gh $*" >> "$CALLS"
+for a in "$@"; do path="$a"; done
+case "$path" in
+  repos/acme/bare/contents) echo '[{"name":"README.md"}]' ;;
+  *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+esac
+GH2
+  chmod +x "$tmp/bin-bare/gh"
+  export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
+  : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
+  expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"
+  exit "$fails"
+); fails=$?
 
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }

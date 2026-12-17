@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fragen und Antworten · Deploy Center</title>
+<meta name="description" content="Kurze Antworten zu Deploy Center: Preis, Daten, Claude, Anbieter, iPhone-App, Teams, Plattformen und Editoren.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/haeufige-fragen/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/faq/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/haeufige-fragen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/faq/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="og:title" content="Fragen und Antworten · Deploy Center">
+<meta property="og:description" content="Kurze Antworten zu Deploy Center: Preis, Daten, Claude, Anbieter, iPhone-App, Teams, Plattformen und Editoren.">
+<meta property="og:url" content="https://deploycenter.app/de/haeufige-fragen/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fragen und Antworten · Deploy Center">
+<meta name="twitter:description" content="Kurze Antworten zu Deploy Center: Preis, Daten, Claude, Anbieter, iPhone-App, Teams, Plattformen und Editoren.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Fragen und Antworten",
+  "headline": "Fragen und Antworten",
+  "description": "Kurze Antworten zu Deploy Center: Preis, Daten, Claude, Anbieter, iPhone-App, Teams, Plattformen und Editoren.",
+  "url": "https://deploycenter.app/de/haeufige-fragen/",
+  "inLanguage": "de",
+  "datePublished": "2026-12-16",
+  "dateModified": "2026-12-16",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Ist es wirklich kostenlos?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. MIT-Lizenz, keine Bezahlstufe, kein Konto. Der Code liegt auf GitHub."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Gehen meine Daten irgendwohin?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Kein Server von uns und keine Telemetrie. Die App spricht mit deinen Hosts über deine eigenen Anmeldungen, mit GitHub über gh oder mit GitLab und einmal am Tag mit deploycenter.app/appcast.xml, um nach Updates zu suchen (abschaltbar). Nur wenn du Claude in der App einschaltest, sendet sie maskierten Text an api.anthropic.com, mit deinem eigenen Key. Diese Website setzt keine Cookies, hat keine Analyse und keine Tracker und lädt nichts von fremden Servern; sie merkt sich nur deine Wahl zwischen hell und dunkel, in deinem Browser."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Mergt oder deployt Claude von allein?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die Pull-Request-Pflege selbst einschaltest."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Brauche ich einen Anthropic-API-Key?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nur für Claude in der App (Fehler erklären, Release Notes, Ship-Check); das ist standardmäßig aus und hat ein monatliches Token-Limit. Autofix läuft als deine eigene Claude-Code-Routine. Alles andere funktioniert ohne Claude."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was verliere ich ohne Auto-Deploy?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Automatische Deploys und automatische Vorschau-Builds pro Pull Request. Du musst ans Deployen denken; die Zahl in der Menüleiste, die Widgets und eine optionale Tageszusammenfassung helfen dabei. Vorschau-Deploys kannst du weiterhin von Hand starten."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Wann hilft es nicht?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Wenn du selten pushst (ein paar Builds im Monat kosten wenig), wenn jeder Push binnen Minuten live sein muss, wenn dein Host nicht pro Build oder Build-Minute abrechnet und dich seine Warteschlange nicht stört, oder wenn dein Team für jeden Pull Request einen Vorschau-Build braucht. deploys simulate schätzt es für deine eigenen Projekte, bevor du etwas änderst."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann ich zurück?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. deploys vercel autodeploy-on --all und deploys render autodeploy-on --all schalten es wieder ein, oder nutze die Dashboards. Deploy Center merkt sich jedes Vercel-Repo, bevor es die Verbindung trennt. Auto-Deploy aus und an · Deinstallieren"
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Welche Hosts werden unterstützt?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein allgemeiner Deploy-Hook sind optional: deploys providers enable netlify oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Gibt es eine iPhone-App?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Sie ist gebaut und auf dem Weg in den App Store: was wartet, Deploy und Rollback mit Face ID und Widgets für den Home-Bildschirm. Die Mac-App und ihre Widgets gibt es jetzt. Um zu erfahren, wann es so weit ist, ohne Mail zu jedem Commit: Folge dem Release-Feed oder beobachte das Repo mit Watch → Custom → Releases."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was ändert die Pull-Request-Pflege in meinen Repos?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nur deine eigenen offenen Pull Requests. Sie mergt den Basis-Branch in einen PR mit Konflikt (mit Claude Code, wenn git es nicht schafft) und mergt, wenn du es erlaubst, grüne PRs. Beides ist standardmäßig aus; deploys prs run --dry-run zeigt, was ein Durchlauf täte, und Erlaubt- und Verboten-Listen wählen die Repos."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Kann mein Team es nutzen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja, ohne Server: eine gemeinsame deploy-center.json in jedem Repo, Beobachtermodus und eine optionale Vier-Augen-Regel für Produktions-Deploys."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Windows oder Linux?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Die App gibt es nur für macOS. Das deploys-CLI ist bash und läuft auf Linux, WSL und in CI: curl -fsSL https://deploycenter.app/install.sh | sh. Auf dem Linux-Desktop zeigen ein Waybar-Modul und ein rofi- oder dmenu-Menü, was wartet: Deploy-Status unter Linux."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Geht es in meinem Editor?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja: VS Code, Cursor und Windsurf (eine Erweiterung), Neovim und Emacs, JetBrains-IDEs, Zed und Sublime Text, Raycast und Alfred, SwiftBar oder xbar und dein Shell-Prompt, tmux, Waybar, rofi oder dmenu. Jedes ruft dieselbe deploys-CLI auf und deployt erst nach deiner Bestätigung. Integrationen"
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Fragen und Antworten",
+    "item": "https://deploycenter.app/de/haeufige-fragen/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
+<h1>Fragen und Antworten</h1>
+<p class="answer">Die Fragen, die am häufigsten kommen, jede mit eigenem Link zum Teilen. Die Antworten sind die von der Startseite; die Doku hat mehr.</p>
+<p class="langnote"><a href="/faq/" hreflang="en" lang="en">English version</a></p>
+<h2 id="faq-free">Ist es wirklich kostenlos?</h2>
+<p>Ja. MIT-Lizenz, keine Bezahlstufe, kein Konto. Der Code liegt auf GitHub.</p>
+<h2 id="faq-data">Gehen meine Daten irgendwohin?</h2>
+<p>Kein Server von uns und keine Telemetrie. Die App spricht mit deinen Hosts über deine eigenen Anmeldungen, mit GitHub über <code>gh</code> oder mit GitLab und einmal am Tag mit <code>deploycenter.app/appcast.xml</code>, um nach Updates zu suchen (abschaltbar). Nur wenn du Claude in der App einschaltest, sendet sie maskierten Text an <code>api.anthropic.com</code>, mit deinem eigenen Key. Diese Website setzt keine Cookies, hat keine Analyse und keine Tracker und lädt nichts von fremden Servern; sie merkt sich nur deine Wahl zwischen hell und dunkel, in deinem Browser.</p>
+<h2 id="faq-claude">Mergt oder deployt Claude von allein?</h2>
+<p>Nein. Autofix öffnet einen Fix-Pull-Request und mergt ihn nie; Deployen bleibt ein Klick. Der MCP-Server ist nur lesend, solange du „Claude darf deployen“ nicht einschaltest, und dann fragt Claude vor jedem Deploy oder Rollback nach, ein Projekt nach dem anderen. Grüne Pull Requests nach Zeitplan zu mergen passiert nur, wenn du die <a href="/de/docs/prs/">Pull-Request-Pflege</a> selbst einschaltest.</p>
+<h2 id="faq-api-key">Brauche ich einen Anthropic-API-Key?</h2>
+<p>Nur für Claude in der App (Fehler erklären, Release Notes, Ship-Check); das ist standardmäßig aus und hat ein monatliches Token-Limit. <a href="/de/docs/autofix/">Autofix</a> läuft als deine eigene Claude-Code-Routine. Alles andere funktioniert ohne Claude.</p>
+<h2 id="faq-lose">Was verliere ich ohne Auto-Deploy?</h2>
+<p>Automatische Deploys und automatische Vorschau-Builds pro Pull Request. Du musst ans Deployen denken; die Zahl in der Menüleiste, die Widgets und eine optionale Tageszusammenfassung helfen dabei. Vorschau-Deploys kannst du weiterhin von Hand starten.</p>
+<h2 id="faq-nohelp">Wann hilft es nicht?</h2>
+<p>Wenn du selten pushst (ein paar Builds im Monat kosten wenig), wenn jeder Push binnen Minuten live sein muss, wenn dein Host nicht pro Build oder Build-Minute abrechnet und dich seine Warteschlange nicht stört, oder wenn dein Team für jeden Pull Request einen Vorschau-Build braucht. <code>deploys simulate</code> schätzt es für deine eigenen Projekte, bevor du etwas änderst.</p>
+<h2 id="faq-undo">Kann ich zurück?</h2>
+<p>Ja. <code>deploys vercel autodeploy-on --all</code> und <code>deploys render autodeploy-on --all</code> schalten es wieder ein, oder nutze die Dashboards. Deploy Center merkt sich jedes Vercel-Repo, bevor es die Verbindung trennt. <a href="/de/docs/auto-deploy/">Auto-Deploy aus und an</a> · <a href="/de/docs/uninstall/">Deinstallieren</a></p>
+<h2 id="faq-hosts">Welche Hosts werden unterstützt?</h2>
+<p>Vercel und Render sind standardmäßig an. Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy und ein <a href="/de/docs/deploy-hooks/">allgemeiner Deploy-Hook</a> sind optional: <code>deploys providers enable netlify</code> oder Einstellungen → Plattformen. Bei Cloudflare Pages spart es Build-Kontingent statt Geld. Wartende Commits kommen aus GitHub oder GitLab.</p>
+<h2 id="faq-iphone">Gibt es eine iPhone-App?</h2>
+<p>Sie ist gebaut und auf dem Weg in den App Store: was wartet, Deploy und Rollback mit Face ID und Widgets für den Home-Bildschirm. Die Mac-App und ihre Widgets gibt es jetzt. Um zu erfahren, wann es so weit ist, ohne Mail zu jedem Commit: Folge dem <a href="/docs/changelog/feed.xml">Release-Feed</a> oder beobachte das Repo mit <a href="https://github.com/Pschmetzer/deploy-center">Watch → Custom → Releases</a>.</p>
+<h2 id="faq-prs">Was ändert die Pull-Request-Pflege in meinen Repos?</h2>
+<p>Nur deine eigenen offenen Pull Requests. Sie mergt den Basis-Branch in einen PR mit Konflikt (mit Claude Code, wenn git es nicht schafft) und mergt, wenn du es erlaubst, grüne PRs. Beides ist standardmäßig aus; <code>deploys prs run --dry-run</code> zeigt, was ein Durchlauf täte, und Erlaubt- und Verboten-Listen wählen die Repos.</p>
+<h2 id="faq-team">Kann mein Team es nutzen?</h2>
+<p>Ja, ohne Server: eine gemeinsame <code>deploy-center.json</code> in jedem Repo, Beobachtermodus und eine optionale Vier-Augen-Regel für Produktions-Deploys.</p>
+<h2 id="faq-platforms">Windows oder Linux?</h2>
+<p>Die App gibt es nur für macOS. Das <code>deploys</code>-CLI ist bash und läuft auf Linux, WSL und in CI: <code>curl -fsSL https://deploycenter.app/install.sh | sh</code>. Auf dem Linux-Desktop zeigen ein Waybar-Modul und ein rofi- oder dmenu-Menü, was wartet: <a href="/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/">Deploy-Status unter Linux</a>.</p>
+<h2 id="faq-editors">Geht es in meinem Editor?</h2>
+<p>Ja: VS Code, Cursor und Windsurf (eine Erweiterung), Neovim und Emacs, JetBrains-IDEs, Zed und Sublime Text, Raycast und Alfred, SwiftBar oder xbar und dein Shell-Prompt, tmux, Waybar, rofi oder dmenu. Jedes ruft dieselbe <code>deploys</code>-CLI auf und deployt erst nach deiner Bestätigung. <a href="/de/docs/integrations/">Integrationen</a></p>
+<p>Mehr: <a href="/de/docs/faq/">die ganze FAQ in der Doku</a> · <a href="/de/docs/troubleshooting/">Fehlersuche</a></p>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

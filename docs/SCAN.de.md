@@ -50,6 +50,10 @@ deploys scan list               the same as a table
 deploys scan log <id>           Claude's report of one scan
 ```
 
+Ohne Branch nehmen `scan start` und `check start` den Standard-Branch des Repos (`main`, wenn GitHub nicht antwortet).
+Die Fix-PR enthält nie Änderungen unter `.github/`, `.gitlab-ci.yml`, `.circleci/` oder `.husky/`: CI und Git-Hooks
+bleiben, wie sie sind, auch wenn Claude sie angefasst hat.
+
 ## Sicherheits-Check: OSV-Scanner, gitleaks und Semgrep
 
 „Sicherheits-Check“ (Rechtsklick auf eine Zeile oder in den Details des Projekts) führt drei kostenlose Werkzeuge auf einer frischen Kopie des Repos aus, auf diesem Mac:
@@ -93,6 +97,18 @@ Einstellungen > Claude > „Nächtliche Prüfung“ oder `deploys nightly schedu
 - Pausierte und ignorierte Projekte bleiben außen vor, ebenso ein Repo, das du auslässt (`deploys nightly skip <owner/repo>` oder „Auslassen“ in der App). Nur GitHub-Repos.
 - Build-, Typ- und Testfehler (tsc, ESLint, die Testsuite) gehören nicht zur nächtlichen Prüfung: Sie brauchen `npm install`, und das führt unbeaufsichtigt Code des Repos aus. Der Bug-Scan führt sie aus, wenn er etwas behebt.
 
+Der Stand wird nach jedem Repo gespeichert; ein abgebrochener Lauf gibt Claude also nicht noch einmal dieselben Funde, und was noch nicht gemeldet war, kommt mit der nächsten Meldung. Ein Fix-Scan, der fehlschlägt, wird in der nächsten Nacht noch einmal versucht.
+
+### Nächtlicher Volltest: je Repo eine Cloud-Session
+
+Die nächtliche Prüfung oben baut und testet nicht. `deploys nightly-tests` (auch `deploys nightly tests`) tut das, in der Cloud: jede Nacht checkt je Repo eine Claude-Code-Cloud-Session den Branch aus, lässt die eigenen Befehle des Projekts laufen (Lint, Typecheck, Test, Build; mit Turborepo `turbo run lint typecheck test build`), behebt echte Fehler an der Ursache und öffnet **einen** Pull Request `nightly-fix/<Datum>`. Ein grüner Branch bekommt keinen. Ein Fehler, der nur aus der Cloud-Umgebung kommt (fehlendes Secret, Netz), wird genannt, nicht „behoben“.
+
+- **Dieselben Repos** wie die nächtliche Prüfung (`deploys nightly list`): pausierte, ignorierte und übersprungene bleiben draußen.
+- **Je Repo aus**, bis du es einschaltest: `deploys nightly-tests on <owner/repo>` (oder `--all`), `off` genauso. `deploys nightly-tests` listet jedes Repo mit Uhrzeit und letztem Versand.
+- **Über die Nacht verteilt**: die Zeiten liegen gleichmäßig zwischen 00:00 und 06:00, nach Repo sortiert, damit nicht alle Sessions zugleich starten. `deploys nightly-tests window 01:00-05:00` ändert das Fenster; `sync` verteilt neu (auch für neue Repos).
+- **Immer der aktive Account**: jedes Repo ist eine tägliche Aufgabe `nt-<repo>` von [`deploys tasks`](TASKS.de.md) mit dem Block `nightly-full-test`. Der lokale Job von `deploys tasks schedule on` schickt sie zu ihrer Zeit an die Routine des Claude-Accounts, der **in diesem Moment** angemeldet ist, nicht an eine Cloud-Routine eines festen Accounts. Nach einem Account-Wechsel läuft die nächste Nacht auf dem neuen; ein Mac, der schlief, sendet eine verpasste Zeit beim Aufwachen (bis 6 Stunden spät).
+- Nichts wird gemergt oder deployt. `deploys nightly-tests prompt` zeigt den Text, den jede Session bekommt.
+
 ### Wöchentliche Prüfung der Änderungen der Woche
 
 `deploys nightly review on [1-7]` (oder „Claude prüft die Änderungen der Woche“ in der App, standardmäßig aus) fügt dem nächtlichen Lauf einmal pro Woche eine Prüfung hinzu (standardmäßig Sonntag; 1 ist Montag). Für jedes Repo, dessen Branch sich seit der letzten Prüfung bewegt hat, bekommt Claude einen Bug-Scan mit dem Auftrag, `git diff <last reviewed commit>..HEAD` zu lesen und nur nach Bugs zu suchen, die diese Änderungen gebracht haben. Beim ersten Mal ist die Basis der letzte Commit, der älter als eine Woche ist.
@@ -104,6 +120,7 @@ Einstellungen > Claude > „Nächtliche Prüfung“ oder `deploys nightly schedu
 ```
 deploys nightly schedule on [HH:MM] | off     the launchd job (log: ~/Library/Logs/DeployCenter-nightly.log)
 deploys nightly fix on | off                  new findings to a Claude bug scan
+deploys nightly history [--limit N]           what the last runs did (90 are kept)
 deploys nightly review on [1-7] | off         the weekly review of the week's changes
 deploys nightly skip | unskip <owner/repo>
 deploys nightly list                          the repos a run checks

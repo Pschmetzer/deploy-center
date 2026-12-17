@@ -1,7 +1,8 @@
 # deploys: the Deploy Center CLI
 
 `deploys` turns off auto-deploy on Vercel and Render (and, opt-in, on Netlify, Cloudflare Pages,
-AWS Amplify, DigitalOcean App Platform, Coolify and any deploy hook), then deploys by hand: what
+AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting,
+GitHub Pages, Koyeb, Northflank, Deno Deploy and any deploy hook), then deploys by hand: what
 changed, when you say so. It is the same script the Mac app runs, and it works on its own on macOS, Linux,
 WSL and in CI. MIT licensed. Website: [deploycenter.app](https://deploycenter.app/).
 
@@ -82,9 +83,18 @@ unpack, and put the folder anywhere; run `deploys` from inside it (it reads `VER
 | `costs`, `ledger`, `price`, `budget` | [docs/SAVINGS.md](docs/SAVINGS.md), [docs/CLI.md](docs/CLI.md) |
 | `journal`, `triggers`, `certs`, `metrics`, `creds`, `schedule`, `watch` | [docs/CLI.md](docs/CLI.md), [docs/JOURNAL.md](docs/JOURNAL.md) |
 | `team`, `config` | [docs/TEAM.md](docs/TEAM.md) |
-| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
+| `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.md](docs/PROVIDERS.md), [docs/providers/](docs/providers/README.md) |
 | `gitlab` | [docs/GITLAB.md](docs/GITLAB.md) |
 | `hooks install` (a Git hook in one repo) and the `hooks.d` folder (scripts around a deploy) | [docs/CLI.md](docs/CLI.md) |
+| `control` (Claude Code sessions: list, send, abort, clean) | [Claude Code sessions](#claude-code-sessions) below |
+| `prs` (pull request upkeep, `speed` for backlogs) | [docs/PRS.md](docs/PRS.md) |
+| `perf` (performance guard: Mac status, Docker, simulator and cache cleanup) | [docs/PERF.md](docs/PERF.md) |
+| `repos` (checkouts, clean-up, rescue into draft PRs) | [docs/REPOS.md](docs/REPOS.md) |
+| `local-sessions`, `desktop-sessions` | [docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md) |
+| `tasks` (your prompts for a Claude routine on a schedule) | [docs/TASKS.md](docs/TASKS.md) |
+| `disk` (what is taking space, what can come back) | [docs/CLI.md](docs/CLI.md#disk-what-is-gone-for-good-what-can-come-back) |
+| `site-check` (fifteen checks of the production sites) and `repo-check` (the GitHub repos), each also one check at a time | [docs/CLI.md](docs/CLI.md) |
+| `settings` (this Mac's settings as one file for another Mac, dated backups, `diff`), `export` (journal and Vercel costs as CSV or JSON) | [docs/CLI.md](docs/CLI.md), [moving to a new Mac](https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/) |
 
 ## First steps
 
@@ -100,6 +110,31 @@ deploys deploy-changed              # shows the list; add --yes to deploy it
 Render: `export RENDER_API_KEY=…` (on a Mac, `deploys render set-key` stores it in the keychain
 instead), then `deploys render list`. `deploys --help` lists every command. Tab completion:
 `eval "$(deploys completion bash)"` in `~/.bashrc` (or `zsh` in `~/.zshrc`; fish: `deploys completion fish | source`).
+
+## Claude Code sessions
+
+`deploys control` watches the Claude Code sessions on this Mac. It needs the plugin option
+`session_control` (off by default; see [integrations/claude-code](integrations/claude-code/README.md)),
+which writes one small heartbeat file per session to `~/.config/deploys/control`.
+
+```bash
+deploys control list                       # every session: folder, state, the Bash call running and for how long
+deploys control list --stuck-min 20        # mark sessions stuck after 20 min without a step or in one call
+deploys control send <session> "Please stop after this step and report."   # --stop asks it to stop
+deploys control abort <session>            # shows which Bash calls would end (longer than 60 s)
+deploys control abort <session> --yes      # ends them; the session is told why
+deploys control clean --days 1             # removes the records of sessions that ended over a day ago
+deploys control watch                      # the list again every 5 s until Ctrl-C
+deploys control watch --notify             # and a notification with the folder when a session hangs
+deploys control log <session>              # what was handed to that session, when and at which step
+deploys control unsend <session>           # take back a message the session has not read yet
+deploys control limit xcodebuild 60        # a Bash call with xcodebuild counts as stuck after 60 min (limit: the rules)
+```
+
+A session is named by its id, the start of it (four characters or more), or its folder when only
+one session works there. Limits: an idle session (waiting for you) reads a message only at its next
+step. Cloud sessions cannot be reached, because their files are not on this Mac. A message is your
+word to the session, not a permission: it cannot approve anything, and no text from it is run.
 
 ## In CI
 

@@ -23,6 +23,13 @@ enum JournalStats {
         return g
     }
 
+    /// Deploys that went somewhere since 00:00 `now` is in, and how many of them failed.
+    nonisolated static func today(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> (all: Int, failed: Int) {
+        let start = calendar.startOfDay(for: now)
+        let o = outcomes(list).filter { $0.at >= start && $0.at <= now }
+        return (o.count, o.filter { $0.kind == .failed }.count)
+    }
+
     /// The share of good deploys (live or forced) among all that went somewhere; nil with none.
     nonisolated static func cleanShare(_ list: [JournalEntry]) -> Double? {
         let o = outcomes(list)
@@ -37,6 +44,13 @@ enum JournalStats {
         let failRate: Double?
         /// From a failure to the next good deploy of the same project, median, in seconds.
         let restoreMedian: Double?
+    }
+    /// The days of the window `[end - days, end]` that the history really covers: a young one starts
+    /// later than the window, and "per week" must not divide by days it lacks.
+    nonisolated static func coveredDays(_ days: Int, oldest: Date?, end: Date) -> Int {
+        guard let oldest, days > 0 else { return days }
+        let start = max(oldest, end.addingTimeInterval(-Double(days) * 86400))
+        return max(1, min(days, Int((end.timeIntervalSince(start) / 86400).rounded(.up))))
     }
     nonisolated static func dora(_ list: [JournalEntry], days: Int) -> Dora {
         let o = outcomes(list).sorted { $0.at < $1.at }
@@ -84,7 +98,7 @@ enum JournalStats {
     /// price per build is unknown are left out.
     nonisolated static func costlyFailures(_ list: [JournalEntry], perBuild: (String) -> Double?) -> [(name: String, failed: Int, usd: Double)] {
         var n: [String: Int] = [:]
-        for e in list where e.kind == .failed && e.platform.lowercased() == "vercel" { n[e.name, default: 0] += 1 }
+        for e in list where e.kind == .failed && e.isVercel { n[e.name, default: 0] += 1 }
         return n.compactMap { name, c in perBuild(name).map { (name, c, Double(c) * $0) } }.sorted { $0.usd > $1.usd }
     }
 
@@ -120,7 +134,7 @@ enum JournalStats {
         let o = outcomes(list)
         guard !o.isEmpty else { return nil }
         let failed = o.filter { $0.kind == .failed }.count, back = o.filter { $0.kind == .rollback }.count
-        var parts = [L("\(o.count) deploys", "\(o.count) Deploys"), L("\(failed) failed", "\(failed) fehlgeschlagen")]
+        var parts = [L("\(plural(o.count, "deploy", "deploys"))", "\(plural(o.count, "Deploy", "Deploys"))"), L("\(failed) failed", "\(failed) fehlgeschlagen")]
         if back > 0 { parts.append(L("\(back) rolled back", "\(back) zurückgerollt")) }
         let slow = o.compactMap { e in e.seconds.map { (e.name, $0) } }.max { $0.1 < $1.1 }
         if let slow, slow.1 >= 60 { parts.append(L("slowest \(Demo.mask(slow.0)) \(Int(slow.1) / 60) min", "am längsten \(Demo.mask(slow.0)) \(Int(slow.1) / 60) min")) }
@@ -142,7 +156,7 @@ enum JournalStats {
     nonisolated static func monthReport(_ list: [JournalEntry], month: Date = Date(), calendar: Calendar = .current, mask: (String) -> String = { $0 }) -> String {
         let mine = list.filter { calendar.isDate($0.at, equalTo: month, toGranularity: .month) }
         let o = outcomes(mine)
-        let title = month.formatted(.dateTime.month(.wide).year())
+        let title = month.formatted(Date.FormatStyle.dateTime.month(.wide).year().locale(uiLocale))
         var lines = ["# " + L("Deploys in \(title)", "Deploys im \(title)"), ""]
         lines.append("- " + L("Deploys: \(o.count)", "Deploys: \(o.count)"))
         lines.append("- " + L("Failed: \(o.filter { $0.kind == .failed }.count)", "Fehlgeschlagen: \(o.filter { $0.kind == .failed }.count)"))
@@ -161,7 +175,7 @@ enum JournalStats {
         func safe(_ t: String) -> String { scrub(LogTools.maskSecrets(t)) }
         let title: String = "# " + L("Postmortem: \(mask(e.name))", "Postmortem: \(mask(e.name))")
         var lines: [String] = [title, ""]
-        lines.append("- " + L("When", "Wann") + ": " + e.at.formatted(date: .long, time: .shortened))
+        lines.append("- " + L("When", "Wann") + ": " + uiDate(e.at, date: .long, time: .shortened))
         lines.append("- " + L("Platform", "Plattform") + ": " + e.platform)
         lines.append("- " + L("Result", "Ergebnis") + ": " + e.kind.title)
         if let d = e.detail { lines.append("- " + L("Detail", "Detail") + ": " + safe(d)) }
@@ -189,6 +203,7 @@ struct JournalStatsView: View {
                 Picker(L("Period", "Zeitraum"), selection: $days) {
                     Text(L("7 days", "7 Tage")).tag(7); Text(L("30 days", "30 Tage")).tag(30); Text(L("90 days", "90 Tage")).tag(90)
                 }.pickerStyle(.segmented).frame(width: 280)
+                DayCloseCard(entries: entries)
                 if days == 7 { WeeklyCompareCard(entries: entries, costs: costs) }
                 figures(p)
                 Text(L("From this Mac's history only; lead time from commit to live needs GitHub and is not counted.",
@@ -202,7 +217,9 @@ struct JournalStatsView: View {
 
     /// In parts of their own: as one body it was too long for the type checker on CI.
     @ViewBuilder private func figures(_ p: (recent: [JournalEntry], before: [JournalEntry])) -> some View {
-        let d = JournalStats.dora(p.recent, days: days), db = JournalStats.dora(p.before, days: days)
+        let oldest = entries.map(\.at).min(), now = Date()
+        let d = JournalStats.dora(p.recent, days: JournalStats.coveredDays(days, oldest: oldest, end: now))
+        let db = JournalStats.dora(p.before, days: JournalStats.coveredDays(days, oldest: oldest, end: now.addingTimeInterval(-Double(days) * 86400)))
         Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 6) {
             GridRow {
                 Text(""); Text(L("Now", "Jetzt")).bold(); Text(L("The \(days) days before", "Die \(days) Tage davor")).foregroundStyle(.secondary)
@@ -251,6 +268,8 @@ struct JournalStatsView: View {
     @ViewBuilder private func heat(_ list: [JournalEntry]) -> some View {
         let g = JournalStats.grid(list)
         let cal = Calendar.current
+        // Weekday names in the app's language; the order still follows the Mac's first weekday.
+        let names: Calendar = { var c = Calendar.current; c.locale = uiLocale; return c }()
         let order = (0..<7).map { (cal.firstWeekday - 1 + $0) % 7 + 1 }
         let cells = order.map { w in (0..<4).map { b in (b * 6..<b * 6 + 6).reduce((0, 0)) { a, h in let v = g[w]?[h] ?? (0, 0); return (a.0 + v.all, a.1 + v.failed) } } }
         let top = max(1, cells.flatMap { $0.map(\.0) }.max() ?? 1)
@@ -262,15 +281,15 @@ struct JournalStatsView: View {
             }
             ForEach(Array(order.enumerated()), id: \.offset) { i, w in
                 GridRow {
-                    Text(cal.shortWeekdaySymbols[w - 1]).font(.caption)
+                    Text(names.shortWeekdaySymbols[w - 1]).font(.caption)
                     ForEach(0..<4, id: \.self) { b in
                         let (n, f) = cells[i][b]
                         RoundedRectangle(cornerRadius: 3)
                             .fill((f > 0 ? Color.red : Color.accentColor).opacity(n == 0 ? 0.06 : 0.2 + 0.8 * Double(n) / Double(top)))
                             .frame(width: 56, height: 18)
                             .overlay(Text(n == 0 ? "" : (f > 0 ? "\(n)·\(f)✕" : "\(n)")).font(.caption2.monospacedDigit()))   // failures as a mark, not only red (IDEEN-11 240)
-                            .help(L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
-                            .accessibilityLabel(cal.weekdaySymbols[w - 1] + ": " + L("\(n) deploys, \(f) failed", "\(n) Deploys, \(f) fehlgeschlagen"))
+                            .help(L("\(plural(n, "deploy", "deploys")), \(f) failed", "\(plural(n, "Deploy", "Deploys")), \(f) fehlgeschlagen"))
+                            .accessibilityLabel(names.weekdaySymbols[w - 1] + " \(["0–6", "6–12", "12–18", "18–24"][b]): " + L("\(plural(n, "deploy", "deploys")), \(f) failed", "\(plural(n, "Deploy", "Deploys")), \(f) fehlgeschlagen"))
                     }
                 }
             }

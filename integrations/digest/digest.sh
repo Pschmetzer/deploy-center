@@ -16,10 +16,11 @@
 #   DEPLOYS_NOTIFY_URL, DEPLOYS_NOTIFY_URL_FILE, DEPLOYS_NOTIFY_FORMAT   as for notify.sh (the URL is a secret)
 #   DEPLOYS_AGENT_AUTHORS, DEPLOYS_AGENT_LABELS who counts as an agent (see classify.sh)
 #   DEPLOYS                  the CLI to call (default: deploys on PATH)
+#   DEPLOYS_LANG=de          German texts (the issue title stays English: it is how older digests are found)
 #   GH_TOKEN                 for gh: reads pull requests, writes the issue
 #   glab                     reads merge requests of GitLab repos (logged in, or GITLAB_TOKEN)
 #
-# "Today" is the UTC day. The approval list is the projects waiting when the digest was made;
+# "Today" is the day in DEPLOYS_TZ (default UTC). The approval list is the projects waiting when the digest was made;
 # a deploy starts each of them at its branch head at the moment of approval.
 set -euo pipefail
 DEPLOYS="${DEPLOYS:-deploys}"
@@ -30,6 +31,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/../lib/post.sh"
 
 out="" json=0 issue=0 post=0 dry=0
+de=false; case "${DEPLOYS_LANG:-}" in de*) de=true ;; esac
+say() { if [ "$de" = true ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }  # say <english> <german>
 while [ $# -gt 0 ]; do
   case "$1" in
     --out) out="${2:?--out <file>}"; shift ;;
@@ -46,7 +49,7 @@ done
 repo="${DEPLOYS_DIGEST_REPO:-}"
 workflow="${DEPLOYS_DIGEST_WORKFLOW:-approve-deploy.yml}"
 urls="$(webhook_urls)" || exit 1
-url="$(printf '%s\n' "$urls" | head -n 1)"
+url="$(printf '%s\n' "$urls" | head -n 1)"   # only "is there one": --post goes to every target, as notify.sh does
 if [ -n "$repo" ]; then
   [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "DEPLOYS_DIGEST_REPO must be owner/repo" >&2; exit 1; }
   [[ "$workflow" =~ ^[A-Za-z0-9_.-]+\.ya?ml$ ]] || { echo "DEPLOYS_DIGEST_WORKFLOW must be a file name like approve-deploy.yml" >&2; exit 1; }
@@ -161,9 +164,10 @@ done
 
 digest="$(jq -s --arg date "$today" --arg title "$title" --argjson partial "$partial" '
   {date:$date, title:$title, partial:$partial, projects:.,
-   # A name on two platforms is listed as platform:name (approve-deploy.yml reads that form). A name
+   # A name on two platforms is listed as platform:name (approve-deploy.yml reads that form), so is a project
+   # named "all" (alone, "all" means everything waiting). A name
    # with other characters cannot be approved by name and is left out (said on stderr below).
-   names:(. as $all | map(.name as $n | (if (($all | map(select(.name == $n)) | length) > 1) and .platform then "\(.platform):\($n)" else $n end)
+   names:(. as $all | map(.name as $n | (if ((($all | map(select(.name == $n)) | length) > 1) or $n == "all") and .platform then "\(.platform):\($n)" else $n end)
             | select(test("^([a-z0-9]+:)?[A-Za-z0-9._-]+$")))
           | reduce .[] as $x ([]; if index($x) then . else . + [$x] end)),
    # Distinct pull requests (two projects of one repo share them), not one per project.
@@ -178,37 +182,43 @@ if [ "$json" = 1 ]; then echo "$digest"; [ -n "$out" ] && echo "$digest" > "$out
 # (@login gets a zero-width space), open an HTML comment (a fake deploys-approve marker), add links
 # or load images (brackets and backticks are escaped, so ![](https://…) is plain text). At most 20
 # pull requests per project, the rest behind the compare link.
-markdown="$(jq -r '
-  def safe: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("@"; "@\u200b") | gsub("!\\["; "!\u200b[") | gsub("(?<c>[\\[\\]`])"; "\\\(.c)");
+markdown="$(jq -r --argjson de "$de" '
+  def L($e; $d): if $de then $d else $e end;
+  # A bare address would still become a link (GitHub links https://… and www.…): a zero-width space breaks it.
+  # Bare links and #12 / owner/repo#12 in a title would link (and notify) on GitHub: a zero-width space breaks them.
+  def safe: tostring | gsub("<"; "&lt;") | gsub(">"; "&gt;") | gsub("@"; "@\u200b") | gsub("!\\["; "!\u200b[") | gsub("(?<c>[\\[\\]`])"; "\\\(.c)")
+    | gsub("://"; ":\u200b//") | gsub("#(?<n>[0-9])"; "#\u200b\(.n)")
+    | gsub("://"; ":\u200b//") | gsub("(?<w>[Ww][Ww][Ww])\\."; "\(.w)\u200b.");
   def kindtxt: if .kind == "agent" then "agent" + (if (.why | type) == "array" and (.why | length) > 0 then " (" + (.why | map(safe) | join(", ")) + ")" elif (.why | type) == "string" then " (\(.why | safe))" else "" end) else .kind end;
   "# \(.title)", "",
-  (if (.projects | length) == 0 then "Nothing waiting: every project is on its newest commit."
-   else "\(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end) waiting: \(.agent) commit\(if .agent == 1 then "" else "s" end) by agents, \(.human) by people." end),
-  (if .partial then "", "Some projects could not be read and are left out (see `deploys changed`)." else empty end),
-  (if (.prsUnread // 0) > 0 then "", "\(.prsUnread) pull request\(if .prsUnread == 1 then "" else "s" end) could not be read (author and labels unknown); their commits count as human." else empty end),
+  (if (.projects | length) == 0 then L("Nothing waiting: every project is on its newest commit."; "Nichts wartet: jedes Projekt ist auf seinem neuesten Commit.")
+   else L("\(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end) waiting: \(.agent) commit\(if .agent == 1 then "" else "s" end) by agents, \(.human) by people.";
+          "\(.projects | length) Projekt\(if (.projects | length) == 1 then " wartet" else "e warten" end): \(.agent) Commit\(if .agent == 1 then "" else "s" end) von Agenten, \(.human) von Menschen.") end),
+  (if .partial then "", L("Some projects could not be read and are left out (see `deploys changed`)."; "Manche Projekte konnten nicht gelesen werden und fehlen (siehe `deploys changed`).") else empty end),
+  (if (.prsUnread // 0) > 0 then "", L("\(.prsUnread) pull request\(if .prsUnread == 1 then "" else "s" end) could not be read (author and labels unknown); their commits count as human."; "\(.prsUnread) Pull Request\(if .prsUnread == 1 then "" else "s" end) nicht lesbar (Autor und Labels unbekannt); ihre Commits zählen als menschlich.") else empty end),
   (.projects[] |
     "", "## \(.name | safe)" + ([.platform, .repo] | map(select(.) | safe) | if length > 0 then " (\(join(", ")))" else "" end), "",
-    (if .known then "\(.agent + .human) commit\(if (.agent + .human) == 1 then "" else "s" end) waiting: \(.agent) agent, \(.human) human"
-     else "Changes waiting (\(.pending // "?") commits; the commits could not be read)" end),
+    (if .known then L("\(.agent + .human) commit\(if (.agent + .human) == 1 then "" else "s" end) waiting: \(.agent) agent, \(.human) human"; "\(.agent + .human) Commit\(if (.agent + .human) == 1 then " wartet" else "s warten" end): \(.agent) Agent, \(.human) Mensch")
+     else L("Changes waiting (\(.pending // "?") commits; the commits could not be read)"; "Änderungen warten (\(.pending // "?") Commits; die Commits waren nicht lesbar)") end),
     (if (.prs | length) > 0 then "", "Pull requests:", (.prs[0:20][] | "- #\(.number) \(.title | safe) – \(kindtxt)"),
-       (if (.prs | length) > 20 then "- … and \((.prs | length) - 20) more (see all changes below)" else empty end) else empty end),
-    (if (.loose | length) > 0 then "", "Commits without a pull request:",
+       (if (.prs | length) > 20 then L("- … and \((.prs | length) - 20) more (see all changes below)"; "- … und \((.prs | length) - 20) weitere (alle Änderungen unten)") else empty end) else empty end),
+    (if (.loose | length) > 0 then "", L("Commits without a pull request:"; "Commits ohne Pull Request:"),
        (.loose[0:10][] | "- `\(.sha | safe)` \(.msg | safe) – \((.author // "?") | safe), \(.kind)"),
-       (if (.loose | length) > 10 then "- … and \((.loose | length) - 10) more" else empty end) else empty end),
-    (if (.risk | length) > 0 then "", "Check before shipping:", (.risk[] | "- \(. | safe)") else empty end),
-    (if .compareUrl then "", "[All changes](\(.compareUrl))" else empty end))' <<<"$digest")"
+       (if (.loose | length) > 10 then L("- … and \((.loose | length) - 10) more"; "- … und \((.loose | length) - 10) weitere") else empty end) else empty end),
+    (if (.risk | length) > 0 then "", L("Check before shipping:"; "Vor dem Ausliefern prüfen:"), (.risk[] | "- \(. | safe)") else empty end),
+    (if .compareUrl then "", "[\(L("All changes"; "Alle Änderungen"))](\(.compareUrl))" else empty end))' <<<"$digest")"
 
 approve_url=""; [ -n "$repo" ] && approve_url="https://github.com/$repo/actions/workflows/$workflow"
 names_csv="$(jq -r '.names | join(",")' <<<"$digest")"
 howto=""
 if [ -n "$names_csv" ]; then
-  howto="Nothing is deployed until a person approves."
+  howto="$(say "Nothing is deployed until a person approves." "Nichts wird deployt, bevor ein Mensch zustimmt.")"
   [ -n "$repo" ] && howto="$howto
-- Add the label \`deploy-approved\` to the issue \"$title\" in $repo, or
-- open [approve-deploy]($approve_url), press **Run workflow**, projects: \`$names_csv\`"
+- $(say "Add the label \`deploy-approved\` to the issue \"$title\" in $repo, or" "Setze im Issue \"$title\" in $repo das Label \`deploy-approved\`, oder")
+- $(say "open [approve-deploy]($approve_url), press **Run workflow**, projects: \`$names_csv\`" "öffne [approve-deploy]($approve_url), drücke **Run workflow**, Projekte: \`$names_csv\`")"
 fi
 [ -n "$out" ] && printf '%s\n%s\n' "$markdown" "${howto:+
-## Approve
+## $(say Approve Freigabe)
 
 $howto}" > "$out"
 
@@ -236,10 +246,10 @@ elif [ "$issue" = 1 ]; then
   markdown="$(jq -rn --arg t "$markdown" --argjson n "$max" '$t | if length > $n then .[0:$n] + "\n\n… (cut: the list is longer than an issue can hold; see `deploys changed`)" else . end')"
   body="$markdown
 
-## Approve
+## $(say Approve Freigabe)
 
-Add the label \`deploy-approved\` to this issue to deploy: \`$names_csv\`.
-Or run [approve-deploy]($approve_url) with these projects. Nothing is deployed before.
+$(say "Add the label \`deploy-approved\` to this issue to deploy: \`$names_csv\`." "Setze an diesem Issue das Label \`deploy-approved\`, um zu deployen: \`$names_csv\`.")
+$(say "Or run [approve-deploy]($approve_url) with these projects. Nothing is deployed before." "Oder starte [approve-deploy]($approve_url) mit diesen Projekten. Vorher wird nichts deployt.")
 
 <!-- deploys-approve: $names_csv -->"
   printf '%s\n' "$body" > "$tmp/body.md"
@@ -272,33 +282,42 @@ fi
 
 # --- the message: a short version of the digest, with the button ---
 if [ "$post" = 1 ]; then
-  text="$(jq -r '
+  text="$(jq -r --argjson de "$de" '
+    def L($e; $d): if $de then $d else $e end;
     # A PR title is written by whoever opened the PR: no @mentions, and no [text](url) or <url|text>
     # (a fake "Approve" link next to the real button in Discord, Teams, Matrix or Slack).
-    def safe: tostring | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")") | gsub("<"; "\u2039") | gsub(">"; "\u203a") | gsub("[\u0000-\u001f\u202a-\u202e\u2066-\u2069]"; " ");
+    def safe: tostring | gsub("@"; "@\u200b") | gsub("\\["; "(") | gsub("\\]"; ")") | gsub("<"; "\u2039") | gsub(">"; "\u203a") | gsub("[\u0000-\u001f\u202a-\u202e\u2066-\u2069]"; " ")
+      | gsub("://"; ":\u200b//") | gsub("(?<w>[Ww][Ww][Ww])\\."; "\(.w)\u200b.");
     "\(.title)",
-    (if .partial then "(List incomplete: some projects could not be read.)" else empty end),
-    (if (.prsUnread // 0) > 0 then "(\(.prsUnread) PR(s) could not be read: counted as human.)" else empty end),
-    (if (.projects | length) == 0 then "Nothing waiting." else
-      "\(.agent) agent and \(.human) human commit\(if .human == 1 then "" else "s" end) in \(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end).",
-      (.projects[] | "• \(.name): " + (if .known then "\(.agent) agent, \(.human) human" else "changes waiting" end)
+    (if .partial then L("(List incomplete: some projects could not be read.)"; "(Liste unvollständig: manche Projekte waren nicht lesbar.)") else empty end),
+    (if (.prsUnread // 0) > 0 then L("(\(.prsUnread) PR(s) could not be read: counted as human.)"; "(\(.prsUnread) PR(s) nicht lesbar: als menschlich gezählt.)") else empty end),
+    (if (.projects | length) == 0 then L("Nothing waiting."; "Nichts wartet.") else
+      L("\(.agent) agent and \(.human) human commit\(if .human == 1 then "" else "s" end) in \(.projects | length) project\(if (.projects | length) == 1 then "" else "s" end).";
+        "\(.agent) Agenten- und \(.human) menschliche\(if .human == 1 then "r Commit" else " Commits" end) in \(.projects | length) Projekt\(if (.projects | length) == 1 then "" else "en" end)."),
+      (.projects[] | "• \(.name | safe): " + (if .known then L("\(.agent) agent, \(.human) human"; "\(.agent) Agent, \(.human) Mensch") else L("changes waiting"; "Änderungen warten") end)
         + (if (.prs | length) > 0 then " – " + (.prs[0:5] | map("#\(.number) \(.title | safe)") | join("; ")) + (if (.prs | length) > 5 then "; …" else "" end) else "" end)
-        + (if (.risk | length) > 0 then " – check: " + (.risk[0:3] | join(", ")) else "" end)) end)' <<<"$digest")"
+        + (if (.risk | length) > 0 then L(" – check: "; " – prüfen: ") + (.risk[0:3] | map(safe) | join(", ")) else "" end)) end)' <<<"$digest")"
   link="" label=""
   if [ -n "$names_csv" ]; then
     text="$text
-Nothing deploys until a person approves${repo:+ (projects: $names_csv)}."
+$(say "Nothing deploys until a person approves${repo:+ (projects: $names_csv)}." "Nichts wird deployt, bevor ein Mensch zustimmt${repo:+ (Projekte: $names_csv)}.")"
     [ -n "$issue_url" ] && text="$text
 Issue: $issue_url (label deploy-approved)"
-    [ -n "$approve_url" ] && { link="$approve_url"; label="Approve deploy"; }
+    [ -n "$approve_url" ] && { link="$approve_url"; label="$(say "Approve deploy" "Deploy freigeben")"; }
   fi
-  format="$(webhook_format "$url")"
-  webhook_body "$format" "$text" "$link" "$label"
-  if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"
-  else webhook_send "$url" "$format"; echo "Posted ($format)."; fi
+  # Every target (DEPLOYS_NOTIFY_URL, _URLS, _URL_FILE): one that fails does not stop the others; exit 1 at the end.
+  [ -n "$urls" ] || urls="(no url)"   # a dry run without a URL: one pass with the default format
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    format="$(webhook_format "$u")"
+    webhook_body "$format" "$text" "$link" "$label" || { post_rc=1; continue; }
+    if [ "$dry" = 1 ]; then printf 'format: %s\n%s\n' "$format" "$WEBHOOK_BODY"; continue; fi
+    if webhook_send "$u" "$format"; then echo "Posted ($format)."; else post_rc=1; fi
+  done <<<"$urls"
 fi
 
 [ "$post" = 1 ] || [ "$issue" = 1 ] || printf '%s\n%s\n' "$markdown" "${howto:+
 ## Approve
 
 $howto}"
+exit "${post_rc:-0}"

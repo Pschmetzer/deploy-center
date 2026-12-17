@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { idleProjects, plural } from "./lib/deploys";
+import { deployCenterURL, idleProjects, plural } from "./lib/deploys";
 import { idleText } from "./lib/text";
 import { ErrorView, WarningItem, platformIcon, platformTag } from "./lib/ui";
 
@@ -38,6 +38,7 @@ export default function IdleProjects() {
                 accessories={[platformTag(p.platform)]}
                 actions={
                   <ActionPanel title={p.name}>
+                    <Action.OpenInBrowser title="Show in Deploy Center" url={deployCenterURL(p.name)} />
                     <Action.CopyToClipboard title="Copy Name" content={p.name} />
                     <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
                   </ActionPanel>

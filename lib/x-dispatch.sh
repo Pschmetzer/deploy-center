@@ -1,0 +1,366 @@
+# shellcheck shell=bash
+# lib/x-dispatch.sh — `deploys dispatch`: the idea lists and backlogs of your repos become one queue, and Deploy Center
+# starts the next bundled Claude Code session itself whenever there is room: on this Mac while the load guard is green,
+# in the cloud while an account has a routine with room.
+#
+#   deploys dispatch [list] [--json] [--repo <dir|owner/name>]   the queue: every open item, where it would run, and why
+#                                                   an item is not in it (done on main, in an open pull request,
+#                                                   handed out already)
+#   deploys dispatch tick --yes [--dry-run] [--json]
+#                                                   start as many bundles as there is room for now: 1 to perSession
+#                                                   items (default 3) of one repo per session
+#   deploys dispatch status [--json]                what runs: local and cloud bundles, the room left, the cooldowns
+#   deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>
+#                                                   cloudMax: cloud sessions at once (default 25, at most 30); localMax:
+#                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
+#                                                   running that long (default 6), then it may go out again
+#   deploys dispatch schedule on|off|status         `tick --yes` every 10 minutes (launchd); turning it on is the consent
+#
+# Where an item comes from: in each repo of `deploys repos` (or dispatch.json "repos": [dirs]) the files IDEEN*.md,
+# IDEAS*.md, BACKLOG*.md and TODO*.md at the top and in docs/, read from origin's default branch (fetched first), so
+# what is marked done on main is never handed out. An item is a list line ("- …", "* …", "1. …") that is not done:
+# "- [ ]" and "Status: offen|open|todo|new" are open; "- [x]", ~~struck~~, ✅ and "Status: PR|done|erledigt|umgesetzt"
+# are done. Each item gets an id from its repo and text; a session is asked to put "[dc-task:<id>]" into its commits and
+# pull request, so before anything goes out Deploy Center checks origin's default branch (git log --grep) and the open
+# pull requests (the marker, or the start of the item in a title or body) and leaves those items out.
+#
+# Where it runs: on this Mac only what needs it — the item names Xcode, a simulator, Swift/SwiftUI, iOS or a Mac app, a
+# local database or service; or the repo has no GitHub remote (a cloud session clones from GitHub); or the repo needs
+# the Mac (lib/x-cloud-fit.sh: Xcode project, Swift package, local database) and the item points into its app part
+# (app/, ios/, *.swift). Everything else goes to the cloud, through the Claude routine of `deploys tasks` (the account
+# signed in first, then every other account with a routine; an account at its limit (HTTP 429) waits an hour).
+# Local sessions start headless (`claude -p`) in a new worktree on a branch dc/<bundle>, only while the load guard says
+# green and fewer than localMax of them run. Nothing is merged or deployed here; the sessions open pull requests.
+# Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
+# Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
+# journal_add, atomic_write, require_write, die, die_usage, json.
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room | deploys dispatch [list|tick|status|set|schedule] [--json]
+
+DISPATCH_FILE="$CONFIG_DIR/dispatch.json"
+DISPATCH_STATE="$CONFIG_DIR/dispatch-state.json"
+DISPATCH_LABEL="app.deploycenter.dispatch"
+DISPATCH_MAC_RE='xcode|xcodebuild|simulator|simctl|swiftui|swift package|\.swift\b|\bios\b|iphone|ipad|macos|mac[- ]app|menu ?bar|widget|testflight|app store|keychain|launchd|local (db|database)|lokale[nr]? (db|datenbank)|localhost|docker|postgres|mysql|sqlite|redis'
+# What a headless session on this Mac may run without asking (dispatch.json "localTools" replaces the list): git, opening
+# its pull request, the build and test tools of Mac, iPhone and web projects. Edits are accepted; nothing else runs.
+DISPATCH_TOOLS='["Read","Grep","Glob","Edit","Write","MultiEdit","TodoWrite","Bash(git:*)","Bash(gh pr create:*)","Bash(gh pr view:*)","Bash(gh pr list:*)","Bash(xcodebuild:*)","Bash(xcrun:*)","Bash(swift:*)","Bash(npm:*)","Bash(npx:*)","Bash(pnpm:*)","Bash(yarn:*)","Bash(bun:*)","Bash(node:*)","Bash(python3:*)","Bash(make:*)","Bash(bash tests/*)","Bash(ls:*)","Bash(cat:*)"]'
+DISPATCH_APP_RE='(^|[ `(])(app|ios|macos|widgets)/|\.swift\b'
+
+dispatch_now() { if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_NOW:-}" ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
+dispatch_conf() {
+  { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
+    | def n($k; $d; $max): ($f[$k] | if type == "number" and . >= 0 then ([floor, $max] | min) else $d end);
+    {perSession: ([n("perSession"; 3; 3), 1] | max), cloudMax: n("cloudMax"; 25; 30), localMax: n("localMax"; 2; 8),
+     ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: ($f.model | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
+     repos: [$f.repos[]? | strings],
+     localTools: ([$f.localTools[]? | strings | select(test("^[A-Za-z]+(\\([^()]*\\))?$"))] | if length == 0 then $tools else . end)}' \
+     --argjson tools "$DISPATCH_TOOLS" 2>/dev/null || echo '{"perSession":3,"cloudMax":25,"localMax":2,"ttlHours":6,"model":"sonnet","repos":[],"localTools":[]}'
+}
+dispatch_state() { { [ -s "$DISPATCH_STATE" ] && jq -c 'if type == "object" then . else {} end' "$DISPATCH_STATE" 2>/dev/null; } || echo '{}'; }
+dispatch_state_save() { ( umask 077; jq -c '.bundles = ((.bundles // [])[-500:])' | atomic_write "$DISPATCH_STATE" ); }
+
+# dispatch_repos: one repo folder a line (dispatch.json "repos", else every repo of `deploys repos`).
+dispatch_repos() {
+  local r
+  r="$(dispatch_conf | jq -r '.repos[]')"
+  if [ -n "$r" ]; then printf '%s\n' "$r" | while IFS= read -r d; do d="${d/#\~/$HOME}"; [ -d "$d/.git" ] && echo "${d%/}"; done
+  elif declare -F repos_list >/dev/null; then repos_list; fi
+}
+
+# dispatch_slug <dir>: owner/name of its GitHub remote, or nothing.
+dispatch_slug() {
+  git -C "$1" config --get remote.origin.url 2>/dev/null | sed -nE 's#^(https://|ssh://)?(git@)?github\.com[:/]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$#\3#p' | sed 's/\.git$//'
+}
+
+# dispatch_base <dir>: the ref to read the backlog from: origin's default branch (fetched), else HEAD.
+dispatch_base() {
+  local d="$1" b
+  b="$(git -C "$d" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)"; b="${b#origin/}"
+  [ -n "$b" ] || for b in main master ""; do [ -z "$b" ] || git -C "$d" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null 2>&1 && break; done
+  if [ -n "$b" ] && [ "${DEPLOYS_DISPATCH_NOFETCH:-}" != 1 ]; then
+    git -c core.hooksPath=/dev/null -C "$d" fetch -q --no-tags origin "+refs/heads/$b:refs/remotes/origin/$b" </dev/null >/dev/null 2>&1 || true
+  fi
+  if [ -n "$b" ] && git -C "$d" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null 2>&1; then echo "origin/$b"; else echo HEAD; fi
+}
+
+# dispatch_items <dir> <ref> <slug>: JSON [{id, repo, dir, file, text}] of the open items of the repo's backlogs at <ref>.
+dispatch_items() {
+  local d="$1" ref="$2" slug="$3" files f out='' key
+  key="${slug:-$d}"
+  files="$(git -C "$d" ls-tree --name-only "$ref" -- . docs/ 2>/dev/null | grep -iE '^(docs/)?(ideen|ideas|backlog|todo)[^/]*\.md$')" || true
+  for f in $files; do
+    out="$out$(git -C "$d" show "$ref:$f" 2>/dev/null | jq -Rc --arg f "$f" '
+      select(test("^\\s{0,3}([-*]|[0-9]+[.)])\\s+\\S"))
+      | sub("^\\s+"; "") as $l
+      | select(($l | test("^[-*]\\s+\\[[xX]\\]|~~|✅|✔")) | not)
+      | select(($l | test("[Ss]tatus:\\s*\\**\\s*(PR|pr|done|Done|erledigt|Erledigt|umgesetzt|Umgesetzt|merged|fertig|Fertig|gemergt)\\b")) | not)
+      | ($l | sub("^([-*]|[0-9]+[.)])\\s+(\\[ \\]\\s+)?"; "") | sub("^\\[[^]]{1,20}\\]\\s+"; "") | sub("\\s*[Ss]tatus:.*$"; "") | gsub("\\s+"; " ")) as $t
+      | select(($t | length) >= 12 and ($t | test("^\\[[^]]*\\]\\([^)]*\\)$") | not))
+      | {file: $f, text: $t[0:400]}')"$'\n'
+  done
+  printf '%s' "$out" | jq -sc --arg r "$key" --arg d "$d" --arg s "$slug" '
+    map(select(type == "object")) | unique_by(.text)
+    | map(. + {repo: $s, dir: $d, id: ("\($r)\u0000\(.text)" | @base64 | explode | reduce .[] as $c (5381; (. * 33 + $c) % 4294967296)
+          | tostring | ("0000000000" + .) | .[-10:])})'
+}
+
+# dispatch_place <dir> <slug> <text> <repo needs the Mac: reasons, one a line>: "local" or "cloud", and why.
+dispatch_place() {
+  local t; t="$(printf '%s' "$3" | tr '[:upper:]' '[:lower:]')"
+  if [ -z "$2" ]; then echo "local	the repo has no GitHub remote"; return; fi
+  if printf '%s' "$t" | grep -qE "$DISPATCH_MAC_RE"; then echo "local	it names something only this Mac has"; return; fi
+  if [ -n "$4" ] && printf '%s' "$t" | grep -qE "$DISPATCH_APP_RE"; then echo "local	it is in the app part of a repo that needs the Mac ($(printf '%s' "$4" | head -1))"; return; fi
+  echo "cloud	needs nothing of this Mac"
+}
+
+# dispatch_prs <slug>: the open pull requests of the repo as one lower-case text (titles, branches and bodies).
+dispatch_prs() {
+  [ -n "$1" ] || return 0
+  gh api "repos/$1/pulls?state=open&per_page=100" --jq '.[] | "\(.title)\n\(.head.ref)\n\(.body // "")"' </dev/null 2>/dev/null | tr '[:upper:]' '[:lower:]'
+}
+
+# dispatch_queue: JSON {items: [...], repos: n}. Each item: id, repo, dir, file, text, place, placeWhy, status (queued,
+# main, pr, running) and why.
+dispatch_queue() {
+  local st now ttl d ref slug items prs log macwhy next out='[]' only="${1:-}"
+  st="$(dispatch_state)"; now="$(dispatch_now)"; ttl="$(dispatch_conf | jq -r '.ttlHours')"
+  while IFS= read -r d; do
+    [ -n "$d" ] || continue
+    slug="$(dispatch_slug "$d")"
+    if [ -n "$only" ] && [ "$only" != "$d" ] && [ "$only" != "${d##*/}" ] && [ "$(printf '%s' "$only" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$slug" | tr '[:upper:]' '[:lower:]')" ]; then continue; fi
+    ref="$(dispatch_base "$d")"
+    items="$(dispatch_items "$d" "$ref" "$slug")"
+    [ "$(jq length <<<"$items")" -gt 0 ] || continue
+    prs="$(dispatch_prs "$slug")"
+    log="$(git -C "$d" log "$ref" -n 2000 --format=%B 2>/dev/null | grep -oE 'dc-task:[0-9]{10}' | sort -u)" || log=""
+    macwhy=""; ! declare -F cloudfit_repo >/dev/null || macwhy="$(cloudfit_repo "$d" 2>/dev/null | grep -vE '^no GitHub remote$')" || true
+    local tsv="" row id text place
+    while IFS= read -r row; do
+      id="$(jq -r .id <<<"$row")"; text="$(jq -r .text <<<"$row")"
+      place="$(dispatch_place "$d" "$slug" "$text" "$macwhy")"
+      tsv="$tsv$id	${place%%	*}	${place#*	}"$'\n'
+    done < <(jq -c '.[]' <<<"$items")
+    # On pipes, not in the arguments: together they pass the system's limit ("Argument list too long").
+    next="$(jq -c --slurpfile cur <(printf '%s' "$out") --slurpfile st <(printf '%s' "$st") --argjson now "$now" --argjson ttl "$ttl" --rawfile prs <(printf '%s' "$prs") --rawfile log <(printf '%s' "$log") --rawfile tsv <(printf '%s' "$tsv") '
+      ($tsv | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: {place: .[1], placeWhy: .[2]}}) | from_entries) as $pl
+      | $cur[0] + map(. as $i | $pl[$i.id] as $p
+        | ($i.text | ascii_downcase | .[0:40]) as $head
+        | ($st[0].tasks[$i.id] // null) as $t
+        | . + $p + (
+          if ($log | contains("dc-task:\($i.id)")) then {status: "main", why: "a commit on the default branch carries its marker"}
+          elif ($prs | contains("dc-task:\($i.id)")) or (($head | length) >= 24 and ($prs | contains($head))) then {status: "pr", why: "an open pull request has it"}
+          elif $t != null and ($now - ($t.at // 0)) < $ttl * 3600 then {status: "running", why: "handed out \(($now - $t.at) / 60 | floor) min ago (\($t.place))"}
+          else {status: "queued", why: ""} end))' <<<"$items")" || { echo "dispatch: the backlog of ${slug:-${d##*/}} could not be read; skipped." >&2; continue; }
+    out="$next"
+  done < <(dispatch_repos)
+  printf '%s\n' "$out"
+}
+
+# dispatch_running <state> <now> <ttl hours>: {local: n, cloud: n} of the bundles that still count as running. A local
+# one runs while its process lives; a cloud one for ttlHours after it went out.
+dispatch_running() {
+  local pids alive="" p
+  pids="$(jq -r '.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid // 0) > 1) | .pid' <<<"$1")"
+  for p in $pids; do kill -0 "$p" 2>/dev/null && alive="$alive $p"; done
+  jq -c --argjson now "$2" --argjson ttl "$3" --arg alive " $alive " '
+    {local: ([.bundles // [] | .[] | select(.place == "local" and .status == "started" and (.pid as $p | $alive | contains(" \($p) ")))] | length),
+     cloud: ([.bundles // [] | .[] | select(.place == "cloud" and .status == "fired" and ($now - .at) < $ttl * 3600)] | length)}' <<<"$1"
+}
+
+# dispatch_green: 0 when the load guard says green (perf level green and memory not tight); its reason otherwise.
+dispatch_green() {
+  local snap
+  if declare -F lg_snapshot >/dev/null; then snap="$(lg_snapshot 2>/dev/null)" || snap=""; else snap=""; fi
+  [ -n "$snap" ] || { echo "the Mac's load could not be read"; return 1; }
+  jq -re 'if .level == "green" and (.memoryTight != true) then empty else "the load guard is \(.level // "?")\(if .memoryTight == true then ", memory tight" else "" end)" end' <<<"$snap" && return 1
+  return 0
+}
+
+# dispatch_prompt <repo> <place> <items JSON array>: the text a session gets.
+dispatch_prompt() {
+  jq -r --arg r "$1" --arg p "$2" '
+    "Deploy Center hands you \(length) item\(if length == 1 then "" else "s" end) of the backlog of \($r), one after the other:\n",
+    (to_entries[] | "\(.key + 1). [dc-task:\(.value.id)] \(.value.text)  (from \(.value.file))"),
+    "",
+    "For each item: first check the default branch and the open pull requests; when it is done there already, skip it and say so.",
+    "Work on a new branch. Put the marker of the item (for example [dc-task:\(.[0].id)]) into each commit message and list the markers in the pull request body.",
+    "Mark the items as done in their backlog file in the same pull request (\"Status: PR\" or [x]).",
+    "Run only the tests of what you changed. Open one pull request for the bundle; never deploy, never merge, never force-push.",
+    (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service)." else empty end)' <<<"$3"
+}
+
+# dispatch_fire <routine> <text file>: "<code>\t<body>" (tasks_fire; a stand-in command under test).
+dispatch_fire() {
+  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_DISPATCH_FIRE:-}" ]; then "$DEPLOYS_DISPATCH_FIRE" "$1" "$2"; return; fi
+  tasks_fire "$1" "$2"
+}
+
+# dispatch_cloud <bundle id> <repo> <items> <state>: fires the bundle at the routine of the first account with room.
+# Prints the new state; DISPATCH_OK=1 when it went out, DISPATCH_WHY why not.
+dispatch_cloud() {
+  local bid="$1" repo="$2" items="$3" st="$4" model text acct accts routine resp code url now
+  model="$(dispatch_conf | jq -r .model)"; now="$(dispatch_now)"; DISPATCH_OK=0; DISPATCH_WHY="no Claude account has a routine with a token (deploys tasks routine)"
+  text="$(mktemp)"; trap_fn exit_rm "$text"
+  { dispatch_prompt "$repo" cloud "$items"; echo; ! declare -F tasks_rules >/dev/null || tasks_rules "$repo"; } > "$text"
+  accts="$(tasks_active_account 2>/dev/null)"
+  accts="$(printf '%s\n%s\n' "$accts" "$(tasks_routines | jq -r '.accounts | keys[]')" | awk 'NF && !seen[$0]++')"
+  for acct in $accts; do
+    if [ "$(jq -r --arg a "$acct" --argjson now "$now" '(.cooldown[$a] // 0) > $now' <<<"$st")" = true ]; then DISPATCH_WHY="every account with a routine is at its limit"; continue; fi
+    routine="$(tasks_routine_for "$acct" "$model")"; [ -n "$routine" ] || continue
+    [ -n "$(tasks_token "$routine")" ] || continue
+    resp="$(dispatch_fire "$routine" "$text")"; code="${resp%%	*}"; resp="${resp#*	}"
+    case "$code" in
+      2*) url="$(jq -r '.claude_code_session_url // empty' <<<"$resp" 2>/dev/null || true)"; case "$url" in https://*) ;; *) url="" ;; esac
+          DISPATCH_OK=1; DISPATCH_WHY=""
+          st="$(jq -c --arg b "$bid" --arg r "$repo" --argjson it "$items" --arg a "$acct" --arg m "$model" --arg u "$url" --argjson now "$now" '
+            .bundles = ((.bundles // []) + [{id: $b, repo: $r, place: "cloud", status: "fired", at: $now, account: $a, model: $m,
+              session: (if $u == "" then null else $u end), tasks: [$it[].id]}])
+            | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "cloud"}}] | from_entries))' <<<"$st")"
+          journal_add claude "$repo" other "Dispatched $(jq length <<<"$items") backlog item(s) to a cloud session ($model)${url:+: $url}" 2>/dev/null || true
+          break ;;
+      429) st="$(jq -c --arg a "$acct" --argjson t "$((now + 3600))" '.cooldown = ((.cooldown // {}) + {($a): $t})' <<<"$st")"
+           DISPATCH_WHY="the account $(tasks_account_label "$acct" 2>/dev/null) is at its limit" ;;
+      *) DISPATCH_WHY="the routine answered HTTP $code"; break ;;
+    esac
+  done
+  rm -f "$text"
+  [ "$DISPATCH_OK" = 1 ] || st="$(jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st")"
+  printf '%s\n' "$st"
+}
+
+# dispatch_local <bundle id> <dir> <repo> <items> <state>: a worktree on dc/<bundle> and a headless session in it.
+dispatch_local() {
+  local bid="$1" d="$2" repo="$3" items="$4" st="$5" ref wt log pid now prompt cmd
+  now="$(dispatch_now)"; DISPATCH_OK=0; DISPATCH_WHY=""
+  ref="$(dispatch_base "$d")"
+  mkdir -p "$CONFIG_DIR/dispatch/work" "$CONFIG_DIR/dispatch/logs"; chmod 700 "$CONFIG_DIR/dispatch" 2>/dev/null || true
+  wt="$CONFIG_DIR/dispatch/work/$bid"; log="$CONFIG_DIR/dispatch/logs/$bid.log"
+  if ! git -c core.hooksPath=/dev/null -C "$d" worktree add -q -b "dc/$bid" "$wt" "$ref" </dev/null >/dev/null 2>&1; then
+    DISPATCH_WHY="could not add a worktree to ${d##*/}"; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0
+  fi
+  prompt="$(dispatch_prompt "${repo:-${d##*/}}" local "$items")"
+  cmd="${DEPLOYS_DISPATCH_CLAUDE:-}"
+  [ -n "$cmd" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || cmd="$(declare -F sc_claude_bin >/dev/null && sc_claude_bin)"
+  [ -n "$cmd" ] || cmd="$(command -v claude 2>/dev/null)"
+  if [ -z "$cmd" ]; then DISPATCH_WHY="the Claude Code CLI is not installed"; git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; jq -c --arg w "$DISPATCH_WHY" '.lastWhy = $w' <<<"$st"; return 0; fi
+  # Its own process group, detached; the CLI's own login (never an API key from this shell).
+  local tools=() t
+  while IFS= read -r t; do [ -z "$t" ] || tools+=("$t"); done < <(dispatch_conf | jq -r '.localTools[]')
+  ( cd "$wt" && umask 077 && exec env -u ANTHROPIC_API_KEY nohup "$cmd" -p "$prompt" --model "$(dispatch_conf | jq -r .model)" \
+      --permission-mode acceptEdits --allowedTools ${tools[@]+"${tools[@]}"} --output-format json </dev/null >"$log" 2>&1 ) </dev/null >/dev/null 2>&1 &
+  pid=$!
+  DISPATCH_OK=1
+  st="$(jq -c --arg b "$bid" --arg r "${repo:-${d##*/}}" --arg d "$d" --arg w "$wt" --argjson it "$items" --argjson pid "$pid" --argjson now "$now" '
+    .bundles = ((.bundles // []) + [{id: $b, repo: $r, dir: $d, worktree: $w, branch: "dc/\($b)", place: "local", status: "started", at: $now, pid: $pid, tasks: [$it[].id]}])
+    | .tasks = ((.tasks // {}) + ([$it[] | {key: .id, value: {at: $now, bundle: $b, place: "local"}}] | from_entries))' <<<"$st")"
+  journal_add claude "${repo:-${d##*/}}" other "Dispatched $(jq length <<<"$items") backlog item(s) to a session on this Mac (dc/$bid)" 2>/dev/null || true
+  printf '%s\n' "$st"
+}
+
+# dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
+dispatch_tick() {
+  local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' place n=0 lock
+  conf="$(dispatch_conf)"; now="$(dispatch_now)"
+  mkdir -p "$CONFIG_DIR/locks"; lock="$CONFIG_DIR/locks/dispatch"
+  if [ -z "$dry" ]; then job_lock "$lock" || { jq -cn '{started: [], note: "a tick is running already"}'; return 0; }; trap_fn job_unlock "$lock"; fi
+  st="$(dispatch_state)"
+  q="$(dispatch_queue)"
+  run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"
+  per="$(jq -r .perSession <<<"$conf")"; cmax="$(jq -r .cloudMax <<<"$conf")"; lmax="$(jq -r .localMax <<<"$conf")"
+  cfree=$((cmax - $(jq -r .cloud <<<"$run"))); [ "$cfree" -ge 0 ] || cfree=0
+  lfree=$((lmax - $(jq -r .local <<<"$run"))); [ "$lfree" -ge 0 ] || lfree=0
+  green=1; gwhy="$(dispatch_green)" || green=0
+  [ "$green" = 1 ] || lfree=0
+  # Bundles: per repo and place, up to perSession items, in the order of the files; repos take turns.
+  bundles="$(jq -c --argjson per "$per" '[.[] | select(.status == "queued")] | group_by([.dir, .place])
+    | map(. as $g | [range(0; length; $per) as $i | $g[$i:$i + $per]]) | [range(0; (map(length) | max) // 0) as $k | .[] | .[$k] // empty]' <<<"$q")"
+  while IFS= read -r b; do
+    [ -n "$b" ] || continue
+    place="$(jq -r '.[0].place' <<<"$b")"
+    if [ "$place" = local ] && [ "$lfree" -le 0 ]; then continue; fi
+    if [ "$place" = cloud ] && [ "$cfree" -le 0 ]; then continue; fi
+    local bid repo dir; bid="$(printf '%s%s' "$now" "$(jq -r 'map(.id) | join("")' <<<"$b")" | cksum | awk '{printf "%08x", $1}')"
+    repo="$(jq -r '.[0].repo' <<<"$b")"; dir="$(jq -r '.[0].dir' <<<"$b")"
+    if [ -n "$dry" ]; then
+      out="$(jq -c --argjson b "$b" --arg p "$place" '. + [{place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir, items: [$b[] | {id, text}], result: "would"}]' <<<"$out")"
+    else
+      DISPATCH_OK=0; DISPATCH_WHY=""
+      if [ "$place" = cloud ]; then st="$(dispatch_cloud "$bid" "$repo" "$b" "$st")"; else st="$(dispatch_local "$bid" "$dir" "$repo" "$b" "$st")"; fi
+      # Not in $( ): the outcome comes back in the state; a bundle that went out is in .bundles.
+      if jq -e --arg b "$bid" '(.bundles // []) | any(.id == $b)' <<<"$st" >/dev/null; then DISPATCH_OK=1; else DISPATCH_OK=0; fi
+      DISPATCH_WHY="$(jq -r '.lastWhy // ""' <<<"$st")"; st="$(jq -c 'del(.lastWhy)' <<<"$st")"
+      printf '%s\n' "$st" | dispatch_state_save
+      out="$(jq -c --argjson b "$b" --arg p "$place" --arg id "$bid" --argjson ok "$DISPATCH_OK" --arg w "$DISPATCH_WHY" '. + [{bundle: $id, place: $p, repo: ($b[0].repo // ""), dir: $b[0].dir,
+        items: [$b[] | {id, text}], result: (if $ok == 1 then "started" else "not started" end)} + (if $w == "" then {} else {why: $w} end)]' <<<"$out")"
+      [ "$DISPATCH_OK" = 1 ] || { [ "$place" = cloud ] && cfree=0; continue; }
+    fi
+    n=$((n + 1))
+    if [ "$place" = cloud ]; then cfree=$((cfree - 1)); else lfree=$((lfree - 1)); fi
+  done < <(jq -c '.[]' <<<"$bundles")
+  jq -cn --argjson s "$out" --slurpfile q <(printf '%s' "$q") --argjson run "$run" --argjson cmax "$cmax" --argjson lmax "$lmax" --arg g "$gwhy" --argjson dry "$([ -n "$dry" ] && echo true || echo false)" '
+    {dry: $dry, started: $s, queued: (([$q[0][] | select(.status == "queued")] | length) - ([$s[] | .items | length] | add // 0)),
+     running: $run, room: {cloud: $cmax, local: $lmax}, localHeld: (if $g == "" then null else $g end)}'
+}
+
+dispatch_set() {
+  local k="${1:-}" v="${2:-}"
+  case "$k" in
+    perSession) [[ "$v" =~ ^[1-3]$ ]] || die_usage "deploys dispatch set perSession 1|2|3" ;;
+    cloudMax) [[ "$v" =~ ^[0-9]{1,2}$ ]] && [ "$v" -le 30 ] || die_usage "deploys dispatch set cloudMax <0-30>" ;;
+    localMax) [[ "$v" =~ ^[0-8]$ ]] || die_usage "deploys dispatch set localMax <0-8>" ;;
+    ttlHours) [[ "$v" =~ ^[0-9]{1,3}$ ]] && [ "$v" -ge 1 ] && [ "$v" -le 168 ] || die_usage "deploys dispatch set ttlHours <1-168>" ;;
+    model) case "$v" in haiku|sonnet|opus) ;; *) die_usage "deploys dispatch set model haiku|sonnet|opus" ;; esac ;;
+    *) die_usage "deploys dispatch set perSession|cloudMax|localMax|ttlHours <n> | model <haiku|sonnet|opus>" ;;
+  esac
+  ( umask 077; { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c --arg k "$k" --arg v "$v" \
+      '(if type == "object" then . else {} end) | .[$k] = (if $k == "model" then $v else ($v | tonumber) end)' | atomic_write "$DISPATCH_FILE" ) \
+    || die "Cannot write $DISPATCH_FILE"
+  dispatch_conf | jq -r '"Bundles of up to \(.perSession), at most \(.cloudMax) cloud and \(.localMax) local sessions at once, \(.model); an item counts as running for \(.ttlHours) h."'
+}
+
+x_dispatch_main() {
+  local sub="${1:-list}" yes=0 dry="" repo="" q st run
+  [ "$#" -eq 0 ] || shift
+  case "$sub" in
+    list|ls)
+      while [ "$#" -gt 0 ]; do case "$1" in --repo) repo="${2:-}"; [ -n "$repo" ] || die_usage "--repo needs a folder or owner/name."; shift ;; *) die_usage "Usage: deploys dispatch list [--json] [--repo <dir|owner/name>]" ;; esac; shift; done
+      q="$(dispatch_queue "$repo")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
+      if [ "$(jq length <<<"$q")" = 0 ]; then echo "No open backlog item (IDEEN*.md, IDEAS*.md, BACKLOG*.md, TODO*.md) in the repos of deploys repos."; return 0; fi
+      jq -r '"\(map(select(.status == "queued")) | length) queued (\(map(select(.status == "queued" and .place == "local")) | length) on this Mac, \(map(select(.status == "queued" and .place == "cloud")) | length) in the cloud), \(map(select(.status != "queued")) | length) left out",
+        (group_by(.dir)[] | "\(.[0].repo // (.[0].dir | split("/") | last))",
+          (.[] | "  \(if .status == "queued" then (if .place == "local" then "mac  " else "cloud" end) else .status + (" " * (5 - (.status | length))) end)  \(.id)  \(.text[0:90])\(if .why != "" then "  (\(.why))" else "" end)"))' <<<"$q"
+      ;;
+    tick)
+      while [ "$#" -gt 0 ]; do case "$1" in --yes|-y) yes=1 ;; --dry-run) dry=1 ;; *) die_usage "Usage: deploys dispatch tick --yes [--dry-run] [--json]" ;; esac; shift; done
+      [ "$yes" = 1 ] || [ -n "$dry" ] || die_usage "deploys dispatch tick starts Claude sessions: add --yes (or --dry-run to see what would start)."
+      [ -n "$dry" ] || require_write "dispatch tick"
+      q="$(dispatch_tick "$dry")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
+      jq -r '(if .dry then "Would start:" else "Started:" end),
+        (if (.started | length) == 0 then "  nothing\(if .note then " (\(.note))" else "" end)" else (.started[] | "  \(.place)  \(.repo // (.dir | split("/") | last))  \(.items | length) item(s)\(if .result == "not started" then "  (not started: \(.why // "?"))" else "" end)") end),
+        "\(.queued) still queued; running: \(.running.local) of \(.room.local) on this Mac, \(.running.cloud) of \(.room.cloud) in the cloud\(if .localHeld then "; on this Mac nothing starts: \(.localHeld)" else "" end)"' <<<"$q"
+      ;;
+    status)
+      [ "$#" -eq 0 ] || die_usage "Usage: deploys dispatch status [--json]"
+      st="$(dispatch_state)"; run="$(dispatch_running "$st" "$(dispatch_now)" "$(dispatch_conf | jq -r .ttlHours)")"
+      q="$(jq -c --argjson run "$run" --argjson c "$(dispatch_conf)" --argjson now "$(dispatch_now)" '{settings: $c, running: $run,
+        cooldown: ((.cooldown // {}) | with_entries(select(.value > $now))), last: ((.bundles // [])[-10:])}' <<<"$st")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$q"; return 0; fi
+      jq -r '"Running: \(.running.local) of \(.settings.localMax) on this Mac, \(.running.cloud) of \(.settings.cloudMax) in the cloud; bundles of up to \(.settings.perSession) (\(.settings.model))",
+        (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
+        (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
+      ;;
+    set) dispatch_set "$@" ;;
+    schedule)
+      case "${1:-status}" in
+        on) require_write "dispatch schedule"; job_on "$DISPATCH_LABEL" 600 DeployCenter-dispatch dispatch tick --yes
+            ! command -v launchctl >/dev/null 2>&1 || echo "Every 10 minutes Deploy Center hands out the next backlog items when there is room (log: ~/Library/Logs/DeployCenter-dispatch.log)." ;;
+        off) job_off "$DISPATCH_LABEL"; echo "Backlog items no longer go out by themselves." ;;
+        status) local on=false
+          [ -f "$(job_plist "$DISPATCH_LABEL")" ] && command -v launchctl >/dev/null 2>&1 && launchctl print "gui/$(id -u)/$DISPATCH_LABEL" >/dev/null 2>&1 && on=true
+          if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
+        *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
+      esac ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|status|set|schedule] [--json]" ;;
+  esac
+}

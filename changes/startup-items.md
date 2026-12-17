@@ -1,0 +1,1 @@
+- `deploys startup` and the window "Startup Items": the launch agents and daemons macOS starts by itself, switched off and on again (`launchctl disable`, no file is touched).

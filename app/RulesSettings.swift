@@ -23,6 +23,11 @@ struct RulesConfig: Equatable {
             }
         }
     }
+    /// True when `new` has an enabled rule that deploys and `old` did not have it: the deploys script then
+    /// ships by itself, which is as much auto-deploy as the guard's allowance (so saving asks for the owner check).
+    static func addsDeploy(from old: RulesConfig, to new: RulesConfig) -> Bool {
+        new.rules.contains { $0.enabled && $0.then == .deploy && !old.rules.contains($0) }
+    }
     struct Rule: Equatable, Identifiable {
         var id = UUID()
         var name = ""
@@ -67,8 +72,10 @@ struct RulesConfig: Equatable {
                 return L("Days, commits and PRs are 0 or more", "Tage, Commits und PRs sind 0 oder mehr")
             }
             // A rule that deploys with no condition at all would ship every push: auto-deploy again.
+            // A number with decimals set by hand is kept in `extraWhen` and still is a condition for the script.
+            let keptNumber = ["minAgeDays", "minCommits", "minPRs"].contains { r.extraWhen[$0] is NSNumber }
             if r.then == .deploy && !r.ciGreen && r.paths.isEmpty && r.labels.isEmpty && r.minAgeHours == nil
-                && r.minAgeDays == nil && r.minCommits == nil && r.minPRs == nil {
+                && r.minAgeDays == nil && r.minCommits == nil && r.minPRs == nil && !keptNumber {
                 return L("\"\(r.name)\" would deploy everything: give it a condition", "„\(r.name)“ würde alles deployen: gib ihr eine Bedingung")
             }
         }
@@ -140,10 +147,17 @@ struct RulesConfig: Equatable {
         } catch { return error.localizedDescription }
     }
 
+    /// "2. Hold the shop": the place in the list, as the first matching rule decides.
+    static func numbered(_ r: Rule, in rules: [Rule]) -> String {
+        let name = r.name.isEmpty ? L("New rule", "Neue Regel") : r.name
+        guard rules.count > 1, let i = rules.firstIndex(where: { $0.id == r.id }) else { return name }
+        return "\(i + 1). \(name)"
+    }
+
     /// "When CI is green and only docs/** changed: deploy it".
     static func summary(_ r: Rule) -> String {
         var c: [String] = []
-        if !r.projects.isEmpty { c.append(L("for ", "für ") + r.projects.map { String($0.split(separator: "/").last ?? "") }.joined(separator: ", ")) }
+        if !r.projects.isEmpty { c.append(L("for ", "für ") + r.projects.map { Demo.mask(String($0.split(separator: "/").last ?? "")) }.joined(separator: ", ")) }
         if r.ciGreen { c.append(L("CI is green", "CI grün ist")) }
         if !r.paths.isEmpty {
             let only: String = r.onlyPaths ? L("only ", "nur ") : ""
@@ -160,7 +174,32 @@ struct RulesConfig: Equatable {
     }
 }
 
+extension RulesConfig {
+    /// One place up (-1) or down (1); nothing at the ends.
+    mutating func move(_ id: Rule.ID, by step: Int) {
+        guard let i = rules.firstIndex(where: { $0.id == id }), rules.indices.contains(i + step) else { return }
+        rules.swapAt(i, i + step)
+    }
+}
+
+/// A comma-separated field. The text is kept as typed (a comma does not vanish while the next entry is still
+/// to come); the list follows every keystroke, so "Save" always takes what is on screen.
+private struct RuleListField: View {
+    let title: String
+    @Binding var list: [String]
+    @State private var text = ""
+    var body: some View {
+        TextField(title, text: $text)
+            .onAppear { text = list.joined(separator: ", ") }
+            .onChange(of: text) { _, t in let l = RulesConfig.list(t); if l != list { list = l } }
+            // Changed from outside ("Revert", read again): show that.
+            .onChange(of: list) { _, l in if RulesConfig.list(text) != l { text = l.joined(separator: ", ") } }
+    }
+}
+
 struct RulesSettings: View {
+    /// Read so the summaries redraw at once when demo mode is switched (⇧⌘D).
+    @AppStorage("demoMode") private var demoMode = false
     @State private var config = RulesConfig.load()
     @State private var saved = RulesConfig.load()
     @State private var error: String?
@@ -172,6 +211,14 @@ struct RulesSettings: View {
         }
     }
     /// The fixed choices plus a value set by hand, so the picker never shows an empty selection (IDEEN-11 175).
+    /// Moves a rule and says its new place: the order decides which rule wins.
+    private func moveRule(_ id: RulesConfig.Rule.ID, by step: Int) {
+        config.move(id, by: step)
+        if let i = config.rules.firstIndex(where: { $0.id == id }) {
+            AccessibilityNotification.Announcement(L("Rule \(i + 1) of \(config.rules.count)", "Regel \(i + 1) von \(config.rules.count)")).post()
+        }
+    }
+
     private static func options<T: Comparable & Hashable>(_ base: [T], _ current: T?) -> [T] {
         guard let c = current, !base.contains(c) else { return base }
         return (base + [c]).sorted()
@@ -186,14 +233,11 @@ struct RulesSettings: View {
             ForEach($config.rules) { $r in
                 DisclosureGroup {
                     TextField(L("Name", "Name"), text: $r.name)
-                    TextField(L("Projects (vercel/name, comma-separated; empty = all)", "Projekte (vercel/name, mit Komma; leer = alle)"),
-                              text: Binding(get: { r.projects.joined(separator: ", ") }, set: { r.projects = RulesConfig.list($0) }))
+                    RuleListField(title: L("Projects (vercel/name, comma-separated; empty = all)", "Projekte (vercel/name, mit Komma; leer = alle)"), list: $r.projects)
                     Toggle(L("CI is green", "CI ist grün"), isOn: $r.ciGreen)
-                    TextField(L("Changed files (globs, e.g. docs/**, *.md)", "Geänderte Dateien (Muster, z. B. docs/**, *.md)"),
-                              text: Binding(get: { r.paths.joined(separator: ", ") }, set: { r.paths = RulesConfig.list($0) }))
+                    RuleListField(title: L("Changed files (globs, e.g. docs/**, *.md)", "Geänderte Dateien (Muster, z. B. docs/**, *.md)"), list: $r.paths)
                     Toggle(L("Only these files changed", "Nur diese Dateien geändert"), isOn: $r.onlyPaths).disabled(r.paths.isEmpty)
-                    TextField(L("PR labels (e.g. ship)", "PR-Labels (z. B. ship)"),
-                              text: Binding(get: { r.labels.joined(separator: ", ") }, set: { r.labels = RulesConfig.list($0) }))
+                    RuleListField(title: L("PR labels (e.g. ship)", "PR-Labels (z. B. ship)"), list: $r.labels)
                     Picker(L("Waiting at least", "Wartet mindestens"), selection: $r.minAgeHours) {
                         Text(L("any time", "beliebig")).tag(Double?.none)
                         ForEach(Self.options([1, 2, 6, 24, 48], r.minAgeHours), id: \.self) { Text("\($0 == $0.rounded() ? String(Int($0)) : String($0)) h").tag(Double?.some($0)) }
@@ -215,12 +259,20 @@ struct RulesSettings: View {
                             .font(.caption).foregroundStyle(Color.warningText)
                     }
                     Picker(L("Then", "Dann"), selection: Binding(get: { r.then }, set: { r.then = $0; r.rawThen = nil })) { ForEach(RulesConfig.Action.allCases) { Text($0.title).tag($0) } }
-                    Button(L("Remove this rule", "Diese Regel entfernen"), role: .destructive) { config.rules.removeAll { $0.id == r.id } }
+                    HStack {
+                        // The first matching rule decides, so the order matters.
+                        Button { moveRule(r.id, by: -1) } label: { Image(systemName: "arrow.up") }
+                            .disabled(config.rules.first?.id == r.id).help(L("Move up", "Nach oben")).accessibilityLabel(L("Move up", "Nach oben"))
+                        Button { moveRule(r.id, by: 1) } label: { Image(systemName: "arrow.down") }
+                            .disabled(config.rules.last?.id == r.id).help(L("Move down", "Nach unten")).accessibilityLabel(L("Move down", "Nach unten"))
+                        Spacer()
+                        Button(L("Remove this rule", "Diese Regel entfernen"), role: .destructive) { config.rules.removeAll { $0.id == r.id } }
+                    }
                 } label: {
                     Toggle(isOn: $r.enabled) {
                         VStack(alignment: .leading) {
-                            Text(r.name.isEmpty ? L("New rule", "Neue Regel") : r.name)
-                            Text(RulesConfig.summary(r)).font(.caption).foregroundStyle(.secondary)
+                            Text(RulesConfig.numbered(r, in: config.rules))
+                            Text(RulesConfig.summary(r)).font(.caption).foregroundStyle(.secondary).id(demoMode)
                         }
                     }
                 }
@@ -232,13 +284,22 @@ struct RulesSettings: View {
                 }
                 Spacer()
                 Button(L("Revert", "Zurücksetzen")) { config = saved; error = nil }.disabled(config == saved)
-                Button(L("Save", "Speichern")) { error = config.save(); if error == nil { saved = config } }
+                Button(L("Save", "Speichern")) {
+                    Task {
+                        if RulesConfig.addsDeploy(from: saved, to: config),
+                           !(await OwnerCheck.confirm(L("save a rule that deploys by itself", "eine Regel speichern, die selbst deployt"))) { return }
+                        error = config.save(); if error == nil { saved = config }
+                    }
+                }
                     .disabled(config == saved || config.problem != nil)
             }
             if let p = config.problem ?? error { ErrorText(p) }
         } header: {
             Text(L("Rules", "Regeln"))
         } footer: {
+            Text(L("For each project the first rule that is on and matches decides; the ones below it are not looked at.",
+                   "Je Projekt entscheidet die erste eingeschaltete Regel, die passt; die darunter werden nicht mehr geprüft."))
+                .font(.caption).foregroundStyle(.secondary)
             Text(L("The deploys script applies these rules; a script that does not know them yet ignores the file. The app never deploys by a rule itself. A rule that deploys still follows the deploy window.",
                    "Das deploys-Skript wendet diese Regeln an; ein Skript, das sie noch nicht kennt, lässt die Datei liegen. Die App deployt nie selbst nach einer Regel. Eine Regel, die deployt, hält sich weiter an das Deploy-Fenster."))
                 .font(.caption).foregroundStyle(.secondary)

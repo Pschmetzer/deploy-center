@@ -47,9 +47,12 @@ if [ -n "$ref" ]; then
   git cat-file -e "$ref:providers" 2>/dev/null && paths+=(providers)
   # lib/ (team mode, GitLab, savings) is sourced by deploys; without it those fall away in silence.
   git cat-file -e "$ref:lib" 2>/dev/null && paths+=(lib)
+  git cat-file -e "$ref:app/ShortcutSheet.swift" 2>/dev/null && paths+=(app/ShortcutSheet.swift)
   git cat-file -e "$ref:integrations/hooks/pre-push" 2>/dev/null && paths+=(integrations/hooks/pre-push)
   # The manual page (install.sh and the Homebrew formula put it where `man` looks).
   git cat-file -e "$ref:man/deploys.1" 2>/dev/null && paths+=(man/deploys.1)
+  # The changelog, for `deploys whatsnew` without asking GitHub.
+  git cat-file -e "$ref:CHANGELOG.md" 2>/dev/null && paths+=(CHANGELOG.md)
   name="deploys-cli-$version"
   tarball="$out/$name.tar.gz"
   git -c tar.umask=022 archive --format=tar --prefix="$name/" "$ref" -- "${paths[@]}" | gzip -n -9 > "$tarball"
@@ -61,6 +64,7 @@ else
   dir="$stage/$name"
   mkdir -p "$dir"
   cp deploys VERSION LICENSE README-CLI.md "$dir/"
+  [ ! -f CHANGELOG.md ] || cp CHANGELOG.md "$dir/"
   # Only what git tracks: a plain cp -R would take .DS_Store, editor backups and untracked drafts
   # (providers/foo.sh.bak with an example token) along.
   if git rev-parse --git-dir >/dev/null 2>&1; then
@@ -73,13 +77,20 @@ else
     [ -d lib ] && cp -R lib "$dir/lib"
     find "$dir" \( -name '.DS_Store' -o -name '*~' -o -name '*.bak' -o -name '*.orig' -o -name '*.swp' \) -delete
   fi
+  if [ -f app/ShortcutSheet.swift ]; then mkdir -p "$dir/app" && cp app/ShortcutSheet.swift "$dir/app/"; fi
   if [ -f man/deploys.1 ]; then mkdir -p "$dir/man" && cp man/deploys.1 "$dir/man/"; fi
   if [ -f integrations/hooks/pre-push ]; then mkdir -p "$dir/integrations/hooks" && cp integrations/hooks/pre-push "$dir/integrations/hooks/"; fi
   chmod -R u=rwX,go=rX "$dir"
   chmod 0755 "$dir/deploys"
   tarball="$out/$name.tar.gz"
+  # The same tree gives the same bytes: one fixed time on every file (SOURCE_DATE_EPOCH, else the date of
+  # HEAD, else 2000-01-01) and the names in one order (a sorted list, not the folder's own order).
+  epoch="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || true)}"; epoch="${epoch:-946684800}"
+  stamp="$(date -u -r "$epoch" +%Y%m%d%H%M.%S 2>/dev/null || date -u -d "@$epoch" +%Y%m%d%H%M.%S)"
+  find "$stage/$name" -exec touch -h -t "$stamp" {} +
   # COPYFILE_DISABLE: no ._ files from macOS tar.
-  (cd "$stage" && COPYFILE_DISABLE=1 tar -cf - "$name") | gzip -n -9 > "$tarball"
+  (cd "$stage" && find "$name" | LC_ALL=C sort > "$stage/.list" \
+    && COPYFILE_DISABLE=1 tar -cf - --no-recursion -T "$stage/.list") | gzip -n -9 > "$tarball"
 fi
 
 {

@@ -65,6 +65,8 @@ func paletteOrder(query: String, entries: [(id: String, texts: [String])], recen
 enum PaletteAction: String, CaseIterable {
     case deployChanged, reload, stopAll, journal, settings, costs, logSearch
     case selectChanged, clearSelection, toggleFilter, showAll, demoMode, failedOnly
+    case connectPlatform, shortcuts, firstStart, sampleProjects, previewLinks, reviewQueue, dora, depsDrift, staleBranches, ciHealth, unreleased, pageWeight, linkCheck, repoCheck, clearRecent, askState
+    case repeatRun, pauseHour, pauseTomorrow, resumeUpdates
 }
 enum PaletteVerb: String, CaseIterable {
     case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
@@ -105,6 +107,12 @@ enum PaletteCommands {
         UserDefaults.standard.set(Array(([id] + recent.filter { $0 != id }).prefix(8)), forKey: recentKey)
     }
 
+    /// " (Vercel 5, Render 2)" when what waits is spread: "deploy all" reaches past the tab on screen.
+    static func waitingSplit(_ store: Store) -> String {
+        let per = Platform.allCases.map { (name: $0.rawValue, n: store.waiting(for: [$0]).projects) }.filter { $0.n > 0 }
+        return per.count > 1 ? " (" + per.map { "\($0.name) \($0.n)" }.joined(separator: ", ") + ")" : ""
+    }
+
     static func all(_ store: Store) -> [PaletteCommand] {
         var out: [PaletteCommand] = []
         func add(_ a: PaletteAction, _ en: String, _ de: String, _ symbol: String, detail: String? = nil) {
@@ -114,17 +122,25 @@ enum PaletteCommands {
         // Observer mode (Settings → Team): like the window, nothing that deploys or rolls back.
         let looksOnly = store.observer
         if !looksOnly { add(.deployChanged, "Deploy all changed …", "Alles mit Änderungen deployen …", "paperplane.fill",
-            detail: w.projects > 0 ? L("\(w.projects) waiting", "\(w.projects) warten") : L("nothing waits", "nichts wartet")) }
+            detail: w.projects > 0 ? (w.projects == 1 ? L("1 waiting", "1 wartet") : L("\(w.projects) waiting", "\(w.projects) warten")) + waitingSplit(store) : L("nothing waits", "nichts wartet")) }
         add(.reload, "Reload", "Neu laden", "arrow.clockwise")
+        if !looksOnly && !RunMemory.last.isEmpty { add(.repeatRun, "Repeat the last deploy run …", "Letzten Deploy-Lauf wiederholen …", "repeat") }
+        if RefreshPause.active { add(.resumeUpdates, "Resume updating", "Aktualisierung fortsetzen", "play.circle") }
+        else {
+            add(.pauseHour, "Pause updating for an hour", "Aktualisierung eine Stunde pausieren", "pause.circle")
+            add(.pauseTomorrow, "Pause updating until tomorrow", "Aktualisierung bis morgen pausieren", "moon.circle")
+        }
         let active = store.allItems.filter { $0.state.isActive }.count
-        if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: L("\(active) running", "\(active) laufen")) }
+        if active > 0 { add(.stopAll, "Stop all …", "Alles abbrechen …", "stop.circle", detail: active == 1 ? L("1 running", "1 läuft") : L("\(active) running", "\(active) laufen")) }
         add(.journal, "Open journal (deploy history)", "Journal öffnen (Deploy-Verlauf)", "clock.arrow.circlepath")
         add(.settings, "Settings", "Einstellungen", "gear")
         add(.costs, "Costs", "Kosten", "dollarsign.circle")
-        if store.allItems.contains(where: { $0.failed }) {
+        // The list's own count of failures, so it is not offered while the list shows none.
+        if store.failedCount() > 0 {
             add(.logSearch, "Search the logs of failed projects", "Logs fehlgeschlagener Projekte durchsuchen", "text.magnifyingglass")
         }
-        if !looksOnly && w.projects > 0 { add(.selectChanged, "Tick all changed", "Alle mit Änderungen anhaken", "checkmark.circle") }
+        add(.askState, "Ask Claude about the state (why does it wait?)", "Claude nach dem Stand fragen (warum wartet es?)", "questionmark.bubble")
+        if !looksOnly && w.projects > 0 { add(.selectChanged, "Tick all changed (\(w.projects))", "Alle mit Änderungen anhaken (\(w.projects))", "checkmark.circle") }
         if store.items.values.contains(where: { $0.contains { $0.selected } }) {
             add(.clearSelection, "Clear the selection", "Auswahl leeren", "circle")
         }
@@ -134,7 +150,22 @@ enum PaletteCommands {
         for q in SavedSearches.parse(UserDefaults.standard.string(forKey: "savedSearches") ?? "") {
             out.append(PaletteCommand(id: "search." + q, title: L("Search: ", "Suche: ") + q, detail: nil, symbol: "bookmark", texts: [q, "search", "suche"], kind: .search(q)))
         }
+        add(.previewLinks, "Copy preview links (Markdown)", "Vorschau-Links kopieren (Markdown)", "link")
+        add(.reviewQueue, "Copy the review queue (Markdown)", "Review-Liste kopieren (Markdown)", "checklist")
+        add(.dora, "Copy the DORA metrics (Markdown)", "DORA-Kennzahlen kopieren (Markdown)", "gauge")
+        add(.depsDrift, "Copy the dependency drift (Markdown)", "Abhängigkeits-Drift kopieren (Markdown)", "shippingbox")
+        add(.linkCheck, "Copy broken links of the sites (Markdown)", "Kaputte Links der Seiten kopieren (Markdown)", "link.badge.plus")
+        add(.pageWeight, "Measure the page weight of the sites", "Seitengewicht der Seiten messen", "scalemass")
+        add(.unreleased, "Copy what is unreleased (Markdown)", "Unveröffentlichtes kopieren (Markdown)", "tag")
+        add(.ciHealth, "Copy the CI health (Markdown)", "CI-Zustand kopieren (Markdown)", "stethoscope")
+        add(.repoCheck, "Check the repos and copy the result (Markdown)", "Repos prüfen und das Ergebnis kopieren (Markdown)", "checkmark.shield")
+        add(.staleBranches, "Copy branches to clean up (Markdown)", "Aufzuräumende Branches kopieren (Markdown)", "arrow.triangle.branch")
+        add(.connectPlatform, "Connect a platform …", "Plattform verbinden …", "link.badge.plus")
+        add(.shortcuts, "Keyboard shortcuts", "Tastenkürzel", "keyboard")
+        add(.firstStart, "Show the first-start guide", "Erststart-Anleitung zeigen", "sparkles")
+        add(.sampleProjects, "Try with sample projects", "Mit Beispielprojekten ausprobieren", "shippingbox")
         add(.showAll, "Show all platforms", "Alle Plattformen zeigen", "square.grid.2x2")
+        if !recent.isEmpty { add(.clearRecent, "Clear the “Recent” list", "Liste „Zuletzt“ leeren", "trash") }
         add(.demoMode, Demo.on ? "Turn off demo mode" : "Turn on demo mode", Demo.on ? "Demo-Modus ausschalten" : "Demo-Modus einschalten", "theatermasks")
 
         // Only platforms with a tab: a switched-off one may still have its old list in memory.
@@ -244,7 +275,11 @@ struct CommandPalette: View {
         commands = PaletteCommands.all(store)
         reorder()
     }
-    private func reorder() { ordered = Self.order(commands, query: query, recent: PaletteCommands.recent) }
+    @discardableResult private func reorder() -> Int {
+        let o = Self.order(commands, query: query, recent: PaletteCommands.recent)
+        ordered = o
+        return o.total
+    }
 
     var body: some View {
         let o = ordered
@@ -270,6 +305,30 @@ struct CommandPalette: View {
                         // Not before the lines are read (the first frame): there is always something.
                         if shown.isEmpty && !commands.isEmpty {
                             Text(L("Nothing found", "Nichts gefunden")).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.top, 12)
+                            // The text may be a word from a project name or a commit: hand it to the list's search.
+                            let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !q.isEmpty {
+                                Button(L("Search the list for “\(q)”", "Liste nach „\(q)“ durchsuchen")) {
+                                    PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, q)
+                                    dismiss()
+                                }
+                                .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                // A commit or "#42": is it live yet? (deploys is-live, IsLive.swift)
+                                if IsLiveReport.askable(q) {
+                                    Button(L("Is “\(q)” live yet?", "Ist „\(q)“ schon live?")) {
+                                        Task { await IsLiveReport.ask(store, q) }
+                                        dismiss()
+                                    }
+                                    .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                }
+                                if IsLiveReport.isPullRequest(q) {
+                                    Button(L("Copy the way of “\(q)” (opened, merged, live)", "Den Weg von „\(q)“ kopieren (geöffnet, gemergt, live)")) {
+                                        Task { await IsLiveReport.copyWay(store, q) }
+                                        dismiss()
+                                    }
+                                    .buttonStyle(.link).padding(.horizontal, 12).padding(.vertical, 4)
+                                }
+                            }
                             let hidden = PaletteCommands.hiddenMatches(store, query)
                             if hidden > 0 {
                                 Button(L("\(plural(hidden, "hidden project matches", "hidden projects match")) – open Settings",
@@ -285,6 +344,8 @@ struct CommandPalette: View {
                             if n == 0 && recent > 0 { header(L("Recent", "Zuletzt")) }
                             if n == recent && recent > 0 { header(L("All", "Alle")) }
                             row(cmd, selected: cmd.id == current?.id).id(cmd.id)
+                                // Return runs what the pointer is on.
+                                .onHover { if $0 { selection = cmd.id } }
                         }
                         if more > 0 {
                             Text(L("\(more) more – type to narrow down", "\(more) weitere – tippen, um einzugrenzen"))
@@ -322,10 +383,9 @@ struct CommandPalette: View {
         }
         .onDisappear { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
         .onChange(of: query) { _, q in
-            reorder(); selection = results.first?.id
+            let n = reorder(); selection = results.first?.id
             // Said aloud: the list changes under the field, where VoiceOver would not notice.
             if !q.trimmingCharacters(in: .whitespaces).isEmpty {
-                let n = Self.order(commands, query: q, recent: PaletteCommands.recent).total
                 NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                                      userInfo: [.announcement: n == 0 ? L("No results", "Keine Treffer") : L("\(n) results", "\(n) Treffer"),
                                                 .priority: NSAccessibilityPriorityLevel.low.rawValue])
@@ -446,6 +506,9 @@ final class PaletteCenter: ObservableObject {
     /// Bumped by the palette's "Changed only (on/off)": the window flips its filter.
     @Published var filterToggles = 0
     @Published var failedToggles = 0
+    /// Window-level things the palette asks for ("connect", "shortcuts", "firstStart", "sample"); the counter makes repeats fire.
+    @Published var windowRequest: (n: Int, kind: String) = (0, "")
+    func ask(_ kind: String) { windowRequest = (windowRequest.n + 1, kind) }
     /// A saved search the palette asks the window to put into its search box (a counter makes equal texts fire again).
     @Published var searchRequest: (n: Int, text: String) = (0, "")
     /// Main windows on screen that can show the palette.
@@ -502,6 +565,8 @@ struct CommandPaletteHost: ViewModifier {
     @State private var noteText = ""
     @State private var previewItem: Item?
     @State private var stopping = false
+    /// A line from a `deploycenter://log?…&line=N` link, marked when that log opens.
+    @State private var logLine: Int?
 
     enum PaletteSheet: Identifiable {
         case log(Item), journal, costs, logSearch
@@ -524,7 +589,7 @@ struct CommandPaletteHost: ViewModifier {
             }
             .sheet(item: $sheet) { s in
                 switch s {
-                case .log(let i): BuildLog(store: store, item: i)
+                case .log(let i): BuildLog(store: store, item: i, line: logLine)
                 case .journal: JournalView(costs: store.costs)
                 case .logSearch: LogSearchView(store: store)
                 case .costs: if let c = store.costs { CostsSheet(costs: c) } else { PaletteCosts() }
@@ -551,12 +616,14 @@ struct CommandPaletteHost: ViewModifier {
                 showing = true
             }
             // From a failure's notification: the log, or the rollback question (never the rollback itself).
-            .onChange(of: store.pendingLog) { _, k in
+            .onChange(of: store.pendingLog, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingLog = nil
-                if let i = store.itemNamed(key: k) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .log(i) } }
+                let ln = store.pendingLogLine
+                store.pendingLogLine = nil
+                if let i = store.itemNamed(key: k) { logLine = ln; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .log(i) } }
             }
-            .onChange(of: store.pendingRollback) { _, k in
+            .onChange(of: store.pendingRollback, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingRollback = nil
                 if let i = store.itemNamed(key: k), i.deployable, !i.state.isActive, !store.observer {
@@ -593,6 +660,10 @@ struct CommandPaletteHost: ViewModifier {
                 if store.waiting.projects > 0 { store.pendingDeployAll = true }
                 else { store.show(Store.Toast(text: L("Everything merged is live", "Alles Gemergte ist live"), ok: true)) }
             case .reload: Task { await store.autoRefresh() }
+            case .repeatRun: store.repeatLastRun()
+            case .pauseHour: store.pauseUpdating(untilTomorrow: false)
+            case .pauseTomorrow: store.pauseUpdating(untilTomorrow: true)
+            case .resumeUpdates: store.resumeUpdating()
             case .stopAll: stopping = true
             case .journal: sheet = .journal
             case .settings: NSApp.activate(ignoringOtherApps: true); openSettings()
@@ -606,6 +677,22 @@ struct CommandPaletteHost: ViewModifier {
             case .toggleFilter: PaletteCenter.shared.filterToggles += 1
             case .failedOnly: PaletteCenter.shared.failedToggles += 1
             case .showAll: UserDefaults.standard.set(true, forKey: "showAll")
+            case .connectPlatform: PaletteCenter.shared.ask("connect")
+            case .shortcuts: PaletteCenter.shared.ask("shortcuts")
+            case .firstStart: PaletteCenter.shared.ask("firstStart")
+            case .sampleProjects: PaletteCenter.shared.ask("sample")
+            case .askState: ClaudeOpen.open(prompt: ClaudeQuestions.state(store.allItems.filter { !store.isHidden($0) }))
+            case .clearRecent: UserDefaults.standard.removeObject(forKey: PaletteCommands.recentKey)
+            case .previewLinks: Task { await PreviewLinks.copy(store) }
+            case .reviewQueue: Task { await ReviewQueue.copy(store) }
+            case .dora: Task { await DoraReport.copy(store) }
+            case .depsDrift: Task { await DepsDrift.copy(store) }
+            case .staleBranches: Task { await StaleBranches.copy(store) }
+            case .ciHealth: Task { await CIHealth.copy(store) }
+            case .unreleased: Task { await Unreleased.copy(store) }
+            case .pageWeight: Task { await PageWeight.measure(store) }
+            case .linkCheck: Task { await LinkCheck.copy(store) }
+            case .repoCheck: Task { await RepoCheck.copy(store) }
             case .demoMode:
                 let d = UserDefaults.standard
                 d.set(!d.bool(forKey: "demoMode"), forKey: "demoMode")
@@ -623,7 +710,7 @@ struct CommandPaletteHost: ViewModifier {
             case .rollback:
                 guard i.deployable && !i.state.isActive && !store.observer else { refuse(i); return }
                 rollbackItem = i
-            case .log: sheet = .log(i)
+            case .log: logLine = nil; sheet = .log(i)
             case .open: if let l = i.link, let u = URL(string: l) { SafeLink.open(u) }
             case .dashboard:
                 if let u = i.dashboardURL { SafeLink.open(u) }
@@ -661,6 +748,8 @@ private struct PaletteQuestions: ViewModifier {
     @Binding var noteText: String
     /// Deploy was clicked: handed to the window once the question is gone.
     @State private var confirmed: Item?
+    @State private var rollbackLine = ""
+    @State private var lastGreen: Store.Job?
 
     private func shown(_ i: Item?) -> String { Demo.mask(i?.name ?? "") }
     private func binding(_ b: Binding<Item?>) -> Binding<Bool> { Binding(get: { b.wrappedValue != nil }, set: { if !$0 { b.wrappedValue = nil } }) }
@@ -670,7 +759,9 @@ private struct PaletteQuestions: ViewModifier {
             // The window's own question, checkbox included; the window deploys once the sheet is gone.
             .sheet(item: $deployItem, onDismiss: {
                 if let i = confirmed { confirmed = nil; store.pendingDeploy = i }
-            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks([i])) { confirmed = i } }
+                else if let g = lastGreen { lastGreen = nil; store.deployOne(g.item, preview: false, sha: g.sha) }
+            }) { i in DeployConfirmSheet(items: [i], platforms: false, marks: store.confirmMarks, onDeploy: { confirmed = i }, atHead: true, onLater: { store.deployLater($0) },
+                                         onLastGreen: { lastGreen = Store.Job(item: $0, sha: $1) }) }
             .alert(L("Nothing new to deploy", "Nichts Neues zu deployen"), isPresented: binding($unchangedItem)) {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { unchangedItem = nil }
                 Button(L("Build anyway", "Trotzdem bauen")) { if let i = unchangedItem { store.pendingDeploy = i }; unchangedItem = nil }
@@ -682,8 +773,13 @@ private struct PaletteQuestions: ViewModifier {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { rollbackItem = nil }
                 Button(L("Roll back", "Zurückrollen"), role: .destructive) { if let i = rollbackItem, !store.observer { store.rollback(i) }; rollbackItem = nil }
             } message: {
-                Text(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
-                       "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."))
+                Text(Pins.rollbackMessage(L("\(shown(rollbackItem)) goes back to the deploy that was live before this one.",
+                                            "\(shown(rollbackItem)) geht zurück auf den Stand, der davor live war."), item: rollbackItem)
+                    + (rollbackLine.isEmpty ? "" : "\n\n" + rollbackLine))
+            }
+            .task(id: rollbackItem?.name) {
+                rollbackLine = ""
+                if let i = rollbackItem { rollbackLine = await RollbackPreview.load(i) ?? "" }
             }
             .alert(L("Note", "Notiz"), isPresented: binding($noteItem)) {
                 TextField(L("e.g. only after the release mail", "z. B. erst nach der Release-Mail"), text: $noteText)

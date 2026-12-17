@@ -1,0 +1,25 @@
+#!/bin/bash
+# Git hook of this repository, on after scripts/install-hooks.sh. CI does not run on every pull request and never
+# sees your private word list, so this is the gate: what a push would publish is checked before it leaves.
+#   - the new commits and tags: no-reply addresses, private words, tokens (scripts/check-public.sh)
+#   - scripts/precheck.sh (about two minutes; DEPLOYS_SKIP_PRECHECK=1 leaves only this part out)
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)" || exit 1
+# Git sets GIT_DIR for hooks; checks that make repositories of their own must not see it.
+# shellcheck disable=SC2046 # a list of variable names
+unset $(git rev-parse --local-env-vars)
+bad=0 pushing=0
+while read -r _ sha _ _; do
+  case "$sha" in *[!0]*) ;; *) continue ;; esac   # all zeros: a branch is deleted
+  pushing=1
+  scripts/check-public.sh --tag "$sha" </dev/null || bad=1
+  scripts/check-public.sh --commits "$sha" --not --remotes </dev/null || bad=1
+done
+[ "$pushing" = 1 ] || exit 0
+if [ "${DEPLOYS_SKIP_PRECHECK:-}" = 1 ]; then
+  scripts/check-public.sh </dev/null || bad=1
+else
+  scripts/precheck.sh </dev/null || bad=1
+fi
+[ "$bad" = 0 ] || echo "pre-push: not pushed (see above)." >&2
+exit "$bad"

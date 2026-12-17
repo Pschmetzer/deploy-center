@@ -1,5 +1,9 @@
 # Security
 
+[English](SECURITY.md) · [Deutsch](SECURITY.de.md)
+
+The plain-language version of what the app reads, stores and sends, and where, is [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md).
+
 ## Report a problem
 
 Open a [private security advisory](https://github.com/Pschmetzer/deploy-center/security/advisories/new)
@@ -32,7 +36,8 @@ Deploy Center runs as you, on your Mac (or in your CI job), with your Vercel, Re
 logins. It has no server of its own. What it protects:
 
 1. **Your keys**: the Render API key, the Claude routine token, the Anthropic API key, the tokens
-   of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify; an AWS profile name for
+   of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku,
+   Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; an AWS profile name for
    Amplify), deploy hook URLs, the Vercel, GitHub and GitLab CLI logins, and the keys handed to
    the iPhone app.
 2. **Your build minutes and live sites**: nothing may start a build, a rollback or a cancel unless
@@ -61,6 +66,21 @@ Out of scope: someone who already runs code as your Mac user (they can read your
 the same way the app does), and Vercel, Render, GitHub and their CLIs themselves (report those to
 the vendor).
 
+### What can change code or branches
+
+Each of these is off until you turn it on:
+
+- **PR upkeep** (`deploys prs`, `autoResolve` and `autoMerge`): merges the base branch into conflicting pull request
+  branches (with Claude Code when git cannot do it alone) and merges green ones. Claude Code runs with the CLI's own
+  login and `--restricted`: the repo's own Claude settings and MCP servers are ignored, and the environment variables
+  of this Mac that are not needed are removed. It changes files only in that PR branch, and it pushes only when no
+  conflict is left and Claude reports the checks passed.
+- **Bug scan and nightly check** (`deploys scan`, `deploys nightly`): a Claude Code session on this Mac opens fix pull
+  requests. It never merges them.
+- **Repo rescue** (`deploys repos rescue`): pushes left-behind work to a new `rescue/…` branch and opens a draft pull
+  request. The folder itself is not changed.
+- **Autofix**: a Claude routine in Anthropic's cloud, under your Claude account, opens fix pull requests. It never merges.
+
 ## What is sent where
 
 | What | To | How |
@@ -74,8 +94,10 @@ the vendor).
 | The update feed (once a day, can be turned off; no system profile), then the zip | `deploycenter.app/appcast.xml`, `github.com` | HTTPS, see [Updates](#updates) |
 | Project icons, and the site check after a deploy (`deploys verify`, plain GETs) | each project's own domain (or the `--url` you pass) | HTTPS to `https://<domain>/` (and `--path`); icon links in that page are followed |
 | Is a host down? (a plain GET, nothing of yours) | `www.vercel-status.com`, `status.render.com`, `www.githubstatus.com` | HTTPS, from the app |
-| Opt-in hosts, once turned on (`deploys providers enable <name>`): site lists, deploys, build logs, starts, rollbacks | `api.netlify.com`, `api.cloudflare.com`, AWS Amplify (through the `aws` CLI and your AWS profile), `api.digitalocean.com`, your own Coolify instance (`COOLIFY_URL`) | HTTPS; each key from the keychain (`deploy-center-<name>`; for Amplify only a profile name) or the environment, on stdin |
-| A deploy hook: the POST that starts a build, with the method, headers and body you set | the hook URL you added (`deploys hook add`) | `curl` over HTTPS (or `http://` to `localhost`); the URL from the keychain, on stdin |
+| A deploy hook with a `statusUrl` (set with `deploys hook add --status-url`): a GET that reads the phase it reports (ready, building, failed), asked when the status is shown | that URL | `curl` over HTTPS (or `http://` to `localhost`), with the `Accept: application/json` header only |
+| Opt-in hosts, once turned on (`deploys providers enable <name>`): site lists, deploys, build logs, starts, rollbacks | `api.netlify.com`, `api.cloudflare.com`, AWS Amplify (through the `aws` CLI and your AWS profile), `api.digitalocean.com`, your own Coolify instance (`COOLIFY_URL`), `api.machines.dev` (Fly.io), `backboard.railway.com` (Railway), `api.heroku.com`, `firebasehosting.googleapis.com` (Firebase Hosting), `api.github.com` (GitHub Pages: workflow runs), `app.koyeb.com`, `api.northflank.com`, `api.deno.com` | HTTPS; each key from the keychain (`deploy-center-<name>`; for Amplify only a profile name) or the environment, on stdin |
+| A deploy hook: the POST that starts a build, with the method, headers and body you set; a header may send an environment variable you named in it (`deploys hook list` shows which, under SENDS; never a `DEPLOYS_*` setting) | the hook URL you added (`deploys hook add`) | `curl` over HTTPS (or `http://` to `localhost`); the URL from the keychain, on stdin |
+| PR upkeep (`deploys prs`, off by default): when git cannot merge the base into a conflicting pull request branch, the code of that branch | Anthropic, through the `claude` CLI with your login (`--restricted`, see below) | only after `deploys prs set autoResolve on` (or the switch in the app); it pushes only to that PR branch, and only when no conflict is left and the checks pass |
 | Claude in the app / `deploys ai` (opt-in, your own key): the masked log excerpt around the first error, or the titles of waiting commits and PRs, or diff stats and risky file names ([details](docs/CLAUDE-IN-APP.md#privacy)) | `api.anthropic.com` | `curl` over HTTPS; the key on stdin; only after you turn it on and save a key, only when you ask, with a monthly token cap |
 | Autofix: project, repo, branch, commit, deploy id and the last 60 KB of the build log, masked | `api.anthropic.com` (your routine) | `curl` over HTTPS; the token on stdin; only after you set up a routine and a token |
 | The security check (`deploys check`, the app's "Security check"): the package names and versions found in the lockfiles; the Semgrep rule set (`p/default`, downloaded, metrics off) | `api.osv.dev` (OSV-Scanner), `semgrep.dev` (rules) | the tools' own HTTPS requests from this Mac; no code of the repo and no secrets are sent; gitleaks works offline |
@@ -105,7 +127,7 @@ GitHub sees the IP address and time of each download, as for any download from G
 - The Render key is stored in the macOS keychain (service `deploy-center-render`), the routine token
   under `deploy-center-routine`, the Anthropic key under `deploy-center-anthropic`, the keys of the
   opt-in hosts under `deploy-center-<name>`, each deploy hook URL under `deploy-center-hook-<name>`
-  and a Vercel token made for the iPhone under `deploy-center-phone-vercel`. All of them are read from stdin when you set them, stored through
+  a Vercel token made for the iPhone under `deploy-center-phone-vercel`, and the Vercel token from `deploys vercel set-key` under `deploy-center-vercel`. All of them are read from stdin when you set them, stored through
   `security -i` on stdin, and handed to `curl` on stdin. They are never a command-line argument
   (visible in `ps`), and never printed: not by `where`, `doctor`, `autofix status`, `--json` output
   or error messages. Prefer a key made only for this app.
@@ -113,9 +135,20 @@ GitHub sees the IP address and time of each download, as for any download from G
   item of your iCloud Keychain (`app.deploycenter.link`), end-to-end encrypted by Apple. Turning the
   switch off deletes that item on all your devices.
 - `RENDER_API_KEY` and `DEPLOYS_ROUTINE_TOKEN` in the environment take precedence (for CI). They are
-  not checked like a key typed into `set-key`, so set them only from a secret store.
+  not tested against the host before use, as `set-key` tests a key before it saves it; they are only
+  refused when they contain a quote, a backslash or a line break. Set them only from a secret store.
+- `<NAME>_CMD` (for example `RENDER_API_KEY_CMD='op read op://vault/render/key'`) is a command that prints
+  the key. It is yours, from your environment: `deploys` runs it with `bash -c` on this Mac, asks it
+  for up to 20 seconds, and uses the first line. The key is refused when it has a quote or a backslash.
+  It is asked after the variable and before the keychain.
+- Claude accounts for the PR upkeep and the other Claude calls are kept in folders under
+  `claude-profiles/` in the config folder, each one signed in once (`deploys prs claude add`), with
+  mode `700`. `deploys prs claude remove <name>` signs the folder out and deletes it.
 - While `render json` reads many services at once, the key sits in a `0600` file inside a `0700`
   `mktemp -d` folder and is removed right after.
+- `do-specs/<app-id>.json` in the config folder (mode `0600`, DigitalOcean App Platform) keeps the app spec from before
+  the last `off` that changed a flag, so `on` can put the flags back. The spec can hold plain environment values; it
+  does not hold the API token.
 - `~/.config/deploys` is set to `0700` on every run. It holds the remembered repos, the team id,
   the ignore list, locks and the Autofix state, but no API key. Deploy hook URLs (Netlify's in
   `netlify-hooks.json`, and `hook-urls/` when there is no keychain) are secrets too: anyone with
@@ -133,7 +166,8 @@ no fixed prefix: it is masked only next to a telling name (`VERCEL_TOKEN=`, `--t
 help, not a guarantee. If a build can print secrets in another shape, do not turn Autofix on.
 
 The routine's prompt tells it that the payload is untrusted data and never to merge; a person
-merges the fix PR, and a merged fix is only announced, never deployed by itself.
+merges the fix PR. A merged fix is deployed once, at its merge commit, only while the build
+it fixes is still failed; otherwise it is only announced.
 
 ## iPhone link
 
@@ -145,31 +179,65 @@ The iPhone app has no login of its own. It gets keys from the Mac in one of two 
   the switch off deletes it there too (`PhoneLink.remove`); deleting the app does not.
 - **QR code** (*Show a QR code for the iPhone …*): the same keys, as base64 JSON behind
   `deploycenter-link:1:`. They are not encrypted: anyone who sees or photographs the code has the
-  keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than five
-  minutes ago, but the keys in it do not expire.
+  keys. The window closes after 60 seconds, and the iPhone app refuses a code made more than 90
+  seconds ago, but the keys in it do not expire.
 
 Use a Vercel token made only for the phone, and a Render key you can revoke. If a code may have
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link
 does not make a copied key useless.
 
-## Nothing starts a build by itself
+## What starts a build, and what runs on its own
 
 - Every start, rollback and cancel is a click in the app or a command (`deploy-changed` only with
   `--yes`). A second start of the same project within a minute is refused.
+- Some automations deploy or merge without a click, but each one is off until you switch it on:
+  scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`), prepare (`deploys prepare`,
+  which starts a deploy only when set up with `--yes`), the speed mode (`deploys speed on`;
+  after each round it deploys what changed and lets Autofix work on failed builds, unless
+  `deploys speed set deploy off` or `autofix off`), and PR upkeep with `autoMerge` (`deploys prs`).
+  The table below lists every launchd job Deploy Center can write, what it does and how to switch it off.
 - `deploycenter://select?project=<name>` (or `platform:name`) only shows that project in the main
   window, and `deploycenter://settings/<tab>` only opens a settings tab. Neither ticks, starts or
   rolls back anything, whatever the link says.
-- Autofix and the guard run as LaunchAgents (`app.deploycenter.autofix`, `app.deploycenter.guard`)
-  only after `deploys autofix schedule on` / `deploys guard schedule on` (or the switch in
-  Settings → Deploy for the guard and Settings → Claude for Autofix). The guard only turns
-  auto-deploy off; Autofix opens fix PRs and never merges.
+- The launchd jobs (`app.deploycenter.<name>` or `com.deploycenter.<name>` in `~/Library/LaunchAgents`) are
+  written only when you switch their job on; `deploys jobs` lists all of them with their switches. The guard only turns auto-deploy off; Autofix opens fix PRs and never merges.
+
+| Job (`app.deploycenter.`) | What it does | Switch it off |
+|---|---|---|
+| `every` | `deploy-changed --yes` every 15 min to 24 h | `deploys schedule every off` |
+| `daily` | `deploy-changed --yes` once a day | `deploys schedule off` |
+| `prepare` | gets a deploy ready every morning; starts only when set up with `--yes` | `deploys prepare off` |
+| `autoship` | deploys the projects and commit patterns set in `autoship.json` | `deploys autoship off` |
+| `speed` | parallel PR rounds, then deploy and autofix | `deploys speed off` |
+| `prs` | resolves conflicts and merges your pull requests every 5 minutes | `deploys prs schedule off` |
+| `autofix` | hands failed builds to your Claude routine (fix PRs) | `deploys autofix schedule off` |
+| `tasks` | sends your scheduled prompts to a Claude routine | `deploys tasks schedule off` |
+| `guard` | every 30 min checks that auto-deploy stays off on the hosts | `deploys guard schedule off` |
+| `nightly` | security check and bug scan on every repo, every night | `deploys nightly schedule off` |
+| `morning` | the morning report | `deploys morning schedule off` |
+| `evening` | the evening report at 20:00 | `deploys evening schedule off` |
+| `perf` | the perf agent: Mac status every minute, notifications | `deploys perf uninstall` |
+| `wake` | every 10 min: a "weiter" for stopped Claude sessions after their limit reset | `deploys desktop-sessions wake off` |
+| `settings-backup` | backs up the settings once a day | `deploys settings backup schedule off` |
+| `deploy-at` | one production deploy at a time you agreed to with `--yes` | `deploys deploy-at cancel <project>` |
+| `repos` (`com.`) | keeps the checkouts on top of `origin/main` every 30 minutes | `deploys repos schedule off` |
+| `repos-clean` (`com.`) | removes merged worktrees and branches once a week | `deploys repos clean schedule off` |
+| `rescue` (`com.`) | rescues left-behind work to draft pull requests every hour | `deploys repos rescue schedule off` |
+| `clean` (`com.`) | deletes build folders in old worktrees at 04:30 when the disk is low | `deploys clean schedule off` |
+
+Remove all of them at once as described in [UNINSTALL.md](docs/UNINSTALL.md).
 - The GitHub Action deploys only with `deploy: true`. Its inputs reach the scripts through `env:`,
   never as `${{ … }}` inside a `run:` script (a test checks this). It has no
   `pull_request_target` trigger. The examples set `permissions: contents: read` (or none) and
   pass keys as secrets. Pin the action to a release tag or a commit SHA, not `@main`.
+  This repo's own workflows follow the same rules, checked by `scripts/check-workflows.py` in CI:
+  actions pinned to a commit SHA, no `pull_request_target`, no `${{ … }}` inside a `run:` script.
 - The MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`. Build logs it
   returns are masked first (the same masker as Autofix; a help, not a guarantee), and they are text from somewhere else: an agent with deploy rights could
   be talked into a deploy by a log line. Keep deploy rights off unless you watch the agent.
+- With session control on (the Claude Code plugin), `deploys_control_send` hands another Claude Code session a
+  message it reads as yours. The server shows you the exact text and sends nothing without your yes in the client,
+  as for a deploy; names, ids and texts the MCP tools take never start with `-` (so they cannot be read as options).
 
 ## Provenance of the CLI download
 
@@ -190,7 +258,8 @@ against an EdDSA key (see [Updates](#updates)).
 
 `notify.sh` posts to the one URL you give it. The URL (it may carry a token, as Telegram's does)
 goes to `curl` on stdin, redirects are not followed, and only `https://` and `http://` are
-accepted. `http://` is meant for a server on your own network; the message, and any token in the
+accepted. An `http://` URL with a user name or password in it is refused: `http://localhost:x@other/`
+would go to `other`. `http://` is meant for a server on your own network; the message, and any token in the
 URL, then travel unencrypted. Since only you choose the URL, a request to an internal address
 (SSRF) gains nothing you could not do yourself.
 
@@ -208,10 +277,23 @@ does not match, checked before the archive is unpacked (`SUVerifyUpdateBeforeExt
 Sparkle also checks the new app's code signature against the running one. Nothing is installed
 while deploys are running. A self-built (ad hoc signed) app is still checked against the EdDSA key.
 
+## What you can check yourself
+
+- **The download.** `integrations/VERIFY.md` shows the SHA-256, `codesign` and `spctl` checks for the app and the CLI.
+- **That nothing deploys on its own.** `deploys guard status` and `deploys list --auto` show where auto-deploy is on;
+  `deploys journal` lists every start, rollback and forced start with where it came from (app, CLI, MCP, Action).
+- **Where your keys are.** `deploys creds` names the source of each key (environment, keychain, the platform's login),
+  whether it is accepted and how old it is; `deploys secrets <project>` looks for keys in the lines about to go live.
+- **What an agent may do.** `deploys config` shows the effective settings, `DEPLOYS_MCP_ALLOW_*` included.
+- **What a bug report shows.** `deploys where --support` prints only versions, the system and which logins work.
+
 ## Known limits
 
 - Project icons: the app follows icon links in the project's own page, which may point at another
   host or address. The request is a plain GET; the answer is only shown if it is an image.
+- The website is on GitHub Pages, which sets no response headers of our own. Its Content-Security-Policy is a
+  `<meta>` tag, where `frame-ancestors` has no effect, and there is no `X-Frame-Options`: other pages can frame it
+  (the cost calculator offers this on purpose). The site has no login and no form that sends data.
 - `notify.sh` and the GitHub Action write project names into messages, the job summary and
   `$GITHUB_OUTPUT`. Names come from your own Vercel and Render accounts.
 

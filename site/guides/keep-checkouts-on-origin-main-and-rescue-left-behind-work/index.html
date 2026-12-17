@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keep checkouts on origin/main, rescue left-behind work · Deploy Center</title>
+<meta name="description" content="Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Keep checkouts on origin/main, rescue left-behind work · Deploy Center">
+<meta property="og:description" content="Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.">
+<meta property="og:url" content="https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Keep checkouts on origin/main, rescue left-behind work · Deploy Center">
+<meta name="twitter:description" content="Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Keep checkouts on origin/main, rescue left-behind work",
+  "description": "Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.",
+  "url": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Can a sync lose my changes?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. A checkout with uncommitted changes, untracked files or commits of its own is only reported."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it touch the Claude app's worktrees?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "repos sync leaves .claude/worktrees to the Claude app. The weekly repos clean removes only those whose branch is merged or gone."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Can the rescue run by itself?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only after deploys repos rescue schedule on. Then it rescues folders of archived sessions or ones untouched for 24 hours, never a public repo."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Repo upkeep",
+    "item": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Keep checkouts on origin/main, rescue left-behind work",
+  "description": "Agents merge through pull requests and your local checkouts fall hundreds of commits behind. deploys repos brings them up to date, only where nothing can be lost.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Bring the checkouts up to date",
+    "url": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/#sync"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "What it will and will not do",
+    "url": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/#rules"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Rescue work left behind",
+    "url": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/#rescue"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "The weekly cleanup",
+    "url": "https://deploycenter.app/guides/keep-checkouts-on-origin-main-and-rescue-left-behind-work/#clean"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Keep local checkouts on origin/main, and rescue work left behind</h1>
+<p class="answer"><code>deploys repos sync</code> brings each local checkout back on top of <code>origin/main</code>: a fast-forward on main, back to main from a merged branch, and old worktrees removed. A checkout with uncommitted changes or its own commits is never touched. <code>deploys repos stranded</code> finds work a stopped session left behind, and <code>rescue</code> pushes it to a draft pull request without touching the folder.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="sync">1. Bring the checkouts up to date</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Bring the checkouts up to date"><code class="language-bash">deploys repos status            # fetch, then what each checkout is and what a sync would do
+deploys repos sync --yes        # do it (without --yes: the same report)
+deploys repos schedule on       # every 30 minutes and at login, at low priority</code></pre>
+<p>In the Mac app: Deploy menu → <b>Repo Upkeep …</b>, with <b>Sync now</b> and the schedule switch. The repos come from <code>~/.config/deploys/repos.json</code> (roots, extra repos, names to skip).</p>
+<h2 id="rules">2. What it will and will not do</h2>
+<ul>
+  <li>On main and behind: <code>git merge --ff-only</code>, never a merge commit.</li>
+  <li>On a merged branch: back to main, and the branch is deleted; its commit is in the journal, so <code>git branch &lt;name&gt; &lt;commit&gt;</code> brings it back.</li>
+  <li>Uncommitted changes, untracked files, a merge or rebase in progress, or a local main with its own commits: never touched, shown as "needs you".</li>
+  <li>Left alone too: a checkout used in the last hour, and an update that would overwrite an ignored file such as a local <code>.env</code>. Git hooks stay off, so nothing runs <code>npm install</code>.</li>
+</ul>
+<h2 id="rescue">3. Rescue work left behind</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Rescue work left behind"><code class="language-bash">deploys repos stranded                  # folders with uncommitted work or commits on no remote
+deploys repos rescue ~/Code/shop-web     # what a rescue would push
+deploys repos rescue ~/Code/shop-web --yes   # a new branch and a draft pull request</code></pre>
+<p>A rescue builds the commit in a temporary index and pushes it as a new branch, never forced; the folder itself is not changed. It refuses, and names the files, when the changes hold a secret-like file, something that looks like a token, a file over 5 MB or more than 300 files. It says when the repo is public. In the menu bar, "Left-behind work" lists the folders and asks before each push.</p>
+<h2 id="clean">4. The weekly cleanup</h2>
+<pre tabindex="0" role="region" aria-label="Code example: The weekly cleanup"><code class="language-bash">deploys repos clean              # what would go and how much space it frees
+deploys repos clean schedule on  # Sundays at 04:00</code></pre>
+<p>It removes worktrees whose branch is merged or gone, with no <code>--force</code>. When the automatic rescue is on, it runs first, so nothing left behind is lost.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Can a sync lose my changes?</summary><p>No. A checkout with uncommitted changes, untracked files or commits of its own is only reported.</p></details>
+  <details><summary>Does it touch the Claude app's worktrees?</summary><p><code>repos sync</code> leaves <code>.claude/worktrees</code> to the Claude app. The weekly <code>repos clean</code> removes only those whose branch is merged or gone.</p></details>
+  <details><summary>Can the rescue run by itself?</summary><p>Only after <code>deploys repos rescue schedule on</code>. Then it rescues folders of archived sessions or ones untouched for 24 hours, never a public repo.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/repos/">Repo upkeep</a> · <a href="/docs/cli/">CLI reference</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/keep-pull-requests-free-of-conflicts-and-merged/">Keep pull requests conflict-free</a></li>
+  <li><a href="/guides/free-disk-space-on-a-developer-mac/">Free disk space on a developer Mac</a></li>
+  <li><a href="/guides/keep-an-eye-on-claude-code-sessions/">Keep an eye on Claude Code sessions</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

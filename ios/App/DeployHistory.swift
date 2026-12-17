@@ -13,6 +13,12 @@ struct DeployHistoryView: View {
     @State private var again: DeployRecord?
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
+    /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
+    @State private var generation = 0
+    /// The project as listed now (the one passed in is from when the view opened).
+    private var current: PhoneProject { store.projects.first { $0.key == project.key } ?? project }
+    /// As the detail's "Roll back": not while offline, paused, building or already working on it.
+    private var canGoBack: Bool { !current.paused && !current.building && store.running[project.key] == nil && !store.offline }
 
     var body: some View {
         List {
@@ -31,12 +37,12 @@ struct DeployHistoryView: View {
                 ForEach(records) { r in
                     NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r) }
                         .swipeActions {
-                            if r.reusable {
+                            if r.reusable && canGoBack {
                                 Button(L("Live again", "Wieder live")) { again = r }.tint(.orange)
                             }
                         }
                         .contextMenu {
-                            if r.reusable { Button(L("Make live again …", "Wieder live schalten …"), systemImage: "arrow.uturn.backward") { again = r } }
+                            if r.reusable && canGoBack {Button(L("Make live again …", "Wieder live schalten …"), systemImage: "arrow.uturn.backward") { again = r } }
                         }
                 }
             } else { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
@@ -44,6 +50,8 @@ struct DeployHistoryView: View {
         .navigationTitle(L("History", "Verlauf"))
         .task { await load() }
         .refreshable { await load() }
+        // A rollback or deploy that ended moved "live now": read the list again.
+        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load() } } }
         .confirmationDialog(L("Make this deploy live again?", "Diesen Deploy wieder live schalten?"),
                             isPresented: Binding(get: { again != nil }, set: { if !$0 { again = nil } }), titleVisibility: .visible,
                             presenting: again) { r in
@@ -59,15 +67,21 @@ struct DeployHistoryView: View {
 
     /// A failed read keeps what is shown (refresh) and says so (first load) instead of an empty list.
     private func load() async {
-        if let r = await store.history(project) { records = r; loadFailed = false }
+        generation += 1
+        let g = generation
+        // A failed read can still answer with the saved list: that one is shown, and said to be old.
+        var failed = false
+        let answer = await store.history(project, failed: { failed = true })
+        guard g == generation else { return }
+        if let r = answer { records = r; loadFailed = failed }
         else { loadFailed = true; if records == nil { records = [] } }
     }
 
     private func row(_ r: DeployRecord) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? .red : r.current ? .green : .secondary)
-                if r.current { Text(L("live now", "jetzt live")).font(.caption).foregroundStyle(.green) }
+                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? Color.errorText : r.current ? Color.successText : Color.secondary)
+                if r.current { Text(L("live now", "jetzt live")).font(.caption).foregroundStyle(Color.successText) }
                 Spacer()
                 if let a = r.at { Text(relative(a)).font(.caption).foregroundStyle(.secondary) }
             }
@@ -82,6 +96,7 @@ struct DeployHistoryView: View {
 
 /// Build output around the first error, with secrets masked. Copy takes the whole masked log.
 struct BuildLogView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var store: PhoneStore
     let project: PhoneProject
     let record: DeployRecord?
@@ -89,8 +104,20 @@ struct BuildLogView: View {
     @State private var copied = false
     /// Filters the lines shown (the copied and shared text stays the whole masked log).
     @State private var find = ""
+    /// The whole masked log instead of the part around the error.
+    @State private var showAll = false
 
-    private func load() async { log = nil; log = await store.buildLog(project, record) }
+    private func shown(_ log: BuildLog) -> (lines: [String], errorAt: Int?) {
+        // A search looks through the whole log, not only the part around the error.
+        guard showAll || !find.isEmpty, !log.full.isEmpty else { return (log.lines, log.errorAt) }
+        let lines = log.full.components(separatedBy: "\n")
+        let first = log.errorAt.flatMap { i in log.lines.indices.contains(i) ? log.lines[i] : nil }
+        return (lines, first.flatMap { lines.firstIndex(of: $0) })
+    }
+
+    /// A pull to refresh keeps the log on screen: clearing it swaps out the view that owns `.refreshable`, and
+    /// SwiftUI then cancels the refresh ("Canceled." instead of a fresh log).
+    private func load(clear: Bool = true) async { if clear { log = nil }; log = await store.buildLog(project, record) }
 
     var body: some View {
         Group {
@@ -103,19 +130,25 @@ struct BuildLogView: View {
                         Button(L("Try again", "Erneut versuchen")) { Task { await load() } }
                     }
                 } else {
+                    let view = shown(log)
+                    ScrollViewReader { scroller in
                     ScrollView {
+                        if !find.isEmpty && !view.lines.contains(where: { $0.localizedCaseInsensitiveContains(find) }) {
+                            ContentUnavailableView.search(text: find)
+                        }
                         if let hint = FailureHint.hint(lines: log.lines, errorAt: log.errorAt) {
                             HintCard(hint: hint)
                         }
                         LazyVStack(alignment: .leading, spacing: 1) {
-                            ForEach(Array(log.lines.enumerated()), id: \.offset) { i, l in
+                            ForEach(Array(view.lines.enumerated()), id: \.offset) { i, l in
                                 if find.isEmpty || l.localizedCaseInsensitiveContains(find) {
                                     Text(l.isEmpty ? " " : l).font(.caption.monospaced())
-                                        .foregroundStyle(i == log.errorAt ? .red : .primary)
-                                        .fontWeight(i == log.errorAt ? .bold : .regular)
+                                        .foregroundStyle(i == view.errorAt ? .red : .primary)
+                                        .fontWeight(i == view.errorAt ? .bold : .regular)
                                         // Colour is no information for VoiceOver: the first error line says so (IDEEN-12 C45).
-                                        .accessibilityLabel(i == log.errorAt ? L("Error: ", "Fehler: ") + l : l)
-                                        .accessibilityAddTraits(i == log.errorAt ? .isHeader : [])
+                                        .accessibilityLabel(i == view.errorAt ? L("Error: ", "Fehler: ") + l : l)
+                                        .accessibilityAddTraits(i == view.errorAt ? .isHeader : [])
+                                        .id(i)
                                 }
                             }
                         }
@@ -123,14 +156,42 @@ struct BuildLogView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
                     }
-                    .refreshable { await load() }
+                    .refreshable { await load(clear: false) }
                     .searchable(text: $find, prompt: L("Find in the log", "Im Log suchen"))
                     .safeAreaInset(edge: .bottom) {
-                        Text(log.errorAt != nil ? L("From shortly before the first error line. Secrets are masked as well as known, check before sharing.",
+                        VStack(spacing: 4) {
+                        if let saved = log.savedAt {
+                            Label(L("Saved copy from ", "Gespeicherte Kopie vom ") + saved.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)),
+                                  systemImage: "internaldrive").font(.footnote).foregroundStyle(Color.warningText)
+                        }
+                        if let at = view.errorAt {
+                            HStack(spacing: 16) {
+                                Button(L("Jump to the error", "Zum Fehler springen")) {
+                                    // Clearing the search goes back to the excerpt: its own line number then.
+                                    let line = showAll ? at : (log.errorAt ?? at)
+                                    find = ""
+                                    withAnimation(reduceMotion ? nil : .default) { scroller.scrollTo(line, anchor: .center) }
+                                }
+                                ShareLink(item: FailureHint.shareText(project: project.shownName, platform: project.provider.rawValue,
+                                                                      lines: log.lines, errorAt: log.errorAt, german: appIsGerman)) {
+                                    Text(L("Share the error", "Fehler teilen"))
+                                }
+                            }
+                            .font(.footnote)
+                        }
+                        if log.full.count > log.lines.joined(separator: "\n").count {
+                            Toggle(L("Whole log", "Ganzes Log"), isOn: $showAll).toggleStyle(.button).font(.footnote)
+                        }
+                        Text(showAll || !find.isEmpty ? L("The whole log (at most its last part). Secrets are masked as well as known, check before sharing.",
+                                         "Das ganze Log (höchstens sein letzter Teil). Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen.")
+                             : log.errorAt != nil ? L("From shortly before the first error line. Secrets are masked as well as known, check before sharing.",
                                                     "Ab kurz vor der ersten Fehlerzeile. Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen.")
                                                   : L("The last lines. Secrets are masked as well as known, check before sharing.",
                                                       "Die letzten Zeilen. Geheimnisse sind nach bestem Wissen maskiert, vor dem Teilen prüfen."))
-                            .font(.footnote).foregroundStyle(.secondary).padding(8).frame(maxWidth: .infinity).background(.bar)
+                            .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .padding(8).frame(maxWidth: .infinity).background(.bar)
+                    }
                     }
                 }
             } else { ProgressView().accessibilityLabel(L("Loading log", "Log wird geladen")) }
@@ -165,8 +226,8 @@ extension PhoneStore {
     /// The state as text, for a chat or a ticket.
     var shareText: String {
         var lines = [L("Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))",
-                       "Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) warten in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))")]
-        for p in projects where p.group != .live { lines.append("• \(p.name) (\(p.provider.rawValue)): \(p.stateText)") }
+                       "Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))")]
+        for p in projects where p.group != .live { lines.append("• \(p.shownName) (\(p.provider.rawValue)): \(p.stateText)") }
         if demo { lines.append(L("(demo data)", "(Demodaten)")) }
         return lines.joined(separator: "\n")
     }

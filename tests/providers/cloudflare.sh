@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/cloudflare.sh. No network: curl, security and sleep are stand-ins.
 # Run: bash tests/providers/cloudflare.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -22,7 +23,7 @@ cat > "$tmp/bin/curl" <<'CURL'
 cfg="$(cat)"
 m=GET; prev=""; body=""; form=""
 for a in "$@"; do
-  case "$prev" in -X) m="$a";; --data) body="$a";; -F|--form-string) form="$form $a";; esac; prev="$a"
+  case "$prev" in -X) m="$a";; --data) body="NO-ARGV-BODY $a";; --data-binary) body="$(cat "${a#@}" 2>/dev/null)";; -F|--form-string) form="$form $a";; esac; prev="$a"
 done
 url="${*: -1}"; path="${url#*client/v4}"
 echo "$m $path${body:+ $body}${form:+ form:$form}" >> "$CALLS"
@@ -58,7 +59,7 @@ while IFS=$'\t' read -r want got d; do expect "phase $d" "$got" "$want"; done \
 
 # --- meta ---
 expect "meta: cancel is off" "$(cf meta | jq -c '.caps')" '{"off":true,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":true}'
-expect "meta: not a default provider" "$(cf meta | jq '.default')" false
+expect "meta: not a default provider" "$(cf meta | jq '.defaultOn')" false
 
 # --- account auto-detect ---
 routes "GET ^/accounts accounts-one.json"
@@ -95,7 +96,7 @@ out="$(cf json)"
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["Blog","site","upload"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="site")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","projectId","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","projectId","ref","repo","url"]'
 # The id is the name (cf_proj puts it in the URL path); the UUID would 404 there.
 expect "json: id is the project name, the UUID is projectId" "$(echo "$s" | jq -c '[.id, .projectId]')" '["site","p1"]'
 expect "json: off project is not auto" "$(echo "$s" | jq .auto)" false
@@ -103,6 +104,7 @@ expect "json: custom domain over pages.dev" "$(echo "$s" | jq -r .url)" "https:/
 expect "json: live commit" "$(echo "$s" | jq -r '.lastSha + " " + .lastMsg')" "aaaa111 fix: live"
 expect "json: phase of the newest" "$(echo "$s" | jq -r .phase)" building
 expect "json: lastAt in seconds" "$(echo "$s" | jq .lastAt)" 1767323045
+expect "json: liveAt is the live deployment's time" "$(echo "$s" | jq .liveAt)" 1767258000
 expect "json: repo and ref" "$(echo "$s" | jq -r '.repo + "@" + .ref')" "me/site@main"
 expect "json: off + unverified is not deployable" "$(echo "$s" | jq .deployable)" false
 expect "json: on project is auto and deployable" "$(echo "$out" | jq -c '.[] | select(.name=="Blog") | [.auto, .deployable, .phase]')" '[true,true,"ready"]'
@@ -163,6 +165,19 @@ routes "GET /pages/projects/site$ project-off.json" "POST /deployments$ deploy-q
 out="$(cf deploy-json site 2>&1)"; rc=$?
 [ "$rc" = 1 ] && [[ "$out" == *Unverified*selftest* ]] && ok "deploy: off + unverified refuses" || fail "deploy: off + unverified refuses" "$rc $out"
 expect "deploy: and starts nothing" "$(calls POST)" 0
+
+# --- Direct Upload: the newest deployment runs again (POST .../retry, IDEEN-72 #493) ---
+routes "GET /pages/projects/upload$ project-upload.json" "GET /pages/projects/upload/deployments\\?per_page=1&env=production$ deployments-upload.json" "POST /pages/projects/upload/deployments/d-up/retry$ retry-queued.json"
+out="$(cf deploy-json upload 2>&1)"; rc=$?
+expect "upload: the newest deployment is retried" "$rc/$(echo "$out" | jq -c '[.id, .phase, .retriedFrom]')" '0/["d-retry","queued","d-up"]'
+expect "upload: one retry, no form deploy" "$(grep -c 'deployments/d-up/retry' "$CALLS")/$(grep -c 'form:' "$CALLS")" "1/0"
+rm -rf "$DEPLOYS_CONFIG/locks"
+out="$(cf deploy-json upload --branch dev 2>&1)"; rc=$?
+[ "$rc" = 1 ] && [[ "$out" == *"Direct Upload"*"no --branch"* ]] && ok "upload: a branch is refused with the reason" || fail "upload: a branch is refused" "$rc $out"
+routes "GET /pages/projects/upload$ project-upload.json" "GET /pages/projects/upload/deployments deployments-none.json"
+out="$(cf deploy-json upload 2>&1)"; rc=$?
+[ "$rc" = 1 ] && [[ "$out" == *"no production deployment"* ]] && ok "upload: no deployment to run again is said" || fail "upload: no deployment" "$rc $out"
+rm -rf "$DEPLOYS_CONFIG/locks"
 
 # --- the skipped deployment and its fallback ---
 routes "GET /pages/projects/site$ project-off.json" "POST /deployments$ deploy-skipped.json,deploy-queued.json" "PATCH /pages/projects/site$ ok.json"
@@ -266,6 +281,21 @@ expect "latest: newest, mapped" "$(cf latest site | jq -c '[.id, .phase]')" '["d
 expect "latest: production only (a newer preview must not pass for live)" "$(grep -c 'deployments?per_page=1&env=production' "$CALLS")" 1
 expect "status: one deployment" "$(cf status site d-q | jq -c '[.phase, .stage, .sha, .msg]')" '["building","build","cccc333","feat: new"]'
 routes "GET /pages/projects/site$ project-on.json" "GET /deployments\\?env=production deployments-prod.json" "POST /deployments/[^/]+/rollback$ rollback.json"
+expect "rollback target: the newest good one before live" "$(cloudflare_rollback_target site | jq -c '[.id, .wasLive, .liveId]')" '["d-old",true,"d-live"]'
+expect "rollback target: reads only" "$(grep -c 'POST' "$CALLS")" 0
+# A good deployment behind more than one page of broken ones is still found (page 2).
+res="$( (
+  cf_proj() { echo "/pages/projects/site"; }
+  cf_call() {
+    case "$2" in
+      *"page=1") jq -nc '[{id:"d-live",latest_stage:{name:"deploy",status:"success"}}] + [range(0;24) | {id:("bad\(.)"),latest_stage:{name:"build",status:"failure"}}]' ;;
+      *"page=2") jq -nc '[{id:"d-deep",url:"https://d-deep.site.pages.dev",latest_stage:{name:"deploy",status:"success"}}]' ;;
+      *) jq -nc '{canonical_deployment:{id:"d-live",created_on:"2026-01-02T00:00:00Z"}}' ;;
+    esac; }
+  cloudflare_rollback_target site | jq -c '[.id, .liveId]'
+) 2>&1 )"
+expect "rollback target: reads on to the next page for a good one" "$res" '["d-deep","d-live"]'
+: > "$CALLS"
 out="$(cf rollback site)"
 expect "rollback: to the newest good one before live" "$(grep -o 'POST [^ ]*' "$CALLS" | sed 's|.*/deployments/||')" "d-old/rollback"
 expect "rollback: answer" "$(echo "$out" | jq -c '[.id, .state]')" '["d-old2","deploy/active"]'
@@ -278,6 +308,25 @@ expect "url: the site" "$(cf url site)" "https://www.example.com"
 expect "url: the dashboard" "$(cf url site --dashboard)" "https://dash.cloudflare.com/$A/pages/view/site"
 out="$(cf cancel site 2>&1)"; rc=$?
 expect "cancel: not offered" "$rc" 1
+
+# --- history: the last deployments as a table (deploys history) ---
+routes "GET /deployments\\?page=1&per_page= history-p1.json" "GET /deployments\\?page=2&per_page= history-p2.json"
+out="$(table() { cat; }; cloudflare_history site 3 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\tBRANCH')"
+expect "history: n rows asked as per_page" "$(grep -c 'deployments?page=1&per_page=3' "$CALLS")" 1
+expect "history: a running build has no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-03-02 10:00\tbuilding\taaaa111\tgithub:push\tproduction\t-\tmain')"
+expect "history: ready, took from created to ended" "$(echo "$out" | sed -n 3p | cut -f2,6)" "$(printf 'ready\t90s')"
+expect "history: an offset time is read as UTC" "$(echo "$out" | sed -n 4p | cut -f1,2,6)" "$(printf '2026-03-01 07:00\tfailed\t45s')"
+expect "history: a branch keeps only safe characters" "$(echo "$out" | sed -n 4p | cut -f7)" "feat/xrm"
+routes "GET /deployments\\?page=1&per_page= history-p1.json" "GET /deployments\\?page=2&per_page= history-p2.json"
+out="$(table() { cat; }; cloudflare_history site 30 2>&1)"
+expect "history: more than 25 takes the next page" "$(grep -c 'deployments?page=2&per_page=25' "$CALLS")" 1
+expect "history: the short page ends it (26 rows plus the header)" "$(echo "$out" | grep -c .)" 27
+expect "history: a missing trigger field is -" "$(echo "$out" | tail -n 1 | cut -f3,7)" "$(printf 'ffff999\t-')"
+( cloudflare_history site 'x&y' ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+routes "GET /deployments\\?page=[0-9]+&per_page= history-p1.json"
+( table() { cat; }; cloudflare_history site 999 >/dev/null 2>&1 )
+expect "history: at most four pages" "$(grep -c 'deployments?page=' "$CALLS")" 4
 
 # --- set-key ---
 routes "GET /user/tokens/verify token-active.json"
@@ -305,6 +354,27 @@ routes "GET /user/tokens/verify$ unauthorized.json:200"
 out="$( http_stub; cf_call GET /user/tokens/verify 2>&1 )"; rc=$?
 expect "PRV-130: success:false with a 2xx still fails" "$rc" 1
 has "PRV-130: with Cloudflare's own error text" "$out" "Cloudflare GET /user/tokens/verify:"
+
+
+# --- a broken state file is kept as .bak, not a jq riddle (IDEAS 18) ---
+routes "GET /user/tokens/verify token-active.json"
+printf '{"off":{"site":' > "$DEPLOYS_CONFIG/cloudflare.json"
+out="$(cf doctor 2>"$tmp/err")"; rc=$?
+expect "broken state: doctor still answers" "$rc:$(echo "$out" | jq -r .provider)" "0:cloudflare"
+expect "broken state: kept as .bak and said so" "$(head -c 9 "$DEPLOYS_CONFIG/cloudflare.json.bak"):$(grep -c 'kept as' "$tmp/err"):$(grep -c 'jq:' "$tmp/err")" '{"off":{":1:0'
+rm -f "$DEPLOYS_CONFIG/cloudflare.json.bak"
+
+# --- cancel asks no API for its dashboard link (IDEAS 21) ---
+routes
+out="$(CLOUDFLARE_ACCOUNT_ID='' cf cancel site d-1 2>&1)"
+expect "cancel: no API call, the dashboard picks the account" "$(calls GET):$(case "$out" in (*'?to=/:account/pages/view/site'*) echo link;; esac)" "0:link"
+
+# --- doctor follows the per-project self-tests that still count (IDEAS 22) ---
+routes "GET /user/tokens/verify token-active.json"
+echo '{"selftest":{"result":"verified","at":1,"project":"old"},"selftests":{"old":{"result":"verified","at":1}}}' > "$DEPLOYS_CONFIG/cloudflare.json"
+expect "doctor: an expired self-test is unverified" "$(cf doctor | jq -r .deployWhileOff)" unverified
+echo "{\"selftests\":{\"site\":{\"result\":\"verified\",\"at\":$(date +%s)}}}" > "$DEPLOYS_CONFIG/cloudflare.json"
+expect "doctor: a current self-test is verified, by name" "$(cf doctor | jq -r '"\(.deployWhileOff) \(.note)"' | cut -c1-79)" "verified a deploy builds while push-deploys are off (self-test passed for site;"
 
 
 echo

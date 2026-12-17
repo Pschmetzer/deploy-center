@@ -28,6 +28,12 @@ Jede Zahl ist eine Schätzung und trägt „≈“. Das JSON sagt, wie sie entst
 
 **ledger**: ab dem Tag, an dem Auto-Deploy aus ging (pro Projekt), zählt jeder Push, dessen Commit nie gebaut wurde, als gesparter Build. Projekte, deren Auto-Deploy hier nie abgeschaltet wurde, fehlen.
 
+**GitLab-Projekte**: Als Pushes zählen die Push-Ereignisse des Projekts auf dem Deploy-Branch (ein gemergter Merge Request ist eines); das Token braucht `read_api`.
+
+**Ein Projekt oder eine Plattform**: `--project NAME` und `--platform vercel` (beide Befehle) zeigen nur diese; die Pushes der anderen werden nicht gelesen.
+
+**Frisch oder aus dem Zwischenspeicher**: Pushes und Builds werden eine Stunde behalten, ein erneuter Lauf (die App fragt oft) kostet GitHub nichts. `DEPLOYS_SAVINGS_TTL=0` liest alles neu.
+
 ## Beispiele
 
 ```bash
@@ -60,7 +66,7 @@ Die CLI antwortet auf Englisch.
 
 ## JSON
 
-Beide: `estimate` (immer `true`), `kind` (`simulate` oder `ledger`), `currency` (`USD`), `generatedAt`, `method`, `projects`, `total`.
+Beide: `estimate` (immer `true`), `kind` (`simulate` oder `ledger`), `currency` (`USD`), `generatedAt`, `method`, `projects`, `total`. Nur wenn es zutrifft: `costBasisDays` (Tage der Vercel-Abrechnung für den Preis eines Builds, 7, unabhängig von `--days`), `cachedAt` (die älteste wiederverwendete Antwort) und `filter`.
 
 Pro Projekt, beide:
 

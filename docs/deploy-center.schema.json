@@ -17,6 +17,9 @@
       "$ref": "#/$defs/approvals",
       "description": "Default for every project that deploys from this repo."
     },
+    "approvalsValidHours": {
+      "$ref": "#/$defs/approvalsValidHours"
+    },
     "health": {
       "$ref": "#/$defs/health",
       "description": "Default health path for every project that deploys from this repo."
@@ -35,6 +38,9 @@
         }
       ],
       "description": "Default deploy window for every project that deploys from this repo. A list of windows: any one open is enough."
+    },
+    "freeze": {
+      "$ref": "#/$defs/freeze"
     },
     "projects": {
       "type": "object",
@@ -170,8 +176,14 @@
         "window": {
           "$ref": "#/$defs/window"
         },
+        "freeze": {
+          "$ref": "#/$defs/freeze"
+        },
         "approvals": {
           "$ref": "#/$defs/approvals"
+        },
+        "approvalsValidHours": {
+          "$ref": "#/$defs/approvalsValidHours"
         },
         "ignored": {
           "type": "boolean"
@@ -263,6 +275,52 @@
         }
       ],
       "description": "When production deploys are allowed. ~/.config/deploys/window.json on a Mac replaces it."
+    },
+    "freezeOne": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to"
+      ],
+      "description": "Closed for deploys from \"from\" to \"to\", both included: a date (the whole day) or a date and time HH:MM, read in \"tz\" (default UTC). Freezes of every file and of overrides.json add up: none can lift another.",
+      "properties": {
+        "from": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tz": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9/_+-]+$"
+        }
+      }
+    },
+    "freeze": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/freezeOne"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/freezeOne"
+          },
+          "minItems": 1
+        }
+      ]
+    },
+    "approvalsValidHours": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Hours an approval counts after it was given (the review's time, or when its person added the label). overrides.json can only shorten it."
     }
   }
 }

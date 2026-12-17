@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uninstall Deploy Center completely · Deploy Center</title>
+<meta name="description" content="Removing the app does not turn auto-deploy back on. Decide that first, stop the background jobs, remove the app and the CLI, then the keys and the config folder.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/uninstall-deploy-center-completely/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/uninstall-deploy-center-completely/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/deploy-center-vollstaendig-entfernen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/uninstall-deploy-center-completely/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Uninstall Deploy Center completely · Deploy Center">
+<meta property="og:description" content="Removing the app does not turn auto-deploy back on. Decide that first, stop the background jobs, remove the app and the CLI, then the keys and the config folder.">
+<meta property="og:url" content="https://deploycenter.app/guides/uninstall-deploy-center-completely/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Uninstall Deploy Center completely · Deploy Center">
+<meta name="twitter:description" content="Removing the app does not turn auto-deploy back on. Decide that first, stop the background jobs, remove the app and the CLI, then the keys and the config folder.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Uninstall Deploy Center completely",
+  "description": "Removing the app does not turn auto-deploy back on. Decide that first, stop the background jobs, remove the app and the CLI, then the keys and the config folder.",
+  "url": "https://deploycenter.app/guides/uninstall-deploy-center-completely/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/uninstall-deploy-center-completely/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does uninstalling turn auto-deploy back on?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Projects stay manual until you reconnect them with autodeploy-on or in each host's dashboard."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Is there an account to delete?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Deploy Center never had one. It used your own host tokens and CLI logins, which you can revoke at each host."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does Homebrew's zap remove everything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "It removes the app's settings and error log, but keeps ~/.config/deploys and the keychain items."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Uninstall",
+    "item": "https://deploycenter.app/guides/uninstall-deploy-center-completely/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Uninstall Deploy Center completely",
+  "description": "Removing the app does not turn auto-deploy back on. Decide that first, stop the background jobs, remove the app and the CLI, then the keys and the config folder.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Decide about auto-deploy first",
+    "url": "https://deploycenter.app/guides/uninstall-deploy-center-completely/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Stop what runs on its own",
+    "url": "https://deploycenter.app/guides/uninstall-deploy-center-completely/#jobs"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Disconnect Claude and the add-ons",
+    "url": "https://deploycenter.app/guides/uninstall-deploy-center-completely/#addons"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Remove the app and the CLI",
+    "url": "https://deploycenter.app/guides/uninstall-deploy-center-completely/#app"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Remove the keys and the data",
+    "url": "https://deploycenter.app/guides/uninstall-deploy-center-completely/#data"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Uninstall Deploy Center completely, and leave nothing behind</h1>
+<p class="answer">Uninstalling does not turn auto-deploy back on: projects stay manual until you reconnect them, so do that first while <code>vercel-repos.json</code> still knows each repo. Then stop the background jobs (<code>deploys jobs</code> lists them), disconnect Claude and the editor add-ons, remove the app and the CLI, and delete the keys and <code>~/.config/deploys</code>. Deploy Center has no account of its own to close.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/deploy-center-vollstaendig-entfernen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="auto">1. Decide about auto-deploy first</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Decide about auto-deploy first"><code class="language-bash">deploys vercel autodeploy-on --all     # only if you want every push to deploy again
+deploys render autodeploy-on --all</code></pre>
+<p>Leave this out to keep deploying by hand. The remembered repos are the only record of where a disconnected Vercel project deployed from, so do it before you delete the config folder.</p>
+<h2 id="jobs">2. Stop what runs on its own</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Stop what runs on its own"><code class="language-bash">deploys jobs                           # every background job and whether it is on
+deploys guard schedule off             # for example; each line names its own off command</code></pre>
+<p>Turn off Settings → General → Open at login, cancel planned one-off deploys (<code>deploys deploy-at list</code>), remove the pre-push hook where you installed it (<code>deploys hooks uninstall &lt;folder&gt;</code>), and turn off Settings → iPhone, which removes the keys from your iCloud Keychain on every device.</p>
+<h2 id="addons">3. Disconnect Claude and the add-ons</h2>
+<p>Disconnect Claude Desktop and Claude Code in Settings → Claude, or run <code>claude mcp remove deploy-center --scope user</code>. Uninstall the Claude Code plugin, the VS Code and Raycast extensions and the widgets where you added them.</p>
+<h2 id="app">4. Remove the app and the CLI</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Remove the app and the CLI"><code class="language-bash">brew uninstall --zap --cask deploy-center   # the app, its settings and its error log
+curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall   # the CLI, if installed with the script</code></pre>
+<p>Installed by hand: move Deploy Center to the Trash. The CLI from Homebrew: <code>brew uninstall deploys</code>.</p>
+<h2 id="data">5. Remove the keys and the data</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Remove the keys and the data"><code class="language-bash">deploys ai forget-key                  # each key you saved, before the CLI is gone
+security delete-generic-password -a "$USER" -s deploy-center-render
+rm -rf ~/.config/deploys               # remembered repos, journal, state</code></pre>
+<p>Every keychain item starts with <code>deploy-center-</code>; the <a href="/docs/uninstall/">uninstall page</a> lists each one with its command, and the caches and preferences in <code>~/Library</code>. To revoke access as well, delete the tokens you made at each host.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does uninstalling turn auto-deploy back on?</summary><p>No. Projects stay manual until you reconnect them with <code>autodeploy-on</code> or in each host's dashboard.</p></details>
+  <details><summary>Is there an account to delete?</summary><p>No. Deploy Center never had one. It used your own host tokens and CLI logins, which you can revoke at each host.</p></details>
+  <details><summary>Does Homebrew's zap remove everything?</summary><p>It removes the app's settings and error log, but keeps <code>~/.config/deploys</code> and the keychain items.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/uninstall/">Uninstall</a> · <a href="/docs/cli/">CLI reference</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/turn-auto-deploy-back-on/">Turn auto-deploy back on</a></li>
+  <li><a href="/guides/every-background-job-and-its-switch/">Every background job and its switch</a></li>
+  <li><a href="/guides/move-deploy-center-to-a-new-mac/">Move Deploy Center to a new Mac</a></li>
+  <li><a href="/guides/verify-a-deploy-center-download/">Verify a Deploy Center download before you open it</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

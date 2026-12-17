@@ -9,7 +9,32 @@ import Network
 @MainActor
 final class Store: ObservableObject {
     @Published var items: [Platform: [Item]] = [.vercel: [], .render: []] {
-        didSet { waitingCache = [:]; for p in Platform.allCases { SelectionMemory.save(p, rows: items[p] ?? []) } }
+        didSet {
+            itemsVersion &+= 1
+            waitingCache = [:]; queueTextCache = [:]; allItemsCache = Platform.allCases.flatMap { items[$0] ?? [] }
+            // Rows unloaded (provider off): keep the last ticks now, an empty list is never saved.
+            for p in Platform.allCases where (items[p] ?? []).isEmpty { SelectionMemory.save(p, rows: oldValue[p] ?? []) }
+            scheduleSelectionSave()
+        }
+    }
+    /// Counts the changes of `items`, for caches in views.
+    private(set) var itemsVersion = 0
+    /// `allItems`, rebuilt once per change of `items` instead of on every read.
+    private var allItemsCache: [Item] = []
+    private var selectionSaveTask: Task<Void, Never>?
+    var snapshotTask: Task<Void, Never>?
+    /// Writes the ticks at once (the app is quitting); the pause would never end.
+    func flushSelectionSave() {
+        selectionSaveTask?.cancel(); selectionSaveTask = nil
+        for p in Platform.allCases { SelectionMemory.save(p, rows: items[p] ?? []) }
+    }
+    /// The ticks are written once the rows stop changing, not per row.
+    private func scheduleSelectionSave() {
+        selectionSaveTask?.cancel()
+        selectionSaveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if !Task.isCancelled { self?.flushSelectionSave() }
+        }
     }
     /// `waiting(for:)` per set of platforms, until the rows or the hidden marks change: the window
     /// asks for it several times per redraw (tabs, filter, footer, subtitle, badge).
@@ -18,14 +43,19 @@ final class Store: ObservableObject {
     @Published var doctor: Doctor?
     /// Repos the person linked by hand, by `Store.key`; used where the platform names none.
     private(set) var repoLinks: [String: String] = RepoLink.load()
+    /// The repo linked by hand, if any.
+    func linkedRepo(_ i: Item) -> String? { repoLinks[Self.key(i)] }
     /// Links a project to a repo. Returns a message when the text is no repo, nil when it worked; empty text removes the link.
     func linkRepo(_ i: Item, _ text: String) -> String? {
-        let k = Self.key(i)
+        let k = Self.key(i), before = repoLinks[k]
         if text.trimmingCharacters(in: .whitespaces).isEmpty { repoLinks[k] = nil }
         else if let r = RepoLink.normalize(text) { repoLinks[k] = r }
         else { return L("That is not a repo. Use owner/name or the repo's address.", "Das ist kein Repo. Nimm owner/name oder die Adresse des Repos.") }
         RepoLink.save(repoLinks)
-        if let j = items[i.platform]?.firstIndex(where: { $0.id == i.id }) { items[i.platform]![j].repo = items[i.platform]![j].repo ?? repoLinks[k] }
+        // The platform's own repo wins; a repo that came from the old link follows the new one.
+        if let j = items[i.platform]?.firstIndex(where: { $0.id == i.id }), items[i.platform]![j].repo == nil || items[i.platform]![j].repo == before {
+            items[i.platform]![j].repo = repoLinks[k]
+        }
         return nil
     }
     /// The deploy window as `deploys freeze` last said (FreezeNote polls it), for the rows' "why waiting" line.
@@ -33,21 +63,28 @@ final class Store: ObservableObject {
     private var rulesCache: (at: Date, rules: RulesConfig)?
     /// The rules file, read at most every 30 seconds (rows ask for it often).
     var rulesConfig: RulesConfig {
-        if let c = rulesCache, Date().timeIntervalSince(c.at) < 30 { return c.rules }
+        if let c = rulesCache {
+            // Read again in the background: a redraw of the rows does not wait for the disk.
+            if Date().timeIntervalSince(c.at) >= 30 {
+                rulesCache = (Date(), c.rules)
+                Task {
+                    let r = await Task.detached { RulesConfig.load() }.value
+                    if r != c.rules { rulesCache = (Date(), r); objectWillChange.send() }
+                }
+            }
+            return c.rules
+        }
         let r = RulesConfig.load(); rulesCache = (Date(), r); return r
     }
-    /// Why a waiting row still waits, if something known says so (see WaitReason).
-    func waitReason(_ i: Item) -> String? {
-        guard i.hasNewCommits, i.state == .idle else { return nil }
-        let keyOK: Bool? = doctor.map { i.platform == .vercel ? $0.vercelLoggedIn : $0.renderKey }
-        let f = freezeReply
-        return WaitReason.text(.init(keyMissing: keyOK == false, observer: observer, freezeClosed: f?.closed == true, freezeReason: f?.reason,
-                                     queue: queueText(i), holdRule: WaitReason.holdRule(project: i.id, platform: i.platform, in: rulesConfig)))
-    }
     /// An observer by a shared list (deploy-center.json), as Settings > Team last read it.
-    @Published var teamObserver = false
+    /// nil: never read yet. The last answer is kept, so a failed read at launch does not show deploy buttons again.
+    @Published var teamObserver: Bool? = Bundle.main.bundleIdentifier != nil ? UserDefaults.standard.object(forKey: "teamObserver") as? Bool : nil {
+        didSet { if Bundle.main.bundleIdentifier != nil { UserDefaults.standard.set(teamObserver, forKey: "teamObserver") } }
+    }
+    /// Projects that need others' approval (deploy-center.json), by name: set where Settings → Team reads the config.
+    @Published var teamApprovals: [String: Int] = [:]
     /// Observer mode: the window shows no deploy buttons, and the script would refuse anyway.
-    var observer: Bool { doctor?.readonly == true || teamObserver }
+    var observer: Bool { doctor?.readonly == true || teamObserver == true }
     @Published var busyMessage: String?
 
     @Published var doctorError: String?
@@ -56,14 +93,14 @@ final class Store: ObservableObject {
     @Published var costs: Costs?
     @Published var triggers: [Trigger] = []
     /// The platforms `deploys providers --json` reports (Vercel and Render without it), see Providers.swift.
-    @Published var providers: [ProviderInfo] = ProviderInfo.builtIn
+    @Published var providers: [ProviderInfo] = ProviderInfo.withOff(ProviderInfo.builtIn, off: Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? []))
     @Published var providersFromScript = false
 
     /// Costs and stray build triggers load after the lists; neither blocks deploying.
     private var lastExtras = Date.distantPast
     /// When a part last failed to load; the values from before stay and count as out of date.
     @Published var extrasFailedAt: [String: Date] = [:]
-    private var loadingExtras = false
+    private var extrasTask: Task<Void, Never>?
     /// When a part ("costs", "triggers") was last read fine: shown as "as of …" while a newer read fails.
     @Published var extrasLoadedAt: [String: Date] = [:]
     /// "As of 09:12" for a part whose last read failed and whose values are older; nil while it is current.
@@ -78,9 +115,15 @@ final class Store: ObservableObject {
         if Date().timeIntervalSince(lastExtras) > Timing.manualExtrasEvery, !ProcessInfo.processInfo.isLowPowerModeEnabled { await loadExtras() }
         else { await checkProviders() }
     }
+    /// A second call while one runs waits for it, so ⌘R does not look done when nothing came yet.
     func loadExtras() async {
-        guard !loadingExtras else { return }
-        loadingExtras = true; defer { loadingExtras = false }
+        if let t = extrasTask { await t.value; return }
+        let t = Task { await readExtras() }
+        extrasTask = t
+        await t.value
+        extrasTask = nil
+    }
+    private func readExtras() async {
         lastExtras = Date()
         Task { await checkProviders() }
         // Being added to (or taken off) a repo's observers list must not wait for Settings > Team.
@@ -111,23 +154,27 @@ final class Store: ObservableObject {
         budgetReloadFor = b.reset
         Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-            guard let self, !self.screensAsleep else { return }
+            guard let self, !self.screensAsleep, !RefreshPause.active else { return }
             // The counts are what is missing: read the budget again, then the lists.
             self.lastExtras = .distantPast
             await self.autoRefresh()
         }
     }
-    /// Seconds until a reload after the reset (30 s later), or nil: budget not low, or the reset is
-    /// past or more than an hour away (a wrong clock).
-    nonisolated static func budgetReloadDelay(_ b: Budget, now: Date = Date()) -> Double? {
-        guard b.remaining < 300 else { return nil }
-        let wait = b.reset - now.timeIntervalSince1970 + 30
-        return wait > 0 && wait <= 3630 ? wait : nil
-    }
     /// Only the observer flag of `config --json`, so a field the rest of Settings > Team needs cannot stop it.
     private struct ReadonlyFlag: Decodable { struct Flag: Decodable { let value: Bool }; let readonly: Flag? }
-    func readTeamObserver() async {
-        if let t = try? await Tool.json(["config", "--json"], as: ReadonlyFlag.self, timeout: 60), let f = t.readonly { teamObserver = f.value }
+    func readTeamObserver(retry: Bool = true) async {
+        if let d = await configData(), let f = (try? JSONDecoder().decode(ReadonlyFlag.self, from: d))?.readonly { teamObserver = f.value }
+        else if retry, teamObserver == nil { Task { [weak self] in try? await Task.sleep(for: .seconds(30)); await self?.readTeamObserver(retry: false) } }
+    }
+    /// `config --json`, one read at a time: the launch asks for it from several places at once.
+    private var configTask: Task<Data?, Never>?
+    private func configData() async -> Data? {
+        if let t = configTask { return await t.value }
+        let t = Task { try? await Tool.run(["config", "--json"], timeout: 60, background: true) }
+        configTask = t
+        let d = await t.value
+        configTask = nil
+        return d
     }
     /// Keeps the cost per day before auto-deploy went off, the most days of it seen, so the saving
     /// still shows when the 14 days of `costs` no longer reach back before `offDay`.
@@ -143,7 +190,7 @@ final class Store: ObservableObject {
     }
 
     nonisolated private static func extra<T: Decodable & Sendable>(_ args: [String], _ type: T.Type, timeout: TimeInterval = 300) async -> Result<T, Error>? {
-        do { return .success(try await Tool.json(args, as: T.self, timeout: timeout)) } catch { return .failure(error) }
+        do { return .success(try await Tool.json(args, as: T.self, timeout: timeout, background: true)) } catch { return .failure(error) }
     }
     private func note<T>(_ name: String, _ r: Result<T, Error>) {
         switch r {
@@ -157,7 +204,9 @@ final class Store: ObservableObject {
         let d = UserDefaults.standard
         let days = d.integer(forKey: "staleDays")
         let today = localDay()
-        guard days > 0, d.string(forKey: "lastStaleAlarm") != today else { return }
+        guard days > 0, d.string(forKey: "lastStaleAlarm") != today,
+              // Said once a day, so only when every platform has answered (or failed).
+              Platform.allCases.filter(canLoad).allSatisfy({ (loadedAt[$0] != nil && !fromCache.contains($0)) || loadError[$0] != nil }) else { return }
         let old = allItems.filter { i in
             i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i)
                 && (i.oldestPendingAt.map { Date().timeIntervalSince($0) > Double(days) * 86400 } ?? false)
@@ -168,52 +217,30 @@ final class Store: ObservableObject {
         let n = old.count
         say(L("\(plural(n, "project waits", "projects wait")) for more than \(days) days",
               "\(plural(n, "Projekt wartet", "Projekte warten")) schon über \(days) Tage"),
-            oldest.prefix(5).map(\.name).joined(separator: ", "), ok: false)
+            Self.staleBody(oldest), ok: false, project: Self.staleClick)
     }
 
     /// "Place 2 of 5" for a queued row (only queued ones count, not the builds already running),
     /// or "waits for <backend>" for a frontend held for its backend; nil when it is alone.
+    /// Every row asks on each redraw: worked out once per state of the queue, the rows and the build times (IDEEN-17 9).
+    private var queueTextCache: [String: String?] = [:]
     func queueText(_ i: Item) -> String? {
+        let k = Self.key(i) + "#\(maxParallel)"; if let hit = queueTextCache[k] { return hit }
+        let t = queueTextNow(i); queueTextCache[k] = t; return t
+    }
+    private func queueTextNow(_ i: Item) -> String? {
         guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }) else { return nil }
         if let b = waitsFor(queue[k]) { return L("waits for \(b.name)", "wartet auf \(b.name)") }
         guard queue.count > 1 else { return nil }
-        return L("place \(k + 1) of \(queue.count)", "Platz \(k + 1) von \(queue.count)")
+        let place = L("place \(k + 1) of \(queue.count)", "Platz \(k + 1) von \(queue.count)")
+        // A rough wait: the rounds of builds ahead of this one at the usual build time (needs a few past builds).
+        let usual = durations.values.compactMap { Self.median($0) }.map { $0 / 60 }
+        guard let eta = Self.queueETA(place: k + 1, parallel: maxParallel, usualMinutes: usual.isEmpty ? nil : usual.reduce(0, +) / Double(usual.count)) else { return place }
+        return place + L(" (about \(eta) min)", " (etwa \(eta) Min)")
     }
 
     /// The month at the pace of the last 7 whole days of builds, nil without costs.
     var monthPace: Double? { costs.flatMap { Self.monthPace($0.days, today: CostsSheet.today()) } }
-    /// The line under the deploy confirmation: what the chosen builds cost, about (an average build
-    /// of the week each, where known), and a warning once the month's pace is past the budget.
-    nonisolated static func costNote(perBuild: [Double?], month: Double?, budget: Double) -> String {
-        var parts: [String] = []
-        let known = perBuild.compactMap { $0 }
-        if !known.isEmpty {
-            let sum = known.reduce(0, +).formatted(.currency(code: "USD"))
-            parts.append(known.count == perBuild.count
-                         ? L("These builds cost about \(sum).", "Diese Builds kosten etwa \(sum).")
-                         : L("About \(sum) for \(known.count) of \(perBuild.count) builds (the others unknown).",
-                             "Etwa \(sum) für \(known.count) von \(perBuild.count) Builds (die anderen unbekannt)."))
-        }
-        if budget > 0, let m = month, m > budget {
-            parts.append(L("The monthly budget of \(budget.formatted(.currency(code: "USD"))) is used up at this pace (≈ \(m.formatted(.currency(code: "USD")))).",
-                           "Das Monatsbudget von \(budget.formatted(.currency(code: "USD"))) ist bei diesem Tempo aufgebraucht (≈ \(m.formatted(.currency(code: "USD"))))."))
-        }
-        return parts.isEmpty ? "" : "\n\n" + parts.joined(separator: " ")
-    }
-    /// The short form for the bottom bar: "≈ $0.42" for the known builds, "≈ $0.42+" when some are unknown, "" when none is.
-    nonisolated static func selectionCost(perBuild: [Double?]) -> String {
-        let known = perBuild.compactMap { $0 }
-        guard !known.isEmpty else { return "" }
-        let sum = known.reduce(0, +).formatted(.currency(code: "USD"))
-        return "≈ " + sum + (known.count < perBuild.count ? "+" : "")
-    }
-    /// Build costs a month at the pace of the last 7 whole days. Today is not over yet: half a day
-    /// of builds would pull the pace down (billing days are UTC, like `today`).
-    nonisolated static func monthPace(_ days: [Costs.Day], today: String) -> Double? {
-        let whole = days.filter { $0.day < today }.suffix(7)
-        guard !whole.isEmpty else { return nil }
-        return whole.map(\.build).reduce(0, +) / Double(whole.count) * 30
-    }
 
     /// Once a day: if the pace of the last 7 days passes 80 % of the monthly budget (Settings), say so.
     // MARK: A budget per project (Vercel builds, from the week's costs), next to the monthly one
@@ -241,14 +268,14 @@ final class Store: ObservableObject {
     }
     /// A live deploy of a critical project asks for its name; previews and observers do not.
     /// Migrations in what waits ask for a tick first (FEA-036), in the same places.
-    private func namesTyped(_ items: [Item], preview: Bool, sha: String? = nil) -> Bool {
+    /// The questions a live deploy asks first (migrations, critical names), for a deploy planned for later.
+    func confirmLater(_ items: [Item]) -> Bool { namesTyped(items, preview: false) }
+    func namesTyped(_ items: [Item], preview: Bool, sha: String? = nil) -> Bool {
         guard !preview, !observer else { return true }
         let migrating = MigrationCheck.on ? items.filter { MigrationCheck.needed($0, sha: sha) } : []
         if !migrating.isEmpty, !MigrationCheck.confirm(migrating) { return false }
-        return items.filter(isCritical).allSatisfy { NameCheck.confirm(Demo.mask($0.name)) }
+        return CriticalRunCheck.confirm(items.filter(isCritical).map { Demo.mask($0.name) })
     }
-    /// One project's builds at the week's pace, a month long. Nil when its costs are not known.
-    nonisolated static func projectMonth(build: Double, days: Int) -> Double? { days > 0 ? build / Double(days) * 30 : nil }
     /// Once a day per project: its pace past its own budget.
     private func checkProjectBudgets() {
         guard let c = costs, !projectBudgets.isEmpty else { return }
@@ -261,8 +288,8 @@ final class Store: ObservableObject {
             guard d.string(forKey: k) != today else { continue }
             d.set(today, forKey: k); d.set(today, forKey: "budgetAlarm|" + Self.key(i))
             say(m > b ? L("\(i.name) over its budget", "\(i.name) über seinem Budget") : L("\(i.name) near its budget", "\(i.name) nahe an seinem Budget"),
-                L("At this pace ≈ \(m.formatted(.currency(code: "USD"))) a month, budget \(b.formatted(.currency(code: "USD")))",
-                  "Bei diesem Tempo ≈ \(m.formatted(.currency(code: "USD"))) im Monat, Budget \(b.formatted(.currency(code: "USD")))"), ok: false)
+                L("At this pace ≈ \(uiMoney(m)) a month, budget \(uiMoney(b))",
+                  "Bei diesem Tempo ≈ \(uiMoney(m)) im Monat, Budget \(uiMoney(b))"), ok: false)
         }
     }
 
@@ -277,7 +304,7 @@ final class Store: ObservableObject {
         let over = month > budget, key = over ? "lastBudgetOverAlarm" : "lastBudgetAlarm"
         guard d.string(forKey: key) != today else { return }
         d.set(today, forKey: key); d.set(today, forKey: "lastBudgetAlarm")
-        let m = month.formatted(.currency(code: "USD")), b = budget.formatted(.currency(code: "USD"))
+        let m = uiMoney(month), b = uiMoney(budget)
         say(over ? L("Build costs over your budget", "Build-Kosten über dem Budget") : L("Build costs near your budget", "Build-Kosten nahe am Budget"),
             L("At this pace ≈ \(m) a month, budget \(b)", "Bei diesem Tempo ≈ \(m) im Monat, Budget \(b)"), ok: false)
     }
@@ -287,17 +314,33 @@ final class Store: ObservableObject {
     /// The status pages the banner links to: one per platform that is on, then GitHub.
     var statusLinks: [(label: String, url: URL)] {
         enabledProviders.compactMap { p in p.statusURL.map { (p.label, $0) } }
-            + ProviderInfo.gitHosts.compactMap { g in URL(string: g.page).map { (g.label, $0) } }
+            + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).compactMap { g in URL(string: g.page).map { (g.label, $0) } }
     }
+    /// The status pages: their own cache, asked again with If-None-Match (a page that did not change answers with a few bytes).
+    nonisolated private static let statusSession: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.urlCache = URLCache(memoryCapacity: 512 * 1024, diskCapacity: 0)
+        c.requestCachePolicy = .reloadRevalidatingCacheData
+        c.httpAdditionalHeaders = ["Accept": "application/json"]
+        return URLSession(configuration: c)
+    }()
+    /// The last status check: which feeds, and when; and when each feed was last read.
+    private var providerChecked: (feeds: String, at: Date)?
+    private var providerReadAt: [String: Date] = [:]
     func checkProviders() async {
         let feeds = enabledProviders.compactMap { p in p.statusFeed.map { (p.label, $0.absoluteString) } }
-            + ProviderInfo.gitHosts.map { ($0.label, $0.feed) }
+            + ProviderInfo.watchedGitHosts(repos: allItems.map(\.repo)).map { ($0.label, $0.feed) }
+        // Every refresh and ⌘R ends here: the same pages at most every two minutes.
+        let asked = feeds.map { $0.1 }.joined(separator: " ")
+        if let c = providerChecked, c.feeds == asked, Date().timeIntervalSince(c.at) < 120 { return }
+        providerChecked = (asked, Date())
         // (index, the issue text, or nil when fine; `failed`: the page itself could not be read)
         let found = await withTaskGroup(of: (Int, String?, Bool).self) { group -> [(Int, String?, Bool)] in
             for (k, feed) in feeds.enumerated() {
                 group.addTask {
                     guard let url = URL(string: feed.1),
-                          let (data, _) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 10)),
+                          let (data, resp) = try? await Self.statusSession.data(for: URLRequest(url: url, cachePolicy: .reloadRevalidatingCacheData, timeoutInterval: 10)),
+                          (resp as? HTTPURLResponse)?.statusCode == 200,
                           let st = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["status"] as? [String: Any],
                           let indicator = st["indicator"] as? String else { return (k, nil, true) }
                     // Planned maintenance is no outage.
@@ -309,8 +352,10 @@ final class Store: ObservableObject {
             for await r in group { out.append(r) }
             return out
         }
-        // A status page that could not be read says nothing: what it said before stays.
-        let kept = found.filter { $0.2 }.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
+        // A status page that could not be read says nothing: what it said before stays, for 30 minutes.
+        for r in found where !r.2 { providerReadAt[feeds[r.0].0] = Date() }
+        let recent = found.filter { $0.2 && Date().timeIntervalSince(providerReadAt[feeds[$0.0].0] ?? .distantPast) < 1800 }
+        let kept = recent.compactMap { r in providerIssues.first { $0.hasPrefix(feeds[r.0].0 + ":") }.map { (r.0, $0) } }
         let issues = (found.compactMap { r in r.1.map { (r.0, $0) } } + kept).sorted { $0.0 < $1.0 }.map(\.1)
         if providerIssues != issues { providerIssues = issues }
     }
@@ -319,8 +364,8 @@ final class Store: ObservableObject {
 
     @Published var autofix: AutofixReport? { didSet { fireIndex = Dictionary(grouping: autofix?.fires ?? [], by: \.project) } }
     /// Fires by project name, so a redraw does not scan every fire for every row.
-    private var fireIndex: [String: [AutofixReport.Fire]] = [:]
-    @Published var allowances: [AutoDeployAllowance] = []
+    private(set) var fireIndex: [String: [AutofixReport.Fire]] = [:]
+    @Published var allowances: [AutoDeployAllowance] = [] { didSet { watchAllowanceEnd() } }
     /// Rows being handed to Claude right now (`Store.key`), for disabling the button.
     @Published var autofixRunning: Set<String> = []
     /// In `autofixRunning` while Settings runs `deploys autofix` for every failed build.
@@ -340,11 +385,14 @@ final class Store: ObservableObject {
         // While a scan runs, look again every 20 seconds; it takes minutes, the app must not block.
         if scan?.anyRunning == true, scanPoll == nil {
             scanPoll = Task { [weak self] in
+                var failed = 0   // reads in a row: longer pauses, then it stops (the next refresh starts it again)
                 while !Task.isCancelled {
-                    try? await Task.sleep(nanoseconds: 20_000_000_000)
+                    try? await Task.sleep(for: .seconds(20 << min(failed, 3)))
                     guard let self else { return }
-                    if case .success(let r)? = await Self.extra(["scan", "status", "--json"], ScanReport.self) { self.scan = r }
-                    if self.scan?.anyRunning != true { self.scanPoll = nil; return }
+                    if !self.online || self.screensAsleep || RefreshPause.active { continue }
+                    if case .success(let r)? = await Self.extra(["scan", "status", "--json"], ScanReport.self) { self.scan = r; failed = 0 }
+                    else { failed += 1 }
+                    if self.scan?.anyRunning != true || failed >= 6 { self.scanPoll = nil; return }
                 }
             }
         }
@@ -361,6 +409,10 @@ final class Store: ObservableObject {
     func securityCheck(_ i: Item) async {
         guard let repo = i.repo, canCheck(i) else { return }
         let key = Self.key(i), name = Demo.mask(i.name)
+        guard Self.safeArg(repo), Self.safeArg(i.ref ?? "main") else {
+            tell(L("\(name): security check not started", "\(name): Sicherheits-Check nicht gestartet"), L("The repo or branch name starts with \"-\".", "Repo- oder Branchname beginnt mit \"-\"."), ok: false, key: key)
+            return
+        }
         scanStarting.insert("check:" + repo); defer { scanStarting.remove("check:" + repo) }
         do {
             _ = try await Tool.run(["check", "start", repo, i.ref ?? "main"], timeout: 60)
@@ -391,6 +443,10 @@ final class Store: ObservableObject {
                  s.installed ? L("Claude Code is not logged in. In Terminal: claude login", "Claude Code ist nicht angemeldet. Im Terminal: claude login")
                              : L("Claude Code is not installed. In Terminal: npm i -g @anthropic-ai/claude-code", "Claude Code ist nicht installiert. Im Terminal: npm i -g @anthropic-ai/claude-code"),
                  ok: false, key: key)
+            return
+        }
+        guard Self.safeArg(repo), Self.safeArg(i.ref ?? "main") else {
+            tell(L("\(name): bug scan not started", "\(name): Bug-Scan nicht gestartet"), L("The repo or branch name starts with \"-\".", "Repo- oder Branchname beginnt mit \"-\"."), ok: false, key: key)
             return
         }
         scanStarting.insert(repo); defer { scanStarting.remove(repo) }
@@ -433,15 +489,11 @@ final class Store: ObservableObject {
         // A script without these commands: nothing is shown, nothing is said. A failed read keeps
         // the last good answer, so rows do not flip to "not allowed" for a hiccup.
         if case .success(let r)? = await a { autofix = r; preselectMergedFixes() }
-        // A failure keeps the last allowances: their badge warns about costs.
-        if case .success(let r)? = await g, r.allowances != allowances { allowances = r.allowances }
-    }
-
-    func autofixState(_ i: Item) -> RowAutofix? {
-        guard autofix != nil else { return nil }
-        let newest = (fireIndex[i.name] ?? []).filter { ($0.platform?.lowercased() ?? i.platform.cli) == i.platform.cli }.max { $0.at < $1.at }
-        if let f = newest, dismissedFires.contains(Self.fireKey(i, f)) { return nil }
-        return RowAutofix.of(i, newest)
+        // A failure keeps the last allowances: their badge warns about costs. The end reminders follow a read that worked.
+        if case .success(let r)? = await g {
+            if r.allowances != allowances { allowances = r.allowances }
+            AllowanceReason.sync(r.allowances)
+        }
     }
 
     /// Hand-overs the person waved away ("No fix PR" read and done with), kept on this Mac.
@@ -451,15 +503,27 @@ final class Store: ObservableObject {
     nonisolated static func fireKey(_ i: Item, _ f: AutofixReport.Fire) -> String { "\(i.platform.cli)/\(i.name)@\(Int(f.at))" }
     /// Hides the row's autofix chip until a newer hand-over; the button is free again.
     func dismissAutofix(_ i: Item) {
-        guard let f = (fireIndex[i.name] ?? []).filter({ ($0.platform?.lowercased() ?? i.platform.cli) == i.platform.cli }).max(by: { $0.at < $1.at }) else { return }
+        guard let f = newestFire(for: i) else { return }
         let key = Self.fireKey(i, f)
         dismissedOrder.removeAll { $0 == key }; dismissedOrder.append(key)
         if dismissedOrder.count > 100 { dismissedOrder.removeFirst(dismissedOrder.count - 100) }
         dismissedFires = Set(dismissedOrder)
-        UserDefaults.standard.set(dismissedOrder, forKey: "autofixDismissed")
+        UserDefaults.standard.set(dismissedOrder, forKey: "autofixDismissed"); stopAutofix(i)
     }
     func allowance(_ i: Item, now: Date = Date()) -> AutoDeployAllowance? {
         allowances.first { $0.covers(i) && $0.expiresAt > now }
+    }
+    /// Redraws the banner and the chips the moment the next allowance runs out.
+    private var allowanceTimer: Task<Void, Never>?
+    func watchAllowanceEnd() {
+        allowanceTimer?.cancel()
+        guard let next = activeAllowances.map(\.expiresAt).min() else { return }
+        allowanceTimer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, next.timeIntervalSinceNow) + 1) * 1_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.objectWillChange.send()
+            self.watchAllowanceEnd()
+        }
     }
     var activeAllowances: [AutoDeployAllowance] { allowances.filter { $0.expiresAt > Date() } }
     /// Failed builds a Claude session is working on, over both platforms (the menu bar).
@@ -468,9 +532,24 @@ final class Store: ObservableObject {
         return allItems.filter { if case .fixing? = autofixState($0) { return true } else { return false } }.count
     }
     /// The button: the last deploy failed and no session or fix PR is on it already.
+    /// Switching a platform on or off, with the script's words when it did not work.
+    func switchProvider(_ id: String, on: Bool) async {
+        if let e = await setProvider(id, on: on) { show(Toast(text: Tool.shorten(LogTools.maskSecrets(e)), ok: false)) }
+    }
+    /// The app set to another language than the Mac: said once, so it is not a riddle.
+    private func noteLanguageOnce() {
+        let key = "languageNoticeShown"
+        guard Bundle.main.bundleIdentifier != nil, AppLanguage.chosen != .system,
+              AppLanguage.chosen.resolved != AppLanguage.system.resolved, !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        show(Toast(text: L("The app is set to another language than your Mac", "Die App ist auf eine andere Sprache als dein Mac gestellt"), ok: true,
+                   undoLabel: L("Settings", "Einstellungen"), undo: { [weak self] in self?.openSettings(.general) }))
+    }
     func canFixWithClaude(_ i: Item) -> Bool {
-        guard i.lastFailed, i.repo != nil, !i.state.isActive else { return false }
-        // .noPR too: the script does not hand the same failed build over twice.
+        guard !observer, i.lastFailed, i.repo != nil, !i.state.isActive else { return false }
+        // .noPR too: the script does not hand the same failed build over twice. Except on this Mac (a local run that
+        // ended, or a cloud hand-over the local engine takes over): the script tries again then.
+        if case .noPR? = autofixState(i), autofix?.engine == "local", let f = autofixFire(i), f.localEnded || !f.isLocal { return true }
         switch autofixState(i) {
         // A session or a PR is on it, or autofix cannot work on this repo.
         case .fixing?, .prOpen?, .merged?, .noPR?, .unsupported?: return false
@@ -487,14 +566,17 @@ final class Store: ObservableObject {
         var seen = before
         var current = Set<String>()
         for p in Platform.allCases {
-            for k in (items[p] ?? []).indices {
-                let i = items[p]![k]
+            var rows = items[p] ?? []   // changed locally, written back once
+            var touched = false
+            for k in rows.indices {
+                let i = rows[k]
                 guard case .merged(let sha, _, _)? = autofixState(i), i.deployable, !i.state.isActive, !isHidden(i) else { continue }
                 let key = RowAutofix.preselectKey(i, sha: sha)
                 current.insert(key)
                 if seen.contains(key) { continue }
-                seen.append(key); items[p]![k].selected = true
+                seen.append(key); rows[k].selected = true; touched = true
             }
+            if touched { items[p] = rows }
         }
         let kept = Self.keepPreselected(seen, current: current)
         if kept != before { d.set(kept, forKey: "autofixPreselected") }
@@ -545,8 +627,9 @@ final class Store: ObservableObject {
     /// A toast and a line in the messages, names scrubbed in demo mode.
     private func tell(_ title: String, _ body: String, ok: Bool, key: String) {
         let b = Demo.scrub(body, items: allItems)
-        let text = title + (b.isEmpty ? "" : " – " + b)
-        show(Toast(text: text, ok: ok))
+        let text = LogTools.maskSecrets(title + (b.isEmpty ? "" : " – " + b))
+        // Once, masked: show() would log a second copy (without the project) when not told it is logged.
+        show(Toast(text: text, ok: ok), logged: true)
         let m = Message(date: Date(), text: text, ok: ok, project: key)
         log(m); autofixResult[key] = m
     }
@@ -582,6 +665,7 @@ final class Store: ObservableObject {
     /// When each list was last read, and which ones are still the copy from the last run.
     @Published var loadedAt: [Platform: Date] = [:]
     @Published var fromCache: Set<Platform> = []
+    @Published var listAccount: [Platform: String] = [:]   // AccountTags
 
     /// The last failed read of a list. Unlike `loadError` it stays while a reload runs and goes only
     /// when a read succeeds; the list in `items` is never dropped for it (it is the last good copy).
@@ -609,26 +693,46 @@ final class Store: ObservableObject {
         // Not the copy of a platform switched off at the last start (the provider list comes later).
         let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
         for p in Platform.allCases where !off.contains(p.cli) {
-            guard let data = try? Data(contentsOf: cacheURL(p)), let list = try? decode(p, data) else { continue }
-            items[p] = list
+            guard let data = try? Data(contentsOf: cacheURL(p)) else { continue }
+            guard let list = try? Self.decode(p, data) else {
+                Log.write("cache of \(p.rawValue) unreadable, removed")
+                try? FileManager.default.removeItem(at: cacheURL(p))
+                continue
+            }
+            items[p] = SelectionMemory.restore(list, remembered: SelectionMemory.load(p))
             fromCache.insert(p)
             loadedAt[p] = (try? FileManager.default.attributesOfItem(atPath: cacheURL(p).path)[.modificationDate]) as? Date
         }
     }
 
+    /// Rows of the last answer that could not be read, by platform (0 = all read).
+    @Published var droppedRows: [Platform: Int] = [:]
     private func writeCache(_ p: Platform, _ data: Data) {
-        // Project, repo and commit texts: readable by this user only, like the messages.
-        try? PrivateFile.write(data, to: cacheURL(p))
+        // Project, repo and commit texts: readable by this user only, like the messages. Off the main thread.
+        let url = cacheURL(p), same = cached[p] == data
+        cached[p] = data
+        PrivateFile.ordered.async {   // in order: an older answer never lands after a newer one
+            // The same answer again: only its time moves (it is the "as of" of the next start).
+            if same, (try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)) != nil { return }
+            try? PrivateFile.write(data, to: url)
+        }
     }
+    /// The last answer written to each cache file in this run.
+    private var cached: [Platform: Data] = [:]
 
     /// Started once, by whichever comes first: the window or the menu bar. The refresh loop lives
     /// here and not in a view, so the menu bar stays true while the window is closed.
     private var booted = false
     func boot() {
         guard !booted else { return }
-        booted = true
+        booted = true; Store.current = self   // for the Shortcuts actions (AppIntents.swift)
         if UserDefaults.standard.bool(forKey: "hideDock") { NSApp.setActivationPolicy(.accessory) }
-        LogoCache.sweep()
+        Task.detached(priority: .utility) { LogoCache.sweep() }
+        startNetworkWatch()
+        // The shared team file once at launch: observer mode and approvals show in "why is it waiting" without opening Settings.
+        Task { if let d = await configData(), let c = try? JSONDecoder().decode(TeamConfig.self, from: d) {
+            teamObserver = c.readonly.value; teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) } }
+        Task.detached(priority: .utility) { PrivateFile.sweepTemp(in: [Self.cacheDir, QuitApps.configDir, QuitApps.configDir.appendingPathComponent("perf")]) }
         if !UserDefaults.standard.bool(forKey: "migratedCacheV2") {
             for p in Platform.allCases { try? FileManager.default.removeItem(at: Self.cacheDir.appendingPathComponent("\(p.cli)-v1.json")) }
             UserDefaults.standard.set(true, forKey: "migratedCacheV2")
@@ -636,46 +740,67 @@ final class Store: ObservableObject {
         Journal.migrate()
         // The Cancel of the rollback countdown (see countDownToRollback).
         NotifyRouter.shared.install()
+        AwayWatch.shared.start(self)
         NotifyRouter.shared.onCancel = { [weak self] id in self?.cancelRollback(String(id.dropFirst(Store.rollbackPrefix.count))) }
         // A click on "X is live" / "X failed" brings the window up on that project.
         NotifyRouter.shared.onOpen = { [weak self] project in
             guard let self else { return }
             NSApp.activate(ignoringOtherApps: true)
-            if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
+            if let project, project.hasPrefix("search:") {
+                PaletteCenter.shared.searchRequest = (PaletteCenter.shared.searchRequest.n + 1, String(project.dropFirst(7)))
+            } else if let project { self.pendingShow = ShowRequest(name: project, key: nil) }
             // An open window comes to the front; only without one is a new one asked for.
             if let w = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain }) {
                 w.makeKeyAndOrderFront(nil)
-            } else { self.windowRequest += 1 }
+            } else {
+                self.windowRequest += 1
+                // Menu bar off and no window: nobody listens. A reopen makes SwiftUI open the main window.
+                if !(UserDefaults.standard.object(forKey: "showMenuBar") as? Bool ?? true) {
+                    NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init())
+                }
+            }
         }
         // "Show log" / "Roll back …" in a failure's notification: the window, then the log or the question.
         NotifyRouter.shared.onAction = { [weak self] action, key in
             guard let self else { return }
             // "Turn off" works in the background; it needs no window.
             if action == NotifyRouter.autoOffAction { self.turnOffAutoDeploy(key: key); return }
+            if action == NotifyRouter.openSiteAction {
+                if let u = self.item(key: key)?.link.flatMap(URL.init(string:)) { SafeLink.open(u) }
+                return
+            }
             NotifyRouter.shared.onOpen?(nil)
-            if action == NotifyRouter.logAction { self.pendingLog = key } else if !self.observer { self.pendingRollback = key }
+            if action == NotifyRouter.logAction { self.pendingLog = key }
+            else if action == NotifyRouter.digestAction { PaletteCenter.shared.ask("messages") }
+            else if self.observer { return }
+            else if action == NotifyRouter.retryAction { self.pendingAskDeploy = self.item(key: key) }
+            else if action == NotifyRouter.fixAction { if let i = self.item(key: key) { Task { await self.fixWithClaude(i) } } }
+            else if action == NotifyRouter.rollbackAction { self.pendingRollback = key }
         }
         // Back in the app: the failures were seen, their second reminders go.
-        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { Notify.dropEscalations() }
+        // The window comes to the front: lists older than a couple of minutes are read at once, not at the next round.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { Notify.dropEscalations(); Notify.clearDeliveredSuccesses() }
+            Task { @MainActor in
+                guard let self, !RefreshPause.active, Self.frontRefreshDue(since: self.lastAutoRefresh) else { return }
+                await self.autoRefresh()
+            }
         }
+        SinceDigest.install(self)   // after a long break: one toast with what happened meanwhile (deploys since)
         // After sleep the lists can be hours old, and the daily reminder may be overdue.
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)   // the network needs a moment
-                await self?.autoRefresh(); self?.remindIfDue(); self?.summaryIfDue()
-            }
+            Task { @MainActor in self?.woke(always: true) }
         }
         // Screens off: nobody looks, so no refresh; on wake one, if it is due.
         let ws = NSWorkspace.shared.notificationCenter
         ws.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.screensAsleep = true }
+            Task { @MainActor in self?.screensAsleep = true; PollPace.screensAsleep = true }
         }
         ws.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.screensAsleep = false
-                if Date().timeIntervalSince(self.lastAutoRefresh) > Double(self.effectiveRefreshMinutes) * 60 { await self.autoRefresh(); self.remindIfDue(); self.summaryIfDue() }
+                self.screensAsleep = false; PollPace.screensAsleep = false
+                self.woke(always: false)
             }
         }
         // More builds at once in Settings: start what waits now, not when a running deploy ends.
@@ -701,24 +826,18 @@ final class Store: ObservableObject {
                 try? await Task.sleep(for: .seconds(60), tolerance: .seconds(15))
                 // Screens asleep: nobody looks; one round when they wake (below). Low Power Mode or a
                 // low GitHub budget: less often (effectiveRefreshMinutes).
-                guard !screensAsleep, Self.refreshDue(since: last, minutes: effectiveRefreshMinutes) else { continue }
+                // A refresh in between (the window came to the front, the Mac woke) counts as a round too.
+                guard !screensAsleep, !RefreshPause.active, online, Self.refreshDue(since: max(last, lastAutoRefresh), minutes: effectiveRefreshMinutes) else { continue }
                 last = Date()
                 await autoRefresh()
                 await PhoneLinkModel.shared.pushIfStale()
-                remindIfDue(); summaryIfDue()
+                remindIfDue(); summaryIfDue(); WindowReminder.checkIfDue(store: self)
             }
         }
     }
     private var lastAutoRefresh = Date()
 
-    /// The interval, doubled in Low Power Mode and while less than a tenth of GitHub's hourly
-    /// budget is left (each refresh costs GitHub calls).
-    var effectiveRefreshMinutes: Int {
-        var m = refreshMinutes
-        if ProcessInfo.processInfo.isLowPowerModeEnabled { m *= 2 }
-        if let b = githubBudget, b.limit > 0, Double(b.remaining) < Double(b.limit) * 0.1 { m *= 2 }
-        return m
-    }
+    // effectiveRefreshMinutes, refreshMinutes(base:…) and frontRefreshDue: PollPace.swift.
     nonisolated static func refreshDue(since last: Date, minutes: Int, now: Date = Date()) -> Bool {
         now.timeIntervalSince(last) >= Double(minutes) * 60
     }
@@ -726,18 +845,61 @@ final class Store: ObservableObject {
     private var knownParallel = 0
     private var screensAsleep = false
 
+    /// Mac wake and screen wake come together: one round, after the network had its moment.
+    /// `always`: the Mac slept, so the lists are read even when the interval has not passed.
+    private var wakeTask: Task<Void, Never>?
+    private var wokeAlways = false
+    private func woke(always: Bool) {
+        wokeAlways = wokeAlways || always
+        wakeTask?.cancel()
+        wakeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.wakeTask = nil   // the round itself is never cancelled
+            let due = self.wokeAlways || Self.refreshDue(since: self.lastAutoRefresh, minutes: self.effectiveRefreshMinutes)
+            self.wokeAlways = false
+            // Still offline: the network monitor reads the lists when it is back.
+            if due, self.online, !RefreshPause.active { await self.autoRefresh() }
+            self.remindIfDue(); self.summaryIfDue(); WindowReminder.checkIfDue(store: self); Notify.catchUpDigest()
+        }
+    }
+
     /// Minutes between automatic reloads (Settings).
     var refreshMinutes: Int {
         let m = UserDefaults.standard.integer(forKey: "refreshMinutes")
         return m >= 5 ? m : 15
     }
 
+    /// One start at a time: "Try again" and a refresh without a doctor wait for the one running.
+    private var startTask: Task<Void, Never>?
     func start() async {
+        if let t = startTask { await t.value; return }
+        let t = Task { await runStart() }
+        startTask = t
+        await t.value
+        startTask = nil
+    }
+    /// A doctor that failed at launch is asked again like a failed list (25 s, 50 s …).
+    private var doctorAttempts = 0
+    private var doctorRetry: Task<Void, Never>?
+    private func retryStart() {
+        let delay = Self.retryDelay(attempt: doctorAttempts)
+        guard booted, delay > 0, doctorRetry == nil else { return }
+        doctorAttempts += 1
+        doctorRetry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            guard let self, !Task.isCancelled else { return }
+            self.doctorRetry = nil
+            if self.doctorError != nil { await self.start() }
+        }
+    }
+    private func runStart() async {
         if items.values.allSatisfy({ $0.isEmpty }) { readCache() }
         do {
             doctor = try await Tool.json(["doctor"], as: Doctor.self); doctorError = nil
+            doctorAttempts = 0; doctorRetry?.cancel(); doctorRetry = nil
         } catch {
-            doctorError = error.localizedDescription; return
+            doctorError = error.localizedDescription; retryStart(); return
         }
         guard doctor?.jq == true else { return }
         // Before anything that asks `observer`: a team observer Mac must not act as a normal one in the meantime.
@@ -747,13 +909,14 @@ final class Store: ObservableObject {
                 scriptVersion = String(decoding: v, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) } }
         }
         await loadProviders()
+        noteLanguageOnce()
         // Both at once: each takes several seconds. A platform switched off in Settings is not read.
         let v = canLoad(.vercel), r = canLoad(.render)
         async let a: Void = v ? load(.vercel) : ()
         async let b: Void = r ? load(.render) : ()
-        _ = await (a, b)
-        resumeFollowed()
-        await loadAgentStatus()
+        async let s: Void = loadAgentStatus()
+        _ = await (a, b, s)
+        preselectMergedFixes()   // the rows may have come after the agent status
         await loadExtras()
     }
 
@@ -776,23 +939,52 @@ final class Store: ObservableObject {
         guard all.removeValue(forKey: "\(p.cli)/\(id)") != nil else { return }
         writeFollowed(all)
     }
-    private var resumed = false
-    /// Once per run, after the first lists: what was followed before the restart, at most 2 hours old.
+    private var resumed: Set<Platform> = []
+    /// Once per platform and run, after its first list that was really read: what was followed before the
+    /// restart. A list that could not be read yet keeps its entries for the next try.
     private func resumeFollowed() {
-        guard !resumed else { return }
-        resumed = true
         var all = Self.readFollowed()
+        let ready = Platform.allCases.filter { !resumed.contains($0) && loadedAt[$0] != nil && !fromCache.contains($0) }
+        guard !ready.isEmpty else { return }
+        ready.forEach { resumed.insert($0) }
         for (key, f) in all {
-            guard Date().timeIntervalSince1970 - f.startedAt < 7200, let p = Platform.allCases.first(where: { $0.cli == f.platform }),
-                  let k = items[p]?.firstIndex(where: { $0.id == f.id }), items[p]![k].state == .idle else { all[key] = nil; continue }
+            guard let p = ready.first(where: { $0.cli == f.platform }) else { continue }
+            guard let k = items[p]?.firstIndex(where: { $0.id == f.id }), items[p]![k].state == .idle else { all[key] = nil; continue }
+            // Older than two hours: not followed any more, but how it ended still goes into the journal.
+            guard Date().timeIntervalSince1970 - f.startedAt < 7200 else {
+                all[key] = nil
+                let item = items[p]![k]
+                Task { await journalLate(item, f) }
+                continue
+            }
             items[p]![k].deployId = f.deployId
             items[p]![k].startedAt = Date(timeIntervalSince1970: f.startedAt)
             items[p]![k].state = .running(L("followed again after a restart", "nach dem Neustart weiter verfolgt"))
             let item = items[p]![k]
-            Task { try? await follow(item, deployId: f.deployId, url: item.link, preview: f.preview, rolledBack: f.rolledBack, sha: f.sha, resumed: true) }
+            rowNames[key] = item.name   // so the result is journaled even when the row leaves the list
+            queueBatch.insert(item.id)
+            // It takes a slot like any deploy, so no more than `maxParallel` build at once.
+            running += 1
+            Task {
+                defer { running -= 1; pump() }
+                try? await follow(item, deployId: f.deployId, url: item.link, preview: f.preview, rolledBack: f.rolledBack, sha: f.sha, resumed: true)
+            }
         }
         writeFollowed(all)
         holdAwake()
+    }
+
+    private func journalLate(_ item: Item, _ f: Followed) async {
+        guard let s = await status(item, f.deployId).reply, let state = s.state?.lowercased() else { return }
+        let result: String
+        switch state {
+        case "ready", "live", "succeeded": result = f.preview ? "preview" : f.rolledBack ? "rollback" : "live"
+        case "error", "build_failed", "update_failed", "pre_deploy_failed", "deactivated": result = "failed"
+        case "canceled": result = "cancelled"
+        default: return
+        }
+        Journal.append(JournalEntry(platform: item.platform.rawValue, name: item.name, result: result, seconds: nil,
+                                    detail: s.error, sha: f.sha, deployId: f.deployId))
     }
 
     /// The platform is on and its login is there: the same rule at start and on every refresh.
@@ -816,23 +1008,58 @@ final class Store: ObservableObject {
             await running.task.value
             if !fresh { return }
         }
+        // Counted here, before any suspension: two `fresh` callers must not get the same number.
         let gen = (loadGeneration[p] ?? 0) + 1
+        loadGeneration[p] = gen
+        expireSnoozes()
         let task = Task { await self.read(p, gen: gen) }
         inflight[p] = (gen, task)
         await task.value
         if inflight[p]?.gen == gen { inflight[p] = nil }
     }
-    private func read(_ p: Platform, gen: Int) async {
+    /// "Reload this project": asks the git host about one row only (`<p> json --one <name>`) instead of the whole list,
+    /// and replaces just that row. A whole read under way brings the row anyway, so it is left alone then.
+    func reloadOne(_ item: Item) async {
+        let p = item.platform
+        guard inflight[p] == nil, !loading.contains(p) else { return }
+        // A full read (or a newer reload) that starts meanwhile counts a new generation; this answer is then stale.
+        let gen = (loadGeneration[p] ?? 0) + 1
         loadGeneration[p] = gen
-        loading.insert(p); loadError[p] = nil
+        do {
+            let data = try await Tool.run([p.cli, "json", "--one", item.id], timeout: 120, background: true)
+            let rows = try await Task.detached(priority: .userInitiated) { try Self.decode(p, data) }.value
+            // The list was read meanwhile, or the project is gone: nothing to put the row into.
+            guard loadGeneration[p] == gen, let n = rows.first(where: { $0.id == item.id }), var list = items[p],
+                  let at = list.firstIndex(where: { $0.id == item.id }) else { return }
+            var row = n
+            let o = list[at]
+            row.selected = o.selected && n.deployable
+            if row.repo == nil, let linked = repoLinks[Self.key(row)] { row.repo = linked }
+            if Self.keepsState(old: o, fresh: n) {
+                row.state = o.state; row.deployId = o.deployId; row.startedAt = o.startedAt; row.previewId = o.previewId; row.rolledBack = o.rolledBack
+            }
+            // Auto-deploy turned on since the last read: the same warning as after a full read.
+            let again = Self.autoOnAgain(old: [o], fresh: [row]).filter { allowance($0) == nil }
+            list[at] = row
+            items[p] = list
+            for i in again { autoBackOn(i) }
+            writeSnapshot()
+        } catch {
+            show(Toast(text: L("\(item.name): could not be reloaded – \(error.localizedDescription)", "\(item.name): ließ sich nicht neu laden – \(error.localizedDescription)"), ok: false))
+        }
+    }
+
+    private func read(_ p: Platform, gen: Int) async {
+        guard loadGeneration[p] == gen else { return }   // a newer read takes over
+        loading.insert(p); loadError[p] = nil; let account = Accounts.active(p.cli)
         defer { if loadGeneration[p] == gen { loading.remove(p) } }
         do {
             // Big accounts (many projects, each with GitHub calls) take minutes; 120 s was too short.
-            let data = try await Tool.run([p.cli, "json"], timeout: 240)
+            let data = try await Tool.run([p.cli, "json"], timeout: 240, background: true)
             // Switched off in Settings while this read ran: its rows must not come back.
             guard loadGeneration[p] == gen, isEnabled(p) else { return }
             let fresh: [Item]
-            do { fresh = try decode(p, data) } catch {
+            do { fresh = try await Task.detached(priority: .userInitiated) { try Self.decode(p, data) }.value } catch {
                 Log.write("\(p.cli) json: unreadable answer (\(error)); it began: \(String(decoding: data.prefix(300), as: UTF8.self))")
                 throw (error as? ToolError) ?? ToolError(message: L("Unexpected answer from deploys \(p.cli) json – details in the log.",
                                                                     "Unerwartete Antwort von deploys \(p.cli) json – Details im Log."))
@@ -847,36 +1074,112 @@ final class Store: ObservableObject {
                 say(L("\(p.rawValue): empty list", "\(p.rawValue): leere Liste"), text, ok: false)
                 return
             }
-            emptyOnce.remove(p)
+            emptyOnce.remove(p); retryAttempts[p] = nil; retryTasks[p]?.cancel(); retryTasks[p] = nil
             merge(p, fresh)
             pruneDurations(p, keeping: fresh)
             writeCache(p, data)
-            fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil
+            let dropped = DecodeStats.take("\(p.cli) json")
+            if dropped > 0, dropped != droppedRows[p] {
+                show(Toast(text: L("\(p.rawValue): \(dropped) rows could not be read and are hidden – details in the log.", "\(p.rawValue): \(dropped) Zeilen waren nicht lesbar und fehlen – Details im Log."), ok: false))
+            }
+            droppedRows[p] = dropped
+            fromCache.remove(p); loadedAt[p] = Date(); lastLoadError[p] = nil; listAccount[p] = account
             recordHistory()
             writeSnapshot()
+            resumeWatches()
             Spotlight.update(allItems.filter { !isHidden($0) })
             checkStale()
+            resumeFollowed()
         } catch {
             guard loadGeneration[p] == gen else { return }
+            emptyOnce.remove(p)   // "empty twice" means two answers in a row
             loadError[p] = error.localizedDescription
             lastLoadError[p] = LoadFailure(message: error.localizedDescription, at: Date())
             if Self.isAuthFailure(error.localizedDescription) { Task { await recheckDoctor() } }
+            else {
+                scheduleRetry(p)
+                // The banner says when the next try comes, so the wait is not silent.
+                if let at = retryAt[p], at > Date() {
+                    let next = L("Next attempt at \(uiTime(at)).", "Nächster Versuch um \(uiTime(at)).")
+                    lastLoadError[p] = LoadFailure(message: error.localizedDescription + "\n" + next, at: Date())
+                }
+            }
         }
     }
 
-    /// A login or key that was fine at the start and has run out since: the script says
-    /// "HTTP 401/403", "wrong or expired" or "not logged in".
-    nonisolated static func isAuthFailure(_ text: String) -> Bool {
-        let t = text.lowercased()
-        return ["http 401", "http 403", "wrong or expired", "not logged in", "vercel login", "bad credentials"].contains { t.contains($0) }
+    /// A list that failed for another reason than the login (a hiccup, a slow answer) is asked for again: after about
+    /// 25 s, then twice as long each time, at most 5 times. A success or a manual refresh starts the count anew.
+    private var retryAttempts: [Platform: Int] = [:]
+    private var retryTasks: [Platform: Task<Void, Never>] = [:]
+    private var retryAt: [Platform: Date] = [:]
+    nonisolated static func retryDelay(attempt: Int) -> Int { attempt >= 5 ? 0 : min(25 << attempt, 400) }
+    private func scheduleRetry(_ p: Platform) {
+        let n = retryAttempts[p] ?? 0
+        let delay = Self.retryDelay(attempt: n)
+        guard delay > 0, retryTasks[p] == nil else { return }
+        retryAttempts[p] = n + 1
+        retryAt[p] = Date().addingTimeInterval(Double(delay))
+        retryTasks[p] = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            // Not in the middle of a deploy: it waits for the end instead of being dropped.
+            while !Task.isCancelled, self?.deploysBusy == true { try? await Task.sleep(for: .seconds(30)) }
+            guard let self, !Task.isCancelled else { return }
+            self.retryTasks[p] = nil
+            guard self.loadError[p] != nil, self.online, self.canLoad(p) else { return }
+            await self.load(p)
+        }
     }
+
+    // MARK: Network path: no rounds while offline, one at once when it is back
+
+    private(set) var online = true
+    private var pathMonitor: NWPathMonitor?
+    private func startNetworkWatch() {
+        guard pathMonitor == nil else { return }
+        let m = NWPathMonitor(); pathMonitor = m
+        m.pathUpdateHandler = { [weak self] path in
+            let up = path.status == .satisfied
+            Task { @MainActor in
+                guard let self else { return }
+                let was = self.online; self.online = up
+                if up != was { self.networkChanged(up) }
+            }
+        }
+        m.start(queue: DispatchQueue(label: "deploycenter.path", qos: .utility))
+    }
+
+    private var offlineSince: Date?
+    private var reconnectTask: Task<Void, Never>?
+    /// A VPN or Wi-Fi that flaps makes one round, 5 s after the last change. Only a real time
+    /// offline (10 s) gives the failed lists a new set of retries.
+    private func networkChanged(_ up: Bool) {
+        reconnectTask?.cancel()
+        guard up else { offlineSince = offlineSince ?? Date(); return }
+        reconnectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self, self.online else { return }
+            self.reconnectTask = nil
+            if let at = self.offlineSince, Date().timeIntervalSince(at) >= 10 { self.retryAttempts = [:] }
+            self.offlineSince = nil
+            if !RefreshPause.active { await self.autoRefresh() }
+        }
+    }
+
     /// After a load failed for its login: the doctor again, so the setup view appears. One at a
     /// time and at most every 5 minutes, since both platforms can fail at once.
     private var lastAuthDoctor = Date.distantPast
+    private var authDoctorRunning = false
     private func recheckDoctor() async {
-        guard Date().timeIntervalSince(lastAuthDoctor) > 300 else { return }
-        lastAuthDoctor = Date()
-        if let fresh = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { doctor = fresh; doctorError = nil; lastDoctor = Date() }
+        guard !authDoctorRunning, Date().timeIntervalSince(lastAuthDoctor) > 300 else { return }
+        authDoctorRunning = true; defer { authDoctorRunning = false }
+        // The five minutes count from an answer: a doctor that failed is asked again.
+        if await refreshDoctor(timeout: 60) { lastAuthDoctor = Date(); lastDoctor = Date() }
+    }
+    /// Asks the doctor again; a failure keeps the last answer and is logged.
+    @discardableResult
+    func refreshDoctor(timeout: TimeInterval = 120) async -> Bool {
+        do { doctor = try await Tool.json(["doctor"], as: Doctor.self, timeout: timeout); doctorError = nil; return true }
+        catch { Log.write("doctor: \(error.localizedDescription)"); return false }
     }
 
     /// A reload keeps what the person did: ticks stay, a deploy being followed keeps its state.
@@ -895,7 +1198,7 @@ final class Store: ObservableObject {
                 n.selected = o.selected && n.deployable
                 if Self.keepsState(old: o, fresh: n) {
                     // A deploy being followed keeps what cancelling, the timer and promoting need.
-                    n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId
+                    n.state = o.state; n.deployId = o.deployId; n.startedAt = o.startedAt; n.previewId = o.previewId; n.rolledBack = o.rolledBack
                 }
             }
             return n
@@ -930,19 +1233,24 @@ final class Store: ObservableObject {
     nonisolated static func keepsState(old o: Item, fresh n: Item) -> Bool {
         if o.state == .idle { return false }
         if o.state.isActive { return true }
+        // Built again successfully somewhere else (the dashboard): the failure here is history.
+        if case .failed = o.state, let since = o.startedAt, let at = n.lastAt, at > since, !n.anyFailure { return false }
         guard let was = o.headSha, !was.isEmpty, let now = n.headSha else { return false }
         return was == now
     }
 
-    private func decode(_ p: Platform, _ data: Data) throws -> [Item] {
+    nonisolated private static func decode(_ p: Platform, _ data: Data) throws -> [Item] {
         switch p {
         case .vercel:
             return try decodeLossy(VercelProject.self, from: data, label: "vercel json", maxBadShare: 0.3).map { v in
-                v.item(id: v.name, platform: .vercel,
+                var i = v.item(id: v.name, platform: .vercel,
                        detail: v.repo.map { "\($0) · \(v.ref ?? "main")" } ?? L("no Git repository", "kein Git-Repo"),
                        note: v.auto ? L("deploys on every push", "deployt bei jedem Push")
-                           : (v.deployable ? nil : L("repo unknown", "Repo unbekannt")),
+                           : nil,
                        link: v.domain.map { "https://\($0)" }, latestState: v.latestState)
+                i.staged = v.staged
+                i.paused = v.paused ?? false
+                return i
             }
         case .render:
             return try decodeLossy(RenderService.self, from: data, label: "render json", maxBadShare: 0.3).map { r in
@@ -957,14 +1265,13 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Lists only, both platforms; costs and triggers cost many GitHub calls and stay manual.
-    /// Not while something is deploying, so nothing being followed is disturbed.
+    /// Both lists and the agent status, during a deploy too; costs and triggers cost many calls: hourly.
     private var lastDoctor = Date()
     /// The wake handler and the loop can both call `autoRefresh`; `loading` is set only after the
     /// doctor's await, so this flag keeps a second round from starting meanwhile.
     private var refreshInFlight = false
     func autoRefresh() async {
-        guard loading.isEmpty, !refreshInFlight else { return }
+        guard !refreshInFlight else { return }
         refreshInFlight = true; defer { refreshInFlight = false }
         lastAutoRefresh = Date()
         if doctor == nil { await start(); return }
@@ -972,15 +1279,16 @@ final class Store: ObservableObject {
         if let d = doctor, !(d.vercelLoggedIn && d.vercelApi && d.renderKey && d.githubLoggedIn != false),
            Date().timeIntervalSince(lastDoctor) > Timing.doctorEvery {
             lastDoctor = Date()
-            if let fresh = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { doctor = fresh; doctorError = nil }
+            await refreshDoctor(timeout: 60)
         }
         // Both platforms load, a deploy under way too: `merge` keeps the state of an active row
         // (deploy id, timer, preview id), so the list stays current and the row is not touched.
-        let v = canLoad(.vercel), r = canLoad(.render)
-        async let a: Void = v ? load(.vercel) : ()
-        async let b: Void = r ? load(.render) : ()
-        _ = await (a, b)
+        // A platform still being read (a slow one) is left alone; the other one is not held up by it.
+        let reads = Platform.allCases.filter { canLoad($0) && !loading.contains($0) }.map { p in Task { await load(p) } }
+        refreshInFlight = false
+        for t in reads { await t.value }
         await loadAgentStatus()
+        Task { await checkCertificatesDaily() }
         // Costs and strays cost many calls: hourly. The status feeds are cheap: every time.
         // In Low Power Mode costs and strays wait (many calls); the status feeds stay.
         if Date().timeIntervalSince(lastExtras) > Timing.extrasEvery, !ProcessInfo.processInfo.isLowPowerModeEnabled { await loadExtras() } else { await checkProviders() }
@@ -996,7 +1304,7 @@ final class Store: ObservableObject {
     /// The summary as one sentence, for "Read the summary" (FEA-127).
     var spokenSummary: String {
         let all = Platform.allCases.flatMap { (items[$0] ?? []).filter { !isHidden($0) } }
-        return Speech.summary(waiting: waiting.projects, failed: all.filter { $0.lastFailed }.count, running: all.filter { $0.state.isActive }.count)
+        return Speech.summary(waiting: waiting.projects, failed: failedCount(), running: all.filter { $0.state.isActive }.count)
     }
     /// What waits on these platforms only (a tab), or on all of them.
     func waiting(for platforms: [Platform]) -> Waiting {
@@ -1017,7 +1325,7 @@ final class Store: ObservableObject {
         for i in all where isWaiting(i) {
             w.projects += 1
             if let r = i.repo {
-                let key = r + "#" + (i.ref ?? "main")   // no branch named: the default, as the row shows
+                let key = RepoGroup.key(r) + "#" + RepoGroup.branch(i.ref)
                 let o = perRepo[key] ?? (0, 0)
                 perRepo[key] = (max(o.commits, i.pendingCommits ?? 0), max(o.prs, i.pendingPRs ?? 0))
             } else {
@@ -1027,20 +1335,8 @@ final class Store: ObservableObject {
         for v in perRepo.values { w.commits += v.commits; w.prs += v.prs }
         // Open pull requests belong to a repo, and several projects can share one.
         var seen = Set<String>()
-        for i in all where !isHidden(i) { if let r = i.repo, let n = i.openPRs, seen.insert(r).inserted { w.openPRs += n } }
+        for i in all where !isHidden(i) { if let r = i.repo, let n = i.openPRs, seen.insert(RepoGroup.key(r)).inserted { w.openPRs += n } }
         return w
-    }
-
-    nonisolated static func typeName(_ t: String) -> String {
-        switch t {
-        case "web_service": return L("Web Service", "Webdienst")
-        case "static_site": return L("Static Site", "Statische Seite")
-        case "cron_job": return L("Cron Job", "Cronjob")
-        case "background_worker": return L("Worker", "Hintergrunddienst")
-        case "private_service": return L("Private Service", "Privater Dienst")
-        // A type Render added later: readable words instead of the raw code.
-        default: return t.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
-        }
     }
 
     func selected(_ p: Platform) -> [Item] { (items[p] ?? []).filter { $0.selected } }
@@ -1053,23 +1349,32 @@ final class Store: ObservableObject {
     }
 
     func clearSelection(_ p: Platform) {
-        for i in (items[p] ?? []).indices { items[p]![i].selected = false }
+        guard var rows = items[p], rows.contains(where: \.selected) else { return }
+        for i in rows.indices { rows[i].selected = false }
+        items[p] = rows
     }
 
     /// Ticks what waits (never a hidden project). `only` (row keys, `Store.key`) limits it to what
     /// the window shows, so a search or filter does not tick rows the person cannot see.
     func selectChanged(_ p: Platform, only keys: Set<String>? = nil) {
-        for i in (items[p] ?? []).indices where isWaiting(items[p]![i]) && (keys?.contains(Self.key(items[p]![i])) ?? true) {
-            items[p]![i].selected = true
+        guard var rows = items[p] else { return }
+        var touched = false
+        for i in rows.indices where isWaiting(rows[i]) && (keys?.contains(Self.key(rows[i])) ?? true) {
+            rows[i].selected = true; touched = true
         }
+        if touched { items[p] = rows }
     }
 
     func turnOffAutoDeploy(_ p: Platform) async {
+        guard !turningOff.contains(p) else { return }
+        turningOff.insert(p)
+        defer { turningOff.remove(p) }
         busyMessage = L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …")
         defer { busyMessage = nil }
         let before = autoOn(p).count
         var failure: String?
-        do { _ = try await Tool.run([p.cli, "autodeploy-off", "--all"]) }
+        do { _ = try await Tool.run([p.cli, "autodeploy-off", "--all"], timeout: 300) }
+        catch let e as ToolError where e.timedOut { failure = L("No answer in time; it may still have run. ", "Keine Antwort in der Zeit; es kann trotzdem gelaufen sein. ") + e.localizedDescription }
         catch { failure = error.localizedDescription }
         await load(p, fresh: true)
         // After the reload, which clears loadError: the toast and the messages keep it.
@@ -1078,32 +1383,43 @@ final class Store: ObservableObject {
             say(L("\(p.rawValue): auto-deploy not turned off everywhere", "\(p.rawValue): Auto-Deploy nicht überall ausgeschaltet"),
                 L("Still on for \(left) of \(before). ", "Noch an bei \(left) von \(before). ") + failure, ok: false)
         } else {
-            say(L("\(p.rawValue): auto-deploy turned off for \(before - left) projects", "\(p.rawValue): Auto-Deploy bei \(before - left) Projekten ausgeschaltet"), "", ok: true)
+            say(L("\(p.rawValue): auto-deploy turned off for " + plural(before - left, "project", "projects"),
+                  "\(p.rawValue): Auto-Deploy bei " + plural(before - left, "Projekt", "Projekten") + " ausgeschaltet"), "", ok: true)
         }
     }
 
     /// Auto-deploy off for one project only (the first start's step 3).
-    func turnOffAutoDeploy(_ item: Item) async {
+    @discardableResult
+    func turnOffAutoDeploy(_ item: Item) async -> String? {
         busyMessage = L("Turning off auto-deploy …", "Schalte Auto-Deploy aus …")
         defer { busyMessage = nil }
         do {
             _ = try await Tool.run([item.platform.cli, "autodeploy-off", item.id])
             await load(item.platform, fresh: true)
             say(L("Auto-deploy is off for \(Demo.mask(item.name))", "Auto-Deploy ist aus bei \(Demo.mask(item.name))"), "", ok: true)
+            return nil
         } catch {
             await load(item.platform, fresh: true)
             say(L("Auto-deploy not turned off", "Auto-Deploy nicht ausgeschaltet"), error.localizedDescription, ok: false)
+            return error.localizedDescription
         }
     }
 
     func saveRenderKey(_ key: String) async -> String? {
+        // The same cleaning as for an account: no quotes, spaces or backslashes; the key never in the error text.
+        guard let clean = Accounts.cleanKey(key) else {
+            return L("This does not look like a key (no spaces or quotes allowed).", "Das sieht nicht wie ein Schlüssel aus (keine Leerzeichen oder Anführungszeichen).")
+        }
         do {
-            _ = try await Tool.run(["render", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines))
+            _ = try await Tool.run(["render", "set-key"], stdin: clean)
             // A failed check keeps the last answer: nil would mean "not set up" and a fresh start.
-            if let fresh = try? await Tool.json(["doctor"], as: Doctor.self) { doctor = fresh }
+            await refreshDoctor()
             await load(.render, fresh: true)
+            // The new key was stored but Render turns it down: say that, not "saved".
+            if let e = loadError[.render], Self.isAuthFailure(e) { return LogTools.maskSecrets(e) }
+            TokenAge.save(TokenAge.reset(TokenAge.load(), id: "render"))
             return nil
-        } catch { return error.localizedDescription }
+        } catch { return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: clean, with: "…")) }
     }
 
     /// Rows whose last deploy was cancelled by the person: not a failure in the journal or the summary.
@@ -1112,7 +1428,7 @@ final class Store: ObservableObject {
     var hasFailedDeploy: Bool {
         items.contains { p, list in
             list.contains { i in
-                if case .failed = i.state { return !endedByCancel.contains("\(p.cli)/\(i.id)") }
+                if case .failed = i.state { return !endedByCancel.contains("\(p.cli)/\(i.id)") && !unknownRuns.contains("\(p.cli)/\(i.id)") }
                 return false
             }
         }
@@ -1121,64 +1437,87 @@ final class Store: ObservableObject {
     private var rowNames: [String: String] = [:]
     /// Started inside a closed deploy window, with the reason given: journaled as "forced".
     private var forcedReasons: [String: String] = [:]
-    private func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
+    /// Why a rollback by hand was started, for its journal line.
+    private var rollbackReasons: [String: String] = [:]
+    /// Rows whose status could not be read: shown as they are, but neither a failure in the journal nor in the badge.
+    private var unknownRuns: Set<String> = []
+    private func set(_ p: Platform, _ id: String, _ s: RunState, countsAsLive: Bool = true, preview: Bool = false, cancelled byPerson: Bool = false, deployedSha: String? = nil) {
         guard let i = items[p]?.firstIndex(where: { $0.id == id }) else {
             // The row is gone (project deleted, platform switched off, list reloaded): the result of a
             // deploy that just ended still goes into the journal and the messages.
             if let name = rowNames["\(p.cli)/\(id)"] {
                 switch s {
-                case .done: Journal.append(JournalEntry(platform: p.rawValue, name: name, result: countsAsLive ? "live" : "rollback", seconds: nil, detail: nil))
-                           say(L("\(name) is live", "\(name) ist live"), p.rawValue, ok: true)
+                case .done: Journal.append(JournalEntry(platform: p.rawValue, name: name, result: countsAsLive ? "live" : preview ? "preview" : "rollback", seconds: nil, detail: nil))
+                           say(countsAsLive ? L("\(name) is live", "\(name) ist live") : preview ? L("\(name): preview is ready", "\(name): Vorschau ist fertig")
+                               : L("\(name) rolled back", "\(name) zurückgerollt"), p.rawValue, ok: true)
                 case .failed(let m):
-                    Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : "failed", seconds: nil, detail: m))
-                    say(byPerson ? L("\(name) cancelled", "\(name) abgebrochen") : L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: byPerson)
+                    let unknown = unknownRuns.contains("\(p.cli)/\(id)")
+                    Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : unknown ? "other" : "failed", seconds: nil, detail: m))
+                    say(byPerson ? L("\(name) cancelled", "\(name) abgebrochen") : unknown ? L("\(name): status unknown", "\(name): Status unbekannt")
+                        : L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: byPerson, key: unknown && !byPerson ? "\(p.cli)/\(id)" : nil, unknown: unknown)
                 default: break
                 }
             }
             return
         }
         defer { holdAwake() }
-        rowNames["\(p.cli)/\(id)"] = items[p]![i].name
-        let was = items[p]![i].state
-        items[p]![i].state = s
-        holdAwake()
+        // Changed on a copy and written back once: every write to `items` rebuilds the whole list.
+        var row = items[p]![i]
+        rowNames["\(p.cli)/\(id)"] = row.name
+        let was = row.state
+        row.state = s
+        if s.isActive { unknownRuns.remove("\(p.cli)/\(id)") }
+        let unknown = unknownRuns.contains("\(p.cli)/\(id)")
+        if case .done = s { row.rolledBack = !countsAsLive && !preview } else { row.rolledBack = false }
         let runKey = "\(p.cli)/\(id)"
         if byPerson { endedByCancel.insert(runKey) } else if !s.isActive || s == .queued { endedByCancel.remove(runKey) }
+        if !s.isActive { cancelWhenStarted.remove(runKey) }
         // A new start: the id of the last deploy must not be the one a cancel goes to.
-        if case .starting = s { items[p]![i].startedAt = Date(); items[p]![i].deployId = nil }
+        if case .starting = s { row.startedAt = Date(); row.deployId = nil }
         // Queued again: an older start time must not become this deploy's duration.
-        if case .queued = s { items[p]![i].startedAt = nil }
+        if case .queued = s { row.startedAt = nil }
+        var shipped: [ShippedPR]? = nil   // the waiting PRs this deploy took live, for the journal (Shipped.swift)
         if case .done = s, countsAsLive {
             // An older commit deployed on purpose (a chosen commit, "when CI is green") is what is
             // live; the branch head may still be waiting.
-            let live = deployedSha ?? items[p]![i].headSha
-            let behind = deployedSha.map { d in !(items[p]![i].headSha.map { $0.hasPrefix(d) || d.hasPrefix($0) } ?? true) } ?? false
-            items[p]![i].lastSha = live
-            items[p]![i].lastAt = Date(); items[p]![i].lastState = p == .vercel ? "READY" : "live"
+            let live = deployedSha ?? row.headSha
+            let behind = deployedSha.map { d in !(row.headSha.map { $0.hasPrefix(d) || d.hasPrefix($0) } ?? true) } ?? false
+            row.lastSha = live
+            row.lastAt = Date(); row.lastState = p == .vercel ? "READY" : "live"
             // The newest attempt is this one now, so the row no longer counts as failed.
-            items[p]![i].latestState = items[p]![i].lastState; items[p]![i].latestSha = live
-            items[p]![i].latestId = items[p]![i].deployId ?? items[p]![i].latestId
-            if behind { items[p]![i].changed = true }
-            else { items[p]![i].changed = false; items[p]![i].pendingCommits = 0; items[p]![i].pendingPRs = 0 }
+            row.latestState = row.lastState; row.latestSha = live
+            row.latestId = row.deployId ?? row.latestId
+            if behind { row.changed = true }
+            else { shipped = row.pendingList; row.changed = false; row.pendingCommits = 0; row.pendingPRs = 0; row.pendingList = nil }
         }
-        let name = items[p]![i].name, rowKey = Self.key(items[p]![i])
+        items[p]![i] = row
+        if was.isActive != s.isActive { scheduleSnapshot() }
+        let name = row.name, rowKey = Self.key(row)
         // Only a deploy that really started has a duration; a row that never left the queue has none.
-        let took = was.isActive && was != .queued ? items[p]![i].startedAt.map { Date().timeIntervalSince($0) } : nil
+        let took = was.isActive && was != .queued ? row.startedAt.map { Date().timeIntervalSince($0) } : nil
         // The commit and deploy this row stands on, written with the entry so the history can say which.
-        let entrySha = items[p]![i].lastSha ?? items[p]![i].headSha, entryId = items[p]![i].deployId ?? items[p]![i].latestId
+        let entrySha = row.lastSha ?? row.headSha, entryId = row.deployId ?? row.latestId
+        // Why a build failed, for "several projects, one cause"; a build that went live forgets it.
+        if case .done = s, countsAsLive { FailureCauses.forget(project: FailureCauses.key(platform: p.cli, name: name)) }
+        if case .failed(let m) = s, !byPerson, !unknown, let cause = ErrorPatterns.match(m, platform: p.cli) {
+            FailureCauses.record(project: FailureCauses.key(platform: p.cli, name: name), cause: cause.id)
+        }
         switch s {
         case .done:
             // Not live: a finished preview keeps its id, a rollback does not.
-            let r = countsAsLive ? "live" : (items[p]![i].previewId != nil ? "preview" : "rollback")
-            let why = countsAsLive ? forcedReasons.removeValue(forKey: Self.key(items[p]![i])) : nil
+            let r = countsAsLive ? "live" : (row.previewId != nil ? "preview" : "rollback")
+            let why = countsAsLive ? forcedReasons.removeValue(forKey: rowKey) : nil
+            let back = r == "rollback" ? rollbackReasons.removeValue(forKey: rowKey) : nil
             Journal.append(JournalEntry(platform: p.rawValue, name: name, result: why == nil ? r : "forced", seconds: took,
-                                        detail: why.map { L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ") + $0 },
-                                        sha: entrySha, deployId: entryId))
+                                        detail: why.map { L("Deployed inside the deploy window: ", "Im Deploy-Fenster deployt: ") + $0 } ?? back,
+                                        sha: entrySha, deployId: entryId).with(prs: shipped, repo: row.repo))
         case .failed(let m):
             // The reason for forcing it inside the deploy window stays in the entry, though the deploy failed.
-            let why = forcedReasons.removeValue(forKey: Self.key(items[p]![i]))
-            let detail = why.map { L("Forced inside the deploy window (\($0)): ", "Im Deploy-Fenster erzwungen (\($0)): ") + m } ?? m
-            Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : "failed", seconds: took, detail: detail,
+            let why = forcedReasons.removeValue(forKey: rowKey)
+            var detail = why.map { L("Forced inside the deploy window (\($0)): ", "Im Deploy-Fenster erzwungen (\($0)): ") + m } ?? m
+            if let back = rollbackReasons.removeValue(forKey: rowKey) { detail = L("Rollback (\(back)): ", "Rollback (\(back)): ") + detail }
+            if unknown { detail = L("Status unknown: ", "Status unbekannt: ") + detail }
+            Journal.append(JournalEntry(platform: p.rawValue, name: name, result: byPerson ? "cancelled" : unknown ? "other" : "failed", seconds: took, detail: detail,
                                         sha: entrySha, deployId: entryId))
         case .skipped(let m): Journal.append(JournalEntry(platform: p.rawValue, name: name, result: "skipped", seconds: took, detail: m,
                                                                             sha: entrySha, deployId: entryId))
@@ -1195,45 +1534,42 @@ final class Store: ObservableObject {
         }
         switch s {
         case .done:
-            if countsAsLive { say(L("\(name) is live", "\(name) ist live"), p.rawValue, ok: true, project: items[p]![i].name, key: Self.key(items[p]![i]), row: rowKey, silent: rang) }
-            else if items[p]![i].previewId != nil { say(L("\(name): preview is ready", "\(name): Vorschau ist fertig"), p.rawValue, ok: true, project: items[p]![i].name, row: rowKey, silent: rang) }
-            else { say(L("\(name) rolled back", "\(name) zurückgerollt"), p.rawValue, ok: true, project: items[p]![i].name, row: rowKey, silent: rang) }
+            if countsAsLive { say(L("\(name) is live", "\(name) ist live"), p.rawValue, ok: true, project: name, key: rowKey, row: rowKey, silent: rang) }
+            else if row.previewId != nil { say(L("\(name): preview is ready", "\(name): Vorschau ist fertig"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
+            else { say(L("\(name) rolled back", "\(name) zurückgerollt"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
         case .failed(let m):
-            if byPerson { say(L("\(name) cancelled", "\(name) abgebrochen"), p.rawValue, ok: true, project: items[p]![i].name, row: rowKey, silent: rang) }
-            else { say(L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: false, project: items[p]![i].name, key: Self.key(items[p]![i]), row: rowKey, silent: rang) }
-        case .skipped(let m): say(L("\(name) skipped", "\(name) übersprungen"), m, ok: true, project: items[p]![i].name, row: rowKey)
+            if byPerson { say(L("\(name) cancelled", "\(name) abgebrochen"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
+            else if unknown { say(L("\(name): status unknown", "\(name): Status unbekannt"), m, ok: false, project: name, key: rowKey, row: rowKey, silent: rang, unknown: true) }
+            else { say(L("\(name) failed", "\(name) fehlgeschlagen"), m, ok: false, project: name, key: rowKey, row: rowKey, silent: rang) }
+        case .skipped(let m): say(L("\(name) skipped", "\(name) übersprungen"), m, ok: true, project: name, row: rowKey)
         default: break
         }
     }
 
-    /// The end of a deploy: a Mac notification when the app is in the background, a line in the
-    /// window in any case (the person may be looking at the other tab).
-    struct Toast: Equatable {
-        let id = UUID(); let text: String; let ok: Bool
-        var undoLabel: String? = nil; var undo: (() -> Void)? = nil
-        static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
-    }
     /// One toast at a time. One with "Undo" is not pushed away by the next: those wait until it is gone.
     /// Another "Undo" waits too, so its button (a rollback's Cancel, say) is never lost.
     @Published var toast: Toast? {
         didSet {
             // A hover hold belongs to the toast it was on; SwiftUI may never say the pointer left.
             if toast != oldValue { toastHeld = false; toastReleasedAt = nil }
-            if toast == nil, !toastQueue.isEmpty { let next = toastQueue.removeFirst(); DispatchQueue.main.async { self.show(next) } }
+            if toast == nil { showNext() }
         }
     }
     private var toastQueue: [Toast] = []
-    /// At most two plain toasts wait behind "Undo" (older news is in `messages` anyway); every "Undo" waits.
-    nonisolated static func queued(_ q: [Toast], _ t: Toast) -> [Toast] {
-        var q = q + [t]
-        while q.filter({ $0.undo == nil }).count > 2, let k = q.firstIndex(where: { $0.undo == nil }) { q.remove(at: k) }
-        return q
+    private func showNext() {
+        guard !toastQueue.isEmpty else { return }
+        let next = toastQueue.removeFirst()
+        DispatchQueue.main.async { self.show(next, logged: true) }
     }
     /// `logged`: `say` has written the line to the messages itself; any other toast leaves its trace
     /// here, so one that is pushed away by an "Undo" toast can still be read afterwards.
     func show(_ t: Toast, logged: Bool = false) {
         if !logged { log(Message(date: Date(), text: LogTools.maskSecrets(t.text), ok: t.ok)) }
-        if let cur = toast, cur.undo != nil { toastQueue = Self.queued(toastQueue, t); return }
+        if let u = t.until, u <= Date() { toast == nil ? showNext() : (); return }
+        if let cur = toast, cur.undo != nil {
+            guard t.urgent else { toastQueue = Self.queued(toastQueue, t); return }
+            toastQueue.insert(cur, at: 0)
+        }
         toast = t
         // "Undo" gets longer to be reached.
         let secs: UInt64 = t.undo == nil ? 5 : 10
@@ -1252,20 +1588,24 @@ final class Store: ObservableObject {
         toastHeld = on
         if !on { toastReleasedAt = Date() }
     }
-    /// The last messages, newest first, so a line that vanished after 5 seconds can still be read.
-    /// `project` is the row's `Store.key` when the line is about one project: a click opens its log.
-    struct Message: Identifiable, Codable {
-        var id = UUID(); let date: Date; let text: String; let ok: Bool; var project: String? = nil
-        init(date: Date, text: String, ok: Bool, project: String? = nil) { self.date = date; self.text = text; self.ok = ok; self.project = project }
-        private enum CodingKeys: String, CodingKey { case date, text, ok, project }
-    }
     /// Kept in Application Support, so the bell is not empty after an update or a language switch.
-    /// At most 30, also for lines added without `say` (a rollback countdown).
+    /// At most `Timing.messageLimit`, also for lines added without `say` (a rollback countdown).
     @Published var messages: [Message] = Store.readMessages() {
         didSet {
             if messages.count > Timing.messageLimit { messages = Array(messages.prefix(Timing.messageLimit)) }   // no second didSet: written below
             Self.writeMessages(messages)
         }
+    }
+    /// When the list of messages was last opened: failures after it are "unread" (the red number on "More").
+    @Published var messagesSeenAt: Date = {
+        let t = UserDefaults.standard.object(forKey: "messagesSeenAt") as? Double
+        return t.map { Date(timeIntervalSince1970: $0) } ?? Date()
+    }()
+    nonisolated static func unreadFailures(_ messages: [Message], since: Date) -> Int { messages.filter { !$0.ok && $0.date > since }.count }
+    var unreadFailures: Int { Self.unreadFailures(messages, since: messagesSeenAt) }
+    func markMessagesSeen() {
+        messagesSeenAt = Date()
+        UserDefaults.standard.set(messagesSeenAt.timeIntervalSince1970, forKey: "messagesSeenAt")
     }
     nonisolated static var messagesURL: URL { AppDirs.support.appendingPathComponent("messages.json") }
     nonisolated static func readMessages() -> [Message] {
@@ -1287,21 +1627,26 @@ final class Store: ObservableObject {
     /// `rollBack`: production is live and broken, so the notification offers "Roll back …" (a failed
     /// build never replaced production: there it offers only the log). `row` (`Store.key`) ties the
     /// message to its row. Names scrubbed in demo mode: a Mac notification shows up in a screen recording too.
-    private func say(_ title: String, _ body: String, ok: Bool, project: String? = nil, key: String? = nil, row: String? = nil,
-                     rollBack: Bool = false, silent: Bool = false, undoLabel: String? = nil, undo: (() -> Void)? = nil) {
+    func say(_ title: String, _ body: String, ok: Bool, project: String? = nil, key: String? = nil, row: String? = nil,
+                     rollBack: Bool = false, silent: Bool = false, unknown: Bool = false, undoLabel: String? = nil, undo: (() -> Void)? = nil) {
         let all = allItems
         // Platform error texts can carry keys: masked before they reach the notification, the toast, messages.json or the journal.
         let title = LogTools.maskSecrets(Demo.scrub(title, items: all)), body = LogTools.maskSecrets(Demo.scrub(body, items: all))
         // The project ran again: a second reminder of its last failure is no longer true.
         if let key { Notify.dropEscalations(key) }
-        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent)
-        show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo), logged: true)
+        Notify.post(title, body, project: project, key: key, failed: !ok, rollBack: rollBack, silent: silent, unknown: unknown)
+        // `unknown`: the end of the run could not be read; no task and no "Retry" for something that may be live.
+        if !ok, !unknown, let key { TaskTriggers.failed(repo: item(key: key)?.repo) }
+        show(Toast(text: title, ok: ok, undoLabel: undoLabel, undo: undo, project: row ?? key), logged: true)
         // With VoiceOver the toast is announced already; saying it twice would stutter.
-        if UserDefaults.standard.bool(forKey: Speech.resultsKey), !NSWorkspace.shared.isVoiceOverEnabled { Speech.say(title) }
+        let spoken = UserDefaults.standard
+        // Quiet hours hold the voice back like they hold the notifications.
+        let hushed = Notify.quiet(hour: Calendar.current.component(.hour, from: Date()), from: spoken.integer(forKey: "quietFrom"), to: spoken.integer(forKey: "quietTo"))
+        if spoken.bool(forKey: Speech.resultsKey), !NSWorkspace.shared.isVoiceOverEnabled, !hushed { Speech.say(title, priority: ok ? .low : .high) }
         log(Message(date: Date(), text: title + (body.isEmpty ? "" : " – " + body), ok: ok, project: row ?? key))
     }
-    /// Newest first; `messages`' didSet keeps 30 and writes them to disk.
-    private func log(_ m: Message) {
+    /// Newest first; `messages`' didSet keeps the limit and writes them to disk.
+    func log(_ m: Message) {
         messages.insert(m, at: 0)
     }
 
@@ -1316,7 +1661,7 @@ final class Store: ObservableObject {
     @Published var notes: [String: String] = (UserDefaults.standard.dictionary(forKey: "notes") as? [String: String]) ?? [:]
     static func key(_ i: Item) -> String { "\(i.platform.cli)/\(i.id)" }
     /// Every row of every platform, in one list. Use this instead of joining `items` by hand.
-    var allItems: [Item] { Platform.allCases.flatMap { items[$0] ?? [] } }
+    var allItems: [Item] { allItemsCache }
     /// The row with this `Store.key`, if the lists hold it.
     func item(key: String) -> Item? {
         // "<cli>/<id>": only that platform's list is searched, nothing is joined.
@@ -1324,7 +1669,8 @@ final class Store: ObservableObject {
         let id = key[key.index(after: slash)...]
         return items[p]?.first { $0.id == id }
     }
-    func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) }
+    /// Pinned here, or starred with `deploys star` (Stars.swift): the two are the same favourite.
+    func isPinned(_ i: Item) -> Bool { pinned.contains(Self.key(i)) || Stars.has(i) }
     func isHidden(_ i: Item) -> Bool { hidden.contains(Self.key(i)) }
     func note(_ i: Item) -> String? { notes[Self.key(i)] }
     /// What the person marked on these projects, as lines for the deploy question: "shop: critical",
@@ -1347,13 +1693,15 @@ final class Store: ObservableObject {
         UserDefaults.standard.set(projectColors, forKey: "projectColors")
     }
     func togglePin(_ i: Item) {
-        if pinned.remove(Self.key(i)) == nil { pinned.insert(Self.key(i)) }
-        UserDefaults.standard.set(Array(pinned), forKey: "pinned")
+        let on = !isPinned(i)
+        if on { pinned.insert(Self.key(i)) } else { pinned.remove(Self.key(i)) }
+        UserDefaults.standard.set(pinned.sorted(), forKey: "pinned")
+        Stars.set(i, on: on)
     }
     func toggleHidden(_ i: Item) {
         if hidden.remove(Self.key(i)) == nil { hidden.insert(Self.key(i)); items[i.platform]?.indices.forEach { j in
             if items[i.platform]![j].id == i.id { items[i.platform]![j].selected = false } } }
-        UserDefaults.standard.set(Array(hidden), forKey: "hidden")
+        UserDefaults.standard.set(hidden.sorted(), forKey: "hidden")
     }
     /// Hide with a way back: the toast offers "Undo" for a few seconds.
     func hideWithUndo(_ i: Item) {
@@ -1361,8 +1709,27 @@ final class Store: ObservableObject {
         show(Toast(text: L("\(i.name) hidden", "\(i.name) ausgeblendet"), ok: true,
                    undoLabel: L("Undo", "Rückgängig"), undo: { [weak self] in self?.unhide(Self.key(i)) }))
     }
+    /// Keys hidden "until tomorrow" (Snooze.swift) and when they come back; kept on this Mac.
+    private var snoozeUntil: [String: Double] = (UserDefaults.standard.dictionary(forKey: "snoozeUntil") as? [String: Double]) ?? [:]
+    /// "Not today": hide with a way back, and back again at the next midnight by itself.
+    func snoozeToday(_ i: Item, now: Date = Date()) {
+        if !hidden.contains(Self.key(i)) { toggleHidden(i) }
+        snoozeUntil[Self.key(i)] = Snooze.untilTomorrow(now: now).timeIntervalSince1970
+        UserDefaults.standard.set(snoozeUntil, forKey: "snoozeUntil")
+        show(Toast(text: L("\(i.name) hidden until tomorrow", "\(i.name) bis morgen ausgeblendet"), ok: true,
+                   undoLabel: L("Undo", "Rückgängig"), undo: { [weak self] in self?.unhide(Self.key(i)) }))
+    }
+    /// Shows the projects again whose "Not today" is over. Called with every list read.
+    func expireSnoozes(now: Date = Date()) {
+        let due = Snooze.expired(snoozeUntil, now: now)
+        guard !due.isEmpty else { return }
+        for k in due { snoozeUntil[k] = nil; hidden.remove(k) }
+        UserDefaults.standard.set(snoozeUntil, forKey: "snoozeUntil")
+        UserDefaults.standard.set(hidden.sorted(), forKey: "hidden")
+    }
     func unhide(_ key: String) {
-        hidden.remove(key); UserDefaults.standard.set(Array(hidden), forKey: "hidden")
+        if snoozeUntil.removeValue(forKey: key) != nil { UserDefaults.standard.set(snoozeUntil, forKey: "snoozeUntil") }
+        hidden.remove(key); UserDefaults.standard.set(hidden.sorted(), forKey: "hidden")
     }
     func setNote(_ i: Item, _ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1404,6 +1771,8 @@ final class Store: ObservableObject {
     func show(_ i: Item) { pendingShow = ShowRequest(name: i.name, key: Self.key(i)) }
     /// A notification's "Show log" / "Roll back …": the key (Store.key) of the project, for the palette host.
     @Published var pendingLog: String?
+    /// With `pendingLog`, from `deploycenter://log?…&line=N`: the line to mark when the log opens.
+    var pendingLogLine: Int?
     @Published var pendingRollback: String?
     func itemNamed(key: String) -> Item? { item(key: key) }
     /// Counts up when code outside a view wants the main window in front (a notification click).
@@ -1415,21 +1784,45 @@ final class Store: ObservableObject {
 
     struct Job {
         let item: Item; var preview = false; var sha: String? = nil; var clearCache = false; var readyAt = Date.distantPast
-        /// Only once the CI of the commit is green (waits up to 30 minutes for running checks).
-        var whenGreen = false
         /// Why it goes out inside a closed deploy window; the script writes it to the journal.
         var force: String? = nil
     }
-    private var queue: [Job] = []
+    /// What was last started for a row, so "try again" repeats that and not something else.
+    enum Attempt { case deploy(Job), rollback }
+    private(set) var lastAttempts: [String: Attempt] = [:]
+    /// The last attempt of a row that failed in this run; nil for a failure read from the platform.
+    func failedAttempt(_ i: Item) -> Attempt? {
+        guard case .failed = itemNow(i)?.state else { return nil }
+        return lastAttempts[Self.key(i)]
+    }
+    private(set) var queue: [Job] = [] { didSet { queueTextCache = [:] } }
     private var running = 0
     private var cancelled: Set<String> = []
+    /// Projects whose site is being asked by hand.
+    var checkingSite: Set<String> = []
+    @Published private(set) var turningOff: Set<Platform> = []
     var maxParallel: Int { let n = UserDefaults.standard.integer(forKey: "maxParallel"); return n >= 1 ? n : 3 }
 
-    func deploySelected(_ p: Platform, preview: Bool = false, whenGreen: Bool = false, force: String? = nil) {
-        let chosen = selected(p).filter { !isHidden($0) }   // a hidden project never goes out with the others
+    func deploySelected(_ p: Platform, preview: Bool = false, force: String? = nil) {
+        deploySelected([p], preview: preview, force: force)
+    }
+    /// Migrations and critical names are asked for the whole run before anything is queued, so "Cancel"
+    /// cannot leave one platform deploying.
+    func deploySelected(_ platforms: [Platform], preview: Bool = false, force: String? = nil) {
+        let ticked = { (p: Platform) in self.selected(p).filter { !self.isHidden($0) } }   // a hidden project never goes out with the others
         // A refusal keeps the ticks: nothing went out.
-        guard namesTyped(chosen, preview: preview) else { return }
-        let queued = enqueue(chosen.map { Job(item: $0, preview: preview, whenGreen: whenGreen, force: force) })
+        guard namesTyped(platforms.flatMap(ticked), preview: preview) else { return }
+        // Projects with migrations are queued first, also across platforms (MigrationOrder).
+        let chosen = Dictionary(uniqueKeysWithValues: platforms.map { ($0, MigrationOrder.first(ticked($0))) })
+        let order = platforms.enumerated().sorted { a, b in
+            let ma = chosen[a.element]?.contains { MigrationCheck.needed($0, sha: nil) } == true
+            let mb = chosen[b.element]?.contains { MigrationCheck.needed($0, sha: nil) } == true
+            return ma != mb ? ma : a.offset < b.offset
+        }.map(\.element)
+        for p in order { queueTicked(p, chosen[p] ?? [], preview: preview, force: force) }
+    }
+    private func queueTicked(_ p: Platform, _ chosen: [Item], preview: Bool, force: String?) {
+        let queued = enqueue(chosen.map { Job(item: $0, preview: preview, force: force) })
         // A refused start (observer mode, "may be building already") keeps its tick, so nothing is lost.
         // Rows already under way untick too: they are running, nothing is lost.
         for i in (items[p] ?? []).indices where queued.contains(Self.key(items[p]![i])) || items[p]![i].state.isActive { items[p]![i].selected = false }
@@ -1437,27 +1830,38 @@ final class Store: ObservableObject {
 
     /// Whether the deploy window (window.json) is closed now. Nil when the script could not say.
     func deployWindow() async -> WindowReply? {
-        try? await Tool.json(["window", "--json"], as: WindowReply.self, timeout: 30)
+        do { return try await Tool.json(["window", "--json"], as: WindowReply.self, timeout: 30) }
+        catch {
+            // The script still refuses inside a closed window; say why no question came up.
+            show(Toast(text: L("The deploy window could not be checked.", "Das Deploy-Fenster konnte nicht geprüft werden."), ok: false))
+            Log.write("deploy window: \(error.localizedDescription)")
+            return nil
+        }
     }
 
-    /// One row. `whenGreen` waits for the commit's CI like the footer's "only when green";
-    /// `force` (a reason) goes out inside a closed deploy window, as the footer's dialog does.
-    func deployOne(_ item: Item, preview: Bool, sha: String? = nil, clearCache: Bool = false, whenGreen: Bool = false, force: String? = nil) {
-        let job = Job(item: item, preview: preview, sha: sha, clearCache: clearCache, whenGreen: whenGreen, force: force)
+    /// One row. `force` (a reason) goes out inside a closed deploy window, as the footer's dialog does.
+    func deployOne(_ item: Item, preview: Bool, sha: String? = nil, clearCache: Bool = false, force: String? = nil, windowChecked: Bool = false) {
+        let job = Job(item: item, preview: preview, sha: sha, clearCache: clearCache, force: force)
         // A preview is never held by the deploy window. A live deploy from a row, the details or the
         // palette is: the script would refuse it anyway, so say why here instead of a failed row.
-        guard !preview, !observer, force == nil else {
+        guard !preview, !observer, force == nil, !windowChecked else {
             guard namesTyped([item], preview: preview, sha: sha) else { return }
             enqueue([job]); return
         }
+        // One check per project: a second click while the first still asks the deploy window (or waits for a typed
+        // name) does nothing, so the name is asked once and the first check does not clear the other's message.
+        let rowKey = Self.key(item)
+        guard !checkingDeploy.contains(rowKey) else { return }
+        checkingDeploy.insert(rowKey)
         Task {
+            defer { checkingDeploy.remove(rowKey) }
             busyMessage = L("Checking the deploy window …", "Prüfe das Deploy-Fenster …")
             let window = await deployWindow()
             busyMessage = nil
             if let w = window, w.denied {
-                say(L("Deploy window closed", "Deploy-Fenster geschlossen"),
-                    (w.reason.map { $0 + " – " } ?? "") + L("To deploy anyway, tick the row and use Deploy below; it asks for a reason.",
-                                                          "Um trotzdem zu deployen: Zeile anhaken und unten auf Deploy; dort mit Begründung."), ok: false)
+                // Asked right here: ticking the row instead would deploy the newest commit, not the chosen one.
+                guard let why = ReasonPrompt.force(w.reason ?? ""), namesTyped([item], preview: preview, sha: sha) else { return }
+                enqueue([Job(item: item, sha: sha, clearCache: clearCache, force: why)])
                 return
             }
             // The cheap check came first: nobody types a name and then hears the window is closed.
@@ -1465,19 +1869,35 @@ final class Store: ObservableObject {
             enqueue([job])
         }
     }
+    /// Rows whose deploy-window check from `deployOne` is still running.
+    private var checkingDeploy: Set<String> = []
     /// Set by the palette: one project to deploy; the window asks about the deploy window like for a row.
     @Published var pendingDeploy: Item?
+    /// A notification's "Retry …": the window asks first, like the row's Deploy.
+    @Published var pendingAskDeploy: Item?
 
     /// Seconds between the click and the first build; in this time "cancel" in the row still costs nothing.
     var undoSeconds: Int { UserDefaults.standard.object(forKey: "undoSeconds") as? Int ?? 8 }
     private var batch: [(Platform, String)] = []
 
     /// Starts that got no answer in time, by row: they may be building anyway (see `deploy`).
-    private var unsureStarts: [String: Date] = [:]
+    /// Kept on disk until they run out: a restart must not allow a second, paid build.
+    private var unsureStarts: [String: Date] = Store.readUnsure() {
+        didSet { if unsureStarts != oldValue, Self.keepsUnsure { UserDefaults.standard.set(unsureStarts.mapValues(\.timeIntervalSince1970), forKey: "unsureStarts") } }
+    }
     private static let unsureWait: Double = Timing.unsureWait
+    /// Only the app: the tests have no bundle and must not hold each other's rows.
+    nonisolated private static let keepsUnsure = Bundle.main.bundleIdentifier != nil
+    nonisolated private static func readUnsure() -> [String: Date] {
+        keepsUnsure ? liveUnsure((UserDefaults.standard.dictionary(forKey: "unsureStarts") as? [String: Double]) ?? [:], now: Date()) : [:]
+    }
+    /// The saved starts that still hold their row.
+    nonisolated static func liveUnsure(_ saved: [String: Double], now: Date) -> [String: Date] {
+        saved.mapValues { Date(timeIntervalSince1970: $0) }.filter { now.timeIntervalSince($0.value) < Timing.unsureWait }
+    }
 
     /// Observer mode: says so and is true; deploys and rollbacks then start nothing.
-    private func refusedAsObserver() -> Bool {
+    func refusedAsObserver() -> Bool {
         guard observer else { return false }
         say(L("Observer mode", "Beobachter-Modus"), L("This Mac only looks. Turn it off in Settings → Team.", "Dieser Mac schaut nur zu. Abschalten unter Einstellungen → Team."), ok: false)
         return true
@@ -1487,12 +1907,13 @@ final class Store: ObservableObject {
     @discardableResult
     func enqueue(_ jobs: [Job]) -> Set<String> {
         guard !refusedAsObserver() else { return [] }
+        RunMemory.store = self
         Notify.ask()
         var added = 0
         var queuedKeys: Set<String> = []
         for j in jobs where !(itemNow(j.item)?.state.isActive ?? false) {
             if let at = unsureStarts[Self.key(j.item)], Date().timeIntervalSince(at) < Self.unsureWait {
-                let until = at.addingTimeInterval(Self.unsureWait).formatted(date: .omitted, time: .shortened)
+                let until = uiTime(at.addingTimeInterval(Self.unsureWait))
                 say(L("\(j.item.name) may be building already", "\(j.item.name) baut vielleicht schon"),
                     L("The last start got no answer. Check the dashboard; a new start is possible from \(until).",
                       "Der letzte Start blieb ohne Antwort. Im Dashboard nachsehen; neu starten geht ab \(until)."), ok: false)
@@ -1502,22 +1923,27 @@ final class Store: ObservableObject {
             set(j.item.platform, j.item.id, .queued)
             var j = j; j.readyAt = Date().addingTimeInterval(Double(undoSeconds))   // each job counts from its own click
             queue.append(j); batch.append((j.item.platform, j.item.id)); added += 1
+            lastAttempts[Self.key(j.item)] = .deploy(j)
             queuedKeys.insert(Self.key(j.item))
         }
         if added > 0, undoSeconds > 0 {
             let n = undoSeconds
             // More than one row: one click stops the whole run instead of one click per row.
-            if added > 1 {
-                let keys = queuedKeys
-                show(Toast(text: L("Starting \(added) deploys in \(n) s", "\(added) Deploys starten in \(n) s"), ok: true,
-                           undoLabel: L("Cancel all", "Alle abbrechen"),
-                           undo: { [weak self] in
-                               guard let self else { return }
-                               for k in keys { if let i = self.item(key: k) { self.cancel(i) } }
-                           }))
-            } else {
-                show(Toast(text: L("Starting in \(n) s – cancel in the row to stop", "Startet in \(n) s – in der Zeile abbrechen"), ok: true))
-            }
+            let keys = queuedKeys, ticked = keys.filter { item(key: $0)?.selected == true }   // read before the ticks go
+            let stamps = Dictionary(queue.filter { keys.contains(Self.key($0.item)) }.map { (Self.key($0.item), $0.readyAt) }, uniquingKeysWith: { _, b in b })
+            let text = added > 1 ? L("Starting \(added) deploys in \(n) s", "\(added) Deploys starten in \(n) s")
+                                 : L("Starting in \(n) s", "Startet in \(n) s")
+            show(Toast(text: text, ok: true,
+                       undoLabel: added > 1 ? L("Cancel all", "Alle abbrechen") : L("Cancel", "Abbrechen"),
+                       undo: { [weak self] in
+                           guard let self else { return }
+                           // Only the attempts this toast announced: a newer one of the same project stays.
+                           for k in keys {
+                               guard case .deploy(let j)? = self.lastAttempts[k], j.readyAt == stamps[k] else { continue }
+                               if let i = self.item(key: k) { self.cancel(i) }
+                           }
+                           self.retick(ticked)
+                       }, until: Date().addingTimeInterval(Double(n))))
             Task { try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000 + 300_000_000); pump() }
         }
         pump()
@@ -1525,59 +1951,50 @@ final class Store: ObservableObject {
     }
 
     /// Stops everything that is queued or building.
-    func cancelAll() { for i in allItems where i.state.isActive { cancel(i) } }
+    func cancelAll() {
+        // The queue goes first and as one: cancelling row by row would start the next one in between.
+        let waiting = queue
+        queue.removeAll()
+        for j in waiting { set(j.item.platform, j.item.id, .idle, cancelled: true) }
+        let gone = Set(waiting.map { Self.key($0.item) })
+        for i in allItems where i.state.isActive && !gone.contains(Self.key(i)) { cancel(i) }
+        pump()
+    }
 
     private func summarize() {
         defer { batch = [] }
         guard batch.count >= 2 else { return }
-        let states = batch.compactMap { (p, id) in items[p]?.first(where: { $0.id == id }).map { ($0.state, endedByCancel.contains("\(p.cli)/\(id)")) } }
-        let r = Self.summary(states)
+        let known = batch.filter { (p, id) in !unknownRuns.contains("\(p.cli)/\(id)") }, unknown = batch.count - known.count
+        let states = known.compactMap { (p, id) in items[p]?.first(where: { $0.id == id }).map { ($0.state, endedByCancel.contains("\(p.cli)/\(id)")) } }
+        let r = Self.summary(states, unknown: unknown)
         // The ones that failed (not stopped by the person) are named, and one click starts them again.
-        let failedNow = batch.compactMap { (p, id) in
+        let failedNow = known.compactMap { (p, id) in
             items[p]?.first(where: { $0.id == id }).flatMap { i -> Item? in
                 if case .failed = i.state, !endedByCancel.contains("\(p.cli)/\(id)") { return i } else { return nil }
             }
         }
+        // Taken now: by the click of "try again" another attempt may have replaced them.
+        let jobs = failedNow.compactMap { i -> Job? in if case .deploy(let j)? = lastAttempts[Self.key(i)] { return j } else { return nil } }
         if failedNow.isEmpty {
             say(r.title, L("Deploy run finished", "Deploy-Lauf beendet"), ok: r.ok)
         } else {
             let names = failedNow.map(\.name).sorted().joined(separator: ", ")
             say(r.title, L("Failed: ", "Fehlgeschlagen: ") + names, ok: r.ok,
                 undoLabel: observer ? nil : L("Try the failed again", "Fehlgeschlagene nochmal"),
-                undo: observer ? nil : { [weak self] in
-                    for i in failedNow { self?.deployOne(i, preview: false) }
-                })
+                undo: observer ? nil : { [weak self] in self?.retry(jobs) })
         }
     }
-    /// "5 live, 1 failed, 3 skipped": every way a row of the run ended, so none is left out of the sum.
-    nonisolated static func summary(_ states: [(RunState, cancelled: Bool)]) -> (title: String, ok: Bool) {
-        var ok = 0, bad = 0, stopped = 0, skipped = 0
-        for (s, byPerson) in states {
-            switch s {
-            case .done: ok += 1
-            case .failed: if byPerson { stopped += 1 } else { bad += 1 }
-            case .skipped: skipped += 1
-            case .idle: if byPerson { stopped += 1 }   // stopped in the queue, before it started
-            default: break
-            }
-        }
-        var title = L("\(ok) live, \(bad) failed", "\(ok) live, \(bad) fehlgeschlagen")
-        if skipped > 0 { title += L(", \(skipped) skipped", ", \(skipped) übersprungen") }
-        if stopped > 0 { title += L(", \(stopped) cancelled", ", \(stopped) abgebrochen") }
-        return (title, bad == 0)
+    /// The same runs again: a preview stays a preview; commit, cache and reason are kept.
+    func retry(_ jobs: [Job]) {
+        for j in jobs { deployOne(j.item, preview: j.preview, sha: j.sha, clearCache: j.clearCache, force: j.force) }
     }
 
-    private func itemNow(_ i: Item) -> Item? { items[i.platform]?.first { $0.id == i.id } }
+    func itemNow(_ i: Item) -> Item? { items[i.platform]?.first { $0.id == i.id } }
     private func clearPreview(_ i: Item) {
         if let k = items[i.platform]?.firstIndex(where: { $0.id == i.id }) { items[i.platform]![k].previewId = nil }
     }
 
     private func pump() {
-        // Waiting for green checks takes no build slot; the job comes back to the queue once they are green.
-        while let k = queue.firstIndex(where: { $0.whenGreen && !$0.preview && $0.readyAt <= Date() && waitsFor($0) == nil }) {
-            let job = queue.remove(at: k)
-            ciWaits[Self.key(job.item)] = Task { await waitForChecks(job) }
-        }
         while running < maxParallel, let k = queue.firstIndex(where: { $0.readyAt <= Date() && waitsFor($0) == nil }) {
             let job = queue.remove(at: k)
             running += 1
@@ -1595,40 +2012,64 @@ final class Store: ObservableObject {
                                                              "Nicht gestartet: das Backend desselben Repos ist fehlgeschlagen")))
             }
         }
-        if queue.isEmpty && running == 0 && ciWaits.isEmpty {
+        if queue.isEmpty && running == 0 {
             queueBatch = []
-            let hadRun = !batch.isEmpty
+            // Only what went out or failed needs a new read; a run that was only cancelled does not.
+            let ran = Set(batch.filter { (p, id) in
+                switch items[p]?.first(where: { $0.id == id })?.state {
+                case .done?, nil: return true
+                case .failed?: return !endedByCancel.contains("\(p.cli)/\(id)")
+                default: return false
+                }
+            }.map { $0.0 })
+            let jobs = batch.compactMap { (p, id) -> Job? in if case .deploy(let j)? = lastAttempts["\(p.cli)/\(id)"] { return j } else { return nil } }
+            if !jobs.isEmpty { RunMemory.last = jobs }
             summarize()
-            // The row says "current" from what the app remembers; read what GitHub says now.
-            if hadRun { Task { await autoRefresh() } }
+            // The row says "current" from what the app remembers; read what GitHub says now. `fresh`
+            // waits for a read under way and reads again, so this is never dropped.
+            if !ran.isEmpty {
+                Task {
+                    for p in Platform.allCases where ran.contains(p) && canLoad(p) { await load(p, fresh: true) }
+                    await loadAgentStatus()
+                }
+            }
         }
         holdAwake()
     }
 
-    /// The Render service of the same repo that a Vercel frontend waits for, while it is queued or building.
+    /// The Render service of the same repo that a Vercel frontend waits for (QueueBlock).
     private func waitsFor(_ job: Job) -> Item? {
-        guard job.item.platform == .vercel, !job.preview, let repo = job.item.repo else { return nil }
-        return (items[.render] ?? []).first { b in
-            guard b.repo == repo else { return false }
-            // A cron job, a worker or a static site is independent: the frontend does not wait for it.
-            if let k = b.kind, !["web_service", "private_service"].contains(k) { return false }
-            if b.state.isActive || queue.contains(where: { Self.key($0.item) == Self.key(b) }) { return true }
-            if case .failed = b.state, queueBatch.contains(b.id) { return true }
-            return false
-        }
+        QueueBlock.backend(for: job.item, preview: job.preview, renders: items[.render] ?? [], queued: Set(queue.map { Self.key($0.item) }), batch: queueBatch,
+                           first: QueueFirst.item(for: job.item, in: allItems))
     }
+    /// "Deploy this one first": to the head of the line. Only queued rows move; nothing new starts.
+    func bringForward(_ i: Item) {
+        guard let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(i) }), k > 0 else { return }
+        queue.insert(queue.remove(at: k), at: 0)
+        objectWillChange.send()
+    }
+    /// The backend a queued row waits for, for its "Show … first" link.
+    func blocker(_ i: Item) -> Item? { queue.first { Self.key($0.item) == Self.key(i) }.flatMap(waitsFor) }
     /// Render services started in the current run of the queue, so an old failure does not hold a frontend.
-    private var queueBatch: Set<String> = []
+    private var queueBatch: Set<String> = [] { didSet { queueTextCache = [:] } }
 
     func cancel(_ item: Item) {
         if let k = queue.firstIndex(where: { Self.key($0.item) == Self.key(item) }) {
             queue.remove(at: k); set(item.platform, item.id, .idle, cancelled: true); pump(); return
         }
-        if let t = ciWaits.removeValue(forKey: Self.key(item)) {   // still waiting for checks: nothing was started
-            t.cancel(); set(item.platform, item.id, .idle, cancelled: true); pump(); return
+        // `vercel rollback` moves production at once: there is no deploy that could be cancelled.
+        if vercelRollbacks.contains(Self.key(item)) {
+            show(Toast(text: L("A Vercel rollback of \(item.name) cannot be cancelled", "Ein Vercel-Rollback von \(item.name) lässt sich nicht abbrechen"), ok: false))
+            return
         }
         guard let id = itemNow(item)?.deployId else {
-            show(Toast(text: L("\(item.name) is still starting – try again in a moment", "\(item.name) startet noch – gleich nochmal versuchen"), ok: false))
+            // No id to cancel yet: remembered, and done as soon as the start answers.
+            if itemNow(item)?.state == .starting {
+                cancelWhenStarted.insert(Self.key(item))
+                show(Toast(text: L("\(item.name) is cancelled as soon as it has started", "\(item.name) wird abgebrochen, sobald er gestartet ist"), ok: true))
+            } else {
+                show(Toast(text: L("\(item.name) is still starting – try again in a moment", "\(item.name) startet noch – gleich nochmal versuchen"), ok: false))
+            }
             return
         }
         guard !cancelled.contains(Self.key(item)) else { return }
@@ -1636,81 +2077,31 @@ final class Store: ObservableObject {
         // left "running" when the cancel fails or comes too late.
         cancelled.insert(Self.key(item))
         let before = itemNow(item)?.state
-        set(item.platform, item.id, .running(L("cancelling", "wird abgebrochen")))
+        // One text for setting and comparing, so a reworded label cannot break the way back.
+        let cancelling = L("cancelling", "wird abgebrochen")
+        set(item.platform, item.id, .running(cancelling))
         Task {
             // `deploys <platform> cancel`: Vercel takes the deploy id alone, the others the project and the deploy.
             let args = item.platform == .vercel ? ["vercel", "cancel", id] : [item.platform.cli, "cancel", item.id, id]
             do { _ = try await Tool.run(args) }
             catch {
                 cancelled.remove(Self.key(item))
-                if let before, itemNow(item)?.state == .running(L("cancelling", "wird abgebrochen")) { set(item.platform, item.id, before) }
+                if let before, itemNow(item)?.state == .running(cancelling) { set(item.platform, item.id, before) }
                 say(L("Could not cancel \(item.name)", "\(item.name) ließ sich nicht abbrechen"), error.localizedDescription, ok: false, project: Self.key(item))
             }
         }
     }
 
-    // MARK: The daily reminder: a notification at the chosen hour when something waits.
-    // It reminds; it never deploys by itself.
-
-    private func remindIfDue() {
-        let d = UserDefaults.standard
-        let hour = d.integer(forKey: "reminderHour")   // 0 = off
-        // From the hour for three hours: a Mac started at 23:50 does not say "time for the daily deploy".
-        let now = Calendar.current.component(.hour, from: Date())
-        guard hour > 0, now >= hour, now < hour + 3 else { return }
-        let today = localDay()
-        guard d.string(forKey: "lastReminder") != today else { return }
-        let w = waiting
-        guard w.projects > 0 else { return }
-        Notify.remind(L("Time for the daily deploy", "Zeit für den täglichen Deploy"), Self.reminderText(w)) { sent in
-            if sent { UserDefaults.standard.set(today, forKey: "lastReminder") }
-        }
+    /// Vercel rollbacks under way (they cannot be cancelled).
+    private var vercelRollbacks: Set<String> = []
+    /// Rows (`Store.key`) to cancel once their start has answered.
+    private var cancelWhenStarted: Set<String> = []
+    private func cancelIfAsked(_ item: Item) {
+        if cancelWhenStarted.remove(Self.key(item)) != nil, let row = itemNow(item) { cancel(row) }
     }
 
-    /// "3 PRs in 2 projects wait to go live."; commits when no PR is counted.
-    nonisolated static func reminderText(_ w: Waiting) -> String {
-        let one = w.prs > 0 ? w.prs == 1 : w.commits == 1
-        let what = w.prs > 0 ? L(plural(w.prs, "PR", "PRs"), plural(w.prs, "PR", "PRs"))
-            : L(plural(w.commits, "commit", "commits"), plural(w.commits, "Commit", "Commits"))
-        return L("\(what) in \(plural(w.projects, "project", "projects")) \(one ? "waits" : "wait") to go live.",
-                 "\(what) in \(plural(w.projects, "Projekt", "Projekten")) \(one ? "wartet" : "warten") darauf, live zu gehen.")
-    }
-
-    /// The day's close (FEA-061) at the hour set, and on Mondays the week before (FEA-101); only
-    /// when something ended. From the journal; nothing is sent anywhere.
-    /// A refused or held-back notification (no permission, quiet hours) is tried again after a while,
-    /// not at every refresh with the whole journal read again.
-    private var summaryBlockedUntil = Date.distantPast
-    private func summaryIfDue(now: Date = Date()) {
-        guard now >= summaryBlockedUntil else { return }
-        let d = UserDefaults.standard, cal = Calendar.current
-        let hour = d.integer(forKey: "summaryHour")
-        if hour > 0, cal.component(.hour, from: now) >= hour, d.string(forKey: "lastSummary") != localDay() {
-            let day = localDay()
-            let today = Journal.load(limit: .max).filter { cal.isDate($0.at, inSameDayAs: now) }
-            if let line = JournalStats.summaryLine(today) {
-                Notify.remind(L("Today", "Heute"), line, id: "day-summary") { [weak self] sent in
-                    if sent { UserDefaults.standard.set(day, forKey: "lastSummary") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
-                }
-            } else { d.set(day, forKey: "lastSummary") }
-        }
-        // Monday from 9; a Mac that was off on Monday catches up on the next day it runs.
-        let lastWeekly = d.string(forKey: "lastWeekly")
-        let backToMonday = (cal.component(.weekday, from: now) + 5) % 7
-        let thisMonday = localDay(cal.date(byAdding: .day, value: -backToMonday, to: now) ?? now)
-        let weeklyDue = backToMonday == 0 || (lastWeekly.map { $0 < thisMonday } ?? false)
-        if d.bool(forKey: "weeklySummary"), weeklyDue, cal.component(.hour, from: now) >= 9, lastWeekly != localDay() {
-            let day = localDay()
-            let all = Journal.load(limit: .max), start = cal.startOfDay(for: now)
-            let week = JournalStats.periods(all, days: 7, now: start).recent
-            if var line = JournalStats.summaryLine(week) {
-                if let before = WeeklyCompare.beforeNote(all, now: start) { line += " (" + before + ")" }
-                Notify.remind(L("Last week", "Letzte Woche"), line, id: "week-summary") { [weak self] sent in
-                    if sent { UserDefaults.standard.set(day, forKey: "lastWeekly") } else { self?.summaryBlockedUntil = now.addingTimeInterval(900) }
-                }
-            } else { d.set(day, forKey: "lastWeekly") }
-        }
-    }
+    // The daily reminder and the summaries are in StoreReminders.swift.
+    var summaryBlockedUntil = Date.distantPast
 
     // MARK: How long a build usually takes, per project (the last five)
 
@@ -1718,11 +2109,24 @@ final class Store: ObservableObject {
     private lazy var durationsCache: [String: [Double]] = (UserDefaults.standard.dictionary(forKey: "durations") as? [String: [Double]]) ?? [:]
     private var durations: [String: [Double]] {
         get { durationsCache }
-        set { durationsCache = newValue; UserDefaults.standard.set(newValue, forKey: "durations") }
+        set { durationsCache = newValue; queueTextCache = [:]; UserDefaults.standard.set(newValue, forKey: "durations") }
+    }
+    /// How much longer (percent) the newest build took than the usual one before it; nil below 40 % or a minute.
+    func buildSlowdown(_ i: Item) -> Int? { Self.slowdown(durations[Self.key(i)] ?? []) }
+    /// "Last build 8 min, usually 3 min": what the percentage in the row compares.
+    static func slowdownTimes(_ d: [Double]) -> (last: Int, usual: Int)? {
+        guard slowdown(d) != nil, let last = d.last, let usual = median(Array(d.dropLast())) else { return nil }
+        return (max(1, Int((last / 60).rounded())), max(1, Int((usual / 60).rounded())))
+    }
+    func buildSlowdownTimes(_ i: Item) -> (last: Int, usual: Int)? { Self.slowdownTimes(durations[Self.key(i)] ?? []) }
+    static func slowdown(_ d: [Double]) -> Int? {
+        guard d.count >= 3, let last = d.last, let usual = median(Array(d.dropLast())), usual > 0,
+              last > usual * 1.4, last - usual >= 60 else { return nil }
+        return Int(((last / usual - 1) * 100).rounded())
     }
     func usualMinutes(_ i: Item) -> Int? {
         guard let d = durations[Self.key(i)], !d.isEmpty else { return nil }
-        return max(1, Int((d.reduce(0, +) / Double(d.count) / 60).rounded()))
+        return Self.median(d).map { max(1, Int(($0 / 60).rounded())) }   // one hung build does not skew it
     }
     /// Build times of projects no longer in a (non-empty) list go. Notes, pins, hidden marks and
     /// health paths are the person's own and stay.
@@ -1749,15 +2153,29 @@ final class Store: ObservableObject {
     /// Production back to what was live before.
     /// A rollback by hand: with the owner check on (Settings), Touch ID or the password first.
     func rollback(_ item: Item) {
-        guard OwnerCheck.on else { rollbackNow(item); return }
+        guard !refusedAsObserver() else { return }
+        // A Task: the question must not open while the dialog that asked for the rollback is still closing.
         Task {
-            guard await OwnerCheck.confirm(L("roll back \(item.name)", "\(item.name) zurückrollen")) else { return }
-            rollbackNow(item)
+            guard let why = ReasonPrompt.rollback(Demo.mask(item.name)) else { return }
+            if OwnerCheck.on { guard await OwnerCheck.confirm(L("roll back \(item.name)", "\(item.name) zurückrollen")) else { return } }
+            rollbackNow(item, why: why)
         }
     }
     /// The rollback itself; the automatic one after a failed check does not wait for a person.
-    func rollbackNow(_ item: Item) {
+    func rollbackNow(_ asked: Item, why: String? = nil) {
         guard !refusedAsObserver() else { return }
+        // The row as it is now: the one asked with may be minutes old (a countdown, a dialog).
+        guard let item = itemNow(asked) else {
+            say(L("\(asked.name) not rolled back", "\(asked.name) nicht zurückgerollt"), L("The project is no longer in the list.", "Das Projekt steht nicht mehr in der Liste."), ok: false)
+            return
+        }
+        // Like `enqueue`: a rollback does not overwrite a deploy that waits or runs for the same project.
+        if itemNow(item)?.state.isActive ?? false {
+            say(L("\(item.name) is busy", "\(item.name) ist beschäftigt"),
+                L("A deploy of this project waits or runs. Cancel it or wait until it is done, then roll back.",
+                  "Ein Deploy dieses Projekts wartet oder läuft. Abbrechen oder abwarten, dann zurückrollen."), ok: false)
+            return
+        }
         Notify.ask()
         if let at = unsureStarts[Self.key(item)], Date().timeIntervalSince(at) < Self.unsureWait {
             say(L("\(item.name) may be busy already", "\(item.name) ist vielleicht schon beschäftigt"),
@@ -1765,9 +2183,15 @@ final class Store: ObservableObject {
             return
         }
         clearPreview(item)
+        // The claim is visible before the Task suspends: an `enqueue` in between sees an active row and skips it.
+        let p = item.platform
+        set(p, item.id, .starting)
+        cancelWhenStarted.remove(Self.key(item))
+        lastAttempts[Self.key(item)] = .rollback
+        rollbackReasons[Self.key(item)] = why
+        if p == .vercel { vercelRollbacks.insert(Self.key(item)) }
         Task {
-            let p = item.platform
-            set(p, item.id, .starting)
+            defer { vercelRollbacks.remove(Self.key(item)) }
             do {
                 let r = try await Tool.json([p.cli, "rollback", item.id], as: Started.self, timeout: 300)
                 unsureStarts[Self.key(item)] = nil
@@ -1780,6 +2204,7 @@ final class Store: ObservableObject {
                     // Kept, so the rollback can be cancelled like a deploy.
                     if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].deployId = r.id }
                     set(p, item.id, .running(L("rolling back", "rollt zurück")))
+                    cancelIfAsked(item)
                     try await follow(item, deployId: r.id, url: item.link, rolledBack: true)
                 }
             } catch let e as ToolError where e.timedOut {
@@ -1790,49 +2215,16 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Jobs waiting for their checks, by row; outside the queue and the build slots, and cancellable.
-    private var ciWaits: [String: Task<Void, Never>] = [:]
-
-    /// Only once the CI of the commit is green (waits up to 30 minutes for running checks).
-    private func waitForChecks(_ job: Job) async {
-        guard !Task.isCancelled else { return }   // cancelled before it began
-        let item = job.item, p = item.platform
-        if p == .render { queueBatch.insert(item.id) }
-        // Cancelled in the row: cancel() already took it out (a new wait for the row may be there now).
-        defer { if !Task.isCancelled { ciWaits[Self.key(item)] = nil; pump() } }
-        // The commit that is checked is the one that goes out: a newer push waits for the next deploy.
-        guard let repo = item.repo, let commit = job.sha ?? item.headSha else {
-            set(p, item.id, .skipped(L("Checks unknown: no commit or repo known", "Checks unbekannt: kein Commit oder Repo bekannt"))); return
-        }
-        set(p, item.id, .running(L("waiting for checks", "wartet auf Checks")))
-        do {
-            let ci = try await Tool.json(["ci", repo, commit, "--wait", "30m", "--json"], as: CIReply.self, timeout: 32 * 60)
-            guard !Task.isCancelled else { return }
-            switch ci.state {
-            case "green", "none":
-                var next = job; next.sha = commit; next.whenGreen = false; next.readyAt = .distantPast
-                set(p, item.id, .queued)
-                queue.append(next)
-            case "red":
-                set(p, item.id, .skipped(L("CI is red: ", "CI ist rot: ") + ci.reason))
-            default:
-                set(p, item.id, .skipped(L("Checks not done after 30 minutes: ", "Checks nach 30 Minuten nicht fertig: ") + ci.reason))
-            }
-        } catch {
-            guard !Task.isCancelled else { return }
-            set(p, item.id, .failed(error.localizedDescription))
-        }
-    }
-
     private func deploy(_ job: Job) async {
         let item = job.item, p = item.platform
         guard Self.safeArg(item.id) else { set(p, item.id, .failed(L("Not started: the name starts with \"-\"", "Nicht gestartet: der Name beginnt mit \"-\""))); return }
-        if p == .render { queueBatch.insert(item.id) }
+        queueBatch.insert(item.id)
+        rollbackReasons[Self.key(item)] = nil
         set(p, item.id, .starting)
-        cancelled.remove(Self.key(item))
+        cancelled.remove(Self.key(item)); cancelWhenStarted.remove(Self.key(item))
         clearPreview(item)   // an older preview must not be promoted over what this deploy brings
         do {
-            let sha = job.sha   // with "only when green" the checked commit, see waitForChecks
+            let sha = job.sha
             var args = [p.cli, "deploy-json", item.id]
             if job.preview { args.append("--preview") }
             if let sha { args += ["--sha", sha] }
@@ -1845,6 +2237,7 @@ final class Store: ObservableObject {
             unsureStarts[Self.key(item)] = nil
             if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].deployId = started.id }
             set(p, item.id, .running(started.state ?? L("started", "gestartet")))
+            cancelIfAsked(item)
             try await follow(item, deployId: started.id, url: started.url, preview: job.preview, sha: sha)
         } catch let e as ToolError where e.timedOut {
             // No answer is not "not started": a second click right away could pay for two builds.
@@ -1880,6 +2273,7 @@ final class Store: ObservableObject {
                           startedAt: (itemNow(item)?.startedAt ?? Date()).timeIntervalSince1970, preview: preview, rolledBack: rolledBack, sha: sha))
         defer { cancelled.remove(Self.key(item)); forget(p, item.id) }   // however it ended, a later deploy can be cancelled again
         var misses = 0
+        var firstMiss: SuspendingClock.Instant?
         // A deadline, not a count of rounds: slow status answers must not stretch 40 minutes to hours.
         // On the suspending clock, which stands still while the Mac sleeps: a lid closed for an hour
         // must not turn a deploy that went live meanwhile into "no result".
@@ -1891,7 +2285,10 @@ final class Store: ObservableObject {
             if let n = Self.pollNanos { try await Task.sleep(nanoseconds: n) }
             else {
                 let elapsed = start.duration(to: clock.now).components.seconds
-                let wait = clock.now < overdue ? Self.pollSeconds(elapsed: TimeInterval(elapsed), usualMinutes: usual) : 30
+                var wait = clock.now < overdue ? Self.pollSeconds(elapsed: TimeInterval(elapsed), usualMinutes: usual) : 30
+                if screensAsleep { wait = max(wait, 30) }   // nobody looks
+                // Five answers in a row missing: no use asking every 6 s; 30 s, then a minute (the login or the network is gone).
+                wait = Self.backoffSeconds(base: wait, misses: misses)
                 try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
             }
             if !toldOverdue, clock.now >= overdue, !cancelled.contains(Self.key(item)) {
@@ -1901,40 +2298,43 @@ final class Store: ObservableObject {
                     L("Still asking. Check the dashboard; the deploy button stays locked until it ends.",
                       "Fragt weiter. Im Dashboard nachsehen; der Deploy-Knopf bleibt gesperrt, bis er endet."), ok: false)
             }
-            guard let s = await status(item, deployId) else {
+            if !online { continue }   // no network: asking only starts processes that fail
+            let answer = await status(item, deployId)
+            guard let s = answer.reply else {
                 // Network or login gone: say so instead of spinning for 40 minutes without a word.
                 misses += 1
-                if misses >= 5 { set(p, item.id, .running(L("status unavailable, retrying", "Status nicht abrufbar, neuer Versuch"))) }
+                firstMiss = firstMiss ?? clock.now
+                if let e = answer.error, Self.isAuthFailure(e.localizedDescription) { Task { await recheckDoctor() } }
+                if misses >= 5 {
+                    let why = answer.error.map { Tool.shorten(LogTools.maskSecrets($0.localizedDescription)) }
+                    set(p, item.id, .running(L("status unavailable, retrying", "Status nicht abrufbar, neuer Versuch") + (why.map { " (\($0))" } ?? "")))
+                }
                 // About 20 minutes of nothing (deleted deploy, lost login): stop holding the row; a start right away stays held.
-                if misses >= 80 {
+                if let f = firstMiss, f.duration(to: clock.now) >= .seconds(20 * 60) {
                     unsureStarts[Self.key(item)] = Date()
+                    unknownRuns.insert(Self.key(item))
                     set(p, item.id, .failed(L("Status not available – check the dashboard", "Status nicht abrufbar – im Dashboard nachsehen")))
                     return
                 }
                 continue
             }
-            misses = 0
+            misses = 0; firstMiss = nil
             if ended(item, s, deployId: deployId, url: url, preview: preview, rolledBack: rolledBack, sha: sha, resumed: resumed, overdue: toldOverdue) { return }
         }
         // One last question before giving up: the last round may have been long ago.
-        if let s = await status(item, deployId), ended(item, s, deployId: deployId, url: url, preview: preview, rolledBack: rolledBack, sha: sha, resumed: resumed, overdue: true) { return }
+        if let s = await status(item, deployId).reply, ended(item, s, deployId: deployId, url: url, preview: preview, rolledBack: rolledBack, sha: sha, resumed: resumed, overdue: true) { return }
         // Still no end after 12 hours: the button frees, but a start right away is held (see enqueue).
         unsureStarts[Self.key(item)] = Date()
+        unknownRuns.insert(Self.key(item))
         set(p, item.id, .failed(L("No result after 12 hours – check the dashboard", "Kein Ergebnis nach 12 Stunden – im Dashboard nachsehen")))
     }
 
-    /// Seconds between status questions: every 6 s in the first two minutes and from a minute before
-    /// the usual build time on (when it most likely ends), every 15 s in between. Each one starts bash and node.
-    nonisolated static func pollSeconds(elapsed: TimeInterval, usualMinutes: Int?) -> Int {
-        if elapsed < 120 { return 6 }
-        if let u = usualMinutes, elapsed >= Double(u - 1) * 60 { return 6 }
-        return 15
-    }
-
-    private func status(_ item: Item, _ deployId: String) async -> StatusReply? {
+    /// The answer, or why there was none (an expired login is told apart from a network that is down).
+    private func status(_ item: Item, _ deployId: String) async -> (reply: StatusReply?, error: Error?) {
         // `deploys <platform> status` (JSON for the app); never another platform's command.
         let args = item.platform == .vercel ? ["vercel", "status", deployId] : [item.platform.cli, "status", item.id, deployId]
-        return try? await Tool.json(args, as: StatusReply.self, timeout: 60)
+        do { return (try await Tool.json(args, as: StatusReply.self, timeout: 60), nil) }
+        catch { return (nil, error) }
     }
 
     /// One status answer applied to the row; true when the deploy ended.
@@ -1948,7 +2348,7 @@ final class Store: ObservableObject {
         case (.vercel, "ready"), (.render, "live"):
             if preview {
                 if let k = items[p]?.firstIndex(where: { $0.id == item.id }) { items[p]![k].previewId = deployId }
-                set(p, item.id, .done(s.url ?? url), countsAsLive: false)
+                set(p, item.id, .done(s.url ?? url), countsAsLive: false, preview: true)
             } else {
                 if rolledBack {
                     set(p, item.id, .done(item.link), countsAsLive: false); markBehind(p, item.id)
@@ -1991,286 +2391,15 @@ final class Store: ObservableObject {
         healthPathTexts[Self.key(i)] = paths.isEmpty ? nil : paths.joined(separator: ",")
         UserDefaults.standard.set(healthPathTexts, forKey: "healthPaths")
     }
-    /// "/health, api/ping" → ["/health", "/api/ping"]; empty parts and repeats dropped, at most five.
-    nonisolated static func cleanPaths(_ text: String) -> [String] {
-        var seen: Set<String> = []
-        return Array(text.split(separator: ",").compactMap { cleanPath(String($0)) }.filter { seen.insert($0).inserted }.prefix(5))
-    }
-    /// The addresses to ask: the site itself when no path is set, else each path on it.
-    nonisolated static func checkLinks(_ link: String, _ paths: [String]) -> [String] {
-        let base = link.hasSuffix("/") ? String(link.dropLast()) : link
-        return paths.isEmpty ? [link] : paths.map { base + $0 }
-    }
-
-    /// The site's certificate after going live (FEA-085): a word when it ends within two weeks,
-    /// once a day per project. Platforms renew their own certificates; a custom one may not be.
-    private func checkCertificate(_ item: Item, _ url: URL) async {
-        guard url.scheme == "https", let end = await CertificateProbe.expiry(url) else { return }
-        guard let days = Self.certificateWarning(expires: end) else { return }
-        let d = UserDefaults.standard, k = "certWarned." + Self.key(item), today = localDay()
-        guard d.string(forKey: k) != today else { return }
-        d.set(today, forKey: k)
-        say(days <= 0 ? L("\(item.name): the certificate has expired", "\(item.name): das Zertifikat ist abgelaufen")
-                      : L("\(item.name): the certificate ends in \(days) \(days == 1 ? "day" : "days")", "\(item.name): das Zertifikat endet in \(days) \(days == 1 ? "Tag" : "Tagen")"),
-            (url.host ?? "") + " – " + end.formatted(date: .abbreviated, time: .omitted), ok: false)
-    }
-    /// Days left when they are 14 or fewer (0 or less: expired); nil otherwise.
-    nonisolated static func certificateWarning(expires: Date, now: Date = Date()) -> Int? {
-        let days = Int((expires.timeIntervalSince(now) / 86_400).rounded(.down))
-        return days <= 14 ? days : nil
-    }
-
+    // The check after going live, the certificate and the watch are in StoreSiteCheck.swift.
     /// A text the page must contain after going live (FEA-091), per project; checked on the front
     /// page once every path answered. Missing text warns, it never rolls back: a changed wording is not an outage.
-    private lazy var siteTexts: [String: String] = (UserDefaults.standard.dictionary(forKey: "siteTexts") as? [String: String]) ?? [:]
-    func siteText(_ i: Item) -> String { siteTexts[Self.key(i)] ?? "" }
-    func setSiteText(_ i: Item, _ text: String) {
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        siteTexts[Self.key(i)] = t.isEmpty ? nil : t
-        UserDefaults.standard.set(siteTexts, forKey: "siteTexts")
-    }
-    /// Case and runs of spaces aside, as a person reads the page.
-    nonisolated static func pageHas(_ body: String, _ text: String) -> Bool {
-        func fold(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
-        let t = fold(text)
-        return t.isEmpty || fold(body).contains(t)
-    }
-    /// The page's first 512 KB as text, nil when nothing answered.
-    nonisolated private static func pageText(_ url: URL) async -> String? {
-        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
-        req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
-        guard let (bytes, _) = try? await probeSession.bytes(for: req) else { return nil }
-        defer { bytes.task.cancel() }
-        var data = Data()
-        var chunk = [UInt8](); chunk.reserveCapacity(4096)
-        let limit = 512 * 1024
-        do {
-            for try await b in bytes {
-                chunk.append(b)
-                if chunk.count >= 4096 { data.append(contentsOf: chunk); chunk.removeAll(keepingCapacity: true) }
-                if data.count + chunk.count >= limit { break }
-            }
-        } catch { return nil }
-        data.append(contentsOf: chunk)
-        return String(decoding: data.prefix(limit), as: UTF8.self)
-    }
-    /// "/health", with a leading slash; spaces and other characters a URL cannot hold are encoded,
-    /// so the check after going live is not silently skipped.
-    nonisolated static func cleanPath(_ path: String) -> String? {
-        let t = path.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty else { return nil }
-        let slashed = t.hasPrefix("/") ? t : "/" + t
-        // "/health?check=1": the query is not part of the path and must not become %3F.
-        let parts = slashed.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-        func enc(_ s: String, _ allowed: CharacterSet) -> String { s.removingPercentEncoding.flatMap { $0.addingPercentEncoding(withAllowedCharacters: allowed) } ?? s }
-        let path = enc(parts[0], .urlPathAllowed)
-        guard parts.count > 1 else { return path }
-        return path + "?" + enc(parts[1], .urlQueryAllowed)
-    }
-
-    /// What the check after going live makes of an answer.
-    enum SiteVerdict: Equatable {
-        case fine            // it answers (2xx/3xx), or answers but is protected or rate-limited
-        case broken          // 5xx, or no answer while the network works: may roll back
-        case unreachable     // no answer and this Mac seems offline: warn only, never roll back
-        case odd             // another 4xx (a wrong path, say): warn only
-    }
-    /// `networkUp` is the answer of a second, well-known address when the site gave none.
-    nonisolated static func siteVerdict(code: Int?, networkUp: Bool) -> SiteVerdict {
-        guard let c = code else { return networkUp ? .broken : .unreachable }
-        // 401/403: protected (Deployment Protection, a login). 429: bot protection or a rate limit.
-        if c < 400 || c == 401 || c == 403 || c == 429 { return .fine }
-        return c >= 500 ? .broken : .odd
-    }
-
-    /// A page that answered below 400 and now says 401/403: a wrong env variable or a WAF rule after the deploy.
-    nonisolated static func accessLost(before: Int?, now: Int) -> Bool {
-        guard let b = before, b < 400 else { return false }
-        return now == 401 || now == 403
-    }
+    lazy var siteTexts: [String: String] = (UserDefaults.standard.dictionary(forKey: "siteTexts") as? [String: String]) ?? [:]
     /// The last status code of each project's first address, this run only.
-    private var lastCodes: [String: Int] = [:]
-    private func noteAccessChange(_ item: Item, _ code: Int, url: URL) {
-        let k = Self.key(item), seen = k + "|" + url.absoluteString   // per address: a new check path is no change
-        defer { lastCodes[seen] = code }
-        guard Self.accessLost(before: lastCodes[seen], now: code) else { return }
-        say(L("\(item.name) now answers \(code)", "\(item.name) antwortet jetzt mit \(code)"),
-            L("It answered fine before. Check the environment variables and any firewall or protection rule.",
-              "Vorher antwortete die Seite normal. Umgebungsvariablen und Firewall- oder Schutzregeln prüfen."), ok: false,
-            project: item.name, key: k)
-    }
-
-    /// No cache: the check must see what the site says now, not a stored answer.
-    nonisolated private static let probeSession: URLSession = {
-        let c = URLSessionConfiguration.ephemeral
-        c.requestCachePolicy = .reloadIgnoringLocalCacheData; c.urlCache = nil
-        return URLSession(configuration: c)
-    }()
-
-    /// The HTTP status of an address, nil when nothing answered.
-    nonisolated private static func probe(_ url: URL, timeout: TimeInterval) async -> Int? {
-        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
-        req.setValue("DeployCenter (post-deploy check)", forHTTPHeaderField: "User-Agent")
-        // Only the status is needed: stop reading once the headers are in.
-        guard let (bytes, resp) = try? await probeSession.bytes(for: req) else { return nil }
-        bytes.task.cancel()
-        return (resp as? HTTPURLResponse)?.statusCode
-    }
-
-    /// "Check the site now" from a row's menu: one request, the answer in a note. Looks only: it never rolls back.
-    func checkSiteNow(_ item: Item) async {
-        guard let link = item.link, let url = URL(string: link), ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
-        let t0 = Date()
-        let code = await Self.probe(url, timeout: 20)
-        let ms = Int(Date().timeIntervalSince(t0) * 1000)
-        let name = Demo.mask(item.name)
-        let fine = code != nil && Self.siteVerdict(code: code, networkUp: true) == .fine
-        show(Toast(text: code.map { fine ? L("\(name) answers \($0) in \(ms) ms", "\(name) antwortet mit \($0) in \(ms) ms")
-                                         : L("\(name) answers \($0)", "\(name) antwortet mit \($0)") }
-                         ?? L("\(name) does not answer", "\(name) antwortet nicht"), ok: fine))
-    }
-
-    /// After going live: every address in turn; the first is timed and watched.
-    private func checkSite(_ item: Item, _ links: [String], mayRollBack: Bool) async {
-        var first: URL?
-        for link in links {
-            guard let url = URL(string: link) else { continue }
-            // Every address is asked, also after one failed: its warning is its own.
-            guard await checkSite(item, link, url, mayRollBack: mayRollBack, timed: first == nil) else { continue }
-            if first == nil { first = url }
-        }
-        guard let url = first else { return }
-        watch(item, url, mayRollBack: mayRollBack)
-        await checkCertificate(item, url)
-        // The text is a person's words on the front page, not in /health's JSON.
-        let want = siteText(item)
-        guard !want.isEmpty, let page = item.link.flatMap(URL.init(string:)),
-              let body = await Self.pageText(page), !Self.pageHas(body, want) else { return }
-        say(L("\(item.name) is live, but the page lacks its text", "\(item.name) ist live, aber der Seite fehlt ihr Text"),
-            L("Not found: ", "Nicht gefunden: ") + "\u{201C}\(want)\u{201D} – " + page.absoluteString, ok: false,
-            project: item.name, key: Self.key(item), rollBack: true)
-    }
-
-    /// One address: does it answer? A deploy can be "ready" and the page still broken. False when it
-    /// warned or rolls back.
-    private func checkSite(_ item: Item, _ link: String, _ url: URL, mayRollBack: Bool, timed: Bool) async -> Bool {
-        let name = item.name
-        var code: Int?
-        // A fresh Render service can answer 502/503 for a few seconds: ask up to three times.
-        for attempt in 0..<3 {
-            let t0 = Date()
-            code = await Self.probe(url, timeout: 20)
-            if Self.siteVerdict(code: code, networkUp: true) == .fine {
-                // Every address keeps its own last status; only the first is timed and watched.
-                if let c = code { noteAccessChange(item, c, url: url) }
-                if timed { noteResponseTime(item, Date().timeIntervalSince(t0)); SiteLog.note(Self.key(item), up: true) }
-                return true
-            }
-            // A 4xx is an answer (a wrong path, say): asking again will not change it.
-            if Self.siteVerdict(code: code, networkUp: true) == .odd { break }
-            if attempt < 2 { try? await Task.sleep(nanoseconds: 6_000_000_000) }
-        }
-        // No answer at all: is it the site, or this Mac (offline, DNS, a VPN switching)? A second,
-        // well-known address decides; production is never rolled back for the Mac's own network.
-        var networkUp = true
-        if code == nil { networkUp = await Self.networkUp() }
-        let verdict = Self.siteVerdict(code: code, networkUp: networkUp)
-        if verdict == .fine { return true }
-        if verdict == .broken { SiteLog.note(Self.key(item), up: false) }
-        // A 404 may only be a wrong path, so it is not rolled back.
-        if verdict == .broken, mayRollBack, rollsBack(item) { countDownToRollback(item, link, code); return false }
-        if verdict == .unreachable {
-            say(L("\(name) is live, but this Mac cannot reach it", "\(name) ist live, aber dieser Mac erreicht die Seite nicht"),
-                L("The network seems down here; nothing was rolled back. ", "Hier scheint das Netz weg; es wurde nichts zurückgerollt. ") + link, ok: false)
-            return false
-        }
-        say(L("\(name) is live, but the site answers \(code.map(String.init) ?? "nothing")",
-              "\(name) ist live, aber die Seite antwortet mit \(code.map(String.init) ?? "nichts")"), link, ok: false,
-            project: name, key: Self.key(item), rollBack: verdict == .broken)   // a 404 may be a wrong path: no rollback offer
-        return false
-    }
-
-    // MARK: After the first check: the answer time against the last deploy's, and a watch for a while
-
+    var lastCodes: [String: Int] = [:]
     /// Seconds the site took to answer after the last two deploys, per project (this run only).
-    @Published private(set) var responseTimes: [String: [TimeInterval]] = [:]
-    private func noteResponseTime(_ item: Item, _ t: TimeInterval) {
-        let k = Self.key(item)
-        // The median of the last five: one cold start right after a deploy is not "slower".
-        let before = Self.median(responseTimes[k] ?? [])
-        responseTimes[k] = Array(((responseTimes[k] ?? []) + [t]).suffix(5))
-        if let b = before, Self.slower(before: b, after: t) {
-            say(L("\(item.name) answers slower since this deploy", "\(item.name) antwortet seit diesem Deploy langsamer"),
-                L("\(Int(b * 1000)) ms before, \(Int(t * 1000)) ms now", "vorher \(Int(b * 1000)) ms, jetzt \(Int(t * 1000)) ms"), ok: false)
-        }
-    }
-    nonisolated static func median(_ v: [TimeInterval]) -> TimeInterval? {
-        guard !v.isEmpty else { return nil }
-        let s = v.sorted(); return s.count % 2 == 1 ? s[s.count / 2] : (s[s.count / 2 - 1] + s[s.count / 2]) / 2
-    }
-    /// Twice as slow and at least half a second more: worth a word, not every jitter.
-    nonisolated static func slower(before: TimeInterval, after: TimeInterval) -> Bool { after > before * 2 && after - before > 0.5 }
-
-    /// Settings → Deploy: ask the site again every minute for this long after it went live (0 = once).
-    static var watchMinutes: Int { UserDefaults.standard.integer(forKey: "watchMinutes") }
-    private var watches: [String: Task<Void, Never>] = [:]
-    /// Two failed answers in a row count, one alone may be a blip.
-    nonisolated static func watchFails(_ verdicts: [SiteVerdict]) -> Bool {
-        verdicts.count >= 2 && verdicts.suffix(2).allSatisfy { $0 == .broken }
-    }
-    private func watch(_ item: Item, _ url: URL, mayRollBack: Bool) {
-        let minutes = Self.watchMinutes, key = Self.key(item)
-        guard minutes > 0 else { return }
-        watches[key]?.cancel()
-        watches[key] = Task { [weak self] in
-            var seen: [SiteVerdict] = []
-            // Wall-clock deadline: a Mac that slept or a slow probe does not stretch the watch.
-            let deadline = Date().addingTimeInterval(Double(minutes) * 60)
-            while Date() < deadline {
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
-                guard !Task.isCancelled, let self else { return }
-                // A new deploy of the row is checked on its own.
-                if self.itemNow(item)?.state.isActive == true { return }
-                let code = await Self.probe(url, timeout: 20)
-                let up = code != nil ? true : await Self.networkUp()
-                let v = Self.siteVerdict(code: code, networkUp: up)
-                if let c = code { self.noteAccessChange(item, c, url: url) }
-                seen.append(v)
-                if v == .fine || v == .broken { SiteLog.note(key, up: v == .fine) }
-                guard Self.watchFails(seen) else { continue }
-                self.watches[key] = nil
-                if mayRollBack, self.rollsBack(item) { self.countDownToRollback(item, url.absoluteString, code); return }
-                self.say(L("\(item.name) stopped answering after the deploy", "\(item.name) antwortet nach dem Deploy nicht mehr richtig"),
-                         url.absoluteString + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), ok: false,
-                         project: item.name, key: Self.key(item), rollBack: true)
-                return
-            }
-            self?.watches[key] = nil
-        }
-    }
-    /// Is this Mac online? Asked of the system itself (no third-party server sees the address): a
-    /// path monitor's first answer. When it gives none within two seconds, the Mac counts as online.
-    nonisolated private static func networkUp() async -> Bool {
-        await withCheckedContinuation { cont in
-            let monitor = NWPathMonitor()
-            let once = OnceFlag()
-            monitor.pathUpdateHandler = { path in
-                guard once.claim() else { return }
-                monitor.cancel()
-                cont.resume(returning: path.status == .satisfied)
-            }
-            monitor.start(queue: DispatchQueue.global())
-            DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
-                guard once.claim() else { return }
-                monitor.cancel()
-                cont.resume(returning: true)
-            }
-        }
-    }
-    private final class OnceFlag: @unchecked Sendable {
-        private let lock = NSLock(); private var done = false
-        func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
-    }
+    @Published var responseTimes: [String: [TimeInterval]] = [:]
+    var watches: [String: Task<Void, Never>] = [:]
 
     // MARK: Roll back by itself when the check after going live fails (opt-in per project, in the details)
 
@@ -2278,9 +2407,9 @@ final class Store: ObservableObject {
     func rollsBack(_ i: Item) -> Bool { autoRollback.contains(Self.key(i)) }
     func setRollsBack(_ i: Item, _ on: Bool) {
         if on { autoRollback.insert(Self.key(i)) } else { autoRollback.remove(Self.key(i)) }
-        UserDefaults.standard.set(Array(autoRollback), forKey: "autoRollback")
+        UserDefaults.standard.set(autoRollback.sorted(), forKey: "autoRollback")
     }
-    private var rollbackCountdowns: [String: Task<Void, Never>] = [:]
+    var rollbackCountdowns: [String: Task<Void, Never>] = [:]
 
     var healthPathCount: Int { healthPathTexts.values.filter { !Self.cleanPaths($0).isEmpty }.count }
     /// Settings → Projects: one kind of mark off for every project (the dialog asked first).
@@ -2294,60 +2423,14 @@ final class Store: ObservableObject {
         case .ignoredTriggers: break   // an @AppStorage string of the window, cleared by Settings itself
         }
     }
-    static let rollbackSeconds = 10
-    nonisolated static let rollbackPrefix = "rollback|"
-
-    /// Ten seconds to say no, in a notification and a toast, then production goes back.
-    private func countDownToRollback(_ item: Item, _ link: String, _ code: Int?) {
-        let key = Self.key(item), id = Self.rollbackPrefix + key, n = Self.rollbackSeconds
-        guard rollbackCountdowns[key] == nil else { return }
-        let name = Demo.mask(item.name), shownLink = Demo.scrub(link, items: allItems)
-        let title = L("\(name) fails its check – rolling back in \(n) s", "\(name) besteht den Check nicht – Zurückrollen in \(n) s")
-        Notify.countdown(title, shownLink + " → " + (code.map(String.init) ?? L("no answer", "keine Antwort")), id: id)
-        show(Toast(text: title, ok: false, undoLabel: L("Cancel", "Abbrechen"), undo: { [weak self] in self?.cancelRollback(key) }), logged: true)
-        log(Message(date: Date(), text: title + " – " + shownLink, ok: false))
-        defer { holdAwake() }
-        let checkedId = itemNow(item)?.deployId
-        rollbackCountdowns[key] = Task { [weak self] in
-            defer { self?.holdAwake() }
-            try? await Task.sleep(nanoseconds: UInt64(n) * 1_000_000_000)
-            guard !Task.isCancelled, let self, self.rollbackCountdowns.removeValue(forKey: key) != nil else { return }
-            Notify.remove(id)
-            let now = self.itemNow(item)
-            // A newer deploy (a fix) is queued, waiting or building, or already went out: it is not rolled back.
-            let newer = self.queue.contains { Self.key($0.item) == Self.key(item) } || self.ciWaits[Self.key(item)] != nil
-            guard Self.rollbackStillDue(now, checkedId: checkedId, newerQueued: newer) else {
-                self.say(L("Rollback skipped", "Zurückrollen ausgelassen"),
-                         L("A newer deploy of \(item.name) is under way or live.", "Ein neuerer Deploy von \(item.name) läuft oder ist live."), ok: true)
-                return
-            }
-            // The automatic rollback does not wait for Touch ID: nobody may be at the Mac.
-            self.rollbackNow(now ?? item)
-        }
-    }
-    /// A new deploy of the row ends its countdown without a word: what goes out next is checked anew.
-    private func dropRollback(_ key: String) {
-        guard let t = rollbackCountdowns.removeValue(forKey: key) else { return }
-        t.cancel(); Notify.remove(Self.rollbackPrefix + key); holdAwake()
-    }
-
-    /// The countdown's rollback only goes ahead while the deploy it checked is still the newest one.
-    nonisolated static func rollbackStillDue(_ now: Item?, checkedId: String?, newerQueued: Bool) -> Bool {
-        guard let now, !newerQueued, !now.state.isActive else { return false }
-        return now.deployId == checkedId
-    }
-    func cancelRollback(_ key: String) {
-        guard let t = rollbackCountdowns.removeValue(forKey: key) else { return }
-        t.cancel(); Notify.remove(Self.rollbackPrefix + key); holdAwake()
-        say(L("Rollback cancelled", "Zurückrollen abgebrochen"), L("The new deploy stays live.", "Der neue Deploy bleibt live."), ok: true)
-    }
+    // The rollback countdown (opt-in per project) is in StoreReminders.swift.
 
     // MARK: Updates come from Sparkle (SoftwareUpdate.swift); it asks this before it restarts the app.
 
     /// While deploys are queued or building: no App Nap (it stretches the status naps, "live" would come
     /// minutes late) and no idle sleep (the queue would stop in the middle). Ends with the last deploy.
     private var awake: NSObjectProtocol?
-    private func holdAwake() {
+    func holdAwake() {
         // The rollback countdown too: a nap would stretch it.
         let busy = deploysBusy || !rollbackCountdowns.isEmpty
         if busy, awake == nil {
@@ -2359,7 +2442,7 @@ final class Store: ObservableObject {
     }
 
     /// Deploys queued or building; an update waits for them instead of quitting in the middle.
-    var deploysBusy: Bool { !queue.isEmpty || running > 0 || !ciWaits.isEmpty || !rollbackCountdowns.isEmpty || allItems.contains { $0.state.isActive } }
+    var deploysBusy: Bool { !queue.isEmpty || running > 0 || !rollbackCountdowns.isEmpty || allItems.contains { $0.state.isActive } }
 
     /// States the app knows; any other is shown as the platform sent it, and logged once.
     static var knownStates: Set<String> { DeployState.known }

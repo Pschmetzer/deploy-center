@@ -12,18 +12,18 @@
 BUDGET="$CONFIG_DIR/budget.json"
 
 price_main() {  # price_main [set <p> <usd> | unset <p>]
-  local p="${2:-}" v="${3:-}" tmp
+  local p="${2:-}" v="${3:-}"
   case "${1:-}" in
     set|unset)
       case "$p" in vercel|render) ;; *) die "Usage: deploys price set <vercel|render> <usd per build minute> | unset <vercel|render>" ;; esac
       [ -f "$PRICES" ] || echo '{}' > "$PRICES"
-      tmp="$(mktemp "$CONFIG_DIR/prices.XXXXXX")" || die "Could not write $PRICES."
+      json_keep "$PRICES"
       if [ "$1" = set ]; then
         [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "The price is dollars per build minute, a number like 0.008."
-        jq --arg k "${p}UsdPerMinute" --argjson v "$v" '.[$k] = $v' "$PRICES" > "$tmp" && mv "$tmp" "$PRICES"
+        jq --arg k "${p}UsdPerMinute" --argjson v "$v" '.[$k] = $v' "$PRICES" | atomic_write "$PRICES" || die "Could not write $PRICES."
         echo "One $p build minute costs \$$v here (for plan, simulate and ledger, where no billing says it)."
       else
-        jq --arg k "${p}UsdPerMinute" 'del(.[$k])' "$PRICES" > "$tmp" && mv "$tmp" "$PRICES"
+        jq --arg k "${p}UsdPerMinute" 'del(.[$k])' "$PRICES" | atomic_write "$PRICES" || die "Could not write $PRICES."
         echo "No price set for $p."
       fi ;;
     "")
@@ -80,8 +80,17 @@ plan_from() {  # plan_from <preview rows JSON> <facts JSON>  (rows as deploy-cha
 
 plan_print() {  # stdin: plan JSON
   jq -r 'def usd: if . == null then "?" else "$\(. * 100 | round / 100)" end;
-    (.projects[] | "  \(.platform)  \(.name)  \(.action)\(if .commits then "  (\(.commits) commits)" else "" end)  ≈ \(.usd | usd)\(if .minutes then ", \(.minutes) min" else "" end)\(if .rule then "  rule: \(.rule.name // "#\(.rule.index + 1)") -> \(.rule.then)" else "" end)\(if .ci then "  checks: \(.ci.state)" else "" end)"),
-    "Would start \(.total.builds) builds, ≈ \(.total.usd | usd)\(if .total.unpriced > 0 then " (\(.total.unpriced) without a price)" else "" end).",
+    (.projects[] | ("  \(.platform)  \(.name)  \(.action)\(if .commits then "  (\(.commits) commit\(if .commits == 1 then "" else "s" end))" else "" end)  ≈ \(.usd | usd)\(if .minutes then ", \(.minutes) min" else "" end)\(if .rule then "  rule: \(.rule.name // "#\(.rule.index + 1)") -> \(.rule.then)" else "" end)\(if .ci then "  checks: \(.ci.state)" else "" end)\(if .reason then "  (\(.reason))" else "" end)"),
+      (if .envDiff then "      env names: production and preview differ" + ([(if (.envDiff.onlyProduction | length) > 0 then " — only in production: \(.envDiff.onlyProduction | join(", "))" else empty end),
+         (if (.envDiff.onlyPreview | length) > 0 then " — only in preview: \(.envDiff.onlyPreview | join(", "))" else empty end)] | join("")) else empty end)),
+    (if any(.projects[]; .envDiff != null) then "Variable names differ between production and preview in \([.projects[] | select(.envDiff != null)] | length) project(s): names only, see deploys env-diff <project>." else empty end),
+    (.projects[] | select(.action == "would-skip" or .action == "held-by-rule") |
+       "To ship \(.name): " + (if .action == "held-by-rule" then "change the rule (deploys rules), or deploys deploy \(.name)"
+         elif (.reason // "" | test("build failed")) then "deploys logs \(.name), then deploys autofix \(.name)"
+         elif (.reason // "" | test("^risk is")) then "look at deploys diff \(.name), then deploys deploy \(.name)"
+         elif .ci then "deploys deploy-changed --when-green --only \(.name) --yes once its checks pass"
+         else "deploys deploy \(.name)" end)),
+    "Would start \(.total.builds) build\(if .total.builds == 1 then "" else "s" end), ≈ \(.total.usd | usd)\(if .total.unpriced > 0 then " (\(.total.unpriced) without a price)" else "" end).",
     (if .window.denied then "The deploy window is closed now (\(.window.reason)): --yes needs --force \"why\"." else empty end),
     (if .budget then
        (if .budget.spentUsd == null then "Budget $\(.budget.monthlyUsd) a month: what was spent this month could not be read."
@@ -95,12 +104,12 @@ plan_print() {  # stdin: plan JSON
 # Build dollars spent this calendar month (UTC), from Vercel billing ("deploys costs"). Render has
 # no billing API: it is not in here. Prints {spentUsd} or {spentUsd:null, why}.
 budget_spent() {
-  local dom c; dom="$(date -u +%d)"; dom="$((10#$dom))"
+  local today dom c; today="$(utc_today)"; dom="${today##*-}"; dom="$((10#$dom))"
   c="$("$SELF" costs "$dom" 2>/dev/null)" || c=""
   # No answer at all: jq on empty input prints nothing and succeeds, so the fallback below would never run and the
   # caller's --argjson would stop with a jq error (the budget brake of deploy-changed --yes with it).
-  if [ -z "${c//[[:space:]]/}" ]; then echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'; return 0; fi
-  echo "$c" | jq -c --arg m "$(date -u +%Y-%m)" 'if (.days | type) != "array" then error("no days")
+  if ! nonblank "$c"; then echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'; return 0; fi
+  echo "$c" | jq -c --arg m "${today%-*}" 'if (.days | type) != "array" then error("no days")
       elif (.missingDays // 0) > 0 then {spentUsd:null, why:"Vercel billing could not be read for \(.missingDays) of this month'"'"'s days"}
       else {spentUsd:([.days[] | select(.day | startswith($m)) | .build] | add // 0 | (. * 100 | round) / 100)} end' 2>/dev/null \
     || echo '{"spentUsd":null,"why":"Vercel billing could not be read"}'
@@ -109,7 +118,7 @@ budget_spent() {
 # The budget as plan and deploy-changed see it: null without budget.json.
 budget_json() {  # budget_json <usd this run would add>
   [ -f "$BUDGET" ] || { echo null; return 0; }
-  local b s; b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false)}' "$BUDGET" 2>/dev/null)" \
+  local b s; b="$(jq -c '{monthlyUsd:(.monthlyUsd | numbers), strict:(.strict // false)}' "$BUDGET" 2>/dev/null)" && [ -n "$b" ] \
     || die "$BUDGET could not be read: it holds {\"monthlyUsd\": 50} (deploys budget set 50)."
   s="$(budget_spent)"
   jq -nc --argjson b "$b" --argjson s "$s" --argjson add "${1:-0}" \
@@ -120,8 +129,9 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
   case "${1:-}" in
     set)
       [[ "${2:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "Usage: deploys budget set <dollars a month> [--strict]"
+      case "$2" in 0|0.*[!1-9]|0.0*|00*) [[ "$2" =~ [1-9] ]] || die "Usage: deploys budget set <dollars a month> [--strict] (0 would stop every deploy-changed --yes: use deploys budget off to remove the budget)" ;; esac
       local strict=false; [ "${3:-}" != --strict ] || strict=true
-      jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' > "$BUDGET" || die "Could not write $BUDGET."
+      jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' | atomic_write "$BUDGET" || die "Could not write $BUDGET."
       echo "Budget: \$$2 a month of Vercel build charges. deploy-changed --yes stops before going over it$([ "$strict" = true ] && echo ", and when the spending cannot be read")." ;;
     off) rm -f "$BUDGET"; echo "No budget." ;;
     "")

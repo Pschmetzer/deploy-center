@@ -6,6 +6,8 @@ repo is on GitLab (gitlab.com or your own GitLab) it now reads GitLab for this, 
 reads GitHub. The app needs no change: `vercel json`, `render json`, `changed --json` and
 `details` give the same fields for both.
 
+A shorter walk-through with examples: [Projects on GitLab: what waits, and its merge requests](https://deploycenter.app/guides/projects-that-deploy-from-gitlab/).
+
 ## Set up
 
 Either of these works. With both, glab is used.
@@ -43,6 +45,15 @@ names, and it goes to curl on stdin, so it never shows in the process list. The 
 script itself and takes only `PATH` from your login shell, so `GITLAB_HOST` and `GITLAB_TOKEN` from your shell
 profile do not reach it: in the app, use glab, whose login is stored by glab itself. `deploys` in a terminal reads
 the variables from your shell as usual.
+
+A second self-managed GitLab needs a token of its own. Without glab, save it in the keychain under
+the host's name (the command asks for it, so it is not in your shell history); it goes to that host only:
+
+```bash
+security add-generic-password -a "$USER" -s deploy-center-gitlab:git.example.org -w
+```
+
+After a `429` the request waits as long as GitLab says (`Retry-After`, at most a minute).
 
 Check it:
 

@@ -1,0 +1,1 @@
+- Each scheduled agent (rescue, idle-archive, cloud-move, perf tick, dispatch, tasks, speed, autofix, prs) now runs once at a time: a second start is skipped, and a hung run (also `changed`) is ended after a time limit.

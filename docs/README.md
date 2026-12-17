@@ -1,5 +1,7 @@
 # Docs
 
+Deutsch: [README.de.md](README.de.md).
+
 | Page | For |
 |---|---|
 | [FIRST-START.md](FIRST-START.md) | The first-start tour, step by step |
@@ -9,6 +11,7 @@
 | [SETTINGS.md](SETTINGS.md) | The Settings options, with an example each |
 | [SAFE-START.md](SAFE-START.md) | Trying it safely: look first, then one project, then all |
 | [MIGRATING.md](MIGRATING.md) | Moving from auto-deploy to one deploy a day: find what builds, agree a rule, turn it off, add the safety nets |
+| [RECIPES.md](RECIPES.md) | Short answers to "how do I …": one deploy a day, no deploys on Fridays, is it safe to ship, go back, what did it save |
 | [SECURITY-MODEL.md](SECURITY-MODEL.md) | What the app reads, stores and sends, in plain language (the full model: SECURITY.md) |
 | [SAFE-DEPLOY.md](SAFE-DEPLOY.md) | Deploys that are safe to batch: green CI, health check with rollback, deploy windows, risk light |
 | [AUTO-DEPLOY.md](AUTO-DEPLOY.md) | What turning auto-deploy off changes, and how to turn it back on |
@@ -17,19 +20,32 @@
 | [FAQ.md](FAQ.md) | Short answers |
 | [GLOSSARY.md](GLOSSARY.md) | Ignored Build Step, preview, Blueprint and other words |
 | [NUMBERS.md](NUMBERS.md) | How commits and PRs waiting are counted |
+| [INFO-CENTER-V2.md](INFO-CENTER-V2.md) | Info Center v2: the data contract between the CLI (`overview`, `findings`) and the app |
 | [SAVINGS.md](SAVINGS.md) | `deploys simulate` and `deploys ledger`: what auto-deploy costs, what turning it off saved (estimates) |
 | [TEAM.md](TEAM.md) | Team mode: a shared `deploy-center.json`, observers, the two-person rule |
 | [GUARD.md](GUARD.md) | The guard that turns auto-deploy off again, and allowing it for a few hours |
+| [PERF.md](PERF.md) | The performance guard: how full the Mac is, heavy checks that wait for room, orphaned processes, Docker stop and wake |
+| [EXTRAS.md](EXTRAS.md) | The extra commands in `lib/x-*.sh` (`deploys more`): one file per command, how to add one |
+| [LOCAL-SESSIONS.md](LOCAL-SESSIONS.md) | The local session counter: Claude Code sessions on this Mac, tasks started together that belong in fewer sessions, twins and idle ones |
+| [PRS.md](PRS.md) | Pull request upkeep: open pull requests kept free of merge conflicts and merged once checks pass (`deploys prs`) |
+| [REPOS.md](REPOS.md) | Repo upkeep: local checkouts kept on top of origin/main, merged branches back to main, the ones with changes reported |
 | [CLAUDE-IN-APP.md](CLAUDE-IN-APP.md) | Claude in the app with your own key: explain a failure, plain release notes, ship check; the PR workflow |
 | [SCAN.md](SCAN.md) | Bug scan: Claude Code looks through a repo and opens one fix PR; the security check with OSV-Scanner, gitleaks and Semgrep |
 | [AUTOFIX.md](AUTOFIX.md) | A failed build handed to a Claude Code routine, the fix deployed after you merge |
+| [IDEAS.md](IDEAS.md) | Fixes and ideas found by reading the whole repository, with effort, value and the pull request that did each |
+| [TASKS.md](TASKS.md) | Tasks: your own prompts sent to a Claude Code routine for chosen repos once, hourly, daily or weekly |
 | [CLAUDE-CODE.md](CLAUDE-CODE.md) | Using Deploy Center with Claude Code: the plugin, a CLAUDE.md block, the safety model |
+| [AGENT-RULES.md](AGENT-RULES.md) | Rule files to copy for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit: app, CLI, hosts, keychain, iPhone, widgets, MCP, on one page |
+| [NEW-MAC.md](NEW-MAC.md) | Moving to a new Mac: export the settings, import them, make the keys again |
 | [UNINSTALL.md](UNINSTALL.md) | Removing the app, the key and everything it kept |
 | [GITLAB.md](GITLAB.md) | GitLab as a source next to GitHub: `glab` or `GITLAB_TOKEN`, your own GitLab |
 | [providers/vercel.md](providers/vercel.md), [providers/render.md](providers/render.md) | The two default hosts: setup, turning auto-deploy off, deploying, undo |
 | [providers/README.md](providers/README.md) | Which host can do what: a table, then one page per host |
 | `providers/*.md` | The opt-in hosts: [Netlify](providers/netlify.md), [Cloudflare Pages](providers/cloudflare.md), [AWS Amplify](providers/amplify.md), [DigitalOcean](providers/digitalocean.md), [Coolify](providers/coolify.md), [deploy hook](providers/hook.md) |
+| [IPHONE.md](IPHONE.md) | The iPhone app for users: connect it to the Mac, deploy and roll back with Face ID, notifications, widgets |
 | [WIDGETS-IOS.md](WIDGETS-IOS.md) | The Mac widgets and the iPhone app: how they get their data, building them |
+| [RELEASING.md](RELEASING.md) | Releasing the Mac app and the CLI: certificate, notarization, Sparkle, Homebrew, what to do when a step fails (maintainer) |
 | [APP-STORE.md](APP-STORE.md) | Releasing the iPhone app (maintainer) |
 | [PROVIDERS.md](PROVIDERS.md) | Adding a platform: one file in `providers/`, the contract, the tests |
 | [GITHOSTS.md](GITHOSTS.md) | Adding a git host (Bitbucket, Gitea, …): the repo slug, the functions, the tests |
@@ -39,7 +55,7 @@
 
 ## The app's Settings
 
-The pages write a setting as *Settings → tab → section*. The Mac app's Settings window has nine tabs:
+The pages write a setting as *Settings → tab → section*. The Mac app's Settings window has ten tabs:
 
 | Tab (Deutsch) | What is on it |
 |---|---|
@@ -49,7 +65,8 @@ The pages write a setting as *Settings → tab → section*. The Mac app's Setti
 | Deploy | builds at the same time, the wait before a deploy starts, asking before a single deploy, the warning for commits that wait long, a red CI shown on the row (the CLI has `--when-green`), watching the site after going live, a tick before migrations, Touch ID before risky steps; the deploy window editor; the rule editor; the auto-deploy guard ([SAFE-DEPLOY.md](SAFE-DEPLOY.md), [GUARD.md](GUARD.md)) |
 | Costs (Kosten) | a monthly build budget; the savings estimate ([SAVINGS.md](SAVINGS.md)) |
 | Claude | Claude Desktop and Claude Code; Claude in the app ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md)); Autofix ([AUTOFIX.md](AUTOFIX.md)) |
-| iPhone | the iPhone link: iCloud Keychain or a QR code ([WIDGETS-IOS.md](WIDGETS-IOS.md)) |
+| Tasks (Aufgaben) | your prompt blocks sent to a Claude Code routine for chosen repos on a schedule: tasks, blocks, a routine and token per Claude account, "Send now" ([TASKS.md](TASKS.md)) |
+| iPhone | the iPhone link: iCloud Keychain or a QR code ([IPHONE.md](IPHONE.md), [WIDGETS-IOS.md](WIDGETS-IOS.md)) |
 | Team | the shared `deploy-center.json` ([TEAM.md](TEAM.md)) |
 | Help (Hilfe) | open the error log, copy diagnostics, show the first-start guide again; the keyboard shortcuts |
 
@@ -58,7 +75,7 @@ A link in the app that leads to a setting (for example the Autofix notice) opens
 ## Language
 
 - English: everything for users. The [README](../README.md), the website (`site/`), this folder's pages listed above, [CHANGELOG.md](../CHANGELOG.md), `examples/`, and code comments.
-- German: [README.de.md](../README.de.md), a translation of the README (a change to the README goes into it too), the legal pages on the website (`site/impressum.html`, `site/datenschutz.html`), [ZAHLEN.md](ZAHLEN.md) (the German original of [NUMBERS.md](NUMBERS.md)), [ERSPARNIS.md](ERSPARNIS.md) (the German version of [SAVINGS.md](SAVINGS.md)), [FAQ.de.md](FAQ.de.md), [SAFE-START.de.md](SAFE-START.de.md), [FIRST-START.de.md](FIRST-START.de.md), [GLOSSARY.de.md](GLOSSARY.de.md) (the German entries of [GLOSSARY.md](GLOSSARY.md) that are new), [GOOD-FIRST-ISSUES.de.md](GOOD-FIRST-ISSUES.de.md), [SETTINGS.de.md](SETTINGS.de.md), [SEARCH.de.md](SEARCH.de.md), [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md), [GUARD.de.md](GUARD.de.md), [JOURNAL.de.md](JOURNAL.de.md), [DEPLOY-FROM-APP.de.md](DEPLOY-FROM-APP.de.md) and [AUTOFIX.de.md](AUTOFIX.de.md), [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md), [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md), [GITHOSTS.de.md](GITHOSTS.de.md), [GITLAB.de.md](GITLAB.de.md), [PROVIDERS.de.md](PROVIDERS.de.md), [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md), [SCAN.de.md](SCAN.de.md), [TEAM.de.md](TEAM.de.md), [UNINSTALL.de.md](UNINSTALL.de.md), [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md), [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md), [MIGRATING.de.md](MIGRATING.de.md), [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md) and [CLI.de.md](CLI.de.md) (the German versions of [FAQ.md](FAQ.md), [SAFE-START.md](SAFE-START.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md), and a short German overview of [CLI.md](CLI.md)), and the working notes `IDEEN*.md`.
+- German: [README.de.md](../README.de.md), [docs/README.de.md](README.de.md) (this page's German index), [ios/README.de.md](../ios/README.de.md), a translation of the README (a change to the README goes into it too), the legal pages on the website (`site/impressum.html`, `site/datenschutz.html`; `site/privacy.html` is the English translation of the privacy policy, so a change to one goes into the other), [ZAHLEN.md](ZAHLEN.md) (the German original of [NUMBERS.md](NUMBERS.md)), [ERSPARNIS.md](ERSPARNIS.md) (the German version of [SAVINGS.md](SAVINGS.md)), [FAQ.de.md](FAQ.de.md), [SAFE-START.de.md](SAFE-START.de.md), [FIRST-START.de.md](FIRST-START.de.md), [GLOSSARY.de.md](GLOSSARY.de.md) (the German entries of [GLOSSARY.md](GLOSSARY.md) that are new), [GOOD-FIRST-ISSUES.de.md](GOOD-FIRST-ISSUES.de.md), [SETTINGS.de.md](SETTINGS.de.md), [SEARCH.de.md](SEARCH.de.md), [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md), [GUARD.de.md](GUARD.de.md), [PERF.de.md](PERF.de.md), [LOCAL-SESSIONS.de.md](LOCAL-SESSIONS.de.md), [PRS.de.md](PRS.de.md), [EXTRAS.de.md](EXTRAS.de.md), [REPOS.de.md](REPOS.de.md), [JOURNAL.de.md](JOURNAL.de.md), [DEPLOY-FROM-APP.de.md](DEPLOY-FROM-APP.de.md) and [AUTOFIX.de.md](AUTOFIX.de.md), [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md), [AGENT-RULES.de.md](AGENT-RULES.de.md), [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md), [GITHOSTS.de.md](GITHOSTS.de.md), [GITLAB.de.md](GITLAB.de.md), [PROVIDERS.de.md](PROVIDERS.de.md), [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md), [SCAN.de.md](SCAN.de.md), [TEAM.de.md](TEAM.de.md), [ARCHITECTURE.de.md](ARCHITECTURE.de.md), [NEW-MAC.de.md](NEW-MAC.de.md), [UNINSTALL.de.md](UNINSTALL.de.md), [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md), [IPHONE.de.md](IPHONE.de.md), [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md), [MIGRATING.de.md](MIGRATING.de.md), [RECIPES.de.md](RECIPES.de.md), [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md), [TASKS.de.md](TASKS.de.md), [providers/vercel.de.md](providers/vercel.de.md), [providers/render.de.md](providers/render.de.md), [providers/netlify.de.md](providers/netlify.de.md), [providers/cloudflare.de.md](providers/cloudflare.de.md), [providers/fly.de.md](providers/fly.de.md), [providers/railway.de.md](providers/railway.de.md), [providers/amplify.de.md](providers/amplify.de.md), [providers/digitalocean.de.md](providers/digitalocean.de.md), [providers/coolify.de.md](providers/coolify.de.md), [providers/hook.de.md](providers/hook.de.md), [providers/heroku.de.md](providers/heroku.de.md), [providers/firebase.de.md](providers/firebase.de.md), [providers/ghpages.de.md](providers/ghpages.de.md), [providers/koyeb.de.md](providers/koyeb.de.md), [providers/northflank.de.md](providers/northflank.de.md), [providers/deno.de.md](providers/deno.de.md), [providers/README.de.md](providers/README.de.md), [integrations/VERIFY.de.md](../integrations/VERIFY.de.md), [integrations/README.de.md](../integrations/README.de.md), [README-CLI.de.md](../README-CLI.de.md) and [examples/README.de.md](../examples/README.de.md) (the German versions of the CLI install page and the CI examples), the German READMEs of the integrations [hooks](../integrations/hooks/README.de.md), [vercel-shim](../integrations/vercel-shim/README.de.md), [badge](../integrations/badge/README.de.md), [alfred](../integrations/alfred/README.de.md), [swiftbar](../integrations/swiftbar/README.de.md), [prompt](../integrations/prompt/README.de.md), [raycast](../integrations/raycast/README.de.md), [docker](../integrations/docker/README.de.md), [action](../integrations/action/README.de.md), [vscode](../integrations/vscode/README.de.md), [notify](../integrations/notify/README.de.md), [statuspage](../integrations/statuspage/README.de.md), [digest](../integrations/digest/README.de.md), [claude-code](../integrations/claude-code/README.de.md), [mcp](../integrations/mcp/README.de.md), [fzf](../integrations/fzf/README.de.md), [rofi](../integrations/rofi/README.de.md), [neovim](../integrations/neovim/README.de.md), [emacs](../integrations/emacs/README.de.md) and [ide](../integrations/ide/README.de.md) (a change to one of those READMEs goes into its German twin) and [CLI.de.md](CLI.de.md) (the German versions of [FAQ.md](FAQ.md), [SAFE-START.md](SAFE-START.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md), and a short German overview of [CLI.md](CLI.md)), and the working notes `IDEEN*.md`.
 - The app itself speaks English and German. It follows the language the Mac prefers until you pick one in Settings (since 0.9.1).
 
 A change to [NUMBERS.md](NUMBERS.md) goes into [ZAHLEN.md](ZAHLEN.md) too, and a change to [SAVINGS.md](SAVINGS.md) into [ERSPARNIS.md](ERSPARNIS.md).

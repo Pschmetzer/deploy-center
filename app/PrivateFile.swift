@@ -3,6 +3,9 @@
 import Foundation
 
 enum PrivateFile {
+    /// One queue, in order, for writes that follow each other (the Store's cache files): an older answer
+    /// can never land after a newer one, as it could with a detached task each.
+    static let ordered = DispatchQueue(label: "app.deploycenter.private-file", qos: .utility)
     /// Writes `data` to `url` in one step with mode 0600: a temporary file is created with that mode,
     /// then moved over the target, so the file is never readable by others, not even briefly.
     static func write(_ data: Data, to url: URL) throws {
@@ -17,5 +20,24 @@ enum PrivateFile {
             if fm.fileExists(atPath: url.path) { _ = try fm.replaceItemAt(url, withItemAt: tmp) }
             else { try fm.moveItem(at: tmp, to: url) }
         } catch { try? fm.removeItem(at: tmp); throw error }
+        // replaceItemAt may carry the old file's mode over: 0600 again, whatever it was.
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+
+    /// Temporary files an interrupted write left behind (`.name.UUID.tmp`, older than `age` seconds) in these folders.
+    @discardableResult
+    static func sweepTemp(in dirs: [URL], age: TimeInterval = 3600, now: Date = Date()) -> Int {
+        let fm = FileManager.default
+        var n = 0
+        for dir in dirs {
+            for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey], options: [])) ?? [] {
+                let name = f.lastPathComponent
+                guard name.hasPrefix("."), name.hasSuffix(".tmp"),
+                      let m = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate,
+                      now.timeIntervalSince(m) > age else { continue }
+                if (try? fm.removeItem(at: f)) != nil { n += 1 }
+            }
+        }
+        return n
     }
 }

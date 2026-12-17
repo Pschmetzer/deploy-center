@@ -28,9 +28,10 @@ COOLIFY_KEYCHAIN="deploy-center-coolify"
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 coolify_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 coolify_off_file() {
   local d f; d="$(coolify_config_dir)"; f="$d/coolify-off.json"
@@ -39,8 +40,29 @@ coolify_off_file() {
   echo "$f"
 }
 coolify_off_edit() {
-  local f tmp; f="$(coolify_off_file)"; tmp="$(umask 077; mktemp)"
-  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f"
+  local f tmp lk="" rc=0; f="$(coolify_off_file)"; tmp="$(umask 077; mktemp "$f.XXXXXX")"
+  # One writer at a time: the guard and a manual `off` must not lose each other's change.
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
+}
+
+# A pin that is not undone yet (--sha deploys pin the application's commit for a moment): written before the PATCH,
+# removed when the commit is put back. A kill -9 or a power cut leaves it, and `deploys coolify unpin` (or the
+# doctor, which names the applications) finds it. {"<uuid>": {"app", "before", "sha", "at"}}
+coolify_pins_file() {
+  local d f; d="$(coolify_config_dir)"; f="$d/coolify-pins.json"
+  mkdir -p "$d" && chmod 700 "$d" 2>/dev/null
+  [ -s "$f" ] || (umask 077; echo '{}' > "$f")
+  echo "$f"
+}
+coolify_pins_edit() {
+  local f tmp lk="" rc=0; f="$(coolify_pins_file)"; tmp="$(umask 077; mktemp "$f.XXXXXX")"
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" && chmod 600 "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
 }
 
 # The instance, without a trailing slash or /api/v1 (both are accepted as input).
@@ -73,11 +95,14 @@ coolify_key() {
   local k=""
   # Read once per list (coolify_json): its parallel reads must not each ask the keychain.
   if [ -n "${_COOLIFY_KEY:-}" ]; then printf '%s' "$_COOLIFY_KEY"; return 0; fi
-  if declare -F key_of >/dev/null; then k="$(key_of coolify 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of coolify)" || k=""
   elif [ -n "${COOLIFY_TOKEN:-}" ]; then k="$COOLIFY_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$COOLIFY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
   [ -n "$k" ] || { echo "No Coolify token. Create one in Coolify under Keys & Tokens > API tokens (read, write, deploy), then: pbpaste | deploys coolify set-key" >&2; return 1; }
+  # The key goes into a line of curl's config: a quote, backslash or line break would add a directive.
+  # key_of refuses those already; the environment and keychain paths on their own are checked here.
+  case "$k" in *[\"\\]*|*[[:cntrl:]]*) echo "The Coolify token has a character a token cannot have (quote, backslash or line break): set it again (COOLIFY_TOKEN or deploys coolify set-key)" >&2; return 1;; esac
   printf '%s' "$k"
 }
 
@@ -100,7 +125,8 @@ coolify_http() {  # <method> <url> <body> <key> <fix>
   local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
   e="$(mktemp)"
   ( http_call Coolify "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -123,18 +149,24 @@ coolify_call() {
   if [ -n "$body" ]; then bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   [ -z "${COOLIFY_HEADERS:-}" ] || args+=(-D "$COOLIFY_HEADERS")
   err="$(mktemp)"
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$base/api/v1$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # Only reads are repeated: a POST that timed out may have queued a build already.
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys coolify set-key" msg
     [ -n "${COOLIFY_TOKEN:-}" ] && fix="check COOLIFY_TOKEN in the environment"
@@ -164,7 +196,7 @@ coolify_apps() { coolify_call GET /applications; }
 # An application by uuid or name. Names are not unique in Coolify (one per project/environment).
 coolify_id_of() {
   local n="$1" ids
-  ids="$(coolify_apps | jq -r --arg n "$n" '.[] | select(.uuid==$n or .name==$n) | .uuid')" || return 1
+  ids="$(coolify_apps | jq -r --arg n "$n" '.[] | select(.uuid==$n or .name==$n) | .uuid')" || return 2
   [ -n "$ids" ] || { echo "No Coolify application named \"$n\". See: deploys coolify list" >&2; return 1; }
   [ "$(printf '%s\n' "$ids" | wc -l | tr -d ' ')" = 1 ] \
     || { echo "Several Coolify applications are named \"$n\"; use the uuid: $(printf '%s' "$ids" | tr '\n' ' ')" >&2; return 1; }
@@ -174,13 +206,14 @@ coolify_id_of() {
 # jq definitions shared by the readers below. $base is the instance URL.
 # shellcheck disable=SC2016
 COOLIFY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif . == "queued" then "queued"
     elif . == "finished" then "ready"
     elif . == "failed" then "failed"
     elif test("^cancel") then "canceled"
-    else "building" end;
+    elif . == "in_progress" then "building"
+    else null end;
   # owner/repo for GitHub (the GitHub App stores it short), null for other hosts and image apps.
   def repo_of: (.git_repository // "") as $r
     | if (.build_pack // "") == "dockerimage" or $r == "" then null
@@ -208,7 +241,7 @@ COOLIFY_JQ='
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 coolify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"coolify","label":"Coolify","noun":"application","defaultOn":false,"keyEnv":["COOLIFY_TOKEN"],"urlEnv":"COOLIFY_URL","keychain":"%s","runtimeLogs":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$COOLIFY_KEYCHAIN"
+  printf '{"id":"coolify","label":"Coolify","noun":"application","defaultOn":false,"keyEnv":["COOLIFY_TOKEN"],"urlEnv":"COOLIFY_URL","keychain":"%s","runtimeLogs":true,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$COOLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there, an instance and a token found (not checked against Coolify).
@@ -250,13 +283,14 @@ coolify_json() {
   # a time (one after another took seconds for many apps), a file each, read once at the end.
   _COOLIFY_KEY="$(coolify_key)" || die "Could not list Coolify applications"
   tmpd="$(mktemp -d)"
+  local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r uuid; do
     [ -n "$uuid" ] || continue
     n=$((n + 1))
     ( coolify_app_full "$uuid" "$apps" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % $(parallel_limit 8))) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(echo "$apps" | jq -r '.[].uuid')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
@@ -274,10 +308,11 @@ coolify_json() {
          domain:((domains[0] // null) | if . then sub("^https?://";"") | sub("/.*$";"") else null end),
          url:app_url,
          dashboardUrl:(($ds[0] // {}) | app_dash),
-         lastAt:($new.created_at | t), lastState:($new.status // null),
+         lastAt:($new.created_at | t), lastState:($new.status // null), liveAt:(($live.finished_at // $live.created_at) | t),
          lastSha:(($live.commit // null) | if . == "HEAD" then null else . end),
          lastMsg:(($live.commit_message // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.status // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.status // null | phase),
+         latestId:($new.deployment_uuid // null), latestSha:(($new.commit // null) | if . == "HEAD" then null else . end)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -293,7 +328,7 @@ coolify_off() {
       [ -n "$_n" ] || continue
       ( coolify_off_one "$_n" ) || _bad=$((_bad + 1))
     done <<< "$_names"
-    [ "$_bad" = 0 ] || die "$_bad Coolify applications could not be switched off (see above); the others are done"
+    [ "$_bad" = 0 ] || die "$_bad Coolify application$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Coolify application deploys on push any more."
     return 0
   fi
@@ -328,7 +363,10 @@ coolify_off_one() {
 }
 
 # coolify_on <app>: put back what coolify_off found (not part of the contract).
-coolify_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+coolify_on() { on_many coolify "Coolify" coolify_on_one "$(jq -r 'keys[]' "$(coolify_off_file)" 2>/dev/null)" "$@"; }
+coolify_on_one() {
   local app="$1" id rec body
   id="$(coolify_id_of "$app")" || die "Coolify application $app not found"
   rec="$(jq -c --arg id "$id" '.[$id] // empty' "$(coolify_off_file)")"
@@ -341,8 +379,26 @@ coolify_on() {
 
 # Put an application's git_commit_sha back after a pinned deploy; says so when that fails.
 coolify_unpin() {  # coolify_unpin <id> <value before> <pinned sha> [<name>]
-  coolify_call PATCH "/applications/$1" "$(jq -nc --arg s "$2" '{git_commit_sha:$s}')" >/dev/null \
-    || echo "Warning: the Coolify application ${4:-$1} is still pinned to $3. Set its Git commit back to $2 (Configuration > Source)." >&2
+  if coolify_call PATCH "/applications/$1" "$(jq -nc --arg s "$2" '{git_commit_sha:$s}')" >/dev/null; then
+    coolify_pins_edit --arg id "$1" 'del(.[$id])' 2>/dev/null || true
+  else
+    echo "Warning: the Coolify application ${4:-$1} is still pinned to $3. Set its Git commit back to $2 (Configuration > Source), or run: deploys coolify unpin" >&2
+  fi
+}
+
+# deploys coolify unpin [<application>]: put back the commit of every application a --sha deploy left pinned
+# (the record is written before the pin, so a killed deploy is found here).
+coolify_cli_unpin() {
+  local want="${1:-}" id rec app before sha n=0
+  for id in $(jq -r 'keys[]' "$(coolify_pins_file)" 2>/dev/null); do
+    case "$id" in *[!A-Za-z0-9_-]*) continue ;; esac
+    rec="$(jq -c --arg id "$id" '.[$id]' "$(coolify_pins_file)")"
+    app="$(printf '%s' "$rec" | jq -r '.app // empty')"; before="$(printf '%s' "$rec" | jq -r '.before // "HEAD"')"; sha="$(printf '%s' "$rec" | jq -r '.sha // empty')"
+    [ -z "$want" ] || [ "$want" = "$app" ] || [ "$want" = "$id" ] || continue
+    coolify_unpin "$id" "$before" "$sha" "${app:-$id}"
+    jq -e --arg id "$id" 'has($id) | not' "$(coolify_pins_file)" >/dev/null 2>&1 && { echo "Coolify: ${app:-$id} is back on ${before}."; n=$((n + 1)); }
+  done
+  [ "$n" -gt 0 ] || [ -n "$(jq -r 'keys[]' "$(coolify_pins_file)" 2>/dev/null)" ] || echo "Coolify: no application is left pinned."
 }
 
 # coolify_deploy_json <app> [preview] [sha]
@@ -376,7 +432,9 @@ coolify_deploy_json() {
     pinned="$(echo "$info" | jq -r '.git_commit_sha // "HEAD" | if . == "" then "HEAD" else . end')"
     # Interrupted between pin and unpin: put the commit back before going, or every later push
     # would build the pinned one.
-    trap 'coolify_unpin "$id" "$pinned" "$sha" "$app"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM
+    trap 'coolify_unpin "$id" "$pinned" "$sha" "$app"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM HUP
+    # Written down first: a kill -9 or a power cut before the commit is put back leaves this record for `coolify unpin`.
+    coolify_pins_edit --arg id "$id" --arg b "$pinned" --arg s "$sha" --arg a "$app" '.[$id] = {app:$a, before:$b, sha:$s, at:(now|floor)}' 2>/dev/null || true
     coolify_call PATCH "/applications/$id" "$(jq -nc --arg s "$sha" '{git_commit_sha:$s}')" >/dev/null \
       || { eval "trap - INT TERM HUP; $saved_traps"; rm -f "$lock"; die "Coolify: could not pin $app to $sha"; }
   fi
@@ -392,7 +450,8 @@ coolify_deploy_json() {
   # `|| rc=$?`, not `; rc=$?`: under set -e a failed POST would end the script before the unpin.
   rc=0; out="$(coolify_call POST "/deploy?uuid=$id$force" 2>&1)" || rc=$?
   did=""
-  [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty')"
+  # `|| did=""`: an answer that is not JSON must not end the script (set -e) before the unpin below.
+  [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty' 2>/dev/null)" || did=""
   # The worker reads the application's git_commit_sha when the job STARTS, not when it is queued:
   # unpinning right after the POST could build the newest commit. Keep the pin until the
   # deployment has left "queued" (COOLIFY_PIN_WAIT seconds at most; the pin is put back anyway).
@@ -426,6 +485,7 @@ coolify_deploy_json() {
 # coolify_status_json [<app>] <deployment-uuid>
 coolify_status_json() {
   local d="${2:-$1}" out base
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   base="$(coolify_base)" || die "Coolify: no instance configured"
   out="$(coolify_call GET "/deployments/$d")" || die "Coolify: could not read deployment $d"
   echo "$out" | jq --arg base "$base" "$COOLIFY_JQ"'deploy_out'
@@ -442,16 +502,37 @@ coolify_latest_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in coolify_status_json/_latest_json, and `deploys coolify status|latest` prints it.
-COOLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+COOLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 # A deploy asked for by id that comes back empty is an error, not "no deploy" (`watch` would stop at "none").
 coolify_status() { local j; j="$(coolify_status_json "$@")" || return 1; [ -n "$j" ] || { echo "Coolify: no answer for the deployment" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$COOLIFY_TSV"; }
 coolify_latest() { local j; j="$(coolify_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$COOLIFY_TSV"; }
 coolify_cli_status() { coolify_status_json "$@"; }
 coolify_cli_latest() { coolify_latest_json "$@"; }
 
+# coolify_history <app> [n]: the last n deployments, PR previews included, as a table for
+# `deploys history`. TRIGGER: rollback, webhook (a push), api, or manual (the dashboard);
+# ENV: production or pr-<n>; TOOK from created to updated once the deployment is over.
+coolify_history() {
+  local n="${2:-20}" id
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
+  coolify_call GET "/deployments/applications/$id?skip=0&take=$n" | jq -r "$COOLIFY_JQ"'
+    def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def took: if (.status | phase) as $p | ($p == "ready" or $p == "failed" or $p == "canceled")
+      then (.created_at | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end;
+    (.deployments // [])[0:'"$n"'][] | [(.created_at | when), (.status // "?"),
+       ((.commit // "") | tostring | if . == "HEAD" then "" else .[0:7] end),
+       (if .rollback == true then "rollback" elif .is_webhook == true then "webhook" elif .is_api == true then "api" else "manual" end),
+       (if (.pull_request_id // 0) == 0 then "production" else "pr-\(.pull_request_id)" end), took]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK\n'; cat) | table
+}
+
 # coolify_cancel [<app>] <deployment-uuid>
 coolify_cancel() {
   local d="${2:-$1}"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   coolify_call POST "/deployments/$d/cancel" >/dev/null || die "Coolify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"cancelled-by-user", phase:"canceled", message:"Coolify: deployment \($d) canceled"}'
 }
@@ -459,14 +540,31 @@ coolify_cancel() {
 # Back to the commit before the one that is live: the newest finished production deployment
 # older than the live one, with another commit. Coolify allows only such commits (or image tags
 # still on the server), and reuses the image when it is still there: then nothing is built.
-coolify_rollback() {
-  local id list target images local_img="" out
+# coolify_rollback_target <app>: the deployment whose commit a rollback goes back to (reads only), as
+# {id, sha, createdAt (epoch s), wasLive, liveId}: the newest finished deployment of another commit than the
+# live one. `deploys rollback --dry-run` shows it; coolify_rollback goes back to its commit.
+coolify_rollback_target() {
+  local id list t
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   list="$(coolify_call GET "/deployments/applications/$id?take=50")" || die "Coolify: could not read the deployments of $1"
-  target="$(echo "$list" | jq -r "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
-    | ($f[0].commit // null) as $live
-    | [$f[1:][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0].commit // empty')"
-  [ -n "$target" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
+  t="$(echo "$list" | jq -c "$COOLIFY_JQ"'[(.deployments // []) | prod | .[] | select(.status == "finished")] as $f
+    | ($f[0] // {}) as $l | ($l.commit // null) as $live
+    # after a rollback: search behind the deployment that first built the live commit, not behind the rollback
+    | (if $l.rollback == true then ([$f | to_entries[] | select(.value.rollback != true and .value.commit == $live) | .key][0] // ($f | length)) else 0 end) as $o
+    | [$f[($o + 1):][] | select(.rollback != true and .commit != $live and .commit != "HEAD" and (.commit // "") != "")][0] // empty
+    | {id:(.deployment_uuid // null), sha:.commit, createdAt:(.created_at | t), wasLive:true, liveId:($l.deployment_uuid // null)}')"
+  [ -n "$t" ] || die "Coolify: $1 has no earlier finished deployment of another commit to go back to"
+  printf '%s\n' "$t"
+}
+
+coolify_rollback() {
+  local id target images local_img="" out
+  if [ -n "${2:-}" ]; then
+    [[ "$2" =~ ^[0-9a-fA-F]{7,40}$ ]] || die "Coolify rolls back to a commit: give its hash, not \"$2\""
+    target="$2"
+  else target="$(coolify_rollback_target "$1" | jq -r '.sha // empty')"; fi
+  [ -n "$target" ] || exit 1
+  id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   images="$(coolify_call GET "/applications/$id/rollback-images" 2>/dev/null)" || images=""
   [ -n "$images" ] && echo "$images" | jq -e --arg t "$target" '.images[]? | select(.tag == $t)' >/dev/null 2>&1 && local_img=1
   if ! out="$(coolify_call POST "/applications/$id/rollback" "$(jq -nc --arg c "$target" '{commit:$c}')" 2>&1)"; then
@@ -475,7 +573,7 @@ coolify_rollback() {
   fi
   jq -nc --argjson o "$(printf '%s' "$out" | jq -c 'if type == "object" then . else {} end' 2>/dev/null || echo '{}')" \
     --arg t "$target" --arg a "$1" --arg img "$local_img" \
-    '{id:($o.deployment_uuid // $t), state:"queued", phase:"queued", commit:$t, imageReused:($img != ""),
+    '{id:($o.deployment_uuid // null), state:"queued", phase:"queued", commit:$t, imageReused:($img != ""),
       message:"Coolify: \($a) is going back to \($t[0:7])\(if $img != "" then " (image still on the server: no build)" else "" end)"}'
 }
 
@@ -487,7 +585,7 @@ coolify_logs() {
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
-      --id) d="${2:-}"; shift 2 ;;
+      --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
       --runtime) runtime=1; shift ;;
       # `deploys logs` calls <app> <lines> <deployId>, positional. A typo (--runtme) is an error,
       # not quietly the newest deploy's log.
@@ -507,6 +605,7 @@ coolify_logs() {
     d="$(coolify_latest_json "$app" | jq -r '.id // empty')"
     [ -n "$d" ] || die "Coolify: $app has no deployments yet"
   fi
+  case "$d" in *[!A-Za-z0-9_-]*) die "Coolify: \"$d\" is not a deployment id" ;; esac
   out="$(coolify_call GET "/deployments/$d")" || die "Coolify: could not read deployment $d"
   echo "$out" | jq -e 'has("logs") and .logs != null' >/dev/null \
     || die "Coolify sent no build log for $d: give the token the read:sensitive permission"
@@ -546,8 +645,11 @@ coolify_set_url() {
   d="$(coolify_config_dir)"; f="$d/coolify.json"; mkdir -p "$d"
   [ -s "$f" ] || echo '{}' > "$f"
   # The allowance belongs to one address: a new one starts without it.
-  tmp="$(mktemp "$f.XXXXXX")"; jq --arg u "$u" --argjson a "$allow" \
-    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" && mv "$tmp" "$f"
+  tmp="$(mktemp "$f.XXXXXX")"
+  jq --arg u "$u" --argjson a "$allow" \
+    '(if $a then .allowHttp = true elif ((.url // "") != $u) then del(.allowHttp) else . end) | .url = $u' "$f" > "$tmp" 2>/dev/null \
+    || { rm -f "$tmp"; die "$f is not valid JSON; nothing was saved. Fix or move it, then set the URL again."; }
+  mv "$tmp" "$f"
   if [ "$allow" = true ]; then echo "Coolify instance set to $u (plain http allowed)"; else echo "Coolify instance set to $u"; fi
 }
 # What `deploys providers enable coolify` says comes next while it is not set up.
@@ -565,12 +667,12 @@ coolify_set_key() {
   # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys coolify set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Coolify token";; esac
+  key_shape_ok "$key" || die "That does not look like a Coolify token"
   coolify_base >/dev/null || die "Set the instance first: deploys coolify set-url https://coolify.example.com"
   ( COOLIFY_TOKEN="$key"; key_of() { printf '%s' "$COOLIFY_TOKEN"; }; coolify_call GET /applications >/dev/null ) \
     || die "Coolify did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$COOLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$COOLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Coolify token saved and working."
 }
@@ -581,6 +683,8 @@ coolify_doctor() {
   elif [ -f "$(coolify_config_dir)/coolify.json" ] && jq -e '.url' "$(coolify_config_dir)/coolify.json" >/dev/null 2>&1; then usrc="file"; fi
   base="$(coolify_base 2>/dev/null)" || base=""
   if [ -n "${COOLIFY_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${COOLIFY_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$COOLIFY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ -n "$base" ] && [ "$src" != missing ]; then
     e="$(mktemp)"; h="$(mktemp)"
@@ -589,9 +693,10 @@ coolify_doctor() {
     else n=null; err="$(tail -n 1 "$e")"; fi
     rl="$(coolify_ratelimit "$h")"; rm -f "$e" "$h"
   fi
+  local pins; pins="$(jq -c '[.[] | .app // empty]' "$(coolify_pins_file)" 2>/dev/null)" || pins='[]'
   jq -n --arg src "$src" --argjson ok "$ok" --arg err "$err" --argjson n "${n:-null}" \
-    --arg base "$base" --arg usrc "$usrc" --arg ver "$ver" --argjson rl "${rl:-null}" \
-    '{provider:"coolify", url:(if $base == "" then null else $base end), urlSource:$usrc,
+    --arg base "$base" --arg usrc "$usrc" --arg ver "$ver" --argjson rl "${rl:-null}" --argjson pins "${pins:-[]}" \
+    '{provider:"coolify", pinnedOpen:$pins, url:(if $base == "" then null else $base end), urlSource:$usrc,
       https:($base | startswith("https://")), key:$src, tokenOk:$ok,
       error:(if $err == "" then null else $err end), version:(if $ver == "" then null else $ver end), apps:$n,
       expiresAt:null, rateLimit:$rl}'

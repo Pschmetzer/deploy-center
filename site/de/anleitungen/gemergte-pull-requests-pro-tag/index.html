@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemergte PRs pro Tag, und wie viele davon live gingen · Deploy Center</title>
+<meta name="description" content="Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/merged-pull-requests-per-day/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/merged-pull-requests-per-day/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Gemergte PRs pro Tag, und wie viele davon live gingen · Deploy Center">
+<meta property="og:description" content="Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gemergte PRs pro Tag, und wie viele davon live gingen · Deploy Center">
+<meta name="twitter:description" content="Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Gemergte PRs pro Tag, und wie viele davon live gingen",
+  "description": "Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.",
+  "url": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Warum UTC-Tage?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Die GitHub-Suche liest ein bloßes Datum als UTC-Tag, also nutzen Zählung und Cache dieselben Tage."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Stimmt die Zahl auch über 1000 Pull Requests?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ja. Gelesen wird nur die Gesamtzahl der Suche, nicht die Liste der Treffer, und die Gesamtzahl ist genau."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Was zählt als live?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ein Pull Request, der in einem Deploy steht, der gestartet und weder gescheitert noch abgebrochen oder zurückgerollt ist, einmal je Tag und Repo."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Gemergte Pull Requests",
+    "item": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Gemergte PRs pro Tag, und wie viele davon live gingen",
+  "description": "Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Aufrufen",
+    "url": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Welche Besitzer und Repos",
+    "url": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/#who"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Cache und Rate-Limit",
+    "url": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/#cache"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Wenn gemergte Arbeit wartet",
+    "url": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/#next"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Gemergte Pull Requests pro Tag, und wie viele davon live gingen</h1>
+<p class="answer"><code>deploys merges</code> zählt mit der GitHub-Suche die Pull Requests, die an jedem Tag (UTC) gemergt wurden, je GitHub-Besitzer, und daneben, wie viele Pull Requests mit einem gestarteten Deploy rausgingen, aus dem Deploy-Journal. Die Mac-App zeigt die Zahlen von heute im Kopf: „heute 7 PRs gemergt · 5 live“. Eine Lücke, die offen bleibt, ist gemergte Arbeit, die auf einen Deploy wartet. Der Befehl liest nur; es wird nichts deployt.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/merged-pull-requests-per-day/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="run">1. Aufrufen</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen"><code class="language-bash">deploys merges                       # die letzten 14 Tage
+deploys merges --owner example-org   # einen Besitzer zählen, den kein Projekt nennt
+deploys merges --days 1 --json       # nur heute</code></pre>
+<p>Die Antwort (erfundene Namen; die Ausgabe ist englisch):</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Aufrufen (2)"><code class="language-bash">Pull requests merged a day (UTC, newest first); live: in a deploy that started
+  2026-12-13     7 merged     5 live   example-org 6 · kim-dev 1
+  2026-12-12    11 merged    11 live   example-org 10 · kim-dev 1
+  2026-12-11     4 merged     3 live   example-org 4 · kim-dev 0
+Today per repo (merged / live):
+  example-org/shop-web  4 / 3
+  example-org/shop-api  2 / 2</code></pre>
+<p>Es braucht die GitHub-CLI, angemeldet (<code>gh auth login</code>). <code>--days</code> geht bis 90, eine Suche je Tag Verlauf.</p>
+<h2 id="who">2. Welche Besitzer und Repos</h2>
+<p>Die Besitzer und Repos kommen aus deinen Projekten und Checkouts: <code>vercel-repos.json</code>, jedes Repo, aus dem ein Deploy kam (<code>merges-repos.txt</code>), die lokalen Checkouts von <code>deploys repos</code> und <code>--owner</code>. Weitere trägst du in <code>merges.json</code> ein:</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Welche Besitzer und Repos"><code class="language-json">{"owners": ["example-org"], "repos": ["example-org/docs-web"]}</code></pre>
+<h2 id="cache">3. Cache und Rate-Limit</h2>
+<p>Jeder Tag wird in <code>merges-cache.json</code> gehalten: Ein abgelaufener Tag ist endgültig, heute wird nach 15 Minuten neu gefragt (<code>--refresh</code> fragt sofort). Die GitHub-Suche erlaubt 30 Aufrufe pro Minute, also werden die Aufrufe verteilt; am Limit hält der Lauf an, behält, was er gezählt hat, und sagt es. Eine Zahl, die nicht lesbar war, steht als <code>?</code> da.</p>
+<h2 id="next">4. Wenn gemergte Arbeit wartet</h2>
+<p>Welche gemergten Commits je Projekt noch nicht live sind: <a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/">was noch nicht veröffentlicht ist</a>. Ein einzelner Commit: <a href="/de/anleitungen/ist-mein-commit-schon-live/">ist mein Commit schon live?</a> Wie oft und wie schnell ihr über Wochen ausliefert: <a href="/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/">DORA-Kennzahlen aus deinen Deploys</a>. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_merges</code>.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Warum UTC-Tage?</summary><p>Die GitHub-Suche liest ein bloßes Datum als UTC-Tag, also nutzen Zählung und Cache dieselben Tage.</p></details>
+  <details><summary>Stimmt die Zahl auch über 1000 Pull Requests?</summary><p>Ja. Gelesen wird nur die Gesamtzahl der Suche, nicht die Liste der Treffer, und die Gesamtzahl ist genau.</p></details>
+  <details><summary>Was zählt als live?</summary><p>Ein Pull Request, der in einem Deploy steht, der gestartet und weder gescheitert noch abgebrochen oder zurückgerollt ist, einmal je Tag und Repo.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#merges-gemergte-pull-requests-pro-tag-und-wie-viele-live-gingen">merges: gemergte Pull Requests pro Tag, und wie viele live gingen</a> · <a href="/de/docs/extras/#shipped-welche-pull-requests-jeder-deploy-live-brachte">shipped: welche Pull Requests jeder Deploy live brachte</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/">Was ist noch nicht veröffentlicht?</a></li>
+  <li><a href="/de/anleitungen/ist-mein-commit-schon-live/">Ist mein Commit schon live?</a></li>
+  <li><a href="/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/">DORA-Kennzahlen aus deinen Deploys</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

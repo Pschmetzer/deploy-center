@@ -1,0 +1,79 @@
+// The "nothing connected" state, setup wording, search typos and quotes, key helpers, tips (app/SetupState.swift and friends).
+import Foundation
+
+@MainActor
+func suite_ui_setup() {
+    func doctor(_ json: String) -> Doctor? { try? JSONDecoder().decode(Doctor.self, from: Data(json.utf8)) }
+    let none = doctor(#"{"jq":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":false,"renderKey":false}"#)
+    let vercelOnly = doctor(#"{"jq":true,"vercelCli":true,"vercelApi":true,"vercelLoggedIn":true,"renderKey":false}"#)
+    let noJq = doctor(#"{"jq":false}"#)
+    let both: [Platform] = [.vercel, .render]
+
+    expect("connection: nothing connected", Connection.nothingConnected(none, both), true)
+    expect("connection: one connected is not nothing", Connection.nothingConnected(vercelOnly, both), false)
+    expect("connection: no doctor yet flags nothing", Connection.nothingConnected(nil, both), false)
+    expect("connection: jq missing is another screen", Connection.nothingConnected(noJq, both), false)
+    expect("connection: no platform on", Connection.nothingConnected(none, []), false)
+    expect("connection: count", Connection.connectedCount(vercelOnly, both), 1)
+    expect("connection: old Vercel CLI is not connected", Connection.isConnected(.vercel, doctor(#"{"jq":true,"vercelCli":true,"vercelApi":false,"vercelLoggedIn":true}"#)), false)
+    expect("connection: tab shows a dash, not 0", Connection.tabCount(.render, vercelOnly, count: "0"), "– ⚠︎")
+    expect("connection: tab keeps its count when connected", Connection.tabCount(.vercel, vercelOnly, count: "3"), "3")
+    expect("connection: spoken", Connection.tabSpoken(.render, vercelOnly, connected: "x").contains(L("not connected", "nicht verbunden")), true)
+    expect("connection: 401 asks to reconnect", Connection.needsReconnect("HTTP 401 unauthorized"), true)
+    expect("connection: 4013 does not", Connection.needsReconnect("project 4013 failed"), false)
+    expect("connection: footer hint", Connection.footerHint.isEmpty, false)
+
+    expect("key problem: wrong", KeyProblem.classify("401 Unauthorized"), KeyProblem.wrong)
+    expect("key problem: offline", KeyProblem.classify("Could not resolve host: api.render.com"), KeyProblem.offline)
+    expect("key problem: keychain", KeyProblem.classify("User interaction is not allowed (keychain)"), KeyProblem.keychainLocked)
+    expect("key problem: other", KeyProblem.classify("boom"), KeyProblem.other)
+    expect("slow check: 14 s is not slow", SlowCheck.isSlow(since: Date(timeIntervalSince1970: 0), now: Date(timeIntervalSince1970: 14)), false)
+    expect("slow check: 15 s is", SlowCheck.isSlow(since: Date(timeIntervalSince1970: 0), now: Date(timeIntervalSince1970: 15)), true)
+
+    // Terminal: only the listed commands.
+    expect("terminal: free text is refused", TerminalRun.open("rm -rf /"), false)
+    expect("terminal: allowed list", TerminalRun.allowed.contains("vercel login"), true)
+
+    // First start also without anything to turn off, once nothing is connected.
+    expect("first start: nothing connected", "\(FirstStart.due(done: false, autoOn: 0, nothingConnected: true)) \(FirstStart.due(done: true, autoOn: 0, nothingConnected: true))", "true false")
+
+    // Search: quotes, typos.
+    let q = SearchQuery(#""my app" is:failed host:render"#)
+    expect("search: phrase with a space", q.text, "my app")
+    expect("search: operators beside a phrase", "\(q.failed) \(q.platform ?? "-")", "true render")
+    expect("search: a quoted operator is text", SearchQuery(#""is:failed""#).text, "is:failed")
+    expect("search: open quote runs to the end", SearchQuery(#""my app"#).text, "my app")
+    expect("search: typo suggestion", SearchQuery("is:faild").typo?.suggestion ?? "-", "is:failed")
+    expect("search: host typo", SearchQuery("host:rendr api").typo?.suggestion ?? "-", "host:render")
+    expect("search: a plain word is no typo", SearchQuery("api").typo == nil, true)
+    expect("search: a right operator is no typo", SearchQuery("is:failed").typo == nil, true)
+    expect("search: far from any operator", SearchQuery("foo:bar").typo == nil, true)
+    expect("search: toggledFailed still works", SearchQuery.toggledFailed("api"), "api is:failed")
+
+    // Tips: each has text; clickable ones name an action; all English/German pairs exist (check-strings.py).
+    expect("tips: all non-empty", Tips.entries.allSatisfy { !$0.text.isEmpty }, true)
+    expect("tips: some can be clicked", Tips.entries.contains { $0.action != nil }, true)
+    expect("tips: `all` is the texts", Tips.all, Tips.entries.map(\.text))
+    expect("tips: operators, shift range, ⌘/, saved searches are mentioned",
+           ["is:failed", "⇧", "⌘/", "Save"].allSatisfy { w in Tips.all.contains { $0.contains(w) || $0.contains("Speichern") || $0.contains("speichern") } }, true)
+
+    // Row keys.
+    let run = failedItem()
+    expect("keys: retry a failed row", ListKeys.canRetry(run, observer: false), true)
+    expect("keys: no retry in observer mode", ListKeys.canRetry(run, observer: true), false)
+    expect("keys: deploy needs no running deploy", ListKeys.canDeploy(item(changed: true), observer: false), true)
+    expect("keys: shortcut catalog lists the new keys", ShortcutCatalog.groups.flatMap(\.entries).map(\.keys).contains("⌥⌘↩"), true)
+
+    // The wording: one phrase for going live.
+    expect("wording: go live", Wording.goLive, L("Go live", "Live schalten"))
+    let sources = (try? FileManager.default.contentsOfDirectory(atPath: "app"))?.filter { $0.hasSuffix(".swift") } ?? []
+    var banned: [String] = []
+    for f in sources {
+        let text = (try? String(contentsOfFile: "app/\(f)", encoding: .utf8)) ?? ""
+        for w in ["\"Live deployen", "\"Deploy live\"", "live deployen\""] where text.contains(w) { banned.append("\(f): \(w)") }
+    }
+    expect("wording: no second phrase for going live", banned, [] as [String])
+
+    // The hover read leaves GitHub alone when its budget is low.
+    expect("hover: budget floor", WaitingHover.budgetFloor, 500)
+}

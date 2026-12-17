@@ -4,21 +4,30 @@
 #   git config deploys.prepush.block true    stop the push when it would start builds
 #   git config deploys.prepush.skip true     do not check at all (or DEPLOYS_PREPUSH=off)
 #   DEPLOYS_PREPUSH_TIMEOUT=20               give up after this many seconds, and let the push go
+#   git config deploys.prepush.agentBuildsPerDay 10   count the builds pushes of agent branches start a day, say when over
+#   git config deploys.prepush.blockOverBudget true   and stop such a push over that budget
 #
 # Vercel, Cloudflare Pages and Amplify with Git connected build every branch pushed (a preview, or
 # production for the production branch). Render and the others build only their own branch. Any error in here lets the push go.
 #
-# Install: cp integrations/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+# Install: integrations/hooks/install.sh [repo] (keeps a pre-push hook you already have as pre-push.local and runs
+# it first), or cp integrations/hooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
 # Env: DEPLOYS  the CLI to call (default: deploys on PATH)
 DEPLOYS="${DEPLOYS:-deploys}"
 remote_url="${2:-}"
 
-# Git hands the refs on stdin: <local ref> <local sha> <remote ref> <remote sha>.
+# Git hands the refs on stdin: <local ref> <local sha> <remote ref> <remote sha>. Read once, so a hook that was
+# there before (pre-push.local, kept by install.sh) gets them too. It runs first, and its "no" stops the push.
+refs="$(cat)"
+own="$(dirname "$0")/pre-push.local"
+if [ -x "$own" ]; then
+  printf '%s\n' "$refs" | "$own" "$@" || exit $?
+fi
 branches=()
 while read -r _lref lsha rref _rsha; do
   case "$lsha" in *[!0]*) ;; *) continue ;; esac   # a deleted branch builds nothing
   case "$rref" in refs/heads/*) branches+=("${rref#refs/heads/}") ;; esac
-done
+done <<<"$refs"
 [ "${#branches[@]}" -gt 0 ] || exit 0
 [ "${DEPLOYS_PREPUSH:-}" = off ] && exit 0
 [ "$(git config --bool deploys.prepush.skip 2>/dev/null)" = true ] && exit 0
@@ -27,7 +36,7 @@ command -v jq >/dev/null 2>&1 || exit 0
 
 # The repo as deploys names it: owner/name on GitHub (git@github.com:o/r.git, ssh://, https://),
 # host/group[/sub]/name elsewhere (GitLab: gitlab.com/group/name).
-hostpath="$(printf '%s' "$remote_url" | sed -E 's#^(ssh://)?([^@/]*@)?##; s#^https?://([^@/]*@)?##; s#^([^:/]+):([0-9]+/)?#\1/#; s#\.git$##; s#/$##')"
+hostpath="$(printf '%s' "$remote_url" | sed -E 's#^(ssh://)?([^@/]*@)?##; s#^https?://([^@/]*@)?##; s#^([^:/]+):([0-9]+/)?#\1/#; s#^ssh\.github\.com/#github.com/#; s#\.git$##; s#/$##')"
 case "$hostpath" in
   github.com/*/*) repo="${hostpath#github.com/}"; case "$repo" in */*/*) exit 0 ;; esac ;;
   */*/*)
@@ -48,6 +57,9 @@ killtree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do killtree "$c"; d
 limit="${DEPLOYS_PREPUSH_TIMEOUT:-20}"; case "$limit" in ''|*[!0-9]*) limit=20 ;; esac
 # list --json exits 1 when one platform could not be read; what it printed still counts.
 ( exec "$DEPLOYS" list --json >"$tmp/a" 2>/dev/null </dev/null ) & ap=$!; disown "$ap" 2>/dev/null
+# Which platforms build every pushed branch (a preview per branch): `providers --json` (local files, no network) says
+# so with caps.preview. A CLI without it keeps the list that shipped before.
+( exec "$DEPLOYS" providers --json >"$tmp/caps" 2>/dev/null </dev/null ) & pp=$!; disown "$pp" 2>/dev/null
 # Real seconds (SECONDS), not loop passes: starting a process and `kill -0` cost time too. The
 # fallback reads below get their own budget, so a slow `list` does not eat it.
 started=$SECONDS
@@ -57,6 +69,11 @@ while kill -0 "$ap" 2>/dev/null; do
   fi
   sleep 0.2
 done
+# providers is a local read: a moment more at most, inside the same budget.
+while kill -0 "$pp" 2>/dev/null && [ $((SECONDS - started)) -lt "$limit" ]; do sleep 0.1; done
+kill -0 "$pp" 2>/dev/null && killtree "$pp"
+every="$(jq -c '[.[] | select(.caps.preview == true) | (.id // .name)] | select(length > 0)' "$tmp/caps" 2>/dev/null)"
+[ -n "$every" ] || every='["vercel","cloudflare","amplify"]'
 a="$(cat "$tmp/a" 2>/dev/null)"
 vp="" rp=""
 if ! jq -e 'type=="array" and length > 0' >/dev/null 2>&1 <<<"$a"; then
@@ -81,13 +98,13 @@ done
 v="$(cat "$tmp/v" 2>/dev/null)"; r="$(cat "$tmp/r" 2>/dev/null)"
 jq -e 'type=="array"' >/dev/null 2>&1 <<<"$v" || v='[]'
 jq -e 'type=="array"' >/dev/null 2>&1 <<<"$r" || r='[]'
-hits="$(jq -rn --argjson a "$a" --argjson v "$v" --argjson r "$r" --arg repo "$repo" --args '
+hits="$(jq -rn --argjson a "$a" --argjson v "$v" --argjson r "$r" --argjson every "$every" --arg repo "$repo" --args '
   ($ARGS.positional) as $br
   | $a + (($v | if type=="array" then . else [] end) | map(. + {platform:"vercel"}))
     + (($r | if type=="array" then . else [] end) | map(. + {platform:"render"}))
   | map(select(.auto and ((.repo // "") | ascii_downcase | sub("^github\\.com/"; "")) == ($repo | ascii_downcase)))
   | .[] as $p | $br[] as $b
-  | select(($p.platform | IN("vercel", "cloudflare", "amplify")) or $p.ref == $b)
+  | select(($p.platform | IN($every[])) or $p.ref == $b)
   | "\($p.platform)  \($p.name)  (\(if $p.ref == $b then "production" else "preview" end), branch \($b))\t\("deploys \($p.platform) autodeploy-off \($p.name | if test("^[A-Za-z0-9._:-]+$") then . else @sh end)")"
 ' "${branches[@]}" 2>/dev/null)" || exit 0
 [ -n "$hits" ] || exit 0
@@ -99,8 +116,41 @@ n="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
   echo "  Turn it off (or use the auto-deploy switch in the app):"
   printf '%s\n' "$hits" | cut -f2 | sort -u | sed 's/^/    /'
 } >&2
+# A daily build budget for agent branches (IDEEN-12 E #39): an agent pushes after nearly every step, and with auto-deploy on
+# each push is a paid build. With `git config deploys.prepush.agentBuildsPerDay 10` (or DEPLOYS_AGENT_BUILDS_PER_DAY) the
+# builds that pushes of agent branches start are counted per day, on this Mac (<config>/agent-builds.json), and a push over the
+# budget says so. Agent branches start with a prefix of DEPLOYS_AGENT_BRANCHES (default: claude/ cursor/ codex/ copilot/ devin/).
+budget="${DEPLOYS_AGENT_BUILDS_PER_DAY:-$(git config --int deploys.prepush.agentBuildsPerDay 2>/dev/null)}"
+case "$budget" in ''|*[!0-9]*|0) budget="" ;; esac
+over=""
+if [ -n "$budget" ]; then
+  prefixes="${DEPLOYS_AGENT_BRANCHES:-claude/ cursor/ codex/ copilot/ devin/}"
+  agent=0; pfs=()
+  IFS=', ' read -r -a pfs <<<"$prefixes"
+  while IFS= read -r line; do
+    b="${line##*, branch }"; b="${b%%)*}"
+    for pf in "${pfs[@]}"; do case "$b" in "$pf"*) agent=$((agent + 1)); break ;; esac; done
+  done <<<"$(printf '%s\n' "$hits" | cut -f1)"
+  if [ "$agent" -gt 0 ]; then
+    cfg="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"; f="$cfg/agent-builds.json"; today="$(date +%Y-%m-%d)"
+    was="$(jq -r --arg d "$today" 'if .day == $d and (.builds | type) == "number" then .builds else 0 end' "$f" 2>/dev/null)" || was=0
+    case "$was" in ''|*[!0-9]*) was=0 ;; esac
+    now=$((was + agent))
+    mkdir -p "$cfg" 2>/dev/null && jq -nc --arg d "$today" --argjson b "$now" '{day:$d, builds:$b}' > "$f.$$" 2>/dev/null && mv "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"
+    if [ "$now" -gt "$budget" ]; then
+      echo "deploys: agent branches have started $now build(s) today, over the budget of $budget (deploys.prepush.agentBuildsPerDay)." >&2
+      over=1
+    else
+      echo "deploys: agent branches: $now of $budget build(s) today." >&2
+    fi
+  fi
+fi
 if [ "$(git config --bool deploys.prepush.block 2>/dev/null)" = true ]; then
   echo "  Push stopped (deploys.prepush.block). Push anyway: git push --no-verify" >&2
+  exit 1
+fi
+if [ -n "$over" ] && [ "$(git config --bool deploys.prepush.blockOverBudget 2>/dev/null)" = true ]; then
+  echo "  Push stopped (deploys.prepush.blockOverBudget). Push anyway: git push --no-verify" >&2
   exit 1
 fi
 exit 0

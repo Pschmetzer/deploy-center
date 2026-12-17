@@ -26,3 +26,8 @@ password=[masked];next
 GET /f?sig=[masked]&x=1 200
 [masked private key]
 Build completed in 12s
+password: [masked]
+using [masked] and [masked]
+[masked] [masked]
+[masked] [masked]
+curl -u [masked] https://example.com/x

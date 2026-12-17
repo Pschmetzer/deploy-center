@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-20">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Deploy only when CI is green · Deploy Center">
 <meta property="og:description" content="Ship only commits whose checks passed: deploys deploy-changed --when-green waits for running checks, skips red ones and deploys exactly the checked commit.">
@@ -39,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -50,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploy-only-when-ci-is-green/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploy-only-when-ci-is-green/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -187,15 +188,15 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Deploy only when CI is green</h1>
 <p class="answer">Run <code>deploys deploy-changed --when-green --yes</code>. For each project it reads the head commit's checks, waits while they run, skips the project if they failed, and, on hosts that can deploy a given commit, deploys exactly the commit it checked.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Turn it on for a deploy</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed --when-green --yes
+<pre tabindex="0" role="region" aria-label="Code example: Turn it on for a deploy"><code class="language-bash">deploys deploy-changed --when-green --yes
 deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record per project</code></pre>
 <p>Without <code>--yes</code> it only shows what it would deploy. The CLI reads the combined status and the check runs of the head commit through <code>gh api</code>, so <code>gh</code> has to be logged in.</p>
 <h2 id="table">2. What each CI state does</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: 2. What each CI state does" tabindex="0"><table>
   <thead><tr><th scope="col">CI</th><th scope="col">What happens</th></tr></thead>
   <tbody>
     <tr><th scope="row">green (passed, skipped or neutral)</th><td>deployed, at exactly that commit where the host can deploy a given commit</td></tr>
@@ -212,7 +213,7 @@ deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record 
   <li><code>DEPLOYS_CI_IGNORE</code>: a regular expression for check names that do not count, for an optional check that is always red, for example <code>DEPLOYS_CI_IGNORE='^(codecov|lint-optional)'</code>. Without it one such check holds every deploy back.</li>
 </ul>
 <h2 id="one">4. Ask about one commit</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys ci owner/repo &lt;sha-or-branch&gt; --wait 10m</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Ask about one commit"><code class="language-bash">deploys ci owner/repo &lt;sha-or-branch&gt; --wait 10m</code></pre>
 <p>Exit code 0 means green or no checks, 1 means red, and 2 means checks are still pending or GitHub is not reachable. With <code>--json</code> the exit code is always 0 and the verdict is in the answer, which suits a script that decides for itself.</p>
 <div class="note"><p><b>In the app a red CI does not hold a deploy back.</b> The row shows "CI is red" with the failed checks, and Deploy starts anyway. The rule above is for the CLI, CI jobs and scheduled deploys.</p></div>
 <h2 id="host">5. On the host instead</h2>
@@ -241,6 +242,8 @@ deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record 
   <li><a href="/guides/check-before-you-deploy/">Check what a deploy would ship: risk, diff and secrets</a></li>
   <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
   <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+  <li><a href="/compare/deploy-center-vs-github-actions-gating/">Gating deploys: GitHub Actions or Deploy Center</a></li>
+  <li><a href="/blog/deploy-only-what-is-green/">Deploy only what is green</a></li>
 </ul></div>
 </article></main>
 
@@ -267,20 +270,22 @@ deploys deploy-changed --when-green --wait 45m --yes --json   # one JSON record 
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

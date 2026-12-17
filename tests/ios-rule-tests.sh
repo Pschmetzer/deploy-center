@@ -3,10 +3,16 @@
 # Both run here through the same cases (tests/fixtures/changed-rule/cases.json); ios/App/Clients.swift
 # (and LogMask.swift, which it uses) is compiled along on macOS so a change there that breaks without UIKit shows. A case marked
 # "known": "ios: ..." is a difference the iPhone app still has; it is reported, not failed.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cases=tests/fixtures/changed-rule/cases.json
 fails=0
+
+echo "--- the Siri phrases"
+python3 -I scripts/check-shortcuts.py || fails=$((fails+1))
+echo "--- the iPhone app's files without UIKit are all tested"
+python3 -I scripts/check-ios-pure.py || fails=$((fails+1))
 
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"

@@ -4,6 +4,20 @@ What you see the first time Deploy Center opens, and what each step does. Nothin
 
 The tour has three steps: **Skip** closes it, **Back** and **Next** move between steps, and you can show it again with **Show the first-start guide again** in Settings → Help.
 
+## Pick by goal
+
+| You want to | Start here |
+|---|---|
+| look first, change nothing | [1. Only look](#1-only-look), or the [sample projects](#without-an-account-sample-projects) without an account |
+| know what auto-deploy costs you | [2. A dry run](#2-a-dry-run) |
+| stop paying for builds nobody asked for | [3. One project first](#3-one-project-first), then [After the tour](#after-the-tour) |
+| see what is still missing | [the setup checklist](#where-you-are-the-setup-checklist) |
+| close the weekend, cap the cost, let small fixes ship | [When you want more than the tour](#when-you-want-more-than-the-tour) |
+
+## Without an account: sample projects
+
+**Help → Try with sample projects …** (also a link on the setup screen) opens a window with made-up projects next to a short guide in four steps: connect a host, find your projects, what auto-deploy off changes, and what "waiting" means. You can tick sample projects and press **Deploy ticked (simulated)**: they build for a moment and go live, in that window alone. Nothing is read from an account and nothing is deployed.
+
 ## 1. Only look
 
 The app reads your projects from Vercel, Render and GitHub and shows how many still build on every push. It changes nothing. If something needed is missing, the step says so instead of saying "connected".
@@ -22,10 +36,14 @@ To undo it, see [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 
 ## After the tour
 
-- Turn off auto-deploy for a whole platform with the button above the list.
+- Turn off auto-deploy for a whole platform with **Turn off auto-deploy …** in the notice at the top of the main window (unfold the notices if it is hidden).
 - Read [SAFE-START.md](SAFE-START.md) for the same three steps in Terminal.
 - If a connection is missing or an error appears, look it up word for word in [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 - All settings, with an example each: [SETTINGS.md](SETTINGS.md).
+
+## Where you are: the setup checklist
+
+**Settings → Help → Setting up** (or `deploys setup` in Terminal) lists seven steps and whether each is done: the tools, a platform, auto-deploy off, the guard, a deploy by hand, and two that are up to you, a deploy window and a daily deploy. An open step shows the one command for it, with a copy button. It only reads.
 
 ## When you want more than the tour
 

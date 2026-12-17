@@ -4,7 +4,7 @@ Die deutsche Fassung von [PROVIDERS.md](PROVIDERS.md). Verlinkte Seiten ohne eig
 
 Jede Plattform, auf die `deploys` deployen kann, ist eine Datei: `providers/<p>.sh`. Heute sind das
 `vercel.sh` und `render.sh` (standardmäßig an) sowie `netlify.sh`, `cloudflare.sh`, `amplify.sh`,
-`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
+`digitalocean.sh`, `coolify.sh`, `fly.sh`, `railway.sh`, `heroku.sh`, `firebase.sh`, `ghpages.sh` (GitHub Pages, deployt per Workflow-Dispatch), `deno.sh` (Deno Deploy, ein Redeploy des neuesten Deployments), `koyeb.sh` (Koyeb, ein Redeploy des Dienstes), `northflank.sh` (Northflank, ein Build des Branches des Dienstes) und `hook.sh` (ein allgemeiner Deploy-Hook), jeweils aus, bis sie eingeschaltet werden
 (`ls providers` zeigt die Liste). `deploys` lädt beim Start jede `providers/*.sh` per `source`. Es gibt keine
 Liste zu bearbeiten: die Datei hinzuzufügen fügt den Provider hinzu, und seine ID ist der Dateiname ohne `.sh`.
 Die gemeinsamen Befehle (`changed`, `deploy-changed`, `status`, `watch`, `logs`, `open`, `explain`,
@@ -58,6 +58,7 @@ es sie gibt). Wo eine Fähigkeit in `_meta` `false` ist, existiert die Funktion 
 | `<p>_status <id> <deployId>` | **Eine TSV-Zeile**, `deployId<TAB>phase<TAB>rawState`, eines Deploys (zum Beispiel `d-shop-3<TAB>ready<TAB>ready`), nie JSON: `watch` liest nur die erste Zeile, und ein `{` dort lief früher endlos. Eine JSON-Variante für Menschen ist `<p>_cli_status`. |
 | `<p>_latest <id> [--preview]` | Dieselbe Zeile für den neuesten Deploy (Produktion, oder mit `--preview` jedes Ziel); `none<TAB><TAB>none`, wenn es keinen gibt (kein Fehler: `watch` sagt „no deploy“). |
 | `<p>_cancel <id> <deployId>` | Abbrechen; `{id, state, phase}` ausgeben (eine `message` für Menschen darf dazukommen). |
+| `<p>_rollback_target <id>` | Optional, nur lesend: der Deploy, auf den `_rollback` zurückginge, `{id, sha, createdAt (Epoch-Sekunden), wasLive, liveId}`; `deploys rollback <p> --dry-run` zeigt ihn. Lass `_rollback` sie aufrufen, damit beide nie verschiedene Deploys wählen. Ohne sie zeigt der Probelauf stattdessen die letzten Deploys. Vercel, Render, Netlify, Cloudflare Pages, Amplify, Coolify, Heroku, Railway und Firebase Hosting haben sie (Amplify und Coolify bauen den Commit dieses Deploys neu oder deployen ihn neu). |
 | `<p>_rollback <id>` | Produktion zurück auf den Deploy, der vorher live war; `{id, state}` ausgeben (und `phase`, `message`). Die App liest es aus `deploys <p> rollback <id>`, darum kein `_cli_rollback` mit Fließtext. |
 | `<p>_logs <id> <lines> [deployId]` | Das Ende eines Build-Logs, als reiner Text. Alle drei positional: `deploys logs` übergibt für den neuesten eine leere `deployId`. Ein Provider, dessen `_meta` `"runtimeLogs":true` sagt (Render, Coolify), nimmt an dritter Stelle `--runtime` für das eigene Log der laufenden App. |
 | `<p>_url <id> [--dashboard]` | Die Adresse der Seite oder die Projektseite bei der Plattform. |
@@ -79,7 +80,7 @@ sie lesen nur und geben aus, was sie wieder einschalten würden, je eine Zeile, 
 (`autodeploy-on --all --dry-run`: `deploys` prüft das dritte Wort als Namen). Ihr `_meta` sagt
 `"onDryRun":true`; ein Aufrufer prüft das zuerst, denn ein älterer Provider ignoriert `--dry-run` und
 schaltet wirklich alles ein.
-`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
+`<p>_cli_previews <id>` (Vercel, Netlify, Cloudflare, Firebase-Vorschaukanäle; optional) gibt `[{id, pr, branch, url, phase, at, …}]` aus: das neueste Preview-Deployment je Pull Request, oder je Branch, wo der Host keinen PR nennt. Es liest nur, und der Host sagt nicht, ob ein PR noch offen ist.
 Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel map`,
 `vercel team`, `costs`, `triggers`.
 
@@ -92,7 +93,7 @@ Plattform-Extras, die nicht zum Vertrag gehören, bleiben, wo sie sind: `vercel 
 | DigitalOcean | null | `ratelimit-remaining`, `ratelimit-reset` von `GET /v2/account` (je Stunde) |
 | Coolify | null | `X-RateLimit-Remaining`; `resetAt` null (Laravel sendet einen Reset nur bei einem 429) |
 | Amplify | null (das Ende einer SSO-Sitzung bräuchte ausgelesene Zugangsdaten) | null |
-| Fly.io, Railway, Firebase Hosting, Deno Deploy, Koyeb | null | null (die API sendet beides nicht in einer Form, die hier gelesen wird) |
+| Fly.io, Railway, Firebase Hosting, Deno Deploy, Koyeb, Northflank | null | null (die API sendet beides nicht in einer Form, die hier gelesen wird) |
 | Heroku | null | `RateLimit-Remaining` (`resetAt` null: Heroku sendet keinen Reset) |
 | GitHub Pages | null | `resources.core` von `GET /rate_limit` (`remaining`, `reset`) |
 | Vercel, Render, Hook | weggelassen: ihre Felder kommen auch auf die oberste Ebene von `deploys doctor` | weggelassen |
@@ -167,6 +168,10 @@ lastSha, lastMsg, fetchError, phase}`. Jeder Schlüssel ist vorhanden; unbekannt
   Vercel: nur ein aufgeschriebenes Repo zählt. Ein Projekt, das ohne eins mit Git verbunden ist, ist `deployable:false`
   mit `repoUnknown:true` und wird nie aus seiner Live-Verbindung gebaut (`deploys vercel map` schreibt es auf).
 - `repo` ist `owner/name` auf GitHub, `ref` der Branch. Beide braucht „changed“.
+- `rootDir` (optional): der Ordner eines Monorepos, aus dem das Projekt baut (Vercels Root Directory, Renders
+  `rootDir`, Netlifys Base Directory). Wo die verglichenen Commits ihre Pfade nennen, zählt ein Projekt damit nur
+  als geändert, wenn ein Pfad unter seinem Ordner liegt oder unter keinem Projektordner dieses Repos (gemeinsamer
+  Code, die Lockdatei); sonst bekommt es `rootUntouched:true` und wartet auf nichts. `null` für ein Projekt oben im Repo.
 - `lastAt` (Unix-Sekunden), `lastSha`, `lastMsg`: was live ist. `lastState`: das eigene
   Wort der Plattform für den neuesten Versuch, roh für die Anzeige behalten.
 - `fetchError`: warum der Live-Deploy nicht gelesen werden konnte. Ein Projekt mit einem wird nie als
@@ -216,7 +221,7 @@ Für Tests und ungewöhnliche Aufbauten; im normalen Gebrauch ist keine nötig.
 | `DEPLOYS_AMPLIFY_PARALLEL` | Amplify-Apps, die in einer Liste gleichzeitig gelesen werden (4) |
 | `DEPLOYS_AMPLIFY_LOG_BYTES` | Bytes, die vom Ende jedes Amplify-Log-Schritts gelesen werden (262144) |
 | `DEPLOYS_HOOK_STORE` | `keychain` oder `file`: wo Hook-URLs gehalten werden (file: Tests, Linux) |
-| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API` | Eine andere API-Adresse (Testserver) |
+| `FLY_API`, `RAILWAY_API`, `HEROKU_API`, `FIREBASE_API`, `GHPAGES_API`, `DENO_API`, `KOYEB_API`, `NORTHFLANK_API` | Eine andere API-Adresse (Testserver) |
 | `DENO_DEPLOY_ORG` | Die Deno-Deploy-Organisations-ID (oder `{"org":"<id>"}` in `deno.json` im Konfigurationsordner) |
 | `FLY_ORG`, `FIREBASE_PROJECT` | Die Fly.io-Organisation (Standard `personal`) und das Firebase-Projekt, dessen Sites gelistet werden |
 | `DEPLOYS_GHPAGES_SITES` | GitHub-Pages-Sites, `owner/repo[:workflow.yml[@branch]]`, durch Leerzeichen getrennt (oder `deploys ghpages add`) |
@@ -235,6 +240,7 @@ Nicht jede Plattform lässt eine API einen Build aus einem Commit starten. Die P
 | `heroku` | ein Neustart der Dynos (eine Deploy-ID ist eine Release-ID; `status` sieht auch auf die Dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | die neueste fertige Version freigeben, die neuer ist als die live | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
 | `koyeb` | ein Redeploy des Dienstes mit seiner aktuellen Definition | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `northflank` | ein Build des Branches des Dienstes (oder `--sha`); ein Dienst nur aus einem Image hat keinen Build | `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `deno` | ein Redeploy des neuesten Deployments als Produktion | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `ghpages` | ein `workflow_dispatch` des Workflows der Site auf ihrem Branch | `--sha`, `--preview`, `--no-cache`, `off`, `rollback`, `logs` |
 

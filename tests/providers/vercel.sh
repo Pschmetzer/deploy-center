@@ -4,6 +4,7 @@
 # again on a passing failure and writes never, a hung CLI ends, the team is never dropped.
 # No network: vercel is tests/lib/fake-vercel.sh behind a wrapper. Run: bash tests/providers/vercel.sh
 # Run it under /bin/bash too: macOS's bash 3.2 is where `${x:-{\}}` keeps its backslash.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 root="$PWD"
@@ -44,7 +45,7 @@ lib() {  # lib <shell code>: the code with deploys sourced, under /bin/bash (bas
 }
 fresh() { rm -rf "$tmp/config"; mkdir -p "$tmp/config"; cp tests/fixtures/vercel/config/* "$tmp/config/"; : > "$CALLS"; }
 export DEPLOYS_VERCEL_TEAM=team_fixture
-calls() { grep -c "${1}" "$CALLS"; }
+calls() { grep -c -e "${1}" "$CALLS"; }
 
 # --- the banner: the newest-deploys call fails, the list still comes ---
 fresh
@@ -101,6 +102,63 @@ start=$(date +%s)
 VHANG=/v13/deployments DEPLOYS_VERCEL_TIMEOUT=1 lib 'vercel_status alpha dpl_alpha2' >/dev/null; rc=$?
 took=$(( $(date +%s) - start ))
 expect "hung CLI: ends, and says it" "$([ "$took" -lt 15 ] && echo fast):$(grep -c 'no answer within 1 s' "$tmp/err")" "fast:1"
+
+# --- a finished build that does not serve (readySubstate STAGED) and promote ---
+fx="$tmp/fx/vercel"; list=GET_v6_deployments_limit_100_target_production.json
+v7=GET_v7_deployments_projectId_alpha_target_production_state_READY_limit_1.json
+alpha_new() {  # alpha_new <readySubstate or ""> : alpha's newest ready build is not the live one
+  jq -n --arg s "$1" '{deployments:[{uid:"dpl_alpha2",name:"alpha",state:"READY",created:1767312000000,meta:{}} + (if $s == "" then {} else {readySubstate:$s} end)]}' | { cat; echo 200; } > "$fx/$list"
+}
+staged() { lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | .staged // "-"'; }
+fresh; alpha_new STAGED
+expect "staged: the list says so, without another call" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:0"
+fresh; alpha_new PROMOTED
+expect "rolled back (newest was promoted once): not staged" "$(staged):$(calls 'v7/deployments')" "-:0"
+fresh; alpha_new ""; printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED"}]}\n200\n' > "$fx/$v7"
+expect "no substate in the list: asked once" "$(staged):$(calls 'v7/deployments')" "dpl_alpha2:1"
+fresh; printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"PROMOTED"}]}\n200\n' > "$fx/$v7"
+expect "asked, promoted: no field" "$(lib 'vercel_json' | jq -r '.[] | select(.name == "alpha") | has("staged")')" "false"
+printf '{"deployments":[{"uid":"dpl_alpha2","readySubstate":"STAGED"}]}\n200\n' > "$fx/$v7"
+printf '{}\n201\n' > "$fx/POST_v10_projects_prj_alpha_promote_dpl_alpha2.json"
+fresh; lib 'vercel_cli_promote alpha' >/dev/null; rc=$?
+expect "promote without a terminal and without --yes: nothing sent" "$rc:$(calls '--method POST'):$(grep -c -- '--yes' "$tmp/err")" "1:0:1"
+fresh; out="$(lib 'vercel_cli_promote alpha --dry-run')"
+expect "promote --dry-run: names the build, sends nothing" "$(echo "$out" | grep -c dpl_alpha2):$(calls '--method POST')" "1:0"
+fresh; lib 'vercel_cli_promote alpha --yes' >/dev/null; rc=$?
+expect "promote --yes: one POST to the project id" "$rc:$(calls 'projects/prj_alpha/promote/dpl_alpha2.*--method POST')" "0:1"
+# Through the CLI: --yes reaches promote (it was taken away before, so promote always refused).
+fresh; PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" /bin/bash ./deploys vercel promote alpha dpl_alpha2 --yes </dev/null >/dev/null 2>&1; rc=$?
+expect "deploys vercel promote --yes: sent" "$rc:$(calls 'projects/prj_alpha/promote/dpl_alpha2.*--method POST')" "0:1"
+printf '{"deployments":[]}\n200\n' > "$fx/$v7"
+fresh; lib 'vercel_cli_promote alpha --yes' >/dev/null; rc=$?
+expect "promote: nothing staged, nothing sent" "$rc:$(calls '--method POST')" "1:0"
+fresh; out="$(PATH="$STUBPATH" DEPLOYS_CONFIG="$tmp/config" HOME="$tmp" DEPLOYS_READONLY=1 /bin/bash ./deploys vercel promote alpha --yes 2>&1)"; rc=$?
+expect "promote in observer mode: refused" "$rc:$(echo "$out" | grep -c 'Observer mode'):$(calls '--method POST')" "1:1:0"
+cp tests/fixtures/vercel/$list "$fx/"; rm -f "$fx/$v7" "$fx/POST_v10_projects_prj_alpha_promote_dpl_alpha2.json"
+
+# --- resume a paused project ---
+fresh
+printf '{"id":"prj_alpha","name":"alpha","paused":true}\n200\n' > "$fx/GET_v9_projects_alpha.json"
+printf '{}\n200\n' > "$fx/POST_v1_projects_prj_alpha_unpause.json"
+lib 'vercel_cli_unpause alpha' >/dev/null; rc=$?
+expect "unpause without a terminal and without --yes: nothing sent" "$rc:$(calls '--method POST')" "1:0"
+fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null; rc=$?
+expect "unpause --yes: one POST" "$rc:$(calls 'projects/prj_alpha/unpause.*--method POST')" "0:1"
+printf '{"id":"prj_alpha","name":"alpha","paused":false}\n200\n' > "$fx/GET_v9_projects_alpha.json"
+fresh; lib 'vercel_cli_unpause alpha --yes' >/dev/null
+expect "not paused: nothing sent" "$(calls '--method POST')" "0"
+cp tests/fixtures/vercel/GET_v9_projects_alpha.json "$fx/"
+
+# --- rollback target and retention ---
+fresh
+printf '{"deployments":[{"uid":"dpl_alpha0","expiration":1767484800000}]}\n200\n' > "$fx/GET_v7_deployments_projectId_alpha_ids_dpl_alpha0_limit_1.json"
+expect "expiry of a deploy, in seconds" "$(lib 'vercel_expires alpha dpl_alpha0')" "1767484800"
+dry='vercel_rollback_target() { echo "{\"id\":\"dpl_alpha0\"}"; }; DEPLOYS_NOW=1767225600; date() { echo "$DEPLOYS_NOW"; }; rollback_dry vercel alpha alpha'
+fresh; o="$(lib "$dry")"
+expect "dry run: warns when the target is about to be removed" "$(echo "$o" | grep -c 'kept till 2026-01-04.*WARNING: gone in 3 days')" "1"
+rm -f "$fx/GET_v7_deployments_projectId_alpha_ids_dpl_alpha0_limit_1.json"
+fresh; o="$(lib "$dry")"
+expect "dry run: no expiry, no line" "$(echo "$o" | grep -c 'kept till')" "0"
 
 # --- the team is never dropped ---
 fresh
@@ -189,7 +247,7 @@ out="$(GHCMP=behind lib 'vercel_deploy_json alpha --sha abc1234def' | jq -r .id)
 expect "FEA-042: a commit on main is deployed" "$out:$(calls 'gh api repos/example/alpha/compare/main...abc1234def')" "dpl_alpha3:1"
 fresh
 GHCMP=diverged lib 'vercel_deploy_json alpha --sha abc1234def' >/dev/null; rc=$?
-expect "FEA-042: a commit off the branch is refused, nothing sent" "$rc:$(calls -- '--method POST'):$(grep -c 'not on example/alpha main (diverged)' "$tmp/err")" "1:0:1"
+expect "FEA-042: a commit off the branch is refused, nothing sent" "$rc:$(calls '--method POST'):$(grep -c 'not on example/alpha main (diverged)' "$tmp/err")" "1:0:1"
 fresh
 out="$(GHCMP=ahead DEPLOYS_VERCEL_ANY_SHA=1 lib 'vercel_deploy_json alpha --sha abc1234def' | jq -r .id)"
 expect "FEA-042: DEPLOYS_VERCEL_ANY_SHA=1 allows it, without asking" "$out:$(calls '/compare/')" "dpl_alpha3:0"
@@ -198,7 +256,7 @@ out="$(GHCMP=down lib 'vercel_deploy_json alpha --sha abc1234def' | jq -r .id)"
 expect "FEA-042: GitHub not reachable: a warning, deployed" "$out:$(grep -c 'could not check' "$tmp/err")" "dpl_alpha3:1"
 fresh
 GHCMP=404 lib 'vercel_deploy_json alpha --sha abc1234def' >/dev/null; rc=$?
-expect "FEA-042: a commit GitHub does not know there is refused" "$rc:$(calls -- '--method POST'):$(grep -c 'does not know abc1234' "$tmp/err")" "1:0:1"
+expect "FEA-042: a commit GitHub does not know there is refused" "$rc:$(calls '--method POST'):$(grep -c 'does not know abc1234' "$tmp/err")" "1:0:1"
 fresh
 GHCMP=diverged lib 'vercel_deploy_json alpha --preview --sha abc1234def' >/dev/null
 expect "FEA-042: a preview is not checked" "$(calls '/compare/')" 0
@@ -212,9 +270,13 @@ printf '{}\n200\n' > "$tmp/fx/vercel/POST_v1_projects_prj_alpha_rollback_dpl_o1.
 out="$(lib 'vercel_rollback alpha')"; rc=$?
 expect "rollback: relative to the live deployment, not the newest" "$rc:$(echo "$out" | jq -r .id)" "0:dpl_o1"
 fresh
+printf '{"deployments":[{"uid":"dpl_n3","meta":{"githubCommitSha":"c3"}},{"uid":"dpl_alpha1","meta":{"githubCommitSha":"c2"}},{"uid":"dpl_o1","createdAt":1700000000000,"isRollbackCandidate":true,"meta":{"githubCommitSha":"c1"}}]}\n200\n' > "$RB"
+out="$(lib 'vercel_rollback_target alpha')"
+expect "rollback target (--dry-run): the same one, nothing posted" "$(echo "$out" | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]'):$(calls '--method POST')" '["dpl_o1","c1",1700000000,true,"dpl_alpha1"]:0'
+fresh
 printf '{"deployments":[{"uid":"dpl_n3"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 lib 'vercel_rollback alpha' >/dev/null; rc=$?
-expect "rollback: the live deployment is not in the list: refused, nothing posted" "$rc:$(calls -- '--method POST'):$(grep -c 'not among its 20 newest' "$tmp/err")" "1:0:1"
+expect "rollback: the live deployment is not in the list: refused, nothing posted" "$rc:$(calls '--method POST'):$(grep -c 'not among its 20 newest' "$tmp/err")" "1:0:1"
 fresh
 printf '{"deployments":[{"uid":"dpl_alpha1"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 printf '{"error":{"message":"Deployment is not promotable"}}\n400\n' > "$tmp/fx/vercel/POST_v1_projects_prj_alpha_rollback_dpl_o1.json"
@@ -225,7 +287,30 @@ printf '{"id":"dpl_x","readyState":"READY"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_
 lib 'vercel_cancel alpha dpl_x' >/dev/null; rc=$?
 expect "cancel: an already finished deployment is not reported as canceled" "$rc:$(grep -c 'already READY' "$tmp/err")" "1:1"
 printf '{"id":"dpl_x","readyState":"CANCELED"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_x_cancel.json"
-expect "cancel: a canceled one says so" "$(lib 'vercel_cancel alpha dpl_x')" '{"state":"CANCELED"}'
+expect "cancel: a canceled one says so" "$(lib 'vercel_cancel alpha dpl_x')" '{"id":"dpl_x","state":"CANCELED","phase":"canceled"}'
+
+# --- a project without any deployment: the contract's none line, and no 1970 date ---
+fresh
+printf '{"deployments":[]}\n200\n' > "$tmp/fx/vercel/GET_v6_deployments_app_delta_limit_1_target_production.json"
+expect "latest: no deployment is none, none" "$(lib 'vercel_latest delta')" "$(printf 'none\t\tnone')"
+expect "json: no production deploy has lastAt null" "$(lib 'vercel_json' | jq -c '.[] | select(.name == "delta") | .lastAt')" "null"
+
+# --- the team check goes through vercel_run (token, time limit); names are encoded in queries ---
+fresh
+printf '{"id":"team_ok"}\n200\n' > "$tmp/fx/vercel/GET_v2_teams_team_ok.json"
+expect "team: a known team is set" "$(lib 'vercel_cli_team team_ok'):$(cat "$tmp/config/vercel-team")" "Vercel team set to team_ok:team_ok"
+lib 'vercel_latest "a&b"' >/dev/null
+expect "latest: a name with & is encoded in the query" "$(grep -c 'app=a%26b&limit=1' "$CALLS")" "1"
+
+# vercel_transient: a status in HTTP context is transient, a number that only looks like one is not (dpl_ab503cd, port 5432, 5000 ms)
+for msg in "Error: HTTP 503 from the API" "status 429" "Error: fetch failed" "ECONNRESET"; do
+  printf '%s\n' "$msg" > "$tmp/emsg"
+  expect "transient: [$msg] is asked again" "$(lib 'vercel_transient 1 "'"$tmp"'/emsg" && echo yes || echo no')" "yes"
+done
+for msg in "Error: deployment dpl_ab503cd not found" "Error: could not bind port 5432" "Error: build took 5000 ms and failed" "Error: project prj_4291 is gone"; do
+  printf '%s\n' "$msg" > "$tmp/emsg"
+  expect "transient: [$msg] is not" "$(lib 'vercel_transient 1 "'"$tmp"'/emsg" && echo yes || echo no')" "no"
+done
 
 : "$root"
 echo; [ "$fails" = 0 ] && echo "All vercel tests passed." || { echo "$fails vercel tests failed."; exit 1; }

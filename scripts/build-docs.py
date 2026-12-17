@@ -28,6 +28,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
 OUT = os.path.join(SITE, "docs")
+OUT_DE = os.path.join(SITE, "de", "docs")   # the German docs (docs/*.de.md), built here, not in git
 ASSETS = os.path.join(ROOT, "scripts", "docs-assets")
 BASE = "https://deploycenter.app"
 REPO = "https://github.com/Pschmetzer/deploy-center"
@@ -35,8 +36,8 @@ BRANCH = "main"
 # site/img/og.png (1200 x 630), the same picture as on the home page
 OG_ALT = "Deploy Center: stop paying for a build on every push. Free Mac app for manual deploys."
 # The footer line on every docs page; the home page lists the same names.
-TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, "
-              "GitLab or Anthropic. Claude is a trademark of Anthropic.")
+TRADEMARKS = ("Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, "
+              "GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.")
 
 # slug, nav label, group, source file, description. Order = sidebar order.
 PAGES = [
@@ -60,14 +61,28 @@ PAGES = [
      "What turning off auto-deploy changes on Vercel and Render, and how to turn it back on."),
     ("autofix", "Autofix", "Using it", "docs/AUTOFIX.md",
      "deploys autofix hands a failed Vercel or Render build to a Claude Code routine that opens a fix pull request. It never deploys."),
+    ("tasks", "Tasks", "Using it", "docs/TASKS.md",
+     "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",
      "deploys scan lets Claude Code look through a repo for bugs and open one fix pull request; deploys check runs OSV-Scanner, gitleaks and Semgrep locally."),
+    ("iphone", "The iPhone app", "Using it", "docs/IPHONE.md",
+     "The iPhone and iPad app: connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri."),
     ("widgets-ios", "Widgets and iPhone app", "Using it", "docs/WIDGETS-IOS.md",
      "The Mac widgets and the iPhone and iPad app: where they get their data, what they show and how to build them."),
     ("safe-deploy", "Safe deploys", "Using it", "docs/SAFE-DEPLOY.md",
      "Batch many pushes into one deploy: deploy only when CI is green, a site check with automatic rollback, deploy windows and a risk score."),
     ("guard", "Auto-deploy guard", "Using it", "docs/GUARD.md",
      "deploys guard notices when auto-deploy comes back on by itself and turns it off again, and allows auto-deploy for a while on purpose."),
+    ("perf", "Performance guard", "Using it", "docs/PERF.md",
+     "deploys perf shows how full the Mac is, holds heavy checks like tsc or next build until there is room, and finds orphaned dev processes."),
+    ("local-sessions", "Local session counter", "Using it", "docs/LOCAL-SESSIONS.md",
+     "deploys local-sessions counts the Claude Code sessions on this Mac and finds tasks started together that belong in one to three sessions."),
+    ("prs", "Pull request upkeep", "Using it", "docs/PRS.md",
+     "deploys prs keeps your open pull requests in every repo free of merge conflicts and merges the green ones (opt-in)."),
+    ("extras", "Extra commands", "Using it", "docs/EXTRAS.md",
+     "deploys more lists the extra commands that live in lib/x-*.sh, one line each, and how to add one."),
+    ("repos", "Repo upkeep", "Using it", "docs/REPOS.md",
+     "deploys repos keeps the local checkouts of your projects on top of origin/main and reports the ones that need you."),
     ("savings", "Savings: simulate and ledger", "Using it", "docs/SAVINGS.md",
      "deploys simulate estimates what auto-deploy would cost a month, deploys ledger what turning it off saved, on Vercel and Render."),
     ("team", "Team mode", "Using it", "docs/TEAM.md",
@@ -76,6 +91,8 @@ PAGES = [
      "Ask Claude with your own Anthropic API key why a build failed, for release notes, and whether a deploy is safe to ship."),
     ("claude-code", "Claude Code", "Using it", "docs/CLAUDE-CODE.md",
      "Deploy Center with Claude Code: the MCP server, the plugin and Autofix. Claude writes and fixes the code, you decide what ships."),
+    ("agent-rules", "Rules for coding agents", "Using it", "docs/AGENT-RULES.md",
+     "Copy-paste rule files for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf: a push does not go live, deploys only through deploys."),
     ("gitlab", "GitLab as a source", "Using it", "docs/GITLAB.md",
      "Read commits and merge requests waiting to deploy from gitlab.com or a self-managed GitLab, with glab or GITLAB_TOKEN."),
     ("deploy-hooks", "Deploy hooks (any host)", "Hosts", "docs/providers/hook.md",
@@ -108,14 +125,22 @@ PAGES = [
      "GitHub Pages in Deploy Center: the newest run of your Pages workflow, and starting a deploy by dispatching it."),
     ("koyeb", "Koyeb", "Hosts", "docs/providers/koyeb.md",
      "Koyeb in Deploy Center: your services and their newest deployment, and redeploying a service by hand."),
+    ("northflank", "Northflank", "Hosts", "docs/providers/northflank.md",
+     "Northflank in Deploy Center: the services of your projects and their newest build, and starting a build of a branch or commit by hand."),
     ("deno-deploy", "Deno Deploy", "Hosts", "docs/providers/deno.md",
      "Deno Deploy in Deploy Center: the projects of one organization and redeploying a deployment as production by hand."),
     ("ci", "Deploy from CI", "Using it", "examples/README.md",
      "Run the deploys CLI without a Mac: a daily deploy from GitHub Actions, the environment variables it needs."),
+    ("architecture", "Architecture in ten minutes", "Reference", "docs/ARCHITECTURE.md",
+     "How Deploy Center fits together: the app, the bash CLI, the host providers, the keychain, the iPhone app, widgets and the MCP server."),
+    ("new-mac", "Set up a new Mac", "Using it", "docs/NEW-MAC.md",
+     "Move Deploy Center to a new Mac: export the settings, import them, make the keys again."),
     ("uninstall", "Uninstall", "Using it", "docs/UNINSTALL.md",
      "Remove Deploy Center, its Render key, its settings and its scheduled jobs from your Mac."),
     ("migrating", "Moving from auto-deploy", "Start", "docs/MIGRATING.md",
      "A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy."),
+    ("recipes", "Recipes", "Using it", "docs/RECIPES.md",
+     "Short answers to how do I: one deploy a day when CI is green, no deploys on Fridays, is it safe to ship, go back, what did it save. Commands to copy."),
     ("security-model", "Security model", "Reference", "docs/SECURITY-MODEL.md",
      "What Deploy Center reads, stores and sends: keys, config, journal, and every host it talks to, in plain language."),
     ("settings", "Settings with examples", "Reference", "docs/SETTINGS.md",
@@ -124,6 +149,8 @@ PAGES = [
      "How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests."),
     ("glossary", "Glossary", "Reference", "docs/GLOSSARY.md",
      "Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center."),
+    ("changelog", "Changelog", "Reference", "CHANGELOG.md",
+     "What changed in each Deploy Center release, from the first release to the next one: the Mac app, the deploys CLI, the integrations and the website."),
     ("faq", "FAQ", "Reference", "docs/FAQ.md",
      "Short answers: cost, privacy, where the Render key is stored, GitLab, Linux, monorepos, builds that still run."),
     ("troubleshooting", "Troubleshooting", "Reference", "docs/TROUBLESHOOTING.md",
@@ -151,9 +178,19 @@ INTEGRATIONS = {
     "digest": ("Agent digest", "Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow."),
     "raycast": ("Raycast extension", "See which projects have commits waiting and deploy them by hand, from Raycast."),
     "vscode": ("VS Code extension", "What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf."),
+    "neovim": ("Neovim plugin", "What failed, builds and waits, why it is not live and the build log, inside Neovim; a deploy only after you confirm."),
+    "emacs": ("Emacs package", "What failed, builds and waits, why it is not live and the build log, inside Emacs; a deploy only after you type yes."),
+    "ide": ("JetBrains IDEs and Zed", "What builds, failed and waits, why it is not live, the build log and is-live, from External Tools in JetBrains IDEs, Zed tasks and a Sublime Text build system. Read-only."),
+    "fzf": ("fzf picker", "Pick a project with fzf: failed, building, waiting and live in one list, why it is not live in the preview, the log, and a deploy that asks."),
+    "rofi": ("rofi, wofi and dmenu", "Your projects in a Linux launcher menu: why it is not live, the site, the build log, and a deploy behind a second menu that starts on No."),
+    "alfred": ("Alfred workflow", "An Alfred Script Filter: type a keyword and see which projects are building, failed or waiting. It deploys nothing."),
+    "prompt": ("Shell prompt and tmux", "Failed, building and waiting projects in your prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar or the Xfce panel, read from a cache so the prompt stays fast."),
+    "swiftbar": ("SwiftBar and xbar", "A menu-bar plugin for SwiftBar and xbar: how many projects failed, build or wait, from the deploys CLI. It deploys nothing."),
+    "streamdeck": ("Stream Deck", "Keys for an Elgato Stream Deck that show the deploy counts and open Deploy Center. Read-only: a key never deploys."),
+    "vercel-shim": ("vercel shim", "A small vercel in front of the real CLI that passes on Deploy Center's keychain token, so an expired login stops opening the browser."),
 }
 INTEGRATION_ORDER = ["action", "badge", "statuspage", "notify", "hooks", "mcp", "claude-code", "digest",
-                     "raycast", "vscode", "docker"]
+                     "raycast", "vscode", "neovim", "emacs", "ide", "fzf", "rofi", "alfred", "swiftbar", "prompt", "streamdeck", "vercel-shim", "docker"]
 GROUPS = ["Start", "Using it", "Hosts", "Reference", "Integrations"]
 # CLI help lines without a description of their own.
 MISSING = {
@@ -164,6 +201,9 @@ MISSING = {
 # The first one must exist; the others are taken when they are there.
 README_SECTIONS = ["Install", "How it works", "What it changes, and how to undo it",
                    "Requirements", "Connect your accounts", "Good to know"]
+# The same sections in README.de.md, for /de/docs/getting-started/
+README_SECTIONS_DE = ["Installieren", "So funktioniert's", "Was es ändert, und wie du es rückgängig machst"]
+README_SOURCES = ("README.md", "README.de.md")
 
 
 class BuildError(Exception):
@@ -236,8 +276,9 @@ FENCE_RE = re.compile(r"^( *)(```+|~~~+)\s*([\w+-]*)")
 class Converter:
     """One Markdown file -> HTML. link(url) rewrites link targets; headings are collected."""
 
-    def __init__(self, link):
+    def __init__(self, link, lang="en"):
         self.link = link
+        self.lang = lang        # the words of the landmark names (Table, Code example)
         self.headings = []      # (level, id, text)
         self.seen = set()
         self.h1 = None
@@ -247,10 +288,18 @@ class Converter:
         codes = []
 
         def keep(m):
-            codes.append("<code>" + html.escape(m.group(2).strip() if m.group(2).strip() else m.group(2)) + "</code>")
+            code = m.group(2).replace("\n", " ")  # a code span may wrap onto the next line, as in CommonMark
+            codes.append("<code>" + html.escape(code.strip() if code.strip() else code) + "</code>")
             return f"\x00{len(codes) - 1}\x00"
 
-        s = re.sub(r"(`+)(.+?)\1", keep, s)
+        s = re.sub(r"(`+)(.+?)\1", keep, s, flags=re.S)
+
+        def autolink(m):  # <https://…> as in CommonMark
+            url = m.group(1)
+            codes.append(f'<a href="{html.escape(url)}" rel="noopener">{html.escape(url, quote=False)}</a>')
+            return f"\x00{len(codes) - 1}\x00"
+
+        s = re.sub(r"<(https?://[^\s<>]+)>", autolink, s)
         s = html.escape(s, quote=False)
 
         def link(m):
@@ -265,9 +314,9 @@ class Converter:
             return f'<a href="{html.escape(href)}"{attrs}>{text}</a>'
 
         s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^&]*&quot;)?\)", link, s)
-        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
-        s = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", s)
-        s = re.sub(r"(?<![\w\x00])_(\S(?:.*?\S)?)_(?![\w\x00])", r"<em>\1</em>", s)
+        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s, flags=re.S)
+        s = re.sub(r"(?<![\w*])\*(\S(?:.*?\S)?)\*(?![\w*])", r"<em>\1</em>", s, flags=re.S)
+        s = re.sub(r"(?<![\w\x00])_(\S(?:.*?\S)?)_(?![\w\x00])", r"<em>\1</em>", s, flags=re.S)
         s = s.replace("\\|", "|")
         return re.sub(r"\x00(\d+)\x00", lambda m: codes[int(m.group(1))], s)
 
@@ -297,7 +346,7 @@ class Converter:
                 i += 1
                 cls = f' class="language-{lang}"' if lang else ""
                 label = f' data-lang="{lang}"' if lang and lang != "text" else ""
-                out.append(f'<div class="code"{label}><pre tabindex="0" role="region" aria-label="Code example"><code{cls}>{html.escape(chr(10).join(body), quote=False)}</code></pre></div>')
+                out.append(f'<div class="code"{label}><pre tabindex="0" role="region" aria-label="{html.escape(self.region_name("Code example"))}"><code{cls}>{html.escape(chr(10).join(body), quote=False)}</code></pre></div>')
                 continue
             m = re.match(r"^(#{1,6}) +(.*?)\s*#*\s*$", line)
             if m:
@@ -326,7 +375,9 @@ class Converter:
                 html_, i = self.list_(lines, i)
                 out.append(html_)
                 continue
-            para = []
+            # The first line is taken even when it looks like a block no branch above accepted (a "|" row without
+            # a header, e.g. a table split by a blank line): leaving it would loop here for ever.
+            para, i = [line.strip()], i + 1
             while i < n and lines[i].strip() and not self.starts_block(lines[i]):
                 para.append(lines[i].strip())
                 i += 1
@@ -344,10 +395,22 @@ class Converter:
             self.h1 = text
             return ""  # the page template prints the H1
         hid = slugify(text, self.seen)
+        self.section = text
         if level in (2, 3):
             self.headings.append((level, hid, text))
+        label = "Link zum Abschnitt" if self.lang == "de" else "Link to section"
         return (f'<h{level} id="{hid}">{self.inline(md)}'
-                f'<a class="anchor" href="#{hid}" aria-label="Link to section: {html.escape(text)}">#</a></h{level}>')
+                f'<a class="anchor" href="#{hid}" aria-label="{label}: {html.escape(text)}">#</a></h{level}>')
+
+    def region_name(self, kind):
+        """A landmark name of its own: the kind, the section it stands in, and a number when repeated."""
+        section = getattr(self, "section", None) or self.h1
+        if self.lang == "de":
+            kind = {"Table": "Tabelle", "Code example": "Codebeispiel"}.get(kind, kind)
+        name = f"{kind}: {section}" if section else kind
+        names = self.__dict__.setdefault("region_names", {})
+        names[name] = names.get(name, 0) + 1
+        return name if names[name] == 1 else f"{name} ({names[name]})"
 
     def table(self, rows):
         def cells(row):
@@ -360,14 +423,15 @@ class Converter:
         head, body = cells(rows[0]), [cells(r) for r in rows[1:]]
         head = [c.replace("\\|", "|") for c in head]
         body = [[c.replace("\\|", "|") for c in r] for r in body]
-        h = "".join(f"<th>{self.inline(c)}</th>" for c in head)
+        # an empty header cell is no header (a <th> must name its column): it stays an empty <td>
+        h = "".join(f'<th scope="col">{self.inline(c)}</th>' if c else "<td></td>" for c in head)
         # | | | has no header to show: then the first cell of a row is its header (WCAG 1.3.1)
         rowth = not any(head)
         b = "".join("<tr>" + "".join(
             f'<th scope="row">{self.inline(c)}</th>' if rowth and n == 0 else f"<td>{self.inline(c)}</td>"
             for n, c in enumerate(r)) + "</tr>" for r in body)
         thead = f"<thead><tr>{h}</tr></thead>" if not rowth else ""
-        return f'<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>{thead}<tbody>{b}</tbody></table></div>'
+        return f'<div class="tablewrap" role="region" aria-label="{html.escape(self.region_name("Table"))}" tabindex="0"><table>{thead}<tbody>{b}</tbody></table></div>'
 
     def list_(self, lines, i):
         m = LIST_RE.match(lines[i])
@@ -422,6 +486,8 @@ class Page:
         self.body = ""
         self.headings = []
         self.faq = []        # (question, answer text) for FAQPage
+        self.lang = "en"
+        self.alt = None      # the url of the same page in the other language, if there is one
 
 
 def page_list():
@@ -435,6 +501,107 @@ def page_list():
     return pages
 
 
+# German twins that do not follow the <NAME>.de.md rule: the German original of NUMBERS.md and the German SAVINGS.md.
+DE_TWIN = {"docs/NUMBERS.md": "docs/ZAHLEN.md", "docs/SAVINGS.md": "docs/ERSPARNIS.md"}
+
+
+def german_pages(pages):
+    """A German twin for every docs page that has a <NAME>.de.md next to it (docs/, integrations/, examples/, and the two
+    READMEs at the root):
+    /de/docs/<slug>/. Pages without one stay English only."""
+    out = []
+    for p in pages:
+        if not (p.source.startswith(("docs/", "integrations/", "examples/")) or p.source in ("README.md", "README-CLI.md")) \
+                or not p.source.endswith(".md") or p.source.endswith(".de.md"):
+            continue
+        de = DE_TWIN.get(p.source, p.source[:-3] + ".de.md")
+        if not os.path.isfile(os.path.join(ROOT, de)):
+            continue
+        q = Page(p.slug, p.label, GROUPS_DE.get(p.group, p.group), de, "")
+        q.lang, q.url, q.alt, q.twin = "de", f"/de/docs/{p.slug}/", p.url, p
+        p.alt = q.url
+        out.append(q)
+    return out
+
+
+# Hand-written descriptions of the German pages (what a search result shows); a page not listed here takes its first paragraph.
+DESC_DE = {
+    "extras": "deploys more listet die Zusatzbefehle aus lib/x-*.sh mit je einer Zeile und zeigt, wie man einen eigenen dazulegt.",
+    "prs": "deploys prs hält deine offenen Pull Requests in jedem Repo frei von Merge-Konflikten und mergt die grünen (opt-in).",
+    "repos": "deploys repos hält die lokalen Checkouts deiner Projekte auf dem Stand von origin/main und meldet die, die dich brauchen.",
+    "cloudflare-pages": "Cloudflare Pages in Deploy Center: ein API-Token, Push-Deploys abschalten, ein Selbsttest und Projekte von Hand deployen.",
+    "aws-amplify": "AWS Amplify Hosting in Deploy Center: ein AWS-Profil, Auto-Build je Branch aus und Deploys von Hand.",
+    "integrations": "Erweiterungen rund um die deploys-CLI: GitHub Action, Status-Badges, Tageszusammenfassung, Pre-Push-Hook, MCP-Server und Docker-Image.",
+    "verify": "Ein Release von Deploy Center prüfen, bevor du es öffnest: SHA-256, codesign und Gatekeeper.",
+    "savings": "Mit deploys simulate die Kosten von Auto-Deploy schätzen und mit deploys ledger anzeigen, was bisher gespart wurde.",
+    "integrations/hooks": "Ein git-pre-push-Hook, der warnt, wie viele Builds ein Push bei Projekten starten würde, die noch bei jedem Push deployen.",
+    "integrations/vercel-shim": "Ein kleines vercel vor der echten CLI, das das Token aus dem Schlüsselbund weitergibt: Eine abgelaufene Anmeldung öffnet keinen Browser mehr.",
+    "integrations/badge": "SVG-Status-Badges je Projekt (deployt vor 3 Tagen, 4 Commits warten) und Badges für Fehlerquote, Ersparnis und letzten Deploy. Ohne Server.",
+    "integrations/alfred": "Alfred-Script-Filter: Projekte, die bauen, fehlgeschlagen sind oder warten, dazu Kosten, Rollback-Vorschau, Journal und Wächter. Nur lesend.",
+    "integrations/raycast": "Eine Raycast-Erweiterung: was wartet, baut und fehlschlug, Kosten, Journal und Zertifikate, und Deploys von Hand, die vorher fragen.",
+    "integrations/prompt": "Ein Baustein für Shell-Prompt, tmux, WezTerm, SketchyBar, Hammerspoon, Waybar und das Xfce-Panel: wie viele Projekte fehlschlugen, bauen oder warten, aus einem Cache, ohne den Prompt zu bremsen.",
+    "integrations/swiftbar": "Ein Menüleisten-Plugin für SwiftBar und xbar: wie viele Projekte fehlschlugen, bauen oder warten, aus der CLI deploys. Deployt nichts.",
+    "integrations/action": "Eine GitHub Action, die mit deploys changed --json auflistet, was sich geändert hat, und nur mit deploy: true die Projekte dieses Repos deployt.",
+    "integrations/emacs": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Emacs; ein Deploy erst, wenn du yes tippst.",
+    "integrations/ide": "Was baut, fehlschlug und wartet, warum es nicht live ist, das Build-Log und is-live, aus den External Tools der JetBrains-IDEs, aus Zed-Tasks und einem Build-System für Sublime Text. Nur lesend.",
+    "integrations/fzf": "Ein Projekt mit fzf auswählen: Fehlgeschlagenes, Bauendes, Wartendes und Live in einer Liste, warum es nicht live ist in der Vorschau, das Log und ein Deploy mit Frage.",
+    "integrations/rofi": "Deine Projekte in einem Launcher-Menü unter Linux: warum es nicht live ist, die Seite, das Build-Log und ein Deploy hinter einem zweiten Menü, das auf Nein steht.",
+    "integrations/neovim": "Was fehlschlägt, baut und wartet, warum es nicht live ist und das Build-Log, in Neovim; ein Deploy erst nach deiner Bestätigung.",
+    "integrations/vscode": "Was gemergt, aber nicht live ist, und ein Deploy von Hand, in VS Code, Cursor und Windsurf. Auf Englisch und Deutsch.",
+    "integrations/notify": "Eine tägliche Zusammenfassung (heute live, wartet) an Slack, Discord, Teams, ntfy, Telegram oder per E-Mail, und jeder Deploy, sobald er endet.",
+    "integrations/statuspage": "Eine statische Seite „Was wurde wann ausgeliefert“ mit Atom- und JSON-Feed und status.json, für jeden statischen Host.",
+    "integrations/digest": "Einmal am Tag, was Coding-Agenten je Projekt gepusht haben, mit einer Freigabe per Klick über einen GitHub-Workflow.",
+    "integrations/claude-code": "Das Claude-Code-Plugin: sagt nach einem Push, was wartet, liest fehlgeschlagene Build-Logs und deployt erst nach deinem Ja.",
+    "integrations/mcp": "Ein MCP-Server für Claude Code, Cursor und VS Code: was wartet, Release Notes und Build-Logs, Deploys nur, wenn du sie einschaltest.",
+    "getting-started": "Deploy Center installieren, mit Homebrew oder von Hand, was es braucht und wie du Vercel, Render und GitHub verbindest.",
+    "install-cli": "Die CLI deploys allein installieren, auf macOS, Linux, WSL oder in CI: Skript, Homebrew, Docker und die Variablen für CI.",
+    "ci": "Deployen ohne Mac: GitHub-Workflows für den täglichen Deploy, fertige Konfigurationsdateien und Vorlagen für vier Arbeitsweisen.",
+    "integrations/docker": "Ein Linux-Image mit der CLI deploys, jq, curl, git und gh, für CI, und eine Cron-Variante, die nur lesende Jobs ausführt.",
+    "netlify": "Netlify in Deploy Center: einschalten, Token, Builds bei jedem Push stoppen, von Hand deployen und zurückrollen.",
+    "coolify": "Coolify in Deploy Center: einschalten, Instanz und Token, Auto Deploy aus, von Hand deployen und zurückrollen.",
+    "auto-deploy": "Auto-Deploy bei Vercel, Render und anderen Hosts ausschalten, damit nicht jeder Push baut, und wieder einschalten.",
+    "autofix": "Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, die einen Fix-Pull-Request öffnet. Nichts wird von selbst gemergt.",
+    "claude-code": "Deploy Center und Claude Code zusammen: MCP-Server, Plugin, Skills und ein Push-Hinweis, damit der Agent pusht und du deployst.",
+    "claude": "Claude in der App: einen Fehler erklären, Release-Notes schreiben, prüfen, ob ein Deploy sicher ist. Aus, bis du es einschaltest.",
+    "cli": "Die wichtigsten Befehle der deploys-CLI auf Deutsch: was wartet, deployen, Rollback, Kosten. Maßgeblich ist die englische Doku.",
+    "deploy-from-app": "Projekte anhaken, Live deployen drücken, bestätigen: was die App dabei tut und wie du einen Deploy abbrichst.",
+    "faq": "Häufige Fragen zu Deploy Center auf Deutsch: Kosten, Daten, Hosts, Claude, Rückweg und Team.",
+    "first-start": "Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut. Nichts davon ändert ein Projekt.",
+    "git-hosts": "Wie deploys einen Git-Host nach wartenden Commits fragt: Repo-Name, Funktionen eines Hosts, Token-Regel und Tests.",
+    "gitlab": "GitLab als Quelle für wartende Commits und Merge Requests: Token einrichten und was Deploy Center dort liest.",
+    "glossary": "Die Begriffe von Deploy Center auf Deutsch: Auto-Deploy, Guard, Journal, Preview, Rollback und mehr.",
+    "guard": "Der Wächter schaltet Auto-Deploy wieder aus, wenn jemand es einschaltet, und lässt es für eine Weile zu, wenn du es willst.",
+    "journal": "Jeder Deploy, jedes Rollback und jeder Abbruch steht in einem Journal auf deinem Mac: ansehen, exportieren, Monatsbericht.",
+    "local-sessions": "Der Sitzungszähler zeigt, welche Claude-Code-Sitzungen auf diesem Mac laufen, wie viel sie brauchen und welche hängen.",
+    "migrating": "Eine Checkliste für den Umstieg von „jeder Push deployt“ auf „ein Deploy am Tag, wenn du es willst“.",
+    "perf": "Der Leistungswächter zeigt, wie voll der Mac ist, und lässt schwere Prüfungen warten, bis wieder Platz ist.",
+    "providers": "Wie sich eine Plattform einhängt: eine Datei in providers/, ihre Funktionen, die Metadaten und die Vertragstests.",
+    "safe-deploy": "Sicher deployen: Fenster, Freigaben, CI-Prüfung, Seitencheck mit automatischem Rollback und Risiko-Bewertung.",
+    "safe-start": "Drei Schritte: erst nur ansehen, dann ein Projekt ändern, dann alle. Jeder Schritt lässt sich zurücknehmen.",
+    "scan": "Der Bug-Scan lässt Claude ein Repo durchsuchen und einen Fix-Pull-Request öffnen. Auch der nächtliche Sicherheitscheck.",
+    "search": "Das Suchfeld filtert beim Tippen nach Namen, Repos, Notizen, Branch und Commit-Text; Suchen lassen sich speichern.",
+    "security-model": "Was Deploy Center liest, speichert und sendet: keine eigenen Server, Keys im Schlüsselbund, nichts ohne Klick.",
+    "settings": "Jeder Reiter der Einstellungen mit einem Beispiel: Allgemein, Plattformen, Deploy, Kosten, Claude, iPhone und Team.",
+    "team": "Team-Modus ohne Server: gemeinsame Konfiguration im Repo, Beobachter-Modus und eine Zwei-Personen-Regel für Production.",
+    "troubleshooting": "Fehlermeldungen von Deploy Center und der deploys-CLI und was dagegen hilft (Kurzfassung, Deutsch).",
+    "uninstall": "Deinstallieren: was bleibt, wo Keys und Einstellungen liegen, wie du Auto-Deploy zurückholst und Zugänge widerrufst.",
+    "iphone": "Die iPhone- und iPad-App: mit dem Mac verbinden, was sie zeigt, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets und Siri.",
+    "widgets-ios": "Mac-Widgets und iPhone-App: was sie zeigen, wie sie Daten bekommen und welche Entscheidungen dahinterstehen.",
+}
+GROUPS_DE = {"Start": "Start", "Using it": "Benutzen", "Hosts": "Hosts", "Reference": "Nachschlagen", "Integrations": "Integrationen"}
+# The words around a page, per language.
+UI = {
+    "en": {"skip": "Skip to content", "docs": "Docs", "guides": "Guides", "guides_url": "/guides/", "menu": "Docs menu",
+           "home": "Docs home", "home_crumb": "Home", "home_url": "/", "integrations": "Integrations", "toc": "On this page", "updated": "Last updated",
+           "edit": "Edit on GitHub", "search": "Search the docs", "search_ph": "Search docs", "theme": "Switch to light mode",
+           "download": "Download", "docs_url": "/docs/", "locale": "en_US"},
+    "de": {"skip": "Zum Inhalt springen", "docs": "Doku", "guides": "Anleitungen", "guides_url": "/de/anleitungen/",
+           "menu": "Doku-Menü", "home": "Doku-Start", "home_crumb": "Start", "home_url": "/de/", "integrations": "Integrationen", "toc": "Auf dieser Seite",
+           "updated": "Zuletzt geändert", "edit": "Auf GitHub bearbeiten", "search": "Die Doku durchsuchen", "search_ph": "Doku durchsuchen",
+           "theme": "Zum hellen Modus wechseln", "download": "Herunterladen", "docs_url": "/de/docs/", "locale": "de_DE"},
+}
+MONTHS_DE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+             "November", "Dezember"]
 _md_anchor_cache = {}
 
 
@@ -464,9 +631,9 @@ def link_rewriter(source, by_source, anchors_of):
             return url
         path, _, frag = url.partition("#")
         if not path:
-            if source == "README.md" and frag and frag not in anchors_of("README.md"):
-                return f"{REPO}/blob/{BRANCH}/README.md#{frag}"
-            if frag and source != "README.md" and source.endswith(".md") and os.path.isfile(os.path.join(ROOT, source)) \
+            if source in README_SOURCES and frag and frag not in anchors_of(source):
+                return f"{REPO}/blob/{BRANCH}/{source}#{frag}"
+            if frag and source not in README_SOURCES and source.endswith(".md") and os.path.isfile(os.path.join(ROOT, source)) \
                     and frag not in md_anchors(source):
                 raise BuildError(f"{source}: link #{frag} has no heading with that id in the same file")
             return "#" + frag
@@ -479,8 +646,11 @@ def link_rewriter(source, by_source, anchors_of):
         is_dir = os.path.isdir(full)
         key = target + "/README.md" if is_dir else target
         key = key[2:] if key.startswith("./") else key
+        # A folder link in a German page goes to the folder's German README when there is one
+        if is_dir and source.endswith(".de.md") and (key[:-3] + ".de.md") in by_source:
+            key = key[:-3] + ".de.md"
         page = by_source.get(key)
-        if page and (page.source != "README.md" or not frag or frag in anchors_of("README.md")):
+        if page and (page.source not in README_SOURCES or not frag or frag in anchors_of(page.source)):
             return page.url + (f"#{frag}" if frag else "")
         kind = "tree" if is_dir else "blob"
         return f"{REPO}/{kind}/{BRANCH}/{target}" + (f"#{frag}" if frag else "")
@@ -488,8 +658,10 @@ def link_rewriter(source, by_source, anchors_of):
     return link
 
 
-def readme_part(text):
-    """Getting started: the README's pitch and its install / setup sections."""
+def readme_part(text, de=False):
+    """Getting started: the README's pitch and its install / setup sections (de: the same from README.de.md)."""
+    wanted = README_SECTIONS_DE if de else README_SECTIONS
+    name = "README.de.md" if de else "README.md"
     parts, cur = {}, None
     for line in text.split("\n"):
         m = re.match(r"^## (.*)$", line)
@@ -502,18 +674,23 @@ def readme_part(text):
                 continue
             line = re.sub(r"^\s*<summary>(.*?)</summary>\s*$", r"### \1", line)
             parts[cur].append(line)
-    sections = [s for s in README_SECTIONS if s in parts]
-    if README_SECTIONS[0] not in parts:
-        raise BuildError(f"README.md: no '## {README_SECTIONS[0]}' section for Getting started "
-                         f"(update README_SECTIONS in scripts/build-docs.py)")
+    sections = [s for s in wanted if s in parts]
+    if wanted[0] not in parts:
+        raise BuildError(f"{name}: no '## {wanted[0]}' section for Getting started "
+                         f"(update README_SECTIONS{'_DE' if de else ''} in scripts/build-docs.py)")
     pitch = re.search(r"<p[^>]*>\s*<b>([^<]*)</b>\s*<br>(.*?)</p>", text, re.S)
     lead = ""
     if pitch:
         rest = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", pitch.group(2))).strip()
         lead = f"**{pitch.group(1).strip()}** {rest}\n\n"
-    md = "# Getting started\n\n" + lead
+    md = ("# Erste Schritte\n\n" if de else "# Getting started\n\n") + lead
     for s in sections:
         md += f"## {s}\n" + "\n".join(parts[s]) + "\n"
+    if de:
+        md += ("## Wie es weitergeht\n\n- [Sicher ausprobieren](docs/SAFE-START.de.md): erst ansehen, dann ein Projekt, dann alle\n"
+               "- [CLI auf Deutsch](docs/CLI.de.md): die wichtigsten `deploys`-Befehle\n"
+               "- [Fehlerbehebung](docs/TROUBLESHOOTING.de.md), wenn eine Meldung unklar ist\n")
+        return md, ["Wie es weitergeht"] + sections
     md += ("## Next steps\n\n- [Try it safely](docs/SAFE-START.md): look first, then one project, then all\n"
            "- [CLI reference](docs/CLI.md): every `deploys` command\n"
            "- [Troubleshooting](docs/TROUBLESHOOTING.md) when a message is unclear\n")
@@ -526,7 +703,7 @@ def help_commands():
         out = subprocess.run(["bash", os.path.join(ROOT, "deploys"), "--help"], cwd=ROOT,
                              capture_output=True, text=True, timeout=30, check=True).stdout
     except (OSError, subprocess.SubprocessError) as e:
-        raise BuildError(f"deploys --help failed: {e}")
+        raise BuildError(f"deploys --help failed: {e}") from e
     m = re.search(r"^Commands:\n(.*?)(?=^\S|\Z)", out, re.S | re.M)
     if not m:
         raise BuildError("deploys --help: no Commands: section")
@@ -570,26 +747,34 @@ def build_pages(pages):
     by_source = {p.source: p for p in pages}
     PAGE_LABELS.update({p.url: p.label for p in pages})
     # Getting started has only some README sections; links to the others go to GitHub.
-    gs_ids = set()
-    anchors = lambda src: gs_ids if src == "README.md" else None
+    gs_ids = {src: set() for src in README_SOURCES}
+    anchors = lambda src: gs_ids.get(src)
     for p in pages:
         src_for_links = p.source
         text = open(os.path.join(ROOT, p.source), encoding="utf-8").read()
-        if p.source == "README.md":
-            md, kept = readme_part(text)
-            gs_ids.update(slugify(plain(k), set()) for k in kept)
+        if p.source in README_SOURCES:
+            md, kept = readme_part(text, de=p.source == "README.de.md")
+            gs_ids[p.source].update(slugify(plain(k), set()) for k in kept)
         elif p.slug == "cli":
             md = text.rstrip("\n") + "\n\n" + help_commands() + "\n"
             p.dates_from = [p.source, "deploys"]
         else:
             md = text
-        conv = Converter(link_rewriter(src_for_links, by_source, anchors))
+        conv = Converter(link_rewriter(src_for_links, by_source, anchors), p.lang)
         p.body = conv.convert(md)
         p.headings = conv.headings
         p.title = conv.h1 or p.label
+        if p.lang == "de":
+            p.label = re.split(r"\s*[:(]", p.title)[0].strip() or p.title
         if not p.description:
-            m = re.search(r"<p>(.*?)</p>", p.body, re.S)
-            p.description = re.sub(r"<[^>]+>", "", html.unescape(m.group(1))) if m else p.title
+            paras = [re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(x))).strip() for x in re.findall(r"<p>(.*?)</p>", p.body, re.S)]
+            # A page that starts with its language switch ("Deutsch" / "English") has no description of its own in that line.
+            paras = [x for x in paras if x not in ("Deutsch", "English")] or paras
+            if p.lang == "de":  # the first paragraph is the note that this is the German version
+                paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
+            p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
+            if p.lang == "de" and len(p.description) > 160:
+                p.description = p.description[:157].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
         if p.slug == "faq":
             for q, a in re.findall(r'<h[23] id="[^"]*">(.*?)<a class="anchor".*?</h[23]>\s*(.*?)(?=<h[23] |\Z)', p.body, re.S):
                 text = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s))).strip()
@@ -607,7 +792,7 @@ def esc(s):
 
 def sidebar(pages, current):
     out = []
-    for g in GROUPS:
+    for g in (GROUPS if current.lang == "en" else [GROUPS_DE[x] for x in GROUPS]):
         items = [p for p in pages if p.group == g]
         if not items:
             continue
@@ -622,9 +807,10 @@ def sidebar(pages, current):
 def toc(page):
     if len(page.headings) < 2:
         return ""
+    label = UI[page.lang]["toc"]
     items = "".join(f'<li class="l{lvl}"><a href="#{hid}">{esc(text)}</a></li>' for lvl, hid, text in page.headings)
-    return (f'<details class="toc" id="toc" open><summary>On this page</summary>'
-            f'<nav aria-label="On this page"><p class="group">On this page</p><ul>{items}</ul></nav></details>')
+    return (f'<details class="toc" id="toc" open><summary>{label}</summary>'
+            f'<nav aria-label="{label}"><p class="group">{label}</p><ul>{items}</ul></nav></details>')
 
 
 def jsonld(page, crumbs):
@@ -638,7 +824,7 @@ def jsonld(page, crumbs):
         "description": page.description,
         "url": url,
         "mainEntityOfPage": url,
-        "inLanguage": "en",
+        "inLanguage": page.lang,
         "datePublished": page.published,
         "dateModified": page.updated,
         "author": org,
@@ -659,22 +845,37 @@ def jsonld(page, crumbs):
 
 
 def render(page, pages, assets):
-    crumbs = [("Home", "/"), ("Docs", "/docs/")]
+    ui = UI[page.lang]
+    crumbs = [(ui["home_crumb"], ui["home_url"]), (ui["docs"], ui["docs_url"])]
     if page.slug:
-        if page.group == "Integrations" and page.slug != "integrations":
-            crumbs.append(("Integrations", "/docs/integrations/"))
-        crumbs.append((page.label if page.slug != "integrations" else "Integrations", page.url))
+        integ = ui["integrations"]
+        if page.slug.startswith("integrations/"):
+            crumbs.append((integ, ui["docs_url"] + "integrations/"))
+        crumbs.append((page.label if page.slug != "integrations" else integ, page.url))
     crumb_html = " ".join(
         (f'<li><a href="{h}">{esc(n)}</a></li>' if k < len(crumbs) - 1 else f'<li aria-current="page">{esc(n)}</li>')
         for k, (n, h) in enumerate(crumbs))
     title = page_title(page)
-    edit = (f' · <a href="{REPO}/edit/{BRANCH}/{page.source}" rel="noopener">Edit on GitHub</a>'
+    edit = (f' · <a href="{REPO}/edit/{BRANCH}/{page.source}" rel="noopener">{ui["edit"]}</a>'
             if page.source else "")
     ud = datetime.date.fromisoformat(page.updated)
-    updated = f"{ud:%B} {ud.day}, {ud.year}"  # not %-d: Windows has no such flag
+    updated = (f"{ud:%B} {ud.day}, {ud.year}" if page.lang == "en"  # not %-d: Windows has no such flag
+               else f"{ud.day}. {MONTHS_DE[ud.month - 1]} {ud.year}")
+    alts = ""
+    if page.alt:
+        en_url, de_url = (page.url, page.alt) if page.lang == "en" else (page.alt, page.url)
+        alts = (f'<link rel="alternate" hreflang="en" href="{BASE}{en_url}">\n<link rel="alternate" hreflang="de" href="{BASE}{de_url}">\n'
+                f'<link rel="alternate" hreflang="x-default" href="{BASE}{en_url}">\n')
+    search = (f'''<div class="search" role="search">
+    <label class="sr" for="q">{ui["search"]}</label>
+    <input id="q" type="search" placeholder="{ui["search_ph"]}" autocomplete="off" spellcheck="false" aria-controls="results">
+    <div class="sr" id="rstatus" role="status" aria-live="polite"></div>
+    <kbd>/</kbd>
+    <ul id="results" hidden></ul>
+  </div>''')
     toc_html = toc(page)
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{page.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -686,7 +887,7 @@ def render(page, pages, assets):
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="{BASE}{page.url}">
-<meta property="og:type" content="article">
+{alts}<meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:title" content="{esc(page.title)}">
 <meta property="og:description" content="{esc(page.description)}">
@@ -696,7 +897,7 @@ def render(page, pages, assets):
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{OG_ALT}">
-<meta property="og:locale" content="en_US">
+<meta property="og:locale" content="{ui["locale"]}">
 <meta property="article:published_time" content="{page.published}">
 <meta property="article:modified_time" content="{page.updated}">
 <meta property="article:author" content="{BASE}/">
@@ -713,33 +914,27 @@ def render(page, pages, assets):
 <script type="application/ld+json">{jsonld(page, crumbs)}</script>
 </head>
 <body>
-<a class="skip" href="#content">Skip to content</a>
+<a class="skip" href="#content">{ui["skip"]}</a>
 <header class="top"><div class="bar">
-  <a class="brand" href="/"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>
-  <a class="section" href="/docs/">Docs</a>
-  <div class="search" role="search">
-    <label class="sr" for="q">Search the docs</label>
-    <input id="q" type="search" placeholder="Search docs" autocomplete="off" spellcheck="false" aria-controls="results">
-    <div class="sr" id="rstatus" role="status" aria-live="polite"></div>
-    <kbd>/</kbd>
-    <ul id="results" hidden></ul>
-  </div>
-  <a class="nav" href="/guides/">Guides</a>
+  <a class="brand" href="{ui["home_url"]}"><img src="/img/icon-64.png" alt="" width="26" height="26">Deploy Center</a>
+  <a class="section" href="{ui["docs_url"]}">{ui["docs"]}</a>
+  {search}
+  <a class="nav" href="{ui["guides_url"]}">{ui["guides"]}</a>
   <a class="gh" href="{REPO}" rel="noopener">GitHub<span aria-hidden="true"> ★</span></a>
-  <button class="theme" type="button" aria-label="Switch to light mode" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-  <a class="dl" href="{REPO}/releases/latest">Download</a>
+  <button class="theme" type="button" aria-label="{ui["theme"]}" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  <a class="dl" href="{REPO}/releases/latest">{ui["download"]}</a>
 </div></header>
 <div class="layout">
-<aside class="side"><details id="sidenav" open><summary>Docs menu</summary>
-<nav aria-label="Docs">
-<p class="group"><a href="/docs/"{' aria-current="page"' if not page.slug else ''}>Docs home</a></p>
+<aside class="side"><details id="sidenav" open><summary>{ui["menu"]}</summary>
+<nav aria-label="{ui["docs"]}">
+<p class="group"><a href="{ui["docs_url"]}"{' aria-current="page"' if not page.slug else ''}>{ui["home"]}</a></p>
 {sidebar(pages, page)}
 </nav></details></aside>
 <main class="main">
 <div class="head">
-<nav aria-label="Breadcrumb"><ol class="crumbs">{crumb_html}</ol></nav>
+<nav aria-label="{"Breadcrumb" if page.lang == "en" else "Brotkrumen"}"><ol class="crumbs">{crumb_html}</ol></nav>
 <h1 id="content" tabindex="-1">{esc(page.title)}</h1>
-<p class="meta">Last updated <time datetime="{page.updated}">{updated}</time>{edit}</p>
+<p class="meta">{ui["updated"]} <time datetime="{page.updated}">{updated}</time>{edit}</p>
 </div>
 {toc_html}
 <div class="prose">
@@ -749,7 +944,7 @@ def render(page, pages, assets):
 </div>
 <footer><div class="bar">
   <span>Deploy Center · MIT · <a href="/">deploycenter.app</a></span>
-  <span><a href="{REPO}/blob/{BRANCH}/CHANGELOG.md" rel="noopener">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · <a href="/datenschutz.html">Datenschutz</a> </span>
+  <span><a href="/docs/changelog/">Changelog</a> · <a href="{REPO}/issues" rel="noopener">Issues</a> · <a href="/impressum.html">Impressum</a> · {'<a href="/privacy.html">Privacy</a>' if page.lang == "en" else '<a href="/datenschutz.html">Datenschutz</a>'} </span>
   <span class="fine">{esc(TRADEMARKS)}</span>
 </div></footer>
 <script src="/docs/assets/docs.js?v={assets["docs.js"]}" defer></script>
@@ -762,15 +957,41 @@ def page_title(page):
     """<title>: the page, then the brand. A page whose own title names Deploy Center does not get it twice, and a title
     that would run past 60 characters (a search result cuts it there) is shortened at a word."""
     if not page.slug:
-        return "Deploy Center docs: install, CLI, hosts, integrations"
+        return ("Deploy Center docs: install, CLI, hosts, integrations" if page.lang == "en"
+                else "Deploy Center Doku: Installation, CLI, Hosts, Integrationen")
     t = page.title
-    full = t if "Deploy Center" in t else f"{t} · Deploy Center docs"
+    full = t if "Deploy Center" in t else f"{t} · Deploy Center " + ("docs" if page.lang == "en" else "Doku")
     if len(full) <= 60:
         return full
     if "Deploy Center" not in t and len(t) <= 60:
         return t
     cut = full[:59].rsplit(" ", 1)[0].rstrip(" ,:;·-")
     return cut + "…"
+
+
+def index_page_de(pages):
+    """/de/docs/: the German pages, by group."""
+    p = Page("", "Doku", "", "", "Die deutsche Doku zu Deploy Center, der kostenlosen Mac-App und der deploys-CLI. "
+             "Seiten ohne deutsche Fassung sind englisch.")
+    p.lang, p.url, p.title = "de", "/de/docs/", "Deploy Center Doku"
+    p.alt = "/docs/"
+    p.updated = max(x.updated for x in pages)
+    p.published = min(x.published for x in pages)
+    body = ['<p class="lead">Diese Seiten gibt es auf Deutsch. Alles andere, vor allem die Seiten zu den einzelnen Hosts '
+            'und die Integrationen, steht in der <a href="/docs/">englischen Doku</a>.</p>']
+    for g in [GROUPS_DE[x] for x in GROUPS]:
+        items = [x for x in pages if x.group == g]
+        if not items:
+            continue
+        hid = slugify(g, set())
+        p.headings.append((2, hid, g))
+        body.append(f'<h2 id="{hid}">{esc(g)}<a class="anchor" href="#{hid}" aria-label="Link zum Abschnitt: {html.escape(g)}">#</a></h2>'
+                    '<div class="cards">')
+        for x in items:
+            body.append(f'<a class="cardlink" href="{x.url}"><b>{esc(x.label)}</b><span>{esc(x.description)}</span></a>')
+        body.append("</div>")
+    p.body = "\n".join(body)
+    return p
 
 
 def index_page(pages):
@@ -861,7 +1082,7 @@ def sync_hand_dates():
         return last_updated(rel) if os.path.isfile(os.path.join(ROOT, rel)) else None
 
     def fix(m):
-        if m.group(2).startswith("/docs/"):
+        if m.group(2).startswith(("/docs/", "/de/docs/")):  # written by this script, with the dates of their sources
             return m.group(0)
         d = date_of(m.group(2))
         if not d:
@@ -869,10 +1090,13 @@ def sync_hand_dates():
         page = os.path.join(ROOT, "site", m.group(2).strip("/"), "index.html")
         html_text = open(page, encoding="utf-8").read()
         new = re.sub(r'("dateModified":\s*")\d{4}-\d\d-\d\d"', r"\g<1>" + d + '"', html_text)
-        # and the visible "Last updated", so it says the same as the JSON-LD
+        new = re.sub(r'(<meta property="article:modified_time" content=")\d{4}-\d\d-\d\d"', r"\g<1>" + d + '"', new)
+        # and the visible "Last updated" / "Zuletzt aktualisiert am", so it says the same as the JSON-LD
         day = datetime.date.fromisoformat(d)
         new = re.sub(r'(Last updated )<time datetime="[^"]*">[^<]*</time>',
                      lambda m: f'{m.group(1)}<time datetime="{d}">{day.day} {day:%B} {day.year}</time>', new)
+        new = re.sub(r'(Zuletzt aktualisiert am )<time datetime="[^"]*">[^<]*</time>',
+                     lambda m: f'{m.group(1)}<time datetime="{d}">{day.day}. {MONTHS_DE[day.month - 1]} {day.year}</time>', new)
         if new != html_text:
             with open(page, "w", encoding="utf-8") as f:
                 f.write(new)
@@ -893,9 +1117,16 @@ def update_sitemap(urls):
         text = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n'
     else:
         text = open(path, encoding="utf-8").read()
+    # A docs page that is new (or gone) changes the committed sitemap: say so, since check-site only sees the rewritten one.
+    before = set(re.findall(r"<loc>" + re.escape(BASE) + r"(/(?:de/)?docs/[^<]*)</loc>", text))
+    after = {u for u, _ in urls}
+    for verb, diff in (("adds", sorted(after - before)), ("drops", sorted(before - after))):
+        if diff:
+            print(f"build-docs: site/sitemap.xml {verb} {len(diff)} docs URL{'s' if len(diff) > 1 else ''} "
+                  f"({', '.join(diff[:5])}{' …' if len(diff) > 5 else ''}): commit site/sitemap.xml")
     text = re.sub(r"  <!-- docs: written by scripts/build-docs.py -->\n.*?  <!-- /docs -->\n", "", text, flags=re.S)
     # also drop docs URLs someone added by hand, so none is listed twice
-    text = re.sub(r"  <url><loc>" + re.escape(BASE) + r"/docs/[^<]*</loc>.*?</url>\n", "", text)
+    text = re.sub(r"  <url><loc>" + re.escape(BASE) + r"/(?:de/)?docs/[^<]*</loc>.*?</url>\n", "", text)
     if "</urlset>" not in text:
         raise BuildError("site/sitemap.xml has no </urlset>")
     text = text.replace("</urlset>", block + "</urlset>", 1)
@@ -931,6 +1162,53 @@ FOOTER_GUIDES = [
     ("/vercel-build-cost-calculator/", "Build cost calculator"),
     ("/blog/ai-coding-agents-build-bill/", "AI coding agents and your build bill"),
 ]
+# The German twin of a footer guide, where there is one: the footer of the pages under site/de/ links it in German.
+FOOTER_GUIDES_DE = {
+    "/guides/disable-vercel-auto-deploy/": ("/de/anleitungen/vercel-auto-deploy-abschalten/", "Vercel-Auto-Deploy abschalten"),
+    "/guides/stop-vercel-building-every-push/": ("/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/", "Vercel nicht bei jedem Push bauen"),
+    "/guides/render-auto-deploy-off/": ("/de/anleitungen/render-auto-deploy-abschalten/", "Render-Auto-Deploy abschalten"),
+    "/guides/netlify-stop-builds/": ("/de/anleitungen/netlify-builds-stoppen/", "Netlify-Builds stoppen"),
+    "/guides/vercel-build-minutes-and-build-queue/": ("/de/anleitungen/vercel-build-minuten-und-build-warteschlange/", "Vercel-Build-Minuten und Build-Warteschlange"),
+    "/guides/deploy-to-vercel-from-github-actions/": ("/de/anleitungen/vercel-aus-github-actions-deployen/", "Aus GitHub Actions auf Vercel deployen"),
+    "/guides/skip-vercel-previews-for-bots-and-agents/": ("/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/", "Vercel-Vorschauen für Bots überspringen"),
+    "/guides/cloudflare-pages-stop-builds/": ("/de/anleitungen/cloudflare-pages-builds-stoppen/", "Cloudflare-Pages-Builds stoppen"),
+    "/guides/aws-amplify-disable-auto-build/": ("/de/anleitungen/aws-amplify-auto-build-abschalten/", "AWS Amplify Auto-Build abschalten"),
+    "/guides/digitalocean-app-platform-deploy-on-push/": ("/de/anleitungen/digitalocean-app-platform-builds-stoppen/", "DigitalOcean-App-Platform-Builds stoppen"),
+    "/guides/coolify-auto-deploy-off/": ("/de/anleitungen/coolify-auto-deploy-aus/", "Coolify: Auto Deploy aus"),
+    "/guides/roll-back-vercel-render-deployment/": ("/de/anleitungen/deploy-zurueckrollen-vercel-render/", "Deploy bei Vercel oder Render zurückrollen"),
+    "/guides/reduce-vercel-costs/": ("/de/anleitungen/vercel-kosten-senken/", "Vercel-Kosten senken"),
+    "/guides/auto-fix-failed-vercel-builds-with-claude/": ("/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/", "Fehlgeschlagene Builds mit Claude fixen"),
+    "/guides/deploy-hooks/": ("/de/anleitungen/deploy-hooks-fuer-jeden-hoster/", "Deploy-Hooks für jeden Hoster"),
+    "/vercel-build-cost-calculator/": ("/de/vercel-build-kosten-rechner/", "Build-Kosten-Rechner"),
+    "/guides/vercel-ignored-build-step/": ("/de/anleitungen/vercel-ignored-build-step/", "Vercel Ignored Build Step"),
+    "/guides/ignored-build-step-or-auto-deploy-off/": ("/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/", "Ignored Build Step oder Auto-Deploy aus"),
+    "/claude-code/": ("/de/claude-code/", "Deploy Center + Claude Code"),
+    "/blog/ai-coding-agents-build-bill/": ("/de/blog/ki-agenten-und-die-build-rechnung/", "KI-Agenten und die Build-Rechnung"),
+}
+FOOTER_DE_RE = re.compile(r'<footer class="site"(?: lang="en")?><div class="wrap">\n  <div class="cols">\n    <div><h2>(?:Guides|Anleitungen)</h2>.*?</div></footer>', re.S)
+
+
+def footer_de():
+    """The footer of the hand-written German pages: German twins first, then the guides that exist in English only."""
+    de = [FOOTER_GUIDES_DE[h] for h, _ in FOOTER_GUIDES if h in FOOTER_GUIDES_DE]
+    en = [(h, label) for h, label in FOOTER_GUIDES if h not in FOOTER_GUIDES_DE]
+    items = "".join(f'\n      <li><a href="{h}">{html.escape(label)}</a></li>' for h, label in de)
+    items += '\n      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>'
+    items += "".join(f'\n      <li><a href="{h}" lang="en">{html.escape(label)}</a></li>' for h, label in en)
+    return ('<footer class="site"><div class="wrap">\n  <div class="cols">\n    <div><h2>Anleitungen</h2><ul>' + items +
+            '\n    </ul></div>\n    <div><h2>Deploy Center</h2><ul>\n      <li><a href="/de/">Startseite</a></li>'
+            '\n      <li><a href="/de/blog/">Blog</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>'
+            '\n      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>'
+            '\n      <li><a href="/llms.txt">llms.txt</a></li>\n    </ul></div>'
+            '\n    <div><h2>Rechtliches</h2><ul>\n      <li><a href="/impressum.html">Impressum</a></li>'
+            '\n      <li><a href="/datenschutz.html">Datenschutz</a></li>\n    </ul></div>\n  </div>'
+            '\n  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, '
+            'Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>'
+            '\n</div></footer>')
+
+
 FOOTER_GUIDES_RE = re.compile(r"(<div><h2>Guides</h2><ul>)(.*?)(\n *</ul></div>)", re.S)
 
 
@@ -1012,6 +1290,7 @@ def sync_install_copies(version):
 def sync_footer_guides():
     """Write FOOTER_GUIDES into the footer of every hand-written page that has a Guides column."""
     items = "".join(f'\n      <li><a href="{href}">{html.escape(label)}</a></li>' for href, label in FOOTER_GUIDES)
+    items += '\n      <li><a href="/guides/">All guides</a></li>'
     for dirpath, dirnames, filenames in os.walk(SITE):
         if os.path.abspath(dirpath) == os.path.abspath(OUT):
             dirnames[:] = []
@@ -1022,7 +1301,11 @@ def sync_footer_guides():
                 continue
             path = os.path.join(dirpath, name)
             text = open(path, encoding="utf-8").read()
-            new = FOOTER_GUIDES_RE.sub(lambda m: m.group(1) + items + m.group(3), text)
+            if os.path.relpath(path, SITE).startswith("de" + os.sep):
+                # A German page gets the German footer (an English one from an older copy is replaced too)
+                new = FOOTER_DE_RE.sub(lambda m: footer_de(), text)
+            else:
+                new = FOOTER_GUIDES_RE.sub(lambda m: m.group(1) + items + m.group(3), text)
             if new != text:
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(new)
@@ -1103,8 +1386,11 @@ def llms_full(pages, version):
 
 def main():
     pages = page_list()
-    build_pages(pages)
+    de_pages = german_pages(pages)
+    build_pages(pages + de_pages)
     index = index_page(pages)
+    index.alt = "/de/docs/"
+    index_de = index_page_de(de_pages)
     version = (open(os.path.join(ROOT, "VERSION")).read().strip() if os.path.exists(os.path.join(ROOT, "VERSION")) else "0")
     if version != "0":
         sync_site_version(version)
@@ -1123,18 +1409,27 @@ def main():
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
             f.write(render(p, pages, assets))
+    if os.path.isdir(OUT_DE):
+        shutil.rmtree(OUT_DE)
+    for p in [index_de] + de_pages:
+        d = os.path.join(OUT_DE, p.slug)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+            f.write(render(p, de_pages, assets))
     with open(os.path.join(OUT, "search-index.json"), "w", encoding="utf-8") as f:
-        json.dump(search_index(pages), f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(search_index(pages + de_pages), f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(OUT, "llms-full.txt"), "w", encoding="utf-8") as f:
         f.write(llms_full(pages, version))
-    update_sitemap([(index.url, index.updated)] + [(p.url, p.updated) for p in pages])
+    update_sitemap([(x.url, x.updated) for x in [index, index_de] + pages + de_pages])
     sync_hand_dates()
     sync_home_faq()
     sync_page_seo()
     sync_blog_feed()
+    sync_blog_feed("de/blog", "Deploy Center Blog (Deutsch)", "de")
+    sync_changelog_feed()
     sync_schema_copy()
     sync_csp()
-    print(f"build-docs: {len(pages) + 1} pages in site/docs/")
+    print(f"build-docs: {len(pages) + 1} pages in site/docs/, {len(de_pages) + 1} in site/de/docs/")
 
 
 # ---------------------------------------------------------------- what the hand-written pages derive
@@ -1229,7 +1524,7 @@ def sync_page_seo():
                 if f'property="{prop}"' in new:
                     new = re.sub(rf'<meta property="{prop}" content="[^"]*">\n', line, new, count=1)
                 else:
-                    new = re.sub(r'(<meta property="og:locale" content="[^"]*">\n)', lambda m: m.group(1) + line, new, count=1)
+                    new = re.sub(r'(<meta property="og:locale" content="[^"]*">\n)', lambda m, line=line: m.group(1) + line, new, count=1)
             # a HowTo from numbered <h2> steps (two or more), once
             steps = _howto_steps(new) if "/guides/" in path.replace(os.sep, "/") else []
             if len(steps) >= 2:
@@ -1253,9 +1548,10 @@ def sync_page_seo():
             print(f"build-docs: head and JSON-LD updated in {os.path.relpath(path, ROOT)}")
 
 
-def sync_blog_feed():
-    """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed."""
-    blog = os.path.join(SITE, "blog")
+def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
+    """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed.
+    The German blog (site/de/blog) gets its feed the same way (IDEEN-12 E #31): one generator, no feed kept by hand."""
+    blog = os.path.join(SITE, *sub.split("/"))
     if not os.path.isdir(blog):
         return
     posts = []
@@ -1267,7 +1563,7 @@ def sync_blog_feed():
         article = next((it for _, items in _ld_blocks(text) for it in items if it.get("@type") in ("TechArticle", "BlogPosting", "Article")), None)
         if not article:
             continue
-        posts.append({"url": f"{BASE}/blog/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
+        posts.append({"url": f"{BASE}/{sub}/{name}/", "title": article.get("headline", name), "summary": article.get("description", ""),
                       "published": article.get("datePublished", ""), "updated": article.get("dateModified") or article.get("datePublished", "")})
     if not posts:
         return
@@ -1277,12 +1573,13 @@ def sync_blog_feed():
         f"  <entry>\n    <title>{html.escape(p['title'])}</title>\n    <link href=\"{p['url']}\"/>\n    <id>{p['url']}</id>\n"
         f"    <published>{p['published']}T00:00:00Z</published>\n    <updated>{p['updated']}T00:00:00Z</updated>\n"
         f"    <summary>{html.escape(p['summary'])}</summary>\n  </entry>\n" for p in posts)
-    feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
-            f'  <title>Deploy Center blog</title>\n  <link href="{BASE}/blog/feed.xml" rel="self"/>\n  <link href="{BASE}/blog/"/>\n'
-            f'  <id>{BASE}/blog/</id>\n  <updated>{updated}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n{entries}</feed>\n')
+    xml_lang = f' xml:lang="{lang}"' if lang else ""
+    feed = (f'<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom"{xml_lang}>\n'
+            f'  <title>{html.escape(title)}</title>\n  <link href="{BASE}/{sub}/feed.xml" rel="self"/>\n  <link href="{BASE}/{sub}/"/>\n'
+            f'  <id>{BASE}/{sub}/</id>\n  <updated>{updated}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n{entries}</feed>\n')
     with open(os.path.join(blog, "feed.xml"), "w", encoding="utf-8") as f:
         f.write(feed)
-    link = '<link rel="alternate" type="application/atom+xml" title="Deploy Center blog" href="/blog/feed.xml">\n'
+    link = f'<link rel="alternate" type="application/atom+xml" title="{html.escape(title)}" href="/{sub}/feed.xml">\n'
     pages = [os.path.join(blog, "index.html")] + [os.path.join(blog, n, "index.html") for n in sorted(os.listdir(blog))]
     for path in pages:
         if not os.path.isfile(path):
@@ -1294,7 +1591,53 @@ def sync_blog_feed():
         if new != text:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(new)
-    print(f"build-docs: blog/feed.xml with {len(posts)} post(s)")
+    print(f"build-docs: {sub}/feed.xml with {len(posts)} post(s)")
+
+
+def sync_changelog_feed(limit=20):
+    """site/docs/changelog/feed.xml (Atom): one entry per release of CHANGELOG.md, newest first, with its first lines.
+    Watching the repo tells of every commit; this feed tells of releases only. Built, not committed."""
+    src = os.path.join(ROOT, "CHANGELOG.md")
+    out_dir = os.path.join(SITE, "docs", "changelog")
+    if not os.path.isfile(src) or not os.path.isdir(out_dir):
+        return
+    releases, cur = [], None
+    for line in open(src, encoding="utf-8"):
+        m = re.match(r"^## (\d+\.\d+\.\d+) - (\d{4}-\d{2}-\d{2})\s*$", line)
+        if m:
+            cur = {"version": m.group(1), "date": m.group(2), "items": []}
+            releases.append(cur)
+        elif line.startswith("## "):
+            cur = None
+        elif cur is not None and line.startswith("- "):
+            # Markdown to plain text: links keep their words, code keeps its text.
+            t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line[2:].strip()).replace("`", "").replace("**", "")
+            cur["items"].append(t)
+    releases = releases[:limit]
+    if not releases:
+        return
+    def entry(r):
+        url = f"https://github.com/Pschmetzer/deploy-center/releases/tag/v{r['version']}"
+        body = "\n".join(f"<li>{html.escape(t)}</li>" for t in r["items"][:12])
+        more = f"<p>… and {len(r['items']) - 12} more: {BASE}/docs/changelog/</p>" if len(r["items"]) > 12 else ""
+        return (f"  <entry>\n    <title>Deploy Center {r['version']}</title>\n    <link href=\"{url}\"/>\n    <id>{url}</id>\n"
+                f"    <updated>{r['date']}T00:00:00Z</updated>\n"
+                f"    <content type=\"html\">{html.escape('<ul>' + body + '</ul>' + more)}</content>\n  </entry>\n")
+    feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+            f'  <title>Deploy Center releases</title>\n  <link href="{BASE}/docs/changelog/feed.xml" rel="self"/>\n  <link href="{BASE}/docs/changelog/"/>\n'
+            f'  <id>{BASE}/docs/changelog/</id>\n  <updated>{releases[0]["date"]}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n'
+            + "".join(entry(r) for r in releases) + "</feed>\n")
+    with open(os.path.join(out_dir, "feed.xml"), "w", encoding="utf-8") as f:
+        f.write(feed)
+    page = os.path.join(out_dir, "index.html")
+    if os.path.isfile(page):
+        text = open(page, encoding="utf-8").read()
+        link = '<link rel="alternate" type="application/atom+xml" title="Deploy Center releases" href="/docs/changelog/feed.xml">\n'
+        if "/docs/changelog/feed.xml" not in text:
+            text = text.replace("</head>", link + "</head>", 1)
+            with open(page, "w", encoding="utf-8") as f:
+                f.write(text)
+    print(f"build-docs: docs/changelog/feed.xml with {len(releases)} release(s)")
 
 
 def sync_schema_copy():
@@ -1307,6 +1650,12 @@ def sync_schema_copy():
     os.makedirs(d, exist_ok=True)
     shutil.copy(src, os.path.join(d, "deploy-center.schema.json"))
     print("build-docs: schema/deploy-center.schema.json")
+    # The status page's config and its status.json, so editors validate statuspage.json and readers of status.json
+    # have a contract.
+    for name, out in (("statuspage.schema.json", "statuspage.schema.json"), ("status.schema.json", "statuspage-status.schema.json")):
+        src = os.path.join(ROOT, "integrations", "statuspage", name)
+        if os.path.isfile(src):
+            shutil.copy(src, os.path.join(d, out))
 
 
 if __name__ == "__main__":

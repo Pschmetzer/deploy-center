@@ -10,20 +10,31 @@ import {
   List,
   Toast,
   confirmAlert,
+  getPreferenceValues,
   open,
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
 import { aiPrompt } from "./log";
+import { deployPreviewLines, followStep, plural, snoozeUntil } from "./text";
 import {
   DeploysError,
   DeploysErrorKind,
+  UNKNOWN_HINT,
   buildLog,
+  cancelBuild,
   deploy,
   deployCenterURL,
+  deployPreview,
+  mayHaveStarted,
   openProject,
+  pinsCommit,
   platformLabel,
+  projectStates,
   releaseNotes,
+  rollback,
+  snooze,
+  unsnooze,
 } from "./deploys";
 
 export const INSTALL_URL = "https://github.com/Pschmetzer/deploy-center#readme";
@@ -126,14 +137,15 @@ async function openWithToast(name: string, projectRef: string, dashboard: boolea
   }
 }
 
-async function copyNotes(name: string, projectRef: string) {
+export async function copyNotes(name: string, projectRef: string) {
   const toast = await showToast({ style: Toast.Style.Animated, title: `Reading release notes for ${name}` });
   try {
     const notes = await releaseNotes(projectRef);
     await Clipboard.copy(notes);
     toast.style = Toast.Style.Success;
     toast.title = "Release notes copied";
-    toast.message = `${notes.split("\n").filter((l) => l.startsWith("- ")).length} entries`;
+    const entries = notes.split("\n").filter((l) => l.startsWith("- ")).length;
+    toast.message = `${entries} ${entries === 1 ? "entry" : "entries"}`;
   } catch (e) {
     toast.style = Toast.Style.Failure;
     toast.title = "Could not read release notes";
@@ -167,6 +179,58 @@ export async function copyBuildError(p: {
   }
 }
 
+// Projects with a deploy, rollback or stop under way in this command: a second trigger does not start another.
+const busy = new Set<string>();
+async function once(p: { name: string; platform: string }, action: () => Promise<void>): Promise<void> {
+  const key = `${p.platform}/${p.name}`;
+  if (busy.has(key)) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `${p.name}: already running`,
+      message: "Nothing else was started.",
+    });
+    return;
+  }
+  busy.add(key);
+  try {
+    await action();
+  } finally {
+    busy.delete(key);
+  }
+}
+
+// After a start: look every 15 s (at most 15 minutes, while the command stays loaded) and say how the build ended.
+async function followBuild(p: { name: string; platform: string }, toast: Toast, onDone?: () => void) {
+  let seen = false;
+  for (let looks = 1; looks <= 60; looks++) {
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+    let now;
+    try {
+      now = (await projectStates()).find((x) => x.platform === p.platform && x.name === p.name);
+    } catch {
+      continue;
+    }
+    if (now?.building) seen = true;
+    const step = followStep(now, seen, looks);
+    if (step === "wait") continue;
+    if (step === "gone") break;
+    toast.style = step === "live" ? Toast.Style.Success : Toast.Style.Failure;
+    toast.title =
+      step === "live"
+        ? `${p.name} is live`
+        : step === "failed"
+          ? `${p.name}: build failed`
+          : `${p.name}: build canceled`;
+    await toast.show();
+    onDone?.();
+    return;
+  }
+  toast.style = Toast.Style.Failure;
+  toast.title = `${p.name}: result not known`;
+  toast.message = "Check its state in Deploy Status.";
+  await toast.show();
+}
+
 // One project, after the person confirmed. Shows a toast with what deploy-json answered.
 export async function deployOne(
   p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
@@ -189,27 +253,120 @@ export async function deployOne(
       title: "Show in Deploy Center",
       onAction: () => open(deployCenterURL(p.projectRef ?? p.name)),
     };
+    void followBuild(p, toast, onDone);
   } catch (e) {
     toast.style = Toast.Style.Failure;
-    toast.title = `${p.name}: deploy did not start`;
-    toast.message = errorMessage(e);
+    toast.title = mayHaveStarted(e) ? `${p.name}: result not known` : `${p.name}: deploy did not start`;
+    toast.message = mayHaveStarted(e) ? UNKNOWN_HINT : errorMessage(e);
   } finally {
     onDone?.();
   }
 }
 
-export async function confirmAndDeploy(
+export function confirmAndDeploy(
   p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
   detail: string,
   onDone?: () => void,
 ) {
+  return once(p, () => askAndDeploy(p, detail, onDone));
+}
+
+async function askAndDeploy(
+  p: { name: string; platform: string; headSha?: string | null; projectRef?: string },
+  detail: string,
+  onDone?: () => void,
+) {
+  // The commit that is pinned (where the platform takes one), so the question names what goes live.
+  const sha = p.headSha && (await pinsCommit(p.platform).catch(() => false)) ? p.headSha.slice(0, 7) : null;
+  // What the CLI knows about this deploy (risk, window, rule, budget, checklist), read first; it starts nothing.
+  let extra: string[] = [];
+  if (getPreferenceValues<{ previewBeforeDeploy?: boolean }>().previewBeforeDeploy !== false) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Checking ${p.name}` });
+    extra = deployPreviewLines(await deployPreview(p.projectRef ?? p.name));
+    await toast.hide();
+  }
   const ok = await confirmAlert({
     title: `Deploy ${p.name}?`,
-    message: `${platformLabel(p.platform)} builds the newest commit to production.${detail ? `\n\n${detail}` : ""}`,
+    message:
+      `${platformLabel(p.platform)} builds ${sha ? `commit ${sha}` : "the newest commit"} to production.` +
+      [detail, ...extra]
+        .filter(Boolean)
+        .map((l) => `\n\n${l}`)
+        .join(""),
     icon: { source: "extension-icon.png" },
     primaryAction: { title: "Deploy", style: Alert.ActionStyle.Destructive },
   });
   if (ok) await deployOne(p, onDone);
+}
+
+// Production back to the deploy before the live one, after a destructive confirmation. `what` names the target
+// when it is known ("aaaa111 from 16.11."), so the person sees what goes live.
+export function confirmAndRollback(
+  p: { name: string; platform: string; projectRef?: string },
+  what: string,
+  onDone?: () => void,
+) {
+  return once(p, () => askAndRollback(p, what, onDone));
+}
+
+async function askAndRollback(
+  p: { name: string; platform: string; projectRef?: string },
+  what: string,
+  onDone?: () => void,
+) {
+  const ok = await confirmAlert({
+    title: `Roll back ${p.name}?`,
+    message:
+      `Production on ${platformLabel(p.platform)} goes back to the deploy before the live one${what ? ` (${what})` : ""}. ` +
+      "The site changes at once.",
+    icon: { source: Icon.ArrowCounterClockwise },
+    primaryAction: { title: "Roll Back", style: Alert.ActionStyle.Destructive },
+  });
+  if (!ok) return;
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Rolling back ${p.name}` });
+  try {
+    const r = await rollback(p);
+    toast.style = Toast.Style.Success;
+    toast.title = r.id ? `${p.name}: rolled back to ${r.id}` : `${p.name}: rolled back`;
+    toast.message = r.state ?? "Check its state before you roll back again.";
+    toast.primaryAction = {
+      title: "Show in Deploy Center",
+      onAction: () => open(deployCenterURL(p.projectRef ?? p.name)),
+    };
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = mayHaveStarted(e) ? `${p.name}: result not known` : `${p.name}: not rolled back`;
+    toast.message = mayHaveStarted(e) ? UNKNOWN_HINT : errorMessage(e);
+  } finally {
+    onDone?.();
+  }
+}
+
+// Stops the build that is running, after a confirmation. Production stays on the deploy it has.
+export function confirmAndCancel(p: { name: string; platform: string }, onDone?: () => void) {
+  return once(p, () => askAndCancel(p, onDone));
+}
+
+async function askAndCancel(p: { name: string; platform: string }, onDone?: () => void) {
+  const ok = await confirmAlert({
+    title: `Stop the build of ${p.name}?`,
+    message: `The build that is running on ${platformLabel(p.platform)} is canceled. Production stays on the deploy it has.`,
+    icon: { source: Icon.Stop },
+    primaryAction: { title: "Stop Build", style: Alert.ActionStyle.Destructive },
+  });
+  if (!ok) return;
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Stopping the build of ${p.name}` });
+  try {
+    await cancelBuild(p);
+    toast.style = Toast.Style.Success;
+    toast.title = `${p.name}: build stopped`;
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = `${p.name}: build not stopped`;
+    toast.message = errorMessage(e);
+  } finally {
+    onDone?.();
+  }
 }
 
 // The actions every project row shares, below the row's own primary action. projectRef is the
@@ -259,4 +416,61 @@ export function ProjectActions(props: { name: string; projectRef?: string; onRef
       </ActionPanel.Section>
     </>
   );
+}
+
+const SNOOZE_FOR: { title: string; duration: string }[] = [
+  { title: "6 Hours", duration: "6h" },
+  { title: "1 Day", duration: "1d" },
+  { title: "3 Days", duration: "3d" },
+  { title: "1 Week", duration: "7d" },
+];
+
+// "Snooze…": leave a waiting project out of Waiting Deploys, the menu bar and Deploy All Changed for a while
+// (`deploys snooze`). It deploys nothing and is undone from the toast (or with `deploys snooze <p> --undo`).
+export function SnoozeAction(props: { name: string; projectRef: string; onDone: () => void }) {
+  return (
+    <ActionPanel.Submenu title="Snooze…" icon={Icon.Clock} shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}>
+      {SNOOZE_FOR.map((s) => (
+        <Action
+          key={s.duration}
+          title={s.title}
+          onAction={() => snoozeWithToast(props.name, props.projectRef, s.duration, props.onDone)}
+        />
+      ))}
+    </ActionPanel.Submenu>
+  );
+}
+
+async function snoozeWithToast(name: string, projectRef: string, duration: string, onDone: () => void) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Snoozing ${name}` });
+  try {
+    const said = await snooze(projectRef, duration);
+    toast.style = Toast.Style.Success;
+    toast.title = `${name} snoozed`;
+    toast.message = snoozeUntil(said);
+    toast.primaryAction = {
+      title: "Undo",
+      onAction: async (t) => {
+        try {
+          await unsnooze(projectRef);
+          t.style = Toast.Style.Success;
+          t.title = `${name} counts as waiting again`;
+          t.message = undefined;
+          t.primaryAction = undefined;
+        } catch (e) {
+          t.style = Toast.Style.Failure;
+          t.title = `${name} is still snoozed`;
+          t.message = errorMessage(e);
+        } finally {
+          onDone();
+        }
+      },
+    };
+  } catch (e) {
+    toast.style = Toast.Style.Failure;
+    toast.title = `${name} not snoozed`;
+    toast.message = errorMessage(e);
+  } finally {
+    onDone();
+  }
 }

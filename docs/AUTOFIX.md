@@ -1,6 +1,6 @@
 # Autofix: a failed build fixes itself (almost)
 
-`deploys autofix` watches for builds that failed. It hands each one to a Claude Code routine in the cloud. The routine fixes the build and opens a pull request. After you merge it, the next run sends a notification; you deploy the fix yourself, in the app or with `deploys`. Autofix never deploys: that would bring back the automatic builds Deploy Center turns off.
+`deploys autofix` watches for builds that failed. It hands each one to Claude: on this Mac by default, or to a Claude Code routine in the cloud ([where the fix runs](#where-the-fix-runs-this-mac-or-the-cloud)). Claude fixes the build and a pull request opens. Once the PR is merged, the next run (or `deploys autofix sync`) deploys the fix at its own merge commit, so nothing merged after it goes live, but only while the project's newest build is still failed and the PR is the project's own autofix branch (`claude/autofix-<project>-…`). Every other merged fix is only announced; you deploy it yourself, in the app or with `deploys`. Green projects are never deployed by autofix.
 
 ```
 build fails ──> deploys autofix (this Mac, every 10 min)
@@ -11,13 +11,41 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 
 ## What it does and does not do
 
-- **It fires for** Vercel production deploys in `ERROR` and Render deploys in `build_failed`. Only these two platforms: a failed build on Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean or Coolify is not handed over yet.
-- **It only reports** Render `update_failed` and `pre_deploy_failed`. These are runtime or health-check failures, and the build log does not show their cause. Cancelled deploys never count.
-- **One fire per run.** Each project gets at most 2 fires in 24 hours (`DEPLOYS_AUTOFIX_PER_PROJECT`), and the account gets at most 6 (`DEPLOYS_AUTOFIX_PER_DAY`). To change them for good, write `~/.config/deploys/autofix-limits.json`, e.g. `{"perDay": 20, "perProject": 5}`; `0` means no cap. The environment variables win over the file.
+- **It fires for** Vercel production deploys in `ERROR` and Render deploys in `build_failed`. On every other host whose provider can read build logs (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify and the rest), a deploy whose phase is `failed` is handed over too; a host without logs is left out, since there is nothing to fix from.
+- **Render failures after the build count too:** `pre_deploy_failed` and `update_failed`. The session gets what the pre-deploy command or the deploy printed (running instances' request logs are left out), or, if Render has nothing, the `preDeployCommand`. Cancelled deploys never count.
+- **One fire per run.** Each project gets at most 2 fires in 24 hours (`DEPLOYS_AUTOFIX_PER_PROJECT`), and the account gets at most 6 (`DEPLOYS_AUTOFIX_PER_DAY`). To change them for good: `deploys autofix limits perDay 20` and `deploys autofix limits perProject 5` (or Settings > Claude > Autofix in the app), which write `~/.config/deploys/autofix-limits.json`; `0` means no cap. The environment variables win over the file.
 - **No duplicates.** The same failed deploy is never handed over twice. While an autofix PR for a project is still open, that project is not handed over again.
-- **One attempt per fix.** If the fix, once you deploy it, fails to build too, it is not handed over again. You get a notification instead.
-- **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It never deploys either; the merge is only announced.
+- **Until it is green.** While the newest build is red it is handed over again: after a local run that ended without a PR on the next run, after a cloud session without a PR once 90 minutes have passed, and also when a fix fails to build. Never while a session still works or an autofix PR is open.
+- **Bisect.** From the second hand-over of a red streak on (at once when the log has no error), a Vercel project is bisected with preview builds, one per run, between the last green and the first red commit, about log2(commits) + 1 builds; then Claude gets the culprit commit. Nothing is built on your Mac for it. Render has no preview builds: its bisect goes to the cloud routine if one is set up (paste `deploys autofix prompt` into it again), else Claude reads the changes without building.
+- **Hanging builds.** A Vercel or Render build that runs longer than three times the median of the last green builds (at least 10 minutes) is cancelled by the next autofix run and handed over at once, with the bisect instruction.
+- **A merged fix is built as a preview first** (with `autofix main` on): green goes to production, red is handed over again instead of being deployed. A commit that failed to build once is not built a second time.
+- **Main after merges (costs build minutes; `deploys autofix main off` stops it).** Each run starts at most one Vercel preview build per project, always of the newest main commit that production has not built. A red one is handed over like a failed build ("main is red since <commit>"); nothing is deployed and no merge is held up. Vercel only; projects with auto-deploy on are left out.
+- **Main watch.** `deploys autofix main status [--json]` says since when each project's main is green or red, the last green commit, and the hours main was red per day (kept for 35 days in `autofix-main-history.json` in the config folder; hours include the time since the last check while main is red). A failed production build of the newest commit counts as red too. In the app, "Go live" on a red main says since when and offers the last green commit; nothing is deployed by itself. Render has no preview builds, so Render projects are not watched.
+- **Repeated errors.** Once a day, three or more hand-overs of one project with the same error type within 7 days start one session that looks for the cause (at most one per project and type in 7 days). It shows among the hand-overs in the app.
+- **Dismiss stops it.** "Dismiss" in the app (`deploys autofix dismiss <platform> <project>`) ends the automatic hand-overs of that project until its build is green again.
+- **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
+- **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It deploys only a merged fix for a build that is still failed, once, at the fix commit; otherwise the merge is only announced.
 - **Retries.** A 429 from the routines API is tried again on the next run. Any other error is recorded and not retried.
+
+## Where the fix runs: this Mac or the cloud
+
+By default (`local`) a failed build goes to the `claude` CLI on this Mac, not to the cloud routine: the cloud
+routine could not be watched, and a session that did nothing looked like one at work. The local run checks out the
+repo into a worktree, runs Claude restricted (as the bug scan does) with the masked end of the build log as untrusted
+data, then commits, pushes and opens the pull request on `claude/autofix-<project>-<sha7>` itself. It runs detached,
+so the autofix job is never blocked while Claude works; `deploys autofix status --json` says whether its process still
+lives, so the app shows "working" only while it does. Claude is told to change nothing when the cause is not in the
+code (a missing secret, an expired key, an outage), and never to touch workflows, secrets, `.env` files or deploy
+settings.
+
+```bash
+deploys autofix engine          # which one is on: local or cloud
+deploys autofix engine cloud    # hand failed builds to the cloud routine (the setup below)
+deploys autofix engine local    # back to Claude on this Mac
+```
+
+The choice is kept in `~/.config/deploys/autofix-engine`; `DEPLOYS_AUTOFIX_ENGINE=local|cloud` wins over the file for
+one run. The routine setup below is only needed for `cloud`.
 
 ## Setup (once)
 
@@ -41,7 +69,7 @@ In the app: Settings → Claude → Autofix walks through these steps. In the te
    ```bash
    deploys autofix schedule on
    ```
-   This installs a launchd job. `deploys autofix schedule off` removes it. [`scripts/autofix.plist.example`](../scripts/autofix.plist.example) shows the same job written by hand.
+   This installs a launchd job. `deploys autofix schedule on 30m` runs it every 30 minutes instead (5m to 24h; kept in `autofix-schedule.json`), `deploys autofix schedule off` removes it. [`scripts/autofix.plist.example`](../scripts/autofix.plist.example) shows the same job written by hand.
 
 `deploys autofix sync` brings the hand-overs up to date with their PRs (merged, closed, open) without firing anything; the app runs it at most every 3 minutes while a hand-over can still change (see [below](#what-the-row-in-the-app-says)), and it loads the schedule again if launchd dropped it. `deploys autofix list` shows every hand-over with its session link and the merged fix; `deploys autofix status` gives the same as JSON. `deploys where` shows whether a routine and a token are set.
 
@@ -69,12 +97,46 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
+
+If the facts say "mode: bisect", earlier attempts did not get this project green. Do not stop because the
+log shows no error: a hang or a timeout is the failure. With a "culprit commit", fix what that commit
+changed; a build that passes on your machine does not mean it is fixed. Without one, read the changes
+between "last green commit" and "first red commit" (git log, git diff) and fix the likeliest cause.
+
+A payload that starts with "kind: root cause" is not one failed build: the same kind of failure came back
+several times. Fix the cause, not the symptom. Read the listed commits and fixes (git log, git show), find
+what keeps breaking, and make one change that stops it (a check, a pinned version, a corrected setting in
+code). If nothing in the repository can stop it, change nothing and say what the person has to do.
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
 ```
+
+## A Codex finding: `deploys codex fix <n>`
+
+```bash
+deploys codex last              # the newest bug scan of deploys codex, each finding numbered
+deploys codex fix 3 --preview   # the text that would go out (masked), nothing sent
+deploys codex fix 3             # finding 3 to autofix: Claude checks it and opens a fix PR
+```
+
+A finding of [`deploys codex`](CLI.md) goes to autofix like a failed build, through the same masking and to
+[the engine autofix is set to](#where-the-fix-runs-this-mac-or-the-cloud); there is no fix path of its own.
+**local** (the default; it checks only the changed files and runs no full typecheck, build or test suite, so the deploy of the merged fix is the check; `"autofixChecks": "full"` in `perf.json` changes that; it waits while the Mac is overloaded): Claude on this Mac fixes it in a worktree, and the script commits, pushes and opens the PR;
+the hand-over is in `autofix.json` with `kind: "codex"`, so `deploys autofix status` and the app show it.
+**cloud**: the routine gets it; it needs the paragraph about `kind: codex finding` at the end of the prompt above, so
+paste the prompt again if you set the routine up before it was there (exit 5: no routine set). Either way the fix
+branch is `claude/autofix-<repo>-<sha7>-codex<n>`, the PR is titled `autofix(<repo>): …` and nothing is merged.
+Only repos whose `origin` is on GitHub. A finding counts against no cap of failed builds and is not held back by
+one: each call hands it over, and `codex-fixes.json` in the config folder keeps what went out.
 
 ## One failure now: `--only`
 
 ```bash
-deploys autofix --only vercel my-project     # or render; add --dry-run to only see what it would do
+deploys autofix --only vercel my-project     # or render, netlify, … (any host with build logs); add --dry-run to only see what it would do
 ```
 
 Hands this one failed build to the routine now, without waiting for the next run. The same caps,
@@ -87,7 +149,7 @@ duplicate rules and lock apply. Exit codes:
 | 2 | nothing to fix: the project's newest build did not fail, or there is no such project |
 | 3 | already being fixed: this failed build was handed over before, an autofix PR is open, or it is the fix itself that failed |
 | 4 | a cap is reached (per project or per day) |
-| 5 | no routine or no routine token set |
+| 5 | no routine or no routine token set (cloud engine only) |
 | 6 | another autofix run holds the lock |
 
 ## Status for the app

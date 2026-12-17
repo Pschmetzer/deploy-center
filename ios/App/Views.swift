@@ -3,6 +3,7 @@
 
 import CoreSpotlight
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 import UserNotifications
 
@@ -16,6 +17,8 @@ struct RootView: View {
     @State private var settings = false
     @State private var connect = false
     @State private var recent = false
+    @State private var guide = false
+    @AppStorage(SetupStep.pendingKey) private var setupPending = false
     @State private var captured = UIScreen.main.isCaptured
     /// A widget link that came before the list was read: name and platform.
     @State private var pendingOpen: [String]?
@@ -23,6 +26,22 @@ struct RootView: View {
     @State private var pendingAt = Date.distantPast
 
     private var selected: PhoneProject? { selection.flatMap { key in store.projects.first { $0.key == key } } }
+
+    /// Opens the deploy question of a listed project; false when the list does not hold it (yet).
+    private func openDeploy(_ key: String) -> Bool {
+        guard let p = store.projects.first(where: { $0.key == key }) else { return false }
+        store.confirmDeployKey = nil
+        selection = key
+        if asks.canDeploy(p, store) { asks.deploy = p }
+        // A widget or note asked for a deploy that cannot start: say why instead of only showing the project.
+        else if let why = p.deployBlocked(running: store.running[p.key] != nil, offline: store.offline) { store.say(why) }
+        return true
+    }
+
+    private var guideDue: Bool {
+        SetupStep.isDue(pending: setupPending, hasAccount: store.booted && store.hasAccount, demo: store.demo,
+                        sheetOpen: settings || connect || recent || store.locked)
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -56,7 +75,13 @@ struct RootView: View {
             reload: { Task { await store.reload() } },
             settings: { settings = true },
             deploy: selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
+        .focusedSceneValue(\.selectedKey, $selection)
+        // Once, after the first connection: test, widgets, notifications.
+        .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
+        .sheet(isPresented: $guide) { SetupGuideView(store: store) }
         .deployQuestions(store: store, asks: asks)
+        // For Siri's suggestions (no donation where names must stay inside the app).
+        .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
@@ -83,10 +108,15 @@ struct RootView: View {
         .onContinueUserActivity(CSSearchableItemActionType) { a in if let k = Spotlight.key(a) { selection = k } }
         .onContinueUserActivity(Spotlight.activity) { a in if let k = Spotlight.key(a) { selection = k } }
         .onChange(of: store.openKey, initial: true) { _, k in if let k { selection = k; store.openKey = nil } }
+        // The key stays until its project is listed: a link that started the app must not get lost before the first load.
         .onChange(of: store.confirmDeployKey, initial: true) { _, k in
-            guard let k else { return }
-            store.confirmDeployKey = nil
-            if let p = store.projects.first(where: { $0.key == k }), asks.canDeploy(p, store) { asks.deploy = p }
+            guard let k, !openDeploy(k) else { return }
+            Task {
+                await store.reload()
+                guard store.confirmDeployKey == k, !openDeploy(k) else { return }
+                store.confirmDeployKey = nil
+                store.say(L("Project not found. Nothing was started.", "Projekt nicht gefunden. Es wurde nichts gestartet."), error: true)
+            }
         }
         .onChange(of: store.projects) { _, _ in
             guard let w = pendingOpen, let first = w.first else { return }
@@ -116,7 +146,8 @@ struct RootView: View {
             case "settings": settings = true; return
             case "reload": Task { await store.reload() }; return
             case "deploy":
-                if let key = items.first(where: { $0.name == "key" })?.value { store.confirmDeployKey = key; selection = key }
+                // Selected only once it is found: an unknown key would open an empty page.
+                if let key = items.first(where: { $0.name == "key" })?.value { store.confirmDeployKey = key }
                 return
             default: break
             }
@@ -129,6 +160,7 @@ struct RootView: View {
             open(name: name, platform: items.first { $0.name == "platform" }?.value)
         }
         .task {
+            try? Tips.configure()
             Background.schedule()
             await store.reload()
             Task { await store.resumeFollowed() }
@@ -165,7 +197,7 @@ struct RootView: View {
         // App lock (optional) and the cover in the app switcher: nothing of the list shows.
         .overlay {
             // Not while Face ID asks: its sheet makes the app inactive too, and the cover would flicker over the question (IDEEN-12 C8).
-            if store.locked || (PhoneStore.lockOnOpen && !store.demo && phase != .active && !store.authenticating) {
+            if store.locked || (PhoneStore.lockOnOpen && !store.demo && ((phase != .active && !store.authenticating) || store.graceExpired)) {
                 LockCover(store: store)
             } else if captured && !store.demo {
                 // Screen recording or mirroring: the names stay out of it (IDEEN-12 C41).
@@ -173,9 +205,13 @@ struct RootView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIScreen.capturedDidChangeNotification)) { _ in captured = UIScreen.main.isCaptured }
-        .onChange(of: phase) { _, p in if p == .active && store.locked { Task { await store.unlock() } } }
+        .onChange(of: phase) { _, p in
+            guard p == .active else { return }
+            store.lockIfAway()
+            if store.locked { Task { await store.unlock() } }
+        }
         // Sheets lie above the cover: close them when locking (the settings sheet takes its own QR sheet along).
-        .onChange(of: store.locked) { _, on in if on { settings = false; connect = false; recent = false } }
+        .onChange(of: store.locked) { _, on in if on { settings = false; connect = false; recent = false; guide = false } }
     }
 
     private func open(name: String, platform: String?) {

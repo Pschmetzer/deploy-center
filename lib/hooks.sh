@@ -33,6 +33,13 @@ hooks_dir() {  # hooks_dir <repo>
 
 hooks_ours() { [ -f "$1" ] && grep -q "$HOOKS_MARK" "$1" 2>/dev/null; }
 
+# hooks_manager <repo>: lefthook, pre-commit or simple-git-hooks when one of them manages the repo's hooks; else nothing.
+hooks_manager() {
+  if [ -f "$1/lefthook.yml" ] || [ -f "$1/.lefthook.yml" ] || [ -f "$1/lefthook.yaml" ]; then echo lefthook
+  elif [ -f "$1/.pre-commit-config.yaml" ]; then echo pre-commit
+  elif [ -f "$1/.simple-git-hooks.json" ] || { [ -f "$1/package.json" ] && jq -e '."simple-git-hooks"' "$1/package.json" >/dev/null 2>&1; }; then echo simple-git-hooks
+  fi
+}
 hooks_husky() {  # hooks_husky <repo> <hooks dir>: Husky manages this repo's hooks
   case "$2" in */.husky|*/.husky/*) return 0 ;; esac
   [ -d "$1/.husky" ]
@@ -47,8 +54,12 @@ hooks_status_json() {  # hooks_status_json <repo>
   if [ -f "$d/pre-push.local" ]; then local_=true; if [ -x "$d/pre-push.local" ]; then lx=true; else lx=false; fi; fi
   [ -f "$d/pre-push.deploys" ] && copy=true
   hooks_husky "$repo" "$d" && husky=true
-  jq -nc --arg d "$d" --arg hp "$hp" --argjson o "$ours" --argjson l "$local_" --argjson c "$copy" --argjson h "$husky" --argjson lx "$lx" \
-    '{hooksDir:$d, hooksPath:(if $hp == "" then null else $hp end), installed:($o and $c), chained:($o and $l), husky:$h, localExecutable:$lx}'
+  # outdated: the copy differs from integrations/hooks/pre-push of this deploys (an update came since the install);
+  # null when there is no copy or the source cannot be found.
+  local src out=null; src="$(hooks_source 2>/dev/null)" || src=""
+  if [ "$copy" = true ] && [ -n "$src" ]; then if cmp -s "$src" "$d/pre-push.deploys"; then out=false; else out=true; fi; fi
+  jq -nc --argjson out "$out" --arg mgr "$(hooks_manager "$repo")" --arg d "$d" --arg hp "$hp" --argjson o "$ours" --argjson l "$local_" --argjson c "$copy" --argjson h "$husky" --argjson lx "$lx" \
+    '{hooksDir:$d, hooksPath:(if $hp == "" then null else $hp end), installed:($o and $c), chained:($o and $l), husky:$h, manager:(if $mgr == "" then null else $mgr end), localExecutable:$lx, outdated:$out}'
 }
 
 # The scope of core.hooksPath: a global or system one makes the hook run in every repo that uses it.
@@ -77,7 +88,7 @@ PC
 
 hooks_install() {  # hooks_install <repo> [pre-push|pre-commit]; HOOKS_YES=1 for a global core.hooksPath
   local repo="$1" kind="${2:-pre-push}" src d scope hp
-  case "$kind" in pre-push|pre-commit) ;; *) die "--hook is pre-push or pre-commit" ;; esac
+  case "$kind" in pre-push|pre-commit) ;; *) die_usage "--hook is pre-push or pre-commit" ;; esac
   if [ "$kind" = pre-commit ]; then src="$(mktemp)"; hooks_precommit_script > "$src"; trap_fn exit_rm "$src"
   else src="$(hooks_source)" || die "integrations/hooks/pre-push is not next to deploys. Install from a checkout or the CLI tarball, or set DEPLOYS_DIR."; fi
   d="$(hooks_dir "$repo")" || die "$repo is no git repo."
@@ -90,6 +101,21 @@ hooks_install() {  # hooks_install <repo> [pre-push|pre-commit]; HOOKS_YES=1 for
     echo "Husky manages the hooks here. Add this line to .husky/$kind$([ "$kind" = pre-push ] && echo " (it reads the refs git hands on stdin)"):"
     if [ "$kind" = pre-push ]; then echo "  DEPLOYS=\"$SELF\" \"$src\" \"\$@\""
     else echo "  git diff --cached -U0 --no-color | \"$SELF\" secrets --stdin >/dev/null || exit 1"; fi
+    return 0
+  fi
+  # lefthook, pre-commit and simple-git-hooks write git's hooks folder on their next install too: a hook put
+  # there would be overwritten. The line for their own config instead.
+  local mgr; mgr="$(hooks_manager "$repo")"
+  if [ -n "$mgr" ] && ! hooks_ours "$d/$kind"; then
+    local cmd
+    if [ "$kind" = pre-push ]; then cmd="DEPLOYS=\"$SELF\" \"$src\""; else cmd="git diff --cached -U0 --no-color | \"$SELF\" secrets --stdin >/dev/null"; fi
+    case "$mgr" in
+      lefthook) echo "lefthook manages the hooks here. Add to lefthook.yml:"; printf '  %s:\n    commands:\n      deploy-center:\n        run: %s\n' "$kind" "$cmd"
+                [ "$kind" != pre-push ] || echo "        use_stdin: true   # the pushed refs, as git hands them on" ;;
+      pre-commit) echo "pre-commit manages the hooks here. Add to .pre-commit-config.yaml (and install it with pre-commit install -t $kind):"
+        printf '  - repo: local\n    hooks:\n      - id: deploy-center\n        name: deploy-center\n        entry: bash -c %s\n        language: system\n        stages: [%s]\n        pass_filenames: false\n' "'$cmd'" "$kind" ;;
+      simple-git-hooks) echo "simple-git-hooks manages the hooks here. Add to \"simple-git-hooks\" in package.json:"; printf '  "%s": %s\n' "$kind" "$(jq -Rn --arg c "$cmd" '$c')" ;;
+    esac
     return 0
   fi
   mkdir -p "$d" || die "Could not make $d."
@@ -137,14 +163,16 @@ HOOK
     mv "$d/$kind" "$d/$kind.local" || { rm -f "$d/$kind.new" "$d/$kind.deploys.new"; die "Could not move the old $kind aside."; }
     echo "The $kind that was there is now $kind.local and runs first."
   fi
-  mv "$d/$kind.deploys.new" "$d/$kind.deploys" && mv "$d/$kind.new" "$d/$kind" || die "Could not install the hook in $d."
+  mv "$d/$kind.deploys.new" "$d/$kind.deploys" || die "Could not install the hook in $d."
+  # The second move failing must not leave the wrapper's half behind: put the first one back.
+  mv "$d/$kind.new" "$d/$kind" || { rm -f "$d/$kind.deploys"; die "Could not install the hook in $d."; }
   if [ "$kind" = pre-push ]; then echo "Installed: before each push, $repo says which builds the push would start ($d/pre-push)."
   else echo "Installed: before each commit, $repo checks the staged changes for keys and tokens ($d/pre-commit)."; fi
 }
 
 hooks_uninstall() {  # hooks_uninstall <repo> [pre-push|pre-commit]
   local repo="$1" kind="${2:-pre-push}" d; d="$(hooks_dir "$repo")" || die "$repo is no git repo."
-  case "$kind" in pre-push|pre-commit) ;; *) die "--hook is pre-push or pre-commit" ;; esac
+  case "$kind" in pre-push|pre-commit) ;; *) die_usage "--hook is pre-push or pre-commit" ;; esac
   if ! hooks_ours "$d/$kind"; then
     [ ! -e "$d/$kind.deploys" ] || rm -f "$d/$kind.deploys"
     echo "No $kind from deploys hooks install here: nothing to remove."; return 0

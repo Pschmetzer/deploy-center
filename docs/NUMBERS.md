@@ -9,7 +9,7 @@ English version of [ZAHLEN.md](ZAHLEN.md).
 - **Open PRs**: per repo, with drafts and bots (Dependabot, Renovate) counted apart.
 - **Force-push**: if the live commit is no longer in the repo, the row says "New changes (branch was rewritten)" instead of a number.
 - **After a rollback**: what is live is older than the branch, so the row has changes again.
-- **GitHub limit**: with fewer than 300 calls left, only the branch heads are read (no comparison, no open PRs).
+- **GitHub limit**: with fewer than 300 calls left, only the branch heads are read (no comparison, no open PRs). [More](https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/)
 
 ## Repos on GitLab
 

@@ -35,11 +35,22 @@ enum ClaudeAI {
 
     /// A token limit as people write it: "1000000", "1.000.000", "1 000 000", "500k", "1 Mio", "2m"; nil when it is not a positive number (IDEEN-11 257).
     nonisolated static func parseCap(_ text: String) -> Int? {
-        var t = text.lowercased().filter { !$0.isWhitespace && $0 != "." && $0 != "," && $0 != "'" && $0 != "_" }
+        var t = text.lowercased().filter { !$0.isWhitespace }
+        // "5 Tsd." ends in a dot; "t" alone is not a suffix (English "T" is a trillion, German "t" is unclear).
+        while t.hasSuffix(".") && t.dropLast().contains(where: { $0.isLetter }) { t.removeLast() }
         var mult = 1
-        for (suffix, m) in [("mio", 1_000_000), ("m", 1_000_000), ("k", 1_000), ("t", 1_000)] where t.hasSuffix(suffix) {
+        for (suffix, m) in [("mio", 1_000_000), ("tsd", 1_000), ("m", 1_000_000), ("k", 1_000)] where t.hasSuffix(suffix) {
             t.removeLast(suffix.count); mult = m; break
         }
+        // "1,5m" and "1.5 Mio" are decimals; "1.000.000" and "500.000k" are thousands groups.
+        if mult > 1, t.range(of: #"^\d+[.,]\d{1,2}$"#, options: .regularExpression) != nil {
+            let parts = t.split(whereSeparator: { $0 == "." || $0 == "," })
+            if let a = Int(parts[0]), let b = Int(parts[1]), a <= Int.max / mult / 2 {
+                let v = a * mult + b * mult / (parts[1].count == 1 ? 10 : 100)
+                return v > 0 ? v : nil
+            }
+        }
+        t = t.filter { $0 != "." && $0 != "," && $0 != "'" && $0 != "_" }
         guard let n = Int(t), n > 0, n <= Int.max / mult else { return nil }
         return n * mult
     }
@@ -93,9 +104,10 @@ enum ClaudeAI {
     }
     /// Kept per question, project and `version` (the commit of the failed build, or the branch
     /// head for release notes): asking again about the same thing costs no tokens.
-    static func ask(_ what: Ask, project: String, version: String) async throws -> ClaudeAnswer {
+    /// `fresh` skips the kept answer ("Ask again") and keeps the new one instead.
+    static func ask(_ what: Ask, project: String, version: String, fresh: Bool = false) async throws -> ClaudeAnswer {
         let key = what.id + "|" + project + "@" + version
-        if let a = answers.get(key) { return a }
+        if !fresh, let a = answers.get(key) { return a }
         let a = try await askNow(what, project: project)
         answers.set(key, a)
         return a
@@ -116,7 +128,7 @@ enum ClaudeAI {
     }
 
     /// A build that ended in an error on the platform, or a deploy started here that failed.
-    /// Broader than `Item.lastFailed` (what autofix can fix): runtime failures can be explained too.
+    /// Broader than `Item.lastFailed` (what autofix can fix): every failure state can be explained.
     static func isFailed(_ item: Item) -> Bool {
         if case .failed = item.state { return true }
         return item.anyFailure
@@ -155,7 +167,7 @@ struct ClaudeAISettings: View {
                 HStack {
                     SecureField(L("API key", "API-Schlüssel"), text: $key, prompt: Text("sk-ant-…"))
                     Button(L("Save", "Speichern")) { Task { await saveKey() } }
-                        .disabled(!key.hasPrefix("sk-ant-") || busy)
+                        .disabled(!key.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("sk-ant-") || busy)   // saveKey trims too
                     Image(systemName: status?.key == true ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(status?.key == true ? Color.good : .secondary)
                         .accessibilityLabel(status?.key == true ? L("Key saved", "Schlüssel gespeichert") : L("No key", "Kein Schlüssel"))
@@ -175,7 +187,7 @@ struct ClaudeAISettings: View {
                         .help(L("Looks up the chosen model with the key; costs nothing", "Fragt mit dem Schlüssel das gewählte Modell ab; kostet nichts"))
                     Button(L("Get a key", "Schlüssel holen")) { NSWorkspace.shared.open(URL(string: "https://console.anthropic.com/settings/keys")!) }
                     Spacer()
-                    if busy { ProgressView().controlSize(.small) }
+                    if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     if status?.source == "keychain" {
                         Button(L("Forget key", "Schlüssel löschen"), role: .destructive) { Task { await run(["ai", "forget-key"]) } }
                     }
@@ -191,10 +203,14 @@ struct ClaudeAISettings: View {
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(min(s.used, s.cap)), total: Double(max(s.cap, 1)))
-                            .tint(s.used >= s.cap ? .red : .accentColor)
+                            .tint(s.used >= s.cap ? .red : s.used * 5 >= s.cap * 4 ? .orange : .accentColor)
                         Text(L("\(s.used.formatted()) of \(s.cap.formatted()) tokens this month (counted on this Mac)",
                                "\(s.used.formatted()) von \(s.cap.formatted()) Tokens diesen Monat (auf diesem Mac gezählt)"))
                             .font(.caption).foregroundStyle(.secondary)
+                        // From 80 % on, before the red bar at 100 %: the person can raise the cap or wait for the next month.
+                        if s.cap > 0, s.used * 5 >= s.cap * 4, s.used < s.cap {
+                            Text(L("80 % of the monthly cap is used.", "80 % des Monatslimits sind verbraucht.")).font(.caption).foregroundStyle(Color.warningText)
+                        }
                     }
                 }
                 if let message {
@@ -219,7 +235,7 @@ struct ClaudeAISettings: View {
         do {
             _ = try await Tool.run(["ai", "set-key"], stdin: key.trimmingCharacters(in: .whitespacesAndNewlines), timeout: 20)
             key = ""; message = L("Key saved in the keychain.", "Schlüssel im Schlüsselbund gespeichert."); failed = false
-        } catch { message = error.localizedDescription; failed = true }
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }
 
@@ -233,7 +249,7 @@ struct ClaudeAISettings: View {
         do {
             let out = String(data: try await Tool.run(args, timeout: 30), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             message = show ? out : nil; failed = false
-        } catch { message = error.localizedDescription; failed = true }
+        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
     }
 }
@@ -398,7 +414,12 @@ struct ClaudeAnswerSheet: View {
                         Button(L("Try again", "Nochmal versuchen")) { attempt += 1 }
                     }
                 } else {
-                    ProgressView(L("Asking Claude …", "Frage Claude …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 8) {
+                        ProgressView(L("Asking Claude …", "Frage Claude …"))
+                        // Closing the sheet ends the task and with it the call: no tokens are spent on an answer nobody reads.
+                        Button(L("Cancel the question", "Frage abbrechen")) { dismiss() }.controlSize(.small)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .frame(minHeight: 120, maxHeight: .infinity, alignment: .topLeading)
@@ -410,6 +431,8 @@ struct ClaudeAnswerSheet: View {
             HStack {
                 if let answer {
                     CopyButton(title: L("Copy", "Kopieren")) { answer.text }
+                    Button(L("Ask again", "Neu fragen")) { attempt += 1 }
+                        .help(L("Asks Claude anew and costs tokens; without it the kept answer is shown", "Fragt Claude neu und kostet Tokens; sonst bleibt die gemerkte Antwort"))
                     if case .notes = ask {
                         ShareLink(item: answer.text) { Label(L("Share", "Teilen"), systemImage: "square.and.arrow.up") }
                     }
@@ -428,13 +451,13 @@ struct ClaudeAnswerSheet: View {
             if preset { return }
             answer = nil; error = nil
             // The same question about the same build is answered from the cache (no tokens);
-            // "Try again" asks anew.
+            // "Ask again" / "Try again" asks anew and keeps the new answer.
             let version = item.latestSha ?? item.headSha ?? ""
             do {
-                answer = attempt == 0 && !version.isEmpty
-                    ? try await ClaudeAI.ask(ask, project: item.id, version: version)
+                answer = !version.isEmpty
+                    ? try await ClaudeAI.ask(ask, project: item.id, version: version, fresh: attempt > 0)
                     : try await ClaudeAI.ask(ask, project: item.id)
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = LogTools.maskSecrets(error.localizedDescription) }
         }
     }
 }

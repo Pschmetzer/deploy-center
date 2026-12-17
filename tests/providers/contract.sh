@@ -4,6 +4,7 @@
 # from the enum, status/latest/deploy_json answer in shape, a missing capability is refused.
 # Then switching providers on and off. No network: PATH holds only stand-ins and /usr/bin:/bin.
 # Run: tests/providers/contract.sh (tests/script-tests.sh runs it too).
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 root="$PWD"
@@ -74,6 +75,7 @@ for f in providers/*.sh; do
        (.keyEnv | type == "array" and all(type == "string")), (.keychain == null or (.keychain | type == "string")),
        ((.defaultOn // false) | type == "boolean"),
        (.caps | type == "object" and ([.off, .sha, .cancel, .rollback, .logs, .preview] | all(type == "boolean")))] | all' 2>&1)" "true"
+  expect "$p: _meta has no fields of its own" "$(echo "$meta" | jq -c 'keys - ["auth","billing","caps","default","defaultOn","id","keyEnv","keychain","label","name","needs","note","noun","onDryRun","profileEnv","runtimeLogs","urlEnv"]')" "[]"
   expect "$p: _meta is one line (deploys greps it)" "$(printf '%s\n' "$meta" | grep -c .)" "1"
   [ "$p" = vercel ] || [ "$p" = render ] || expect "$p: off by default" "$(echo "$meta" | jq -c '.defaultOn // false')" "false"
 
@@ -90,7 +92,15 @@ for f in providers/*.sh; do
   expect "$p: json from the fixtures" "$rc:$(echo "$out" | jq -r 'type' 2>&1)" "0:array"
   expect "$p: json has every field" "$(echo "$out" | jq -c --argjson f "$FIELDS" '[.[] | . as $e | $f[] | . as $k | select($e | has($k) | not)] | unique' 2>&1)" "[]"
   expect "$p: phase is in the enum" "$(echo "$out" | jq -c --argjson ph "$PHASES" '[.[] | select(.phase != null and (.phase as $x | $ph | index($x) | not)) | .name]' 2>&1)" "[]"
+  # The same list through `deploys provider-check` (lib/x-provider-check.sh): what a user runs against an account
+  # passes here first, with the fixtures (IDEEN-44-big #13).
+  expect "$p: provider-check finds no problem" "$(echo "$out" | (. lib/x-provider-check.sh; pc_check "$p") | jq -c '.problems' 2>&1)" "[]"
   expect "$p: each phase is the expected one" "$(echo "$out" | jq -cS 'map({(.name): .phase}) | add' 2>&1)" "$(jq -cS . "tests/fixtures/$p/expect.json")"
+  # The newest attempt's id comes with every row that has a phase (the app and autofix read it); a hook has no ids.
+  [ "$p" = hook ] || expect "$p: a row with a phase has latestId" "$(echo "$out" | jq -c '[.[] | select(.phase != null and .latestId == null) | .name]')" "[]"
+  # Read one at a time or several at once (DEPLOYS_PARALLEL): the same list, no row lost or doubled.
+  expect "$p: json is the same read one at a time" "$(cli "$p" "$p" json | jq -cS 'map(del(.lastCheckedAt)) | sort_by(.id)' 2>&1 | cksum)" \
+    "$(DEPLOYS_PARALLEL=1 cli "$p" "$p" json | jq -cS 'map(del(.lastCheckedAt)) | sort_by(.id)' 2>&1 | cksum)"
   expect "$p: building follows the phase" "$(echo "$out" | jq -c '[.[] | select(.building != (.phase == "queued" or .phase == "building")) | .name]')" "[]"
   expect "$p: names are remembered with platform and id" \
     "$(jq -c --arg p "$p" '[.[] | select(.platform == $p)] | length' "$tmp/config-$p/names.json" 2>&1)" "$(echo "$out" | jq length)"
@@ -99,7 +109,7 @@ for f in providers/*.sh; do
   # talks HTTP through curl. A read ends (an error with a reason, or a list marked partial); a
   # write is never repeated: at most one POST, and no deploy is reported as started.
   if grep -q '^curl ' "$CALLS"; then
-    for stub in 401 403 429 503 down empty html; do
+    for stub in 401 403 429 ratelimit120 503 down empty html truncated; do
       : > "$CALLS"
       export CURLSTUB="$stub"
       lib "$p" "${p}_json" > "$tmp/fo"; frc=$?
@@ -113,23 +123,39 @@ for f in providers/*.sh; do
       for v in status latest; do
         if [ "$v" = status ]; then lib "$p" "${p}_status $CONTRACT_ID $CONTRACT_DEPLOY" > "$tmp/fo2"; else lib "$p" "${p}_latest $CONTRACT_ID" > "$tmp/fo2"; fi
         frc=$?
-        if [ "$stub" = empty ] || [ "$stub" = html ]; then
+        if [ "$stub" = empty ] || [ "$stub" = html ] || [ "$stub" = truncated ]; then
           expect "$p: $v under $stub is an error with no line" "$frc:$(grep -c . "$tmp/fo2")" "1:0"
         fi
       done
       # A key the host refuses (401, 403) is not asked again for the same read; a 429 at most three times.
       : > "$CALLS"; lib "$p" "${p}_latest $CONTRACT_ID" >/dev/null
       reads="$(grep -c '^curl GET ' "$CALLS")"; want=1; [ "$stub" = 401 ] || [ "$stub" = 403 ] || want=3
-      case "$stub" in 401|403|429) expect "$p: a $stub read is asked at most $want time(s)" "$([ "$reads" -le "$want" ] && echo ok || echo "$reads reads")" ok;; esac
+      case "$stub" in 401|403|429|ratelimit120) expect "$p: a $stub read is asked at most $want time(s)" "$([ "$reads" -le "$want" ] && echo ok || echo "$reads reads")" ok;; esac
       : > "$CALLS"
       lib "$p" "${p}_deploy_json $CONTRACT_ID" > "$tmp/fo"; frc=$?
       unset CURLSTUB
       expect "$p: deploy under $stub is not reported as started" "$frc" "1"
       posts="$(grep -c '^curl POST ' "$CALLS")"
+      # Railway reads with POST too (GraphQL queries), and a read may be asked again; no write follows a failed one.
+      [ "$p" != railway ] || { [ "$posts" -gt 3 ] || posts=1; }
       expect "$p: deploy under $stub is never repeated" "$([ "$posts" -le 1 ] && echo ok || echo "$posts POSTs")" "ok"
     done
   fi
   expect "$p: _has gives the id" "$(lib "$p" "${p}_has $CONTRACT_NAME")" "$CONTRACT_ID"
+  # A deploy id goes into an API path (a POST for cancel): one that could climb out of it ("../x",
+  # "a/b?c") is refused before any call. `deploys cancel <name> <id>` checks only the name.
+  # Amplify passes the id to the aws CLI as one argument, never into a path; a hook has no API.
+  if [ "$p" != amplify ] && [ "$p" != hook ]; then
+    for v in cancel status cli_status; do
+      declare_v="$(lib "$p" "declare -F ${p}_$v >/dev/null && echo yes")"
+      [ "$declare_v" = yes ] || continue
+      [ "$p:$v" != vercel:cli_status ] || continue   # `deploys vercel status <deployment id>`: no project first
+      for bad in '../x' 'a/b?c'; do
+        : > "$CALLS"; lib "$p" "${p}_$v $CONTRACT_ID '$bad'" >/dev/null; frc=$?
+        expect "$p: _$v refuses the deploy id \"$bad\" without a call" "$([ "$frc" != 0 ] && echo fails || echo "rc 0"):$(grep -c . "$CALLS")" "fails:0"
+      done
+    done
+  fi
   for v in status latest; do
     if [ "$v" = status ]; then s="$(lib "$p" "${p}_status $CONTRACT_ID $CONTRACT_DEPLOY")"; else s="$(lib "$p" "${p}_latest $CONTRACT_ID")"; fi
     IFS=$'\t' read -r sid sph sraw <<<"$s"
@@ -187,7 +213,7 @@ done
 # A copy of the two default providers plus "extra", a provider that is off by default and writes
 # down every call, in a folder of its own (DEPLOYS_DIR): the real providers/ folder is not touched.
 # Only vercel and render are copied, so these checks stay the same as more providers land.
-dd="$tmp/dd"; mkdir -p "$dd/providers"; cp providers/vercel.sh providers/render.sh "$dd/providers/"
+dd="$tmp/dd"; mkdir -p "$dd/providers"; cp providers/vercel.sh providers/render.sh "$dd/providers/"; cp -R lib "$dd/"
 cat > "$dd/providers/extra.sh" <<'SH'
 # shellcheck shell=bash
 extra_meta() { printf '%s\n' '{"id":"extra","label":"Extra","noun":"site","defaultOn":false,"keyEnv":["EXTRA_TOKEN"],"keychain":"deploy-center-extra","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}'; }

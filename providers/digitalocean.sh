@@ -26,6 +26,9 @@ declare -F curl_url_cfg >/dev/null || curl_url_cfg() {  # (lib/http.sh has the s
   printf 'url = "%s"\n' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"
 }
 DIGITALOCEAN_API="${DIGITALOCEAN_API:-https://api.digitalocean.com}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$DIGITALOCEAN_API" in https://*) ;; *) echo "DigitalOcean: DIGITALOCEAN_API must be an https:// address; it is not used" >&2; DIGITALOCEAN_API="https://refused.invalid" ;; esac
 DIGITALOCEAN_KEYCHAIN="deploy-center-digitalocean"
 DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
@@ -33,9 +36,10 @@ DIGITALOCEAN_DASHBOARD="https://cloud.digitalocean.com/apps"
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 digitalocean_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 digitalocean_specs_dir() {
   local d; d="$(digitalocean_config_dir)/do-specs"
@@ -48,11 +52,14 @@ digitalocean_key() {
   local k=""
   # Read once per list (digitalocean_json): its parallel reads must not each ask the keychain.
   if [ -n "${_DIGITALOCEAN_KEY:-}" ]; then printf '%s' "$_DIGITALOCEAN_KEY"; return 0; fi
-  if declare -F key_of >/dev/null; then k="$(key_of digitalocean 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of digitalocean)" || k=""
   elif [ -n "${DIGITALOCEAN_TOKEN:-}" ]; then k="$DIGITALOCEAN_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$DIGITALOCEAN_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
   [ -n "$k" ] || { echo "No DigitalOcean token. Create one at cloud.digitalocean.com > API > Tokens (apps: read, update), then: pbpaste | deploys digitalocean set-key" >&2; return 1; }
+  # The key goes into a line of curl's config: a quote, backslash or line break would add a directive.
+  # key_of refuses those already; the environment and keychain paths on their own are checked here.
+  case "$k" in *[\"\\]*|*[[:cntrl:]]*) echo "The DigitalOcean token has a character a token cannot have (quote, backslash or line break): set it again (DIGITALOCEAN_TOKEN or deploys digitalocean set-key)" >&2; return 1;; esac
   printf '%s' "$k"
 }
 
@@ -75,7 +82,8 @@ digitalocean_http() {  # <method> <url> <body> <key> <fix>
   local HTTP_AUTH="Authorization: Bearer $4" HTTP_FIX="$5"
   e="$(mktemp)"
   ( http_call DigitalOcean "$1" "$2" "$3" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -85,14 +93,15 @@ digitalocean_http() {  # <method> <url> <body> <key> <fix>
 digitalocean_call() {
   local method="$1" path="$2" body="${3:-}" key out code try err bodyf=""
   key="$(digitalocean_key)" || return 1
-  # Not with a body: http_call passes it as an argument, and a spec can hold plain env values.
+  # Not with a body: this function keeps its own curl for those (a spec can hold plain env values; both ways
+  # write the body to a 0600 file, never an argument).
   # Not when the doctor wants the headers (DIGITALOCEAN_HEADERS): http_call does not keep them.
   if [ -z "$body" ] && [ -z "${DIGITALOCEAN_HEADERS:-}" ] && declare -F http_call >/dev/null; then
     local fix="deploys digitalocean set-key; the token needs read and update scope for apps"
     [ -z "${DIGITALOCEAN_TOKEN:-}" ] || fix="check DIGITALOCEAN_TOKEN in the environment; it needs read and update scope for apps"
     digitalocean_http "$method" "$DIGITALOCEAN_API$path" "" "$key" "$fix"; return
   fi
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # A body goes through a private file, not an argument: a spec can hold plain env values.
   if [ -n "$body" ]; then
     bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"
@@ -101,18 +110,25 @@ digitalocean_call() {
   # The doctor asks for the headers (rate limit) with DIGITALOCEAN_HEADERS=<file>.
   [ -z "${DIGITALOCEAN_HEADERS:-}" ] || args+=(-D "$DIGITALOCEAN_HEADERS")
   err="$(mktemp)"
+  # Ctrl-C or kill: the body file (a spec can hold plain env values) goes, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # shellcheck disable=SC2064  # the file names are fixed now on purpose
+  trap "rm -f '$err' '$bodyf'; exit 130" INT
+  # shellcheck disable=SC2064
+  trap "rm -f '$err' '$bodyf'; exit 143" TERM
   for try in 1 2 3; do
     out="$(printf 'header = "Authorization: Bearer %s"\n' "$key" | curl "${args[@]}" -w '\n%{http_code}' "$DIGITALOCEAN_API$path" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # Only reads are repeated: a POST that timed out may have started a deployment already.
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep $((try * 3)); continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys digitalocean set-key" msg
     [ -n "${DIGITALOCEAN_TOKEN:-}" ] && fix="check DIGITALOCEAN_TOKEN in the environment"
@@ -143,15 +159,18 @@ digitalocean_fetch() {
 
 # Every app, all pages (links.pages.next is set while there are more).
 digitalocean_apps() {
-  local page=1 all="[]" chunk
+  local page=1 pages="" chunk
   while :; do
     chunk="$(digitalocean_call GET "/v2/apps?page=$page&per_page=100")" || return 1
-    all="$(jq -s '.[0] + (.[1].apps // [])' <(echo "$all") <(echo "$chunk"))"
+    # An HTML error page with status 200 is no list: a reason, not an empty list.
+    echo "$chunk" | jq -e 'type == "object" and ((.apps // []) | type == "array")' >/dev/null 2>&1 || { echo "DigitalOcean: page $page of the apps is not a list" >&2; return 1; }
+    pages="$pages$(echo "$chunk" | jq -c '.apps // []')"$'\n'
     [ "$(echo "$chunk" | jq -r '.links.pages.next // empty')" = "" ] && break
     page=$((page + 1))
-    [ "$page" -gt 50 ] && break
+    [ "$page" -le 50 ] || { echo "DigitalOcean: more than 50 pages of apps; the list stops here" >&2; break; }
   done
-  echo "$all"
+  # Joined once at the end, not page by page (that grows with every page).
+  printf '%s' "$pages" | jq -sc 'add // []'
 }
 
 # An app by name (spec.name), id, live domain or one of its domains.
@@ -160,7 +179,7 @@ digitalocean_id_of() {
   # An app id (a UUID) needs no listing of every app; a wrong one fails at the next call.
   if [[ "$n" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$n"; return 0; fi
   id="$(digitalocean_apps | jq -r --arg n "$n" '.[] | select(.id==$n or .spec.name==$n
-    or .live_domain==$n or ([.spec.domains[]?.domain] | index($n))) | .id')" || return 1
+    or .live_domain==$n or ([.spec.domains[]?.domain] | index($n))) | .id')" || return 2
   [ -n "$id" ] || { echo "No DigitalOcean app named \"$n\". See: deploys digitalocean list" >&2; return 1; }
   # Two apps may share a name (or a domain after a move): never pick one at random, a deploy would go to the wrong app.
   [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
@@ -170,16 +189,14 @@ digitalocean_id_of() {
 # An app id (a UUID, what watch passes every 6 s) as it is, without listing every app again.
 # Not for _has: there "exists" must be asked, and a UUID could be another provider's.
 digitalocean_id_fast() {
-  case "$1" in
-    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*-*-*) echo "$1" ;;
-    *) digitalocean_id_of "$1" ;;
-  esac
+  # The whole UUID, as the strict check of _id_of: the loose glob let any text (/../) into an API path.
+  if [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$1"; else digitalocean_id_of "$1"; fi
 }
 
 # jq definitions shared by the readers below.
 # shellcheck disable=SC2016
 DIGITALOCEAN_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   # App Platform deployment phase -> contract phase. UNKNOWN is what a deployment has before
   # App Platform gave it a phase: it has not started, so it counts as queued.
   def phase: if . == null then null
@@ -234,7 +251,7 @@ digitalocean_app() { digitalocean_call GET "/v2/apps/$1"; }
 # doctor). Contract fields: id, label, noun, defaultOn, keyEnv (an array), keychain, caps
 # (docs/PROVIDERS.md). Off by default.
 digitalocean_meta() {
-  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
+  printf '{"id":"digitalocean","label":"DigitalOcean App Platform","noun":"app","defaultOn":false,"keyEnv":["DIGITALOCEAN_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$DIGITALOCEAN_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against DigitalOcean).
@@ -255,7 +272,8 @@ digitalocean_app_last() {
   else
     d="$(jq -nc --arg e "$d" '{fetchError:$e}')"
   fi
-  jq -nc --argjson a "$a" --argjson d "$d" '$a + {_d:$d}'
+  # On stdin, not as arguments: the app holds its spec, and a spec can hold plain env values (ps shows arguments).
+  printf '%s\n%s\n' "$a" "$d" | jq -sc '.[0] + {_d:.[1]}'
 }
 
 digitalocean_json() {
@@ -266,13 +284,14 @@ digitalocean_json() {
   # The app list has the active and the in-progress deployment, not a failed one: ask for the
   # newest, eight apps at a time (one after another took seconds for many apps), a file each.
   tmpd="$(mktemp -d)"
+  local lim; lim="$(parallel_limit 8)"   # once, not per app
   while IFS= read -r a; do
     [ -n "$a" ] || continue
     n=$((n + 1))
     ( digitalocean_app_last "$a" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % $(parallel_limit 8))) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(echo "$apps" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
@@ -295,10 +314,11 @@ digitalocean_json() {
          ref:($git.branch // null),
          domain:(.live_domain // ((url_of // "") | sub("^https?://";"") | sub("/.*$";"") | if . == "" then null else . end)),
          url:url_of, dashboardUrl:"'"$DIGITALOCEAN_DASHBOARD"'/\(.id)",
-         lastAt:($new.created_at | t), lastState:($new.phase // null),
-         lastSha:(($live | sha_of) // ($new | sha_of)),
-         lastMsg:($live.cause // $new.cause // null),
-         fetchError:(._d.fetchError // null), phase:($new.phase // null | phase)} ]
+         lastAt:($new.created_at | t), lastState:($new.phase // null), liveAt:(($live.updated_at // $live.created_at) | t),
+         lastSha:($live | sha_of),
+         lastMsg:($live.cause // null),
+         fetchError:(._d.fetchError // null), phase:($new.phase // null | phase),
+         latestId:($new.id // null), latestSha:($new | sha_of)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
@@ -314,7 +334,7 @@ digitalocean_off() {
       [ -n "$_n" ] || continue
       ( digitalocean_off_one "$_n" ) || _bad=$((_bad + 1))
     done <<< "$_names"
-    [ "$_bad" = 0 ] || die "$_bad DigitalOcean apps could not be switched off (see above); the others are done"
+    [ "$_bad" = 0 ] || die "$_bad DigitalOcean app$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No DigitalOcean app deploys on push any more."
     return 0
   fi
@@ -336,7 +356,7 @@ digitalocean_off_one() {
     || die "DigitalOcean: could not save the spec of $app; nothing was changed"
   new="$(echo "$spec" | jq -c "$DIGITALOCEAN_JQ"'push_off')"
   # update_all_source_versions stays false: the PUT must not pull a newer commit.
-  res="$(digitalocean_call PUT "/v2/apps/$id" "$(jq -nc --argjson s "$new" '{spec:$s, update_all_source_versions:false}')")" \
+  res="$(digitalocean_call PUT "/v2/apps/$id" "$(printf '%s' "$new" | jq -c '{spec:., update_all_source_versions:false}')")" \
     || die "DigitalOcean: could not update the spec of $app (the old one is kept in $back)"
   left="$(echo "$res" | jq -r "$DIGITALOCEAN_JQ"'.app.spec // {} | [components[] | select(push_flag == true) | .name] | join(", ")')"
   [ -z "$left" ] || die "DigitalOcean: $app still deploys on push for: $left"
@@ -345,7 +365,10 @@ digitalocean_off_one() {
 
 # digitalocean_on <app>: the deploy_on_push flags from the saved spec put back on the current
 # spec. Only the flags: other changes made since `off` (env, sizes, domains) are kept.
-digitalocean_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+digitalocean_on() { on_many digitalocean "DigitalOcean" digitalocean_on_one "$(for f in "$(digitalocean_specs_dir)"/*.json; do [ ! -e "$f" ] || basename "$f" .json; done)" "$@"; }
+digitalocean_on_one() {
   local app="$1" id info spec back new
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   back="$(digitalocean_specs_dir)/$id.json"
@@ -353,9 +376,11 @@ digitalocean_on() {
   info="$(digitalocean_app "$id")" || die "DigitalOcean: could not read $app"
   spec="$(echo "$info" | jq -c '.app.spec')"
   new="$(echo "$spec" | jq -c --slurpfile old "$back" "$DIGITALOCEAN_JQ"'push_from($old[0])')"
-  if [ "$new" = "$spec" ]; then echo "DigitalOcean: $app already has the saved deploy-on-push settings"; return 0; fi
-  digitalocean_call PUT "/v2/apps/$id" "$(jq -nc --argjson s "$new" '{spec:$s, update_all_source_versions:false}')" >/dev/null \
+  # Restored: the saved spec is set aside, so a later `on --all` does not undo what was turned off by hand since.
+  if [ "$new" = "$spec" ]; then mv -f "$back" "$back.restored"; echo "DigitalOcean: $app already has the saved deploy-on-push settings"; return 0; fi
+  digitalocean_call PUT "/v2/apps/$id" "$(printf '%s' "$new" | jq -c '{spec:., update_all_source_versions:false}')" >/dev/null \
     || die "DigitalOcean: could not update the spec of $app"
+  mv -f "$back" "$back.restored"
   echo "DigitalOcean: $app deploys on push again, as before"
 }
 
@@ -380,7 +405,7 @@ digitalocean_deploy_json() {
   out="$(digitalocean_call POST "/v2/apps/$id/deployments" "{\"force_build\":$force}")" \
     || { rm -f "$lock"; die "DigitalOcean: could not start a deployment of $app"; }
   echo "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || { rm -f "$lock"; die "DigitalOcean: $(echo "$out" | head -c 400)"; }
-  echo "$out" | jq --argjson a "$(echo "$info" | jq -c .app)" "$DIGITALOCEAN_JQ"'
+  { echo "$info" | jq -c .app; echo "$out"; } | jq -s '.[0] as $a | .[1] | '"$DIGITALOCEAN_JQ"'
     .deployment | {id, url:($a | url_of), state:(.phase // null), phase:(.phase | phase)}'
 }
 
@@ -388,6 +413,7 @@ digitalocean_deploy_json() {
 digitalocean_status_json() {
   local app="${1:-}" d="${2:-}" id out
   [ -n "$d" ] || die "DigitalOcean: status needs the app and the deployment id"
+  case "$d" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d\" is not a deployment id" ;; esac
   id="$(digitalocean_id_fast "$app")" || die "DigitalOcean app $app not found"
   out="$(digitalocean_call GET "/v2/apps/$id/deployments/$d")" || die "DigitalOcean: could not read deployment $d"
   echo "$out" | jq --arg app "$id" "$DIGITALOCEAN_JQ"'.deployment | deploy_out(null; $app)'
@@ -402,16 +428,37 @@ digitalocean_latest_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in digitalocean_status_json/_latest_json, and `deploys digitalocean status|latest` prints it.
-DIGITALOCEAN_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+DIGITALOCEAN_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 digitalocean_status() { local j; j="$(digitalocean_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$DIGITALOCEAN_TSV"; }
 digitalocean_latest() { local j; j="$(digitalocean_latest_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$DIGITALOCEAN_TSV"; }
 digitalocean_cli_status() { digitalocean_status_json "$@"; }
 digitalocean_cli_latest() { digitalocean_latest_json "$@"; }
 
+# digitalocean_history <app> [n]: the last n deployments as a table for `deploys history`. STATE is
+# App Platform's own phase; COMMIT the first component's source commit (or the one the cause names);
+# TOOK from created to updated once the deployment is over. One page: App Platform gives up to 200.
+digitalocean_history() {
+  local n="${2:-20}" id
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  id="$(digitalocean_id_fast "$1")" || die "DigitalOcean app $1 not found"
+  digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=$n" | jq -r "$DIGITALOCEAN_JQ"'
+    def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end;
+    def sha: first((.services, .static_sites, .workers, .jobs, .functions)[]? | .source_commit_hash // empty)
+      // .cause_details.git_push.commit_sha // ((.cause // "") | try capture("commit (?<c>[0-9a-f]{7,40})").c catch null);
+    def took: if (.phase | phase) as $p | ($p == "ready" or $p == "failed" or $p == "canceled")
+      then (.created_at | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end;
+    (.deployments // [])[] | [(.created_at | when), (.phase // "?"), ((sha // "") | tostring | .[0:7]),
+       ((.cause_details.type // (if .cause == "manual" then "MANUAL" else "" end)) | tostring | ascii_downcase), took]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
+
 # digitalocean_cancel <app> <deployment-id>
 digitalocean_cancel() {
   local app="${1:-}" d="${2:-}" id
   [ -n "$d" ] || die "DigitalOcean: cancel needs the app and the deployment id"
+  case "$d" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d\" is not a deployment id" ;; esac
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   digitalocean_call POST "/v2/apps/$id/deployments/$d/cancel" >/dev/null || die "DigitalOcean: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"CANCELED", phase:"canceled", message:"DigitalOcean: deployment \($d) canceled"}'
@@ -428,7 +475,14 @@ digitalocean_rollback() {
     live="$(echo "$info" | jq -r '.app.active_deployment.id // empty')"
     list="$(digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=20")" || die "DigitalOcean: could not read the deployments of $app"
     # Newest first. Only deployments older than the live one, and only ones that went live.
-    cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | (map(.id) | index($live)) as $i
+    # A rollback is a clone of an older deployment: go on behind the one it cloned, not behind the clone.
+    cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | . as $all
+      | def from($i): $all[$i] as $d
+          | if (($d.cause // "") | test("roll ?back"; "i")) and ($d.cloned_from // "") != "" then
+              ([$all | to_entries[] | select(.value.id == $d.cloned_from and .key > $i) | .key][0]) as $j
+              | if $j == null then $i else from($j) end
+            else $i end;
+      (map(.id) | index($live)) as $li | (if $li == null then null else from($li) end) as $i
       | (if $i == null then . else .[($i + 1):] end)
       | [.[] | select(.id != $live and (.phase == "SUPERSEDED" or .phase == "ACTIVE"))] | .[:5][] | .id')"
   fi
@@ -452,31 +506,37 @@ digitalocean_rollback() {
     fi
     [ -n "$want" ] && die "DigitalOcean: cannot roll $app back to $c: $(echo "$v" | jq -r '.error.message // "not valid"')"
   done
-  [ -n "$target" ] || die "DigitalOcean: $app has no earlier deployment that can be rolled back to"
+  [ -n "$target" ] || die "DigitalOcean: $app has no earlier deployment that can be rolled back to (looked at the 5 newest candidates among the last 20 deployments; name a deployment id to go further back)"
   local out
   out="$(digitalocean_call POST "/v2/apps/$id/rollback" "$(jq -nc --arg d "$target" '{deployment_id:$d, skip_pin:true}')")" \
     || die "DigitalOcean: could not roll back to $target"
-  # The rollback is a deployment of its own when App Platform names one; else the target.
+  # The rollback is a deployment of its own when App Platform names one; else no id (the target is an old,
+  # superseded deployment: watching it would report the rollback as canceled).
   printf '%s' "$out" | jq -c --arg t "$target" --arg a "$app" "$DIGITALOCEAN_JQ"'(try .deployment catch null) as $d
-    | {id:($d.id // $t), state:($d.phase // "PENDING_DEPLOY"), phase:(($d.phase // "PENDING_DEPLOY") | phase), target:$t,
+    | {id:($d.id // null), state:($d.phase // "PENDING_DEPLOY"), phase:(($d.phase // "PENDING_DEPLOY") | phase), target:$t,
        message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}' 2>/dev/null \
-    || jq -nc --arg t "$target" --arg a "$app" '{id:$t, state:"PENDING_DEPLOY", phase:"queued", target:$t, message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}'
+    || jq -nc --arg t "$target" --arg a "$app" '{id:null, state:"PENDING_DEPLOY", phase:"queued", target:$t, message:"DigitalOcean: \($a) is rolling back to deployment \($t)"}'
 }
 
-# digitalocean_logs <app> [--id <deployment>] [--component <name>]: the build log of each
-# component, read from the historic URLs App Platform returns (pre-signed, no token sent there).
+# digitalocean_logs <app> [--id <deployment>] [--component <name>] [--type build|deploy|run]: the log of each
+# component, read from the historic URLs App Platform returns (pre-signed, no token sent there). build is the
+# default; deploy is the deploy step (health checks, pre-deploy jobs), run what the running app wrote
+# (API: type=BUILD|DEPLOY|RUN|RUN_RESTARTED).
 digitalocean_logs() {
-  local app="$1" d="" only="" n="" id dep comps c res urls u
+  local app="$1" d="" only="" n="" id dep comps c res urls u ltype=BUILD
   shift
   # `deploys logs` calls <app> <lines> <deployId>, positional; the flags work too.
   while [ $# -gt 0 ]; do case "$1" in
-    --id) d="${2:-}"; shift 2 ;;
-    --component) only="${2:-}"; shift 2 ;;
-    -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>]" ;;
+    --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
+    --component) [ $# -ge 2 ] || die "--component needs a name"; only="$2"; shift 2 ;;
+    --type) [ $# -ge 2 ] || die "--type needs build, deploy or run"
+            case "$2" in build) ltype=BUILD ;; deploy) ltype=DEPLOY ;; run) ltype=RUN ;; *) die "DigitalOcean: --type is build, deploy or run, not \"$2\"" ;; esac; shift 2 ;;
+    -*) die "Unknown option $1. Usage: digitalocean_logs <app> [lines] [deployId | --id <deployment>] [--component <name>] [--type build|deploy|run]" ;;
     '') shift ;;
     *[!0-9]*) d="$1"; shift ;;
     *) n="$1"; shift ;;
   esac; done
+  case "$d$only" in *[!A-Za-z0-9_-]*) die "DigitalOcean: \"$d$only\" is not a deployment id or component name" ;; esac
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
   if [ -n "$d" ]; then
     dep="$(digitalocean_call GET "/v2/apps/$id/deployments/$d")" || die "DigitalOcean: could not read deployment $d"
@@ -493,11 +553,11 @@ digitalocean_logs() {
   [ -n "$comps" ] || die "DigitalOcean: $app has no components with a build log"
   for c in $comps; do
     [ -z "$only" ] || [ "$c" = "$only" ] || continue
-    res="$(digitalocean_call GET "/v2/apps/$id/deployments/$d/components/$c/logs?type=BUILD&follow=false")" || continue
+    res="$(digitalocean_call GET "/v2/apps/$id/deployments/$d/components/$c/logs?type=$ltype&follow=false")" || continue
     urls="$(echo "$res" | jq -r '.historic_urls[]? // empty')"
     echo "== $c (deployment $d) =="
     if [ -z "$urls" ]; then
-      echo "(no build log archived yet; the build may still be running: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"
+      echo "(no $(printf '%s' "$ltype" | tr 'A-Z' 'a-z') log archived yet; it may still be running: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"
       continue
     fi
     # The end of each log, like the other providers: a build log can be megabytes.
@@ -517,18 +577,18 @@ digitalocean_url() {
   echo "$info" | jq -r "$DIGITALOCEAN_JQ"'.app | url_of // empty'
 }
 
-# The token on stdin. Tried against GET /v2/account first, saved only when DigitalOcean takes it.
+# The token on stdin. Tried against GET /v2/apps first (a token with app scopes only has no account), saved only when DigitalOcean takes it.
 digitalocean_set_key() {
   local key=""
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys digitalocean set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a DigitalOcean token";; esac
-  ( DIGITALOCEAN_TOKEN="$key"; key_of() { printf '%s' "$DIGITALOCEAN_TOKEN"; }; digitalocean_call GET /v2/account >/dev/null ) \
+  key_shape_ok "$key" || die "That does not look like a DigitalOcean token"
+  ( DIGITALOCEAN_TOKEN="$key"; key_of() { printf '%s' "$DIGITALOCEAN_TOKEN"; }; digitalocean_call GET "/v2/apps?per_page=1" >/dev/null ) \
     || die "DigitalOcean did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$DIGITALOCEAN_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$DIGITALOCEAN_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "DigitalOcean token saved and working."
 }
@@ -536,10 +596,12 @@ digitalocean_set_key() {
 digitalocean_doctor() {
   local src="missing" ok=false err="" n=null specs h rl=null
   if [ -n "${DIGITALOCEAN_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${DIGITALOCEAN_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$DIGITALOCEAN_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"
-    if err="$(DIGITALOCEAN_HEADERS="$h" digitalocean_call GET /v2/account 2>&1 >/dev/null)"; then ok=true; err=""
+    if err="$(DIGITALOCEAN_HEADERS="$h" digitalocean_call GET "/v2/apps?per_page=1" 2>&1 >/dev/null)"; then ok=true; err=""
       n="$(digitalocean_apps 2>/dev/null | jq 'length' 2>/dev/null)" || n=null
     fi
     rl="$(digitalocean_ratelimit "$h")"; rm -f "$h"

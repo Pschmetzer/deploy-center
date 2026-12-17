@@ -17,6 +17,7 @@ COPY integrations/lib /opt/deploy-center/integrations/lib
 COPY integrations/statuspage /opt/deploy-center/integrations/statuspage
 COPY integrations/badge /opt/deploy-center/integrations/badge
 COPY integrations/digest /opt/deploy-center/integrations/digest
+COPY integrations/notify /opt/deploy-center/integrations/notify
 RUN chmod 0755 /usr/local/bin/deploys-scheduler /opt/deploy-center/integrations/*/*.sh \
  && mkdir -p /data && chown node:node /data
 

@@ -85,6 +85,9 @@ struct LedgerReport: Decodable {
     struct SkippedPush: Decodable { let day: String; let sha: String
         init(from decoder: Decoder) throws { let l = Lax(decoder); day = l.str("day") ?? ""; sha = l.str("sha") ?? "" }
     }
+    struct DayCount: Decodable { let day: String; let n: Int
+        init(from decoder: Decoder) throws { let l = Lax(decoder); day = l.str("day") ?? ""; n = Int(max(0, min(l.num("n") ?? 0, 1e9))) }
+    }
     struct Row: Decodable, Identifiable {
         let platform: String, name: String, unit: String, offDay: String?
         let basis: String?, problem: String?
@@ -92,6 +95,8 @@ struct LedgerReport: Decodable {
         let avgBuildMinutes: Double?, usdPerBuild: Double?, priceSource: String?
         let savedMinutes: Double?, savedUsd: Double?
         let skippedPushes: [SkippedPush]
+        /// All skipped pushes by day; empty from an older script (`skippedPushes` holds 20 at most).
+        let skippedDays: [DayCount]
         var id: String { platform + "/" + name }
 
         init(from decoder: Decoder) throws {
@@ -107,6 +112,7 @@ struct LedgerReport: Decodable {
             avgBuildMinutes = l.num("avgBuildMinutes"); usdPerBuild = l.num("usdPerBuild"); priceSource = l.str("priceSource")
             savedMinutes = l.num("savedMinutes"); savedUsd = l.num("savedUsd")
             skippedPushes = l.list("skippedPushes")
+            skippedDays = l.list("skippedDays")
         }
     }
     let since: String?, days: Double, method: String
@@ -232,14 +238,17 @@ final class SavingsModel: ObservableObject {
 
     func loadSimulation(days: Int = 30) async {
         guard !loadingSimulation else { return }
+        // Set before the task exists: two quick calls (two clicks, window opening plus "Recalculate") must not
+        // both pass the guard and run two expensive simulations, one of which "Cancel" could not stop.
+        loadingSimulation = true; simulationStartedAt = Date()
         let t = Task { await runSimulation(days: days) }
         simulationTask = t
         await t.value
-        simulationTask = nil
+        // Only this call's own handle: a newer call may have stored its task in the meantime.
+        if simulationTask == t { simulationTask = nil }
     }
 
     private func runSimulation(days: Int) async {
-        loadingSimulation = true; simulationStartedAt = Date()
         defer { loadingSimulation = false; simulationStartedAt = nil }
         do {
             let data = try await Tool.run(["simulate", "--json", "--days", "\(days)"], timeout: 300)
@@ -327,11 +336,11 @@ final class SavingsModel: ObservableObject {
 enum SavingsFormat {
     static func usd(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.currency(code: "USD"))
+        return "≈ " + uiMoney(v)
     }
     static func usdShort(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.currency(code: "USD").precision(.fractionLength(v >= 100 ? 0 : 2)))
+        return "≈ " + uiMoney(v, digits: v >= 100 ? 0 : 2)
     }
     static func minutes(_ v: Double?) -> String {
         guard let v else { return "–" }
@@ -375,6 +384,7 @@ enum SavingsFormat {
         guard let d = dayParser.date(from: s) else { return s }
         var style = Date.FormatStyle(date: .abbreviated, time: .omitted)
         style.timeZone = TimeZone(identifier: "UTC")!
+        style.locale = uiLocale
         return d.formatted(style)
     }
     static func name(_ n: String) -> String { Demo.mask(n) }
@@ -403,7 +413,7 @@ struct SavingsEntry: View {
     @ObservedObject private var model = SavingsModel.shared
     @AppStorage("savingsBannerDismissed") private var dismissed = false
     /// Folded to one slim line; remembered between launches (the "Savings" bar is always there once auto-deploy was off).
-    @AppStorage(SavingsEntry.collapsedKey) private var collapsed = false
+    @AppStorage(SavingsEntry.collapsedKey) private var collapsed = true
     static let collapsedKey = "savingsBannerCollapsed"
     @State private var sheet: SavingsSheet.Tab?
     @Environment(\.colorSchemeContrast) private var contrast
@@ -437,11 +447,21 @@ struct SavingsEntry: View {
 
     private func ledgerLine(_ l: LedgerReport) -> some View {
         // No green bar while nothing is saved (or its size is not known yet).
-        bar(icon: "leaf", text: l.bannerText, button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l)) { sheet = .ledger }
+        // The ledger is read weekly: an older one says how old it is.
+        let age = model.ledgerAt.flatMap { Self.age($0) }
+        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l, age: age),
+                   refresh: age == nil ? nil : { Task { await model.loadLedger() } }) { sheet = .ledger }
     }
 
     /// "≈ $4.20 saved since 3 Nov · 12 builds skipped" with both figures opening a popover; nil while no amount is known.
-    private func figures(_ l: LedgerReport) -> AnyView? {
+    /// "as of 5 days ago"; nil for a reading of today.
+    nonisolated static func age(_ at: Date, now: Date = Date()) -> String? {
+        let days = Int(now.timeIntervalSince(at) / 86400)
+        guard days >= 1 else { return nil }
+        return L("as of \(plural(days, "day", "days")) ago", "Stand vor \(plural(days, "Tag", "Tagen"))")
+    }
+
+    private func figures(_ l: LedgerReport, age: String?) -> AnyView? {
         guard let a = l.savedAmount else { return nil }
         let since = SavingsFormat.day(l.since), n = SavingsFormat.count(l.skipped)
         return AnyView(HStack(spacing: 4) {
@@ -450,10 +470,11 @@ struct SavingsEntry: View {
             FigureButton(title: L(counted(n, "build", "builds"), counted(n, "Build", "Builds")),
                          lines: SavingsDetail.skippedLines(l, mask: { Demo.mask($0) }))
             Text(L("skipped", "übersprungen")).font(.callout)
+            if let age { Text("· " + age).font(.callout).foregroundStyle(.secondary) }
         }.accessibilityElement(children: .contain))
     }
 
-    private func bar(icon: String, text: String, button: String, neutral: Bool = false, figures: AnyView? = nil, close: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+    private func bar(icon: String, text: String, button: String, neutral: Bool = false, figures: AnyView? = nil, close: (() -> Void)? = nil, refresh: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             Button { collapsed.toggle() } label: { Image(systemName: collapsed ? "chevron.right" : "chevron.down").frame(width: 10) }
                 .buttonStyle(.borderless)
@@ -467,6 +488,12 @@ struct SavingsEntry: View {
             } else {
                 if let figures { figures } else { Text(text).font(.callout) }
                 Spacer()
+                // An old reading ("as of 4 days ago") can be read again at once (IDEEN-NACHTRAG 12).
+                if let refresh {
+                    if model.loadingLedger { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) }
+                    else { Button(L("Recalculate", "Neu berechnen"), action: refresh).buttonStyle(.link)
+                        .help(L("Reads the ledger again now; it takes a moment.", "Liest die Bilanz jetzt neu; das dauert einen Moment.")) }
+                }
                 Button(button, action: action).buttonStyle(.link)
             }
             if let close, !collapsed {
@@ -553,11 +580,11 @@ private struct EstimateFooter: View {
             .font(.caption)
             HStack {
                 if let at {
-                    Text(L("Estimated ", "Geschätzt ") + at.formatted(.relative(presentation: .named)))
+                    Text(L("Estimated ", "Geschätzt ") + at.formatted(Date.RelativeFormatStyle(presentation: .named, locale: uiLocale)))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if loading { ProgressView().controlSize(.small) }
+                if loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Estimate again", "Neu schätzen"), action: reload).disabled(loading)
             }
         }
@@ -636,7 +663,7 @@ struct SimulatorView: View {
 
     private var loading: some View {
         HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
+            ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             Text(L("Counting pushes and measuring builds … (this takes a minute)", "Zähle Pushes und messe Builds … (das dauert eine Minute)"))
                 .foregroundStyle(.secondary)
             SimulationProgress(model: model)
@@ -670,6 +697,11 @@ struct SimulatorView: View {
             }
             .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             Divider().gridCellUnsizedAxes(.horizontal)
+            if s.projects.isEmpty {
+                Text(L("No pushes in this time, so nothing to compare. Pick a longer time, or check that GitHub (gh) is logged in.",
+                       "Keine Pushes in dieser Zeit, also nichts zu vergleichen. Wähle eine längere Zeit oder prüfe, ob GitHub (gh) angemeldet ist."))
+                    .foregroundStyle(.secondary)
+            }
             ForEach(s.projects) { r in
                 GridRow {
                     VStack(alignment: .leading, spacing: 1) {
@@ -753,7 +785,7 @@ struct LedgerView: View {
                 report(l)
             } else if model.loadingLedger {
                 HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                     Text(L("Counting the pushes that did not build …", "Zähle die Pushes, die nicht gebaut haben …")).foregroundStyle(.secondary)
                 }
             } else if model.ledger != nil {
@@ -840,6 +872,7 @@ struct LedgerView: View {
         }
         VStack(alignment: .leading, spacing: 8) {
             ForEach(l.projects) { r in LedgerRow(row: r) }
+            LedgerExportButton(ledger: l)
         }
     }
 

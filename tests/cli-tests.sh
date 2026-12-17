@@ -4,6 +4,7 @@
 # (they share the shell and the e2e state, so the order matters). Fixes from docs/IDEEN-6.md, section 3, by number.
 
 # shellcheck source=cli/deploy-verify-args.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 . tests/cli/deploy-verify-args.sh
 # shellcheck source=cli/keychain-names-journal.sh
 . tests/cli/keychain-names-journal.sh

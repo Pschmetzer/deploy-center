@@ -1,5 +1,9 @@
 # Status badges
 
+[Deutsch](README.de.md)
+
+A walk-through with examples: [A deploy status badge in your README](https://deploycenter.app/guides/deploy-status-badge-in-your-readme/).
+
 The script writes one SVG per project into a folder:
 
 ```bash
@@ -10,6 +14,8 @@ deploys vercel list --json > v.json && integrations/badge/badge.sh badges/ v.jso
 A badge reads, for example, `deployed | 2027-01-05 · 4 commits waiting` (the date of the live deploy, UTC: the file is read long after it was written). It is green when the project
 is up to date, yellow when commits are waiting, red when the newest build failed, blue while one
 is building, and grey when the project was never deployed.
+
+`--lang de` (or `DEPLOYS_LANG=de`) writes German badges: `live | 05.01.2027 · 4 Commits warten`.
 The age is that of the commit that is live. On Render, a newer failed attempt does not reset it.
 
 Next to every `<name>.svg` goes `<name>.json`, a [shields.io endpoint](https://shields.io/badges/endpoint-badge) (`schemaVersion` 1: label, message, colour). Serve it from any static host and a README can show the badge live: `https://img.shields.io/endpoint?url=<address of the JSON>`.
@@ -18,6 +24,16 @@ There is no server. Commit the SVGs, put them on any static host, or open them l
 the badges current, run the script on a schedule: launchd on a Mac, or a CI job with the Docker
 image. Projects left out with `deploys ignore` still get a badge. Filter the list first if you
 don't want one for them.
+
+## "Deploys on purpose" badge
+
+For a README that wants to say how this repo ships, not its state: a static badge, no script, no server.
+
+```markdown
+[![deploys: on purpose](https://img.shields.io/badge/deploys-on%20purpose-2ea44f)](https://deploycenter.app)
+```
+
+It is a plain shields.io badge; swap the words (`by%20hand`, `when%20green`) or the colour as you like.
 
 ## Badges about the whole period
 

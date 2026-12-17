@@ -14,17 +14,23 @@ __pycache__/
 .env.*
 *.p12
 *.pem
+*.p8
+*.key
+*.csr
 *.cer
 *.provisionprofile
 *.mobileprovision
 .release.env.*
+!.release.env.example
 # Editors and Xcode
 .vscode/
 .idea/
 DerivedData/
 ios/build/
 site/blog/feed.xml
+site/de/blog/feed.xml
 site/schema/
 .build/
 .swiftpm/
 Package.resolved
+site/de/docs/

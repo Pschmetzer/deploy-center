@@ -29,7 +29,7 @@ final class Asks: ObservableObject {
     /// Offline: off, and the list says why (a banner), instead of a deploy that fails after the question.
     func canDeploy(_ p: PhoneProject, _ store: PhoneStore) -> Bool { p.deployable && !p.building && store.running[p.key] == nil && !store.offline }
     func canRollBack(_ p: PhoneProject, _ store: PhoneStore) -> Bool {
-        finding == nil && !p.paused && !p.building && store.running[p.key] == nil && !store.offline
+        finding == nil && !p.paused && !p.building && !p.neverDeployed && store.running[p.key] == nil && !store.offline
     }
 }
 
@@ -74,15 +74,15 @@ struct DeployQuestions: ViewModifier {
         let nothingNew = p?.upToDate ?? false
         content
             .confirmationDialog(nothingNew ? L("Nothing new to deploy", "Nichts Neues zu deployen")
-                                           : L("Deploy \(p?.name ?? "")?", "\(p?.name ?? "") deployen?"),
+                                           : L("Deploy \(p?.shownName ?? "")?", "\(p?.shownName ?? "") deployen?"),
                                 isPresented: Binding(get: { asks.deploy != nil }, set: { if !$0 { asks.deploy = nil } }),
                                 titleVisibility: .visible, presenting: p) { p in
                 Button(nothingNew ? L("Build anyway", "Trotzdem bauen") : L("Deploy", "Deployen")) { Task { await store.deploy(p) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { p in
                 if nothingNew {
-                    Text(L("\(p.name) is already on the newest commit. A build costs build minutes and changes nothing.",
-                           "\(p.name) ist schon auf dem neuesten Stand. Ein Build kostet Build-Minuten und ändert nichts."))
+                    Text(L("\(p.shownName) is already on the newest commit. A build costs build minutes and changes nothing.",
+                           "\(p.shownName) ist schon auf dem neuesten Stand. Ein Build kostet Build-Minuten und ändert nichts."))
                 } else {
                     Text(p.deploySummary)
                 }
@@ -93,10 +93,11 @@ struct DeployQuestions: ViewModifier {
                 Button(L("Deploy all", "Alle deployen")) { Task { await store.deployMany(all) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { all in
-                Text(all.map(\.name).joined(separator: ", ") + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
-                                                                  ". Jeder Build kann Build-Minuten kosten. Eine \(store.unlockName)-Frage für alle."))
+                Text(PhoneProject.nameList(all.map(\.shownName)) + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
+                                                                  ". Jeder Build kann Build-Minuten kosten. Eine \(store.unlockName)-Frage für alle.")
+                     + [DeployWarnings.window(), DeployWarnings.many(all)].compactMap { $0 }.map { "\n⚠️ " + $0 }.joined())
             }
-            .confirmationDialog(L("Roll back \(asks.rollback?.project.name ?? "")?", "\(asks.rollback?.project.name ?? "") zurückrollen?"),
+            .confirmationDialog(L("Roll back \(asks.rollback?.project.shownName ?? "")?", "\(asks.rollback?.project.shownName ?? "") zurückrollen?"),
                                 isPresented: Binding(get: { asks.rollback != nil }, set: { if !$0 { asks.rollback = nil } }),
                                 titleVisibility: .visible, presenting: asks.rollback) { r in
                 Button(L("Roll back", "Zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }

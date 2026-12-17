@@ -36,7 +36,9 @@ Coolify has a real per-application switch for this, so nothing goes into your re
    app's `git_commit_sha` setting at the moment it is queued. So Deploy Center pins that setting
    to your sha, queues the deploy, and sets it straight back to what it was (usually `HEAD`). If
    setting it back fails, you get a warning saying which value to restore under Configuration >
-   Source.
+   Source. The pin is written down before it is made, so a killed deploy (power cut, `kill -9`) is
+   not forgotten: `deploys doctor` names the apps left pinned and `deploys coolify unpin [<app>]`
+   puts their commit back.
 4. **Rollback** (Coolify v4.3+) picks the newest finished production deployment before the
    live one that has a different commit, and calls `POST /api/v1/applications/{uuid}/rollback`.
    If that commit's image is still on the server, Coolify skips the build and only swaps the
@@ -83,8 +85,7 @@ Coolify has a real per-application switch for this, so nothing goes into your re
 
 ## Commands
 
-The names below assume the command layer from the providers-as-files PR (A1). In the
-provider they are `coolify_off`, `coolify_deploy_json` and so on.
+In the provider file they are `coolify_off`, `coolify_deploy_json` and so on.
 
 | Command | What it does |
 |---|---|
@@ -92,9 +93,10 @@ provider they are `coolify_off`, `coolify_deploy_json` and so on.
 | `deploys coolify autodeploy-off <app> [--previews]` | Auto Deploy off (and PR previews) |
 | `deploys coolify autodeploy-on <app>` | Puts back what `autodeploy-off` found |
 | `deploys coolify deploy <app> [--sha <commit>]` | Queue a deploy, optionally of one commit |
+| `deploys coolify unpin [<app>]` | Put back the commit of an app a killed `--sha` deploy left pinned |
 | `deploys coolify status <deployment>` | One deployment |
 | `deploys coolify cancel <deployment>` | Cancel a queued or running deployment |
-| `deploys coolify rollback <app>` | Back to the commit before the live one |
+| `deploys coolify rollback <app>` | Back to the commit before the live one; `deploys rollback <app> --dry-run` names that deployment first and starts nothing |
 | `deploys coolify logs <app> [lines] [--id <deployment>]` | Build log (needs `read:sensitive`) |
 | `deploys coolify logs <app> [lines] --runtime` | The running container's log |
 | `deploys coolify url <app> [--dashboard]` | The app's first domain, or its page in Coolify |

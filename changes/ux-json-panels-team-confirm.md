@@ -1,0 +1,1 @@
+- Settings: the import/export dialogs only offer .json files, and removing a repo from the team list asks first.

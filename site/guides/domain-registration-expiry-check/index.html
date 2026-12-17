@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find domains whose registration runs out soon · Deploy Center</title>
+<meta name="description" content="See when each custom domain of your projects runs out at its registrar, soonest first, with deploys domains-expiry: public RDAP data, only the domain name is sent.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/domain-registration-expiry-check/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/domain-registration-expiry-check/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/domain-registrierung-ablauf-pruefen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/domain-registration-expiry-check/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Find domains whose registration runs out soon · Deploy Center">
+<meta property="og:description" content="See when each custom domain of your projects runs out at its registrar, soonest first, with deploys domains-expiry: public RDAP data, only the domain name is sent.">
+<meta property="og:url" content="https://deploycenter.app/guides/domain-registration-expiry-check/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Find domains whose registration runs out soon · Deploy Center">
+<meta name="twitter:description" content="See when each custom domain of your projects runs out at its registrar, soonest first, with deploys domains-expiry: public RDAP data, only the domain name is sent.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Find domains whose registration runs out soon",
+  "description": "See when each custom domain of your projects runs out at its registrar, soonest first, with deploys domains-expiry: public RDAP data, only the domain name is sent.",
+  "url": "https://deploycenter.app/guides/domain-registration-expiry-check/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/domain-registration-expiry-check/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "What is sent where?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Only the registered domain name, to rdap.org, which forwards to the registry. No project name, no key. Answers are kept for a day in the config folder."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does it renew anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads and prints. Renewing happens at your registrar; nothing here starts a build, a deploy or a rollback either."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is a subdomain shown as its parent?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "A subdomain has no registration of its own: app.shop.example runs out with shop.example. Known second levels such as co.uk keep three labels."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Domain registration expiry",
+    "item": "https://deploycenter.app/guides/domain-registration-expiry-check/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Find domains whose registration runs out soon",
+  "description": "See when each custom domain of your projects runs out at its registrar, soonest first, with deploys domains-expiry: public RDAP data, only the domain name is sent.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run it",
+    "url": "https://deploycenter.app/guides/domain-registration-expiry-check/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Read it",
+    "url": "https://deploycenter.app/guides/domain-registration-expiry-check/#read"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Be told in time",
+    "url": "https://deploycenter.app/guides/domain-registration-expiry-check/#watch"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/domain-registration-expiry-check/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Find domains whose registration runs out soon, for every project</h1>
+<p class="answer"><code>deploys domains-expiry</code> takes the custom domains of every project (the hosts' own addresses left out), reduces each to its registered name (<code>shop.example.com</code> → <code>example.com</code>) and looks it up once in RDAP, the public registration data. It lists them soonest first and exits 1 when one runs out within 30 days (<code>--warn</code>) or has run out. Only the domain name is sent, and the answer is kept for a day. It only reads.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/domain-registrierung-ablauf-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys domains-expiry
+deploys domains-expiry --warn 60
+deploys domains-expiry --json</code></pre>
+<p>The answer looks like this (made-up domains and projects):</p>
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Domain registrations, soonest first:
+  old-shop.example  RAN OUT 3 days ago  RENEW SOON
+    vercel:shop-legacy
+  shop.example  12 days, until 2027-01-04  RENEW SOON
+    vercel:shop-web, render:shop-api
+  docs.example  287 days, until 2027-10-06
+    netlify:docs-web
+  blog.example.co.uk  unknown (RDAP did not say)
+    render:blog-web
+Renew at your registrar; nothing was changed here.</code></pre>
+<p><code>--exit-zero</code> keeps the exit code 0, <code>--json</code> gives every domain with <code>expires</code>, <code>daysLeft</code>, <code>state</code> (ok, warn, expired, unknown) and the projects that use it.</p>
+<h2 id="read">2. Read it</h2>
+<ul>
+<li><b>RENEW SOON</b>: the registration runs out within the warning days. Renew it at the registrar, or check that auto-renew is on and the card on file is valid.</li>
+<li><b>RAN OUT</b>: the domain is in its grace period at best. Most registrars let you renew for a few weeks at the normal price, then for a fee, then the name is free for anyone.</li>
+<li><b>unknown</b>: RDAP gave no date. Some country registries do not publish one; look it up at the registrar.</li>
+</ul>
+<p>A registration is not the TLS certificate: the host renews the certificate by itself, but only while the domain is yours. For the certificates, see <a href="/guides/tls-certificate-expiry-check/">TLS certificates that run out soon</a>.</p>
+<h2 id="watch">3. Be told in time</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Be told in time"><code class="language-bash"># every Monday at 08:00: a mail from cron when a domain runs out within 45 days
+0 8 * * 1  deploys domains-expiry --warn 45 &gt;/dev/null || echo "renew a domain" | mail -s "domain expiry" you@example.com</code></pre>
+<p>A longer <code>--warn</code> than the registrar's own reminder gives you time when the reminder goes to an old address. Nothing renews by itself from here.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>The Mac app's Settings → Platforms has "Domain registrations" with a Check button. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_domains_expiry</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>What is sent where?</summary><p>Only the registered domain name, to rdap.org, which forwards to the registry. No project name, no key. Answers are kept for a day in the config folder.</p></details>
+  <details><summary>Does it renew anything?</summary><p>No. It reads and prints. Renewing happens at your registrar; nothing here starts a build, a deploy or a rollback either.</p></details>
+  <details><summary>Why is a subdomain shown as its parent?</summary><p>A subdomain has no registration of its own: <code>app.shop.example</code> runs out with <code>shop.example</code>. Known second levels such as <code>co.uk</code> keep three labels.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/tls-certificate-expiry-check/">TLS certificates that run out soon</a></li>
+  <li><a href="/guides/check-your-production-sites/">Check your production sites</a></li>
+  <li><a href="/guides/check-your-setup-deploys-doctor/">Check your setup</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+name: CI cancel on close
+# A pull request merged or closed before its CI got a runner still had that CI waiting in the queue, and with many
+# pull requests a day merged early, most of the queue was CI of pull requests that no longer exist (262 of 294
+# waiting runs one day). This run joins the CI's concurrency group of the closed pull request (ci-refs/pull/<n>/merge,
+# see ci.yml) with cancel-in-progress, which cancels that CI at once; the run itself only prints one line.
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: The CI of this pull request is cancelled
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: echo "Pull request $PR is closed; its waiting or running CI was cancelled."

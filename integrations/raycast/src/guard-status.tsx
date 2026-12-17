@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { freezeStatus, guardStatus } from "./lib/deploys";
 import { agoText, freezeText, guardSummary, leftText, plain, ruleText } from "./lib/insights";
-import { ErrorView } from "./lib/ui";
+import { ErrorView, errorMessage } from "./lib/ui";
 
 // Is the guard on, what did it do last, which allowances are running, and are deploys closed now (the deploy
 // freeze). It only reads: `deploys guard status` and `deploys freeze`, never `deploys guard`.
@@ -30,11 +30,19 @@ export default function GuardStatus() {
 
   return (
     <List isLoading={guard.isLoading || freeze.isLoading} searchBarPlaceholder="Filter">
-      {guard.error ? (
+      {guard.error && freeze.error ? (
         <ErrorView error={guard.error} onRetry={refresh} />
       ) : (
         <>
           <List.Section title="Guard">
+            {guard.error ? (
+              <List.Item
+                icon={{ source: Icon.Warning, tintColor: Color.Orange }}
+                title="The guard could not be read"
+                subtitle={errorMessage(guard.error)}
+                actions={actions}
+              />
+            ) : null}
             {g ? (
               <List.Item
                 icon={{
@@ -93,7 +101,15 @@ export default function GuardStatus() {
                 tintColor: f?.closedNow ? Color.Orange : Color.SecondaryText,
               }}
               title={freezeText(f ?? null)}
-              subtitle={f?.configured && f.closedNow ? "A deploy needs --force with a reason." : undefined}
+              subtitle={
+                freeze.error
+                  ? errorMessage(freeze.error)
+                  : !f && freeze.isLoading
+                    ? "Reading …"
+                    : f?.configured && f.closedNow
+                      ? "A deploy needs --force with a reason."
+                      : undefined
+              }
               actions={actions}
             />
             {(f?.rules ?? []).map((r) => (

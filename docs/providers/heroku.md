@@ -34,7 +34,7 @@ deploys heroku deploy <app> --yes
 
 This restarts all dynos (`DELETE /apps/{app}/dynos`) on the release that is live. The deploy id is that release; `deploys heroku status <app> <release id>` reads the release and the dynos: a release that succeeded while its dynos are `starting` is still building, and `crashed` dynos make it failed. `--sha`, `--preview` and `--no-cache` are refused.
 
-- `deploys heroku rollback <app>` makes the next older release that succeeded and has code live again. Heroku does this as a **new release** (a new version number), and it brings back that release's config variables too.
+- `deploys heroku rollback <app>` makes the next older release that succeeded and has code live again. Heroku does this as a **new release** (a new version number), and it brings back that release's config variables too. `deploys rollback <app> --dry-run` names that release first (id, commit, age, the live one) and changes nothing.
 - `deploys heroku logs <app> 100` prints the end of the newest build's log (builds made through the Build API: `git push`, the GitHub integration, CI). A container deploy has none. The runtime log is `heroku logs`.
 
 ## Other commands

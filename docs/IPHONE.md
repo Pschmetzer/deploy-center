@@ -1,0 +1,133 @@
+# The iPhone app
+
+Deploy Center for iPhone and iPad shows what waits, builds and failed on Vercel and Render, and deploys or rolls
+back one project after Face ID. It talks to the hosts and GitHub directly with your keys: no account and no server
+of ours. How it is built, and why, is in [WIDGETS-IOS.md](WIDGETS-IOS.md).
+
+A shorter walk-through with examples: [Deploy and roll back from your iPhone with Face ID](https://deploycenter.app/guides/deploy-and-roll-back-from-your-iphone/).
+
+## Connect it to the Mac
+
+The Mac app hands its keys to the phone. Two ways:
+
+- **iCloud Keychain.** On the Mac: Settings → iPhone → "Connect the iPhone app (iCloud Keychain)". The keys reach
+  your devices with the same Apple Account, end-to-end encrypted. The iPhone app then says "Connected to the Mac
+  (iCloud Keychain)". Turning the switch off on the Mac removes them everywhere.
+- **QR code.** On the Mac: Settings → iPhone → "Show a QR code for the iPhone …". On the phone: "Connect to the
+  Mac …" → "Scan the code …", check what it holds, then "Connect". The code is shown for 60 seconds, holds the keys
+  unencrypted and is refused by the app after 90 seconds. Show it to no one, and not in a shared screen.
+
+Without a Mac, "Try the demo" shows made-up projects; nothing in demo mode reaches a host.
+
+## What the list shows
+
+Every project of the connected accounts: what has commits merged but not live, what builds, what failed. A project
+opens its detail: the live commit, what waits, the last 15 production deploys, and for a failed build the build log
+from shortly before the first error, with keys masked. "Jump to the error" scrolls to the first error line; "Share the
+error" shares the project, the likely cause and the lines around the error (the masked log, never a key). "Open the
+troubleshooting guide" opens the matching section of [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The links open the site,
+the host's dashboard, the repository and "Note an idea as a GitHub issue", which is GitHub's own form: the app sends
+nothing itself.
+
+To pin a project to the top, swipe it to the right (or long-press it, or use VoiceOver's actions) and choose "Pin to top"; pinned projects sit in a "Pinned" section above the groups.
+
+"Recent deploys" (the clock at the top) is the timeline of all projects. It starts with "Today at a glance": how many
+deploys went live and failed today, and which projects wait.
+
+Under the summary, a card shows the health score of the projects already read ("Health 86 of 100 (good)") and the
+open outages: projects whose newest deploy failed, and since when. A tap opens the project. For each host with an
+outage there is a link to its status page ("Status page of Vercel"), to see at once whether it is the host. The card
+uses only the histories already loaded; open a project to read its history.
+
+With the Mac connected through iCloud Keychain, an "Autopilot" card on the list shows what the Mac last reported:
+open pull requests, merged today, live today, speed mode on or off, conflicts, when the Mac's disk will be full and
+whether Claude is at its limit (and until when), with the age of that state. It shows only, starts nothing, and is
+hidden once the state is a day old.
+
+## Deploy and roll back
+
+Nothing starts without Face ID (or the device code):
+
+- **Deploy …** on a waiting project deploys its newest commit; "Deploy all … waiting …" names every waiting project
+  and deploys them all after one confirmation and one Face ID question.
+- **Make live again …** on a built deploy in the history is a rollback to it; **Roll back …** goes back to the
+  deploy before.
+- **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
+
+A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the
+build …" on a running deploy opens the app, which asks for Face ID exactly as its own Cancel button does.
+
+Face ID falls back to the device code. "Face ID or Touch ID only (no passcode) to deploy" in Settings drops that
+fallback, so someone who watched you type the code cannot deploy; allowing the code again asks for Face ID. Without
+Face ID or Touch ID set up, the code stays the way in.
+
+The app follows a deploy it started for up to 20 minutes, also when it was closed in between: the next launch picks
+it up again, with its Live Activity. Once the app is in the background iOS gives it only a short time (on iOS 26 a
+task whose progress the system shows); neither is promised, so the end also comes as a notification.
+
+## Notifications, widgets and Siri
+
+- **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications
+  for this project"). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
+  app and asks for Face ID there. "Tell me about" in Settings is "Everything" or "Failures only". A failure arrives with
+  sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
+  shows when iOS last let the background check run, since iOS decides how often it does.
+- **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages" on the home screen; on iOS 18 controls for Control Center, the
+  lock screen and the Action button: what waits, "Failed deploys", "Project state" for one project you choose, and "Refresh now". Widgets
+  hold no keys. A waiting project in the widget has a deploy button that only opens the app's question for it; the
+  deploy starts after a tap there and Face ID.
+- **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
+  Center" answer from the last saved state, with its age. There is no deploy by voice.
+- **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",
+  "Live today", "Read now and say what waits" and "Prepare a deploy". The first three and "Read now and say what waits" also return a number (waiting pull requests,
+  failed projects, projects live today) that an "If" can test. They need the phone unlocked and answer from the last
+  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Three to try:
+  1. *Read the failures when I get home:* Personal Automation "Arrive" at home, then "Failed deploys"; add "If the
+     number is greater than 0" before it so the phone stays quiet when nothing failed.
+  2. *Morning list:* Personal Automation "Time of day" 8:00, then "Read now and say what waits".
+  3. *Deploy one project from the Action button:* "Prepare a deploy" with a project chosen. It only opens the question;
+     nothing starts until you confirm with Face ID.
+- **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
+  removes them; demo projects are never added.
+
+## Keys and privacy
+
+The keys stay in the iPhone's keychain. A key typed on the phone wins over the Mac's: the settings suggest a
+fine-grained GitHub token with read-only access when the Mac's gh token can write. "Remove all keys from this iPhone …"
+deletes them on the phone; the Mac keeps its own. The app collects no data ([privacy policy](https://deploycenter.app/privacy.html)).
+"Report a problem …" in Settings opens a GitHub issue with the version, the system and what is connected, never a key or
+a project name.
+"Test the keys" asks Vercel, Render and GitHub who each key belongs to (for Vercel also the team), so a typo or an
+expired token shows there and not as an empty list. The app follows the iPhone's language; "Language …" opens the
+iOS Settings, where Deploy Center → Language picks another one for this app only.
+
+"Unlock on open" asks for Face ID when the app comes back to the front. "Lock after" sets how long it may be away
+before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, so changing to it asks for Face ID too.
+
+"Hide project names", for showing the phone to others, puts stand-ins in place of the names everywhere: in the list,
+in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
+"Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
+
+## What the iPhone app does not do
+
+| Not there | Why |
+|---|---|
+| Hosts other than Vercel and Render | the Mac app and the CLI cover more hosts; the phone app and its widgets read only these two (and GitHub) |
+| Push notifications | there is no server of ours to send them: the app checks in the background when iOS allows it, so a note can come late |
+| A deploy by voice | Siri answers from the last saved state; a deploy always needs a tap and Face ID |
+| An Apple Watch app | none exists |
+| Keys inside widgets | widgets hold no keys; a deploy button in a widget only opens the app's question |
+
+## When something does not work
+
+| What you see | Usual cause | Fix |
+|---|---|---|
+| Nothing arrives from the Mac | iCloud Keychain (Passwords) is off, or the Mac and the iPhone use different Apple Accounts | turn on Passwords in iCloud on both, or use the QR code |
+| "The key from the Mac was refused" | the Mac's Vercel token for the phone was deleted or expired | make a new one in the Mac app (Settings → iPhone) |
+| The QR code is refused | it was made more than 90 seconds ago | show a new one on the Mac |
+| No notifications | they are off for Deploy Center | the app says "Notifications are off for Deploy Center. Open Settings …" |
+| Notes come late or not at all | Background App Refresh is off for Deploy Center, or Low Power Mode is on; there is no server, so only iOS decides when the app may check | turn Background App Refresh on and Low Power Mode off; Settings in the app says which one it is |
+| No Live Activity for a deploy | "Live Activities are off for Deploy Center in iOS" (Settings in the app shows this) | switch them on in the iOS Settings for Deploy Center; the end of the deploy still comes as a notification |
+| A widget shows nothing or old figures | widgets show the last saved state, with its age, and iOS decides how often they reload | open the app, or tap "Refresh now" in the Control Center control |
+
+More in [TROUBLESHOOTING.md](TROUBLESHOOTING.md) and the [FAQ](FAQ.md).

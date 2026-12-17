@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys health`, `deploys weeks` and `deploys export` (lib/health.sh, lib/export.sh). No network, no real
 # projects: the journal is made up in a temp folder. Run: tests/health-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -63,6 +64,11 @@ expect "weeks: the change is current minus previous" "$(jq -c '.change.deploys' 
 expect "weeks: --project" "$(weeks_from "$now" 7 api <<<"$journal" | jq -c '.current | {deploys, failures}')" '{"deploys":0,"failures":1}'
 expect "weeks: an empty journal" "$(weeks_from "$now" 7 "" </dev/null | jq -c '.current | {deploys, failureRate}')" '{"deploys":0,"failureRate":null}'
 expect "weeks: text says nothing when there is nothing" "$(weeks_from "$now" 7 "" </dev/null | weeks_print | tail -n 1)" "  Nothing in the journal for this time."
+bp="$(weeks_by_project "$now" 7 <<<"$journal")"
+expect "weeks --by-project: one row per project, most failures first" "$(jq -c '[.projects[] | [.project, .current.failures]]' <<<"$bp")" '[["api",1],["web",1]]'
+expect "weeks --by-project: the period before is counted" "$(jq -c '.projects[] | select(.project == "web") | .previous.deploys' <<<"$bp")" "2"
+expect "weeks --by-project: text" "$(weeks_by_project_print <<<"$bp" | grep -c 'api  deploys 0')" "1"
+expect "weeks --by-project: not with --project" "$(cli weeks --by-project --project web 2>&1 | grep -c 'do not go together')" "1"
 expect "weeks: a wrong --days is refused" "$(cli weeks --days 0 2>&1 | grep -c 'takes a number')" "1"
 
 # --- export ---
@@ -86,9 +92,50 @@ mode="$(mode_of "$tmp/out.json")"
 expect "export: the file is 0600" "$mode" "600"
 cli export --what all --out "$tmp/dir" >/dev/null
 expect "export: csv all writes two files, both 0600" "$(ls "$tmp/dir" | paste -sd' ' -):$(mode_of "$tmp/dir/journal.csv")" "costs.csv journal.csv:600"
+# A long journal is more than one argument may hold: json with --what all must not run into "Argument list too long".
+big="$tmp/big-journal.jsonl"; : > "$big"; rn="$(date +%s)"
+i=0; while [ "$i" -lt 1500 ]; do printf '{"at":"%s","platform":"fake","name":"shop","result":"ready","detail":"%0100d"}\n' "$(date -u -d "@$((rn - i * 30))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((rn - i * 30))" +%Y-%m-%dT%H:%M:%SZ)" 0 >> "$big"; i=$((i + 1)); done
+expect "export: json --what all with a long journal (over 128 KB)" "$(env -u DEPLOYS_LIB DEPLOYS_JOURNAL="$big" bash ./deploys export --format json --what all --days 30 2>&1 | jq -c '[.kind, (.journal | length)]' 2>&1)" '["deploys-export",1500]'
 expect "export: costs csv without Vercel has just the header" "$(cat "$tmp/dir/costs.csv")" "day,total_usd,build_usd"
 expect "export: csv all needs a folder" "$(cli export --what all 2>&1 | grep -c 'give a folder')" "1"
 expect "export: a wrong format is refused" "$(cli export --format xml 2>&1 | grep -c 'csv or json')" "1"
 expect "completion knows the commands" "$(cli completion bash | grep -c 'health')" "2"
+
+# --- health_ci_json: the CI of each project's branch head (all_json and ci_of are stand-ins, no network) ---
+hc() {  # hc <all_json answer or "fail">: health_ci_json in a subshell; ci_of logs its arguments to $tmp/ci.log
+  HC_ALL="$1"
+  (
+    all_json() { [ "$HC_ALL" != fail ] || return 1; printf '%s\n' "$HC_ALL"; }
+    ci_of() {
+      echo "$1 $2" >> "$tmp/ci.log"
+      case "$2" in
+        sha-green) echo '{"state":"green"}' ;;
+        sha-red) echo '{"state":"red"}' ;;
+        sha-odd) echo 'not json' ;;
+        sha-none) echo '{}' ;;
+        *) return 1 ;;
+      esac
+    }
+    health_ci_json
+  )
+}
+: > "$tmp/ci.log"
+all='[{"platform":"Vercel","name":"web","repo":"acme/web","headSha":"sha-green"},
+      {"platform":"Render","name":"api","repo":"acme/api","headSha":"sha-red"},
+      {"platform":"Vercel","name":"docs","repo":"acme/docs","headSha":"sha-odd"},
+      {"platform":"Vercel","name":"blog","repo":"acme/blog","headSha":"sha-none"},
+      {"platform":"Vercel","name":"shop","repo":"acme/shop","headSha":"sha-gone"},
+      {"platform":"Vercel","name":"norepo","repo":null,"headSha":"sha-green"},
+      {"platform":"Vercel","name":"nosha","repo":"acme/nosha"}]'
+out="$(hc "$all")"
+expect "health ci: one row per project with a repo and a head" "$(jq -c '[.[] | "\(.name)=\(.state)"]' <<<"$out")" '["web=green","api=red","docs=unknown","blog=unknown","shop=unknown"]'
+expect "health ci: the platform is kept" "$(jq -r '.[1].platform' <<<"$out")" "Render"
+expect "health ci: asked for repo and head only" "$(tr '\n' ' ' < "$tmp/ci.log")" "acme/web sha-green acme/api sha-red acme/docs sha-odd acme/blog sha-none acme/shop sha-gone "
+expect "health ci: nothing set up is an empty list" "$(hc fail)" "[]"
+expect "health ci: an empty answer is an empty list" "$(hc '')" "[]"
+expect "health ci: not a list is an empty list" "$(hc '{"error":"x"}')" "[]"
+expect "health ci: the rows feed the score (red costs its points)" "$(health_from "$now" 30 "" "$(hc '[{"platform":"Vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]')" <<<"$perfect" | jq '.projects[0].score')" "85"
+expect "health ci: the list's platform id becomes the journal's label" "$(hc '[{"platform":"vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]' | jq -r '.[0].platform')" "Vercel"
+expect "health ci: an id row feeds the score as well" "$(health_from "$now" 30 "" "$(hc '[{"platform":"vercel","name":"x","repo":"acme/x","headSha":"sha-red"}]')" <<<"$perfect" | jq '.projects[0].score')" "85"
 
 [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

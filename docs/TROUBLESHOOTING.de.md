@@ -16,7 +16,7 @@ Erste Schritte bei jedem Problem:
 - In der App zeigt **Einstellungen → Plattformen → Zustand** dasselbe je Plattform als Checkliste, mit dem, was bei jedem Problem zu tun ist.
 - In der App kopiert **Einstellungen → Hilfe → Diagnose kopieren** Versionen und den Stand der Verbindungen, ohne Projektnamen und Schlüssel. Füge es in ein Issue ein.
 - **Einstellungen → Hilfe → Fehlerprotokoll öffnen** öffnet `~/Library/Logs/DeployCenter.log`: jeder fehlgeschlagene Aufruf von `deploys` und was er sagte.
-- Eine Umgebungsvariable kann ändern, was `deploys` tut (`DEPLOYS_READONLY`, `DEPLOYS_NO_GITHUB`, `DEPLOYS_CONFIG`, …). [CLI.md](CLI.md) listet sie alle auf.
+- Eine Umgebungsvariable kann ändern, was `deploys` tut (`DEPLOYS_READONLY`, `DEPLOYS_NO_GITHUB`, `DEPLOYS_CONFIG`, …). [CLI.de.md](CLI.de.md) listet sie alle auf.
 
 Die App führt das Skript `deploys` aus, das in ihr steckt (`Deploy Center.app/Contents/Resources/deploys`). Jeder Fehler unten lässt sich also im Terminal mit demselben Befehl nachstellen.
 
@@ -145,7 +145,7 @@ In der App steht in so einer Zeile **Repo unbekannt**.
 
 ### "Skipped or canceled by Vercel (Ignored Build Step?)"
 
-Vercel hat den Build abgebrochen, meist weil der **Ignored Build Step** des Projekts entschieden hat, dass sich nichts geändert hat. Das ist kein Fehler. Siehe [GLOSSARY.md](GLOSSARY.md#ignored-build-step).
+Vercel hat den Build abgebrochen, meist weil der **Ignored Build Step** des Projekts entschieden hat, dass sich nichts geändert hat. Das ist kein Fehler. Siehe [GLOSSARY.de.md](GLOSSARY.de.md#ignored-build-step).
 
 ## GitHub
 
@@ -164,7 +164,7 @@ gh auth login
 
 ### "GitHub's hourly budget is nearly spent …"
 
-GitHub erlaubt für deinen Login eine feste Zahl API-Aufrufe pro Stunde. Bleiben unter 300 übrig, liest Deploy Center nur den neuesten Commit jedes Branches und überspringt die Zähler. Sie kommen zurück, wenn die Stunde zurückgesetzt wird. `deploys github-budget` zeigt, was übrig ist.
+GitHub erlaubt für deinen Login eine feste Zahl API-Aufrufe pro Stunde. Bleiben unter 300 übrig, liest Deploy Center nur den neuesten Commit jedes Branches und überspringt die Zähler. Sie kommen zurück, wenn die Stunde zurückgesetzt wird. `deploys github-budget` zeigt, was übrig ist. Mehr: [GitHubs API-Limit bei vielen Repos](https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/).
 
 ## GitLab
 
@@ -216,7 +216,7 @@ Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, 
 
 ### "No Cloudflare API token. …" / "No Coolify token. …"
 
-Der Host ist an, aber es ist kein Schlüssel für ihn gespeichert. Die Meldung sagt, wo du einen erstellst. Dann `pbpaste | deploys <host> set-key` (AWS Amplify nimmt stattdessen einen Profilnamen: `echo my-profile | deploys amplify set-key`). Die Seite jedes Hosts hat die Details: [Netlify](providers/netlify.md), [Cloudflare Pages](providers/cloudflare.md), [AWS Amplify](providers/amplify.md), [DigitalOcean](providers/digitalocean.md), [Coolify](providers/coolify.md), [Fly.io](providers/fly.md), [Railway](providers/railway.md), [Heroku](providers/heroku.md), [Firebase Hosting](providers/firebase.md), [GitHub Pages](providers/ghpages.md), [Deploy-Hooks](providers/hook.md).
+Der Host ist an, aber es ist kein Schlüssel für ihn gespeichert. Die Meldung sagt, wo du einen erstellst. Dann `pbpaste | deploys <host> set-key` (AWS Amplify nimmt stattdessen einen Profilnamen: `echo my-profile | deploys amplify set-key`). Die Seite jedes Hosts hat die Details: [Netlify](providers/netlify.de.md), [Cloudflare Pages](providers/cloudflare.de.md), [AWS Amplify](providers/amplify.de.md), [DigitalOcean](providers/digitalocean.de.md), [Coolify](providers/coolify.de.md), [Fly.io](providers/fly.de.md), [Railway](providers/railway.de.md), [Heroku](providers/heroku.de.md), [Firebase Hosting](providers/firebase.de.md), [GitHub Pages](providers/ghpages.de.md), [Deploy-Hooks](providers/hook.de.md).
 
 ### "… has no build hook yet. Run: deploys netlify autodeploy-off …"
 
@@ -224,55 +224,92 @@ Netlify deployt von Hand über einen Build-Hook, den `autodeploy-off` anlegt. F�
 
 ### AWS Amplify: keine Apps oder die falschen
 
-Amplify wird über die `aws`-CLI erreicht, also muss zuerst `aws sts get-caller-identity --profile <name>` funktionieren (`aws configure sso` oder `aws configure`). Gelistet werden nur Apps in einer Region: `AWS_REGION`, sonst die Region des Profils. Setze `AWS_REGION` auf die Region der App, die du erwartest. Die Identität braucht die `amplify:`-Berechtigungen, die auf [der Amplify-Seite](providers/amplify.md) stehen. Welches Profil gilt: `DEPLOYS_AMPLIFY_PROFILE`, dann `AWS_PROFILE`, dann der Schlüsselbund.
+Amplify wird über die `aws`-CLI erreicht, also muss zuerst `aws sts get-caller-identity --profile <name>` funktionieren (`aws configure sso` oder `aws configure`). Gelistet werden nur Apps in einer Region: `AWS_REGION`, sonst die Region des Profils. Setze `AWS_REGION` auf die Region der App, die du erwartest. Die Identität braucht die `amplify:`-Berechtigungen, die auf [der Amplify-Seite](providers/amplify.de.md) stehen. Welches Profil gilt: `DEPLOYS_AMPLIFY_PROFILE`, dann `AWS_PROFILE`, dann der Schlüsselbund.
 
 ### DigitalOcean: HTTP 401 oder eine App, die bei Push noch deployt
 
-401 heißt: Der Token ist falsch oder abgelaufen: `pbpaste | deploys digitalocean set-key`. Der Token braucht Lese- und Schreib-Scope für Apps. Deployt eine Komponente nach `autodeploy-off` weiter bei Push, nennt die Meldung sie; die vorherige Spec bleibt in `~/.config/deploys/do-specs/<app-id>.json` erhalten. Siehe [die DigitalOcean-Seite](providers/digitalocean.md).
+401 heißt: Der Token ist falsch oder abgelaufen: `pbpaste | deploys digitalocean set-key`. Der Token braucht Lese- und Schreib-Scope für Apps. Deployt eine Komponente nach `autodeploy-off` weiter bei Push, nennt die Meldung sie; die vorherige Spec bleibt in `~/.config/deploys/do-specs/<app-id>.json` erhalten. Siehe [die DigitalOcean-Seite](providers/digitalocean.de.md).
 
 ### Coolify: 403 "API is disabled" oder 403 bei jeder Anwendung
 
-Schalte in Coolify den API-Zugriff unter Settings > Advanced ein. Ein Token, der auf einige Projekte beschränkt ist, kann `/applications` gar nicht nutzen: Erstelle einen mit teamweitem Scope und den Rechten `read`, `write` und `deploy`. Eine reine `http://`-Instanz, die nicht dieser Rechner ist, wird abgelehnt, außer du setzt `DEPLOYS_COOLIFY_ALLOW_HTTP=1`. Siehe [die Coolify-Seite](providers/coolify.md).
+Schalte in Coolify den API-Zugriff unter Settings > Advanced ein. Ein Token, der auf einige Projekte beschränkt ist, kann `/applications` gar nicht nutzen: Erstelle einen mit teamweitem Scope und den Rechten `read`, `write` und `deploy`. Eine reine `http://`-Instanz, die nicht dieser Rechner ist, wird abgelehnt, außer du setzt `DEPLOYS_COOLIFY_ALLOW_HTTP=1`. Siehe [die Coolify-Seite](providers/coolify.de.md).
 
 ### Cloudflare Pages: "unverified" oder ein übersprungenes Deployment
 
-Cloudflare dokumentiert nicht, ob ein Deployment, das du anlegst, baut, solange Push-Deploys aus sind. Führe einmal `deploys cloudflare selftest <project> --yes` aus (es verbraucht einen Build); `deploys cloudflare doctor` sagt dann `verified` oder `failed`. Siehe [die Cloudflare-Seite](providers/cloudflare.md).
+Cloudflare dokumentiert nicht, ob ein Deployment, das du anlegst, baut, solange Push-Deploys aus sind. Führe einmal `deploys cloudflare selftest <project> --yes` aus (es verbraucht einen Build); `deploys cloudflare doctor` sagt dann `verified` oder `failed`. Siehe [die Cloudflare-Seite](providers/cloudflare.de.md).
 
 ### Deploy-Hook: "triggered" und nichts weiter
 
-Ein Deploy-Hook hat keine Status-API, deshalb zählt eine 2xx-Antwort als bereit. Die URL ist ein Geheimnis und liegt im Schlüsselbund (unter Linux in einer 0600-Datei); `deploys hook set-key <name>` ersetzt sie. Siehe [die Hook-Seite](providers/hook.md).
+Ein Deploy-Hook hat keine Status-API, deshalb zählt eine 2xx-Antwort als bereit. Die URL ist ein Geheimnis und liegt im Schlüsselbund (unter Linux in einer 0600-Datei); `deploys hook set-key <name>` ersetzt sie. Siehe [die Hook-Seite](providers/hook.de.md).
 
 ## Claude, MCP und Scans
 
 ### Der Agent sagt, Deploys seien nicht erlaubt
 
-Der MCP-Server ist standardmäßig nur lesend. Deployen muss in der Umgebung des Servers mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` eingeschaltet werden, und dann fragt er dich trotzdem vor jedem Deploy. Siehe [integrations/mcp](../integrations/mcp/README.md).
+Der MCP-Server ist standardmäßig nur lesend. Deployen muss in der Umgebung des Servers mit `DEPLOYS_MCP_ALLOW_DEPLOY=1` eingeschaltet werden, und dann fragt er dich trotzdem vor jedem Deploy. Lass den Agenten `deploys_doctor` aufrufen: Der Teil `mcpServer` sagt, welches `deploys` der Server startet (aus `DEPLOYS_BIN`, der App oder `PATH`), ob Schreiben `on`, `preview` oder `off` ist, welche Projekte erlaubt sind und wie viel von `DEPLOYS_MCP_MAX_DEPLOYS` und `DEPLOYS_MCP_MAX_PER_HOUR` schon verbraucht ist. Siehe [integrations/mcp](../integrations/mcp/README.md).
 
 ### Der MCP-Server oder das Claude-Code-Plugin findet `deploys` nicht
 
 Er sucht in dieser Reihenfolge: `DEPLOYS_BIN`, die Kopie in `Deploy Center.app` (in `/Applications` oder `~/Applications`), dann `PATH`. Setze `DEPLOYS_BIN` auf die Datei, die du meinst, und prüfe, dass `deploys --version` im Terminal läuft.
 
-### "Find bugs with Claude" does nothing, or says it is not set up
+### „Mit Claude nach Bugs suchen“ tut nichts oder sagt, es sei nicht eingerichtet
 
-Der Bug-Scan führt die Claude-Code-CLI auf diesem Mac aus. Installiere sie und melde dich einmal an (`npm i -g @anthropic-ai/claude-code`, dann `claude login`) und melde `gh` an, weil es klont und den Pull Request öffnet. `deploys scan status --json` zeigt, was fehlt. Ein zweiter Scan eines Repos wird abgelehnt, solange einer läuft oder sein Scan-PR offen ist, und höchstens 4 Scans laufen pro 24 Stunden (`DEPLOYS_SCAN_PER_DAY`). Ein Scan, dessen Prozess weg ist (Neustart, Ruhezustand), wird als fehlgeschlagen markiert: Halte den Mac 10 bis 30 Minuten wach. Siehe [SCAN.md](SCAN.md).
+Der Bug-Scan führt die Claude-Code-CLI auf diesem Mac aus. Installiere sie und melde dich einmal an (`npm i -g @anthropic-ai/claude-code`, dann `claude login`) und melde `gh` an, weil es klont und den Pull Request öffnet. `deploys scan status --json` zeigt, was fehlt. Ein zweiter Scan eines Repos wird abgelehnt, solange einer läuft oder sein Scan-PR offen ist, und höchstens 4 Scans laufen pro 24 Stunden (`DEPLOYS_SCAN_PER_DAY`). Ein Scan, dessen Prozess weg ist (Neustart, Ruhezustand), wird als fehlgeschlagen markiert: Halte den Mac 10 bis 30 Minuten wach. Siehe [SCAN.de.md](SCAN.de.md).
 
 ### Der Sicherheits-Check zeigt ein Werkzeug als fehlend
 
 `deploys check` braucht `osv-scanner`, `gitleaks` und `semgrep` (`brew install osv-scanner gitleaks semgrep`). Ein fehlendes Werkzeug wird als fehlend angezeigt, die anderen laufen weiter. Gefundene Geheimnisse werden nie an Claude geschickt: Tausche sie aus.
 
-### Rollback did not do what I expected
+### Der Rollback tat nicht, was ich erwartet habe
 
-Ein Rollback geht auf das Deploy vor dem aktuellen zurück, bei jedem Host außer einem einfachen Deploy-Hook. Ist Auto-Deploy an, deployt der nächste Push wieder, schalte es also ab oder behebe den Fehler nach vorn. Er macht keine Datenbank-Migrationen und keine Änderungen an Umgebungsvariablen rückgängig. `deploys verify <project>` rollt bei einem 5xx von selbst zurück; `--no-rollback` meldet nur. Siehe [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+Ein Rollback geht auf das Deploy vor dem aktuellen zurück, bei jedem Host außer einem einfachen Deploy-Hook. Ist Auto-Deploy an, deployt der nächste Push wieder, schalte es also ab oder behebe den Fehler nach vorn. Er macht keine Datenbank-Migrationen und keine Änderungen an Umgebungsvariablen rückgängig. `deploys verify <project>` rollt bei einem 5xx von selbst zurück; `--no-rollback` meldet nur. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
+
+## Erweiterungen für Editor, Launcher und Menüleiste
+
+### VS Code, Cursor oder Windsurf sagt „deploys not found“
+
+Die Erweiterung sucht in der Einstellung `deployCenter.cliPath`, dann in `Deploy Center.app` unter `/Applications` oder
+`~/Applications`, dann im `PATH` (auch `/opt/homebrew/bin` und `/usr/local/bin`). Setz `deployCenter.cliPath` auf die Datei,
+die du meinst. In einem SSH-, WSL- oder Dev-Container-Fenster läuft die Erweiterung auf deinem eigenen Rechner und zeigt
+jedes Projekt, weil sie das Git-Remote des entfernten Ordners von dort nicht lesen kann. Siehe [integrations/vscode](../integrations/vscode/README.de.md).
+
+### Raycast findet `deploys`, aber nicht `vercel`, oder ein Schlüssel-Befehl scheitert
+
+Raycast startet Befehle mit einem kurzen `PATH`; die Ordner von Homebrew kommen dazu, andere nicht. Trag den Ordner von
+`vercel` (etwa einen globalen npm-Ordner) in den Einstellungen der Erweiterung unter **Extra PATH** ein. `deploys` bekommt
+nur einen Teil der Umgebung: Nenn die Namen, die ein Schlüssel-Befehl braucht (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR`),
+in `DEPLOYS_PASS_ENV`, durch Kommas getrennt. Die VS-Code-Erweiterung macht es genauso. Siehe [integrations/raycast](../integrations/raycast/README.de.md).
+
+### Das SwiftBar-Plugin zeigt `Deploys ?`, oder das Prompt-Segment zeigt nichts
+
+`Deploys ?` heißt: Die CLI oder `jq` fehlt, oder kein Projekt ließ sich lesen; das Menü des Plugins sagt, was. Installier
+`jq` (`brew install jq`) und setz `DEPLOYS` in der Umgebung des Plugins, wenn die CLI woanders liegt. Das Prompt-Segment
+gibt nichts aus, solange alles live ist, und auch, bis seine erste Aktualisierung im Hintergrund fertig ist:
+`deploys-prompt.sh --refresh` liest die CLI sofort. Siehe [integrations/swiftbar](../integrations/swiftbar/README.de.md) und
+[integrations/prompt](../integrations/prompt/README.de.md).
+
+### Der pre-push-Hook sagt nichts
+
+Er schweigt absichtlich, wenn `deploys` oder `jq` fehlt, das Remote nicht auf GitHub liegt oder die Prüfung scheitert,
+und wenn kein Projekt dieses Repos noch bei jedem Push deployt. Nach `DEPLOYS_PREPUSH_TIMEOUT` Sekunden (Standard 20)
+meldet er „no answer“ und lässt den Push durch. Prüf, dass `git config deploys.prepush.skip` nicht `true` ist und
+`DEPLOYS_PREPUSH` nicht `off`. Siehe [integrations/hooks](../integrations/hooks/README.de.md).
+
+### Der vercel-Shim sagt „the real vercel CLI was not found“
+
+Installier die Vercel-CLI (`npm i -g vercel`) oder setz `VERCEL_REAL_BIN` auf sie. `command -v vercel` muss den Shim in
+`~/.local/bin` zeigen, vor der echten CLI im `PATH`. Ein Shim, der über eine zweite Kopie oder einen Symlink wieder auf
+sich selbst trifft, endet mit Exit 127. Siehe [integrations/vercel-shim](../integrations/vercel-shim/README.de.md).
 
 ## Ein Deploy wurde abgelehnt
 
 ### "deploy window closed"
 
-Eine Regel in `window.json` (oder der geteilten `deploy-center.json`) sagt, dass jetzt keine Deploys erlaubt sind. `deploys window` zeigt, warum, und endet mit Exit 1, solange es geschlossen ist. Im Notfall geht `--force "why"` durch, und der Grund wird ins Journal geschrieben. Siehe [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+Eine Regel in `window.json` (oder der geteilten `deploy-center.json`) sagt, dass jetzt keine Deploys erlaubt sind. `deploys window` zeigt, warum, und endet mit Exit 1, solange es geschlossen ist. Im Notfall geht `--force "why"` durch, und der Grund wird ins Journal geschrieben. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
 
 ### Nothing can be changed (observer mode)
 
-Ist `DEPLOYS_READONLY` gesetzt (jeder Wert außer `0`, `false`, `no`, `off`) oder der Beobachter-Modus eingeschaltet, liest `deploys` nur. Schalte ihn ab mit `deploys readonly off` oder setze die Variable zurück. Siehe [TEAM.md](TEAM.md).
+Ist `DEPLOYS_READONLY` gesetzt (jeder Wert außer `0`, `false`, `no`, `off`) oder der Beobachter-Modus eingeschaltet, liest `deploys` nur. Schalte ihn ab mit `deploys readonly off` oder setze die Variable zurück. Siehe [TEAM.de.md](TEAM.de.md).
 
 ### `deploys` sagt, jq (oder curl oder bash) fehle
 
@@ -282,7 +319,7 @@ Ist `DEPLOYS_READONLY` gesetzt (jeder Wert außer `0`, `false`, `no`, `off`) ode
 
 ### Der Wächter hat Auto-Deploy wieder abgeschaltet, ich wollte es aber an
 
-Das ist seine Aufgabe: Was ohne laufende Erlaubnis an ist, wird abgeschaltet. Erlaube es stattdessen für eine Weile, zum Beispiel `deploys autodeploy allow vercel my-project 4` (4 Stunden) oder in **Einstellungen → Auto-Deploy-Wächter → Auto-Deploy erlauben …**. `deploys guard schedule off` hält den Wächter an. Details: [GUARD.md](GUARD.md).
+Das ist seine Aufgabe: Was ohne laufende Erlaubnis an ist, wird abgeschaltet. Erlaube es stattdessen für eine Weile, zum Beispiel `deploys autodeploy allow vercel my-project 4` (4 Stunden) oder in **Einstellungen → Auto-Deploy-Wächter → Auto-Deploy erlauben …**. `deploys guard schedule off` hält den Wächter an. Details: [GUARD.de.md](GUARD.de.md).
 
 ### Der Wächter hat beim ersten Lauf nichts getan
 
@@ -292,7 +329,7 @@ Der erste Lauf nach `deploys guard schedule on` meldet nur, was er abschalten w�
 
 ### "Observer mode (…): "deploys …" changes something and is refused."
 
-Dieser Mac ist ein Beobachter: Du stehst in der Liste `observers` der `deploy-center.json` des Repos, oder der Beobachter-Modus ist hier an. Beobachter können nachsehen, nicht deployen. Die Meldung endet damit, was zu tun ist: `deploys readonly off`, `DEPLOYS_READONLY` zurücksetzen oder bitten, von der Liste genommen zu werden. Siehe [TEAM.md](TEAM.md).
+Dieser Mac ist ein Beobachter: Du stehst in der Liste `observers` der `deploy-center.json` des Repos, oder der Beobachter-Modus ist hier an. Beobachter können nachsehen, nicht deployen. Die Meldung endet damit, was zu tun ist: `deploys readonly off`, `DEPLOYS_READONLY` zurücksetzen oder bitten, von der Liste genommen zu werden. Siehe [TEAM.de.md](TEAM.de.md).
 
 ## Claude und Autofix
 
@@ -362,13 +399,39 @@ deploys triggers
 
 ## Aktualisieren
 
-### An update does not install
+### Ein Update wird nicht installiert
 
 **Nach Updates suchen …** (im App-Menü) und die tägliche Prüfung nutzen Sparkle: Es liest `deploycenter.app/appcast.xml`, lädt die neue Version von GitHub und prüft ihre EdDSA-Signatur, bevor es die App ersetzt. Laufen Deploys, wartet es und installiert, sobald sie fertig sind. Schlägt eine Prüfung oder der Download fehl, bleibt die App, wie sie war, und das Fehlerprotokoll hat eine Zeile, die mit `update failed:` beginnt. Installiere von Hand vom [neuesten Release](https://github.com/Pschmetzer/deploy-center/releases/latest) oder mit `brew upgrade --cask --greedy deploy-center`.
 
 ## Das Widget fehlt in der Widget-Galerie
 
 Sieh in die App-Liste links in der Galerie (die Suche findet dort nichts). Steht dort gar keine App von außerhalb Apples, hat macOS Widgets von Drittanbietern noch nicht geladen: Starte den Mac neu und suche dann nach **Deploy Center**. Fehlt nur Deploy Center, hat die installierte Kopie womöglich kein Widget: `ls ~/Applications/"Deploy Center.app"/Contents/PlugIns` muss `DeployCenterWidgets.appex` zeigen. Installiere neu vom Release oder baue mit `./build.sh --widgets --install`.
+
+## Der Speed-Modus startet nicht
+
+`deploys speed status` sagt, warum er aus ist oder wartet, mit der Last und den Merges pro Minute. Eine Runde wartet,
+solange dem Mac Speicher oder CPU fehlen (`deploys perf status`). Auch ein normaler Durchlauf, der die Sperre hält, blockiert sie:
+`deploys speed kick` beendet diesen Durchlauf und startet sofort eine Runde. [PRS.de.md](PRS.de.md)
+
+## Ein Pull Request wird nicht gemergt
+
+`deploys prs` listet deine offenen Pull Requests und was jeden blockiert. Grüne Pull Requests werden nur mit
+`deploys prs set autoMerge on` gemergt, und Konflikte werden nur mit `deploys prs set autoResolve on` gelöst; beides ist aus,
+bis du es einschaltest. Repos auf der Sperrliste (`deploys prs deny <repo>`) werden übersprungen. [PRS.de.md](PRS.de.md)
+
+## Repo-Pflege und Einstellungsdateien
+
+### „Not rescued: the changes in … hold something that must not be pushed“
+
+`deploys repos rescue` hat einen Dateinamen gefunden, der wie ein Geheimnis aussieht (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials` …), Text, der wie ein Token oder privater Schlüssel aussieht, eine Datei über 5 MB, mehr als 300 Dateien oder ein verschachteltes Repo; die Zeilen unter der Meldung nennen sie. Nimm Build-Ausgabe in `.gitignore` auf, schaff ein Geheimnis aus dem Ordner und starte die Rettung erneut. Die Grenzen sind `DEPLOYS_STRANDED_MAX_FILES` und `DEPLOYS_STRANDED_MAX_KB`. Siehe [REPOS.de.md](REPOS.de.md#liegengebliebene-arbeit-retten).
+
+### `deploys repos status` sagt `needs-hand`
+
+Der Checkout hat nicht committete Änderungen, einen laufenden Merge oder Rebase, Konflikte oder eine ignorierte lokale Datei, die ein Wechsel überschreiben würde; die Notiz daneben sagt, was davon. `repos sync` bewegt so einen Checkout nie. Committe oder stashe die Änderungen (oder lass `deploys repos rescue` sie in einen Entwurfs-PR schieben), schließ den Merge ab und synchronisiere dann erneut.
+
+### „… is not a Deploy Center settings file (deploys settings export)“
+
+`deploys settings import` und `settings diff` nehmen nur eine Datei, die `deploys settings export` oder `settings backup` geschrieben hat. Eine Datei aus `deploys config export` gehört zu `deploys config import`. „… holds a name that is not a setting that travels“ heißt, die Datei wurde von Hand bearbeitet; nichts wurde geändert.
 
 ## Immer noch nicht gelöst?
 

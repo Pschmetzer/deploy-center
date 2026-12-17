@@ -2,57 +2,155 @@
 # lib/completion.sh - `deploys completion zsh|bash|fish`, moved out of the script. The commands are read from the case
 # labels of $SELF; the second words and the flags come from two tables below. Sourced by deploys.
 
+# completion_install [zsh|bash|fish] [--yes]: the one line that loads the completion, added to the shell's start file
+# (~/.zshrc, ~/.bashrc; fish gets its completions file). Without --yes it only says what it would add (IDEEN-4 #35).
+completion_install() {
+  local sh="" yes=0 rc line
+  while [ "$#" -gt 0 ]; do
+    case "$1" in zsh|bash|fish) sh="$1" ;; --yes) yes=1 ;; *) die_usage "Usage: deploys completion install [zsh|bash|fish] [--yes]" ;; esac
+    shift
+  done
+  [ -n "$sh" ] || case "${SHELL:-}" in */bash) sh=bash ;; */fish) sh=fish ;; *) sh=zsh ;; esac
+  case "$sh" in
+    zsh) rc="$HOME/.zshrc"; line='eval "$(deploys completion zsh)"' ;;
+    bash) rc="$HOME/.bashrc"; line='eval "$(deploys completion bash)"' ;;
+    fish) rc="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/deploys.fish"; line='deploys completion fish | source' ;;
+  esac
+  if [ -f "$rc" ] && grep -qF "$line" "$rc" 2>/dev/null; then echo "Already there: $rc loads the completion."; return 0; fi
+  if [ "$yes" != 1 ]; then
+    echo "Would add to $rc:"
+    echo "  $line"
+    echo "Add it: deploys completion install $sh --yes  (then open a new terminal)"
+    return 0
+  fi
+  mkdir -p "$(dirname "$rc")" || die "Could not create $(dirname "$rc")"
+  { [ ! -s "$rc" ] || [ -z "$(tail -c 1 "$rc")" ] || echo; echo "# Tab completion of deploys (deploys completion install)"; echo "$line"; } >> "$rc" || die "Could not write $rc"
+  echo "Added to $rc. Open a new terminal to use it."
+}
+
+# completion_uninstall [zsh|bash|fish] [--yes]: the line `completion install` added (and its comment) taken out of the start file.
+# Only those two exact lines go; the rest of the file is kept as it is. Without --yes it only says what it would remove.
+completion_uninstall() {
+  local sh="" yes=0 rc line cm="# Tab completion of deploys (deploys completion install)" t
+  while [ "$#" -gt 0 ]; do
+    case "$1" in zsh|bash|fish) sh="$1" ;; --yes) yes=1 ;; *) die_usage "Usage: deploys completion uninstall [zsh|bash|fish] [--yes]" ;; esac
+    shift
+  done
+  [ -n "$sh" ] || case "${SHELL:-}" in */bash) sh=bash ;; */fish) sh=fish ;; *) sh=zsh ;; esac
+  case "$sh" in
+    zsh) rc="$HOME/.zshrc"; line='eval "$(deploys completion zsh)"' ;;
+    bash) rc="$HOME/.bashrc"; line='eval "$(deploys completion bash)"' ;;
+    fish) rc="${XDG_CONFIG_HOME:-$HOME/.config}/fish/completions/deploys.fish"; line='deploys completion fish | source' ;;
+  esac
+  if [ ! -f "$rc" ] || ! grep -qxF "$line" "$rc" 2>/dev/null; then echo "Nothing to remove: $rc does not load the completion."; return 0; fi
+  if [ "$yes" != 1 ]; then
+    echo "Would remove from $rc:"; echo "  $line"
+    echo "Remove it: deploys completion uninstall $sh --yes"
+    return 0
+  fi
+  t="$(mktemp "$rc.XXXXXX")" || die "Could not write next to $rc"
+  awk -v line="$line" -v cm="$cm" 'BEGIN { held = 0 }
+    { if (held) { if ($0 == line) { held = 0; next } print cm; held = 0 }
+      if ($0 == cm) { held = 1; next }
+      if ($0 == line) next
+      print }
+    END { if (held) print cm }' "$rc" > "$t" || { rm -f "$t"; die "Could not write $rc"; }
+  chmod --reference="$rc" "$t" 2>/dev/null || chmod "$(stat -c %a "$rc" 2>/dev/null || stat -f %Lp "$rc")" "$t" 2>/dev/null || true
+  if [ "$sh" = fish ] && [ ! -s "$t" ]; then rm -f "$t" "$rc"; else mv -f "$t" "$rc" || { rm -f "$t"; die "Could not write $rc"; }; fi
+  echo "Removed from $rc. Open a new terminal."
+}
+
+# completion_main completion <zsh|bash|fish|install|uninstall> ...: the script is made once and kept in
+# $CONFIG_DIR/completions (a line in ~/.zshrc runs `deploys completion zsh` in every new terminal, and making it takes two
+# seconds). The copy is used while deploys, lib/completion.sh and the lib/x-*.sh are not newer than it and the version and
+# the providers are the same; otherwise it is made again. Without a place to keep it, it is made each time, as before.
 completion_main() {
+  local sh="${2:-}" dir="$CONFIG_DIR/completions" key f t
+  case "$sh" in zsh|bash|fish) ;; *) completion_gen "$@"; return $? ;; esac
+  key="$(printf '%s %s' "$(deploys_version)" "${PROVIDERS[*]}" | cksum | cut -d' ' -f1)"; f="$dir/$sh.$key"
+  if [ -s "$f" ] && [ -z "$(find "$SELF" "$LIB_DIR/completion.sh" "$LIB_DIR"/x-*.sh -newer "$f" 2>/dev/null | head -n 1)" ]; then cat "$f"; return 0; fi
+  if ! ( umask 077; mkdir -p "$dir" ) 2>/dev/null; then completion_gen "$@"; return $?; fi
+  t="$(mktemp "$dir/.tmp.XXXXXX")" || { completion_gen "$@"; return $?; }
+  if completion_gen "$@" > "$t"; then rm -f "$dir/$sh".*; mv -f "$t" "$f" && cat "$f"; return 0; fi
+  rm -f "$t"; return 1
+}
+
+completion_gen() {
+    if [ "${2:-}" = install ]; then completion_install "${@:3}"; return $?; fi
+    if [ "${2:-}" = uninstall ]; then completion_uninstall "${@:3}"; return $?; fi
     # Tab completion: eval "$(deploys completion zsh)" in ~/.zshrc, or bash in ~/.bashrc.
     # Per provider: the verbs every provider has, plus its own commands (<p>_cli_<verb>).
-    # The commands are read from the case labels of this script (the same source as the typo hint), so a new
+    # The commands are read from the case labels of this script, every alternative of a label line (the same source as the typo hint), so a new
     # command is completed the day it exists; the providers and the flags are added.
-    cmds="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "].*/\1/p' "$SELF" 2>/dev/null; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; } | sort -u | paste -sd' ' -)"
+    cmds="$( { grep -E '^  "[a-z][a-z -]*"\*?(\|"[a-z][a-z -]*"\*?)*\)' "$SELF" 2>/dev/null | sed 's/).*//' | tr '|' '\n' | sed -n 's/^ *"\([a-z][a-z-]*\)[ "].*/\1/p'; printf '%s\n' "${PROVIDERS[@]}" completion --help --version; if declare -F more_rows >/dev/null; then more_rows | cut -f1; fi; } | sort -u | paste -sd' ' -)"
     # The case labels cannot be read when this script is not a readable file (a pipe, a different layout): then the
     # built-in list is what is completed, so a completion is never empty.
-    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
+    [ "$(printf '%s\n' $cmds | wc -l | tr -d ' ')" -ge 30 ] || cmds="$cmds $(printf '%s ' list deploy deploy-changed rollback status cancel logs watch verify risk history diff notes open details doctor config guard freeze digest journal idle certs creds secrets plan rules team scan check autofix autodeploy autoship schedule readonly price budget hooks hook ignore metrics explain simulate triggers where window providers ai gitlab completion | tr ' ' '\n' | sort -u | paste -sd' ' -)"
     # The words that follow a command (second place), one line per command: "<command>:<words>". The one place for
     # them: zsh, bash and fish read this table (a word listed three times drifts apart).
     subs_table="autodeploy:allow allowed revoke
+control:list count show send abort unsend log history clean watch alert limit
+window:next test
+settings:export import list
 guard:status schedule
-schedule:daily off status
+schedule:daily every off status skip skip-next skip-clear
+prs:run schedule set allow deny unlist claude check cloud
+repos:status sync last unpushed schedule stranded rescue clean
+sessions:add remove repos set
+desktop-sessions:list close archive nudge warn wake config --json --idle-hours
+morning:schedule
+env-diff:warn
+evening:schedule last
+codex:last schedule
+autoship:on off status run
+project-budget:set off status
+completion:zsh bash fish install
 hooks:install uninstall status
-team:add remove list refresh journal init
+team:add remove list refresh journal init ask
 scan:start status list log
 check:start show
-autofix:set-token routine list forget-token prompt status sync schedule
+autofix:set-token routine list forget-token prompt status sync schedule engine
 rules:check
 price:set unset
+nightly:on off review status
 budget:set off
-journal:verify export report
+journal:verify export report backup restore
 idle:--days --json
+local-sessions:stop set config --json --yes
 creds:--max-age --json
 certs:--days --json
 domains:--warn --json
 forecast:--warn --json
 prepare:on off status show run --weekdays --when-green --no-freeze --yes --only --exclude --platform --max --json
 group:list add remove run --yes --preview --json
-env-diff:--json
+env-diff:--json --cached
 secrets:--stdin --json
-plan:--when-green --since --json
-list:--platform --auto --manual --format --json
+plan:--only-green-risk --when-green --skip-failed --since --only --exclude --platform --max --json
+list:--platform --auto --manual --repo --format --json
 ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
 doctor:--text --fix --json
 freeze:status add import remove clear --json
+lock:list --json
 digest:--days --json --no-savings --format
+morning:--hours --json --no-notify --no-file --offline
+evening:--hours --json --no-notify --no-file --offline
+codex:--only --full --dry-run --json --no-notify
+autoship:--dry-run --yes --json
 preview:--json
-timeline:--days --project --limit --json
+timeline:--days --project --limit --platform --tz --json
 recovery:--days --project --json
 health:--days --project --no-ci --json
-weeks:--days --project --json
+weeks:--days --project --by-project --json
 export:--format --what --days --project --out
 streak:--days --project --json
+outages:--days --project --limit --open --csv --json
+quiet-days:--days --project --json
+slowbuilds:--days --recent --threshold --project --json
+settings:--out --yes
 when:--days --by --json
 savings:--format --json
-rollback:
-cancel:
 ai:explain notes ship ask slow risk set-key forget-key verify model cap status
 gitlab:set-token forget-token
 providers:enable disable
@@ -60,18 +158,50 @@ completion:zsh bash fish
 self-update:--check --json
 exit-codes:"
     # The flags of a command or provider verb (third place on): "<verb>:<flags>". Offered after a word that starts with -.
-    flags_table="deploy:--preview --sha --wait --timeout --dry-run --force --yes --no-cache --json
-deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --only --exclude --platform --max --wait-for-window --force --json
-watch:--preview --timeout --interval --quiet --json --and
+    flags_table="deploy:--preview --sha --ref --wait --timeout --dry-run --force --no-cache --json
+deploy-changed:--yes --dry-run --when-green --wait --strict --by-rules --skip-failed --between --only --exclude --platform --max --wait-for-window --force --json
+watch:--preview --timeout --interval --quiet --json --and --notify --then
 verify:--path --expect --follow --tries --every --need --max-time --match --header --cert-days --warmup --retry-connrefused --watch-timeout --rollback-after --no-rollback --url --json
-logs:--id --runtime --follow --json
+logs:--id --runtime --follow --grep --json
 rollback:--yes --dry-run --to --json
+promote:--yes --dry-run
+unpause:--yes
 cancel:--yes --json
-status:--json --no-github --watch --platform
-history:--json --days --limit
+status:--json --no-github --watch --interval
+history:--failed --json
+open:--dashboard --repo --print
 risk:--json
 autodeploy-off:--yes --dry-run
-autodeploy-on:--yes --dry-run"
+autodeploy-on:--yes --dry-run
+ai:--question --lang --json
+autofix:--dry-run --only --again --preview --json
+ci:--wait --exit-code --json
+changed:--why --platform --min-age --sort --json
+notes:--format --json
+diff:--json
+costs:--json
+scan:--findings --json
+check:--findings --json
+desktop-sessions:--json --idle-hours --yes --finished --status --prompt
+failing:--unacked --json
+flaky:--days --within --min --json
+pairs:--days --within --json
+schedule:--name --weekdays --when-green --skip-failed --only-green-risk
+sessions:--hours --repo --summary --json
+clean:--root --days --worktrees --docker --min-free --yes --json
+zones:--zones --days --at --date --json
+agenda:--zones --json
+control:--waiting-min --json
+digest:--by-owner --days --json
+disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
+perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
+    # Flags that take a value, with what to offer after them (the provider names for --platform). A word after such a
+    # flag is its value, not a project: "--platform <TAB>" offers platforms, "--sort <TAB>" age, commits, name.
+    pnames="${PROVIDERS[*]}"
+    vals_table="--platform:$pnames
+--sort:age commits name
+--format:markdown text json csv md tsv table slack html plain tmux zsh starship
+--lang:en de"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x
       for x in $(declare -F | sed -n "s/^declare -f ${1}_cli_//p" | tr '_' '-'); do [[ " $v " == *" $x "* ]] || v="$v $x"; done
@@ -99,18 +229,29 @@ autodeploy-on:--yes --dry-run"
       zfl="$zfl    [[ \$cmd == $_c || \$words[sub+1] == $_c || \$words[sub+2] == $_c ]] && { compadd -- $_w; return; }"$'\n'
       bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
     done <<< "$flags_table"
+    zvl=""; bvl=""; fvl=""
+    while IFS=: read -r _f _w; do
+      [ -n "$_w" ] || continue
+      zvl="$zvl  if [[ \$words[CURRENT-1] == $_f ]]; then compadd -- $_w; return; fi"$'\n'
+      bvl="$bvl  if [ \"\${COMP_WORDS[COMP_CWORD-1]}\" = $_f ]; then COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; fi"$'\n'
+    done <<< "$vals_table"
     # The names file, written so a folder with a space or a quote in its name still works (printf %q).
-    nq="$(printf '%q' "$CONFIG_DIR/names")"
+    nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
       zsh) cat <<ZSH
 _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
-  if [[ \$PREFIX == -* ]]; then
+$zvl  if [[ \$PREFIX == -* ]]; then
 $zfl    compadd -- --json --quiet --debug --no-color --force; return
   fi
-  if (( pos == 2 )); then compadd $cmds
-${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish
+  if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
+    # What waits comes first, with its commit count.
+    local -a w wd; local l
+    for l in \${(f)"\$(cat $wq 2>/dev/null)"}; do w+=("\${l%%\$'\\t'*}"); wd+=("\${l%%\$'\\t'*} (\${l##*\$'\\t'} commits waiting)"); done
+    compadd -V waiting -ld wd -a w; compadd -a names
+  elif (( pos == 2 )); then compadd $cmds
+${zv}  elif [[ \$cmd == completion ]]; then compadd zsh bash fish install
   else compadd -a names; fi
 }
 # compdef exists only after compinit; load it if ~/.zshrc has not.
@@ -122,7 +263,7 @@ ZSH
 _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
-  if [[ \$cur == -* ]]; then
+$bvl  if [[ \$cur == -* ]]; then
 $bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
@@ -145,9 +286,15 @@ BASH
           [ -n "$_w" ] && echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -a '$_w'"
         done <<< "$subs_table"
         while IFS=: read -r _c _w; do
-          [ -n "$_w" ] && for _f in $_w; do echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}"; done
+          [ -n "$_w" ] && for _f in $_w; do
+            # A flag that takes a value is -r (the value is required): fish then offers the value, not the next word.
+            _r=""; case " --days --limit --sort --format --platform --lang --timeout --interval --min-age --path --expect --sha --ref --to --id --out --root --top --max --since --between --only --exclude --name --when --tries --every --need --max-time --match --header --url --zones --at --date --hours --repo --status --grep --runtime --tz --threshold --question --within --min --weekdays --min-free --idle-hours " in *" $_f "*) _r=" -r" ;; esac
+            _v=""; _line="$(grep -F -- "$_f:" <<<"$vals_table" | head -1)"; [ -z "$_line" ] || _v=" -a '${_line#*:}'"
+            echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}$_r$_v"
+          done
         done <<< "$flags_table"
+        printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
         printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;
-      *) die "zsh, bash or fish" ;;
+      *) die_usage "zsh, bash or fish" ;;
     esac
 }

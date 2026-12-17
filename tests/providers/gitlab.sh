@@ -3,6 +3,7 @@
 # asked again and a hung glab ends, a private project's 404 is not "history rewritten", the MR a
 # commit came from is asked once, open MRs past 100 are counted.
 # No network: glab and curl are stand-ins. Run: bash tests/providers/gitlab.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -27,6 +28,7 @@ case "$p" in
   "projects/me%2Fapp/repository/compare?from=dead&to=main") echo "glab: 404 Not Found (HTTP 404)" >&2; exit 1 ;;
   "projects/me%2Fapp/repository/commits/main") echo '{"id":"bbbb"}' ;;
   "projects/me%2Fapp/repository/commits/c3/merge_requests") echo '[{"iid":13,"state":"merged"}]' ;;
+  "projects/me%2Fapp/repository/commits/c5/merge_requests") echo '[{"iid":15,"state":"opened"}]' ;;
   "projects/me%2Fapp/merge_requests?state=opened&per_page=100&page=1") jq -nc '[range(100) | {iid: ., author: {username: "ann"}}]' ;;
   "projects/me%2Fapp/merge_requests?state=opened&per_page=100&page=2") jq -nc '[range(30) | {iid: (. + 100), draft: true, author: {username: "renovate-bot"}}]' ;;
   "projects/big%2Fapp/merge_requests?state=opened&per_page=100&page="*) jq -nc '[range(100) | {iid: ., author: {username: "ann"}}]' ;;
@@ -54,6 +56,35 @@ took=$(( $(date +%s) - start ))
 expect "a hung glab ends (three tries of 1 s)" "$rc:$(grep -c '^glab ' "$CALLS"):$([ "$took" -lt 10 ] && echo fast)" "1:3:fast"
 expect "and says so" "$(grep -c 'no answer from glab' "$tmp/err")" "1"
 
+# --- gitlab_enc: without jq, byte by byte ---
+expect "enc: slashes, spaces, plus, percent and UTF-8" "$(gitlab_enc 'gr/sub/a b+c%d~e.f_g-ü')" "gr%2Fsub%2Fa%20b%2Bc%25d~e.f_g-%C3%BC"
+expect "project: host and encoded path" "$(gitlab_project git@gitlab.com:gr/sub/app.git)" "gitlab.com gr%2Fsub%2Fapp"
+
+# --- the curl way: Retry-After, and a token per host ---
+cat > "$tmp/bin/curl" <<'CURL'
+#!/bin/bash
+hdr=""; url=""; cfg="$(cat)"
+while [ $# -gt 0 ]; do case "$1" in -D) hdr="$2"; shift ;; https://*) url="$1" ;; esac; shift; done
+echo "curl $url ${cfg:-no-token}" >> "$CALLS"
+if [ -n "${CRA:-}" ] && [ ! -f "$GSTATE" ]; then : > "$GSTATE"; printf 'HTTP/2 429\r\nRetry-After: %s\r\n' "$CRA" > "$hdr"; printf 'slow down\n429'; exit 0; fi
+if [ -z "$cfg" ]; then printf 'denied\n401'; else printf '{"id":1}\n200'; fi
+CURL
+cat > "$tmp/bin/security" <<'SEC'
+#!/bin/bash
+case "$*" in *"-s deploy-center-gitlab:git.example.com "*) echo tok-own ;; *) exit 44 ;; esac
+SEC
+chmod +x "$tmp/bin/curl" "$tmp/bin/security"
+curl_api() { DEPLOYS_GITLAB_CURL=1 GITLAB_TOKEN=tok-main gitlab_api "$@"; }
+reset; CRA=7 curl_api gitlab.com user >/dev/null 2>&1
+expect "curl: Retry-After of a 429 is waited" "$(grep -c '^sleep 7$' "$CALLS")" "1"
+reset; CRA=900 curl_api gitlab.com user >/dev/null 2>&1
+expect "curl: at most 60 s" "$(grep -c '^sleep 60$' "$CALLS")" "1"
+reset; curl_api git.example.com user >/dev/null 2>&1
+expect "curl: another host gets its own keychain token, never the main one" "$(grep -c 'tok-own' "$CALLS"):$(grep -c 'tok-main' "$CALLS")" "1:0"
+reset; curl_api other.example.com user >/dev/null 2>"$tmp/err"
+expect "curl: without one, the 401 says that no token was sent" "$(grep -c 'no token was sent to other.example.com' "$tmp/err")" "1"
+rm -f "$tmp/bin/curl" "$tmp/bin/security"
+
 # --- PRV-078: a 404 is "rewritten" only when the branch itself can be read ---
 reset; rm -f "$tmp/out"/*
 gitlab_pending_of gitlab.com/me/app dead main "$tmp/out"
@@ -69,6 +100,14 @@ expect "merged MRs of a commit: asked once, then kept" "$first:$second:$(grep -c
 reset
 GFAIL=c9/merge_requests gitlab_mrs_of gitlab.com "me%2Fapp" c9 >/dev/null
 expect "a failed answer is not kept" "$(find "$CONFIG_DIR/cache/gitlab-mrs" -name '*c9*' | wc -l | tr -d ' ')" "0"
+
+# An empty answer (the MR was still open) is kept only ten minutes
+reset
+gitlab_mrs_of gitlab.com "me%2Fapp" c5 >/dev/null; gitlab_mrs_of gitlab.com "me%2Fapp" c5 >/dev/null
+expect "an empty answer is kept for now" "$(grep -c 'c5/merge_requests' "$CALLS")" "1"
+touch -t 202001010000 "$CONFIG_DIR"/cache/gitlab-mrs/*c5
+gitlab_mrs_of gitlab.com "me%2Fapp" c5 >/dev/null
+expect "an old empty answer is asked again" "$(grep -c 'c5/merge_requests' "$CALLS")" "2"
 
 # --- PRV-128: open MRs past 100 ---
 reset

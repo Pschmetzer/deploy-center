@@ -3,6 +3,7 @@
 # scripts/bump.sh, scripts/check-site.py, scripts/check-links.py, scripts/check-public.sh,
 # scripts/check-strings.py and scripts/homebrew-cask.sh. Each runs on a small copy in a temporary folder; nothing is pushed,
 # downloaded or published. Run: tests/release-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 repo="$PWD"
@@ -16,6 +17,11 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 g() { git -C "$1" -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c tag.gpgsign=false "${@:2}"; }
 
+# One appcast item as release.sh writes it (a made-up signature in the right shape).
+SIG="$(printf 'a%.0s' $(seq 86))=="
+appcast_item() {
+  echo "<item><title>Version $1</title><sparkle:version>$1</sparkle:version><sparkle:shortVersionString>$1</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><enclosure url=\"https://example.com/releases/download/v$1/DeployCenter-$1-universal.zip\" length=\"1000\" type=\"application/octet-stream\" sparkle:edSignature=\"$SIG\" /></item>"
+}
 # A repo with VERSION, a home page and an appcast. $1 VERSION, $2 site version, $3.. appcast items.
 release_repo() {
   local d v="$1" site="$2"; shift 2
@@ -26,7 +32,7 @@ release_repo() {
   {
     echo '<?xml version="1.0" encoding="utf-8"?>'
     echo '<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>t</title>'
-    for i in "$@"; do echo "<item><title>Version $i</title><sparkle:version>$i</sparkle:version><sparkle:shortVersionString>$i</sparkle:shortVersionString></item>"; done
+    for i in "$@"; do appcast_item "$i"; done
     echo '</channel></rss>'
   } > "$d/site/appcast.xml"
   g "$d" init -q && g "$d" add -A && g "$d" commit -qm init
@@ -65,6 +71,56 @@ contains "gate: says it is missing" "$out" 'no "Version x.y.z ·" line'
 d="$(release_repo 1.2.0 1.2.0 1.1.0)"; echo '<rss><channel>' > "$d/site/appcast.xml"
 out="$(gate "$d")"; expect "gate: a broken appcast fails" "$?" 1
 
+# The pins Package.swift repeats, and the version in CITATION.cff.
+pins_repo() {  # pins_repo <macOS in Package.swift> <Sparkle in Package.swift> <version in CITATION.cff>
+  local d; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"
+  mkdir -p "$d/scripts"
+  printf 'SPARKLE_VERSION=2.0.0\n' > "$d/scripts/sparkle.sh"
+  printf 'platforms: [.macOS(.v%s)]\n.package(url: "https://example.com/Sparkle", exact: "%s")\n' "$1" "$2" > "$d/Package.swift"
+  printf 'version: "%s"\n' "$3" > "$d/CITATION.cff"
+  echo "$d"
+}
+d="$(pins_repo 15 1.9.0 1.1.0)"
+out="$(gate "$d")"; expect "gate: a stale Package.swift and CITATION.cff fail" "$?" 1
+contains "gate: names the Sparkle pin" "$out" "the Sparkle version is 1.9.0, scripts/sparkle.sh says 2.0.0"
+contains "gate: names the citation" "$out" "CITATION.cff: says version 1.1.0"
+
+# Each appcast item must be one Sparkle can install.
+item_case() {  # item_case <name> <sed expression on the appcast> <expected text>
+  local d out; d="$(release_repo 1.2.0 1.2.0 1.2.0 1.1.0)"
+  sed -i.bak "$2" "$d/site/appcast.xml" && rm -f "$d/site/appcast.xml.bak"
+  out="$(gate "$d")"; expect "gate: $1 fails" "$?" 1
+  contains "gate: $1 is named" "$out" "$3"
+}
+item_case "an item without a signature" 's/ sparkle:edSignature="[^"]*"//' "1.2.0: no valid sparkle:edSignature"
+item_case "a cut-off signature" 's/sparkle:edSignature="aaaa/sparkle:edSignature="/' "no valid sparkle:edSignature"
+item_case "an http enclosure" 's#https://example.com/releases/download/v1.1.0#http://example.com/releases/download/v1.1.0#' "1.1.0: enclosure URL is not https"
+item_case "an enclosure of another release" 's#v1.1.0/DeployCenter-1.1.0#v1.2.0/DeployCenter-1.2.0#' "1.1.0: enclosure URL names another release"
+item_case "a length of 0" 's/length="1000"/length="0"/' "enclosure length is not a number above 0"
+item_case "versions that differ" 's#<sparkle:version>1.1.0</sparkle:version>#<sparkle:version>1.0.9</sparkle:version>#' "sparkle:version 1.0.9 and shortVersionString 1.1.0 differ"
+item_case "an item without a minimum macOS" 's#<sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>##' "no sparkle:minimumSystemVersion"
+d="$(release_repo 1.2.0 1.2.0 1.2.0 1.2.0)"
+out="$(gate "$d")"; expect "gate: a version listed twice fails" "$?" 1
+contains "gate: names the twice-listed version" "$out" "1.2.0 is listed twice"
+
+# build.sh: the Sparkle keys of Info.plist
+d="$(release_repo 1.2.0 1.2.0 1.2.0)"; cp "$repo/build.sh" "$d/"
+out="$(gate "$d")"; expect "gate: the repo's build.sh passes" "$?" 0
+grep -v SUVerifyUpdateBeforeExtraction "$repo/build.sh" > "$d/build.sh"
+out="$(gate "$d")"; expect "gate: build.sh without SUVerifyUpdateBeforeExtraction fails" "$?" 1
+contains "gate: names SUVerifyUpdateBeforeExtraction" "$out" "SUVerifyUpdateBeforeExtraction"
+sed 's#SPARKLE_FEED_URL:-https://#SPARKLE_FEED_URL:-http://#' "$repo/build.sh" > "$d/build.sh"
+out="$(gate "$d")"; expect "gate: an http feed fails" "$?" 1
+contains "gate: names the feed" "$out" "FEED_URL is not an https URL"
+sed 's#^PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-[^}]*}"#PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-}"#' "$repo/build.sh" > "$d/build.sh"
+out="$(gate "$d")"; expect "gate: an empty public key fails" "$?" 1
+contains "gate: names the key" "$out" "PUBLIC_ED_KEY is not a 32-byte"
+
+# release.sh reads back what install.sh and self-update trust (it needs a Mac and gh, so only its text is checked here).
+expect "release.sh: reads checksums.txt back from the draft" "$(grep -c -- '--pattern checksums.txt' "$repo/release.sh")" 1
+expect "release.sh: compares it byte for byte" "$(grep -c 'cmp -s "$got_dir/checksums.txt" "$DIST/checksums.txt"' "$repo/release.sh")" 1
+expect "release.sh: fetches the CLI tarball and checksums.txt from their public URLs" "$(grep -c 'releases/download/$TAG/$(basename "$CLI")"\|releases/download/$TAG/checksums.txt"' "$repo/release.sh")" 2
+
 # --- bump.sh: VERSION, CHANGELOG.md and the home page move together ------------------------
 bump_repo() {
   local d; d="$(mktemp -d "$tmp/bump-XXXXXX")"
@@ -72,7 +128,8 @@ bump_repo() {
   cp "$repo/scripts/bump.sh" "$d/scripts/"
   echo "$1" > "$d/VERSION"
   printf '# Changelog\n\n## Unreleased\n\n- A change.\n\n## %s\n\n- Before.\n' "$1" > "$d/CHANGELOG.md"
-  printf '{"softwareVersion": "%s"}\n<p>Version %s · notes</p>\n' "$2" "$2" > "$d/site/index.html"
+  printf '[{"softwareVersion": "%s"}, {"softwareVersion": "%s"}]\n<p>Version %s · notes</p>\n' "$2" "$2" "$2" > "$d/site/index.html"
+  printf '# Deploy Center\n\n- Version: %s (macOS app and CLI).\n' "$2" > "$d/site/llms.txt"
   echo "$d"
 }
 d="$(bump_repo 1.2.0 1.2.0)"
@@ -82,6 +139,8 @@ contains "bump: CHANGELOG has the new section" "$(cat "$d/CHANGELOG.md")" $'## U
 contains "bump: CHANGELOG moves the entries under it" "$(cat "$d/CHANGELOG.md")" $'\n\n- A change.'
 contains "bump: home page line" "$(cat "$d/site/index.html")" "Version 1.2.1 ·"
 contains "bump: home page JSON-LD" "$(cat "$d/site/index.html")" '"softwareVersion": "1.2.1"'
+expect "bump: both JSON-LD entries (app and CLI) on one line" "$(grep -o '"softwareVersion": "1.2.1"' "$d/site/index.html" | wc -l | tr -d ' ')" 2
+contains "bump: llms.txt" "$(cat "$d/site/llms.txt")" "- Version: 1.2.1 (macOS"
 
 d="$(bump_repo 1.2.0 1.1.0)"
 out="$(bash "$d/scripts/bump.sh" minor 2>&1)"; expect "bump: a home page on another version stops it" "$?" 1
@@ -118,6 +177,11 @@ contains "check-a11y: names the missing main" "$out" "0 <main>"
 mkdir -p "$tmp/a11y/css"; cp "$repo/site/css/tokens.css" "$tmp/a11y/css/"
 printf '<!doctype html><html lang="en"><body><a class="skip" href="#main">Skip</a><main id="main"><h1>T</h1><h2>S</h2></main><footer>f</footer></body></html>\n' > "$tmp/a11y/index.html"
 out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: a page with skip link and landmarks passes" "$?" 0
+printf '<!doctype html><html lang="en"><body><a class="skip" href="#main">Skip</a><main id="main"><h1>T</h1><h2 id="s">S</h2><table><tr><th>a</th></tr></table></main><footer>f</footer></body></html>\n' > "$tmp/a11y/index.html"
+out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: a table without a name fails" "$?" 1
+contains "check-a11y: says the table has no name" "$out" "without a name of its own"
+sed -i.bak 's/<table>/<table aria-labelledby="s">/' "$tmp/a11y/index.html" && rm -f "$tmp/a11y/index.html.bak"
+out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: a table named by its heading passes" "$?" 0
 sed 's/--muted:#a3abbd/--muted:#555a66/' "$tmp/a11y/css/tokens.css" > "$tmp/a11y/css/t.new" && mv "$tmp/a11y/css/t.new" "$tmp/a11y/css/tokens.css"   # portable: BSD sed -i needs an argument
 out="$(python3 -I "$repo/scripts/check-a11y.py" "$tmp/a11y" 2>&1)"; expect "check-a11y: low contrast in the tokens fails" "$?" 1
 contains "check-a11y: names the pair" "$out" "--muted on --bg"
@@ -137,11 +201,43 @@ contains "check-links: names the link" "$out" "/docs/gone/"
 page docs/a/index.html /docs/b/ ''
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a page missing from the sitemap fails" "$?" 1
 contains "check-site: names the canonical" "$out" "canonical https://deploycenter.app/docs/b/ is not in sitemap.xml"
+page docs/a/index.html /docs/a/ '<p id="x">a</p><p id="x">b</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: an id used twice fails" "$?" 1
+contains "check-site: names the id" "$out" 'id="x" is used twice'
 
 page docs/a/index.html /docs/a/ ''
 sed -i.bak 's/"@type": "WebPage"/"@type": "WebPage",/' "$site/index.html"
 out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: broken JSON-LD fails" "$?" 1
 contains "check-site: says so" "$out" "index.html: invalid JSON-LD"
+
+# A section index whose ItemList leaves out one of its cards
+cat > "$site/index.html" <<'HTML'
+<!doctype html><html lang="en"><head><title>T</title>
+<meta name="description" content="d"><link rel="canonical" href="https://deploycenter.app/">
+<meta property="og:title" content="t"><meta property="og:url" content="https://deploycenter.app/">
+<meta property="og:image" content="https://deploycenter.app/og.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "CollectionPage", "mainEntity": {"@type": "ItemList", "itemListElement": []}}</script>
+</head><body><h1 id="top">T</h1>
+  <a href="/docs/a/"><b>A</b></a>
+</body></html>
+HTML
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a card missing from the ItemList fails" "$?" 1
+contains "check-site: names the card" "$out" "index.html: 1 card(s) not in the ItemList JSON-LD, e.g. /docs/a/"
+sed -i.itemlist 's#"itemListElement": \[\]#"itemListElement": [{"@type": "ListItem", "position": 1, "url": "https://deploycenter.app/docs/a/", "name": "A"}]#' "$site/index.html"
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: an ItemList with every card passes" "$?" 0
+rm -f "$site/index.html.itemlist"
+
+page index.html / '<a href="/docs/a/">a</a>'
+mkdir -p "$site/de" "$tmp/providers"; touch "$tmp/providers/one.sh"
+page de/index.html /de/ ''
+printf '(2 providers in all)\n' > "$site/llms.txt"
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/docs/a/</loc></url><url><loc>https://deploycenter.app/de/</loc></url></urlset>\n' > "$site/sitemap.xml"
+out="$(python3 "$repo/scripts/check-site.py" "$site" 2>&1)"; expect "check-site: a German page without hreflang and a wrong provider count fail" "$?" 1
+contains "check-site: names the German page" "$out" 'de/index.html: no hreflang="en"'
+contains "check-site: names the provider count" "$out" "llms.txt: says 2 providers, providers/ has 1"
+rm -rf "$site/de" "$site/llms.txt" "$tmp/providers"
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/docs/a/</loc></url></urlset>\n' > "$site/sitemap.xml"
 
 # --- check-public.sh: personal data in a tracked file is caught -----------------------------
 pub="$tmp/pub"; mkdir -p "$pub/scripts"
@@ -151,7 +247,7 @@ g "$pub" init -q && g "$pub" add -A
 out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; expect "check-public: placeholders pass" "$?" 0
 # The leaks are put together at run time, so this file itself passes check-public.sh.
 r=Zq81LmX0pRt7Vw2Ys5Kb9Nc4
-for leak in "/Us""ers/someone/Projects" "Team""Identifier=AB12CD34EF" "export GITHUB_TOKEN=gh""p_${r}${r:0:12}" \
+for leak in "/Us""ers/someone/Projects" "cp /Us""ers/someone/x /Users/Shared/x" "/Us""ers/Shared-other/p" "Team""Identifier=AB12CD34EF" "export GITHUB_TOKEN=gh""p_${r}${r:0:12}" \
             "sk-""ant-api03-$r" "gl""pat-$r" "tea""m_$r"; do
   echo "$leak" > "$pub/leak.txt"; g "$pub" add leak.txt
   out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; rc=$?
@@ -159,6 +255,8 @@ for leak in "/Us""ers/someone/Projects" "Team""Identifier=AB12CD34EF" "export GI
 done
 echo 'only a picture' > "$pub/leak.txt"; g "$pub" add leak.txt
 out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; expect "check-public: clean again" "$?" 0
+echo 'for r in /Users/*; do [ "$r" = /Users/Shared ] || echo; done; ls /Users/Shared/x' > "$pub/leak.txt"; g "$pub" add leak.txt
+out="$(bash "$pub/scripts/check-public.sh" 2>&1)"; expect "check-public: the system folder /Users/Shared passes" "$?" 0
 
 # --- check-strings.py: every L(en, de) has both texts with the same values ------------------
 sw="$tmp/strings.swift"
@@ -177,6 +275,22 @@ out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"; expect "strings: bad pa
 contains "strings: other values" "$out" "strings.swift:1: English and German interpolate different values"
 contains "strings: German left out" "$out" "strings.swift:2: the German text is the English one"
 contains "strings: empty text" "$out" "strings.swift:3: an empty text"
+# Interpolations nested three deep are compared too; a verb form that only picks between literals is not a value;
+# a call with expressions instead of two literals is counted as not checked.
+cat > "$sw" <<'SWIFT'
+let a = L("Deep \(f(g(h(x)))) here", "Tief \(f(g(h(y)))) hier")
+let b = L("\(n) \(n == 1 ? "file" : "files") moved", "\(n) \(n == 1 ? "Datei" : "Dateien") \(n == 1 ? "ist" : "sind") verschoben")
+let c = L(plural(n, "a", "b"), plural(n, "c", "d"))
+let d = L("x \\(word) \(k)", "y \\(Wort) \(k)")
+SWIFT
+out="$(python3 -I scripts/check-strings.py "$sw" 2>&1)"; expect "strings: three levels deep, other values fail" "$?" 1
+contains "strings: three levels deep" "$out" "strings.swift:1: English and German interpolate different values"
+expect "strings: a verb form and an escaped backslash are no values" "$(grep -c 'strings.swift:[24]:' <<<"$out")" 0
+contains "strings: expressions are counted as not checked" "$out" "3 L(en, de) pairs in 1 files, 1 problems; 1 L(…) calls take expressions"
+contains "strings: --unparsed lists them" "$(python3 -I scripts/check-strings.py --unparsed "$sw" 2>&1)" "not checked: "
+expect "export-strings: the same pairs as check-strings" "$(python3 -I scripts/export-strings.py "$sw" | tail -n +2 | wc -l | tr -d ' ')" 3
+printf 'let v = Text("\\(fmt(Date(timeIntervalSince1970: t), style: .short))")\n' > "$sw"
+expect "export-strings: a text that is only an interpolation is no missing pair" "$(python3 -I scripts/export-strings.py --check --strict "$sw" >/dev/null 2>&1; echo $?)" 0
 
 # --- homebrew-cask.sh ----------------------------------------------------------------------
 sha="$(printf '%064d' 7)"
@@ -213,6 +327,11 @@ contains "build-docs: and names the file and the link" "$out" "docs/FAQ.md: link
 cp "$tmp/faq.md" "$docs/docs/FAQ.md"; printf '\nSee [up](../../outside.md).\n' >> "$docs/docs/FAQ.md"
 out="$(python3 "$docs/scripts/build-docs.py" 2>&1)"; rc=$?
 expect "build-docs: a link out of the repo fails" "$rc:$(grep -c 'points outside the repo' <<<"$out")" "1:1"
+cp "$tmp/faq.md" "$docs/docs/FAQ.md"
+# A "|" row without a header (a table split by a blank line) once made the build loop for ever.
+printf '\n| lost row |\n' >> "$docs/docs/FAQ.md"
+perl -e 'alarm 300; exec @ARGV' python3 "$docs/scripts/build-docs.py" >/dev/null 2>&1
+expect "build-docs: a table row without a header does not hang the build" "$?" 0
 cp "$tmp/faq.md" "$docs/docs/FAQ.md"
 # The hand-written sitemap URLs get their lastmod from git (here no git: today), not by hand.
 sed -i.bak 's#<loc>https://deploycenter.app/guides/</loc><lastmod>[^<]*#<loc>https://deploycenter.app/guides/</loc><lastmod>1999-01-01#' "$docs/site/sitemap.xml"
@@ -273,10 +392,22 @@ expect "indexnow: --all is the sitemap" "$(python3 -I "$repo/scripts/indexnow-ur
 
 # tests/suites.txt is the one list of suites that all.sh runs (welle10-tests.sh checks it against the files and ci.yml).
 expect "suites: all.sh --list names script-tests.sh" "$(bash tests/all.sh --list | grep -c '^tests/script-tests.sh$')" 1
+expect "suites: all.sh --jobs needs a number" "$(bash tests/all.sh --jobs x --list >/dev/null 2>&1; echo $?)" 2
+expect "suites: all.sh --jobs 3 still lists the same suites" "$(bash tests/all.sh --jobs 3 --only team --list | tr '\n' ' ')" "tests/team-tests.sh "
 expect "suites: all.sh --only team picks one" "$(bash tests/all.sh --only team --list | tr '\n' ' ')" "tests/team-tests.sh "
 
 # check-docs.py: every page in docs/README.md, README.md and README.de.md alike, one h1, and the man page is current.
 out="$(python3 -I scripts/check-docs.py 2>&1)"; expect "check-docs: the repo passes" "$?" 0
+cd_tmp="$(mktemp -d)"; mkdir -p "$cd_tmp/docs"
+printf '# Docs\n' > "$cd_tmp/docs/README.md"; printf '# R\n' > "$cd_tmp/README.md"; printf '# R\n' > "$cd_tmp/README.de.md"
+printf '# Changelog\n\n## Unreleased\n\n- short\n- %0600d\n\n## 1.0.0\n\n- %0600d\n' 0 0 > "$cd_tmp/CHANGELOG.md"
+out="$(python3 -I scripts/check-docs.py "$cd_tmp" 2>&1)"; expect "check-docs: a long Unreleased line only warns" "$?" 0
+expect "check-docs: warns about the long Unreleased line, not the released one" "$(printf '%s\n' "$out" | grep -c '^warning: CHANGELOG.md:6: ')/$(printf '%s\n' "$out" | grep -c '^warning:')" "1/1"
+printf '# T\n\n```bash\nif then\n```\n\n```bash\ndeploys status <project>\n```\n\n| a |\n|---|\n| 1 |\n\n| 2 |\n' > "$cd_tmp/x.md"
+out="$(python3 -I scripts/check-docs.py "$cd_tmp" 2>&1)"
+expect "check-docs: a shell example that does not parse is named, a placeholder is fine" "$(printf '%s\n' "$out" | grep -c '^x.md:.*does not parse')" 1
+expect "check-docs: warns about a table row without a header" "$(printf '%s\n' "$out" | grep -c '^warning: x.md:15: ')" 1
+rm -rf "$cd_tmp"
 
 # build-man.py: the date field is set, so mandoc has nothing to warn about.
 expect "man: .TH has a date" "$(sed -n 1p man/deploys.1 | grep -cE '^\.TH DEPLOYS 1 "[0-9]{4}-[0-9]{2}-[0-9]{2}" ')" 1
@@ -288,6 +419,117 @@ case "$min_os" in 14) sym=sonoma ;; 15) sym=sequoia ;; 26) sym=tahoe ;; *) sym="
 contains "cask: depends_on macos follows MIN_OS ($min_os)" "$cask_out" "depends_on macos: :$sym"
 contains "cask: a fork release names its own repo" "$cask_out" "github.com/fork/deploy-center/releases"
 contains "cask: uninstall removes the launchd jobs" "$cask_out" '"app.deploycenter.guard"'
+
+# check-site.py: a German page with fewer FAQ questions than its English twin fails; English text there is a warning.
+s2="$tmp/s2"; mkdir -p "$s2/de"; touch "$s2/favicon.ico"
+twin() {  # $1 file, $2 lang, $3 canonical path, $4 number of FAQ questions, $5 body
+  python3 - "$s2/$1" "$2" "$3" "$4" "$5" <<'PY'
+import json, sys
+f, lang, path, n, body = sys.argv[1:]
+qs = [{"@type": "Question", "name": f"Q{i}", "acceptedAnswer": {"@type": "Answer", "text": f"A{i}"}} for i in range(int(n))]
+ld = json.dumps({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": qs})
+site = "https://deploycenter.app"
+open(f, "w").write(f"""<!doctype html><html lang="{lang}"><head><title>T</title><meta name="description" content="d">
+<link rel="canonical" href="{site}{path}"><link rel="alternate" hreflang="en" href="{site}/"><link rel="alternate" hreflang="de" href="{site}/de/">
+<meta property="og:title" content="t"><meta property="og:url" content="{site}{path}"><meta property="og:image" content="{site}/og.png">
+<link rel="shortcut icon" href="/favicon.ico"><script type="application/ld+json">{ld}</script></head><body><h1>T</h1>
+{''.join(f"<p>Q{i}</p><p>A{i}</p>" for i in range(int(n)))}{body}</body></html>""")
+PY
+}
+printf '<urlset><url><loc>https://deploycenter.app/</loc></url><url><loc>https://deploycenter.app/de/</loc></url></urlset>\n' > "$s2/sitemap.xml"
+twin index.html en / 2 ''
+twin de/index.html de /de/ 2 '<p>Das ist eine Seite mit der Anleitung, die du für dein Projekt nutzen kannst, wenn du willst.</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$s2" 2>&1)"; expect "check-site: German and English twins with the same FAQ pass" "$?" 0
+twin de/index.html de /de/ 1 '<p>This is a page with the guide that you can use for your project when you want to and it is not hard.</p>'
+out="$(python3 "$repo/scripts/check-site.py" "$s2" 2>&1)"; expect "check-site: a German page with a question less fails" "$?" 1
+contains "check-site: names the FAQ count" "$out" "1 FAQ questions, the English page index.html has 2"
+contains "check-site: warns about an English paragraph" "$out" "reads as English"
+
+# appcast.py --zip: the minimum macOS of the feed is the app's own (IDEEN-15 D126).
+python3 - "$tmp/rel.zip" <<'PY'
+import plistlib, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("Deploy Center.app/Contents/Info.plist", plistlib.dumps({"LSMinimumSystemVersion": "15.0"}))
+    z.writestr("Deploy Center.app/Contents/Frameworks/Sparkle.framework/Resources/Info.plist", plistlib.dumps({"LSMinimumSystemVersion": "10.13"}))
+PY
+printf 'Notes\n' > "$tmp/notes.md"
+sig="$(printf 'A%.0s' $(seq 1 86))=="
+acast() { python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --version 1.2.3 --url https://example.com/rel.zip --length "$(wc -c < "$tmp/rel.zip" | tr -d ' ')" --signature "$sig" --notes "$tmp/notes.md" "$@" 2>&1; }
+out="$(acast --zip "$tmp/rel.zip" --min-os 14.0)"; expect "appcast: --min-os that differs from the zip fails" "$?" 1
+contains "appcast: says what the app asks for" "$out" "asks for macOS 15.0"
+out="$(acast --zip "$tmp/rel.zip")"; expect "appcast: the zip's minimum is taken" "$?" 0
+contains "appcast: writes the app's minimum, not a framework's" "$(cat "$tmp/ac.xml")" "<sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>"
+out="$(acast --zip "$tmp/rel.zip" --min-os 15.0)"; expect "appcast: a matching --min-os passes" "$?" 0
+out="$(acast --zip "$tmp/rel.zip" --length 11)"; expect "appcast: a --length that is not the zip's size fails" "$?" 1
+contains "appcast: says the real size" "$out" "bytes"
+out="$(acast --zip "$tmp/rel.zip" --url https://example.com/other.zip)"; expect "appcast: a --url that does not name the zip fails" "$?" 1
+contains "appcast: names both files" "$out" "other.zip"
+
+# appcast.py: Sparkle's optional fields, and --remove for a bad release (IDEEN-72 #544, #547).
+rm -f "$tmp/ac.xml"
+out="$(acast --zip "$tmp/rel.zip" --phased-rollout-interval 86400 --critical --channel beta --minimum-autoupdate-version 0.9.0)"; expect "appcast: the optional fields are accepted" "$?" 0
+feed="$(cat "$tmp/ac.xml")"
+contains "appcast: phased rollout" "$feed" "<sparkle:phasedRolloutInterval>86400</sparkle:phasedRolloutInterval>"
+contains "appcast: critical update" "$feed" "<sparkle:criticalUpdate"
+contains "appcast: channel" "$feed" "<sparkle:channel>beta</sparkle:channel>"
+contains "appcast: minimum autoupdate version" "$feed" "<sparkle:minimumAutoupdateVersion>0.9.0</sparkle:minimumAutoupdateVersion>"
+out="$(acast --zip "$tmp/rel.zip" --channel 'be ta')"; expect "appcast: a channel with a space fails" "$?" 1
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --remove 9.9.9 2>&1)"; expect "appcast: removing a version that is not there fails" "$?" 1
+out="$(python3 -I scripts/appcast.py --appcast "$tmp/ac.xml" --remove 1.2.3 2>&1)"; expect "appcast: --remove takes the version out" "$?" 0
+case "$(cat "$tmp/ac.xml")" in *"<sparkle:version>1.2.3<"*) fail "appcast: the removed version is still in the feed" ;; *) ok "appcast: the removed version is gone from the feed" ;; esac
+contains "appcast: the channel itself stays" "$(cat "$tmp/ac.xml")" "<title>Deploy Center</title>"
+rm -f "$tmp/ac.xml"
+
+# verify-feed.py: the newest item of the live feed, its size and its version (IDEEN-72 #543). The download is faked.
+mkdir -p "$tmp/vf"; printf 'zipdata' > "$tmp/vf/r.zip"
+cat > "$tmp/vf/feed.xml" <<'XML'
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel>
+<item><sparkle:version>1.2.0</sparkle:version><enclosure url="https://example.com/old.zip" length="7" sparkle:edSignature="old"/></item>
+<item><sparkle:version>1.10.0</sparkle:version><enclosure url="https://example.com/r.zip" length="LEN" sparkle:edSignature="sigsig"/></item>
+</channel></rss>
+XML
+vf() {  # vf <length in the feed> <expected version>: the download is the local r.zip
+  sed "s/LEN/$1/" "$tmp/vf/feed.xml" > "$tmp/vf/f.xml"
+  python3 -I - "$repo/scripts/verify-feed.py" "$tmp/vf" "$2" <<'PY' 2>&1
+import importlib.util, shutil, sys
+spec = importlib.util.spec_from_file_location("vf", sys.argv[1]); vf = importlib.util.module_from_spec(spec); spec.loader.exec_module(vf)
+d, expect = sys.argv[2], sys.argv[3]
+real = vf.fetch
+def fake(src, dest=None, limit=None):
+    if dest is None:
+        return real(d + "/f.xml")
+    shutil.copy(d + "/r.zip", dest); return 7
+vf.fetch = fake
+vf.main(["--feed", "x", "--expect", expect, "--out", d + "/out"])
+PY
+}
+out="$(vf 7 1.10.0)"; expect "verify-feed: the newest version (1.10 above 1.2) with the right size passes" "$?" 0
+contains "verify-feed: prints what to check" "$out" "signature=sigsig"
+out="$(vf 9 1.10.0)"; expect "verify-feed: a size that differs fails" "$?" 1
+contains "verify-feed: names both sizes" "$out" "7 bytes, the feed says 9"
+out="$(vf 7 1.11.0)"; expect "verify-feed: a feed still on the old version fails" "$?" 1
+contains "verify-feed: says what to look at" "$out" "appcast PR"
+
+# check-links.py --external: a failure is asked again, the allow list skips known false alarms and expires.
+out="$(cd "$repo/scripts" && python3 -I - "$tmp/allow.txt" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("cl", "check-links.py"); cl = importlib.util.module_from_spec(spec); spec.loader.exec_module(cl)
+open(sys.argv[1], "w").write("# note\nhttps://blocked.example.net/ 2999-01-01 bot wall\nhttps://old.example.net/ 2000-01-01 was down\nnot a line\n")
+allow, stale = cl.load_allow(sys.argv[1], today="2026-12-14")
+print("allow", len(allow), "stale", len(stale))
+calls = []
+def asker(url):
+    calls.append(url)
+    return 503 if calls.count(url) == 1 else 200
+print("flaky", cl.check_external({"https://flaky.example.net/": {"a.html"}}, asker, allow, wait=0), len(calls))
+print("dead", len(cl.check_external({"https://dead.example.net/": {"a.html"}}, lambda u: 404, allow, wait=0)))
+print("skipped", cl.check_external({"https://blocked.example.net/x": {"a.html"}}, lambda u: 404, allow, wait=0))
+PY
+)"
+contains "check-links: one valid allow line, two stale" "$out" "allow 1 stale 2"
+contains "check-links: a passing failure is asked again" "$out" "flaky [] 2"
+contains "check-links: a dead link stays dead" "$out" "dead 1"
+contains "check-links: an allowed address is skipped" "$out" "skipped []"
 
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi

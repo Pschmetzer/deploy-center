@@ -19,6 +19,15 @@
 #                       url is the build hook: anyone with it can start a build. Kept private.
 
 NETLIFY_API="${NETLIFY_API:-https://api.netlify.com/api/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$NETLIFY_API" in https://*) ;; *) echo "Netlify: NETLIFY_API must be an https:// address; it is not used" >&2; NETLIFY_API="https://refused.invalid" ;; esac
+# The key goes with every call: an http:// base would send it in clear text. Only https (and, in tests, localhost).
+case "$NETLIFY_API" in
+  https://*) ;;
+  http://localhost*|http://127.0.0.1*) [ "${DEPLOYS_TESTING:-}" = 1 ] || { echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1"; } ;;
+  *) echo "Warning: NETLIFY_API must start with https://; using https://api.netlify.com/api/v1" >&2; NETLIFY_API="https://api.netlify.com/api/v1" ;;
+esac
 NETLIFY_KEYCHAIN="deploy-center-netlify"
 NETLIFY_HOOK_TITLE="deploy-center"
 # The line to add to netlify.toml. Exit 0 means "skip this build" to Netlify.
@@ -29,17 +38,11 @@ NETLIFY_IGNORE_LINE='ignore = "[ -z \"$INCOMING_HOOK_TITLE\" ]"'
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 # file_lock / file_unlock come from deploys; run alone, this stand-in does the same (noclobber lock file).
-declare -F file_lock >/dev/null || file_lock() {
-  local i=0
-  if [ -e "$1.lock" ] && [ "${2:-10}" != 0 ] && [ $(( $(date +%s) - $(mtime "$1.lock" 2>/dev/null || date +%s) )) -ge "${2:-10}" ]; then rm -rf "$1.lock"; fi
-  while [ "$i" -lt 50 ]; do ( set -C; : > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
-  return 1
-}
-declare -F file_unlock >/dev/null || file_unlock() { rm -rf "$1.lock" 2>/dev/null || true; }
 netlify_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"; }
 netlify_hooks_file() {
   local d f; d="$(netlify_config_dir)"; f="$d/netlify-hooks.json"
@@ -54,24 +57,26 @@ netlify_hooks_file() {
   echo "$f"
 }
 # Change the hooks file with a jq filter; it stays 0600 because the hook URLs are secrets.
-# A mkdir lock: two runs at once (a list refresh and an autodeploy-off) must not lose each
+# Under file_lock: two runs at once (a list refresh and an autodeploy-off) must not lose each
 # other's change. A lock older than a minute is a crashed run's.
 netlify_hooks_edit() {
   local f tmp rc=0; f="$(netlify_hooks_file)"
   file_lock "$f" 60 || { echo "Netlify: $f is locked by another run" >&2; return 1; }
-  tmp="$(umask 077; mktemp)"
+  tmp="$(umask 077; mktemp "$f.XXXXXX")"
   if jq "$@" "$f" > "$tmp"; then mv "$tmp" "$f" && chmod 600 "$f" || rc=1; else rm -f "$tmp"; rc=1; fi
   file_unlock "$f"
   return "$rc"
 }
-declare -F b64d >/dev/null || b64d() { base64 -D 2>/dev/null || base64 -d; }
+# curl_cfg_quote (a value for a curl config line on stdin) from lib/http.sh, for a provider run on its own.
+# shellcheck source=../lib/http.sh
+declare -F curl_cfg_quote >/dev/null || { _ne_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_ne_h" ] || . "$_ne_h"; unset _ne_h; }
 
 # The token: environment first, then the keychain. Uses the shared key_of when A1 provides it.
 netlify_key() {
   local k=""
   # Read once per list (netlify_json): its parallel reads must not each ask the keychain.
   if [ -n "${_NETLIFY_KEY:-}" ]; then printf '%s' "$_NETLIFY_KEY"; return 0; fi
-  if declare -F key_of >/dev/null; then k="$(key_of netlify 2>/dev/null)" || k=""
+  if declare -F key_of >/dev/null; then k="$(key_of netlify)" || k=""
   elif [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then k="$NETLIFY_AUTH_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$NETLIFY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -117,25 +122,43 @@ netlify_call() {
            esac ;;
     *) key="$(netlify_key)" || return 1; url="$NETLIFY_API$path" ;;
   esac
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
-  [ -n "$body" ] && args+=(-H "Content-Type: application/json" --data "$body")
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  # The body from a 0600 file, like http_call: not an argument `ps` shows.
+  local bodyf=""
+  if [ -n "$body" ]; then bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$body" > "$bodyf"
+    args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
+  # The URL and the token go to curl on stdin (-K -), never as arguments: a build hook URL is a secret
+  # (anyone with it can start a build) and `ps` shows every argument. A quote or line break in either
+  # must not add a directive of its own, so both are escaped (and a line break refused).
+  local cfg qurl qkey=""
+  qurl="$(curl_cfg_quote "$url")" || { echo "Netlify: the URL has a line break in it (check netlify-hooks.json)" >&2; return 1; }
+  if [ -n "$key" ]; then
+    qkey="$(curl_cfg_quote "$key")" || { echo "Netlify: the token has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
+  fi
+  cfg="url = \"$qurl\""; [ -z "$qkey" ] || cfg="$cfg"$'\n'"header = \"Authorization: Bearer $qkey\""
   local hdr; err="$(mktemp)"; hdr="$(mktemp)"
   args+=(-D "$hdr")
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
-    out="$( { [ -z "$key" ] || printf 'header = "Authorization: Bearer %s"\n' "$key"; } | curl "${args[@]}" -w '\n%{http_code}' "$url" 2>"$err")" || out=$'\n000'
+    out="$(printf '%s\n' "$cfg" | curl "${args[@]}" -w '\n%{http_code}' 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     # Only reads are repeated: a POST that timed out may have started a build already.
     case "$code" in
       429) [ "$try" -lt 3 ] && { sleep "$(netlify_wait "$try" "$hdr")"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   # The doctor asks for the headers (rate limit) with NETLIFY_HEADERS=<file>.
   [ -z "${NETLIFY_HEADERS:-}" ] || cp "$hdr" "$NETLIFY_HEADERS" 2>/dev/null || true
-  rm -f "$err" "$hdr"
+  rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys netlify set-key" msg
     [ -n "${NETLIFY_AUTH_TOKEN:-}" ] && fix="check NETLIFY_AUTH_TOKEN in the environment"
@@ -158,18 +181,28 @@ netlify_call() {
 }
 
 netlify_sites() {
-  local page=1 all="[]" chunk
+  local page=1 pages="" chunk first prev="" base="/sites?filter=all&per_page=100"
+  # DEPLOYS_NETLIFY_ACCOUNT=<account slug>: only that team's sites (/{slug}/sites), not every team the token can see.
+  if [ -n "${DEPLOYS_NETLIFY_ACCOUNT:-}" ]; then
+    case "$DEPLOYS_NETLIFY_ACCOUNT" in *[!A-Za-z0-9_-]*) echo "Netlify: \"$DEPLOYS_NETLIFY_ACCOUNT\" is not an account slug" >&2; return 1 ;; esac
+    base="/$DEPLOYS_NETLIFY_ACCOUNT/sites?per_page=100"
+  fi
   while :; do
-    chunk="$(netlify_call GET "/sites?filter=all&per_page=100&page=$page")" || return 1
+    chunk="$(netlify_call GET "$base&page=$page")" || return 1
     # An answer that is not a list ends the read with a reason; a page that cannot be added must
-    # not wipe the pages before it. At most 100 pages: a host that ignores `page` would loop for ever.
+    # not wipe the pages before it.
     echo "$chunk" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Netlify: page $page of the sites is not a list" >&2; return 1; }
-    all="$(jq -s '.[0] + .[1]' <(echo "$all") <(echo "$chunk"))"
+    # A page that starts like the one before: a host that ignores `page` would loop for ever, and the
+    # sites after the first page were never read. A reason, never a silent hole.
+    first="$(echo "$chunk" | jq -r '.[0].id // ""')"
+    [ -z "$prev" ] || [ "$first" != "$prev" ] || { echo "Netlify: the site list repeats page $((page - 1)); not all sites were read" >&2; return 1; }
+    prev="$first"
+    pages="$pages$(echo "$chunk" | jq -c .)"$'\n'
     [ "$(echo "$chunk" | jq 'length')" -lt 100 ] && break
-    [ "$page" -lt 100 ] || { echo "Netlify: more than 100 pages of sites; the list stops here" >&2; break; }
     page=$((page + 1))
   done
-  echo "$all"
+  # Joined once at the end, not page by page (that grows with every page).
+  printf '%s' "$pages" | jq -sc 'add // []'
 }
 
 # A site by name, custom domain or id. Two sites never share a name on Netlify.
@@ -177,23 +210,20 @@ netlify_id_of() {
   local n="$1" id
   # A site id (a UUID) needs no listing of every site; a wrong one fails at the next call.
   if [[ "$n" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$n"; return 0; fi
-  id="$(netlify_sites | jq -r --arg n "$n" '.[] | select(.id==$n or .site_id==$n or .name==$n or .custom_domain==$n) | .id' | head -n 1)" || return 1
+  id="$(netlify_sites | jq -r --arg n "$n" '.[] | select(.id==$n or .site_id==$n or .name==$n or .custom_domain==$n) | .id' | head -n 1)" || return 2
   [ -n "$id" ] || { echo "No Netlify site named \"$n\". See: deploys netlify list" >&2; return 1; }
   echo "$id"
 }
 # A site id (a UUID, what watch passes every 6 s) as it is, without reading every site again.
 # Not for _has: there "exists" must be asked, and a UUID could be another provider's.
 netlify_id_fast() {
-  case "$1" in
-    [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]-[0-9a-f][0-9a-f][0-9a-f][0-9a-f]-*-*-*) echo "$1" ;;
-    *) netlify_id_of "$1" ;;
-  esac
+  # The whole UUID, as the strict check of _id_of: the loose glob let any text (/../) into an API path.
+  if [[ "$1" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$1"; else netlify_id_of "$1"; fi
 }
 
 # jq definitions shared by the readers below.
-# shellcheck disable=SC2016
 NETLIFY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif test("^(new|enqueued|accepted|pending_review)$") then "queued"
     elif . == "ready" then "ready"
@@ -222,7 +252,20 @@ NETLIFY_JQ='
 # A reversed test (-n) or one under [context.deploy-preview] does not turn pushes off.
 netlify_rule_in_build() {
   local want; want="$(printf '%s' "$NETLIFY_IGNORE_LINE" | tr -d '[:space:]')"
-  awk '/^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
+  # A TOML comment (# outside a string) after a header or after the rule does not count.
+  awk 'function nocomment(x,   i, c, q, out) {
+         q = 0; out = ""
+         for (i = 1; i <= length(x); i++) {
+           c = substr(x, i, 1)
+           if (q && c == "\\") { out = out c substr(x, i + 1, 1); i++; continue }
+           if (c == "\"") q = !q
+           else if (c == "#" && !q) break
+           out = out c
+         }
+         return out
+       }
+       { $0 = nocomment($0) }
+       /^[[:space:]]*\[/ { s = $0; gsub(/[[:space:]]/, "", s); inb = (s == "[build]"); next }
        inb { l = $0; gsub(/[[:space:]]/, "", l); print l }' | grep -qxF "$want"
 }
 
@@ -248,7 +291,7 @@ netlify_rule_in_repo() {
 # noun, defaultOn, keyEnv (an array), keychain, caps (docs/PROVIDERS.md). Off by default.
 netlify_meta() {
   # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
-  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":false}}\n' "$NETLIFY_KEYCHAIN"
+  printf '{"id":"netlify","label":"Netlify","noun":"site","defaultOn":false,"keyEnv":["NETLIFY_AUTH_TOKEN"],"keychain":"%s","onDryRun":true,"caps":{"off":true,"sha":false,"cancel":true,"rollback":true,"logs":false,"preview":true}}\n' "$NETLIFY_KEYCHAIN"
 }
 
 # Usable without asking anyone: tools there and a token found (not checked against Netlify).
@@ -270,15 +313,15 @@ netlify_site_deploys() {
   else
     d="$(jq -nc --arg e "$d" '{fetchError:$e}')"
   fi
-  jq -c --argjson s "$s" --argjson d "$d" -n '$s + {_d:$d}'
+  # The deploys through stdin: up to 250 of them as one argument passed the argument limit.
+  printf '%s\n%s\n' "$s" "$d" | jq -sc '.[0] + {_d:.[1]}'   # the site on stdin too: it can carry build env values
 }
 
 netlify_json() {
-  local sites hooks out s id repo ref base rule tmpd n=0 ttl _NETLIFY_KEY pids=()
+  local sites out s id repo ref base rule tmpd n=0 ttl _NETLIFY_KEY pids=()
   sites="$(netlify_sites)" || die "Could not list Netlify sites"
   # The token once, for the reads below (they run eight at a time).
   _NETLIFY_KEY="$(netlify_key)" || die "Could not list Netlify sites"
-  hooks="$(cat "$(netlify_hooks_file)")"
   # A site turned off here whose rule is not confirmed yet: look again (the PR may be merged now),
   # at most every DEPLOYS_NETLIFY_RULE_TTL seconds (default 600) per site: a PR that is never
   # merged must not cost 1-3 GitHub calls on every refresh.
@@ -289,28 +332,30 @@ netlify_json() {
       rule="$(netlify_rule_in_repo "$repo" "$ref" "$base")"
       if [ "$rule" = yes ]; then netlify_hooks_edit --arg id "$id" '.[$id].rule = true | .[$id].ruleAt = (now|floor)'
       else netlify_hooks_edit --arg id "$id" '.[$id].ruleCheckedAt = (now|floor)'; fi || true
-    done < <(echo "$sites" | jq -r --argjson h "$hooks" --argjson ttl "$ttl" "$NETLIFY_JQ"'
-      .[] | select($h[.id] and ($h[.id].rule != true) and ((now - ($h[.id].ruleCheckedAt // 0)) >= $ttl))
+    done < <(echo "$sites" | jq -r --slurpfile hs "$(netlify_hooks_file)" --argjson ttl "$ttl" "$NETLIFY_JQ"'
+      ($hs[0] // {}) as $h | .[] | select($h[.id] and ($h[.id].rule != true) and ((now - ($h[.id].ruleCheckedAt // 0)) >= $ttl))
       | [.id, (repo_of // "null"), (.build_settings.repo_branch // "main"), (.build_settings.base // "")] | @tsv')
-    hooks="$(cat "$(netlify_hooks_file)")"
   fi
   # The deploys of every site, eight at a time (one after another took seconds to minutes for
   # 40 sites), one file each, read once at the end.
   tmpd="$(mktemp -d)"
+  # DEPLOYS_PARALLEL counts here too (parallel_limit, lib/http.sh); 8 by default.
+  local lim=8; ! declare -F parallel_limit >/dev/null || lim="$(parallel_limit 8)"
   while IFS= read -r s; do
     [ -n "$s" ] || continue
     n=$((n + 1))
-    ( netlify_site_deploys "$s" > "$tmpd/$n.json" ) &
+    ( netlify_site_deploys "$s" > "$tmpd/$n.json" \
+        || printf '%s' "$s" | jq -c '. + {_d:{fetchError:"could not read the deploys of this site"}}' > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % 8)) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(echo "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
-  wait ${pids[@]+"${pids[@]}"}
+  wait ${pids[@]+"${pids[@]}"} || true
   out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s '.')" || out="[]"
   rm -rf "$tmpd"
-  echo "$out" | jq --argjson h "$hooks" "$NETLIFY_JQ"'
-    [ .[] | ($h[.id] // {}) as $hk | (.build_settings // {}) as $b
+  echo "$out" | jq --slurpfile hs "$(netlify_hooks_file)" "$NETLIFY_JQ"'
+    ($hs[0] // {}) as $h | [ .[] | ($h[.id] // {}) as $hk | (.build_settings // {}) as $b
       | ((._d.deploys // []) | map(select(skipped | not))) as $ds
       | ($ds[0] // {}) as $new | (.published_deploy // {}) as $live
       | {name, id,
@@ -320,18 +365,44 @@ netlify_json() {
          # one: not deployable until autodeploy-off moves it.
          deployable:((repo_of != null) and ($hk.url != null) and ($hk.rule == true) and ($b.stop_builds != true)
            and (($hk.ref // null) == null or $hk.ref == ($b.repo_branch // "main"))),
-         repo:repo_of, ref:($b.repo_branch // null),
+         repo:repo_of, ref:($b.repo_branch // null), rootDir:($b.base // "" | if . == "" then null else . end),
          domain:(.custom_domain // ((.ssl_url // .url // "") | sub("^https?://";"") | if . == "" then null else . end)),
          url:(.ssl_url // .url // null), dashboardUrl:(.admin_url // null),
          lastAt:(($new.published_at // $new.created_at) | t), lastState:($new.state // null),
+         liveAt:(($live.published_at // $live.created_at) | t),
          lastSha:($live.commit_ref // null),
          lastMsg:(($live.title // null) | if . then split("\n")[0] else null end),
-         fetchError:(._d.fetchError // null), phase:($new.state // null | phase)} ]
+         fetchError:(._d.fetchError // null), phase:($new.state // null | phase),
+         latestId:($new.id // null), latestSha:($new.commit_ref // null)} ]
     | sort_by((.name // "") | ascii_downcase)'
 }
 
 # netlify_off <site> [--rule-added]: build hook + the netlify.toml step. --rule-added records the
 # rule by hand for repos gh cannot read (GitLab, Bitbucket, a private repo without access).
+# netlify_on <site>|--all [--dry-run]: take our build hook away again. The ignore rule lives in the repo's
+# netlify.toml, which only you can change: the step is named.
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+netlify_on() { on_many netlify "Netlify" netlify_on_one "$(jq -r 'keys[]' "$(netlify_hooks_file)" 2>/dev/null)" "$@"; }
+netlify_on_one() {
+  local site="$1" id rec hook repo ref base rule
+  id="$(netlify_id_of "$site")" || die "Netlify site $site not found"
+  rec="$(jq -c --arg id "$id" '.[$id] // empty' "$(netlify_hooks_file)")"
+  [ -n "$rec" ] || { echo "Netlify: $site was not switched off by this tool; nothing to do."; return 0; }
+  hook="$(printf '%s' "$rec" | jq -r '.hookId // empty')"
+  case "$hook" in *[!A-Za-z0-9_-]*) hook="" ;; esac
+  [ -z "$hook" ] || netlify_call DELETE "/sites/$id/build_hooks/$hook" >/dev/null || die "Netlify: could not remove the build hook of $site"
+  repo="$(printf '%s' "$rec" | jq -r '.repo // "the repo"')"; ref="$(printf '%s' "$rec" | jq -r '.ref // "main"')"; base="$(printf '%s' "$rec" | jq -r '.base // ""')"
+  rule="$(printf '%s' "$rec" | jq -r '.rule == true')"
+  netlify_hooks_edit --arg id "$id" 'del(.[$id])' || die "Netlify: could not update the hooks file"
+  echo "Netlify: the build hook of $site is removed."
+  if [ "$rule" = true ]; then
+    echo "One step left: remove this line from ${base:+$base/}netlify.toml in $repo ($ref), or pushes are still skipped:"
+    echo "    $NETLIFY_IGNORE_LINE"
+  fi
+}
+netlify_cli_autodeploy_on() { netlify_on "$@"; }
+
 netlify_off() {
   # --all (docs/PROVIDERS.md): every site, one by one. One that fails does not stop the rest;
   # they are counted and the exit code says so. The list first, on its own: a failed read stops here.
@@ -342,7 +413,7 @@ netlify_off() {
       [ -n "$_n" ] || continue
       ( netlify_off_one "$_n" ) || _bad=$((_bad + 1))
     done <<< "$_names"
-    [ "$_bad" = 0 ] || die "$_bad Netlify sites could not be switched off (see above); the others are done"
+    [ "$_bad" = 0 ] || die "$_bad Netlify site$([ "$_bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Netlify site deploys on push any more."
     return 0
   fi
@@ -379,8 +450,9 @@ netlify_off_one() {
   [ -n "$url" ] || die "Netlify: the build hook of $site has no URL"
 
   if [ "$by_hand" = --rule-added ]; then rule=yes; else rule="$(netlify_rule_in_repo "$repo" "$ref" "$base")"; fi
-  netlify_hooks_edit --arg id "$id" --argjson hk "$hook" --arg r "$repo" --arg ref "$ref" --arg base "$base" --arg rule "$rule" \
-    '.[$id] = ((.[$id] // {}) + {hookId:$hk.id, url:$hk.url, repo:$r, ref:$ref, base:$base, rule:($rule=="yes")}
+  # The hook (its URL is a secret) reaches jq through the environment, not as an argument `ps` shows.
+  DEPLOYS_NETLIFY_HOOK="$hook" netlify_hooks_edit --arg id "$id" --arg r "$repo" --arg ref "$ref" --arg base "$base" --arg rule "$rule" \
+    '(env.DEPLOYS_NETLIFY_HOOK | fromjson) as $hk | .[$id] = ((.[$id] // {}) + {hookId:$hk.id, url:$hk.url, repo:$r, ref:$ref, base:$base, rule:($rule=="yes")}
       + (if $rule=="yes" then {ruleAt:(now|floor)} else {} end) + {offAt:(.[$id].offAt // (now|floor))})'
 
   if [ "$rule" = yes ]; then
@@ -398,6 +470,13 @@ Why: Netlify runs the ignore command before every build and skips the build when
 INCOMING_HOOK_TITLE is only set when a build hook started the build, so pushes (and deploy
 previews) are skipped and cost no credits; "deploys netlify deploy" posts to the hook and builds.
 If netlify.toml already has a [build] section, add only the ignore line to it.
+
+To keep deploy previews for one branch (or for pull requests), let the rule build there:
+  [context.deploy-preview]
+    ignore = "exit 1"        # every pull request preview builds again
+  [context.staging]
+    ignore = "exit 1"        # only the branch "staging"
+Each such build counts as a Netlify build again.
 EOF
   case "$rule" in
     no) echo "Not found in $repo yet. Once it is on $ref, run: deploys netlify autodeploy-off $site" ;;
@@ -405,25 +484,39 @@ EOF
   esac
 }
 
-# netlify_deploy_json <site> [--preview] [--sha <commit>] — post to the hook, then find the deploy it started.
+# netlify_deploy_json <site> [--no-cache] [--preview --branch <b>] — post to the hook, then find the deploy it started.
+# A branch deploy is the hook's own `?trigger_branch=<b>&trigger_title=…` (the site needs Branch deploys on for that branch).
 netlify_deploy_json() {
-  local site="$1" id hk before list new lock="" i polls hurl nocache=""
+  local site="$1" id hk before list new lock="" i polls hurl nocache="" preview="" branch="" enc="" sep="?"
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
-      --preview) die "Netlify cannot deploy a preview from here (the build hook deploys the production branch)" ;;
+      --preview|preview) preview=1 ;;
+      --branch) branch="${2:-}"; [ $# -ge 2 ] || die "--branch needs a branch name"; shift ;;
       --sha) die "Netlify cannot deploy a given commit: a build hook always builds the newest commit of the branch" ;;
       --no-cache) nocache=1 ;;
       "") ;;
-      *) die "Unknown option $1. Usage: deploy-json <site> [--no-cache]" ;;
+      *) die "Unknown option $1. Usage: deploy-json <site> [--no-cache] [--preview --branch <b>]" ;;
     esac; shift
   done
+  [ -z "$preview" ] || [ -n "$branch" ] || die "Netlify: a preview is a branch deploy; say which branch: --preview --branch <b> (the site needs Branch deploys on for it)"
+  [ -z "$branch" ] || [ -n "$preview" ] || die "Netlify: --branch starts a branch deploy, not a production deploy; add --preview"
+  if [ -n "$branch" ]; then
+    # What goes into the hook's URL: no option look-alike, no character that needs more than %-escaping of "/".
+    [[ "$branch" =~ ^[A-Za-z0-9_][A-Za-z0-9_./-]*$ ]] || die "Netlify: \"$branch\" is not a branch name"
+    enc="${branch//\//%2F}"
+  fi
   id="$(netlify_id_of "$site")" || die "Netlify site $site not found"
   hk="$(jq -c --arg id "$id" '.[$id] // empty' "$(netlify_hooks_file)")"
   [ -n "$hk" ] && [ "$(echo "$hk" | jq -r '.url // empty')" != "" ] \
     || die "$site has no build hook yet. Run: deploys netlify autodeploy-off $site"
   [ "$(echo "$hk" | jq '.rule == true')" = true ] \
     || die "$site is not deployable yet: the netlify.toml ignore rule was not found. Run: deploys netlify autodeploy-off $site"
+  # "Lock publishing" in Netlify: the build runs, but the live site keeps the old one. Say so
+  # before starting; a read that fails is no reason to stop the deploy.
+  if netlify_call GET "/sites/$id" 2>/dev/null | jq -e '.published_deploy.locked == true' >/dev/null 2>&1; then
+    echo "Netlify: publishing is locked for $site. The build will not go live until you unlock it in Netlify." >&2
+  fi
   if declare -F start_lock >/dev/null; then lock="$(start_lock "netlify-$id")" || exit 1; fi
   # The deploys that exist before the call: the new one is the first id not among them. Ids, not
   # times, so a clock that is off by a minute cannot pick an old deploy.
@@ -431,7 +524,8 @@ netlify_deploy_json() {
   before="$(echo "$before" | jq -c '[.[].id]')"
   hurl="$(echo "$hk" | jq -r '.url')"
   # clear_cache=true: the build hook starts the build without the cached dependencies.
-  if [ -n "$nocache" ]; then case "$hurl" in *\?*) hurl="$hurl&clear_cache=true" ;; *) hurl="$hurl?clear_cache=true" ;; esac; fi
+  if [ -n "$nocache" ]; then hurl="$hurl${sep}clear_cache=true"; sep="&"; fi
+  if [ -n "$enc" ]; then hurl="$hurl${sep}trigger_branch=$enc&trigger_title=deploy-center"; fi
   netlify_call POST "$hurl" '{"source":"deploy-center"}' >/dev/null \
     || { rm -f "$lock"; die "Netlify: the build hook of $site did not take the deploy"; }
   polls="${DEPLOYS_NETLIFY_POLLS:-15}"
@@ -450,6 +544,7 @@ netlify_deploy_json() {
 # netlify_status_json [<site>] <deploy-id>
 netlify_status_json() {
   local d="${2:-$1}" out
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
   out="$(netlify_call GET "/deploys/$d")" || die "Netlify: could not read deploy $d"
   echo "$out" | jq "$NETLIFY_JQ"'deploy_out'
 }
@@ -467,9 +562,10 @@ netlify_deploys_paged() {
       [ "$page" -eq 1 ] && { printf '%s' "$chunk"; return 0; }
       break
     fi
-    acc="$(jq -nc --argjson a "$acc" --argjson b "$chunk" '$a + $b')"
+    acc="$(printf '%s\n%s' "$acc" "$chunk" | jq -cs '.[0] + .[1]')"
     [ "$(echo "$chunk" | jq 'length')" -ge "$n" ] || break
-    [ "$(echo "$chunk" | jq '[.[] | select(((.skipped == true) or (.state == "skipped")) | not)] | length')" -eq 0 ] || break
+    # "skipped" as the rest of this file means it: "no content change" cancels count too
+    [ "$(echo "$chunk" | jq "$NETLIFY_JQ"'[.[] | select(skipped | not)] | length')" -eq 0 ] || break
     page=$((page + 1))
   done
   printf '%s' "$acc"
@@ -484,7 +580,7 @@ netlify_latest_json() {
 }
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
-NETLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // "?")" end'
+NETLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // "?")" end'
 # A failed or empty read fails here (a pipe would hide it and print nothing with exit 0).
 netlify_status() { local j; j="$(netlify_status_json "$@")" || return 1; [ -n "$j" ] || { echo "Netlify: no answer for the deploy" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$NETLIFY_TSV"; }
 netlify_latest() { local j; j="$(netlify_latest_json "$@")" || return 1; [ -n "$j" ] || { echo "Netlify: no answer for the latest deploy" >&2; return 1; }; printf '%s\n' "$j" | jq -r "$NETLIFY_TSV"; }
@@ -499,7 +595,8 @@ netlify_cli_previews() {
   local id out
   id="$(netlify_id_of "${1:?site}")" || die "Netlify site $1 not found"
   out="$(netlify_call GET "/sites/$id/deploys?per_page=50&context=deploy-preview")" || die "Netlify: could not read the deploys of $1"
-  echo "$out" | jq "$NETLIFY_JQ"'[.[] | select(.context == "deploy-preview") | {id, pr:(.review_id // null), branch:(.branch // null),
+  # A skipped preview (the ignore rule) does not hide the working one of the same PR.
+  echo "$out" | jq "$NETLIFY_JQ"'[.[] | select(.context == "deploy-preview" and (skipped | not)) | {id, pr:(.review_id // null), branch:(.branch // null),
       url:(.deploy_ssl_url // .deploy_url // null), state, phase:(.state | phase), at:(.created_at | t), title:(.title // null)}]
     | group_by(.pr // .id) | map(max_by(.at // 0)) | sort_by(-(.at // 0))'
 }
@@ -512,32 +609,56 @@ netlify_history() {
   local id; id="$(netlify_id_of "$1")" || return 1
   netlify_call GET "/sites/$id/deploys?per_page=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[] | [(.created_at | when), (.state // "?"), ((.commit_ref // "")[0:7]), (.context // ""),
-       (if .published_at then took(.created_at; .published_at) else "" end)]
+       (if .published_at then took(.created_at; .published_at) else "" end),
+       ((.committer // "") | tostring | gsub("[^A-Za-z0-9._@+-]"; ""))]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
-    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBY\n'; cat) | table
 }
 
 # netlify_cancel [<site>] <deploy-id>
 netlify_cancel() {
   local d="${2:-$1}"
+  case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
   netlify_call POST "/deploys/$d/cancel" >/dev/null || die "Netlify: could not cancel $d"
   jq -nc --arg d "$d" '{id:$d, state:"canceled", phase:"canceled", message:"Netlify: deploy \($d) canceled"}'
 }
 
 # Back to the ready production deploy before the one that is live. A restore publishes files
 # Netlify already has: no build, no credits.
-netlify_rollback() {
-  local id info live list prev
+# netlify_rollback_target <site>: the deploy a rollback restores (reads only), as
+# {id, sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it; netlify_rollback
+# restores the same one.
+netlify_rollback_target() {
+  local id info live list t
   id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
   info="$(netlify_call GET "/sites/$id")" || die "Netlify: could not read $1"
   live="$(echo "$info" | jq -r '.published_deploy.id // empty')"
   list="$(netlify_call GET "/sites/$id/deploys?production=true&state=ready&per_page=20")" || die "Netlify: could not read the deploys of $1"
   # The list is newest first. Only deploys older than the live one count: a newer ready one is
   # what an earlier rollback went back from.
-  prev="$(echo "$list" | jq -r --arg live "$live" '(map(.id) | index($live)) as $i
+  # The live deploy not among the newest 20: the newest ready one may be what an earlier rollback left; refuse.
+  if [ -n "$live" ] && ! echo "$list" | jq -e --arg live "$live" 'type == "array" and any(.[]; .id == $live)' >/dev/null 2>&1; then
+    die "Netlify: the live deploy of $1 is not among the newest 20; nothing was rolled back (name the deploy to go back to)"
+  fi
+  # Not the live commit either: the build hook rebuilds the newest commit, so two deploys in a row often share it.
+  t="$(echo "$list" | jq -c --arg live "$live" "$NETLIFY_JQ"'(map(.id) | index($live)) as $i
+    | ([.[] | select(.id == $live) | .commit_ref // empty][0] // null) as $ls
     | (if $i == null then . else .[($i + 1):] end)
-    | [.[] | select(.state=="ready" and .id != $live)][0].id // empty')"
-  [ -n "$prev" ] || die "Netlify: $1 has no earlier ready production deploy to go back to"
+    | [.[] | select(.state=="ready" and .id != $live and ($ls == null or .commit_ref == null or .commit_ref != $ls))][0] // empty
+    | {id, sha:(.commit_ref // null), createdAt:(.created_at | t), wasLive:true,
+       liveId:(if $live == "" then null else $live end)}')"
+  [ -n "$t" ] || die "Netlify: $1 has no earlier ready production deploy to go back to"
+  printf '%s\n' "$t"
+}
+
+netlify_rollback() {
+  local id prev
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+    prev="$2"
+  else prev="$(netlify_rollback_target "$1" | jq -r .id)" || exit 1; fi
+  [ -n "$prev" ] || exit 1
+  id="$(netlify_id_of "$1")" || die "Netlify site $1 not found"
   netlify_call POST "/sites/$id/deploys/$prev/restore" >/dev/null || die "Netlify: could not restore $prev"
   # A restore publishes files Netlify has: live at once, nothing builds.
   jq -nc --arg d "$prev" --arg s "$1" '{id:$d, state:"ready", phase:"ready", message:"Netlify: \($s) is back on deploy \($d)"}'
@@ -550,7 +671,7 @@ netlify_logs() {
   shift
   # `deploys logs` calls <site> <lines> <deployId>, positional; --id <deploy> works too.
   while [ $# -gt 0 ]; do case "$1" in
-    --id) d="${2:-}"; shift 2 ;;
+    --id) [ $# -ge 2 ] || die "--id needs a deploy id"; d="$2"; shift 2 ;;
     -*) die "Unknown option $1. Usage: netlify_logs <site> [lines] [deployId | --id <deploy>]" ;;
     ''|*[!0-9]*) d="$1"; shift ;;
     *) shift ;;
@@ -580,11 +701,11 @@ netlify_set_key() {
   # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys netlify set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Netlify token";; esac
+  key_shape_ok "$key" || die "That does not look like a Netlify token"
   ( NETLIFY_AUTH_TOKEN="$key"; key_of() { printf '%s' "$NETLIFY_AUTH_TOKEN"; }; netlify_call GET /user >/dev/null ) \
     || die "Netlify did not accept that token; nothing was saved"
   # On stdin to `security -i`, so the token is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$NETLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$NETLIFY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Netlify token saved and working."
 }
@@ -592,6 +713,8 @@ netlify_set_key() {
 netlify_doctor() {
   local src="missing" ok=false err="" n=null hooks h rl=null
   if [ -n "${NETLIFY_AUTH_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${NETLIFY_AUTH_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$NETLIFY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ]; then
     h="$(mktemp)"

@@ -1,8 +1,17 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, Toast, confirmAlert, showToast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { ChangedProject, changed, deployChanged, planCost, platformLabel, plural } from "./lib/deploys";
-import { costText } from "./lib/text";
+import {
+  ChangedProject,
+  UNKNOWN_HINT,
+  changed,
+  deployChanged,
+  mayHaveStarted,
+  planCost,
+  platformLabel,
+  plural,
+} from "./lib/deploys";
+import { costText, planDrift } from "./lib/text";
 import { changedItemProps, commitsText, sortByAge } from "./lib/changed";
 import { ErrorView, ProjectActions, WarningItem, errorMessage } from "./lib/ui";
 
@@ -19,7 +28,7 @@ async function deployAll(list: ChangedProject[], onEach: (key: string, o: Outcom
     for (const r of data) {
       const started = r.action === "started";
       if (started) ok++;
-      else failed.push(r.name);
+      else failed.push(`${r.platform}/${r.name}`);
       onEach(`${r.platform}/${r.name}`, {
         ok: started,
         detail: started ? (r.url ?? r.id ?? "started") : (r.reason ?? warning ?? r.action),
@@ -27,11 +36,21 @@ async function deployAll(list: ChangedProject[], onEach: (key: string, o: Outcom
     }
     toast.style = failed.length ? Toast.Style.Failure : Toast.Style.Success;
     toast.title = failed.length ? `${ok} started, ${failed.length} did not start` : `${plural(ok, "deploy")} started`;
-    toast.message = failed.length ? `Not started: ${failed.join(", ")}` : "Follow them in Deploy Status.";
+    // The CLI plans again right before it starts: say where the run differs from the list that was confirmed.
+    const { extra, missing } = planDrift(list, data);
+    toast.message =
+      [
+        failed.length ? `Not started: ${failed.join(", ")}` : "",
+        extra.length ? `Also started, not on the list: ${extra.join(", ")}` : "",
+        missing.length ? `On the list, not in the run: ${missing.join(", ")}` : "",
+      ]
+        .filter(Boolean)
+        .join(". ") || "Follow them in Deploy Status.";
+    if (extra.length || missing.length) toast.style = Toast.Style.Failure;
   } catch (e) {
     toast.style = Toast.Style.Failure;
-    toast.title = "Nothing was started";
-    toast.message = errorMessage(e);
+    toast.title = mayHaveStarted(e) ? "Result not known" : "Nothing was started";
+    toast.message = mayHaveStarted(e) ? UNKNOWN_HINT : errorMessage(e);
   }
 }
 
@@ -108,7 +127,7 @@ export default function DeployAllChanged() {
           <List.EmptyView
             icon={{ source: Icon.CheckCircle }}
             title={isLoading ? "Reading your projects …" : "Nothing waiting"}
-            description={isLoading ? "Asking Vercel, Render and GitHub." : "Nothing to deploy: every project is live."}
+            description={isLoading ? "Asking your hosts and GitHub." : "Nothing to deploy: every project is live."}
             actions={
               <ActionPanel>
                 <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
@@ -120,7 +139,9 @@ export default function DeployAllChanged() {
             title={list.length ? "Would Deploy" : undefined}
             subtitle={
               list.length
-                ? `${plural(list.length, "project")}, ${plural(commits, "commit")} · ⌘⇧↵ to deploy all`
+                ? `${plural(list.length, "project")}, ${plural(commits, "commit")} · ${
+                    ran ? "run done: open the command again to deploy more" : "⌘⇧↵ to deploy all"
+                  }`
                 : undefined
             }
           >
@@ -132,6 +153,8 @@ export default function DeployAllChanged() {
                 <List.Item
                   key={key}
                   {...props}
+                  // Why a project did not start, where it can be read (not only in the tag's tooltip).
+                  subtitle={o && !o.ok ? `Not started: ${o.detail}` : props.subtitle}
                   accessories={
                     o
                       ? [

@@ -36,6 +36,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -61,122 +62,800 @@
     {
      "@type": "ListItem",
      "position": 1,
-     "url": "https://deploycenter.app/de/anleitungen/build-minuten-sparen/",
-     "name": "Build-Minuten sparen, bei jedem Hosting-Anbieter"
+     "url": "https://deploycenter.app/de/anleitungen/vercel-auto-deploy-abschalten/",
+     "name": "Vercel Auto-Deploy abschalten: drei Wege"
     },
     {
      "@type": "ListItem",
      "position": 2,
-     "url": "https://deploycenter.app/de/anleitungen/deploy-warteschlange/",
-     "name": "Deine Deploy-Warteschlange: gemergt, aber nicht live"
+     "url": "https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/",
+     "name": "Die Vercel-CLI nicht mehr ständig neu anmelden"
     },
     {
      "@type": "ListItem",
      "position": 3,
-     "url": "https://deploycenter.app/de/anleitungen/automatischer-rollback-nach-deploy/",
-     "name": "Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht"
+     "url": "https://deploycenter.app/de/anleitungen/auto-deploy-wieder-einschalten/",
+     "name": "Auto-Deploy wieder einschalten, für eins oder alle"
     },
     {
      "@type": "ListItem",
      "position": 4,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/",
+     "name": "So baut Vercel nicht mehr bei jedem Push"
+    },
+    {
+     "@type": "ListItem",
+     "position": 5,
+     "url": "https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/",
+     "name": "Vor dem Push sehen, wie viele Builds er startet"
+    },
+    {
+     "@type": "ListItem",
+     "position": 6,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-ignored-build-step/",
+     "name": "Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 7,
+     "url": "https://deploycenter.app/de/anleitungen/render-auto-deploy-abschalten/",
+     "name": "Auto-Deploy bei Render abschalten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 8,
+     "url": "https://deploycenter.app/de/anleitungen/netlify-builds-stoppen/",
+     "name": "Netlify-Builds bei jedem Push stoppen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 9,
+     "url": "https://deploycenter.app/de/anleitungen/cloudflare-pages-builds-stoppen/",
+     "name": "So baut Cloudflare Pages nicht mehr bei jedem Push"
+    },
+    {
+     "@type": "ListItem",
+     "position": 10,
+     "url": "https://deploycenter.app/de/anleitungen/aws-amplify-auto-build-abschalten/",
+     "name": "AWS Amplify: Auto-Build für einen Branch abschalten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 11,
+     "url": "https://deploycenter.app/de/anleitungen/digitalocean-app-platform-builds-stoppen/",
+     "name": "DigitalOcean App Platform nicht mehr bei jedem Push deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 12,
+     "url": "https://deploycenter.app/de/anleitungen/coolify-auto-deploy-aus/",
+     "name": "Auto Deploy in Coolify ausschalten und Build-Stürme stoppen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 13,
+     "url": "https://deploycenter.app/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/",
+     "name": "Ignored Build Step oder Auto-Deploy aus: was passt?"
+    },
+    {
+     "@type": "ListItem",
+     "position": 14,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/",
+     "name": "Vercel-Vorschauen für Dependabot und KI-Agenten überspringen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 15,
      "url": "https://deploycenter.app/de/anleitungen/preview-builds-fuer-bots-vermeiden/",
      "name": "Preview-Builds für Bots bei Netlify, Cloudflare und Render vermeiden"
     },
     {
      "@type": "ListItem",
-     "position": 5,
+     "position": 16,
      "url": "https://deploycenter.app/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/",
      "name": "Monorepo: nur die geänderte App bauen"
     },
     {
      "@type": "ListItem",
-     "position": 6,
-     "url": "https://deploycenter.app/de/anleitungen/deploy-freeze-freitag/",
-     "name": "Einen Deploy-Freeze für Freitagnachmittag einrichten"
+     "position": 17,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-hooks-fuer-jeden-hoster/",
+     "name": "Deploy-Hooks: jeden Hoster mit einer URL deployen"
     },
     {
      "@type": "ListItem",
-     "position": 7,
-     "url": "https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/",
-     "name": "Eine Statusseite für deine Deploys einrichten"
+     "position": 18,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-aus-github-actions-deployen/",
+     "name": "Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan"
     },
     {
      "@type": "ListItem",
-     "position": 8,
+     "position": 19,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-kosten-senken/",
+     "name": "Vercel-Kosten senken: eine Checkliste"
+    },
+    {
+     "@type": "ListItem",
+     "position": 20,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-build-minuten-und-build-warteschlange/",
+     "name": "Vercel-Build-Minuten und Build-Warteschlange: warum viele Pushes kosten und warten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 21,
+     "url": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/",
+     "name": "Langsame Builds: Dauer und welche langsamer wurden"
+    },
+    {
+     "@type": "ListItem",
+     "position": 22,
+     "url": "https://deploycenter.app/de/anleitungen/build-minuten-sparen/",
+     "name": "Build-Minuten sparen, bei jedem Hosting-Anbieter"
+    },
+    {
+     "@type": "ListItem",
+     "position": 23,
      "url": "https://deploycenter.app/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/",
      "name": "Build-Kosten bei Netlify, Render und Cloudflare Pages senken"
     },
     {
      "@type": "ListItem",
-     "position": 9,
-     "url": "https://deploycenter.app/de/anleitungen/nur-bei-gruenem-ci-deployen/",
-     "name": "Nur bei grünem CI deployen"
+     "position": 24,
+     "url": "https://deploycenter.app/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/",
+     "name": "Die Vercel-Build-Rechnung dieses Monats vorhersagen"
     },
     {
      "@type": "ListItem",
-     "position": 10,
-     "url": "https://deploycenter.app/de/anleitungen/taeglicher-deploy-nach-zeitplan/",
-     "name": "Einmal am Tag nach Zeitplan deployen"
+     "position": 25,
+     "url": "https://deploycenter.app/de/anleitungen/deploys-und-kosten-in-einer-tabelle/",
+     "name": "Deploys und Vercel-Kosten in einer Tabelle"
     },
     {
      "@type": "ListItem",
-     "position": 11,
+     "position": 26,
+     "url": "https://deploycenter.app/de/anleitungen/build-minuten-pro-pull-request/",
+     "name": "Was jeder Pull Request an Build-Minuten kostet"
+    },
+    {
+     "@type": "ListItem",
+     "position": 27,
+     "url": "https://deploycenter.app/de/anleitungen/github-actions-minuten-pro-workflow/",
+     "name": "GitHub-Actions-Minuten pro Repo und Workflow"
+    },
+    {
+     "@type": "ListItem",
+     "position": 28,
+     "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/",
+     "name": "Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 29,
+     "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/",
+     "name": "Speicherplatz auf dem Entwickler-Mac freigeben"
+    },
+    {
+     "@type": "ListItem",
+     "position": 30,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-warteschlange/",
+     "name": "Deine Deploy-Warteschlange: gemergt, aber nicht live"
+    },
+    {
+     "@type": "ListItem",
+     "position": 31,
+     "url": "https://deploycenter.app/de/anleitungen/projekte-der-reihe-nach-deployen/",
+     "name": "Der Reihe nach deployen: erst API, dann Frontend"
+    },
+    {
+     "@type": "ListItem",
+     "position": 32,
+     "url": "https://deploycenter.app/de/anleitungen/ist-mein-commit-schon-live/",
+     "name": "Ist mein Commit schon live? Alle Projekte prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 33,
+     "url": "https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/",
+     "name": "Projekte auf GitLab: was wartet, mit Merge Requests"
+    },
+    {
+     "@type": "ListItem",
+     "position": 34,
+     "url": "https://deploycenter.app/de/anleitungen/warum-ist-mein-projekt-nicht-live/",
+     "name": "Warum ist mein Projekt nicht live?"
+    },
+    {
+     "@type": "ListItem",
+     "position": 35,
+     "url": "https://deploycenter.app/de/anleitungen/was-wartet-und-wie-lange-es-dauert/",
+     "name": "Was auf den Deploy wartet und wie lange es dauert"
+    },
+    {
+     "@type": "ListItem",
+     "position": 36,
+     "url": "https://deploycenter.app/de/anleitungen/zurechtfinden-in-der-deploys-cli/",
+     "name": "Zurechtfinden in der deploys-Kommandozeile"
+    },
+    {
+     "@type": "ListItem",
+     "position": 37,
+     "url": "https://deploycenter.app/de/anleitungen/deploys-in-skripten-exit-codes-und-json/",
+     "name": "deploys in Skripten: Exit-Codes und JSON"
+    },
+    {
+     "@type": "ListItem",
+     "position": 38,
      "url": "https://deploycenter.app/de/anleitungen/vor-dem-deploy-pruefen/",
      "name": "Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets"
     },
     {
      "@type": "ListItem",
-     "position": 12,
+     "position": 39,
+     "url": "https://deploycenter.app/de/anleitungen/release-notes-aus-commit-titeln/",
+     "name": "Release Notes aus deinen Commit-Titeln, vor dem Deploy"
+    },
+    {
+     "@type": "ListItem",
+     "position": 40,
+     "url": "https://deploycenter.app/de/anleitungen/nur-bei-gruenem-ci-deployen/",
+     "name": "Nur bei grünem CI deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 41,
+     "url": "https://deploycenter.app/de/anleitungen/taeglicher-deploy-nach-zeitplan/",
+     "name": "Einmal am Tag nach Zeitplan deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 42,
+     "url": "https://deploycenter.app/de/anleitungen/automatisch-deployen-nur-freigegebene-commits/",
+     "name": "Von selbst deployen, aber nur freigegebene Commits"
+    },
+    {
+     "@type": "ListItem",
+     "position": 43,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-freeze-freitag/",
+     "name": "Einen Deploy-Freeze für Freitagnachmittag einrichten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 44,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-freezes-im-kalender/",
+     "name": "Deploy-Freezes und geplante Deploys im Kalender"
+    },
+    {
+     "@type": "ListItem",
+     "position": 45,
+     "url": "https://deploycenter.app/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/",
+     "name": "Ein Projekt sperren oder seine Deploys begrenzen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 46,
+     "url": "https://deploycenter.app/de/anleitungen/geplante-deploys-und-zeitzonen/",
+     "name": "Alles Geplante und das Deploy-Fenster je Zeitzone"
+    },
+    {
+     "@type": "ListItem",
+     "position": 47,
+     "url": "https://deploycenter.app/de/anleitungen/alle-hintergrund-jobs-und-ihre-schalter/",
+     "name": "Alle Hintergrund-Jobs von Deploy Center mit Schalter"
+    },
+    {
+     "@type": "ListItem",
+     "position": 48,
+     "url": "https://deploycenter.app/de/anleitungen/vorschau-links-fuer-pull-requests/",
+     "name": "Vorschau-Links eines Pull Requests, alle Projekte"
+    },
+    {
+     "@type": "ListItem",
+     "position": 49,
+     "url": "https://deploycenter.app/de/anleitungen/variablen-produktion-vorschau-vergleichen/",
+     "name": "Variablen von Produktion und Vorschau vergleichen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 50,
+     "url": "https://deploycenter.app/de/anleitungen/staging-und-produktion-vergleichen/",
+     "name": "Staging und Produktion nebeneinander vergleichen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 51,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-zurueckrollen-vercel-render/",
+     "name": "Einen schlechten Deploy bei Vercel oder Render zurückrollen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 52,
+     "url": "https://deploycenter.app/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/",
+     "name": "Rollback: Netlify, Cloudflare, DigitalOcean, Coolify"
+    },
+    {
+     "@type": "ListItem",
+     "position": 53,
+     "url": "https://deploycenter.app/de/anleitungen/bekannt-guten-commit-merken/",
+     "name": "Einen bekannt guten Commit merken und zu ihm zurück"
+    },
+    {
+     "@type": "ListItem",
+     "position": 54,
+     "url": "https://deploycenter.app/de/anleitungen/automatischer-rollback-nach-deploy/",
+     "name": "Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht"
+    },
+    {
+     "@type": "ListItem",
+     "position": 55,
+     "url": "https://deploycenter.app/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/",
+     "name": "Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren"
+    },
+    {
+     "@type": "ListItem",
+     "position": 56,
+     "url": "https://deploycenter.app/de/anleitungen/claude-zu-build-und-release-fragen/",
+     "name": "Claude fragen, warum ein Build scheiterte"
+    },
+    {
+     "@type": "ListItem",
+     "position": 57,
+     "url": "https://deploycenter.app/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/",
+     "name": "Das Claude-Code-Plugin: deployen erst nach deinem Ja"
+    },
+    {
+     "@type": "ListItem",
+     "position": 58,
+     "url": "https://deploycenter.app/de/anleitungen/mit-claude-kommentieren-was-ein-pull-request-ausliefert/",
+     "name": "Mit Claude kommentieren, was ein PR ausliefert"
+    },
+    {
+     "@type": "ListItem",
+     "position": 59,
+     "url": "https://deploycenter.app/de/anleitungen/fehlgeschlagenes-build-log-schnell-lesen/",
+     "name": "Fehlgeschlagenes Build-Log schnell lesen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 60,
+     "url": "https://deploycenter.app/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/",
+     "name": "Vom iPhone deployen und zurückrollen, mit Face ID"
+    },
+    {
+     "@type": "ListItem",
+     "position": 61,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-widgets-auf-mac-und-iphone/",
+     "name": "Deploy-Widgets auf dem Mac und dem iPhone"
+    },
+    {
+     "@type": "ListItem",
+     "position": 62,
+     "url": "https://deploycenter.app/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/",
+     "name": "Aus VS Code, Cursor oder Windsurf deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 63,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-neovim/",
+     "name": "Deploy-Status und Deploys von Hand in Neovim"
+    },
+    {
+     "@type": "ListItem",
+     "position": 64,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-status-und-deploys-in-emacs/",
+     "name": "Deploy-Status und Deploys von Hand in Emacs"
+    },
+    {
+     "@type": "ListItem",
+     "position": 65,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/",
+     "name": "Deploy-Status in JetBrains-IDEs und Zed"
+    },
+    {
+     "@type": "ListItem",
+     "position": 66,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/",
+     "name": "Deploy-Status unter Linux: Waybar, rofi und tmux"
+    },
+    {
+     "@type": "ListItem",
+     "position": 67,
+     "url": "https://deploycenter.app/de/anleitungen/ein-projekt-mit-fzf-waehlen-und-deployen/",
+     "name": "Ein Projekt mit fzf wählen und deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 68,
+     "url": "https://deploycenter.app/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/",
+     "name": "Deploys in Raycast, Alfred, SwiftBar und im Prompt"
+    },
+    {
+     "@type": "ListItem",
+     "position": 69,
+     "url": "https://deploycenter.app/de/anleitungen/taeglicher-bug-scan-mit-codex/",
+     "name": "Ein täglicher Bug-Scan deiner Repos mit Codex"
+    },
+    {
+     "@type": "ListItem",
+     "position": 70,
+     "url": "https://deploycenter.app/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/",
+     "name": "Claude Code nach Zeitplan an Repos arbeiten lassen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 71,
+     "url": "https://deploycenter.app/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/",
+     "name": "Pull Requests konfliktfrei halten, die grünen mergen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 72,
+     "url": "https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/",
+     "name": "Rückstau von Hunderten Pull Requests abarbeiten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 73,
+     "url": "https://deploycenter.app/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/",
+     "name": "Checkouts auf origin/main halten, Arbeit retten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 74,
+     "url": "https://deploycenter.app/de/anleitungen/claude-code-sessions-im-blick/",
+     "name": "Viele Claude-Code-Sessions gleichzeitig im Blick"
+    },
+    {
+     "@type": "ListItem",
+     "position": 75,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-statusseite-einrichten/",
+     "name": "Eine Statusseite für deine Deploys einrichten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 76,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-status-badge-in-der-readme/",
+     "name": "Ein Deploy-Status-Badge in der README"
+    },
+    {
+     "@type": "ListItem",
+     "position": 77,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/",
+     "name": "Deploy-Berichte mit Docker auf einem Server"
+    },
+    {
+     "@type": "ListItem",
+     "position": 78,
+     "url": "https://deploycenter.app/de/anleitungen/bereitschaft-und-uebergabe-fuer-deploys/",
+     "name": "Bereitschaft und Übergabe für deine Deploys"
+    },
+    {
+     "@type": "ListItem",
+     "position": 79,
+     "url": "https://deploycenter.app/de/anleitungen/gleiche-deploy-regeln-fuers-ganze-team/",
+     "name": "Gleiche Deploy-Regeln fürs ganze Team, ohne Server"
+    },
+    {
+     "@type": "ListItem",
+     "position": 80,
      "url": "https://deploycenter.app/de/anleitungen/deploy-zeitleiste/",
      "name": "Eine Deploy-Zeitleiste: was wann geschah"
     },
     {
      "@type": "ListItem",
-     "position": 13,
+     "position": 81,
      "url": "https://deploycenter.app/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/",
      "name": "Wie lange dauern fehlgeschlagene Deploys?"
     },
     {
      "@type": "ListItem",
-     "position": 14,
+     "position": 82,
+     "url": "https://deploycenter.app/de/anleitungen/wackelige-deploy-builds-finden/",
+     "name": "Wackelige Deploy-Builds: wann ein neuer Versuch half"
+    },
+    {
+     "@type": "ListItem",
+     "position": 83,
      "url": "https://deploycenter.app/de/anleitungen/an-welchem-tag-scheitern-deploys/",
      "name": "Wann scheitern deine Deploys am häufigsten?"
     },
     {
      "@type": "ListItem",
-     "position": 15,
+     "position": 84,
+     "url": "https://deploycenter.app/de/anleitungen/beste-zeit-zum-deployen/",
+     "name": "Die beste Zeit zum Deployen, aus deinem Verlauf"
+    },
+    {
+     "@type": "ListItem",
+     "position": 85,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-verlauf-trend-heatmap-und-stuerme/",
+     "name": "Deploy-Verlauf auf einen Blick: Trend, Heatmap, Stürme"
+    },
+    {
+     "@type": "ListItem",
+     "position": 86,
      "url": "https://deploycenter.app/de/anleitungen/deploys-in-folge-ohne-fehlschlag/",
      "name": "Deploys in Folge ohne Fehlschlag: deine Serie"
     },
     {
      "@type": "ListItem",
-     "position": 16,
+     "position": 87,
+     "url": "https://deploycenter.app/de/anleitungen/scheitern-grosse-pull-requests-oefter/",
+     "name": "Scheitern große Pull Requests öfter?"
+    },
+    {
+     "@type": "ListItem",
+     "position": 88,
      "url": "https://deploycenter.app/de/anleitungen/woechentlicher-deploy-bericht/",
      "name": "Wöchentlicher Bericht über deine Deploys"
     },
     {
      "@type": "ListItem",
-     "position": 17,
-     "url": "https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/",
-     "name": "TLS-Zertifikate finden, die bald ablaufen"
+     "position": 89,
+     "url": "https://deploycenter.app/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/",
+     "name": "Jeden Deploy an Slack, Discord, Teams oder ntfy senden"
     },
     {
      "@type": "ListItem",
-     "position": 18,
-     "url": "https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/",
-     "name": "Projekte finden, die niemand deployt"
+     "position": 90,
+     "url": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/",
+     "name": "Agenten-Deploys einmal am Tag per Digest freigeben"
     },
     {
      "@type": "ListItem",
-     "position": 19,
+     "position": 91,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-bericht-fuer-woche-oder-monat-als-csv/",
+     "name": "Deploy-Bericht für Woche oder Monat, als Text oder CSV"
+    },
+    {
+     "@type": "ListItem",
+     "position": 92,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-journal-pruefen-exportieren-sichern/",
+     "name": "Dein Deploy-Journal prüfen, exportieren und sichern"
+    },
+    {
+     "@type": "ListItem",
+     "position": 93,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/",
+     "name": "Deploy Center auf einen neuen Mac umziehen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 94,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-center-vollstaendig-entfernen/",
+     "name": "Deploy Center vollständig entfernen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 95,
+     "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/",
+     "name": "Was Deploy Center liest, speichert und sendet"
+    },
+    {
+     "@type": "ListItem",
+     "position": 96,
+     "url": "https://deploycenter.app/de/anleitungen/deploy-center-download-pruefen/",
+     "name": "Einen Deploy-Center-Download vor dem Öffnen prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 97,
+     "url": "https://deploycenter.app/de/anleitungen/projekt-besitzer-und-digest-je-besitzer/",
+     "name": "Ein Besitzer je Projekt und ein Digest je Besitzer"
+    },
+    {
+     "@type": "ListItem",
+     "position": 98,
+     "url": "https://deploycenter.app/de/anleitungen/morgen-und-abendbericht-fuer-deploys/",
+     "name": "Morgen- und Abendbericht für deine Deploys auf dem Mac"
+    },
+    {
+     "@type": "ListItem",
+     "position": 99,
+     "url": "https://deploycenter.app/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/",
+     "name": "DORA-Kennzahlen aus deinen Deploys, ohne Dashboard"
+    },
+    {
+     "@type": "ListItem",
+     "position": 100,
+     "url": "https://deploycenter.app/de/anleitungen/ziel-fuer-die-deploy-erfolgsquote/",
+     "name": "Ein Ziel, wie viele Deploys klappen sollen (SLO)"
+    },
+    {
+     "@type": "ListItem",
+     "position": 101,
+     "url": "https://deploycenter.app/de/anleitungen/gesundheitswert-fuer-jedes-projekt/",
+     "name": "Ein Gesundheitswert von 0 bis 100 für jedes Projekt"
+    },
+    {
+     "@type": "ListItem",
+     "position": 102,
+     "url": "https://deploycenter.app/de/anleitungen/dein-jahr-in-deploys/",
+     "name": "Dein Jahr in Deploys: deploys wrapped"
+    },
+    {
+     "@type": "ListItem",
+     "position": 103,
      "url": "https://deploycenter.app/de/anleitungen/prometheus-metriken-fuer-deploys/",
      "name": "Deploy-Metriken in Grafana, ohne Server"
     },
     {
      "@type": "ListItem",
-     "position": 20,
+     "position": 104,
+     "url": "https://deploycenter.app/de/anleitungen/projekte-ohne-deploy-finden/",
+     "name": "Projekte finden, die niemand deployt"
+    },
+    {
+     "@type": "ListItem",
+     "position": 105,
+     "url": "https://deploycenter.app/de/anleitungen/projekte-markieren-pausieren-ausblenden/",
+     "name": "Viele Projekte? Markieren, pausieren oder ausblenden"
+    },
+    {
+     "@type": "ListItem",
+     "position": 106,
+     "url": "https://deploycenter.app/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/",
+     "name": "Projekte durchsuchen: is:failed, is:migration, pr:42"
+    },
+    {
+     "@type": "ListItem",
+     "position": 107,
+     "url": "https://deploycenter.app/de/anleitungen/produktionsseiten-pruefen/",
+     "name": "Produktionsseiten prüfen: DNS, SEO, Header"
+    },
+    {
+     "@type": "ListItem",
+     "position": 108,
+     "url": "https://deploycenter.app/de/anleitungen/kaputte-links-auf-deinen-seiten-finden/",
+     "name": "Kaputte Links auf deinen Produktionsseiten finden"
+    },
+    {
+     "@type": "ListItem",
+     "position": 109,
+     "url": "https://deploycenter.app/de/anleitungen/soft-404-seiten-finden/",
+     "name": "Soft-404-Seiten auf deinen Seiten finden"
+    },
+    {
+     "@type": "ListItem",
+     "position": 110,
+     "url": "https://deploycenter.app/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/",
+     "name": "Deine Sitemap nach jedem Deploy prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 111,
+     "url": "https://deploycenter.app/de/anleitungen/tls-zertifikat-ablauf-pruefen/",
+     "name": "TLS-Zertifikate finden, die bald ablaufen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 112,
+     "url": "https://deploycenter.app/de/anleitungen/domain-registrierung-ablauf-pruefen/",
+     "name": "Domains finden, deren Registrierung bald ausläuft"
+    },
+    {
+     "@type": "ListItem",
+     "position": 113,
+     "url": "https://deploycenter.app/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/",
+     "name": "security.txt: Ablauf und Kontakt jeder Seite prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 114,
+     "url": "https://deploycenter.app/de/anleitungen/barrierefreiheit-deiner-startseite-pruefen/",
+     "name": "Barrierefreiheit deiner Startseiten prüfen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 115,
+     "url": "https://deploycenter.app/de/anleitungen/bilder-alt-text-und-groesse-pruefen/",
+     "name": "Bilder: Alt-Text, kaputt und zu groß, auf jeder Seite"
+    },
+    {
+     "@type": "ListItem",
+     "position": 116,
+     "url": "https://deploycenter.app/de/anleitungen/seitengewicht-nach-jedem-deploy/",
+     "name": "Seitengewicht nach jedem Deploy: Bundle gewachsen?"
+    },
+    {
+     "@type": "ListItem",
+     "position": 117,
+     "url": "https://deploycenter.app/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/",
+     "name": "GitHub-Repos absichern: Workflows und Branch-Schutz"
+    },
+    {
+     "@type": "ListItem",
+     "position": 118,
+     "url": "https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/",
+     "name": "GitHubs API-Limit bei vielen Repos"
+    },
+    {
+     "@type": "ListItem",
+     "position": 119,
+     "url": "https://deploycenter.app/de/anleitungen/alte-schluessel-tauschen-secrets-und-variablen/",
+     "name": "Alte Schlüssel tauschen: Actions-Secrets und Variablen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 120,
+     "url": "https://deploycenter.app/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/",
+     "name": "Node-Versionen, Sicherheitswarnungen, Abhängigkeiten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 121,
+     "url": "https://deploycenter.app/de/anleitungen/wackelige-und-rote-github-actions-workflows/",
+     "name": "Wackelige und rote GitHub-Actions-Workflows"
+    },
+    {
+     "@type": "ListItem",
+     "position": 122,
+     "url": "https://deploycenter.app/de/anleitungen/alte-branches-zum-loeschen-finden/",
+     "name": "Alte Branches zum Löschen finden, über alle Repos"
+    },
+    {
+     "@type": "ListItem",
+     "position": 123,
+     "url": "https://deploycenter.app/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/",
+     "name": "Was noch nicht veröffentlicht ist, über alle Repos"
+    },
+    {
+     "@type": "ListItem",
+     "position": 124,
+     "url": "https://deploycenter.app/de/anleitungen/gemergte-pull-requests-pro-tag/",
+     "name": "Gemergte PRs pro Tag, und wie viele davon live gingen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 125,
      "url": "https://deploycenter.app/de/anleitungen/einrichtung-pruefen-deploys-doctor/",
      "name": "Einrichtung prüfen: Tools, Logins, Schlüssel"
+    },
+    {
+     "@type": "ListItem",
+     "position": 126,
+     "url": "https://deploycenter.app/de/anleitungen/fly-io-maschinen-im-terminal-neu-starten/",
+     "name": "Fly.io-Maschinen im Terminal neu starten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 127,
+     "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/",
+     "name": "Railway-Service im Terminal neu deployen und zurückrollen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 128,
+     "url": "https://deploycenter.app/de/anleitungen/heroku-dynos-neu-starten-und-zurueckrollen/",
+     "name": "Heroku-Dynos neu starten und im Terminal zurückrollen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 129,
+     "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/",
+     "name": "Firebase Hosting im Terminal zurück- und vorwärtsrollen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 130,
+     "url": "https://deploycenter.app/de/anleitungen/github-pages-workflow-im-terminal-deployen/",
+     "name": "GitHub Pages im Terminal deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 131,
+     "url": "https://deploycenter.app/de/anleitungen/koyeb-service-im-terminal-neu-deployen/",
+     "name": "Koyeb-Service im Terminal neu deployen"
+    },
+    {
+     "@type": "ListItem",
+     "position": 132,
+     "url": "https://deploycenter.app/de/anleitungen/northflank-build-im-terminal-starten/",
+     "name": "Northflank-Build im Terminal starten"
+    },
+    {
+     "@type": "ListItem",
+     "position": 133,
+     "url": "https://deploycenter.app/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/",
+     "name": "Deno-Deploy-Projekt als Production neu deployen"
     }
    ]
   }
@@ -189,7 +868,7 @@
     "@type": "ListItem",
     "position": 1,
     "name": "Startseite",
-    "item": "https://deploycenter.app/"
+    "item": "https://deploycenter.app/de/"
    },
    {
     "@type": "ListItem",
@@ -205,37 +884,181 @@
 <body>
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <nav class="top" aria-label="Hauptmenü"><div class="wrap">
-  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
-  <div class="links"><a href="/docs/getting-started/" lang="en">Docs</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
 </div></nav>
 
 <main id="main" class="wrap narrow"><article>
-<p class="crumbs"><a href="/">Startseite</a></p>
+<p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Anleitungen: Build-Kosten senken und sicher deployen</h1>
-<p class="answer">Anleitungen zu dem, was Entwickler am häufigsten suchen: Build-Minuten und Kosten senken, Deploys planen und prüfen, bei Problemen zurückrollen und eine Statusseite veröffentlichen. Die Anleitungen zu einzelnen Anbietern (Vercel, Render, Netlify und mehr) gibt es auf Englisch.</p>
+<p class="answer">Anleitungen zu dem, was Entwickler am häufigsten suchen: Build-Minuten und Kosten senken, Deploys planen und prüfen, bei Problemen zurückrollen und eine Statusseite veröffentlichen. Jede Anleitung gibt es auch auf Englisch, in der <a href="/guides/" hreflang="en" lang="en">englischen Übersicht</a>.</p>
 <p class="langnote"><a href="/guides/" hreflang="en" lang="en">English version</a></p>
+<div class="site-search" role="search" hidden>
+<label class="sr" for="site-q">Anleitungen, Blog und Doku durchsuchen</label>
+<input id="site-q" type="search" data-site-search placeholder="Anleitungen, Blog und Doku durchsuchen" autocomplete="off" aria-controls="site-results">
+<ul id="site-results" hidden></ul>
+</div>
 
+<nav aria-label="Themen"><p><a href="#stop">Unnötige Builds stoppen</a> · <a href="#cost">Build-Kosten</a> · <a href="#ship">Sicher deployen</a> · <a href="#history">Deploy-Verlauf und Kennzahlen</a> · <a href="#sites">Produktionsseiten prüfen</a> · <a href="#repos">Repos, Schlüssel und Abhängigkeiten</a> · <a href="#agents">Claude, Agenten und Pull Requests</a> · <a href="#app">Die App, das iPhone und dein Mac</a> · <a href="#hosts">Weitere Anbieter im Terminal</a></p></nav>
+<h2 id="stop">Unnötige Builds stoppen</h2>
 <div class="cards">
-  <a href="/de/anleitungen/build-minuten-sparen/"><b>Build-Minuten sparen, bei jedem Hosting-Anbieter</b><span>Build-Minuten sind Builds mal Build-Dauer. Builds zählen, überflüssige streichen, den Rest verkürzen: bei Vercel, Netlify, Render und Cloudflare.</span></a>
-  <a href="/de/anleitungen/deploy-warteschlange/"><b>Deine Deploy-Warteschlange: gemergt, aber nicht live</b><span>Sieh, welche Commits und Pull Requests gemergt, aber nicht live sind, plane den nächsten Deploy, starte ihn bewusst und beobachte oder brich ihn ab.</span></a>
-  <a href="/de/anleitungen/automatischer-rollback-nach-deploy/"><b>Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</b><span>Frage nach jedem Deploy die Live-Seite und gehe bei einem 5xx zum vorigen Deployment zurück: deploys verify, die Exit-Codes und der Countdown in der App.</span></a>
+  <a href="/de/anleitungen/vercel-auto-deploy-abschalten/"><b>Vercel Auto-Deploy abschalten: drei Wege</b><span>Vercel soll nicht bei jedem Push deployen: Git trennen, git.deploymentEnabled in vercel.json setzen oder einen Ignored Build Step anlegen. Schritte, Code und Abwägungen.</span></a>
+  <a href="/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/"><b>Die Vercel-CLI nicht mehr ständig neu anmelden</b><span>Ein kleines vercel vor der echten CLI gibt ihr das Token aus dem macOS-Schlüsselbund, damit ein einfaches vercel nach Stunden nicht wieder Authorize Device öffnet.</span></a>
+  <a href="/de/anleitungen/auto-deploy-wieder-einschalten/"><b>Auto-Deploy wieder einschalten, für eins oder alle</b><span>Umentschieden, oder soll eine Weile jeder Push deployen? Schalt Auto-Deploy auf Vercel, Render, Cloudflare Pages, DigitalOcean, Coolify, Amplify oder Netlify wieder ein.</span></a>
+  <a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/"><b>So baut Vercel nicht mehr bei jedem Push</b><span>Warum Vercel bei jedem Push baut und wie du weniger baust: Vorschauen für Bots auslassen, unveränderte Apps überspringen, selbst deployen.</span></a>
+  <a href="/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/"><b>Vor dem Push sehen, wie viele Builds er startet</b><span>Ein pre-push-Hook, der jedes Vercel- und Render-Projekt nennt, das ein Push bauen würde, weil Auto-Deploy dort noch an ist. Warnen oder stoppen, eigene Hooks bleiben.</span></a>
+  <a href="/de/anleitungen/vercel-ignored-build-step/"><b>Vercel Ignored Build Step: Skript-Beispiele und Stolperfallen</b><span>Der Ignored Build Step von Vercel überspringt einen Build bei Exit-Code 0 und baut bei 1. Skripte zum Kopieren und die Stolperfallen, durch die doch gebaut wird.</span></a>
+  <a href="/de/anleitungen/render-auto-deploy-abschalten/"><b>Auto-Deploy bei Render abschalten</b><span>Render soll nicht bei jedem Push deployen: Auto-Deploy im Dashboard, in render.yaml oder über die API abschalten, dazu checksPass, Build-Filter und [skip render].</span></a>
+  <a href="/de/anleitungen/netlify-builds-stoppen/"><b>Netlify-Builds bei jedem Push stoppen</b><span>Netlify soll nicht bei jedem Push bauen: Stop builds einschalten oder ein ignore-Befehl in netlify.toml, der nur Build-Hooks durchlässt. Schritte, Code und Abwägungen.</span></a>
+  <a href="/de/anleitungen/cloudflare-pages-builds-stoppen/"><b>So baut Cloudflare Pages nicht mehr bei jedem Push</b><span>Schalte Produktions- und Vorschau-Deployments in Cloudflare Pages ab, damit ein Push keinen Build mehr verbraucht, und deploye, wann du willst.</span></a>
+  <a href="/de/anleitungen/aws-amplify-auto-build-abschalten/"><b>AWS Amplify: Auto-Build für einen Branch abschalten</b><span>Schalte den Auto-Build eines Branches in AWS Amplify Hosting mit der AWS CLI ab, starte Builds selbst und sieh, was sonst noch baut.</span></a>
+  <a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/"><b>DigitalOcean App Platform nicht mehr bei jedem Push deployen</b><span>Setze deploy_on_push in jeder Komponente deiner DigitalOcean-App auf false. Warum die API den ganzen Spec braucht und wie du von Hand deployst.</span></a>
+  <a href="/de/anleitungen/coolify-auto-deploy-aus/"><b>Auto Deploy in Coolify ausschalten und Build-Stürme stoppen</b><span>Warum bei Coolify jeder Push auf deinem eigenen Server baut, wie du Auto Deploy für eine Anwendung ausschaltest und deployst, wann du willst.</span></a>
+  <a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/"><b>Ignored Build Step oder Auto-Deploy aus: was passt?</b><span>Der Ignored Build Step von Vercel im Vergleich mit Auto-Deploy aus: was beides überspringt, was trotzdem ein Deployment anlegt und wann ein Skript das falsche Werkzeug ist.</span></a>
+  <a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/"><b>Vercel-Vorschauen für Dependabot und KI-Agenten überspringen</b><span>Ein Ignored Build Step, der Vorschau-Builds für Bot- und Agenten-Branches überspringt, damit automatische Pushes keine Build-Minuten mehr kosten.</span></a>
   <a href="/de/anleitungen/preview-builds-fuer-bots-vermeiden/"><b>Preview-Builds für Bots bei Netlify, Cloudflare und Render vermeiden</b><span>Verhindere, dass Dependabot-, Renovate- und Coding-Agenten-Branches Preview-Builds bei Netlify, Cloudflare Pages und Render starten, und behalte Previews für Menschen.</span></a>
   <a href="/de/anleitungen/monorepo-unveraenderte-builds-ueberspringen/"><b>Monorepo: nur die geänderte App bauen</b><span>Ein Push baut jedes mit einem Monorepo verbundene Projekt. Lass unveränderte bei Vercel, Netlify, Render und Cloudflare Pages aus und meide die üblichen Fallen.</span></a>
-  <a href="/de/anleitungen/deploy-freeze-freitag/"><b>Einen Deploy-Freeze für Freitagnachmittag einrichten</b><span>Sperre Production-Deploys am Freitagnachmittag, am Wochenende und an Feiertagen mit einem Deploy-Fenster und lass einen Hotfix mit protokolliertem Grund durch.</span></a>
-  <a href="/de/anleitungen/deploy-statusseite-einrichten/"><b>Eine Statusseite für deine Deploys einrichten</b><span>Veröffentliche eine statische Seite „Was wurde wann ausgeliefert“ mit Atom-Feed und status.json aus deinem Deploy-Verlauf, auf jedem statischen Host, ohne Commit-Nachrichten.</span></a>
+  <a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/"><b>Deploy-Hooks: jeden Hoster mit einer URL deployen</b><span>Was ein Deploy-Hook ist, wo Vercel, Netlify, Cloudflare Pages, Coolify und DigitalOcean ihn haben, wie du ihn mit curl aufrufst und geheim hältst.</span></a>
+  <a href="/de/anleitungen/vercel-aus-github-actions-deployen/"><b>Aus GitHub Actions auf Vercel deployen: per Label oder Zeitplan</b><span>Aus GitHub Actions deployen, wann du willst: Deploy-Hook per Label, Prebuilt-Deploy mit der Vercel-CLI oder täglich nur das Geänderte.</span></a>
+</div>
+<h2 id="cost">Build-Kosten</h2>
+<div class="cards">
+  <a href="/de/anleitungen/vercel-kosten-senken/"><b>Vercel-Kosten senken: eine Checkliste</b><span>Checkliste gegen hohe Vercel-Rechnungen: Kosten finden, weniger bauen, passende Build-Maschine, dann Functions, Bilder und Datenverkehr.</span></a>
+  <a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/"><b>Vercel-Build-Minuten und Build-Warteschlange: warum viele Pushes kosten und warten</b><span>Wie Build-Minuten durch Pushes, Projekte und Branches wachsen, wie du sie mit eigenen Zahlen misst und was die Warteschlange verkürzt.</span></a>
+  <a href="/de/anleitungen/langsame-builds-und-build-zeiten/"><b>Langsame Builds: Dauer und welche langsamer wurden</b><span>Build-Zeit je Projekt (Median, p90, längste) mit deploys buildtimes und ein Alarm, wenn die neuesten Builds viel langsamer sind als sonst, mit deploys slowbuilds.</span></a>
+  <a href="/de/anleitungen/build-minuten-sparen/"><b>Build-Minuten sparen, bei jedem Hosting-Anbieter</b><span>Build-Minuten sind Builds mal Build-Dauer. Builds zählen, überflüssige streichen, den Rest verkürzen: bei Vercel, Netlify, Render und Cloudflare.</span></a>
   <a href="/de/anleitungen/build-kosten-senken-netlify-render-cloudflare/"><b>Build-Kosten bei Netlify, Render und Cloudflare Pages senken</b><span>Eine Checkliste je Anbieter, um Builds bei Netlify, Render und Cloudflare Pages zu senken: Push-Builds stoppen, Unnötiges überspringen, nach Zeitplan deployen.</span></a>
+  <a href="/de/anleitungen/vercel-build-rechnung-im-monat-vorhersagen/"><b>Die Vercel-Build-Rechnung dieses Monats vorhersagen</b><span>Wie deploys forecast aus den bisherigen Build-Kosten das Monatsende schätzt, je Projekt, mit Warnung kurz vor deinem Budget.</span></a>
+  <a href="/de/anleitungen/deploys-und-kosten-in-einer-tabelle/"><b>Deploys und Vercel-Kosten in einer Tabelle</b><span>Exportiere das Deploy-Journal und die Vercel-Kosten je Tag als CSV oder JSON mit festen Spalten, für Numbers, Excel oder ein Skript. Geheimnisse maskiert, Dateien 0600.</span></a>
+  <a href="/de/anleitungen/build-minuten-pro-pull-request/"><b>Was jeder Pull Request an Build-Minuten kostet</b><span>Die Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, fehlgeschlagene Builds inklusive, für Vercel, Render und andere Hosts: deploys cost-per-pr.</span></a>
+  <a href="/de/anleitungen/github-actions-minuten-pro-workflow/"><b>GitHub-Actions-Minuten pro Repo und Workflow</b><span>Sieh, wie viele GitHub-Actions-Minuten jedes Repo und jeder Workflow in 30 Tagen brauchte, die meisten zuerst, mit Fehlläufen und geschätzten Kosten: deploys ci-minutes.</span></a>
+  <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/"><b>Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen</b><span>Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.</span></a>
+  <a href="/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/"><b>Speicherplatz auf dem Entwickler-Mac freigeben</b><span>Sieh mit deploys disk, wohin der Platz auf deinem Mac geht (Docker, node_modules, Xcode, Caches), und gib nur frei, was von selbst wiederkommt.</span></a>
+</div>
+<h2 id="ship">Sicher deployen</h2>
+<div class="cards">
+  <a href="/de/anleitungen/deploy-warteschlange/"><b>Deine Deploy-Warteschlange: gemergt, aber nicht live</b><span>Sieh, welche Commits und Pull Requests gemergt, aber nicht live sind, plane den nächsten Deploy, starte ihn bewusst und beobachte oder brich ihn ab.</span></a>
+  <a href="/de/anleitungen/projekte-der-reihe-nach-deployen/"><b>Der Reihe nach deployen: erst API, dann Frontend</b><span>Finde die Projekte, die du immer zusammen deployst, und deploy sie nacheinander, jedes bis es live ist, mit Halt beim ersten Fehlschlag: deploys pairs und group.</span></a>
+  <a href="/de/anleitungen/ist-mein-commit-schon-live/"><b>Ist mein Commit schon live? Alle Projekte prüfen</b><span>Finde heraus, ob ein Commit oder gemergter Pull Request auf Vercel, Render und anderen Hosts live ist, auf welchen Projekten und seit wann, mit deploys is-live.</span></a>
+  <a href="/de/anleitungen/projekte-die-von-gitlab-deployen/"><b>Projekte auf GitLab: was wartet, mit Merge Requests</b><span>Zähl die Commits und Merge Requests, die gemergt, aber nicht live sind, für Projekte auf gitlab.com oder deinem eigenen GitLab, mit glab oder einem read_api-Token.</span></a>
+  <a href="/de/anleitungen/warum-ist-mein-projekt-nicht-live/"><b>Warum ist mein Projekt nicht live?</b><span>Finde in einer Antwort heraus, warum ein Projekt nicht live ist: Snooze, Sperre, Deploy-Fenster, ein fehlgeschlagener Build, eine Regel oder nichts Neues.</span></a>
+  <a href="/de/anleitungen/was-wartet-und-wie-lange-es-dauert/"><b>Was auf den Deploy wartet und wie lange es dauert</b><span>Ein Blick auf das, was wartet, was scheitert, den Speed-Modus und die Platte in fünf Zeilen, und eine Schätzung aus deinen mittleren Build-Zeiten: deploys now und eta.</span></a>
+  <a href="/de/anleitungen/vor-dem-deploy-pruefen/"><b>Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets</b><span>Lies vor dem Deploy den Diff, die Risikobewertung und einen Secrets-Check von allem, was gemergt, aber nicht live ist: deploys risk, diff, notes und secrets mit ihren Regeln.</span></a>
+  <a href="/de/anleitungen/release-notes-aus-commit-titeln/"><b>Release Notes aus deinen Commit-Titeln, vor dem Deploy</b><span>Mach aus dem, was auf den Deploy wartet, Release Notes nach Art gruppiert (Breaking Changes, Features, Fixes, Doku), aus Conventional-Commit-Titeln.</span></a>
   <a href="/de/anleitungen/nur-bei-gruenem-ci-deployen/"><b>Nur bei grünem CI deployen</b><span>Liefere nur Commits aus, deren Checks bestanden haben: deploys deploy-changed --when-green wartet auf laufende Checks, überspringt rote und deployt genau den geprüften Commit.</span></a>
   <a href="/de/anleitungen/taeglicher-deploy-nach-zeitplan/"><b>Einmal am Tag nach Zeitplan deployen</b><span>Lass einen geplanten Job einmal täglich deployen, was sich geändert hat, nur bei grünem CI: deploys schedule auf dem Mac oder ein GitHub-Actions-Workflow, mit Stolperfallen.</span></a>
-  <a href="/de/anleitungen/vor-dem-deploy-pruefen/"><b>Prüfen, was ein Deploy ausliefert: Risiko, Diff, Secrets</b><span>Lies vor dem Deploy den Diff, die Risikobewertung und einen Secrets-Check von allem, was gemergt, aber nicht live ist: deploys risk, diff, notes und secrets mit ihren Regeln.</span></a>
+  <a href="/de/anleitungen/automatisch-deployen-nur-freigegebene-commits/"><b>Von selbst deployen, aber nur freigegebene Commits</b><span>Lass ausgewählte Projekte von selbst deployen, wenn jeder wartende Commit einem Muster entspricht, von einem gelisteten Autor, mit Ruhezeit und Tageszähler: autoship.</span></a>
+  <a href="/de/anleitungen/deploy-freeze-freitag/"><b>Einen Deploy-Freeze für Freitagnachmittag einrichten</b><span>Sperre Production-Deploys am Freitagnachmittag, am Wochenende und an Feiertagen mit einem Deploy-Fenster und lass einen Hotfix mit protokolliertem Grund durch.</span></a>
+  <a href="/de/anleitungen/deploy-freezes-im-kalender/"><b>Deploy-Freezes und geplante Deploys im Kalender</b><span>Exportiere die gesperrten Zeiten deines Deploy-Fensters und die geplanten Läufe als .ics-Datei, damit das Team Freezes neben seinen Terminen sieht. Und Feiertage zurück.</span></a>
+  <a href="/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/"><b>Ein Projekt sperren oder seine Deploys begrenzen</b><span>Sperr ein Projekt für Starts, solange eine Migration läuft, oder brems eine Schleife von Deploys bei n pro Stunde oder Tag, bevor sie Build-Minuten kostet: lock, limit.</span></a>
+  <a href="/de/anleitungen/geplante-deploys-und-zeitzonen/"><b>Alles Geplante und das Deploy-Fenster je Zeitzone</b><span>Eine Liste aller geplanten Deploys und Jobs der nächsten Tage, markiert, wenn das Fenster sie ablehnen würde, und die Sperrzeiten je Zeitzone: deploys agenda und zones.</span></a>
+  <a href="/de/anleitungen/vorschau-links-fuer-pull-requests/"><b>Vorschau-Links eines Pull Requests, alle Projekte</b><span>Hol die Vorschau-Adresse jedes Projekts für einen Pull Request, die offenen Pull Requests, die bereit zum Review sind, und die Vorschauen, die niemand mehr braucht.</span></a>
+  <a href="/de/anleitungen/variablen-produktion-vorschau-vergleichen/"><b>Variablen von Produktion und Vorschau vergleichen</b><span>Finde Umgebungsvariablen, die nur in Produktion oder nur in der Vorschau existieren, und solche, die der wartende Code liest: deploys env-diff und env-check, nur Namen, nie Werte.</span></a>
+  <a href="/de/anleitungen/staging-und-produktion-vergleichen/"><b>Staging und Produktion nebeneinander vergleichen</b><span>Stell zwei Projekte nebeneinander: Plattform, Repo und Branch, Auto-Deploy, den Live-Commit, sein Alter und den Branch-Kopf, Unterschiede markiert.</span></a>
+  <a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/"><b>Einen schlechten Deploy bei Vercel oder Render zurückrollen</b><span>Einen kaputten Produktions-Deploy bei Vercel oder Render zurückrollen: Instant Rollback, vercel rollback, Render-Rollback, danach die Seite prüfen, mit deploys rollback und verify.</span></a>
+  <a href="/de/anleitungen/zurueckrollen-netlify-cloudflare-digitalocean-coolify-amplify/"><b>Rollback: Netlify, Cloudflare, DigitalOcean, Coolify</b><span>Ein Befehl setzt die Produktion auf den Deploy davor zurück, auf Netlify, Cloudflare Pages, DigitalOcean, Coolify oder AWS Amplify. Was jeder Host tut und wer neu baut.</span></a>
+  <a href="/de/anleitungen/bekannt-guten-commit-merken/"><b>Einen bekannt guten Commit merken und zu ihm zurück</b><span>Merk dir je Projekt den letzten Commit, der funktioniert hat, vor einer riskanten Änderung, und geh mit einem Befehl zurück, wenn ein Deploy schiefgeht: deploys pin.</span></a>
+  <a href="/de/anleitungen/automatischer-rollback-nach-deploy/"><b>Automatisch zurückrollen, wenn ein Deploy die Seite kaputt macht</b><span>Frage nach jedem Deploy die Live-Seite und gehe bei einem 5xx zum vorigen Deployment zurück: deploys verify, die Exit-Codes und der Countdown in der App.</span></a>
+  <a href="/de/anleitungen/deploy-statusseite-einrichten/"><b>Eine Statusseite für deine Deploys einrichten</b><span>Veröffentliche eine statische Seite „Was wurde wann ausgeliefert“ mit Atom-Feed und status.json aus deinem Deploy-Verlauf, auf jedem statischen Host, ohne Commit-Nachrichten.</span></a>
+  <a href="/de/anleitungen/deploy-status-badge-in-der-readme/"><b>Ein Deploy-Status-Badge in der README</b><span>Ein SVG-Badge je Projekt: seit wann live, wartende Commits, Build fehlgeschlagen. In der README per shields.io-Endpoint, dazu Fehlerquote, Ersparnis, letzter Deploy.</span></a>
+  <a href="/de/anleitungen/deploy-berichte-mit-docker-auf-einem-server/"><b>Deploy-Berichte mit Docker auf einem Server</b><span>Die deploys-CLI im Container, oder ein Scheduler-Image, das Statusseite, Badges, Berichte und die Tageszusammenfassung nach Plan erneuert und nicht deployen kann.</span></a>
+  <a href="/de/anleitungen/bereitschaft-und-uebergabe-fuer-deploys/"><b>Bereitschaft und Übergabe für deine Deploys</b><span>Leg mit deploys oncall fest, wer Bereitschaft hat, markier einen Fehlschlag mit claim und ack als übernommen und übergib mit deploys handover.</span></a>
+  <a href="/de/anleitungen/gleiche-deploy-regeln-fuers-ganze-team/"><b>Gleiche Deploy-Regeln fürs ganze Team, ohne Server</b><span>Deploy-Fenster, Sperren, Gruppen und Freigaben in deploy-center.json teilen, einen Mac oder CI-Job nur schauen lassen und vor Produktion eine zweite Person fragen.</span></a>
+</div>
+<h2 id="history">Deploy-Verlauf und Kennzahlen</h2>
+<div class="cards">
   <a href="/de/anleitungen/deploy-zeitleiste/"><b>Eine Deploy-Zeitleiste: was wann geschah</b><span>Lies, was deine Deploys in den letzten Tagen getan haben: Deploys, Fehlschläge, Rollbacks und erzwungene Starts je Tag, aus dem Journal, mit der deploys-CLI.</span></a>
   <a href="/de/anleitungen/wie-lange-dauern-fehlgeschlagene-deploys/"><b>Wie lange dauern fehlgeschlagene Deploys?</b><span>Miss, wie lange ein Fehlschlag bis zum nächsten Deploy des Projekts dauerte, je Projekt und als typischer Wert, und sieh offene Ausfälle, mit deploys recovery.</span></a>
+  <a href="/de/anleitungen/wackelige-deploy-builds-finden/"><b>Wackelige Deploy-Builds: wann ein neuer Versuch half</b><span>Welche Projekte scheitern beim Build und klappen beim nächsten Versuch ohne Fix? deploys flaky liest das Deploy-Journal und listet schnelle Wiederholungen.</span></a>
   <a href="/de/anleitungen/an-welchem-tag-scheitern-deploys/"><b>Wann scheitern deine Deploys am häufigsten?</b><span>Finde heraus, ob deine Deploys an einem Wochentag oder zu einer Tagesstunde öfter scheitern, aus deiner eigenen Historie, und was du damit tust, mit deploys when.</span></a>
+  <a href="/de/anleitungen/beste-zeit-zum-deployen/"><b>Die beste Zeit zum Deployen, aus deinem Verlauf</b><span>Welcher Wochentag und welche Stunde bei deinen Deploys am besten liefen, welche am häufigsten scheiterten und der nächste gute Termin: deploys besttime und after-hours.</span></a>
+  <a href="/de/anleitungen/deploy-verlauf-trend-heatmap-und-stuerme/"><b>Deploy-Verlauf auf einen Blick: Trend, Heatmap, Stürme</b><span>Sieh Deploys pro Tag je Projekt als Sparkline, die letzten Wochen als Kalender mit Fehlern und die Tage mit viel mehr Deploys als sonst: trend, heatmap, bursts.</span></a>
   <a href="/de/anleitungen/deploys-in-folge-ohne-fehlschlag/"><b>Deploys in Folge ohne Fehlschlag: deine Serie</b><span>Zähle, wie viele Deploys in Folge ohne Fehlschlag live gingen, je Projekt, jetzt und am längsten, und sieh den letzten Fehlschlag, mit deploys streak.</span></a>
+  <a href="/de/anleitungen/scheitern-grosse-pull-requests-oefter/"><b>Scheitern große Pull Requests öfter?</b><span>Sieh, wie groß die Pull Requests hinter deinen Deploys sind (S, M, L, XL) und wie oft die Builds jeder Größe fehlschlugen, aus dem Journal und GitHub.</span></a>
   <a href="/de/anleitungen/woechentlicher-deploy-bericht/"><b>Wöchentlicher Bericht über deine Deploys</b><span>Die letzte Woche deiner Deploys in einem Block: Deploys, Fehlschläge, Rollbacks, aktivster Tag, Projekte und geschätzte Ersparnis, mit deploys digest.</span></a>
-  <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/"><b>TLS-Zertifikate finden, die bald ablaufen</b><span>Prüfe das TLS-Zertifikat jeder Projektadresse mit einem Befehl, bekomme einen Exit-Code für Zeitplaner oder CI und sieh, wer nicht erreichbar ist, mit deploys certs.</span></a>
-  <a href="/de/anleitungen/projekte-ohne-deploy-finden/"><b>Projekte finden, die niemand deployt</b><span>Liste jedes Projekt ohne Deploy seit 90 Tagen oder einer Zahl deiner Wahl, damit du pausieren oder löschen kannst, was du nicht mehr brauchst, mit deploys idle.</span></a>
+  <a href="/de/anleitungen/jeden-deploy-an-slack-discord-teams-oder-ntfy-senden/"><b>Jeden Deploy an Slack, Discord, Teams oder ntfy senden</b><span>Eine Tageszusammenfassung und jeden fertigen Deploy an einen Chat-Webhook senden (Slack, Discord, Teams, ntfy, E-Mail …), mit Routen, Ruhezeiten und verborgener URL.</span></a>
+  <a href="/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/"><b>Agenten-Deploys einmal am Tag per Digest freigeben</b><span>Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.</span></a>
+  <a href="/de/anleitungen/deploy-bericht-fuer-woche-oder-monat-als-csv/"><b>Deploy-Bericht für Woche oder Monat, als Text oder CSV</b><span>Deploys, Fehlschläge, Build-Minuten, Rollbacks und die langsamsten Builds der Woche oder des Monats gegen den Zeitraum davor, eine CSV je Projekt und die Zahlen je Host.</span></a>
+  <a href="/de/anleitungen/deploy-journal-pruefen-exportieren-sichern/"><b>Dein Deploy-Journal prüfen, exportieren und sichern</b><span>Das Journal jedes Deploys, Rollbacks und Abbruchs auf deinem Mac: Hash-Kette und Zeilen prüfen, als CSV exportieren, ein Monatsbericht und Sicherungen zum Zurückspielen.</span></a>
+  <a href="/de/anleitungen/projekt-besitzer-und-digest-je-besitzer/"><b>Ein Besitzer je Projekt und ein Digest je Besitzer</b><span>Notier, wer sich um welches Projekt kümmert, nach Name, Plattform oder Präfix, und sieh die Deploys und Fehler jedes Besitzers: deploys owners und digest --by-owner.</span></a>
+  <a href="/de/anleitungen/morgen-und-abendbericht-fuer-deploys/"><b>Morgen- und Abendbericht für deine Deploys auf dem Mac</b><span>Was über Nacht passiert ist und was der Tag gebracht hat, als ein paar Zeilen, eine gespeicherte Datei und eine Mitteilung: deploys morning und evening, je nach Zeitplan.</span></a>
+  <a href="/de/anleitungen/dora-kennzahlen-aus-deinen-deploys/"><b>DORA-Kennzahlen aus deinen Deploys, ohne Dashboard</b><span>Deploy-Häufigkeit, Vorlaufzeit, Fehlerquote und Wiederherstellungszeit für Vercel, Render und andere Hosts mit einem Befehl, jeweils mit ihrer Stufe, mit deploys dora.</span></a>
+  <a href="/de/anleitungen/ziel-fuer-die-deploy-erfolgsquote/"><b>Ein Ziel, wie viele Deploys klappen sollen (SLO)</b><span>Leg eine Erfolgsquote für deine Deploys fest, etwa 95 %, und prüf jedes Projekt mit deploys slo dagegen, auch je Monat. Für einen Cron-Job oder einen CI-Schritt.</span></a>
+  <a href="/de/anleitungen/gesundheitswert-fuer-jedes-projekt/"><b>Ein Gesundheitswert von 0 bis 100 für jedes Projekt</b><span>Eine Zahl je Projekt aus Fehlschlägen, Erholungszeit, dem Alter des letzten Deploys und CI, und diese Woche gegen die letzte: deploys health und weeks.</span></a>
+  <a href="/de/anleitungen/dein-jahr-in-deploys/"><b>Dein Jahr in Deploys: deploys wrapped</b><span>Dein Jahr in Deploys aus dem lokalen Journal: wie viele live gingen, scheiterten und zurückgerollt wurden, der vollste Tag, der schnellste Build, die längste Serie.</span></a>
   <a href="/de/anleitungen/prometheus-metriken-fuer-deploys/"><b>Deploy-Metriken in Grafana, ohne Server</b><span>Schreibe wartende Commits, ihr Alter, fehlgeschlagene Deploys und den Auto-Deploy-Zustand als Prometheus-Textdatei für node_exporter und Grafana, mit deploys metrics.</span></a>
+  <a href="/de/anleitungen/projekte-ohne-deploy-finden/"><b>Projekte finden, die niemand deployt</b><span>Liste jedes Projekt ohne Deploy seit 90 Tagen oder einer Zahl deiner Wahl, damit du pausieren oder löschen kannst, was du nicht mehr brauchst, mit deploys idle.</span></a>
+</div>
+<h2 id="sites">Produktionsseiten prüfen</h2>
+<div class="cards">
+  <a href="/de/anleitungen/produktionsseiten-pruefen/"><b>Produktionsseiten prüfen: DNS, SEO, Header</b><span>Prüf deine Produktionsseiten in einem Lauf: DNS zeigt auf den richtigen Host, nichts vor Suchmaschinen versteckt, Sicherheits-Header benotet, eine https-Adresse.</span></a>
+  <a href="/de/anleitungen/kaputte-links-auf-deinen-seiten-finden/"><b>Kaputte Links auf deinen Produktionsseiten finden</b><span>Finde kaputte Links auf deinen Produktionsseiten: die Links der Startseite und die Sitemap, nur die eigene Seite oder alle, mit der Seite, die jeweils verlinkt.</span></a>
+  <a href="/de/anleitungen/soft-404-seiten-finden/"><b>Soft-404-Seiten auf deinen Seiten finden</b><span>Finde heraus, ob eine Seite, die es nicht gibt, auf jeder deiner Seiten mit 404 antwortet oder mit 200 (ein Soft-404, den Suchmaschinen indexieren).</span></a>
+  <a href="/de/anleitungen/sitemap-nach-jedem-deploy-pruefen/"><b>Deine Sitemap nach jedem Deploy prüfen</b><span>Prüf, ob jede Produktions-Sitemap lädt, nur Adressen der eigenen Seite nennt und ob diese mit 200 antworten, nicht mit 404 oder einer Weiterleitung.</span></a>
+  <a href="/de/anleitungen/tls-zertifikat-ablauf-pruefen/"><b>TLS-Zertifikate finden, die bald ablaufen</b><span>Prüfe das TLS-Zertifikat jeder Projektadresse mit einem Befehl, bekomme einen Exit-Code für Zeitplaner oder CI und sieh, wer nicht erreichbar ist, mit deploys certs.</span></a>
+  <a href="/de/anleitungen/domain-registrierung-ablauf-pruefen/"><b>Domains finden, deren Registrierung bald ausläuft</b><span>Sieh, wann jede eigene Domain deiner Projekte bei ihrem Registrar ausläuft, die nächste zuerst: öffentliche RDAP-Daten, gesendet wird nur der Domainname.</span></a>
+  <a href="/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/"><b>security.txt: Ablauf und Kontakt jeder Seite prüfen</b><span>Prüf, ob jede Seite eine gültige /.well-known/security.txt hat: ein Contact-Feld und ein Expires-Datum, das nicht abgelaufen ist oder bald abläuft.</span></a>
+  <a href="/de/anleitungen/barrierefreiheit-deiner-startseite-pruefen/"><b>Barrierefreiheit deiner Startseiten prüfen</b><span>Finde Links und Tasten ohne Namen, Formularfelder ohne Beschriftung und gesperrtes Zoomen auf deinen Produktions-Startseiten, mit deploys access-check.</span></a>
+  <a href="/de/anleitungen/bilder-alt-text-und-groesse-pruefen/"><b>Bilder: Alt-Text, kaputt und zu groß, auf jeder Seite</b><span>Finde Bilder ohne Alt-Text, Bilder, die nicht laden, zu große Bilder und Bilder ohne Breite und Höhe auf deinen Produktions-Startseiten.</span></a>
+  <a href="/de/anleitungen/seitengewicht-nach-jedem-deploy/"><b>Seitengewicht nach jedem Deploy: Bundle gewachsen?</b><span>Sieh, wie viele Bytes jede Produktions-Startseite ausliefert, HTML, JS und CSS wie gesendet, und wie viel sie seit dem letzten und dem ersten Lauf gewachsen ist.</span></a>
+</div>
+<h2 id="repos">Repos, Schlüssel und Abhängigkeiten</h2>
+<div class="cards">
+  <a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/"><b>GitHub-Repos absichern: Workflows und Branch-Schutz</b><span>Finde riskante GitHub-Actions-Workflows (write-all, Pwn-Requests, Skript-Injection, nicht gepinnte Actions) und ungeschützte Standard-Branches in allen Repos.</span></a>
+  <a href="/de/anleitungen/github-api-limit-bei-vielen-repos/"><b>GitHubs API-Limit bei vielen Repos</b><span>Dutzende Repos lesen, ohne GitHubs Stundenbudget aufzubrauchen: ETags, die nichts kosten, weniger Abfragen, wenn es knapp wird, und was übrig ist.</span></a>
+  <a href="/de/anleitungen/alte-schluessel-tauschen-secrets-und-variablen/"><b>Alte Schlüssel tauschen: Actions-Secrets und Variablen</b><span>Finde die API-Schlüssel, die niemand getauscht hat: GitHub-Actions-Secrets seit einem Jahr und Host-Variablen seit 180 Tagen unverändert, nur Namen und Daten.</span></a>
+  <a href="/de/anleitungen/node-versionen-sicherheitswarnungen-und-abhaengigkeiten/"><b>Node-Versionen, Sicherheitswarnungen, Abhängigkeiten</b><span>Über alle Repos: welche Node- oder Python-Version keinen Support mehr hat, welche Dependabot-Warnungen offen sind, welche npm-Pakete in Hauptversionen auseinanderlaufen.</span></a>
+  <a href="/de/anleitungen/wackelige-und-rote-github-actions-workflows/"><b>Wackelige und rote GitHub-Actions-Workflows</b><span>Sieh, welche GitHub-Actions-Workflows auf dem Standard-Branch rot sind, seit wann, ihre Erfolgsquote und die wackeligen Wiederholungen, für alle Repos auf einmal.</span></a>
+  <a href="/de/anleitungen/alte-branches-zum-loeschen-finden/"><b>Alte Branches zum Löschen finden, über alle Repos</b><span>Finde die Branches in deinen Repos, die gemergt oder seit 90 Tagen unberührt sind, gemergte zuerst, ohne Standard-, geschützte und Pull-Request-Branches.</span></a>
+  <a href="/de/anleitungen/was-noch-nicht-veroeffentlicht-ist/"><b>Was noch nicht veröffentlicht ist, über alle Repos</b><span>Sieh, wie viele Commits auf dem Standard-Branch jedes Repos seit dem letzten Release oder Tag warten, mit den Pull Requests darunter, die meisten zuerst.</span></a>
+  <a href="/de/anleitungen/gemergte-pull-requests-pro-tag/"><b>Gemergte PRs pro Tag, und wie viele davon live gingen</b><span>Zähl die täglich gemergten Pull Requests je GitHub-Besitzer und Repo, neben denen, die mit einem Deploy rausgingen: deploys merges und die Zeile im Kopf der Mac-App.</span></a>
+</div>
+<h2 id="agents">Claude, Agenten und Pull Requests</h2>
+<div class="cards">
+  <a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/"><b>Fehlgeschlagene Vercel-Builds automatisch mit Claude reparieren</b><span>Fehlgeschlagene Vercel- oder Render-Builds automatisch reparieren: Deploy Center gibt das Log an eine Claude-Code-Routine, die einen PR öffnet.</span></a>
+  <a href="/de/anleitungen/claude-zu-build-und-release-fragen/"><b>Claude fragen, warum ein Build scheiterte</b><span>Einen gescheiterten Build aus dem Log erklären, Release Notes aus wartenden Commits schreiben oder das Risiko einschätzen: deploys ai, mit eigenem Schlüssel.</span></a>
+  <a href="/de/anleitungen/claude-code-plugin-deployen-erst-nach-deinem-ja/"><b>Das Claude-Code-Plugin: deployen erst nach deinem Ja</b><span>Das Deploy-Center-Plugin für Claude Code: eine Zeile nach jedem Push, was wartet, Befehle zum Prüfen, Untersuchen und Ausliefern, und eine Frage vor jedem Deploy.</span></a>
+  <a href="/de/anleitungen/mit-claude-kommentieren-was-ein-pull-request-ausliefert/"><b>Mit Claude kommentieren, was ein PR ausliefert</b><span>Ein GitHub-Workflow schreibt „What this ships“ an jeden Pull Request: welche Vercel- und Render-Projekte er ändert, was wartet, ein Risiko und ob Auto-Deploy aus ist.</span></a>
+  <a href="/de/anleitungen/taeglicher-bug-scan-mit-codex/"><b>Ein täglicher Bug-Scan deiner Repos mit Codex</b><span>Lass die Codex-CLI jeden Morgen die neuen Commits auf dem Default-Branch jedes Repos lesen und Bugs auflisten, nur lesend, und gib einen Fund an Autofix: deploys codex.</span></a>
+  <a href="/de/anleitungen/claude-code-nach-zeitplan-an-repos-arbeiten-lassen/"><b>Claude Code nach Zeitplan an Repos arbeiten lassen</b><span>Schick eigene Prompts an eine Claude-Code-Routine in der Cloud, je Repo, einmal, stündlich, täglich oder wöchentlich. Sie öffnet Pull Requests; Deploy Center merged nie.</span></a>
+  <a href="/de/anleitungen/pull-requests-konfliktfrei-halten-und-mergen/"><b>Pull Requests konfliktfrei halten, die grünen mergen</b><span>Öffnen viele Claude-Code-Sessions Pull Requests, geraten sie in Konflikt und warten. deploys prs löst Konflikte, aktualisiert Branches, merged grüne, ohne Force-Push.</span></a>
+  <a href="/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/"><b>Rückstau von Hunderten Pull Requests abarbeiten</b><span>Der Speed-Modus mergt Pull Requests in parallelen Runden ohne Pause, ein Worker je Repo, und deployt dann einmal. Starten, Mac nutzbar halten, abschalten.</span></a>
+  <a href="/de/anleitungen/checkouts-auf-origin-main-halten-und-arbeit-retten/"><b>Checkouts auf origin/main halten, Arbeit retten</b><span>Agenten mergen über Pull Requests, und deine lokalen Checkouts liegen Hunderte Commits zurück. deploys repos holt sie auf, nur wo nichts verloren gehen kann.</span></a>
+  <a href="/de/anleitungen/claude-code-sessions-im-blick/"><b>Viele Claude-Code-Sessions gleichzeitig im Blick</b><span>Welche Cloud-Sessions gemergt haben, warten oder hängen, welche Sessions auf deinem Mac auf eine Antwort warten, Zwillinge und ruhende: sessions, control, local-sessions.</span></a>
+</div>
+<h2 id="app">Die App, das iPhone und dein Mac</h2>
+<div class="cards">
+  <a href="/de/anleitungen/zurechtfinden-in-der-deploys-cli/"><b>Zurechtfinden in der deploys-Kommandozeile</b><span>Die Checkliste für den Start mit dem nächsten Schritt, ein Tipp nach dem anderen, alle Zusatzbefehle, was ein Update brachte und die Kürzel der App: setup, tips, more.</span></a>
+  <a href="/de/anleitungen/deploys-in-skripten-exit-codes-und-json/"><b>deploys in Skripten: Exit-Codes und JSON</b><span>Welchen Exit-Code jeder deploys-Befehl liefert, wie du auf live, fehlgeschlagen oder nicht verfolgbar verzweigst, und wie --json und jq in Cron-Jobs passen.</span></a>
+  <a href="/de/anleitungen/fehlgeschlagenes-build-log-schnell-lesen/"><b>Fehlgeschlagenes Build-Log schnell lesen</b><span>Finde die Zeile, die den Build gebrochen hat: nur Fehler, von Fehler zu Fehler springen, die Warnungen, die der letzte Live-Build nicht hatte, und ein Prompt für Claude.</span></a>
+  <a href="/de/anleitungen/viele-projekte-mit-operatoren-durchsuchen/"><b>Projekte durchsuchen: is:failed, is:migration, pr:42</b><span>Bei Dutzenden Projekten findet das Suchfeld, was dich braucht: fehlgeschlagene Builds auf einem Host, wartende Migrationen, wo ein PR live ging. Speicher Suchen.</span></a>
+  <a href="/de/anleitungen/projekte-markieren-pausieren-ausblenden/"><b>Viele Projekte? Markieren, pausieren oder ausblenden</b><span>Setz deine Lieblingsprojekte im Terminal und in der Mac-App nach oben, lass eines für ein paar Tage weg oder für immer: deploys star, deploys snooze und deploys ignore.</span></a>
+  <a href="/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/"><b>Vom iPhone deployen und zurückrollen, mit Face ID</b><span>Sieh auf dem iPhone, was auf Vercel und Render wartet, baut und fehlschlug, deploye oder roll ein Projekt nach Face ID zurück und verfolg es auf dem Sperrbildschirm.</span></a>
+  <a href="/de/anleitungen/deploy-widgets-auf-mac-und-iphone/"><b>Deploy-Widgets auf dem Mac und dem iPhone</b><span>Was wartet, fehlgeschlagene Builds, offene Ausfälle und der nächste geplante Deploy auf einen Blick, auf Mac und iPhone. Widgets zeigen nur und halten keine Schlüssel.</span></a>
+  <a href="/de/anleitungen/aus-vs-code-cursor-oder-windsurf-deployen/"><b>Aus VS Code, Cursor oder Windsurf deployen</b><span>Die Statusleiste sagt, wie viele gemergte Commits noch nicht live sind. Ein Projekt nach Rückfrage deployen, ein Build-Log lesen und den Fehler dem Agenten zurückgeben.</span></a>
+  <a href="/de/anleitungen/deploy-status-und-deploys-in-neovim/"><b>Deploy-Status und Deploys von Hand in Neovim</b><span>Ein Neovim-Plugin für Deploy Center: eine Liste fehlgeschlagener, bauender und wartender Projekte, warum eins nicht live ist, Build-Log, Statuszeile und Deploy mit Frage.</span></a>
+  <a href="/de/anleitungen/deploy-status-und-deploys-in-emacs/"><b>Deploy-Status und Deploys von Hand in Emacs</b><span>Ein Emacs-Paket für Deploy Center: eine Liste fehlgeschlagener, bauender und wartender Projekte, warum eins nicht live ist, Build-Log, Modeline und Deploy mit Frage.</span></a>
+  <a href="/de/anleitungen/deploy-status-in-jetbrains-ides-und-zed/"><b>Deploy-Status in JetBrains-IDEs und Zed</b><span>External Tools für IntelliJ IDEA, WebStorm, PyCharm und die anderen JetBrains-IDEs und Tasks für Zed: Status, warum ein Projekt nicht live ist, Build-Log, HEAD live?</span></a>
+  <a href="/de/anleitungen/deploy-status-auf-dem-linux-desktop-waybar-rofi-und-tmux/"><b>Deploy-Status unter Linux: Waybar, rofi und tmux</b><span>Die deploys-CLI auf Linux mit einer Zahl in Waybar, Polybar oder i3blocks, allen Projekten in rofi, wofi oder dmenu und derselben Zahl in tmux und im Prompt.</span></a>
+  <a href="/de/anleitungen/ein-projekt-mit-fzf-waehlen-und-deployen/"><b>Ein Projekt mit fzf wählen und deployen</b><span>Alle Projekte in einer fzf-Liste, Fehlgeschlagenes zuerst, mit dem Grund in der Vorschau; Build-Log, Seite oder ein Deploy mit Rückfrage, je eine Taste.</span></a>
+  <a href="/de/anleitungen/deploys-in-raycast-alfred-swiftbar-und-im-prompt/"><b>Deploys in Raycast, Alfred, SwiftBar und im Prompt</b><span>Sehen, was wartet, baut und fehlschlug, im Launcher, in der Menüleiste oder im Prompt: Raycast deployt nach Rückfrage, Alfred, SwiftBar und das Prompt-Segment lesen nur.</span></a>
+  <a href="/de/anleitungen/alle-hintergrund-jobs-und-ihre-schalter/"><b>Alle Hintergrund-Jobs von Deploy Center mit Schalter</b><span>Sieh, welche geplanten Jobs auf deinem Mac laufen, welche deployen oder mergen können, wann jeder zuletzt lief und sein letzter Fehler, und schalte einen an oder aus.</span></a>
   <a href="/de/anleitungen/einrichtung-pruefen-deploys-doctor/"><b>Einrichtung prüfen: Tools, Logins, Schlüssel</b><span>Sieh, was fehlt, bevor ein Deploy scheitert: Tools, GitHub-Login, Schlüssel der Anbieter und ihr Alter, je eine Zeile mit der Lösung, mit deploys doctor und creds.</span></a>
+  <a href="/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/"><b>Deploy Center auf einen neuen Mac umziehen</b><span>Nimm Regeln, Preise, Deploy-Fenster und Anbieter mit einer Datei auf einen anderen Mac mit, bring das Journal mit und meld dich neu an: Schlüssel reisen nie in der Datei.</span></a>
+  <a href="/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/"><b>Was Deploy Center liest, speichert und sendet</b><span>Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.</span></a>
+  <a href="/de/anleitungen/deploy-center-download-pruefen/"><b>Einen Deploy-Center-Download vor dem Öffnen prüfen</b><span>Drei Befehle sagen dir, dass die App das Release ist: Die SHA-256 passt zu den Release-Notes, die Signatur gehört dem Projekt, und Gatekeeper nimmt sie notarisiert an.</span></a>
+  <a href="/de/anleitungen/deploy-center-vollstaendig-entfernen/"><b>Deploy Center vollständig entfernen</b><span>Die App zu entfernen schaltet Auto-Deploy nicht wieder ein. Entscheide das zuerst, stopp die Hintergrund-Jobs, entfern App und CLI, dann Schlüssel und Konfig-Ordner.</span></a>
+</div>
+<h2 id="hosts">Weitere Anbieter im Terminal</h2>
+<div class="cards">
+  <a href="/de/anleitungen/fly-io-maschinen-im-terminal-neu-starten/"><b>Fly.io-Maschinen im Terminal neu starten</b><span>Fly.io-Token anlegen, Anbieter einschalten und die laufenden Maschinen einer App mit deploys fly deploy --yes neu starten. Was es ablehnt und wie du es zurücknimmst.</span></a>
+  <a href="/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/"><b>Railway-Service im Terminal neu deployen und zurückrollen</b><span>Railway-Token speichern, einen Service mit deploys railway deploy --yes neu deployen, abbrechen, zurückrollen und das Build-Log lesen. Mit Fehlerbildern.</span></a>
+  <a href="/de/anleitungen/heroku-dynos-neu-starten-und-zurueckrollen/"><b>Heroku-Dynos neu starten und im Terminal zurückrollen</b><span>Heroku-API-Key anlegen, Dynos mit deploys heroku deploy --yes neu starten, auf ein früheres Release zurückrollen und das Build-Log lesen. Mit Fehlerbildern.</span></a>
+  <a href="/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/"><b>Firebase Hosting im Terminal zurück- und vorwärtsrollen</b><span>Firebase-Projekt und Access-Token setzen, dann mit deploys firebase deploy und rollback --yes eine fertige Hosting-Version live schalten. Was es ablehnt.</span></a>
+  <a href="/de/anleitungen/github-pages-workflow-im-terminal-deployen/"><b>GitHub Pages im Terminal deployen</b><span>GitHub-Pages-Workflow mit deploys ghpages deploy starten: Token, Seiten, Run-Suche, Abbrechen, abgelehnte Optionen. Nicht an einem echten Konto geprüft.</span></a>
+  <a href="/de/anleitungen/koyeb-service-im-terminal-neu-deployen/"><b>Koyeb-Service im Terminal neu deployen</b><span>Koyeb-Service mit deploys koyeb deploy neu deployen: API-Token, Statuswerte, abgelehnte Optionen. Nach der API-Referenz geschrieben, mit Fixtures getestet.</span></a>
+  <a href="/de/anleitungen/northflank-build-im-terminal-starten/"><b>Northflank-Build im Terminal starten</b><span>Northflank-Build für Branch oder Commit mit deploys northflank deploy starten. API-Token, Statuswerte, abgelehnte Optionen. Nur mit Fixtures getestet.</span></a>
+  <a href="/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/"><b>Deno-Deploy-Projekt als Production neu deployen</b><span>Neuestes Deno-Deploy-Deployment mit deploys deno deploy als Production neu deployen: Org-Token, Org-ID, Statuswerte, abgelehnte Optionen. Mit Fixtures getestet.</span></a>
 </div>
 
 <div class="related"><h2>Verwandt</h2><ul>
@@ -243,43 +1066,45 @@
 </ul></div>
 </article></main>
 
-<footer class="site" lang="en"><div class="wrap">
+<footer class="site"><div class="wrap">
   <div class="cols">
-    <div><h2>Guides</h2><ul>
-      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
-      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
-      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
-      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
-      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
-      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
-      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
-      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
-      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
-      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
-      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
-      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
-      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
-      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
-      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
-      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
-      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
-      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
-      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
-      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
-      <li><a href="/">Home</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
-    <div><h2>Legal</h2><ul>
-      <li><a href="/impressum.html" lang="de">Impressum</a></li>
-      <li><a href="/datenschutz.html" lang="de">Datenschutz</a></li>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -5,19 +5,28 @@ import AppKit
 import Charts
 import UserNotifications
 import ServiceManagement
+import CryptoKit
+
+extension View {
+    /// Right click: the link itself, for a browser of your choice. Not in demo mode: it names the repo.
+    @ViewBuilder func copyLinkMenu(_ url: URL) -> some View {
+        if Demo.on { self } else { contextMenu { Button(L("Copy link", "Link kopieren")) { Pasteboard.copy(url.absoluteString) } } }
+    }
+}
 
 // MARK: - Where a repo lives
 
 /// GitHub or GitLab, from the script's repo string (lib/githost.sh): GitHub repos are "owner/name",
-/// GitLab ones carry their host ("gitlab.com/group/name", or a self-managed host). A GitHub owner
-/// never holds a dot, so a dot in the first part means a host.
+/// GitLab ones carry their host ("gitlab.com/group/name", or a self-managed host, which may have
+/// no dot). A GitHub repo never has three parts, so three or more start with a host.
 enum GitHost: Equatable {
     case github
     case gitlab(host: String)
 
     init(repo: String?) {
         let parts = (repo ?? "").split(separator: "/")
-        if parts.count >= 3, parts[0].contains("."), parts[0].lowercased() != "github.com" {
+        // "https:" in front is a URL's scheme, not a host.
+        if parts.count >= 3, !parts[0].hasSuffix(":"), !["github.com", "www.github.com"].contains(parts[0].lowercased()) {
             self = .gitlab(host: String(parts[0]))
         } else { self = .github }
     }
@@ -29,7 +38,10 @@ enum GitHost: Equatable {
     /// The repo's web page.
     static func web(_ repo: String) -> String {
         switch GitHost(repo: repo) {
-        case .github: return "https://github.com/" + (repo.lowercased().hasPrefix("github.com/") ? String(repo.dropFirst(11)) : repo)
+        case .github:
+            var path = repo
+            for p in ["github.com/", "www.github.com/"] where path.lowercased().hasPrefix(p) { path.removeFirst(p.count) }
+            return "https://github.com/" + path
         case .gitlab: return "https://" + repo
         }
     }
@@ -39,7 +51,7 @@ enum GitHost: Equatable {
     }
     /// "#12" on GitHub, "!12" on GitLab, as each site writes it.
     static func prLabel(_ repo: String?, _ n: Int) -> String { GitHost(repo: repo) == .github ? "#\(n)" : "!\(n)" }
-    // The compare link (GitHub or GitLab) is `Item.compareURL`, one place for both hosts.
+    // The compare link is `Item.compareURL`, built on `web` above.
 }
 
 // MARK: - Build log
@@ -48,6 +60,8 @@ struct BuildLog: View {
     @ObservedObject var store: Store
     /// The row as it was when the sheet opened; `live` follows the store.
     let item: Item
+    /// Opened from a search hit: this line is marked and scrolled to.
+    var line: Int? = nil
     @Environment(\.dismiss) private var dismiss
     @AppStorage("demoMode") private var demoMode = false
     @State private var text: String?
@@ -55,8 +69,13 @@ struct BuildLog: View {
     @State private var firstError: Int?
     @State private var error: String?
     @State private var onlyErrors = false
+    /// Off: the log stays where the reader left it, however much is added.
+    @State private var follow = true
+    @State private var askRebuild = false
     @State private var jump = 0
     @State private var nextError = 0
+    /// "Error 3 of 12": where the arrows stand in the log (empty until one was used).
+    @State private var errorPosition = ""
     @State private var prevError = 0
     @State private var attempt = 0
     /// The last lines first; "Load more" asks for ten times as many.
@@ -70,6 +89,12 @@ struct BuildLog: View {
     @State private var reloadFailed: Date?
 
     private var live: Item { store.items[item.platform]?.first { $0.id == item.id } ?? item }
+    /// What failed in this run, so "Build again" repeats it: a failed preview stays a preview, with its commit and cache
+    /// choice (as the row's retry does), instead of going live. Nil for a failure read from the platform.
+    private var rebuildJob: Store.Job? {
+        if case .deploy(let j)? = store.failedAttempt(live) { return j }
+        return nil
+    }
 
     private func copy(_ s: String) { Pasteboard.copy(s) }
 
@@ -83,24 +108,37 @@ struct BuildLog: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(L("Build log: ", "Build-Log: ") + Demo.mask(live.name)).font(.headline)
                     // Which deploy this is: the commit and when, or that it is still running.
-                    Text(subtitle(live)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text([subtitle(live), cutNote].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if live.state.isActive { ProgressView().controlSize(.small) }
+                if live.state.isActive {
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
+                    Toggle(L("Follow", "Folgen"), isOn: $follow).toggleStyle(.button).controlSize(.small)
+                        .help(L("Scroll to the newest line while the build runs", "Beim laufenden Build zur neuesten Zeile springen"))
+                }
                 Spacer()
                 if let text {
-                    if lines.count >= lineCount - 1 && lineCount < 2000 {
-                        Button(L("Load more", "Mehr laden")) { lineCount = 2000 }
-                            .help(L("Up to 2000 lines instead of the last 200", "Bis zu 2000 Zeilen statt der letzten 200"))
+                    if lines.count >= lineCount - 1, let more = Self.nextLineCount(after: lineCount) {
+                        Button(L("Load more (\(more))", "Mehr laden (\(more))")) { lineCount = more }
+                            .help(L("Up to \(more) lines instead of the last \(lineCount)", "Bis zu \(more) Zeilen statt der letzten \(lineCount)"))
                     }
                     Toggle(L("Errors only", "Nur Fehler"), isOn: $onlyErrors).toggleStyle(.button)
                         .disabled(firstError == nil)
                         .help(firstError == nil ? L("No error line found in this log", "In diesem Log wurde keine Fehlerzeile gefunden") : L("Show only the lines around errors", "Nur Zeilen um Fehler zeigen"))
+                    LogDiffButton(item: live, lines: lines)
                     ClaudeMenu(store: store, item: live, waiting: false)
                     // The two copies in one menu: the header had too many buttons.
                     Menu(L("Copy", "Kopieren")) {
-                        // Tokens masked like "Copy for Claude"; with ⌥ held the raw log.
-                        Button(L("Copy the log (⌥: with tokens)", "Log kopieren (⌥: mit Tokens)")) {
-                            copied(NSEvent.modifierFlags.contains(.option) ? text : LogTools.maskSecrets(text))
+                        Button(L("Copy the log", "Log kopieren")) {
+                            let t = LogTools.maskSecrets(text)
+                            copied(Demo.on ? LogTools.maskPlaces(Demo.scrub(t, items: [live])) : t)
+                        }
+                        Button(L("Save the log as a file …", "Log als Datei speichern …")) {
+                            let t = LogTools.maskSecrets(text)
+                            let panel = NSSavePanel()
+                            panel.nameFieldStringValue = Demo.file(live.name) + "-build.log"
+                            guard panel.runModal() == .OK, let url = panel.url else { return }
+                            do { try PrivateFile.write(Data((Demo.on ? LogTools.maskPlaces(Demo.scrub(t, items: [live])) : t).utf8), to: url) }
+                            catch { store.show(Store.Toast(text: error.localizedDescription, ok: false)) }
                         }
                         Button(L("Copy for Claude (prompt with the error)", "Für Claude kopieren (Prompt mit Fehler)")) {
                             var msg: String?
@@ -110,7 +148,10 @@ struct BuildLog: View {
                                 copied(LogTools.claudePrompt(name: Demo.mask(live.name), repo: live.repo.map(Demo.mask), ref: live.ref, sha: live.headSha,
                                                              message: msg.map { Demo.scrub($0, items: [live]) }, log: Demo.scrub(text, items: [live])))
                             } else {
-                                copied(LogTools.claudePrompt(name: live.name, repo: live.repo, ref: live.ref, sha: live.headSha, message: msg, log: text))
+                                Task {
+                                    let files = await SinceGreen.files(name: live.name, repo: live.repo, sha: live.headSha)
+                                    copied(LogTools.claudePrompt(name: live.name, repo: live.repo, ref: live.ref, sha: live.headSha, message: msg, log: text, files: files))
+                                }
                             }
                         }
                     }
@@ -123,16 +164,43 @@ struct BuildLog: View {
                     Button { fontSize = max(8, fontSize - 1) } label: { Image(systemName: "textformat.size.smaller") }
                         .keyboardShortcut("-").buttonStyle(.borderless).help(L("Smaller text (⌘−)", "Kleinere Schrift (⌘−)"))
                         .accessibilityLabel(L("Smaller text", "Kleinere Schrift"))
+                    // ⌘= is the same key as ⌘+ without ⇧; ⌘0 goes back to the usual size.
+                    Button("") { fontSize = min(20, fontSize + 1) }.keyboardShortcut("=")
+                        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                    Button("") { fontSize = Double(NSFont.smallSystemFontSize) }.keyboardShortcut("0")
+                        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+                }
+                if live.failed && live.deployable && !live.state.isActive && !store.observer {
+                    Button(L("Build again …", "Nochmal bauen …")) { askRebuild = true }
                 }
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(12)
+            .confirmationDialog(rebuildJob?.preview == true
+                                ? L("Build the preview of \(Demo.mask(live.name)) again?", "Vorschau von \(Demo.mask(live.name)) nochmal bauen?")
+                                : L("Build \(Demo.mask(live.name)) again and put it live?", "\(Demo.mask(live.name)) nochmal bauen und live schalten?"),
+                                isPresented: $askRebuild) {
+                Button(rebuildJob?.preview == true ? L("Build preview", "Vorschau bauen") : Wording.goLive) {
+                    guard !store.observer else { return }
+                    if let j = rebuildJob { store.retry([j]) } else { store.deployOne(live, preview: false) }
+                }
+                if live.platform == .render && rebuildJob?.clearCache != true {
+                    Button(L("Build again without the cache", "Ohne Cache nochmal bauen")) {
+                        guard !store.observer else { return }
+                        let j = rebuildJob
+                        store.deployOne(live, preview: j?.preview ?? false, sha: j?.sha, clearCache: true)
+                    }
+                }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            }
             Divider()
             if let error {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(Demo.scrub(error, items: [live])).foregroundStyle(.secondary).textSelection(.enabled)
                     HStack {
                         Button(L("Try again", "Nochmal versuchen")) { self.error = nil; attempt += 1 }
+                        // The page did not load: the platform's own page still shows the build.
+                        Button(L("View in the dashboard", "Im Dashboard ansehen")) { openDashboard(live, store) }
                         if let u = ErrorHelp.url(for: error) {
                             Button(L("Help", "Hilfe")) { SafeLink.open(u) }
                                 .help(L("Open the troubleshooting page for this message", "Die Hilfeseite zu dieser Meldung öffnen"))
@@ -153,24 +221,32 @@ struct BuildLog: View {
                     }
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 4)
                 }
-                if live.failed, let text { ErrorHintCard(log: text, project: live.name) }
-                LogText(lines: shownLines, onlyErrors: onlyErrors, firstError: firstError, jump: jump, nextError: nextError, prevError: prevError, fontSize: fontSize,
-                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"))
+                if live.failed, let text { ErrorHintCard(log: text, project: FailureCauses.key(platform: live.platform.cli, name: live.name)) }
+                LogText(lines: shownLines, onlyErrors: onlyErrors, firstError: firstError, jump: jump, nextError: nextError, prevError: prevError, fontSize: fontSize, line: line,
+                        onPosition: { a, b in
+                            let text = L("Error \(a) of \(b)", "Fehler \(a) von \(b)")
+                            errorPosition = text
+                            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.low.rawValue])
+                        },
+                        label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow)
                 // The error buttons sit in a bar under the log, so they never cover its last lines.
                 if firstError != nil {
                     Divider()
                     HStack(spacing: 6) {
                         Spacer()
+                        if !errorPosition.isEmpty { Text(errorPosition).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
                         Button { prevError += 1 } label: { Image(systemName: "chevron.up") }
-                            .help(L("Previous error", "Voriger Fehler")).accessibilityLabel(L("Previous error", "Voriger Fehler"))
+                            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                            .help(L("Previous error (⌥⌘↑)", "Voriger Fehler (⌥⌘↑)")).accessibilityLabel(L("Previous error", "Voriger Fehler"))
                         Button { nextError += 1 } label: { Image(systemName: "chevron.down") }
-                            .help(L("Next error", "Nächster Fehler")).accessibilityLabel(L("Next error", "Nächster Fehler"))
+                            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                            .help(L("Next error (⌥⌘↓)", "Nächster Fehler (⌥⌘↓)")).accessibilityLabel(L("Next error", "Nächster Fehler"))
                         Button(L("Jump to the first error", "Zum ersten Fehler")) { jump += 1 }
                             .buttonStyle(.borderedProminent)
                     }
                     .padding(8)
                 }
-            } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            } else { ProgressView().accessibilityLabel(L("Loading", "Lädt")).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         // Not wider than the main window may be (680), so the sheet never sticks out of it.
         .frame(minWidth: 640, idealWidth: 760, maxWidth: .infinity, minHeight: 420, idealHeight: 520, maxHeight: .infinity)
@@ -182,11 +258,12 @@ struct BuildLog: View {
                 // 5 s while it grows, up to 20 s while nothing new comes.
                 try? await Task.sleep(nanoseconds: UInt64(min(5 + quiet * 5, 20)) * 1_000_000_000)
                 // The app is in the background: nobody reads, so no request until it is back.
-                while !NSApp.isActive && !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+                await PollPace.waitUntilActive()
                 if Task.isCancelled { break }
-                let before = lines.count
+                // The content, not the count: a log cut to N lines keeps its length while it grows.
+                let before = lines
                 await load()
-                quiet = lines.count == before ? quiet + 1 : 0
+                quiet = lines == before ? quiet + 1 : 0
             }
         }
         .onChange(of: demoMode) { _, _ in shownLines = scrubbed(lines) }
@@ -216,6 +293,16 @@ struct BuildLog: View {
         store.show(Store.Toast(text: L("Copied", "Kopiert"), ok: true))
     }
 
+    /// The steps of "Load more". 2000 is the most Vercel hands out for one build.
+    nonisolated static func nextLineCount(after n: Int) -> Int? { n < 1000 ? 1000 : (n < 2000 ? 2000 : nil) }
+
+    /// Says in the header that the log on screen is only its end.
+    private var cutNote: String {
+        guard lines.count >= lineCount - 1 else { return "" }
+        let cut = L("only the last \(lineCount) lines", "nur die letzten \(lineCount) Zeilen")
+        return Self.nextLineCount(after: lineCount) != nil ? cut : cut + L(", the rest is in the dashboard", ", der Rest steht im Dashboard")
+    }
+
     private func subtitle(_ i: Item) -> String {
         if i.state.isActive { return L("Running now – the log follows", "Läuft gerade – das Log läuft mit") }
         var parts: [String] = []
@@ -237,6 +324,8 @@ struct BuildLog: View {
         return e.details
     }
     static func when(_ key: String) -> Date? { entries[key]?.at }
+    /// However old: shown at once while the fresh answer is on its way.
+    static func stale(_ key: String) -> Details? { entries[key]?.details }
     static func put(_ key: String, _ d: Details) {
         if entries.count > 40 { entries = entries.filter { Date().timeIntervalSince($0.value.at) < 60 } }
         entries[key] = (Date(), d)
@@ -251,17 +340,32 @@ struct LogText: NSViewRepresentable {
     var nextError = 0
     var prevError = 0
     var fontSize = Double(NSFont.smallSystemFontSize)
+    /// A line (from 1) to mark once, when the log first shows.
+    var line: Int? = nil
+    /// Told where the error cursor stands after a jump or an arrow: (number from 1, how many errors).
+    var onPosition: ((Int, Int) -> Void)? = nil
     /// What VoiceOver calls the text view ("Build log of shop").
     var label = ""
+    /// Keep the newest line in view.
+    var follow = true
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColour
 
     /// An error line as the log shows it: with "Differentiate without colour" a mark in front, not red alone.
     static func shown(_ line: String, bad: Bool, noColour: Bool) -> String { bad && noColour ? "✖ " + line : line }
 
-    final class Coordinator { var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0
+    final class Coordinator { var follow = true; var shown: [String]?; var filter = false; var noColour = false; var jump = 0; var errorRange: NSRange?; var size = 0.0; var marked = false
         // Error flags are worked out once per text, not on every update; the ranges serve next/previous.
         var firstError: Int?; var flagsFor: [String]?; var flags: [Bool] = []; var errorRanges: [NSRange] = []; var cursor = -1; var next = 0; var prev = 0 }
     func makeCoordinator() -> Coordinator { Coordinator() }
+
+    /// How many lines went from the front of `old` when `new` continues it (0: none, it only grew); nil when it does not.
+    static func overlap(_ old: [String], _ new: [String]) -> Int? {
+        // The log ends in an empty line, which every new load moves.
+        let old = old.last == "" ? Array(old.dropLast()) : old
+        guard !old.isEmpty else { return nil }
+        for k in 0..<old.count where old.count - k <= new.count && new.starts(with: old[k...]) { return k }
+        return nil
+    }
 
     func makeNSView(context: Context) -> NSScrollView {
         let sv = NSTextView.scrollableTextView()
@@ -284,38 +388,69 @@ struct LogText: NSViewRepresentable {
             // goes to the first error; a size change keeps the place.
             let first = c.shown == nil, filterChanged = c.filter != onlyErrors, sizeChanged = c.size != fontSize && !first
             let visible = sv.contentView.documentVisibleRect
-            let atEnd = first || visible.maxY >= tv.bounds.height - 30
+            let atEnd = first || (follow && visible.maxY >= tv.bounds.height - 30)
             // Only new lines at the end: they are appended, so a marked text and the find indicator stay.
             let old = c.shown ?? []
             let appendOnly = !first && !filterChanged && !sizeChanged && c.noColour == noColour && c.firstError == firstError
                 && lines.count >= old.count && Array(lines.prefix(old.count)) == old && tv.textStorage != nil
-            let base = appendOnly ? (tv.textStorage?.length ?? 0) : 0, from = appendOnly ? old.count : 0
+            // Past the line limit the log loses lines at the front as new ones come: cut those and append,
+            // so a marked text and the find indicator stay.
+            var dropped: Int? = nil
+            if !appendOnly && !first && !filterChanged && !sizeChanged && !onlyErrors && c.noColour == noColour {
+                dropped = Self.overlap(old, lines)
+                if let k = dropped, c.firstError.map({ $0 - k }) != firstError { dropped = nil }
+            }
+            var appendFrom = appendOnly ? old.count : 0
+            if let dropped, let storage = tv.textStorage {
+                let cut = old.prefix(dropped).reduce(0) { $0 + (Self.shown($1, bad: LogTools.isErrorLine($1), noColour: noColour) as NSString).length + 1 }
+                storage.deleteCharacters(in: NSRange(location: 0, length: min(cut, storage.length)))
+                if old.last == "", storage.length > 0 { storage.deleteCharacters(in: NSRange(location: storage.length - 1, length: 1)) }
+                appendFrom = (old.last == "" ? old.count - 1 : old.count) - dropped
+                c.errorRanges = c.errorRanges.compactMap { $0.location >= cut ? NSRange(location: $0.location - cut, length: $0.length) : nil }
+                c.errorRange = c.errorRange.flatMap { $0.location >= cut ? NSRange(location: $0.location - cut, length: $0.length) : nil }
+                c.cursor = -1
+            }
+            let grows = appendOnly || dropped != nil
+            let base = grows ? (tv.textStorage?.length ?? 0) : 0, from = appendFrom
             c.shown = lines; c.filter = onlyErrors; c.size = fontSize; c.noColour = noColour; c.firstError = firstError
             let font = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .regular)
             let bold = NSFont.monospacedSystemFont(ofSize: CGFloat(fontSize), weight: .bold)
             let out = NSMutableAttributedString()
-            if !appendOnly { c.errorRange = nil; c.errorRanges = []; c.cursor = -1 }
+            if !grows { c.errorRange = nil; c.errorRanges = []; c.cursor = -1 }
             if c.flagsFor != lines { c.flags = lines.map(LogTools.isErrorLine); c.flagsFor = lines }
             for (n, raw) in lines.enumerated() where n >= from {
                 let bad = c.flags[n]
                 if onlyErrors && !bad { continue }
                 let line = Self.shown(raw, bad: bad, noColour: noColour)
                 var attrs: [NSAttributedString.Key: Any] = [.font: bad && noColour ? bold : font,
-                                                            .foregroundColor: bad ? NSColor.systemRed : NSColor.textColor]
+                                                            .foregroundColor: bad ? NSColor.dangerText : NSColor.textColor]
                 if n == firstError { attrs[.backgroundColor] = NSColor.systemRed.withAlphaComponent(0.12) }
                 let start = base + out.length
                 out.append(NSAttributedString(string: line + "\n", attributes: attrs))
                 if bad { c.errorRanges.append(NSRange(location: start, length: (line as NSString).length)) }
                 if n == firstError { c.errorRange = NSRange(location: start, length: (line as NSString).length) }
             }
-            if appendOnly { tv.textStorage?.append(out) } else { tv.textStorage?.setAttributedString(out) }
+            if grows { tv.textStorage?.append(out) } else { tv.textStorage?.setAttributedString(out) }
             if filterChanged, let r = c.errorRange { tv.scrollRangeToVisible(r) }
             else if sizeChanged || !atEnd { tv.scroll(visible.origin) }
             else { tv.scrollToEndOfDocument(nil) }
         }
+        // "Follow" switched on again: to the newest line at once.
+        if c.follow != follow { c.follow = follow; if follow { tv.scrollToEndOfDocument(nil) } }
+        if let line, !c.marked, !onlyErrors, line >= 1, line <= lines.count {
+            c.marked = true
+            let at = zip(lines, c.flags).prefix(line - 1).reduce(0) { $0 + (Self.shown($1.0, bad: $1.1, noColour: noColour) as NSString).length + 1 }
+            let range = NSRange(location: at, length: (Self.shown(lines[line - 1], bad: c.flags[line - 1], noColour: noColour) as NSString).length)
+            // After the first layout, so there is something to scroll.
+            DispatchQueue.main.async {
+                guard NSMaxRange(range) <= tv.textStorage?.length ?? 0 else { return }
+                tv.setSelectedRange(range); tv.scrollRangeToVisible(range); tv.showFindIndicator(for: range)
+            }
+        }
         if c.jump != jump {
             c.jump = jump; c.cursor = c.errorRange.flatMap { r in c.errorRanges.firstIndex(of: r) } ?? -1
             if let r = c.errorRange { tv.scrollRangeToVisible(r); tv.showFindIndicator(for: r) }
+            report(c)
         }
         // Next and previous error: the ranges are rebuilt with the text, so the place is the index.
         let step = (nextError != c.next ? 1 : 0) - (prevError != c.prev ? 1 : 0)
@@ -325,7 +460,25 @@ struct LogText: NSViewRepresentable {
             c.cursor = c.cursor < 0 ? (step > 0 ? 0 : n - 1) : (c.cursor + step + n) % n
             let r = c.errorRanges[c.cursor]
             tv.scrollRangeToVisible(r); tv.showFindIndicator(for: r)
+            report(c)
         }
+    }
+
+    /// Tells the bar under the log which error the cursor is on (after this update, not during it).
+    private func report(_ c: Coordinator) {
+        guard c.cursor >= 0, let tell = onPosition else { return }
+        let a = c.cursor + 1, b = c.errorRanges.count
+        DispatchQueue.main.async { tell(a, b) }
+    }
+}
+
+/// The platform's own page of a project: its link, else the script opens it and says when it could not.
+@MainActor private func openDashboard(_ item: Item, _ store: Store) {
+    if let u = item.dashboardURL { SafeLink.open(u); return }
+    let id = item.id
+    Task {
+        do { _ = try await Tool.run(["open", id, "--dashboard"], timeout: 30) }
+        catch { store.show(Store.Toast(text: Demo.scrub(Tool.shorten(error.localizedDescription), items: [item]), ok: false)) }
     }
 }
 
@@ -347,6 +500,8 @@ struct ProjectDetail: View {
     /// Long lists show this many; the rest is on GitHub.
     private let listLimit = 50
     @State private var commitToDeploy: Details.Commit?
+    @State private var askedAt = Date()
+    @State private var confirmedCommit: String?
     @State private var details: Details?
     @State private var error: String?
     @AppStorage("demoMode") private var demoMode = false
@@ -354,6 +509,8 @@ struct ProjectDetail: View {
     @State private var attempt = 0
     @State private var loadedAt: Date?
     @State private var reloadFailed: Date?
+    /// Set while an older cached answer is on screen and the fresh one is not there yet.
+    @State private var staleSince: Date?
     @State private var showAllCommits = false
     /// Waiting commits listed at first; the rest behind "Show … more".
     static let commitsShown = 30
@@ -391,10 +548,10 @@ struct ProjectDetail: View {
                     Text(Demo.mask(item.name)).font(.title3.weight(.semibold))
                     Text(demoMode ? item.platform.rawValue : item.detail).font(.caption).foregroundStyle(.secondary)
                 }
-                if item.state.isActive { ProgressView().controlSize(.small) }
+                if item.state.isActive { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Spacer()
                 // What one does from here, without closing the sheet first.
-                if let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
+                if staleSince == nil, let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
                     Button(L("Deploy …", "Deployen …")) { commitToDeploy = newest }
                         .help(L("Put the newest waiting commit live (asks first)", "Den neuesten wartenden Commit live schalten (fragt vorher)"))
                 }
@@ -406,8 +563,8 @@ struct ProjectDetail: View {
                     Button { SafeLink.open(u) } label: { Image(systemName: "safari") }
                         .buttonStyle(.borderless).help(L("Open site", "Seite öffnen")).accessibilityLabel(L("Open site", "Seite öffnen"))
                 }
-                Button { attempt += 1 } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless).help(L("Ask GitHub again", "GitHub neu fragen")).accessibilityLabel(L("Reload", "Neu laden"))
+                Button { askedAt = Date(); attempt += 1 } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless).help(L("Ask \(GitHost(item).name) again", "\(GitHost(item).name) neu fragen")).accessibilityLabel(L("Reload", "Neu laden"))
                 ClaudeMenu(store: store, item: item, waiting: !(details?.commits.isEmpty ?? true))
                 if let d = details, !d.commits.isEmpty {
                     CopyButton(title: L("Copy release notes", "Release-Notes kopieren")) { Self.releaseNotes(item, d.commits, all: allItems) }
@@ -416,12 +573,19 @@ struct ProjectDetail: View {
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
             .padding(16)
+            ProjectSessionHint(item: item)
             Divider()
+            DeployLaterSection(store: store, item: live).padding(.horizontal, 16)
+            ShippedSection(item: item)   // which PRs the next deploy takes live, and which the last ones did
+            WhyNotLiveSection(item: item)   // what holds it back (deploys why --offline): lock, snooze, window, failure ...
+            EnvDiffNote(item: item)   // production and preview variable names differ (switch off by default)
             if let error {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(scrub(error)).foregroundStyle(.secondary).textSelection(.enabled)
                     HStack {
-                        Button(L("Try again", "Nochmal versuchen")) { self.error = nil; attempt += 1 }
+                        Button(L("Try again", "Nochmal versuchen")) { self.error = nil; askedAt = Date(); attempt += 1 }
+                        // The page did not load: the platform's own page still shows the build.
+                        Button(L("View in the dashboard", "Im Dashboard ansehen")) { openDashboard(live, store) }
                         if let u = ErrorHelp.url(for: error) {
                             Button(L("Help", "Hilfe")) { SafeLink.open(u) }
                                 .help(L("Open the troubleshooting page for this message", "Die Hilfeseite zu dieser Meldung öffnen"))
@@ -439,23 +603,41 @@ struct ProjectDetail: View {
                         Spacer()
                     }
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 4)
+                } else if let staleSince {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt"))
+                        Text(L("As of \(uiTime(staleSince)) – updating …", "Stand von \(uiTime(staleSince)) – wird aktualisiert …"))
+                        Spacer()
+                    }
+                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 4)
                 }
                 ScrollView { content(d).padding(16) }
             } else {
-                ProgressView(L("Asking \(GitHost(item).name) …", "Frage \(GitHost(item).name) …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+                // After 15 seconds: say it takes long, and offer to ask again.
+                TimelineView(.periodic(from: askedAt, by: 1)) { ctx in
+                    VStack(spacing: 8) {
+                        ProgressView(L("Asking \(GitHost(item).name) …", "Frage \(GitHost(item).name) …"))
+                        if SlowCheck.isSlow(since: askedAt, now: ctx.date) {
+                            Text(L("This takes longer than usual.", "Das dauert länger als sonst.")).font(.caption).foregroundStyle(.secondary)
+                            Button(L("Ask again", "Nochmal fragen")) { askedAt = Date(); attempt += 1 }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .frame(minWidth: 620, maxWidth: .infinity, minHeight: 420, idealHeight: 560, maxHeight: .infinity)
-        .alert(L("Deploy this commit?", "Diesen Commit deployen?"),
-               isPresented: Binding(get: { commitToDeploy != nil }, set: { if !$0 { commitToDeploy = nil } })) {
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { commitToDeploy = nil }
-            Button(L("Deploy", "Deployen")) {
-                if let c = commitToDeploy, let full = c.full { deployCommit?(full); dismiss() }
-                commitToDeploy = nil
+        // The same question as everywhere else (names the commit); the older alert had its own wording.
+        .sheet(isPresented: Binding(get: { commitToDeploy != nil }, set: { if !$0 { commitToDeploy = nil } }), onDismiss: {
+            // After the sheet is gone (as DeployConfirmSheet asks): a question that follows is not lost.
+            if let full = confirmedCommit { confirmedCommit = nil; deployCommit?(full); dismiss() }
+        }) {
+            let c = commitToDeploy
+            DeployConfirmSheet(items: [live], platforms: false, marks: store.confirmMarks,
+                               note: L("This commit goes live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Newer commits stay waiting.\n\n",
+                                       "Dieser Commit geht live: \(c?.sha ?? "") – \(scrub(c?.msg ?? "")). Neuere Commits warten weiter.\n\n")) {
+                confirmedCommit = c?.full
             }
-        } message: {
-            Text(L("\(Demo.mask(item.name)) goes live at \(commitToDeploy?.sha ?? "") – \(scrub(commitToDeploy?.msg ?? "")). Newer commits stay waiting.",
-                   "\(Demo.mask(item.name)) geht mit \(commitToDeploy?.sha ?? "") live – \(scrub(commitToDeploy?.msg ?? "")). Neuere Commits warten weiter."))
         }
         // Asked again when what is live or the branch moves (a deploy ended, a new commit came in).
         .task(id: "\(attempt)|\(item.lastSha ?? "")|\(item.headSha ?? "")") {
@@ -465,11 +647,14 @@ struct ProjectDetail: View {
                 // compare the wrong branch in a repo on "master" or "develop".
                 let ck = "\(repo)|\(item.lastSha ?? "")|\(item.ref ?? item.headSha ?? "main")"
                 // Opened again within a minute (a sheet closed and reopened): the same answer, no new GitHub requests.
-                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; return }
-                details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self)
+                if attempt == 0, let hit = DetailsCache.hit(ck) { details = hit; error = nil; loadedAt = DetailsCache.when(ck); reloadFailed = nil; staleSince = nil; return }
+                if details == nil, let old = DetailsCache.stale(ck) { details = old; loadedAt = DetailsCache.when(ck); staleSince = loadedAt }
+                details = try await Tool.json(["details", repo, item.lastSha ?? "", item.ref ?? item.headSha ?? "main"], as: Details.self, timeout: 60)
                 if let d = details { DetailsCache.put(ck, d) }
-                error = nil; loadedAt = Date(); reloadFailed = nil
+                error = nil; loadedAt = Date(); reloadFailed = nil; staleSince = nil
             } catch {
+                // Replaced by a newer read (what is live or the branch moved): not a failed reload.
+                guard !Task.isCancelled, !(error is CancellationError) else { return }
                 if details == nil { self.error = error.localizedDescription } else { reloadFailed = loadedAt ?? Date() }
             }
         }
@@ -482,19 +667,22 @@ struct ProjectDetail: View {
         if state != nil || can || result != nil {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 10) {
-                    AgentChips(autofix: state, allowedUntil: nil)
+                    AgentChips(autofix: state, allowedUntil: nil, fire: state == nil ? nil : store.autofixFire(item))
                     if can {
                         Button { Task { await store.fixWithClaude(item) } } label: {
                             HStack(spacing: 4) {
-                                if busy { ProgressView().controlSize(.small) }
+                                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                                 Text(L("Fix with Claude", "Mit Claude beheben"))
                             }
                         }
                         .disabled(busy)
                     }
                 }
+                if state != nil, let f = store.autofixFire(item) {
+                    Text(scrub(f.detailLines().joined(separator: "\n"))).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
                 if let result {
-                    Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.red).textSelection(.enabled)
+                    Text(scrub(result.text)).font(.caption).foregroundStyle(result.ok ? Color.secondary : Color.dangerText).textSelection(.enabled)
                 }
             }
         }
@@ -511,21 +699,22 @@ struct ProjectDetail: View {
                 HStack(spacing: 10) {
                     Button { Task { await store.securityCheck(item) } } label: {
                         HStack(spacing: 4) {
-                            if c?.running == true { ProgressView().controlSize(.small) }
+                            if c?.running == true { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                             Text(L("Security check", "Sicherheits-Check"))
                         }
                     }
                     .disabled(!store.canCheck(item))
                     if let c, c.status == "done" {
-                        Text(L("\(c.osv ?? 0) vulnerable packages · \(c.gitleaks ?? 0) secrets · \(c.semgrep ?? 0) code findings",
-                               "\(c.osv ?? 0) unsichere Pakete · \(c.gitleaks ?? 0) Secrets · \(c.semgrep ?? 0) Code-Funde"))
-                            .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.good : Color.orange)
+                        Text(L("\(plural(c.osv ?? 0, "vulnerable package", "vulnerable packages")) · \(plural(c.gitleaks ?? 0, "secret", "secrets")) · \(plural(c.semgrep ?? 0, "code finding", "code findings"))",
+                               "\(plural(c.osv ?? 0, "unsicheres Paket", "unsichere Pakete")) · \(plural(c.gitleaks ?? 0, "Secret", "Secrets")) · \(plural(c.semgrep ?? 0, "Code-Fund", "Code-Funde"))"))
+                            .font(.caption).foregroundStyle(c.fixable + (c.gitleaks ?? 0) == 0 ? Color.good : Color.warningText)
                         if c.fixable > 0, !store.observer {
                             Button(L("Fix with Claude", "Mit Claude beheben")) { Task { await store.scanForBugs(item, findings: true) } }
                                 .disabled(!store.canScan(item))
                         }
                     } else if let c, c.status == "failed" {
                         Text(scrub(c.error ?? L("Check failed", "Check fehlgeschlagen"))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                            .help(scrub(c.error ?? ""))
                     }
                 }
                 if let c, let leaks = store.checkLeaks[c.id], !leaks.isEmpty {
@@ -548,7 +737,7 @@ struct ProjectDetail: View {
             HStack(spacing: 10) {
                 Button { Task { await store.scanForBugs(item) } } label: {
                     HStack(spacing: 4) {
-                        if starting || run?.running == true { ProgressView().controlSize(.small) }
+                        if starting || run?.running == true { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         Text(L("Find bugs with Claude", "Mit Claude nach Bugs suchen"))
                     }
                 }
@@ -559,9 +748,10 @@ struct ProjectDetail: View {
                     case "clean": Text(L("Last scan: nothing to fix", "Letzter Scan: nichts zu beheben")).font(.caption).foregroundStyle(Color.good)
                     case "pr":
                         if let u = run.prUrl.flatMap(URL.init(string:)) {
-                            Link(L("Fix PR with \(run.fixes ?? 0) fix(es)", "Fix-PR mit \(run.fixes ?? 0) Fix(es)"), destination: u).font(.caption)
+                            Button(L("Fix PR with \(plural(run.fixes ?? 0, "fix", "fixes"))", "Fix-PR mit \(plural(run.fixes ?? 0, "Fix", "Fixes"))")) { SafeLink.open(u) }.buttonStyle(.link).font(.caption).copyLinkMenu(u)
                         }
                     default: Text(scrub(run.error ?? L("Scan failed", "Scan fehlgeschlagen"))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                        .help(scrub(run.error ?? ""))
                     }
                 }
             }
@@ -578,27 +768,34 @@ struct ProjectDetail: View {
             if let live = item.lastMsg {
                 labelled(item.triggered ? L("Last triggered", "Zuletzt ausgelöst") : L("Live now", "Jetzt live"), scrub(live) + (item.lastSha.map { "  (\($0.prefix(7)))" } ?? ""))
             }
+            if let by = item.lastBy, !item.triggered {
+                labelled(L("Last deployed by", "Zuletzt deployt von"), (Demo.person(by) ?? by) + (item.lastSource.map { "  (\(deploySourceLabel($0)))" } ?? ""))
+            }
             if let checks = d.checks, checks.total > 0 {
                 HStack(spacing: 6) {
                     Image(systemName: checks.failed > 0 ? "xmark.octagon.fill" : (checks.running > 0 ? "clock.fill" : "checkmark.seal.fill"))
                         .foregroundStyle(checks.failed > 0 ? .red : (checks.running > 0 ? .orange : Color.good))
                         .accessibilityHidden(true)
                     Text(checks.failed > 0
-                         ? L("CI on the branch: \(checks.failed) of \(checks.total) checks failed", "CI auf dem Branch: \(checks.failed) von \(checks.total) Checks rot")
+                         ? L("CI on the branch: \(checks.failed) of \(plural(checks.total, "check", "checks")) failed", "CI auf dem Branch: \(checks.failed) von \(plural(checks.total, "Check", "Checks")) rot")
                          : checks.running > 0
-                           ? L("CI on the branch: \(checks.running) checks still running", "CI auf dem Branch: \(checks.running) Checks laufen noch")
+                           ? L("CI on the branch: \(plural(checks.running, "check", "checks")) still running", "CI auf dem Branch: " + plural(checks.running, "Check läuft", "Checks laufen") + " noch")
+                           : checks.total == 1 ? L("CI on the branch: the check passed", "CI auf dem Branch: der Check ist grün")
                            : L("CI on the branch: all \(checks.total) checks passed", "CI auf dem Branch: alle \(checks.total) Checks grün"))
                         .font(.callout)
                 }
             }
             risk(item)
+                        TwinAhead(item: item, all: allItems)
             waiting(d)
             let checks = SiteLog.checks(Store.key(item))
             if let up = SiteLog.uptime(checks) {
-                Text(L("Up in \(decimal(up * 100)) % of \(checks.count) checks after deploys (30 days, this Mac)",
-                       "Erreichbar bei \(decimal(up * 100)) % von \(checks.count) Prüfungen nach Deploys (30 Tage, dieser Mac)"))
+                Text(L("Up in \(decimal(up * 100)) % of \(plural(checks.count, "check", "checks")) after deploys (30 days, this Mac)",
+                       "Erreichbar bei \(decimal(up * 100)) % von \(plural(checks.count, "Prüfung", "Prüfungen")) nach Deploys (30 Tage, dieser Mac)"))
                     .font(.caption).foregroundStyle(up < 0.99 ? Color.warningText : .secondary)
             }
+            SiteHourBar(checks: checks)
+            SiteShotButton(project: Store.key(item))
             Toggle(L("Roll back if the check fails", "Zurückrollen, wenn der Check fehlschlägt"),
                    isOn: Binding(get: { store.rollsBack(item) }, set: { store.setRollsBack(item, $0) }))
                 .toggleStyle(.checkbox)
@@ -633,18 +830,60 @@ struct ProjectDetail: View {
 
     /// How risky what waits is (`deploys risk`): the level and every reason, from the list read.
     @ViewBuilder private func risk(_ item: Item) -> some View {
-        if item.hasNewCommits, let r = item.risk, !r.reasons.isEmpty {
+        let title = Self.riskHeadline(item.risk, hasNewCommits: item.hasNewCommits, budgetLow: item.budgetLow)
+        if item.hasNewCommits, let r = item.risk, let title {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Circle().fill(r.isRed ? Color.red : (r.level == "yellow" ? Color.orange : Color.good)).frame(width: 9, height: 9)
-                    Text(r.isRed ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")).font(.headline)
+                    // A shape per level, so the colour is not the only sign.
+                    Image(systemName: r.isRed ? "exclamationmark.octagon.fill" : (r.level == "yellow" ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"))
+                        .foregroundStyle(r.isRed ? Color.dangerText : (r.level == "yellow" ? Color.warningText : Color.good))
+                        .accessibilityHidden(true)
+                    Text(title).font(.headline)
+                }
+                if r.reasons.isEmpty {
+                    Text(L("No risk found in the waiting changes.", "In den wartenden Änderungen wurde kein Risiko erkannt.")).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(Array(r.reasons.enumerated()), id: \.offset) { _, reason in
                     Label(r.text(reason), systemImage: reason.level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(reason.level == "red" ? Color.red : Color.secondary).textSelection(.enabled)
+                        .font(.caption).foregroundStyle(reason.level == "red" ? Color.dangerText : Color.secondary).textSelection(.enabled)
+                    if reason.kind == "migrations", !Demo.on, let repo = item.repo, let at = item.headSha ?? item.ref {
+                        ForEach((reason.files ?? []).prefix(5), id: \.self) { f in
+                            if let u = MigrationFile.url(repo: repo, at: at, file: f) {
+                                Button(f) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                                    .help(L("Open the migration file", "Migrationsdatei öffnen"))
+                                    .copyLinkMenu(u)
+                            }
+                        }
+                        if let fs = reason.files, !fs.isEmpty {
+                            Button(L("What does this migration do?", "Was tut diese Migration?")) {
+                                ClaudeOpen.open(prompt: ClaudeQuestions.migration(repo: repo, at: at, files: fs))
+                            }
+                            .buttonStyle(.link).font(.caption)
+                            .help(L("Opens Claude with a prepared question; you send it", "Öffnet Claude mit einer fertigen Frage; du schickst sie ab"))
+                        }
+                    }
                 }
             }
+        } else if let title {
+            Label(title, systemImage: "questionmark.circle").font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    /// Low, medium or high, or why there is no answer; nil when there is nothing to rate.
+    static func riskHeadline(_ r: Risk?, hasNewCommits: Bool, budgetLow: Bool) -> String? {
+        if hasNewCommits, let r {
+            if r.isRed { return L("Risk: high", "Risiko: hoch") }
+            return r.level == "yellow" ? L("Risk: medium", "Risiko: mittel") : L("Risk: low", "Risiko: niedrig")
+        }
+        if budgetLow { return L("Risk not checked: GitHub's budget is low", "Risiko nicht geprüft: GitHub-Budget knapp") }
+        return hasNewCommits ? L("Risk not checked", "Risiko nicht geprüft") : nil
+    }
+
+    /// The file inside the comparison: GitHub marks each with the SHA-256 of its path. GitLab: the comparison itself.
+    nonisolated static func fileDiffURL(compare: URL, file: String, github: Bool) -> URL {
+        guard github else { return compare }
+        let hash = SHA256.hash(data: Data(file.utf8)).map { String(format: "%02x", $0) }.joined()
+        return URL(string: compare.absoluteString + "#diff-" + hash) ?? compare
     }
 
     @ViewBuilder private func waiting(_ d: Details) -> some View {
@@ -660,18 +899,37 @@ struct ProjectDetail: View {
                     }
                     Spacer()
                     if let u = d.compareUrl.flatMap(URL.init(string:)) {
-                        Button(L("On \(GitHost(item).name)", "Auf \(GitHost(item).name)")) { SafeLink.open(u) }.buttonStyle(.link)
+                        Button(L("On \(GitHost(item).name)", "Auf \(GitHost(item).name)")) { SafeLink.open(u) }.buttonStyle(.link).copyLinkMenu(u)
                     }
                 }
                 Text(L(plural(d.files, "file", "files") + ", +\(d.additions) −\(d.deletions) lines",
                        plural(d.files, "Datei", "Dateien") + ", +\(d.additions) −\(d.deletions) Zeilen"))
                     .font(.caption).foregroundStyle(.secondary)
+                let twins = Self.sharedWith(item, allItems)
+                if !twins.isEmpty {
+                    let names = twins.map(Demo.mask).joined(separator: ", ")
+                    Text(L("The same waiting commits as \(names)", "Dieselben wartenden Commits wie \(names)"))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 if !d.risky.isEmpty {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
-                        Text(L("Worth a look before it goes live: ", "Vor dem Live-Gang ansehen: ") + d.risky.prefix(8).joined(separator: ", ")
-                             + (d.risky.count > 8 ? " …" : ""))
-                            .font(.caption).textSelection(.enabled)
+                        if !Demo.on, let compare = d.compareUrl.flatMap(URL.init(string:)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(L("Worth a look before it goes live:", "Vor dem Live-Gang ansehen:")).font(.caption)
+                                ForEach(d.risky.prefix(8), id: \.self) { f in
+                                    let u = Self.fileDiffURL(compare: compare, file: f, github: GitHost(item) == .github)
+                                    Button(f) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                                        .help(L("Show this file in the comparison", "Diese Datei im Vergleich zeigen"))
+                                        .copyLinkMenu(u)
+                                }
+                                if d.risky.count > 8 { Text("…").font(.caption) }
+                            }
+                        } else {
+                            Text(L("Worth a look before it goes live: ", "Vor dem Live-Gang ansehen: ") + d.risky.prefix(8).joined(separator: ", ")
+                                 + (d.risky.count > 8 ? " …" : ""))
+                                .font(.caption).textSelection(.enabled)
+                        }
                     }
                 }
                 if d.commits.contains(where: { $0.bot == true }) && !d.onlyBots {
@@ -685,16 +943,31 @@ struct ProjectDetail: View {
                         if let pr = c.pr, let repo = item.repo, let u = GitHost.prURL(repo, pr) {
                             Button(GitHost.prLabel(repo, pr)) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospacedDigit())
                                 .accessibilityLabel(L("Open pull request \(pr): \(scrub(c.msg))", "Pull Request \(pr) öffnen: \(scrub(c.msg))"))
+                                .copyLinkMenu(u)
                         } else if let u = c.url.flatMap(URL.init(string:)) {
-                            Button(c.sha) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced())
+                            Button(c.sha) { SafeLink.open(u) }.buttonStyle(.link).font(.caption.monospaced()).copyLinkMenu(u)
                                 .accessibilityLabel(L("Open commit \(c.sha): \(scrub(c.msg))", "Commit \(c.sha) öffnen: \(scrub(c.msg))"))
                         }
                         Text(scrub(c.msg)).font(.callout).lineLimit(2).help(scrub(c.msg))
+                            .contextMenu {
+                                Button(L("Copy SHA", "SHA kopieren")) { Pasteboard.copy(c.full ?? c.sha) }
+                                Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(c.sha) \(scrub(c.msg))") }
+                                // Asks first, like the paper plane: nothing starts from the menu itself.
+                                if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                                    Button(L("Deploy up to this commit …", "Bis zu diesem Commit deployen …")) { commitToDeploy = c }
+                                }
+                            }
+                        if c.byAgent {
+                            Text(L("Agent", "Agent")).font(.caption2.weight(.medium)).padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                                .help(L("A coding agent co-authored this commit", "Ein Coding-Agent hat an diesem Commit mitgearbeitet"))
+                                .accessibilityLabel(L("Coding agent commit", "Commit eines Coding-Agenten"))
+                        }
                         Spacer(minLength: 8)
                         Text([Demo.person(c.author), Row.ago(Date(timeIntervalSince1970: c.at))].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                         // Not at the branch's newest commit: there it is a plain deploy of everything.
-                        if deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
+                        if staleSince == nil, deployCommit != nil, item.deployable, let full = c.full, full != item.headSha {
                             Button { commitToDeploy = c } label: { Image(systemName: "paperplane") }
                                 .buttonStyle(.borderless).accessibilityLabel(L("Deploy up to this commit", "Bis zu diesem Commit deployen")).help(L("Deploy up to this commit", "Bis zu diesem Commit deployen"))
                         }
@@ -704,7 +977,8 @@ struct ProjectDetail: View {
                 // A long list would push the risk notes out of sight; the rest on request, and past
                 // `listLimit` on GitHub.
                 if !showAllCommits && commits.count > Self.commitsShown {
-                    Button(L("Show \(min(commits.count, listLimit) - Self.commitsShown) more commits", "\(min(commits.count, listLimit) - Self.commitsShown) weitere Commits zeigen")) { showAllCommits = true }
+                    let hidden = min(commits.count, listLimit) - Self.commitsShown
+                    Button(L("Show \(plural(hidden, "more commit", "more commits"))", "\(plural(hidden, "weiteren Commit", "weitere Commits")) zeigen")) { showAllCommits = true }
                         .buttonStyle(.link).font(.caption)
                 } else if showAllCommits && commits.count > listLimit {
                     moreOnGitHub(commits.count - listLimit, d.compareUrl.flatMap(URL.init(string:)), host: GitHost(item))
@@ -719,6 +993,15 @@ struct ProjectDetail: View {
         }
     }
 
+    /// The other projects that wait for exactly these commits: same repo, branch and live commit.
+    static func sharedWith(_ item: Item, _ all: [Item]) -> [String] {
+        guard item.hasNewCommits, let key = RepoGroup.sharedKey(item) else { return [] }
+        return all.filter { o in
+            (o.platform != item.platform || o.id != item.id) && o.hasNewCommits && RepoGroup.sharedKey(o) == key
+                && Item.sameCommit(o.lastSha ?? "", item.lastSha ?? "")
+        }.map(\.name)
+    }
+
     /// GitHub's CI word for a pull request, in words a person reads.
     static func ciText(_ ci: String) -> String {
         switch ci {
@@ -731,7 +1014,15 @@ struct ProjectDetail: View {
 
     private func openPRs(_ d: Details) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(L("Open pull requests (not merged)", "Offene Pull Requests (nicht gemergt)")).font(.headline)
+            let prList = live.repo.flatMap { URL(string: GitHost.web($0) + (GitHost(repo: $0) == .github ? "/pulls" : "/-/merge_requests")) }
+            HStack {
+                Text(L("Open pull requests (not merged)", "Offene Pull Requests (nicht gemergt)")).font(.headline)
+                Spacer()
+                // A list cut short: the whole one is a click away, without scrolling to its end.
+                if d.open.count > listLimit || live.openPRsPartial, !Demo.on, let u = prList {
+                    Button(L("All on \(GitHost(live).name)", "Alle auf \(GitHost(live).name)")) { SafeLink.open(u) }.buttonStyle(.link)
+                }
+            }
             if d.open.isEmpty {
                 Text(L("None", "Keine")).font(.callout).foregroundStyle(.secondary)
             }
@@ -741,18 +1032,24 @@ struct ProjectDetail: View {
                     Button(GitHost.prLabel(live.repo, pr.number)) { if let u = URL(string: pr.url) { SafeLink.open(u) } }
                         .buttonStyle(.link).font(.caption.monospacedDigit())
                         .accessibilityLabel(L("Open pull request \(pr.number): \(scrub(pr.title))", "Pull Request \(pr.number) öffnen: \(scrub(pr.title))"))
-                    Text(scrub(pr.title)).font(.callout).lineLimit(2)
+                        .contextMenu {
+                            if !Demo.on { Button(L("Copy link", "Link kopieren")) { Pasteboard.copy(pr.url) } }
+                        }
+                    Text(scrub(pr.title)).font(.callout).lineLimit(2).help(scrub(pr.title))
+                        .contextMenu {
+                            Button(L("Copy line", "Zeile kopieren")) { Pasteboard.copy("\(GitHost.prLabel(live.repo, pr.number)) \(scrub(pr.title))") }
+                        }
                     if pr.draft { tag(L("draft", "Entwurf")) }
                     if pr.bot == true { tag(L("bot", "Bot")) }
                     Spacer(minLength: 8)
                     Image(systemName: pr.ci == "failed" ? "xmark.circle.fill" : pr.ci == "running" ? "clock" : pr.ci == "passed" ? "checkmark.circle.fill" : "minus.circle")
-                        .foregroundStyle(pr.ci == "failed" ? .red : pr.ci == "passed" ? Color.good : .secondary)
+                        .foregroundStyle(pr.ci == "failed" ? Color.dangerText : pr.ci == "passed" ? Color.good : Color.secondary)
                         .help(Self.ciText(pr.ci)).accessibilityLabel(Self.ciText(pr.ci))
                 }
             }
             }
             if d.open.count > listLimit {
-                moreOnGitHub(d.open.count - listLimit, live.repo.flatMap { URL(string: GitHost.web($0) + (GitHost(repo: $0) == .github ? "/pulls" : "/-/merge_requests")) }, host: GitHost(live))
+                moreOnGitHub(d.open.count - listLimit, prList, host: GitHost(live))
             }
         }
     }
@@ -775,4 +1072,13 @@ struct ProjectDetail: View {
         Text(s).font(.caption2).padding(.horizontal, 5).padding(.vertical, 1)
             .background(Capsule().fill(Color.secondary.opacity(0.15)))
     }
+}
+
+/// How a deploy was started, in words: the host's own `source` ("git", "cli", "api-trigger-git-deploy-hook" ...).
+func deploySourceLabel(_ s: String) -> String {
+    let k = s.lowercased()
+    if k.contains("hook") { return L("deploy hook", "Deploy-Hook") }
+    if k == "git" { return L("Git push", "Git-Push") }
+    if k == "cli" { return L("command line or app", "Kommandozeile oder App") }
+    return k
 }

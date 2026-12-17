@@ -12,11 +12,14 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-20">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-16">
 <meta property="og:title" content="Vercel build minutes and the build queue · Deploy Center">
 <meta property="og:description" content="How build minutes add up from pushes, projects and branches, how to measure them with your own numbers, and what shortens the queue.">
@@ -36,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -47,7 +51,7 @@
   "url": "https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/",
   "mainEntityOfPage": "https://deploycenter.app/guides/vercel-build-minutes-and-build-queue/",
   "datePublished": "2026-11-16",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -172,13 +176,14 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Vercel build minutes and the build queue: why many pushes cost and wait</h1>
 <p class="answer">Build minutes are the number of builds multiplied by how long each takes. Every push builds every connected project, so the count grows with pushes, projects and branches, not with releases. Measure it, then cut builds before you tune build time.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>A push does not build one thing. Vercel builds every project connected to the repository, production on the production branch and a preview on every other branch. Builds that do not fit into what your plan runs at once wait in a queue, so many pushes also mean waiting. The limits depend on your plan: read them on Vercel's pricing page instead of trusting a number from a blog.</p>
 <h2 id="count">1. Count the builds</h2>
 <p>Builds a month = pushes a day × projects that build from the repository × working days. Minutes = builds × the minutes one build takes. Cost = minutes × your price per build minute, which is on your Vercel usage page. Three projects, twenty pushes a day, twenty working days is 1,200 builds before a single bot branch.</p>
 <h2 id="measure">2. Measure with your own numbers</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys costs 14        <span class="c"># Vercel charges per day for the last 14 days</span>
+<pre tabindex="0" role="region" aria-label="Code example: Measure with your own numbers"><code class="language-bash">deploys costs 14        <span class="c"># Vercel charges per day for the last 14 days</span>
 deploys simulate        <span class="c"># an estimate: auto-deploy for a month against one deploy a day</span></code></pre>
 <p>Both are estimates and say so. The <a href="/vercel-build-cost-calculator/">build cost calculator</a> does the same sum in the browser with the numbers you type in.</p>
 <h2 id="cut">3. Cut builds first, then build time</h2>
@@ -241,20 +246,22 @@ deploys simulate        <span class="c"># an estimate: auto-deploy for a month a
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

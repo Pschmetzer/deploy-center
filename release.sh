@@ -1,10 +1,15 @@
 #!/bin/bash
-# Builds a release: signed, notarized, stapled, zipped, with its SHA-256.
+# Builds a release: signed, notarized, stapled, zipped, with its SHA-256. The steps and what to do when one fails:
+# docs/RELEASING.md.
 #   ./release.sh                 build and notarize; the zip ends up in dist/
 #   ./release.sh --publish       also create the GitHub release vVERSION (app zip, CLI tarball,
 #                                checksums.txt), sign the zip for Sparkle into site/appcast.xml,
 #                                and write the Homebrew cask and formula
 #   ./release.sh --publish-only  publish the zip already in dist/ (after a failed upload; no new build)
+#   ./release.sh --finish        after a release that is public already: only the appcast, cask and formula for
+#                                the zip in dist/ (when signing, the appcast or the tap failed after publishing)
+#   ./release.sh --verify-feed   after the appcast PR is merged: read the live feed, download the newest zip, check its size,
+#                                its EdDSA signature and notarization ticket (nothing is changed anywhere)
 #   ./release.sh --check-addons  only check that every add-on changed since the last release has a new version
 #   ./release.sh ... --dry-run   run the checks, then only print what would be built, tagged and uploaded
 #   ./release.sh --publish-only --force-republish   replace the files of a release that is already public (refused otherwise)
@@ -39,10 +44,11 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) dry=1 ;;
     --force-republish) republish=1 ;;
-    --publish|--publish-only)
-      [ "$mode" = build ] || die "use only one of --publish and --publish-only"
+    --publish|--publish-only|--finish)
+      [ "$mode" = build ] || die "use only one of --publish, --publish-only and --finish"
       mode="${arg#--}" ;;
     --check-addons) mode="check-addons" ;;
+    --verify-feed) mode="verify-feed" ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; echo >&2; echo "release.sh: unknown argument: $arg" >&2; exit 2 ;;
   esac
@@ -70,6 +76,26 @@ check_addons() {  # check_addons <commit>
 if [ "$mode" = "check-addons" ] && [ -n "$dry" ]; then echo "release.sh: --check-addons only checks (nothing to dry-run); drop --dry-run" >&2; exit 2; fi
 if [ "$mode" = "check-addons" ]; then check_addons HEAD; exit 0; fi
 
+# --verify-feed: what a Sparkle client would get from the live feed (read only, nothing built).
+if [ "$mode" = "verify-feed" ]; then
+  [ -z "$dry" ] || { echo "release.sh: --verify-feed only reads (nothing to dry-run); drop --dry-run" >&2; exit 2; }
+  feed_out="$(mktemp -d)"; TMPS+=("$feed_out")
+  line="$(python3 -I scripts/verify-feed.py --feed "${FEED_CHECK_URL:-https://deploycenter.app/appcast.xml}" --expect "$(cat VERSION)" --out "$feed_out")" || exit 1
+  echo "$line"
+  feed_file="${line##* file=}"; feed_sig="$(printf '%s\n' "$line" | sed -n 's/.* signature=\([^ ]*\) .*/\1/p')"
+  if [ "$(uname -s)" = Darwin ]; then
+    SPARKLE="$(scripts/sparkle.sh)"
+    "$SPARKLE/bin/sign_update" --account "${SPARKLE_ACCOUNT:-deploy-center}" --verify "$feed_file" "$feed_sig" >/dev/null 2>&1 \
+      || die "the EdDSA signature in the live feed does not verify for the zip it points to"
+    ditto -x -k "$feed_file" "$feed_out/app" && xcrun stapler validate "$feed_out/app/Deploy Center.app" >/dev/null 2>&1 \
+      || die "the zip the live feed points to has no valid notarization ticket"
+    echo "Live feed: $(cat VERSION) is offered, the signature verifies and the app is notarized."
+  else
+    echo "Live feed: $(cat VERSION) is offered and the size matches (signature and ticket are checked on a Mac only)."
+  fi
+  exit 0
+fi
+
 # .release.env is sourced, so it is code: only a file of this user that nobody else can write.
 if [ -f .release.env ]; then
   [ -O .release.env ] || die ".release.env is not owned by you; it is run as a script, so it is not used"
@@ -83,7 +109,9 @@ for v in SPARKLE_PUBLIC_KEY SPARKLE_FEED_URL; do
   [ -z "${!v:-}" ] || echo "release.sh: ignoring $v (only for local update tests)" >&2
   unset "$v"
 done
-if [ "$mode" != publish-only ] && [ -z "$dry" ]; then
+# Whether this run builds and notarizes (--publish-only and --finish use the zip in dist/).
+builds() { [ "$mode" = build ] || [ "$mode" = publish ]; }
+if builds && [ -z "$dry" ]; then
   : "${DEVELOPER_ID:?Set DEVELOPER_ID (see the top of this file)}"
   : "${NOTARY_PROFILE:?Set NOTARY_PROFILE (see the top of this file)}"
 fi
@@ -117,7 +145,7 @@ tools="jq git shasum python3"
 if publishing; then tools="$tools gh"; fi
 if [ "$(uname -s)" = Darwin ]; then
   tools="$tools ditto codesign xcrun"
-  if [ "$mode" != publish-only ]; then tools="$tools npm plutil lipo swiftc"; fi
+  if builds; then tools="$tools npm plutil lipo swiftc"; fi
 fi
 for t in $tools; do command -v "$t" >/dev/null || die "$t is missing (install Xcode or the Command Line Tools: xcode-select --install; jq, gh, node: brew install jq gh node)"; done
 if [ "$(uname -s)" = Darwin ]; then
@@ -137,8 +165,11 @@ if publishing; then
   # The key in the keychain must be the one the app trusts, or no installed copy accepts the update.
   # A dry run downloads nothing: it checks the key only when the Sparkle tools are here already.
   SPARKLE_ACCOUNT="${SPARKLE_ACCOUNT:-deploy-center}"; key_note="matches build.sh"
-  if [ -n "$dry" ]; then SPARKLE="$(ls -d vendor/Sparkle-*/ 2>/dev/null | tail -n 1 || true)"; SPARKLE="${SPARKLE%/}"
-  else SPARKLE="$(scripts/sparkle.sh)"; fi
+  # The version scripts/sparkle.sh pins, not the last folder by name (2.9 sorts after 2.10).
+  if [ -n "$dry" ]; then SPARKLE="vendor/Sparkle-$(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh)"; [ -d "$SPARKLE" ] || SPARKLE=""
+  else
+    rm -f vendor/Sparkle-*/.sha256   # a release unpacks the verified tarball again, not what lay around
+    SPARKLE="$(scripts/sparkle.sh)"; fi
   if [ -n "$SPARKLE" ] && [ -x "$SPARKLE/bin/generate_keys" ]; then
     have="$("$SPARKLE/bin/generate_keys" --account "$SPARKLE_ACCOUNT" -p 2>/dev/null)" \
       || die "no Sparkle key \"$SPARKLE_ACCOUNT\" in the keychain (see the top of this file)"
@@ -151,12 +182,13 @@ if [ "$mode" = build ]; then
     || grep -q '^- ' <<<"$(notes_of)" || die "CHANGELOG.md has nothing under Unreleased or $VERSION"
 fi
 
-if [ "$mode" = publish-only ]; then
+if ! builds; then
   [ -f "$ZIP" ] && [ -f "$MARK" ] || die "no $ZIP with its $MARK; run ./release.sh first"
   SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
   [ "$SHA" = "$(awk '$1=="sha256"{print $2}' "$MARK")" ] || die "$ZIP changed since it was notarized"
   COMMIT="$(awk '$1=="commit"{print $2}' "$MARK")"
   [ -n "$COMMIT" ] || die "$MARK names no commit"
+  [ "$(awk '$1=="dirty"{print $2}' "$MARK")" != 1 ] || die "$ZIP was built from a tree with uncommitted files, not from $COMMIT; run ./release.sh again on a clean tree"
   check="$(mktemp -d)"; TMPS+=("$check")
   ditto -x -k "$ZIP" "$check"
   xcrun stapler validate "$check/Deploy Center.app" >/dev/null || die "$ZIP holds an app without a notarization ticket"
@@ -168,6 +200,8 @@ else
     [ "$(git symbolic-ref --short -q HEAD)" = main ] || die "releases are built from main"
   fi
   COMMIT="$(git rev-parse HEAD)"
+  # A build from a tree with changes is not COMMIT: noted in the marker, so --publish-only refuses it.
+  DIRTY=""; [ -z "$(git status --porcelain)" ] || DIRTY=1
 fi
 
 if publishing; then
@@ -187,7 +221,7 @@ fi
 # --dry-run: the checks above passed (they only read); this is what a real run would do next.
 if [ -n "$dry" ]; then
   # The two usual reasons for a stop after an hour of waiting, looked at now.
-  if [ "$mode" != publish-only ] && [ "$(uname -s)" = Darwin ]; then
+  if builds && [ "$(uname -s)" = Darwin ]; then
     if [ -n "${NOTARY_PROFILE:-}" ]; then
       xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 \
         || die "the notarization profile \"$NOTARY_PROFILE\" does not work (xcrun notarytool store-credentials)"
@@ -197,7 +231,7 @@ if [ -n "$dry" ]; then
         || die "no signing certificate \"$DEVELOPER_ID\" in the keychain (security find-identity -v -p codesigning)"
     fi
   fi
-  if [ "$mode" = build ] || [ "$mode" = publish ]; then built="built from $COMMIT"; else built="the one in $ZIP"; fi
+  if builds; then built="built from $COMMIT"; else built="the one in $ZIP"; fi
   echo "Dry run: nothing was built, notarized, tagged, uploaded or written."
   echo "  version     $VERSION (tag $TAG)"
   echo "  commit      $COMMIT"
@@ -208,15 +242,18 @@ if [ -n "$dry" ]; then
     echo "  Sparkle key ${key_note:-}"
   fi
   [ "$mode" != publish ] || echo "would run   scripts/check-public.sh and the four test suites"
-  if [ "$mode" != publish-only ]; then
+  if builds; then
     echo "would build ./build.sh --widgets, signed as ${DEVELOPER_ID:-<DEVELOPER_ID is not set>}"
     echo "would send  build/notarize.zip to Apple (profile ${NOTARY_PROFILE:-<NOTARY_PROFILE is not set>}), staple, zip to $ZIP"
   fi
-  if publishing; then
+  if publishing && [ "$mode" != finish ]; then
     echo "would pack  the CLI tarball and checksums.txt from $COMMIT"
     echo "would upload $ZIP ($built), the CLI tarball and checksums.txt to the GitHub release $TAG"
     echo "would sign  the zip for Sparkle and add $VERSION to site/appcast.xml"
     echo "would write the Homebrew cask and formula in ${TAP_DIR:-a fresh clone in $DIST} (nothing pushed)"
+  fi
+  if [ "$mode" = finish ]; then
+    echo "would check the public files of $TAG, sign the zip into site/appcast.xml and write the cask and formula"
   fi
   exit 0
 fi
@@ -227,31 +264,65 @@ if [ "$mode" = publish ]; then
   scripts/check-public.sh || die "scripts/check-public.sh found personal data; nothing was built"
   for t in tests/script-tests.sh tests/team-tests.sh tests/savings-tests.sh tests/install-tests.sh; do
     bash "$t" >/dev/null 2>&1 || die "$t fails; run it to see why. Nothing was built"
-  done
+  done  # The MCP server is inside every app: known high-severity advisories in its production packages are said out loud
+  # (only said: the advisory database is a network answer and changes by the day).
+  if [ -f integrations/mcp/package-lock.json ] && command -v npm >/dev/null; then
+    (cd integrations/mcp && npm audit --omit=dev --audit-level=high >&2) \
+      || echo "release.sh: npm audit reports high-severity advisories (or could not ask) for the MCP server's packages, see above; going on" >&2
+  fi
 fi
 
 # --- build and notarize ------------------------------------------------------------------
-if [ "$mode" != publish-only ]; then
-  # The MCP server for Settings > Claude ships inside the app; build.sh copies it only with its packages.
-  command -v npm >/dev/null || die "npm is missing (needed for the MCP server in the app): brew install node"
-  (cd integrations/mcp && npm ci --omit=dev --no-audit --no-fund)
-  # Signed by build.sh; notarized here, so the wait can be resumed.
-  # The widgets ship with every release (App Group <TEAMID>.app.deploycenter, no profile needed on macOS).
-  DEVELOPER_ID="$DEVELOPER_ID" NOTARY_PROFILE="" DEPLOYS_REQUIRE_MCP=1 ./build.sh --widgets
-  # What the built app trusts for updates must be the built-in key and feed (see above).
+if builds; then
+  # What was sent to Apple last time and not yet accepted: the same commit waits for that submission
+  # again instead of building and submitting a second time.
+  STATE="$DIST/notarize.state"; SENT="$DIST/notarize-submitted.zip"; id=""
   plist="$APP/Contents/Info.plist"
+  if [ -z "$DIRTY" ] && [ -f "$STATE" ] && [ -f "$SENT" ] \
+    && [ "$(awk '$1=="commit"{print $2}' "$STATE")" = "$COMMIT" ] && [ "$(awk '$1=="version"{print $2}' "$STATE")" = "$VERSION" ] \
+    && [ "$(awk '$1=="sha256"{print $2}' "$STATE")" = "$(shasum -a 256 "$SENT" | cut -d' ' -f1)" ]; then
+    id="$(awk '$1=="id"{print $2}' "$STATE")"
+  fi
+  if [ -n "$id" ]; then
+    echo "Resuming the submission $id of this commit (to build anew: rm $STATE)"
+    rm -rf "$APP"; mkdir -p build; ditto -x -k "$SENT" build
+  else
+    # Signed by build.sh (which puts the MCP server's production packages in, from a fresh copy);
+    # notarized here, so the wait can be resumed. The widgets ship with every release
+    # (App Group <TEAMID>.app.deploycenter, no profile needed on macOS).
+    rm -rf build/mcp
+    DEVELOPER_ID="$DEVELOPER_ID" NOTARY_PROFILE="" DEPLOYS_REQUIRE_MCP=1 DEPLOYS_REQUIRE_INTENTS=app ./build.sh --widgets
+  fi
+  # What the built app trusts for updates must be the built-in key and feed (see above).
   [ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$plist" 2>/dev/null)" = "$want_key" ] \
     || die "the built app does not carry the Sparkle key from build.sh ($want_key)"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$plist" 2>/dev/null)" = "$want_feed" ] \
     || die "the built app does not carry the update feed from build.sh ($want_feed)"
 
-  (cd build && ditto -c -k --keepParent "Deploy Center.app" notarize.zip)
-  id="$(xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --output-format json | jq -r .id)" \
-    || die "submitting to Apple failed (xcrun notarytool history --keychain-profile $NOTARY_PROFILE shows what arrived)"
-  [ -n "$id" ] && [ "$id" != null ] || die "submitting to Apple failed"
-  echo "Submitted to Apple: $id"
+  # No debugging entitlement in a release: get-task-allow lets any process attach to the app, and the cs.* ones
+  # switch off parts of the Hardened Runtime. The app and every extension are read as signed, before the upload: Apple's wait can be an hour.
+  for code in "$APP" "$APP"/Contents/PlugIns/*.appex; do
+    [ -e "$code" ] || continue
+    ents="$(codesign -d --entitlements - --xml "$code" 2>/dev/null || true)"
+    for bad in com.apple.security.get-task-allow com.apple.security.cs.disable-library-validation \
+               com.apple.security.cs.allow-unsigned-executable-memory com.apple.security.cs.allow-dyld-environment-variables; do
+      [[ "$ents" != *"$bad"* ]] || die "$(basename "$code") is signed with $bad, which no release may carry (see build/*.entitlements)"
+    done
+  done
+  if [ -z "$id" ]; then
+    (cd build && ditto -c -k --keepParent "Deploy Center.app" notarize.zip)
+    id="$(xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --output-format json | jq -r .id)" \
+      || die "submitting to Apple failed (xcrun notarytool history --keychain-profile $NOTARY_PROFILE shows what arrived)"
+    [ -n "$id" ] && [ "$id" != null ] || die "submitting to Apple failed"
+    echo "Submitted to Apple: $id"
+    if [ -z "$DIRTY" ]; then
+      mkdir -p "$DIST"; mv build/notarize.zip "$SENT"
+      printf 'commit %s\nversion %s\nid %s\nsha256 %s\n' "$COMMIT" "$VERSION" "$id" "$(shasum -a 256 "$SENT" | cut -d' ' -f1)" > "$STATE"
+    fi
+  fi
 
   refused() {
+    rm -f "$STATE" "$SENT"
     xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" >&2 || true
     die "Apple refused the app ($1). The log is above."
   }
@@ -277,12 +348,32 @@ if [ "$mode" != publish-only ]; then
   xcrun stapler staple "$APP"
   xcrun stapler validate "$APP"
   spctl -a -vv "$APP"
-  rm -f build/notarize.zip
+  # Apple's answer is kept, also when it accepted: warnings in it (an unsigned helper, an old SDK) become errors in
+  # a later macOS, and the log is the only place that names them.
+  mkdir -p "$DIST"
+  if xcrun notarytool log "$id" --keychain-profile "$NOTARY_PROFILE" "$DIST/notarization-$VERSION.json" >/dev/null 2>&1; then
+    issues="$(jq '(.issues // []) | length' "$DIST/notarization-$VERSION.json" 2>/dev/null || echo 0)"
+    [ "$issues" = 0 ] || echo "release.sh: Apple accepted the app with $issues warning(s); see $DIST/notarization-$VERSION.json" >&2
+  else
+    echo "release.sh: could not fetch the notarization log (xcrun notarytool log $id); going on" >&2
+  fi
+  rm -f build/notarize.zip "$STATE" "$SENT"
   mkdir -p "$DIST"
   rm -f "$ZIP" "$ZIP.sha256" "$MARK"
   ditto -c -k --keepParent "$APP" "$ZIP"
   SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
   printf 'commit %s\nsha256 %s\n' "$COMMIT" "$SHA" > "$MARK"
+  [ -z "${DIRTY:-}" ] || echo "dirty 1" >> "$MARK"
+  # The tool chain of this build, next to the zip: the start of any attempt to build the same app again.
+  # Only said, never a reason to stop.
+  _sparkle="$(sed -n 's/^SPARKLE_VERSION=//p' scripts/sparkle.sh | head -n 1)"
+  _npm="$( (cd integrations/mcp 2>/dev/null && npm ls --omit=dev --all --parseable 2>/dev/null) | sed -n 's|.*/node_modules/||p' | sort -u | tr '\n' ' ')"
+  jq -n --arg commit "$COMMIT" --arg version "$VERSION" --arg swiftc "$(swiftc -version 2>&1 | head -n 1)" \
+    --arg xcode "$(xcodebuild -version 2>/dev/null | tr '\n' ' ')" --arg sdk "$(xcrun --show-sdk-version 2>/dev/null)" \
+    --arg sparkle "$_sparkle" --arg sparkleSha "$(shasum -a 256 "vendor/Sparkle-${_sparkle}.tar.xz" 2>/dev/null | cut -d' ' -f1)" \
+    --arg zipSha "$SHA" --arg npm "${_npm% }" \
+    '{commit:$commit, version:$version, swiftc:$swiftc, xcode:$xcode, macosSdk:$sdk, sparkle:$sparkle, sparkleTarballSha256:$sparkleSha, zipSha256:$zipSha, mcpPackages:($npm|split(" ")|map(select(length>0)))}' \
+    > "$DIST/build-info-$VERSION.json" 2>/dev/null || echo "release.sh: could not write $DIST/build-info-$VERSION.json; going on" >&2
 fi
 (cd "$DIST" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
 echo "Ready: $ZIP"
@@ -290,6 +381,14 @@ echo "SHA-256: $SHA"
 echo "Commit: $COMMIT"
 publishing || exit 0
 
+if [ "$mode" = finish ]; then
+  # Published already: nothing is uploaded or changed there. The public files are checked below as usual.
+  [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft)" = false ] \
+    || die "$TAG is not a public release (or could not be asked); use --publish-only"
+  CLI="$DIST/deploys-cli-${VERSION}.tar.gz"
+  [ -f "$CLI" ] && [ -f "$DIST/checksums.txt" ] || die "no $CLI and $DIST/checksums.txt from the publishing run"
+  CLI_SHA="$(shasum -a 256 "$CLI" | cut -d' ' -f1)"
+else
 # --- the CLI on its own: tarball and checksums.txt, from the same commit as the app --------
 CLI="$DIST/deploys-cli-${VERSION}.tar.gz"
 scripts/package-cli.sh --ref "$COMMIT" --out "$DIST" "$ZIP"
@@ -298,14 +397,26 @@ ASSETS=("$ZIP" "$ZIP.sha256" "$CLI" "$DIST/checksums.txt")
 
 # --- publish -----------------------------------------------------------------------------
 notes="$(mktemp)"; TMPS+=("$notes")
+# The brew name follows the tap repository (owner/homebrew-tap is owner/tap), as written further down.
+_tap="${TAP_REPO:-${REPO%%/*}/homebrew-tap}"; BREW_TAP="${_tap%%/*}/${_tap#*/homebrew-}"
 { notes_of
   printf '\nNotarized by Apple: opens without a warning.\n\nSHA-256 of the zip: `%s`\n' "$SHA"
-  printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install pschmetzer/tap/deploys`. SHA-256 of %s: `%s`\n' "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
+  printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install %s/deploys`. SHA-256 of %s: `%s`\n' "$BREW_TAP" "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
+# The zip as it is about to go up, unpacked: seal, architectures and ticket are read before the upload (the check on the
+# downloaded copy below finds the same too late, when a draft exists already).
+pre_dir="$(mktemp -d)"; TMPS+=("$pre_dir")
+ditto -x -k "$ZIP" "$pre_dir" && [ -d "$pre_dir/$(basename "$APP")" ] || die "$ZIP cannot be unpacked"
+codesign --verify --strict --deep "$pre_dir/$(basename "$APP")" 2>&1 || die "the app in $ZIP fails codesign --verify --strict --deep; nothing was uploaded"
+pre_archs="$(lipo -archs "$pre_dir/$(basename "$APP")/Contents/MacOS/DeployCenter" | tr ' ' '\n' | sort | tr '\n' ' ')"
+[ "$pre_archs" = "arm64 x86_64 " ] || die "the app in $ZIP has the architectures \"${pre_archs% }\", a release needs arm64 and x86_64; nothing was uploaded"
+xcrun stapler validate "$pre_dir/$(basename "$APP")" >/dev/null 2>&1 || die "the app in $ZIP has no valid notarization ticket (stapler validate); nothing was uploaded"
+rm -rf "$pre_dir"
 # A new release is made as a draft: nobody can download it until its files are checked below.
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   # A release that is public already has people downloading it: its files are not swapped unless asked for.
-  if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null)" = false ] && [ -z "$republish" ]; then
-    die "$TAG is published already; its files are not replaced. To do it on purpose: --force-republish"
+  # Only a release that says it is a draft is written over; an unreadable answer is not "draft".
+  if [ "$(gh release view "$TAG" --repo "$REPO" --json isDraft -q .isDraft 2>/dev/null)" != true ] && [ -z "$republish" ]; then
+    die "$TAG is published already (or gh could not say); its files are not replaced. Appcast and tap only: --finish. Replace on purpose: --force-republish"
   fi
   echo "Release $TAG exists; replacing its files."
   gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
@@ -320,18 +431,39 @@ rm -f "$notes"
 # The files people download must be the ones that were notarized and packed. Read back with gh
 # (signed in), which also works while the release is still a draft.
 got_dir="$(mktemp -d)"; TMPS+=("$got_dir")
-gh release download "$TAG" --repo "$REPO" --dir "$got_dir" --pattern "$(basename "$ZIP")" --pattern "$(basename "$CLI")" \
+gh release download "$TAG" --repo "$REPO" --dir "$got_dir" --pattern "$(basename "$ZIP")" --pattern "$(basename "$CLI")" --pattern checksums.txt \
   || { rm -rf "$got_dir"; die "could not download the files of $TAG back to check them"; }
 got="$(shasum -a 256 "$got_dir/$(basename "$ZIP")" | cut -d' ' -f1)"
 cgot="$(shasum -a 256 "$got_dir/$(basename "$CLI")" | cut -d' ' -f1)"
+# checksums.txt is what install.sh and self-update trust: it must be the one written here, byte for byte.
+sums_same=0; cmp -s "$got_dir/checksums.txt" "$DIST/checksums.txt" && sums_same=1
+# Gatekeeper on the zip as a visitor gets it: unpacked, quarantined as a browser would, then assessed. A ticket or a
+# seal lost on the way is found while the release is still a draft.
+gk_ok=0; gk_app="$got_dir/unzipped/$(basename "$APP")"
+if ditto -x -k "$got_dir/$(basename "$ZIP")" "$got_dir/unzipped" 2>/dev/null && [ -d "$gk_app" ]; then
+  xattr -w com.apple.quarantine "0081;$(printf '%x' "$(date +%s)");Safari;" "$gk_app" 2>/dev/null || true
+  spctl -a -t exec -vv "$gk_app" >/dev/null 2>&1 && xcrun stapler validate "$gk_app" >/dev/null 2>&1 && gk_ok=1
+fi
 rm -rf "$got_dir"
+[ "$gk_ok" = 1 ] || die "the uploaded zip does not pass Gatekeeper once quarantined (spctl -a -t exec, stapler validate); $TAG stays a draft (or as it was)"
 [ "$got" = "$SHA" ] || die "the uploaded zip has SHA-256 $got, expected $SHA; $TAG stays a draft (or as it was)"
 [ "$cgot" = "$CLI_SHA" ] || die "the uploaded CLI tarball has SHA-256 $cgot, expected $CLI_SHA; $TAG stays a draft (or as it was)"
+[ "$sums_same" = 1 ] || die "the uploaded checksums.txt differs from $DIST/checksums.txt; $TAG stays a draft (or as it was)"
 # Only now public (a release that was public already stays so).
 gh release edit "$TAG" --repo "$REPO" --draft=false >/dev/null
+fi
 url="https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")"
-got="$(curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
+# A network that hangs must not hold the release for ever.
+CURL_LIMITS=(--connect-timeout 15 --max-time 300)
+got="$(curl -fsSL "${CURL_LIMITS[@]}" --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
 [ "$got" = "$SHA" ] || die "the published zip has SHA-256 $got, expected $SHA ($url)"
+# The CLI as install.sh fetches it: the tarball and checksums.txt from their public URLs.
+url="https://github.com/$REPO/releases/download/$TAG/$(basename "$CLI")"
+got="$(curl -fsSL "${CURL_LIMITS[@]}" --retry 6 --retry-all-errors --retry-delay 5 "$url" | shasum -a 256 | cut -d' ' -f1)"
+[ "$got" = "$CLI_SHA" ] || die "the published CLI tarball has SHA-256 $got, expected $CLI_SHA ($url)"
+url="https://github.com/$REPO/releases/download/$TAG/checksums.txt"
+curl -fsSL "${CURL_LIMITS[@]}" --retry 6 --retry-all-errors --retry-delay 5 "$url" | cmp -s - "$DIST/checksums.txt" \
+  || die "the published checksums.txt differs from $DIST/checksums.txt ($url)"
 echo "Published: https://github.com/$REPO/releases/tag/$TAG"
 
 # --- Sparkle: sign the published zip, add it to the appcast (served by the website) --------
@@ -339,6 +471,7 @@ sig="$("$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" -p "$ZIP")" || di
 "$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$ZIP" "$sig" >/dev/null || die "the EdDSA signature does not verify"
 notes="$(mktemp)"; TMPS+=("$notes")
 notes_of > "$notes"
+length="$(wc -c < "$ZIP" | tr -d ' ')"   # not stat: GNU coreutils on the PATH read -f%z differently
 # The oldest macOS comes from the app itself (build.sh MIN_OS), so Sparkle never offers the update
 # to a Mac it does not start on.
 min_os_dir="$(mktemp -d)"; TMPS+=("$min_os_dir")
@@ -346,11 +479,16 @@ ditto -x -k "$ZIP" "$min_os_dir"
 MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$min_os_dir/Deploy Center.app/Contents/Info.plist" 2>/dev/null || true)"
 rm -rf "$min_os_dir"
 [[ "$MIN_OS" =~ ^[0-9]+(\.[0-9]+)*$ ]] || die "the app in $ZIP names no LSMinimumSystemVersion"
-python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --min-os "$MIN_OS" \
+python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --min-os "$MIN_OS" --zip "$ZIP" \
   --url "https://github.com/$REPO/releases/download/$TAG/$(basename "$ZIP")" \
-  --length "$(stat -f%z "$ZIP")" --signature "$sig" --notes "$notes" \
+  --length "$length" --signature "$sig" --notes "$notes" \
   --release-page "https://github.com/$REPO/releases/tag/$TAG"
 rm -f "$notes"
+# The size the home page's JSON-LD names (scripts/check-release.py compares it with the appcast).
+if grep -q '"fileSize": "' site/index.html; then
+  mb="$(awk -v n="$length" 'BEGIN { printf "%.1f", n / 1000000 }')"
+  sed -i.bak -E "s/(\"fileSize\": \")[0-9.]+ MB\"/\1$mb MB\"/g" site/index.html && rm -f site/index.html.bak
+fi
 
 # --- Homebrew: write the cask and the formula, print how to propose them (nothing is pushed)
 TAP_REPO="${TAP_REPO:-${REPO%%/*}/homebrew-tap}"
@@ -361,15 +499,25 @@ if [ -z "${TAP_DIR:-}" ]; then
 fi
 RELEASE_REPO="$REPO" scripts/homebrew-cask.sh --write "$tap" "$VERSION" "$SHA"
 RELEASE_REPO="$REPO" scripts/homebrew-formula.sh --write "$tap" "$VERSION" "$CLI_SHA"
+# The tap is public too: the same check for its files, before anything is proposed there.
+tap_ok=1
+scripts/check-public.sh --dir "$tap" || tap_ok=""
 branch="deploy-center-$VERSION"
 cat <<NEXT
 
-Appcast updated: site/appcast.xml. Installed copies see the update once it is on main
+Appcast updated: site/appcast.xml (and the file size in site/index.html). Installed copies see the update once it is on main
 (the Website workflow publishes site/ to https://deploycenter.app/appcast.xml):
   git switch -c appcast-$VERSION
-  git commit -m "appcast: $VERSION" site/appcast.xml
+  git commit -m "appcast: $VERSION" site/appcast.xml site/index.html
   git push -u origin appcast-$VERSION
   gh pr create --fill
+NEXT
+if [ -z "$tap_ok" ]; then
+  echo
+  echo "release.sh: the tap in $tap holds personal data (above). Fix those lines and check again (scripts/check-public.sh --dir \"$tap\") before anything is proposed there." >&2
+  exit 1
+fi
+cat <<NEXT
 
 Written: $tap/Casks/deploy-center.rb and $tap/Formula/deploys.rb. To propose them in $TAP_REPO
 (review the diff first):

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for the tests: no gh login. A suite that needs answers puts its own gh earlier on PATH.
+echo "gh: not logged in (test stand-in)" >&2
+exit 1

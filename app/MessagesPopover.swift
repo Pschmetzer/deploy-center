@@ -1,0 +1,64 @@
+// Deploy Center — The popover with the latest messages (More > Latest messages).
+
+import SwiftUI
+
+struct MessagesPopover: View {
+    @ObservedObject var store: Store
+    /// The row a message is about, when its build log can be opened.
+    let item: (Store.Message) -> Item?
+    let openLog: (Item) -> Void
+    let close: () -> Void
+    /// VoiceOver starts on the heading, the keyboard on the newest message.
+    @AccessibilityFocusState private var onHeading: Bool
+    @FocusState private var focusedRow: Store.Message.ID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(L("Latest messages", "Letzte Meldungen")).font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($onHeading)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 6) {
+                    if store.messages.isEmpty { Text(L("No messages yet", "Noch keine Meldungen")).font(.caption).foregroundStyle(.secondary) }
+                    ForEach(store.messages) { m in
+                        row(m).focusable().focused($focusedRow, equals: m.id)
+                    }
+                }
+            }
+            .frame(maxHeight: 360)
+            Divider()
+            Button(L("Clear", "Leeren")) {
+                // No modal: the list comes back with "Undo" while the note shows.
+                let old = store.messages, n = old.count
+                store.messages.removeAll(); close()
+                store.show(Store.Toast(text: L(plural(n, "message", "messages") + " cleared", plural(n, "Meldung", "Meldungen") + " geleert"), ok: true,
+                                 undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in store?.messages = old }))
+            }
+            .buttonStyle(.link).font(.caption)
+            .disabled(store.messages.isEmpty)
+        }
+        .padding(12).frame(width: 460, alignment: .leading)
+        .defaultFocus($focusedRow, store.messages.first?.id)
+        .onAppear { onHeading = true }
+    }
+
+    private func row(_ m: Store.Message) -> some View {
+        HStack(alignment: .top, spacing: 6) {
+            // Symbol, time and text are one element for VoiceOver; the status as a word, the symbol alone says nothing.
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: m.ok ? "checkmark.circle.fill" : "xmark.octagon.fill").foregroundStyle(m.ok ? Color.good : Color.dangerText)
+                Text(uiTimeOrDay(m.date)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Text(Demo.scrub(m.text, items: store.allItems)).font(.caption).textSelection(.enabled)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel((m.ok ? L("Success: ", "Erfolg: ") : L("Error: ", "Fehler: ")) + uiTimeOrDay(m.date) + ", " + Demo.scrub(m.text, items: store.allItems))
+            Spacer(minLength: 0)
+            // A line about one project opens its build log (failed ones first of all).
+            if let i = item(m) {
+                Button(L("Log", "Log")) { openLog(i) }
+                    .buttonStyle(.link).font(.caption)
+                    .accessibilityLabel(L("Open the build log of \(Demo.mask(i.name))", "Build-Log von \(Demo.mask(i.name)) öffnen"))
+            }
+        }
+    }
+}

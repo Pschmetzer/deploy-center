@@ -6,6 +6,8 @@ Jeder Deploy, jedes Rollback und jeder Abbruch, den Deploy Center startet, steht
 
 Wo es liegt: in der Journal-Datei der App (unter Linux im Konfigurationsordner); `DEPLOYS_JOURNAL` zeigt der CLI eine andere Datei.
 
+Zeilen, die `deploys` schreibt, sagen auch, wer den Befehl ausgeführt hat (`by`, siehe [TEAM.de.md](TEAM.de.md#wer-was-deployt-hat)).
+
 ## Prüfen
 
 ```bash
@@ -24,6 +26,26 @@ deploys journal export --since 2026-11-01 --project my-shop > my-shop.csv
 
 Die CSV hat die Spalten `at,platform,name,result,detail`. Text, den eine Tabellenkalkulation als Formel lesen könnte (beginnt mit `=`, `+`, `-` oder `@`), bekommt ein `'` davor; das Öffnen der Datei führt also nichts aus.
 
+## Sichern
+
+```bash
+deploys journal backup             # eine Kopie in backups/ im Konfigurationsordner, die 30 neuesten bleiben
+deploys journal backup --keep 90 --dir /Volumes/Backup/deploys
+```
+
+Zuerst wird die Kette geprüft wie bei `journal verify`. Eine gebrochene Kette wird trotzdem kopiert (sie ist ein Beleg), mit `-broken` im Dateinamen; der Befehl sagt es und endet mit `1`. Ist das Journal gleich der neuesten Kopie, wird nichts geschrieben.
+
+`deploys doctor --text` sagt, wie alt die neueste Kopie ist, und nennt sie nach 14 Tagen ein `FIX` (`DEPLOYS_BACKUP_DAYS`).
+
+Eine Kopie zurückspielen:
+
+```bash
+deploys journal restore latest          # sagt, was sich ändert: Zeilen der Kopie, des Journals jetzt und wie viele wegfielen
+deploys journal restore latest --yes    # sichert zuerst das Journal jetzt, dann tritt die Kopie an seine Stelle
+```
+
+Ein Name aus `backups/` oder ein Pfad geht auch. Die Kopie muss ein JSON-Objekt pro Zeile sein und ihre Kette muss halten; `--allow-broken` spielt auch eine gebrochene zurück.
+
 ## Ein Monatsbericht
 
 ```bash
@@ -33,4 +55,16 @@ deploys journal report --month 2026-10   # ein anderer Monat
 
 Der Bericht ist Markdown: wie viele Einträge, eine Tabelle der Ergebnisse und eine der Projekte mit ihren Eintragszahlen. Ohne Einträge steht dort „Nothing in this month.“, ohne Journal „No journal yet.“ (englisch).
 
-Siehe auch [CLI.de.md](CLI.de.md) und [TEAM.md](TEAM.md) (`deploys team journal`).
+## Die Woche oder der Monat auf einen Blick
+
+```bash
+deploys report                 # die letzten 7 Tage
+deploys report --month         # die letzten 30 Tage
+deploys report --json          # für Skripte; --csv ist eine Zeile je Projekt
+```
+
+Der Bericht zählt Deploys und Fehler (mit Quote), die Build-Minuten (die gemessenen Sekunden der Builds, die liefen), die fünf langsamsten Builds und die Projekte, jeweils gegenüber der gleichen Spanne davor. Dazu kommt, was Auto-Deploy aus gespart hat: die Schätzung von `deploys ledger`, die GitHub und die Hosts fragt (`--no-savings` lässt sie weg).
+
+In der Mac-App ist derselbe Bericht **Darstellung → Bericht …** (⌥⌘R): eine Woche oder ein Monat, als CSV (eine Zeile je Projekt) oder PDF exportiert. Er liest das Journal dieses Macs und das Spar-Ledger, das die App schon hat; nichts wird verschickt.
+
+Siehe auch [CLI.de.md](CLI.de.md) und [TEAM.de.md](TEAM.de.md) (`deploys team journal`).

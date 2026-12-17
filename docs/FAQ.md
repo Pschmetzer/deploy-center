@@ -1,11 +1,11 @@
 # FAQ
 
 ## What does it cost?
-Nothing. Deploy Center is free and open source (MIT). You pay your hosts (Vercel, Render, and the opt-in ones: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Deno Deploy) for the builds you start, and fewer of them.
+Nothing. Deploy Center is free and open source (MIT). You pay your hosts (Vercel, Render, and the opt-in ones: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy) for the builds you start, and fewer of them.
 `deploys simulate` estimates what auto-deploy would cost you a month, `deploys ledger` what turning it off saved: [SAVINGS.md](SAVINGS.md).
 
 ## Does it deploy anything by itself?
-No. It deploys when you press **Deploy** or run a `deploys` command. The daily reminder in Settings is only a notification, and only when something waits. If you want a scheduled deploy, set it up yourself: [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) on a Mac, or [examples/](../examples/) for CI.
+No, not unless you switch on an automation. It deploys when you press **Deploy** or run a `deploys` command. Three things deploy on their own, each off until you turn it on: scheduled deploys (`deploys schedule`, `deploys deploy-at`, or [`scripts/daily-deploy.plist.example`](../scripts/daily-deploy.plist.example) on a Mac, or [examples/](../examples/) for CI), the speed mode (it deploys what changed after each round, [PRS.md](PRS.md)), and autoship (`deploys autoship`, for the projects and commit patterns you set). The daily reminder in Settings is only a notification, and only when something waits. The full list of background jobs is in [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 ## What happens when I turn auto-deploy off?
 See [AUTO-DEPLOY.md](AUTO-DEPLOY.md). In short: Vercel loses the Git connection (the repo is remembered), Render's auto-deploy is set to *Off*, and a push builds nothing.
@@ -14,13 +14,13 @@ See [AUTO-DEPLOY.md](AUTO-DEPLOY.md). In short: Vercel loses the Git connection 
 Yes: `deploys vercel autodeploy-on <project>` connects Git again from the remembered repo, `deploys render autodeploy-on <service>` sets auto-deploy to *On Commit* (both take `--all`; add `--dry-run` to see first what would change). The dashboards work too. See [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 
 ## Where is my Render key stored?
-In your macOS keychain, as the item `deploy-center-render`. `deploys` hands it to `curl` on stdin, so it does not show in the process list, and sends it only to api.render.com. The key gives full access to your Render account.
+In your macOS keychain, as the item `deploy-center-render`. `deploys` hands it to `curl` on stdin, so it does not show in the process list, and sends it only to api.render.com. The key gives full access to your Render account, and Render has no narrower keys: create one just for Deploy Center (Account settings → API keys), so you can revoke it alone without breaking your other tools, and rotate it now and then (`deploys creds --max-age 90` says when).
 
 ## Does the app send data anywhere?
 No telemetry, no account, no server of ours. It talks to Vercel and Render with your logins, to GitHub through your `gh` login, to your own sites for their logos and the check after a deploy, to the public status pages of Vercel, Render and GitHub (a plain GET, nothing of yours), and once a day to `deploycenter.app/appcast.xml` to see whether a new version is out; the update itself comes from GitHub (Settings → **Check for updates automatically** turns the daily check off). Claude in the app and Autofix talk to Anthropic only when you set them up with your own key or routine. More: [SECURITY.md](../SECURITY.md#what-is-sent-where).
 
 ## Do I need the GitHub CLI?
-For deploying, no. For seeing what is waiting (**New changes**, commits and PRs waiting, **Select all changed**, `deploys changed` and `deploy-changed`), yes: those read GitHub through `gh`.
+For deploying, no. For seeing what is waiting (**New changes**, commits and PRs waiting, **Tick all changed**, `deploys changed` and `deploy-changed`), yes: those read GitHub through `gh`.
 
 ## GitLab or Bitbucket?
 GitLab, yes: for a project whose repo is on gitlab.com or your own GitLab, what is waiting (commits, merged and open merge requests) is read from GitLab through `glab` or `GITLAB_TOKEN`. See [GITLAB.md](GITLAB.md). Bitbucket and other hosts, not yet: those projects show "branch head unknown".
@@ -32,7 +32,7 @@ Settings → General → **Language**: English, Deutsch, or the Mac's language (
 The app checks once a day (Settings → General → **Check for updates automatically**) and on **Check for Updates …** in the app menu. Sparkle shows what is new and installs once no deploy is running. With Homebrew: `brew upgrade --cask --greedy deploy-center`.
 
 ## Windows or Linux?
-The app needs macOS 15 or newer. The `deploys` script is bash and runs on Linux and in WSL (install it inside the Linux distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI the key comes from `RENDER_API_KEY` instead of the keychain. See [examples/](../examples/).
+The app needs macOS 15 or newer. The `deploys` script is bash and runs on Linux and in WSL (install it inside the Linux distribution): `curl -fsSL https://deploycenter.app/install.sh | sh`. In CI the key comes from `RENDER_API_KEY` instead of the keychain. See [examples/](../examples/). On a Linux desktop, a [Waybar module](../integrations/prompt/README.md) shows the counts in the bar and a [rofi or dmenu menu](../integrations/rofi/README.md) lists the projects, where a Mac has the menu bar. A walk-through: [Deploy status on Linux: Waybar, rofi and tmux](https://deploycenter.app/guides/deploy-status-on-a-linux-desktop-waybar-rofi-and-tmux/).
 
 ## I disconnected a Vercel project before I used Deploy Center. It says "repo unknown".
 Tell it where the project deploys from: `deploys vercel map my-project me/my-repo main`.
@@ -55,6 +55,15 @@ The deploy journal on your Mac lists every deploy. `deploys journal export` writ
 ## How do I find the failed Render services quickly?
 Type `is:failed host:render` in the search field and save it with the bookmark button. See [SEARCH.md](SEARCH.md).
 
+## How do I read a failed build log quickly?
+Open the project and its build log. **Errors only** keeps the lines around errors; **Jump to the first error**, **Previous error** and **Next error** move between them; **Load more** shows up to 2000 lines instead of the last 200. **New since last good** compares with the last build that went live and shows only the warnings and errors that build did not have, which is usually what broke. **Copy for Claude** copies a prompt with the error and the log around it. A known message has a link to the troubleshooting page. Reading the log changes nothing.
+
+## How do I check my production sites after a deploy?
+`deploys site-check` runs fifteen checks of each production site in one go: DNS, search engines, security headers, redirects, mixed content, cookies, cache, compression, head tags, TLS, missing pages, security.txt, images, sitemap and accessibility. It prints one line per check, and with a problem it exits 1, so it fits a script after a deploy. In the Mac app the "Site checks" card in Settings → Platforms runs the same. The [guides](https://deploycenter.app/guides/#sites) have one page per check, with the fixes. It only reads.
+
+## How do I check my GitHub repos for security gaps?
+`deploys repo-check` checks the repos of your projects in one run: open security alerts, secret and code scanning, branch protection, Actions permissions and pinning, runtimes, hygiene and bot pull requests. `--markdown` prints a list to paste into an issue. It changes nothing on GitHub; the [guide](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/) shows where each setting is.
+
 ## Something does not work.
 See [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
@@ -65,7 +74,10 @@ Where the host has them: `deploys deploy <project> --preview` (Vercel, Cloudflar
 Yes, on every host except a plain deploy hook: the Rollback button in the app, or `deploys <host> rollback <project>`. `deploys verify` rolls back by itself when the site answers 5xx after a deploy, unless you pass `--no-rollback`. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
 
 ## Is there an iPhone app?
-It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). How it works: [WIDGETS-IOS.md](WIDGETS-IOS.md).
+It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). The guide: [IPHONE.md](IPHONE.md); how it is built: [WIDGETS-IOS.md](WIDGETS-IOS.md).
+
+## Which widgets are there?
+On the Mac (right-click the desktop → Edit Widgets → Deploy Center): **Deploy Center** (waiting pull requests, builds, failures and the saving), **Today** (sessions, deploys, pull requests and the Mac's load today), **Failed deploys**, **Open outages** (failed and not followed by a good deploy, with how long), **Next scheduled deploy**, **Mac load** (free memory and disk, heat, the load brake, "disk full in N days") and **Backlog** (open pull requests, merged today, the trend and speed mode). On macOS 26 a Control Center control shows whether speed mode is on. On the iPhone: "Deploy Center", "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages", and on iOS 18 controls ([IPHONE.md](IPHONE.md)). Widgets only show and hold no keys; a tap opens the app.
 
 ## Can my team use it?
 Yes, without a server: a shared `deploy-center.json` per repo, observer mode and an optional two-person rule. See [TEAM.md](TEAM.md).
@@ -120,3 +132,42 @@ No. Team mode keeps a team consistent but enforces nothing: anyone with a Vercel
 
 ## My scheduled GitHub workflow stopped without an error.
 GitHub switches a `schedule:` workflow off when the repo has had no activity for 60 days, and a private repo that only holds the daily deploy is exactly that. Look at the Actions tab now and then, and let the workflow tell you when a run fails ([examples/README.md](../examples/README.md)).
+
+## How do I deploy only what passed CI?
+`deploys deploy-changed --when-green --yes` deploys the commit whose checks passed. Pending checks are waited for (up to `--wait`, default 30 minutes), red ones are skipped with the failed checks named, and a commit with no checks at all goes. In the app a red CI shows "CI is red" but does not hold a deploy back. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+
+## How do I see what auto-deploy would cost before I turn it off?
+`deploys simulate` estimates a month of auto-deploy next to deploying once a day, from the pushes on GitHub or GitLab and each project's average build; `deploys ledger` shows what turning it off has saved. Every number is an estimate and says so. See [SAVINGS.md](SAVINGS.md).
+
+## Can an AI agent deploy for me?
+Only if you allow it. The MCP server is read-only by default; the deploy and rollback tools exist only when it is started with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and even then it asks you before each one. Deny rules in Claude Code's settings can refuse them outright. See [CLAUDE-CODE.md](CLAUDE-CODE.md).
+
+## Does turning off auto-deploy also stop preview builds?
+Not always, and it differs per host. On Netlify and Cloudflare Pages the switch stops previews too unless you keep them with a rule; on Render, pull request previews are a separate setting; on Vercel an Ignored Build Step decides per branch. See [the host table](providers/README.md).
+
+## Does Deploy Center merge pull requests?
+Only if you turn it on. `deploys prs` keeps your open pull requests free of merge conflicts: it merges the base branch into a conflicting branch, with Claude Code when git cannot do it alone, and lets GitHub bring branches that are behind up to date. Merging green pull requests is a separate switch (`deploys prs set autoMerge on`). Both are off until you turn them on. [PRS.md](PRS.md)
+
+## What is the speed mode?
+`deploys speed on`, or the bolt in the main window, is for a backlog of many pull requests: it runs the PR rounds without the five-minute pause, in parallel. After a round that merged something it deploys the changed projects and lets Autofix work on failed builds; `deploys speed set deploy off` and `deploys speed set autofix off` switch those parts off. It is off by default. [PRS.md](PRS.md)
+
+## Where are my Claude accounts kept?
+Each account you add for these functions is its own folder under `claude-profiles/` in Deploy Center's settings folder, with mode 700. `deploys prs claude remove <name>` signs it out and deletes the folder. [SECURITY.md](../SECURITY.md#keys-and-secrets)
+
+## What does the session counter show?
+`deploys local-sessions` counts the Claude Code sessions on this Mac, flags tasks that should have been bundled on one repo, twins and idle sessions, and lists the extras you can close. [Local sessions](LOCAL-SESSIONS.md)
+
+## How do I move Deploy Center to a new Mac?
+`deploys settings export --out <file>` writes this Mac's settings to one file without keys; `deploys settings import <file> --yes` on the new Mac writes it, keeping each replaced file as `.bak`. The journal moves with `deploys journal backup` and `restore`, and keys you set up again from a login or the keychain. [Guide](https://deploycenter.app/guides/move-deploy-center-to-a-new-mac/)
+
+## Why do the waiting counts disappear for a while?
+GitHub's hourly API budget for your login was nearly spent: under 300 calls left, only branch heads are read, so what has changes is still right but the counts wait for the reset. `deploys github-budget` shows what is left. [Guide](https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/)
+
+## Can I use `deploys` in a script or a cron job?
+Yes. Every command ends with 0 when done, 2 on a wrong call and 1 on an error; `watch` and `deploy --wait` also say whether a deploy failed (1), could not be followed (3) or ran past `--timeout` (4). `--json` is on every command that lists something. [Guide](https://deploycenter.app/guides/use-deploys-in-scripts-exit-codes-and-json/)
+
+## What happens to work a Claude Code session left behind?
+`deploys repos stranded` lists folders with changes nobody committed or pushed, and `deploys repos rescue <folder> --yes` pushes them to a new branch with a draft pull request without touching the folder. [Repos](REPOS.md)
+
+## Which editors and launchers can show it?
+VS Code, Cursor and Windsurf (an extension), Neovim (a plugin), Emacs (a package), JetBrains IDEs and Zed (External Tools and tasks), Raycast and Alfred, SwiftBar or xbar in the menu bar, and your shell prompt or tmux. Each one calls the same `deploys` CLI, holds no keys, and deploys only after you confirm; JetBrains, Zed, Alfred, SwiftBar and the prompt only read. [Integrations](../integrations/README.md)

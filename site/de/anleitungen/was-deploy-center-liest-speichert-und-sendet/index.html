@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Was Deploy Center liest, speichert und sendet · Deploy Center</title>
+<meta name="description" content="Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Was Deploy Center liest, speichert und sendet · Deploy Center">
+<meta property="og:description" content="Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Was Deploy Center liest, speichert und sendet · Deploy Center">
+<meta name="twitter:description" content="Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Was Deploy Center liest, speichert und sendet",
+  "description": "Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.",
+  "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Hat Deploy Center einen Server oder ein Konto?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Es spricht direkt mit deinen Hosts, GitHub und GitLab, mit deinen eigenen Anmeldungen. Es gibt keinen eigenen Server und keine Telemetrie."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Können meine Schlüssel in einem Log landen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Sie werden nie als Argument übergeben oder ausgegeben, und Fehlertexte im Journal sind maskiert. Build-Logs werden maskiert, bevor etwas an Claude geht, aber Maskieren ist eine Hilfe, keine Garantie."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Wie melde ich ein Sicherheitsproblem?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Über ein privates Security Advisory auf GitHub, nicht über ein öffentliches Issue."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Schlüssel und Datenschutz",
+    "item": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Was Deploy Center liest, speichert und sendet",
+  "description": "Kein Server, kein Konto, keine Telemetrie: Deploy Center läuft als du, mit deinen Anmeldungen. Wo Schlüssel liegen, was den Mac verlässt und was es nie von selbst tut.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Was es liest",
+    "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/#reads"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Was es speichert",
+    "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/#stores"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Was es sendet, und wohin",
+    "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/#sends"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Was es nicht von selbst tut",
+    "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/#never"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Dicht halten",
+    "url": "https://deploycenter.app/de/anleitungen/was-deploy-center-liest-speichert-und-sendet/#tight"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Was Deploy Center liest, speichert und sendet, und wo deine Schlüssel liegen</h1>
+<p class="answer">Deploy Center ist eine Mac-App und ein Bash-Skript, die als du laufen, mit deinen eigenen Host-Anmeldungen. Es hat keinen Server, kein Konto und keine Telemetrie. Schlüssel liegen im macOS-Schlüsselbund und gehen über stdin an <code>curl</code>, nie auf eine Befehlszeile. Was den Mac verlässt, geht an deine Hosts, an GitHub oder GitLab und an Anthropic nur mit deinem eigenen Schlüssel und nur, wenn du fragst.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/what-deploy-center-reads-stores-and-sends/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="reads">1. Was es liest</h2>
+<p>Projektlisten, Deploys, Build-Logs und die Auto-Deploy-Einstellung von deinen Hosts; Commits, Pull Requests und Checks von GitHub oder GitLab; das Icon deiner Seite und eine einfache Anfrage nach einem Deploy, wenn du <code>deploys verify</code> nutzt. Deinen Quellcode auf der Platte liest es nicht. Namen, Commit-Nachrichten und Logs gelten als Daten, nie als Code.</p>
+<h2 id="stores">2. Was es speichert</h2>
+<ul>
+  <li>Schlüssel: der macOS-Schlüsselbund, Einträge namens <code>deploy-center-…</code>. Beim Setzen von stdin gelesen, nie ausgegeben.</li>
+  <li>Einstellungen, gemerkte Repos und Sperren: <code>~/.config/deploys</code>, Modus 0700, ohne Schlüssel darin.</li>
+  <li>Was gestartet, zurückgerollt oder abgebrochen wurde: das hash-verkettete Journal, das den Mac nie verlässt.</li>
+  <li>Schlüssel fürs iPhone: nur wenn du das einschaltest, in deinem iCloud-Schlüsselbund oder einem QR-Code.</li>
+</ul>
+<h2 id="sends">3. Was es sendet, und wohin</h2>
+<p>An deine Hosts die Aufrufe, die du in ihren Dashboards machen würdest. An GitHub und GitLab die Aufrufe für Commits, Pull Requests und Checks. Einmal am Tag eine Update-Prüfung an <code>deploycenter.app</code>, ohne Systemprofil, abschaltbar. An Anthropic einen maskierten Log-Ausschnitt oder Commit-Titel, nur nachdem du Claude mit deinem eigenen Schlüssel oder deiner Routine eingerichtet hast. Maskieren ist eine Hilfe, keine Garantie.</p>
+<h2 id="never">4. Was es nicht von selbst tut</h2>
+<ul>
+  <li>Einen Build, Rollback oder Abbruch starten: nur ein Klick, ein Befehl, den du tippst, oder eine Automatik, die du eingeschaltet hast (ein Zeitplan, Autoship, Speed-Modus).</li>
+  <li>Einen Pull Request mergen, außer du hast das Mergen grüner eingeschaltet.</li>
+  <li>Von einem KI-Agenten deployen: Der MCP-Server liest nur, außer er wird mit <code>DEPLOYS_MCP_ALLOW_DEPLOY=1</code> gestartet.</li>
+  <li>Auto-Deploy wieder einschalten.</li>
+</ul>
+<h2 id="tight">5. Dicht halten</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Dicht halten"><code class="language-bash">deploys where      # woher jeder Schlüssel kommt (nie der Schlüssel)
+deploys creds      # ob jeder Schlüssel funktioniert und wie alt er ist
+deploys readonly on   # Beobachtermodus: dieser Mac schaut nur</code></pre>
+<p>Leg Schlüssel nur für Deploy Center an und widerruf sie beim Entfernen. Prüf einen Download, bevor du ihn öffnest. Der Beobachtermodus verhindert Versehen; er ist keine Zugriffskontrolle. Das ganze Bedrohungsmodell steht in <a href="https://github.com/Pschmetzer/deploy-center/blob/main/SECURITY.md" rel="noopener">SECURITY.md</a>, und die Seite zum <a href="/de/docs/security-model/">Sicherheitsmodell</a> listet jedes Ziel.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Hat Deploy Center einen Server oder ein Konto?</summary><p>Nein. Es spricht direkt mit deinen Hosts, GitHub und GitLab, mit deinen eigenen Anmeldungen. Es gibt keinen eigenen Server und keine Telemetrie.</p></details>
+  <details><summary>Können meine Schlüssel in einem Log landen?</summary><p>Sie werden nie als Argument übergeben oder ausgegeben, und Fehlertexte im Journal sind maskiert. Build-Logs werden maskiert, bevor etwas an Claude geht, aber Maskieren ist eine Hilfe, keine Garantie.</p></details>
+  <details><summary>Wie melde ich ein Sicherheitsproblem?</summary><p>Über ein privates Security Advisory auf GitHub, nicht über ein öffentliches Issue.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/security-model/">Sicherheitsmodell: was Deploy Center liest, speichert und sendet</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/deploy-center-auf-einen-neuen-mac-umziehen/">Deploy Center auf einen neuen Mac umziehen</a></li>
+  <li><a href="/de/anleitungen/deploy-center-vollstaendig-entfernen/">Deploy Center vollständig entfernen</a></li>
+  <li><a href="/de/anleitungen/alle-hintergrund-jobs-und-ihre-schalter/">Alle Hintergrund-Jobs und ihre Schalter</a></li>
+  <li><a href="/de/blog/nichts-startet-ohne-ein-ja/">Nichts startet ohne ein Ja</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

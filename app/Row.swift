@@ -7,6 +7,8 @@ struct Row: View {
     let item: Item
     /// Under "All": a small platform name after the key figure.
     var showPlatform = false
+    /// An earlier row of the repo header shows the same commits and PRs: say so, do not repeat the numbers.
+    var sharedChanges = false
     var cost: Double? = nil
     var perBuild: Double? = nil
     var pinned = false
@@ -15,10 +17,20 @@ struct Row: View {
     var showLog: (() -> Void)? = nil
     var onCancel: (() -> Void)? = nil
     var onRetry: (() -> Void)? = nil
+    /// Observer mode: nothing is ticked, there is no deploy to tick for.
+    var readOnly = false
     var usualMinutes: Int? = nil
     var queueText: String? = nil
     /// "Why is this waiting?" (WaitReason), only for a row that waits.
     var waitWhy: String? = nil
+    /// The button that lifts that reason (`Store.waitFix`).
+    var waitFix: (title: String, run: () -> Void)? = nil
+    /// A queued frontend that waits for its backend: "Show <backend> first" jumps to that row.
+    var blocker: Item? = nil
+    var onShowBlocker: (() -> Void)? = nil
+    /// The error of a failed deploy from an earlier run (the journal), when the row shows a failure
+    /// but this run has no message of its own (`Row.earlierError`).
+    var earlierError: String? = nil
     /// Hover on a waiting row: who pushed, when, how many files (loaded when asked).
     var loadHover: (() async -> [String])? = nil
     /// "Link repo …" on a project the platform has no Git source for.
@@ -28,12 +40,26 @@ struct Row: View {
     @State private var hoverTask: Task<Void, Never>?
     var search = ""
     var autofix: RowAutofix? = nil
+    var autofixFire: AutofixReport.Fire? = nil
     var allowedUntil: Date? = nil
     var autofixBusy = false
     var onAutofix: (() -> Void)? = nil
     var onDeployMerged: (() -> Void)? = nil
+    var onPromote: (() -> Void)? = nil
+    @State private var confirmingPromote = false
+    var onUnpause: (() -> Void)? = nil
+    @State private var confirmingUnpause = false
     var onDismissAutofix: (() -> Void)? = nil
+    /// The first commit at which main stopped building (preview builds after merges).
+    var mainRedSince: String? = nil
     var colorTag: String? = nil
+    /// Commits came in since the app was last left (`SeenHeads`).
+    var unread = false
+    /// The person's own symbol instead of the site's logo.
+    var symbol: String? = nil
+    /// The last build took this many percent longer than usual.
+    var slower: Int? = nil
+    var slowerTimes: (last: Int, usual: Int)? = nil
     let toggle: () -> Void
     /// Settings → General: less space between rows (FEA-130).
     @AppStorage("compactRows") private var compact = false
@@ -46,6 +72,10 @@ struct Row: View {
     /// How the search finds a text and how the row marks it: one rule for both, so a row the list
     /// keeps always shows why (any case, and "uber" finds "Über").
     static let matchOptions: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+    /// "5:03", from an hour on "2:05:03".
+    static func clock(_ secs: Int) -> String {
+        secs < 3600 ? String(format: "%d:%02d", secs / 60, secs % 60) : String(format: "%d:%02d:%02d", secs / 3600, secs / 60 % 60, secs % 60)
+    }
     static func matches(_ text: String, _ search: String) -> Bool {
         !search.isEmpty && text.range(of: search, options: matchOptions) != nil
     }
@@ -53,7 +83,9 @@ struct Row: View {
     /// The part of a text that matches the search, marked.
     private func highlighted(_ text: String) -> AttributedString {
         var a = AttributedString(text)
-        guard !search.isEmpty, let r = a.range(of: search, options: Self.matchOptions) else { return a }
+        // The whole text first; with several words, the first one found here.
+        guard !search.isEmpty, let r = a.range(of: search, options: Self.matchOptions)
+            ?? search.split(separator: " ").lazy.compactMap({ a.range(of: $0, options: Self.matchOptions) }).first else { return a }
         a[r].backgroundColor = .yellow.opacity(0.35)
         return a
     }
@@ -63,20 +95,26 @@ struct Row: View {
     private var layout: some View {
         HStack(spacing: 12) {
             Button(action: toggle) {
-                Image(systemName: item.selected ? "checkmark.circle.fill" : "circle")
+                Image(systemName: item.selected ? "checkmark.square.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(item.selected ? Color.accentColor : .secondary)
+                    .foregroundStyle(item.selected ? Color.good : .secondary)   // a green square: the blue selection of the row does not hide it
                     .opacity(item.deployable ? 1 : 0.3)
             }
             .buttonStyle(.plain)
-            .disabled(!item.deployable || item.state.isActive)
+            .disabled(!item.deployable || item.state.isActive || readOnly)
+            .opacity(readOnly ? 0 : 1)
+            .accessibilityHidden(readOnly)
             .help(!item.deployable ? L("Deploy Center cannot deploy this project (no Git source it can build from)",
                                        "Deploy Center kann dieses Projekt nicht deployen (keine Git-Quelle, aus der es bauen kann)")
                   : item.state.isActive ? L("A deploy is running", "Ein Deploy läuft gerade") : "")
             .accessibilityLabel(Demo.mask(item.name))
             .accessibilityValue(item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
 
-            Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+            if let symbol {
+                Text(symbol).font(.system(size: 24)).frame(width: 34, height: 34).accessibilityHidden(true)
+            } else {
+                Logo(domain: Demo.on ? nil : item.domain, name: Demo.mask(item.name))
+            }
 
             // "3 minutes ago" is kept fresh by one timer around the whole list, not one per row.
             VStack(alignment: .leading, spacing: 3) {
@@ -84,19 +122,30 @@ struct Row: View {
                     if pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }  // "pinned" is in `spoken`
                     if let c = colorTag { Circle().fill(Self.tagColor(c)).frame(width: 8, height: 8).accessibilityHidden(true) }
                     Text(Demo.on ? AttributedString(Demo.mask(item.name)) : highlighted(item.name)).font(.body.weight(.medium))
+                        .lineLimit(1).truncationMode(.middle).help(Demo.mask(item.name))
+                    if unread {
+                        Circle().fill(Color.accentColor).frame(width: 7, height: 7)
+                            .help(L("New commits since you last looked", "Neue Commits seit dem letzten Hinsehen"))
+                            .accessibilityLabel(L("new commits", "neue Commits"))
+                    }
+                    if let slower {
+                        Text(L("build \(slower) % longer", "Build \(slower) % länger")).font(.caption2).foregroundStyle(Color.warningText)
+                            .help((slowerTimes.map { L("Last build \($0.last) min, usually \($0.usual) min (median of the builds before it)", "Letzter Build \($0.last) min, sonst \($0.usual) min (Median der Builds davor)") }
+                                  ?? L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
+                                  + (Demo.on ? "" : (Journal.recordsNow()["\(item.platform.rawValue)/\(item.name)"]?.slowHint.map { "\n" + $0 } ?? "")))
+                    }
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
-                        // With "Differentiate without colour" a shape, not only a red dot.
-                        Group {
-                            if noColour { Image(systemName: "exclamationmark.triangle.fill").font(.caption2).foregroundStyle(.red) }
-                            else { Circle().fill(Color.red).frame(width: 7, height: 7) }
-                        }
+                        // A shape and a word: a bare red dot looks like a colour tag and explains nothing.
+                        Label(Self.riskWord(r), systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption2).foregroundStyle(Color.dangerText)
                             .help(L("Risky to ship: ", "Riskant zum Ausliefern: ") + r.reasons.filter { $0.level == "red" }.map(r.text).joined(separator: "; "))
                             .accessibilityHidden(true)   // said in `spoken`
                     }
                     if let d = item.domain, let u = item.link.flatMap(URL.init(string:)) {
-                        Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption) }
-                            .buttonStyle(.link).help(L("Open site", "Seite öffnen"))
+                        Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption).lineLimit(1).truncationMode(.middle) }
+                            .buttonStyle(.link).help(L("Open site", "Seite öffnen") + " – " + Demo.mask(d) + L(" (right-click copies it)", " (Rechtsklick kopiert)"))
+                            .contextMenu { Button(L("Copy the domain", "Domain kopieren")) { Pasteboard.copy(d) } }
                     }
                 }
                 // Found by its source only (repo, service type): show that line, so the hit has a reason.
@@ -104,16 +153,63 @@ struct Row: View {
                    Self.matches(item.detail, search) {
                     Text(highlighted(item.detail)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
-                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary) }
+                if let note { Label(note, systemImage: "note.text").font(.caption.italic()).foregroundStyle(.secondary).lineLimit(2).help(note) }
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
-                    AgentChips(autofix: autofix, allowedUntil: allowedUntil, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
+                    if !Demo.on, let rec = Journal.recordsNow()["\(item.platform.rawValue)/\(item.name)"] {
+                        if rec.showsBar { FailBar(record: rec) }
+                        if let sha = rec.redSha, rec.redSince != nil, Self.keyFigure(item) == .failed {
+                            Text(L("red since \(String(sha.prefix(7)))", "rot seit \(String(sha.prefix(7)))")).font(.caption2.weight(.semibold))
+                                .foregroundStyle(Color.warningText).lineLimit(1)
+                                .help(L("The first failed build of the current streak (\(rec.redCount) in a row) was commit \(String(sha.prefix(7))).",
+                                        "Der erste fehlgeschlagene Build der aktuellen Serie (\(rec.redCount) in Folge) war Commit \(String(sha.prefix(7)))."))
+                        }
+                    }
+                    AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
+                    if let mainRedSince {
+                        Label(L("main is red since \(String(mainRedSince.prefix(7)))", "main ist rot seit \(String(mainRedSince.prefix(7)))"), systemImage: "xmark.octagon")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("The preview build of main fails. Production is not affected.", "Der Preview-Build von main schlägt fehl. Die Live-Seite ist nicht betroffen."))
+                    }
+                    if item.paused {
+                        Label(L("Paused", "Pausiert"), systemImage: "pause.circle.fill")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("Vercel paused this project: its production serves nothing.", "Vercel hat dieses Projekt pausiert: Die Live-Seite liefert nichts aus."))
+                        if onUnpause != nil {
+                            Button(L("Resume …", "Fortsetzen …")) { confirmingUnpause = true }
+                                .buttonStyle(.link).font(.caption)
+                                .alert(L("Resume the project?", "Projekt fortsetzen?"), isPresented: $confirmingUnpause) {
+                                    Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+                                    Button(L("Resume", "Fortsetzen")) { onUnpause?() }
+                                } message: {
+                                    Text(L("\(Demo.mask(item.name)) serves its production again.", "\(Demo.mask(item.name)) liefert die Live-Seite wieder aus."))
+                                }
+                        }
+                    }
+                    if item.staged != nil {
+                        Label(L("Build not promoted", "Build nicht live geschaltet"), systemImage: "pause.circle")
+                            .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                            .help(L("Vercel finished a production build but did not put it live (automatic domain assignment is off, for example after a rollback).",
+                                    "Vercel hat einen Produktions-Build fertig, aber nicht live geschaltet (die automatische Domain-Zuweisung ist aus, z. B. nach einem Rollback)."))
+                        if onPromote != nil {
+                            Button(L("Promote …", "Live schalten …")) { confirmingPromote = true }
+                                .buttonStyle(.link).font(.caption)
+                                .alert(L("Put the finished build live?", "Den fertigen Build live schalten?"), isPresented: $confirmingPromote) {
+                                    Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+                                    Button(L("Promote", "Live schalten")) { onPromote?() }
+                                } message: {
+                                    Text(L("\(Demo.mask(item.name)) serves the newest finished build at once, without a rebuild.",
+                                           "\(Demo.mask(item.name)) liefert sofort den neuesten fertigen Build aus, ohne neu zu bauen."))
+                                }
+                        }
+                    }
                     // A list read only in part: a quiet mark, the reason in its tooltip.
                     let gaps = Self.gapTexts(item)
                     if !gaps.isEmpty {
-                        Image(systemName: "info.circle").font(.caption2).foregroundStyle(.secondary)
+                        // Not the circled "i": that one opens the details.
+                        Image(systemName: "exclamationmark.circle").font(.caption2).foregroundStyle(.secondary)
                             .help(gaps.joined(separator: "\n"))
                             .accessibilityLabel(gaps.joined(separator: ". "))
                     }
@@ -123,7 +219,10 @@ struct Row: View {
                 }
                 .help(moreText)
                 if let w = waitWhy, item.hasNewCommits, item.state == .idle {
-                    Text(w).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                    HStack(spacing: 6) {
+                        Label(w, systemImage: "pause.circle").font(.caption).foregroundStyle(.secondary).lineLimit(1).help(w)
+                        if let f = waitFix { Button(f.title, action: f.run).buttonStyle(.link).font(.caption) }
+                    }
                 }
                 reasonLine
             }
@@ -133,20 +232,20 @@ struct Row: View {
             if let note = item.note, item.state == .idle {
                 // From the platform, not one's own note (that one is italic, under the name): it says so.
                 Text(item.platform.rawValue + ": " + note)
-                    .font(.caption)
-                    .help(L("Reported by \(item.platform.rawValue)", "Meldung von \(item.platform.rawValue)"))
+                    .font(.caption).lineLimit(1)
+                    .help(L("Reported by \(item.platform.rawValue)", "Meldung von \(item.platform.rawValue)") + ": " + note)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(item.auto ? Color.orange.opacity(0.2) : Color.secondary.opacity(0.15)))
             }
             status
             if let showDetails {
-                Button(action: showDetails) { Image(systemName: "info.circle").hitArea() }
-                    .buttonStyle(.borderless)
+                Button(action: showDetails) { Image(systemName: RowHints.infoWarns(item) ? "info.circle.fill" : "info.circle").hitArea() }
+                    .buttonStyle(.borderless).foregroundStyle(RowHints.infoWarns(item) ? Color.warningText : Color.accentColor)
                     .help(L("Details: waiting commits, files, CI, open PRs", "Details: wartende Commits, Dateien, CI, offene PRs"))
                     .accessibilityLabel(L("Details for \(Demo.mask(item.name))", "Details zu \(Demo.mask(item.name))"))
             } else {
-                Image(systemName: "info.circle").foregroundStyle(.tertiary)
-                    .help(L("No details: no GitHub or GitLab repo is linked to this project", "Keine Details: mit diesem Projekt ist kein GitHub- oder GitLab-Repo verknüpft"))
+                // No repo, no details: a greyed symbol read as a fault. It keeps its room, so rows line up.
+                Image(systemName: "info.circle").hitArea().hidden()
                     .accessibilityHidden(true)
             }
         }
@@ -170,7 +269,7 @@ struct Row: View {
             .padding(10)
         }
         // Not dimmed as a whole (the text would fall under 3:1): the tick is faint and a line says why.
-        .onTapGesture { if !item.state.isActive { toggle() } }
+        .onTapGesture { if !item.state.isActive && !readOnly { toggle() } }
         // A double click opens the details; the two single clicks inside it tick and untick again.
         .simultaneousGesture(TapGesture(count: 2).onEnded { showDetails?() })
     }
@@ -180,16 +279,24 @@ struct Row: View {
     @ViewBuilder private var reasonLine: some View {
         switch item.state {
         case .failed(let m) where !m.isEmpty:
-            Text(Self.firstLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(1)
+            Text(Self.errorLine(LogTools.maskSecrets(Demo.scrub(m, items: [item])))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
                 .help(LogTools.maskSecrets(Demo.scrub(m, items: [item])))
         case .skipped(let m) where !m.isEmpty:
             Text(Self.firstLine(Demo.scrub(m, items: [item]))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 .help(Demo.scrub(m, items: [item]))
         default:
+            if let e = earlierError {
+                let shown = LogTools.maskSecrets(Demo.scrub(e, items: [item]))
+                Text(Self.errorLine(shown)).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2)
+                    .help(L("From an earlier run:\n", "Aus einem früheren Lauf:\n") + shown)
+            }
             if !item.deployable {
                 HStack(spacing: 6) {
                     Text(L("Cannot be deployed here (no Git source to build from)", "Hier nicht deploybar (keine Git-Quelle zum Bauen)"))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        // On a small window the line wraps instead of being cut off; the tooltip says why.
+                        .help(L("Deploy Center builds from a Git source (GitHub or GitLab). This project has none it can use.",
+                                "Deploy Center baut aus einer Git-Quelle (GitHub oder GitLab). Dieses Projekt hat keine, die es nutzen kann."))
                     if let onLinkRepo, item.repo == nil {
                         Button(L("Link repo …", "Repo verknüpfen …"), action: onLinkRepo).buttonStyle(.link).font(.caption)
                             .help(L("Tell Deploy Center which repo this project is, to see its commits. Stays on this Mac; it does not make the project deployable.",
@@ -198,6 +305,24 @@ struct Row: View {
                 }
             }
         }
+    }
+
+    /// The error to show under a row whose newest deploy failed before this run (after a restart,
+    /// or a failure the script or autoship journaled): the newest ended deploy of the project, when
+    /// it failed, has a message and is not older than the deploy the row knows. Nil while a deploy
+    /// of this run runs or has its own message.
+    static func earlierError(_ i: Item, _ last: JournalEntry?) -> String? {
+        guard i.state == .idle, keyFigure(i) == .failed, let e = last, e.result == "failed",
+              let d = e.detail?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty else { return nil }
+        // A failure older than the deploy the platform reports is about another deploy. Five
+        // minutes of slack: the journal has this Mac's clock, `lastAt` the platform's.
+        if let at = i.lastAt, e.at < at.addingTimeInterval(-300) { return nil }
+        return d
+    }
+
+    /// `earlierError` from the journal as it is now.
+    static func earlierError(_ i: Item) -> String? {
+        earlierError(i, Journal.lastEndedNow()["\(i.platform.rawValue)/\(i.name)"])
     }
 
     static func firstLine(_ s: String) -> String {
@@ -211,13 +336,26 @@ struct Row: View {
         .accessibilityLabel(spoken)
         // Voice Control and Switch Control name the row by the project, not by the whole sentence.
         .accessibilityInputLabels([Demo.mask(item.name)])
-        .accessibilityValue(item.deployable ? (item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt")) : L("cannot be deployed here", "hier nicht deploybar"))
-        .accessibilityAddTraits(item.deployable ? .isButton : [])
-        .accessibilityAction { if item.deployable && !item.state.isActive { toggle() } }
+        .accessibilityValue(!item.deployable ? L("cannot be deployed here", "hier nicht deploybar") : readOnly ? "" : item.selected ? L("selected", "ausgewählt") : L("not selected", "nicht ausgewählt"))
+        .accessibilityAddTraits(item.deployable && !readOnly ? .isButton : [])
+        // Observer mode has no tick, for VoiceOver either.
+        .accessibilityAction { if item.deployable && !item.state.isActive && !readOnly { toggle() } }
         .accessibilityActions {
             if let showDetails { Button(L("Details", "Details"), action: showDetails) }
+            // The hover popover, for the keyboard and VoiceOver.
+            if item.hasNewCommits, let loadHover {
+                Button(L("Waiting commits", "Wartende Commits")) {
+                    Task {
+                        let l = await loadHover()
+                        guard !l.isEmpty else { return }
+                        hoverLines = l; showHover = true
+                        AccessibilityNotification.Announcement(l.joined(separator: ". ")).post()
+                    }
+                }
+            }
             if let onLinkRepo, !item.deployable, item.repo == nil { Button(L("Link repo", "Repo verknüpfen"), action: onLinkRepo) }
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
+            if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }
             if case .failed = item.state, let onRetry { Button(L("Try again", "Nochmal versuchen"), action: onRetry) }
             if let onAutofix, !autofixBusy { Button(L("Fix with Claude", "Mit Claude beheben"), action: onAutofix) }
             if item.state.isActive, let onCancel { Button(L("Cancel the deploy", "Deploy abbrechen"), action: onCancel) }
@@ -233,6 +371,9 @@ struct Row: View {
         }
     }
 
+    /// The known cause of an error in plain words; an unknown one keeps its first line.
+    static func errorLine(_ raw: String) -> String { ErrorPatterns.match(raw)?.title ?? firstLine(raw) }
+
     /// What the row's one line shows: a failed last deploy first, then what waits, then the last deploy.
     enum KeyFigure: Equatable { case failed, waiting, lastDeploy, never }
     static func keyFigure(_ i: Item) -> KeyFigure {
@@ -244,18 +385,65 @@ struct Row: View {
 
     @ViewBuilder private var keyFigure: some View {
         switch Self.keyFigure(item) {
+        case .waiting where sharedChanges:
+            Label(Self.sharedText, systemImage: "arrow.turn.left.up").font(.caption).foregroundStyle(.secondary)
+                .help(Self.waitingText(item))
         case .waiting:
             HStack(spacing: 4) {
                 Label(Self.waitingText(item), systemImage: "arrow.up.circle.fill")
                     .font(.caption.weight(.semibold)).foregroundStyle(Color.infoText)
+                // A backlog of a week or more should not look like this morning's merge.
+                if let days = Self.waitingDays(item) {
+                    Text(L("for \(days) days", "seit \(days) Tagen")).font(.caption).foregroundStyle(Color.warningText)
+                        .help(Self.waitingSince(item))
+                }
                 if let copy = Self.waitingCopy(item) {
                     CopyButton(title: L("Copy the waiting commits", "Wartende Commits kopieren"), systemImage: "doc.on.doc") { copy }
                         .buttonStyle(.borderless)
                 }
             }
-        case .failed, .lastDeploy, .never:
+        case .failed:
+            // An old failure does not take the waiting changes off the screen.
+            HStack(spacing: 6) {
+                lastDeploy
+                if item.hasNewCommits {
+                    Text(sharedChanges ? Self.sharedText : Self.waitingText(item))
+                        .font(.caption.weight(.semibold)).foregroundStyle(Color.infoText).lineLimit(1)
+                }
+            }
+        case .lastDeploy, .never:
             lastDeploy
         }
+    }
+
+    /// Whole days the oldest waiting commit has waited, from a week on; else nil.
+    /// The strongest red reason as the chip's word.
+    static func riskWord(_ r: Risk) -> String {
+        let order = ["migrations", "env", "runtime", "size", "lockfile", "config"]
+        let top = r.reasons.filter { $0.level == "red" }.min { (order.firstIndex(of: $0.kind) ?? order.count) < (order.firstIndex(of: $1.kind) ?? order.count) }
+        switch top?.kind {
+        case "migrations": return L("migration", "Migration")
+        case "env": return L("env files", "Env-Dateien")
+        case "runtime": return L("runtime", "Laufzeit")
+        case "size": return L("large diff", "großer Diff")
+        case "lockfile": return L("dependencies", "Abhängigkeiten")
+        case "config": return L("config", "Konfiguration")
+        default: return L("risky", "riskant")
+        }
+    }
+
+    /// What "for 91 days" counts from: the oldest waiting commit, and when the last deploy was.
+    static func waitingSince(_ i: Item) -> String {
+        var lines: [String] = []
+        if let d = i.oldestPendingAt { lines.append(L("Oldest waiting commit: ", "Ältester wartender Commit: ") + uiTime(d)) }
+        lines.append(i.lastAt.map { L("Last deploy: ", "Letzter Deploy: ") + uiTime($0) } ?? L("Never deployed", "Noch nie deployt"))
+        return lines.joined(separator: "\n")
+    }
+
+    static func waitingDays(_ i: Item, now: Date = Date()) -> Int? {
+        guard i.hasNewCommits, let since = i.oldestPendingAt else { return nil }
+        let days = now.timeIntervalSince(since) / 86400
+        return days >= 7 && days < 100_000 ? Int(days) : nil
     }
 
     /// Everything the row no longer shows as text: source, last deploy, newest commit, costs, open PRs.
@@ -274,8 +462,8 @@ struct Row: View {
         if let o = item.openPRs, o > 0 { lines.append(Self.openText(item, o)) }
         lines.append(contentsOf: Self.gapTexts(item))
         if let cost, cost >= 0.01 {
-            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + cost.formatted(.currency(code: "USD"))
-                         + (perBuild.map { L(", about ", ", etwa ") + $0.formatted(.currency(code: "USD")) + L(" per build", " pro Build") } ?? ""))
+            lines.append(L("Builds 7 days: ", "Builds 7 Tage: ") + uiMoney(cost)
+                         + (perBuild.map { L(", about ", ", etwa ") + uiMoney($0) + L(" per build", " pro Build") } ?? ""))
         }
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
@@ -293,13 +481,16 @@ struct Row: View {
             parts.append(L("last deploy ", "zuletzt deployt ") + Self.ago(at) + (Self.look(s) == .ok ? "" : ", " + Self.stateText(s)))
         }
         switch item.state {
-        case .queued: parts.append(queueText ?? L("queued", "in der Schlange"))
+        case .queued: parts.append(queueText ?? L("queued", "in der Warteschlange"))
         case .starting: parts.append(L("starting", "startet"))
         case .running(let s): parts.append(s)
-        case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : L("live", "live"))
+        case .done: parts.append(item.previewId != nil ? L("preview ready", "Vorschau fertig") : item.rolledBack ? L("rolled back", "zurückgerollt") : L("live", "live"))
         case .failed(let m): parts.append(L("failed: ", "fehlgeschlagen: ") + Demo.scrub(m, items: [item]))
         case .skipped: parts.append(L("skipped", "übersprungen"))
         case .idle: break
+        }
+        if item.state == .idle, let e = earlierError {
+            parts.append(L("earlier error: ", "früherer Fehler: ") + Self.firstLine(LogTools.maskSecrets(Demo.scrub(e, items: [item]))))
         }
         if let autofix { parts.append(AgentChips.text(autofix)) }
         if let allowedUntil { parts.append(AgentChips.allowedText(allowedUntil)) }
@@ -307,11 +498,13 @@ struct Row: View {
         return parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
+    static var sharedText: String { L("Same changes as above", "Dieselben Änderungen wie oben") }
+
     static func waitingText(_ i: Item) -> String {
         if i.rewritten { return L("New changes (branch was rewritten)", "Neue Änderungen (Branch wurde umgeschrieben)") }
         guard let c = i.pendingCommits, c > 0 else { return L("New changes", "Neue Änderungen") }
         let prs = i.pendingPRs ?? 0
-        if i.pendingPartial {
+        if i.pendingPartial && prs > 0 {
             return L("\(c) \(c == 1 ? "commit" : "commits"), at least \(prs) \(prs == 1 ? "PR" : "PRs") waiting",
                      "\(c) \(c == 1 ? "Commit" : "Commits"), mindestens \(prs) \(prs == 1 ? "PR wartet" : "PRs warten")")
         }
@@ -356,7 +549,7 @@ struct Row: View {
         if let d = i.openDrafts, d > 0 { parts.append(L("\(d) \(d == 1 ? "draft" : "drafts")", "\(d) \(d == 1 ? "Entwurf" : "Entwürfe")")) }
         if let b = i.openBots, b > 0 { parts.append(L("\(b) \(b == 1 ? "bot" : "bots")", "\(b) \(b == 1 ? "Bot" : "Bots")")) }
         let base = i.openPRsPartial
-            ? L("at least \(o) open PRs", "mindestens \(o) offene PRs")
+            ? L("at least \(o) open \(o == 1 ? "PR" : "PRs")", "mindestens \(o) \(o == 1 ? "offener PR" : "offene PRs")")
             : L("\(o) open \(o == 1 ? "PR" : "PRs")", "\(o) \(o == 1 ? "offener PR" : "offene PRs")")
         return parts.isEmpty ? base : base + " (" + parts.joined(separator: ", ") + ")"
     }
@@ -382,12 +575,12 @@ struct Row: View {
         if ["ready", "live", "succeeded"].contains(s) { return .ok }
         // A cancelled deploy is no failure: grey, and both spellings (Vercel "canceled", others "cancelled").
         if s == "canceled" || s == "cancelled" { return .cancelled }
-        if s.contains("fail") || s == "error" { return .failed }
+        if Item.isFailureState(s) { return .failed }
         return .other
     }
 
     private func lastDeployHelp(_ at: Date) -> String {
-        let when: String = at.formatted(date: .complete, time: .shortened)
+        let when: String = uiDate(at, date: .complete, time: .shortened)
         guard let msg = item.lastMsg else { return when }
         let label: String = item.triggered ? L("Last triggered: ", "Zuletzt ausgelöst: ") : L("Live now: ", "Jetzt live: ")
         return when + "\n" + label + (Demo.on ? "…" : msg)
@@ -398,6 +591,8 @@ struct Row: View {
             let s = (item.lastState ?? "").lowercased()
             let look = Self.look(s)
             let ok = look == .ok, failed = look == .failed
+            // A deploy that failed in this run says so on the right, with its own log button: not twice.
+            let saidRight: Bool = { if case .failed = item.state { return true } else { return false } }()
             HStack(spacing: 4) {
                 // Cancelled is neither red nor orange: someone stopped it on purpose.
                 if noColour {
@@ -405,9 +600,9 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok ? "" : " · " + Self.stateText(s)))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + Self.stateText(s)))
                     .font(.caption).foregroundStyle(.secondary)
-                if failed, let showLog {
+                if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }
                         .buttonStyle(.borderless).help(L("Show the build log of the failed deploy", "Build-Log des fehlgeschlagenen Deploys zeigen"))
                         .accessibilityLabel(L("Build log", "Build-Log"))
@@ -433,26 +628,37 @@ struct Row: View {
         case .queued:
             HStack(spacing: 6) {
                 Image(systemName: "hourglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(queueText ?? L("queued", "in der Schlange")).font(.caption)
+                Text(queueText ?? L("queued", "in der Warteschlange")).font(.caption)
+                if let blocker, let onShowBlocker {
+                    Button(QueueBlock.showTitle(blocker), action: onShowBlocker).buttonStyle(.link).font(.caption)
+                        .help(L("This frontend goes out after the backend of its repo. Shows that row.",
+                                "Dieses Frontend geht nach dem Backend seines Repos raus. Zeigt diese Zeile."))
+                }
                 cancelButton
             }
         case .starting:
-            HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("starting", "startet")).font(.caption) }
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(L("starting", "startet")).font(.caption)
+                StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
+            }
         case .running(let s):
             HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                 if let start = item.startedAt {
                     // Seconds since the start, so a long build is seen as long.
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         // A clock that is a little off must not show "-1:-1".
                         let secs = max(0, Int(ctx.date.timeIntervalSince(start)))
-                        Text("\(s) · \(secs / 60):\(String(format: "%02d", secs % 60))"
+                        Text("\(s) · \(Self.clock(secs))"
                              + (usualMinutes.map { L(" (usually ~\($0) min)", " (meist ~\($0) Min)") } ?? ""))
                             .font(.caption.monospacedDigit())
                             // Twice as long as usual: something may be stuck.
                             .foregroundStyle(usualMinutes.map { secs > 120 * $0 } == true ? Color.warningText : Color.primary)
+                            // VoiceOver reads minutes, not a clock that changes every second.
+                            .accessibilityLabel(L("\(s), running for \(plural(secs / 60, "minute", "minutes"))", "\(s), läuft seit \(plural(secs / 60, "Minute", "Minuten"))"))
                     }
                 } else { Text(s).font(.caption) }
+                StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
                 cancelButton
             }
         case .done(let url):
@@ -460,8 +666,10 @@ struct Row: View {
                 // A preview is not live: it says so, in blue.
                 if item.previewId != nil {
                     Label(L("Preview ready", "Vorschau fertig"), systemImage: "eye.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
+                } else if item.rolledBack {
+                    Label(L("Rolled back", "Zurückgerollt"), systemImage: "arrow.uturn.backward.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
                 } else {
-                    Label("Live", systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
+                    Label(RowHints.liveText(since: item.lastAt), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
                 }
                 if let url, let u = URL(string: url) {
                     Button { SafeLink.open(u) } label: { Image(systemName: "arrow.up.right.square") }
@@ -478,7 +686,7 @@ struct Row: View {
                 .help(Demo.scrub(msg, items: [item]))
         case .failed(let msg):
             HStack(spacing: 4) {
-                Label(L("Failed", "Fehler"), systemImage: "xmark.octagon.fill")
+                Label(L("Failed", "Fehlgeschlagen"), systemImage: "xmark.octagon.fill")
                     .foregroundStyle(Color.dangerText).font(.caption.weight(.semibold))
                     .help(Demo.scrub(msg, items: [item]))
                 CopyButton(title: L("Copy the error", "Fehler kopieren"), systemImage: "doc.on.doc") { Self.errorCopy(item, msg) }
@@ -496,11 +704,69 @@ struct Row: View {
     }
 }
 
+/// "Is the deploy stuck?" with the build log, once a deploy takes twice its usual time, also in the
+/// phase before the build (IDEEN-17 4). Own view: it redraws every 15 seconds, the row does not.
+struct StuckHint: View {
+    let state: RunState
+    let startedAt: Date?
+    let usualMinutes: Int?
+    let showLog: (() -> Void)?
+
+    /// Without a usual time a deploy that has not reached its build after this long is suspect.
+    static let preBuildLimit: TimeInterval = 600
+
+    /// Before the build: starting, queued or initializing on the platform.
+    static func preBuild(_ state: RunState) -> Bool {
+        switch state {
+        case .starting: return true
+        case .running(let s):
+            let pre: Set<String> = ["queued", "created", "initializing", DeployState.running("queued").lowercased(),
+                                    L("started", "gestartet").lowercased()]
+            return pre.contains(s.lowercased())
+        default: return false
+        }
+    }
+
+    /// Twice the usual build time has passed (any phase), or, with no usual time, ten minutes before the build.
+    static func maybeStuck(_ state: RunState, startedAt: Date?, usualMinutes: Int?, now: Date) -> Bool {
+        guard let startedAt else { return false }
+        switch state { case .starting, .running: break; default: return false }
+        let limit: TimeInterval
+        if let u = usualMinutes { limit = TimeInterval(120 * max(1, u)) }
+        else if preBuild(state) { limit = preBuildLimit }
+        else { return false }
+        return now.timeIntervalSince(startedAt) > limit
+    }
+
+    static var help: String {
+        L("This deploy takes twice as long as usual (or has not reached its build for ten minutes). The build log shows where it stands; Cancel stops it.",
+          "Dieser Deploy dauert doppelt so lange wie üblich (oder hat seit zehn Minuten nicht mit dem Bauen begonnen). Das Build-Log zeigt, wo er steht; Abbrechen beendet ihn.")
+    }
+
+    var body: some View {
+        if startedAt != nil {
+            TimelineView(.periodic(from: .now, by: 15)) { ctx in
+                if Self.maybeStuck(state, startedAt: startedAt, usualMinutes: usualMinutes, now: ctx.date) {
+                    if let showLog {
+                        Button(L("Stuck? Log", "Hängt es? Log"), action: showLog)
+                            .buttonStyle(.link).font(.caption).help(Self.help)
+                            .accessibilityLabel(L("The deploy may be stuck: show the build log", "Der Deploy hängt vielleicht: Build-Log zeigen"))
+                    } else {
+                        Text(L("Stuck?", "Hängt es?")).font(.caption).foregroundStyle(Color.warningText).help(Self.help)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Autofix and a temporary auto-deploy allowance, as small chips on the row. Own view, so the
 /// row's body stays short enough for the type checker of older Xcode versions.
 struct AgentChips: View {
     let autofix: RowAutofix?
     let allowedUntil: Date?
+    /// The hand-over behind the chip: how long, which error, which steps are done.
+    var fire: AutofixReport.Fire? = nil
     var busy = false
     var onFix: (() -> Void)? = nil
     /// A merged fix: the chip ticks the row and asks to put it live (the PR is in the row's menu).
@@ -510,7 +776,7 @@ struct AgentChips: View {
 
     static func text(_ a: RowAutofix) -> String {
         switch a {
-        case .fixing: return L("Claude is fixing it", "Claude behebt gerade")
+        case .fixing: return L("Claude is fixing it · no PR yet", "Claude behebt gerade · noch kein PR")
         case .waiting(.rateLimit): return L("Autofix waits for the rate limit", "Autofix wartet auf das Rate-Limit")
         case .waiting(.starting): return L("Handing over to Claude …", "Übergabe an Claude …")
         case .waiting(.unclear): return L("Hand-over not confirmed", "Übergabe nicht bestätigt")
@@ -518,7 +784,8 @@ struct AgentChips: View {
         case .merged: return L("Fix merged – deploy now", "Fix gemergt – jetzt deployen")
         case .handedBack(.startFailed): return L("Claude could not start", "Claude konnte nicht starten")
         case .handedBack(.fixFailed): return L("Fix failed – over to you", "Fix fehlgeschlagen – an dich übergeben")
-        case .noPR: return L("Claude opened no PR", "Claude hat keinen PR geöffnet")
+        case .noPR(let u): return u == nil ? L("Claude opened no PR", "Claude hat keinen PR geöffnet")
+            : L("Claude opened no PR · see the session", "Claude hat keinen PR geöffnet · Sitzung ansehen")
         case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         }
     }
@@ -535,15 +802,15 @@ struct AgentChips: View {
         default: return nil
         }
     }
-    /// Chips that only report: they can be waved away.
+    /// Chips that can be waved away: the reporting ones, and a running fix (the hand stop).
     static func dismissable(_ a: RowAutofix?) -> Bool {
         switch a {
-        case .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
+        case .fixing?, .noPR?, .handedBack?, .unsupported?, .waiting(.unclear)?: return true
         default: return false
         }
     }
     static func allowedText(_ until: Date) -> String {
-        let t = until.formatted(date: Calendar.current.isDateInToday(until) ? .omitted : .abbreviated, time: .shortened)
+        let t = uiDate(until, date: Calendar.current.isDateInToday(until) ? .omitted : .abbreviated, time: .shortened)
         return L("Auto-deploy allowed until \(t)", "Auto-Deploy erlaubt bis \(t)")
     }
     /// The page a chip opens; none in demo mode, where a URL would show the repo.
@@ -559,21 +826,41 @@ struct AgentChips: View {
         if let autofix { chip(autofix) }
         if let allowedUntil {
             Label(Self.allowedText(allowedUntil), systemImage: "bolt.badge.clock")
-                .font(.caption2.weight(.semibold)).foregroundStyle(Color.warningText)
+                .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText)
                 .help(L("A temporary allowance: pushes deploy by themselves until then, then auto-deploy goes off again",
                         "Vorübergehend erlaubt: Pushes deployen bis dahin von selbst, danach ist Auto-Deploy wieder aus"))
         }
         if let onFix {
             Button(action: onFix) {
                 HStack(spacing: 4) {
-                    if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "wand.and.stars") }
+                    if busy { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) } else { Image(systemName: "wand.and.stars") }
                     Text(L("Fix with Claude", "Mit Claude beheben"))
                 }
             }
-            .buttonStyle(.link).font(.caption2.weight(.semibold)).disabled(busy)
+            .buttonStyle(.link).font(.caption.weight(.semibold)).disabled(busy)
             .help(L("Hand this failed build to your Claude Code routine now; it opens a fix PR",
                     "Diesen fehlgeschlagenen Build jetzt an deine Claude-Code-Routine übergeben; sie öffnet einen Fix-PR"))
         }
+    }
+
+    /// The chip's words: with the hand-over known, "for 12 min" instead of a bare "fixing".
+    private func label(_ a: RowAutofix) -> String {
+        if let fire {
+            switch a {
+            case .fixing: return fire.progressText()
+            // With the age; "see the session" only when there is one to see.
+            case .noPR(let u): return u == nil && !fire.isLocal ? L("No PR after \(fire.age())", "Nach \(fire.age()) kein PR") : fire.progressText()
+            default: break
+            }
+        }
+        return Self.text(a)
+    }
+    /// Steps, error and commit; else the short reason. In demo mode not the hand-over's error: it names the project.
+    private func tip(_ a: RowAutofix, link: URL? = nil) -> String {
+        var lines: [String] = Demo.on ? [] : fire?.detailLines() ?? []
+        if lines.isEmpty, let h = Self.help(a) { lines.append(h) }
+        if let link { lines.append(L("Click: ", "Klick: ") + link.absoluteString) }
+        return LogTools.maskSecrets(lines.joined(separator: "\n"))
     }
 
     @ViewBuilder private func chip(_ a: RowAutofix) -> some View {
@@ -589,22 +876,29 @@ struct AgentChips: View {
             }
         }()
         if case .merged = a, let onDeployMerged {
-            Button(action: onDeployMerged) { Label(Self.text(a), systemImage: icon) }
-                .buttonStyle(.link).font(.caption2.weight(.semibold)).foregroundStyle(colour)
+            Button(action: onDeployMerged) { Label(label(a), systemImage: icon) }
+                .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
                 .help(L("Tick it and put the fix live", "Anhaken und den Fix live schalten"))
         } else if let u = Self.link(a), !Demo.on {
-            Button { SafeLink.open(u) } label: { Label(Self.text(a), systemImage: icon) }
-                .buttonStyle(.link).font(.caption2.weight(.semibold)).foregroundStyle(colour)
-                .help(u.absoluteString)
+            Button { SafeLink.open(u) } label: { Label(label(a), systemImage: icon) }
+                .buttonStyle(.link).font(.caption.weight(.semibold)).foregroundStyle(colour)
+                .help(tip(a, link: u))
+        } else if case .unsupported = a {
+            // It would sit on every such row for good: the symbol, the words in the tooltip.
+            Image(systemName: icon).font(.caption).foregroundStyle(colour)
+                .help([label(a), tip(a)].filter { !$0.isEmpty }.joined(separator: "\n"))
+                .accessibilityLabel(label(a))
         } else {
-            Label(Self.text(a), systemImage: icon).font(.caption2.weight(.semibold)).foregroundStyle(colour)
-                .help(Self.help(a) ?? "")
+            Label(label(a), systemImage: icon).font(.caption.weight(.semibold)).foregroundStyle(colour)
+                .lineLimit(1).truncationMode(.tail)
+                // The words first: they may be cut off, and there may be nothing more to say.
+                .help([label(a), tip(a)].filter { !$0.isEmpty }.joined(separator: "\n"))
         }
         if let onDismiss {
-            Button(action: onDismiss) { Image(systemName: "xmark.circle.fill").hitArea() }
-                .buttonStyle(.plain).font(.caption2).foregroundStyle(.secondary)
-                .help(L("Dismiss until the next hand-over", "Ausblenden bis zur nächsten Übergabe"))
-                .accessibilityLabel(L("Dismiss", "Verwerfen"))
+            // A word, not a bare ×: it says what happens to the note.
+            Button(L("Dismiss", "Verwerfen"), action: onDismiss)
+                .buttonStyle(.link).font(.caption)
+                .help(L("Stop Autofix for this project until its build is green", "Autofix für dieses Projekt anhalten, bis der Build grün ist"))
         }
     }
 }
@@ -620,7 +914,7 @@ struct AllowanceBanner: View {
         let names: String = on.prefix(4).map { Demo.mask($0.project) }.joined(separator: ", ")
         let more: String = on.count > 4 ? L(" and \(on.count - 4) more", " und \(on.count - 4) weitere") : ""
         let style: Date.FormatStyle.DateStyle = Calendar.current.isDateInToday(last) ? .omitted : .abbreviated
-        let when: String = last.formatted(date: style, time: .shortened)
+        let when: String = uiDate(last, date: style, time: .shortened)
         return L("Auto-deploy is allowed for a while: ", "Auto-Deploy ist vorübergehend erlaubt: ") + names + more + " · " + L("until ", "bis ") + when
     }
     var body: some View {

@@ -68,7 +68,7 @@ deploys verify <project> [--path /health] [--rollback-after 10] [--no-rollback] 
    würde daran nichts ändern. Mit `--path` muss die Adresse existieren: Ein 4xx dort (ein fehlendes `/health`)
    zählt ebenfalls als Fehler.
 4. Bei einem Fehler zählt es herunter (`Rolling back web in 10 s – Ctrl-C to stop`) und führt dann
-   `deploys vercel|render rollback` aus. Strg-C stoppt das Rollback. `--no-rollback` meldet nur.
+   `deploys <host> rollback` (der Host des Projekts) aus. Strg-C stoppt das Rollback. `--no-rollback` meldet nur.
 
 | Exit | Bedeutung |
 | --- | --- |
@@ -140,19 +140,31 @@ mit dem Fenster und dem Grund. Diese gehen auch in einem Fenster live:
 - Rollbacks
 - `verify` (ein Rollback ist eine Reparatur)
 
-Autofix deployt nie (siehe [AUTOFIX.md](AUTOFIX.md)). Das Deploy des Fixes, nachdem du ihn gemergt hast, läuft durch das Fenster wie jedes andere.
+Autofix deployt nie (siehe [AUTOFIX.de.md](AUTOFIX.de.md)). Das Deploy des Fixes, nachdem du ihn gemergt hast, läuft durch das Fenster wie jedes andere.
 
 ```bash
 deploys window          # Open / Closed, and which rule
 deploys window --json   # {"denied":true,"reason":"fri 15:00–24:00",…}
 ```
 
-`deploys window` beendet sich mit 1, solange das Fenster geschlossen ist. Mit `--json` immer mit 0.
+`deploys window` beendet sich mit 1, solange das Fenster geschlossen ist. Mit `--json` mit 0 (das Urteil steht in der Antwort), außer window.json lässt sich nicht lesen (2).
+
+Für ein Team in mehreren Zeitzonen zeigt `deploys zones --zones Europe/Berlin,America/New_York` die Sperrzeiten der
+nächsten 7 Tage in jeder Zone nebeneinander (die Liste kann in `zones.json` als `{"zones": [...]}` stehen).
 
 **In der App** fragt Deployen in der Bestätigung zuerst nach, wenn das Fenster geschlossen ist: „Das Deploy-Fenster
 ist zu“. Klicke auf **Trotzdem deployen …**, und nenne dann den Grund, der in den Deploy-Verlauf kommt.
 **Einstellungen → Deploy → Deploy-Fenster** bearbeitet dieselbe `window.json`: eine Zeit hinzufügen (Tage, von, bis,
 auch über Mitternacht), **Speichern**. Schlüssel, die der Editor nicht kennt, bleiben erhalten.
+
+### Kalender-Import
+
+`deploys freeze import <kalender.ics> [--dry-run]` macht aus den geschlossenen Terminen einer Kalenderdatei Sperrtage.
+Ganztägige Termine sperren ihre Tage (das Ende ist ausgeschlossen); ein zeitlicher Termin an einem Tag sperrt diese
+Stunden. Ein Termin in UTC oder einer anderen Zeitzone (`TZID`) wird zuerst in die Zeitzone des Fensters umgerechnet
+(New York 20:00 ist Berlin 02:00 am nächsten Tag); einer mit unbekannter Zeitzone oder ein längerer sperrt ganze Tage.
+Termine, die vor heute endeten, fallen weg; wiederholte Termine (RRULE) fallen ebenfalls weg, mit einer Zählung;
+trage diese Tage mit `deploys freeze add` ein. `--dry-run` zeigt die Regeln, ohne sie zu speichern.
 
 ## 4. Risiko-Ampel
 

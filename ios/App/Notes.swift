@@ -4,11 +4,13 @@ import Foundation
 import UserNotifications
 
 /// Local notifications: grouped in one thread; the same news replaces itself instead of piling up.
-/// Actions on a notification: open the project, or no more news today (a deploy started here still reports its end).
+/// Actions on a notification: open the project or its log, mute the project, or no more news today (a deploy started here still reports its end).
 enum Notes {
     static let category = "deploy-center.news"
     static let waitingCategory = "deploy-center.waiting"
+    static let failedCategory = "deploy-center.failed", generalCategory = "deploy-center.general"
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
+    static let logAction = "view-log", muteProjectAction = "mute-project"
     static let mutedKey = "notesMutedUntil"
 
     static func registerActions() {
@@ -18,12 +20,23 @@ enum Notes {
         // is asked by the same path as every deploy, so a tap on the note alone starts nothing.
         let deploy = UNNotificationAction(identifier: deployAction, title: L("Deploy with Face ID", "Mit Face ID deployen"),
                                           options: [.foreground, .authenticationRequired])
+        let log = UNNotificationAction(identifier: logAction, title: L("View log", "Log ansehen"), options: [.foreground, .authenticationRequired])
+        let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
+        func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
+            UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: placeholder, options: [])
+        }
+        let news = L("Deploy Center news", "Neuigkeit von Deploy Center")
         UNUserNotificationCenter.current().setNotificationCategories([
-            UNNotificationCategory(identifier: category, actions: [open, mute], intentIdentifiers: [],
-                                   hiddenPreviewsBodyPlaceholder: L("Deploy Center news", "Neuigkeit von Deploy Center"), options: []),
-            UNNotificationCategory(identifier: waitingCategory, actions: [deploy, open, mute], intentIdentifiers: [],
-                                   hiddenPreviewsBodyPlaceholder: L("A project is waiting", "Ein Projekt wartet"), options: [])
+            category(self.category, [open, muteProject, mute], news),
+            category(generalCategory, [open, mute], news),
+            category(failedCategory, [log, open, muteProject, mute], news),
+            category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet"))
         ])
+    }
+    /// The same switch as "Notify for this project" in the project's detail, where it is undone.
+    static func muteProject(_ key: String) {
+        var muted = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
+        if !muted.contains(key) { muted.append(key); UserDefaults.standard.set(muted, forKey: NoteChoice.mutedKey) }
     }
     /// Until the start of tomorrow, in this device's calendar.
     static func muteToday(now: Date = Date()) {
@@ -42,20 +55,21 @@ enum Notes {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
     }
 
-    static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false) async {
+    static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
+                     detail: String? = nil) async {
         if news && muted { return }
         // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
-        let hide = UserDefaults.standard.bool(forKey: "lockOnOpen")
+        let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
         let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide)
         let c = UNMutableNotificationContent()
         c.title = "Deploy Center"; c.sound = .default
-        c.body = hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : body
+        c.body = hide ? L("A project has news. Open the app.", "Ein Projekt hat Neuigkeiten. App öffnen.") : detail.map { body + "\n" + $0 } ?? body
         // One thread per project groups its history; failures rise in the notification summary, news falls.
         c.threadIdentifier = plan.thread
         c.relevanceScore = plan.relevance
         // A failure may interrupt a Focus that allows it; news that something waits or is live does not (IDEEN-12 C24).
         c.interruptionLevel = plan.level == .active ? .active : .passive
-        c.categoryIdentifier = plan.waiting ? waitingCategory : category
+        c.categoryIdentifier = project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? failedCategory : category
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }
         if let project { c.userInfo = ["project": project] }

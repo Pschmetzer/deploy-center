@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for `deploys simulate` and `deploys ledger` (lib/savings.sh). No network: the facts are
 # fixtures in tests/fixtures/savings, and gh, Vercel and Render are stand-ins. Run: tests/savings-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 fails=0
@@ -66,6 +67,10 @@ expect "ledger: Render in pipeline minutes" "$(lrow svc '{skipped, savedMinutes,
   '{"skipped":2,"savedMinutes":10,"savedUsd":null,"unit":"pipeline minutes","offDay":"2026-01-25"}'
 expect "ledger: totals" "$(echo "$led" | jq -c '.total')" \
   '{"skipped":6,"pushes":8,"builds":2,"usd":0.8,"builtUsd":0.2,"vercelMinutes":12,"renderMinutes":10,"usdComplete":false}'
+card="$(echo "$led" | sv_card)"
+expect "ledger card: an SVG with the totals" "$(grep -c 'about \$0.8 saved\|6 builds skipped since 2026-01-20\|22 build minutes not used' <<<"$card")" 4
+expect "ledger card: no project name on it" "$(grep -c 'web\|svc' <<<"$card")" 0
+expect "ledger card: it parses as XML" "$(python3 -c 'import sys,xml.dom.minidom as m; m.parseString(sys.stdin.read()); print("ok")' <<<"$card")" ok
 expect "ledger: nothing turned off is an empty ledger, not an error" \
   "$(jq '.projects |= map(.offAt = null)' "$fx/ledger-facts.json" | sv_ledger_from | jq -c '{since, days, n:(.projects | length), s:.total.skipped}')" \
   '{"since":null,"days":0,"n":0,"s":0}'
@@ -109,10 +114,10 @@ expect "print: a line a person can read" "$(echo "$led" | sv_print | head -n 1)"
 
 # --- the commands ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
-expect "simulate refuses a word for --days" "$(cli simulate --days abc --json | grep -c 'number from 1 to 90')" "1"
+expect "simulate refuses a word for --days" "$(cli simulate --days abc --json | grep -m1 -c 'number from 1 to 90')" "1"
 expect "simulate refuses an unknown option" "$(cli simulate --weeks 2 | grep -c 'Unknown option --weeks')" "1"
 expect "--help lists simulate and ledger" "$(cli --help | grep -cE 'deploys (simulate|ledger)')" "2"
-expect "a missing lib is a clear error" "$(DEPLOYS_SAVINGS_LIB=/nonexistent cli ledger --json | grep -c 'lib/savings.sh is missing')" "1"
+expect "a missing lib is a clear error" "$(DEPLOYS_SAVINGS_LIB=/nonexistent cli ledger --json | grep -m1 -c 'lib/savings.sh is missing')" "1"
 expect "the fixtures hold no personal data" "$(grep -rcE '(srv|prj|team)_?-?[a-z0-9]{16,}|/Users/' "$fx" | grep -vc ':0$')" "0"
 
 # ===== CLI track (improve/cli): additions, kept together =====
@@ -129,16 +134,60 @@ expect "LOG-053: only the newest 100 builds: a problem is named" "$(echo "$cut" 
 # LOG-056: the method in German too.
 expect "LOG-056: methodDe in both reports" "$(echo "$sim" | jq -r '.methodDe | startswith("Schätzung")'):$(echo "$led" | jq -r '.methodDe | startswith("Schätzung")')" "true:true"
 # CLI-096: --days is for simulate.
-expect "CLI-096: ledger --days is refused" "$(cli ledger --days 5 --json | grep -c 'is for simulate')" "1"
-# CLI-041: a GitLab project is named as not counted yet, not as "GitHub could not be read".
-expect "CLI-041: GitLab pushes are said to be uncounted" \
-  "$( (githost_of() { echo gitlab; }; sv_pushes gitlab.com/g/x main 0 | jq -r .error) )" "a GitLab project: its pushes are not counted yet (GitHub only)"
+expect "CLI-096: ledger --days is refused" "$(cli ledger --days 5 --json | grep -m1 -c 'is for simulate')" "1"
+# GitLab: the push events of the branch (other branches, tags and deletions left out).
+glpush() {
+  ( . ./lib/githost.sh 2>/dev/null
+    gitlab_api() { echo "$2" >> "$tmp/gl.log"; [ -z "${GL_DOWN:-}" ] || return 1
+      echo '[{"created_at":"2026-01-23T10:00:00.000+01:00","push_data":{"ref_type":"branch","ref":"main","commit_to":"g2"}},
+             {"created_at":"2026-01-22T10:00:00.000Z","push_data":{"ref_type":"branch","ref":"main","commit_to":"g1"}},
+             {"created_at":"2026-01-22T11:00:00.000Z","push_data":{"ref_type":"branch","ref":"other","commit_to":"o1"}},
+             {"created_at":"2026-01-22T12:00:00.000Z","push_data":{"ref_type":"tag","ref":"main","commit_to":"t1"}},
+             {"created_at":"2026-01-22T13:00:00.000Z","push_data":{"ref_type":"branch","ref":"main","commit_to":null}},
+             {"created_at":"2020-01-01T00:00:00.000Z","push_data":{"ref_type":"branch","ref":"main","commit_to":"old"}}]'; }
+    sv_pushes gitlab.com/g/sub/x main 1768867200 )
+}
+: > "$tmp/gl.log"
+expect "GitLab: pushes of the branch since then" "$(glpush | jq -c '{basis, s:[.list[].sha]}')" '{"basis":"pushes","s":["g1","g2"]}'
+expect "GitLab: the project's push events are asked" "$(head -n 1 "$tmp/gl.log")" "projects/g%2Fsub%2Fx/events?action=pushed&after=2026-01-19&per_page=100&page=1"
+expect "GitLab: unreadable is an error, not zero pushes" "$(GL_DOWN=1 glpush | jq 'has("error")')" "true"
 expect "CLI-041: without gh, each GitHub project says so (no stop for all)" \
   "$( (githost_of() { echo github; }; unset -f gh
        # A PATH with the system tools but no gh (on Linux runners gh is in /usr/bin).
        nogh="$(mktemp -d)"; for f in /usr/bin/* /bin/*; do n="${f##*/}"; [ "$n" = gh ] || [ -e "$nogh/$n" ] || ln -s "$f" "$nogh/$n"; done
        PATH="$nogh"; sv_pushes me/app main 0 | jq -r '.error | startswith("counting pushes on GitHub needs gh")'; /bin/rm -rf "$nogh") )" "true"
 # ===== end CLI track =====
+
+# --- reading only, the cache, and narrowing to one project ---
+(
+  unset -f sv_projects; . ./lib/savings.sh
+  all_json() { echo '[{"platform":"render","name":"svc","id":"srv-x","repo":"me/svc","ref":"main"}]'; }
+  rm -f "$CONFIG_DIR/render-off.json"
+  expect "projects: without render-off.json nothing is off" "$(sv_projects | jq -c '.[0].offAt')" "null"
+  [ ! -e "$CONFIG_DIR/render-off.json" ] && ok "projects: render-off.json is not created by a read" || fail "projects" "render-off.json was written"
+  exit "$fails"
+); fails=$?
+
+(
+  export SV_CACHE="$tmp/cache" SV_TTL=600
+  sv_projects() { echo '[{"platform":"vercel","name":"web","id":"web","repo":"me/web","ref":"main","auto":true,"offAt":null},
+                         {"platform":"render","name":"svc","id":"srv-x","repo":"me/svc","ref":"main","auto":true,"offAt":null}]'; }
+  sv_pushes() { echo "$1" >> "$tmp/pushes.log"; echo '{"basis":"pushes","list":[]}'; }
+  sv_builds() { echo '{"minutes":[2],"built":[],"full":true}'; }
+  sv_costs() { echo null; }
+  : > "$tmp/pushes.log"
+  sv_facts simulate 30 >/dev/null; second="$(sv_facts simulate 30)"
+  expect "cache: the second run reads nothing again" "$(grep -c . "$tmp/pushes.log")" "2"
+  expect "cache: the age of what was reused is in the document" "$(echo "$second" | jq '.cachedAt != null')" "true"
+  sv_facts simulate 7 >/dev/null
+  expect "cache: another window is read anew" "$(grep -c . "$tmp/pushes.log")" "4"
+  rm -rf "$SV_CACHE"; : > "$tmp/pushes.log"
+  one="$(export SV_ONLY_PROJECT=svc; sv_facts simulate 30 | sv_simulate_from)"
+  expect "--project: only its pushes are read, only its row" "$(cat "$tmp/pushes.log"):$(echo "$one" | jq -c '[.projects[].name, .filter.project]')" 'me/svc:["svc","svc"]'
+  expect "--project: an unknown name is said, not an empty report" "$( (savings_main simulate --project nope) 2>&1 | grep -c 'No project matches --project nope')" "1"
+  expect "--platform: narrows the text report" "$(savings_main simulate --platform render | grep -c '(vercel)')" "0"
+  exit "$fails"
+); fails=$?
 
 echo
 [ "$fails" = 0 ] && echo "All savings tests passed." || { echo "$fails savings tests failed."; exit 1; }

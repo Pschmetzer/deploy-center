@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-20">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Set up a deploy freeze for Friday afternoon · Deploy Center">
 <meta property="og:description" content="Block production deploys on Friday afternoon, on weekends and on holidays with a deploy window, and let a hotfix through with a reason that is journaled.">
@@ -39,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -50,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploy-freeze-friday/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploy-freeze-friday/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -187,12 +188,12 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Set up a deploy freeze for Friday afternoon</h1>
 <p class="answer">Create <code>~/.config/deploys/window.json</code> with a <code>deny</code> rule such as <code>{"days": ["fri"], "from": "15:00"}</code>. Inside that window <code>deploys deploy</code> and <code>deploy-changed --yes</code> refuse to start production deploys, unless you pass <code>--force "reason"</code>.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploy-freeze-freitag/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="file">1. Write the window</h2>
 <p>The file is <code>~/.config/deploys/window.json</code> (or <code>$DEPLOYS_CONFIG/window.json</code>). Each entry in <code>deny</code> is a time when production deploys are not allowed:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Write the window"><code class="language-json">{
   "deny": [
     { "days": ["fri"], "from": "15:00" },
     { "days": ["sat", "sun"] },
@@ -207,7 +208,7 @@
   <li><code>reason</code>: the text shown. Without it the rule is described, for example <code>fri 15:00-24:00</code>.</li>
 </ul>
 <h2 id="check">2. Ask whether it is open</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys window          # Open or Closed, and which rule
+<pre tabindex="0" role="region" aria-label="Code example: Ask whether it is open"><code class="language-bash">deploys window          # Open or Closed, and which rule
 deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code></pre>
 <p><code>deploys window</code> exits 1 while the window is closed, so a script can stop on it. With <code>--json</code> it always exits 0.</p>
 <h2 id="blocked">3. What it blocks, and what it does not</h2>
@@ -215,11 +216,11 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
 <p>These still go out, because they are fixes or harmless: previews (<code>--preview</code>), rollbacks, and <code>verify</code>.</p>
 <div class="note"><p><b>What it cannot stop.</b> The window guards deploys started with Deploy Center. A push that your host deploys by itself is not stopped by it. Turn auto-deploy off, and let the <a href="/docs/guard/">guard</a> turn it off again if it comes back, so every production deploy goes through the window.</p></div>
 <h2 id="force">4. Let a hotfix through</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys deploy-changed --yes --force "hotfix for the login page"</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Let a hotfix through"><code class="language-bash">deploys deploy-changed --yes --force "hotfix for the login page"</code></pre>
 <p>Every project started this way gets a <code>forced</code> entry in the deploy history, with the window and your reason. In the app, the confirmation asks first if the window is closed; <b>Deploy anyway…</b> takes the reason. <b>Settings → Deploy → Deploy window</b> edits the same file.</p>
 <h2 id="other">5. A script instead of a file</h2>
 <p>For a rule that a time table cannot say, a <code>pre-deploy</code> script in <code>~/.config/deploys/hooks.d</code> stops a start with a non-zero exit:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash"><span class="c">#!/bin/sh</span>
+<pre tabindex="0" role="region" aria-label="Code example: A script instead of a file"><code class="language-bash"><span class="c">#!/bin/sh</span>
 <span class="c"># no deploys on Friday afternoon</span>
 [ "$(date +%u%H)" -lt 515 ] || { echo "no deploys on Friday afternoon" &gt;&amp;2; exit 1; }</code></pre>
 <p>Make it executable with <code>chmod 700</code>. Hooks are read from your own config folder only, never from a repository.</p>
@@ -247,6 +248,7 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
   <li><a href="/guides/deploy-only-when-ci-is-green/">Deploy only when CI is green</a></li>
   <li><a href="/docs/guard/">Auto-deploy guard</a></li>
   <li><a href="/blog/friday-freeze-is-a-setting/">A Friday freeze should be a setting, not a rule</a></li>
+  <li><a href="/blog/deploy-windows-beyond-friday/">Deploy windows beyond Friday: nights, holidays, one-off dates</a></li>
 </ul></div>
 </article></main>
 
@@ -273,20 +275,22 @@ deploys window --json   # {"denied":true,"reason":"fri 15:00-24:00",...}</code><
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

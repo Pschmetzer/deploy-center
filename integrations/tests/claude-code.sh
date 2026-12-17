@@ -9,6 +9,7 @@
 # Needs bash and jq only. When the `claude` CLI is installed, `claude plugin validate --strict`
 # runs as well (the authoritative check). Prints ok/FAIL lines; exits 1 on any failure.
 # Run on its own (integrations/tests/claude-code.sh) or from integrations/tests/run.sh.
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -119,10 +120,11 @@ grep -q 'Stop and wait for the answer' "$plug/skills/deploys-ship/SKILL.md" \
 grep -q 'Stop and wait for the answer' "$plug/skills/deploys-rollback/SKILL.md" \
   && ok "deploys-rollback: asks before rolling back" || fail "deploys-rollback: asks before rolling back" "missing"
 # Every `deploys <command>` an allowed-tools line names is a command the CLI has (a typo such as
-# `deploys logs` for `log` would silently ask the user at every call).
+# `deploys logs` for `log` would silently ask the user at every call). An extra command (lib/x-<name>.sh with its
+# "# x-command: <name>" line, listed by `deploys more`) counts too.
 unknown=""
 for c in $(grep -hE '^allowed-tools:' "$plug"/skills/*/SKILL.md | grep -oE 'Bash\(deploys [a-z-]+' | sed 's/Bash(deploys //' | sort -u); do
-  grep -qE "^#   deploys $c( |\$)" deploys || unknown="$unknown $c"
+  grep -qE "^#   deploys $c( |\$)" deploys || grep -qE "^# x-command: $c \|" "lib/x-$c.sh" 2>/dev/null || unknown="$unknown $c"
 done
 [ -z "$unknown" ] && ok "skills: every allowed-tools command exists in deploys" || fail "skills: every allowed-tools command exists in deploys" "unknown:$unknown"
 # The subagent: read-only, never --yes.
@@ -142,7 +144,7 @@ else fail "agent ship-reviewer: exists" "$agent"; fi
 # The wrapper in bin/: a DEPLOYS from the environment wins and gets the arguments; none found is exit 127.
 wrap="$plug/bin/deploys"
 if [ -x "$wrap" ]; then
-  wt="$(mktemp -d)"; printf '#!/bin/sh\necho "fake $*"\n' > "$wt/fake"; chmod +x "$wt/fake"
+  wt="$(mktemp -d)"; trap 'rm -rf "$wt"' EXIT; printf '#!/bin/sh\necho "fake $*"\n' > "$wt/fake"; chmod +x "$wt/fake"
   got="$(DEPLOYS="$wt/fake" "$wrap" changed --json)"
   [ "$got" = "fake changed --json" ] && ok "bin/deploys: runs \$DEPLOYS with the arguments" || fail "bin/deploys: runs \$DEPLOYS with the arguments" "$got"
   env -u DEPLOYS HOME="$wt" PATH="/usr/bin:/bin" "$wrap" status >/dev/null 2>&1; code=$?
@@ -158,6 +160,9 @@ grep -qi 'never deploy without an explicit OK' "$plug/skills/deploy-center/SKILL
 # --- optional MCP config (not loaded by the plugin) ---
 check "mcp example: mcpServers.deploys runs the server in the app bundle, deploys off" jq -e '.mcpServers.deploys
   | .command=="node" and (.args[0]|endswith("Deploy Center.app/Contents/Resources/mcp/server.mjs")) and (.args[0]|test("/path/to")|not) and .env.DEPLOYS_MCP_ALLOW_DEPLOY=="0"' "$plug/mcp/deploys.mcp.json"
+unknown=""
+for v in $(jq -r '.mcpServers.deploys.env | keys[]' "$plug/mcp/deploys.mcp.json"); do grep -q "env\.$v\b" integrations/mcp/server.mjs || unknown="$unknown $v"; done
+[ -z "$unknown" ] && ok "mcp example: the server reads every variable it sets" || fail "mcp example: the server reads every variable it sets" "$unknown"
 # The same file build.sh copies into the bundle.
 grep -q 'Resources/mcp' build.sh && grep -q 'integrations/mcp/server.mjs' build.sh \
   && ok "mcp example: build.sh ships server.mjs to Resources/mcp" || fail "mcp example: build.sh ships server.mjs to Resources/mcp" "path changed"

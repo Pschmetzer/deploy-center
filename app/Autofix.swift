@@ -6,6 +6,7 @@ import SwiftUI
 import AppKit
 
 struct AutofixSettings: View {
+    @State private var showAllFires = false
     /// The rows read the same status: after a run here they are brought up to date at once.
     @ObservedObject var store: Store
     /// The projects, so demo mode can replace their names in the script's output.
@@ -72,12 +73,35 @@ struct AutofixSettings: View {
             }
 
             // 3. Every 10 minutes through launchd, also while the app is closed.
-            Toggle(L("3. Check every 10 minutes", "3. Alle 10 Minuten prüfen"), isOn: Binding(
+            Toggle(L("3. Check automatically (every \(status?.everyMinutes ?? 10) minutes)", "3. Automatisch prüfen (alle \(status?.everyMinutes ?? 10) Minuten)"), isOn: Binding(
                 get: { status?.scheduled ?? false },
-                set: { on in Task { await run(["autofix", "schedule", on ? "on" : "off"]) } }))
+                set: { on in Task {
+                    // Every 10 minutes build logs may go to the cloud routine: the same check as "Run now".
+                    let m = status?.everyMinutes ?? 10   // the interval picked below, not always 10
+                    if on, !(await OwnerCheck.confirm(L("send build logs to your Claude routine every \(m) minutes", "Build-Logs alle \(m) Minuten an deine Claude-Routine senden"))) { return }
+                    await run(["autofix", "schedule", on ? "on" : "off"]) } }))
                 .disabled(!ready || busy)
             if let s = status, s.scheduled, !s.pathMissing.isEmpty {
                 PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["autofix", "schedule", "on"]) } }
+            }
+            // How often, and the caps per 24 h: `deploys autofix schedule on <interval>` and `deploys autofix limits`.
+            Picker(L("Check every", "Prüfen alle"), selection: Binding(
+                get: { status?.everyMinutes ?? 10 },
+                set: { m in Task { await run(["autofix", "schedule", "on", "\(m)m"]) } })) {
+                ForEach(AutofixChoice.minutes(including: status?.everyMinutes), id: \.self) { m in
+                    Text(m % 60 == 0 ? L("\(m / 60) h", "\(m / 60) Std.") : L("\(m) minutes", "\(m) Minuten")).tag(m)
+                }
+            }
+            .disabled(busy || status?.scheduled != true)
+            .help(L("Switch the check on first; the interval is kept in autofix-schedule.json.",
+                    "Zuerst die Prüfung einschalten; das Intervall steht in autofix-schedule.json."))
+            CapRow(title: L("Hand-overs per project and 24 h", "Übergaben pro Projekt und 24 h"), value: status?.limits?.perProject,
+                   fromEnv: status?.limits?.perProjectFromEnv == true, busy: busy) { n in
+                Task { await run(["autofix", "limits", "perProject", String(n)]) }
+            }
+            CapRow(title: L("Hand-overs per account and 24 h", "Übergaben pro Konto und 24 h"), value: status?.limits?.perDay,
+                   fromEnv: status?.limits?.perDayFromEnv == true, busy: busy) { n in
+                Task { await run(["autofix", "limits", "perDay", String(n)]) }
             }
 
             HStack {
@@ -86,7 +110,7 @@ struct AutofixSettings: View {
                 // One hand-over at a time: a row's "Fix with Claude" holds the script's lock too.
                 Button(L("Run now", "Jetzt ausführen")) { confirmRun = true }
                     .disabled(!ready || busy || !store.autofixRunning.isEmpty)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autofix status: ", "Autofix-Status nicht lesbar: ") + Demo.scrub(readError, items: items))
@@ -97,16 +121,23 @@ struct AutofixSettings: View {
             }
 
             if let fires = status?.fires, !fires.isEmpty {
-                // The last ten only, newest first.
-                DisclosureGroup(L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
-                    ForEach(fires.sorted { $0.at > $1.at }.prefix(10)) { f in
+                // The last ten only, newest first; the title says so.
+                let shown = min(fires.count, 10)
+                DisclosureGroup(shown < fires.count ? L("Last hand-overs (\(shown) of \(fires.count))", "Letzte Übergaben (\(shown) von \(fires.count))")
+                                                    : L("Last hand-overs (\(fires.count))", "Letzte Übergaben (\(fires.count))")) {
+                    if fires.count > 10 {
+                        Button(showAllFires ? L("Show fewer", "Weniger zeigen") : L("Show all \(fires.count)", "Alle \(fires.count) zeigen")) { showAllFires.toggle() }.buttonStyle(.link)
+                    }
+                    ForEach(Self.newestFirst(fires, limit: showAllFires ? fires.count : 10)) { f in
                         HStack {
-                            Text(Date(timeIntervalSince1970: f.at).formatted(date: .abbreviated, time: .shortened))
+                            Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
                                 .foregroundStyle(.secondary)
                             Text(Demo.mask(f.project))
                             Spacer()
                             if f.status == "failed" { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
-                            Text(Self.label(f)).foregroundStyle(f.status == "failed" ? .red : .secondary)
+                            if f.tries > 1 { Text(L("\(f.tries). try", "\(f.tries). Versuch")).foregroundStyle(.secondary) }
+                            Text(Self.label(f)).foregroundStyle(f.status == "failed" ? Color.dangerText : Color.secondary)
+                                .help(f.error.map { Demo.scrub(LogTools.maskSecrets($0), items: items) } ?? "")
                             if let n = f.prNumber, let s = f.prUrl, let url = URL(string: s), !Demo.on {
                                 Button("PR #\(n)") { SafeLink.open(url) }.buttonStyle(.link)
                             }
@@ -123,7 +154,9 @@ struct AutofixSettings: View {
         }
         .task { await reload() }
         .confirmationDialog(L("Send build logs to your Claude routine?", "Build-Logs an deine Claude-Routine senden?"), isPresented: $confirmRun, titleVisibility: .visible) {
-            Button(L("Run now", "Jetzt ausführen")) { Task { await run(["autofix"], show: true) } }
+            Button(L("Run now", "Jetzt ausführen")) { Task {
+                guard await OwnerCheck.confirm(L("send build logs to your Claude routine", "Build-Logs an deine Claude-Routine senden")) else { return }
+                await run(["autofix"], show: true) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
             Text(L("Failed builds' logs go to the cloud routine, which may open a pull request. Nothing is merged or deployed by it. Use Test to see which projects would be sent.",
@@ -138,6 +171,13 @@ struct AutofixSettings: View {
 
     /// What VoiceOver says for the saved / not saved mark.
     static func savedLabel(_ ok: Bool) -> String { ok ? L("Saved", "Gespeichert") : L("Not saved", "Nicht gespeichert") }
+
+    /// The newest `limit` hand-overs, newest first. The list usually comes in time order already: that is one pass, no sort.
+    static func newestFirst(_ fires: [AutofixReport.Fire], limit: Int) -> [AutofixReport.Fire] {
+        let asc = zip(fires, fires.dropFirst()).allSatisfy { $0.at <= $1.at }
+        let ordered = asc ? Array(fires.reversed()) : fires.sorted { $0.at > $1.at }
+        return Array(ordered.prefix(limit))
+    }
 
     static func label(_ f: AutofixReport.Fire) -> String {
         if let r = f.redeployedSha { return L("fix deployed", "Fix deployt") + " (\(r.prefix(7)))" }

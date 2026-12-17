@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { taskArgs, taskLabel } from "../src/tasks";
+
+test("taskArgs: read-only commands only; logs needs a project; odd projects are refused", () => {
+  assert.deepEqual(taskArgs({ command: "changed" }), ["changed"]);
+  assert.deepEqual(taskArgs({ command: "status", project: "vercel:web" }), ["status", "vercel:web"]);
+  assert.deepEqual(taskArgs({ command: "logs", project: "vercel:web" }), ["logs", "vercel:web"]);
+  assert.equal(taskArgs({ command: "logs" }), null);
+  assert.equal(taskArgs({ command: "deploy", project: "vercel:web" }), null);
+  assert.equal(taskArgs({ command: "rollback" }), null);
+  assert.equal(taskArgs({ command: "status", project: "web; rm -rf ~" }), null);
+  assert.equal(taskArgs({ command: "status", project: "--yes" }), null);
+  assert.equal(taskLabel({ command: "logs", project: "vercel:web" }), "logs vercel:web");
+});
+
+test("the problem matcher finds file, line, column, severity and message in build logs", () => {
+  const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+  const m = pkg.contributes.problemMatchers.find((x: { name: string }) => x.name === "deploys-build");
+  const re = new RegExp(m.pattern.regexp);
+  const a = re.exec("12:01:03.456 src/app.ts:42:7 - error TS2322: Type 'string' is not assignable.");
+  assert.ok(a);
+  assert.deepEqual([a[1], a[2], a[3], a[4], a[5]], ["src/app.ts", "42", "7", "error", "Type 'string' is not assignable."]);
+  const b = re.exec("./components/Nav.tsx:3:10: warning: unused import");
+  assert.ok(b);
+  assert.deepEqual([b[1].replace(/^\.\//, ""), b[2], b[3], b[4]], ["components/Nav.tsx", "3", "10", "warning"]);
+  assert.equal(re.exec("Build completed in 12s"), null);
+  // Every command a task may run is in the schema of tasks.json.
+  assert.deepEqual(pkg.contributes.taskDefinitions[0].properties.command.enum, ["changed", "status", "logs", "site-check", "doctor"]);
+});

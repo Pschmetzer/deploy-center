@@ -5,8 +5,8 @@
 #   docker run --rm -e VERCEL_TOKEN -e RENDER_API_KEY -e GH_TOKEN \
 #     -v "$PWD/deploys-config:/config" deploys changed --json
 # Pinned by digest (the multi-arch index), so a rebuild gets the same base. To update:
-#   docker buildx imagetools inspect node:22-bookworm-slim   (the Digest: line)
-FROM node:26-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#   docker buildx imagetools inspect node:26-bookworm-slim   (the Digest: line; the tag must stay the one in FROM)
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c
 
 ARG VERCEL_CLI_VERSION=65.12.1
 # WITH_VERCEL=0 leaves the Vercel CLI out (about 250 MB less): for Render, Netlify and the other hosts that need only curl.
@@ -24,6 +24,17 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends gh \
  && rm -rf /var/lib/apt/lists/* \
  && if [ "$WITH_VERCEL" = 1 ]; then npm install -g --no-fund --no-audit "vercel@${VERCEL_CLI_VERSION}" && npm cache clean --force; fi
+
+# OCI labels: GitHub links the package to the repository by org.opencontainers.image.source. The release workflow can pass
+# --build-arg IMAGE_VERSION=… --build-arg IMAGE_REVISION=… ; without them the two stay "dev" / "unknown".
+ARG IMAGE_VERSION=dev
+ARG IMAGE_REVISION=unknown
+LABEL org.opencontainers.image.title="deploys" \
+      org.opencontainers.image.description="The Deploy Center command line (deploys) for CI: what is waiting to ship, across your hosts." \
+      org.opencontainers.image.source="https://github.com/Pschmetzer/deploy-center" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="$IMAGE_VERSION" \
+      org.opencontainers.image.revision="$IMAGE_REVISION"
 
 COPY deploys /usr/local/bin/deploys
 # VERSION next to the script, so `deploys --version` names the release.

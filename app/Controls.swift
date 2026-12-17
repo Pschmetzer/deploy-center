@@ -9,9 +9,28 @@ extension View {
 }
 
 /// The language the app shows, as a Locale: dates and times follow it, not only the Mac's region.
-var uiLocale: Locale { Locale(identifier: isGerman ? "de_DE" : "en_US") }
+/// The Mac's region stays when it speaks that language (Swiss and Austrian number formats); else Germany or the US.
+var uiLocale: Locale {
+    let region = Locale.current.region?.identifier ?? ""
+    if isGerman { return Locale(identifier: ["AT", "CH", "LI", "LU"].contains(region) ? "de_\(region)" : "de_DE") }
+    return Locale(identifier: ["GB", "AU", "CA", "IE", "NZ", "IN", "ZA"].contains(region) ? "en_\(region)" : "en_US")
+}
 /// "9:12 AM" / "09:12", in the app's language.
+/// Money as the app's language writes it, not the Mac's region.
+func uiMoney(_ v: Double, code: String = "USD", digits: Int? = nil) -> String {
+    let style = FloatingPointFormatStyle<Double>.Currency(code: code).locale(uiLocale)
+    return v.formatted(digits.map { style.precision(.fractionLength($0)) } ?? style)
+}
+
 func uiTime(_ d: Date) -> String { d.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(uiLocale)) }
+/// A date (and optionally a time) in the app's language.
+func uiDate(_ d: Date, date: Date.FormatStyle.DateStyle = .abbreviated, time: Date.FormatStyle.TimeStyle = .omitted) -> String {
+    d.formatted(Date.FormatStyle(date: date, time: time).locale(uiLocale))
+}
+/// The time today, date and time on another day: a list that keeps entries for days must say which day.
+func uiTimeOrDay(_ d: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+    calendar.isDate(d, inSameDayAs: now) ? uiTime(d) : uiDate(d, date: .abbreviated, time: .shortened)
+}
 /// "5:00 AM" / "05:00" for a whole hour.
 func uiHour(_ h: Int) -> String {
     let d = Calendar.current.date(bySettingHour: h, minute: 0, second: 0, of: Date()) ?? Date()
@@ -40,6 +59,16 @@ enum SafeLink {
     }
 }
 
+/// The main window: the one that is open comes to the front, only without one a new one is made.
+/// A `WindowGroup` would otherwise add a window on every `openWindow`.
+@MainActor enum MainWindowFront {
+    static var existing: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true && $0.canBecomeMain } }
+    static func bringUp(_ open: OpenWindowAction) {
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = existing { w.deminiaturize(nil); w.makeKeyAndOrderFront(nil) } else { open(id: "main") }
+    }
+}
+
 /// Opens Settings when the store asks (Store.openSettings), for code that is not a view; also from
 /// the menu bar, where no main window may be open.
 /// The main window too, when a notification was clicked (Store.windowRequest).
@@ -54,7 +83,7 @@ struct OpensSettingsOnRequest: ViewModifier {
                 store.settingsRequest = nil
                 NSApp.activate(ignoringOtherApps: true); openSettings()
             }
-            .onChange(of: store.windowRequest) { openWindow(id: "main") }
+            .onChange(of: store.windowRequest) { MainWindowFront.bringUp(openWindow) }
     }
 }
 
@@ -88,7 +117,10 @@ struct CopyButton: View {
 
 /// "1 project", "3 projects": the number with the word that fits it. In both languages:
 /// `L(plural(n, "project", "projects"), plural(n, "Projekt", "Projekte"))`.
-func plural(_ n: Int, _ one: String, _ other: String) -> String { "\(n) " + (n == 1 ? one : other) }
+func plural(_ n: Int, _ one: String, _ other: String) -> String { uiInt(n) + " " + (n == 1 ? one : other) }
+
+/// A whole number with the thousands mark of the app's language ("1.234" in German, "1,234" in English).
+func uiInt(_ n: Int) -> String { abs(n) < 1000 ? "\(n)" : n.formatted(.number.locale(uiLocale)) }
 
 /// An error under a setting: a symbol as well as the colour, so it does not rely on red alone.
 struct ErrorText: View {
@@ -96,7 +128,7 @@ struct ErrorText: View {
     init(_ text: String) { self.text = text }
     var body: some View {
         Label(text, systemImage: "xmark.octagon.fill")
-            .font(.caption).foregroundStyle(.red).textSelection(.enabled)
+            .font(.caption).foregroundStyle(Color.dangerText).textSelection(.enabled)
             .accessibilityLabel(L("Error: \(text)", "Fehler: \(text)"))
             .onAppear { AccessibilityNotification.Announcement(L("Error: \(text)", "Fehler: \(text)")).post() }
     }
@@ -139,4 +171,17 @@ struct WindowAccessor: NSViewRepresentable {
             if let window { configure(window) }
         }
     }
+}
+
+extension NSColor {
+    /// `Color.dangerText` for AppKit text (the build log): ≥ 4.5:1 in light mode, the system red in dark mode.
+    static let dangerText = NSColor(name: nil) { a in
+        a.bestMatch(from: [.darkAqua, .vibrantDark, .accessibilityHighContrastDarkAqua]) != nil
+            ? .systemRed : NSColor(red: 0.78, green: 0.10, blue: 0.10, alpha: 1)
+    }
+}
+
+/// `withAnimation`, except when the person turned on "Reduce motion" in the system settings: then the change happens at once.
+func withCalmAnimation<T>(_ animation: Animation? = .default, _ body: () throws -> T) rethrows -> T {
+    try withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation, body)
 }

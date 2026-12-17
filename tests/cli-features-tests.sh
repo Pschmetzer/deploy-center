@@ -1,0 +1,57 @@
+#!/bin/bash
+# `deploys cache`, `prompt --format`, and the stale lock files of `doctor --fix` (docs/IDEEN-72.md #430, #441, #436).
+# Fakes only; nothing is started and no real account is asked.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$2] lacks [$3]" ;; esac; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" TZ=UTC DEPLOYS_NOTIFY=0 DEPLOYS_NO_GITHUB=1
+mkdir -p "$HOME" "$DEPLOYS_CONFIG/etag"
+
+# cache: list, would-remove, remove, refuse what is no cache.
+echo '{"a":1}' > "$DEPLOYS_CONFIG/etag/x.body"; echo '[]' > "$DEPLOYS_CONFIG/build-cache.json"; echo '["alpha"]' > "$DEPLOYS_CONFIG/stars.json"
+expect "cache --json: both caches, no star list" "$(bash deploys cache --json | jq -c 'map(.name) | sort')" '["build","etag"]'
+expect "cache --json: bytes and files" "$(bash deploys cache ls --json | jq -r '.[] | select(.name == "etag") | "\(.bytes):\(.files)"')" "8:1"
+has "cache: the table names the cache" "$(bash deploys cache)" "etag"
+has "cache clear: without --yes only says" "$(bash deploys cache clear build)" "Would remove build"
+expect "cache clear: without --yes nothing is gone" "$(ls "$DEPLOYS_CONFIG" | grep -c build-cache)" 1
+bash deploys cache clear build etag --yes >/dev/null
+expect "cache clear --yes: the caches are gone" "$(ls "$DEPLOYS_CONFIG" | grep -c 'build-cache\|^etag$')" 0
+expect "cache clear: the settings stay" "$(cat "$DEPLOYS_CONFIG/stars.json")" '["alpha"]'
+bash deploys cache clear stars >/dev/null 2>&1; expect "cache clear: a name that is no cache is exit 2" "$?" 2
+bash deploys cache clear >/dev/null 2>&1; expect "cache clear: no name is exit 2" "$?" 2
+expect "cache clear: ../ is no name" "$(bash deploys cache clear ../x --yes >/dev/null 2>&1; echo $?)" 2
+mkdir -p "$DEPLOYS_CONFIG/team-cache"; echo x > "$DEPLOYS_CONFIG/team-cache/a"; bash deploys cache clear --all --yes >/dev/null
+expect "cache clear --all --yes: team cache gone, stars stay" "$([ -e "$DEPLOYS_CONFIG/team-cache" ] && echo there || echo gone):$(cat "$DEPLOYS_CONFIG/stars.json")" 'gone:["alpha"]'
+
+# prompt --format
+printf '{"at":"%s","platform":"Render","name":"web#1","result":"failed","detail":"x"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$DEPLOYS_JOURNAL"
+expect "prompt: plain" "$(bash deploys prompt)" "1 failed (web#1)"
+expect "prompt --format tmux: coloured, # escaped" "$(bash deploys prompt --format tmux)" '#[fg=red]1 failed (web##1)#[default]'
+expect "prompt --format zsh: coloured" "$(bash deploys prompt --format zsh)" '%F{red}1 failed (web#1)%f'
+has "prompt --format starship: the snippet" "$(bash deploys prompt --format starship)" "[custom.deploys]"
+bash deploys prompt --format bogus >/dev/null 2>&1; expect "prompt --format bogus is exit 2" "$?" 2
+
+# doctor --fix: lock files left behind, named, nothing removed
+touch -d '3 hours ago' "$DEPLOYS_CONFIG/stars.json.lock" "$DEPLOYS_CONFIG/it's.json.lock"; touch "$DEPLOYS_CONFIG/new.json.lock"
+out="$(bash deploys doctor --fix 2>&1)"
+has "doctor --fix: names an old lock file" "$out" "stars.json.lock"
+case "$out" in *new.json.lock*) fail "doctor --fix: a young lock is not named" "named" ;; *) ok "doctor --fix: a young lock is not named" ;; esac
+has "doctor --fix: the command is quoted" "$out" "rm -rf '"
+expect "doctor --fix: nothing was removed" "$(ls "$DEPLOYS_CONFIG" | grep -c 'lock')" 3
+expect "doctor --fix --json: changed false, lock fixes in the list" "$(bash deploys doctor --fix --json | jq -r '[.changed, ([.fixes[] | select(.problem | test("lock file"))] | length)] | @csv')" "false,2"
+
+# deploy-at cancel stays open to an observer (it only takes a plan back), planning does not
+echo '[{"platform":"vercel","name":"some-app","at":4102444800,"sha":null,"grace":1800,"agreedAt":1}]' > "$DEPLOYS_CONFIG/deploy-at.json"
+out="$(DEPLOYS_READONLY=1 bash deploys deploy-at cancel some-app 2>&1)"; rc=$?
+expect "deploy-at cancel as an observer: allowed" "$rc" 0
+expect "deploy-at cancel as an observer: the plan is gone" "$(jq length "$DEPLOYS_CONFIG/deploy-at.json")" 0
+
+echo; [ "$fails" = 0 ] && echo "cli feature tests: all ok" || { echo "cli feature tests: $fails failed"; exit 1; }

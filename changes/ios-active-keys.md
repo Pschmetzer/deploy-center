@@ -1,0 +1,1 @@
+- iPhone Settings: one line under Accounts says which key is in use: "Vercel: from the Mac · Render: typed · GitHub: none".

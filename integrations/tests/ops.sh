@@ -3,6 +3,7 @@
 # weekly/monthly report, the statistic badges, the Docker healthcheck and scheduler, and the Claude Code deploy hooks.
 # Stand-ins and fixtures (tests/fixtures/ops), no network, no real projects and nothing is deployed.
 # Run on its own (integrations/tests/ops.sh) or from integrations/tests/run.sh (--quiet).
+. "$(dirname "${BASH_SOURCE[0]}")/../../tests/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 here="$PWD"
@@ -53,6 +54,7 @@ now=1799582400   # 2027-01-10 12:00 UTC
 sp() { SP_CURL_LOG="$tmp/curl.log" PATH="$tmp/bin:$PATH" STATUSPAGE_NOW="$1" STATUSPAGE_RETRY_WAIT=0 DEPLOYS_JOURNAL="$fx/journal.jsonl" statuspage/statuspage.sh --config "$fx/statuspage-ops.json" --out "$2" --no-notes >/dev/null; }
 : > "$tmp/curl.log"
 sp "$now" "$tmp/sp1"; expect "statuspage: runs with components and maintenance" "$?" 0
+expect "statuspage: the build folder is gone, only the page's files are left" "$(find "$tmp/sp1" -name '.statuspage.*' | wc -l | tr -d ' ')" 0
 st="$(cat "$tmp/sp1/status.json")"; page="$(cat "$tmp/sp1/index.html")"; atom="$(cat "$tmp/sp1/feed.xml")"; jf="$(cat "$tmp/sp1/feed.json")"
 expect "statuspage: status.json keeps schema 1" "$(jq -r .schema <<<"$st")" 1
 expect "statuspage: a project has its components, each checked alone" "$(jq -c '.projects[0].components | map([.name, .check.up])' <<<"$st")" '[["Pages",true],["Login",false]]'
@@ -145,6 +147,8 @@ rp --out "$tmp/rep6" --mail-file "$tmp/rep6/x.eml" --to a@example.com >/dev/null
 DEPLOYS=/bin/false digest/report.sh --out "$tmp/rep7" >/dev/null 2>&1; rc=$?
 [ "$rc" = 1 ] && [ ! -d "$tmp/rep7" ] && ok "report: a CLI that fails writes nothing" || fail "report: a CLI that fails writes nothing" "rc=$rc"
 digest/report.sh --days 400 >/dev/null 2>&1 && fail "report: --days is capped" "accepted" || ok "report: --days is capped"
+expect "report: --days 030 is 30 days, not octal 24" "$(rp --days 030 --print --format md >/dev/null 2>&1; echo $?)" 0
+rp --days 00 --print >/dev/null 2>&1 && fail "report: --days 00 is refused" "accepted" || ok "report: --days 00 is refused"
 
 # ============ badges: failure rate, saving, last deploy ============
 bs() { BADGE_NOW="$now" PATH="$tmp/bin:$PATH" badge/stats.sh "$@"; }
@@ -175,7 +179,13 @@ expect "badge stats: a project's own rate" "$(jq -r .message "$tmp/bs5/failure-r
 bs "$tmp/bs6" --digest "$fx/digest-week.json" --list "$fx/list.json" --no-savings >/dev/null
 expect "badge stats: --no-savings writes two" "$(cd "$tmp/bs6" && echo *.svg)" "failure-rate.svg last-deploy.svg"
 DEPLOYS=/bin/false badge/stats.sh "$tmp/bs7" >/dev/null 2>&1; rc=$?
+expect "badge: --days 09 is nine days" "$(bs "$tmp/bs09" --days 09 --digest "$fx/digest-week.json" --list "$fx/list.json" >/dev/null 2>&1; echo $?; grep -c '09 d' "$tmp/bs09/failure-rate.json")" $'0\n0'
 [ "$rc" = 1 ] && [ ! -d "$tmp/bs7" ] && ok "badge stats: a CLI that fails writes no badge" || fail "badge stats: a CLI that fails writes no badge" "rc=$rc"
+# A project's rate from a digest without .projects: no "0 %" in green, no badge at all.
+jq 'del(.projects)' "$fx/digest-week.json" > "$tmp/d-noproj.json"
+bs "$tmp/bs8" --digest "$tmp/d-noproj.json" --list "$fx/list.json" --project api >/dev/null 2>&1; rc=$?
+expect "badge stats: a digest without projects is no project at all, grey" "$rc:$(jq -r .message "$tmp/bs8/failure-rate.json" 2>/dev/null)" "0:no deploys in 30 d"
+expect "badge stats: no temp file is left" "$(find "$tmp/bs" -name '*.tmp.*' | wc -l | tr -d ' ')" 0
 if command -v xmllint >/dev/null; then xmllint --noout "$tmp"/bs/*.svg && ok "badge stats: well-formed XML" || fail "badge stats: well-formed XML" xmllint; else skip "badge stats: XML check needs xmllint"; fi
 
 # ============ Docker: healthcheck, scheduler, compose, Dockerfiles ============
@@ -226,16 +236,70 @@ printf 'every 5m sh -c "echo hi"\n' > "$tmp/bad5.conf"
 printf 'every 5s deploys changed\n' > "$tmp/bad6.conf"
 printf 'daily 25:00 deploys changed\n' > "$tmp/bad7.conf"
 printf 'every 5m deploys changed\nevery 5m deploys deploy x\n' > "$tmp/bad8.conf"
-for i in 1 2 3 4 5 6 7 8; do
+# The CLI drops --json wherever it stands: "freeze --json clear" is "freeze clear".
+printf 'every 1h deploys freeze --json clear\n' > "$tmp/bad9.conf"
+printf 'every 1h deploys freeze --json add daily 00:00\n' > "$tmp/bad10.conf"
+printf 'every 1h deploys freeze status clear\n' > "$tmp/bad11.conf"
+for i in 1 2 3 4 5 6 7 8 9 10 11; do
   : > "$tmp/calls.log"
   SCHEDULER_NOW="$t0" sch --jobs "$tmp/bad$i.conf" --ticks 1 >/dev/null 2>&1; rc=$?
   [ "$rc" = 1 ] && [ ! -s "$tmp/calls.log" ] && ok "scheduler: refuses $(tr '\n' '/' < "$tmp/bad$i.conf")" || fail "scheduler: refuses bad$i.conf" "rc=$rc calls=$(cat "$tmp/calls.log")"
 done
 printf 'every 5m deploys changed --json\n' > "$tmp/one.conf"
+SCHEDULER_NOW="$t0" sch --jobs "$tmp/one.conf" --tick 0 --ticks 1 >/dev/null 2>&1; expect "scheduler: --tick 0 is refused (the loop would spin)" "$?|$(cat "$tmp/calls.log")" "1|"
 : > "$tmp/calls.log"; sch --jobs "$tmp/one.conf" --once >/dev/null 2>&1; expect "scheduler: --once runs each job and exits" "$?|$(cat "$tmp/calls.log")" "0|changed --json"
+printf 'every 5m deploys freeze --json\nevery 5m deploys freeze status --json\nevery 5m deploys freeze list\n' > "$tmp/fr.conf"
+expect "scheduler: freeze, freeze status and freeze list stay allowed" "$(sch --jobs "$tmp/fr.conf" --check 2>&1 | wc -l | tr -d ' ')" 3
+# out=: the file gets the mode of a new file (umask), not mktemp's 0600, so a web server can read it.
+printf 'every 5m out=%s deploys changed --json\n' "$tmp/mode/changed.json" > "$tmp/mode.conf"
+(umask 022; sch --jobs "$tmp/mode.conf" --once >/dev/null 2>&1)
+expect "scheduler: out= is readable by others with umask 022" "$(ls -l "$tmp/mode/changed.json" | cut -c1-10)" "-rw-r--r--"
+# The ping URL holds a secret: on curl's stdin, never as an argument.
+mkdir -p "$tmp/pingbin"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "%s"\ncat > "%s"\n' "$tmp/ping.args" "$tmp/ping.stdin" > "$tmp/pingbin/curl"; chmod +x "$tmp/pingbin/curl"
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/sched.hb" PATH="$tmp/pingbin:$tmp/bin:$PATH" DEPLOYS_PING_URL=https://hc.example.test/ping/pingsecret1 docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
+expect "scheduler: the ping URL goes on curl's stdin" "$(cat "$tmp/ping.stdin" 2>/dev/null):$(grep -c pingsecret1 "$tmp/ping.args" 2>/dev/null)" 'url = "https://hc.example.test/ping/pingsecret1":0'
+# notify: the daily summary from the container. It posts and never deploys; stdin is empty there, so "-" is refused.
+printf 'daily 08:00 notify --dry-run\n' > "$tmp/nt.conf"
+expect "scheduler: a notify job is allowed" "$(sch --jobs "$tmp/nt.conf" --check 2>&1)" "job 1: daily 08:00 UTC -> notify --dry-run"
+: > "$tmp/calls.log"; out="$(sch --jobs "$tmp/nt.conf" --once 2>&1)"; rc=$?
+expect "scheduler: the notify job runs notify.sh, which reads the list" "$rc|$(grep -c '^list --json' "$tmp/calls.log")" "0|1"
+contains "scheduler: the notify job's output is logged" "$out" "format: slack"
+printf 'daily 08:00 notify -\n' > "$tmp/nt2.conf"
+sch --jobs "$tmp/nt2.conf" --check >/dev/null 2>&1; expect "scheduler: notify - is refused (no stdin)" "$?" 1
+printf 'daily 08:00 notify --yes\n' > "$tmp/nt3.conf"
+sch --jobs "$tmp/nt3.conf" --check >/dev/null 2>&1; expect "scheduler: notify --yes is refused like any --yes" "$?" 1
+grep -q '^COPY integrations/notify ' docker/Dockerfile.cron && grep -q '^!integrations/notify/notify.sh$' docker/Dockerfile.cron.dockerignore \
+  && ok "docker: the cron image has notify.sh" || fail "docker: the cron image has notify.sh" "COPY or .dockerignore line missing"
 printf 'every 5m deploys doctor\n' > "$tmp/fail.conf"
 sch --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; expect "scheduler: a failing job is exit 1 with --once (the stand-in exits 2)" "$?" 1
+# Each job's last run, failures in a row, and the healthcheck that sees a job failing again and again.
+rm -f "$tmp/fs.hb.jobs.json"
+for _ in 1 2 3; do DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/fail.conf" --once >/dev/null 2>&1; done
+expect "scheduler: the job state counts failures in a row" "$(jq -c '."1" | [.job, .rc, .fails]' "$tmp/fs.hb.jobs.json")" '["deploys doctor",2,3]'
+date +%s > "$tmp/fs.hb"
+hout="$(DEPLOYS="$tmp/bin/okcli" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" hc)"; expect "healthcheck: a job that failed 3 times in a row is unhealthy" "$?|$hout" "1|unhealthy: job 1 (deploys doctor) failed 3 times in a row"
+hout="$(DEPLOYS="$tmp/bin/okcli" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" DEPLOYS_JOB_MAX_FAILS=4 hc)"; expect "healthcheck: DEPLOYS_JOB_MAX_FAILS raises the bar" "$?" 0
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/fs.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --once >/dev/null 2>&1
+expect "scheduler: a run that worked sets the count back to 0" "$(jq -c '."1".fails' "$tmp/fs.hb.jobs.json")" 0
+# The schedule in words, and the every-jobs spread out after a start.
+printf 'every 30m deploys changed --json\nevery 6h deploys status --json\nweekly mon 08:00 report\n' > "$tmp/words.conf"
+expect "scheduler: --check says the schedule in words" "$(sch --jobs "$tmp/words.conf" --check 2>&1 | cut -d' ' -f3-6 | sed 's/ ->.*//' | tr '\n' '|')" "every 30 min|every 6 h|weekly mon 08:00 UTC|"
+: > "$tmp/calls.log"
+SCHEDULER_NOW="$t0" SCHEDULER_STEP=30 sch --jobs "$tmp/words.conf" --ticks 1 >/dev/null 2>&1
+expect "scheduler: after a start only the first every-job runs at once" "$(cat "$tmp/calls.log")" "changed --json"
+: > "$tmp/calls.log"
+SCHEDULER_NOW="$t0" SCHEDULER_STEP=30 sch --jobs "$tmp/words.conf" --ticks 3 >/dev/null 2>&1
+expect "scheduler: the second every-job follows a minute later" "$(grep -c '^status --json' "$tmp/calls.log")" 1
 expect "scheduler: the example schedule is valid" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs docker/jobs.example.conf --check >/dev/null 2>&1; echo $?)" 0
+echo 'every 08m report' > "$tmp/zero.conf"
+expect "scheduler: every 08m is eight minutes, not a bad octal number" "$(DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check 2>&1 | grep -c 'too great'; DEPLOYS_INTEGRATIONS="$here" docker/scheduler.sh --jobs "$tmp/zero.conf" --check >/dev/null 2>&1; echo $?)" $'0\n0'
+# docker stop: a TERM while the scheduler waits for its next look ends it at once, not after the tick.
+rm -f "$tmp/stop.hb"
+DEPLOYS="$tmp/bin/deploys" DEPLOYS_INTEGRATIONS="$here" DEPLOYS_HEARTBEAT_FILE="$tmp/stop.hb" PATH="$tmp/bin:$PATH" docker/scheduler.sh --jobs "$tmp/one.conf" --tick 37 >"$tmp/stop.out" 2>&1 & sp=$!
+for _ in $(seq 1 100); do grep -q 'job 1 done' "$tmp/stop.out" 2>/dev/null && break; sleep 0.1; done
+sleep 1; began=$SECONDS; kill -TERM "$sp" 2>/dev/null; wait "$sp"; rc=$?
+[ "$rc" = 143 ] && [ $((SECONDS - began)) -lt 10 ] && ok "scheduler: TERM between looks stops it at once" || fail "scheduler: TERM between looks stops it at once" "exit $rc after $((SECONDS - began))s"
 # The files of the image.
 grep -q '^HEALTHCHECK' docker/Dockerfile && ok "docker: the image has a HEALTHCHECK" || fail "docker: the image has a HEALTHCHECK" missing
 grep -q '^HEALTHCHECK' docker/Dockerfile.cron && ok "docker: the cron image has a HEALTHCHECK" || fail "docker: the cron image has a HEALTHCHECK" missing
@@ -246,6 +310,13 @@ grep -q 'ENTRYPOINT \["deploys-scheduler"\]' docker/Dockerfile.cron && ok "docke
 expect "docker: the healthcheck calls no network tool" "$(grep -E '^[^#]*curl' docker/healthcheck.sh | grep -vc 'command -v')" 0
 expect "docker: the compose file passes keys by name, not by value" "$(grep -cE '^\s+- (VERCEL_TOKEN|RENDER_API_KEY|GH_TOKEN)$' docker/compose.example.yml)" 6
 expect "docker: no key has a value in the examples" "$(grep -ciE '(token|api_key)=[^ ]' docker/compose.example.yml docker/jobs.example.conf | awk -F: '{s+=$2} END {print s+0}')" 0
+# Every service, the one-off too, runs locked down: not root, read-only, no capabilities, no setuid.
+if command -v ruby >/dev/null; then
+  hard="$(ruby -ryaml -e 'd = YAML.respond_to?(:unsafe_load_file) ? YAML.load_file(ARGV[0], aliases: true) : YAML.load_file(ARGV[0])
+    puts d["services"].map { |n, s| ok = s["read_only"] == true && s["cap_drop"] == ["ALL"] && (s["security_opt"] || []).include?("no-new-privileges:true") && s["user"].to_s !~ /\A(0|root)?(:|\z)/ && !s["user"].to_s.empty?
+      "#{n}=#{ok}" }.join(" ")' docker/compose.example.yml 2>&1)"
+  expect "docker: every compose service is locked down (user, read_only, cap_drop, no-new-privileges)" "$hard" "cron=true once=true"
+else skip "docker: the compose hardening check needs ruby"; fi
 if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
   mkdir -p "$tmp/cc" && cp docker/compose.example.yml "$tmp/cc/" && (cd "$tmp/cc" && docker compose -f compose.example.yml config -q 2>/dev/null) && ok "docker: the compose example is valid" || fail "docker: the compose example is valid" "docker compose config"
 elif [ "$(uname)" = Darwin ]; then echo "note: the compose check runs in the Linux job (the macOS runner has no Docker)"
@@ -264,12 +335,19 @@ contains "hook before: the question carries the risk" "$r" 'Risk: yellow (a lock
 contains "hook before: the question carries the closed window" "$r" 'Deploy window: closed (Friday freeze).'
 contains "hook before: it points to the precheck" "$r" '/deploy-center:deploys-precheck app-web'
 expect "hook before: it only read (risk and window)" "$(sort -u "$tmp/calls.log" | tr '\n' '|')" "risk app-web --json|window --json|"
+for c in 'deploys vercel promote web --yes' 'deploys vercel unpause web'; do
+  [ -n "$(pre "$c")" ] && ok "hook before: asks for [$c] (IDEEN-58)" || fail "hook before: asks for [$c] (IDEEN-58)" "silent"
+done
+[ -z "$(pre 'deploys vercel promote web --dry-run')" ] && ok "hook before: silent for a promote dry run" || fail "hook before: silent for a promote dry run" "asked"
 for c in 'cd /srv/app && deploys deploy app-web' 'deploys vercel deploy app-web' 'bash -c "deploys deploy app-web"' 'FOO=1 /usr/local/bin/deploys deploy-changed --yes' 'deploys rollback app-web' 'git pull; deploys deploy app-web --wait'; do
   [ -n "$(pre "$c")" ] && ok "hook before: asks for [$c]" || fail "hook before: asks for [$c]" "silent"
 done
 for c in 'deploys deploy app-web --dry-run' 'deploys deploy-changed' 'deploys deploy-changed --json' 'deploys changed --json' 'deploys status' 'echo deploys deploy app-web' 'git commit -m "deploys deploy x"' 'ls' 'deploys logs app-web' 'deploys verify app-web --no-rollback'; do
   [ -z "$(pre "$c")" ] && ok "hook before: silent for [$c]" || fail "hook before: silent for [$c]" "$(pre "$c")"
 done
+o="$(pre 'deploys deploy app-web --preview')"; r="$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$o")"
+contains "hook before: a preview is not called production (R40)" "$r" 'a preview deploy of app-web'
+lacks "hook before: a preview reads no deploy window (R40)" "$r" 'Deploy window'
 o="$(pre 'deploys deploy-changed --yes')"; contains "hook before: deploy-changed says every project" "$(jq -r .hookSpecificOutput.permissionDecisionReason <<<"$o")" 'every project that has changes waiting'
 o="$(pre 'deploys deploy "x; rm -rf ~"')"
 lacks "hook before: a project word that is not a plain name is not repeated" "$o" 'rm -rf'
@@ -298,6 +376,14 @@ expect "hook after: it calls nothing" "$(wc -c < "$tmp/calls.log" | tr -d ' ')" 
 o="$(fl PostToolUse 'deploys deploy app-web' 'Deploy of app-web failed: build error')"
 expect "hook after: a PostToolUse whose output says failed counts" "$(jq -r .hookSpecificOutput.hookEventName <<<"$o")" PostToolUse
 expect "hook after: a PostToolUse that went well is silent" "$(fl PostToolUse 'deploys deploy app-web' 'app-web is live')" ""
+# Only the CLI's own failure lines count; the words elsewhere in a good deploy's output do not.
+for good in 'app-web is live (0 errors, 2 warnings)' 'cccc333 fix error handling in the login form' 'Built src/failed.ts' 'Retried after a refused connection; app-web is live'; do
+  expect "hook after: a good deploy saying \"$good\" is silent" "$(fl PostToolUse 'deploys deploy app-web --wait' "$good")" ""
+done
+for bad in 'Error: Deploys are closed now (window.json)' $'[app-web] \e[31mError:\e[0m Vercel: could not start' 'Build failed after 2m10s' 'deploy of app-web was canceled'; do
+  o="$(fl PostToolUse 'deploys deploy app-web --wait | tail -5' "$bad")"
+  expect "hook after: \"$(printf '%s' "$bad" | tr -d '\033')\" counts as a failure" "$(jq -r .hookSpecificOutput.hookEventName <<<"$o" 2>/dev/null)" PostToolUse
+done
 expect "hook after: a command that is no deploy is silent" "$(fl PostToolUseFailure 'npm run build')" ""
 expect "hook after: a dry run is silent" "$(fl PostToolUseFailure 'deploys deploy app-web --dry-run')" ""
 expect "hook after: a failed read is silent" "$(fl PostToolUseFailure 'deploys logs app-web')" ""
@@ -311,21 +397,36 @@ echo 'not json' | "$af"; expect "hook after: bad input is silent and exit 0" "$?
 hooks="$plug/hooks/hooks.json"
 expect "hooks.json: PreToolUse runs before-deploy.sh on Bash" "$(jq -r '.hooks.PreToolUse[0] | [.matcher, (.hooks[0].command | test("before-deploy.sh"))] | join(" ")' "$hooks")" "Bash true"
 expect "hooks.json: PostToolUseFailure and PostToolUse run after-failure.sh" "$(jq -r '[.hooks.PostToolUseFailure[0].hooks[0].command, .hooks.PostToolUse[1].hooks[0].command] | map(test("after-failure.sh")) | join(" ")' "$hooks")" "true true"
+hd() { jq -nc --arg c "$1" '{hook_event_name:"PostToolUseFailure",tool_input:{command:$c}}' | "$af"; }
+expect "after-failure: deploys in a here-document for python is no deploy" "$(hd $'python3 - <<\'EOF\'\ndeploys deploy web\nEOF')" ""
+contains "after-failure: a here-document for bash is one" "$(hd $'bash <<EOF\ndeploys deploy web\nEOF')" "Deploy Center"
+# exit 3 or 4 of deploy --wait: started, not followed; no "failed", no log to read (IDEEN-58).
+o="$(jq -nc '{hook_event_name:"PostToolUseFailure",tool_input:{command:"deploys deploy site --wait"},error:"Exit code 3\nError: could not follow site: the platform named no deploy id"}' | "$af")"
+contains "after-failure: exit 3 is started, not failed" "$(jq -r .hookSpecificOutput.additionalContext <<<"$o")" "started but could not be followed"
+contains "after-failure: exit 3 says do not deploy again" "$(jq -r .hookSpecificOutput.additionalContext <<<"$o")" "Do not deploy again"
+o="$(jq -nc '{hook_event_name:"PostToolUseFailure",tool_input:{command:"deploys deploy site --wait --timeout 5m"},error:"Exit code 4"}' | "$af")"
+contains "after-failure: exit 4 too" "$(jq -r .systemMessage <<<"$o")" "may still be building"
 expect "hooks.json: the push hook stays first" "$(jq -r '.hooks.PostToolUse[0].hooks[0].command | test("after-push.sh")' "$hooks")" true
 expect "plugin.json: deploy_gate and failure_hint are on by default" "$(jq -r '[.userConfig.deploy_gate.default, .userConfig.failure_hint.default] | join(" ")' "$plug/.claude-plugin/plugin.json")" "true true"
 for f in before-deploy.sh after-failure.sh deploys-call.sh; do [ -x "$plug/scripts/$f" ] && ok "plugin: scripts/$f is executable" || fail "plugin: scripts/$f is executable" "not +x"; done
 # The skills: format, read-only, and no deploy command in allowed-tools.
-for s in deploys-precheck deploys-diagnose; do
+for s in deploys-precheck deploys-diagnose deploys-incident deploys-weekly deploys-sites deploys-repos; do
   f="$plug/skills/$s/SKILL.md"; fm="$(awk 'NR==1{next} /^---$/{exit} {print}' "$f")"
   [ "$(head -1 "$f")" = --- ] && grep -qE '^description: .{20,}' <<<"$fm" && ok "skill $s: has frontmatter and a description" || fail "skill $s: has frontmatter and a description" "missing"
   grep -q '^disable-model-invocation: true' "$f" && ok "skill $s: only the user runs it" || fail "skill $s: only the user runs it" "model-invocable"
   tools="$(sed -nE 's/^allowed-tools: *//p' <<<"$fm")"
   case "$tools" in *deploy-changed*|*"deploys deploy"*|*rollback*|*autodeploy*|*guard*|*autofix*|*verify*|*cancel*|*ignore*) fail "skill $s: reading commands only" "$tools" ;; *) ok "skill $s: reading commands only" ;; esac
-  bad=""; for c in $(grep -oE 'Bash\(deploys [a-z-]+' <<<"$tools" | sed 's/Bash(deploys //'); do grep -qE "^#   deploys $c( |\$)" "$here/../deploys" || bad="$bad $c"; done
+  bad=""; for c in $(grep -oE 'Bash\(deploys [a-z-]+' <<<"$tools" | sed 's/Bash(deploys //'); do { grep -qE "^#   deploys $c( |\$)" "$here/../deploys" || grep -qE "^# x-command: $c \|" "$here/../lib/x-$c.sh" 2>/dev/null; } || bad="$bad $c"; done
   [ -z "$bad" ] && ok "skill $s: every command in allowed-tools exists in deploys" || fail "skill $s: every command in allowed-tools exists" "$bad"
-  grep -q 'That is not one project name' "$f" && ok "skill $s: refuses a project word that is not a plain name" || fail "skill $s: refuses a bad project word" missing
+  if grep -q '^argument-hint: .*<project>' "$f"; then
+    grep -q 'That is not one project name' "$f" && ok "skill $s: refuses a project word that is not a plain name" || fail "skill $s: refuses a bad project word" missing
+  else grep -q 'takes no argument' "$f" && ok "skill $s: says it takes no argument" || fail "skill $s: says it takes no argument" missing; fi
 done
 grep -q 'Do not edit files' "$plug/skills/deploys-diagnose/SKILL.md" && ok "skill deploys-diagnose: changes nothing" || fail "skill deploys-diagnose: changes nothing" missing
+grep -q 'Do not edit files, do not deploy, do not roll back' "$plug/skills/deploys-incident/SKILL.md" && grep -q 'deploys logs $ARGUMENTS --runtime' "$plug/skills/deploys-incident/SKILL.md" && ok "skill deploys-incident: runtime log, changes nothing" || fail "skill deploys-incident: runtime log, changes nothing" missing
+grep -q 'Do not deploy anything' "$plug/skills/deploys-weekly/SKILL.md" && grep -q 'deploys report --week --json' "$plug/skills/deploys-weekly/SKILL.md" && ok "skill deploys-weekly: the week's report, deploys nothing" || fail "skill deploys-weekly: the week's report, deploys nothing" missing
+grep -q 'deploys site-check --exit-zero --json' "$plug/skills/deploys-sites/SKILL.md" && grep -q 'Do not' "$plug/skills/deploys-sites/SKILL.md" && ok "skill deploys-sites: every site check, changes nothing" || fail "skill deploys-sites: every site check, changes nothing" missing
+grep -q 'deploys repo-check --exit-zero --json' "$plug/skills/deploys-repos/SKILL.md" && grep -q 'Do not change anything on GitHub' "$plug/skills/deploys-repos/SKILL.md" && ok "skill deploys-repos: every repo check, changes nothing" || fail "skill deploys-repos: every repo check, changes nothing" missing
 grep -q 'deploy-changed. itself' "$plug/skills/deploys-precheck/SKILL.md" && ok "skill deploys-precheck: never deploy-changed" || fail "skill deploys-precheck: never deploy-changed" missing
 
 [ "${1:-}" = --quiet ] || { echo; if [ "$skips" -gt 0 ]; then echo "$skips skipped."; fi; [ "$fails" = 0 ] && echo "All passed." || echo "$fails failed."; }

@@ -12,11 +12,14 @@
 <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-20">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-16">
 <meta property="og:title" content="Skip Vercel previews for Dependabot and AI agents · Deploy Center">
 <meta property="og:description" content="An Ignored Build Step that skips preview builds for bot and agent branches, so automated pushes stop costing build minutes.">
@@ -36,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -47,7 +51,7 @@
   "url": "https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/",
   "mainEntityOfPage": "https://deploycenter.app/guides/skip-vercel-previews-for-bots-and-agents/",
   "datePublished": "2026-11-16",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -172,15 +176,16 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Skip Vercel previews for Dependabot and AI agents</h1>
 <p class="answer">Set this as the Ignored Build Step: <code>bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code>. Exit 0 skips the build, exit 1 builds it. Change the prefixes to the ones your tools use.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <p>Dependabot, Renovate and coding agents push to their own branches, and each push builds a preview in every connected project. Nobody looks at most of them. A skipped build is cancelled before the build command runs.</p>
 <h2 id="script">1. The script</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: The script"><code class="language-bash">bash -c 'case "$VERCEL_GIT_COMMIT_REF" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'</code></pre>
 <p><code>VERCEL_GIT_COMMIT_REF</code> is the branch of the commit. Branches from people, and production, still build.</p>
 <h2 id="where">2. Where to put it</h2>
 <p>In the project, <b>Settings → Git → Ignored Build Step</b>, or as <code>ignoreCommand</code> in <code>vercel.json</code>:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Where to put it"><code class="language-json">{
   "ignoreCommand": "bash -c 'case \"$VERCEL_GIT_COMMIT_REF\" in dependabot/*|renovate/*|claude/*|cursor/*) exit 0;; *) exit 1;; esac'"
 }</code></pre>
 <h2 id="agents">3. Agents that push to your own branches</h2>
@@ -212,6 +217,7 @@
   <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
   <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
   <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+  <li><a href="/blog/what-a-preview-build-costs/">What a preview build costs, and how to see yours</a></li>
 </ul></div>
 </article></main>
 
@@ -238,20 +244,22 @@
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

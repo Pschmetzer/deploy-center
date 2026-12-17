@@ -10,6 +10,7 @@
 #      DEPLOYS_DIR              the providers folder's parent (set by the image)
 #      DEPLOYS_HEARTBEAT_FILE   the scheduler's heartbeat (seconds since 1970); unset: not checked
 #      DEPLOYS_HEARTBEAT_MAX    how old it may be, in seconds (default 300)
+#      DEPLOYS_JOB_MAX_FAILS    a job that failed this often in a row makes it unhealthy (default 3)
 DEPLOYS="${DEPLOYS:-deploys}"
 bad() { echo "unhealthy: $1"; exit 1; }
 
@@ -26,5 +27,13 @@ if [ -n "${DEPLOYS_HEARTBEAT_FILE:-}" ]; then
   case "$beat" in ''|*[!0-9]*) bad "the scheduler has not written a heartbeat" ;; esac
   now="${HEALTHCHECK_NOW:-$(date +%s)}"
   [ $((now - beat)) -le "$max" ] || bad "the scheduler's last heartbeat is $((now - beat)) s old (more than $max)"
+fi
+# Jobs that fail again and again (DEPLOYS_JOB_MAX_FAILS in a row, default 3): a missing key or a wrong path, not a
+# platform that was down for one run.
+if [ -n "${DEPLOYS_HEARTBEAT_FILE:-}" ]; then
+  st="${DEPLOYS_JOB_STATE:-$DEPLOYS_HEARTBEAT_FILE.jobs.json}"
+  mf="${DEPLOYS_JOB_MAX_FAILS:-3}"; case "$mf" in ''|*[!0-9]*|0) mf=3 ;; esac
+  worst="$(jq -r --argjson m "$mf" 'to_entries | map(select((.value.fails // 0) >= $m)) | .[0] // empty | "job \(.key) (\(.value.job)) failed \(.value.fails) times in a row"' "$st" 2>/dev/null)"
+  [ -z "$worst" ] || bad "$worst"
 fi
 echo "healthy: $v"

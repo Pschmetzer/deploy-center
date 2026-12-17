@@ -8,7 +8,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 
 | Option | Beispiel |
 | --- | --- |
-| Listen neu laden alle | 15 Minuten bei langsamer Verbindung: die App fragt Vercel, Render und GitHub seltener. |
+| Listen neu laden alle | 15 Minuten bei langsamer Verbindung: die App fragt Vercel, Render und GitHub seltener. Die App streckt den Abstand selbst: doppelt so lang im Stromsparmodus, im Akkubetrieb, solange die App im Hintergrund ist, solange der Mac überlastet ist (die Lastbremse steht auf Rot) und solange das Stundenbudget von GitHub fast aufgebraucht ist, höchstens viermal die Einstellung. Kommt das Fenster nach vorn, lädt die App Listen, die älter als zwei Minuten sind, sofort neu. |
 | In der Menüleiste zeigen / Kein Dock-Symbol | Beides an: Deploy Center ist nur ein kleines Menüleisten-Symbol. |
 | Beim Anmelden öffnen | An, wenn du jeden Morgen deployst. Ein Build ohne Developer-ID-Signatur kann kein Anmeldeobjekt sein. |
 | Demo-Modus | An vor einer Bildschirmfreigabe: `my-shop` erscheint als Platzhalter. Kürzel ⇧⌘D. |
@@ -26,6 +26,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 | Tagesabschluss | 17:00: was heute live ging und was noch wartet. |
 | Wochenrückblick am Montag | Eine Mitteilung am Montag: die letzten 7 Tage gegen die 7 davor. Derselbe Rückblick steht in Einstellungen → Kosten. |
 | Ruhezeit (von / bis) | 22:00 bis 07:00: dazwischen keine Mitteilung. |
+| Fokusfilter (in den Systemeinstellungen → Fokus) | „Mitteilungen von Deploy Center“ zu einem Fokus hinzufügen: Solange er an ist, melden sich nur die gewählten Projekte oder nur Fehler. Eine kaputte Live-Seite und der Countdown vor einem Rollback kommen immer durch. Die Einstellungen nennen den Filter, solange er an ist; er endet mit dem Fokus, spätestens nach einem Tag. |
 | Nach 30 Minuten noch einmal erinnern | Ein Fehler, den du nicht geöffnet hast, kommt einmal wieder. |
 
 ## Deploy
@@ -33,7 +34,7 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 | Option | Beispiel |
 | --- | --- |
 | Builds gleichzeitig | 2: zehn Projekte starten zwei Builds, dann die nächsten zwei. |
-| Warten, bevor ein Deploy startet | 10 Sekunden: nach dem Bestätigen kannst du noch abbrechen. |
+| Warten, bevor ein Deploy startet | 8 Sekunden: nach dem Bestätigen kannst du noch abbrechen. |
 | Vor einem Einzel-Deploy fragen | An: „Deploy“ in der Zeile fragt noch einmal. |
 | Warnen, wenn Commits länger warten als | 7 Tage: ein Projekt mit einer Woche altem Merge wird markiert. |
 | Seite nach dem Live-Gang beobachten | 15 Minuten: jede Minute eine Prüfung; zwei Fehler hintereinander warnen, oder rollen zurück, wo das Projekt das selbst tut. |
@@ -53,6 +54,6 @@ Das Fenster Einstellungen hat die Reiter Allgemein, Plattformen, Projekte, Deplo
 
 ## Dateien hinter den Einstellungen
 
-Die CLI legt ihre Einstellungen als Dateien in `~/.config/deploys/` ab; [CLI.md](CLI.md#settings) listet sie (englisch). Zum Beispiel sperrt `window.json` Deploys am Freitagnachmittag ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)). Einstellungen werden nirgends hin gesendet.
+Die CLI legt ihre Einstellungen als Dateien in `~/.config/deploys/` ab; [CLI.md](CLI.md#settings) listet sie (englisch). Zum Beispiel sperrt `window.json` Deploys am Freitagnachmittag ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md)). Einstellungen werden nirgends hin gesendet.
 
 Hakt es? [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) hat jede Fehlermeldung wörtlich.

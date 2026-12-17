@@ -31,14 +31,9 @@ HOOK_KEYCHAIN_PREFIX="deploy-center-hook-"
 
 hook_config() { echo "$CONFIG_DIR/hooks.json"; }
 # file_lock / file_unlock come from deploys; run alone, this stand-in does the same (noclobber lock file).
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
-declare -F file_lock >/dev/null || file_lock() {
-  local i=0
-  if [ -e "$1.lock" ] && [ "${2:-10}" != 0 ] && [ $(( $(date +%s) - $(mtime "$1.lock" 2>/dev/null || date +%s) )) -ge "${2:-10}" ]; then rm -rf "$1.lock"; fi
-  while [ "$i" -lt 50 ]; do ( set -C; : > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
-  return 1
-}
-declare -F file_unlock >/dev/null || file_unlock() { rm -rf "$1.lock" 2>/dev/null || true; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 hook_state_file() { echo "$CONFIG_DIR/hook-state.json"; }
 hook_list_raw() { local f; f="$(hook_config)"; if [ -s "$f" ]; then cat "$f"; else echo '[]'; fi; }
 hook_state() { local f; f="$(hook_state_file)"; if [ -s "$f" ]; then cat "$f"; else echo '{}'; fi; }
@@ -68,6 +63,37 @@ hook_mask() {
   echo "${u%%://*}://$host/•••"
 }
 
+# hook_v6_groups <ipv6>: the eight groups of an address, four hex digits each, one line ("0000:0000:...:0001"); nothing
+# when it is no IPv6 text. Resolves "::" and a trailing dotted IPv4, so every spelling of one address looks the same.
+hook_v6_groups() {
+  local a="$1" left right v4 l r i n out="" g
+  case "$a" in *[!0-9a-f:.]*|"") return 1 ;; esac
+  case "$a" in *.*)
+    v4="${a##*:}"; a="${a%"$v4"}"
+    [[ "$v4" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+    a="$a$(printf '%x:%x' $(( BASH_REMATCH[1] * 256 + BASH_REMATCH[2] )) $(( BASH_REMATCH[3] * 256 + BASH_REMATCH[4] )))" ;;
+  esac
+  case "$a" in *::*::*) return 1 ;; esac
+  case "$a" in
+    *::*) left="${a%%::*}"; right="${a#*::}" ;;
+    *) left="$a"; right="" ;;
+  esac
+  l=(); r=()
+  if [ -n "$left" ]; then IFS=: read -r -a l <<< "$left"; fi
+  if [ -n "$right" ]; then IFS=: read -r -a r <<< "$right"; fi
+  n=$(( 8 - ${#l[@]} - ${#r[@]} ))
+  case "$a" in *::*) [ "$n" -ge 1 ] || return 1 ;; *) [ "$n" -eq 0 ] || return 1 ;; esac
+  for g in ${l[@]+"${l[@]}"}; do out="$out $g"; done
+  i=0; case "$a" in *::*) while [ "$i" -lt "$n" ]; do out="$out 0"; i=$((i + 1)); done ;; esac
+  for g in ${r[@]+"${r[@]}"}; do out="$out $g"; done
+  local res="" sep=""
+  for g in $out; do
+    [[ "$g" =~ ^[0-9a-f]{1,4}$ ]] || return 1
+    res="$res$sep$(printf '%04x' "0x$g")"; sep=":"
+  done
+  printf '%s' "$res"
+}
+
 # hook_private_host <host>: succeeds when the host is this machine, a private or link-local
 # address or a cloud metadata name: a hook URL there is a request into the user's own network
 # (an agent could aim `hook add` at http://169.254.169.254/ and read what comes back as an error).
@@ -79,7 +105,18 @@ hook_private_host() {
   esac
   case "$h" in
     *:*)  # IPv6: loopback, unspecified, unique-local, link-local, IPv4-mapped.
-      case "$h" in ::|::1|fc*|fd*|fe8*|fe9*|fea*|feb*|::ffff:*|0:0:0:0:0:0:0:*) return 0 ;; esac
+      # Also multicast (ff..), site-local (fec0..), NAT64 (64:ff9b::), 6to4 (2002::), Teredo (2001:0::),
+      # documentation (2001:db8::) and discard (100::) ranges: they carry or hide an IPv4 or never route.
+      case "$h" in ::|::1|fc*|fd*|fe8*|fe9*|fea*|feb*|fec*|fed*|fee*|fef*|ff*|::ffff:*|0:0:0:0:0:0:0:*|64:ff9b:*|2002:*|2001:0:*|2001:db8:*|100::*) return 0 ;; esac
+      # Any other spelling of the same address (0:0:0:0:0:ffff:7f00:1, ::127.0.0.1, 0000:...:0001): written out in
+      # full, an IPv4 inside (::a.b.c.d, ::ffff:a.b.c.d) is judged as that IPv4. One that cannot be read is refused.
+      o="$(hook_v6_groups "$h")" || return 0
+      case "$o" in
+        0000:0000:0000:0000:0000:0000:*|0000:0000:0000:0000:0000:ffff:*)
+          IFS=: read -r _ _ _ _ _ _ o1 o2 <<< "$o"
+          hook_private_host "$(( 0x${o1:0:2} )).$(( 0x${o1:2:2} )).$(( 0x${o2:0:2} )).$(( 0x${o2:2:2} ))" && return 0 ;;
+        fc*|fd*|fe[89a-f]*|ff*|0064:ff9b:*|2002:*|2001:0000:*|2001:0db8:*|0100:*) return 0 ;;
+      esac
       return 1 ;;
   esac
   # An IPv4 written any other way than four decimal numbers (2130706433, 0x7f.1, 017.0.0.1)
@@ -93,6 +130,12 @@ hook_private_host() {
     [ "$o1" = 172 ] && [ "$o2" -ge 16 ] && [ "$o2" -le 31 ] && return 0
     [ "$o1" = 192 ] && [ "$o2" = 168 ] && return 0
     [ "$o1" = 100 ] && [ "$o2" -ge 64 ] && [ "$o2" -le 127 ] && return 0
+    [ "$o1" = 198 ] && { [ "$o2" = 18 ] || [ "$o2" = 19 ]; } && return 0   # 198.18.0.0/15 benchmarking
+    [ "$o1" -ge 224 ] && return 0                                        # multicast, reserved, broadcast
+    [ "$o1" = 192 ] && [ "$o2" = 0 ] && [ "$o3" -le 2 ] && return 0      # 192.0.0.0/24, 192.0.2.0/24
+    [ "$o1" = 192 ] && [ "$o2" = 88 ] && [ "$o3" = 99 ] && return 0      # 6to4 relay
+    [ "$o1" = 198 ] && [ "$o2" = 51 ] && [ "$o3" = 100 ] && return 0
+    [ "$o1" = 203 ] && [ "$o2" = 0 ] && [ "$o3" = 113 ] && return 0
     return 1
   fi
   # A name with no dot ("intranet") only resolves inside someone's network.
@@ -102,8 +145,9 @@ hook_private_host() {
 # The addresses a name has, one per line (nothing when there is no resolver or no answer). A seam
 # for the tests.
 hook_resolve() {  # hook_resolve <host>
-  if command -v getent >/dev/null 2>&1; then getent ahosts "$1" 2>/dev/null | awk '{ print $1 }' | sort -u
-  elif command -v dscacheutil >/dev/null 2>&1; then dscacheutil -q host -a name "$1" 2>/dev/null | awk '/^ip(v6)?_address:/ { print $2 }' | sort -u
+  # getent exits 2 for a name with no answer: that is "nothing", which hook_pin explains, not the end of the command.
+  if command -v getent >/dev/null 2>&1; then getent ahosts "$1" 2>/dev/null | awk '{ print $1 }' | sort -u || true
+  elif command -v dscacheutil >/dev/null 2>&1; then dscacheutil -q host -a name "$1" 2>/dev/null | awk '/^ip(v6)?_address:/ { print $2 }' | sort -u || true
   fi
 }
 
@@ -119,10 +163,16 @@ hook_pin() {  # hook_pin <url>
   h="${a%%:*}"; [ "$h" = "$a" ] || port="${a##*:}"
   case "$port" in ""|*[!0-9]*) return 0 ;; esac
   [[ "$h" =~ ^[0-9.]+$ ]] && return 0
-  addrs="$(hook_resolve "$h")"; [ -n "$addrs" ] || return 0
+  addrs="$(hook_resolve "$h")"
+  # No answer is not "public": without a lookup nothing proves the name is not a private address,
+  # and curl would look it up again on its own. Refused unless private targets are allowed.
+  if [ -z "$addrs" ]; then
+    [ -z "${HOOK_ALLOW_PRIVATE:-}" ] || return 0
+    die "The hook address $h could not be looked up, so it cannot be checked for private addresses. Try again, or allow it: deploys hook add <name> - --allow-private (or HOOK_ALLOW_PRIVATE=1)."
+  fi
   for ip in $addrs; do
     if [ -z "${HOOK_ALLOW_PRIVATE:-}" ] && hook_private_host "$ip"; then
-      die "The hook address $h points at a private or local address ($ip). Use --allow-private (or HOOK_ALLOW_PRIVATE=1) if that is meant."
+      die "The hook address $h points at a private or local address ($ip). If that is meant: deploys hook add <name> - --allow-private (or HOOK_ALLOW_PRIVATE=1)."
     fi
     case "$ip" in *:*) [ -n "$pick" ] || pick="[$ip]" ;; *) case "$pick" in ""|"["*) pick="$ip" ;; esac ;; esac
   done
@@ -144,7 +194,7 @@ hook_check_url() {
         *) die "Use the https:// address of the hook: over http the secret URL travels in the clear (only localhost may use http)";; esac ;;
     *) die "That is not a hook URL (it should start with https://)";; esac
   case "$u" in https://*) if [ -z "${HOOK_ALLOW_PRIVATE:-}" ] && hook_private_host "$h"; then
-    die "The hook URL points at a private or local address ($h). Use --allow-private (or HOOK_ALLOW_PRIVATE=1) if that is meant."
+    die "The hook URL points at a private or local address ($h). If that is meant: deploys hook add <name> - --allow-private (or HOOK_ALLOW_PRIVATE=1)."
   fi ;; esac
   case "$u" in *[[:space:]\"\'\\]*) die "The hook URL contains spaces, quotes or backslashes";; esac
   [ "${#u}" -le 2048 ] || die "The hook URL is longer than 2048 characters"
@@ -183,11 +233,15 @@ hook_expand() {
   local s="$1" out="" v re='^([^$]*)\$(\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))(.*)$'
   while [[ "$s" =~ $re ]]; do
     v="${BASH_REMATCH[3]:-${BASH_REMATCH[4]}}"
+    # The CLI's own tokens (DEPLOYS_TASKS_TOKEN, DEPLOYS_ANTHROPIC_API_KEY ...) never go to a hook host.
+    case "$v" in DEPLOYS_*) echo "\$$v (a Deploy Center setting, never sent to a hook)" >&2; return 1;; esac
     [ -n "${!v+x}" ] || { echo "\$$v" >&2; return 1; }
     out+="${BASH_REMATCH[1]}${!v}"; s="${BASH_REMATCH[5]}"
   done
   printf '%s' "$out$s"
 }
+# The environment variables a hook's headers send (names only, never values): [names].
+hook_env_names() { jq -c '[(.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique'; }
 # A value for curl's config file: backslashes and quotes escaped.
 # Newlines, returns and tabs as \n, \r, \t (curl reads those escapes): a body over several lines
 # would otherwise end the option and leave the rest as garbage.
@@ -256,7 +310,7 @@ hook_off() {
 hook_head() {
   local repo="$1" ref="$2"
   type -P gh >/dev/null 2>&1 && [ -z "${DEPLOYS_NO_GITHUB:-}" ] || return 0
-  gh api "repos/$repo/commits/$ref" 2>/dev/null \
+  gh api "repos/$repo/commits/$(jq -rn --arg r "$ref" '$r|@uri')" 2>/dev/null \
     | jq -c '{sha, msg:(.commit.message | split("\n")[0])}' 2>/dev/null || true
 }
 
@@ -278,7 +332,7 @@ hook_record() {
 
 # Fire the hook once (never again on failure: it may already have started a build).
 hook_deploy_json() {
-  local n="${1:-}" e u method headers body cfg out code rc=0 h hv miss head sha=null msg=null now rec repo ref
+  local n="${1:-}" e u method headers body cfg out errf code rc=0 h hv miss head sha=null msg=null now rec repo ref
   hook_known "$n" || die "No hook named \"$n\""
   local _a; for _a in "${@:2}"; do case "$_a" in --preview|--sha) ;; --no-cache) die "Deploy hook cannot clear the build cache: the hook builds what the host is set to build.";; -*) die "Deploy hook: unknown option $_a";; esac; done
   case " ${*:2} " in
@@ -286,15 +340,19 @@ hook_deploy_json() {
     *" --sha "*) die "Deploy hook cannot deploy a given commit: the hook builds what the host is set to build.";;
   esac
   e="$(hook_entry "$n")"
+  # A hook added with --allow-private keeps that: its private address is checked as allowed at every start.
+  [ "$(echo "$e" | jq -r '.allowPrivate // false' 2>/dev/null)" != true ] || local HOOK_ALLOW_PRIVATE=1
   u="$(hook_url_get "$n")" || u=""
   [ -n "$u" ] || die "The URL of hook $n is not stored here. Store it: pbpaste | deploys hook set-key $n"
   method="$(echo "$e" | jq -r '.method // "POST"')"
   body="$(echo "$e" | jq -r '.body // empty')"
   repo="$(echo "$e" | jq -r '.repo // empty')"; ref="$(echo "$e" | jq -r '.ref // "main"')"
-  cfg="$(umask 077; mktemp)"; out="$(umask 077; mktemp)"
+  # curl's errors go to a file of our own too: a name next to $out (out.err) could be a link someone
+  # planted in a shared /tmp, and the shell would write through it.
+  cfg="$(umask 077; mktemp)"; out="$(umask 077; mktemp)"; errf="$(umask 077; mktemp)"
   # The name is looked up here, checked, and curl is told which address to use (see hook_pin).
   local pin lock=""
-  pin="$(hook_pin "$u")" || { rm -f "$cfg" "$out"; exit 1; }
+  pin="$(hook_pin "$u")" || { rm -f "$cfg" "$out" "$errf"; exit 1; }
   # The URL and the headers go to curl on stdin (a config), never on its command line.
   {
     printf 'url = %s\nrequest = %s\n' "$(hook_cq "$u")" "$(hook_cq "$method")"
@@ -306,7 +364,7 @@ hook_deploy_json() {
   headers="$(echo "$e" | jq -r '(.headers // {}) | to_entries[] | "\(.key)\t\(.value)"')"
   while IFS=$'\t' read -r h hv; do
     [ -n "$h" ] || continue
-    if ! hv="$(hook_expand "$hv" 2>&1)"; then miss="$hv"; rm -f "$cfg" "$out"; die "Hook $n needs $miss in the environment for its $h header"; fi
+    if ! hv="$(hook_expand "$hv" 2>&1)"; then miss="$hv"; rm -f "$cfg" "$out" "$errf"; die "Hook $n needs $miss in the environment for its $h header"; fi
     printf 'header = %s\n' "$(hook_cq "$h: $hv")" >> "$cfg"
   done <<< "$headers"
   if [ -n "$repo" ]; then head="$(hook_head "$repo" "$ref")"
@@ -316,9 +374,9 @@ hook_deploy_json() {
   if declare -F start_lock >/dev/null; then
     # In a subshell: start_lock's die would end the script here and leave the config, which
     # holds the secret URL, in the temp folder.
-    lock="$( start_lock "hook-$n" )" || { rm -f "$cfg" "$out"; exit 1; }
+    lock="$( start_lock "hook-$n" )" || { rm -f "$cfg" "$out" "$errf"; exit 1; }
   fi
-  code="$(curl -K - < "$cfg" 2>"$out.err")" || rc=$?
+  code="$(curl -K - < "$cfg" 2>"$errf")" || rc=$?
   local said=""; said="$(head -c 200 "$out" 2>/dev/null | tr '\n\r\t' '   ')" || said=""
   rm -f "$cfg" "$out"
   now="$(date +%s)"
@@ -327,13 +385,13 @@ hook_deploy_json() {
   case "$rc:$code" in 6:*|7:*|0:4[0-9][0-9]) [ -z "$lock" ] || rm -f "$lock" ;; esac
   if [ "$rc" = 0 ] && [[ "$code" =~ ^2[0-9][0-9]$ ]]; then
     rec="$(jq -nc --argjson sha "$sha" --argjson msg "$msg" --argjson at "$now" --arg c "$code" '{ok:true, http:($c|tonumber), at:$at, sha:$sha, msg:$msg}')"
-    hook_record "$n" "$rec"; rm -f "$out.err"
+    hook_record "$n" "$rec"; rm -f "$errf"
     jq -nc --arg n "$n" --argjson r "$rec" --arg site "$(echo "$e" | jq -r '.site // empty')" '{name:$n, id:"\($n)@\($r.at)", url:(if $site == "" then null else $site end), phase:"queued", state:"triggered", http:$r.http, sha:$r.sha, at:$r.at,
       note:"The host accepted the trigger; it reports no build status."}'
     return 0
   fi
   # curl's own error, with the URL masked in case it names it.
-  local err; err="$(tail -n 1 "$out.err" 2>/dev/null | cut -c1-200)"; rm -f "$out.err"
+  local err; err="$(tail -n 1 "$errf" 2>/dev/null | cut -c1-200)"; rm -f "$errf"
   err="${err//"$u"/$(hook_mask "$u")}"
   said="${said//"$u"/$(hook_mask "$u")}"
   if [ "$rc" != 0 ]; then err="no answer (${err:-curl exit $rc})"; else err="HTTP ${code:-000}${said:+: $said}"; fi
@@ -354,17 +412,20 @@ hook_remote_phase() {  # hook_remote_phase <statusUrl>
   local u="$1" pin body v
   pin="$(hook_pin "$u" 2>/dev/null)" || return 0
   body="$({ printf 'url = %s\n' "$(hook_cq "$u")"; [ -z "$pin" ] || printf '%s\n' "$pin"
-    printf 'silent\nmax-time = 20\nproto = "=https,http"\nheader = "Accept: application/json"\n'; } | curl -K - 2>/dev/null)" || return 0
+    printf 'silent\nfail\nmax-time = 20\nproto = "=https,http"\nheader = "Accept: application/json"\n'; } | curl -K - 2>/dev/null)" || return 0
   v="$(printf '%s' "$body" | jq -r '(.phase // .status // .state // .deployment.status // "") | tostring | ascii_downcase' 2>/dev/null)" || return 0
   case "$v" in
     ready|success|succeeded|live|deployed|completed|passed|ok) echo ready ;;
-    building|in_progress|running|queued|pending|deploying|started|initializing) echo building ;;
-    failed|failure|error|errored|canceled|cancelled) echo failed ;;
+    building|in_progress|running|deploying|started|initializing) echo building ;;
+    queued|pending) echo queued ;;
+    failed|failure|error|errored) echo failed ;;
+    canceled|cancelled) echo canceled ;;
   esac
 }
 hook_status() {
   local n="${1:-}" su ph; hook_known "$n" || die "No hook named \"$n\""
   su="$(hook_entry "$n" | jq -r '.statusUrl // empty')"
+  [ "$(hook_entry "$n" | jq -r '.allowPrivate // false')" != true ] || local HOOK_ALLOW_PRIVATE=1
   if [ -n "$su" ] && ph="$(hook_remote_phase "$su")" && [ -n "$ph" ]; then
     hook_state | jq -r --arg n "$n" --arg p "$ph" '(.[$n] // null) as $s | ["\($n)@\($s.at // 0)", $p, "reported by the status address"] | @tsv'
     return 0
@@ -412,7 +473,8 @@ hook_doctor() {
     items="$(echo "$items" | jq -c --arg n "$n" --arg m "$( [ -n "$u" ] && hook_mask "$u")" --argjson ok "$ok" \
       --argjson e "$(echo "$list" | jq -c --arg n "$n" '.[] | select(.name == $n)')" \
       '. + [{name:$n, stored:$ok, url:(if $ok then $m else null end), method:($e.method // "POST"),
-             headers:(($e.headers // {}) | keys), repo:($e.repo // null), site:($e.site // null)}]')"
+             headers:(($e.headers // {}) | keys), env:([($e.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique),
+             repo:($e.repo // null), site:($e.site // null)}]')"
   done
   jq -nc --arg store "$(hook_store)" --argjson h "$items" --argjson curl "$(command -v curl >/dev/null && echo true || echo false)" \
     '{hookReady:($h | length > 0), hookStore:$store, hookCurl:$curl, hooks:$h}'
@@ -442,6 +504,7 @@ hook_add() {
         if [[ "$k" =~ [Aa]uthorization|[Tt]oken|[Kk]ey|[Ss]ecret|[Pp]assword|[Cc]ookie ]] && ! [[ "$v" =~ $ref_re ]]; then
           die "The $k header looks like a secret. Put it in the environment and write a reference: --header '$k: Bearer \$TOKEN'"
         fi
+        case "$v" in *'$DEPLOYS_'*|*'${DEPLOYS_'*) die "The $k header names a Deploy Center setting (\$DEPLOYS_…): those are never sent to a hook";; esac
         headers="$(echo "$headers" | jq -c --arg k "$k" --arg v "$v" '.[$k] = $v')";;
       *) die "Unknown option $1";;
     esac; shift
@@ -461,7 +524,8 @@ hook_add() {
   local old existed=0 kept
   old="$(hook_entry "$n")"; [ -n "$old" ] && existed=1; [ -n "$old" ] || old='{}'
   hook_url_save "$n" "$u"
-  hook_list_raw | jq --arg n "$n" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" --argjson o "$old" '
+  local ap=""; [ -z "${HOOK_ALLOW_PRIVATE:-}" ] || ap=1
+  hook_list_raw | jq --arg n "$n" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" --arg ap "$ap" --argjson o "$old" '
       (($o.headers // {}) + $h) as $hs
       | map(select(.name != $n)) + [{name:$n, method:(if $m != "" then $m else ($o.method // "POST") end)}
         + (if ($hs | length) > 0 then {headers:$hs} else {} end)
@@ -470,11 +534,14 @@ hook_add() {
            elif $o.repo then {repo:$o.repo, ref:(if $f != "" then $f else ($o.ref // "main") end)}
            elif $f != "" then {ref:$f} elif $o.ref then {ref:$o.ref} else {} end)
         + (if $s != "" then {site:$s} elif $o.site then {site:$o.site} else {} end)
-        + (if $su != "" then {statusUrl:$su} elif $o.statusUrl then {statusUrl:$o.statusUrl} else {} end)]
+        + (if $su != "" then {statusUrl:$su} elif $o.statusUrl then {statusUrl:$o.statusUrl} else {} end)
+        + (if $ap != "" or $o.allowPrivate == true then {allowPrivate:true} else {} end)]
       | sort_by(.name)' | hook_write "$(hook_config)"
   if [ "$existed" = 1 ]; then
-    kept="$(echo "$old" | jq -r --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" '
-      [ (if $su == "" and .statusUrl then "statusUrl \(.statusUrl)" else empty end),
+    local old_su; old_su="$(echo "$old" | jq -r '.statusUrl // ""')"
+    [ -z "$old_su" ] || old_su="$(hook_mask "$old_su")"
+    kept="$(echo "$old" | jq -r --arg msu "$old_su" --arg m "$method" --argjson h "$headers" --arg b "$body" --arg r "$repo" --arg f "$ref" --arg s "$site" --arg su "$status_url" '
+      [ (if $su == "" and .statusUrl then "statusUrl \($msu)" else empty end),
         (if $m == "" and .method then "method \(.method)" else empty end),
         (((.headers // {}) | keys) - ($h | keys) | select(length > 0) | "headers \(join(", "))"),
         (if $b == "" and .body then "body" else empty end),
@@ -483,14 +550,26 @@ hook_add() {
         (if $s == "" and .site then "site \(.site)" else empty end) ] | join("; ")')"
     echo "Hook $n updated ($(hook_mask "$u"))${kept:+; kept: $kept}."
   else echo "Hook $n added ($(hook_mask "$u"))."; fi
+  # Say which variables leave this machine, and to which host: a header can send any of them.
+  local envs; envs="$(hook_entry "$n" | hook_env_names | jq -r 'map("$" + .) | join(", ")')"
+  [ -z "$envs" ] || echo "Each trigger sends $envs from the environment to $(hook_mask "$u" | sed 's#/•••$##')."
 }
 
 hook_remove() {
   local n="${1:-}"; [ -n "$n" ] || die "Usage: deploys hook remove <name>"
   hook_known "$n" || die "No hook named \"$n\""
   hook_list_raw | jq --arg n "$n" 'map(select(.name != $n))' | hook_write "$(hook_config)"
-  hook_state | jq --arg n "$n" 'del(.[$n])' | hook_write "$(hook_state_file)"
+  # The secret URL goes first: whatever happens to the state below, a removed hook keeps no URL here.
   hook_url_forget "$n"
+  # Under the lock hook_record takes: a trigger at this moment must not bring the removed entry back.
+  local sf lk="" st; sf="$(hook_state_file)"; if file_lock "$sf" 60; then lk=1; fi
+  # A broken state file is kept aside and started anew (as hook_record does), never written over with nothing.
+  if ! st="$(hook_state | jq -c --arg n "$n" 'del(.[$n])' 2>/dev/null)" || [ -z "$st" ]; then
+    cp "$sf" "$sf.bak" 2>/dev/null || true
+    echo "Warning: $sf was not readable; kept as $sf.bak and started anew" >&2; st='{}'
+  fi
+  echo "$st" | hook_write "$sf" || echo "Warning: could not write $sf" >&2
+  [ -z "$lk" ] || file_unlock "$sf"
   echo "Hook $n removed. The URL still works at the host until you delete or rotate it there."
 }
 
@@ -503,9 +582,10 @@ hook_list() {
     rows+="$(echo "$list" | jq -r --arg n "$n" --arg m "$( if [ -n "$u" ]; then hook_mask "$u"; else echo "(not stored)"; fi)" --argjson st "$(hook_state)" \
       '.[] | select(.name == $n) | ($st[.name] // {}) as $s | [.name, (.method // "POST"), $m,
         (if .repo then "\(.repo)@\(.ref // "main")" else "-" end), (.site // "-"),
+        ([(.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique | if length == 0 then "-" else map("$" + .) | join(",") end),
         (if $s.at == null then "never" elif $s.ok then ($s.at | strftime("%Y-%m-%d %H:%M")) + " ok" else ($s.at | strftime("%Y-%m-%d %H:%M")) + " failed" end)] | @tsv')"$'\n'
   done
-  printf 'NAME\tMETHOD\tURL\tREPO\tSITE\tLAST TRIGGER (UTC)\n%s' "$rows" \
+  printf 'NAME\tMETHOD\tURL\tREPO\tSITE\tSENDS\tLAST TRIGGER (UTC)\n%s' "$rows" \
     | if command -v column >/dev/null 2>&1; then column -t -s $'\t'; else cat; fi
 }
 

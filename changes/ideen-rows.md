@@ -1,0 +1,1 @@
+- Rows: the details (i) button is orange and filled when the row has a warning or a failed deploy, "Live" says "Live since 22:31", right-click on the domain copies it, and the slow-build tooltip names the median.

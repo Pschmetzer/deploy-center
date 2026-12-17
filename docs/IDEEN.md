@@ -3,6 +3,10 @@
 Durchgesehen: `deploys` (Skript), `app/DeployCenter.swift`, `build.sh`, README.
 ★ = zuerst machen (echter Fehler oder großer Nutzen).
 
+## Stand (Durchsicht)
+
+- Bei der Durchsicht der frühen Listen (Dezember 2026) geprüft und schon vorhanden: 3, 5, 6, 7, 13, 21–24, 26–29, 32, 34–40, 43, 44, 63, 65–67, 70–71, 73–80, 82, 83, 87, 88, 90, 93–95; GitLab aus 64. Offen außerhalb der App: 9, 10, 18, 42, 61, 62, 81, 89, 92, Bitbucket aus 64, das Abschalten von 41.
+
 ## A. Fehler und Schwachstellen im Code
 
 1. ★ **Möglicher Hänger in `Tool.run`:** Die App liest stdout ganz, bevor sie stderr liest. Schreibt ein Befehl mehr als ~64 KB auf stderr (z. B. eine lange Vercel-Warnung), wartet beides aufeinander und die App hängt. Beide Pipes gleichzeitig lesen.
@@ -113,7 +117,7 @@ Durchgesehen: `deploys` (Skript), `app/DeployCenter.swift`, `build.sh`, README.
 88. **CONTRIBUTING, Issue-Vorlagen, CHANGELOG.**
 89. **Namen prüfen:** Gibt es „Deploy Center" schon als Produkt oder Marke?
 90. **Datenschutz-Absatz:** keine Telemetrie; Logos werden direkt von den eigenen Seiten geladen.
-91. **Sicherheitshinweis zum Render-Key** (Vollzugriff) und Empfehlung, einen eigenen Key nur für die App anzulegen.
+91. ✅ (FAQ: eigener Render-Schlüssel) **Sicherheitshinweis zum Render-Key** (Vollzugriff) und Empfehlung, einen eigenen Key nur für die App anzulegen.
 92. **Launch:** Show HN, Product Hunt, Posts in der Vercel- und Render-Community.
 93. **Kleine Landingpage** mit Kostenrechner.
 

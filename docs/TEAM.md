@@ -4,6 +4,8 @@ The same deploy rules on every teammate's Mac, with no server. Deploy Center sti
 the shared settings are a file in your repo, approvals are GitHub reviews or labels, and each Mac
 reads both with its own `gh` login.
 
+A shorter walk-through with examples: [The same deploy rules for the whole team](https://deploycenter.app/guides/same-deploy-rules-for-the-whole-team/).
+
 Three parts:
 
 1. **Shared config**: `deploy-center.json` at the root of a repo.
@@ -41,14 +43,31 @@ your editor checks the file as you type.
 
 | Key | What it does |
 |---|---|
-| `approvals`, `health`, `window` at the top | Defaults for every project that deploys from this repo |
-| `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `approvals`, `ignored` |
+| `approvals`, `health`, `window`, `freeze` at the top | Defaults for every project that deploys from this repo |
+| `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
+
+### A shared freeze
+
+`freeze` closes deploys for a span of days on every Mac that reads the file, whatever the window says:
+
+```json
+"freeze": [
+  { "from": "2026-12-20", "to": "2027-01-06", "reason": "Holidays", "tz": "Europe/Berlin" },
+  { "from": "2026-11-27 15:00", "to": "2026-11-27 23:00", "reason": "Launch" }
+]
+```
+
+`from` and `to` are both included: a date means the whole day, a date with `HH:MM` that minute, in `tz` (default UTC).
+At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
+`overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys
+deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
+through and is journaled, like a closed window.
 
 ### Which repos are read
 
@@ -61,7 +80,11 @@ after a deploy, deploy windows). This file only says what they are.
 
 Each file is read with `gh api repos/<repo>/contents/deploy-center.json` and kept for ten minutes
 in `~/.config/deploys/team-cache/`. If GitHub cannot be reached, the saved copy is used and
-marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600).
+marked as stale. Read again now with `deploys team refresh` or `deploys config --refresh` (or `DEPLOYS_TEAM_REFRESH=1` in any command); the cache age is `DEPLOYS_TEAM_TTL` seconds (default 600). Asking again about an unchanged file costs no GitHub budget (ETag). The folder is yours only (mode 700), because what is in it sets approvals and observers. `deploys team refresh` also names a remembered repo that is not a GitHub `owner/name` (a GitLab path), with the reason.
+
+`deploys team validate deploy-center.json` checks a file before you commit it (unknown keys, wrong types; no network). `deploys team doctor` reads every shared repo anew and says who you are, which files cannot be read and what is wrong in them. Both exit 1 when something is wrong.
+
+`deploys team invite` prints the three lines to send a new teammate (install the CLI, `deploys team add` for each shared repo, `deploys team doctor`). It installs nothing and names no one.
 
 ### Merge order
 
@@ -158,6 +181,28 @@ The same check runs wherever production deploys start: `deploys deploy`, `deploy
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
 
+### Approvals that expire
+
+`"approvalsValidHours": 24` (at the top or per project) makes an approval count for 24 hours after it was given:
+the review's time, or when its person added the label. An older one is named in the refusal ("Expired (approvals
+count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not count. `overrides.json` on your Mac
+can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
+counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
+
+### Asking for an approval from the chat
+
+`deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,
+how many approvals it has and needs (expired ones named), and the pull request to approve. It starts nothing; the
+ask is written to the team journal (`asked`). `--json` gives the same as JSON.
+
+`integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
+e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;
+the next `deploys deploy shop-web` counts it (within `approvalsValidHours`, if set). Without a pull request the
+button opens the commit, and the message names the label route. When the approvals are there, nothing is posted.
+
+A refused deploy asks by itself: it is written to the journal (as skipped, with the approvals it has and needs and
+the pull request), and `integrations/notify/watch.sh` posts it to the chat as event `approval`, once a day per commit.
+
 ### `--force`
 
 ```bash
@@ -178,6 +223,20 @@ deploys deploy shop
 This starts the members of `groups.shop` in order. Each one waits until the one before is live
 (`deploys watch`). A failure stops the rest. Every member goes through the observer and approval
 checks on its own.
+
+## Who deployed what
+
+Every line `deploys` writes to the journal names who ran it, in `by`: `DEPLOYS_BY` when it is set (a CI job sets
+the GitHub actor there), else your GitHub login as `gh` gave it last (from the cache, no network), else the account
+on this Mac. `deploys timeline` shows it ("– by dev-one"), and `integrations/notify/watch.sh` puts it into the
+message as "Started by".
+
+Where a start came from is in `source`: `DEPLOYS_SOURCE` when it is set, one short word in lower case. The MCP
+server sets `mcp`, the VS Code extension `vscode`, Raycast `raycast` and the GitHub Action `action`; a script of
+yours can set its own (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). Without it, no `source`.
+
+`deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
+commit author GitHub names for a push) and Netlify (the committer).
 
 ## Files
 

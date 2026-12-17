@@ -1,0 +1,1 @@
+- iPhone: sort the list, select several projects, news since your last visit, a note per project, warnings before a deploy (weekend, risky commit titles), pull request and preview lists, the last failed log offline, a Today card and a build time estimate.

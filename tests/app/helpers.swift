@@ -2,6 +2,7 @@
 import AppKit
 
 var fails = 0
+/// Compares the printed values: unwrap an optional first (`?? "nil"`), or `Optional("x")` never equals `"x"`.
 func expect(_ name: String, _ got: Any, _ want: Any) {
     if "\(got)" == "\(want)" { print("ok   \(name)") } else { print("FAIL \(name): expected [\(want)], got [\(got)]"); fails += 1 }
 }

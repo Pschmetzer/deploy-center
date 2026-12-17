@@ -204,14 +204,14 @@ of "Data Not Collected".
   encrypted: anyone who can read the code has the keys.
 - **Who can read it:** any camera that sees the Mac's screen while it shows (60 seconds): a person
   behind you, a video call sharing the screen, a screen recording. The Mac says "show it to no one".
-- **How long it works:** the iPhone app refuses a code made more than five minutes ago (to allow for
-  clocks that differ a little). A photo of the screen is useless after that, to this app. The keys
+- **How long it works:** the iPhone app refuses a code made more than 90 seconds ago (the Mac shows it for 60; the rest is for
+  scanning and for clocks that differ a little). A photo of the screen is useless after that, to this app. The keys
   in it stay valid as long as the provider keeps them.
 - **How to revoke:** delete the token at Vercel (Account → Tokens), the key at Render (Account
   Settings → API Keys), or the GitHub token. On the phone, "Delete the keys on this iPhone" removes
   the copies there.
 - **Not done:** encrypting the code with a short number typed on the phone. It would cost a step for
-  everyone; the five-minute limit only stops an old code from being imported into this app: a photo of the code still holds the keys, unencrypted, and they work until you revoke them.
+  everyone; the 90-second limit only stops an old code from being imported into this app: a photo of the code still holds the keys, unencrypted, and they work until you revoke them.
 
 ### When iCloud Keychain brings nothing
 
@@ -250,6 +250,9 @@ of "Data Not Collected".
 - **Notification actions (IOS-124).** Open, and Mute for today (news from the background refresh only;
   the end of a deploy started in the app still comes).
 - **Next scheduled deploy (IDEEN-9 #61).** A third widget shows the project a schedule deploys next and a live countdown (`Text(date, style: .relative)`); small and medium, Mac only (the schedule lives on the Mac; the iPhone snapshot never carries it, so a widget there would always say "No deploy planned"). It reads the optional `nextScheduled` of the snapshot; without it, or when the time has passed, it says "No deploy planned" (or "Out of date" for an old snapshot). The Mac app fills the field from `deploys schedule daily`; it is read only and never starts a deploy.
+- **Today.** A Mac-only widget (small, medium, large) with the day at a glance: Claude Code sessions (running, waiting on you, done but open, stopped; summed over every account, plus the cloud ones), deploys that went live or failed today and the ones building now, pull requests merged today and open with a conflict, and the Mac's load level with the free memory in GB. The large size lists what needs a look first. It reads the optional `today` of the snapshot, which the app fills from what it already reads (`desktop-sessions`, `sessions`, `prs`, the perf guard and the journal); a source that is off or did not answer shows "–", never 0, and yesterday's numbers show as unknown after midnight. A tap opens the app.
+- **Mac load.** A Mac-only widget (small, medium) for the load guard: its level, the free memory and disk in GB, how warm the Mac runs (the system's thermal state), the heavy checks running against their cap, and whether the load brake is paused and until when (`deploys perf brake`). It reads the same `today.mac` part of the snapshot and is reloaded with "Today"; a pause shows only until its end, even when the app is closed. Without a fresh reading it asks to open the app. It only shows: nothing is stopped, started or paused from it. A tap opens the app.
+- **Backlog and the speed mode control.** A Mac-only widget (small, medium), "Backlog": the open pull requests, how many were merged today, conflicts, and in medium the backlog of the last hours as a line; at the bottom whether speed mode is on, or "Claude at its limit". On macOS 26 a Control Center control, "Speed mode", shows whether it is on. Both read only the `autopilot` part of the snapshot; a tap opens the app, where the switch is and asks first. Without that part the widget asks to open the app.
 - **Deploy from a note (IDEEN-9 #63).** The "is waiting" note has the action "Deploy with Face ID" (needs the unlocked device, opens the app). The app reloads if needed, deploys only when the project still waits, and goes through the same Face ID step as a tap in the list.
 - **Widgets.** A second widget, "Failed deploys", lists only what failed or builds (Mac and iPhone).
   On iOS 18 a control for Control Center, the lock screen and the Action button shows the waiting PRs
@@ -325,7 +328,8 @@ Not verified:
 
 ### Test list before the next version
 
-With one throwaway project on Vercel and one on Render (nothing anyone relies on), on a real iPhone:
+With one throwaway project on Vercel and one on Render (nothing anyone relies on), on a real iPhone. Every point is open since 2026-11-10; owner: the maintainer. When you try one, tick it and
+write the date and the build behind it (for example `[x] 2026-12-01, build 3`):
 
 - [ ] Deploy from the list (context menu) and from the details; Face ID asks once, the row follows the
       build to "live", and the phone gives a success tap.

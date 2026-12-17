@@ -88,7 +88,7 @@ has a hook but no confirmed rule, unless `DEPLOYS_NO_GITHUB` is set.
 | Deploy a given commit (`--sha`) | no: a build hook cannot choose a commit |
 | Preview deploys from here | no |
 | Cancel a deploy | yes |
-| Roll back | yes: restores the ready production deploy before the live one. A restore does not build, so it costs no build credits. |
+| Roll back | yes: restores the ready production deploy before the live one. A restore does not build, so it costs no build credits. `deploys rollback <site> --dry-run` names that deploy first and changes nothing. |
 | Build log | no: Netlify's REST API does not give it. `deploys logs` shows the state, the error message and a link to the log in the dashboard. |
 
 Builds that the rule skipped show up at Netlify as canceled ("no content change"). Deploy

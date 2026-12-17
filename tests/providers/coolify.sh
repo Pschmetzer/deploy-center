@@ -4,6 +4,7 @@
 #
 # Self-contained until the A1 provider PR lands tests/lib/fake-curl.sh and
 # tests/providers/contract.sh; the contract checks below mirror that contract.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -59,7 +60,7 @@ printf '#!/bin/bash\n[ -n "${SLEEP_STARTS:-}" ] && touch "$FAKE_STATE/started"\n
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
-reset() { : > "$CALLS"; rm -f "$FAKE_STATE"/*; rm -f "$DEPLOYS_CONFIG/coolify-off.json"; }
+reset() { : > "$CALLS"; rm -f "${FAKE_STATE:?}"/*; rm -f "$DEPLOYS_CONFIG/coolify-off.json"; }
 
 # shellcheck source=../../providers/coolify.sh
 . ./providers/coolify.sh
@@ -91,11 +92,11 @@ expect "base: none is an error" "$rc" 1
 has "base: says how" "$out" "deploys coolify set-url"
 
 # --- phases ---
-for pair in queued:queued in_progress:building finished:ready failed:failed cancelled-by-user:canceled; do
+for pair in queued:queued in_progress:building finished:ready failed:failed cancelled-by-user:canceled some-new-state:null; do
   got="$(jq -rn --arg s "${pair%%:*}" --arg base x "$COOLIFY_JQ"'$s | phase')"
   [ "$got" = "${pair#*:}" ] || fail "phase ${pair%%:*}" "expected ${pair#*:}, got $got"
 done
-ok "phase: every Coolify status maps to queued|building|ready|failed|canceled"
+ok "phase: every Coolify status maps to queued|building|ready|failed|canceled, an unknown one to null"
 
 # --- json ---
 reset
@@ -103,7 +104,7 @@ out="$(coolify_json 2>"$tmp/err")"; rc=$?
 expect "json: exit 0 (one app's deployments failing is not fatal)" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["api","blog","cache","shop"]'
 expect "json: every contract field on every app" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop auto on, deployable" "$(echo "$shop" | jq -c '[.id, .auto, .deployable, .paused]')" '["app-shop",true,true,false]'
@@ -191,6 +192,17 @@ reset
 out="$(COOLIFY_PIN_WAIT=4 coolify_deploy_json shop --sha abc1234 2>&1)"; rc=$?
 expect "deploy --sha: still queued after the wait: pin put back anyway" "$rc" 0
 has "deploy --sha: still queued: warns" "$out" "still queued"
+# The pin is written down before it is made and removed when the commit is back: none is left after a pinned deploy.
+expect "deploy --sha: no pin record is left after the commit is put back" "$(jq -c 'length' "$(coolify_pins_file)")" 0
+# A killed deploy leaves the record: the doctor names the application, `coolify unpin` puts the commit back.
+echo '{"app-shop":{"app":"shop","before":"HEAD","sha":"abc1234","at":1}}' > "$(coolify_pins_file)"
+expect "doctor: an application left pinned is named" "$(coolify_doctor | jq -c '.pinnedOpen')" '["shop"]'
+reset
+out="$(coolify_cli_unpin 2>&1)"
+has "unpin: says the application is back" "$out" "shop is back on HEAD"
+expect "unpin: the commit is put back with a PATCH" "$(grep -c 'curl PATCH .*applications/app-shop' "$CALLS")" 1
+expect "unpin: the record is gone" "$(jq -c 'length' "$(coolify_pins_file)")" 0
+expect "unpin: nothing left pinned says so" "$(coolify_cli_unpin 2>&1)" "Coolify: no application is left pinned."
 # The pin's own traps give the caller's back: INT, TERM and HUP are what they were before the call.
 trap 'echo caller-term' TERM; trap 'echo caller-hup' HUP   # not INT: a suite started with & has INT ignored, which cannot be trapped
 coolify_deploy_json shop --sha abc1234 >/dev/null 2>&1 </dev/null
@@ -229,6 +241,10 @@ out="$(coolify_cancel blog dep-blog-4 2>&1)"; rc=$?
 expect "cancel finished: exit 1" "$rc" 1
 has "cancel finished: Coolify's reason" "$out" "Current status: finished"
 reset
+expect "rollback target: the finished deployment of the commit before the live one" \
+  "$(coolify_rollback_target shop | jq -c '[.id, .sha[0:7], .createdAt, .wasLive, .liveId]')" '["dep-shop-1","1111111",1793354400,true,"dep-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" 0
+reset
 out="$(coolify_rollback shop 2>&1)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: to the commit before the live one" "$(grep -c 'curl POST .*/applications/app-shop/rollback .*DATA\[{"commit":"1111111111111111111111111111111111111111"}\]' "$CALLS")" 1
@@ -238,6 +254,7 @@ out="$(coolify_rollback blog 2>&1)"; rc=$?
 expect "rollback on an old Coolify: exit 1" "$rc" 1
 has "rollback on an old Coolify: says the version" "$out" "needs Coolify v4.3"
 has "rollback: blog goes to the commit before the live one" "$(grep 'app-blog/rollback' "$CALLS")" '"commit":"3333333333333333333333333333333333333333"'
+expect "R36: without a deployment in the answer the id is not the commit" "$(coolify_rollback shop 2>/dev/null | jq -r '.id')" "dep-rb"
 out="$(coolify_rollback cache 2>&1)"; rc=$?
 expect "rollback with nothing earlier: exit 1" "$rc" 1
 out="$(coolify_logs shop 2>&1)"
@@ -258,6 +275,19 @@ expect "url: image app without domain" "$(coolify_url cache)" ""
 expect "has: blog gives its uuid" "$(coolify_has blog)" app-blog
 coolify_has app-shop >/dev/null && ok "has: by uuid" || fail "has: by uuid" "not found"
 coolify_has nope >/dev/null && fail "has: nope" "found" || ok "has: unknown app"
+
+# --- history: the last deployments as a table (deploys history) ---
+reset
+out="$(table() { cat; }; coolify_history shop 4 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tENV\tTOOK')"
+expect "history: n asked as take" "$(calls 'app-shop?skip=0&take=4')" 1
+expect "history: a PR preview from a push" "$(echo "$out" | sed -n 2p)" "$(printf '2026-11-02 11:00\tfinished\t9999999\twebhook\tpr-7\t125s')"
+expect "history: running, HEAD is no commit, no TOOK" "$(echo "$out" | sed -n 3p | cut -f2-6)" "$(printf 'in_progress\t-\tapi\tproduction\t-')"
+expect "history: a failed rollback, an offset time read as UTC" "$(echo "$out" | sed -n 4p)" "$(printf '2026-11-01 10:00\tfailed\t2222222\trollback\tproduction\t30s')"
+expect "history: canceled from the dashboard" "$(echo "$out" | sed -n 5p | cut -f2,4,6)" "$(printf 'cancelled-by-user\tmanual\t9s')"
+( coolify_history shop abc ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+reset; ( table() { cat; }; coolify_history shop 250 >/dev/null 2>&1 )
+expect "history: more than 100 is asked as 100" "$(calls 'take=100')" 1
 
 # --- 401 / 403: a wrong token is an error with a reason, never an empty list ---
 reset
@@ -294,7 +324,7 @@ reset
 out="$( unset COOLIFY_TOKEN; echo "1|goodtoken" | coolify_set_key 2>&1 )"; rc=$?
 expect "set-key: exit 0" "$rc" 0
 expect "set-key: tried first" "$(calls 'curl GET .*/api/v1/applications ')" 1
-expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-coolify -w 1|goodtoken\]' "$CALLS")" 1
+expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-coolify -w "1|goodtoken"\]' "$CALLS")" 1
 expect "set-key: token never an argument" "$(grep -- 'goodtoken' "$CALLS" | grep -vc 'STDIN\[')" 0
 out="$(printf '' | coolify_set_key 2>&1)"; rc=$?
 expect "set-key: empty refused" "$rc" 1
@@ -307,6 +337,9 @@ out="$( http_stub; coolify_apps 2>"$tmp/err" | jq 'length' )"
 expect "PRV-130: list through http_call" "$out" 4
 has "PRV-130: http_call with the bearer header and a fix" "$(cat "$CALLS")" "http_call Coolify GET https://coolify.example.com/api/v1/applications auth[bearer] fix[set]"
 hasnt "PRV-130: the token is not in curl's arguments" "$(grep '^curl' "$CALLS")" "tok-secret-123"
+reset
+out="$( http_stub; DEPLOYS_HTTP_TRACE=1 coolify_apps 2>&1 >/dev/null )"
+has "IDEAS 27: DEPLOYS_HTTP_TRACE lines show on success" "$out" "http: GET /api/v1/applications -> 200"
 reset
 out="$( http_stub; FAKE_STATUS=401 coolify_call GET /applications 2>&1 >/dev/null )"; rc=$?
 expect "PRV-130: a 401 returns 1, not the end of the run" "$rc" 1

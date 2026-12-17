@@ -46,7 +46,8 @@ done
 
 case "$period" in week) pdays=7 ;; month) pdays=30 ;; *) echo "--period is week or month." >&2; exit 1 ;; esac
 if [ -n "$days" ]; then
-  case "$days" in ''|*[!0-9]*|0) echo "--days takes a number of days, 1 or more." >&2; exit 1 ;; esac
+  case "$days" in ''|*[!0-9]*) echo "--days takes a number of days, 1 or more." >&2; exit 1 ;; esac
+  days=$((10#$days)); [ "$days" -ge 1 ] || { echo "--days takes a number of days, 1 or more." >&2; exit 1; }
   [ "$days" -le 365 ] || { echo "--days: 365 at most." >&2; exit 1; }
   pdays="$days"; period="${days}d"
 fi

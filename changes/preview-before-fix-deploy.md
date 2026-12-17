@@ -1,0 +1,1 @@
+- Autofix builds a merged fix as a preview first (Vercel, `autofix main` on) and deploys it only when that is green; a red one is handed over again. A commit that failed to build once is not built again.

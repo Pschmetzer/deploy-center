@@ -1,0 +1,488 @@
+// Deploy Center — The performance guard in the menu bar: a green, yellow or red dot for how full the Mac is, and in
+// the menu the reason, the biggest consumers and whether a heavy check may start now. The figures come from
+// `deploys perf status --json` (lib/perf.sh); when the launchd agent runs (deploys perf install), its status.json
+// is read instead, so nothing is started every half minute. Read-only: nothing is stopped from here.
+
+import AppKit
+import SwiftUI
+
+struct PerfStatus: Decodable, Equatable {
+    struct Group: Decodable, Equatable { let key: String; let label: String; let count: Int; let mb: Int }
+    struct Load: Decodable, Equatable { let one: Double; let cores: Int; let perCore: Double }
+    struct Swap: Decodable, Equatable { let usedMB: Int; let freeMB: Int?; let swapoutMBPerMin: Double?; var totalMB: Int? = nil }
+    struct Memory: Decodable, Equatable { let freePct: Double? }
+    struct Pressure: Decodable, Equatable { let level: Int? }
+    /// The limits the gauges are coloured by and the free disk (lib/perf.sh perf_with_limits; only from the agent).
+    struct Limits: Decodable, Equatable { let maxLoadPerCore: Double?; let redLoadPerCore: Double?; let maxSwapUsedMB: Int?; let minFreeDiskGB: Int? }
+    struct Disk: Decodable, Equatable { let freeGB: Double? }
+    struct Checks: Decodable, Equatable { let running: Int; let cap: Int }
+    let time: Int
+    let level: String
+    let reasons: [String]
+    let admit: Bool
+    let load: Load
+    let swap: Swap
+    let checks: Checks
+    let claudeSessions: Int
+    let groups: [Group]
+    /// Pressure at warn, swapping, little memory or swap free (lib/perf.sh); missing from older agents.
+    var memoryTight: Bool? = nil
+    var memory: Memory? = nil
+    var pressure: Pressure? = nil
+    var limits: Limits? = nil
+    var disk: Disk? = nil
+
+    /// Tolerant: the agent and the script may differ in version; a missing part is a neutral value, not "no status".
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        guard let t = l.num("time") else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "perf status without time")) }
+        time = Int(t); level = l.str("level") ?? "unknown"   // a broken measurement is grey, not "all good"; reasons = l.list("reasons"); admit = l.bool("admit") ?? true
+        load = l.obj("load") ?? Load(one: 0, cores: 1, perCore: 0)
+        swap = l.obj("swap") ?? Swap(usedMB: 0, freeMB: nil, swapoutMBPerMin: nil)
+        checks = l.obj("checks") ?? Checks(running: 0, cap: 0)
+        claudeSessions = l.num("claudeSessions").map { Int($0) } ?? 0; groups = l.list("groups")
+        memoryTight = l.bool("memoryTight"); memory = l.obj("memory"); pressure = l.obj("pressure"); limits = l.obj("limits"); disk = l.obj("disk")
+    }
+    init(time: Int, level: String, reasons: [String], admit: Bool, load: Load, swap: Swap, checks: Checks, claudeSessions: Int, groups: [Group]) {
+        self.time = time; self.level = level; self.reasons = reasons; self.admit = admit; self.load = load; self.swap = swap
+        self.checks = checks; self.claudeSessions = claudeSessions; self.groups = groups
+    }
+}
+
+/// A Docker stack from `deploys perf docker --json` (lib/perfdocker.sh).
+struct DockerStack: Decodable, Equatable, Identifiable {
+    let stack: String; let kind: String; let running: Int; let total: Int; let memMB: Int; let active: Bool; let always: Bool
+    var id: String { stack }
+}
+
+/// A process tree from `deploys perf reap --all --json` (lib/perfclean.sh): its class (check, testbrowser, mcp,
+/// npmexec, devserver) and verdict (ok, hang, orphan, useless).
+struct CheckRun: Decodable, Equatable, Identifiable {
+    let pid: Int; let kind: String; let verdict: String; let reason: String; let key: String
+    let ageS: Int; let mb: Int; let folder: String?
+    enum CodingKeys: String, CodingKey { case pid, kind = "class", verdict, reason, key, ageS, mb, folder }
+    var id: Int { pid }
+    var flagged: Bool { verdict != "ok" }
+    var verdictText: String {
+        switch verdict {
+        case "hang": return L("hangs", "hängt")
+        case "orphan": return L("orphaned", "verwaist")
+        case "useless": return L("unused", "ungenutzt")
+        default: return L("in use", "in Benutzung")
+        }
+    }
+    var line: String {
+        let place = folder.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "?"
+        return "\(key) (\(kind)) – \(ageS / 60) min – \(PerfText.gb(mb)) – \(verdictText) (\(Demo.mask(place)))"
+    }
+}
+private struct ReapAnswer: Decodable { let runs: [CheckRun] }
+
+enum PerfLevel: String {
+    case green, yellow, red
+    var color: NSColor { self == .green ? .systemGreen : (self == .yellow ? .systemYellow : .systemRed) }
+    var text: String {
+        switch self {
+        case .green: return L("Mac: room to spare", "Mac: genug Luft")
+        case .yellow: return L("Mac: busy", "Mac: ausgelastet")
+        case .red: return L("Mac: overloaded", "Mac: überlastet")
+        }
+    }
+}
+
+enum PerfText {
+    static func gb(_ mb: Int) -> String { mb >= 1024 ? decimal(Double(mb) / 1024) + " GB" : "\(mb) MB" }
+    /// "Claude Code sessions 5.8 GB" for the three biggest groups that are not "Other".
+    static func top(_ s: PerfStatus, _ n: Int = 3) -> [String] {
+        s.groups.filter { $0.key != "other" }.prefix(n).map { "\($0.label) (\($0.count)) – \(gb($0.mb))" }
+    }
+    static func admit(_ s: PerfStatus) -> String {
+        s.admit ? L("Heavy checks may start now", "Schwere Checks dürfen jetzt starten")
+                : L("Heavy checks wait for room", "Schwere Checks warten auf Platz")
+    }
+}
+
+@MainActor
+final class PerfMonitor: ObservableObject {
+    static let shared = PerfMonitor()
+    @Published private(set) var status: PerfStatus?
+    @Published private(set) var docker: [DockerStack] = []
+    /// Stacks the guard stopped (perf/docker-stopped.json): these get "Wake".
+    @Published private(set) var stopped: [String] = []
+    @Published private(set) var message: String?
+    @Published private(set) var runs: [CheckRun] = []
+    /// The hottest CPU sensor in °C (Thermal.swift), read on the same 30 s beat; nil when the Mac gives none.
+    @Published private(set) var cpuCelsius: Double?
+    @Published private(set) var thermalState: ProcessInfo.ThermalState = .nominal
+    @Published private(set) var fanRPM: Double?
+    private var lastCoolingLog = Date.distantPast
+    private var lastRuns = Date.distantPast
+    private var task: Task<Void, Never>?
+    private var lastDocker = Date.distantPast
+
+    /// The last figures are over 3 minutes old and no new ones came: shown grey, not as the last colour.
+    @Published private(set) var stale = false
+    var level: PerfLevel? { stale ? nil : status.flatMap { PerfLevel(rawValue: $0.level) } }
+
+    nonisolated static func outdated(_ s: PerfStatus?, now: Date = Date()) -> Bool {
+        s.map { now.timeIntervalSince1970 - Double($0.time) > 180 } ?? false
+    }
+
+    static var outdatedText: String { L("Mac: figures outdated", "Mac: Werte veraltet") }
+    static func greyDot() -> NSImage {
+        let img = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { r in
+            NSColor.systemGray.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill(); return true
+        }
+        img.isTemplate = false
+        img.accessibilityDescription = outdatedText
+        return img
+    }
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                // Screens off: nobody looks; the agent keeps its own watch. Else the beat follows PollPace (battery, load, heat).
+                if await MainActor.run(body: { PollPace.screensAsleep }) { try? await Task.sleep(nanoseconds: 30_000_000_000); continue }
+                await self?.refresh()
+                self?.refreshThermal()
+                await self?.refreshDocker()
+                await self?.refreshRuns()
+                // Quitting the apps the person picked, when red with memory pressure (AppQuit.swift).
+                // Only a fresh reading (at most 3 minutes old) counts; an old red one never quits anything.
+                let s = self?.status
+                let fresh = s.map { Date().timeIntervalSince1970 - Double($0.time) < 180 } ?? false
+                await AppQuitter.shared.tick(level: fresh ? (s?.level ?? "unknown") : "unknown", memoryTight: fresh && (s?.memoryTight ?? false))
+                await ReliefCenter.shared.tick()  // "Relieve the Mac": suggestions and resuming (ReliefView.swift)
+                let f = await MainActor.run { PollPace.now }
+                try? await Task.sleep(nanoseconds: UInt64(30 * f) * 1_000_000_000)
+            }
+        }
+    }
+
+    static var agentFile: URL {
+        let base = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
+        return base.appendingPathComponent("perf/status.json")
+    }
+
+    /// The agent's file when it is at most 3 minutes old, else one `deploys perf status --json` (at most every minute).
+    private var lastRun = Date.distantPast
+    func refresh() async {
+        defer { let old = Self.outdated(status); if old != stale { stale = old } }
+        let f = Self.agentFile
+        if let a = try? FileManager.default.attributesOfItem(atPath: f.path), let m = a[.modificationDate] as? Date,
+           Date().timeIntervalSince(m) < 180, let d = try? Data(contentsOf: f),
+           let s = decodeAgentFile(d) {
+            if s != status { status = s }
+            return
+        }
+        guard Date().timeIntervalSince(lastRun) >= 60 else { return }
+        lastRun = Date()
+        if let s = try? await Tool.json(["perf", "status", "--json"], as: PerfStatus.self, timeout: 30), s != status { status = s }
+    }
+
+    private var loggedDecodeError = false
+    /// The agent's file; a decoding error is written to the log once, not every 30 seconds.
+    private func decodeAgentFile(_ d: Data) -> PerfStatus? {
+        do { return try JSONDecoder().decode(PerfStatus.self, from: d) }
+        catch {
+            if !loggedDecodeError { loggedDecodeError = true; Log.write("perf status.json unreadable: \(error)") }
+            return nil
+        }
+    }
+
+    private var throttle = ThrottleWatch()
+    func refreshThermal() {
+        let c = ThermalSensor.shared.cpuCelsius().map { ($0 * 10).rounded() / 10 }
+        if c != cpuCelsius { cpuCelsius = c }
+        let t = ThermalSensor.state
+        if t != thermalState { thermalState = t }
+        if let msg = throttle.observe(t) {
+            Notify.post(L("Mac is throttling", "Mac drosselt"), msg + L(" Heavy builds will be slow; Relieve the Mac may help.", " Schwere Builds werden langsam; „Mac entlasten“ kann helfen."))
+        }
+        let f = ThermalSensor.shared.fanRPM().map { $0.rounded() }
+        if f != fanRPM { fanRPM = f }
+        // One line a minute for the cooling-pad comparison (Cooling.swift); load only from a fresh status.
+        guard c != nil, Date().timeIntervalSince(lastCoolingLog) >= 55 else { return }
+        lastCoolingLog = Date()
+        let now = Int(Date().timeIntervalSince1970)
+        let lpc = status.flatMap { now - $0.time < 180 ? $0.load.perCore : nil }
+        CoolingLog.append(CoolingSample(t: now, c: c, fan: f, st: t.rawValue, lpc: lpc, pad: CoolingLog.padOn))
+    }
+
+    /// The Docker stacks, at most every 5 minutes (docker stats takes a few seconds); force after a click.
+    func refreshDocker(force: Bool = false) async {
+        guard force || Date().timeIntervalSince(lastDocker) >= 300 else { return }
+        lastDocker = Date()
+        if let d = try? await Tool.json(["perf", "docker", "--json"], as: [DockerStack].self, timeout: 60), d != docker { docker = d }
+        let f = Self.agentFile.deletingLastPathComponent().appendingPathComponent("docker-stopped.json")
+        let keys = (try? Data(contentsOf: f)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?.keys.sorted() ?? []
+        if keys != stopped { stopped = keys }
+    }
+
+    /// The running check runs, at most every 2 minutes.
+    func refreshRuns(force: Bool = false) async {
+        guard force || Date().timeIntervalSince(lastRuns) >= 120 else { return }
+        lastRuns = Date()
+        if let r = try? await Tool.json(["perf", "reap", "--all", "--json"], as: ReapAnswer.self, timeout: 60), r.runs != runs { runs = r.runs }
+    }
+
+    /// Is `now` still the run that was on screen? A process id can be given out again: class, name and folder
+    /// must match and it must not be younger than it was (the script reports the age, not the start time).
+    nonisolated static func sameRun(_ shown: CheckRun, _ now: CheckRun) -> Bool {
+        shown.pid == now.pid && shown.kind == now.kind && shown.key == now.key && shown.folder == now.folder && now.ageS >= shown.ageS
+    }
+
+    /// From the menu, where one slip of the mouse would end a process: asks first.
+    func confirmStopRun(_ r: CheckRun) async {
+        let a = NSAlert()
+        a.messageText = L("Stop this process?", "Diesen Prozess beenden?")
+        a.informativeText = r.line + "\n" + L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter.")
+        a.addButton(withTitle: L("Stop", "Beenden"))
+        a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        await stopRun(r)
+    }
+
+    /// Stop one run with its whole process tree: only from a click. True when it was stopped.
+    @discardableResult
+    func stopRun(_ r: CheckRun) async -> Bool {
+        // The list on screen can be two minutes old: looked at again right before.
+        await refreshRuns(force: true)
+        guard runs.contains(where: { Self.sameRun(r, $0) }) else {
+            message = L("\(r.key) is no longer running; nothing was stopped.", "\(r.key) läuft nicht mehr; nichts wurde beendet.")
+            return false
+        }
+        var ok = false
+        do {
+            _ = try await Tool.run(["perf", "reap", "--pid", String(r.pid), "--yes"], timeout: 60)
+            message = L("Stopped \(r.key)", "\(r.key) beendet"); ok = true
+        } catch { message = LogTools.maskSecrets(error.localizedDescription) }
+        await refreshRuns(force: true)
+        return ok
+    }
+
+    /// Stop or wake one stack: only from a click. Containers, volumes and data stay.
+    @discardableResult
+    func act(_ stack: String, wake: Bool) async -> Bool {
+        guard Store.safeArg(stack) else { message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); return false }
+        let args = wake ? ["perf", "wake", stack] : ["perf", "stop", stack, "--yes"]
+        var ok = false
+        do {
+            _ = try await Tool.run(args, timeout: 120)
+            message = wake ? L("Started \(stack)", "\(stack) gestartet") : L("Stopped \(stack)", "\(stack) gestoppt"); ok = true
+        } catch { message = LogTools.maskSecrets(error.localizedDescription) }
+        await refreshDocker(force: true)
+        return ok
+    }
+
+    /// The menu bar icon: the SF Symbol, and with a level a colored dot at its lower right. Without a level it stays a
+    /// template image (the menu bar tints it); with one it is drawn in the label color at draw time, so it still
+    /// follows a light or dark menu bar, and the dot keeps its color.
+    static func icon(_ symbol: String, level: PerfLevel?, stale: Bool = false) -> NSImage {
+        let conf = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+        guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: "Deploy Center")?.withSymbolConfiguration(conf) else {
+            return NSImage(size: NSSize(width: 16, height: 16))
+        }
+        // Outdated figures: a grey dot, as in the window's pill.
+        guard let color = stale ? .systemGray : level?.color else { base.isTemplate = true; return base }
+        let text = stale ? outdatedText : (level?.text ?? "")
+        let d: CGFloat = 7
+        let size = NSSize(width: base.size.width + d + 1, height: base.size.height)
+        let img = NSImage(size: size, flipped: false) { r in
+            let symRect = NSRect(x: 0, y: 0, width: base.size.width, height: base.size.height)
+            // The symbol in the label color: drawn, then colored over its own shape.
+            let tinted = NSImage(size: base.size, flipped: false) { rr in
+                base.draw(in: rr); NSColor.labelColor.set(); rr.fill(using: .sourceAtop); return true
+            }
+            tinted.draw(in: symRect)
+            let dot = NSRect(x: r.maxX - d, y: 0, width: d, height: d)
+            color.setFill(); NSBezierPath(ovalIn: dot).fill()
+            return true
+        }
+        img.isTemplate = false
+        img.accessibilityDescription = "Deploy Center – " + text
+        return img
+    }
+
+    /// A small colored dot for the menu (not a template image, so the color stays).
+    static func dot(_ level: PerfLevel) -> NSImage {
+        let img = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { r in
+            level.color.setFill(); NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5)).fill(); return true
+        }
+        img.isTemplate = false
+        img.accessibilityDescription = level.text
+        return img
+    }
+}
+
+/// The lines in the menu: level and reason, the biggest groups, sessions and checks, and whether a check may start.
+struct PerfMenuSection: View {
+    @ObservedObject var perf = PerfMonitor.shared
+
+    var body: some View {
+        if let s = perf.status {
+            Divider()
+            Label {
+                Text((perf.level?.text ?? PerfMonitor.outdatedText) + (perf.level == nil ? "" : s.reasons.first.map { " – " + $0 } ?? ""))
+            } icon: { Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot()) }
+            ForEach(PerfText.top(s), id: \.self) { Text("   " + $0).font(.caption) }
+            Text(L("\(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
+                   "\(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
+                .font(.caption)
+            Text(PerfText.admit(s)).font(.caption)
+            if !perf.runs.isEmpty {
+                let flagged = perf.runs.filter(\.flagged)
+                // The flagged ones first, then the biggest of the rest.
+                let shown = flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 10 - flagged.count))
+                Menu(L("Processes (\(flagged.count) hung or unused)", "Prozesse (\(flagged.count) hängen oder ungenutzt)")) {
+                    ForEach(shown) { r in
+                        Button((r.flagged ? "⚠︎ " : "") + L("Stop ", "Beenden: ") + r.line + " …") { Task { await perf.confirmStopRun(r) } }
+                    }
+                    Divider()
+                    Text(L("Stops the process with everything under it.", "Beendet den Prozess mit allem darunter."))
+                }
+            }
+            let running = perf.docker.filter { $0.running > 0 }
+            if !running.isEmpty || !perf.stopped.isEmpty {
+                Menu(L("Docker (\(running.count) running)", "Docker (\(running.count) laufen)")) {
+                    ForEach(running) { d in
+                        Button(L("Stop ", "Stoppen: ") + Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : "")) {
+                            Task { await perf.act(d.stack, wake: false) }
+                        }
+                        .disabled(d.always)
+                    }
+                    if !perf.stopped.isEmpty { Divider() }
+                    ForEach(perf.stopped, id: \.self) { k in
+                        Button(L("Wake ", "Wecken: ") + Demo.mask(k)) { Task { await perf.act(k, wake: true) } }
+                    }
+                    Divider()
+                    Text(L("Stop keeps containers, volumes and data.", "Stoppen behält Container, Volumes und Daten."))
+                }
+            }
+            if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+/// In the main window, next to the build costs: a dot and "Mac: room to spare", busy or overloaded. A click opens the
+/// panel with the reason, the biggest consumers, the processes and the Docker stacks, each with its button.
+struct PerfPill: View {
+    @ObservedObject var perf = PerfMonitor.shared
+    @AppStorage("perfIndicator") private var perfIndicator = true
+    @State private var open = false
+
+    var body: some View {
+        // Group, so the monitor starts even before there is a first figure (and without the menu bar icon).
+        Group { pill }.task { perf.start() }
+    }
+
+    @ViewBuilder private var pill: some View {
+        if perfIndicator, let s = perf.status {
+            let lvl = perf.level
+            Button { open.toggle() } label: {
+                HStack(spacing: 5) {
+                    Image(nsImage: lvl.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
+                    Text(lvl?.text ?? PerfMonitor.outdatedText).foregroundStyle(lvl == .yellow || lvl == .red ? Color.primary : Color.secondary)
+                    Text(HeaderRules.loadText(load: s.load.one, freePct: s.memory?.freePct)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    if let c = perf.cpuCelsius {
+                        Text(String(format: "· %.0f °C", c)).monospacedDigit()
+                            .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))
+                    }
+                    Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).font(.callout)
+            .help(s.reasons.first ?? L("Memory, swap and load of this Mac", "Speicher, Swap und Last dieses Macs"))
+            .accessibilityLabel(lvl?.text ?? PerfMonitor.outdatedText)
+            .popover(isPresented: $open, arrowEdge: .bottom) { PerfPanel().frame(width: 460) }
+            .padding(.trailing, 8)
+        }
+    }
+}
+
+/// The performance guard's panel: what the menu shows, with room for every line.
+struct PerfPanel: View {
+    @ObservedObject var perf = PerfMonitor.shared
+    @State private var contentHeight: CGFloat = 400
+
+    var body: some View {
+        // As tall as its content; on a small screen it scrolls instead of running off it.
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
+        }
+        .frame(height: min(contentHeight, max(400, (NSScreen.main?.visibleFrame.height ?? 900) - 80)))
+        .task { await perf.refreshRuns(force: true); await perf.refreshDocker(force: true) }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let s = perf.status {
+                HStack(spacing: 6) {
+                    Image(nsImage: perf.level.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
+                    Text(perf.level?.text ?? PerfMonitor.outdatedText).font(.headline)
+                }
+                if !s.reasons.isEmpty { Text(s.reasons.joined(separator: " · ")).font(.callout).foregroundStyle(.secondary) }
+                PerfGauges(s: s)
+                Text(L("Load \(decimal(s.load.one)) on \(s.load.cores) cores · swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude Code sessions · \(s.checks.running) heavy checks (cap \(s.checks.cap))",
+                       "Last \(decimal(s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(PerfText.admit(s)).font(.caption)
+                ReliefSection()
+                Divider()
+                PerfHistoryCharts(s: s)
+                Divider()
+                CoolingCard()
+                Divider()
+                Text(L("Biggest consumers", "Größte Verbraucher")).font(.subheadline.weight(.semibold))
+                PerfConsumerBars(s: s)
+            } else {
+                Text(L("No figures yet.", "Noch keine Werte.")).foregroundStyle(.secondary)
+            }
+            if !perf.runs.isEmpty {
+                Divider()
+                Text(L("Processes", "Prozesse")).font(.subheadline.weight(.semibold))
+                let flagged = perf.runs.filter(\.flagged)
+                ForEach(flagged + perf.runs.filter { !$0.flagged }.prefix(max(0, 8 - flagged.count))) { r in
+                    HStack {
+                        Text((r.flagged ? "⚠︎ " : "") + r.line).font(.callout).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button(L("Stop", "Beenden")) { Task { await perf.stopRun(r) } }.controlSize(.small)
+                    }
+                }
+            }
+            let running = perf.docker.filter { $0.running > 0 }
+            if !running.isEmpty || !perf.stopped.isEmpty {
+                Divider()
+                Text(L("Docker", "Docker")).font(.subheadline.weight(.semibold))
+                ForEach(running) { d in
+                    HStack {
+                        Text(Demo.mask(d.stack) + " – \(PerfText.gb(d.memMB))" + (d.active ? L(" (in use)", " (in Benutzung)") : L(" (idle)", " (ungenutzt)")))
+                            .font(.callout).lineLimit(1)
+                        Spacer()
+                        // A stack in use says so on the button itself; "Wake" below brings a stopped one back.
+                        Button(d.active ? L("Stop anyway", "Trotzdem stoppen") : L("Stop", "Stoppen")) { Task { await perf.act(d.stack, wake: false) } }
+                            .controlSize(.small).disabled(d.always).tint(d.active ? .orange : nil)
+                    }
+                }
+                ForEach(perf.stopped, id: \.self) { k in
+                    HStack {
+                        Text(Demo.mask(k) + L(" (stopped)", " (gestoppt)")).font(.callout)
+                        Spacer()
+                        Button(L("Wake", "Wecken")) { Task { await perf.act(k, wake: true) } }.controlSize(.small)
+                    }
+                }
+            }
+            PerfMCPSection()
+            if let m = perf.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+            Divider()
+            Text(L("Stopping keeps data. Hung and orphaned checks are stopped on their own every 5 minutes (deploys perf install).",
+                   "Beenden behält Daten. Hängende und verwaiste Prüfläufe werden alle 5 Minuten selbst beendet (deploys perf install)."))
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+    }
+}

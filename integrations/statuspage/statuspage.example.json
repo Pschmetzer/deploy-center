@@ -1,4 +1,5 @@
 {
+  "$schema": "https://deploycenter.app/schema/statuspage.schema.json",
   "title": "Acme deploys",
   "description": "What shipped when.",
   "baseUrl": "https://status.example.com/",

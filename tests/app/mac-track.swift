@@ -107,15 +107,38 @@ import AppKit
     }
 
     expect("cost note: all builds known", Store.costNote(perBuild: [1.5, 0.5], month: nil, budget: 0),
-           "\n\n" + L("These builds cost about \(2.0.formatted(.currency(code: "USD"))).", "Diese Builds kosten etwa \(2.0.formatted(.currency(code: "USD")))."))
+           "\n\n" + L("These builds cost about \(uiMoney(2.0)).", "Diese Builds kosten etwa \(uiMoney(2.0))."))
     expect("cost note: nothing known, budget fine", Store.costNote(perBuild: [nil], month: 10, budget: 20), "")
     expect("cost note: budget used up", Store.costNote(perBuild: [], month: 30, budget: 20).contains("20"), true)
+    expect("queue ETA: first place starts at once", "\(String(describing: Store.queueETA(place: 1, parallel: 3, usualMinutes: 4)))", "nil")
+    expect("queue ETA: within the free slots", "\(String(describing: Store.queueETA(place: 3, parallel: 3, usualMinutes: 4)))", "nil")
+    expect("queue ETA: one round ahead", "\(String(describing: Store.queueETA(place: 4, parallel: 3, usualMinutes: 4)))", "Optional(4)")
+    expect("queue ETA: two rounds ahead", "\(String(describing: Store.queueETA(place: 7, parallel: 3, usualMinutes: 2.5)))", "Optional(5)")
+    expect("queue ETA: unknown build time", "\(String(describing: Store.queueETA(place: 7, parallel: 3, usualMinutes: nil)))", "nil")
     expect("project month", Store.projectMonth(build: 7, days: 7) ?? 0, 30.0)
 
     expect("watch: one bad answer is a blip", Store.watchFails([.fine, .broken]), false)
     expect("watch: two in a row count", Store.watchFails([.fine, .broken, .broken]), true)
     expect("watch: offline is never a failure", Store.watchFails([.unreachable, .unreachable]), false)
     expect("slower: twice and half a second more", [Store.slower(before: 0.2, after: 0.5), Store.slower(before: 0.4, after: 1.2)], [false, true])
+
+    do {
+        let old = Data(#"{"projects":["vercel/site"],"patterns":["^docs:",""],"maxPerDay":99,"color":"red"}"#.utf8)
+        let a = AutoshipConfig.parse(old)
+        expect("autoship: read, empty pattern dropped, limits", "\(a.projects) \(a.patterns) \(a.intervalMinutes) \(a.quietMinutes) \(a.maxPerDay) \(a.notify)", #"["vercel/site"] ["^docs:"] 15 10 50 true"#)
+        let back = (try? a.encoded(over: old)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        expect("autoship: unknown keys stay", back?["color"] as? String ?? "", "red")
+        expect("autoship: reads back the same", AutoshipConfig.parse(try? a.encoded(over: old)) == a, true)
+        expect("autoship: off by itself without a file", AutoshipConfig.parse(nil).patterns.isEmpty && AutoshipConfig.parse(nil).projects.isEmpty, true)
+        var b = a; b.patterns = ["("]
+        expect("autoship: a bad pattern is not saved", b.problem != nil, true)
+        expect("autoship: lines", AutoshipConfig.lines("^a\n\n  \nb c"), ["^a", "b c"])
+        var more = a; more.projects.append("render/api")
+        var less = a; less.maxPerDay = 1
+        expect("autoship: more asks the owner, less does not", [AutoshipConfig.widens(from: a, to: more), AutoshipConfig.widens(from: a, to: less)], [true, false])
+        let r = try? JSONDecoder().decode(AutoshipStatus.self, from: Data(#"{"scheduled":false,"runs":[{"at":1,"project":"vercel/site","code":"limit","detail":"3","reason":"x"}],"pathMissing":[]}"#.utf8))
+        expect("autoship: why it waits", r?.runs.first?.text ?? "", L("waiting because the limit of 3 deploys a day is reached", "wartet, weil die Grenze von 3 Deploys am Tag erreicht ist"))
+    }
 
     do {
         let old = Data(#"{"rules":[{"name":"Docs","when":{"ciGreen":true,"paths":["docs/**"],"onlyPaths":true,"branch":"main"},"then":"deploy","color":"red"}],"version":2}"#.utf8)
@@ -230,7 +253,7 @@ import AppKit
     var repoA = item(changed: true, commits: 4), repoB = item(.render, changed: true, commits: 2)
     expect("repo header", ContentView.repoSummary([repoA, repoB]), L("2 projects · 4 commits waiting", "2 Projekte · 4 Commits warten"))
     repoA.changed = false; repoB.changed = false
-    expect("repo header, nothing waits", ContentView.repoSummary([repoA, repoB]), L("2 projects", "2 Projekte"))
+    expect("repo header, nothing waits", ContentView.repoSummary([repoA, repoB]), L("2 projects · nothing waiting", "2 Projekte · nichts wartet"))
     expect("confirmation names the platform", DeployConfirm.line(item(.render, changed: true, commits: 1), platform: true),
            "app (Render) – " + L("1 commit waiting", "1 Commit wartet"))
 

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
-import { APP_CLI, candidates, canPreview, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
+import { APP_CLI, candidates, cancelArgs, canCancel, canPreview, canRollback, capsOf, KNOWN_CAPS, parseCaps, setCaps, helpHasRollbackDry, parseDeployPreview, parseRollbackDry, rollbackDryArgs, childEnv, deployArgs, deployFailure, errorLine, findCli, loadProjects, makeRunner, parseDeploy, projectArgs, urlIn } from "../src/cli";
 import { summarize } from "../src/model";
 import { scopeProjects } from "../src/repo";
 
@@ -74,13 +74,17 @@ test("a timeout also stops what the CLI started (its process group)", async () =
   const dir = mkdtempSync(path.join(tmpdir(), "dc-"));
   try {
     const pidfile = path.join(dir, "pid");
-    const r = await runner({ DEPLOYS_FAKE_SLEEP: "20.32", DEPLOYS_FAKE_PIDFILE: pidfile })(["changed", "--json"], 500);
+    // 2 s: with every test file running at once, bash can take longer than half a second to start the sleep.
+    const r = await runner({ DEPLOYS_FAKE_SLEEP: "20.32", DEPLOYS_FAKE_PIDFILE: pidfile })(["changed", "--json"], 2000);
     assert.equal(r.timedOut, true);
     const pid = Number(readFileSync(pidfile, "utf8").trim());
     assert.ok(pid > 0, "the child wrote its pid");
+    // A killed process whose parent is gone can stay a zombie where nothing reaps it (a container without an init):
+    // it is not running, so it counts as gone.
+    const zombie = () => { try { return /^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
     let alive = true;
-    for (let i = 0; i < 20 && alive; i++) {
-      try { process.kill(pid, 0); await new Promise((res) => setTimeout(res, 100)); } catch { alive = false; }
+    for (let i = 0; i < 30 && alive; i++) {
+      try { process.kill(pid, 0); if (zombie()) alive = false; else await new Promise((res) => setTimeout(res, 100)); } catch { alive = false; }
     }
     assert.equal(alive, false, "the sleep behind the CLI is gone");
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -91,6 +95,19 @@ test("a CLI that cannot start is an error, not a hang", async () => {
   assert.equal(r.code, 1);
   assert.equal(r.timedOut, false);
   assert.match(r.stderr, /ENOENT/);
+});
+
+test("a CLI that prints more than the limit is stopped with a plain message, not a cut text", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "dc-big-"));
+  try {
+    const bin = path.join(dir, "deploys");
+    writeFileSync(bin, "#!/bin/sh\nexec yes 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n");
+    chmodSync(bin, 0o755);
+    const r = await makeRunner(bin)(["journal", "export"], 20000);
+    assert.notEqual(r.code, 0);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /printed more than 32 MB/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
 test("arguments are passed as they are, never through a shell", async () => {
@@ -111,6 +128,10 @@ test("deploy start: success and a refused start", async () => {
   const bad = await run(deployArgs({ platform: "render", name: "api" }), 5000);
   assert.equal(bad.code, 1);
   assert.equal(parseDeploy(bad.stdout), null);
+  // A start the host has not listed yet (Netlify, GitHub Pages, Railway): started, without an id.
+  assert.deepEqual(parseDeploy('{"id":null,"url":null,"state":"enqueued","phase":"queued"}'), { id: null, url: null, state: "enqueued" });
+  assert.equal(parseDeploy('{"id":null}'), null);
+  assert.equal(parseDeploy('[{"id":"x"}]'), null);
   assert.equal(errorLine(bad, "deploy"), "render-x is being started already (wait a minute)");
 });
 
@@ -121,8 +142,12 @@ test("logs come back with stdin closed and NO_COLOR set", async () => {
   assert.equal(childEnv({ PATH: "/x" }).NO_COLOR, "1");
   // An allowlist: the editor's own tokens and programs-running variables stay out, the CLI's own keys go in.
   const e = childEnv({ PATH: "/x", HOME: "/h", NPM_TOKEN: "t", OPENAI_API_KEY: "k", GIT_ASKPASS: "/bin/evil", GIT_SSH_COMMAND: "x", VERCEL_TOKEN: "v", DEPLOYS_CONFIG: "/c", RENDER_API_KEY: "r" });
-  assert.deepEqual(Object.keys(e).sort(), ["DEPLOYS_CONFIG", "HOME", "NO_COLOR", "PATH", "RENDER_API_KEY", "VERCEL_TOKEN"]);
+  assert.deepEqual(Object.keys(e).sort(), ["DEPLOYS_CONFIG", "DEPLOYS_SOURCE", "HOME", "NO_COLOR", "PATH", "RENDER_API_KEY", "VERCEL_TOKEN"]);
+  assert.equal(e.DEPLOYS_SOURCE, "vscode");
   assert.ok(childEnv({ PATH: "/x" }).PATH?.startsWith("/x:"));
+  // DEPLOYS_PASS_ENV adds names for a key command (op, Vault), never ones that make bash or git run code.
+  const p = childEnv({ PATH: "/x", FLY_API_TOKEN: "f", OP_SERVICE_ACCOUNT_TOKEN: "o", OP_OTHER: "n", BASH_ENV: "/e", GIT_ASKPASS: "/a", DEPLOYS_PASS_ENV: "OP_SERVICE_ACCOUNT_TOKEN, BASH_ENV,GIT_ASKPASS" });
+  assert.deepEqual(Object.keys(p).sort(), ["DEPLOYS_PASS_ENV", "DEPLOYS_SOURCE", "FLY_API_TOKEN", "NO_COLOR", "OP_SERVICE_ACCOUNT_TOKEN", "PATH"]);
 });
 
 test("urlIn and errorLine", () => {
@@ -161,4 +186,51 @@ test("a deploy start that timed out may have started: the text says so", async (
   assert.equal(r.timedOut, true);
   assert.match(deployFailure(r), /may have started anyway/);
   assert.equal(deployFailure({ code: 1, stdout: "", stderr: "Error: boom", timedOut: false }), "boom");
+});
+
+test("parseCaps reads providers --json; junk is null", () => {
+  const m = parseCaps('[{"id":"x","caps":{"rollback":true,"cancel":"yes"}},{"id":7},{"caps":{}},null]');
+  assert.deepEqual(m?.get("x"), { preview: false, rollback: true, cancel: false, sha: false });
+  assert.equal(m?.size, 1);
+  for (const bad of ["", "{}", "[]", "not json", '[{"id":"x"}]']) assert.equal(parseCaps(bad), null, bad);
+});
+
+test("caps: what the CLI said wins over the built-in list; an unknown platform can do nothing", () => {
+  try {
+    assert.equal(canRollback({ platform: "netlify" }), true);
+    assert.equal(canCancel({ platform: "cloudflare" }), false);
+    assert.equal(canRollback({ platform: "hook" }), false);
+    assert.deepEqual(capsOf("nope"), { preview: false, rollback: false, cancel: false, sha: false });
+    setCaps(new Map([["netlify", { preview: false, rollback: false, cancel: false, sha: true }]]));
+    assert.equal(canRollback({ platform: "netlify" }), false);
+    assert.deepEqual(deployArgs({ platform: "netlify", name: "s" }, false, "abcdef1"), ["netlify", "deploy-json", "s", "--sha", "abcdef1"]);
+    // a platform the CLI did not list falls back to the built-in list
+    assert.equal(canRollback({ platform: "render" }), true);
+  } finally { setCaps(null); }
+  assert.deepEqual(cancelArgs({ platform: "render", name: "api" }), ["render", "cancel", "api"]);
+  assert.ok(Object.keys(KNOWN_CAPS).length >= 10);
+});
+
+test("rollback --dry-run is only for a CLI whose help names it", () => {
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>] [--dry-run]   production back"), true);
+  assert.equal(helpHasRollbackDry("  deploys rollback <p> [<id>]   production back\n  deploys deploy <p> [--dry-run]"), false);
+  assert.equal(helpHasRollbackDry(""), false);
+  assert.deepEqual(rollbackDryArgs({ ref: "vercel:web" }), ["rollback", "vercel:web", "--dry-run", "--json"]);
+});
+
+test("parseRollbackDry: only an answer that says nothing started", () => {
+  assert.deepEqual(parseRollbackDry('{"known":true,"started":false,"target":{"id":"d1","sha":"abc","createdAt":5,"wasLive":false,"liveId":"d2"}}'),
+    { known: true, id: "d1", sha: "abc", createdAt: 5, wasLive: false, liveId: "d2" });
+  assert.equal(parseRollbackDry('{"known":true,"target":{"id":"d1"}}'), null);
+  assert.equal(parseRollbackDry('{"known":true,"started":true,"target":{"id":"d1"}}'), null);
+  assert.equal(parseRollbackDry("[]"), null);
+  assert.equal(parseRollbackDry('{"known":true,"started":false,"target":null}')?.known, false);
+});
+
+test("parseDeployPreview: only an answer that started nothing; junk fields are dropped", () => {
+  const pv = parseDeployPreview('{"verdict":"ok","startedNothing":true,"commits":{"count":2},"risk":{"level":"yellow","reasons":["a",3,""]},"freeze":{"denied":false},"rule":{"name":"r"},"budget":null,"checklist":["x",null]}');
+  assert.deepEqual(pv, { verdict: "ok", commits: 2, risk: { level: "yellow", reasons: ["a"] }, freeze: { denied: false, reason: null }, rule: null, budget: null, checklist: ["x"] });
+  assert.equal(parseDeployPreview('{"verdict":"ok"}'), null);
+  assert.equal(parseDeployPreview('{"verdict":"ok","startedNothing":false}'), null);
+  assert.equal(parseDeployPreview("Error"), null);
 });

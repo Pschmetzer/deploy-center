@@ -17,7 +17,18 @@ struct ProjectList: View {
     @Environment(\.openURL) private var openURL
     static let collapseAbove = 15, collapseTo = 10
     /// What the search covers besides the text (the scope bar under the search field).
-    enum Scope: Hashable { case all, failed, vercel, render }
+    enum Scope: Hashable { case all, waiting, building, failed, vercel, render }
+    /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
+    @State private var hidden = Snooze.active()
+    @State private var pins = Pins.all()
+    @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
+    /// When the list was seen before this visit; nil at the very first one.
+    @State private var since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date
+    @State private var sheet: ListSheet?
+    /// Picked in the selection sheet: the deploy question opens once the sheet is gone.
+    @State private var picked: [PhoneProject]?
+    @Environment(\.scenePhase) private var scenePhase
+    private enum ListSheet: String, Identifiable { case select, today, buildTime; var id: String { rawValue } }
 
     var body: some View {
         // Also offline at the first start: nothing was ever read, and an empty list says nothing (IDEEN-12 C7).
@@ -36,9 +47,23 @@ struct ProjectList: View {
                             "Offline. Du kannst die Liste lesen; Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
                           systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
                 }
-                Summary(store: store)
+                if let s = since, let news = SinceVisit.line(store.projects, since: s) {
+                    HStack {
+                        Label(news, systemImage: "sparkles").font(.footnote)
+                        Spacer()
+                        Button { since = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
+                    }
+                }
+                Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
+                // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
+                if scope != .all {
+                    Button { scope = .all } label: { Label(L("Show all projects", "Alle Projekte zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
+                }
                 PhoneHealthCard(store: store)
-                let ready = store.projects.filter { $0.group == .waiting && asks.canDeploy($0, store) }
+                GuideCards(store: store, selection: $selection)
+                AutopilotCard(store: store)
+                let ready = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && asks.canDeploy($0, store) }
                 if ready.count >= 2 {
                     Button { asks.deployAll = ready } label: {
                         Label(L("Deploy all \(ready.count) waiting …", "Alle \(ready.count) wartenden deployen …"), systemImage: "paperplane.fill")
@@ -47,8 +72,8 @@ struct ProjectList: View {
                 let auto = store.projects.filter(\.autoDeploy).count
                 if auto > 0 {
                     // The point of the app: these build on every push, and every build costs.
-                    Label(auto == 1 ? L("1 project builds on every push (auto-deploy on).", "1 Projekt baut bei jedem Push (Auto-Deploy an).")
-                                    : L("\(auto) projects build on every push (auto-deploy on).", "\(auto) Projekte bauen bei jedem Push (Auto-Deploy an)."),
+                    Label(auto == 1 ? L("1 project can build on every push (auto-deploy on or Git connected).", "1 Projekt kann bei jedem Push bauen (Auto-Deploy an oder Git verbunden).")
+                                    : L("\(auto) projects can build on every push (auto-deploy on or Git connected).", "\(auto) Projekte können bei jedem Push bauen (Auto-Deploy an oder Git verbunden)."),
                           systemImage: "bolt.fill")
                         .font(.footnote).foregroundStyle(Color.warningText)
                 }
@@ -64,7 +89,7 @@ struct ProjectList: View {
                         Text(L("Offline", "Offline"))
                     }
                     // By position: two notes with the same wording are two rows, not one id twice.
-                    ForEach(Array(store.errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(.red) }
+                    ForEach(Array(store.errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(Color.errorText) }
                     if !store.stale.isEmpty {
                         Text(L("Shown as last read: ", "Angezeigt wie zuletzt gelesen: ") + store.stale.map(\.rawValue).sorted().joined(separator: ", "))
                     }
@@ -74,47 +99,58 @@ struct ProjectList: View {
                     }
                 }
             }
+            // A search shows hidden ones too.
+            let visible = store.projects.filter { matches($0) && !($0.group == .waiting && query.isEmpty && hidden[$0.key] != nil) }
+            let pinned = sort.sorted(visible.filter { pins.contains($0.key) })
+            if !pinned.isEmpty {
+                Section { ForEach(pinned) { row($0) } } header: { Text(L("Pinned", "Angeheftet")) }
+            }
             ForEach(PhoneProject.Group.allCases, id: \.self) { g in
-                let all = store.projects.filter { $0.group == g && matches($0) }
+                let all = sort.sorted(visible.filter { $0.group == g && !pins.contains($0.key) })
                 // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
                 let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
                 let rows = cut ? Array(all.prefix(Self.collapseTo)) : all
                 if !rows.isEmpty {
                     Section {
-                        ForEach(rows) { p in
-                            Row(p: p, running: store.running[p.key]).tag(p.key)
-                                .contextMenu { menu(p) }
-                                .swipeActions(edge: .trailing) {
-                                    if asks.canDeploy(p, store) {
-                                        Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
-                                            .tint(.accentColor)
-                                            .accessibilityInputLabels([L("Deploy", "Deployen")])
-                                    }
-                                }
-                                // VoiceOver: the same actions as the detail view, without opening it.
-                                .accessibilityActions {
-                                    if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
-                                    if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
-                                    if let d = p.domain, let url = URL(string: "https://" + d) {
-                                        Button(L("Open domain", "Domain öffnen")) { openURL(url) }
-                                    }
-                                }
-                        }
+                        ForEach(rows) { row($0) }
                         if cut {
                             Button(L("Show all \(all.count)", "Alle \(all.count) zeigen")) { showAllLive = true }
                         }
                     } header: { Text(g.title) }
                 }
             }
+            // A search or a picked number with no hit says so instead of an empty list.
+            if !store.projects.isEmpty && !store.projects.contains(where: matches) {
+                if query.isEmpty {
+                    Text(L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
+                        .foregroundStyle(.secondary)
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
+            let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
+            if away > 0 {
+                Button(L("Show \(away) hidden until tomorrow", "\(away) bis morgen ausgeblendete zeigen")) { Snooze.clear(); hidden = [:] }
+                    .font(.footnote)
+            }
         }
+        .onAppear { hidden = Snooze.active(); pins = Pins.all() }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all() }
         .searchable(text: $query, prompt: L("Projects", "Projekte"))
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
+            Text(L("Waiting", "Wartend")).tag(Scope.waiting)
+            Text(L("Building", "Baut")).tag(Scope.building)
             Text(L("Failed", "Fehler")).tag(Scope.failed)
             Text("Vercel").tag(Scope.vercel)
             Text("Render").tag(Scope.render)
         }
         .searchFocused($searchFocus)
+        // ⌘1–4 and ⌘P (Shortcuts.swift).
+        .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
+        // VoiceOver's rotor: from one failed project to the next.
+        .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: store.projects.filter { $0.failed && matches($0) },
+                            entryLabel: \.shownName)
         // ⌘F, for a keyboard on the iPad.
         .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
         .refreshable { await store.refreshByHand() }
@@ -124,37 +160,112 @@ struct ProjectList: View {
                 ShareLink(item: store.shareText) { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel(L("Share the state", "Stand teilen"))
             }
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Picker(L("Sort", "Sortierung"), selection: $sort) {
+                        ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Divider()
+                    Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
+                    Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
+                    if store.demo || store.token(.vercel) != nil {
+                        Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …"), systemImage: "gauge.with.needle") }
+                    }
+                } label: { Image(systemName: "ellipsis.circle") }
+                .accessibilityLabel(L("More", "Mehr"))
+            }
+        }
+        .sheet(item: $sheet, onDismiss: {
+            hidden = Snooze.active(); pins = Pins.all()
+            // One project gets its own question, with its summary and warnings.
+            if let p = picked, let first = p.first { if p.count == 1 { asks.deploy = first } else { asks.deployAll = p } }
+            picked = nil
+        }) { s in
+            switch s {
+            case .select: SelectProjectsView(store: store, asks: asks) { picked = $0 }
+            case .today: TodayCardView(store: store)
+            case .buildTime: BuildTimeView(store: store)
+            }
+        }
+        .onChange(of: scenePhase) { old, phase in
+            // Written when the app is left, read again when it comes back: opening a project is no new visit.
+            if phase == .background && store.loadedAt != nil { UserDefaults.standard.set(Date(), forKey: SinceVisit.defaultsKey) }
+            else if old == .background { since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date }
         }
     }
+
+    private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
+    private func pick(_ s: ListShortcut) {
+        switch s {
+        case .all: scope = .all
+        case .waiting: scope = .waiting
+        case .building: scope = .building
+        case .failed: scope = .failed
+        }
+    }
+
+    /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
+    private func row(_ p: PhoneProject) -> some View {
+        Row(p: p, running: store.running[p.key]).tag(p.key)
+            .contextMenu { menu(p) }
+            .swipeActions(edge: .leading) {
+                Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+                    .tint(.orange)
+            }
+            .swipeActions(edge: .trailing) {
+                if asks.canDeploy(p, store) {
+                    Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
+                        .tint(.accentColor)
+                        // Voice Control: "Tap Deploy Atlas" as well as "Tap Deploy".
+                        .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
+                }
+            }
+            // VoiceOver: the same actions as the detail view, without opening it.
+            .accessibilityActions {
+                Button(pinTitle(p)) { togglePin(p) }
+                if asks.canDeploy(p, store) { Button(L("Deploy …", "Deployen …")) { asks.deploy = p } }
+                if asks.canRollBack(p, store) { Button(L("Roll back …", "Zurückrollen …")) { asks.askRollback(p, store) } }
+                if let d = p.shownDomain, let url = URL(string: "https://" + d) {
+                    Button(L("Open domain", "Domain öffnen")) { openURL(url) }
+                }
+            }
+    }
+
+    private func pinTitle(_ p: PhoneProject) -> String { pins.contains(p.key) ? L("Unpin", "Lösen") : L("Pin to top", "Oben anheften") }
+    private func togglePin(_ p: PhoneProject) { Pins.toggle(p.key); pins = Pins.all() }
 
     @ViewBuilder private func menu(_ p: PhoneProject) -> some View {
         Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
             .disabled(!asks.canDeploy(p, store))
-            .accessibilityInputLabels([L("Deploy", "Deployen")])
+            .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
         Button(role: .destructive) { asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
             .disabled(!asks.canRollBack(p, store))
             .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
-        if let d = p.domain, let url = URL(string: "https://" + d) {
+        if let d = p.shownDomain, let url = URL(string: "https://" + d) {
             Button { openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
+        }
+        Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+        if p.group == .waiting {
+            Button { Snooze.hide(p.key); hidden = Snooze.active() } label: { Label(L("Hide until tomorrow", "Bis morgen ausblenden"), systemImage: "moon.zzz") }
         }
         if let s = p.liveSha {
             Button { UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
         }
         if let url = p.dashboardURL {
-            Button { openURL(url) } label: { Label(L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), systemImage: "arrow.up.forward.app") }
+            Button { openURL(url) } label: { Label(p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), systemImage: "arrow.up.forward.app") }
         }
     }
 
     private func matches(_ p: PhoneProject) -> Bool {
         switch scope {
         case .all: break
+        case .waiting: if p.group != .waiting { return false }
+        case .building: if !p.building { return false }
         case .failed: if !p.failed { return false }
         case .vercel: if p.provider != .vercel { return false }
         case .render: if p.provider != .render { return false }
         }
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return true }
-        return [p.name, p.repo ?? "", p.domain ?? "", p.provider.rawValue].contains { $0.localizedCaseInsensitiveContains(q) }
+        return p.matches(query)
     }
 }
 

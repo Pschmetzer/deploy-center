@@ -1,0 +1,3 @@
+- `deploys mcp-policy`: write the MCP server's rule file (`set writes preview`, `projects`, `max-deploys`, `max-per-hour`, `clear`) without editing JSON. It can only narrow what a client's environment allows.
+- `deploys failing` and `deploys owners` name the stand-in of an owner who is away today; `deploys digest` shows today's builds from agent branches and, when deploys came from more than one branch, a line per branch (the journal now records the branch of a start).
+- `deploys savings-card --svg` draws the same card as `deploys ledger --card`. `deploys cost-centers` no longer breaks `deploys cache-check` (both defined `cc_from`). GitHub Action: `cost-label-steps` sets the label steps.

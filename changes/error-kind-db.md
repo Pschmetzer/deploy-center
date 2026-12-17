@@ -1,0 +1,1 @@
+- `error-kind` and autofix tell database-state failures (Prisma P3009/P3018, `migrate resolve`, database unreachable) from code failures: they are handed to you, not to Claude; npm warnings no longer count as the cause.

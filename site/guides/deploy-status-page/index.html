@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-20">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Set up a status page for your deploys · Deploy Center">
 <meta property="og:description" content="Publish a static what-shipped-when page with an Atom feed and status.json from your deploy history, on any static host, without exposing commit messages.">
@@ -39,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -50,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploy-status-page/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploy-status-page/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -187,12 +188,12 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Set up a status page for your deploys</h1>
 <p class="answer">Copy <code>statuspage.example.json</code> to <code>statuspage.json</code>, list the projects to show, and run <code>integrations/statuspage/statuspage.sh</code>. It writes <code>index.html</code>, <code>feed.xml</code> and <code>status.json</code> into <code>public/</code> and deploys nothing: you upload the folder to any static host.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploy-statusseite-einrichten/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="what">1. What you get</h2>
 <p>Three files, no server and no external assets:</p>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
+<div class="tablewrap" role="region" aria-label="Table: 1. What you get" tabindex="0"><table>
   <thead><tr><th scope="col">File</th><th scope="col">What is in it</th></tr></thead>
   <tbody>
     <tr><th scope="row"><code>index.html</code></th><td>One page, light and dark, readable on a phone.</td></tr>
@@ -202,7 +203,7 @@
 </table></div>
 <p>For each project the page shows the state and time of the live deploy (Live, Deploying, Failed), what is merged but not live yet ("Coming next"), an optional site check, and below that the recent deploys from the app's journal.</p>
 <h2 id="config">2. Write the config</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-json">{
+<pre tabindex="0" role="region" aria-label="Code example: Write the config"><code class="language-json">{
   "title": "Acme deploys",
   "description": "What shipped when.",
   "baseUrl": "https://status.example.com/",
@@ -217,7 +218,7 @@
 }</code></pre>
 <p><code>projects</code> is an allowlist: only these are shown, in this order, and without it the script stops and writes nothing. <code>hideMessages: true</code> shows "Updated" instead of commit messages, in the page, the feed and <code>status.json</code>.</p>
 <h2 id="run">3. Generate the page</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
+<pre tabindex="0" role="region" aria-label="Code example: Generate the page"><code class="language-bash">cp integrations/statuspage/statuspage.example.json statuspage.json   # then edit it
 integrations/statuspage/statuspage.sh                  # reads ./statuspage.json, writes ./public/</code></pre>
 <p>Open <code>public/index.html</code> locally first. Then upload <code>public/</code> to any static host: S3, Cloudflare Pages, a web server with <code>rsync -a public/ host:/var/www/status/</code>, or drag the folder onto Netlify Drop. Nothing runs on the server.</p>
 <h2 id="public">4. Before anyone outside sees it</h2>
@@ -252,6 +253,10 @@ integrations/statuspage/statuspage.sh                  # reads ./statuspage.json
   <li><a href="/guides/deploy-queue/">Your deploy queue: what is merged but not live</a></li>
   <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
   <li><a href="/blog/count-your-builds-before-you-cut/">Count your builds before you cut them</a></li>
+  <li><a href="/guides/deploy-status-widgets-on-mac-and-iphone/">Deploy status widgets on the Mac desktop and the iPhone home screen</a></li>
+  <li><a href="/guides/prometheus-metrics-for-deploys/">Deploy metrics in Grafana, without a server</a></li>
+  <li><a href="/guides/read-only-deploy-reports-on-a-server-with-docker/">Read-only deploy reports, badges and a status page on a server with Docker</a></li>
+  <li><a href="/guides/deploy-status-badge-in-your-readme/">A deploy status badge in your README</a></li>
 </ul></div>
 </article></main>
 
@@ -278,20 +283,22 @@ integrations/statuspage/statuspage.sh                  # reads ./statuspage.json
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

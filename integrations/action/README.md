@@ -1,5 +1,7 @@
 # GitHub Action: deploy-center changed
 
+[Deutsch](README.de.md)
+
 Runs `deploys changed --json` on a Linux runner and gives you the result as outputs. It deploys
 only when the workflow sets `deploy: true`, and then it runs `deploys deploy-changed --yes` for the
 projects that deploy from **this** repository (input `repo`), not for every project the tokens can see.
@@ -40,14 +42,30 @@ Renovate can keep the tag current. Give the job a `timeout-minutes`: with a wron
 | `strict` | `false` | `true`: with `when-green`, a project whose checks are still running after the wait is left out (`--strict`). |
 | `by-rules` | `false` | `true`: only what a `deploy` rule of `rules.json` matches is started; `hold` rules always count (`--by-rules`). Applies to `deploy: dry-run` as well. |
 | `max-cost` | none | A number of US dollars: fail before anything is deployed when the estimate of the next deploy (`deploys plan --json`) is higher. An estimate, not a bill; when it cannot be priced the action warns and goes on. |
+| `allow-untrusted-event` | `false` | With `deploy: true` the action refuses events that run with secrets and that anyone can start: `pull_request_target`, `workflow_run`, `issues`, `issue_comment`, `pull_request_review(_comment)`, `discussion(_comment)`, `fork`, `watch` and `gollum`. `true` allows it. |
 | `fail-on-risk` | none | `red` (or `yellow`): fail before anything is deployed when a project with changes has that risk or higher (migrations, lockfiles, config, size; see `deploys risk`). Empty only reports it. |
 | `dry-run` | `false` | `true`: nothing is started, even with `deploy: true`; the plan goes to the job summary and the `plan` output (like `deploy: dry-run`). One switch for a workflow that deploys on `main` and only plans on a pull request: `dry-run: ${{ github.event_name == 'pull_request' }}`. |
 | `only-changed` | `false` | `true`: a quiet run when nothing waits: one line in the summary, no pull request comment, and the output `skipped` is `true`. |
 | `comment-on-pr` | `false` | `true`: on a pull request, one comment with what waits, its highest risk and the plan (or what was started), updated on the next run instead of adding another. The job needs `pull-requests: write`; a comment that cannot be written warns and does not fail the run. Only names that look like project names go into it, in code spans. |
+| `cost-label` | `false` | `true`: on a pull request, one label with the estimated cost of the next deploy (`deploys plan --json`): `deploy-cost: none`, `deploy-cost: <$1`, `deploy-cost: $1-10` or `deploy-cost: >$10`. The label of an earlier run is replaced; the output `cost-label` names it. An estimate, not a bill; nothing is started. Needs `pull-requests: write`; a label that cannot be set warns and does not fail the run. |
+| `cost-label-steps` | `1,10` | The two dollar amounts that split the cost labels, low first: `1,10` gives `deploy-cost: <$1`, `deploy-cost: $1-10` and `deploy-cost: >$10`. |
+| `notify-url` | none | A chat webhook from a secret (`${{ secrets.DEPLOYS_NOTIFY_URL }}`), several comma-separated: after `deploy: true`, one message per started project (live, failed, or still building when there was no `wait`) and per failed start, with the commit, who ran the workflow and a link to the run. Same formats as [notify](../notify/README.md) (Slack, Discord, Teams, ntfy, Telegram ...); their extra settings (`DEPLOYS_NOTIFY_PRIORITY`, `DEPLOYS_SIGNAL_NUMBER` ...) come from the job's `env:`. The URL is masked in the log and goes to curl on stdin. A message that cannot be sent warns and does not fail the run. |
+| `notify-format` | guessed | The format of `notify-url` when its address does not say it (sets `DEPLOYS_NOTIFY_FORMAT`; `slack`, `discord`, `teams`, `ntfy`, `plain` ...). |
 | `vercel-cli-version` | `65.12.1` | Installed only when no `vercel` is on the runner, into the runner's temp folder (no global install), and kept in the Actions cache per version and runner type, so later runs skip the npm install. |
+
+**Do not set `deploy: true` under `pull_request_target` or another event that anyone can start: the job runs with your
+secrets.** The action refuses these events unless `allow-untrusted-event` is `true`.
+
+Each call of the CLI is bounded (a composite action has no `timeout-minutes` of its own): 15 minutes for reading,
+30 for the starts of `deploy: true`. `DEPLOYS_ACTION_TIMEOUT` (seconds) in the job's `env:` sets another limit. The run's
+summary lists what started, with its link, and what failed to start.
+
+With `deploy: true`, write `true` and `false` in lower case. Any other value of `dry-run`, `when-green`, `strict` or
+`by-rules` (such as `yes` or `True`) fails the step, and nothing is deployed.
 
 | Output | |
 |---|---|
+| `cost-label` | The cost label set with `cost-label: true` (like `deploy-cost: <$1`), or empty. |
 | `count` | How many projects have changes. |
 | `names` | Their names, comma-separated. |
 | `projects` | The JSON array from `deploys changed --json`. |
@@ -65,7 +83,8 @@ a failed check, so a migration or a lockfile change gets a look first. `max-cost
 for the estimated cost of the next deploy.
 
 On a pull request, `dry-run: true` with `comment-on-pr: true` shows the plan as a comment and starts
-nothing; see `examples/pr-plan-comment.yml`.
+nothing; see `examples/pr-plan-comment.yml`. To answer only when asked, `examples/pr-command.yml` writes
+the same comment when someone with write access comments `/deploy-center plan`.
 
 `plan` feeds an approval step: run the action with `deploy: dry-run`, show `steps.<id>.outputs.plan`
 in a job summary or a message, and let a second job with `environment:` (required reviewers) run

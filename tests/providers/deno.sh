@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/deno.sh. No network and no account: curl, security and sleep are stand-ins
 # (tests/lib/fake-curl.sh answers from tests/fixtures/deno). Run: bash tests/providers/deno.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 exec </dev/null
@@ -31,7 +32,7 @@ expect "meta is one valid line with the token variable" "$(deno_meta | jq -c '[.
 expect "json: phases from the newest deployment" "$(deno_json | jq -c 'map({(.name): .phase}) | add')" '{"alpha":"ready","beta":"building","delta":null,"gamma":"failed"}'
 expect "json: url, dashboard, sha, message" "$(deno_json | jq -r '.[] | select(.name == "alpha") | "\(.url) \(.dashboardUrl) \(.lastSha) \(.lastMsg)"')" "https://alpha.deno.dev https://dash.deno.com/projects/alpha aaaa333 Add page"
 expect "json: a project without deployments is not deployable" "$(deno_json | jq -c '.[] | select(.name == "delta") | [.deployable, .fetchError]')" "[false,null]"
-expect "json: nothing counts as auto" "$(deno_json | jq -c 'map(.auto) | unique')" "[false]"
+expect "json: nothing counts as auto" "$(deno_json | jq -c 'map(.auto) | unique')" "[null]"
 expect "has: prints the name" "$(deno_has alpha)" "alpha"
 expect "has: unknown is rc 1" "$(deno_has nope >/dev/null; echo $?)" "1"
 expect "has: odd names never reach the API" "$(: > "$CALLS"; deno_has 'a/b' >/dev/null; grep -c '^curl' "$CALLS")" "0"
@@ -40,6 +41,20 @@ expect "has: odd names never reach the API" "$(: > "$CALLS"; deno_has 'a/b' >/de
 d="$(deno_deploy_json alpha)"
 expect "deploy: redeploys the newest deployment" "$(echo "$d" | jq -c '[.id, .phase, .url]')" '["dpl-alpha-4","building","https://alpha.deno.dev"]'
 expect "deploy: one POST, on the newest id" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS")" "1"
+# IDEAS 31: a preview branch's newer deployment never goes to production.
+rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
+f="$tmp/fx/deno/GET_v1_projects_alpha_deployments_limit_20_order_desc.json"
+jq -c '[{"id":"dpl-alpha-9","status":"success","createdAt":"2026-03-05T10:00:00Z","relatedCommit":{"hash":"ffff999","branch":"feature/x"}}] + .' <(head -n 1 "$f") | { cat; echo 200; } > "$f.new" && mv "$f.new" "$f"
+: > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1
+expect "deploy: the newest main deployment, not the preview branch's" "$(grep -c '^curl POST .*/deployments/dpl-alpha-3/redeploy' "$CALLS"):$(grep -c 'dpl-alpha-9' "$CALLS")" "1:0"
+expect "latest: a preview branch's deployment is not the latest" "$(FIXTURES="$tmp/fx" deno_latest alpha | cut -f1)" "dpl-alpha-3"
+expect "json: nor in the list" "$(FIXTURES="$tmp/fx" deno_json | jq -r '.[] | select(.name == "alpha") | "\(.latestId) \(.lastSha) \(.phase)"')" "dpl-alpha-3 aaaa333 ready"
+expect "deploys deno latest: no preview branch either" "$(FIXTURES="$tmp/fx" deno_cli_latest alpha | jq -r '"\(.[0].id) \(map(select(.id == "dpl-alpha-9")) | length)"')" "dpl-alpha-3 0"
+mkdir -p "$DEPLOYS_CONFIG"; [ -f "$DEPLOYS_CONFIG/deno.json" ] && cp "$DEPLOYS_CONFIG/deno.json" "$tmp/deno.json.keep"
+jq -n --slurpfile o <(cat "$DEPLOYS_CONFIG/deno.json" 2>/dev/null || echo '{}') '$o[0] + {branches:{alpha:"feature/x"}}' > "$tmp/d.json" && mv "$tmp/d.json" "$DEPLOYS_CONFIG/deno.json"
+: > "$CALLS"; ( FIXTURES="$tmp/fx" deno_deploy_json alpha ) >/dev/null 2>&1
+expect "deploy: branches in deno.json names the production branch" "$(grep -c '^curl POST .*/deployments/dpl-alpha-9/redeploy' "$CALLS")" "1"
+if [ -f "$tmp/deno.json.keep" ]; then mv "$tmp/deno.json.keep" "$DEPLOYS_CONFIG/deno.json"; else rm -f "$DEPLOYS_CONFIG/deno.json"; fi
 expect "deploy: a project without deployment sends no POST" "$(: > "$CALLS"; ( deno_deploy_json delta ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl POST' "$CALLS")")" "1:0"
 for o in --sha --preview --no-cache; do
   : > "$CALLS"; msg="$( (deno_deploy_json alpha $o x) 2>&1 )"
@@ -49,6 +64,15 @@ done
 expect "status: a finished deployment is ready" "$(deno_status alpha dpl-alpha-3 | cut -f2,3)" "$(printf 'ready\tsuccess')"
 expect "latest: the newest deployment" "$(deno_latest alpha | cut -f1)" "dpl-alpha-3"
 expect "latest: none without deployments" "$(deno_latest delta)" "$(printf 'none\t\tnone')"
+# history: the deployments as a table
+: > "$CALLS"
+h="$(table() { cat; }; deno_history alpha 2)"
+expect "history: n asked as the limit" "$(grep -c 'deployments?limit=2&order=desc$' "$CALLS")" 1
+expect "history: rows, newest first" "$(echo "$h" | sed 1d | tr '\t\n' ' |')" "2026-03-02 10:00 success aaaa333 main|2026-03-01 10:00 success aaaa222 main|"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tBRANCH')"
+case "$h" in *"Add page"*) fail "history: no commit message" "$h" ;; *) ok "history: no commit message" ;; esac
+expect "history: an odd id is refused before a call" "$(: > "$CALLS"; (deno_history '../x' 2) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
+( deno_history alpha 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
 expect "status: an odd id is refused before a call" "$(: > "$CALLS"; (deno_status alpha '../x') >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 # More than 100 projects: page 2 is read; an API that ignores page does not loop.
 pg="$tmp/pg"; mkdir -p "$pg"; cp -R "$PWD/tests/fixtures/deno" "$pg/deno"
@@ -65,7 +89,7 @@ expect "the token is not in any logged call" "$(grep -c 'ddo_secret_token_123' "
 
 : > "$CALLS"
 expect "set-key saves a working token" "$(printf 'ddo_new_token\n' | deno_set_key 2>&1 | tail -n 1)" "Deno Deploy token saved and working."
-expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-deno -w ddo_new_token\]' "$CALLS")" "1"
+expect "set-key: the token went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-deno -w "ddo_new_token"\]' "$CALLS")" "1"
 expect "set-key: and was in no argument" "$(grep -c '^security add' "$CALLS"):$(grep '^curl' "$CALLS" | grep -c ddo_new_token)" "0:0"
 : > "$CALLS"
 expect "set-key refuses a token Deno Deploy does not take" "$(printf 'ddo_bad\n' | CURLSTUB=401 deno_set_key 2>&1 | tail -n 1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"

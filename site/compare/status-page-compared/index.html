@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-20">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-20">
 <meta property="og:title" content="Deploy status page: static or hosted service · Deploy Center">
 <meta property="og:description" content="A static what-shipped-when page from Deploy Center against a hosted status service: what each shows, who runs it, what leaves your machine and what it cannot do.">
@@ -39,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -50,7 +51,7 @@
   "url": "https://deploycenter.app/compare/status-page-compared/",
   "mainEntityOfPage": "https://deploycenter.app/compare/status-page-compared/",
   "datePublished": "2026-11-20",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -149,12 +150,12 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/compare/">Compare</a></p>
 <h1>Deploy status page: static file or hosted status service</h1>
 <p class="answer">Deploy Center's status page is a static snapshot of what shipped when, made from your deploy history and hosted anywhere. A hosted status service is built for incidents, subscribers and uptime. They answer different questions, and you can run both.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/vergleich/statusseite-vergleich/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="table">Side by side</h2>
-<div class="tablewrap" role="region" aria-label="Table" tabindex="0"><table>
-  <thead><tr><th scope="col"></th><th scope="col">Deploy Center status page</th><th scope="col">A hosted status service</th></tr></thead>
+<div class="tablewrap" role="region" aria-label="Table: Side by side" tabindex="0"><table>
+  <thead><tr><td></td><th scope="col">Deploy Center status page</th><th scope="col">A hosted status service</th></tr></thead>
   <tbody>
     <tr><th scope="row">Main question</th><td>What shipped, and when?</td><td>Is the service up, and what is the incident?</td></tr>
     <tr><th scope="row">How it is made</th><td>A script writes <code>index.html</code>, <code>feed.xml</code> and <code>status.json</code></td><td>Run by the vendor; you post updates or connect monitors</td></tr>
@@ -221,20 +222,22 @@
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

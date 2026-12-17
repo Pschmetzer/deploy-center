@@ -11,7 +11,9 @@ import AppKit
     var vOld = item(); vOld.lastState = "ERROR"
     expect("vercel: no newest attempt known, last state decides", vOld.lastFailed, true)
     var rRuntime = item(.render); rRuntime.lastState = "update_failed"
-    expect("render: update_failed is not a build failure", rRuntime.lastFailed, false)
+    expect("render: update_failed counts for autofix", rRuntime.lastFailed, true)
+    var rPre = item(.render); rPre.lastState = "pre_deploy_failed"
+    expect("render: pre_deploy_failed counts too", rPre.lastFailed, true)
     var rBuild = item(.render); rBuild.lastState = "build_failed"
     expect("render: build_failed is", rBuild.lastFailed, true)
     let latestJSON = #"[{"name":"web","auto":false,"deployable":true,"lastState":"READY","latestState":"ERROR","latestId":"dpl_2","latestSha":"cccc"}]"#
@@ -167,7 +169,11 @@ import AppKit
         st.items[.vercel] = [f]
         st.autofix = AutofixReport(routine: "r", token: true, fires: [F(at: 1, project: "app", platform: "vercel", status: "fired", session: "https://claude.ai/code/s")])
         let had = st.autofixState(f) != nil
+        var sent: [String] = []
+        let send = Store.stopSender; Store.stopSender = { sent = $0 }
         st.dismissAutofix(f)
+        Store.stopSender = send
+        expect("dismiss stops the script too", sent, ["autofix", "dismiss", "vercel", f.name])
         expect("dismissed chip is gone", "\(had) \(st.autofixState(f) == nil)", "true true")
         UserDefaults.standard.removeObject(forKey: "autofixDismissed")
     }
@@ -176,10 +182,10 @@ import AppKit
     expect("model name known", ClaudeAI.modelName("claude-opus-5-5"), "Claude Opus 5.5")
     expect("model name new, with a date", ClaudeAI.modelName("claude-sonnet-6-0-20270101"), "Claude Sonnet 6.0")
     expect("model name foreign stays", ClaudeAI.modelName("gpt-x"), "gpt-x")
-    expect("settings fire has error and id", fire(#"{"fires":[{"at":2,"project":"a","status":"failed","error":"HTTP 500"}]}"#).fires.map { "\($0.error ?? "") \($0.id)" }, ["HTTP 500 a-2.0"])
+    expect("settings fire has error and id", fire(#"{"fires":[{"at":2,"project":"a","status":"failed","error":"HTTP 500"}]}"#).fires.map { "\($0.error ?? "") \($0.id)" }, ["HTTP 500 /a-2.0"])
     expect("this process has a start time", Tool.startTime(getpid()) != nil, true)
-    var rt = item(.render); rt.lastState = "update_failed"
-    expect("runtime failure can be explained, not autofixed", "\(ClaudeAI.isFailed(rt)) \(rt.lastFailed)", "true false")
+    var rt = item(.render); rt.lastState = "server_failed"
+    expect("other failure can be explained, not autofixed", "\(ClaudeAI.isFailed(rt)) \(rt.lastFailed)", "true false")
     MainActor.assumeIsolated {
         let st = Store()
         st.items[.vercel] = [item(changed: true)]

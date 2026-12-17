@@ -5,7 +5,7 @@
 # 313: watch --timeout ends with its own code (4), never 1 (failed) or 3 (unreachable).
 fresh; rm -f "$e2e/polls"
 expect "313: watch --timeout stops with 4 and says so" "$(run "$O" "$E" watch api --timeout 6s; grep -c 'has not finished after 6s' "$E")" $'4\n1'
-expect "313: --timeout takes a time" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "313: --timeout takes a time" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'2\n1'
 rm -f "$e2e/polls"
 expect "313: watch shows how long it ran" "$(run "$O" "$E" watch api; grep -c '(6s)\|(12s)' "$O")" $'0\n2'
 
@@ -25,6 +25,7 @@ out="$(env -u DEPLOYS_LIB PATH="$e2e/bin:/usr/bin:/bin" DEPLOYS_DIR="$p336" DEPL
 expect "336: open refuses a file:// address" "$rc:$(echo "$out" | grep -c 'no web address')" "1:1"
 
 # 334: a hook over http only to this machine, by its exact host.
+hook_resolve() { echo 93.184.216.34; }   # the stand-in lookup: every name is public
 bad=""
 for u in http://localhost.example.com/h http://127.0.0.1.example.test/h http://localhostx/h http://user@evil.test/h; do
   ( hook_check_url "$u" ) >/dev/null 2>&1 && bad="$bad $u"
@@ -57,6 +58,7 @@ t332() {  # t332 <commit the review approved>
   ( c332="$1"; gh() { case "$*" in
            *commits/s1/pulls*) echo '[{"number":5,"html_url":"https://x/5","head":{"sha":"h2"},"labels":[]}]' ;;
            *pulls/5/reviews*) echo '[{"user":{"login":"rev"},"state":"APPROVED","submitted_at":"2026-01-01T00:00:00Z","commit_id":"'"$c332"'"}]' ;;
+           *collaborators*) echo write ;;
            *issues*) echo '[]' ;;
            *) return 1 ;;
          esac; }

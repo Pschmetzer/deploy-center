@@ -72,21 +72,22 @@ http_retry_after() {  # http_retry_after <header file>
   case "$v" in *[!0-9]*) ;; *) v="${v#"${v%%[!0]*}"}"; [ -n "$v" ] || v=0; [ "${#v}" -le 9 ] || v=999999999 ;; esac
   case "$v" in
     *[!0-9]*) local t now   # the date form: GNU date -d, BSD date -j -f
-      t="$(date -u -d "$v" +%s 2>/dev/null || date -j -u -f '%a, %d %b %Y %H:%M:%S GMT' "$v" +%s 2>/dev/null)" || return 0
+      t="$(LC_ALL=C date -u -d "$v" +%s 2>/dev/null || LC_ALL=C date -j -u -f '%a, %d %b %Y %H:%M:%S GMT' "$v" +%s 2>/dev/null)" || return 0
       [ -n "$t" ] || return 0
       now="$(date +%s)"; v=$((t - now)); [ "$v" -ge 0 ] || v=0 ;;
   esac
   printf '%s' "$v"
 }
 
-# One line per call on stderr when DEPLOYS_HTTP_TRACE is set: method, path (no query: a query can
-# hold a token), status and milliseconds. Never a header, never a body.
-http_trace() {  # http_trace <method> <url> <code> <start seconds-ms>
+# One line per try on stderr when DEPLOYS_HTTP_TRACE is set: method, path (no query: a query can
+# hold a token), status and milliseconds (curl's own time_total of that try). Never a header, never a body.
+http_trace() {  # http_trace <method> <url> <code> <curl time_total, seconds with a fraction> [try]
   [ -n "${DEPLOYS_HTTP_TRACE:-}" ] || return 0
-  local rest="${2#*://}" path ms
+  local rest="${2#*://}" path ms t="${4//,/.}" s f
   path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"; path="${path%%[?#]*}"
-  ms="$(( ($(date +%s) - $4) * 1000 ))"
-  printf 'http: %s %s -> %s (~%s ms)\n' "$1" "$path" "$3" "$ms" >&2
+  s="${t%%.*}"; f="${t#*.}000"; [ "$t" != "${t#*.}" ] || f="000"; case "$s$f" in ''|*[!0-9]*) s=0; f=000 ;; esac
+  ms=$(( 10#${s:-0} * 1000 + 10#${f:0:3} ))
+  printf 'http: %s %s -> %s (%s ms%s)\n' "$1" "$path" "$3" "$ms" "${5:+, try $5}" >&2
 }
 
 # 404: what kind of thing was not found, from the path (/services/srv-1 -> service "srv-1").
@@ -99,10 +100,16 @@ http_notfound_hint() {  # http_notfound_hint <path without query>
 }
 
 http_call() {
-  local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" auth q
+  local label="$1" method="$2" url="$3" body="${4:-}" out code try err hdr own="" wait bodyf="" rc t0 deadline limit_hit="" limited="" auth q
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
   local xt=""; case $- in *x*) xt=1; set +x ;; esac
-  local args=(-sS --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  # A name of its own (hosts can tell these calls apart in their logs) and gzip, which large JSON lists shrink well with.
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =http,https --proto-redir =https --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
+  local ucfg="" uarg="$url"
+  case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
+    ucfg="$(curl_url_cfg "$url")" || die "$label: the address has a line break in it"; uarg="" ;;
+  esac
   auth="${HTTP_AUTH:-}"
   # The key goes into a curl config line: a quote or line break must not add directives, and an
   # error must not print what was typed (a key with a line break is a paste mistake, but still a key).
@@ -121,22 +128,32 @@ http_call() {
   hdr="${HTTP_HEADERS:-}"; [ -n "$hdr" ] || { hdr="$(umask 077; mktemp)"; own=1; }
   args+=(-D "$hdr")
   # Ctrl-C or kill: the files (a body can hold a secret) go, then the signal's exit status.
-  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # The names go into the trap text quoted by printf %q: a TMPDIR with a quote or a space cannot break the handler.
+  local old_int old_term qf; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  qf="$(printf '%q ' "$err" ${bodyf:+"$bodyf"} ${own:+"$hdr"})"
   # shellcheck disable=SC2064  # the file names are fixed now on purpose
-  trap "rm -f '$err' '$bodyf' ${own:+'$hdr'}; exit 130" INT
+  trap "rm -f $qf; exit 130" INT
   # shellcheck disable=SC2064
-  trap "rm -f '$err' '$bodyf' ${own:+'$hdr'}; exit 143" TERM
+  trap "rm -f $qf; exit 143" TERM
   t0="$(date +%s)"; deadline="${HTTP_DEADLINE:-120}"
+  local trace="${DEPLOYS_HTTP_TRACE:-}" wfmt='\n%{http_code}' ttot=0
+  [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
   for try in 1 2 3; do
     rc=0
-    out="$(printf 'header = "%s"\n' "$q" | curl "${args[@]}" -w '\n%{http_code}' "$url" 2>"$err")" || { rc=$?; out=$'\n000'; }
+    out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
+      | curl "${args[@]}" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
+    if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
     # How long to wait before the next try, and whether the whole budget allows another one.
     wait=""
-    case "$code" in
-      429) wait="$(http_retry_after "$hdr")"
+    # GitHub answers its rate limit with 403: nothing left, or a Retry-After, is a limit and not a bad key.
+    limited=""
+    if [ "$code" = 403 ] && grep -qiE '^(x-ratelimit-remaining:[[:space:]]*0[[:space:]]*$|retry-after:)' <(tr -d '\r' < "$hdr" 2>/dev/null); then limited=1; fi
+    case "$code${limited:+l}" in
+      429|403l) wait="$(http_retry_after "$hdr")"
            if [ -n "$wait" ] && [ "$wait" -gt 60 ]; then limit_hit="$wait"; break; fi
-           [ "$try" -lt 3 ] && { wait="${wait:-$((try * 3 + RANDOM % 3))}"; } ;;
+           # No wait after the last try: it would only delay the error.
+           if [ "$try" -lt 3 ]; then wait="${wait:-$((try * 3 + RANDOM % 3))}"; else wait=""; fi ;;
       5*|000)
         if [ "$try" -lt 3 ]; then
           case "$method" in
@@ -151,17 +168,19 @@ http_call() {
     if [ "$(( $(date +%s) - t0 + wait ))" -gt "$deadline" ]; then break; fi
     sleep "$wait"
   done
-  http_trace "$method" "$url" "$code" "$t0"
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" ${bodyf:+"$bodyf"}; [ -z "$own" ] || rm -f "$hdr"
   trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" rest="${url#*://}" path
     path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"
+    path="${path%%[?#]*}"   # a signed URL's query (sig=, token=) stays out of the message
     case "$code" in
       000) hint=" (no answer: network or timeout)" ;;
-      401|403) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
-      404) hint="$(http_notfound_hint "${path%%[?#]*}")" ;;
+      403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
+           else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
+      401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;
+      404) hint="$(http_notfound_hint "$path")" ;;
       429) if [ -n "$limit_hit" ]; then hint=" (rate limit: the server asks to wait ${limit_hit} s; try again later)"
            else hint=" (rate limit: try again in a minute)"; fi ;;
       5*) hint=" ($label had a problem: try again later)" ;;
@@ -174,4 +193,14 @@ http_call() {
   fi
   [ -z "$xt" ] || set -x  # secrets-ok: restores a trace the caller had on
   printf '%s' "$out"
+}
+
+# has_call <command…>: for a <p>_has that asks for one thing: its output on success; 1 when the answer was
+# "not found" (HTTP 404), 2 with the reason on stderr when the platform could not be asked (network, login).
+has_call() {
+  local e rc=0; e="$(mktemp)" || return 2
+  "$@" 2>"$e" || rc=$?
+  if [ "$rc" = 0 ]; then rm -f "$e"; return 0; fi
+  if grep -qE 'HTTP 404' "$e"; then rm -f "$e"; return 1; fi
+  cat "$e" >&2; rm -f "$e"; return 2
 }

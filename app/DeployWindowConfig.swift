@@ -17,6 +17,10 @@ struct DeployWindowConfig: Equatable {
         var reason: String? = nil
         /// Keys of the rule this app does not know (projects, tz …), written back unchanged (IDEEN-11 177).
         var extra: [String: Any] = [:]
+        /// The same time block, whatever the reason text says.
+        func sameBlock(_ o: Rule) -> Bool {
+            days == o.days && dates == o.dates && from == o.from && to == o.to && NSDictionary(dictionary: extra).isEqual(to: o.extra)
+        }
         static func == (a: Rule, b: Rule) -> Bool {
             a.days == b.days && a.dates == b.dates && a.from == b.from && a.to == b.to && a.reason == b.reason
                 && NSDictionary(dictionary: a.extra).isEqual(to: b.extra)
@@ -25,9 +29,7 @@ struct DeployWindowConfig: Equatable {
     var deny: [Rule] = []
 
     static var url: URL {
-        let dir = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].map { URL(fileURLWithPath: $0) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
-        return dir.appendingPathComponent("window.json")
+        QuitApps.configDir.appendingPathComponent("window.json")
     }
     /// The file exists but is not a JSON object (a typo by hand): the app does not write over it.
     static func unreadable(_ data: Data?) -> Bool {
@@ -36,11 +38,34 @@ struct DeployWindowConfig: Equatable {
     }
     static let weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 
-    /// "9:5" is not a time; "09:05" and "24:00" are.
+    /// "9:00" becomes "09:00"; anything else stays as typed.
+    static func padded(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespaces)
+        return t.count == 4 && t.dropFirst().first == ":" ? "0" + t : t
+    }
+    /// The times as they are written into the file.
+    var normalized: DeployWindowConfig {
+        var c = self
+        for i in c.deny.indices { c.deny[i].from = c.deny[i].from.map(Self.padded); c.deny[i].to = c.deny[i].to.map(Self.padded) }
+        return c
+    }
+
+    /// "9:5" is not a time; "9:05", "09:05" and "24:00" are.
     static func validTime(_ s: String) -> Bool {
-        let p = s.split(separator: ":", omittingEmptySubsequences: false)
+        let p = padded(s).split(separator: ":", omittingEmptySubsequences: false)
         guard p.count == 2, p[0].count == 2, p[1].count == 2, let h = Int(p[0]), let m = Int(p[1]) else { return false }
         return (0...23).contains(h) && (0...59).contains(m) || (h == 24 && m == 0)
+    }
+    /// "2026-12-24": four digits, two, two, and a day that exists (not 2026-02-30).
+    static func validDate(_ s: String) -> Bool {
+        let p = s.split(separator: "-", omittingEmptySubsequences: false)
+        guard p.count == 3, p[0].count == 4, p[1].count == 2, p[2].count == 2,
+              let y = Int(p[0]), let m = Int(p[1]), let d = Int(p[2]) else { return false }
+        var c = DateComponents(); c.year = y; c.month = m; c.day = d
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        guard let date = cal.date(from: c) else { return false }
+        let back = cal.dateComponents([.year, .month, .day], from: date)
+        return back.year == y && back.month == m && back.day == d
     }
     /// Why the rules cannot be saved, or nil.
     var problem: String? {
@@ -49,6 +74,9 @@ struct DeployWindowConfig: Equatable {
                 return L("\"\(t)\" is not a time like 15:00", "\"\(t)\" ist keine Uhrzeit wie 15:00")
             }
             if let d = r.days.first(where: { !Self.weekdays.contains($0) }) { return L("Unknown day \"\(d)\"", "Unbekannter Tag \"\(d)\"") }
+            if let d = r.dates.first(where: { !Self.validDate($0) }) {
+                return L("\"\(d)\" is not a date like 2026-12-24", "\"\(d)\" ist kein Datum wie 2026-12-24")
+            }
         }
         return nil
     }
@@ -57,8 +85,11 @@ struct DeployWindowConfig: Equatable {
         guard let data, let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let rules = root["deny"] as? [[String: Any]] else { return DeployWindowConfig() }
         return DeployWindowConfig(deny: rules.map { r in
-            Rule(days: (r["days"] as? [String] ?? []).map { String($0.lowercased().prefix(3)) }, dates: r["dates"] as? [String] ?? [],
-                 from: r["from"] as? String, to: r["to"] as? String, reason: r["reason"] as? String,
+            // A hand-written number stays (as text), so saving reports it instead of dropping it.
+            func texts(_ v: Any?) -> [String] { (v as? [Any] ?? []).map { $0 as? String ?? "\($0)" } }
+            func text(_ v: Any?) -> String? { v.map { $0 as? String ?? "\($0)" } }
+            return Rule(days: texts(r["days"]).map { String($0.lowercased().prefix(3)) }, dates: texts(r["dates"]),
+                 from: text(r["from"]), to: text(r["to"]), reason: text(r["reason"]),
                  extra: r.filter { !["days", "dates", "from", "to", "reason"].contains($0.key) })
         })
     }
@@ -80,6 +111,13 @@ struct DeployWindowConfig: Equatable {
         return d
     }
 
+    /// True when saving `new` over `old` removes or changes a block (a freeze is a safety rule like the guard,
+    /// so loosening it asks for the owner check; adding a block does not).
+    /// Only the explanation text of a rule changed: when it blocks stays the same, so this does not loosen.
+    static func loosens(from old: DeployWindowConfig, to new: DeployWindowConfig) -> Bool {
+        old.deny.contains { r in !new.deny.contains { $0.sameBlock(r) } }
+    }
+
     static func load() -> DeployWindowConfig { parse(try? Data(contentsOf: url)) }
     /// Writes the rules (none: `"deny": []`, other keys stay). An error text when it failed.
     func save() -> String? {
@@ -93,7 +131,7 @@ struct DeployWindowConfig: Equatable {
         // No file and no rules: nothing to write.
         if deny.isEmpty && old == nil { return nil }
         do {
-            try PrivateFile.write(try encoded(over: old), to: u)
+            try PrivateFile.write(try normalized.encoded(over: old), to: u)
             return nil
         } catch { return error.localizedDescription }
     }

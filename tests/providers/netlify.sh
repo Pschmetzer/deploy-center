@@ -4,6 +4,7 @@
 #
 # Self-contained until the A1 provider PR lands tests/lib/fake-curl.sh and
 # tests/providers/contract.sh; the contract checks below mirror that contract.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -23,10 +24,13 @@ mkdir -p "$tmp/bin" "$FAKE_STATE"
 cat > "$tmp/bin/curl" <<'CURL'
 #!/bin/bash
 m=GET; prev=""; data=""; for a in "$@"; do
-  [ "$prev" = -X ] && m="$a"; [ "$prev" = --data ] && data="$a"; prev="$a"; done
-url="${*: -1}"
+  [ "$prev" = -X ] && m="$a"; [ "$prev" = --data ] && data="NO-ARGV-BODY $a"
+  [ "$prev" = --data-binary ] && data="$(cat "${a#@}" 2>/dev/null)"; prev="$a"; done
 conf="$(cat)"
-echo "curl $m $url ARGS[$*] DATA[$data]" >> "$CALLS"
+# The URL comes in the config on stdin (url = "..."), never as an argument: a hook URL is a secret.
+url="$(printf '%s\n' "$conf" | sed -n 's/^url = "\(.*\)"$/\1/p')"
+case "$*" in *https://*) echo "URL-IN-ARGV $*" >> "$CALLS.all" ;; esac
+echo "curl $m $url ARGS[$*] DATA[$data]" | tee -a "$CALLS.all" >> "$CALLS"
 # The API needs the token; a build hook must never get it (the hook URL is the only secret there).
 case "$url" in
   https://api.netlify.com/build_hooks/*) case "$conf" in *Authorization*) echo "TOKEN-TO-HOOK $url" >> "$CALLS"; exit 2 ;; esac ;;
@@ -64,6 +68,8 @@ case "$1" in find-generic-password) exit 44 ;; esac
 exit 0
 SEC
 printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
+# jq: its arguments are logged (a hook URL there would show in `ps`), then the real jq runs.
+printf '#!/bin/bash\nprintf "%%s\\n" "$*" >> "%s/jq-args"\nexec %s "$@"\n' "$tmp" "$(command -v jq)" > "$tmp/bin/jq"
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
@@ -73,14 +79,15 @@ reset() { : > "$CALLS"; rm -f "$FAKE_STATE/hooked"; }
 . ./providers/netlify.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "netlify_$f" >/dev/null || fail "contract: netlify_$f" "not defined"
+  declare -F "netlify_$f" >/dev/null || { fail "contract: netlify_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(netlify_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["netlify","Netlify",["NETLIFY_AUTH_TOKEN"],"deploy-center-netlify",["cancel","logs","off","preview","rollback","sha"]]'
-expect "meta: no sha, no logs, no previews" "$(echo "$meta" | jq -c '[.caps.sha, .caps.logs, .caps.preview, .caps.off]')" '[false,false,false,true]'
+expect "meta: no sha, no logs, previews as branch deploys" "$(echo "$meta" | jq -c '[.caps.sha, .caps.logs, .caps.preview, .caps.off]')" '[false,false,true,true]'
 netlify_ready && ok "ready: with a token" || fail "ready" "not ready with NETLIFY_AUTH_TOKEN set"
 ( unset NETLIFY_AUTH_TOKEN; netlify_ready ) && fail "ready without token" "said ready" || ok "ready: not without a token"
 
@@ -100,7 +107,8 @@ out="$(DEPLOYS_NO_GITHUB=1 netlify_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: sorted names" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Paused","shop","static"]'
 expect "json: every contract field on every site" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","rootDir","url"]]'
+expect "json: the base directory is the root folder (none: null)" "$(echo "$out" | jq -c '[.[] | {(.name): .rootDir}] | add | [.blog, .shop]')" '["site",null]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop off and deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[false,true,false]'
@@ -153,11 +161,13 @@ expect "off --rule-added: gh not asked" "$(calls '^gh api repos/me/blog/contents
 rule() { printf '%b' "$1" | netlify_rule_in_build && echo yes || echo no; }
 expect "rule: our line in [build]" "$(rule '[build]\n  command = "x"\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" yes
 expect "rule: the same line under a context does not count" "$(rule '[build]\n  command = "x"\n[context.deploy-preview]\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
+expect "rule: comments after the header and the rule still count (IDEAS 45)" "$(rule '[build] # site\n  ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]" # deploy center\n')" yes
+expect "rule: a commented-out rule does not count" "$(rule '[build]\n  # ignore = "[ -z \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 expect "rule: a reversed test does not count" "$(rule '[build]\n  ignore = "[ -n \\"$INCOMING_HOOK_TITLE\\" ]"\n')" no
 # --all: each site, one failing does not stop the next, and the exit code says so.
 out="$( netlify_sites() { echo '[{"id":"s-a"},{"id":"s-b"}]'; }; netlify_off_one() { echo "off $1"; [ "$1" = s-b ]; }
         netlify_off --all 2>&1 )"; rc=$?
-expect "off --all: every site, the failure counted" "$rc:$(grep -c '^off s-' <<< "$out"):$(grep -c '1 Netlify sites could not' <<< "$out")" "1:2:1"
+expect "off --all: every site, the failure counted" "$rc:$(grep -c '^off s-' <<< "$out"):$(grep -c '1 Netlify site could not' <<< "$out")" "1:2:1"
 jq '."site-blog".rule = false' "$hf" > "$tmp/h" && mv "$tmp/h" "$hf"
 # json re-checks unconfirmed sites on GitHub; blog still has no rule there.
 reset
@@ -231,7 +241,19 @@ out="$(netlify_deploy_json shop --sha abc123 2>&1)"; rc=$?
 expect "deploy --sha: refused" "$rc" 1
 has "deploy --sha: says why" "$out" "Netlify cannot deploy a given commit"
 out="$(netlify_deploy_json shop --preview 2>&1)"; rc=$?
-expect "deploy --preview: refused" "$rc" 1
+expect "deploy --preview: refused without a branch" "$rc" 1
+has "deploy --preview: says to name the branch" "$out" "--preview --branch"
+reset
+out="$(netlify_deploy_json shop --preview --branch feature/new-nav 2>&1)"; rc=$?
+expect "deploy --preview --branch: exit 0" "$rc" 0
+expect "deploy --preview --branch: the hook gets trigger_branch" "$(calls 'curl POST https://api.netlify.com/build_hooks/hook-shop.trigger_branch=feature%2Fnew-nav&trigger_title=deploy-center')" 1
+out="$(netlify_deploy_json shop --preview --branch 'a&b' 2>&1)"; rc=$?
+expect "deploy --preview --branch: a branch with & is refused" "$rc" 1
+out="$(netlify_deploy_json shop --branch dev 2>&1)"; rc=$?
+expect "deploy --branch without --preview is refused" "$rc" 1
+reset
+out="$(netlify_deploy_json shop --no-cache --preview --branch dev 2>&1)"; rc=$?
+expect "deploy: clear_cache and branch share one query" "$(calls 'curl POST https://api.netlify.com/build_hooks/hook-shop.clear_cache=true&trigger_branch=dev&trigger_title=deploy-center')" 1
 
 # --- previews: one per pull request, the newest ---
 reset
@@ -258,6 +280,9 @@ expect "has: gives the id" "$(netlify_has blog)" "site-blog"
 out="$(netlify_cancel shop d-shop-3)"
 expect "cancel: posted" "$(calls 'curl POST .*/deploys/d-shop-3/cancel')" 1
 has "cancel: said" "$out" "canceled"
+posts="$(calls 'curl POST')"
+expect "rollback target: the ready deploy before the live one" "$(netlify_rollback_target shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["d-shop-1","1111111",1793523600,true,"d-shop-2"]'
+expect "rollback target: reads only" "$(calls 'curl POST')" "$posts"
 out="$(netlify_rollback shop)"; rc=$?
 expect "rollback: exit 0" "$rc" 0
 expect "rollback: restores the ready deploy before the live one" "$(calls 'curl POST .*/sites/site-shop/deploys/d-shop-1/restore')" 1
@@ -284,6 +309,8 @@ expect "doctor 401" "$(echo "$out" | jq -c '[.key, .tokenOk, (.error | test("401
 expect "doctor ok" "$(netlify_doctor | jq -c '[.provider, .key, .tokenOk, .sites, .gh]')" '["netlify","env",true,4,true]'
 out="$( unset NETLIFY_AUTH_TOKEN; netlify_doctor )"
 expect "doctor: no token" "$(echo "$out" | jq -c '[.key, .tokenOk]')" '["missing",false]'
+out="$( unset NETLIFY_AUTH_TOKEN; NETLIFY_AUTH_TOKEN_CMD='echo tok' netlify_doctor 2>/dev/null )"
+expect "doctor: a _CMD counts as a key source (IDEAS 46)" "$(echo "$out" | jq -r '.key')" "command"
 
 # --- history: the last deploys as a table ---
 reset
@@ -293,6 +320,8 @@ has "history: header" "$out" "WHEN (UTC)"
 ( netlify_history site-shop 'x&y' ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
 expect "history: more than 100 is asked as 100" "$( : > "$CALLS"; netlify_history site-shop 999999 >/dev/null 2>&1; calls 'deploys?per_page=100')" 1
 has "history: a ready deploy with its commit and time" "$out" "2222222"
+expect "history: BY names who started it (the committer)" "$(echo "$out" | grep 2222222 | awk -F'\t' '{print $NF}')" "dev-one"
+has "history: a BY column" "$(echo "$out" | head -n 1)" "TOOK	BY"
 expect "history: one line per deploy plus the header" "$(echo "$out" | grep -c .)" "$(( $(jq length "$FIX/deploys-shop.json") + 1 ))"
 
 # --- set_key: tried first, saved only when it works, never as an argument ---
@@ -305,19 +334,24 @@ reset
 out="$( unset NETLIFY_AUTH_TOKEN; echo "good-token" | netlify_set_key 2>&1 )"; rc=$?
 expect "set-key: exit 0" "$rc" 0
 expect "set-key: checked with /user" "$(calls 'curl GET .*/api/v1/user')" 1
-expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-netlify -w good-token\]' "$CALLS")" 1
+expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-netlify -w "good-token"\]' "$CALLS")" 1
 expect "set-key: token never an argument" "$(grep -- 'good-token' "$CALLS" | grep -vc 'STDIN\[')" 0
 # Pagination edges: exactly 100 on page 1 asks for page 2 (empty: done); a page that is not a list
-# ends the read with a reason; a host that ignores `page` stops at 100 pages.
-full100='[0'; for i in $(seq 1 99); do full100="$full100,$i"; done; full100="$full100]"
+# ends the read with a reason; a host that ignores `page` (the same page again) ends it with a reason too.
+full100='[{"id":"s0"}'; for i in $(seq 1 99); do full100="$full100,{\"id\":\"s$i\"}"; done; full100="$full100]"
 out="$( netlify_call() { if [[ "$2" == *page=1 ]]; then echo "$full100"; else echo '[]'; fi; }; netlify_sites | jq length )"
 expect "sites: exactly 100 then an empty page" "$out" 100
 out="$( netlify_call() { if [[ "$2" == *page=1 ]]; then echo "$full100"; else echo '{"message":"slow down"}'; fi; }; netlify_sites 2>&1 )"; rc=$?
 expect "sites: a page that is not a list is an error" "$rc:$(grep -c 'is not a list' <<< "$out")" "1:1"
-out="$( netlify_call() { echo "$full100"; }; netlify_sites 2>&1 | grep -c 'more than 100 pages' )"
+out="$( netlify_call() { echo "$full100"; }; netlify_sites 2>&1 | grep -c 'repeats page' )"
 expect "sites: a host that ignores page stops" "$out" 1
 out="$(printf '' | netlify_set_key 2>&1)"; rc=$?
 expect "set-key: empty refused" "$rc" 1
+
+# A build hook URL is a secret: it never was an argument of curl or of jq in any call above.
+expect "hook URL: never in curl's arguments" "$(grep -c URL-IN-ARGV "$CALLS.all")" 0
+expect "hook URL: never in jq's arguments" "$(grep -c 'build_hooks/' "$tmp/jq-args")" 0
+expect "hook URL: the deploy did post to the hook (through stdin)" "$(grep -c 'curl POST https://api.netlify.com/build_hooks/hook-shop' "$CALLS.all")" 4
 
 echo
 [ "$fails" = 0 ] && echo "All Netlify provider tests passed." || { echo "$fails failed."; exit 1; }

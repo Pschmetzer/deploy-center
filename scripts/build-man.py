@@ -18,6 +18,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "man", "deploys.1")
 
 
+# A few everyday calls for EXAMPLES. Each must stay a command of the help: render() stops when one is gone.
+EXAMPLES = [
+    ("deploys doctor --text", "What is connected, one line each, with the fix for what is not."),
+    ("deploys changed --why", "The projects with commits on GitHub that are not live, and why each counts."),
+    ("deploys deploy-changed", "The list deploy-changed would start; nothing starts without --yes."),
+    ("deploys deploy-changed --yes", "Deploy all of them."),
+    ("deploys deploy shop-web --wait", "Deploy one project and wait until its build is done."),
+    ("deploys status --watch", "What is building or failed, refreshed until Ctrl-C."),
+    ("deploys logs shop-web 80", "The last 80 lines of the newest build log, keys masked."),
+    ("deploys why shop-web", "Why a project is not live."),
+    ("deploys is-live '#123' --repo example-org/shop", "Is pull request 123 live yet, and where."),
+    ("deploys rollback shop-web --dry-run", "Which deploy a rollback would go back to; --dry-run starts nothing."),
+]
+
+
 def esc(text):
     """roff-safe text: backslashes and hyphens escaped, no line starts with . or '."""
     text = text.replace("\\", "\\e").replace("-", "\\-")
@@ -123,6 +138,12 @@ def render():
             if not what.strip():
                 sys.exit(f"build-man: the environment variable {name} has no description in docs/CLI.md")
             out += [".TP\n", f".B {esc(name)}\n", esc(what) + "\n"]
+    known = set(re.findall(r"^\s+deploys ([a-z][a-z0-9-]*)", s.get("Commands", ""), re.M))
+    out.append(".SH EXAMPLES\n")
+    for cmd, what in EXAMPLES:
+        if cmd.split()[1] not in known:
+            sys.exit(f"build-man: the example {cmd!r} names a command the help does not list")
+        out += [".TP\n", f".B {esc(cmd)}\n", esc(what) + "\n"]
     out += [".SH BUGS\n", "Report problems at https://github.com/Pschmetzer/deploy-center/issues; "
             "security problems as described in SECURITY.md in the repository.\n",
             ".SH AUTHORS\n", "Deploy Center contributors (see the repository).\n",

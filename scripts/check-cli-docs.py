@@ -23,6 +23,14 @@ block = help_text.split("Commands:", 1)[-1].split("Exit codes:", 1)[0]
 help_cmds = set(re.findall(r"^  deploys ([a-z][a-z0-9-]*)", block, flags=re.M))
 help_cmds -= {"p"}
 providers = {os.path.basename(f)[:-3] for f in os.listdir(os.path.join(root, "providers")) if f.endswith(".sh")}
+# An extra command (lib/x-<name>.sh) needs no line in the help header: `deploys help <name>` and `deploys more` read its
+# x-command comment. It counts as a command all the same.
+extra_cmds = set()
+for f in os.listdir(os.path.join(root, "lib")):
+    if f.startswith("x-") and f.endswith(".sh"):
+        m = re.search(r"^# x-command: ([a-z][a-z0-9-]*) \|", open(os.path.join(root, "lib", f), encoding="utf-8").read(), flags=re.M)
+        if m:
+            extra_cmds.add(m.group(1))
 
 if len(help_cmds) < 20:
     problems.append(f"could not read the command list of `deploys help` ({len(help_cmds)} found)")
@@ -34,7 +42,7 @@ for rel in ("docs/CLI.md",):
     for c in sorted(help_cmds - mentioned):
         problems.append(f"{rel}: the help lists `deploys {c}`, the page never names it")
     if rel == "docs/CLI.md":
-        for c in sorted(coded - help_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
+        for c in sorted(coded - help_cmds - extra_cmds - providers - {"help", "exit-codes", "completion", "deploys"}):
             problems.append(f"{rel}: names `deploys {c}`, which is not a command in `deploys help`")
 
 # docs/providers/README.md lists the caps each provider reports (`deploys providers --json`)
@@ -59,7 +67,7 @@ for line in table.splitlines():
     if len(cells) != len(cols):
         problems.append(f"docs/providers/README.md: the row of {pid} has {len(cells)} cells, {len(cols)} expected")
         continue
-    for col, cell in zip(cols, cells):
+    for col, cell in zip(cols, cells):  # noqa: B905 (lengths compared above; strict= needs Python 3.10)
         want = "yes" if caps[pid].get(col) else "no"
         if cell != want:
             problems.append(f"docs/providers/README.md: {pid} / {col} says {cell}, `deploys providers --json` says {want}")
@@ -67,8 +75,25 @@ for pid in sorted(set(caps) - seen):
     problems.append(f"docs/providers/README.md: no row for the provider {pid}")
 
 # every DEPLOYS_* variable the scripts read is in some docs page, except the ones that only pass a value between our own calls
-INTERNAL = {"DEPLOYS_FORCE_REASON", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
-            "DEPLOYS_LIB", "DEPLOYS_NO_JOURNAL", "DEPLOYS_CALLER"}
+INTERNAL = {"DEPLOYS_MEMHOG_PS", "DEPLOYS_IDLEARCH_GH", "DEPLOYS_IDLEARCH_PS", "DEPLOYS_LOGINITEMS_FIXTURE", "DEPLOYS_TEST_WEEKDAY", "DEPLOYS_CLAUDE_BROWSER_DIR", "DEPLOYS_CLAUDE_BROWSER_NOAPP", "DEPLOYS_DESKTOP_SESSIONS_MIDNIGHT", "DEPLOYS_WTDEPS_CP", "DEPLOYS_TASKS_LOCK_TRIES", "DEPLOYS_WTDEPS_OS", "DEPLOYS_PRSCHECK_STATUS_LOG", "DEPLOYS_FORCE_REASON", "DEPLOYS_JOURNAL_NAME", "DEPLOYS_ONLY", "DEPLOYS_ONLY_ID", "DEPLOYS_REF", "DEPLOYS_SAVINGS_LIB", "DEPLOYS_SELF", "DEPLOYS_TEAM_LIB",
+            "DEPLOYS_LIB", "DEPLOYS_NO_JOURNAL", "DEPLOYS_DISK_DEDUPE_OS", "DEPLOYS_DISK_COMPRESS_OS", "DEPLOYS_ETAG_DIR", "DEPLOYS_PRS_REMOTE", "DEPLOYS_PRS_BRAKE", "DEPLOYS_PRS_PREVIEW", "DEPLOYS_DOCKER_BIN", "DEPLOYS_CALLER", "DEPLOYS_VERCEL_NO_KEYCHAIN",
+            # the performance guard's test seams and knobs, described in docs/PERF.md where they matter
+            "DEPLOYS_PERF_FIXTURE", "DEPLOYS_PERF_NOW", "DEPLOYS_PERF_NORECORD", "DEPLOYS_PERF_KILL_AFTER", "DEPLOYS_PERF_DB_WAIT",
+            "DEPLOYS_PERF_LABEL", "DEPLOYS_PERF_NOTIFY_CMD", "DEPLOYS_PERF_LIB", "DEPLOYS_PERF_MAX_WAIT", "DEPLOYS_PERF_GATE",
+            # a test seam of deploys disk and a value handed to jq inside the Netlify provider, not settings
+            "DEPLOYS_DISK_FREE_KB", "DEPLOYS_NETLIFY_HOOK",
+            # test seams of deploys disk: the process list and the open files a scan reads instead of ps and lsof
+            "DEPLOYS_DISK_PS", "DEPLOYS_DISK_LSOF",
+            # lib/x-single.sh: off switch, test limit and the marker of the run itself
+            "DEPLOYS_SINGLE", "DEPLOYS_SINGLE_KEY", "DEPLOYS_SINGLE_LIMIT",
+            # the shared MCP server (integrations/mcp/http.mjs, lib/x-mcp-shared.sh)
+            "DEPLOYS_MCP_PORT", "DEPLOYS_MCP_TOKEN_FILE", "DEPLOYS_MCP_WATCH_MS", "DEPLOYS_MCPSHARED_JSON",
+            # a test seam of deploys tasks: the saved Claude logins instead of reading the profile folders
+            "DEPLOYS_TASKS_LOGINS",
+            # a test seam of deploys disk apps trash: launchctl, so a test never unloads a real launch agent
+            "DEPLOYS_LAUNCHCTL",
+            # test seams of deploys updates (brew and mas) and deploys startup (a folder in place of / for /Library)
+            "DEPLOYS_BREW", "DEPLOYS_MAS", "DEPLOYS_STARTUP_ROOT"}
 def _read_all(paths):
     out = ""
     for pth in paths:

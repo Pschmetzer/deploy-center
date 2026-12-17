@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure GitHub repos: workflows and branch protection · Deploy Center</title>
+<meta name="description" content="Find risky GitHub Actions workflows (write-all, pwn requests, script injection, unpinned actions) and unprotected default branches in all your repos at once.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Secure GitHub repos: workflows and branch protection · Deploy Center">
+<meta property="og:description" content="Find risky GitHub Actions workflows (write-all, pwn requests, script injection, unpinned actions) and unprotected default branches in all your repos at once.">
+<meta property="og:url" content="https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Secure GitHub repos: workflows and branch protection · Deploy Center">
+<meta name="twitter:description" content="Find risky GitHub Actions workflows (write-all, pwn requests, script injection, unpinned actions) and unprotected default branches in all your repos at once.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Secure GitHub repos: workflows and branch protection",
+  "description": "Find risky GitHub Actions workflows (write-all, pwn requests, script injection, unpinned actions) and unprotected default branches in all your repos at once.",
+  "url": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Do these commands change my workflows or settings?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. Both only read with gh and print. A fix is yours to make and review."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What do they need?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The GitHub command line gh, logged in with access to the repos."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Does actions-audit find everything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It looks for a few well-known patterns line by line; it is not a full security review. A clean result means none of those patterns, not a safe workflow."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why is a branch \"unknown\"?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "GitHub shows the classic protection settings only to admins of the repo. Rulesets can be read without admin rights, so they always count."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Workflows and branch protection",
+    "item": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Secure GitHub repos: workflows and branch protection",
+  "description": "Find risky GitHub Actions workflows (write-all, pwn requests, script injection, unpinned actions) and unprotected default branches in all your repos at once.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run them",
+    "url": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Risky workflows",
+    "url": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/#workflows"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Unprotected branches",
+    "url": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/#branches"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Secure your GitHub repos: risky workflows and unprotected branches</h1>
+<p class="answer">Two read-only commands. <code>deploys actions-audit</code> reads the GitHub Actions workflows of each of your projects' repos and flags <code>permissions: write-all</code>, <code>pull_request_target</code> running pull request code, and event text put straight into a <code>run:</code> script. <code>deploys branch-protection</code> says whether the default branch, the one production deploys from, is protected. Neither changes anything on GitHub.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/github-repos-absichern-workflows-und-branch-schutz/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run them</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Run them"><code class="language-bash">deploys actions-audit
+deploys branch-protection
+deploys actions-audit --repo acme/shop
+deploys branch-protection --json
+deploys repo-hygiene
+deploys scan-alerts
+deploys repo-check               # all seven repo checks in one run</code></pre>
+<p>Without <code>--repo</code> they check the GitHub repo of every project. With a problem, or an unprotected branch, they exit 1, so they fit a script; <code>--exit-zero</code> keeps 0.</p>
+<h2 id="workflows">2. Risky workflows</h2>
+<p><code>deploys actions-audit</code> reads up to 30 files in <code>.github/workflows</code> per repo with <code>gh</code> and searches them line by line (made-up repos):</p>
+<pre tabindex="0" role="region" aria-label="Code example: Risky workflows"><code class="language-bash">GitHub Actions workflows, most problems first: 2 problems, 3 warnings
+  acme/shop  4 workflows, 2 problems, 2 warnings
+    label.yml
+      PROBLEM  pull_request_target checks out the pull request code: it runs with the repo secrets
+      PROBLEM  untrusted ${{github.event.pull_request.title}} in a run: script (pass it through env:)
+      warning  no permissions: block: the token gets the repo default (often write)
+    deploy.yml
+      warning  some-org/setup-tool@v2 is not pinned to a commit
+  acme/docs  1 workflows, 0 problems, 1 warnings</code></pre>
+<ul>
+<li><b>write-all</b>: the workflow's token may write to everything in the repo. Ask for the permissions a job needs instead.</li>
+<li><b>pull_request_target with a checkout of the pull request</b>, the "pwn request": code from a stranger's pull request runs with the repo's secrets.</li>
+<li><b>Event text in a <code>run:</code> script</b>: an issue or pull request title, a branch name or a commit message is written by whoever opened it, and inside a script it can run shell commands. Pass it through <code>env:</code> and quote the variable.</li>
+<li>Warnings: a file with no <code>permissions:</code> (the token gets the repo default, often write), and third-party actions not pinned to a commit SHA. <code>actions/*</code> and <code>github/*</code> are left out.</li>
+</ul>
+<p>The findings of a file are kept while its content is unchanged, so a second run is quick.</p>
+<h2 id="branches">3. Unprotected branches</h2>
+<p><code>deploys branch-protection</code> reads the classic branch protection and the rulesets that apply to the default branch:</p>
+<pre tabindex="0" role="region" aria-label="Code example: Unprotected branches"><code class="language-bash">Default branches of the repos, unprotected first:
+  acme/docs  main  UNPROTECTED  (docs-site)
+    https://github.com/acme/docs/settings/branches
+  acme/api  main  protected  (api)
+    note  no status check required
+  acme/shop  main  protected: pull request and checks required  (shop-web)</code></pre>
+<p><b>Unprotected</b> means anyone who can push can force-push or delete the branch production deploys from. A protected branch without a required pull request or status check is a note. Where only an admin may read the classic settings, the answer is "unknown", not a guess. On a free plan, private repos cannot protect branches.</p>
+<p>Fix it on GitHub with a branch rule or a ruleset: require a pull request and the checks that must pass, block force pushes and deletion. A required check pairs well with <a href="/guides/deploy-only-when-ci-is-green/">deploying only when CI is green</a>.</p>
+<p><code>deploys repo-hygiene</code> adds the files every repo should have: a README, CODEOWNERS (who reviews what), a Dependabot or Renovate config (dependencies that update themselves) and a .gitignore, and for public repos a LICENSE (without one nobody may use the code) and a SECURITY.md (where to report a hole). Archived repos are skipped; the repos missing most come first.</p>
+<p><code>deploys scan-alerts</code> lists the open secret-scanning and code-scanning alerts of each repo. For a leaked secret it keeps only the type, the date, whether GitHub still sees it as valid, and the link: the secret itself never reaches your terminal or a log. A leaked secret is a problem until it is rotated at its issuer, not only removed from the code, because the old value stays in the Git history. Code alerts come with rule, severity and file; critical and high ones make the command exit 1.</p>
+<p><code>deploys repo-check</code> runs all of these side by side with <code>deploys vulns</code>, <code>runtimes</code> and <code>bot-prs</code>, one line per check; <code>--markdown</code> gives a list to paste into an issue.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>In the Mac app, Settings → Platforms has a card for each, "GitHub Actions workflows", "Branch protection", "Repo hygiene" and "Scanning alerts", with a Check button and a link to the repo. The command palette has "Check the repos and copy the result (Markdown)". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_repo_check</code>, <code>deploys_actions_audit</code>, <code>deploys_branch_protection</code>, <code>deploys_repo_hygiene</code> and <code>deploys_scan_alerts</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Do these commands change my workflows or settings?</summary><p>No. Both only read with <code>gh</code> and print. A fix is yours to make and review.</p></details>
+  <details><summary>What do they need?</summary><p>The GitHub command line <code>gh</code>, logged in with access to the repos.</p></details>
+  <details><summary>Does actions-audit find everything?</summary><p>No. It looks for a few well-known patterns line by line; it is not a full security review. A clean result means none of those patterns, not a safe workflow.</p></details>
+  <details><summary>Why is a branch "unknown"?</summary><p>GitHub shows the classic protection settings only to admins of the repo. Rulesets can be read without admin rights, so they always count.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/rotate-old-keys-actions-secrets-and-env-vars/">Rotate old keys: Actions secrets and env vars</a></li>
+  <li><a href="/guides/flaky-and-red-github-actions-workflows/">Flaky and red GitHub Actions workflows</a></li>
+  <li><a href="/guides/deploy-only-when-ci-is-green/">Deploy only when CI is green</a></li>
+  <li><a href="/guides/node-versions-security-alerts-and-dependency-drift/">Node versions, security alerts and dependency drift, across repos</a></li>
+  <li><a href="/guides/security-txt-check-expiry-and-contact/">security.txt: check expiry and contact on every site</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

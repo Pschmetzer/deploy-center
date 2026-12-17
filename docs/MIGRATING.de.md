@@ -26,9 +26,9 @@ Entscheide für jeden: behalten, hinter einen Klick legen oder löschen.
 
 Schreibt auf, was „ein Deploy" heißt, bevor jemand etwas ausschaltet:
 
-- **Wann**: eine feste Uhrzeit am Tag (`deploys schedule daily 17:30 --weekdays`), oder per Hand, wenn ein Fix live muss. [SAFE-DEPLOY.md](SAFE-DEPLOY.md) behandelt Deploy-Fenster und Freezes.
+- **Wann**: eine feste Uhrzeit am Tag (`deploys schedule daily 17:30 --weekdays`), oder per Hand, wenn ein Fix live muss. [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md) behandelt Deploy-Fenster und Freezes.
 - **Was**: nur Commits mit grüner CI (`--when-green`), und welche Projekte nie gebündelt werden (`hold`-Regeln, [CLI.md](CLI.md#rules)).
-- **Wer**: Im Team-Modus bringt eine gemeinsame `deploy-center.json` dieselben Regeln auf jeden Mac; Beobachter dürfen nur ansehen ([TEAM.md](TEAM.md)).
+- **Wer**: Im Team-Modus bringt eine gemeinsame `deploy-center.json` dieselben Regeln auf jeden Mac; Beobachter dürfen nur ansehen ([TEAM.de.md](TEAM.de.md)).
 
 ## 3. Ausschalten, zuerst ein Projekt
 
@@ -46,7 +46,7 @@ deploys schedule daily 17:30 --weekdays --when-green
 
 ## 5. Sicherheitsnetze einschalten
 
-- `deploys deploy my-project && deploys verify my-project --path /health` fragt die Seite nach einem Deploy und rollt zurück, wenn sie mit 5xx oder gar nicht antwortet. Nimm deinen echten Health-Pfad: mit `--path` zählt auch ein 4xx (ein fehlendes `/health`) als Fehler ([SAFE-DEPLOY.md](SAFE-DEPLOY.md)).
+- `deploys deploy my-project && deploys verify my-project --path /health` fragt die Seite nach einem Deploy und rollt zurück, wenn sie mit 5xx oder gar nicht antwortet. Nimm deinen echten Health-Pfad: mit `--path` zählt auch ein 4xx (ein fehlendes `/health`) als Fehler ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md)).
 - `deploys guard schedule on` schaltet Auto-Deploy binnen 30 Minuten wieder aus, wenn jemand es einschaltet ([GUARD.de.md](GUARD.de.md)). Für ein paar Stunden Auto-Deploy mit Absicht: `deploys autodeploy allow vercel my-project 4`.
 - `deploys journal verify` prüft das Journal darüber, was gestartet wurde ([JOURNAL.de.md](JOURNAL.de.md)).
 
@@ -65,4 +65,16 @@ deploys render autodeploy-on my-service   # Auto-Deploy „On Commit“
 
 Nenne jedes Projekt einzeln. `--all` schaltet jeden Service ein, der aus ist, auch solche, die vorher manuell waren, und setzt Render-Services auf „On Commit“, auch wenn einer „After CI Checks Pass“ hatte. Bei Render-Blueprints entferne außerdem `autoDeployTrigger: off` aus `render.yaml` und synchronisiere, sonst schaltet der nächste Sync es wieder aus.
 
-Behalte `~/.config/deploys/vercel-repos.json`, bis jedes Vercel-Projekt wieder verbunden ist. Was die anderen Hosts können: [providers/README.md](providers/README.md).
+Behalte `~/.config/deploys/vercel-repos.json`, bis jedes Vercel-Projekt wieder verbunden ist. Was die anderen Hosts können: [providers/README.de.md](providers/README.de.md).
+
+## Ein Projekt zu einem anderen Host umziehen
+
+Eine Checkliste für den Umzug eines Projekts, etwa von Render zu Vercel. Deploy Center liest beide Hosts, du kannst also den alten live lassen, bis der neue sich bewährt hat. Nichts hier zieht etwas von selbst um.
+
+1. **Erst vergleichen.** `deploys host-compare` stellt die Hosts für deine Projekte nebeneinander; `deploys cloud-fit` sagt, welcher Host zu dem passt, was ein Projekt ausführt.
+2. **Aufschreiben, was der alte Host für dich tut:** `deploys env-age <projekt> --all` (die Namen der Variablen und wann sie sich geändert haben, nie ihre Werte), `deploys crons` (Cron-Jobs und geplante Funktionen), `deploys domains` (eigene Domains), `deploys triggers` (Deploy-Hooks und Workflows, die den alten Host aufrufen) und die Build-Einstellungen in `vercel.json`, `render.yaml` oder `netlify.toml`.
+3. **Das Projekt beim neuen Host anlegen** mit demselben Branch und Wurzelordner, dort Auto-Deploy ausschalten (`deploys <host> off <projekt>`), die Variablen von Hand aus dem Dashboard des alten Hosts übertragen und den ersten Build dort mit `deploys deploy <host>:<projekt>` starten.
+4. **Die neue Adresse prüfen, bevor die Domain umzieht:** `deploys site-check`, `deploys headers-check`, `deploys health-paths` und `deploys redirect-check` auf der neuen URL; `deploys compare` stellt die beiden Builds nebeneinander.
+5. **Die Domain umziehen:** die DNS-TTL einen Tag vorher senken, dann den Eintrag auf den neuen Host zeigen lassen. `deploys dns-check` und `deploys tls-check` zeigen, wann die neue Antwort und das Zertifikat da sind.
+6. **Umziehen, was den Host aufruft:** Deploy-Hooks in Workflows und CMS-Webhooks (wieder `deploys triggers`), Uptime-Checks, Adressen für `deploys verify`.
+7. **Den alten eine Woche behalten**, für Pushes ausgeschaltet, als Weg zurück. Dann im Dashboard des alten Hosts löschen; `deploys idle` listet, was niemand mehr deployt.

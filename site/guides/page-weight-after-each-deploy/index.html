@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page weight after each deploy: did the bundle grow? · Deploy Center</title>
+<meta name="description" content="See how many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the last run and since the first. deploys page-weight.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/page-weight-after-each-deploy/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/page-weight-after-each-deploy/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/seitengewicht-nach-jedem-deploy/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/page-weight-after-each-deploy/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Page weight after each deploy: did the bundle grow? · Deploy Center">
+<meta property="og:description" content="See how many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the last run and since the first. deploys page-weight.">
+<meta property="og:url" content="https://deploycenter.app/guides/page-weight-after-each-deploy/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Page weight after each deploy: did the bundle grow? · Deploy Center">
+<meta name="twitter:description" content="See how many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the last run and since the first. deploys page-weight.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Page weight after each deploy: did the bundle grow?",
+  "description": "See how many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the last run and since the first. deploys page-weight.",
+  "url": "https://deploycenter.app/guides/page-weight-after-each-deploy/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/page-weight-after-each-deploy/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys page-weight change anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not on the sites: it fetches pages as a browser would. It keeps its own history in page-weight.json; --no-save leaves that alone too."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Are images counted?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. HTML, the same-site scripts and the style sheets only, as sent. Images and fonts vary by screen and are often loaded later."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why does a page show no answer?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The address did not answer, or answered with an error. Check it in a browser."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Is this the same as Lighthouse?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It is a quick byte count over time, not a performance score. It shows when a page grew, so you know which deploy to look at."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Page weight",
+    "item": "https://deploycenter.app/guides/page-weight-after-each-deploy/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Page weight after each deploy: did the bundle grow?",
+  "description": "See how many bytes each production home page ships, HTML, JS and CSS as sent, and how much it grew since the last run and since the first. deploys page-weight.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run it",
+    "url": "https://deploycenter.app/guides/page-weight-after-each-deploy/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "How it measures",
+    "url": "https://deploycenter.app/guides/page-weight-after-each-deploy/#count"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "When it grows",
+    "url": "https://deploycenter.app/guides/page-weight-after-each-deploy/#use"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/page-weight-after-each-deploy/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Page weight after each deploy: did the bundle grow?</h1>
+<p class="answer"><code>deploys page-weight</code> fetches each production home page and the scripts and style sheets it names on the same site, and adds up the bytes as sent, per kind. Each run is kept, so the next one says how much the page grew since the run before and since the first: a growing bundle shows up after the deploy that grew it. It changes nothing on the sites.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/seitengewicht-nach-jedem-deploy/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys page-weight                  # every production site, the run is kept
+deploys page-weight shop-web
+deploys page-weight --no-save        # look without adding to the history
+deploys page-weight --json</code></pre>
+<p>The answer looks like this (made-up projects):</p>
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">What the home pages ship, biggest first:
+  shop-web  1.4 MB  (HTML 38.2 KB, JS 1.2 MB in 9 files, CSS 96.4 KB in 2)  +212.6 KB since the last run, +480.1 KB since the first
+  docs-web  310.5 KB  (HTML 22.1 KB, JS 251.3 KB in 4 files, CSS 37.1 KB in 1)  unchanged since the last run
+  blog-web  88.0 KB  (HTML 61.7 KB, JS 0 KB in 0 files, CSS 26.3 KB in 1)</code></pre>
+<h2 id="count">2. How it measures</h2>
+<p>For each project's production address (its custom domain, else its URL), <code>curl</code> fetches the home page, then the scripts (<code>&lt;script src&gt;</code>) and style sheets (<code>&lt;link rel=stylesheet&gt;</code>) it names on the same site, up to 40. The bytes are counted as sent: compressed when the server compresses. Images, fonts and scripts from other sites are left out, and so is what the page loads later by itself.</p>
+<p>Each run is kept in <code>page-weight.json</code> in the config folder, the last 60 per project, with the commit of the live deploy when the journal knows it. That is how it can say when the page grew.</p>
+<h2 id="use">3. When it grows</h2>
+<p>Run it after a deploy, or let a script run it each morning. When a page grew by a lot, compare the commit of that run with the one before: a new dependency or a library imported whole is the usual cause. Your bundler's own analyzer shows which module it is. Big pages build longer too: see <a href="/guides/save-build-minutes/">how to save build minutes</a>.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>In the Mac app, the command palette has "Measure the page weight of the sites". An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_page_weight</code>, which always adds <code>--no-save</code>: an agent never changes your history.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys page-weight change anything?</summary><p>Not on the sites: it fetches pages as a browser would. It keeps its own history in <code>page-weight.json</code>; <code>--no-save</code> leaves that alone too.</p></details>
+  <details><summary>Are images counted?</summary><p>No. HTML, the same-site scripts and the style sheets only, as sent. Images and fonts vary by screen and are often loaded later.</p></details>
+  <details><summary>Why does a page show no answer?</summary><p>The address did not answer, or answered with an error. Check it in a browser.</p></details>
+  <details><summary>Is this the same as Lighthouse?</summary><p>No. It is a quick byte count over time, not a performance score. It shows when a page grew, so you know which deploy to look at.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/check-your-production-sites/">Check your production sites</a></li>
+  <li><a href="/guides/save-build-minutes/">How to save build minutes</a></li>
+  <li><a href="/guides/deploy-timeline/">A timeline of your deploys</a></li>
+  <li><a href="/guides/images-alt-text-and-size-check/">Images on your home pages: alt text, broken and oversized</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

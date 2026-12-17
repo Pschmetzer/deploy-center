@@ -36,6 +36,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -47,7 +48,7 @@
   "url": "https://deploycenter.app/vercel-build-cost-calculator/",
   "mainEntityOfPage": "https://deploycenter.app/vercel-build-cost-calculator/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-11-20",
+  "dateModified": "2026-12-17",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -158,7 +159,7 @@
 <p class="crumbs"><a href="/">Home</a></p>
 <h1>Vercel build cost calculator</h1>
 <p class="answer">Auto-deploy costs roughly <b>projects × pushes per day × cost per build × working days</b> a month. Deploying by hand costs the same formula with your number of deploys instead of your number of pushes; move the sliders to see both with your numbers.</p>
-<p class="meta">Last updated <time datetime="2026-11-20">20 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-17">17 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 
 <div class="calc">
   <div class="card">
@@ -170,28 +171,49 @@
     </div>
     <div class="field"><div class="fh"><label for="p">Projects connected to Git</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Projects connected to Git, as a number"></div><input id="p" type="range" min="1" max="80" value="20"></div>
     <div class="field"><div class="fh"><label for="u">Pushes per project per working day</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes per project per working day, as a number"></div><input id="u" type="range" min="1" max="60" value="8"><div class="hint">Count each push, not each commit. AI coding agents often push after every step.</div></div>
+    <div class="field"><div class="fh"><label for="as">Or: agent sessions per project per day</label><input class="num" id="as" type="text" inputmode="decimal" autocomplete="off" aria-label="Agent sessions per project per day"></div><div class="fh"><label for="ap">Pushes per session</label><input class="num" id="ap" type="text" inputmode="decimal" autocomplete="off" aria-label="Pushes per agent session"></div>
+      <div class="presets" role="group" aria-label="Agent presets"><span class="hint">Agent presets (assumptions, not measurements: check your own sessions):</span>
+      <button class="btn" type="button" data-agent="4,5">Claude Code (assumed: 4 sessions, 5 pushes)</button>
+      <button class="btn" type="button" data-agent="3,4">Cursor (assumed: 3 sessions, 4 pushes)</button>
+      <button class="btn" type="button" data-agent="6,8">Lovable (assumed: 6 sessions, 8 pushes)</button></div>
+      <div class="hint">Optional: sessions times pushes fills the pushes per project per day above. The presets are guesses to start from, not what these tools do.</div></div>
     <div class="field"><div class="fh"><label for="c">Average cost per build</label><input class="num" id="cn" type="number" inputmode="numeric" step="1" aria-label="Average cost per build in cents, as a number"></div><input id="c" type="range" min="1" max="100" value="6"><div class="hint">In cents. Your real number: last month's build cost divided by the number of builds, on your Vercel or Render usage page.</div></div>
-    <div class="field"><div class="fh"><label for="d">Deploys by hand per project per day</label><input class="num" id="dn" type="number" inputmode="numeric" step="1" aria-label="Deploys by hand per project per day, as a number"></div><input id="d" type="range" min="1" max="5" value="1"></div>
+    <div class="field"><div class="fh"><label for="bm">Or: minutes per build</label><input class="num" id="bm" type="text" inputmode="decimal" autocomplete="off" aria-label="Minutes per build"></div><div class="fh"><label for="br">Price per build minute, in cents</label><input class="num" id="br" type="text" inputmode="decimal" autocomplete="off" aria-label="Price per build minute in cents"></div><div class="hint">Optional, for any host that bills build minutes (Vercel, Render, Netlify ...): minutes times cents per minute fills the cost per build above. Take the price per minute from your host's pricing page; this page does not know any price.</div></div>
+    <div class="field"><div class="fh"><label for="d">Deploys by hand per project per day</label><input class="num" id="dn" type="number" inputmode="numeric" step="1" aria-label="Deploys by hand per project per day, as a number"></div><input id="d" type="range" min="1" max="5" value="1"><div class="hint"><label><input type="checkbox" id="dweek"> Per week instead of per day (a deploy on Fridays is 1)</label></div></div>
     <div class="field"><div class="fh"><label for="w">Working days a month</label><input class="num" id="wn" type="number" inputmode="numeric" step="1" aria-label="Working days a month, as a number"></div><input id="w" type="range" min="5" max="31" value="22"></div>
   </div>
   <div class="card result">
     <p class="sr" id="said" aria-live="polite"></p>
     <div class="hint">You would save about</div>
-    <div class="big" id="save">$0</div>
+    <div class="big" id="save">–</div>
     <div class="hint">a month (<span id="wd">22</span> working days)</div>
-    <div class="row"><span>With auto-deploy</span><b id="now">$0</b></div>
-    <div class="row"><span>Deploying by hand</span><b id="after">$0</b></div>
-    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Share on X</a> <button class="btn" id="copylink" type="button">Copy link</button> <button class="btn" id="sharebtn" type="button" hidden>Share …</button></div>
+    <div class="row"><span>With auto-deploy</span><b id="now">–</b></div>
+    <div class="row"><span>Deploying by hand</span><b id="after">–</b></div>
+    <div class="share"><a class="btn" id="tweet" target="_blank" rel="noopener">Share on X</a> <button class="btn" id="copylink" type="button">Copy link</button> <button class="btn" id="sharebtn" type="button" hidden>Share …</button> <button class="btn" id="mdbtn" type="button">Copy report (Markdown)</button> <button class="btn" id="csvbtn" type="button">Download CSV</button></div>
   </div>
 </div>
 
+<noscript>
+<h2>Three examples without JavaScript</h2>
+<p>The calculator needs JavaScript. These are the same scenarios as the buttons, with 6 cents per build and 22 working days (assumptions, not measurements):</p>
+<table>
+<thead><tr><th scope="col">Scenario</th><th scope="col">With auto-deploy</th><th scope="col">Deploying by hand</th><th scope="col">Saving</th></tr></thead>
+<tbody>
+<tr><th scope="row">Solo developer: 3 projects, 5 pushes a day, 1 deploy</th><td>$19.80</td><td>$3.96</td><td>$15.84</td></tr>
+<tr><th scope="row">Small team: 12 projects, 8 pushes a day, 1 deploy</th><td>$126.72</td><td>$15.84</td><td>$110.88</td></tr>
+<tr><th scope="row">Coding agents: 20 projects, 30 pushes a day, 2 deploys</th><td>$792.00</td><td>$52.80</td><td>$739.20</td></tr>
+</tbody>
+</table>
+</noscript>
+
 <h2>How it is calculated</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code>with auto-deploy   = projects × pushes per day × cost per build × working days
+<pre tabindex="0" role="region" aria-label="Code example: How it is calculated"><code>with auto-deploy   = projects × pushes per day × cost per build × working days
 deploying by hand  = projects × min(deploys, pushes) × cost per build × working days
 saving             = with auto-deploy − deploying by hand</code></pre>
 <ul>
   <li><b>22 working days</b> a month as the starting value; you can change it above. Weekend pushes add to the first line. <code>deploys simulate</code> does not use this assumption: it counts the pushes you really made in the last days and scales them to 30 days, so its number can differ from this page.</li>
   <li><b>One build per project per push.</b> If several projects are connected to one repository, a push builds each of them; count them as separate projects.</li>
+  <li><b>Minutes instead of cents.</b> If your host bills build minutes, enter the minutes of an average build and the price per minute in cents (from the host's pricing page): the page multiplies them into the cost per build and adds <code>m</code> and <code>r</code> to the share link. It works the same for Render, Netlify and any other host; the page itself knows no prices.</li>
   <li><b>Previews count.</b> Pushes to any branch build a preview on Vercel. Include them, or set the sliders for production only.</li>
   <li><b>Included allowance is not subtracted.</b> Build minutes included in your plan (for example on Vercel Pro) are not deducted, so the numbers are an upper bound. Use only the part you really pay in the cost per build.</li>
   <li><b>Nothing leaves your browser.</b> The numbers stay on this page; the share link only contains the five slider values.</li>
@@ -209,9 +231,9 @@ saving             = with auto-deploy − deploying by hand</code></pre>
 
 <h2 id="embed">Put the calculator on your own page</h2>
 <p>Copy this into a page, a blog post or a newsletter archive. The calculator runs inside the frame, in the reader's browser, and links back here.</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/vercel-build-cost-calculator/?embed=1"
+<pre tabindex="0" role="region" aria-label="Code example: Put the calculator on your own page"><code>&lt;iframe id="dc-calc" src="https://deploycenter.app/vercel-build-cost-calculator/?embed=1"
   title="Vercel build cost calculator" width="100%" height="620"
-  loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
+  loading="lazy" allow="clipboard-write; web-share" style="border:0"&gt;&lt;/iframe&gt;
 &lt;script&gt;
 addEventListener("message", function (e) {
   if (e.origin === "https://deploycenter.app" &amp;&amp; e.data &amp;&amp; e.data.deploycenterCalculatorHeight)
@@ -220,9 +242,9 @@ addEventListener("message", function (e) {
 &lt;/script&gt;</code></pre>
 <p>The frame reports its height, so it does not need scroll bars at any width; without the script it stays 620 pixels high. Add <code>&amp;p=12&amp;u=8&amp;c=6&amp;d=1&amp;w=22</code> to start with your own numbers (projects, pushes, cents per build, deploys by hand, working days).
 Some pages remove frames (newsletter archives, for example). This version keeps a link to the calculator:</p>
-<pre tabindex="0" role="region" aria-label="Code example"><code>&lt;iframe src="https://deploycenter.app/vercel-build-cost-calculator/?embed=1"
+<pre tabindex="0" role="region" aria-label="Code example: Put the calculator on your own page (2)"><code>&lt;iframe src="https://deploycenter.app/vercel-build-cost-calculator/?embed=1"
   title="Vercel build cost calculator" width="100%" height="620"
-  loading="lazy" style="border:0"&gt;&lt;/iframe&gt;
+  loading="lazy" allow="clipboard-write; web-share" style="border:0"&gt;&lt;/iframe&gt;
 &lt;p&gt;Source: &lt;a href="https://deploycenter.app/vercel-build-cost-calculator/"&gt;Deploy Center cost calculator&lt;/a&gt;&lt;/p&gt;</code></pre>
 <p> A German version: <a href="/de/vercel-build-kosten-rechner/" hreflang="de" lang="de">Vercel-Build-Kosten-Rechner</a>.</p>
 
@@ -242,6 +264,7 @@ Some pages remove frames (newsletter archives, for example). This version keeps 
 </div>
 
 <div class="related"><h2>Related</h2><ul>
+  <li><a href="/shutdown-script-generator/">Shut-off script generator</a></li>
   <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
   <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
   <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
@@ -282,20 +305,22 @@ Some pages remove frames (newsletter archives, for example). This version keeps 
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/calculator.js" defer></script>
 <script src="/js/site.js" defer></script>

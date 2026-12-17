@@ -34,17 +34,40 @@ struct GuardStatus: Decodable {
     let allowances: [Allowance]
     /// Tools the scheduled job no longer finds on its PATH (newer scripts); `guard schedule on` renews it.
     let pathMissing: [String]
+    /// Actions and allowances in the script's answer that could not be read.
+    let unreadable: Int
     /// A broken entry is skipped; the rest of the section still shows.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: K.self)
         enabled = ((try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? nil) ?? false
         lastRun = (try? c.decodeIfPresent(Double.self, forKey: .lastRun)) ?? nil
         lastDry = (try? c.decodeIfPresent(Bool.self, forKey: .lastDry)) ?? nil
-        lastActions = (((try? c.decodeIfPresent([Lossy<Action>].self, forKey: .lastActions)) ?? nil) ?? []).compactMap(\.value)
-        allowances = (((try? c.decodeIfPresent([Lossy<Allowance>].self, forKey: .allowances)) ?? nil) ?? []).compactMap(\.value)
+        let rawActions = ((try? c.decodeIfPresent([Lossy<Action>].self, forKey: .lastActions)) ?? nil) ?? []
+        let rawAllowances = ((try? c.decodeIfPresent([Lossy<Allowance>].self, forKey: .allowances)) ?? nil) ?? []
+        lastActions = rawActions.compactMap(\.value)
+        allowances = rawAllowances.compactMap(\.value)
+        let errors = rawActions.compactMap(\.error) + rawAllowances.compactMap(\.error)
+        unreadable = errors.count
+        if let first = errors.first { Log.write("guard status: \(errors.count) entries could not be read: \(LogTools.maskSecrets(first))") }
         pathMissing = ((try? c.decodeIfPresent([String].self, forKey: .pathMissing)) ?? nil) ?? []
     }
     private enum K: String, CodingKey { case enabled, lastRun, lastDry, lastActions, allowances, pathMissing }
+
+    /// How long ago the guard last ran, when that is too long for a job that runs every 30 minutes; else nil.
+    func overdue(now: Date = Date()) -> TimeInterval? {
+        guard enabled, let lastRun else { return nil }
+        let age = now.timeIntervalSince1970 - lastRun
+        return age > 90 * 60 ? age : nil
+    }
+}
+
+/// The running script call of the guard section. Kept outside the view: closing Settings neither loses
+/// the result nor frees the buttons while the script still works.
+@MainActor final class GuardJob: ObservableObject {
+    static let shared = GuardJob()
+    @Published var busy = false
+    @Published var message: String?
+    @Published var failed = false
 }
 
 struct GuardSettings: View {
@@ -52,9 +75,8 @@ struct GuardSettings: View {
     @State private var status: GuardStatus?
     /// A failed read keeps the last good status, with this under it.
     @State private var readError: String?
-    @State private var busy = false
-    @State private var message: String?
-    @State private var failed = false
+    @ObservedObject private var job = GuardJob.shared
+    private var busy: Bool { job.busy }
 
     var body: some View {
         Section {
@@ -69,77 +91,135 @@ struct GuardSettings: View {
                     await run(["guard", "schedule", on ? "on" : "off"])
                 } }))
                 .disabled(busy || status == nil)
+                // On one row, not the section (there every row would run it). Read again every minute
+                // while shown: the guard runs on its own.
+                .task {
+                    while !Task.isCancelled {
+                        if status == nil || NSApp.isActive { await reload() }
+                        try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    }
+                }
+                // A call started before Settings were closed and opened again has ended.
+                .onChange(of: job.busy) { _, b in if !b { Task { await reload() } } }
 
-            GuardLastRun(status: status)
+            GuardLastRun(status: status, readFailed: readError != nil)
+            if let n = status?.unreadable, n > 0 {
+                Text(n == 1 ? L("1 entry of the guard status could not be read (see the log).", "1 Eintrag des Wächter-Status ist nicht lesbar (siehe Log).")
+                            : L("\(n) entries of the guard status could not be read (see the log).", "\(n) Einträge des Wächter-Status sind nicht lesbar (siehe Log)."))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             if let s = status, s.enabled, !s.pathMissing.isEmpty {
                 PathMissingLine(missing: s.pathMissing, busy: busy) { Task { await run(["guard", "schedule", "on"]) } }
+            } else if let age = status?.overdue() {
+                HStack {
+                    Text(L("The guard last ran \(Int(age / 60)) min ago. It should run every 30 minutes; this shows after 90.",
+                           "Der letzte Wächter-Lauf ist \(Int(age / 60)) Min. her. Er soll alle 30 Minuten laufen; der Hinweis kommt nach 90."))
+                        .font(.caption).foregroundStyle(Color.warningText)
+                    Spacer()
+                    Button(L("Set up again", "Neu einrichten")) { Task { await run(["guard", "schedule", "on"]) } }.disabled(busy)
+                }
             }
 
             HStack {
                 Button(L("Test (changes nothing)", "Testen (ändert nichts)")) { Task { await run(["guard", "--dry-run"], show: true) } }
                     .disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the guard status: ", "Wächter-Status nicht lesbar: ") + readError)
             }
-            if let message {
-                if failed { ErrorText(message) }
+            if let message = job.message {
+                if job.failed { ErrorText(message) }
                 else { Text(message).font(.caption.monospaced()).textSelection(.enabled).foregroundStyle(.secondary) }
             }
 
             GuardAllowances(allowances: status?.allowances ?? [], busy: busy, expired: { Task { await reload(); await store.loadAgentStatus() } }) { a in
                 Task {
+                    // A name from an answer that starts with "-" would be read as an option by the script: not handed over.
+                    guard a.project == "*" || Store.safeArg(a.project) else { refuseDashName(); return }
                     guard await OwnerCheck.confirm(L("revoke an auto-deploy allowance", "eine Auto-Deploy-Erlaubnis widerrufen")) else { return }
-                    await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true)
+                    await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true, only: a.platform)
                 }
             }
 
-            GuardAllowForm(store: store, busy: busy) { platform, project, hours in
+            GuardAllowForm(store: store, busy: busy) { platform, project, hours, reason in
                 Task {
+                    guard project == "--all" || Store.safeArg(project) else { refuseDashName(); return }
                     guard await OwnerCheck.confirm(L("allow auto-deploy for \(hours) h", "Auto-Deploy für \(hours) h erlauben")) else { return }
-                    await run(["autodeploy", "allow", platform, project, String(hours)], show: true)
+                    await run(["autodeploy", "allow", platform, project, String(hours)], show: true, only: platform)
+                    if !job.failed {
+                        AllowanceReason.set(reason, for: AllowanceReason.id(platform: platform, project: project))
+                        // Without a status that was read, nothing is reconciled: that would drop every reason.
+                        if readError == nil, let s = status { AllowanceReason.sync(s.allowances) }
+                    }
                 }
             }
         } header: {
             Text(L("Auto-deploy guard", "Auto-Deploy-Wächter"))
         }
-        .task { await reload() }
+    }
+
+    /// A name that starts with "-" would be read as an option by the script: said once, the same way in both places.
+    private func refuseDashName() {
+        job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true
     }
 
     private func reload() async {
         do {
-            status = try await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20)
+            let s = try await Tool.json(["guard", "status", "--json"], as: GuardStatus.self, timeout: 20)
+            status = s
             readError = nil
+            AllowanceReason.sync(s.allowances)
         } catch { readError = error.localizedDescription }
     }
 
     /// A script call; with `show` its output is shown under the buttons. Auto-deploy may have
     /// changed, so the lists are read again too.
-    private func run(_ args: [String], show: Bool = false) async {
-        busy = true; defer { busy = false }
+    private func run(_ args: [String], show: Bool = false, only: String? = nil) async {
+        let job = GuardJob.shared
+        job.busy = true; defer { job.busy = false }
         do {
             let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             // Only the names are replaced in demo mode; the rest of the report stays readable.
             let shown = Demo.scrub(LogTools.maskSecrets(out), items: store.allItems)
-            message = show ? (out.isEmpty ? L("Nothing to do.", "Nichts zu tun.") : shown) : (out.isEmpty ? nil : shown)
-            failed = false
-        } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
+            job.message = show ? (out.isEmpty ? L("Nothing to do.", "Nichts zu tun.") : shown) : (out.isEmpty ? nil : shown)
+            job.failed = false
+        } catch { job.message = LogTools.maskSecrets(error.localizedDescription); job.failed = true }
         await reload()
         // A test run changes nothing; allow, revoke and the schedule do.
         guard !args.contains("--dry-run") else { return }
         // The window's "allowed until" badges at once, not at the next refresh.
         await store.loadAgentStatus()
         await withTaskGroup(of: Void.self) { g in
-            for p in Platform.allCases where store.canLoad(p) { g.addTask { await store.load(p) } }
+            // `only`: the one platform the call was about.
+            for p in Platform.allCases where store.canLoad(p) && (only == nil || only == "all" || only == p.cli) { g.addTask { await store.load(p) } }
         }
     }
 }
 
 /// When the guard last ran and what it did.
+extension GuardStatus {
+    /// One formatter for all action rows (a DateFormatter is costly to make).
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
+        return f
+    }()
+
+    /// Builds skipped on a project since the guard turned its auto-deploy off again: what the connection would have built.
+    static func wouldHaveBuilt(_ a: Action, ledger: LedgerReport?) -> Int? {
+        guard a.action == "off", let name = a.project,
+              let row = ledger?.projects.first(where: { $0.platform == a.platform && $0.name == name }) else { return nil }
+        let day = dayFormatter.string(from: Date(timeIntervalSince1970: a.at))
+        let n = row.skippedPushes.filter { $0.day >= day }.count
+        return n > 0 ? n : nil
+    }
+}
+
 private struct GuardLastRun: View {
     let status: GuardStatus?
+    var readFailed = false
+    @ObservedObject private var savings = SavingsModel.shared
 
     var body: some View {
         if let s = status, let t = s.lastRun {
@@ -148,28 +228,36 @@ private struct GuardLastRun: View {
                     Text(L("Nothing was on without an allowance.", "Nichts war ohne Erlaubnis an."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(s.lastActions) { a in
+                // By position: two actions of the same second on the same project have the same id.
+                ForEach(Array(s.lastActions.enumerated()), id: \.offset) { _, a in
                     HStack {
                         Text(ProviderInfo.label(for: a.platform)).foregroundStyle(.secondary)
                         Text(Demo.mask(a.project ?? "–"))
                         Spacer()
                         let bad = a.action == "failed" || a.action == "error"
                         if bad { Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true) }
-                        Text(label(a)).foregroundStyle(bad ? .red : .secondary)
+                        Text(label(a)).foregroundStyle(bad ? Color.dangerText : Color.secondary)
                     }
                     .font(.caption)
                     .help(a.error ?? "")
+                    if let n = GuardStatus.wouldHaveBuilt(a, ledger: savings.ledger) {
+                        Text(n == 1 ? L("Still connected, it would have started 1 build since.", "Noch verbunden, hätte es seither 1 Build ausgelöst.")
+                                    : L("Still connected, it would have started \(n) builds since.", "Noch verbunden, hätte es seither \(n) Builds ausgelöst."))
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
             }
         } else {
-            LabeledContent(L("Last run", "Letzter Lauf"), value: L("never", "noch nie"))
+            LabeledContent(L("Last run", "Letzter Lauf"), value: status != nil ? L("never", "noch nie")
+                           : (readFailed ? L("unknown (status not read)", "unbekannt (Status nicht gelesen)") : L("reading …", "wird gelesen …")))
         }
     }
 
     private func title(_ s: GuardStatus, _ t: Double) -> String {
-        let when = Date(timeIntervalSince1970: t).formatted(date: .abbreviated, time: .shortened)
+        let when = uiDate(Date(timeIntervalSince1970: t), date: .abbreviated, time: .shortened)
         let dry = s.lastDry == true ? L(" (report only)", " (nur Bericht)") : ""
-        return L("Last run: ", "Letzter Lauf: ") + when + dry + " · \(s.lastActions.count)"
+        let n = s.lastActions.count
+        return L("Last run: ", "Letzter Lauf: ") + when + dry + " · " + (n == 1 ? L("1 match", "1 Treffer") : L("\(n) matches", "\(n) Treffer"))
     }
 
     private func label(_ a: GuardStatus.Action) -> String {
@@ -201,12 +289,22 @@ private struct GuardAllowances: View {
                         row(a, now: ctx.date)
                     }
                 }
-                .onChange(of: live.count) { _, n in if n < allowances.count { expired() } }
+                // At once too: one may have run out before the view was built.
+                .onChange(of: live.count, initial: true) { _, n in if n < allowances.count { expired() } }
             }
         }
     }
 
     private func row(_ a: GuardStatus.Allowance, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            line(a, now: now)
+            if let r = AllowanceReason.all()[a.id] {
+                Text(Demo.mask(r)).font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func line(_ a: GuardStatus.Allowance, now: Date) -> some View {
         HStack {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityLabel(L("Warning", "Warnung"))
             Text(scope(a))
@@ -238,7 +336,8 @@ private struct GuardAllowances: View {
 private struct GuardAllowForm: View {
     @ObservedObject var store: Store
     let busy: Bool
-    let allow: (_ platform: String, _ project: String, _ hours: Int) -> Void
+    let allow: (_ platform: String, _ project: String, _ hours: Int, _ reason: String) -> Void
+    @State private var reason = ""
     @State private var target = "all"          // "all" or "<cli platform>\t<name>"
     @State private var hours = 1
     @State private var confirming = false
@@ -264,6 +363,7 @@ private struct GuardAllowForm: View {
             Text("24 h").tag(24)
         }
         .pickerStyle(.segmented)
+        TextField(L("Why (optional, shown with the allowance)", "Warum (optional, steht bei der Erlaubnis)"), text: $reason)
         Button(L("Allow auto-deploy …", "Auto-Deploy erlauben …"), role: .destructive) { confirming = true }
             .disabled(busy)
             .confirmationDialog(L("Allow auto-deploy for \(hours) h?", "Auto-Deploy für \(hours) h erlauben?"), isPresented: $confirming) {
@@ -292,18 +392,23 @@ private struct GuardAllowForm: View {
             let peak = (0...(b.count - n)).map { b[$0..<($0 + n)].reduce(0, +) }.max() ?? 0
             let perHour = peak / Double(n) / 24
             if perHour >= 0.01 {
-                head += " " + L("Vercel builds cost ≈ \(perHour.formatted(.currency(code: "USD"))) an hour in the dearest week of the history.",
-                                "Vercel-Builds kosteten in der teuersten Woche des Verlaufs ≈ \(perHour.formatted(.currency(code: "USD"))) pro Stunde.")
+                let cost = uiMoney(perHour)
+                // With less than a week of history it is not "the dearest week".
+                head += " " + (n < 7
+                    ? L("Vercel builds cost ≈ \(cost) an hour (history: only \(plural(n, "day", "days"))).",
+                        "Vercel-Builds kosteten ≈ \(cost) pro Stunde (Verlauf: nur \(plural(n, "Tag", "Tage"))).")
+                    : L("Vercel builds cost ≈ \(cost) an hour in the dearest week of the history.",
+                        "Vercel-Builds kosteten in der teuersten Woche des Verlaufs ≈ \(cost) pro Stunde."))
             }
         }
         return head + "\n\n" + base
     }
 
     private func submit() {
-        if target == "all" { allow("all", "--all", hours); return }
+        if target == "all" { allow("all", "--all", hours, reason); reason = ""; return }
         let parts = target.split(separator: "\t", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { return }
-        allow(parts[0], parts[1], hours)
+        allow(parts[0], parts[1], hours, reason); reason = ""
     }
 }
 

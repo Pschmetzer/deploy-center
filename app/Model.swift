@@ -55,6 +55,14 @@ struct Doctor: Decodable {
     private enum CodingKeys: String, CodingKey { case jq, vercelCli, vercelApi, vercelLoggedIn, githubCli, githubLoggedIn, renderKey, readonly, perl, curl, jobsMissing, providers }
 }
 
+/// How many rows of the last answer per label were dropped by `decodeLossy` (read once by the Store, shown as a notice).
+enum DecodeStats {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var counts: [String: Int] = [:]
+    static func set(_ label: String, _ n: Int) { lock.lock(); counts[label] = n; lock.unlock() }
+    static func take(_ label: String) -> Int { lock.lock(); defer { lock.unlock() }; return counts[label] ?? 0 }
+}
+
 /// What the script prints instead of a list when a command fails with `--json`.
 struct ScriptFailure: Decodable { let error: String }
 /// A list where a broken element is skipped and named, not the reason the whole list is gone.
@@ -70,6 +78,7 @@ func decodeLossy<T: Decodable>(_ type: T.Type, from data: Data, label: String, m
         throw ToolError(message: L("Unexpected answer from \(label) – details in the log.", "Unerwartete Antwort von \(label) – Details im Log."))
     }
     let bad = all.enumerated().filter { $0.element.value == nil }
+    DecodeStats.set(label, bad.count)
     if let first = bad.first {
         Log.write("\(label): skipped \(bad.count) of \(all.count) entries; first at \(first.offset): \(first.element.error ?? "")")
         if all.count >= 3, Double(bad.count) / Double(all.count) > maxBadShare {
@@ -84,10 +93,12 @@ struct VercelProject: Decodable {
     let name: String; let auto: Bool; let repo: String?; let ref: String?; let deployable: Bool
     let domain: String?; let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
     let lastSha: String?; let headSha: String?
-    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?
+    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
+    /// Who started the live deploy (Vercel user or the commit's author) and how (git, cli, hook); nil where the host does not say.
+    let lastBy: String?; let lastSource: String?
     let risk: Risk?
     /// The newest attempt (any outcome); `lastState` is what production serves.
     let latestState: String?; let latestId: String?; let latestSha: String?
@@ -98,13 +109,57 @@ struct VercelProject: Decodable {
     /// Deploy hooks: the branch head when the hook fired, not a commit seen live; `phase` says
     /// "queued" for a while after a trigger.
     let triggeredSha: String?; let phase: String?
+    /// The id of a finished production build that does not serve yet.
+    let staged: String?
+    let paused: Bool?
+    /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "VercelProject without name")) }
+        staged = l.str("staged")
+        paused = l.bool("paused")
+        self.name = name
+        auto = l.bool("auto") ?? false
+        repo = l.str("repo")
+        ref = l.str("ref")
+        deployable = l.bool("deployable") ?? true
+        domain = l.str("domain")
+        lastAt = l.num("lastAt")
+        lastState = l.str("lastState")
+        headAt = l.num("headAt")
+        headMsg = l.str("headMsg")
+        lastSha = l.str("lastSha")
+        headSha = l.str("headSha")
+        changed = l.bool("changed")
+        pendingCommits = Item.int(l.num("pendingCommits"))
+        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
+        openPRs = Item.int(l.num("openPRs"))
+        building = l.bool("building")
+        pendingPartial = l.bool("pendingPartial")
+        oldestPendingAt = l.num("oldestPendingAt")
+        rewritten = l.bool("rewritten")
+        openDrafts = Item.int(l.num("openDrafts"))
+        openBots = Item.int(l.num("openBots"))
+        lastMsg = l.str("lastMsg")
+        lastBy = l.str("lastBy"); lastSource = l.str("lastSource")
+        risk = l.obj("risk")
+        latestState = l.str("latestState")
+        latestId = l.str("latestId")
+        latestSha = l.str("latestSha")
+        openPRsPartial = l.bool("openPRsPartial")
+        budgetLow = l.bool("budgetLow")
+        partial = l.bool("partial")
+        fetchWarn = l.str("fetchWarn")
+        triggeredSha = l.str("triggeredSha")
+        phase = l.str("phase")
+    }
 }
 struct RenderService: Decodable {
     let id: String; let name: String; let type: String; let paused: Bool; let auto: Bool; let deployable: Bool
     let url: String?; let domain: String?; let repo: String?; let ref: String?
     let lastAt: Double?; let lastState: String?; let headAt: Double?; let headMsg: String?
     let lastSha: String?; let headSha: String?
-    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?
+    let changed: Bool?; let pendingCommits: Int?; let pendingPRs: Int?; let openPRs: Int?; let pendingList: [ShippedPR]?
     let building: Bool?; let pendingPartial: Bool?; let oldestPendingAt: Double?; let rewritten: Bool?
     let openDrafts: Int?; let openBots: Int?
     let lastMsg: String?
@@ -113,6 +168,48 @@ struct RenderService: Decodable {
     let openPRsPartial: Bool?; let budgetLow: Bool?; let partial: Bool?
     let fetchWarn: String?
     let triggeredSha: String?; let phase: String?
+    /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
+    init(from d: Decoder) throws {
+        let l = Lax(d)
+        guard let id = l.str("id"), !id.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without id")) }
+        self.id = id
+        guard let name = l.str("name"), !name.isEmpty else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "RenderService without name")) }
+        self.name = name
+        type = l.str("type") ?? ""
+        paused = l.bool("paused") ?? false
+        auto = l.bool("auto") ?? false
+        deployable = l.bool("deployable") ?? true
+        url = l.str("url")
+        domain = l.str("domain")
+        repo = l.str("repo")
+        ref = l.str("ref")
+        lastAt = l.num("lastAt")
+        lastState = l.str("lastState")
+        headAt = l.num("headAt")
+        headMsg = l.str("headMsg")
+        lastSha = l.str("lastSha")
+        headSha = l.str("headSha")
+        changed = l.bool("changed")
+        pendingCommits = Item.int(l.num("pendingCommits"))
+        pendingPRs = Item.int(l.num("pendingPRs")); pendingList = l.obj("pendingList")
+        openPRs = Item.int(l.num("openPRs"))
+        building = l.bool("building")
+        pendingPartial = l.bool("pendingPartial")
+        oldestPendingAt = l.num("oldestPendingAt")
+        rewritten = l.bool("rewritten")
+        openDrafts = Item.int(l.num("openDrafts"))
+        openBots = Item.int(l.num("openBots"))
+        lastMsg = l.str("lastMsg")
+        risk = l.obj("risk")
+        latestId = l.str("latestId")
+        latestSha = l.str("latestSha")
+        openPRsPartial = l.bool("openPRsPartial")
+        budgetLow = l.bool("budgetLow")
+        partial = l.bool("partial")
+        fetchWarn = l.str("fetchWarn")
+        triggeredSha = l.str("triggeredSha")
+        phase = l.str("phase")
+    }
 }
 /// What every platform's list says of a project the same way; the row is built once from it,
 /// so a new column is added here and in the two field lists only.
@@ -121,9 +218,10 @@ protocol ProjectRow {
     var repo: String? { get }; var ref: String? { get }; var domain: String? { get }
     var lastAt: Double? { get }; var lastState: String? { get }; var headAt: Double? { get }; var headMsg: String? { get }
     var lastSha: String? { get }; var headSha: String? { get }
-    var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }
+    var changed: Bool? { get }; var pendingCommits: Int? { get }; var pendingPRs: Int? { get }; var openPRs: Int? { get }; var pendingList: [ShippedPR]? { get }
     var building: Bool? { get }; var pendingPartial: Bool? { get }; var oldestPendingAt: Double? { get }; var rewritten: Bool? { get }
     var openDrafts: Int? { get }; var openBots: Int? { get }; var lastMsg: String? { get }; var risk: Risk? { get }
+    var lastBy: String? { get }; var lastSource: String? { get }
     var latestId: String? { get }; var latestSha: String? { get }
     var openPRsPartial: Bool? { get }; var budgetLow: Bool? { get }; var partial: Bool? { get }
     var fetchWarn: String? { get }
@@ -132,13 +230,15 @@ protocol ProjectRow {
 extension VercelProject: ProjectRow {}
 extension RenderService: ProjectRow {}
 extension ProjectRow {
+    var lastBy: String? { nil }
+    var lastSource: String? { nil }
     /// The row; what differs per platform comes in as arguments.
     func item(id: String, platform: Platform, detail: String, note: String?, link: String?, latestState: String?) -> Item {
         Item(id: id, name: name, detail: detail, platform: platform, deployable: deployable, auto: auto, note: note, link: link,
              domain: domain, lastAt: date(lastAt), lastState: phase?.lowercased() == "queued" && triggeredSha != nil ? "queued" : lastState,
              headAt: date(headAt), headMsg: headMsg, lastSha: lastSha, headSha: headSha,
              repo: repo, ref: ref, changed: changed, pendingCommits: pendingCommits,
-             pendingPRs: pendingPRs, openPRs: openPRs, lastMsg: lastMsg, openDrafts: openDrafts, openBots: openBots,
+             pendingPRs: pendingPRs, pendingList: pendingList, openPRs: openPRs, lastMsg: lastMsg, lastBy: lastBy, lastSource: lastSource, openDrafts: openDrafts, openBots: openBots,
              building: building ?? false, pendingPartial: pendingPartial ?? false,
              oldestPendingAt: date(oldestPendingAt), rewritten: rewritten ?? false, risk: risk,
              latestState: latestState, latestId: latestId, latestSha: latestSha,
@@ -172,7 +272,16 @@ struct Trigger: Decodable, Identifiable {
 struct Details: Decodable {
     struct Commit: Decodable, Identifiable {
         let sha: String; let full: String?; let url: String?; let msg: String; let author: String?; let bot: Bool?; let at: Double; let pr: Int?
+        var coAuthors: [CoAuthor]? = nil
+        struct CoAuthor: Decodable { let name: String; let email: String? }
         var id: String { sha }
+        /// A coding agent shipped this commit: a Co-Authored-By trailer names one.
+        var byAgent: Bool {
+            (coAuthors ?? []).contains { a in
+                let t = (a.name + " " + (a.email ?? "")).lowercased()
+                return ["claude", "copilot", "codex", "cursor", "aider", "devin", "gemini", "anthropic.com"].contains { t.contains($0) }
+            }
+        }
     }
     struct Checks: Decodable { let total: Int; let failed: Int; let running: Int }
     struct OpenPR: Decodable, Identifiable {
@@ -195,12 +304,13 @@ struct Risk: Decodable, Equatable {
         switch r.kind {
         case "migrations": return L("Database migrations: ", "Datenbank-Migrationen: ") + f
         case "lockfile": return L("Dependencies changed: ", "Abhängigkeiten geändert: ") + f
+        case "runtime": return L("Runtime version changed: ", "Laufzeitversion geändert: ") + f
         case "env": return L("Environment files: ", "Umgebungsdateien: ") + f
         case "config": return L("Build or platform config: ", "Build- oder Plattform-Konfiguration: ") + f
         case "size":
             let n = files ?? 0, l = lines ?? 0
-            return r.level == "red" ? L("A very large diff: \(n) files, \(l) lines", "Ein sehr großer Diff: \(n) Dateien, \(l) Zeilen")
-                                    : L("A large diff: \(n) files, \(l) lines", "Ein großer Diff: \(n) Dateien, \(l) Zeilen")
+            let size = L("\(plural(n, "file", "files")), \(plural(l, "line", "lines"))", "\(plural(n, "Datei", "Dateien")), \(plural(l, "Zeile", "Zeilen"))")
+            return r.level == "red" ? L("A very large diff: ", "Ein sehr großer Diff: ") + size : L("A large diff: ", "Ein großer Diff: ") + size
         default: return r.text
         }
     }
@@ -241,8 +351,12 @@ struct Item: Identifiable {
     var changed: Bool? = nil
     var pendingCommits: Int? = nil
     var pendingPRs: Int? = nil
+    /// The waiting pull requests by number and title (the script's pendingList, at most 100): what the next deploy takes live.
+    var pendingList: [ShippedPR]? = nil
     var openPRs: Int? = nil
     var lastMsg: String? = nil
+    var lastBy: String? = nil
+    var lastSource: String? = nil
     var openDrafts: Int? = nil
     var openBots: Int? = nil
     var building = false
@@ -264,6 +378,10 @@ struct Item: Identifiable {
     var partial = false
     /// The provider's own note on what it could not read (`fetchWarn`), shown like `partial`.
     var fetchWarn: String? = nil
+    /// Vercel: a finished production build that does not serve yet (its deployment id).
+    var staged: String? = nil
+    /// Vercel: the project is paused and serves nothing.
+    var paused = false
     /// A deploy hook: `lastSha`/`lastMsg` are what was asked for when it fired, not what is live.
     var triggered = false
     var selected = false
@@ -271,33 +389,52 @@ struct Item: Identifiable {
     var startedAt: Date? = nil
     var deployId: String? = nil      // the deploy being followed, for cancelling
     var previewId: String? = nil     // a finished preview, for promoting it
+    var rolledBack = false           // the finished run was a rollback, not a deploy
 
     /// GitHub's page of the commits between what is live and the branch.
     var compareURL: URL? {
         guard let repo, let live = lastSha, !live.isEmpty, hasNewCommits else { return nil }
         // A branch may hold characters a URL cannot (#, %, spaces); "/" stays as GitHub expects it.
-        let branch = ref ?? headSha ?? "main"
+        // Neither a branch nor a head commit known: no link rather than a guess at "main".
+        guard let branch = ref ?? headSha else { return nil }
         let safe = branch.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.subtracting(CharacterSet(charactersIn: "#?"))) ?? branch
-        // A GitHub repo is "owner/name"; any other host comes with it ("gitlab.com/group/name").
-        let first = repo.split(separator: "/").first.map(String.init) ?? ""
-        guard first.contains(".") else { return URL(string: "https://github.com/\(repo)/compare/\(live)...\(safe)") }
-        if first == "github.com" { return URL(string: "https://\(repo)/compare/\(live)...\(safe)") }
-        // GitLab (gitlab.com or a self-hosted one); the script only reads those two kinds of host.
-        return URL(string: "https://\(repo)/-/compare/\(live)...\(safe)")
+        // Which host, and how it spells a compare page: the same rule as every other repo link.
+        let path = GitHost(repo: repo) == .github ? "/compare/" : "/-/compare/"
+        return URL(string: GitHost.web(repo) + path + "\(live)...\(safe)")
+    }
+
+    /// A count from the script. Nil for NaN, infinity or an absurd number: `Int(_:)` would trap on those.
+    nonisolated static func int(_ d: Double?) -> Int? {
+        guard let d, d.isFinite, abs(d) < 1e12 else { return nil }
+        return Int(d)
+    }
+
+    /// A platform's deploy state that means it failed ("error", "build_failed", "update_failed" …).
+    nonisolated static func isFailureState(_ raw: String?) -> Bool {
+        let s = (raw ?? "").lowercased()
+        // "failover" or "no_failure" are not failures; "failed", "build_failed", "update_failed" and "failure" are.
+        if s.contains("failover") || s.contains("no_fail") || s.contains("nofail") || s.contains("not_fail") { return false }
+        return s.contains("fail") || s == "error"
     }
 
     /// The service's page on Render; Vercel's address needs the team's slug, which the list does not carry.
     var dashboardURL: URL? {
         guard platform == .render else { return nil }
-        let section = ["static_site": "static", "cron_job": "cron", "background_worker": "worker"][kind ?? ""] ?? "web"
+        let section = ["static_site": "static", "cron_job": "cron", "background_worker": "worker", "private_service": "pserv"][kind ?? ""] ?? "web"
         return URL(string: "https://dashboard.render.com/\(section)/\(id)")
+    }
+
+    /// One commit, one of the two written short (Vercel gives 7 characters, GitHub 40): a prefix either way.
+    nonisolated static func sameCommit(_ a: String, _ b: String) -> Bool {
+        let x = a.lowercased(), y = b.lowercased()
+        return !x.isEmpty && !y.isEmpty && (x.hasPrefix(y) || y.hasPrefix(x))
     }
 
     /// A commit on GitHub that is not live yet.
     var hasNewCommits: Bool {
         if let changed { return changed }
         // An older script without `changed`: compare commits, times only as a fallback.
-        if let live = lastSha, let head = headSha, !live.isEmpty, !head.isEmpty { return live != head }
+        if let live = lastSha, let head = headSha, !live.isEmpty, !head.isEmpty { return !Item.sameCommit(live, head) }
         guard let h = headAt else { return false }
         guard let l = lastAt else { return true }
         return h > l.addingTimeInterval(60)
@@ -314,26 +451,24 @@ func localDay(_ d: Date = Date(), timeZone: TimeZone = .current) -> String {
 }
 
 /// Seconds since 1970; a value past 1e12 is milliseconds (some platforms answer in those).
-func date(_ secs: Double?) -> Date? { secs.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0 > 1e12 ? $0 / 1000 : $0) : nil } }
+func date(_ secs: Double?) -> Date? { secs.flatMap { $0 > 0 && $0 < 1e15 ? Date(timeIntervalSince1970: $0 > 1e12 ? $0 / 1000 : $0) : nil } }
 
 // MARK: - Autofix and auto-deploy allowances, as the rows show them
 
 extension Item {
-    /// Any failure the platform reports for the newest deploy: a build failure (`lastFailed`) or one
-    /// at runtime (Render update_failed, pre_deploy_failed). For explaining, not for autofix.
+    /// Any failure the platform reports for the newest deploy: a build failure (`lastFailed`) or any
+    /// other failure state. For explaining, not for autofix.
     var anyFailure: Bool {
-        if lastFailed { return true }
-        return ["error", "build_failed", "update_failed", "pre_deploy_failed"].contains((lastState ?? "").lowercased())
+        lastFailed || Item.isFailureState(lastState)
     }
 
     /// The newest build failed: what autofix would hand to Claude. The same rule as the script's
     /// AUTOFIX_FAILED: Vercel's newest attempt is ERROR (production may still be READY), Render's
-    /// newest deploy is build_failed. Runtime failures (update_failed, pre_deploy_failed) are not
-    /// build failures; the script leaves them to the person.
+    /// newest deploy is build_failed, pre_deploy_failed or update_failed.
     var lastFailed: Bool {
         switch platform {
         case .vercel: return (latestState ?? lastState ?? "").lowercased() == "error"
-        case .render: return (lastState ?? "").lowercased() == "build_failed"
+        case .render: return ["build_failed", "pre_deploy_failed", "update_failed"].contains((lastState ?? "").lowercased())
         }
     }
     /// Failed, by either source: a deploy started here that failed, or the platform's last build.
@@ -407,7 +542,7 @@ struct CheckDetails: Decodable, Sendable {
 /// The one reader of this command: the rows, Settings > Autofix and the Claude connection.
 struct AutofixReport: Decodable {
     struct Fire: Decodable, Identifiable {
-        var id: String { "\(project)-\(at)" }
+        var id: String { "\(platform ?? "")/\(project)-\(at)" }
         /// Why a start failed or was skipped.
         var error: String? = nil
         let at: Double
@@ -442,8 +577,30 @@ struct AutofixReport: Decodable {
             // "unsupported" fires say why in `reason` (a GitLab repo, say).
             sha = s(.sha); error = s(.error) ?? s(.reason)
             done = ((try? c.decodeIfPresent(Bool.self, forKey: .done)) ?? nil) ?? false
+            tries = n(.tries) ?? 1
+            engine = s(.engine) ?? "cloud"; step = s(.step)
+            stepAt = (try? c.decodeIfPresent(Double.self, forKey: .stepAt)) ?? nil
+            localEnd = (try? c.decodeIfPresent(Double.self, forKey: .localEnd)) ?? nil
+            alive = (try? c.decodeIfPresent(Bool.self, forKey: .alive)) ?? nil
         }
-        private enum K: String, CodingKey { case at, project, platform, status, session, prNumber, pr, prState, prUrl, mergedSha, redeployedSha, sha, error, reason, done }
+        /// "local": Claude runs on this Mac (its process can be watched); "cloud": the routine (newer scripts).
+        var engine = "cloud"
+        /// Local runs: clone, claude, pr, done, and when the step began.
+        var step: String? = nil
+        var stepAt: Double? = nil
+        /// Local runs: when the run ended (with or without a PR), and whether its process still lives.
+        var localEnd: Double? = nil
+        var alive: Bool? = nil
+        var isLocal: Bool { engine == "local" }
+        /// A local run whose process is gone: nothing works on it any more.
+        var localEnded: Bool { isLocal && (localEnd != nil || alive != true) }
+        /// How often this build was handed over (persist and --again count up; newer scripts).
+        var tries = 1
+        /// Not decoded: set by the store from the report's health. The routine's newest sessions opened no PR at all,
+        /// so this one is not shown as "working"; `routineLastPRAt` is when one last did.
+        var routineBroken = false
+        var routineLastPRAt: Double? = nil
+        private enum K: String, CodingKey { case at, project, platform, status, session, prNumber, pr, prState, prUrl, mergedSha, redeployedSha, sha, error, reason, done, tries, engine, step, stepAt, localEnd, alive }
     }
     let routine: String?
     let token: Bool
@@ -452,8 +609,27 @@ struct AutofixReport: Decodable {
     let scheduled: Bool
     /// Tools the scheduled job no longer finds on its PATH (newer scripts).
     let pathMissing: [String]
+    /// Totals since autofix was set up (newer scripts).
+    struct Summary: Decodable { let handedOver: Int; let opened: Int; let merged: Int }
+    var summary: Summary? = nil
+    /// How often the job runs, in minutes (newer scripts; 10 before).
+    var everyMinutes: Int? = nil
+    /// The caps per 24 h (0 = no cap) and whether an environment variable sets one (newer scripts).
+    struct Limits: Decodable { let perProject: Int?; let perDay: Int?; let perProjectFromEnv: Bool?; let perDayFromEnv: Bool? }
+    var limits: Limits? = nil
+    /// Persist: a build without a fix PR after 90 minutes is handed over again by itself (newer scripts; off by default).
+    var persist = false
+    /// Whether hand-overs lead to PRs: the newest sessions that had 90 minutes, and how many opened one (newer scripts).
+    struct Health: Decodable { let recent: Int?; let withPR: Int?; let lastPRAt: Double?; let broken: Bool? }
+    var health: Health? = nil
+    /// "local" (Claude on this Mac, the default) or "cloud" (the routine; newer scripts).
+    var engine: String? = nil
+    /// Projects whose main fails its preview build (`autofix main on`): name → first red commit.
+    var mainRed: [String: String] = [:]
+    /// The routine starts sessions that open no PR (none of the newest 5+): "working" would be a lie.
+    var routineBroken: Bool { health?.broken == true }
     /// A routine and its token are set: `deploys autofix --only` can hand a build over.
-    var ready: Bool { routine != nil && token }
+    var ready: Bool { engine == "local" || (routine != nil && token) }
     init(routine: String?, token: Bool, fires: [Fire], scheduled: Bool = false, pathMissing: [String] = []) {
         self.routine = routine; self.token = token; self.fires = fires; self.scheduled = scheduled; self.pathMissing = pathMissing
     }
@@ -464,8 +640,15 @@ struct AutofixReport: Decodable {
         fires = (((try? c.decodeIfPresent([Lossy<Fire>].self, forKey: .fires)) ?? nil) ?? []).compactMap(\.value)
         scheduled = ((try? c.decodeIfPresent(Bool.self, forKey: .scheduled)) ?? nil) ?? false
         pathMissing = ((try? c.decodeIfPresent([String].self, forKey: .pathMissing)) ?? nil) ?? []
+        summary = (try? c.decodeIfPresent(Summary.self, forKey: .summary)) ?? nil
+        everyMinutes = (try? c.decodeIfPresent(Int.self, forKey: .everyMinutes)) ?? nil
+        limits = (try? c.decodeIfPresent(Limits.self, forKey: .limits)) ?? nil
+        persist = ((try? c.decodeIfPresent(Bool.self, forKey: .persist)) ?? nil) ?? false
+        health = (try? c.decodeIfPresent(Health.self, forKey: .health)) ?? nil
+        engine = (try? c.decodeIfPresent(String.self, forKey: .engine)) ?? nil
+        mainRed = ((try? c.decodeIfPresent([String: String].self, forKey: .mainRed)) ?? nil) ?? [:]
     }
-    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing }
+    private enum K: String, CodingKey { case routine, token, fires, scheduled, pathMissing, summary, everyMinutes, limits, persist, health, engine, mainRed }
 
     /// The newest hand-over of this row. Fires name the project (a Render service by its name, not its id).
     func newest(for i: Item) -> Fire? {
@@ -509,6 +692,10 @@ enum RowAutofix: Equatable {
     /// After this long without a PR a hand-over no longer counts as "fixing".
     static let stalledAfter: TimeInterval = 90 * 60
 
+    /// A cloud session cannot be watched: after this long without a PR the row no longer says "working"
+    /// but "no PR yet · see the session" (the script still waits the full 90 minutes before handing it over again).
+    static let quietAfter: TimeInterval = 30 * 60
+
     /// A `done` fire (green again) with a PR still open shows that PR this long, then nothing:
     /// the script no longer syncs it, so "open" may be stale.
     static let doneOpenFor: TimeInterval = 24 * 3600
@@ -543,8 +730,10 @@ enum RowAutofix: Equatable {
         if f.prState == "closed" || f.prState == "merged" { return .handedBack(.fixFailed) }
         switch f.status {
         case "fired":
+            // On this Mac the process is watched: working while it lives, else ended without a PR.
+            if f.isLocal { return f.localEnded ? .noPR(session: nil) : .fixing(session: nil) }
             let session = f.session.flatMap(URL.init(string:))
-            if f.prState == nil, now.timeIntervalSince1970 - f.at > stalledAfter { return .noPR(session: session) }
+            if f.prState == nil, now.timeIntervalSince1970 - f.at > quietAfter { return .noPR(session: session) }
             return .fixing(session: session)
         case "ratelimited": return .waiting(.rateLimit)
         case "pending": return .waiting(now.timeIntervalSince1970 - f.at > unclearAfter ? .unclear : .starting)
@@ -589,6 +778,8 @@ struct AutoDeployAllowance: Decodable, Equatable {
     static func expiry<Key: CodingKey>(_ c: KeyedDecodingContainer<Key>, _ key: Key) throws -> Date {
         if let n = try? c.decode(Double.self, forKey: key) { return Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n) }
         let s = try c.decode(String.self, forKey: key)
+        // A number written as text ("1767225600" or "1767225600000") is a number.
+        if let n = Double(s.trimmingCharacters(in: .whitespaces)) { return Date(timeIntervalSince1970: n > 1e12 ? n / 1000 : n) }
         guard let d = isoPlain.date(from: s) ?? isoFraction.date(from: s) else {
             throw DecodingError.dataCorruptedError(forKey: key, in: c, debugDescription: "not a date: \(s)")
         }

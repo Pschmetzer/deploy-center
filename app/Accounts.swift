@@ -13,8 +13,16 @@ protocol SecretStore {
 }
 
 struct KeychainSecrets: SecretStore {
+    /// The last keychain answer that was not success, in words (the code and what it usually means); nil after a success.
+    nonisolated(unsafe) static var lastFailure: String?
+    static func describe(_ s: OSStatus) -> String {
+        let text = (SecCopyErrorMessageString(s, nil) as String?) ?? "OSStatus \(s)"
+        return "\(text) (\(s))"
+    }
     private func query(_ service: String, _ account: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account,
+         // Never in iCloud Keychain: a key of this Mac stays on this Mac.
+         kSecAttrSynchronizable as String: false]
     }
     func read(service: String, account: String) -> String? {
         var q = query(service, account); q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -24,10 +32,15 @@ struct KeychainSecrets: SecretStore {
     }
     func write(_ secret: String, service: String, account: String) -> Bool {
         let data = Data(secret.utf8)
-        let status = SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        if status == errSecSuccess { return true }
+        let status = SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly] as CFDictionary)
+        if status == errSecSuccess { Self.lastFailure = nil; return true }
         var q = query(service, account); q[kSecValueData as String] = data
-        return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let added = SecItemAdd(q as CFDictionary, nil)
+        if added == errSecSuccess { Self.lastFailure = nil; return true }
+        Self.lastFailure = Self.describe(added)
+        Log.write("keychain: could not save a key for \(service): \(Self.lastFailure ?? "")")
+        return false
     }
     func delete(service: String, account: String) { SecItemDelete(query(service, account) as CFDictionary) }
 }
@@ -50,11 +63,24 @@ enum Accounts {
         return t
     }
 
+    /// Why `add` would refuse this name or key, in words; nil when both are usable.
+    static func problem(host: String, label: String, key: String, _ d: UserDefaults = .standard) -> String? {
+        guard let l = cleanLabel(label) else {
+            return L("Name not usable: 1 to 40 letters, digits, spaces, dots or dashes.", "Name unbrauchbar: 1 bis 40 Buchstaben, Ziffern, Leerzeichen, Punkte oder Striche.")
+        }
+        if names(host, d).contains(l) { return L("An account named \(l) exists already.", "Ein Konto namens \(l) gibt es schon.") }
+        if cleanKey(key) == nil { return L("Key not usable: it is empty or holds spaces, quotes or backslashes.", "Schlüssel unbrauchbar: leer oder mit Leerzeichen, Anführungszeichen oder Backslashes.") }
+        return nil
+    }
+
     static func names(_ host: String, _ d: UserDefaults = .standard) -> [String] { d.stringArray(forKey: namesKey(host)) ?? [] }
     static func active(_ host: String, _ d: UserDefaults = .standard) -> String? { d.string(forKey: activeKey(host)) }
+    private static func staleKey(_ host: String) -> String { "accounts.stale." + host }
+    /// The removed account whose key the script still uses, until another one is switched to.
+    static func stale(_ host: String, _ d: UserDefaults = .standard) -> String? { d.string(forKey: staleKey(host)) }
 
-    /// Adds an account. The first one becomes the active one (it is the key the script already uses only when
-    /// the person saved it with the same key; switching is what hands it over). False when the label or key is
+    /// Adds an account. None is marked active by adding, the first one neither: it is the key the script uses only
+    /// when the person saved it with the same key; switching is what hands it over. False when the label or key is
     /// unusable, the label exists or the keychain refused.
     @discardableResult
     static func add(host: String, label: String, key: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) -> Bool {
@@ -67,7 +93,32 @@ enum Accounts {
     static func remove(host: String, label: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) {
         secrets.delete(service: service(host), account: label)
         d.set(names(host, d).filter { $0 != label }, forKey: namesKey(host))
-        if active(host, d) == label { d.removeObject(forKey: activeKey(host)) }
+        if active(host, d) == label { d.removeObject(forKey: activeKey(host)); d.set(label, forKey: staleKey(host)) }
+    }
+
+    /// Why `rename` would refuse, in words; nil when the new name is usable (the same name, or one that differs only in spaces, counts as no change).
+    static func renameProblem(host: String, from: String, to: String, _ d: UserDefaults = .standard) -> String? {
+        guard let l = cleanLabel(to) else {
+            return L("Name not usable: 1 to 40 letters, digits, spaces, dots or dashes.", "Name unbrauchbar: 1 bis 40 Buchstaben, Ziffern, Leerzeichen, Punkte oder Striche.")
+        }
+        guard names(host, d).contains(from) else { return L("This account does not exist any more.", "Dieses Konto gibt es nicht mehr.") }
+        if l != from && names(host, d).contains(l) { return L("An account named \(l) exists already.", "Ein Konto namens \(l) gibt es schon.") }
+        return nil
+    }
+
+    /// Renames an account without asking for its key again: the key is copied to the new keychain entry first, and only then is the
+    /// old one removed, so a refused write loses nothing. The place in the list and the active / removed marks follow the name.
+    /// False when the name is unusable or taken, the account has no key in the keychain or the keychain refused.
+    @discardableResult
+    static func rename(host: String, from: String, to: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) -> Bool {
+        guard renameProblem(host: host, from: from, to: to, d) == nil, let l = cleanLabel(to) else { return false }
+        if l == from { return true }
+        guard let k = secrets.read(service: service(host), account: from), secrets.write(k, service: service(host), account: l) else { return false }
+        secrets.delete(service: service(host), account: from)
+        d.set(names(host, d).map { $0 == from ? l : $0 }, forKey: namesKey(host))
+        if active(host, d) == from { d.set(l, forKey: activeKey(host)) }
+        if stale(host, d) == from { d.set(l, forKey: staleKey(host)) }
+        return true
     }
 
     /// The key of an account, for the hand-over only.
@@ -76,7 +127,7 @@ enum Accounts {
     }
 
     static func markActive(host: String, label: String, _ d: UserDefaults = .standard) {
-        if names(host, d).contains(label) { d.set(label, forKey: activeKey(host)) }
+        if names(host, d).contains(label) { d.set(label, forKey: activeKey(host)); d.removeObject(forKey: staleKey(host)) }
     }
 
     /// Hands the account's key to the script. Nil on success, else a message (never with the key in it).
@@ -87,9 +138,11 @@ enum Accounts {
         do {
             _ = try await Tool.run([host, "set-key"], stdin: key, timeout: 60)
             markActive(host: host, label: label, d)
+            // Another account is another login: the "in use for N days" count starts again for this host.
+            TokenAge.save(TokenAge.update(TokenAge.reset(TokenAge.load(), id: host), signedIn: [host: true]))
             return nil
         } catch {
-            return error.localizedDescription.replacingOccurrences(of: key, with: "…")
+            return LogTools.maskSecrets(error.localizedDescription.replacingOccurrences(of: key, with: "…"))
         }
     }
 }
@@ -102,8 +155,14 @@ struct AccountsCard: View {
     @State private var key = ""
     @State private var message: String?
     @State private var tick = 0
+    @State private var removing: RemoveAsk?
+    @State private var renaming: RemoveAsk?
+    @State private var newName = ""
+    @State private var switching: String?
+    @FocusState private var nameFocus: Bool
+    struct RemoveAsk: Identifiable { let host: String, label: String; var id: String { host + "/" + label } }
 
-    private var hosts: [ProviderInfo] { store.enabledProviders.filter { $0.id != "vercel" } }
+    private var hosts: [ProviderInfo] { store.enabledProviders }
 
     var body: some View {
         if !hosts.isEmpty {
@@ -112,35 +171,63 @@ struct AccountsCard: View {
                     let names = Accounts.names(h.id), active = Accounts.active(h.id)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(h.label).font(.callout.weight(.semibold))
+                        if h.id == "vercel" {
+                            Text(L("A switched account’s token replaces the Vercel CLI login.", "Das Token eines gewählten Kontos ersetzt die Anmeldung der Vercel-CLI."))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        if let gone = Accounts.stale(h.id) {
+                            Text(L("The key of the removed account \(gone) is still in use until you switch to another one.",
+                                   "Der Schlüssel des entfernten Kontos \(gone) wird weiter genutzt, bis du zu einem anderen wechselst."))
+                                .font(.caption).foregroundStyle(Color.warningText)
+                        }
                         ForEach(names, id: \.self) { n in
                             HStack {
                                 Image(systemName: n == active ? "checkmark.circle.fill" : "circle").foregroundStyle(n == active ? Color.good : Color.secondary).accessibilityHidden(true)
                                 Text(n)
+                                    // The check mark is hidden from VoiceOver: say "active" in words.
+                                    .accessibilityValue(n == active ? L("active", "aktiv") : "")
+                                // The age is recorded per host, so it is the active account's key that it describes.
+                                if n == active, let days = TokenAge.days(TokenAge.load(), id: h.id, now: Date()) {
+                                    Text(days == 1 ? L("key in use for 1 day", "Schlüssel seit 1 Tag genutzt") : L("key in use for \(days) days", "Schlüssel seit \(days) Tagen genutzt"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                                 Spacer()
                                 if n != active {
+                                    if switching == h.id + "/" + n { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                                     Button(L("Switch", "Wechseln")) {
-                                        Task { message = await Accounts.activate(host: h.id, label: n); tick += 1; if message == nil, let p = Platform.allCases.first(where: { $0.cli == h.id }) { await store.load(p, fresh: true) } }
+                                        // One switch at a time: a second click while the script still tries the key does nothing.
+                                        guard switching == nil else { return }
+                                        switching = h.id + "/" + n
+                                        Task { defer { switching = nil }
+                                            guard await OwnerCheck.confirm(L("switch the \(h.id) account to \(n)", "das \(h.id)-Konto auf \(n) umschalten")) else { return }
+                                            message = await Accounts.activate(host: h.id, label: n); tick += 1; if message == nil, let p = Platform.allCases.first(where: { $0.cli == h.id }) { await store.load(p, fresh: true) } }
                                     }
+                                    .disabled(switching != nil)
                                 }
-                                Button(role: .destructive) { Accounts.remove(host: h.id, label: n); tick += 1 } label: { Image(systemName: "trash") }
+                                Button { newName = n; renaming = RemoveAsk(host: h.id, label: n) } label: { Image(systemName: "pencil") }
+                                    .buttonStyle(.borderless).accessibilityLabel(L("Rename account \(n)", "Konto \(n) umbenennen"))
+                                    .help(L("Rename; the key stays in the keychain", "Umbenennen; der Schlüssel bleibt im Schlüsselbund"))
+                                Button(role: .destructive) { removing = RemoveAsk(host: h.id, label: n) } label: { Image(systemName: "trash") }
                                     .buttonStyle(.borderless).accessibilityLabel(L("Remove account \(n)", "Konto \(n) entfernen"))
                             }
-                            .accessibilityElement(children: .combine)
+                            // .contain, not .combine: the Switch and trash buttons stay reachable one by one with VoiceOver.
+                            .accessibilityElement(children: .contain)
                             .accessibilityValue(n == active ? L("active", "aktiv") : "")
                         }
                         if host == h.id {
                             TextField(L("Name, e.g. Work", "Name, z. B. Arbeit"), text: $label)
+                                .focused($nameFocus)
+                                .onAppear { nameFocus = true }
+                                .onSubmit { save(h.id) }
                             SecureField(L("API key (saved in the keychain only)", "API-Schlüssel (nur im Schlüsselbund)"), text: $key)
+                                .onSubmit { save(h.id) }
                             HStack {
-                                Button(L("Save account", "Konto speichern")) {
-                                    if Accounts.add(host: h.id, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
-                                    else { message = L("Name or key not usable, or the name exists.", "Name oder Schlüssel unbrauchbar, oder der Name existiert schon.") }
-                                    tick += 1
-                                }
+                                Button(L("Save account", "Konto speichern")) { save(h.id) }
                                 Button(L("Cancel", "Abbrechen")) { host = ""; label = ""; key = "" }
                             }
                         } else {
-                            Button(L("Add an account …", "Konto hinzufügen …")) { host = h.id }.buttonStyle(.link)
+                            // A name or key typed for another host must never be saved under this one.
+                            Button(L("Add an account …", "Konto hinzufügen …")) { label = ""; key = ""; message = nil; host = h.id }.buttonStyle(.link)
                         }
                     }
                     .id(tick)
@@ -150,6 +237,39 @@ struct AccountsCard: View {
                        "Schlüssel bleiben im macOS-Schlüsselbund. Beim Wechsel wird der Schlüssel fürs Skript gespeichert; es prüft ihn zuerst."))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            .alert(L("Rename account", "Konto umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { r in
+                TextField(L("Name", "Name"), text: $newName)
+                Button(L("Rename", "Umbenennen")) {
+                    if let why = Accounts.renameProblem(host: r.host, from: r.label, to: newName) { message = why }
+                    else if Accounts.rename(host: r.host, from: r.label, to: newName) { message = nil; tick += 1 }
+                    else { message = L("The key could not be moved to the new name; nothing was changed.", "Der Schlüssel ließ sich nicht auf den neuen Namen übertragen; nichts wurde geändert.") }
+                }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: { r in Text(L("The key stays in the keychain; you do not need to enter it again.", "Der Schlüssel bleibt im Schlüsselbund; du musst ihn nicht neu eingeben.")) }
+            .confirmationDialog(L("Remove this account?", "Dieses Konto entfernen?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                                titleVisibility: .visible, presenting: removing) { r in
+                Button(L("Remove \(r.label)", "\(r.label) entfernen"), role: .destructive) {
+                    Task {
+                        guard await OwnerCheck.confirm(L("remove the \(r.host) account \(r.label)", "das \(r.host)-Konto \(r.label) entfernen")) else { return }
+                        Accounts.remove(host: r.host, label: r.label); tick += 1
+                    }
+                }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: { r in
+                Text(L("The key of \(r.label) is deleted from the keychain and cannot be restored. A key the script already uses stays active there until you switch to another account.",
+                       "Der Schlüssel von \(r.label) wird aus dem Schlüsselbund gelöscht und lässt sich nicht wiederherstellen. Ein Schlüssel, den das Skript schon nutzt, bleibt dort aktiv, bis du auf ein anderes Konto wechselst."))
+            }
         }
+    }
+
+    private func save(_ h: String) {
+        KeychainSecrets.lastFailure = nil   // only a refusal of this save may show, not an old one
+        if let problem = Accounts.problem(host: h, label: label, key: key) { message = problem }
+        else if Accounts.add(host: h, label: label, key: key) { label = ""; key = ""; host = ""; message = nil }
+        else {
+            message = KeychainSecrets.lastFailure.map { L("The keychain refused the key: \($0)", "Der Schlüsselbund hat den Schlüssel abgelehnt: \($0)") }
+                ?? L("The account could not be saved.", "Das Konto ließ sich nicht speichern.")
+        }
+        tick += 1
     }
 }

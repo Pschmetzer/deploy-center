@@ -30,9 +30,10 @@ export AWS_PAGER=""
 
 # What `deploys` defines (PRV-131). These stand in only when this file is sourced on its own
 # (the provider tests do that); under `deploys` its own die, mtime and start_lock are used.
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # GNU first: on Linux `stat -f` means the file system and "succeeds" with the wrong answer.
-declare -F mtime >/dev/null || mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
 # A second start of the same project within a minute is refused (as in `deploys`).
 declare -F start_lock >/dev/null || start_lock() {
   local d="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/locks" f; mkdir -p "$d"; f="$d/$(echo "$1" | tr '/ ' '__')"
@@ -56,7 +57,7 @@ amp_profile() {
   fi
   [ -z "${AWS_PROFILE:-}" ] || return 0   # the CLI reads AWS_PROFILE itself
   local p=""
-  if declare -F key_of >/dev/null; then p="$(key_of amplify 2>/dev/null)" || p=""; fi
+  if declare -F key_of >/dev/null; then p="$(key_of amplify)" || p=""; fi
   [ -n "$p" ] || p="$(security find-generic-password -a "$USER" -s "$AMPLIFY_KEYCHAIN" -w 2>/dev/null)" || p=""
   [ "$p" = default ] || printf '%s' "$p"
 }
@@ -164,7 +165,7 @@ amp_jobs() { amp_aws amplify list-jobs --app-id "$1" --branch-name "$2" --max-it
 # keyEnv is empty: DEPLOYS_AMPLIFY_PROFILE names an aws CLI profile, not a key (profileEnv).
 # printf, not jq: deploys reads it without jq (doctor, meta_str, key_of).
 amplify_meta() {
-  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
+  printf '%s\n' '{"id":"amplify","name":"amplify","label":"AWS Amplify Hosting","noun":"app","defaultOn":false,"default":false,"onDryRun":true,"caps":{"off":true,"sha":true,"cancel":true,"rollback":true,"logs":true,"preview":true},"keyEnv":[],"profileEnv":"DEPLOYS_AMPLIFY_PROFILE","keychain":"deploy-center-amplify","needs":"aws CLI","billing":"build minutes ($0.01 per minute on the standard build instance)"}'
 }
 
 # Ready when the aws CLI is there and Amplify was chosen: a profile in DEPLOYS_AMPLIFY_PROFILE or
@@ -181,8 +182,15 @@ amplify_setup_hint() {
 }
 
 amplify_has() {
-  ( amp_resolve "$1" && amp_branches "$AMP_APP" | jq -e --arg b "$AMP_BRANCH" 'any(.[]; .branchName == $b)' >/dev/null \
-      && printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH" ) 2>/dev/null
+  local e rc=0; e="$(mktemp)" || return 2
+  ( amp_resolve "$1" && { amp_branches "$AMP_APP" | jq -e --arg b "$AMP_BRANCH" 'any(.[]; .branchName == $b)' >/dev/null || exit 3; } \
+      && printf '%s/%s\n' "$AMP_APP" "$AMP_BRANCH" ) 2>"$e" || rc=$?
+  # 3: the branch is not there; "no app", "several apps" and "no production branch" are answers too.
+  if [ "$rc" != 0 ]; then
+    if [ "$rc" = 3 ] || grep -qE 'no app|several apps|no production branch|NotFoundException' "$e"; then rc=1
+    else cat "$e" >&2; rc=2; fi
+  fi
+  rm -f "$e"; return "$rc"
 }
 
 # One app to one project. A failed read of its branches or jobs becomes fetchError, not a stop.
@@ -229,11 +237,12 @@ amp_project() {
        ref:(if $b == "" then null else $b end),
        domain:$dom, url:(if $dom then "https://\($dom)" else null end),
        dashboardUrl:(if $b == "" then "https://\(amp_region).console.aws.amazon.com/amplify/apps/\(.appId)/overview" else amp_dash($b) end),
-       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
+       lastAt:(($new // {}) | (.startTime // .commitTime) | amp_t), liveAt:($live | (.endTime // .startTime // .commitTime) | amp_t), lastState:(($new // {}).status // null),
        lastSha:($live.commitId // null), lastMsg:($live.commitMessage | amp_msg),
        fetchError:(if $err == "" then null else $err end),
        fetchWarn:(if $warn == "" then null else $warn end),
-       phase:(if $new then ($new | amp_phase) else null end)}'
+       phase:(if $new then ($new | amp_phase) else null end),
+       latestId:(($new // {}).jobId // null), latestSha:(($new // {}).commitId // null)}'
 }
 
 amplify_json() {
@@ -242,13 +251,14 @@ amplify_json() {
   # Three aws calls per app, each starting Python (about a second): four apps at a time, a file
   # each, read once at the end (one after another, ten apps took half a minute).
   tmpd="$(mktemp -d)"
+  local lim; lim="$(DEPLOYS_PARALLEL="${DEPLOYS_AMPLIFY_PARALLEL:-${DEPLOYS_PARALLEL:-}}" parallel_limit 4)"   # once, not per app
   while IFS= read -r app; do
     [ -n "$app" ] || continue
     n=$((n + 1))
     ( amp_project "$app" > "$tmpd/$n.json" ) &
     pids+=("$!")
     # Only these jobs are waited for (not others of the calling shell).
-    [ $((n % $(DEPLOYS_PARALLEL="${DEPLOYS_AMPLIFY_PARALLEL:-${DEPLOYS_PARALLEL:-}}" parallel_limit 4))) -ne 0 ] || { wait "${pids[@]}"; pids=(); }
+    par_room "$lim"
   done < <(echo "$apps" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
@@ -265,7 +275,10 @@ amp_set_auto() {
 # amplify_off <project> [--all]: auto-build off for the production branch; --all also for every
 # other branch and for branches Amplify creates later.
 amplify_off() {
-  local p="$1" all="${2:-}" branches cur got others b
+  local p="${1:-}" all="${2:-}" branches cur got others b
+  # --all in front (off --all <app>) is the same; --all alone names no app.
+  if [ "$p" = --all ]; then p="$all"; all=--all; fi
+  case "$p" in ""|-*) die "Usage: deploys amplify off <app> [--all]" ;; esac
   amp_resolve "$p"
   branches="$(amp_branches "$AMP_APP")" || exit 1
   cur="$(echo "$branches" | jq -r --arg b "$AMP_BRANCH" '.[] | select(.branchName == $b) | .enableAutoBuild')"
@@ -300,12 +313,17 @@ amplify_off() {
 # The branches and the new-branch setting `off --all` turned off, per app id: amplify-off.json.
 AMP_OFF_FILE="$CONFIG_DIR/amplify-off.json"
 amp_off_edit() {
-  local tmp; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || echo '{}' > "$AMP_OFF_FILE"
-  tmp="$(mktemp)"
-  jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE" || { rm -f "$tmp"; die "Could not write $AMP_OFF_FILE"; }
+  local tmp lk=""; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || echo '{}' > "$AMP_OFF_FILE"
+  tmp="$(mktemp "$AMP_OFF_FILE.XXXXXX")"
+  if declare -F file_lock >/dev/null && file_lock "$AMP_OFF_FILE" 60; then lk=1; fi
+  if jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE"; then [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"
+  else rm -f "$tmp"; [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"; die "Could not write $AMP_OFF_FILE"; fi
 }
 
-amplify_on() {
+# shellcheck source=../lib/onmany.sh
+declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
+amplify_on() { on_many amplify "Amplify" amplify_on_one "$(jq -r 'keys[]' "$AMP_OFF_FILE" 2>/dev/null)" "$@"; }
+amplify_on_one() {
   local got prev b
   amp_resolve "$1"
   got="$(amp_set_auto "$AMP_APP" "$AMP_BRANCH" --enable-auto-build)" || exit 1
@@ -369,6 +387,26 @@ amplify_latest_json() {
   echo "$jobs" | jq --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end'
 }
 
+# amplify_history <project> [n]: the last n jobs of the production branch (or <appId>/<branch>)
+# as a table for `deploys history`. TRIGGER is the job type (web_hook = a push, release, retry,
+# manual); TOOK from start to end once the job is over.
+amplify_history() {
+  local n="${2:-20}" jobs
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  amp_resolve "$1"
+  jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" "$n")" || exit 1
+  printf '%s' "$jobs" | jq -r --arg b "$AMP_BRANCH" --argjson n "$n" "$AMP_JQ"'
+    def when: if . then strftime("%Y-%m-%d %H:%M") else null end;
+    .[0:$n][] | ((.startTime // .commitTime) | amp_t) as $s | (.endTime | amp_t) as $e
+    | [($s | when), (.status // "?"), ((.commitId // "") | tostring | if . == "HEAD" then "" else .[0:7] end),
+       ((.jobType // "") | tostring | ascii_downcase),
+       (if $s and $e and (amp_phase | . == "ready" or . == "failed" or . == "canceled") then "\($e - $s)s" else "" end),
+       ($b | gsub("[^A-Za-z0-9._/+-]"; ""))]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBRANCH\n'; cat) | table
+}
+
 # amplify_status_json <project> [<job id>]: one job (the newest without an id).
 amplify_status_json() {
   [ -n "${2:-}" ] || { amplify_latest_json "$1"; return; }
@@ -379,7 +417,7 @@ amplify_status_json() {
 
 # The contract (watch, deploy --wait): deployId<TAB>phase<TAB>state, "none" when there is none.
 # The JSON stays in amplify_status_json/_latest_json, and `deploys amplify status|latest` prints it.
-AMPLIFY_TSV='if . == null then "none\t\t?" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
+AMPLIFY_TSV='if . == null then "none\t\tnone" else "\(.id // "none")\t\(.phase // "")\t\(.state // .status // .phase // "?")" end'
 amplify_status() { local j; j="$(amplify_status_json "$@")" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
 amplify_latest() { local j; j="$(amp_resolve "$1"; jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1)" || exit 1; echo "$jobs" | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"' .[0] // null | if . then amp_job($b) else null end')" || return 1; printf '%s\n' "${j:-null}" | jq -r "$AMPLIFY_TSV"; }
 amplify_cli_status() { amplify_status_json "$@"; }
@@ -405,15 +443,35 @@ amplify_cancel() {
 # amplify_rollback <project> [<job id>|<sha>]: build an earlier commit again. Without a target,
 # the newest succeeded commit before the live one (a different commit, so it really changes).
 # Amplify has no instant rollback for Git builds: this is a new build and costs build minutes.
+# The build a rollback without a target goes back to: the newest good build of another commit than the
+# live one, with the live one under .live. amplify_rollback_target and amplify_rollback share it.
+AMP_RB_PICK='[.[] | select(.status == "SUCCEED" and (.commitId // "") != "" and .commitId != "HEAD")] as $ok
+  | ($ok[0] // {}) as $live
+  # behind the first build of the live commit: a rollback rebuild must not lead back to the commit it left
+  | ([$ok | to_entries[] | select(.value.commitId == $live.commitId) | .key] | last // 0) as $o
+  | [$ok[$o:][] | select(.commitId != $live.commitId)][0] // empty | . + {live:$live}'
+
+# amplify_rollback_target <project>: the build a rollback rebuilds (reads only), as
+# {id (job id), sha, createdAt (epoch s), wasLive, liveId}. `deploys rollback --dry-run` shows it;
+# amplify_rollback without a target rebuilds the same commit.
+amplify_rollback_target() {
+  local p="$1" jobs t
+  amp_resolve "$p"
+  jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
+  t="$(echo "$jobs" | jq -c "$AMP_JQ $AMP_RB_PICK"' | {id:(.jobId // null), sha:.commitId,
+    createdAt:((.startTime // .commitTime) | amp_t), wasLive:true, liveId:(.live.jobId // null)}')"
+  [ -n "$t" ] || die "Amplify: no earlier good commit of $p to go back to"
+  printf '%s\n' "$t"
+}
+
 amplify_rollback() {
   local p="$1" target="${2:-}" jobs pick
   amp_resolve "$p"
   jobs="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 50)" || exit 1
-  pick="$(echo "$jobs" | jq -c --arg t "$target" '
-    [.[] | select(.status == "SUCCEED" and (.commitId // "") != "")] as $ok
-    | if $t == "" then
-        ($ok[0].commitId // null) as $live | [$ok[] | select(.commitId != $live)][0] // empty
-      else [.[] | select(.jobId == $t or ((.commitId // "") | startswith($t)) and $t != "")][0] // empty end')"
+  if [ -z "$target" ]; then pick="$(echo "$jobs" | jq -c "$AMP_RB_PICK")"
+  else # A job id first: job ids are decimal, and digits are hex too, so "5" would match a commit starting with 5.
+    pick="$(echo "$jobs" | jq -c --arg t "$target" '([.[] | select(.jobId == $t)][0]
+      // (if ($t | test("^[0-9a-fA-F]{7,40}$")) then [.[] | select((.commitId // "") | startswith($t))][0] else null end)) // empty')"; fi
   if [ -z "$pick" ]; then
     [ -n "$target" ] && [[ "$target" =~ ^[0-9a-fA-F]{7,40}$ ]] && pick="{\"commitId\":\"$target\"}"
     [ -n "$pick" ] || die "Amplify: ${target:+no build $target of $p, and }no earlier good commit of $p to go back to"
@@ -489,7 +547,7 @@ amplify_set_key() {
   ans="$( (RED=""; PLAIN=""; DEPLOYS_AMPLIFY_PROFILE="$prof" amp_aws sts get-caller-identity) 2>&1)" || true
   who="$(printf '%s' "$ans" | jq -r '.Arn // empty' 2>/dev/null)" || who=""
   [ -n "$who" ] || die "The aws CLI could not sign in with profile $prof; nothing was saved ($(printf '%s' "$ans" | sed 's/^Error: //' | tr '\n' ' ' | cut -c1-300))"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "$USER" "$AMPLIFY_KEYCHAIN" "$prof" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "$USER" "$AMPLIFY_KEYCHAIN" "$prof" | security -i >/dev/null \
     || die "The profile works, but could not be saved in the keychain"
   echo "Amplify: profile $prof saved and working ($who)."
 }

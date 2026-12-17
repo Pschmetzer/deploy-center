@@ -23,7 +23,7 @@ beforeEach(() => {
 afterEach(() => {
   ctl?.dispose(); ctl = null;
   delete process.env.DEPLOYS_FAKE_ARGS_LOG;
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 async function ready(followMs = 5): Promise<Controller> {
@@ -42,6 +42,9 @@ async function until(cond: () => boolean, ms = 3000): Promise<void> {
 }
 
 test("activate registers every command of package.json", () => {
+  // activate starts a refresh this test does not wait for: with no CLI to run, nothing writes into the temporary folder
+  // while afterEach removes it (that race failed CI with ENOTEMPTY)
+  vs.settings.cliPath = path.join(dir, "no-cli");
   const pkg = JSON.parse(readFileSync(path.resolve(__dirname, "../../package.json"), "utf8"));
   const subs: { dispose(): void }[] = [];
   activate({ subscriptions: subs } as never);
@@ -69,14 +72,16 @@ test("a confirmed deploy starts it, then follows it to live", async () => {
 
 test("a second click while the first dialog is open opens no second one", async () => {
   const c = await ready();
-  let answer: (v: string | undefined) => void = () => {};
+  let answer: ((v: string | undefined) => void) | null = null;
   const orig = vs.window.showWarningMessage;
   vs.window.showWarningMessage = () => new Promise((r) => { answer = r; });
   try {
     const first = c.deploy(project(c, "app-web"));
+    // the dialog opens after `deploys preview` was read
+    await until(() => answer !== null);
     await c.deploy(project(c, "app-web"));
     assert.deepEqual(said("info"), ["app-web is being started already."]);
-    answer(undefined); await first;
+    answer!(undefined); await first;
   } finally { vs.window.showWarningMessage = orig; }
 });
 
@@ -114,6 +119,48 @@ test("copy for AI: the first error block of the log", async () => {
   assert.doesNotMatch(vs.clipboardText.value, /\u001B\[/);
 });
 
+test("show waiting changes: why it counts and the commits, as a read-only document", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "app-web"));
+  const text = c.logProvider.provideTextDocumentContent(vs.Uri.from({ scheme: "deploy-center-log", path: "/vercel/app-web.changes" }) as never, null as never) as string;
+  assert.match(text, /app-web \(Vercel\) · waiting changes/);
+  assert.match(text, /Counted as changed\? yes: live aaaa111/);
+  assert.match(text, /Add the pricing page/);
+  assert.match(text, /2 commits, 3 files/);
+  assert.equal(said("showDoc").length, 1);
+  // Reads only: explain and diff, nothing that deploys.
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback/);
+});
+
+test("show waiting changes: both reads failing names the error and opens nothing", async () => {
+  const c = await ready();
+  await c.showChanges(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*api not found/);
+  assert.equal(said("showDoc").length, 0);
+});
+
+test("snooze: the chosen time, the CLI's until, and Undo counts it again", async () => {
+  const c = await ready();
+  vs.answers.pick.push("1 day");
+  vs.answers.info.push("Undo");
+  await c.snooze(project(c, "app-web"));
+  assert.match(said("info").join("\n"), /app-web is snoozed until 2026-12-13 09:00\./);
+  assert.match(said("info").join("\n"), /app-web counts as waiting again\./);
+  const calls = cliCalls();
+  assert.match(calls, /snooze\napp-web\n1d\n/);
+  assert.match(calls, /snooze\napp-web\n--undo\n/);
+  assert.doesNotMatch(calls, /deploy-json|rollback/);
+});
+
+test("snooze: no time picked does nothing; a refusal is shown", async () => {
+  const c = await ready();
+  await c.snooze(project(c, "app-web"));
+  assert.doesNotMatch(cliCalls(), /snooze/);
+  vs.answers.pick.push("6 hours");
+  await c.snooze(project(c, "api"));
+  assert.match(said("error").join("\n"), /api: .*was seen yet/);
+});
+
 test("no CLI: the status bar says so and the menu offers the way out", async () => {
   vs.settings.cliPath = path.join(dir, "nope");
   const c = await ready();
@@ -147,7 +194,8 @@ test("rollback: asked first; the CLI's reason when it cannot", async () => {
   const c = await ready();
   vs.answers.warning.push(undefined);
   await c.rollback(project(c, "app-web"));
-  assert.doesNotMatch(cliCalls(), /rollback/);
+  // Only the dry run for the confirmation's text: nothing is rolled back.
+  assert.doesNotMatch(cliCalls(), /rollback\napp-web(?!\n--dry-run)/);
   vs.answers.warning.push("Roll back");
   await c.rollback(project(c, "app-web"));
   assert.match(said("warning")[1], /Roll back app-web on Vercel\?/);
@@ -193,7 +241,7 @@ test("an open outage shows in its own status bar item; it only reads", async () 
   const c = await ready();
   assert.match(cliCalls(), /recovery\n--days\n30\n--json/);
   assert.equal(c.outageItem.text, "$(error) 1 open outage");
-  assert.match(String(c.outageItem.tooltip), /api · 2026-11-19 08:00/);
+  assert.match(String(c.outageItem.tooltip), /api · 2026-11-19 \d\d:00/);
   assert.doesNotMatch(cliCalls(), /deploy-json|rollback/);
 });
 
@@ -243,8 +291,9 @@ test("the waiting-commits list: most commits first, as plain rows", async () => 
   assert.equal(blog.project.headMsg, "Fix <b>login</b> flow");
 });
 
-test("rollback preview reads the history, changes nothing, and only a click opens the usual question", async () => {
-  const c = await ready();
+test("rollback preview with an older CLI reads the history, never sends --dry-run, changes nothing", async () => {
+  process.env.DEPLOYS_FAKE_OLD_HELP = "1";
+  const c = await ready().finally(() => { delete process.env.DEPLOYS_FAKE_OLD_HELP; });
   await c.rollbackPreview(project(c, "app-web"));
   assert.match(cliCalls(), /history\napp-web\n20\n--json/);
   assert.doesNotMatch(cliCalls(), /rollback/);
@@ -265,9 +314,9 @@ test("rollback preview: the button goes on to the usual confirmation; declining 
 
 test("rollback preview for a project that cannot be rolled back says so", async () => {
   const c = await ready();
-  c.shown.push({ ...project(c, "blog"), platform: "netlify", name: "nl", ref: "nl" });
+  c.shown.push({ ...project(c, "blog"), platform: "hook", name: "hk", ref: "hk" });
   await c.rollbackPreview(c.shown[c.shown.length - 1]);
-  assert.match(said("info")[0], /cannot be rolled back from here/);
+  assert.match(said("info")[0], /hk cannot be rolled back from here: Deploy hook has no rollback in deploys/);
   assert.doesNotMatch(cliCalls(), /history/);
 });
 
@@ -284,4 +333,185 @@ test("show freeze: the rules in a dialog without buttons", async () => {
   const info = vs.calls.filter((x) => x.kind === "info").pop()!;
   assert.match(String(info.args[1].detail), /1\. fri 15:00–24:00 \(release freeze\)/);
   assert.equal(info.args.length, 2);
+});
+
+// ---- what each platform can do, from `deploys providers --json` ----
+
+test("the caps come from deploys providers: a rollback on Netlify, nothing on a deploy hook", async () => {
+  const c = await ready();
+  assert.match(cliCalls(), /providers\n--json/);
+  c.shown.push({ ...project(c, "blog"), platform: "netlify", name: "nl", ref: "nl" });
+  vs.answers.warning.push("Roll back");
+  await c.rollback(project(c, "nl"));
+  assert.match(cliCalls(), /netlify\nrollback\nnl/);
+  assert.deepEqual(said("info"), ["nl: rolled back to d_prev (ready)"]);
+  // read once per CLI, not at every refresh
+  await c.refresh();
+  assert.equal(cliCalls().split("\n").filter((l) => l === "providers").length, 1);
+});
+
+test("a provider the extension does not know gets what the CLI says it can do", async () => {
+  const c = await ready();
+  const item = c.getTreeItem({ ...project(c, "docs"), platform: "newhost" });
+  assert.match(String(item.contextValue), /can-preview/);
+  assert.match(String(item.contextValue), /can-rollback/);
+  assert.match(String(item.contextValue), /can-cancel/);
+});
+
+test("a CLI without providers --json: the built-in list answers", async () => {
+  process.env.DEPLOYS_FAKE_OLD_PROVIDERS = "1";
+  try {
+    const c = await ready();
+    assert.match(String(c.getTreeItem(project(c, "app-web")).contextValue), /can-preview can-rollback/);
+    assert.doesNotMatch(String(c.getTreeItem({ ...project(c, "docs"), platform: "newhost" }).contextValue), /can-/);
+  } finally { delete process.env.DEPLOYS_FAKE_OLD_PROVIDERS; }
+});
+
+test("stop build: only for a running build, asked first, then stopped", async () => {
+  const c = await ready();
+  const docs = project(c, "docs");
+  assert.match(String(c.getTreeItem(docs).contextValue), /can-cancel/);
+  assert.doesNotMatch(String(c.getTreeItem(project(c, "app-web")).contextValue), /can-cancel/);
+  vs.answers.warning.push(undefined);
+  await c.cancelBuild(docs);
+  assert.match(said("warning")[0], /Stop the build of docs on Vercel\?/);
+  assert.doesNotMatch(cliCalls(), /cancel/);
+  vs.answers.warning.push("Stop build");
+  await c.cancelBuild(docs);
+  assert.match(cliCalls(), /vercel\ncancel\ndocs/);
+  assert.deepEqual(said("info"), ["docs: the build was stopped."]);
+  await c.cancelBuild(project(c, "app-web"));
+  assert.equal(said("info")[1], "app-web is not building right now.");
+});
+
+test("stop build: the CLI's reason when it cannot", async () => {
+  process.env.DEPLOYS_FAKE_CANCEL_FAIL = "1";
+  try {
+    const c = await ready();
+    vs.answers.warning.push("Stop build");
+    await c.cancelBuild(project(c, "docs"));
+    assert.deepEqual(said("error"), ["docs: docs has no running build"]);
+  } finally { delete process.env.DEPLOYS_FAKE_CANCEL_FAIL; }
+});
+
+test("the menu of a building project offers to stop it first; every menu opens the dashboard", async () => {
+  const c = await ready();
+  vs.answers.pick.push(undefined);
+  await c.projectMenu(project(c, "docs"));
+  const labels = vs.calls.find((x) => x.kind === "pick")!.args[0] as string[];
+  assert.match(labels[0], /Stop build/);
+  assert.ok(labels.some((l) => l.includes("Open dashboard")));
+});
+
+test("a command with no project that fits says so instead of an empty list", async () => {
+  const c = await ready();
+  const p = await c.pick(undefined, () => false);
+  assert.equal(p, undefined);
+  assert.deepEqual(said("info"), ["No project fits this command right now."]);
+  assert.equal(vs.calls.filter((x) => x.kind === "pick").length, 0);
+});
+
+test("rollback preview asks the CLI itself (rollback --dry-run --json) when its help names it", async () => {
+  const c = await ready();
+  await c.rollbackPreview(project(c, "app-web"));
+  assert.match(cliCalls(), /rollback\napp-web\n--dry-run\n--json/);
+  assert.doesNotMatch(cliCalls(), /history|vercel\nrollback/);
+  const info = vs.calls.filter((x) => x.kind === "info")[0];
+  assert.equal(info.args[0], "Rolling back app-web would put aaaa111 live again.");
+  assert.match(String(info.args[1].detail), /Would go back to: dpl_old · 2025-11-16 08:30 UTC\nLive now: dpl_live\nVercel names this deploy itself/);
+  assert.equal(info.args[2], "Roll back…");
+});
+
+test("rollback preview: a platform that cannot say ahead still offers the usual question; an error is said", async () => {
+  const c = await ready();
+  c.shown.push({ ...project(c, "blog"), platform: "netlify", name: "nl", ref: "nl" });
+  await c.rollbackPreview(project(c, "nl"));
+  const info = vs.calls.filter((x) => x.kind === "info")[0];
+  assert.equal(info.args[0], "Netlify does not say ahead which deploy a rollback of nl goes back to.");
+  assert.equal(info.args[2], "Roll back…");
+  await c.rollbackPreview(project(c, "api"));
+  const err = vs.calls.filter((x) => x.kind === "info")[1];
+  assert.equal(err.args[0], "api: Render: api has no earlier deploy to go back to");
+  assert.equal(err.args.length, 2);
+  assert.doesNotMatch(cliCalls(), /render\nrollback|netlify\nrollback/);
+});
+
+// ---- the deploy question with what `deploys preview` says ----
+
+test("the deploy question adds risk, the window, a hold rule, the budget and the checklist; reading it starts nothing", async () => {
+  process.env.DEPLOYS_FAKE_FREEZE_CLOSED = "true";
+  try {
+    const c = await ready();
+    vs.answers.warning.push(undefined);
+    await c.deploy(project(c, "app-web"));
+    assert.match(cliCalls(), /preview\napp-web\n--json/);
+    const detail = String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail);
+    assert.match(detail, /^4 commits/);
+    assert.match(detail, /The deploy window is closed \(release freeze\): the start will be refused\./);
+    assert.match(detail, /Rule "weekend" says hold\./);
+    assert.match(detail, /Over the monthly budget: \$61\.5 of \$50 spent\./);
+    assert.match(detail, /Risk: high · a migration: db\/001\.sql · the lockfile changed/);
+    assert.match(detail, /Your checklist: smoke test the checkout/);
+    assert.doesNotMatch(cliCalls(), /deploy-json/);
+  } finally { delete process.env.DEPLOYS_FAKE_FREEZE_CLOSED; }
+});
+
+test("a CLI without preview: the plain question", async () => {
+  process.env.DEPLOYS_FAKE_PREVIEW_OLD = "1";
+  try {
+    const c = await ready();
+    vs.answers.warning.push(undefined);
+    await c.deploy(project(c, "app-web"));
+    assert.doesNotMatch(String(vs.calls.find((x) => x.kind === "warning")!.args[1].detail), /Risk|\n/);
+  } finally { delete process.env.DEPLOYS_FAKE_PREVIEW_OLD; }
+});
+
+test("with previewBeforeDeploy off, preview is not read", async () => {
+  vs.settings.previewBeforeDeploy = false;
+  const c = await ready();
+  vs.answers.warning.push(undefined);
+  await c.deploy(project(c, "app-web"));
+  assert.doesNotMatch(cliCalls(), /^preview$/m);
+});
+
+// ---- recent deploys (the journal) ----
+
+test("recent deploys: every project's entries, newest first; picking one opens its actions; it only reads", async () => {
+  const c = await ready();
+  vs.answers.pick.push("app-web", undefined);
+  await c.recent();
+  assert.match(cliCalls(), /timeline\n--days\n7\n--limit\n200\n--json/);
+  const picks = vs.calls.filter((x) => x.kind === "pick");
+  assert.deepEqual(picks[0].args[0], ["$(error) app-web", "$(history) api", "$(rocket) blog", "$(rocket) elsewhere"]);
+  assert.match(String(picks[1].args[1].title), /^app-web \(Vercel\)$/);
+  assert.doesNotMatch(cliCalls(), /deploy-json|rollback|cancel/);
+});
+
+test("recent deploys: only this repo's projects when the folder matches one", async () => {
+  vs.workspace.workspaceFolders = [{ uri: { scheme: "file", fsPath: dir } }];
+  execFileSync("git", ["init", "-q", dir]);
+  execFileSync("git", ["-C", dir, "remote", "add", "origin", "git@github.com:me/blog.git"]);
+  const c = await ready();
+  vs.answers.pick.push(undefined);
+  await c.recent();
+  assert.deepEqual(vs.calls.find((x) => x.kind === "pick")!.args[0], ["$(rocket) blog"]);
+});
+
+test("recent deploys: an unreadable journal is said", async () => {
+  process.env.DEPLOYS_FAKE_TIMELINE_FAIL = "1";
+  try {
+    const c = await ready();
+    await c.recent();
+    assert.deepEqual(said("error"), ["The journal could not be read (deploys timeline)."]);
+  } finally { delete process.env.DEPLOYS_FAKE_TIMELINE_FAIL; }
+});
+
+test("a second rollback while one is open does not start another", async () => {
+  const c = await ready();
+  vs.answers.warning.push("Roll back");
+  const first = c.rollback(project(c, "app-web"));
+  await c.rollback(project(c, "app-web"));
+  await first;
+  assert.equal(said("info").filter((m) => /being rolled back already/.test(m)).length, 1);
+  assert.equal(said("warning").length, 1);
 });

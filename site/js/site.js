@@ -2,9 +2,32 @@
 // only) and a copy button on every code block. Nothing is sent anywhere.
 (function () {
   var root = document.documentElement;
+  // German pages get German labels and messages (the visible ones and those for screen readers)
+  var tr = root.lang === 'de' ? function (en, de) { return de; } : function (en) { return en; };
   var current = function () {
     return root.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
   };
+
+  // The browser bar follows a manual choice too: once the visitor picks a theme, one meta tag without a media query replaces the two.
+  var COLORS = { dark: '#0b0d12', light: '#fbfbfd' };
+  var paintBar = function (theme) {
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    if (!metas.length || !COLORS[theme]) return;
+    for (var i = 1; i < metas.length; i++) metas[i].remove();
+    metas[0].removeAttribute('media');
+    metas[0].setAttribute('content', COLORS[theme]);
+  };
+  // a choice saved on an earlier page: the bar follows it from the start, not only after the next click
+  if (root.getAttribute('data-theme')) paintBar(root.getAttribute('data-theme'));
+  // another tab changed the theme: follow it without a reload
+  window.addEventListener('storage', function (e) {
+    if (e.key !== 'theme' || (e.newValue !== 'light' && e.newValue !== 'dark' && e.newValue !== null)) return;
+    // null: the other tab went back to the system's appearance
+    if (e.newValue === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', e.newValue);
+    paintBar(current());
+    var b = document.querySelector('nav.top .theme');
+    if (b) b.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln'));
+  });
 
   // theme switch in the top navigation
   var links = document.querySelector('nav.top .links');
@@ -13,36 +36,53 @@
     btn.className = 'theme';
     btn.type = 'button';
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-    var label = function () { btn.setAttribute('aria-label', current() === 'light' ? 'Switch to dark mode' : 'Switch to light mode'); };
+    var label = function () { btn.setAttribute('aria-label', current() === 'light' ? tr('Switch to dark mode', 'Zum dunklen Modus wechseln') : tr('Switch to light mode', 'Zum hellen Modus wechseln')); };
     label();
     matchMedia('(prefers-color-scheme: light)').addEventListener('change', label);
     btn.addEventListener('click', function () {
       var next = current() === 'light' ? 'dark' : 'light';
-      root.setAttribute('data-theme', next);
-      try { localStorage.setItem('theme', next); } catch (e) { /* private window: the choice lasts for this page */ }
+      // Back to what the system shows: the choice is forgotten and the page follows the system again.
+      var system = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      if (next === system) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', next);
+      paintBar(next);
+      try { if (next === system) localStorage.removeItem('theme'); else localStorage.setItem('theme', next); } catch (e) { /* private window: the choice lasts for this page */ }
       label();
     });
     var dl = links.querySelector('a.dl');
     if (dl) links.insertBefore(btn, dl); else links.appendChild(btn);   // before "Download", as on the home page
   }
 
-  // copy button on code blocks
-  if (!navigator.clipboard) return;
+  // copy button on code blocks; a fallback for browsers without the clipboard API, and a message for screen readers
+  var live = document.createElement('div');
+  live.className = 'sr'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
+  document.body.appendChild(live);
+  var say = function (msg) { live.textContent = ''; setTimeout(function () { live.textContent = msg; }, 60); };
+  var fallback = function (text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { /* no copy command here */ }
+    ta.remove();
+    return ok;
+  };
   document.querySelectorAll('article pre').forEach(function (pre) {
-    var b = document.createElement('button');
+    var b = document.createElement('button'), timer;
     b.className = 'copy';
     b.type = 'button';
-    b.textContent = 'Copy';
-    b.setAttribute('aria-label', 'Copy this code');
+    b.textContent = tr('Copy', 'Kopieren');
+    b.setAttribute('aria-label', tr('Copy this code', 'Diesen Code kopieren'));
     b.addEventListener('click', function () {
       var code = pre.querySelector('code') || pre;
-      navigator.clipboard.writeText(code.textContent.replace(/\n$/, '')).then(function () {
-        b.textContent = 'Copied';
-      }, function () {
-        b.textContent = 'Copy failed';
-      }).then(function () {
-        setTimeout(function () { b.textContent = 'Copy'; }, 1800);
-      });
+      var text = code.textContent.replace(/\n$/, '');
+      var done = function (ok) {
+        b.textContent = ok ? tr('Copied', 'Kopiert') : tr('Copy failed', 'Fehlgeschlagen');
+        say(ok ? tr('Copied to the clipboard', 'In die Zwischenablage kopiert') : tr('Copying failed', 'Kopieren fehlgeschlagen'));
+        clearTimeout(timer);
+        timer = setTimeout(function () { b.textContent = tr('Copy', 'Kopieren'); }, 1800);
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback(text)); });
+      else done(fallback(text));
     });
     pre.style.position = 'relative';
     pre.appendChild(b);
@@ -58,17 +98,22 @@
   st.className = 'sr'; st.setAttribute('role', 'status'); st.setAttribute('aria-live', 'polite');
   list.parentNode.insertBefore(st, list);
   q.closest('.site-search').hidden = false;   // shown only when this script runs
-  var index = null, loading = null, offline = false;
+  var index = null, loading = null, offline = false, broken = false;
+  // English and German pages share the index: the page's own language comes first, and the messages follow it
+  var DE = document.documentElement.lang === 'de';
+  function T(en, de) { return DE ? de : en; }
+  function own(u) { return (u.indexOf('/de/') === 0) === DE; }
   // "auto-deploy" and "autodeploy" are one word here (as in the docs search)
   function norm(s) { return s.toLowerCase().replace(/[-_`<>]/g, ''); }
   function load() {
     if (!loading) {
       loading = fetch('/docs/search-index.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
-        offline = false;
+        offline = false; broken = false;
         index = d.map(function (e) { return { e: e, k: norm(e.p + ' ' + e.h + ' ' + e.t), p: norm(e.p) }; });
-      }).catch(function () {
-        // a failure is not kept: the next focus asks again (offline, a changed network)
-        index = null; loading = null; offline = true;
+      }).catch(function (e) {
+        // a failure is not kept: the next focus asks again (offline, a changed network). Only a network error
+        // (TypeError from fetch) is "offline"; a missing or bad index is something else.
+        index = null; loading = null; offline = e instanceof TypeError; broken = !offline;
       });
     }
     return loading;
@@ -77,8 +122,12 @@
   function render() {
     var terms = norm(q.value).split(/\s+/).filter(Boolean), found = [];
     if (terms.length && offline) {
-      list.innerHTML = '<li class="empty">Search is not available offline. Try again when you are back online.</li>';
-      list.hidden = false; st.textContent = 'Search is not available offline'; return;
+      list.innerHTML = '<li class="empty">' + T('Search is not available offline. Try again when you are back online.', 'Die Suche geht offline nicht. Versuch es wieder, wenn du online bist.') + '</li>';
+      list.hidden = false; st.textContent = T('Search is not available offline', 'Die Suche geht offline nicht'); return;
+    }
+    if (terms.length && broken) {
+      list.innerHTML = '<li class="empty">' + T('Search could not load. Try again later.', 'Die Suche ließ sich nicht laden. Versuch es später noch einmal.') + '</li>';
+      list.hidden = false; st.textContent = T('Search could not load', 'Die Suche ließ sich nicht laden'); return;
     }
     if (!terms.length || !index) { list.hidden = true; list.innerHTML = ''; st.textContent = ''; return; }
     index.forEach(function (x) {
@@ -87,16 +136,16 @@
         if (x.k.indexOf(terms[i]) < 0) return;
         score += x.p.indexOf(terms[i]) >= 0 ? 5 : 1;
       }
-      found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) });
+      found.push({ e: x.e, s: score + (x.e.h ? 0 : 2) + (own(x.e.u) ? 4 : 0) });
     });
     found.sort(function (a, b) { return b.s - a.s; });
     found = found.slice(0, 8);
     list.innerHTML = found.length ? found.map(function (r) {
       var title = r.e.h ? r.e.p + ' › ' + r.e.h : r.e.p;
       return '<li><a href="' + esc(r.e.u) + '">' + esc(title) + '</a><small>' + esc(r.e.t.slice(0, 120)) + '</small></li>';
-    }).join('') : '<li class="empty">No results for \u201c' + esc(q.value.trim()) + '\u201d</li>';
+    }).join('') : '<li class="empty">' + T('No results for \u201c', 'Nichts gefunden f\u00fcr \u201e') + esc(q.value.trim()) + T('\u201d', '\u201c') + '</li>';
     list.hidden = false;
-    st.textContent = found.length ? found.length + (found.length === 1 ? ' result' : ' results') : 'No results';
+    st.textContent = found.length ? found.length + (found.length === 1 ? T(' result', ' Treffer') : T(' results', ' Treffer')) : T('No results', 'Nichts gefunden');
   }
   q.addEventListener('focus', load);
   q.addEventListener('input', function () { load().then(render); });
@@ -125,4 +174,112 @@
     else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
     else if (e.key === 'Escape') { close(); q.focus(); }
   });
+  // Tab out of the box or the list: the list closes, as a click elsewhere does
+  q.closest('.site-search').addEventListener('focusout', function (e) {
+    var box = q.closest('.site-search');
+    if (!e.relatedTarget || !box.contains(e.relatedTarget)) { if (!list.hidden) close(); }
+  });
+})();
+
+// Guides, blog posts and comparisons: a link to the page's source on GitHub, so a reader who finds a mistake can fix it.
+(function () {
+  var path = location.pathname;
+  if (!/^\/(de\/)?(guides|anleitungen|blog|compare|vergleich)\/[a-z0-9-]+\/$/.test(path)) return;
+  var art = document.querySelector('main article');
+  if (!art || art.querySelector('.edit-on-github')) return;
+  var de = path.indexOf('/de/') === 0;
+  var p = document.createElement('p');
+  p.className = 'meta edit-on-github';
+  p.appendChild(document.createTextNode(de ? 'Etwas falsch oder veraltet? ' : 'Something wrong or out of date? '));
+  var a = document.createElement('a');
+  a.href = 'https://github.com/Pschmetzer/deploy-center/edit/main/site' + path + 'index.html';
+  a.rel = 'noopener';
+  a.textContent = de ? 'Diese Seite auf GitHub bearbeiten' : 'Edit this page on GitHub';
+  p.appendChild(a);
+  art.appendChild(p);
+})();
+
+// 404 page: short addresses to say aloud or type (deploycenter.app/calc) lead to their page at once.
+(function () {
+  if (!document.getElementById('did-you-mean')) return;
+  var SHORT = {
+    '/calc': '/vercel-build-cost-calculator/', '/calculator': '/vercel-build-cost-calculator/',
+    '/claude': '/claude-code/', '/install': '/docs/getting-started/', '/start': '/docs/getting-started/',
+    '/cli': '/docs/cli/', '/faq': '/docs/faq/', '/changelog': '/docs/changelog/', '/mcp': '/claude-code/'
+  };
+  var to = SHORT[location.pathname.replace(/\/+$/, '').toLowerCase()];
+  if (to) location.replace(to + location.search + location.hash);
+})();
+
+// 404 page: "Did you mean ...?" with the address in the sitemap that shares the most words with the one asked for.
+(function () {
+  var box = document.getElementById('did-you-mean');
+  if (!box) return;
+  var SECTIONS = ['docs', 'guides', 'blog', 'compare', 'anleitungen', 'vergleich', 'html', 'index'];
+  function words(path) {
+    return path.toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && SECTIONS.indexOf(w) < 0; });
+  }
+  var asked = words(location.pathname);
+  if (!asked.length) return;
+  // a German address (/de/…): a German page wins a tie, and the question is German
+  var de = location.pathname.indexOf('/de/') === 0;
+  // one letter more, less or different counts as the same word (from five letters): "zeitleist" is "zeitleiste"
+  function near(a, b) {
+    if (a === b) return true;
+    if (Math.min(a.length, b.length) < 5 || Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return diff + (a.length - i) + (b.length - j) <= 1;
+  }
+  fetch('/sitemap.xml').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (xml) {
+    var best = null, top = 0, topBase = 0;
+    (xml.match(/<loc>[^<]+<\/loc>/g) || []).forEach(function (loc) {
+      var path = loc.slice(5, -6).replace(/^https?:\/\/[^/]+/, '');
+      var there = words(path);
+      var same = asked.filter(function (x) { return there.some(function (w) { return near(x, w); }); }).length;
+      // shared words against all words of both, so a short exact page wins over a long one; the language only
+      // breaks a tie and never lifts a weak match over the bar
+      var base = same / (asked.length + there.length - same);
+      var score = base + ((path.indexOf('/de/') === 0) === de ? 0.01 : 0);
+      if (score > top) { top = score; topBase = base; best = path; }
+    });
+    if (!best || topBase < 0.34) return;
+    var a = box.querySelector('a');
+    a.href = best;
+    a.textContent = best;
+    if (de) { box.lang = 'de'; box.firstChild.nodeValue = 'Meintest du '; }
+    box.hidden = false;
+  }).catch(function () { /* offline: the page works without the suggestion */ });
+})();
+
+// "This page is also in German/English": a quiet line when the browser asks for the other language. No redirect, no
+// cookie; closing it is remembered for this tab only.
+(function () {
+  var here = document.documentElement.lang === 'de' ? 'de' : 'en', other = here === 'de' ? 'en' : 'de';
+  var alt = document.querySelector('link[rel="alternate"][hreflang="' + other + '"]');
+  if (!alt || !navigator.languages && !navigator.language) return;
+  var asked = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).map(function (l) { return String(l).toLowerCase().slice(0, 2); });
+  var first = asked.indexOf(other), mine = asked.indexOf(here);
+  if (first < 0 || (mine >= 0 && mine < first)) return;
+  try { if (sessionStorage.getItem('langhint')) return; } catch (e) {}
+  var bar = document.createElement('p');
+  bar.className = 'langhint';
+  bar.lang = other;
+  var a = document.createElement('a');
+  a.href = alt.getAttribute('href');
+  a.hreflang = other;
+  a.textContent = other === 'de' ? 'Auf Deutsch lesen' : 'Read in English';
+  var x = document.createElement('button');
+  x.type = 'button';
+  x.textContent = '×';
+  x.setAttribute('aria-label', other === 'de' ? 'Hinweis schließen' : 'Close this note');
+  x.addEventListener('click', function () { try { sessionStorage.setItem('langhint', '1'); } catch (e) {} bar.remove(); });
+  bar.appendChild(document.createTextNode(other === 'de' ? 'Diese Seite gibt es auch auf Deutsch. ' : 'This page is also available in English. '));
+  bar.appendChild(a);
+  bar.appendChild(x);
+  document.body.insertBefore(bar, document.body.firstChild);
 })();

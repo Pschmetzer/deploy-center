@@ -59,11 +59,24 @@ struct ProviderInfo: Decodable, Identifiable, Equatable, Sendable {
     /// The source hosts the status banner also watches, next to the platforms.
     static let gitHosts: [(label: String, page: String, feed: String)] = [
         ("GitHub", "https://www.githubstatus.com", "https://www.githubstatus.com/api/v2/status.json")]
+    /// Watched only while a project's repo is on gitlab.com (docs/GITLAB.md): nobody else asks GitLab's status page.
+    static let gitLabHost: (label: String, page: String, feed: String) =
+        ("GitLab", "https://status.gitlab.com", "https://status.gitlab.com/api/v2/status.json")
+    /// The git hosts to watch: GitHub always, GitLab when one of the repos is on gitlab.com.
+    static func watchedGitHosts(repos: [String?]) -> [(label: String, page: String, feed: String)] {
+        gitHosts + (repos.contains { ($0 ?? "").lowercased().hasPrefix("gitlab.com/") } ? [gitLabHost] : [])
+    }
 
     /// The app's own loader for this provider, if it has one.
     var platform: Platform? { Platform.allCases.first { $0.cli == id } }
 
     /// What an older script (without `deploys providers`) has: Vercel and Render, both on.
+    /// The list at launch with the platforms switched off in Settings already off: no tab, no cache read, no refresh
+    /// for them before the script's list arrives.
+    static func withOff(_ list: [ProviderInfo], off: Set<String>) -> [ProviderInfo] {
+        list.map { var p = $0; if off.contains(p.id) { p.enabled = false }; return p }
+    }
+
     static let builtIn: [ProviderInfo] = [
         ProviderInfo(id: "vercel", label: "Vercel", enabled: true,
                      caps: ProviderCaps(off: true, sha: true, cancel: true, rollback: true, logs: true, preview: true)),
@@ -185,11 +198,29 @@ struct RepoGroup: Identifiable {
     /// A header for one row would only repeat the row.
     var showsHeader: Bool { repo != nil && items.count > 1 }
 
+    /// One spelling per repo: hosts differ in case, a `github.com/` prefix or a `.git` suffix.
+    static func key(_ repo: String) -> String {
+        var r = repo.lowercased()
+        for p in ["https://", "http://", "git@github.com:", "github.com/"] where r.hasPrefix(p) { r.removeFirst(p.count) }
+        while r.hasSuffix("/") { r.removeLast() }
+        if r.hasSuffix(".git") { r.removeLast(4) }
+        return r
+    }
+
+    /// The branch whose commits a row waits for: no branch named is the default, as the row shows.
+    static func branch(_ ref: String?) -> String {
+        guard let ref, !ref.isEmpty else { return "main" }
+        return ref.hasPrefix("refs/heads/") ? String(ref.dropFirst(11)) : ref
+    }
+
+    /// Repo and branch: rows with the same one share their waiting commits and PRs.
+    static func sharedKey(_ i: Item) -> String? { i.repo.map { key($0) + "#" + branch(i.ref) } }
+
     /// Moves every row of a repo up to the first row of that repo, keeping the order otherwise.
     static func cluster(_ rows: [Item]) -> [Item] {
         var order: [String] = [], byKey: [String: [Item]] = [:]
         for (n, i) in rows.enumerated() {
-            let k = i.repo.map { "repo:" + $0 } ?? "row:\(n)"
+            let k = i.repo.map { "repo:" + key($0) } ?? "row:\(n)"
             if byKey[k] == nil { order.append(k) }
             byKey[k, default: []].append(i)
         }
@@ -197,22 +228,32 @@ struct RepoGroup: Identifiable {
     }
 
     /// Next rows of the same repo, one group each; rows without a repo stand alone.
+    /// A repo that a sort spreads over several places gets no header: its count would not match.
     static func groups(_ rows: [Item]) -> [RepoGroup] {
-        var out: [RepoGroup] = []
-        var current: [Item] = []
-        var seen: [String: Int] = [:]
-        func close() {
-            guard let first = current.first else { return }
+        var runs: [[Item]] = []
+        for i in rows {
+            if let last = runs.last?.last, let r = i.repo, let l = last.repo, key(r) == key(l) { runs[runs.count - 1].append(i) }
+            else { runs.append([i]) }
+        }
+        var count: [String: Int] = [:]
+        for run in runs { if let r = run[0].repo { count[key(r), default: 0] += 1 } }
+        return runs.map { run in
+            let first = run[0]
             // A repo's group keeps its id when another row of it sorts to the top: SwiftUI keeps its state.
             var id = "\(first.platform.cli)/\(first.id)"
-            if let r = first.repo, current.count > 1 { let n = seen[r, default: 0]; seen[r] = n + 1; id = "repo|\(r)|\(n)" }
-            out.append(RepoGroup(id: id, repo: first.repo, items: current))
-            current = []
+            let split = first.repo.map { count[key($0), default: 0] > 1 } ?? false
+            if let r = first.repo, run.count > 1, !split { id = "repo|\(key(r))" }
+            return RepoGroup(id: id, repo: split ? nil : first.repo, items: run)
         }
-        for i in rows {
-            if let last = current.last, let r = i.repo, r == last.repo { current.append(i) } else { close(); current = [i] }
+    }
+
+    /// The rows of a group whose counts an earlier row of the same repo and branch already shows.
+    @MainActor static func repeated(_ rows: [Item]) -> Set<String> {
+        var seen: Set<String> = [], out: Set<String> = []
+        for i in rows where i.hasNewCommits {
+            guard let k = sharedKey(i) else { continue }
+            if !seen.insert(k).inserted { out.insert(Store.key(i)) }
         }
-        close()
         return out
     }
 }
@@ -242,9 +283,14 @@ extension Costs {
         return Baseline(offDay: off, perDay: before.map(\.build).reduce(0, +) / Double(before.count), days: before.count)
     }
 
+    private static let utcDays: Calendar = {
+        var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }()
+
     /// Calendar days from one "2026-11-03" to another; nil for a malformed day.
     static func daysBetween(_ a: String, _ b: String) -> Int? {
-        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let cal = utcDays
         func d(_ s: String) -> Date? {
             let p = s.split(separator: "-").compactMap { Int($0) }
             guard p.count == 3 else { return nil }
@@ -269,7 +315,8 @@ extension Costs {
 /// menu bar and the Dock badge (projects), so the three never disagree.
 /// `elsewhere`: projects waiting on other platforms than this tab's (`here`); then an empty tab
 /// does not claim that everything is live.
-func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here: String? = nil) -> String {
+/// With `total` (the projects shown): "17 of 56 projects waiting · 46 merged PRs not live".
+func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here: String? = nil, total: Int? = nil) -> String {
     let waiting: String
     if w.projects == 0, elsewhere > 0 {
         let n = L("\(elsewhere) \(elsewhere == 1 ? "project" : "projects")", "\(elsewhere) \(elsewhere == 1 ? "Projekt" : "Projekte")")
@@ -279,16 +326,27 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
         waiting = L("Everything merged is live", "Alles Gemergte ist live")
     } else {
         let p = L("\(w.projects) \(w.projects == 1 ? "project" : "projects")", "\(w.projects) \(w.projects == 1 ? "Projekt" : "Projekte")")
-        waiting = w.prs > 0
-            ? p + " · " + L("\(w.prs) \(w.prs == 1 ? "PR waiting" : "PRs waiting")", "\(w.prs) \(w.prs == 1 ? "PR wartet" : "PRs warten")")
-            : p + " " + L("waiting", w.projects == 1 ? "wartet" : "warten")
+        if let total, total >= w.projects {
+            let of = total == 1
+                ? L("1 of 1 project waiting", "1 von 1 Projekt wartet")
+                : w.projects == 1
+                ? L("\(w.projects) of \(total) projects waiting", "\(w.projects) von \(total) Projekten wartet")
+                : L("\(w.projects) of \(total) projects waiting", "\(w.projects) von \(total) Projekten warten")
+            waiting = w.prs > 0
+                ? of + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
+                : of
+        } else {
+            waiting = w.prs > 0
+                ? p + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
+                : p + " " + L("waiting", w.projects == 1 ? "wartet" : "warten")
+        }
     }
     guard let saved else { return waiting }
     return waiting + " · " + L("\(usd0(saved)) saved", "\(usd0(saved)) gespart")
 }
 
 /// Whole dollars, as a person says it: "$41".
-func usd0(_ v: Double) -> String { v.formatted(.currency(code: "USD").precision(.fractionLength(0))) }
+func usd0(_ v: Double) -> String { uiMoney(v, digits: 0) }
 
 // MARK: - The store's side
 
@@ -297,22 +355,26 @@ extension Store {
     var enabledProviders: [ProviderInfo] { ProviderInfo.enabled(providers) }
     func isEnabled(_ p: Platform) -> Bool { enabledProviders.contains { $0.id == p.cli } }
     func provider(_ p: Platform) -> ProviderInfo? { providers.first { $0.id == p.cli } }
+    /// Failed last deploys among the shown rows: title, chip, speech and repo header count alike.
+    func failedCount(_ platforms: [Platform] = Platform.allCases) -> Int {
+        platforms.flatMap { items[$0] ?? [] }.filter { !isHidden($0) && Row.keyFigure($0) == .failed }.count
+    }
 
     /// Asks the script which providers exist and which are on. An older script has no such
     /// command: then it is Vercel and Render, as before.
     func loadProviders() async {
         let data = try? await Tool.run(["providers", "--json"], timeout: 20)
-        // A slow or failed answer after a good one keeps that list: falling back to Vercel and
-        // Render would switch a platform the person turned off back on.
-        if data == nil, providersFromScript { return }
         let r = ProviderInfo.parse(data)
         // A hiccup (timeout, error) after a good read keeps that list: falling back to the
         // built-in one would switch platforms the person turned off back on.
         if !r.fromScript, providersFromScript { return }
         ProviderInfo.remember(r.list)
-        // Remembered for the next start, so the saved lists of a switched-off platform are not shown first.
-        UserDefaults.standard.set(r.list.filter { !$0.enabled }.map(\.id), forKey: "disabledProviders")
-        if providers != r.list { providers = r.list }
+        // Remembered for the next start, so the saved lists of a switched-off platform are not shown
+        // first. A failed first read neither overwrites that nor switches them back on.
+        let off = Set(UserDefaults.standard.stringArray(forKey: "disabledProviders") ?? [])
+        let list = r.fromScript ? r.list : ProviderInfo.withOff(r.list, off: off)
+        if r.fromScript { UserDefaults.standard.set(list.filter { !$0.enabled }.map(\.id).sorted(), forKey: "disabledProviders") }
+        if providers != list { providers = list }
         providersFromScript = r.fromScript
         // A platform switched off keeps no rows: it would still count as waiting.
         for p in Platform.allCases where !isEnabled(p) && !(items[p] ?? []).isEmpty { items[p] = [] }
@@ -325,7 +387,7 @@ extension Store {
         await loadProviders()
         // Read again with the checks of a start, so a missing login shows its setup screen.
         if on, let p = Platform.allCases.first(where: { $0.cli == id }) {
-            if let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { doctor = d; doctorError = nil }
+            await refreshDoctor(timeout: 60)
             if canLoad(p) { await load(p) }
         }
         return nil

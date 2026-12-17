@@ -1,0 +1,54 @@
+// Deploy Center — deploycenter:// links that only look: show a project, open its build log. A link never ticks,
+// queues or starts anything, since any web page could open one.
+
+import Foundation
+
+enum DeepLink {
+    enum Kind: Equatable { case select, log }
+    /// `deploycenter://select?project=name` and `deploycenter://log?project=name&line=42` (`platform:name` works too); nil for anything else.
+    /// `line` (from 1) is only read for a log link: that line is marked when the log opens, so an error line can be shared.
+    static func action(_ url: URL) -> (kind: Kind, project: String, line: Int?)? {
+        guard url.scheme == "deploycenter" else { return nil }
+        let kind: Kind
+        switch url.host { case "select"?: kind = .select; case "log"?: kind = .log; default: return nil }
+        guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "project" })?.value,
+              !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let line = kind == .log ? lineNumber(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "line" })?.value) : nil
+        return (kind, value, line)
+    }
+
+    /// A line number from a link: a whole number from 1 to 1,000,000; anything else is dropped, never trusted.
+    static func lineNumber(_ s: String?) -> Int? {
+        guard let n = s?.trimmingCharacters(in: .whitespaces), let v = Int(n), (1...1_000_000).contains(v) else { return nil }
+        return v
+    }
+
+    /// Links that open a panel, read only: `deploycenter://disk`, `waiting`, `speed`, `report?days=7`, `costs`, `sessions`,
+    /// `journal?project=name`. Anything else (and a `days` that is not a number from 1 to 366) is nil or
+    /// dropped: the link is never trusted further than "look here".
+    enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?), waiting, speed }
+    static func panel(_ url: URL) -> Panel? {
+        guard url.scheme == "deploycenter", let host = url.host else { return nil }
+        let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ n: String) -> String? { q.first { $0.name == n }?.value?.trimmingCharacters(in: .whitespaces).nilIfEmpty }
+        switch host {
+        case "disk": return .disk
+        case "waiting": return .waiting
+        case "speed": return .speed
+        case "costs": return .costs
+        case "sessions": return .sessions
+        case "report":
+            let d = value("days").flatMap { Int($0) }.flatMap { (1...366).contains($0) ? $0 : nil }
+            return .report(days: d)
+        case "journal": return .journal(project: value("project"))
+        default: return nil
+        }
+    }
+
+    /// The report window's own setting for a span: 7, 30 and 90 are its tabs, anything else the free span.
+    static func reportSettings(days: Int) -> (choice: Int, custom: Int) { [7, 30, 90].contains(days) ? (days, 14) : (0, days) }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
+}

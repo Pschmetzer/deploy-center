@@ -24,7 +24,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
 | Store texts, English and German | `ios/AppStore/en.md`, `ios/AppStore/de.md` |
 | Review notes | `ios/AppStore/en.md`, section "Notes for App Review" |
 | Screenshots, 6.9" and 6.3" iPhone, 13" iPad | `ios/AppStore/screenshots/` (demo data, native size) |
-| Privacy policy with an iOS section | `site/datenschutz.html`, URL https://deploycenter.app/datenschutz.html |
+| Privacy policy with an iOS section | `site/datenschutz.html` (German, binding), URL https://deploycenter.app/datenschutz.html; English translation `site/privacy.html`, URL https://deploycenter.app/privacy.html |
 
 ### Review risks and how they are handled
 
@@ -38,7 +38,7 @@ behind the app are in `docs/WIDGETS-IOS.md`.
   privacy answer is "Data Not Collected".
 - **5.2 / 2.3.7 Intellectual property and metadata:**
   - there are no Vercel, Render or GitHub logos in the app or in the screenshots;
-  - the name, subtitle and keywords leave out third-party names; adding them there is the owner's call;
+  - the name, subtitle and keywords leave out third-party names (`scripts/check-appstore.py` checks it); the promotional text and the description name them, since the store does not search those; adding them to the name is the owner's call;
   - the names are used only to say what the app works with;
   - the store text says the app is not affiliated with them.
 - **2.5.1 Software requirements:** public APIs only, no private frameworks, no downloaded code.
@@ -51,8 +51,8 @@ behind the app are in `docs/WIDGETS-IOS.md`.
 | App Store Connect record | done: **"Deploy Center: Hand Deploys"** ("Deploy Center" is taken on the store; the name can change before review, the name under the icon stays "Deploy Center"). SKU `deploycenter-ios`, English (U.S.) |
 | Store page, English (U.S.) and German | done: subtitle, promotional text, description, keywords, support and marketing URL, copyright, 3 screenshots each for the 6.3" iPhone and the 13" iPad (the German page uses the English ones). Developer Tools, secondary Productivity. Age rating 4+ (all "None"). Free, in all 175 countries. "Sign-in required" off |
 | App Privacy | privacy policy URL for each language; answer "Data Not Collected" |
-| Builds | 1.0 (1) uploaded; 1.0 (2), with the Mac connection, uploaded and submitted for review (see [Submissions](#submissions)) |
-| Checked on a device | the QR connection, on a real iPhone (TestFlight build 2). Not yet: the iCloud Keychain connection, VoiceOver |
+| Builds | 1.0 (1) uploaded; 1.0 (2), with the Mac connection, uploaded and submitted for review (see [Submissions](#submissions)). The project is now at 1.1, so new builds reach TestFlight again; 1.1 is not submitted yet |
+| Checked on a device | the QR connection, on a real iPhone (TestFlight build 2, 2026-11-10, owner: maintainer). Not yet: the iCloud Keychain connection, VoiceOver, and every point of the test list in [WIDGETS-IOS.md](WIDGETS-IOS.md#test-list-before-the-next-version) (open since 2026-11-10, owner: maintainer; tick a point with the date when it was tried) |
 
 These owner steps were open before the first submission. Check in App Store Connect that they are
 saved:
@@ -64,6 +64,33 @@ saved:
 
 The team has no registered devices, so the archive is unsigned and signed ad hoc with the
 entitlements before the export (see the comment in `ios/build.sh`).
+
+## Upload data, saved once (`deploys apple`)
+
+Every iPhone app of the team uploads with the same three App Store Connect values. Save them once; after that neither
+an Apple ID in Xcode nor a question to the owner is needed, and xcodebuild creates a missing distribution certificate
+itself.
+
+| What | Where it comes from | Save it with |
+|---|---|---|
+| Team ID (10 characters) | App Store Connect → Membership | `deploys apple set team <TEAMID>` |
+| API key `AuthKey_<id>.p8` | App Store Connect → Users and Access → Integrations → App Store Connect API (download once, role Admin or App Manager) | `deploys apple import-key ~/Downloads/AuthKey_<id>.p8` |
+| Issuer ID (a UUID) | the same page, above the key list | `deploys apple set issuer <id>` |
+
+The menu of the Mac app has the same under "iPhone apps: Apple data" (choose the key, enter the IDs, see what is
+missing). `deploys apple status` says what is still missing. The values live in `~/.config/deploys/apple.json`; the
+key is copied to `~/.appstoreconnect/private_keys/` with mode 600 and is never printed. Nothing of it belongs in a repo.
+
+Then: `ios/build.sh --archive && ios/build.sh --upload`. Another app's build script gets the three flags with
+`xcodebuild -exportArchive … -allowProvisioningUpdates $(deploys apple flags)`.
+
+### A new iPhone app, checklist
+
+1. Bundle ID registered (Certificates, Identifiers & Profiles → Identifiers), App Group and capabilities set.
+2. App record in App Store Connect → Apps → "+" with that bundle ID.
+3. `deploys apple status` says ready.
+4. Archive with `DEVELOPMENT_TEAM` set, export with `method app-store-connect` and the three flags above.
+5. After processing, the build shows in TestFlight; on the iPhone, update it in the TestFlight app.
 
 ## Steps only the owner can do (ask before each)
 
@@ -85,7 +112,7 @@ second app.
    | Price | free |
    | Category | Developer Tools; secondary: Productivity |
    | App Privacy | "Data Not Collected" |
-   | Privacy policy URL | https://deploycenter.app/datenschutz.html |
+   | Privacy policy URL | English: https://deploycenter.app/privacy.html, German: https://deploycenter.app/datenschutz.html |
    | Age rating questionnaire | all "None", which gives 4+ |
    | Pricing and Availability | turn off "iPhone and iPad Apps on Apple Silicon Macs" and "Apple Vision Pro": the Mac has its own app |
 
@@ -126,7 +153,12 @@ second app.
 
 ## Before each release
 
-1. Raise `MARKETING_VERSION` in the project (the build number comes from `ios/build.sh --archive`).
+1. Raise `MARKETING_VERSION` in the project (the build number comes from `ios/build.sh --archive`). The iPhone app
+   counts its versions on its own (1.0, 1.1 …): App Store Connect wants a new version for each review, while the Mac
+   app and the CLI follow `VERSION`. `scripts/bump.sh` leaves `ios/` alone on purpose. Then write
+   `ios/AppStore/whatsnew.en.md` and `whatsnew.de.md` for that version (first line `# 1.2`, then the text for
+   "What's New"); `python3 -I scripts/check-appstore.py` fails until they match, and checks every store field
+   against Apple's limits (name and subtitle 30, promotional text 170, keywords 100, description 4000).
 2. Run `ios/test.sh` and `ios/build.sh`, and check the demo on an iPhone and an iPad simulator. `ios/smoke.sh <DeployCenter.app>` does the launch part at the standard and the largest text size on both and keeps a screenshot of each (CI runs it too).
 3. When a screen has changed, make new screenshots. Launch with `-demo`; `-open <project>` and
    `-settings` open a screen directly:

@@ -5,8 +5,13 @@
 - every indexable page has a title, description, canonical, og:title/og:url/og:image
 - every page in sitemap.xml exists, and every indexable page is in sitemap.xml
 - every page has <html lang>, every <img> an alt (alt="" for decoration) and (a warning) a width and height,
-  every indexable page one <h1>; no image in site/ is larger than MAX_IMAGE bytes
+  every indexable page one <h1>, every role="region" a name of its own, no <th> empty; no image in site/ is larger than MAX_IMAGE (webp: MAX_WEBP) bytes
+- no id twice on a page; a page with its CSS and JS stays under 512 KB (warning over 200 KB); the calculator's
+  "Last updated" is under 90 days old (warning)
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
+- every indexable German page under de/ names its English version (hreflang), has as many FAQ questions and HowTo
+  steps as it (JSON-LD), and (a warning) no paragraph that reads as English; llms.txt counts the providers right
+  and lists every English docs page, guide, comparison and post
     scripts/check-site.py [site]   exits 1 and lists the problems (default: site/ of this repo)
 """
 import base64, hashlib, html, importlib.util, json, os, re, sys
@@ -16,7 +21,9 @@ from urllib.parse import urlsplit
 ROOT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.normpath(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site"))
 SITE = "https://deploycenter.app"
-MAX_IMAGE = 400 * 1024   # the largest today, img/app.png, is about 324 KB
+# The largest today: img/og.png about 140 KB, img/app-dark-1800.webp about 100 KB.
+MAX_IMAGE = 200 * 1024
+MAX_WEBP = 150 * 1024
 problems = []
 warnings = []   # printed, not failing (yet): img width/height, until impressum and datenschutz have them
 
@@ -25,16 +32,23 @@ class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links, self.ids, self.meta, self.ld = [], set(), {}, []
+        self.regions = []   # aria-label of each role="region": a screen reader lists them, so each needs a name of its own
         self.title, self._in_title, self._in_ld, self._buf = "", False, False, ""
         self.lang, self.h1, self.imgs = None, 0, []
         self.csp, self.inline_scripts, self._in_inline, self.inline_style = None, [], False, 0
         self.alts = {}   # hreflang -> href of <link rel="alternate" hreflang=...>
+        self.dup_ids = set()   # an id given twice: the second #anchor and every label for= go to the first
+        self.paras, self._p, self._code = [], None, 0   # the text of each <p> and <li>, code left out
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         rels = set((a.get("rel") or "").lower().split())  # rel="shortcut icon", "preload stylesheet"
         if "id" in a:
+            if a["id"] in self.ids:
+                self.dup_ids.add(a["id"])
             self.ids.add(a["id"])
+        if a.get("role") == "region":
+            self.regions.append(a.get("aria-label") or "")
         if tag == "html":
             self.lang = a.get("lang")
         if "style" in a or tag == "style" or any(k.startswith("on") for k in a):
@@ -53,6 +67,8 @@ class Page(HTMLParser):
             self.links.append(a["href"])
         if tag in ("img", "script", "source") and a.get("src"):
             self.links.append(a["src"])
+        if tag in ("img", "source") and a.get("srcset"):
+            self.links += [c.split()[0] for c in a["srcset"].split(",") if c.strip()]
         if tag == "link" and "alternate" in rels and a.get("hreflang"):
             self.alts[a["hreflang"]] = a.get("href", "")
         if tag == "link" and "canonical" in rels:
@@ -63,12 +79,21 @@ class Page(HTMLParser):
                 self.meta[key] = a.get("content", "")
         if tag == "title":
             self._in_title = True
+        if tag in ("p", "li"):
+            self._p = ""
+        if tag in ("code", "pre", "kbd", "samp"):
+            self._code += 1
         if tag == "script" and a.get("type") == "application/ld+json":
             self._in_ld, self._buf = True, ""
 
     def handle_endtag(self, tag):
         if tag == "title":
             self._in_title = False
+        if tag in ("p", "li") and self._p is not None:
+            self.paras.append(self._p.strip())
+            self._p = None
+        if tag in ("code", "pre", "kbd", "samp") and self._code:
+            self._code -= 1
         if tag == "script" and self._in_ld:
             self._in_ld = False
             self.ld.append(self._buf)
@@ -79,6 +104,8 @@ class Page(HTMLParser):
     def handle_data(self, data):
         if self._in_title:
             self.title += data
+        if self._p is not None and not self._code:
+            self._p += data
         if self._in_ld:
             self._buf += data
         if self._in_inline:
@@ -111,7 +138,8 @@ for d, _, files in os.walk(ROOT):
         if f.endswith(".html"):
             p = os.path.normpath(os.path.join(d, f))
             parser = Page()
-            parser.feed(open(p, encoding="utf-8").read())
+            parser.raw = open(p, encoding="utf-8").read()
+            parser.feed(parser.raw)
             pages[p] = parser
 
 def rel(p):
@@ -146,10 +174,27 @@ for p, pg in pages.items():
                     for what, val in (("question", q.get("name", "")), ("answer", q.get("acceptedAnswer", {}).get("text", ""))):
                         if re.sub(r"\s+", " ", val).strip() not in shown:
                             problems.append(f"{rel(p)}: FAQPage JSON-LD {what} is not on the page in the same words: {val[:60]!r} (run scripts/build-docs.py)")
+            # A section index (guides, comparisons, posts): every card of its own section is in its ItemList
+            for item in data if isinstance(data, list) else [data]:
+                lst = item.get("mainEntity") if item.get("@type") == "CollectionPage" else None
+                if not isinstance(lst, dict) or lst.get("@type") != "ItemList":
+                    continue
+                own = re.sub(r"^" + re.escape(SITE), "", pg.meta.get("canonical") or "")
+                listed = {re.sub(r"^" + re.escape(SITE), "", e.get("url", "")) for e in lst.get("itemListElement", [])}
+                cards = [u for u in re.findall(r'^  <a href="(/[^"]+)"><b>', pg.raw, re.M) if own and u.startswith(own) and u != own]
+                missing = [u for u in dict.fromkeys(cards) if u not in listed]
+                if missing:
+                    problems.append(f"{rel(p)}: {len(missing)} card(s) not in the ItemList JSON-LD, e.g. {missing[0]} (add a ListItem for each)")
         except ValueError as e:
             problems.append(f"{rel(p)}: invalid JSON-LD: {e}")
     if not pg.lang:
         problems.append(f"{rel(p)}: no <html lang>")
+    elif pg.lang == "de" and '<footer class="site" lang="en">' in open(p, encoding="utf-8").read():
+        problems.append(f"{rel(p)}: German page with the English footer (run scripts/build-docs.py)")
+    if re.search(r"<th\b[^>]*>\s*</th>", pg.raw):
+        problems.append(f"{rel(p)}: an empty <th> (a header cell must name its column or row; use <td></td>)")
+    for name in sorted({r for r in pg.regions if pg.regions.count(r) > 1 or not r}):
+        problems.append(f"{rel(p)}: role=\"region\" " + (f"aria-label {name!r} is used {pg.regions.count(name)} times" if name else "without an aria-label"))
     # Content-Security-Policy: present, allows exactly the inline scripts there are (by hash), and the
     # page has no inline style or handler that the policy would block (run scripts/build-docs.py to refresh)
     if not ENFORCE_CSP:
@@ -213,12 +258,212 @@ for p, pg in pages.items():
     if pg.alts and pg.meta.get("canonical") not in pg.alts.values():
         problems.append(f"{rel(p)}: hreflang list does not include the page itself")
 
+# A German page under de/ has an English counterpart: without hreflang="en" the pair is not linked at all, and the
+# check above (which only follows the alternates a page lists) cannot notice it.
+for p, pg in pages.items():
+    if rel(p).startswith("de" + os.sep) and not pg.meta.get("robots", "").startswith("noindex") and "en" not in pg.alts:
+        problems.append(f"{rel(p)}: no hreflang=\"en\" link to the English page")
+
+# A German page and its English twin hold the same FAQ questions and HowTo steps: a translation that drifts (a
+# question added to one only) is otherwise not noticed. JSON-LD carries the count.
+def ld_counts(pg):
+    faq = steps = 0
+    for block in pg.ld:
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        for item in data if isinstance(data, list) else [data]:
+            if not isinstance(item, dict):
+                continue
+            if item.get("@type") == "FAQPage":
+                faq += len(item.get("mainEntity") or [])
+            if item.get("@type") == "HowTo":
+                steps += len(item.get("step") or [])
+    return faq, steps
+
+
+EN_WORDS = set("the and of to is are with for you your this that it not be can when from what on or".split())
+DE_WORDS = set("der die das und ist sind mit für du dein nicht ein eine zu den auf oder wenn was im vom".split())
+
+
+def english_paragraphs(pg):
+    """The paragraphs of a German page that read as English: at least 12 words, 4 of them common English ones and
+    more than twice as many English as German ones. Code is left out; product and host names are neither."""
+    out = []
+    for text in pg.paras:
+        words = re.findall(r"[a-zäöüß]+", text.lower())
+        en = sum(w in EN_WORDS for w in words)
+        de = sum(w in DE_WORDS for w in words)
+        if len(words) >= 12 and en >= 4 and en > 2 * de:
+            out.append(text)
+    return out
+
+
+for p, pg in pages.items():
+    if not rel(p).startswith("de" + os.sep) or pg.meta.get("robots", "").startswith("noindex"):
+        continue
+    en = by_canonical.get(pg.alts.get("en"))
+    if en:
+        (df, ds), (ef, es) = ld_counts(pg), ld_counts(en[1])
+        # Both pages have the block and count differently: a drifted translation. Only one has it: a gap in the
+        # structured data (a warning until the older German guides have theirs).
+        for what, d, e in (("FAQ questions", df, ef), ("HowTo steps", ds, es)):
+            if d != e:
+                (problems if d and e else warnings).append(f"{rel(p)}: {d} {what}, the English page {rel(en[0])} has {e}")
+    for text in english_paragraphs(pg)[:2]:
+        warnings.append(f"{rel(p)}: reads as English, not translated? {text[:80]!r}")
+
+# One id once per page, and a page weight budget: the HTML with its own stylesheets and scripts, before gzip. The
+# changelog grows with every release and only warns.
+PAGE_BUDGET, PAGE_WARN = 512 * 1024, 200 * 1024
+for p, pg in pages.items():
+    for i in sorted(pg.dup_ids):
+        problems.append(f"{rel(p)}: id=\"{i}\" is used twice")
+    weight = os.path.getsize(p)
+    for url in set(pg.links):
+        if url.endswith((".css", ".js")):
+            target, _ = resolve(p, url)
+            if target and os.path.isfile(target):
+                weight += os.path.getsize(target)
+    changelog = rel(p).replace(os.sep, "/").endswith("docs/changelog/index.html")
+    if weight > PAGE_BUDGET and not changelog:
+        problems.append(f"{rel(p)}: {weight // 1024} KB of HTML, CSS and JS, more than {PAGE_BUDGET // 1024} KB")
+    elif weight > PAGE_WARN and not changelog:
+        warnings.append(f"{rel(p)}: {weight // 1024} KB of HTML, CSS and JS (over {PAGE_WARN // 1024} KB reads slowly on a phone)")
+
+# The calculator's "Last updated" date: its defaults and advice follow the hosts' pricing pages, which change. Older
+# than 90 days is a reminder to look at them again.
+import datetime
+for page in ("vercel-build-cost-calculator/index.html", "de/vercel-build-kosten-rechner/index.html"):
+    pg = pages.get(os.path.normpath(os.path.join(ROOT, page)))
+    m = re.search(r'class="meta">[^<]*<time datetime="(\d{4}-\d{2}-\d{2})"', pg.raw) if pg else None
+    if pg and not m:
+        warnings.append(f"{page}: no \"Last updated\" date")
+    elif m and (datetime.date.today() - datetime.date.fromisoformat(m.group(1))).days > 90:
+        warnings.append(f"{page}: last updated {m.group(1)}, over 90 days ago: check the hosts' build prices and update the date")
+
+# Every English guide, comparison and post has a German twin (all have one today): a new page without one is noticed
+# here, not by a German reader. EN_ONLY lists the pages that stay English on purpose (none yet).
+EN_ONLY = set()
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    if re.match(r"(guides|compare|blog)/[^/]+/index\.html$", r) and r not in EN_ONLY \
+            and not pg.meta.get("robots", "").startswith("noindex") and "de" not in pg.alts:
+        problems.append(f"{r}: no German version (hreflang=\"de\"); write it under de/ or add the page to EN_ONLY")
+
+# llms.txt says how many providers there are; the number comes from providers/*.sh, not from memory
+PROVIDERS = os.path.join(os.path.dirname(ROOT), "providers")
+llms = os.path.join(ROOT, "llms.txt")
+if os.path.isdir(PROVIDERS) and os.path.isfile(llms):
+    have = len([f for f in os.listdir(PROVIDERS) if f.endswith(".sh")])
+    said = re.search(r"\((\d+) providers in all\)", open(llms, encoding="utf-8").read())
+    if said and int(said.group(1)) != have:
+        problems.append(f"llms.txt: says {said.group(1)} providers, providers/ has {have}")
+
+# every blog page names its feed, in its own language (build-docs adds it to new English posts; German ones are by hand)
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    for prefix, feed in (("blog/", "/blog/feed.xml"), ("de/blog/", "/de/blog/feed.xml")):
+        if r.startswith(prefix) and r.endswith("index.html") and 'type="application/atom+xml"' not in pg.raw:
+            problems.append(f"{r}: no <link rel=\"alternate\" type=\"application/atom+xml\" href=\"{feed}\">")
+        elif r.startswith(prefix) and r.endswith("index.html") and f'href="{feed}"' not in pg.raw:
+            problems.append(f"{r}: the feed link does not point to {feed}")
+
+# the iPhone app links sections of the troubleshooting page by anchor (ios/App/FailureHint.swift): each one is on both pages
+hints = os.path.join(os.path.dirname(ROOT), "ios", "App", "FailureHint.swift")
+if os.path.isfile(hints):
+    topics = open(hints, encoding="utf-8").read().split("static let topics", 1)[-1].split("static let causes", 1)[0]
+    for page in ("docs/troubleshooting/index.html", "de/docs/troubleshooting/index.html"):
+        pg = pages.get(os.path.normpath(os.path.join(ROOT, page)))
+        for anchor in re.findall(r'\("[^"]*",\s*"([^"]+)"\)', topics) if pg else []:
+            if anchor not in pg.ids:
+                problems.append(f"ios/App/FailureHint.swift: #{anchor} is not a section of /{page[:-10]}")
+
+# llms.txt is written by hand: every English docs page, guide, comparison and post is in it (section indexes excepted)
+if os.path.isfile(llms):
+    listed = set(re.findall(r"\]\((https://deploycenter\.app/[^)\s]*)\)", open(llms, encoding="utf-8").read()))
+    for pg in pages.values():
+        url = pg.meta.get("canonical") or ""
+        m = re.match(re.escape(SITE) + r"/(docs|guides|compare|blog)/(.+)$", url)
+        if m and not pg.meta.get("robots", "").startswith("noindex") and url not in listed:
+            problems.append(f"llms.txt: {url} is not listed (add a line with its title and description)")
+
 for d, _, files in os.walk(ROOT):
     for f in files:
         if f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp")):
             p = os.path.join(d, f)
-            if os.path.getsize(p) > MAX_IMAGE:
-                problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {MAX_IMAGE // 1024} KB")
+            limit = MAX_WEBP if f.lower().endswith(".webp") else MAX_IMAGE
+            if os.path.getsize(p) > limit:
+                problems.append(f"{rel(p)}: {os.path.getsize(p) // 1024} KB, more than {limit // 1024} KB")
+
+# A picture goes to the site once: a PNG next to its WebP twin (docs/images keeps both for GitHub) only adds bytes.
+for d, _, files in os.walk(ROOT):
+    for f in files:
+        if f.lower().endswith(".png") and f[:-4] + ".webp" in files:
+            problems.append(f"{rel(os.path.join(d, f))}: the WebP twin is there; leave the PNG out of site/")
+
+# Breadcrumbs: a guide, comparison or post says where it sits (BreadcrumbList JSON-LD), in English and German alike
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    if pg.meta.get("robots", "").startswith("noindex"):
+        continue
+    if re.match(r"(de/)?(guides|anleitungen|compare|vergleich|blog)/[^/]+/index\.html$", r) and not re.match(r"(de/)?blog/(index|feed)", r):
+        if not any('"BreadcrumbList"' in b for b in pg.ld):
+            problems.append(f"{r}: no BreadcrumbList JSON-LD")
+
+# A blog post names its author as a Person (E-E-A-T), and the web manifest keeps what the installed site needs
+for p, pg in pages.items():
+    r = rel(p).replace(os.sep, "/")
+    if re.match(r"(de/)?blog/[^/]+/index\.html$", r) and not r.endswith(("blog/index.html",)) and not pg.meta.get("robots", "").startswith("noindex"):
+        posts = [b for b in pg.ld if '"BlogPosting"' in b]
+        if posts and not re.search(r'"author"\s*:\s*\{[^}]*"@type"\s*:\s*"Person"', posts[0]):
+            problems.append(f"{r}: BlogPosting without an author of type Person")
+manifest = os.path.join(ROOT, "site.webmanifest")
+if os.path.isfile(manifest):
+    try:
+        mf = json.load(open(manifest, encoding="utf-8"))
+        if mf.get("display") not in ("standalone", "minimal-ui", "fullscreen"):
+            warnings.append("site.webmanifest: display is " + repr(mf.get("display")) + "; standalone lets the installed site open without browser bars")
+        for sc in mf.get("shortcuts", []):
+            target, _ = resolve(os.path.join(ROOT, "index.html"), sc.get("url", ""))
+            if not target or not os.path.exists(target):
+                problems.append(f"site.webmanifest: shortcut {sc.get('url')} has no page")
+    except ValueError as e:
+        problems.append(f"site.webmanifest: not valid JSON ({e})")
+
+# Hosts in the pages (links and examples): made-up ones end in example/.test/.invalid, real ones are well-known
+# services this site names on purpose. Anything else is a warning, not a failure: a customer's domain or a
+# private host may have slipped into an example. Add a service here when a page really names it.
+KNOWN_HOSTS = {
+    "deploycenter.app", "github.com", "githubusercontent.com", "github.io", "schema.org", "w3.org", "shields.io",
+    "anthropic.com", "claude.com", "netlify.com", "render.com", "digitalocean.com", "cloudflare.com", "pages.dev",
+    "pagerduty.com", "slack.com", "webexapis.com", "pushover.net", "day.app", "gotify.net", "instatus.com",
+    "jsonfeed.org", "modelcontextprotocol.io", "opensource.org", "securitytxt.org", "swiftbar.app", "xbarapp.com",
+    "alfredapp.com", "atlassian.com", "hammerspoon.org", "home-assistant.io", "tracesof.net", "apple.com",
+    "vercel.com", "fly.io", "heroku.com", "railway.app", "koyeb.com", "northflank.com", "deno.com", "firebase.google.com",
+    "google.com", "amazon.com", "aws.amazon.com", "coolify.io", "ntfy.sh", "discord.com", "microsoft.com", "evil.com",
+}
+HOST_RE = re.compile(r"https?://([A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9])")
+for p, pg in pages.items():
+    unknown = set()
+    for h in HOST_RE.findall(pg.raw):
+        h = h.lower()
+        if re.search(r"(^|\.)example(\.[a-z]+)?$|\.test$|\.invalid$|^localhost$", h) or "." not in h or re.fullmatch(r"[0-9.]+", h):
+            continue
+        if not any(h == k or h.endswith("." + k) for k in KNOWN_HOSTS):
+            unknown.add(h)
+    for h in sorted(unknown):
+        warnings.append(f"{rel(p)}: host {h} is neither an example.* / .test / .invalid name nor a known service (KNOWN_HOSTS in check-site.py)")
+
+# The language switch keeps the page: a link with hreflang goes to the counterpart named by <link rel="alternate">,
+# not to the other language's home page
+for p, pg in pages.items():
+    # the header switch (<a class="opt ...">) and the note under the title (<p class="langnote">)
+    for href, lang in re.findall(r'<(?:a class="opt[^"]*"|p class="langnote"><a)\s[^>]*?href="([^"#]+)"[^>]*?\bhreflang="([\w-]+)"', pg.raw):
+        want = pg.alts.get(lang)
+        if want and urlsplit(want).path != urlsplit(href).path and not href.startswith("http"):
+            problems.append(f"{rel(p)}: the {lang} link goes to {href}, the hreflang alternate is {urlsplit(want).path}")
 
 security = os.path.join(ROOT, ".well-known", "security.txt")
 if os.path.isfile(security):
@@ -238,6 +483,9 @@ if os.path.isfile(security):
 
 for line in problems:
     print(line)
+# site/docs/ is built, not in git: without it every link to /docs/ is reported as broken
+if problems and ENFORCE_CSP and not os.path.isdir(os.path.join(ROOT, "docs")):
+    print("note: site/docs/ is not built; run python3 scripts/build-docs.py first")
 for line in warnings:
     print("warning: " + line)
 print(f"{len(pages)} pages, {sum(len(p.links) for p in pages.values())} links, {len(problems)} problems")

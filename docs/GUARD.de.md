@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [GUARD.md](GUARD.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+> Gekürzte Fassung: Nicht jeder Abschnitt von [GUARD.md](GUARD.md) ist übersetzt. Vollständig und maßgeblich ist die englische Seite.
+
 Deploy Center schaltet Auto-Deploy aus, damit nichts ohne Klick baut. Es kann von selbst wiederkommen: jemand verbindet Git im Vercel-Dashboard neu, ein Render-Blueprint-Sync setzt `autoDeployTrigger` zurück, ein Teammitglied schaltet es um. Der Wächter bemerkt das und schaltet es wieder aus.
 
 Willst du, dass Pushes bauen (ein hektischer Nachmittag, ein Vorfall), gib eine **Freigabe**: Auto-Deploy für 1 bis 168 Stunden an. Der Wächter lässt es an, bis die Freigabe endet, und schaltet es dann aus.
@@ -33,14 +35,16 @@ In der App hat **Einstellungen → Deploy → Auto-Deploy-Wächter** dasselbe: d
 - `autodeploy-on`, Vercel: `POST /v9/projects/<p>/link` mit `{"type":"github","repo":"<org>/<repo>"}` aus `~/.config/deploys/vercel-repos.json`. Ein Projekt, dessen Repo dort nicht bekannt ist, bricht mit einem Fehler ab; setze es mit `deploys vercel map <p> <owner/repo> [branch]`. Prüfe nach dem Einschalten, dass **Settings → Git → Production Branch** zum `ref` in dieser Datei passt.
 - `autodeploy-on`, Render: `PATCH /services/<id>` mit `{"autoDeployTrigger":"commit"}`.
 - `autodeploy allow` schreibt zuerst die Freigabe und schaltet dann Auto-Deploy ein. Ein Lauf des Wächters dazwischen sieht sie schon. Schlägt das Einschalten für ein einzelnes Projekt fehl, wird die Freigabe wieder zurückgenommen. Mit `--all` bleiben Vercel-Projekte, deren Repo unbekannt ist, manuell (in der Ausgabe gezählt).
-- Der Wächter liest jedes Vercel-Projekt und jeden Render-Dienst. Wo Auto-Deploy an ist und keine laufende Freigabe es deckt, schaltet er es aus: bei Vercel wird vorher das Repo gemerkt (wie bei `autodeploy-off`), bei Render geht der Trigger auf `off`. Dann sendet er eine Mitteilung (macOS; unter Linux `DEPLOYS_NOTIFY_CMD` setzen, siehe [CLI.md](CLI.md)).
+- Der Wächter liest jedes Projekt jedes Hosts, den er ansieht (unten). Wo Auto-Deploy an ist und keine laufende Freigabe es deckt, schaltet er es aus: bei Vercel wird vorher das Repo gemerkt (wie bei `autodeploy-off`), bei Render geht der Trigger auf `off`, bei den anderen Hosts läuft ihr eigener Schalter, und der Stand wird nachgelesen. Dann sendet er eine Mitteilung (macOS; unter Linux `DEPLOYS_NOTIFY_CMD` setzen, siehe [CLI.de.md](CLI.de.md)).
+  Die Mitteilung sagt, warum: `turned auto-deploy off for vercel web (its allowance ended), render api (auto-deploy was on and no allowance covers it)`.
+  Ein Fehler nennt auch den ersten Fehlertext (kurz, Wörter, die wie Token aussehen, maskiert), und gemeldet wird er nur, wenn sich die Menge der fehlschlagenden Projekte ändert.
 - Vor jedem Umschalten nimmt der Wächter eine Sperre, die er mit `allow` und `revoke` teilt, und liest die Freigaben noch einmal. Eine Freigabe von eben gewinnt.
 - Abgelaufene Freigaben werden zu Beginn jedes Laufs entfernt (nicht im Probelauf).
 - Eine Plattform, die sich nicht lesen lässt, ist ein Fehler (Exit 1, Mitteilung), nie „nichts ist an“. Die andere Plattform wird trotzdem geprüft. Ein Projekt, das sich nicht umschalten lässt, stoppt den Rest nicht.
 - Der erste Lauf nach `guard schedule on` ist ein Probelauf: eine Mitteilung sagt, was er ausschalten würde, ab dem nächsten Lauf tut er es. Der Job läuft alle 30 Minuten, solange dieser Mac wach ist; Log: `~/Library/Logs/DeployCenter-guard.log`.
 - `revoke` ist nie ein Probelauf: Es entfernt die Freigabe und schaltet aus, was es allein angelassen hat. Wer `vercel my-project` zurücknimmt, während eine `all --all`-Freigabe läuft, lässt das Projekt an.
 
-Plattformen, die der Wächter ansieht: Vercel, wenn die `vercel`-CLI da ist (oder Projekte gemerkt sind), Render, wenn ein Schlüssel gesetzt ist. Noch nicht Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean oder Coolify: Dort kann ein Teammitglied oder ein Dashboard-Klick automatische Builds wieder einschalten, ohne dass der Wächter es bemerkt. `deploys list --json` zeigt je Projekt das Feld `auto`; prüfe diese vorerst von Hand.
+Plattformen, die der Wächter ansieht: Vercel, wenn die `vercel`-CLI da ist (oder Projekte gemerkt sind), Render, wenn ein Schlüssel gesetzt ist, und jeder andere Host, den du zugeschaltet hast (`deploys providers`), der eingerichtet ist und Auto-Deploy ausschalten kann: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean und Coolify. Hosts ohne einen solchen Schalter (Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy, Deploy-Hooks) sieht er nicht an. Netlify braucht zuerst eine Zeile in `netlify.toml`; bis sie da ist, zählt das Ausschalten als fehlgeschlagen. Die Zeile wird nur gesucht, bis sie einmal gefunden ist: Nimmt sie später jemand heraus, gilt die Site weiter als aus, und der Wächter sieht es nicht. Schau nach Änderungen an `netlify.toml` selbst nach. `deploys list --json` zeigt je Projekt das Feld `auto`.
 
 ## Dateien
 
@@ -56,7 +60,7 @@ Plattformen, die der Wächter ansieht: Vercel, wenn die `vercel`-CLI da ist (ode
 
 ## JSON für die App
 
-`deploys autodeploy allowed --json` und `deploys guard status --json` haben die Form, die [GUARD.md](GUARD.md#json-for-the-app) zeigt. `action` ist `off` (ausgeschaltet), `wouldOff` (Probelauf), `failed` (ließ sich nicht umschalten; `error` sagt warum) oder `error` (die Plattform ließ sich nicht lesen; `project` ist null). `lastRun` ist vor dem ersten Lauf null.
+`deploys autodeploy allowed --json` und `deploys guard status --json` haben die Form, die [GUARD.md](GUARD.md#json-for-the-app) zeigt. `action` ist `off` (ausgeschaltet), `wouldOff` (Probelauf), `failed` (ließ sich nicht umschalten; `error` sagt warum) oder `error` (die Plattform ließ sich nicht lesen; `project` ist null). `reason` (bei `off` und `wouldOff`, sonst null): `its allowance ended` (die Freigabe ist abgelaufen) oder `auto-deploy was on and no allowance covers it` (Auto-Deploy war an, und keine Freigabe deckt es). `platform` ist eine Host-ID (`vercel`, `render`, `netlify` …) oder `all`, `project` ein Name oder `*`; `allowed --json` ist nach `expiresAt` sortiert. `lastRun` ist vor dem ersten Lauf null.
 
 ## Exit-Codes
 

@@ -1,0 +1,1 @@
+- Docs: the command line page starts with a table "I want to … → command" for the everyday tasks (also in German).

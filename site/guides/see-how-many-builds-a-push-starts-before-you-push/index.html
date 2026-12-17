@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See how many builds a git push starts, before it does · Deploy Center</title>
+<meta name="description" content="A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="See how many builds a git push starts, before it does · Deploy Center">
+<meta property="og:description" content="A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.">
+<meta property="og:url" content="https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="See how many builds a git push starts, before it does · Deploy Center">
+<meta name="twitter:description" content="A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "See how many builds a git push starts, before it does",
+  "description": "A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.",
+  "url": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does the hook deploy or change anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It reads the platforms and prints a line; with the block setting it can only stop your own push."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Will it replace my existing pre-push hook?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. The old hook is kept as pre-push.local and runs first; --uninstall puts it back."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why does a preview branch count?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "With Git connected, Vercel builds every branch you push, as a preview when it is not the production branch. Each of those builds counts."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Builds a push starts",
+    "item": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "See how many builds a git push starts, before it does",
+  "description": "A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Install the hook",
+    "url": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/#install"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "What it says",
+    "url": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/#read"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Warn, or stop the push",
+    "url": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/#block"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>See how many builds a git push starts, before it does</h1>
+<p class="answer">The pre-push hook in <code>integrations/hooks</code> checks, before each push, which projects on that repo still deploy on push, and says how many builds the push would start: Vercel builds every branch you push (the production branch as production, any other as a preview), Render only the branch it is set to. By default it warns and pushes. With one <code>git config</code> line it stops the push instead.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="install">1. Install the hook</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Install the hook"><code class="language-bash">integrations/hooks/install.sh ~/code/shop-web              # or run it inside the repo
+integrations/hooks/install.sh ~/code/shop-web --uninstall  # take it out, put the old hook back</code></pre>
+<p>A <code>pre-push</code> hook the repo already has is kept as <code>pre-push.local</code> and runs first, with the same refs; when it says no, the push stops as before. A repo that runs its hooks from <code>core.hooksPath</code> (husky, lefthook, a shared folder) is left as it is, and the script prints the one line to add to that tool's <code>pre-push</code> hook.</p>
+<h2 id="read">2. What it says</h2>
+<pre tabindex="0" role="region" aria-label="Code example: What it says"><code class="language-text">deploys: this push starts 2 build(s), auto-deploy is still on for:
+  vercel  shop-web  (production, branch main)
+  render  shop-api  (production, branch main)</code></pre>
+<p>A project counts when its repo is the remote you push to and auto-deploy is still on for it. The check reads both platforms without calling GitHub, so it takes a few seconds; after <code>DEPLOYS_PREPUSH_TIMEOUT</code> seconds (20) it gives up and lets the push go. If <code>deploys</code> or <code>jq</code> is missing, the remote is not on GitHub or something fails, the push goes ahead without a word.</p>
+<h2 id="block">3. Warn, or stop the push</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Warn, or stop the push"><code class="language-bash">git config deploys.prepush.block true   # stop the push when it would start builds
+git push --no-verify                     # push anyway, this once
+git config deploys.prepush.skip true    # do not check in this repo</code></pre>
+<p>Warning is the default. With <code>deploys.prepush.block</code> the push stops when it would start builds, and <code>--no-verify</code> pushes anyway. <code>DEPLOYS_PREPUSH=off</code> in the environment skips the check for one push. The lasting fix is to turn auto-deploy off for those projects, so a push no longer builds at all.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does the hook deploy or change anything?</summary><p>No. It reads the platforms and prints a line; with the block setting it can only stop your own push.</p></details>
+  <details><summary>Will it replace my existing pre-push hook?</summary><p>No. The old hook is kept as <code>pre-push.local</code> and runs first; <code>--uninstall</code> puts it back.</p></details>
+  <details><summary>Why does a preview branch count?</summary><p>With Git connected, Vercel builds every branch you push, as a preview when it is not the production branch. Each of those builds counts.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/integrations/hooks/">pre-push hook</a> · <a href="/docs/auto-deploy/">Auto-deploy</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/stop-vercel-building-every-push/">How to stop Vercel building on every push</a></li>
+  <li><a href="/guides/turn-auto-deploy-back-on/">Turn auto-deploy back on, for one project or all of them</a></li>
+  <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off: which one fits?</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

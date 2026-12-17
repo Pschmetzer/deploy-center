@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-11-23">
+<meta property="article:modified_time" content="2026-12-14">
 <meta property="article:published_time" content="2026-11-23">
 <meta property="og:title" content="Find projects that nobody deploys · Deploy Center">
 <meta property="og:description" content="List every project with no deploy for 90 days or any number you choose, so you can pause or delete what you no longer need, with the deploys idle command.">
@@ -39,6 +39,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -50,7 +51,7 @@
   "url": "https://deploycenter.app/guides/find-projects-nobody-deploys/",
   "mainEntityOfPage": "https://deploycenter.app/guides/find-projects-nobody-deploys/",
   "datePublished": "2026-11-23",
-  "dateModified": "2026-11-23",
+  "dateModified": "2026-12-14",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -158,6 +159,12 @@
     "position": 3,
     "name": "What to do next",
     "url": "https://deploycenter.app/guides/find-projects-nobody-deploys/#act"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Off its own pace",
+    "url": "https://deploycenter.app/guides/find-projects-nobody-deploys/#pace"
    }
   ]
  }
@@ -175,11 +182,11 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Find projects that nobody deploys</h1>
 <p class="answer"><code>deploys idle</code> lists the projects with no deploy for a number of days (default 90), on every platform that is on. They are candidates to pause or delete. The command reads only and changes nothing.</p>
-<p class="meta">Last updated <time datetime="2026-11-23">23 November 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/projekte-ohne-deploy-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
-<pre tabindex="0" role="region" aria-label="Code example"><code class="language-bash">deploys idle                 # no deploy for 90 days
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys idle                 # no deploy for 90 days
 deploys idle --days 180
 deploys idle --json</code></pre>
 <p>The result is sorted, and the list is empty when every project had a deploy in the period. <code>--days 0</code> is refused.</p>
@@ -196,6 +203,11 @@ deploys idle --json</code></pre>
   <li>Keep a live project that you simply do not deploy out of the queue, with <code>deploys ignore &lt;project&gt;</code>.</li>
 </ol>
 <div class="note"><p><b>Limit.</b> A project that serves traffic but is not redeployed is idle in this sense, so "idle" is not "unused". The list is a prompt to look, not a verdict.</p></div>
+<h2 id="pace">4. Off its own pace</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Off its own pace"><code class="language-bash">deploys overdue                      # each project against its own pace
+deploys overdue --factor 5 --min 6 --json</code></pre>
+<p><code>deploys idle</code> uses one limit for every project. <code>deploys overdue</code> asks each project against its own pace: the usual gap is the median time between its deploys in the last 180 days (<code>--days</code>), and a project with at least four deploys (<code>--min</code>) is overdue when its newest deploy is more than three times that gap ago (<code>--factor</code>). A shop that deploys daily shows up after a few quiet days, long before 90. It exits with 1 when one is overdue, so a script can act on it, and it only reads.</p>
+
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does it pause or delete anything?</summary><p>No. It lists. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
@@ -212,12 +224,13 @@ deploys idle --json</code></pre>
   </div>
 </div>
 
-<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+<p class="reference"><b>Reference:</b> <a href="/docs/extras/#overdue-off-its-own-pace">overdue: off its own pace</a> · <a href="/docs/cli/">CLI reference</a></p>
 
 <div class="related"><h2>Related</h2><ul>
   <li><a href="/guides/check-before-you-deploy/">Check what a deploy would ship: risk, diff and secrets</a></li>
   <li><a href="/guides/deploy-status-page/">Set up a status page for your deploys</a></li>
   <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+  <li><a href="/guides/health-score-for-each-project/">A health score from 0 to 100 for each of your projects</a></li>
 </ul></div>
 </article></main>
 
@@ -244,20 +257,22 @@ deploys idle --json</code></pre>
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -22,7 +22,7 @@ that `deploys` is not installed, say so once and point to https://deploycenter.a
   it should go live now ("deploy app-web", "ship it", "yes").
 - Never add `--force "…"`, even with an OK: it opens a closed deploy window and goes past
   approvals. If a deploy is refused for the window or an approval, say so; the user decides.
-- Never run `deploys autodeploy allow`, `deploys autodeploy-on`, `deploys guard`, or
+- Never run `deploys autodeploy allow`, `deploys <platform> autodeploy-on` (e.g. `deploys vercel autodeploy-on`), `deploys guard`, or
   `deploys autofix --only` (it hands a build to a routine). They change what deploys on its own.
 - The same goes for every way around `deploys`: `vercel --prod`, `vercel deploy`, `vercel promote`,
   `curl` to a deploy-hook URL, `gh workflow run` of a deploy workflow, `render deploys create`,
@@ -81,11 +81,13 @@ why the project counts (or does not). `deploys diff <project>` lists the commits
 ## Deploying, when the user said yes
 
 One command for every platform (Vercel, Render, Netlify, Cloudflare, Amplify, DigitalOcean,
-Coolify, a deploy hook): `deploys deploy <project> --wait`, or `deploys deploy <platform>:<name>
+Coolify, Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank, Deno Deploy, a deploy hook): `deploys deploy <project> --wait`, or `deploys deploy <platform>:<name>
 --wait` when the name is on two platforms. It checks the deploy window and approvals; if it
 refuses, report why and stop (no `--force`).
 
-Report the result in one line. If the build fails, go to "When a build failed".
+Report the result in one line. If the build fails, go to "When a build failed". Exit 3 means it started
+but could not be followed (no deploy id, or the platform did not answer); exit 4 means it is still
+building after `--timeout`. Neither is a failure: check `deploys status <project>`, never deploy again.
 
 ## Autofix
 

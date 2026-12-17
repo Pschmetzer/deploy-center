@@ -1,0 +1,1 @@
+- `tests/all.sh --jobs N` runs N test suites at a time (output kept per suite and printed in order).

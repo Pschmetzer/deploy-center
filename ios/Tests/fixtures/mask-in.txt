@@ -30,3 +30,8 @@ mid -----BEGIN RSA PRIVATE KEY----- tail
 MIIEowSECRETbody
 -----END RSA PRIVATE KEY----- after
 Build completed in 12s
+password: my SECRET phrase here
+using vcp_abcdefSECRET123456 and HRKU-abcdefSECRET123456
+dp.st.prd.abcdefSECRET123456 lin_api_abcdefghijklmnopSECRET
+pypi-AgEIcHlwaS5vcmcSECRET1234 dckr_pat_abcdefSECRET123
+curl -u admin:pwSECRET https://example.com/x

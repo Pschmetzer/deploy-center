@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for the CLI and provider fixes of round 12, part B (docs/IDEEN-12.md): lib/http.sh, the hook
 # provider, completion, watch, verify, release.sh and the small helpers. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -66,7 +67,7 @@ expect "http_call: no temp file is left behind" "$(ls "$tmp/tt" | wc -l | tr -d 
 # --- hook: userinfo, DNS, the lock after a failed trigger ---
 expect "hook_check_url: https://evil.com@127.0.0.1/x is refused (user@host)" "$( ( hook_check_url 'https://evil.com@127.0.0.1/x' ) 2>&1 | grep -c 'user name')" "1"
 expect "hook_check_url: https://user:pw@example.com/x is refused" "$( ( hook_check_url 'https://user:pw@example.com/x' ) >/dev/null 2>&1; echo $?)" "1"
-hook_resolve() { case "$1" in rebind.example.com) echo 127.0.0.1 ;; ok.example.com) printf '2001:db8::1\n93.184.216.34\n' ;; esac; }
+hook_resolve() { case "$1" in rebind.example.com) echo 127.0.0.1 ;; ok.example.com) printf '2606:4700::1\n93.184.216.34\n' ;; esac; }
 expect "hook_check_url: a name that resolves to 127.0.0.1 is refused" "$( ( hook_check_url 'https://rebind.example.com/x' ) 2>&1 | grep -c 'private or local')" "1"
 expect "hook_check_url: --allow-private lets it through" "$( ( HOOK_ALLOW_PRIVATE=1 hook_check_url 'https://rebind.example.com/x' ) >/dev/null 2>&1; echo $?)" "0"
 expect "hook_pin: pins the address that was checked (IPv4 first)" "$(hook_pin 'https://ok.example.com:8443/x')" 'resolve = "ok.example.com:8443:93.184.216.34"'
@@ -151,6 +152,8 @@ expect "xargs_par: exports the functions to that xargs only" "$(echo x | xargs_p
 expect "die_usage: exit 2" "$( ( die_usage "x" ) >/dev/null 2>&1; echo $?)" "2"
 expect "exit-codes: prints the table, with the wrong-call code" "$(cli exit-codes | grep -c '2 a wrong call')" "1"
 expect "exit-codes: prints only its own block, not the code after it" "$(cli exit-codes | grep -c "autofix_run\|AF_NOT_FAILED")" "0"
+expect "exit-codes N: one code names its commands" "$(cli exit-codes 4 | grep -c "^ *watch")" "1"
+expect "exit-codes N: a word is a wrong call" "$(cli exit-codes x >/dev/null 2>&1; echo $?)" "2"
 expect "a command without its argument is a wrong call (exit 2)" "$(cli watch >/dev/null 2>&1; echo $?)" "2"
 
 # --- completion: parses in every shell that is here, and finds the command after global options ---
@@ -164,14 +167,16 @@ for sh in bash zsh fish; do
 done
 bcomp() { bash -c 'eval "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(( $# - 1 )); _deploys; echo "${COMPREPLY[*]}"' _ "$(cat "$tmp/comp.bash")" "$@"; }
 expect "completion: after --json the command word is found" "$(bcomp deploys --json guard '')" "status schedule"
-expect "completion: ai, gitlab, providers and completion come from the one table" "$(bcomp deploys gitlab ''):$(bcomp deploys providers ''):$(bcomp deploys completion '')" "set-token forget-token:enable disable:zsh bash fish"
-expect "completion: flags of a command after a dash" "$(bcomp deploys watch x --t)" "--timeout"
+expect "completion: ai, gitlab, providers and completion come from the one table" "$(bcomp deploys gitlab ''):$(bcomp deploys providers ''):$(bcomp deploys completion '')" "set-token forget-token:enable disable:zsh bash fish install"
+expect "completion: autofix engine" "$(bcomp deploys autofix eng)" "engine"
+expect "help lists autofix engine" "$(env -u DEPLOYS_LIB bash ./deploys help | grep -c 'deploys autofix engine')" "1"
+expect "completion: the subcommands of control" "$(bcomp deploys control h)" "history"
+expect "completion: flags of a command after a dash" "$(bcomp deploys watch x --t)" "--timeout --then"
 expect "completion: flags of a provider verb" "$(bcomp deploys vercel deploy web --pre)" "--preview"
 expect "completion: the path of the names file is quoted for the shell (%q)" "$(DEPLOYS_CONFIG="$tmp/conf ig" cli completion bash | grep -c 'conf\\ ig/names')" "1"
 
 # --- watch: with a fake platform (a function), in a subshell because it exits ---
-# shellcheck disable=SC2034  # read by watch_main
-resolve() { PLAT=fake; PID=x; PNAME=x; }
+resolve() { export PLAT=fake PID=x PNAME=x; }
 FAKE_MODE=ready
 fake_latest() { case "$FAKE_MODE" in
   ready) printf 'd1\tready\tready\n' ;; failed) printf 'd1\tfailed\tfailed\n' ;; canceled) printf 'd1\tcanceled\tcanceled\n' ;;
@@ -186,8 +191,8 @@ expect "watch: a refused key (401) is exit 3 at once, said" "$(FAKE_MODE=denied 
 rm -f "$tmp/fake-n"
 expect "watch: a 429 is waited for, not counted as a miss (ready on the third ask)" "$(FAKE_MODE=slow wm | tail -n 1; grep -c 'asks to slow down' "$tmp/wm.err")" $'rc=0\n2'
 expect "watch --quiet: no progress lines" "$(FAKE_MODE=ready wm --quiet >/dev/null; wc -l < "$tmp/wm.err" | tr -d ' ')" "0"
-expect "watch --interval: under 2 seconds is refused" "$(FAKE_MODE=ready wm --interval 1s | tail -n 1)" "rc=1"
-expect "watch_jitter: between the wait and a third more" "$(for i in 1 2 3 4 5 6; do watch_jitter 6; done | awk '$1 < 6 || $1 > 8 { bad = 1 } END { print bad + 0 }')" "0"
+expect "watch --interval: under 2 seconds is refused" "$(FAKE_MODE=ready wm --interval 1s | tail -n 1)" "rc=2"
+expect "watch_jitter: between the wait and a third more" "$(for _ in 1 2 3 4 5 6; do watch_jitter 6; done | awk '$1 < 6 || $1 > 8 { bad = 1 } END { print bad + 0 }')" "0"
 ( sleep 30 ) & sp1=$!; ( sleep 30 ) & sp2=$!
 watch_stop_all; sleep 0.3
 expect "watch_stop_all: Ctrl-C of --and ends the background watches" "$(kill -0 $sp1 2>/dev/null && echo alive || echo gone):$(kill -0 $sp2 2>/dev/null && echo alive || echo gone)" "gone:gone"
@@ -209,6 +214,11 @@ vm() { ( verify_main verify x --tries 1 --every 0 --no-rollback "$@" ) 2>"$tmp/v
 expect "verify: --match finds the text" "$(vm --match hello)" "rc=0"
 expect "verify: --match with text that is not there fails (exit 2, no rollback)" "$(vm --match nothere; grep -c 'does not contain' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --header with a value that is there" "$(vm --header 'X-Test: ab')" "rc=0"
+printf '{"vercel:x":"/healthz"}\n' > "$CONFIG_DIR/health-paths.json"
+expect "verify: without --path, the path health-paths --save found" "$(vm; grep -c 'Checking /healthz (found by deploys health-paths)' "$tmp/vm.err")" $'rc=0\n1'
+rm -f "$CONFIG_DIR/health-paths.json"
+expect "verify: --not-contains with text that is not there passes" "$(vm --not-contains "Application error")" "rc=0"
+expect "verify: --not-contains with text that is there fails" "$(vm --not-contains world; grep -c 'contains "world"' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --header that is missing fails" "$(vm --header 'X-Other: 1')" "rc=2"
 expect "verify: no answer says why (DNS)" "$(VMODE=dns vm; grep -c 'DNS: the name was not found' "$tmp/vm.err")" $'rc=2\n1'
 expect "verify: --json carries why for a failing check" "$(VMODE=dns json=1 vm >/dev/null; jq -c '.checks[0].why' "$tmp/vm.out")" '["DNS: the name was not found"]'
@@ -228,6 +238,14 @@ jq '.files["budget.json"].token = "ghp_abcdefgh1234567890abcdefgh1234567890"' "$
 expect "config import: a file with a key in it is refused" "$(cli config import "$tmp/cfg-key.json" --yes >/dev/null 2>"$tmp/ci.err"; echo $?; grep -c 'looks like a key' "$tmp/ci.err")" $'1\n1'
 jq '.files["../evil.json"] = {}' "$tmp/cfg.json" > "$tmp/cfg-evil.json"
 expect "config import: a file name outside the list is refused" "$(cli config import "$tmp/cfg-evil.json" --yes >/dev/null 2>&1; echo $?)" "1"
+expect "config import: the line of the key is named" "$(grep -c '(line [0-9]*)' "$tmp/ci.err")" "1"
+ciu() { cli config import "$1" --yes >/dev/null 2>&1; }
+jq -n '{kind:"deploys-config",version:1,files:{"budget.json":{monthlyUsd:60}}}' > "$tmp/cfg2.json"
+jq -n '{kind:"deploys-config",version:1,files:{"budget.json":{monthlyUsd:70}}}' > "$tmp/cfg3.json"
+ciu "$tmp/cfg2.json"; ciu "$tmp/cfg3.json"
+expect "config import: each import keeps its own backup" "$(cat "$DEPLOYS_CONFIG"/budget.json.bak.* | jq -r .monthlyUsd | sort | tr '\n' ' ')" "50 60 "
+jq -n '{kind:"deploys-config",version:1,files:{"budget.json prices.json":1}}' > "$tmp/cfg-space.json"
+expect "config import: a name with a space is one name" "$(cli config import "$tmp/cfg-space.json" --yes >/dev/null 2>&1; echo $?)" "1"
 
 # --- digest and savings as Markdown ---
 now="$(date +%s)"; at="$(date -u -d "@$((now - 3600))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((now - 3600))" +%Y-%m-%dT%H:%M:%SZ)"
@@ -254,6 +272,10 @@ printf '#!/bin/bash\nexit 0\n' > "$hr/.git/hooks/pre-push"; chmod -x "$hr/.git/h
 cli hooks install "$hr" >/dev/null 2>&1
 expect "hooks status: a pre-push.local that is not executable is said" "$(cli hooks status "$hr" | grep -c 'not executable')" "1"
 expect "hooks status --json: localExecutable false" "$(cli hooks status "$hr" --json | jq -c .localExecutable)" "false"
+# IDEEN-11 #466: a copy from an older deploys is named outdated
+expect "hooks status --json: a fresh install is not outdated" "$(cli hooks status "$hr" --json | jq -c .outdated)" "false"
+echo '# changed' >> "$hr/.git/hooks/pre-push.deploys"
+expect "hooks status: an older copy is outdated" "$(cli hooks status "$hr" --json | jq -c .outdated):$(cli hooks status "$hr" | grep -c 'OUTDATED')" "true:1"
 hg="$tmp/hg"; git init -q "$hg"
 expect "hooks install: a global core.hooksPath asks for --yes" "$(HOME="$tmp/hhome" ; mkdir -p "$tmp/hhome"; HOME="$tmp/hhome" git config --global core.hooksPath "$tmp/ghooks"; HOME="$tmp/hhome" cli hooks install "$hg" 2>&1 >/dev/null | grep -c 'EVERY repo')" "1"
 expect "hooks install --yes: goes ahead into the global folder" "$(HOME="$tmp/hhome" cli hooks install "$hg" --yes >/dev/null 2>&1; [ -e "$tmp/ghooks/pre-push" ] && echo yes || echo no)" "yes"
@@ -267,5 +289,9 @@ expect "release.sh: a .release.env others can write is not used" "$(bash "$rd/re
 eval "$(sed -n '/^notes_of() {/,/^}/p' release.sh)"
 ( cd "$tmp" && printf '# Changelog\n\n## v0.7.0 - 2026-01-01\n\n- a fix\n\n## 0.6.0\n\n- old\n' > CHANGELOG.md )
 expect "release.sh notes_of: '## v0.7.0' is found" "$( cd "$tmp" && VERSION=0.7.0 notes_of | grep -c 'a fix')" "1"
+
+# #421: the INT and TERM traps of the caller are back after http_call.
+expect "http_call: the caller's INT and TERM traps are restored" "$( ( export HTTP_LOG="$hlog" HTTP_MODE=ok; : > "$hlog"; . ./lib/http.sh; HTTP_AUTH="Authorization: Bearer k"
+  trap 'echo mine' INT; trap 'echo yours' TERM; b="$(trap -p INT; trap -p TERM)"; http_call X GET https://a.test/ >/dev/null 2>&1; a="$(trap -p INT; trap -p TERM)"; [ "$a" = "$b" ] && echo same || echo "differ: $a" ) )" same
 
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }

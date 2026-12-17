@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { deployCenterURL, timelineEntries } from "./lib/deploys";
-import { isFailedState } from "./lib/text";
+import { isFailedState, localDayTime } from "./lib/text";
 import { TimelineEntry } from "./lib/insights";
 import { ErrorView, platformIcon, platformTag } from "./lib/ui";
 
@@ -22,7 +22,7 @@ export default function Timeline() {
   });
   const days = new Map<string, TimelineEntry[]>();
   for (const e of data ?? []) {
-    const d = e.at.slice(0, 10);
+    const d = localDayTime(e.at)[0];
     days.set(d, [...(days.get(d) ?? []), e]);
   }
   return (
@@ -48,7 +48,7 @@ export default function Timeline() {
                   accessories={[
                     { tag: { value: e.kind, color: kindColor(e.kind) } },
                     platformTag(e.platform),
-                    { text: e.at.replace("T", " ").slice(11, 16) },
+                    { text: localDayTime(e.at)[1] },
                   ]}
                   actions={
                     <ActionPanel title={e.name}>

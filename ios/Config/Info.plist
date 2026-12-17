@@ -32,6 +32,7 @@
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>app.deploycenter.project</string>
+		<string>app.deploycenter.deploy</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

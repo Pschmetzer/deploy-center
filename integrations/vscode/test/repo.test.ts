@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseRemotes, repoKey, scopeProjects } from "../src/repo";
+import { aliasPath, parseRemotes, repoKey, scopeProjects } from "../src/repo";
 
 test("repoKey reads every spelling of a remote", () => {
   for (const r of [
     "git@github.com:me/app.git", "git@github.com:me/app", "https://github.com/me/app", "https://github.com/me/app.git",
     "https://github.com/Me/App/", "ssh://git@github.com/me/app.git", "https://user:tok@github.com/me/app.git",
-    "git://github.com/me/app", "me/app", "Me/App", "  me/app.git\n", "ssh://git@github.com:22/me/app.git", "github.com/me/app",
+    "git://github.com/me/app", "me/app", "Me/App", "  me/app.git\n", "ssh://git@github.com:22/me/app.git", "github.com/me/app", "ssh://git@ssh.github.com:443/me/app.git",
   ]) assert.equal(repoKey(r), "github.com/me/app", r);
   // GitLab keeps its host and every subgroup, as the CLI writes it.
   for (const r of ["https://gitlab.com/group/sub/app.git", "git@gitlab.com:group/sub/app.git", "ssh://git@gitlab.com/Group/Sub/App",
     "gitlab.com/group/sub/app"]) assert.equal(repoKey(r), "gitlab.com/group/sub/app", r);
   assert.equal(repoKey("https://git.example.test/me/app"), "git.example.test/me/app");
+  assert.equal(repoKey("github-work:me/app"), "github-work/me/app");
+  assert.equal(aliasPath("github-work:me/app.git"), "me/app");
   assert.equal(repoKey(""), null);
   assert.equal(repoKey("app"), null);
   assert.equal(repoKey("https://github.com/"), null);

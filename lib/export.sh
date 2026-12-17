@@ -15,7 +15,7 @@
 
 # export_journal_json <now> <days> <project>: stdin is the journal; a JSON array of rows, details not yet masked.
 export_journal_json() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
     lines($now; $days) | map(select($project == "" or ((.name // "") | tostring) == $project))
     | sort_by(.t) | map({at:(.at | tostring), platform:((.platform // "") | tostring | clean), name:((.name // "") | tostring | clean),
                          result:((.result // "") | tostring | clean), detail:((.detail // "") | clean)})'
@@ -27,8 +27,10 @@ export_mask_details() {
   local rows n masked
   rows="$(cat)"; n="$(jq length <<<"$rows")"
   [ "$n" != 0 ] || { echo '[]'; return 0; }
-  masked="$(jq -r '.[].detail' <<<"$rows" | af_mask)" || return 1
-  if [ "$(printf '%s\n' "$masked" | wc -l | tr -d ' ')" != "$n" ]; then
+  # The end mark keeps empty details at the end: $( ) drops trailing empty lines.
+  masked="$( { jq -r '.[].detail' <<<"$rows"; echo '<end>'; } | af_mask)" || return 1
+  local whole=0; [ "${masked##*$'\n'}" = '<end>' ] && { whole=1; masked="${masked%$'\n'*}"; }
+  if [ "$whole" = 0 ] || [ "$(printf '%s\n' "$masked" | wc -l | tr -d ' ')" != "$n" ]; then
     jq -c 'map(.detail = "[not exported]")' <<<"$rows"
   else
     jq -c --rawfile m <(printf '%s\n' "$masked") '. as $r | ($m | split("\n")) as $d | [range(0; $r | length) | $r[.] + {detail:$d[.]}]' <<<"$rows"
@@ -37,11 +39,11 @@ export_mask_details() {
 
 # export_costs_json <days>: {rows:[{day,total_usd,build_usd}], reason:null|text}; never fails.
 export_costs_json() {
-  local d="$1" c
-  [ "$d" -le 90 ] || d=90
+  local d="$1" c cut=""
+  [ "$d" -le 90 ] || { d=90; cut="costs cover the last 90 days at most"; }
   if ! { is_enabled vercel && ( vercel_ready ) >/dev/null 2>&1; } 2>/dev/null; then echo '{"rows":[],"reason":"Vercel is off or not set up here, so there are no costs to read"}'; return 0; fi
   c="$("$SELF" costs "$d" 2>/dev/null </dev/null)" || c=""
-  jq -c 'if (.days | type) == "array" then {rows:(.days | map({day, total_usd:.total, build_usd:.build})), reason:(if (.missingDays // 0) > 0 then "\(.missingDays) days could not be read" else null end)}
+  jq -c --arg cut "$cut" 'if (.days | type) == "array" then {rows:(.days | map({day, total_usd:.total, build_usd:.build})), reason:(if (.missingDays // 0) > 0 then "\(.missingDays) days could not be read" elif $cut != "" then $cut else null end)}
          else error("no days") end' <<<"$c" 2>/dev/null || echo '{"rows":[],"reason":"Vercel billing could not be read"}'
 }
 
@@ -54,7 +56,7 @@ export_csv() {
 # export_write <file> <content>: the file with mode 0600, written whole or not at all.
 export_write() {
   local f="$1" t
-  t="$(umask 077; mktemp "$(dirname "$f")/.export.XXXXXX")" || die "Could not write in $(dirname "$f")."
+  t="$(umask 077; mktemp "$(dirname "$f")/.export.XXXXXX" 2>/dev/null)" || die "Could not write in $(dirname "$f")."
   printf '%s\n' "$2" > "$t" && chmod 600 "$t" && mv -f "$t" "$f" || { rm -f "$t"; die "Could not write $f."; }
 }
 
@@ -62,16 +64,16 @@ export_main() {
   local fmt=csv what=journal days=30 project="" out="" jf now rows costs jcsv ccsv
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --format) case "${2:-}" in csv|json) fmt="$2" ;; *) die "--format takes csv or json" ;; esac; shift ;;
-      --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die "--what takes journal, costs or all" ;; esac; shift ;;
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      --out) [ -n "${2:-}" ] || die "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
+      --format) case "${2:-}" in csv|json) fmt="$2" ;; *) die_usage "--format takes csv or json" ;; esac; shift ;;
+      --what) case "${2:-}" in journal|costs|all) what="$2" ;; *) die_usage "--what takes journal, costs or all" ;; esac; shift ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      --out) [ -n "${2:-}" ] || die_usage "--out takes a file (a folder for --what all with csv)"; out="$2"; shift ;;
       *) die "Unknown option $1. Usage: deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--project <name>] [--out <file>]" ;;
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   [ "$what" != all ] || [ "$fmt" = json ] || [ -n "$out" ] || die "csv with --what all is two files: give a folder with --out"
   jf="$(journal_file)"; now="$(date +%s)"; rows='[]'; costs='{"rows":[],"reason":null}'
   if [ "$what" != costs ]; then
@@ -84,7 +86,8 @@ export_main() {
     case "$what" in
       journal) o="$(jq -c '{kind:"deploys-export", schema:1, journal:.}' <<<"$rows")" ;;
       costs) o="$(jq -c '{kind:"deploys-export", schema:1, costs:{rows:.rows, reason:.reason}}' <<<"$costs")" ;;
-      *) o="$(jq -cn --argjson j "$rows" --argjson c "$costs" '{kind:"deploys-export", schema:1, journal:$j, costs:$c}')" ;;
+      *) # slurpfile, not --argjson: a long journal is more than one argument may hold ("Argument list too long")
+         o="$(jq -cn --slurpfile j <(printf '%s' "$rows") --slurpfile c <(printf '%s' "$costs") '{kind:"deploys-export", schema:1, journal:$j[0], costs:$c[0]}')" ;;
     esac
     o="$(jq . <<<"$o")"
     if [ -n "$out" ]; then export_write "$out" "$o"; else printf '%s\n' "$o"; fi
@@ -93,7 +96,7 @@ export_main() {
   jcsv="$(export_csv "at,platform,name,result,detail" '["at","platform","name","result","detail"]' <<<"$rows")"
   ccsv="$(jq '.rows' <<<"$costs" | export_csv "day,total_usd,build_usd" '["day","total_usd","build_usd"]')"
   if [ "$what" = all ]; then
-    mkdir -p "$out" || die "Could not make the folder $out."
+    (umask 077; mkdir -p "$out") || die "Could not make the folder $out."
     export_write "$out/journal.csv" "$jcsv"; export_write "$out/costs.csv" "$ccsv"
   elif [ -n "$out" ]; then
     export_write "$out" "$([ "$what" = journal ] && echo "$jcsv" || echo "$ccsv")"

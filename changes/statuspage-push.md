@@ -1,0 +1,1 @@
+- `integrations/statuspage/push.sh` sets component status on Atlassian Statuspage or Instatus from the newest builds (failed: partial outage, live: operational); it shows what it would set until you add `--yes`.

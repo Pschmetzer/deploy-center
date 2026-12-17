@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/heroku.sh. No network and no account: curl, security and sleep are
 # stand-ins (tests/lib/fake-curl.sh answers from tests/fixtures/heroku). Run: bash tests/providers/heroku.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 # The security stand-in reads stdin: never wait on a terminal.
@@ -64,6 +65,8 @@ printf '%s\n200\n' '[{"id":"d-1","type":"web","state":"starting"}]' > "$tmp/fx/h
 expect "status: dynos still starting means building" "$(heroku_status alpha "$R" | cut -f2,3)" "$(printf 'building\tstarting')"
 printf '%s\n200\n' '[{"id":"d-1","type":"web","state":"crashed"}]' > "$tmp/fx/heroku/GET_apps_alpha_dynos.json"
 expect "status: crashed dynos mean failed" "$(heroku_status alpha "$R" | cut -f2,3)" "$(printf 'failed\tcrashed')"
+printf '%s\n200\n' '[{"id":"d-1","type":"web","state":"up"},{"id":"d-2","type":"run","state":"crashed"}]' > "$tmp/fx/heroku/GET_apps_alpha_dynos.json"
+expect "R36: a crashed one-off dyno does not fail the release" "$(heroku_status alpha "$R" | cut -f2)" "ready"
 export FIXTURES="$PWD/tests/fixtures"
 
 # deploy = restart the dynos; the id is the live release.
@@ -71,6 +74,7 @@ export FIXTURES="$PWD/tests/fixtures"
 d="$(heroku_deploy_json alpha)"
 expect "deploy: the live release is the id" "$(echo "$d" | jq -c '[.id, .phase, .state]')" "[\"$R\",\"building\",\"restarting\"]"
 expect "deploy: one restart, a DELETE on the dynos" "$(grep -c '^curl DELETE .*/apps/alpha/dynos' "$CALLS"):$(grep -c '^curl POST' "$CALLS")" "1:0"
+expect "deploy: the address comes from the app itself, not the whole app list" "$(echo "$d" | jq -r .url):$(grep -c '^curl GET .*/apps$' "$CALLS")" "https://alpha-1a2b3c4d5e6f.herokuapp.com:0"
 for o in --sha --preview --no-cache; do
   : > "$CALLS"; msg="$( (heroku_deploy_json alpha $o x) 2>&1 )"
   has "deploy $o is refused" "$msg" "Heroku cannot"
@@ -78,18 +82,37 @@ for o in --sha --preview --no-cache; do
 done
 expect "deploy: an app without a release has nothing to restart" "$( (heroku_deploy_json delta) 2>&1 | grep -c 'nothing to restart')" "1"
 
+# history: the releases as a table; the description is not printed
+: > "$CALLS"
+h="$(table() { cat; }; heroku_history alpha 4)"
+expect "history: header" "$(echo "$h" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tRELEASE\tTRIGGER\tLIVE')"
+has "history: n asked in the Range" "$(cat "$CALLS")" "max=4"
+expect "history: the live deploy" "$(echo "$h" | sed -n 2p)" "$(printf '2026-03-02 10:00\tsucceeded\t9f8e7d6\tv7\tdeploy\tyes')"
+expect "history: an add-on release has no commit" "$(echo "$h" | sed -n 3p | cut -f3-6)" "$(printf -- '-\tv6\taddon\t-')"
+expect "history: a failed deploy" "$(echo "$h" | sed -n 5p | cut -f2-5)" "$(printf 'failed\t0f0f0f0\tv4\tdeploy')"
+case "$h" in *DATABASE*) fail "history: no description" "$h" ;; *) ok "history: no description" ;; esac
+( heroku_history alpha 1x ) >/dev/null 2>&1; expect "history: a non-number is refused" "$?" 1
+
 # rollback: a new release from the next older one that succeeded and has code (v6 has none).
+: > "$CALLS"
+: > "$CALLS"
+t="$(heroku_rollback_target alpha)"
+expect "rollback target: v5, with its commit and the live release, read only" "$(echo "$t" | jq -c '[.version, .id, .wasLive, (.liveId != null), (.createdAt | type)]'):$(grep -c '^curl POST' "$CALLS")" '[5,"3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03",true,true,"number"]:0'
+expect "rollback target: none for an app with one release" "$( (heroku_rollback_target epsilon) >/dev/null 2>&1; echo $?)" "1"
 : > "$CALLS"
 rb="$(heroku_rollback alpha)"
 expect "rollback: names the new release" "$(echo "$rb" | jq -c '[.phase, .version, .message]')" '["building",8,"Heroku: alpha is going back to v5 (a new release)"]'
 expect "rollback: the body names v5's release" "$(grep '^body ' "$CALLS" | sed 's/^body //' | jq -r '.release')" "3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03"
+expect "rollback: a release given by id is not called a version" "$(heroku_rollback alpha 3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03 | jq -r .message)" "Heroku: alpha is going back to release 3f1b8d9a-0003-4a2e-8c3b-5d6e7f8a9b03 (a new release)"
 expect "rollback: an app with one release has nowhere to go" "$( (heroku_rollback epsilon) 2>&1 | grep -c 'no earlier release')" "1"
 
 # logs: the end of the newest build, line breaks trimmed
 expect "logs: the last two lines" "$(heroku_logs alpha 2 | tr '\n' '|')" "-----> Node.js app detected|-----> Build succeeded!|"
-expect "logs: lines must be a number" "$( (heroku_logs alpha x) >/dev/null 2>&1; echo $?)" "1"
+expect "logs: lines must be a number" "$( (heroku_logs alpha x) >/dev/null 2>&1; echo $?)" "2"
 expect "logs: an app with no build says so" "$( (heroku_logs beta 5) 2>&1 | grep -c 'no build with a log')" "1"
+: > "$CALLS"
 expect "url" "$(heroku_url alpha)" "https://alpha-1a2b3c4d5e6f.herokuapp.com"
+expect "url: one call for the app, not the app list" "$(grep -c '^curl GET' "$CALLS"):$(grep -c '^curl GET .*/apps/alpha$' "$CALLS")" "1:1"
 expect "url --dashboard" "$(heroku_url alpha --dashboard)" "https://dashboard.heroku.com/apps/alpha"
 
 for f in "heroku_off alpha" "heroku_cancel alpha x"; do
@@ -108,16 +131,58 @@ expect "a 401 names the fix" "$( (CURLSTUB=401 heroku_json) 2>&1 | grep -c 'chec
 # set-key
 : > "$CALLS"
 expect "set-key saves a working key" "$(printf 'hk_new\n' | heroku_set_key 2>&1 | tail -n 1)" "Heroku key saved and working."
-expect "set-key: the key went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-heroku -w hk_new\]' "$CALLS")" "1"
+expect "set-key: the key went to security on stdin" "$(grep -c '^security -i STDIN\[add-generic-password .* -s deploy-center-heroku -w "hk_new"\]' "$CALLS")" "1"
 expect "set-key: and was in no curl argument" "$(grep '^args' "$CALLS" | grep -c hk_new)" "0"
 : > "$CALLS"
 expect "set-key refuses a key Heroku does not take" "$(printf 'hk_bad\n' | CURLSTUB=401 heroku_set_key 2>&1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a space or a quote" "$(printf 'a b\n' | heroku_set_key 2>&1 | grep -c 'does not look like'):$(printf 'a"b\n' | heroku_set_key 2>&1 | grep -c 'does not look like')" "1:1"
 
+# More than one page of apps: 206 and Next-Range on the first answer, the Range comes back on the second.
+mkdir -p "$tmp/pg"
+cat > "$tmp/pg/curl" <<'CURL'
+#!/bin/bash
+cat >/dev/null; hdr=""; rng=""; prev=""
+for a in "$@"; do [ "$prev" = -D ] && hdr="$a"; [ "$prev" = -H ] && case "$a" in Range:*) rng="$a" ;; esac; prev="$a"; done
+echo "range[$rng]" >> "$CALLS"
+if [ -z "$rng" ]; then
+  printf 'HTTP/2 206\r\nNext-Range: id ]33333333-3333-4333-8333-333333333333..; max=200\r\n\r\n' > "$hdr"
+  printf '[{"name":"one","id":"1"}]\n206'
+else
+  : > "$hdr"; printf '[{"name":"two","id":"2"}]\n200'
+fi
+CURL
+chmod +x "$tmp/pg/curl"
+: > "$CALLS"
+expect "apps: a second page is read with the Next-Range" "$(PATH="$tmp/pg:$PATH" heroku_apps | jq -c 'map(.name)'):$(grep -c 'range\[Range: id \]3' "$CALLS")" '["one","two"]:1'
+
 doc="$(heroku_doctor)"
 expect "doctor: the key, the count and the rate limit from the header" "$(echo "$doc" | jq -c '[.key, .keyOk, .apps, .expiresAt, .rateLimit]')" '["env",true,5,null,{"remaining":4321,"resetAt":null}]'
+expect "doctor: plenty left, no warning" "$(echo "$doc" | jq -c '.warning')" null
+expect "doctor: under 10% left says so (IDEEN-72 #505)" "$( (heroku_ratelimit() { echo '{"remaining":120,"resetAt":null}'; }; heroku_doctor) | jq -r '.warning')" "rate limit nearly used up: 120 of about 4500 requests left this hour"
 expect "doctor: a refused key is reported" "$(CURLSTUB=401 heroku_doctor | jq -c '[.keyOk, (.error | length > 0)]')" "[false,true]"
 expect "ratelimit: no header is null" "$(printf 'HTTP/2 200\r\n\r\n' > "$tmp/h"; heroku_ratelimit "$tmp/h")" "null"
+
+# A 429 with Retry-After: that many seconds are waited (not the fixed 3); over a minute is not waited at all.
+mkdir -p "$tmp/rl"
+cat > "$tmp/rl/curl" <<'CURL'
+#!/bin/bash
+cat >/dev/null; hdr=""; prev=""; for a in "$@"; do [ "$prev" = -D ] && hdr="$a"; prev="$a"; done
+n=$(cat "$RLCOUNT" 2>/dev/null || echo 0); echo $((n+1)) > "$RLCOUNT"
+if [ "$n" -lt "${RLFAIL:-1}" ]; then printf 'HTTP/2 429\r\nRetry-After: %s\r\n\r\n' "$RLWAIT" > "$hdr"; printf '{"message":"slow down"}\n429'
+else : > "$hdr"; printf '[]\n200'; fi
+CURL
+printf '#!/bin/bash\necho "$1" >> "$SLEEPS"\n' > "$tmp/rl/sleep"
+chmod +x "$tmp/rl"/*
+export RLCOUNT="$tmp/rlcount" SLEEPS="$tmp/sleeps"
+: > "$SLEEPS"; echo 0 > "$RLCOUNT"
+RLWAIT=7 PATH="$tmp/rl:$PATH" heroku_call GET /apps >/dev/null 2>&1
+expect "429: the Retry-After seconds are waited" "$(cat "$SLEEPS")" "7"
+: > "$SLEEPS"; echo 0 > "$RLCOUNT"
+RLFAIL=9 RLWAIT=500 PATH="$tmp/rl:$PATH" heroku_call GET /apps >/dev/null 2>&1; rc=$?
+expect "429: a wait over a minute is not waited, the call fails" "$rc:$(cat "$SLEEPS" | wc -l | tr -d ' '):$(cat "$RLCOUNT")" "1:0:1"
+
+( heroku_history ../x 5 ) >/dev/null 2>&1; rc=$?
+expect "R36: history refuses a bad app name" "$rc" "1"
 
 echo
 [ "$fails" = 0 ] && echo "All Heroku tests passed." || { echo "$fails failed."; exit 1; }

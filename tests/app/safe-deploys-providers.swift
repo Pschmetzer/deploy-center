@@ -9,11 +9,14 @@ import AppKit
         let r = try JSONDecoder().decode(Risk.self, from: Data(json.utf8))
         expect("risk decodes, red", r.isRed, true)
         expect("risk: migrations named", r.text(r.reasons[0]), L("Database migrations: ", "Datenbank-Migrationen: ") + "prisma/migrations/1/migration.sql")
-        expect("risk: size with numbers", r.text(r.reasons[1]), L("A very large diff: 120 files, 4000 lines", "Ein sehr großer Diff: 120 Dateien, 4000 Zeilen"))
+        expect("risk: size with numbers", r.text(r.reasons[1]), L("A very large diff: 120 files, 4,000 lines", "Ein sehr großer Diff: 120 Dateien, 4.000 Zeilen"))
         expect("risk: an unknown kind keeps the script's text", r.text(r.reasons[2]), "from a newer script")
         var m = item(changed: true); m.risk = r
         expect("migrations: new commits ask", MigrationCheck.needed(m, sha: nil), true)
         expect("migrations: a given commit (rollback) does not", MigrationCheck.needed(m, sha: "abc"), false)
+        let web = item(changed: true)
+        expect("migrations: first in the queue", MigrationOrder.first([web, m]).map { $0.risk != nil }, [true, false])
+        expect("migrations: none, nothing moves", MigrationOrder.first([web, web]).count, 2)
         m.changed = false
         expect("migrations: nothing waits, nothing asked", MigrationCheck.needed(m, sha: nil), false)
         expect("migrations: no migration reason", MigrationCheck.needed(item(changed: true), sha: nil), false)
@@ -94,8 +97,10 @@ import AppKit
 
     // The summary line and the saving.
     var wait = Store.Waiting(); wait.projects = 3; wait.prs = 12
-    expect("summary with saving", waitingSummary(wait, saved: 41), L("3 projects · 12 PRs waiting · \(usd0(41)) saved", "3 Projekte · 12 PRs warten · \(usd0(41)) gespart"))
-    expect("summary without saving", waitingSummary(wait, saved: nil), L("3 projects · 12 PRs waiting", "3 Projekte · 12 PRs warten"))
+    expect("summary with saving", waitingSummary(wait, saved: 41), L("3 projects · 12 merged PRs not live · \(usd0(41)) saved", "3 Projekte · 12 gemergte PRs nicht live · \(usd0(41)) gespart"))
+    expect("summary with the total", waitingSummary(wait, saved: nil, total: 56), L("3 of 56 projects waiting · 12 merged PRs not live", "3 von 56 Projekten warten · 12 gemergte PRs nicht live"))
+    expect("summary with a single project", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0), saved: nil, total: 1), L("1 of 1 project waiting", "1 von 1 Projekt wartet"))
+    expect("summary without saving", waitingSummary(wait, saved: nil), L("3 projects · 12 merged PRs not live", "3 Projekte · 12 gemergte PRs nicht live"))
     wait.prs = 0
     expect("summary without PRs", waitingSummary(wait, saved: nil), L("3 projects waiting", "3 Projekte warten"))
     expect("summary when all is live", waitingSummary(Store.Waiting(), saved: nil), L("Everything merged is live", "Alles Gemergte ist live"))

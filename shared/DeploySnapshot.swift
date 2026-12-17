@@ -21,6 +21,8 @@ struct DeploySnapshot: Codable, Equatable {
         /// The provider's own id ("Vercel/prj_…"), so two projects of one name (two teams) stay apart.
         /// Last and optional: older snapshots and the Mac app's rows without it still decode and build.
         var key: String? = nil
+        /// A failed row an autofix is already working on (Mac only). Last and optional.
+        var autofix: Bool? = nil
         var id: String { key ?? (platform + "/" + name) }
     }
 
@@ -30,6 +32,8 @@ struct DeploySnapshot: Codable, Equatable {
         let prs: Int
         let building: Int
         let failed: Int
+        /// Commits of the waiting projects. Nil from older apps; last and optional so those still decode.
+        var commits: Int? = nil
     }
 
     static let version = 1
@@ -54,6 +58,136 @@ struct DeploySnapshot: Codable, Equatable {
     /// The next deploy that a schedule will start (a deploy window or a timer). Nil: none is planned, or an
     /// older app that does not write it. The widget only shows it; nothing here starts a deploy.
     var nextScheduled: NextRun? = nil
+    /// Mac: until when the app vouches for these numbers; past it the app has not run. Nil from older apps and the iPhone.
+    var validUntil: Date? = nil
+
+    /// The day at a glance for the "Today" widget (Mac only). Nil from older apps and the iPhone.
+    /// Last and optional, so older snapshots still decode. Every part is optional too: a source that is
+    /// switched off or did not answer is unknown ("–"), never 0.
+    var today: Today? = nil
+
+    /// What the autopilot does (speed mode, pull request backlog, disk, Claude account limit). Mac only, and the
+    /// iPhone gets the same value through iCloud Keychain. Last and optional; every part is optional too:
+    /// unknown is nil, never 0.
+    var autopilot: Autopilot? = nil
+
+    /// Every project by name, for the picker of the "Project state" control (iPhone). Nil from the Mac, from older
+    /// apps and with "Unlock on open". Last and optional.
+    var catalog: [Ref]? = nil
+
+    /// Projects whose live deploy is the newest commit and healthy ("12 projects up to date"). Nil from the Mac, from
+    /// older apps and when not counted. Last and optional.
+    var upToDate: Int? = nil
+    /// When the most recent project went live ("Last deployed 2 h ago"). Nil when unknown. Last and optional.
+    var liveAt: Date? = nil
+
+    struct Ref: Codable, Equatable {
+        let key: String, name: String, platform: String
+    }
+
+    struct Autopilot: Codable, Equatable {
+        /// The start of the day the numbers belong to ("merged today" is unknown on another day).
+        let day: Date
+        var speedOn: Bool? = nil
+        var speedActive: Bool? = nil
+        /// Open pull requests and how many of them conflict (`deploys prs --json`).
+        var openPRs: Int? = nil
+        var conflicts: Int? = nil
+        var mergedToday: Int? = nil
+        /// Open pull requests at most once an hour, oldest first, at most 24 values.
+        var trend: [Int]? = nil
+        var diskFreeGB: Int? = nil
+        /// Days until the disk is full at the current rate; nil when the trend says nothing credible.
+        var diskFullInDays: Int? = nil
+        /// The Claude account the merges and fixes run with is at its limit.
+        var claudeLimited: Bool? = nil
+        var claudeResetsAt: Date? = nil
+        /// Projects whose waiting changes the Mac rates as risky, "Vercel/<project name>" or "Render/<service id>" → "red|<why>" or "yellow|<why>".
+        var risks: [String: String]? = nil
+
+        func mergedToday(at date: Date, calendar: Calendar = .current) -> Int? {
+            calendar.isDate(day, inSameDayAs: date) ? mergedToday : nil
+        }
+    }
+
+    struct Today: Codable, Equatable {
+        /// Claude Code sessions: the desktop app's (all accounts) and, when known, the cloud ones.
+        struct Sessions: Codable, Equatable {
+            // The desktop app's counts; nil when only the cloud ones are known (never shown as 0 then).
+            var running: Int? = nil
+            var waiting: Int? = nil   // waiting on you
+            var done: Int? = nil      // done but still open
+            var stopped: Int? = nil   // stopped (limit, error, cut off)
+            var cloudOpen: Int? = nil
+            var cloudWaiting: Int? = nil
+            var cloudStuck: Int? = nil
+        }
+        /// Deploys that ended today (the journal); the running ones are `building` of the snapshot.
+        struct Deploys: Codable, Equatable { let live: Int; let failed: Int }
+        /// `partial`: one owner could not be read, so the numbers may be low (nil from older apps).
+        struct PRs: Codable, Equatable { let mergedToday: Int; let conflicts: Int; var partial: Bool? = nil }
+        /// The load guard: "green", "yellow" or "red", and the free memory in whole GB. The rest is for the
+        /// "Mac load" widget; nil from older apps and whenever it is not known.
+        struct Mac: Codable, Equatable {
+            let level: String
+            let freeGB: Int?
+            var diskFreeGB: Int? = nil
+            /// The system's thermal state: "nominal", "fair", "serious" or "critical".
+            var thermal: String? = nil
+            /// Heavy checks running now and how many the guard lets run at once.
+            var checks: Int? = nil
+            var checksCap: Int? = nil
+            /// The load brake is paused by hand until then (`deploys perf brake pause`).
+            var brakeUntil: Date? = nil
+        }
+        struct Item: Codable, Equatable, Identifiable {
+            enum Kind: String, Codable { case failed, conflict, waiting, stopped, stuck, mac }
+            let kind: Kind
+            let title: String         // already masked when the Mac app was in demo mode
+            let detail: String
+            /// Set by `sorted` for a second entry with the same texts, so the ids stay apart in a list.
+            var seq: Int? = nil
+            var id: String { kind.rawValue + "/" + title + "/" + detail + (seq.map { "#\($0)" } ?? "") }
+        }
+        /// Claude Code sessions on this Mac that need a look, as `deploys control count --json` counts them.
+        struct Control: Codable, Equatable {
+            let stuck: Int, asking: Int, waiting: Int
+        }
+        /// The start of the day the numbers belong to: on another day the widget shows them as unknown.
+        let day: Date
+        var sessions: Sessions? = nil
+        var deploys: Deploys? = nil
+        var prs: PRs? = nil
+        var mac: Mac? = nil
+        var control: Control? = nil
+        /// What needs a look, most urgent first; at most eight.
+        var attention: [Item] = []
+        /// How many items there were before the cut to eight, for "+N more".
+        var attentionTotal: Int = 0
+
+        static let maxItems = 8
+        /// Most urgent first: failed deploys, a red Mac, conflicts, sessions that wait on you, stopped, stuck.
+        static func sorted(_ items: [Item]) -> [Item] {
+            let order: [Item.Kind: Int] = [.failed: 0, .mac: 1, .conflict: 2, .waiting: 3, .stopped: 4, .stuck: 5]
+            let ordered = items.enumerated().sorted { a, b in
+                let oa = order[a.element.kind] ?? 9, ob = order[b.element.kind] ?? 9
+                return oa != ob ? oa < ob : a.offset < b.offset
+            }.map(\.element)
+            var seen: [String: Int] = [:]
+            return ordered.prefix(maxItems).map { item in
+                var i = item
+                i.seq = nil
+                let key = i.id, n = seen[key, default: 0]
+                seen[key] = n + 1
+                if n > 0 { i.seq = n }
+                return i
+            }
+        }
+        /// These numbers, only when they are of the day `date` falls in.
+        func current(at date: Date, calendar: Calendar = .current) -> Today? {
+            calendar.isDate(day, inSameDayAs: date) ? self : nil
+        }
+    }
 
     struct NextRun: Codable, Equatable {
         let name: String          // already masked when the Mac app was in demo mode
@@ -95,7 +229,8 @@ struct DeploySnapshot: Codable, Equatable {
             let mine = rows.filter { $0.platform == p }
             return PlatformCount(platform: p, waiting: mine.filter { $0.status == .waiting }.count,
                                  prs: mine.filter { $0.status == .waiting }.map(\.prs).reduce(0, +),
-                                 building: mine.filter { $0.status == .building }.count, failed: mine.filter { $0.status == .failed }.count)
+                                 building: mine.filter { $0.status == .building }.count, failed: mine.filter { $0.status == .failed }.count,
+                                 commits: mine.filter { $0.status == .waiting }.map(\.commits).reduce(0, +))
         }
     }
 
@@ -110,22 +245,37 @@ struct DeploySnapshot: Codable, Equatable {
             s.waitingPRs = c?.prs ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.prs).reduce(0, +)
             s.building = c?.building ?? projects.filter { $0.platform == platform && $0.status == .building }.count
             s.failed = c?.failed ?? projects.filter { $0.platform == platform && $0.status == .failed }.count
-            s.waitingCommits = projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
+            s.waitingCommits = c?.commits ?? projects.filter { $0.platform == platform && $0.status == .waiting }.map(\.commits).reduce(0, +)
         }
         if onlyFailed { s.waitingProjects = 0; s.waitingPRs = 0; s.waitingCommits = 0; s.building = 0 }
         return s
     }
 
+    /// What a failure widget may say. An old snapshot (`stale`) cannot say that nothing failed.
+    enum Failures: Equatable { case failed(Int), unknown, none }
+    func failures(stale: Bool) -> Failures { failed > 0 ? .failed(failed) : stale ? .unknown : .none }
+
+    /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
+    func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
+
     /// Equal apart from the time it was written: nothing a widget shows has changed.
     func sameShown(as o: DeploySnapshot) -> Bool {
         var a = self, b = o
         a.at = .distantPast; b.at = .distantPast
+        a.validUntil = nil; b.validUntil = nil
         return a == b
     }
 
     static let fileName = "snapshot.json"
     /// The widget's kind, for a reload of just this widget.
     static let widgetKind = "DeployCenterWaiting"
+    /// The "Today" widget's kind: the app reloads only it when only the day's numbers changed.
+    static let todayKind = "DeployCenterToday"
+    /// The "Mac load" widget's kind: reloaded with "Today", it reads the same part of the snapshot.
+    static let macKind = "DeployCenterMac"
+    /// The "Backlog" widget's kind and the "Speed mode" control's (Mac).
+    static let backlogKind = "DeployCenterBacklog"
+    static let speedControlKind = "app.deploycenter.control.speed"
     /// The App Group shared by the Mac app and its widget. It is set at build time
     /// (`DCAppGroup` in Info.plist) so no team id lives in the source.
     static var appGroup: String? {
@@ -150,26 +300,34 @@ struct DeploySnapshot: Codable, Equatable {
     /// what it knows instead of "Open the app". A change that breaks this must rename a field.
     static func read(_ url: URL? = groupURL) -> DeploySnapshot? { readOutcome(url).snapshot }
 
-    /// Why there is no snapshot to show: no file yet, a file that does not read, or a file that a newer app wrote
+    /// Why there is no snapshot to show: no App Group container in this build, no file yet, a file that does not read, or a file that a newer app wrote
     /// (this widget is older than the app and needs the update). The widget says which, instead of always
     /// asking to open the app.
-    enum ReadProblem: Equatable { case missing, unreadable, appNewer }
+    enum ReadProblem: Equatable { case noContainer, missing, unreadable, appNewer }
 
     static func readOutcome(_ url: URL? = groupURL) -> (snapshot: DeploySnapshot?, problem: ReadProblem?) {
-        guard let url, let data = try? Data(contentsOf: url) else { return (nil, .missing) }
+        guard let url else { return (nil, .noContainer) }
+        guard let data = try? Data(contentsOf: url) else { return (nil, .missing) }
         if let s = try? decoder.decode(DeploySnapshot.self, from: data) { return (s, nil) }
         struct Head: Decodable { let version: Int? }
         if let v = (try? decoder.decode(Head.self, from: data))?.version, v > Self.version { return (nil, .appNewer) }
         return (nil, .unreadable)
     }
 
-    /// How much the Smart Stack should raise the widget: 10 for a failed deploy, 6 for a build that runs longer
-    /// than 15 minutes, 3 for a project that has waited over a day, else nil.
+    /// How much the Smart Stack should raise the widget: 10 for a failed deploy (4 once all failures are over
+    /// a day old), 6 for a build that runs longer than 15 minutes, 3 for a project that has waited over a day,
+    /// the highest of these, else nil.
     func relevanceScore(at now: Date) -> Float? {
-        if failed > 0 { return 10 }
-        if projects.contains(where: { $0.status == .building && ($0.since.map { now.timeIntervalSince($0) > 15 * 60 } ?? false) }) { return 6 }
-        if projects.contains(where: { $0.status == .waiting && ($0.since.map { now.timeIntervalSince($0) > 24 * 3600 } ?? false) }) { return 3 }
-        return nil
+        var scores: [Float] = []
+        if failed > 0 {
+            // No row or no time: taken as fresh.
+            let rows = projects.filter { $0.status == .failed }
+            let fresh = rows.isEmpty || rows.contains { r in r.since.map { now.timeIntervalSince($0) < 24 * 3600 } ?? true }
+            scores.append(fresh ? 10 : 4)
+        }
+        if projects.contains(where: { $0.status == .building && ($0.since.map { now.timeIntervalSince($0) > 15 * 60 } ?? false) }) { scores.append(6) }
+        if projects.contains(where: { $0.status == .waiting && ($0.since.map { now.timeIntervalSince($0) > 24 * 3600 } ?? false) }) { scores.append(3) }
+        return scores.max()
     }
 
     /// Made-up numbers for the widget gallery, the simulator and screenshots.
@@ -182,5 +340,16 @@ struct DeploySnapshot: Codable, Equatable {
             Project(name: "Harbor-307", platform: "Vercel", status: .waiting, commits: 5, prs: 3, since: Date().addingTimeInterval(-86400 * 2), message: "New pricing page"),
             Project(name: "Nova-820", platform: "Vercel", status: .waiting, commits: 3, prs: 2, since: Date().addingTimeInterval(-7200), message: "Dark mode for the docs"),
             Project(name: "Quartz-145", platform: "Render", status: .waiting, commits: 1, prs: 0, since: Date().addingTimeInterval(-600), message: "Log less on start"),
-        ])
+        ],
+        today: Today(day: Calendar.current.startOfDay(for: Date()),
+                     sessions: .init(running: 4, waiting: 2, done: 3, stopped: 1, cloudOpen: 5, cloudWaiting: 1, cloudStuck: 0),
+                     deploys: .init(live: 6, failed: 1), prs: .init(mergedToday: 7, conflicts: 1), mac: .init(level: "green", freeGB: 21, diskFreeGB: 180, thermal: "nominal", checks: 1, checksCap: 3),
+                     attention: [
+                        .init(kind: .failed, title: "Cedar-551", detail: "Render"),
+                        .init(kind: .conflict, title: "Atlas-214#42", detail: "New pricing page"),
+                        .init(kind: .waiting, title: "Harbor-307", detail: "Account 2"),
+                        .init(kind: .stopped, title: "Nova-820", detail: "usage limit"),
+                     ], attentionTotal: 4),
+        autopilot: Autopilot(day: Calendar.current.startOfDay(for: Date()), speedOn: true, speedActive: true, openPRs: 14, conflicts: 2,
+                             mergedToday: 7, trend: [31, 29, 30, 26, 22, 23, 19, 14], diskFreeGB: 180, diskFullInDays: 21, claudeLimited: false))
 }

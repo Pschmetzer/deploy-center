@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for providers/amplify.sh. No network: aws, curl, security and sleep are stand-ins.
 # Run: bash tests/providers/amplify.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -141,12 +142,13 @@ expect "json: runs" "$rc" 0
 expect "json: sorted by name" "$(echo "$out" | jq -c 'map(.name)')" '["blog","Shop","static"]'
 s="$(echo "$out" | jq -c '.[] | select(.name=="Shop")')"
 expect "json: contract fields" "$(echo "$s" | jq -c 'keys')" \
-  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]'
+  '["auto","dashboardUrl","deployable","domain","fetchError","fetchWarn","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]'
 expect "json: id is app/branch" "$(echo "$s" | jq -r .id)" "d1shop0001/main"
 expect "json: auto is enableAutoBuild" "$(echo "$s" | jq .auto)" true
 expect "json: custom domain of the branch" "$(echo "$s" | jq -r '.domain + " " + .url')" "www.example.com https://www.example.com"
 expect "json: phase and state of the newest job" "$(echo "$s" | jq -r '.phase + " " + .lastState')" "building RUNNING"
 expect "json: lastAt in seconds" "$(echo "$s" | jq .lastAt)" 1767326645
+expect "json: liveAt is the newest succeeded job's time" "$(echo "$s" | jq '.liveAt | type')" '"number"'
 expect "json: live commit is the newest succeeded" "$(echo "$s" | jq -r '.lastSha + " " + .lastMsg')" "bbbb222 feat: b"
 expect "json: repo and ref" "$(echo "$s" | jq -r '.repo + "@" + .ref')" "me/shop@main"
 expect "json: dashboard" "$(echo "$s" | jq -r .dashboardUrl)" "https://eu-central-1.console.aws.amazon.com/amplify/apps/d1shop0001/branches/main/deployments"
@@ -199,6 +201,13 @@ out="$(amp off Shop --all 2>&1)"; rc=$?
 expect "off --all: every branch" "$rc/$(calls update-branch)" "0/2"
 has "off --all: dev too" "$(grep update-branch "$CALLS" | tail -n 1)" "--branch-name dev --no-enable-auto-build"
 has "off --all: new branches too" "$(grep update-app "$CALLS")" "--no-enable-branch-auto-build"
+# IDEAS 40: --all alone names no app; --all in front of the app is the same as behind it.
+routes
+out="$(amp off --all 2>&1)"; rc=$?
+expect "off --all without an app: usage, nothing asked" "$rc:$(case "$out" in (*"Usage: deploys amplify off <app> [--all]"*) echo usage;; esac):$(grep -c amplify "$CALLS")" "2:usage:0"
+routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify update-branch d1shop0001 update-off.json" "amplify update-app d1shop0001 update-app.json"
+out="$(amp off --all Shop 2>&1)"; rc=$?
+expect "off --all <app>: every branch too" "$rc/$(calls update-branch)" "0/2"
 routes "amplify get-app d1shop0001 get-app-shop.json" "amplify list-branches d1shop0001 branches-shop-off.json"
 out="$(amp off d1shop0001/main 2>/dev/null)"
 expect "off: already manual, nothing changed" "$out/$(calls update-branch)" "Amplify: main of d1shop0001/main was already manual/0"
@@ -259,7 +268,22 @@ routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branche
 out="$(amp latest Shop 2>&1)"; rc=$?
 expect "latest: none is null (people)" "$rc:$out" "0:null"
 out="$(bash -c '. ./providers/amplify.sh; amplify_latest Shop' 2>&1)"; rc=$?
-expect "latest: none is the contract's none line" "$rc:$out" "0:none		?"
+expect "latest: none is the contract's none line" "$rc:$out" "0:none		none"
+
+# --- history: the last jobs as a table (deploys history) ---
+routes "${STD[@]}"
+out="$(table() { cat; }; amplify_history Shop 5 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\tBRANCH')"
+has "history: n asked as max-items" "$(grep list-jobs "$CALLS")" "--max-items 5"
+expect "history: running, an offset time read as UTC, no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-01-02 04:04\tRUNNING\tcccc333\tweb_hook\t-\tmain')"
+expect "history: a finished job took end - start" "$(echo "$out" | sed -n 3p | cut -f2-5)" "$(printf 'SUCCEED\tbbbb222\trelease\t300s')"
+expect "history: no end time, no TOOK" "$(echo "$out" | sed -n 5p | cut -f2,5)" "$(printf 'FAILED\t-')"
+expect "history: one line per job plus the header" "$(echo "$out" | grep -c .)" 6
+routes "${STD[@]}"
+out="$(table() { cat; }; amplify_history d1shop0001/dev 2 2>&1)"
+expect "history: <appId>/<branch> reads that branch" "$(grep -c 'list-jobs --app-id d1shop0001 --branch-name dev' "$CALLS")" 1
+expect "history: at most n rows" "$(echo "$out" | grep -c .)" 3
+( amplify_history Shop -1 ) >/dev/null 2>&1; expect "history: a negative number is refused" "$?" 1
 
 # --- cancel ---
 routes "${STD[@]}" "amplify stop-job d1shop0001 stop-job.json"
@@ -274,6 +298,10 @@ amp cancel Shop 9 >/dev/null
 has "cancel: a given job" "$(grep stop-job "$CALLS")" "--job-id 9"
 
 # --- rollback ---
+routes "${STD[@]}"
+expect "rollback target: the newest good build of another commit than the live one" \
+  "$(bash -c 'set -euo pipefail; . providers/amplify.sh; amplify_rollback_target "$1"' _ Shop | jq -c '[.id, .sha, .createdAt, .wasLive, .liveId]')" '["8","aaaa111",1767085200,true,"11"]'
+expect "rollback target: starts nothing" "$(calls start-job)" 0
 rm -rf "$DEPLOYS_CONFIG/locks"
 routes "${STD[@]}" "amplify start-job d1shop0001 start-job-sha.json"
 out="$(amp rollback Shop 2>"$tmp/err")"; rc=$?
@@ -292,6 +320,10 @@ rm -rf "$DEPLOYS_CONFIG/locks"
 routes "${STD[@]}" "amplify start-job d1shop0001 start-job-sha.json"
 amp rollback Shop 0123abcd >/dev/null 2>&1
 has "rollback: to a sha not in the list" "$(grep start-job "$CALLS")" "--commit-id 0123abcd"
+rm -rf "$DEPLOYS_CONFIG/locks"
+routes "amplify list-apps . apps.json" "amplify get-app d1shop0001 get-app-shop.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify list-jobs d1shop0001 jobs-r36.json" "amplify start-job d1shop0001 start-job-sha.json"
+amp rollback Shop 8 >/dev/null 2>&1
+has "R36: a job id is a job, not a commit that starts with its digits" "$(grep start-job "$CALLS")" "--commit-id aaaa111"
 routes "amplify list-apps . apps.json" "amplify list-branches d1shop0001 branches-shop.json" "amplify list-jobs . jobs-done.json" "amplify start-job . start-job.json"
 out="$(amp rollback Shop 2>&1)"; rc=$?
 expect "rollback: only one good commit, nothing to go back to" "$rc/$(calls start-job)" "1/0"
@@ -355,7 +387,7 @@ routes "sts get-caller-identity --profile.work sts.json"
 out="$(echo work | DEPLOYS_AMPLIFY_PROFILE='' amp set-key)"; rc=$?
 expect "set-key: works" "$rc" 0
 has "set-key: tried with that profile" "$(grep sts "$CALLS")" "--profile work"
-has "set-key: saved to the keychain" "$(cat "$CALLS")" "add-generic-password -U -a $USER -s deploy-center-amplify -w work"
+has "set-key: saved to the keychain" "$(cat "$CALLS")" "add-generic-password -U -a $USER -s deploy-center-amplify -w \"work\""
 routes "sts get-caller-identity . err-creds.txt:253"
 out="$(echo nope | DEPLOYS_AMPLIFY_PROFILE='' amp set-key 2>&1)"; rc=$?
 expect "set-key: a profile that does not sign in is not saved" "$rc/$(calls add-generic-password)" "1/0"

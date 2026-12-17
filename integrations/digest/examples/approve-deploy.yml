@@ -15,6 +15,11 @@ on:
         description: 'Projects to deploy, comma-separated, as the digest lists them ("all": everything waiting)'
         required: true
         type: string
+      checks:
+        description: 'Deploy only green CI, stop on red risk and wait up to 20 minutes for the builds (off: start what was approved as it is)'
+        required: false
+        type: boolean
+        default: true
   issues:
     types: [labeled]
 
@@ -47,6 +52,9 @@ jobs:
           INPUT: ${{ inputs.projects }}
           TITLE: ${{ github.event.issue.title }}
           ISSUE: ${{ github.event.issue.number }}
+          # When the label was added (labelling updates the issue): a list the digest posts after that, while this run
+          # waited for the concurrency group or on a re-run, was never seen by the approver and does not count.
+          LABELED_AT: ${{ github.event.issue.updated_at }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           # The account the digest runs as (it posts the list as a comment). github.token in the
@@ -59,7 +67,7 @@ jobs:
           no() { echo "::error::$1"; echo "reason=$1" >> "$GITHUB_OUTPUT"; exit 1; }
           case "$SENDER_TYPE:$ACTOR" in Bot:*|*"[bot]") no "A bot cannot approve a deploy ($ACTOR)." ;; esac
           [ -n "$APPROVERS" ] || no "Set the repository variable DEPLOYS_APPROVERS (logins of the people who may approve)."
-          printf '%s\n' "$APPROVERS" | tr ', ' '\n' | grep -qixF -- "$ACTOR" || no "$ACTOR is not in DEPLOYS_APPROVERS."
+          grep -qixF -- "$ACTOR" <<<"$(printf '%s\n' "$APPROVERS" | tr ', ' '\n')" || no "$ACTOR is not in DEPLOYS_APPROVERS."
           if [ "$EVENT" = issues ]; then
             # Only today's digest (in the digest's zone): when a daily run failed, yesterday's issue would otherwise
             # still deploy whatever the branch head is now.
@@ -67,8 +75,11 @@ jobs:
             # From the digest's own newest comment, and only if nobody edited it: the issue body
             # can be changed by anyone with write access, and the approver would not see it.
             comments="$(gh api "repos/$REPO/issues/$ISSUE/comments" --paginate)" || no "The issue's comments could not be read."
-            list="$(printf '%s\n' "$comments" | jq -rs --arg bot "$DIGEST_BOT" '
-              add // [] | map(select(.user.login == $bot and (.body | test("<!-- deploys-approve: ")))) | last
+            # DEPLOYS_DIGEST_BOT may be written with or without "[bot]" (a GitHub App comments as "name[bot]").
+            list="$(printf '%s\n' "$comments" | jq -rs --arg bot "$DIGEST_BOT" --arg at "${LABELED_AT:-}" '
+              ($bot | sub("\\[bot\\]$"; "")) as $b
+              | add // [] | map(select((.user.login == $b or .user.login == ($b + "[bot]")) and (.body | test("<!-- deploys-approve: "))
+                  and ($at == "" or .created_at <= $at))) | last
               | if . == null then "" elif .created_at != .updated_at then "EDITED" else (.body | capture("<!-- deploys-approve: (?<l>[^>]*) -->").l) end')"
             [ "$list" != EDITED ] || no "The digest's list was edited after it was posted. Nothing is deployed; run the digest again."
           else
@@ -76,8 +87,11 @@ jobs:
           fi
           list="$(printf '%s\n' "$list" | tr ', ' '\n' | sed '/^$/d' | sort -u)"
           [ -n "$list" ] || no "No projects named."
+          # "all" (everything waiting, also what starts waiting later) only by hand: from an issue it would be a project
+          # named all, which the digest lists as platform:all.
+          if [ "$list" = all ] && [ "$EVENT" != workflow_dispatch ]; then no "\"all\" can only be approved with Run workflow, not from the issue."; fi
           if [ "$list" = all ]; then echo "projects=*" >> "$GITHUB_OUTPUT"; echo "Approved by $ACTOR: everything waiting."; exit 0; fi
-          ! printf '%s\n' "$list" | grep -qvE '^([a-z0-9]+:)?[A-Za-z0-9._-]+$' || no "Project names may hold letters, digits, . _ - only (platform:name for one platform)."
+          ! grep -qvE '^([a-z0-9]+:)?[A-Za-z0-9._-]+$' <<<"$list" || no "Project names may hold letters, digits, . _ - only (platform:name for one platform)."
           echo "projects=$(printf '%s\n' "$list" | paste -sd, -)" >> "$GITHUB_OUTPUT"
           echo "Approved by $ACTOR: $(printf '%s\n' "$list" | paste -sd, -)"
 
@@ -99,14 +113,15 @@ jobs:
           editor="$(gh api graphql -F owner="$OWNER" -F name="$REPO" -F number="$NUMBER" \
             -f query='query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){issue(number:$number){editor{login}}}}' \
             --jq '.data.repository.issue.editor.login // ""')"
+          b="${BOT%\[bot\]}"   # with or without "[bot]", as for the comments
           case "$editor" in
-            ""|"$BOT"|"${BOT}[bot]") echo "The body is the digest's (last edited by: ${editor:-nobody})." ;;
+            ""|"$b"|"${b}[bot]") echo "The body is the digest's (last edited by: ${editor:-nobody})." ;;
             *) echo "::error::The issue body was edited by $editor after the digest wrote it. Run the digest again, then approve."; exit 1 ;;
           esac
 
       # Pin to a release tag or a full commit SHA, not a branch. This first run only sets up
       # deploys (and the vercel CLI) for the next step; it asks nothing.
-      - uses: Pschmetzer/deploy-center/integrations/action@main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         id: list
         with:
           deploy: setup
@@ -132,9 +147,11 @@ jobs:
           req="$(printf '%s' "$PROJECTS" | jq -Rc 'split(",") | map(select(length > 0))')"
           # platform:name picks one platform. ignored.json leaves projects out by name, so a name
           # that is on two platforms cannot be deployed on one of them only: refused, not both.
+          # Refused only when some of the platforms with that name were not approved (all of them approved is fine).
           both="$(echo "$list" | jq -r --argjson req "$req" '
-            [ $req[] | select(contains(":")) | split(":") as [$p, $n]
-              | select([$list[] | select(.name == $n)] | length > 1 and (map(.platform) | unique | length) > 1) | "\($p):\($n)" ] | join(", ")' --argjson list "$list")"
+            [ $req | map(select(contains(":")) | split(":")) | group_by(.[1])[] | (map(.[0]) | unique) as $ps | .[0][1] as $n
+              | ([$list[] | select(.name == $n) | .platform] | unique) as $have
+              | select(($have | length) > 1 and (($have - $ps) | length) > 0) | $ps[] | "\(.):\($n)" ] | join(", ")' --argjson list "$list")"
           [ -z "$both" ] || { echo "::error::$both: that name is on more than one platform, and only one was approved; deploying would start all of them. Nothing was started."; exit 1; }
           bad="$(echo "$list" | jq -r --argjson req "$req" '[ $req[] | select(contains(":")) | split(":") as [$p, $n]
               | select([$list[] | select(.name == $n and .platform == $p)] | length == 0) | "\($p):\($n)" ] | join(", ")' --argjson list "$list")"
@@ -147,13 +164,21 @@ jobs:
           [ -z "$missing" ] || echo "::warning::Not found, so not deployed: $missing"
           echo "Deploying only: $(jq -nr --argjson all "$all" --argjson want "$want" '$want - ($want - $all) | join(", ")')"
 
-      - uses: Pschmetzer/deploy-center/integrations/action@main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         id: dc
         with:
           deploy: true
           # The approved projects deploy from app repos, not from this one: what is not approved
           # is in ignored.json already (step keep), so every repo is allowed here.
           repo: "*"
+          # The action refuses deploy: true under `issues` (anyone can open one). This workflow checked the label route
+          # above itself (DEPLOYS_APPROVERS, no bots, the day's title, an unedited comment), so it allows that event only.
+          allow-untrusted-event: ${{ github.event_name == 'issues' && 'true' || 'false' }}
+          # An approval is not a pass for red CI or red risk, which the digest showed: the same checks as a daily
+          # deploy. The issue route always has them; a manual run can turn them off (checks: false).
+          when-green: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'true' || 'false' }}
+          fail-on-risk: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && 'red' || '' }}
+          wait: ${{ (github.event_name != 'workflow_dispatch' || inputs.checks) && '20m' || '' }}
           vercel-token: ${{ secrets.VERCEL_TOKEN }}
           vercel-team: ${{ vars.DEPLOYS_VERCEL_TEAM }}
           render-api-key: ${{ secrets.RENDER_API_KEY }}
@@ -174,10 +199,13 @@ jobs:
           STARTED: ${{ steps.dc.outputs.started }}
           FAILED: ${{ steps.dc.outputs.failed }}
           DEPLOYED: ${{ steps.dc.outputs.deployed }}
+          OUTCOME: ${{ steps.dc.outcome }}
         run: |
           set -uo pipefail
           if [ -n "$REASON" ]; then msg="Not deployed: $REASON"
           elif [ -z "$STARTED" ]; then msg="Not deployed: the run stopped before deploying."
+          # The outputs default to 0: a refused or failed deploy step is no "nothing to deploy".
+          elif [ "${OUTCOME:-}" != success ] && [ "$STARTED" = 0 ]; then msg="Not deployed: the deploy step ${OUTCOME:-did not run} before starting anything (see the run)."
           elif [ "$STARTED" = 0 ] && [ "${FAILED:-0}" = 0 ]; then msg="Nothing to deploy: none of the approved projects has changes now."
           else msg="Started ${STARTED} deploy(s)${NAMES:+ ($NAMES)}, ${FAILED:-0} failed to start."; fi
           [ -z "${GITHUB_STEP_SUMMARY:-}" ] || { echo "### Approved deploy"; echo; echo "$msg"; } >> "$GITHUB_STEP_SUMMARY"

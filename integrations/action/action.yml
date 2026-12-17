@@ -1,6 +1,7 @@
 name: deploy-center changed
 description: >-
-  Lists the Vercel and Render projects with commits that are not live yet (deploys changed --json).
+  Lists the projects with commits that are not live yet on Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify,
+  DigitalOcean, Coolify and the other hosts Deploy Center knows (deploys changed --json).
   Deploys them only when the workflow says so with deploy: true.
 author: Deploy Center
 branding:
@@ -109,6 +110,13 @@ inputs:
       still reports "0 projects" and comments.
     required: false
     default: "false"
+  allow-untrusted-event:
+    description: >-
+      With deploy: true the action refuses to run under events that run with secrets and can be started by someone who
+      cannot push: pull_request_target, workflow_run, issues, issue_comment, pull_request_review(_comment), discussion(_comment),
+      fork, watch and gollum. "true" allows it (you checked the workflow).
+    required: false
+    default: "false"
   comment-on-pr:
     description: >-
       "true": on a pull request, write what waits, its risk and the plan (or what was started) as one comment,
@@ -116,12 +124,42 @@ inputs:
       the github-token. A comment that cannot be written warns and does not fail the run.
     required: false
     default: "false"
+  cost-label:
+    description: >-
+      "true": on a pull request, one label with the estimated cost of the next deploy (deploys plan --json,
+      total.usd): "deploy-cost: none", "deploy-cost: <$1", "deploy-cost: $1-10" or "deploy-cost: >$10".
+      The label of an earlier run is replaced. An estimate, not a bill; nothing is started. Needs
+      `pull-requests: write` (or `issues: write`); a label that cannot be set warns and does not fail the run.
+    required: false
+    default: "false"
+  cost-label-steps:
+    description: >-
+      The two dollar amounts that split the cost labels, low first: "1,10" gives "deploy-cost: <$1",
+      "deploy-cost: $1-10" and "deploy-cost: >$10".
+    required: false
+    default: "1,10"
+  notify-url:
+    description: >-
+      A chat webhook (Slack, Discord, Teams, ntfy, Telegram ... as for integrations/notify), from a secret:
+      after deploy: true, one message per started project (live, failed or still building, with wait:)
+      and per failed start. Several, comma-separated. Empty: no message. A failed message only warns.
+    required: false
+    default: ""
+  notify-format:
+    description: >-
+      The webhook's format when it cannot be guessed from its address (slack, discord, teams, ntfy, plain, ...).
+      Empty: guessed.
+    required: false
+    default: ""
   vercel-cli-version:
     description: The vercel CLI version to install when none is on the runner.
     required: false
     default: "65.12.1"
 
 outputs:
+  cost-label:
+    description: 'The cost label set on the pull request with cost-label (like "deploy-cost: <$1"), or empty.'
+    value: ${{ steps.costlabel.outputs.label }}
   count:
     description: How many projects have changes.
     value: ${{ steps.changed.outputs.count }}
@@ -199,6 +237,8 @@ runs:
         fi
         echo "DEPLOYS_CONFIG=$cfg" >> "$GITHUB_ENV"
         echo "DEPLOYS=$ACTION_PATH/../../deploys" >> "$GITHUB_ENV"
+        # The journal notes where a start came from (source); a workflow may set its own word before.
+        echo "DEPLOYS_SOURCE=${DEPLOYS_SOURCE:-action}" >> "$GITHUB_ENV"
         echo "USER=${USER:-$(id -un)}" >> "$GITHUB_ENV"
         if [ -n "$REPOS_JSON" ]; then
           printf '%s' "$REPOS_JSON" | jq -e 'type == "object"' >/dev/null || { echo "::error::repos-json is not a JSON object"; exit 1; }
@@ -234,10 +274,38 @@ runs:
         FAIL_ON_RISK: ${{ inputs.fail-on-risk }}
         MAX_COST: ${{ inputs.max-cost }}
         ONLY_CHANGED: ${{ inputs.only-changed }}
+        SCOPE: ${{ (inputs.deploy == 'true' || inputs.deploy == 'dry-run') && inputs.repo || '*' }}
+        DEPLOY_IN: ${{ inputs.deploy }}
+        EVENT_NAME: ${{ github.event_name }}
+        ALLOW_UNTRUSTED: ${{ inputs.allow-untrusted-event }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        WHEN_GREEN: ${{ inputs.when-green }}
+        STRICT: ${{ inputs.strict }}
+        BY_RULES: ${{ inputs.by-rules }}
       run: |
         set -euo pipefail
+        # A typo in deploy: ("True", "yes", "1") only reports; say so instead of looking like a success.
+        case "${DEPLOY_IN:-}" in true|false|dry-run|setup|"") ;; *) echo "::warning::deploy: \"${DEPLOY_IN:-}\" is not true, dry-run, setup or false: this run only reports and starts nothing." ;; esac
+        # GitHub compares strings without case in `if:`, so "True" would reach the deploy step, but not the checks here.
+        low="$(printf '%s' "${DEPLOY_IN:-}" | tr '[:upper:]' '[:lower:]')"
+        if [ "$low" = true ] && [ "$DEPLOY_IN" != true ]; then echo "::error::deploy: write true in lower case, not \"$DEPLOY_IN\". Nothing was deployed."; exit 1; fi
+        # A switch that limits a deploy must be read as meant: "yes" for dry-run or when-green would deploy everything.
+        if [ "${DEPLOY_IN:-}" = true ]; then
+          for pair in "dry-run=${DRY_RUN:-}" "when-green=${WHEN_GREEN:-}" "strict=${STRICT:-}" "by-rules=${BY_RULES:-}"; do
+            case "${pair#*=}" in true|false|"") ;; *) echo "::error::${pair%%=*} must be true or false (lower case), not \"${pair#*=}\". Nothing was deployed."; exit 1 ;; esac
+          done
+        fi
+        # Events that run with secrets for someone who cannot push: no deploy unless the workflow says it is fine.
+        if [ "${DEPLOY_IN:-}" = true ]; then
+          # Each of these runs with the repo's secrets and can be set off by someone without push rights: a fork's PR
+          # (pull_request_target, workflow_run after it), any GitHub user (issues, comments, reviews, discussions, a fork, a star).
+          case "${EVENT_NAME:-}" in pull_request_target|workflow_run|issue_comment|issues|pull_request_review|pull_request_review_comment|discussion|discussion_comment|fork|watch|gollum)
+            [ "${ALLOW_UNTRUSTED:-}" = true ] || { echo "::error::deploy: true is refused under $EVENT_NAME (it runs with secrets for events anyone can start). Set allow-untrusted-event: true if you checked the workflow."; exit 1; } ;;
+          esac
+        fi
         # Exit 1 with a list: some project's state could not be read (named above, left out).
-        rc=0; list="$("$DEPLOYS" changed --json </dev/null)" || rc=$?
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-900}")
+        rc=0; list="$(${T[@]+"${T[@]}"} "$DEPLOYS" changed --json </dev/null)" || rc=$?
         echo "$list" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "::error::deploys changed --json did not answer a list"; exit 1; }
         [ "$rc" = 0 ] || echo "::warning::deploys could not read every project; those are left out (see the log above)."
         # only / exclude: the projects left out go to ignored.json in this run's own config folder,
@@ -252,6 +320,17 @@ runs:
           out="$(echo "$list" | jq -c --argjson o "$o" --argjson x "$x" 'map(.name) | map(select((($o | length) > 0 and (. as $n | $o | index($n) | not)) or (. as $n | $x | index($n))))')"
           echo "$out" > "$DEPLOYS_CONFIG/ignored.json"
           list="$(echo "$list" | jq -c --argjson ign "$out" 'map(select(.name as $n | $ign | index($n) | not))')"
+        fi
+        # With deploy or a dry run, only this repo's projects count: the plan, the count, fail-on-risk and max-cost
+        # must speak about what this run can start, not about projects of other repos the tokens see. They go into
+        # ignored.json, so the plan step and the deploy step leave them out too.
+        if [ "${SCOPE:-*}" != "*" ]; then
+          case "$SCOPE" in ''|*[!A-Za-z0-9._/-]*|/*|*/) echo "::error::repo must look like owner/name (or \"*\" for every repo), not \"$SCOPE\""; exit 1 ;; esac
+          sel='(.repo // "" | ascii_downcase | sub("^github\\.com/"; "")) as $r | ($want | ascii_downcase | sub("^github\\.com/"; "")) as $w | $r != "" and $r == $w'
+          other="$(echo "$list" | jq -c --arg want "$SCOPE" "[.[] | select(($sel) | not) | .name] | unique")"
+          ign="$DEPLOYS_CONFIG/ignored.json"; [ -s "$ign" ] || echo '[]' > "$ign"
+          jq -c --argjson o "$other" '. + $o | unique' "$ign" > "$ign.new" && mv "$ign.new" "$ign"
+          list="$(echo "$list" | jq -c --arg want "$SCOPE" "map(select($sel))")"
         fi
         count="$(echo "$list" | jq length)"
         # The risk of what waits (deploys changed --json carries it): the highest one, and who has it.
@@ -268,7 +347,7 @@ runs:
         } >> "$GITHUB_OUTPUT"
         {
           if [ "${ONLY_CHANGED:-}" = true ] && [ "$count" = 0 ]; then echo "### Nothing waiting (only-changed: no report)"; else echo "### Projects with changes: $count"; fi
-          echo "$list" | jq -r '.[] | "- \(.platform) **\(.name)**: \(.pendingCommits // "?") commit(s) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text)) | join("; ")) else "" end)" else "" end)"'
+          echo "$list" | jq -r '.[] | "- \(.platform) **\(.name)**: \(.pendingCommits // "?") commit\(if .pendingCommits == 1 then "" else "s" end) waiting\(if .risk.level then ", risk \(.risk.level)\(if (.risk.reasons // []) | map(select(.level != "green")) | length > 0 then ": " + ((.risk.reasons | map(select(.level != "green") | .text)) | join("; ")) else "" end)" else "" end)"'
         } >> "$GITHUB_STEP_SUMMARY"
         # fail-on-risk: the gate. Fails before the deploy step, so nothing starts.
         case "${FAIL_ON_RISK:-}" in
@@ -283,6 +362,7 @@ runs:
         # max-cost: a cost gate, also before anything starts. The estimate is the CLI's (deploys plan).
         if [ -n "${MAX_COST:-}" ]; then
           [[ "$MAX_COST" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "::error::max-cost must be a number of US dollars, like 5 or 2.50"; exit 1; }
+          # deploys plan reads ignored.json too (only/exclude/repo), so it prices this run's projects.
           plan_cost="$("$DEPLOYS" plan --json </dev/null)" || true
           usd="$(echo "$plan_cost" | jq -r '.total.usd // empty' 2>/dev/null)" || usd=""
           if [ -z "$usd" ]; then
@@ -310,13 +390,15 @@ runs:
         set -euo pipefail
         extra=(); [ "${WHEN_GREEN:-}" != true ] || { extra+=(--when-green); [ "${STRICT:-}" != true ] || extra+=(--strict); }
         [ "${BY_RULES:-}" != true ] || extra+=(--by-rules)
-        # Without --yes deploy-changed only shows the list; nothing starts.
-        out="$("$DEPLOYS" deploy-changed ${extra[@]+"${extra[@]}"} </dev/null)" || true
+        # Without --yes deploy-changed only shows the list; nothing starts. One read as JSON (one pass over GitHub):
+        # the log and the summary are made from it, and it is the output `plan` for later steps (Slack, an approval gate).
+        # Bounded (DEPLOYS_ACTION_TIMEOUT, default 900 s): a composite step has no timeout-minutes of its own.
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-900}")
+        plan="$(${T[@]+"${T[@]}"} "$DEPLOYS" deploy-changed --json ${extra[@]+"${extra[@]}"} </dev/null)" || plan=""
+        echo "$plan" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "::warning::deploys deploy-changed --json did not answer a list; the plan is empty."; plan='[]'; }
+        out="$(echo "$plan" | jq -r 'if length == 0 then "Nothing would be started." else .[] | "\(.platform)  \(.name)  \(.action // "deploy")\(if .reason then ": \(.reason)" else "" end)" end')"
         echo "$out"
         { echo "### Would deploy (dry run, nothing started)"; echo '```'; echo "$out"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-        # The same as JSON, for later steps (a Slack message, an approval gate): the output `plan`.
-        plan="$("$DEPLOYS" deploy-changed --json ${extra[@]+"${extra[@]}"} </dev/null)" || plan=""
-        echo "$plan" | jq -e 'type == "array"' >/dev/null 2>&1 || plan='[]'
         d="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
         { echo "plan<<$d"; echo "$plan" | jq -c .; echo "$d"; } >> "$GITHUB_OUTPUT"
 
@@ -368,14 +450,29 @@ runs:
         fi
         # Exits 1 when a start failed or a state could not be read; the outputs are written first.
         # --json: one record per project ({platform, name, action, reason, id, url}), not a text line to parse.
-        rc=0; out="$("$DEPLOYS" deploy-changed --yes --json ${extra[@]+"${extra[@]}"} </dev/null)" || rc=$?
+        # Bounded (DEPLOYS_ACTION_TIMEOUT, default 1800 s here): a hanging CLI must not hold the job for six hours.
+        T=(); ! command -v timeout >/dev/null 2>&1 || T=(timeout "${DEPLOYS_ACTION_TIMEOUT:-1800}")
+        rc=0; out="$(${T[@]+"${T[@]}"} "$DEPLOYS" deploy-changed --yes --json ${extra[@]+"${extra[@]}"} </dev/null)" || rc=$?
+        [ "$rc" != 124 ] || echo "::error::deploys deploy-changed did not finish within ${DEPLOYS_ACTION_TIMEOUT:-1800} s and was stopped; some projects may have started. Check deploys status."
         if echo "$out" | jq -e 'type == "array"' >/dev/null 2>&1; then
           echo "$out" | jq -r '.[] | "\(.platform)  \(.name)  \(.action)\(if .reason then ": \(.reason)" else "" end)\(if .url then " -> \(.url)" else "" end)"'
           # For the wait step: the deploy id of each start, for deploys watch.
           [ -z "${RUNNER_TEMP:-}" ] || echo "$out" | jq -c 'map(select(.action == "started"))' > "$RUNNER_TEMP/deploys-started.json"
+          # For the notify step: every record, the failed starts too.
+          [ -z "${RUNNER_TEMP:-}" ] || echo "$out" | jq -c . > "$RUNNER_TEMP/deploys-result.json"
           started="$(echo "$out" | jq '[.[] | select(.action == "started")] | length')"
           started_json="$(echo "$out" | jq -c '[.[] | select(.action == "started") | {platform, name, id: (.id // null), url: (.url // null)}]')"
           failed="$(echo "$out" | jq '[.[] | select(.action == "failed")] | length')"
+          # The run's summary: what started (with its link) and what failed, not only in the log.
+          {
+            echo "### Started"
+            if [ "${started:-0}" = 0 ] && [ "${failed:-0}" = 0 ]; then echo "Nothing was started."
+            else
+              echo "| Project | Platform | Result | Link |"; echo "| --- | --- | --- | --- |"
+              echo "$out" | jq -r '.[] | select(.action == "started" or .action == "failed")
+                | "| \(.name | gsub("[|`]"; "")) | \(.platform) | \(.action)\(if .reason then ": \(.reason | gsub("[|\n]"; " ") | .[0:120])" else "" end) | \(if (.url // "") | test("^https://") then "[open](\(.url))" else "" end) |"'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
         else
           # Something may have started; the counts are unknown, so the step fails.
           echo "$out"; echo "::error::deploys deploy-changed --yes --json did not answer a list; what started is unknown."
@@ -427,6 +524,88 @@ runs:
         [ -z "$bad" ] || { echo "::error::build failed: $bad"; exit 1; }
         [ "$live" = true ] || echo "::warning::not every build was live in time: $(echo "$states" | jq -r 'to_entries | map(select(.value != "ready") | "\(.key) \(.value)") | join(", ")')"
 
+    - name: Tell the chat
+      id: notify
+      if: ${{ !cancelled() && inputs.notify-url != '' && (steps.deploy.outcome == 'success' || steps.deploy.outcome == 'failure') }}
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        NOTIFY_URL: ${{ inputs.notify-url }}
+        NOTIFY_FORMAT: ${{ inputs.notify-format }}
+        STATES: ${{ steps.wait.outputs.states }}
+        COMMIT: ${{ github.sha }}
+        ACTOR: ${{ github.actor }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -uo pipefail
+        # Never fails the job: the deploys have started (or not) whatever the chat says.
+        # The URLs are secrets: masked, and to curl on stdin (lib/post.sh), never in the log.
+        urls="$(printf '%s' "$NOTIFY_URL" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | sed '/^$/d')"
+        while IFS= read -r u; do [ -z "$u" ] || echo "::add-mask::$u"; done <<<"$urls"
+        # shellcheck source=/dev/null
+        . "$ACTION_PATH/../lib/post.sh" || { echo "::warning::notify-url: lib/post.sh not found, no message sent."; exit 0; }
+        f="${RUNNER_TEMP:-.}/deploys-result.json"
+        [ -n "${RUNNER_TEMP:-}" ] && [ -s "$f" ] || { echo "::warning::notify-url: no deploy result to tell."; exit 0; }
+        [ -z "${NOTIFY_FORMAT:-}" ] || export DEPLOYS_NOTIFY_FORMAT="$NOTIFY_FORMAT"
+        # One event per started or failed project (at most 20), as lib/post.sh knows them. The state after wait:
+        # ready is live, failed is failed, anything else (no wait, timeout, unknown) is still building.
+        st="${STATES:-}"; printf '%s' "$st" | jq -e 'type == "object"' >/dev/null 2>&1 || st='{}'
+        events="$(jq -c --argjson st "$st" --arg c "${COMMIT:-}" --arg by "${ACTOR:-}" '
+          [ .[] | select(.action == "started" or .action == "failed") | select((.name | type) == "string") ][0:20][]
+          | ($st[.name] // $st["\(.platform):\(.name)"] // "") as $s
+          | {project: .name,
+             status: (if .action == "failed" or $s == "failed" then "failed" elif $s == "ready" then "live" else "building" end)}
+            + (if ((.platform // "") | test("^[a-z0-9]{1,30}$")) then {platform} else {} end)
+            + (if ($c | test("^[0-9a-f]{7,40}$")) then {commit: $c} else {} end)
+            + (if ($by | test("^[A-Za-z0-9][A-Za-z0-9._@ +-]{0,63}$")) then {by: $by} else {} end)
+            + (if ((.url // "") | test("^https://[^ \"\\\\<>]+$")) then {url} else {} end)' "$f" 2>/dev/null)" \
+          || { echo "::warning::notify-url: the deploy result could not be read, no message sent."; exit 0; }
+        [ -n "$events" ] || { echo "Nothing started or failed: no message."; exit 0; }
+        sent=0; bad=0; n=0
+        while IFS= read -r u; do
+          [ -n "$u" ] || continue
+          n=$((n + 1)); fmt="$(webhook_format "$u")"
+          while IFS= read -r ev; do
+            if webhook_event_body "$fmt" "$ev" "${RUN_URL:-}" "Run" && webhook_send "$u" "$fmt" >/dev/null; then sent=$((sent + 1))
+            else bad=$((bad + 1)); echo "::warning::notify-url: target $n ($fmt): a message for $(jq -r .project <<<"$ev") was not sent."; fi
+          done <<<"$events"
+        done <<<"$urls"
+        echo "notify-url: $sent message(s) sent, $bad failed."
+        exit 0
+
+    - name: Label the pull request with the estimated cost
+      id: costlabel
+      if: ${{ !cancelled() && inputs.cost-label == 'true' && inputs.deploy != 'setup' && (github.event.pull_request.number || github.event.issue.number) != '' }}
+      shell: bash
+      env:
+        VERCEL_TOKEN: ${{ inputs.vercel-token }}
+        RENDER_API_KEY: ${{ inputs.render-api-key }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        REPO_SLUG: ${{ github.repository }}
+        STEPS: ${{ inputs.cost-label-steps }}
+      run: |
+        set -uo pipefail
+        [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "::warning::cost-label: no pull request number, no label."; exit 0; }
+        # The steps: two amounts, the lower first ("1,10"); anything else is said and the default used.
+        lo=1 hi=10
+        if [[ "${STEPS:-1,10}" =~ ^\ *([0-9]+)\ *,\ *([0-9]+)\ *$ ]] && [ "${BASH_REMATCH[1]}" -lt "${BASH_REMATCH[2]}" ]; then lo="${BASH_REMATCH[1]}"; hi="${BASH_REMATCH[2]}"
+        else echo "::warning::cost-label-steps must be two whole dollar amounts, the lower first (like 1,10); using 1,10."; fi
+        [[ "$REPO_SLUG" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || { echo "::warning::cost-label: not a repository name."; exit 0; }
+        # The plan only reads (deploys plan starts nothing); it reads ignored.json, so only/exclude/repo count here too.
+        usd="$("$DEPLOYS" plan --json </dev/null 2>/dev/null | jq -r '.total.usd // empty' 2>/dev/null)" || usd=""
+        [[ "$usd" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo "::warning::cost-label: the next deploy could not be priced (deploys plan --json); no label."; exit 0; }
+        label="$(awk -v u="$usd" -v lo="$lo" -v hi="$hi" 'BEGIN { if (u == 0) print "deploy-cost: none"; else if (u < lo) print "deploy-cost: <$" lo; else if (u <= hi) print "deploy-cost: $" lo "-" hi; else print "deploy-cost: >$" hi }')"
+        echo "cost-label: \$$usd estimated, label \"$label\""
+        # The labels of earlier runs go first: one cost label on the pull request, never two.
+        gh api "repos/$REPO_SLUG/issues/$PR_NUMBER/labels" --jq '.[].name' 2>/dev/null | grep '^deploy-cost: ' | grep -vxF "$label" | while IFS= read -r old; do
+          gh api -X DELETE "repos/$REPO_SLUG/issues/$PR_NUMBER/labels/$(printf '%s' "$old" | jq -sRr @uri)" >/dev/null 2>&1 || true
+        done
+        gh api -X POST "repos/$REPO_SLUG/issues/$PR_NUMBER/labels" -f "labels[]=$label" >/dev/null \
+          || echo "::warning::cost-label: could not set the label (the token needs pull-requests: write)."
+        echo "label=$label" >> "$GITHUB_OUTPUT"
+        exit 0
+
     - name: Comment on the pull request
       id: comment
       if: ${{ !cancelled() && inputs.comment-on-pr == 'true' && inputs.deploy != 'setup' && steps.changed.outputs.skipped != 'true' && (github.event.pull_request.number || github.event.issue.number) != '' }}
@@ -439,6 +618,7 @@ runs:
         RISK: ${{ steps.changed.outputs.risk }}
         PLAN: ${{ steps.plan.outputs.plan }}
         STARTED: ${{ steps.deploy.outputs.started-json }}
+        STATES: ${{ steps.wait.outputs.states }}
       run: |
         set -uo pipefail
         # One comment, found again by its marker and updated: a busy pull request is not filled with one per push.
@@ -454,17 +634,28 @@ runs:
           echo "### Deploy Center"
           if [ "${n:-0}" = 0 ]; then echo "Nothing is waiting to go live."
           else
-            echo "$n project(s) with commits that are not live yet: ${waiting:-?}."
+            if [ "$n" = 1 ]; then pw="project"; else pw="projects"; fi
+            echo "$n $pw with commits that are not live yet: ${waiting:-?}."
             [ -z "${RISK:-}" ] || echo "Highest risk: **$RISK**."
           fi
           plan="$(names 'map(select(.action == "would-deploy"))' "${PLAN:-}")" || plan=""
           [ -z "$plan" ] || echo "Dry run, nothing was started. Would deploy: $plan."
           started="$(names . "${STARTED:-}")" || started=""
           [ -z "$started" ] || echo "Started: $started."
+          # The starts that failed (every record of the run) and how the waited-for builds ended.
+          if [ -s "${RUNNER_TEMP:-/tmp}/deploys-result.json" ]; then
+            nostart="$(names 'map(select(.action == "failed"))' "$(cat "${RUNNER_TEMP:-/tmp}/deploys-result.json")")" || nostart=""
+            [ -z "$nostart" ] || echo "Did not start: $nostart."
+          fi
+          builds="$(printf '%s' "${STATES:-}" | jq -r --arg bt '`' 'to_entries | map(select(.key | test("^[A-Za-z0-9._:-]+$")) | $bt + .key + $bt + " " + (.value | tostring | gsub("[^A-Za-z0-9_ -]"; ""))) | join(", ")' 2>/dev/null)" || builds=""
+          [ -z "$builds" ] || echo "Builds: $builds."
           echo
           echo "_Nothing here deploys by itself: a deploy starts only with deploy: true in the workflow, or with an explicit click or --yes._"
         } > "${RUNNER_TEMP:-/tmp}/dc-comment.md"
-        id="$(gh api "repos/$REPO_SLUG/issues/$PR_NUMBER/comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -n 1)" || id=""
+        # Only a comment of the token's own user counts (github-actions[bot] for GITHUB_TOKEN): somebody else's comment that starts
+        # with the marker would make the update fail (403) and the real comment never be written.
+        me="$(gh api user --jq .login 2>/dev/null)" || me=""; [ -n "$me" ] || me='github-actions[bot]'
+        id="$(gh api "repos/$REPO_SLUG/issues/$PR_NUMBER/comments" --paginate --jq ".[] | select(.user.login == \"$me\" and (.body | startswith(\"$marker\"))) | .id" 2>/dev/null | head -n 1)" || id=""
         if [[ "$id" =~ ^[0-9]+$ ]]; then
           gh api -X PATCH "repos/$REPO_SLUG/issues/comments/$id" -F "body=@${RUNNER_TEMP:-/tmp}/dc-comment.md" >/dev/null \
             || echo "::warning::comment-on-pr: could not update the comment (the token needs pull-requests: write)."

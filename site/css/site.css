@@ -1,10 +1,9 @@
 /* Shared styles for the guide, calculator, blog and 404 pages.
    The color tokens are in tokens.css (shared with the home page and the docs). Plain CSS, no build step. */
-@import url("/css/tokens.css");
 :root{--radius:16px; --max:1120px}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:68px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 -apple-system,BlinkMacSystemFont,"SF Pro Text","Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:break-word}
 a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
@@ -33,7 +32,7 @@ nav.top .links a.dl:hover{color:#fff;filter:brightness(1.08)}
 
 /* article */
 .crumbs{font-size:14px;color:var(--muted);margin:32px 0 0}
-.crumbs a{color:var(--muted)}
+.crumbs a{color:var(--muted);display:inline-block;min-height:24px;line-height:24px}
 article h1{font-size:clamp(32px,5.4vw,48px);line-height:1.08;letter-spacing:-.03em;margin:12px 0 16px}
 .answer{font-size:clamp(18px,2.2vw,20px);color:var(--text);margin:0 0 14px}
 .meta{font-size:14px;color:var(--muted);margin:0 0 36px}
@@ -112,7 +111,7 @@ footer.site .cols{display:grid;grid-template-columns:2fr 1fr 1fr;gap:24px}
 footer.site h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 8px;font-weight:600}
 footer.site ul{list-style:none;padding:0;margin:0}
 footer.site li{margin:5px 0}
-footer.site a{color:var(--muted)}
+footer.site a{color:var(--muted);display:inline-block;min-height:24px;line-height:24px}
 footer.site a:hover{color:var(--text)}
 footer.site .fine{margin:28px 0 0}
 
@@ -140,7 +139,7 @@ ol.flowline li+li::before{content:"→";content:"→" / "";color:var(--muted)}
 .legal ul{margin:6px 0 10px;padding-left:20px}
 
 /* links inside running text are underlined, not only coloured (WCAG 1.4.1) */
-article p a,article li a,.answer a,.note a{text-decoration:underline;text-underline-offset:2px}
+article p a,article li a,.answer a,.note a,p.lead a,figcaption a{text-decoration:underline;text-underline-offset:2px}
 @media print{
   nav.top,.skip,footer .links,.theme,.copy{display:none!important}
   body{background:#fff;color:#000;font-size:11pt}
@@ -196,3 +195,14 @@ article h1.top-gap{margin-top:56px}
   a{text-decoration:underline}
 }
 .tag{min-height:24px;display:inline-flex;align-items:center}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:20px 0}
+.gallery figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px}
+.gallery img{display:block;margin:0 auto 8px;max-height:320px;width:auto;max-width:100%}
+.gallery figcaption{font-size:.9em;color:var(--muted)}
+/* A soft cross-fade between pages of the site, without script; off for reduced motion (IDEEN-15 D96). */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+.langhint{margin:0;padding:8px 14px;text-align:center;font-size:.9rem;background:var(--card);color:var(--text);border-bottom:1px solid var(--line)}.langhint a{color:inherit;text-decoration:underline;font-weight:600}.langhint button{margin-left:12px;min-width:32px;min-height:32px;background:none;border:0;color:inherit;font:inherit;cursor:pointer}@media print{.langhint{display:none}}
+/* shut-off script generator (js/shutdown-script.js) */
+.gen-in{width:100%;box-sizing:border-box;font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.gen-sel{font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;max-width:100%}
+.gen-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 6px}

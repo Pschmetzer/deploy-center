@@ -15,13 +15,16 @@ watch_json() {  # watch_json <phase> <project> <id> [state] [url]
   jq -nc --arg ph "$1" --arg p "$2" --arg id "${3:-}" --arg st "${4:-$1}" --arg u "${5:-}" \
     '{project:$p, id:(if $id == "" then null else $id end), phase:$ph, state:$st, url:(if $u == "" then null else $u end)}'
 }
+# A process and everything below it, deepest first (vercel CLI -> node -> a native program, not only two levels).
+watch_kill_tree() {  # watch_kill_tree <pid>
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do watch_kill_tree "$c"; done
+  kill -TERM "$1" 2>/dev/null || true
+}
 # Ctrl-C of `watch a --and b`: every background watch and what it started.
 watch_stop_all() {
-  local j c
-  for j in $(jobs -p); do
-    for c in $(pgrep -P "$j" 2>/dev/null); do pkill -TERM -P "$c" 2>/dev/null; kill -TERM "$c" 2>/dev/null; done
-    pkill -TERM -P "$j" 2>/dev/null; kill -TERM "$j" 2>/dev/null
-  done
+  local j
+  for j in $(jobs -p); do watch_kill_tree "$j"; done
   return 0
 }
 watch_took() {
@@ -45,7 +48,7 @@ watch_main() {
         wnames=("$p"); wshared=(); set -- "${@:3}"
         while [ $# -gt 0 ]; do
           case "$1" in
-            --and) [ -n "${2:-}" ] || die "--and takes a project name"; case "$2" in -*) die "--and takes a project name";; esac; wnames+=("$2"); shift ;;
+            --and) [ -n "${2:-}" ] || die_usage "--and takes a project name"; case "$2" in -*) die_usage "--and takes a project name";; esac; wnames+=("$2"); shift ;;
             *) wshared+=("$1") ;;
           esac; shift
         done
@@ -80,8 +83,8 @@ watch_main() {
       case "$1" in
         --preview) pv=1 ;;
         --quiet) wquiet=1 ;;
-        --timeout) maxw="$(duration_s "${2:-}")" || die "--timeout takes a time: 90s, 30m or 2h"; shift ;;
-        --interval) wpoll="$(duration_s "${2:-}")" || die "--interval takes a time: 5s or 1m"; [ "$wpoll" -ge 2 ] || die "--interval is 2 seconds or more"; shift ;;
+        --timeout) maxw="$(duration_s "${2:-}")" || die_usage "--timeout takes a time: 90s, 30m or 2h"; shift ;;
+        --interval) wpoll="$(duration_s "${2:-}")" || die_usage "--interval takes a time: 5s or 1m"; [ "$wpoll" -ge 2 ] || die_usage "--interval is 2 seconds or more"; shift ;;
         -*) die "Unknown option $1. Usage: deploys watch <project> [<deploy id>] [--preview] [--timeout 30m] [--interval 6s] [--quiet] [--json]" ;;
         *) did="$1" ;;
       esac; shift
@@ -151,16 +154,16 @@ verify_main() {
     # --expect 200 (or 2xx): only that answer is healthy, so a 401 from deployment protection fails
     # too; an expected 3xx is asked without following. --follow is the default now (kept for scripts).
     die() { echo "${ERED}Error:${EPLAIN} $*" >&2; exit 3; }
-    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vheader=""; certdays=""; warmup=0; retryconn=""; shift 2
+    p="$2"; path=""; after=10; norb=""; url=""; expect=""; follow=(-L --max-redirs 5); tries=3; every=5; need=1; mtime=20; wto=30m; vmatch=""; vnot=""; vheader=""; certdays=""; warmup=0; retryconn=""; shift 2
     while [ $# -gt 0 ]; do
       case "$1" in
-        --path) path="${2:?Usage: deploys verify <project> --path /health}"; shift ;;
+        --path) [ -n "${2:-}" ] || die "--path takes a path. Usage: deploys verify <project> --path /health"; path="$2"; shift ;;
         --rollback-after) [ $# -ge 2 ] || die "--rollback-after takes seconds. Usage: deploys verify <project> --rollback-after 10"; after="$2"; shift ;;
         --no-rollback) norb=1 ;;
-        --url) url="${2:?Usage: deploys verify <project> --url https://…}"; shift ;;
+        --url) [ -n "${2:-}" ] || die "--url takes an address. Usage: deploys verify <project> --url https://…"; url="$2"; shift ;;
         --expect) [ $# -ge 2 ] || die "--expect takes a status like 200 or 2xx"; expect="$2"; shift
           case "$expect" in [1-5][0-9][0-9]|[1-5]xx) ;; *) die "--expect takes a status like 200 or 2xx" ;; esac ;;
-        --follow) follow=(-L --max-redirs 3) ;;
+        --follow) follow=(-L --max-redirs 5) ;;
         # How hard it asks: --tries answers (default 3), --every seconds apart (5), at least --need of them good (1;
         # a slow cold start wants fewer tries, a strict check wants all), each answer within --max-time seconds (20).
         --tries) tries="${2:-}"; shift; case "$tries" in ''|*[!0-9]*|0) die "--tries takes a number of answers, 1 or more" ;; esac; tries="$((10#$tries))"; [ "$tries" -le 20 ] || die "--tries is at most 20" ;;
@@ -170,7 +173,9 @@ verify_main() {
         # More than the status: --match <text> (the answer holds it), --header 'Name: part' (a response header has it),
         # --cert-days N (the TLS certificate lasts N more days), --warmup 30s (a fresh service may need a moment: asked
         # every two seconds until it answers), --retry-connrefused (curl asks again while the connection is refused).
-        --match) vmatch="${2:?--match takes the text the answer must contain}"; shift ;;
+        --match) [ -n "${2:-}" ] || die "--match takes the text the answer must contain"; vmatch="$2"; shift ;;
+        # --not-contains <text>: the answer must not hold it (an error page that answers 200, "Application error").
+        --not-contains) [ -n "${2:-}" ] || die "--not-contains takes the text the answer must not contain"; vnot="$2"; shift ;;
         --header) vheader="${2:-}"; shift; case "$vheader" in *:*) ;; *) die "--header takes 'Name: part of the value'" ;; esac ;;
         --cert-days) certdays="${2:-}"; shift; case "$certdays" in ''|*[!0-9]*|0) die "--cert-days takes a number of days, 1 or more" ;; esac; certdays="$((10#$certdays))" ;;
         --warmup) warmup="$(duration_s "${2:-}")" || die "--warmup takes a time: 30s or 2m"; shift; [ "$warmup" -le 600 ] || die "--warmup is at most 10m" ;;
@@ -184,18 +189,28 @@ verify_main() {
     [ "$need" -le "$tries" ] || die "--need $need is more than --tries $tries: no check could pass"
     # The check failed when this many answers are bad (with the defaults: all three).
     badlimit=$((tries - need + 1))
+    [ "$every" != 0 ] || [ "$tries" = 1 ] || echo "verify: --every 0 asks all $tries times with no pause, so they see the same moment" >&2
     case "$after" in ''|*[!0-9]*) die "--rollback-after takes seconds, a number";; esac
     after="$((10#$after))"   # 08 is eight: bash would read it as a bad octal number mid-countdown
     # "<p>:<name>" works too: the platform from it, the bare name for its API.
     # The platform's own id for its calls, the bare name for people and the journal.
     safe_arg "$p"; resolve "$p"; plat="$PLAT"; vid="$PID"; p="$PNAME"
     # A check while the build still runs would test what was live before.
+    # nothing_checked <reason> <message>: exit 3 as before; --json says which of the ways to "nothing checked" it was.
+    nothing_checked() {
+      [ "${json:-0}" != 1 ] || jq -nc --arg p "$p" --arg r "$1" '{project:$p, checked:false, reason:$r, healthy:null, rolledBack:false, cancelled:false}'
+      die "$2"
+    }
     wrc=0; "$SELF" watch "$plat:$p" --timeout "$wto" >&2 || wrc=$?
-    [ "$wrc" != 4 ] || die "The newest deploy of $p did not finish within $wto (--watch-timeout); nothing was checked"
-    [ "$wrc" = 0 ] || die "The newest deploy of $p is not live; nothing to check"
+    case "$wrc" in
+      0) ;;
+      4) nothing_checked watch-timeout "The newest deploy of $p did not finish within $wto (--watch-timeout); nothing was checked" ;;
+      3) nothing_checked unreachable "The newest deploy of $p could not be asked about; nothing was checked" ;;
+      *) nothing_checked not-live "The newest deploy of $p is not live; nothing to check" ;;
+    esac
     # A failed lookup is "no address known", with the hint below, not a silent stop.
     [ -n "$url" ] || url="$(site_url_of "$vid" "$plat")" || url=""
-    [ -n "$url" ] || die "No address known for $p (give one with --url)"
+    [ -n "$url" ] || nothing_checked no-address "No address known for $p (give one with --url)"
     # FEA-033: without --path, the project's `checks` in deploy-center.json (["/health",
     # {"path":"/api","expect":"2xx"}]) are each asked; one failing fails the check. HTTP only:
     # a shared file never names a command to run here.
@@ -212,6 +227,11 @@ verify_main() {
       path="$(team_eff_once | jq -r --arg n "$p" '.projects[$n].health.value // empty | strings' 2>/dev/null)" || path=""
       [ -z "$path" ] || echo "Checking $path (health in the shared config)" >&2
     fi
+    # Else the path `deploys health-paths --save` found for this project on this Mac (health-paths.json).
+    if [ -z "$clist" ] && [ -z "$path" ] && [ -f "$CONFIG_DIR/health-paths.json" ]; then
+      path="$(jq -r --arg n "$p" 'first(to_entries[] | select(.key == $n or (.key | endswith(":" + $n))) | .value) // empty | strings | select(test("^/[A-Za-z0-9._~/-]{0,100}$"))' "$CONFIG_DIR/health-paths.json" 2>/dev/null)" || path=""
+      [ -z "$path" ] || echo "Checking $path (found by deploys health-paths)" >&2
+    fi
     # Fields split by \037 (unit separator): a tab is whitespace to read and would drop an empty path.
     [ -n "$clist" ] || clist="$path"$'\037'"$expect"
     codes=""; target=""; cjson="[]"; failed=0
@@ -222,13 +242,18 @@ verify_main() {
       local n="$1" ctarget="$2" cexp="$3" cpath="$4" i c rc cbad=0 ccodes="" why="" whys="" log="$vd/$1.log" w=0 cfollow chdr
       cfollow=(${follow[@]+"${follow[@]}"}); case "$cexp" in 3*) cfollow=() ;; esac
       # --warmup: a service that was just deployed may need a moment; ask every two seconds until it answers at all.
-      while [ "$w" -lt "$warmup" ]; do
+      # Wall time, not the sleeps alone: each try can take up to --max-time.
+      w="$SECONDS"
+      while [ $((SECONDS - w)) -lt "$warmup" ]; do
         c="$(curl -sS -o /dev/null -w '%{http_code}' --proto =http,https --proto-redir =https --connect-timeout 5 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>/dev/null)" || true
-        case "${c:-000}" in 000|5*) sleep 2; w=$((w + 2)) ;; *) break ;; esac
+        case "${c:-000}" in 000|5*) [ $((SECONDS - w + 2)) -le "$warmup" ] || break; sleep 2 ;; *) break ;; esac
       done
+      # The body is kept only for --match, and then no more than 10 MB of it: a huge answer must not fill the disk.
+      local keep=(-o /dev/null); [ -z "$vmatch$vnot" ] || keep=(--max-filesize 10485760 -o "$vd/$n.body")
       for ((i = 1; i <= tries; i++)); do
-        rc=0; why=""
-        c="$(curl -sS -o "$vd/$n.body" -D "$vd/$n.hdr" -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
+        rc=0; why=""; : > "$vd/$n.body"
+        # no-cache: a CDN in front must ask the new deploy, not answer from what it kept of the old one.
+        c="$(curl -sS "${keep[@]}" -D "$vd/$n.hdr" -H 'Cache-Control: no-cache' -w '%{http_code}' --proto =http,https --proto-redir =https ${cfollow[@]+"${cfollow[@]}"} ${rcargs[@]+"${rcargs[@]}"} --connect-timeout 10 --max-time "$mtime" -A "DeployCenter (verify)" "$ctarget" 2>"$vd/$n.err")" || rc=$?
         [ -n "$c" ] || c=000
         # Why there was no answer, in words: not found, refused, timed out, a TLS problem.
         if [ "$c" = 000 ]; then case "$rc" in
@@ -240,7 +265,9 @@ verify_main() {
           case "$cexp" in *xx) [ "${c:0:1}" = "${cexp:0:1}" ] || bad=1 ;; *) [ "$c" = "$cexp" ] || bad=1 ;; esac
         else case "$c" in 000|5*) bad=1;; 4*) [ -z "$cpath" ] || bad=1;; esac; fi
         # --match <text>: the answer must hold it; --header 'Name: part': a header must have it.
-        if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! head -c 1048576 "$vd/$n.body" 2>/dev/null | grep -qF -- "$vmatch"; then bad=1; why="the answer does not contain \"$vmatch\""; fi
+        # grep reads from a process, not a pipe: with grep -q after head, a match early in a big answer ended head (SIGPIPE) and pipefail turned it into "does not contain".
+        if [ "$bad" = 0 ] && [ -n "$vmatch" ] && ! grep -qF -- "$vmatch" < <(head -c 1048576 "$vd/$n.body" 2>/dev/null); then bad=1; why="the answer does not contain \"$vmatch\""; [ "$rc" != 63 ] || why="the answer is over 10 MB: --match could not read it"; fi
+        if [ "$bad" = 0 ] && [ -n "$vnot" ] && grep -qF -- "$vnot" < <(head -c 1048576 "$vd/$n.body" 2>/dev/null); then bad=1; why="the answer contains \"$vnot\""; fi
         if [ "$bad" = 0 ] && [ -n "$vheader" ]; then
           chdr="$(tr -d '\r' < "$vd/$n.hdr" 2>/dev/null | awk 'BEGIN { RS = ""; ORS = "\n" } { b = $0 } END { print b }')"
           printf '%s\n' "$chdr" | grep -iqF -- "${vheader%%:*}:" && printf '%s\n' "$chdr" | grep -i -- "^${vheader%%:*}:" | grep -iqF -- "$(printf '%s' "${vheader#*:}" | sed 's/^ *//')" \
@@ -250,12 +277,23 @@ verify_main() {
         echo "$(date +%H:%M:%S)  $c${why:+ ($why)}  $ctarget" >> "$log"
         [ "$i" = "$tries" ] || sleep "$every"
       done
+      # Without a path a 404 passes (only 5xx and no answer fail), but it often means the address is wrong.
+      case " $ccodes " in *" 404 "*) [ -n "$cpath$cexp" ] || echo "Note: $ctarget answers 404. That does not fail the check without --path, but the address may be wrong (--url, --path)." >> "$log" ;; esac
       # --cert-days N: the TLS certificate must be good for N more days (the check fails, it is not rolled back for it alone... it is a failed check).
       if [ -n "$certdays" ]; then
         case "$ctarget" in https://*)
           if command -v openssl >/dev/null 2>&1; then
-            local h="${ctarget#https://}"; h="${h%%/*}"; h="${h##*@}"; local port=443; case "$h" in *:*) port="${h##*:}"; h="${h%%:*}" ;; esac
-            if ! openssl s_client -connect "$h:$port" -servername "$h" </dev/null 2>/dev/null | openssl x509 -noout -checkend $((certdays * 86400)) >/dev/null 2>&1; then
+            local h="${ctarget#https://}"; h="${h%%[/?#]*}"; h="${h##*@}"; local port=443 at sni=()
+            # [::1] and [::1]:8443: an IPv6 address has colons of its own and stands in brackets.
+            case "$h" in
+              \[*\]:*) port="${h##*]:}"; h="${h#[}"; h="${h%%]*}" ;;
+              \[*\]) h="${h#[}"; h="${h%]}" ;;
+              *:*) port="${h##*:}"; h="${h%%:*}" ;;
+            esac
+            # A server name (SNI) is sent for names only, never for an address.
+            case "$h" in *:*) at="[$h]:$port" ;; *) at="$h:$port"; case "$h" in *[!0-9.]*) sni=(-servername "$h") ;; esac ;; esac
+            # At most 10 s: openssl has no timeout of its own and can hang on a half-open connection.
+            if ! with_timeout 10 openssl s_client -connect "$at" ${sni[@]+"${sni[@]}"} </dev/null 2>/dev/null | openssl x509 -noout -checkend $((certdays * 86400)) >/dev/null 2>&1; then
               cbad=$tries; whys="$whys${whys:+; }the certificate of $h ends within $certdays days (or could not be read)"
               echo "$(date +%H:%M:%S)  cert  $h: ends within $certdays days (or could not be read)" >> "$log"
             fi
@@ -296,12 +334,18 @@ verify_main() {
     fi
     [ "$json" = 1 ] || echo "${RED}$p fails its check${PLAIN} ($codes from $target)."
     if [ -n "$norb" ]; then [ "$json" = 1 ] || echo "Not rolled back (--no-rollback)."; report false false false 2; fi
+    # Not one answer, a name not found, and this Mac cannot reach the network either: nothing was checked, so
+    # nothing is rolled back.
+    if [[ " $codes " != *[1-9]* ]] && grep -q 'DNS: the name was not found' "$vd"/*.why 2>/dev/null; then
+      nrc=0; curl -sS -o /dev/null --connect-timeout 5 --max-time 8 "${DEPLOYS_NET_PROBE:-http://captive.apple.com}" >/dev/null 2>&1 </dev/null || nrc=$?
+      case "$nrc" in 6|7|28) nothing_checked network "This Mac cannot reach the network, so $p was not checked and nothing is rolled back" ;; esac
+    fi
     stop=""; trap 'stop=1' INT TERM
     for ((s = after; s > 0; s--)); do
       # On a terminal one line that counts down; in a log (no terminal) one line each, not carriage returns.
       if [ -t 2 ]; then printf '\rRolling back %s in %2d s – Ctrl-C to stop ' "$p" "$s" >&2
       else printf 'Rolling back %s in %2d s – Ctrl-C to stop\n' "$p" "$s" >&2; fi
-      sleep 1
+      sleep 1 || true   # Ctrl-C ends sleep with 130: the lines below must still run
       [ -z "$stop" ] || break
     done
     trap - INT TERM
@@ -319,4 +363,100 @@ verify_main() {
     echo "$out" >&2
     journal_add "$plat" "$p" failed "Check failed ($codes) and the rollback failed too"
     report false false false 2
+}
+
+# rollback_pin <project>: its known-good pin (lib/x-pin.sh) as JSON, or null.
+rollback_pin() { local v=""; ! declare -F pin_get >/dev/null || v="$(pin_get "$1" 2>/dev/null)"; printf '%s\n' "${v:-null}"; }
+
+# rollback_dry <platform> <provider id> <name> [<deploy>]: `deploys rollback <p> --dry-run`. Names the deploy a rollback would
+# go back to (its id, commit, age, whether it was live) and starts nothing. A provider with <p>_rollback_target answers
+# from the same choice its rollback makes; any other says it cannot tell ahead and shows the last deploys instead.
+# `deploy <group> --json` (deploys): the starts so far as one array (GROUP_STARTS), for a group only.
+group_json_out() { [ "$json" != 1 ] || [ "$1" -le 1 ] || echo "$GROUP_STARTS"; }
+# A start that failed has said why on stderr; that stays the last line for one project.
+group_stop() {  # group_stop <project> <members in the group>
+  group_json_out "$2"
+  [ "$2" -le 1 ] || echo "$1 did not start; the rest of the group was not started." >&2
+  exit 1
+}
+
+# rollback_args <rollback|cancel> <words after the project>: sets RB_ARGS. A deploy id, --to <id> (the same),
+# --yes (nothing to confirm here; taken for scripts), --dry-run for rollback. Anything else starting with -
+# would reach the host as a deploy id (`deploys rollback web --yes` posted /rollback/--yes): refused.
+rollback_args() {
+  local verb="$1" use; shift; RB_ARGS=()
+  use="Usage: deploys $verb <project> [<deploy>]"; [ "$verb" != rollback ] || use="$use [--dry-run]"
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes) ;;
+      --to) [ -n "${2:-}" ] || die_usage "--to takes a deploy id. $use"; RB_ARGS+=("$2"); shift ;;
+      --dry-run) [ "$verb" = rollback ] || die_usage "Unknown option --dry-run. $use"; RB_ARGS+=("$1") ;;
+      -*) die_usage "Unknown option $1. $use" ;;
+      *) RB_ARGS+=("$1") ;;
+    esac; shift
+  done
+}
+
+# cancel_pick <name> <platform> <id> <words after the project>: without a deploy id among them, RB_ARGS gets the newest
+# deploy of the project when it is queued or building (the hosts' cancel endpoints take a deploy id, not a project id);
+# a finished one is refused. A host that cannot say leaves the words as they were.
+cancel_pick() {
+  local name="$1" plat="$2" pid="$3" lt lid lph; shift 3
+  [ -z "$(printf '%s\n' "$@" | grep -v '^-' | head -n 1 || true)" ] || return 0
+  lt="$("$SELF" "$plat" latest "$pid" 2>/dev/null | head -n 1)" || lt=""; [ -n "$lt" ] || return 0
+  lid="${lt%%$'\t'*}"; lph="${lt#*$'\t'}"; lph="${lph%%$'\t'*}"
+  case "$lph" in
+    queued|building) RB_ARGS=("$lid" ${RB_ARGS[@]+"${RB_ARGS[@]}"}) ;;
+    *) die "$name: no deploy is running (the newest one is ${lph:-none}); nothing was canceled." ;;
+  esac
+}
+
+rollback_dry() {
+  local plat="$1" pid="$2" name="$3" want="${4:-}" label t now
+  label="$(meta_str "$plat" label 2>/dev/null)"; [ -n "$label" ] || label="$plat"
+  if [ -n "$want" ]; then
+    t="$(jq -nc --arg i "$want" '{id:$i, sha:null, createdAt:null, wasLive:null, liveId:null, asked:true}')"
+  elif declare -F "${plat}_rollback_target" >/dev/null; then
+    t="$("${plat}_rollback_target" "$pid")" || return 1
+  else
+    if [ "${json:-0}" = 1 ]; then jq -nc --arg p "$name" --arg pl "$label" --argjson pin "$(rollback_pin "$name")" '{project:$p, platform:$pl, target:null, known:false, started:false, pin:$pin}'; return 0; fi
+    echo "$label does not say ahead which deploy a rollback of $name goes back to (its rollback picks it). The last deploys:"
+    "$SELF" history "$plat:$name" 5 2>/dev/null || "$SELF" history "$name" 5 2>/dev/null || echo "  (the history could not be read)"
+    ! declare -F pin_line >/dev/null || pin_line "$name"
+    echo "Nothing was rolled back. To do it: deploys rollback $name"
+    return 0
+  fi
+  now="$(date +%s)"
+  if [ "${json:-0}" = 1 ]; then
+    jq -c --arg p "$name" --arg pl "$label" --argjson now "$now" --argjson pin "$(rollback_pin "$name")" '{project:$p, platform:$pl, known:true, started:false, pin:$pin,
+      target:(del(.projectId, .asked) + {ageSeconds:(if (.createdAt | type) == "number" then $now - .createdAt else null end)})}' <<<"$t"
+    return 0
+  fi
+  jq -r --arg p "$name" --arg pl "$label" --argjson now "$now" '
+    def ago: if . == null then "unknown" else ($now - .) as $s | if $s < 3600 then "\($s / 60 | floor) min ago" elif $s < 172800 then "\($s / 3600 | floor) h ago" else "\($s / 86400 | floor) days ago" end end;
+    (if .asked then "A rollback of \($p) (\($pl)) to the deploy you named:" else "A rollback of \($p) (\($pl)) would go back to:" end),
+    "  deploy    \(.id)",
+    "  commit    \(if .sha then .sha[0:7] else "unknown" end)",
+    "  made      \(if .createdAt then "\(.createdAt | strftime("%Y-%m-%d %H:%M")) UTC (\(.createdAt | ago))" else "unknown" end)",
+    "  was live  \(if .wasLive == true then "yes" elif .wasLive == false then "no (never production)" else "unknown" end)",
+    (if .liveId then "  live now  \(.liveId)" else empty end)' <<<"$t"
+  # Retention removes old deploys: say until when this one is there to go back to (a warning only, no stop).
+  if [ "$plat" = vercel ] && declare -F vercel_expires >/dev/null; then
+    local x; x="$(vercel_expires "$pid" "$(jq -r .id <<<"$t")" 2>/dev/null)" || x=""
+    [[ "$x" =~ ^[0-9]+$ ]] && jq -rn --argjson x "$x" --argjson now "$now" '(($x - $now) / 86400 | floor) as $d
+      | "  kept till \($x | strftime("%Y-%m-%d")) by the retention setting\(if $d <= 7 then " - WARNING: gone in \([$d, 0] | max) day\(if ([$d, 0] | max) == 1 then "" else "s" end), then this rollback is not possible" else "" end)"'
+  fi
+  ! declare -F pin_line >/dev/null || pin_line "$name"
+  echo "Nothing was rolled back. To do it: deploys rollback $name${want:+ $want}"
+}
+
+# cron_step <minutes>: the nearest interval a cron step keeps exactly (it divides an hour, or whole hours a day; ties go
+# to the shorter one). `schedule every` prints it when there is no launchd: */45 would run at :00 and :45.
+cron_step() {
+  local want="$1" best=1 d diff bestd=999999
+  for d in 1 2 3 4 5 6 10 12 15 20 30 60 120 180 240 360 480 720 1440; do
+    diff=$(( d > want ? d - want : want - d ))
+    if [ "$diff" -lt "$bestd" ]; then best="$d"; bestd="$diff"; fi
+  done
+  echo "$best"
 }

@@ -58,11 +58,11 @@ rules_facts() {  # rules_facts <changed list JSON> <rules list JSON>
   for ((i = 0; i < n; i++)); do
     [ $((i % 6)) = 0 ] && [ "$i" -gt 0 ] && wait
     (
-      IFS=$'\x1f' read -r _ _ repo last ref sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
+      IFS=$'\x1f' read -r _ _ repo last _ sha < <(echo "$list" | jq -r ".[$i] | [.platform, .name, (.repo // \"\"), (.lastSha // \"\"), (.ref // \"\"), (.headSha // \"\")] | join(\"\u001f\")")
       files=null ci=null labels=null
-      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$ref" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" != gitlab ]; then
+      if [ "$nf" = true ] && [ -n "$repo" ] && [ -n "$last" ] && [ -n "$sha" ] && [ "$(githost_of "$repo" 2>/dev/null || echo github)" != gitlab ]; then
         # GitHub lists 300 files at most: past that the list is not the whole change (null).
-        files="$(gh api --cache 5m "repos/$repo/compare/$last...$ref" 2>/dev/null </dev/null \
+        files="$(gh api --cache 5m "repos/$repo/compare/$last...$sha" 2>/dev/null </dev/null \
           | jq -c '(.files // null) | if . == null or length >= 300 then null else map(.filename) end' 2>/dev/null)" || files=null
         [ -n "$files" ] || files=null
       fi
@@ -98,7 +98,7 @@ def unmet($w; $p; $now):
        if $p.files == null then "the changed files are not known"
        elif $w.onlyPaths == true then
          ([$p.files[] | select(anyglob($w.paths) | not)]) as $out
-         | if ($p.files | length) == 0 then "no changed files" elif ($out | length) > 0 then "\($out | length) changed files are outside \($w.paths | join(", ")) (\($out[0]))" else empty end
+         | if ($p.files | length) == 0 then "no changed files" elif ($out | length) > 0 then "\($out | length) changed file\(if ($out | length) == 1 then " is" else "s are" end) outside \($w.paths | join(", ")) (\($out[0]))" else empty end
        elif any($p.files[]; anyglob($w.paths)) then empty
        else "no changed file is in \($w.paths | join(", "))" end else empty end),
     (if ($w.labels // []) | length > 0 then
@@ -114,7 +114,7 @@ def unmet($w; $p; $now):
     (if ($w.minCommits // null) != null then
        if $p.pendingCommits == null then "the number of waiting commits is not known"
        elif $p.pendingCommits >= $w.minCommits then empty
-       else "\($p.pendingCommits) commits wait, not \($w.minCommits)" end else empty end),
+       else "\($p.pendingCommits) commit\(if $p.pendingCommits == 1 then "" else "s" end) wait\(if $p.pendingCommits == 1 then "s" else "" end), not \($w.minCommits)" end else empty end),
     (if ($w.minPRs // null) != null then
        if $p.pendingPRs == null then "the number of waiting pull requests is not known"
        elif $p.pendingPRs >= $w.minPRs then empty

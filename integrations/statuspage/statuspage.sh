@@ -10,6 +10,7 @@
 #
 # A project may list `components` (each a name and a url, checked on its own), and the config may list
 # `maintenance` windows (title, start, end, optional id, note, projects). Both feeds carry stable ids.
+# A hand-written note per project: notes/<name>.txt next to the config, shown on its card (and as `notice` in status.json).
 #
 # Env: DEPLOYS            the CLI to call (default: deploys on PATH)
 #      DEPLOYS_JOURNAL    the journal (default: the app's, in ~/Library/Application Support)
@@ -46,9 +47,13 @@ cfg="$(jq -c '
      strict: (.strict // false),
      hideMessages: ((.hideMessages // false) or (.strict // false)),
      showAuthors: (.showAuthors // false),
+     # Opt-in: per project the titles of the pull requests that went live lately (from the journal), never with hideMessages.
+     shipped: (.shipped == true and ((.hideMessages // false) or (.strict // false) | not)),
      timeline: (.timeline // 30),
      # At most this many entries per project, so one busy project does not push the others out of the list.
      timelinePerProject: (.timelinePerProject // 10),
+     # A bar of the last days per project from the same entries (each day: deploys and failures), 0 for none; 90 at most.
+     historyDays: ((.historyDays // 30) | if type == "number" and . >= 0 and . <= 90 then floor else error("historyDays must be a number from 0 to 90") end),
      # The language of the page: its texts, the feed titles and "Updated" in status.json.
      lang: ((.lang // "en") | if . == "en" or . == "de" then . else error("lang must be en or de") end),
      # Your own wording for any text of the page (keys as in the text table below, e.g. "live", "failed",
@@ -57,6 +62,8 @@ cfg="$(jq -c '
      # After this many hours the page warns that it is old (it is made by a job that may have stopped).
      staleHours: ((.staleHours // 48) | if type == "number" and . > 0 then . else error("staleHours must be a positive number") end),
      journal: (.journal // null),
+     # Days of site checks kept in checks.jsonl beside the page, for the uptime on each card (0: none kept).
+     uptimeDays: ((.uptimeDays // 90) | if type == "number" and . >= 0 and . <= 365 then floor else error("uptimeDays must be a number from 0 to 365") end),
      # Planned maintenance: {title, start, end, id?, note?, projects?}. Times like 2027-01-05T22:00:00Z.
      # Without projects the window concerns every project. The id keeps the feed entry the same when
      # the title changes; without one it is made from the title and the start day.
@@ -74,6 +81,11 @@ cfg="$(jq -c '
         if type == "string" then
           (if test("^[a-z][a-z0-9]*/[^/]") then {platform: split("/")[0], name: (split("/")[1:] | join("/"))} else {name: .} end) + {components: []}
         elif type == "object" and (.name | type) == "string" then {name, platform: (.platform // null), label: (.label // null), url: (.url // null),
+          # What "up" means for its url beyond the HTTP code: {status: 200, contains: "Welcome", maxMs: 1500}.
+          expect: ((.expect // null) | if . == null then null
+            elif type == "object" and ((.status // 200) | type) == "number" and ((.contains // "") | type) == "string" and ((.maxMs // 0) | type) == "number"
+            then {status: (.status // null), contains: (.contains // null | if . == "" then null else . end), maxMs: (.maxMs // null)}
+            else error("expect must be {status?: number, contains?: text, maxMs?: number}") end),
           # Parts of one project (website, API, login ...), each with an address that is checked on its own.
           components: ((.components // []) | if type == "array" and all(.[]; type == "object" and (.name | type) == "string" and (.url | type) == "string") then map({name, url}) else error("components must be a list of {name, url}") end)}
         else error("each project is a name or an object with a name") end))}' "$config")" \
@@ -81,7 +93,11 @@ cfg="$(jq -c '
 [ "$(jq '.projects | length' <<<"$cfg")" -gt 0 ] || { echo "No projects in $config: the page shows only the ones listed there." >&2; exit 1; }
 
 journal="${DEPLOYS_JOURNAL:-$(jq -r '.journal // empty' <<<"$cfg")}"
-journal="${journal:-$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl}"
+# The CLI's own default: the app's folder on a Mac, the config folder elsewhere (a Linux runner, the Docker cron image).
+if [ -z "$journal" ]; then
+  if [ "$(uname)" = Darwin ]; then journal="$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl"
+  else journal="${DEPLOYS_CONFIG:-$HOME/.config/deploys}/journal.jsonl"; fi
+fi
 journal="${journal/#\~/$HOME}"
 
 # Every project the CLI can read, kept to the allowlist (in its order). Only the fields listed
@@ -96,7 +112,7 @@ picked="$(all_projects | jq -c --argjson cfg "$cfg" '. as $all | [$cfg.projects[
             | if $x.building then "building"
               elif ($x.liveAt // $x.lastAt // 0) == 0 then "never"
               # Render: the newest attempt failed, the one before is still live.
-              elif ($s | test("fail|error")) then (if $x.liveAt then "live-failed" else "failed" end)
+              elif ($x.phase // "") == "failed" or ($s | test("fail|error|crash|unhealthy|degraded|abandon|reject")) then (if $x.liveAt then "live-failed" else "failed" end)
               else "live" end)} end]')"
 
 # What is merged but not live: `deploys notes` lines "- message (#12) – author".
@@ -113,7 +129,13 @@ public_url() {
   case "$1" in https://*|http://*) ;; *) return 1 ;; esac
   host="$(printf '%s' "$1" | sed -E 's#^[a-zA-Z]+://([^/?#]*@)?##; s#[/?#].*$##')"
   case "$host" in \[*) return 1 ;; esac
-  host="$(printf '%s' "${host%%:*}" | tr 'A-Z' 'a-z')"
+  host="$(printf '%s' "${host%%:*}" | tr 'A-Z' 'a-z')"; host="${host%.}"
+  # An address written as numbers must be the plain a.b.c.d form: curl also reads 0x7f.1, 0177.0.0.1 or 2130706433
+  # as 127.0.0.1, and those would slip past the ranges below. (A name that resolves to a private address is not
+  # caught here: only the redirect targets are checked, and the page's author picks the first URL.)
+  if printf '%s' "$host" | grep -Eq '^[0-9a-fx.]+$' && ! printf '%s' "$host" | grep -Eq '[g-wyz]|[a-f][a-f0-9]*[a-f]$'; then
+    printf '%s' "$host" | grep -Eq '^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$' || return 1
+  fi
   case "$host" in
     ''|localhost|*.localhost|*.local|*.internal|*.lan|*.home|*.corp|127.*|10.*|192.168.*|169.254.*|0.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*|100.6[4-9].*|100.[7-9][0-9].*|100.1[01][0-9].*|100.12[0-7].*) return 1 ;;
     *.*) return 0 ;;
@@ -122,12 +144,12 @@ public_url() {
 }
 # One site check: HTTP code and seconds. 2xx and 3xx count as up, and 401/403 too (a login
 # wall answers, so the site is up). At most 5 redirects, followed by hand: http and https only, and only to public hosts.
-check_of() {
-  local r code try url hop out secs total
+check_of() {  # check_of <url> [file for the body]: the body only when the config asks to look for a text in it
+  local r code try url hop out secs total body="${2:-/dev/null}"
   for try in 1 2; do
     url="$1"; total=0; r="000 0"
     for hop in 1 2 3 4 5 6; do
-      out="$(curl -sS -o /dev/null --proto '=http,https' --max-time 10 \
+      out="$(curl -sS -o "$body" --max-filesize 5000000 -A 'deploy-center-statuspage' --proto '=http,https' --max-time 10 \
         -w '%{http_code} %{time_total} %{redirect_url}' -- "$url" 2>/dev/null </dev/null)" || { r="000 $total"; break; }
       code="${out%% *}"; secs="${out#* }"; secs="${secs%% *}"
       total="$(awk -v a="$total" -v b="$secs" 'BEGIN { printf "%.3f", a + b }')"
@@ -161,41 +183,60 @@ extra='{}'
 # is left unchecked (no card line) and said on stderr, so the job still ends in time.
 check_start=$SECONDS; budget="${STATUSPAGE_CHECK_BUDGET:-480}"; case "$budget" in ''|*[!0-9]*) budget=480 ;; esac
 # One site check as JSON ({up, code, ms}), or null when nothing is checked: --no-check, no address, or the budget is used up.
-site_check() {  # site_check <what> <url>
-  local code secs
+site_check() {  # site_check <what> <url> [expect JSON]
+  local code secs found=null exp="${3:-null}" bodyf=""
   if [ "$check" != 1 ] || [ -z "$2" ]; then echo null; return 0; fi
   if [ $((SECONDS - check_start)) -ge "$budget" ]; then
     echo "Site check of $1 skipped: the ${budget}s budget for site checks is used up (STATUSPAGE_CHECK_BUDGET)." >&2
     echo null; return 0
   fi
-  read -r code secs <<<"$(check_of "$2")"
-  jq -n -c --arg code "$code" --arg s "$secs" '($code | tonumber? // 0) as $c
-    | {up: (($c >= 200 and $c < 400) or $c == 401 or $c == 403), code: $c, ms: (($s | tonumber? // 0) * 1000 | round)}'
+  # The config's own address is checked anyway (an intranet page is fine), but a slipped-in localhost should be seen.
+  public_url "$2" || echo "Site check of $1: its url points into this machine or a private network; checked anyway." >&2
+  [ "$exp" = null ] || [ "$(jq -r '.contains // empty' <<<"$exp")" = "" ] || bodyf="$(mktemp)"
+  read -r code secs <<<"$(check_of "$2" "${bodyf:-/dev/null}")"
+  if [ -n "$bodyf" ]; then
+    if grep -qF -- "$(jq -r .contains <<<"$exp")" "$bodyf" 2>/dev/null; then found=true; else found=false; fi
+    rm -f "$bodyf"
+  fi
+  # Up: 2xx, 3xx, 401, 403, or exactly the status the config expects; and the text, when one is expected. Slower
+  # than maxMs is still up, but "slow" on the card.
+  jq -n -c --arg code "$code" --arg s "$secs" --argjson e "$exp" --argjson found "$found" '($code | tonumber? // 0) as $c
+    | (($s | tonumber? // 0) * 1000 | round) as $ms
+    | (if $e != null and $e.status != null then $c == $e.status else (($c >= 200 and $c < 400) or $c == 401 or $c == 403) end) as $codeok
+    | {up: ($codeok and $found != false), code: $c, ms: $ms}
+    + (if $codeok and $found == false then {reason: "text"} elif ($codeok | not) and $e != null and $e.status != null and $c > 0 then {reason: "status"} else {} end)
+    + (if $e != null and $e.maxMs != null and $codeok and $found != false and $ms > $e.maxMs then {slow: true} else {} end)'
 }
-while IFS=$'\t' read -r i name changed url; do
+while IFS=$'\t' read -r i name changed plat url; do
   n='[]'; comps='[]'
+  # platform:name, as the history below asks: a name on two platforms must not bring the other one's commits.
+  ref="$name"; [ "$plat" = - ] || ref="$plat:$name"
   if [ "$notes" = 1 ] && [ "$changed" = true ]; then
     # A CLI with `notes --json` gives the author as a field; an older one only Markdown lines.
-    if nj="$("$DEPLOYS" notes "$name" --json 2>/dev/null </dev/null)" && jq -e '.commits | type == "array"' >/dev/null 2>&1 <<<"$nj"; then
+    if nj="$("$DEPLOYS" notes "$ref" --json 2>/dev/null </dev/null)" && jq -e '.commits | type == "array"' >/dev/null 2>&1 <<<"$nj"; then
       n="$(jq -c '[.commits[] | {kind: (if .bot then "dep" else "msg" end),
             text: ((.message // "") + (if .pr and .bot != true then " (#\(.pr))" else "" end)), author: (.author // null)}]' <<<"$nj")"
     else
-      n="$(notes_of "$name" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], text: (.[1:] | join("\t")), author: false})')"
+      n="$(notes_of "$ref" | jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | {kind: .[0], text: (.[1:] | join("\t")), author: false})')"
     fi
   fi
-  c="$(site_check "$name" "$url")"
+  c="$(site_check "$name" "$url" "$(jq -c --argjson i "$i" '.projects[$i].expect // null' <<<"$cfg")")"
   # The components of this project (the config's list is in the order of the projects), each checked on its own.
   while IFS=$'\t' read -r cname curl_; do
     [ -n "$cname" ] || continue
     cc="$(site_check "$name / $cname" "$curl_")"
     comps="$(jq -c --arg n "$cname" --argjson c "$cc" '. + [{name: $n, check: $c}]' <<<"$comps")"
   done < <(jq -r --argjson i "$i" '.projects[$i].components[] | [.name, .url] | @tsv' <<<"$cfg")
-  extra="$(jq -c --arg i "$i" --argjson n "$n" --argjson c "$c" --argjson k "$comps" '. + {($i): {notes: $n, check: $c, components: $k}}' <<<"$extra")"
-done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), (.value.url // "")] | @tsv' <<<"$picked")
+  # A note you write by hand (IDEEN-12 E #59): notes/<name>.txt next to the config ("Known issue: …"), plain text, the
+  # first 1000 characters; a name with other characters than letters, digits, . _ - has none.
+  notice=""; nf="$(dirname "$config")/notes/$name.txt"
+  if [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] && [ -f "$nf" ] && [ ! -L "$nf" ]; then notice="$(head -c 1000 "$nf" | tr -d '\000-\010\013-\037')"; fi
+  extra="$(jq -c --arg i "$i" --argjson n "$n" --argjson c "$c" --argjson k "$comps" --arg t "$notice" '. + {($i): {notes: $n, check: $c, components: $k, notice: (if ($t | gsub("\\s"; "")) == "" then null else ($t | sub("\\s+$"; "")) end)}}' <<<"$extra")"
+done < <(jq -r 'to_entries[] | [.key, .value.name, (.value.changed // false), ((.value.platform // "") | if . == "" then "-" else . end), (.value.url // "")] | @tsv' <<<"$picked")
 
 # The journal: one JSON object per line, oldest first (app/Journal.swift). Lines that do not
 # read are skipped. Only live and failed deploys of listed projects; never the `detail` text.
-timeline='[]'
+timeline='[]'; allrows='[]'
 if [ ! -f "$journal" ]; then
   # No journal (CI, another machine): the platforms' own history, from a CLI with history --json.
   # live and failed only; a provider without a history, or an older CLI, adds nothing.
@@ -207,43 +248,81 @@ if [ ! -f "$journal" ]; then
       | (if ($s | test("fail|error")) then "failed" elif ($s | test("^(ready|live|success|succeeded|deployed|active)$")) then "live" else empty end) as $r
       | {at, name: $n, platform: $p, result: $r, seconds: null, label: $l}' <<<"$h" >> "$tmp_hist" 2>/dev/null || true
   done < <(jq -r '.[] | select(.found) | [.name, .platform, .label] | @tsv' <<<"$picked")
-  timeline="$(jq -s -c --argjson cfg "$cfg" "$cap_timeline" "$tmp_hist")"
+  allrows="$(jq -s -c '.' "$tmp_hist")"
+  timeline="$(jq -c --argjson cfg "$cfg" "$cap_timeline" <<<"$allrows")"
 elif [ -f "$journal" ]; then
-  timeline="$(jq -R -c 'fromjson? // empty' "$journal" | jq -s -c --argjson cfg "$cfg" '
+  allrows="$(jq -R -c 'fromjson? // empty' "$journal" | jq -s -c --argjson cfg "$cfg" '
     map(select(type == "object" and (.result == "live" or .result == "failed")) | . as $e
         | select(any($cfg.projects[]; .name == $e.name and (.platform == null or .platform == $e.platform)))
         | {at: ((.at // "") | sub("\\.[0-9]+"; "") | fromdateiso8601? // null), name, platform, result,
            seconds: (.seconds | if type == "number" then round else null end),
            label: ((.name as $n | .platform as $pl | $cfg.projects | map(select(.name == $n and (.platform == null or .platform == $pl))) | .[0].label) // .name)}
-        | select(.at != null))
-    | '"$cap_timeline")"
+        | select(.at != null))')"
+  timeline="$(jq -c --argjson cfg "$cfg" "$cap_timeline" <<<"$allrows")"
+fi
+
+# "shipped": true adds the titles of the newest merged pull requests that went live, per project name.
+shipped='{}'
+if [ "$(jq -r .shipped <<<"$cfg")" = true ] && [ -f "$journal" ]; then
+  shipped="$(jq -R -c 'fromjson? // empty' "$journal" | jq -s -c '
+    map(select(type == "object" and (.prs | type) == "array" and .result != "failed" and .result != "cancelled" and .result != "skipped"))
+    | group_by(.name) | map({key: (.[0].name // "" | tostring),
+        value: ([.[] | (.at // "") as $at | .prs[] | {n, title: ((.title // "") | tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120]), at: $at}]
+                | unique_by(.n) | sort_by(.at, .n) | reverse | .[0:10] | map(.title) | map(select(length > 0)))}) | from_entries')" || shipped='{}'
+  [ -n "$shipped" ] || shipped='{}'
 fi
 
 # The page's texts, English and German (config "lang").
 texts='{
  "en": {"updated":"Updated","depUpdate":"Dependency update: ","never":"never","live":"Live","liveFailed":"Live · last deploy failed",
         "failed":"Failed","building":"Deploying","notYet":"Not deployed yet","unknown":"Unknown","feed":"Feed","projects":"Projects",
-        "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable",
+        "unread":"Could not be read just now.","lastDeploy":"Last deploy","siteUp":"Site up","siteDown":"Site not reachable","siteSlow":"Site slow","siteNoText":"Site answers, but not with the expected page",
+        "uptime":"{p} % up in {n} days","lastDown":"last down",
         "maintenance":"Maintenance","maintScheduled":"Scheduled","maintActive":"In progress","maintCompleted":"Completed","maintAffects":"Affects",
         "maintAll":"all projects","siteMaint":"Not reachable during planned maintenance","maintVerb":"maintenance","jsonFeed":"JSON feed",
-        "next":"Coming next","waiting":"Changes waiting to ship.","recent":"Recent deploys","noDeploys":"No deploys recorded yet.",
+        "next":"Coming next","shipped":"Recently shipped","waiting":"Changes waiting to ship.","recent":"Recent deploys","noDeploys":"No deploys recorded yet.",
         "wentLive":"went live","deployFailed":"deploy failed","siteDownVerb":"is not reachable","tookSeconds":"took","footerUtc":"Made with Deploy Center. Times in UTC.",
         "footer":"Made with Deploy Center.","stale":"This page was last made {n} hours ago and may be out of date.",
-        "staleDays":"This page was last made {n} days ago and may be out of date."},
+        "staleDays":"This page was last made {n} days ago and may be out of date.",
+        "historyOf":"The last {n} days","historyFailed":"{k} of {n} days with a failed deploy","historyClean":"No failed deploy in {n} days",
+        "dayDeploys":"deploys","dayFailed":"failed","dayNone":"no deploy"},
  "de": {"updated":"Aktualisiert","depUpdate":"Abhängigkeit aktualisiert: ","never":"nie","live":"Live","liveFailed":"Live · letzter Deploy fehlgeschlagen",
         "failed":"Fehlgeschlagen","building":"Wird deployt","notYet":"Noch nicht deployt","unknown":"Unbekannt","feed":"Feed","projects":"Projekte",
-        "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar",
+        "unread":"Ließ sich gerade nicht lesen.","lastDeploy":"Letzter Deploy","siteUp":"Seite erreichbar","siteDown":"Seite nicht erreichbar","siteSlow":"Seite langsam","siteNoText":"Seite antwortet, aber nicht mit der erwarteten Seite",
+        "uptime":"{p} % erreichbar in {n} Tagen","lastDown":"zuletzt nicht erreichbar",
         "maintenance":"Wartung","maintScheduled":"Geplant","maintActive":"Läuft","maintCompleted":"Abgeschlossen","maintAffects":"Betrifft",
         "maintAll":"alle Projekte","siteMaint":"Während der geplanten Wartung nicht erreichbar","maintVerb":"Wartung","jsonFeed":"JSON-Feed",
-        "next":"Als Nächstes","waiting":"Änderungen warten darauf, live zu gehen.","recent":"Letzte Deploys","noDeploys":"Noch keine Deploys aufgezeichnet.",
+        "next":"Als Nächstes","shipped":"Zuletzt ausgeliefert","waiting":"Änderungen warten darauf, live zu gehen.","recent":"Letzte Deploys","noDeploys":"Noch keine Deploys aufgezeichnet.",
         "wentLive":"ging live","deployFailed":"Deploy fehlgeschlagen","siteDownVerb":"ist nicht erreichbar","tookSeconds":"dauerte","footerUtc":"Erstellt mit Deploy Center. Zeiten in UTC.",
         "footer":"Erstellt mit Deploy Center.","stale":"Diese Seite wurde vor {n} Stunden zuletzt erstellt und ist vielleicht nicht aktuell.",
-        "staleDays":"Diese Seite wurde vor {n} Tagen zuletzt erstellt und ist vielleicht nicht aktuell."}}'
+        "staleDays":"Diese Seite wurde vor {n} Tagen zuletzt erstellt und ist vielleicht nicht aktuell.",
+        "historyOf":"Die letzten {n} Tage","historyFailed":"An {k} von {n} Tagen ein fehlgeschlagener Deploy","historyClean":"Kein fehlgeschlagener Deploy in {n} Tagen",
+        "dayDeploys":"Deploys","dayFailed":"fehlgeschlagen","dayNone":"kein Deploy"}}'
 L="$(jq -c --arg l "$(jq -r .lang <<<"$cfg")" --argjson o "$(jq -c .texts <<<"$cfg")" '.[$l] + $o' <<<"$texts")"
 
 mkdir -p "$out"
+# Uptime: every run adds its site checks (one line per project with a url) to checks.jsonl beside the page and keeps
+# uptimeDays of them; each card then says how often its site was up over 30 and 90 days, and when it was last down.
+# A check during planned maintenance does not count against it. --no-check reads the file but adds nothing.
+udays="$(jq .uptimeDays <<<"$cfg")"; uhist='[]'; uptime='{}'
+if [ "$udays" -gt 0 ]; then
+  unew='[]'
+  [ "$check" != 1 ] || unew="$(jq -n -c --argjson p "$picked" --argjson x "$extra" --argjson now "$now" \
+    '[$p | to_entries[] | ($x[.key | tostring].check) as $c | select($c != null) | {at: $now, p: .value.label, up: $c.up, ms: $c.ms}]')"
+  uhist="$( { [ ! -f "$out/checks.jsonl" ] || jq -R -c 'fromjson? // empty' "$out/checks.jsonl"; jq -c '.[]' <<<"$unew"; } \
+    | jq -s -c --argjson now "$now" --argjson d "$udays" 'map(select(type == "object" and (.at | type) == "number" and (.p | type) == "string"
+        and (.up | type) == "boolean" and .at > $now - $d * 86400 and .at <= $now))')"
+  uptime="$(jq -c --argjson now "$now" 'def pct($n): if length == 0 then null else ((map(select(.up)) | length) * 1000 / length | round / 10) end;
+    group_by(.p) | map({key: .[0].p, value: {
+      d30: (map(select(.at > $now - 30 * 86400)) | pct(30)), d90: (map(select(.at > $now - 90 * 86400)) | pct(90)),
+      checks: length, lastDown: (map(select(.up | not) | .at) | max)}}) | from_entries' <<<"$uhist")"
+fi
+# The files are made in a folder of their own inside --out and moved over at the end, each with one mv: a web
+# server never serves a half-written page, and a step that fails leaves the old page as it was.
+stage="$(mktemp -d "$out/.statuspage.XXXXXX")"; trap 'rm -f "$tmp_hist"; rm -rf "$stage"' EXIT
+[ "$udays" = 0 ] || jq -c '.[]' <<<"$uhist" > "$stage/checks.jsonl"
 # status.json is the source for the page and the feed.
-jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson L "$L" --argjson now "$now" '
+jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson t "$timeline" --argjson all "$allrows" --argjson shipped "$shipped" --argjson L "$L" --argjson now "$now" --argjson up "$uptime" '
   def updated: $L.updated;
   def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | sub("^-+"; "") | sub("-+$"; "");
   # A window is scheduled, active or completed; a completed one stays for a week.
@@ -255,26 +334,41 @@ jq -n --argjson cfg "$cfg" --argjson p "$picked" --argjson x "$extra" --argjson 
   # author false: a Markdown line "msg – author" (an older CLI), cut at the last " – ".
   def strip_author($a): if $a == false then (if $cfg.showAuthors then . else sub(" – [^–]*$"; "") end)
                         elif $cfg.showAuthors and $a != null then . + " – " + $a else . end;
-  {schema: 1, title: $cfg.title, description: $cfg.description, generatedAt: $now, lang: $cfg.lang, staleHours: $cfg.staleHours,
+  {schema: 1, "$schema": "https://deploycenter.app/schema/statuspage-status.schema.json", title: $cfg.title, description: $cfg.description, generatedAt: $now, lang: $cfg.lang, staleHours: $cfg.staleHours,
    url: ($cfg.baseUrl | if . != "" and (endswith("/") | not) then . + "/" else . end),
    projects: [$p | to_entries[] | .value as $v | ($x[.key | tostring] // {notes: [], check: null}) as $e
      | {name: $v.label, platform: $v.platform, state: (if $v.found then $v.state else "unknown" end),
         at: $v.at,
         message: (if $v.found | not then null elif $cfg.hideMessages then (if $v.at then updated else null end) else $v.message end),
         waiting: ($v.changed // false),
+        notice: ($e.notice // null),
+        shipped: ($shipped[$v.name] // []),
         next: (if $cfg.hideMessages then (if ($e.notes | length) > 0 then [updated] else [] end)
                else ($e.notes | map(if .kind == "dep" then $L.depUpdate + (.author as $a | .text | strip_author($a)) else (.author as $a | .text | strip_author($a)) end)) end),
         check: during($v; $e.check),
+        # Share of site checks that were up (per cent, one decimal) over 30 and 90 days, from checks.jsonl.
+        uptime: ($up[$v.label] // null),
         # Parts of the project that are checked on their own.
         components: [($e.components // [])[] | {name, check: during($v; .check)}],
-        maintenance: any($maint[]; .state == "active" and concerns($v))}],
+        maintenance: any($maint[]; .state == "active" and concerns($v)),
+        # The last historyDays days (UTC), oldest first: deploys that went live and failures of each day.
+        history: (if $cfg.historyDays == 0 then null
+          else ((($now / 86400 | floor) - $cfg.historyDays + 1) * 86400) as $from
+          | [$all[] | select(.label == $v.label and .at >= $from and .at <= $now)] as $mine
+          | [range(0; $cfg.historyDays) | ($from + . * 86400) as $d | ($d | strftime("%Y-%m-%d")) as $day
+              | {day: $day, live: ([$mine[] | select(.result == "live" and (.at | strftime("%Y-%m-%d")) == $day)] | length),
+                 failed: ([$mine[] | select(.result == "failed" and (.at | strftime("%Y-%m-%d")) == $day)] | length)}] as $bars
+          | {days: $cfg.historyDays, failedDays: ([$bars[] | select(.failed > 0)] | length),
+             deployDays: ([$bars[] | select(.live > 0)] | length), bars: $bars} end)}],
    maintenance: [$maint[] | . as $m | {id: (.id // ((.title | slug) + "-" + (.start | strftime("%Y%m%d")))), title, note, start, end, state,
                   projects: [$p[] | . as $pv | select($m | concerns($pv)) | .label]}],
-   timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$out/status.json"
+   timeline: [$t[] | {name: .label, platform, result, at, seconds}]}' > "$stage/status.json"
 
 # --- index.html: one file, no external assets, light and dark, readable on a phone ---
-jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
+jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" --arg lang "$(jq -r .lang <<<"$cfg")" '
   def h: tostring | @html;
+  # 99.5 on an English page, 99,5 on a German one
+  def pct: tostring | if $lang == "de" then sub("\\."; ",") else . end;
   def iso: todate;
   def when: if . then "<time datetime=\"\(iso)\">\(strftime("%Y-%m-%d %H:%M UTC"))</time>" else $L.never end;
   def dur: if . == null then "" elif . < 60 then "\(.) s" else "\((. / 60) | floor) min \(. % 60) s" end;
@@ -306,16 +400,29 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
   "<section aria-labelledby=\"now\"><h2 id=\"now\">\($L.projects | h)</h2><ul class=\"cards\">",
   (.projects[] | (.state | badge) as $b |
     "<li class=\"card\"><div class=\"row\"><h3>\(.name | h)</h3><span class=\"pill \($b[0])\">\($b[1] | h)</span></div>",
+    (if .history then .history as $hi | ($L.historyOf | sub("\\{n\\}"; "\($hi.days)")) as $lab |
+       "<ol class=\"days\" aria-label=\"\($lab | h)\">"
+       + ($hi.bars | map("<li aria-hidden=\"true\" class=\"\(if .failed > 0 then "bad" elif .live > 0 then "ok" else "none" end)\" title=\"\(.day): "
+          + (if .live + .failed == 0 then $L.dayNone else "\(.live) \($L.dayDeploys)\(if .failed > 0 then ", \(.failed) \($L.dayFailed)" else "" end)" end | h) + "\"></li>") | join(""))
+       + "</ol><p class=\"days-note muted\">\(if $hi.failedDays > 0 then ($L.historyFailed | sub("\\{k\\}"; "\($hi.failedDays)") | sub("\\{n\\}"; "\($hi.days)")) else ($L.historyClean | sub("\\{n\\}"; "\($hi.days)")) end | h)</p>"
+     else empty end),
+    (if .notice then "<p class=\"notice\">\(.notice | h | gsub("\n"; "<br>"))</p>" else empty end),
     (if .maintenance then "<p class=\"maintnote\"><span class=\"pill warn\">\($L.maintenance | h)</span></p>" else empty end),
     (if .state == "unknown" then "<p class=\"when\">\($L.unread | h)</p>" else "<p class=\"when\">\($L.lastDeploy | h) \(.at | when)</p>" end),
     (if .message then "<p class=\"msg\">\(.message | h)</p>" else empty end),
-    (if .check then "<p class=\"check \(if .check.up then "up" elif .check.maintenance then "maint" else "down" end)\">\(if .check.up then $L.siteUp elif .check.maintenance then $L.siteMaint else $L.siteDown end | h)"
+    (if .check then "<p class=\"check \(if .check.up and .check.slow then "slow" elif .check.up then "up" elif .check.maintenance then "maint" else "down" end)\">\(if .check.up and .check.slow then $L.siteSlow elif .check.up then $L.siteUp elif .check.maintenance then $L.siteMaint elif .check.reason == "text" then $L.siteNoText else $L.siteDown end | h)"
        + (if .check.code > 0 then " · HTTP \(.check.code)" + (if .check.up then " · \(.check.ms) ms" else "" end) else "" end) + "</p>" else empty end),
+    (if .uptime and .uptime.d30 != null then .uptime as $u | "<p class=\"uptime muted\">" + ($L.uptime | sub("\\{p\\}"; ($u.d30 | pct)) | sub("\\{n\\}"; "30") | h)
+       + (if $u.d90 != null and $u.d90 != $u.d30 then " · " + ($L.uptime | sub("\\{p\\}"; ($u.d90 | pct)) | sub("\\{n\\}"; "90") | h) else "" end)
+       + (if $u.lastDown then " · \($L.lastDown | h) \($u.lastDown | when)" else "" end) + "</p>" else empty end),
     (if (.components | length) > 0 then "<ul class=\"comps\">"
        + (.components | map(. as $k | "<li><span>\(.name | h)</span> <span class=\"check \(if $k.check == null then "unchecked" elif $k.check.up then "up" elif $k.check.maintenance then "maint" else "down" end)\">"
           + (if $k.check == null then "–" else (if $k.check.up then $L.siteUp elif $k.check.maintenance then $L.siteMaint else $L.siteDown end | h)
              + (if $k.check.code > 0 then " · HTTP \($k.check.code)" else "" end) end) + "</span></li>") | join(""))
        + "</ul>" else empty end),
+    (if (.shipped | length) > 0 then "<details><summary>\($L.shipped | h) (\(.shipped | length))</summary><ul class=\"next\">"
+       + (.shipped | map("<li>\(h)</li>") | join("")) + "</ul></details>"
+     else empty end),
     (if (.next | length) > 0 then "<details><summary>\($L.next | h) (\(.next | length))</summary><ul class=\"next\">"
        + (.next | map("<li>\(h)</li>") | join("")) + "</ul></details>"
      elif .waiting then "<p class=\"muted\">\($L.waiting | h)</p>" else empty end),
@@ -333,14 +440,14 @@ jq -r --arg css "$(cat "$here/page.css")" --argjson L "$L" '
   # Local time where scripts run; the UTC text stays where they do not.
   "<script>for(const t of document.querySelectorAll(\"time\")){const d=new Date(t.dateTime);if(!isNaN(d))t.textContent=d.toLocaleString([], {dateStyle:\"medium\",timeStyle:\"short\"})}document.querySelector(\"footer\").textContent=\($L.footer | tojson | gsub("<"; "\\u003c"));"
     + "const s=document.querySelector(\".stale\");if(s){const h=(Date.now()/1000-Number(s.dataset.generated))/3600;if(h>=Number(s.dataset.hours)){s.textContent=(h>=48?s.dataset.textDays:s.dataset.text).replace(\"{n}\",String(Math.floor(h>=48?h/24:h)));s.hidden=false}}</script>",
-  "</body></html>"' "$out/status.json" > "$out/index.html"
+  "</body></html>"' "$stage/status.json" > "$stage/index.html"
 
 # strict: the script moves into status.js, and the page says what it may load. Not used when strict is off.
 if [ "$(jq -r '.strict' <<<"$cfg")" = true ]; then
-  sed -n 's#.*<script>\(.*\)</script>.*#\1#p' "$out/index.html" > "$out/status.js"
+  sed -n 's#.*<script>\(.*\)</script>.*#\1#p' "$stage/index.html" > "$stage/status.js"
   sed -e 's#<script>.*</script>#<script src="status.js"></script>#' \
       -e "s#<meta charset=\"utf-8\">#<meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'\"><meta name=\"robots\" content=\"noindex\">#" \
-      "$out/index.html" > "$out/index.html.tmp" && mv "$out/index.html.tmp" "$out/index.html"
+      "$stage/index.html" > "$stage/index.html.tmp" && mv "$stage/index.html.tmp" "$stage/index.html"
 fi
 
 # --- the feeds: one list of entries, written as Atom (feed.xml) and as JSON Feed 1.1 (feed.json) ---
@@ -394,7 +501,7 @@ jq -r --argjson L "$L" "$entries_jq"'
     "    <summary type=\"text\">\(.summary | x)</summary>",
     (if $link != "" then "    <link href=\"\($link | x)\"/>" else empty end),
     "  </entry>"),
-  "</feed>"' "$out/status.json" > "$out/feed.xml"
+  "</feed>"' "$stage/status.json" > "$stage/feed.xml"
 
 # --- feed.json: JSON Feed 1.1 (https://jsonfeed.org/version/1.1), the same entries and ids ---
 jq --argjson L "$L" "$entries_jq"'
@@ -404,6 +511,8 @@ jq --argjson L "$L" "$entries_jq"'
   + (if $link != "" then {home_page_url: $link, feed_url: ($link + "feed.json")} else {} end)
   + {items: ([entries($L)] | sort_by(-.updated) | map({id, title, content_text: .summary,
        date_published: (.published | todate), date_modified: (.updated | todate), tags: [.tag]}
-       + (if $link != "" then {url: $link} else {} end)))}' "$out/status.json" > "$out/feed.json"
+       + (if $link != "" then {url: $link} else {} end)))}' "$stage/status.json" > "$stage/feed.json"
 
+# status.json first (the page's source), the page last; status.js before the page that loads it.
+for f in checks.jsonl status.json feed.xml feed.json status.js index.html; do [ ! -f "$stage/$f" ] || mv -f "$stage/$f" "$out/$f"; done
 echo "$(jq '.projects | length' "$out/status.json") project(s), $(jq '.timeline | length' "$out/status.json") deploy(s) in $out/"

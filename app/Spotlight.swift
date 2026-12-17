@@ -15,7 +15,18 @@ enum Spotlight {
 
     /// The entries Spotlight gets: key, name, platform; sorted, so the comparison is stable.
     nonisolated static func entries(_ items: [(key: String, name: String, platform: String)]) -> [String] {
-        items.map { "\($0.key)\t\($0.name)\t\($0.platform)" }.sorted()
+        // A tab inside a name would shift the fields when `update` splits the line again.
+        func flat(_ s: String) -> String { s.replacingOccurrences(of: "\t", with: " ") }
+        return items.map { "\(flat($0.key))\t\(flat($0.name))\t\(flat($0.platform))" }.sorted()
+    }
+
+    /// The hit's subtitle: what waits and the last deploy's day (a day, so the index is not rewritten all the time).
+    static func state(_ i: Item) -> String {
+        var parts: [String] = []
+        if let n = i.pendingCommits, n > 0 { parts.append(L("\(n) waiting", "\(n) wartend")) }
+        if MenuBarSummary.isFailed(i) { parts.append(L("last deploy failed", "letzter Deploy fehlgeschlagen")) }
+        else if let at = i.lastAt { parts.append(L("live \(uiDate(at))", "live \(uiDate(at))")) }
+        return parts.isEmpty ? L("no deploy yet", "noch kein Deploy") : parts.joined(separator: ", ")
     }
 
     static func update(_ items: [Item]) {
@@ -27,18 +38,27 @@ enum Spotlight {
             last = []
             return
         }
-        let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue) })
+        let list = entries(items.map { (Store.key($0), $0.name, $0.platform.rawValue + " · " + state($0)) })
         guard list != last else { return }
+        // Only what changed: throwing the whole index away left Spotlight empty for a moment on every count.
+        let ids = { (l: [String]) in Set(l.map { String($0.prefix { $0 != "\t" }) }) }
+        let gone = ids(last ?? []).subtracting(ids(list)), before = Set(last ?? [])
+        let first = last == nil
         last = list
-        let found = list.map { line -> CSSearchableItem in
+        let found = list.filter { !before.contains($0) }.map { line -> CSSearchableItem in
             let p = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             let a = CSSearchableItemAttributeSet(contentType: .content)
             a.title = p[1]; a.contentDescription = p[2] + " · Deploy Center"
-            a.keywords = [p[2], "deploy", "Deploy Center"]
+            a.keywords = [String(p[2].split(separator: " ").first ?? ""), "deploy", "Deploy Center"]
             let item = CSSearchableItem(uniqueIdentifier: p[0], domainIdentifier: domain, attributeSet: a)
             item.expirationDate = .distantFuture   // the default is a month: a project stays findable
             return item
         }
-        index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in index.indexSearchableItems(found) { _ in } }
+        // The first run of a start clears what an earlier one left.
+        if first { index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in index.indexSearchableItems(found) { _ in } } }
+        else {
+            if !gone.isEmpty { index.deleteSearchableItems(withIdentifiers: Array(gone)) { _ in } }
+            if !found.isEmpty { index.indexSearchableItems(found) { _ in } }
+        }
     }
 }

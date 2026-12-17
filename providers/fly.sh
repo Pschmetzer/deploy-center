@@ -15,8 +15,13 @@
 
 FLY_KEYCHAIN="deploy-center-fly"
 FLY_API="${FLY_API:-https://api.machines.dev/v1}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$FLY_API" in https://*) ;; *) echo "Fly.io: FLY_API must be an https:// address; it is not used" >&2; FLY_API="https://refused.invalid" ;; esac
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _fly_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_fly_h" ] || . "$_fly_h"; unset _fly_h; }
 
@@ -24,7 +29,9 @@ fly_config_dir() { echo "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}
 
 fly_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of fly 2>/dev/null)" || k=""
+  # Read once per list (fly_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_FLY_KEY:-}" ]; then printf '%s' "$_FLY_KEY"; return 0; fi
+  if declare -F key_of >/dev/null; then k="$(key_of fly)" || k=""
   elif [ -n "${FLY_API_TOKEN:-}" ]; then k="$FLY_API_TOKEN"
   else k="$(security find-generic-password -a "${USER:-$(id -un)}" -s "$FLY_KEYCHAIN" -w 2>/dev/null)" || k=""
   fi
@@ -55,7 +62,8 @@ fly_call() {
   local HTTP_AUTH="$auth" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "Fly.io" "$1" "$FLY_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -64,14 +72,19 @@ fly_valid() { case "$1" in ''|-*|*[!a-z0-9-]*) return 1 ;; esac; }
 
 # jq helpers. A machine state is mapped to a phase; stopped and suspended machines are normal on
 # Fly (autostop), so they count as ready.
-# shellcheck disable=SC2016
 FLY_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif . == "failed" then "failed"
     elif test("^(created|starting|replacing|updating|stopping|migrating|launching)") then "building"
     elif test("^destroy") then "canceled"
     else "ready" end;
+  # A stopped machine is normal (autostop) unless its last exit was a crash nobody asked for.
+  def crashed: (.state == "stopped") and ([(.events // [])[] | select(.type == "exit")] | max_by(.timestamp // 0)
+      | (.request.exit_event // empty) | (.requested_stop != true) and ((.exit_code // 0) != 0 or .oom_killed == true)) // false;
+  # A started machine whose health check is critical does not serve: failed, not ready.
+  def unhealthy: (.state == "started") and ([(.checks // [])[] | select(.status == "critical")] | length > 0);
+  def mphase: if crashed or unhealthy then "failed" else (.state | phase) end;
   def live: map(select((.state // "") | test("^destroy") | not));
 '
 
@@ -98,30 +111,48 @@ fly_machines() {  # fly_machines <app>: the machines as a JSON array
 
 fly_has() {
   fly_valid "$1" || return 1
-  local id
-  id="$(fly_apps 2>/dev/null | jq -r --arg n "$1" '.apps[] | select(.name == $n) | .name' | head -n 1)"
-  [ -n "$id" ] && printf '%s\n' "$id"
+  local o
+  o="$(has_call fly_call GET "/apps/$1")" || return $?
+  printf '%s' "$o" | jq -er '.name // empty' || return 1
 }
 
 fly_json() {
-  local apps name ms rows="" row
+  local _FLY_KEY=""; _FLY_KEY="$(fly_key 2>/dev/null)" || _FLY_KEY=""
+  local apps name ms rows="" row tmpd lim n=0 pids=()
   apps="$(fly_apps)" || die "Could not list Fly.io apps"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r name; do
     [ -n "$name" ] || continue
-    if ms="$(fly_machines "$name" 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson ms "$ms" '{name:$n, ms:$ms}')"
-    else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      if ms="$(fly_machines "$name" 2>&1)"; then row="$(printf '%s' "$ms" | jq -c --arg n "$name" '{name:$n, ms:.}')"
+      else row="$(jq -nc --arg n "$name" --arg e "$ms" '{name:$n, ms:[], err:$e}')"; fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    par_room "$lim"
   done < <(printf '%s' "$apps" | jq -r '.apps[].name')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$FLY_JQ"'
     map(. as $a | ($a.ms | live) as $m
       | ($m | sort_by(.updated_at // "") | last // {}) as $new
-      | ([$m[].state | phase] ) as $ph
-      | {name:$a.name, id:$a.name, auto:false, deployable:true,
-         paused:(($m | length) > 0 and ([$m[] | select(.state == "started")] | length) == 0),
+      | ([$m[] | mphase]) as $ph
+      | ([$m[] | select(.state == "started")] | length) as $up
+      | ([$m[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not)] | length) as $idle
+      # deploy restarts the running machines, or starts the stopped ones (autostop is normal on Fly,
+      # an app that is all stopped is not "paused"): with neither there is nothing it can do.
+      | {name:$a.name, id:$a.name, auto:false, deployable:($up > 0 or $idle > 0),
+         paused:false,
          repo:null, ref:null, domain:($a.name + ".fly.dev"), url:("https://" + $a.name + ".fly.dev"),
          dashboardUrl:("https://fly.io/apps/" + $a.name),
          lastAt:($new.updated_at | t), lastState:($new.state // null), lastSha:null,
-         lastMsg:(($new.config.metadata.fly_release_version // null) | if . then "release v\(.)" else null end),
+         lastMsg:([(($new.config.metadata.fly_release_version // null) | if . then "release v\(.)" else empty end),
+                   ($new.image_ref // {} | if (.repository // "") != "" then "image \(.repository):\(.tag // ((.digest // "") | .[0:19]))" else empty end)] | if length > 0 then join(", ") else null end),
          fetchError:(.err // null),
          phase:(if .err then null elif ($ph | length) == 0 then null
                 elif ($ph | index("failed")) then "failed" elif ($ph | index("building")) then "building"
@@ -139,37 +170,60 @@ fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`"; }
 # fly_deploy_json <app>: restart the machines that are running, one after another, on the image
 # they have. The id is the first machine; its state is what `status` follows.
 fly_deploy_json() {
-  local app="${1:-}" ms ids first id lock="" n=0 done_="" out
+  local app="${1:-}" ms ids first id lock="" n=0 done_="" out verb=restart group="" waitsecs
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
+      --group) shift; group="${1:-}"
+        case "$group" in ''|*[!A-Za-z0-9_.-]*) die "Fly.io: --group needs a process group name (letters, digits, - _ .)" ;; esac ;;
       --preview) die "Fly.io cannot deploy a preview from here" ;;
       --sha) die "Fly.io cannot deploy a given commit from here: it restarts the image the machines have" ;;
       --no-cache) die "Fly.io cannot build without a cache from here: it restarts the image the machines have" ;;
       "") ;;
-      *) die "Unknown option $1. Usage: deploy-json <app>" ;;
+      *) die "Unknown option $1. Usage: deploy-json <app> [--group <process group>]" ;;
     esac; shift
   done
+  # How long one machine may take to start again: FLY_WAIT_SECS, 1 to 600 (default 60).
+  waitsecs="${FLY_WAIT_SECS:-60}"
+  case "$waitsecs" in ''|*[!0-9]*) die "FLY_WAIT_SECS must be a number of seconds (1 to 600)" ;; esac
+  [ "$waitsecs" -ge 1 ] && [ "$waitsecs" -le 600 ] || die "FLY_WAIT_SECS must be a number of seconds (1 to 600)"
   fly_valid "$app" || die "Fly.io: \"$app\" is not an app name"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "fly-$app")" || exit 1; fi
   ms="$(fly_machines "$app")" || { rm -f "$lock"; die "Fly.io: could not read the machines of $app"; }
+  # --group: only the machines of that process group (web, worker, cron ...), not the whole app.
+  if [ -n "$group" ]; then
+    ms="$(printf '%s' "$ms" | jq -c --arg g "$group" 'map(select((.config.metadata.fly_process_group // "") == $g))')"
+    [ "$(printf '%s' "$ms" | jq 'length')" != 0 ] || { rm -f "$lock"; die "Fly.io: $app has no machine in the process group \"$group\""; }
+  fi
   ids="$(printf '%s' "$ms" | jq -r '.[] | select(.state == "started") | .id')"
-  [ -n "$ids" ] || { rm -f "$lock"; die "Fly.io: $app has no running machine to restart"; }
+  # Autostop leaves an idle app with every machine stopped: then start those (not the crashed ones).
+  if [ -z "$ids" ]; then
+    verb=start
+    ids="$(printf '%s' "$ms" | jq -r "$FLY_JQ"'.[] | select(.state == "stopped" or .state == "suspended") | select(crashed | not) | .id')"
+  fi
+  [ -n "$ids" ] || { rm -f "$lock"; die "Fly.io: $app has no running or stopped machine to restart"; }
   first="$(printf '%s\n' "$ids" | head -n 1)"
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     case "$id" in *[!A-Za-z0-9]*) rm -f "$lock"; die "Fly.io: odd machine id \"$id\"" ;; esac
-    if ! out="$(fly_call POST "/apps/$app/machines/$id/restart" 2>&1)"; then
-      rm -f "$lock"; die "Fly.io: restarting machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
+    if ! out="$(fly_call POST "/apps/$app/machines/$id/$verb" 2>&1)"; then
+      rm -f "$lock"; die "Fly.io: ${verb}ing machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
     fi
     done_="${done_:+$done_ }$id"; n=$((n + 1))
+    # The next one only when this one runs again: restarting all at once could leave nothing serving.
+    # The wait lasts up to FLY_WAIT_SECS (60); curl waits 15 s longer, so a slow start is not read as "no answer" and asked again.
+    if ! out="$(HTTP_MAX_TIME=$((waitsecs + 15)) fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=$waitsecs" 2>&1)"; then
+      rm -f "$lock"; die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
+    fi
   done <<< "$ids"
+  local cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
+  { mkdir -p "$cfg" && printf '%s\n' "$done_" > "$cfg/fly-restart-$app"; } 2>/dev/null || true
   jq -nc --arg id "$first" --arg u "https://$app.fly.dev" --argjson n "$n" \
     '{id:$id, url:$u, state:"restarting", phase:"building", machines:$n}'
 }
 
 # One TSV line from a machine: <id> <phase> <state>.
-fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\t?" else "\(.id)\t\(.state | phase)\t\(.state)" end'; }
+fly_tsv() { jq -r "$FLY_JQ"'if . == null then "none\t\tnone" else "\(.id)\t\(mphase)\t\(.state)" end'; }
 
 fly_status() {
   local app="$1" d="${2:-}" m
@@ -177,9 +231,28 @@ fly_status() {
   case "$d" in *[!A-Za-z0-9]*) die "Fly.io: odd machine id \"$d\"" ;; esac
   m="$(fly_call GET "/apps/$app/machines/$d")" || die "Fly.io: could not read machine $d"
   printf '%s' "$m" | jq -e 'type == "object" and has("id") and has("state")' >/dev/null 2>&1 || die "Fly.io answered without a machine for $d"
-  printf '%s\n' "$m" | fly_tsv
+  # The id of a restart stands for every machine it restarted: ready only when all of them are.
+  local rest o line worst
+  rest="$(cat "${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/fly-restart-$app" 2>/dev/null)" || rest=""
+  worst="$(printf '%s\n' "$m" | fly_tsv)"
+  case "$rest " in "$d "*)
+    for o in ${rest#"$d"}; do
+      case "$o" in *[!A-Za-z0-9]*) continue ;; esac
+      case "$(printf '%s' "$worst" | cut -f2)" in failed) break ;; esac
+      line="$(fly_call GET "/apps/$app/machines/$o" | fly_tsv)" || die "Fly.io: could not read machine $o"
+      case "$(printf '%s' "$line" | cut -f2)" in
+        failed) worst="$d$(printf '\t%s\t%s' failed "$(printf '%s' "$line" | cut -f3)")" ;;
+        building) worst="$d$(printf '\t%s\t%s' building "$(printf '%s' "$line" | cut -f3)")" ;;
+      esac
+    done ;;
+  esac
+  printf '%s\n' "$worst"
 }
-fly_cli_status() { fly_call GET "/apps/$1/machines/$2"; }
+fly_cli_status() {
+  fly_valid "${1:-}" && [ -n "${2:-}" ] || die "Usage: status <app> <machine id>"
+  case "$2" in *[!A-Za-z0-9]*) die "Fly.io: odd machine id \"$2\"" ;; esac
+  fly_call GET "/apps/$1/machines/$2" || die "Fly.io: could not read machine $2"
+}
 
 fly_latest() {
   local ms
@@ -187,7 +260,10 @@ fly_latest() {
   ms="$(fly_machines "$1")" || die "Fly.io: could not read the machines of $1"
   printf '%s' "$ms" | jq -c "$FLY_JQ"'live | sort_by(.updated_at // "") | last // null' | fly_tsv
 }
-fly_cli_latest() { fly_machines "$1"; }
+fly_cli_latest() {
+  fly_valid "${1:-}" || die "Fly.io: \"${1:-}\" is not an app name"
+  fly_machines "$1" || die "Fly.io: could not read the machines of $1"
+}
 
 fly_url() {
   fly_valid "$1" || die "Fly.io: \"$1\" is not an app name"
@@ -201,11 +277,9 @@ fly_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys fly set-key"
-  # "FlyV1 fm2_…" has one space; anything else with a space, a quote or a backslash is no token.
-  case "$key" in "FlyV1 "*) [[ "${key#FlyV1 }" != *[[:space:]]* ]] || die "That does not look like a Fly.io token" ;; *[[:space:]]*) die "That does not look like a Fly.io token" ;; esac
-  case "$key" in *\'*|*\"*|*\\*|*[[:cntrl:]]*) die "That does not look like a Fly.io token" ;; esac
+  key_shape_ok "$key" || die "That does not look like a Fly.io token"   # "FlyV1 <token>" has one space and is fine
   ( FLY_API_TOKEN="$key"; key_of() { printf '%s' "$FLY_API_TOKEN"; }; fly_apps >/dev/null ) || die "Fly.io did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$FLY_KEYCHAIN" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$FLY_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "Fly.io token saved and working."
 }
@@ -214,6 +288,8 @@ fly_doctor() {
   local src="missing" ok=false err="" n=null e org=""
   org="$(fly_org 2>/dev/null)" || org=""
   if [ -n "${FLY_API_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${FLY_API_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$FLY_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   if [ "$src" != missing ] && [ -n "$org" ]; then
     e="$(mktemp)"

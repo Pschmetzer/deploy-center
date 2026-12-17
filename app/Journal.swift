@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 struct JournalEntry: Codable, Identifiable {
     /// Stable across loads, so a list does not redraw every row when it is read again.
     /// The deploy id (or commit) is part of it: two entries of one project in the same second differ.
-    var id: String { "\(at.timeIntervalSince1970)|\(platform)|\(name)|\(result)|\(deployId ?? "")|\(sha ?? "")|\(Int(seconds ?? -1))|\(detail ?? "")" }
+    var id: String { "\(at.timeIntervalSince1970)|\(platform)|\(name)|\(result)|\(deployId ?? "")|\(sha ?? "")|\(Journal.safeInt(seconds ?? -1, floor: -1))|\(detail ?? "")" }
     let at: Date
     let platform: String
     let name: String
@@ -16,10 +16,18 @@ struct JournalEntry: Codable, Identifiable {
     let detail: String?
     /// The person's own comment, added later in the history (FEA-048). The script leaves it alone.
     var note: String? = nil
+    /// Who did it, as the script wrote it (a teammate's name or this Mac's user). Kept when entries are rewritten.
+    var by: String? = nil
     /// The commit and the platform's deploy id the entry is about, when the app knew them. Older
     /// entries have neither; the history keeps working without them.
     var sha: String? = nil
     var deployId: String? = nil
+    /// The pull requests the deploy took live, and the repo and live commit they were counted from (Shipped.swift).
+    var prs: [ShippedPR]? = nil
+    var repo: String? = nil
+    var fromSha: String? = nil
+    /// Vercel, however the platform was written (older entries kept "Vercel", the script writes "vercel").
+    var isVercel: Bool { platform.lowercased() == "vercel" }
     init(at: Date = Date(), platform: String, name: String, result: String, seconds: Double?, detail: String?,
          sha: String? = nil, deployId: String? = nil) {
         self.at = at; self.platform = platform; self.name = name; self.result = result; self.seconds = seconds; self.detail = detail
@@ -32,12 +40,13 @@ enum Journal {
     static var dir: URL { AppDirs.support }
     static var url: URL { dir.appendingPathComponent("journal.jsonl") }
     private static var oldURL: URL { Store.cacheDir.appendingPathComponent("journal.jsonl") }
-    private static let maxEntries = 500
+    static let maxEntries = 500
     /// Lines in the file, counted once; trimmed only past a margin, so an entry does not
     /// read and decode the whole file.
     private static var lines: Int?
     /// The file's modification time when `lines` was last known: another writer (the script) changed it otherwise.
     private static var linesStamp: Date?
+    static func fileStamp() -> Date? { stamp() }
     private static func stamp() -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
@@ -66,7 +75,7 @@ enum Journal {
         let m = LogTools.maskSecrets(d)
         guard m != d else { return e }
         var out = JournalEntry(at: e.at, platform: e.platform, name: e.name, result: e.result, seconds: e.seconds, detail: m, sha: e.sha, deployId: e.deployId)
-        out.note = e.note
+        out.note = e.note; out.prs = e.prs; out.repo = e.repo; out.fromSha = e.fromSha
         return out
     }
     /// Waits for entries still being written (tests, and before reading right after a write).
@@ -74,7 +83,12 @@ enum Journal {
 
     /// "<journal>.lock", a folder, as the script takes it (deploys journal_add): waited for two
     /// seconds at most, and a stale lock never costs a line.
-    static func withFileLock<T>(_ body: () -> T) -> T {
+    static func withFileLock<T>(_ body: () -> T) -> T { withFileLock { _ in body() } }
+
+    /// Same lock; `body` is told whether it holds it. Without it (a stale lock) the caller decides:
+    /// the appender parks its line in the `.pending` file instead of writing into a file a
+    /// second writer may be rewriting.
+    static func withFileLock<T>(_ body: (_ locked: Bool) -> T) -> T {
         let l = url.path + ".lock"
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var locked = false
@@ -83,12 +97,48 @@ enum Journal {
             Thread.sleep(forTimeInterval: 0.1)
         }
         defer { if locked { rmdir(l) } }
-        return body()
+        return body(locked)
     }
+
+    /// Lines that could not be written because the lock was not free; merged by the next append.
+    static var pendingURL: URL { url.appendingPathExtension("pending") }
 
     private static func appendNow(_ e: JournalEntry) {
         lock.lock(); defer { lock.unlock() }
-        withFileLock { appendLocked(e) }
+        withFileLock { (locked: Bool) in
+            if locked {
+                drainPending()
+                appendLocked(e)
+            } else {
+                parkPending(e)
+            }
+        }
+    }
+    private static func parkPending(_ e: JournalEntry) {
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
+        guard let data = try? enc.encode(e) else { return }
+        let line = data + Data("\n".utf8)
+        let fm = FileManager.default
+        do {
+            if fm.fileExists(atPath: pendingURL.path) {
+                let h = try FileHandle(forWritingTo: pendingURL)
+                defer { try? h.close() }
+                try h.seekToEnd(); try h.write(contentsOf: line)
+            } else {
+                guard fm.createFile(atPath: pendingURL.path, contents: line, attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+            }
+            Log.write("journal: lock busy, entry parked")
+        } catch { Log.write("journal: could not park an entry (\(error.localizedDescription))") }
+    }
+    /// Moves the parked lines into the journal (the lock is held); the file goes only after they are in.
+    static func drainPending() {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: pendingURL.path), let text = try? String(contentsOf: pendingURL, encoding: .utf8) else { return }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        for l in text.split(separator: "\n") {
+            if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)) { appendLocked(e) }
+        }
+        try? fm.removeItem(at: pendingURL)
     }
     private static func appendLocked(_ e: JournalEntry) {
         migrate()
@@ -118,11 +168,10 @@ enum Journal {
         let known = lines != nil && linesStamp == priorStamp
         let n = known ? lines! + 1 : countLines()
         lines = n; linesStamp = stamp()
-        // Kept small: past 500 lines (and a margin) the oldest go.
+        // Kept small: past 500 lines (and a margin) the oldest move to the archive beside it.
         if n > maxEntries + 50 {
-            let all = load(limit: .max)
-            rewrite(Array(all.suffix(maxEntries)))
-            lines = min(all.count, maxEntries); linesStamp = stamp()
+            if let left = trim(url, keep: maxEntries) { lines = left }
+            linesStamp = stamp()
         }
         DispatchQueue.main.async { NotificationCenter.default.post(name: didAppend, object: nil) }
     }
@@ -133,11 +182,45 @@ enum Journal {
         return data.reduce(0) { $1 == 10 ? $0 + 1 : $0 }
     }
 
-    private static func rewrite(_ list: [JournalEntry]) {
-        let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601
-        let text = list.compactMap { try? enc.encode($0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
-        do { try PrivateFile.write(Data(text.utf8), to: url) }
-        catch { Log.write("journal: could not trim (\(error.localizedDescription))") }
+    /// "journal-archive-2026-11.jsonl" next to the journal: the month the lines were moved, so each
+    /// file holds one unbroken stretch and `deploys journal verify` can check it like the journal.
+    static func archiveURL(beside file: URL, now: Date) -> URL {
+        let c = Calendar(identifier: .gregorian).dateComponents([.year, .month], from: now)
+        let name = String(format: "journal-archive-%04d-%02d.jsonl", c.year ?? 0, c.month ?? 0)
+        return file.deletingLastPathComponent().appendingPathComponent(name)
+    }
+
+    /// Moves all but the newest `keep` lines into the archive (the file lock is held). Lines move
+    /// byte for byte, so the hash chain stays. Nothing leaves the journal before it is in the archive.
+    /// Returns the lines left; nil when nothing could be moved (the journal is then left as it is).
+    @discardableResult
+    static func trim(_ file: URL, keep: Int, now: Date = Date()) -> Int? {
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        // Bytes, not a String: a line that is no valid UTF-8 moves unchanged too.
+        let all = data.split(separator: 10, omittingEmptySubsequences: true)
+        guard all.count > keep else { return all.count }
+        func joined(_ l: ArraySlice<Data.SubSequence>) -> Data { l.reduce(into: Data()) { $0.append(contentsOf: $1); $0.append(10) } }
+        do {
+            try appendPrivate(joined(all.dropLast(keep)), to: archiveURL(beside: file, now: now))
+            try PrivateFile.write(joined(all.suffix(keep)), to: file)
+        } catch {
+            Log.write("journal: could not archive (\(error.localizedDescription))")
+            return nil
+        }
+        return keep
+    }
+
+    /// Appends to a file only the person can read.
+    private static func appendPrivate(_ data: Data, to file: URL) throws {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: file.path) else {
+            guard fm.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600]) else { throw CocoaError(.fileWriteUnknown) }
+            return
+        }
+        let h = try FileHandle(forWritingTo: file)
+        defer { try? h.close() }
+        try h.seekToEnd(); try h.write(contentsOf: data)
+        try h.synchronize()
     }
 
     /// Sets (or with an empty text removes) the comment of one entry, by its id.
@@ -153,9 +236,13 @@ enum Journal {
     /// Only the one line changes; every other line stays byte for byte (the script's lines, keys
     /// this app does not know, lines it cannot read).
     static func setNoteLocked(_ id: String, _ t: String) {
-        guard let text = try? String(contentsOf: url, encoding: .utf8), let out = withNote(text, id: id, note: t) else { return }
-        do { try PrivateFile.write(Data(out.utf8), to: url) }
-        catch { Log.write("journal: comment not saved (\(error.localizedDescription))") }
+        // The entry may have moved to an archive by now.
+        for file in [url] + archives(beside: url).reversed() {
+            guard let text = try? String(contentsOf: file, encoding: .utf8), let out = withNote(text, id: id, note: t) else { continue }
+            do { try PrivateFile.write(Data(out.utf8), to: file) }
+            catch { Log.write("journal: comment not saved (\(error.localizedDescription))") }
+            return
+        }
     }
     /// The file's text with the comment set on the one entry; nil when it is not there.
     static func withNote(_ text: String, id: String, note t: String) -> String? {
@@ -172,19 +259,99 @@ enum Journal {
         return nil
     }
 
+    /// A whole number from seconds out of a journal line: NaN, infinity and huge values never trap `Int(_:)`.
+    static func safeInt(_ d: Double, floor: Double = 0) -> Int { d.isFinite ? Int(max(floor, min(d, 1e12))) : Int(floor) }
+
     /// "2:05" under an hour (minutes:seconds), "2 h 05" from an hour on (IDEEN-11 392).
     static func duration(_ s: Double) -> String {
-        let n = Int(s)
+        let n = safeInt(s)
         return n >= 3600 ? "\(n / 3600) h \(String(format: "%02d", n % 3600 / 60))" : "\(n / 60):\(String(format: "%02d", n % 60))"
     }
 
-    /// Oldest first.
+    /// Whether the journal has any entry, without reading and decoding it all.
+    static func hasEntries() -> Bool {
+        migrate()
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber
+        return (size?.intValue ?? 0) > 1
+    }
+
+    private static let cacheLock = NSLock()
+    private static var loadCache: [Int: (key: String, list: [JournalEntry])] = [:]
+    /// Path, time, size and file number of the journal, the parked lines and the archives.
+    private static func filesKey() -> String {
+        ([url, pendingURL] + archives(beside: url)).map { file -> String in
+            let a = try? FileManager.default.attributesOfItem(atPath: file.path)
+            let time = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            let size = (a?[.size] as? NSNumber)?.int64Value ?? -1
+            let node = (a?[.systemFileNumber] as? NSNumber)?.int64Value ?? 0
+            return "\(file.path)|\(time)|\(size)|\(node)"
+        }.joined(separator: "\n")
+    }
+
+    /// Oldest first. Decoded again only when one of the files changed.
     static func load(limit: Int) -> [JournalEntry] {
         migrate()
+        // Taken before the read: a line written meanwhile makes the next call read again.
+        let key = filesKey()
+        cacheLock.lock()
+        let hit = loadCache[limit]
+        cacheLock.unlock()
+        if let hit, hit.key == key { return hit.list }
+        let list = read(limit: limit)
+        cacheLock.lock()
+        // Lists of an older state of the files are of no use any more.
+        loadCache = loadCache.filter { $0.value.key == key }
+        // "Load older" asks for ever longer lists that overlap: only a few stay.
+        if loadCache.count >= 3 { loadCache = [:] }
+        loadCache[limit] = (key, list)
+        cacheLock.unlock()
+        return list
+    }
+
+    private static func read(limit: Int) -> [JournalEntry] {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
-        let all = text.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        let lines = text.split(separator: "\n")
+        var all: [JournalEntry]
+        if limit == .max {
+            all = lines.compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+        } else {
+            // Only the newest lines are decoded: from the end, until `limit` entries were read (a broken line is skipped).
+            all = []; all.reserveCapacity(max(0, min(limit, lines.count)))
+            for line in lines.reversed() {
+                if all.count >= limit { break }
+                if let e = try? dec.decode(JournalEntry.self, from: Data(line.utf8)) { all.append(e) }
+            }
+            all.reverse()
+        }
+        // Lines parked while the lock was busy show up at once, before the next append merges them.
+        if let p = try? String(contentsOf: pendingURL, encoding: .utf8) {
+            all += p.split(separator: "\n").compactMap { try? dec.decode(JournalEntry.self, from: Data($0.utf8)) }
+            all.sort { $0.at < $1.at }
+        }
+        // Older lines live in the monthly archives: read only when more is asked for than the journal holds.
+        if all.count < limit {
+            // A crash between the two writes of a trim leaves a line in both: taken once.
+            var seen = Set(all.map(\.id))
+            var older: [JournalEntry] = []
+            // Newest month first, and no further back than asked for.
+            for file in archives(beside: url).reversed() {
+                if all.count + older.count >= limit { break }
+                guard let t = try? String(contentsOf: file, encoding: .utf8) else { continue }
+                for l in t.split(separator: "\n") {
+                    if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)), seen.insert(e.id).inserted { older.append(e) }
+                }
+            }
+            if !older.isEmpty { all = (older + all).sorted { $0.at < $1.at } }
+        }
         return limit == .max ? all : Array(all.suffix(limit))
+    }
+
+    /// The monthly archives beside the journal, oldest first.
+    static func archives(beside file: URL) -> [URL] {
+        let dir = file.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        return names.filter { $0.hasPrefix("journal-archive-") && $0.hasSuffix(".jsonl") }.sorted().map { dir.appendingPathComponent($0) }
     }
 
     /// `perBuild`: an average Vercel build's price by project (Costs); a build that ran (live,
@@ -199,12 +366,12 @@ enum Journal {
             return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
         }
         func usd(_ e: JournalEntry) -> String {
-            guard e.platform == "Vercel", ["live", "failed", "forced", "preview", "rollback"].contains(e.result),
+            guard e.isVercel, ["live", "failed", "forced", "preview", "rollback"].contains(e.result),
                   let p = perBuild?(e.name) else { return "" }
             return String(format: "%.2f", p)
         }
         return (["time,platform,project,result,seconds,detail,note,usd_estimate"] + list.map {
-            [$0.at.formatted(.iso8601), $0.platform, q(mask($0.name)), $0.result, $0.seconds.map { String(Int($0)) } ?? "",
+            [$0.at.formatted(.iso8601), $0.platform, q(mask($0.name)), $0.result, $0.seconds.map { String(safeInt($0)) } ?? "",
              q(scrub(LogTools.maskSecrets($0.detail ?? ""))), q(scrub(LogTools.maskSecrets($0.note ?? ""))), usd($0)].joined(separator: ",")
         }).joined(separator: "\n")
     }
@@ -216,6 +383,30 @@ enum Journal {
         return (mine.filter { $0.result == "failed" }.count, mine.count)
     }
 
+    /// The newest ended production deploy (live, forced, rollback or failed) of each project, keyed
+    /// "platform/name": a failure counts only while nothing went live after it (IDEEN-17 3).
+    static func lastEnded(_ list: [JournalEntry]) -> [String: JournalEntry] {
+        var out: [String: JournalEntry] = [:]
+        for e in list where ["live", "forced", "rollback", "failed"].contains(e.result) {
+            let k = "\(e.platform)/\(e.name)"
+            if let o = out[k], o.at > e.at { continue }
+            out[k] = e
+        }
+        return out
+    }
+
+    /// `lastEnded` of the file, read again only when it changed (the app or the script wrote a line),
+    /// and its date looked at no more than every five seconds: every row asks on each redraw.
+    private static var endedCache: (checked: Date, stamp: Date?, table: [String: JournalEntry])?
+    static func lastEndedNow(now: Date = Date()) -> [String: JournalEntry] {
+        if let c = endedCache, now.timeIntervalSince(c.checked) < 5 { return c.table }
+        let s = stamp()
+        if let c = endedCache, c.stamp == s { endedCache = (now, s, c.table); return c.table }
+        let t = lastEnded(load(limit: maxEntries))
+        endedCache = (now, s, t)
+        return t
+    }
+
     /// The same count for every project at once, keyed "platform/name": one pass instead of one per row.
     static func failureTable(_ list: [JournalEntry], window: Int = 10) -> [String: (failed: Int, total: Int)] {
         var recent: [String: [Bool]] = [:]
@@ -225,12 +416,14 @@ enum Journal {
 
     /// Entries that match a search (project, platform or detail) and a kind; nil kind is all.
     static func filter(_ list: [JournalEntry], text: String, kind: JournalEntry.Kind?,
-                       since: Date? = nil, platform: String? = nil) -> [JournalEntry] {
+                       since: Date? = nil, platform: String? = nil, until: Date? = nil, by: String? = nil) -> [JournalEntry] {
         let t = text.trimmingCharacters(in: .whitespaces)
         return list.filter { e in
             (kind == nil || e.kind == kind)
                 && (since == nil || e.at >= since!)
                 && (platform == nil || e.platform == platform)
+                && (until == nil || e.at < until!)
+                && (by == nil || e.by == by)
                 && (t.isEmpty || e.name.localizedCaseInsensitiveContains(t) || e.platform.localizedCaseInsensitiveContains(t)
                     || (e.detail?.localizedCaseInsensitiveContains(t) ?? false) || (e.note?.localizedCaseInsensitiveContains(t) ?? false)
                     || (e.sha?.localizedCaseInsensitiveContains(t) ?? false) || (e.deployId?.localizedCaseInsensitiveContains(t) ?? false))
@@ -285,6 +478,63 @@ extension JournalEntry {
     var kind: Kind { Kind(rawValue: result) ?? .other }
 }
 
+/// What a journal row's menu can do beyond copying. Every action is optional: a closure that is nil
+/// leaves its entry out. Deploying and rolling back only ask for the usual confirmation (the store's
+/// `pendingDeploy` / `pendingRollback`); nothing starts from here.
+struct JournalRowActions {
+    var redeploy: ((JournalEntry) -> Void)?
+    var rollback: ((JournalEntry) -> Void)?
+    var url: ((JournalEntry) -> URL?)?
+    var diff: ((JournalEntry) -> URL?)?
+
+    /// Set once by the app at start; the history picks it up without its callers passing a store.
+    @MainActor static var shared = JournalRowActions()
+
+    enum Kind: String, Equatable { case redeploy, rollback, openURL, diff }
+    struct Entry: Equatable { let kind: Kind; let title: String }
+
+    /// The menu lines for an entry, in order. Pure. A rollback is offered for deploys that went live
+    /// only, and a redeploy not for one that was skipped or cancelled.
+    func entries(for e: JournalEntry) -> [Entry] {
+        var out: [Entry] = []
+        let ran: Bool = [.live, .forced, .failed, .preview, .rollback].contains(e.kind)
+        if redeploy != nil, ran { out.append(Entry(kind: .redeploy, title: L("Deploy again …", "Erneut deployen …"))) }
+        if rollback != nil, e.kind == .live || e.kind == .forced { out.append(Entry(kind: .rollback, title: L("Roll back to before …", "Auf den Stand davor zurückrollen …"))) }
+        if url?(e) != nil { out.append(Entry(kind: .openURL, title: L("Open the site", "Seite öffnen"))) }
+        if diff?(e) != nil { out.append(Entry(kind: .diff, title: L("Show the changes on GitHub", "Änderungen auf GitHub zeigen"))) }
+        return out
+    }
+
+    @MainActor func run(_ k: Kind, _ e: JournalEntry) {
+        switch k {
+        case .redeploy: redeploy?(e)
+        case .rollback: rollback?(e)
+        case .openURL: if let u = url?(e) { SafeLink.open(u) }
+        case .diff: if let u = diff?(e) { SafeLink.open(u) }
+        }
+    }
+
+    /// The standard wiring on the app's store. The project is found by platform and name.
+    @MainActor static func make(store: Store) -> JournalRowActions {
+        func item(_ e: JournalEntry) -> Item? {
+            store.items.values.flatMap { $0 }.first { $0.platform.cli == e.platform.lowercased() && $0.name == e.name }
+        }
+        var a = JournalRowActions()
+        a.redeploy = { e in if let i = item(e), i.deployable, !i.state.isActive { store.pendingDeploy = i } }
+        a.rollback = { e in if let i = item(e), i.deployable { store.pendingRollback = Store.key(i) } }
+        a.url = { e in
+            guard let i = item(e), let d = i.domain ?? i.link, let u = URL(string: d.contains("://") ? d : "https://" + d), u.scheme == "https" || u.scheme == "http" else { return nil }
+            return u
+        }
+        a.diff = { e in
+            guard let sha = e.sha, !sha.isEmpty, sha.allSatisfy(\.isHexDigit), let r = item(e)?.repo, r.split(separator: "/").count >= 2,
+                  r.allSatisfy({ $0.isLetter || $0.isNumber || "-_./".contains($0) }) else { return nil }
+            return URL(string: GitHost.web(r) + (GitHost(repo: r) == .github ? "/commit/" : "/-/commit/") + sha)
+        }
+        return a
+    }
+}
+
 struct JournalView: View {
     /// For "costliest failures" (an average build's price); nil leaves that part out.
     var costs: Costs? = nil
@@ -296,6 +546,8 @@ struct JournalView: View {
     @State private var noteText = ""
     @State private var entries: [JournalEntry] = []
     @State private var failed: [String: (failed: Int, total: Int)] = [:]
+    /// How often a project failed with the same cause, by entry id (JournalStats.recurrences).
+    @State private var repeats: [String: Int] = [:]
     @State private var search = ""
     @State private var kind: JournalEntry.Kind?
     @State private var limit = 200
@@ -303,13 +555,29 @@ struct JournalView: View {
     @State private var days = 0
     @State private var saveError: String?
     @State private var platform: String?
+    /// Who deployed (the entry's "by"); nil is everyone.
+    @State private var author: String?
+    /// The own period (days == -1).
+    @State private var from = Date().addingTimeInterval(-7 * 86400)
+    @State private var to = Date()
+    /// Counts the reads, so an older one that finishes late does not replace a newer one.
+    @State private var reads = 0
+    @State private var reading = true
 
     private var shown: [JournalEntry] {
-        let since = days > 0 ? Calendar.current.date(byAdding: .day, value: -days, to: Date()) : nil
-        return Journal.filter(entries, text: search, kind: kind, since: since, platform: platform)
+        let cal = Calendar.current
+        var since = days > 0 ? cal.date(byAdding: .day, value: -days, to: Date()) : nil
+        var until: Date? = nil
+        if days < 0 {
+            since = cal.startOfDay(for: from)
+            until = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: to))
+        }
+        return Journal.filter(entries, text: search, kind: kind, since: since, platform: platform, until: until, by: author)
     }
     /// Names in the details are scrubbed in demo mode, like everywhere on screen.
-    private var names: [Item] {
+    /// Built once per reload, not on every row's redraw (500 rows would build 250 000 items a pass).
+    @State private var names: [Item] = []
+    private static func makeNames(_ entries: [JournalEntry]) -> [Item] {
         Set(entries.map(\.name)).map { Item(id: $0, name: $0, detail: "", platform: .vercel, deployable: false, auto: false, note: nil, link: nil) }
     }
 
@@ -331,6 +599,9 @@ struct JournalView: View {
                 Menu(L("Markdown", "Markdown")) {
                     Button(L("Copy the list as a table", "Liste als Tabelle kopieren")) { copy(JournalStats.markdown(shown, mask: Demo.mask, scrub: scrub)) }
                     Button(L("Copy this month's report", "Bericht dieses Monats kopieren")) { copy(JournalStats.monthReport(entries, mask: Demo.mask)) }
+                    Button(L("Copy the year in deploys", "Das Jahr in Deploys kopieren")) {
+                        copy(Wrapped.markdown(Wrapped.compute(entries, year: Calendar.current.component(.year, from: Date())), mask: Demo.mask))
+                    }
                 }.fixedSize().disabled(entries.isEmpty)
                 Toggle(L("Figures", "Zahlen"), isOn: Binding(get: { stats }, set: { stats = $0; if $0 { week = false } }))
                     .toggleStyle(.button).disabled(entries.isEmpty)
@@ -350,17 +621,40 @@ struct JournalView: View {
                     Text(L("7 days", "7 Tage")).tag(7)
                     Text(L("30 days", "30 Tage")).tag(30)
                     Text(L("90 days", "90 Tage")).tag(90)
+                    Text(L("From – to", "Von – bis")).tag(-1)
                 }.fixedSize()
                 Picker(L("Platform", "Plattform"), selection: $platform) {
                     Text(L("All", "Alle")).tag(String?.none)
                     ForEach(Array(Set(entries.map(\.platform))).sorted(), id: \.self) { p in Text(p).tag(String?.some(p)) }
                 }.fixedSize()
             }.padding(.horizontal, 12).padding(.bottom, 8)
+            // Figures and week count everything: the filters are for the list.
+            .disabled((week || stats) && !entries.isEmpty)
+            if days < 0 || entries.contains(where: { !($0.by ?? "").isEmpty }) {
+                HStack {
+                    if days < 0 {
+                        DatePicker(L("From", "Von"), selection: $from, displayedComponents: .date).fixedSize()
+                        DatePicker(L("To", "Bis"), selection: $to, displayedComponents: .date).fixedSize()
+                    }
+                    if entries.contains(where: { !($0.by ?? "").isEmpty }) {
+                        Picker(L("By", "Von wem"), selection: $author) {
+                            Text(L("Everyone", "Alle")).tag(String?.none)
+                            ForEach(Array(Set(entries.compactMap(\.by).filter { !$0.isEmpty })).sorted(), id: \.self) { a in
+                                Text(Demo.mask(a)).tag(String?.some(a))
+                            }
+                        }.fixedSize()
+                    }
+                    Spacer()
+                }.padding(.horizontal, 12).padding(.bottom, 8)
+                    .disabled((week || stats) && !entries.isEmpty)
+            }
             Divider()
             if week && !entries.isEmpty {
                 WeekDigestView(entries: entries, scrub: scrub)
             } else if stats && !entries.isEmpty {
                 JournalStatsView(entries: entries, costs: costs)
+            } else if entries.isEmpty && reading {
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")).padding(16)
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)
@@ -370,25 +664,46 @@ struct JournalView: View {
                 List {
                     ForEach(Journal.byDay(shown), id: \.day) { group in
                         Section(SavingsFormat.day(group.day)) {
+                            DayTimeline(entries: group.entries)
                             ForEach(group.entries) { e in row(e) }
                         }
                     }
                     if entries.count >= limit {
-                        Button(L("Load older entries", "Ältere Einträge laden")) { limit = .max; reload() }.buttonStyle(.link)
+                        Button(L("Load older entries", "Ältere Einträge laden")) { limit += 500; reload() }.buttonStyle(.link)
                     }
                 }
             }
         }
         .frame(minWidth: 560, idealWidth: 680, minHeight: 360, idealHeight: 520)
         .task { reload() }
-        .alert(L("Comment", "Kommentar"), isPresented: Binding(get: { noteFor != nil }, set: { if !$0 { noteFor = nil } })) {
-            TextField(L("Why it went out, what to watch", "Warum es raus ging, worauf achten"), text: $noteText)
-            Button(L("Cancel", "Abbrechen"), role: .cancel) { noteFor = nil }
-            Button(L("Save", "Speichern")) { if let e = noteFor { Journal.setNote(e.id, noteText) }; noteFor = nil }
-        } message: {
-            Text(L("Kept in this Mac's history.", "Bleibt im Verlauf dieses Macs."))
-        }
+        // An own period may reach further back than what is loaded.
+        .onChange(of: days) { _, d in if d < 0 && limit != .max { limit = .max; reload() } }
+        .sheet(item: $noteFor) { e in noteSheet(e) }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in reload() }
+    }
+
+    /// The comment of one entry, with how much of the 500 characters that are kept is used.
+    private func noteSheet(_ e: JournalEntry) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L("Comment", "Kommentar")).font(.headline)
+            TextField(L("Why it went out, what to watch", "Warum es raus ging, worauf achten"), text: $noteText)
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Text(L("Kept in this Mac's history.", "Bleibt im Verlauf dieses Macs.")).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Text("\(noteText.count)/500").font(.caption.monospacedDigit())
+                    .foregroundStyle(noteText.count > 500 ? Color.warningText : Color.secondary)
+            }
+            if noteText.count > 500 {
+                Text(L("Only the first 500 characters are kept.", "Nur die ersten 500 Zeichen werden behalten.")).font(.caption).foregroundStyle(Color.warningText)
+            }
+            HStack {
+                Spacer()
+                Button(L("Cancel", "Abbrechen")) { noteFor = nil }.keyboardShortcut(.cancelAction)
+                Button(L("Save", "Speichern")) { Journal.setNote(e.id, noteText); noteFor = nil }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20).frame(width: 420)
     }
 
     private func row(_ e: JournalEntry) -> some View {
@@ -400,6 +715,9 @@ struct JournalView: View {
                 Text(Demo.mask(e.name)).font(.body.weight(.medium))
                 Text(k.title).font(.caption).foregroundStyle(k.color == .secondary ? Color.secondary : k.color)
                 Text(e.platform).font(.caption).foregroundStyle(.secondary)
+                if let by = e.by, !by.isEmpty, by != NSUserName() {
+                    Text(L("by ", "von ") + Demo.mask(by)).font(.caption).foregroundStyle(.secondary)
+                }
                 if let sha = e.sha, !sha.isEmpty {
                     Text(String(sha.prefix(7))).font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
@@ -409,17 +727,27 @@ struct JournalView: View {
                 }
                 Spacer()
                 if let took { Text(took).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
-                Text(e.at.formatted(date: .omitted, time: .shortened)).font(.caption).foregroundStyle(.secondary)
+                Text(uiTime(e.at)).font(.caption).foregroundStyle(.secondary)
+                Menu { rowMenu(e) } label: { Image(systemName: "ellipsis.circle") }
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                    .help(L("Comment, copy, deploy again …", "Kommentieren, kopieren, erneut deployen …"))
+                    .accessibilityLabel(L("Actions for \(Demo.mask(e.name))", "Aktionen für \(Demo.mask(e.name))"))
             }
             if let detail, !detail.isEmpty {
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2).padding(.leading, 26)
+            }
+            if let n = repeats[e.id], let t = JournalStats.recurrenceText(n) {
+                Text(t).font(.caption).foregroundStyle(Color.warningText).padding(.leading, 26)
+            }
+            if let prs = e.prs, !prs.isEmpty {
+                JournalPRList(prs: prs, repo: e.repo).padding(.leading, 26)
             }
             if let n = e.note {
                 Label(n, systemImage: "text.bubble").font(.caption).lineLimit(2).padding(.leading, 26)
             }
         }
         .help(detail ?? "")
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: (e.prs ?? []).isEmpty ? .combine : .contain)
         .accessibilityActions {
             Button(e.note == nil ? L("Add a comment", "Kommentar hinzufügen") : L("Edit the comment", "Kommentar ändern")) { noteText = e.note ?? ""; noteFor = e }
             Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
@@ -427,23 +755,42 @@ struct JournalView: View {
                 Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
             }
         }
-        .contextMenu {
-            if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
-            if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
-            if k == .failed || k == .rollback {
-                Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
-            }
-            Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
-                noteText = e.note ?? ""; noteFor = e
-            }
-            Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+        .contextMenu { rowMenu(e) }
+    }
+
+    /// The row's actions, for the "…" button and the right click.
+    @ViewBuilder private func rowMenu(_ e: JournalEntry) -> some View {
+        let k = e.kind
+        if let sha = e.sha, !sha.isEmpty { Button(L("Copy the commit", "Commit kopieren")) { copy(sha) } }
+        if let id = e.deployId, !id.isEmpty { Button(L("Copy the deploy id", "Deploy-ID kopieren")) { copy(id) } }
+        if k == .failed || k == .rollback {
+            Button(L("Copy a postmortem template", "Postmortem-Vorlage kopieren")) { copy(JournalStats.postmortem(e, mask: Demo.mask, scrub: scrub)) }
+        }
+        Button(e.note == nil ? L("Add a comment …", "Kommentar hinzufügen …") : L("Edit the comment …", "Kommentar ändern …")) {
+            noteText = e.note ?? ""; noteFor = e
+        }
+        Button(L("Copy as Markdown", "Als Markdown kopieren")) { copy(JournalStats.markdown([e], mask: Demo.mask, scrub: scrub)) }
+        let more = JournalRowActions.shared.entries(for: e)
+        if !more.isEmpty {
+            Divider()
+            ForEach(more, id: \.kind) { m in Button(m.title) { JournalRowActions.shared.run(m.kind, e) } }
         }
     }
 
     private func copy(_ s: String) { Pasteboard.copy(s) }
 
     private func reload() {
-        entries = Journal.load(limit: limit); failed = Journal.failureTable(entries)
+        reads += 1; reading = true
+        let read = reads, n = limit
+        Task {
+            // Off the main thread: with the archives this is every deploy ever.
+            let (list, table, again) = await Task.detached(priority: .userInitiated) {
+                let list = Journal.load(limit: n)
+                return (list, Journal.failureTable(list), JournalStats.recurrences(list))
+            }.value
+            guard read == reads else { return }
+            entries = list; failed = table; repeats = again; names = Self.makeNames(list); reading = false
+        }
     }
 
     private func save() {

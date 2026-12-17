@@ -1,0 +1,1 @@
+- The local autofix checks only the changed files (no full typecheck, build or test run on this Mac; the deploy of the merged fix is the check) and waits while the Mac is overloaded. `"autofixChecks": "full"` in `perf.json` restores full checks.

@@ -1,5 +1,7 @@
 # Status page
 
+[Deutsch](README.de.md)
+
 A static "what shipped when" page for customers and teams. The script writes four files and
 deploys nothing:
 
@@ -28,6 +30,10 @@ For each project in the config:
 - **Site check** (optional): with a `url`, the address is fetched once while the page is made.
   2xx and 3xx count as up, and 401/403 too (a login wall answers). At most 5 redirects, http(s) only. It is the result at that moment, not uptime over time.
 
+- **The last 30 days** as a bar: one block per day (UTC), green with a deploy that went live, red with a failed
+  one, grey without any, and a line such as "2 of 30 days with a failed deploy". Hover a block for the counts.
+  `historyDays` sets the length (0 leaves the bar out). `status.json` has it as `projects[].history`.
+
 Below that, **Recent deploys**: the last 30 that went live or failed, newest first, from the
 app's journal. Skipped and cancelled deploys are left out. The journal's error text is never
 published.
@@ -44,6 +50,23 @@ A project can list **components**: parts that are checked on their own, each wit
 
 The card lists each component with "Site up · HTTP 200" or "Site not reachable". The `url` of the project itself still
 works beside them. The components share the time budget (`STATUSPAGE_CHECK_BUDGET`) of the site checks.
+
+**What "up" means** for a project's `url` can be narrowed with `expect`: `status` (the exact HTTP code, e.g. 418 for
+a health check that answers so), `contains` (a text the page must hold, so a 200 error page counts as down: "Site
+answers, but not with the expected page") and `maxMs` (slower is still up, but the card says "Site slow").
+
+```json
+{ "name": "api", "url": "https://api.example.com/health", "expect": { "contains": "\"ok\":true", "maxMs": 1500 } }
+```
+
+**Uptime:** every run adds its checks to `checks.jsonl` beside the page and keeps `uptimeDays` of them (90 by default).
+Each card says "99.8 % up in 30 days", the 90-day share when it differs, and when the site was last down;
+`status.json` has it as `projects[].uptime` (`d30`, `d90`, `checks`, `lastDown`). Keep `checks.jsonl` between runs
+(the Docker cron image writes into the same folder each time); a fresh folder starts the count again.
+
+**Schemas:** `statuspage.schema.json` (the config; `"$schema": "https://deploycenter.app/schema/statuspage.schema.json"`
+gives editors completion and errors, and the VS Code extension sets it up for `statuspage.json`) and
+`status.schema.json` (what `status.json` holds, at `https://deploycenter.app/schema/statuspage-status.schema.json`).
 
 **Maintenance windows** are planned, so a failed check inside one is not an outage:
 
@@ -104,9 +127,12 @@ The name in an id is the project's `label` when you set one: changing a label ch
 | `strict` | `false` | `true` is the setting for a page anyone may see: it implies `hideMessages`, moves the page's script into `status.js` (no inline script, so a `script-src 'self'` policy holds; the page carries one as a meta tag) and adds `noindex`. Off by default, so existing pages do not change. |
 | `texts` | none | Your own wording for any text of the page: `{"recent": "History", "noDeploys": "Nothing yet."}` replaces the text of the chosen `lang` under that key. Plain strings only. |
 | `hideMessages` | `false` | `true` shows "Updated" instead of every commit message, in the page, the feed and `status.json`. The example config sets it to `true`: commit messages and the titles of waiting commits ("Coming next") are often not meant for the public. Set `false` only for a page you would show anyone. |
+| `shipped` | `false` | Per project "Recently shipped": the titles of the newest pull requests that went live (from the journal). Off with `hideMessages` or `strict`. |
 | `showAuthors` | `false` | Keep the author names that `deploys notes` adds. |
 | `timeline` | `30` | How many deploys the timeline keeps. |
 | `timelinePerProject` | `10` | At most this many of them per project, so one busy project does not push the others out of the list. |
+| `historyDays` | `30` | Days in the bar of each project (0 to 90; 0: no bar). From the same journal, or the platforms' history without one. |
+| `uptimeDays` | `90` | Days of site checks kept in `checks.jsonl` for the uptime on each card (0 to 365; 0: none kept). |
 | `lang` | `en` | `en` or `de`: the page's texts, the feed's titles and "Updated" in `status.json`. |
 | `staleHours` | `48` | When the page is older than this (the job that makes it may have stopped), a red line on the page says how old it is. Needs scripts in the browser. |
 | `journal` | the app's | Path to a `journal.jsonl`. `DEPLOYS_JOURNAL` overrides it. Without a journal (in CI, on another machine) the timeline comes from each platform's history, when the CLI has `deploys history --json`. |
@@ -131,7 +157,9 @@ or in CI.
 "GitHub Actions". It regenerates the page every day and on demand. It needs the same secrets as
 the [Action](../action/): `VERCEL_TOKEN`, `RENDER_API_KEY`, and the variables `DEPLOYS_VERCEL_TEAM` and
 `DEPLOYS_REPOS_JSON` (the content of `~/.config/deploys/vercel-repos.json`). For "Coming next"
-from private repos, add a `DEPLOYS_GH_TOKEN` that can read them. CI has no journal: to get the
+from private repos, add a `DEPLOYS_GH_TOKEN` that can read them. With a `DEPLOYS_NOTIFY_URL` secret (a
+Slack, Discord, ntfy or Telegram webhook, as for [notify](../notify/)) a run whose page could not be built
+says so in your chat the same day; the old page stays up meanwhile. CI has no journal: to get the
 timeline there, commit a copy as `status/journal.jsonl`. From the Mac you can also push the
 output to a `gh-pages` branch:
 
@@ -148,6 +176,58 @@ cd /tmp/status && git init -q && git add . && git commit -qm status && git push 
 
 To refresh it daily from the Mac, run the script from launchd or cron and then upload.
 
+## Reading `status.json` from other tools
+
+`status.json` is a plain file on the same host as the page, so a dashboard or a monitor can read it without an
+account. Each project in `projects` has a `state`: `live`, `building`, `failed`, `live-failed` (the newest attempt
+failed, the one before is still live), `never` or `unknown`, and `waiting` (`true` when commits are merged but not
+live). The examples use `https://status.example.com/`; put in your page's address.
+
+**Home Assistant**: a [RESTful sensor](https://www.home-assistant.io/integrations/rest/) in `configuration.yaml`.
+It reads the file every 5 minutes and gives two numbers and the names of what failed:
+
+```yaml
+rest:
+  - resource: https://status.example.com/status.json
+    scan_interval: 300
+    sensor:
+      - name: "Deploys failed"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | list | count }}"
+      - name: "Deploys waiting"
+        value_template: "{{ value_json.projects | selectattr('waiting') | list | count }}"
+      - name: "Deploys failed names"
+        value_template: "{{ value_json.projects | selectattr('state', 'in', ['failed', 'live-failed']) | map(attribute='name') | join(', ') }}"
+```
+
+**Uptime Kuma**: a monitor of the type "HTTP(s) - Json Query" on `https://status.example.com/status.json`, with
+this expression and the expected value `0`. It goes down when a project's newest deploy failed:
+
+```text
+$count(projects[state in ["failed", "live-failed"]])
+```
+
+Both only read the file. The page is as fresh as its last run (`staleHours`, `generatedAt`), so a monitor that checks
+every minute still sees the state of the last run.
+
+## Pushing to a hosted status page
+
+`push.sh` goes the other way: it sets the component status on [Atlassian Statuspage](https://www.atlassian.com/software/statuspage)
+or [Instatus](https://instatus.com) from the newest builds. A project whose newest build failed sets its component to a
+partial outage (`failed` in the config can say `major_outage` or `degraded_performance`), a live one sets it back to
+operational; building or unknown projects are left alone, and so is every project that is not in the config.
+
+```json
+{ "provider": "statuspage", "page": "abc123", "components": { "app-web": "cmp1", "api": "cmp2" } }
+```
+
+```bash
+integrations/statuspage/push.sh --config push.json          # shows what it would set, sends nothing
+STATUSPAGE_PUSH_KEY=… integrations/statuspage/push.sh --config push.json --yes
+```
+
+The key comes from `STATUSPAGE_PUSH_KEY` and goes to curl on stdin. `STATUSPAGE_PUSH_API` replaces the API address for a test server (https only). It sets a status, it never deploys. Better Stack is not
+supported yet (its API differs).
+
 ## Tests
 
 `integrations/tests/run.sh` runs the script against a stand-in `deploys`, a stand-in `curl` and a
@@ -157,3 +237,6 @@ completed, bad configs), the ids of both feeds and German texts, with a fixed cl
 SHA or repo is published. Not tested yet: a run against real accounts, and the example workflow on
 GitHub.
 All add-ons at a glance: [what is tested](../README.md#what-is-tested-and-what-is-not).
+## Settings
+
+`STATUSPAGE_RETRY_WAIT` (seconds, default 2) is the pause before the second try of a site check. The site checks send the user agent `deploy-center-statuspage`, so a site's owner can tell and allow them. The journal is read from `DEPLOYS_JOURNAL`, else the app's folder on a Mac and `$DEPLOYS_CONFIG/journal.jsonl` elsewhere (as the CLI writes it).

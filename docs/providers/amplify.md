@@ -3,9 +3,7 @@
 Opt-in provider. `deploys` leaves Amplify alone until you choose an AWS profile for it (see Setup).
 Having AWS credentials on the Mac for other tools does not turn it on.
 
-> **Status:** written against the "providers as files" contract (A1). Until that change lands,
-> `deploys` does not route to it yet; run it directly with `bash providers/amplify.sh <command>`.
-> The examples below use the routed form, `deploys amplify <command>`.
+Turn it on with `deploys providers enable amplify`.
 
 ## What it saves you: build minutes
 
@@ -156,7 +154,8 @@ deploys amplify rollback <project> [<job id>|<sha>]
 Amplify Hosting has no instant rollback for Git-built branches. `rollback` starts a new `RELEASE`
 job with the commit of an earlier build (`start-job --commit-id`). Without a target it picks the
 newest succeeded build whose commit differs from the live one, so a rebuild of the same commit is
-skipped. It is a full build and **costs build minutes** like any other.
+skipped. It is a full build and **costs build minutes** like any other. `deploys rollback <project>
+--dry-run` names that build first (job id, commit, age, the live one) and starts nothing.
 
 ## Limits
 

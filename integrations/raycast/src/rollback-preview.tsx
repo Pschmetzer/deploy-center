@@ -1,17 +1,22 @@
-import { Action, ActionPanel, Icon, List, open, useNavigation } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
-import { deployCenterURL, history, plural, status } from "./lib/deploys";
-import { historyLine, rollbackPreview } from "./lib/text";
+import { Action, ActionPanel, Icon, List, useNavigation } from "@raycast/api";
+import { useCachedPromise, usePromise } from "@raycast/utils";
+import { plural, providerCaps, status } from "./lib/deploys";
+import { Preview } from "./lib/rollback-view";
 import { ErrorView, WarningItem, platformIcon, platformTag } from "./lib/ui";
 
-// Pick a project, see what a rollback would do: the deploy that is current and the one production would go
-// back to. It only reads (`deploys history`). The rollback itself is done in Deploy Center, which asks first.
+// Pick a project, see what a rollback would do: the deploy that is live and the one production would go back to.
+// The CLI's own answer where the platform names it (`deploys rollback <p> --dry-run --json`), otherwise a guess
+// from `deploys history`. Reading changes nothing; "Roll Back Production…" asks before it rolls anything back.
 export default function RollbackPreview() {
-  const { data, error, isLoading, revalidate } = useCachedPromise(status, [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => status({ github: false }), [], {
     keepPreviousData: true,
     onError: () => undefined,
   });
-  const list = data?.data ?? [];
+  const { data: caps } = usePromise(providerCaps, []);
+  const all = data?.data ?? [];
+  // Only platforms that can roll back from here; before the caps are read, every project shows.
+  const list = caps ? all.filter((p) => caps.get(p.platform)?.rollback === true) : all;
+  const hidden = all.length - list.length;
   const { push } = useNavigation();
 
   return (
@@ -22,11 +27,22 @@ export default function RollbackPreview() {
         <>
           <List.EmptyView
             icon={{ source: Icon.Tray }}
-            title={isLoading ? "Reading your projects …" : "No projects"}
-            description={isLoading ? "Asking your hosts." : "No project is set up in Deploy Center."}
+            title={isLoading ? "Reading your projects …" : "No project can be rolled back from here"}
+            description={
+              isLoading
+                ? "Asking your hosts."
+                : hidden
+                  ? `${plural(hidden, "project")} on platforms without a rollback in deploys.`
+                  : "No project is set up in Deploy Center."
+            }
           />
           <WarningItem warning={data?.warning} onRetry={revalidate} />
-          <List.Section title="Projects" subtitle={list.length ? plural(list.length, "project") : undefined}>
+          <List.Section
+            title="Projects"
+            subtitle={
+              list.length ? plural(list.length, "project") + (hidden ? ` (${hidden} cannot roll back)` : "") : undefined
+            }
+          >
             {list.map((p) => (
               <List.Item
                 key={`${p.platform}/${p.name}`}
@@ -39,67 +55,11 @@ export default function RollbackPreview() {
                     <Action
                       title="Preview Rollback"
                       icon={Icon.ArrowLeft}
-                      onAction={() => push(<Preview name={p.name} projectRef={p.projectRef} />)}
+                      onAction={() => push(<Preview name={p.name} platform={p.platform} projectRef={p.projectRef} />)}
                     />
                     <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
                   </ActionPanel>
                 }
-              />
-            ))}
-          </List.Section>
-        </>
-      )}
-    </List>
-  );
-}
-
-function Preview(props: { name: string; projectRef: string }) {
-  const { data, error, isLoading, revalidate } = useCachedPromise(history, [props.projectRef], {
-    onError: () => undefined,
-  });
-  const recent = data?.data ?? [];
-  const { current, target } = rollbackPreview(recent);
-  const show = (
-    <Action
-      title="Show in Deploy Center"
-      icon={Icon.AppWindow}
-      onAction={() => open(deployCenterURL(props.projectRef))}
-    />
-  );
-
-  return (
-    <List isLoading={isLoading} navigationTitle={`Rollback preview: ${props.name}`}>
-      {error ? (
-        <ErrorView error={error} onRetry={revalidate} />
-      ) : (
-        <>
-          <List.EmptyView icon={{ source: Icon.Tray }} title="No deploys to show" />
-          {current && (
-            <List.Section title="Now">
-              <List.Item icon={Icon.Dot} title={historyLine(current)} actions={<ActionPanel>{show}</ActionPanel>} />
-            </List.Section>
-          )}
-          <List.Section title="A rollback would go back to" subtitle="nothing is rolled back here">
-            {target ? (
-              <List.Item
-                icon={Icon.ArrowLeft}
-                title={historyLine(target)}
-                actions={<ActionPanel>{show}</ActionPanel>}
-              />
-            ) : (
-              <List.Item
-                icon={Icon.XMarkCircle}
-                title="No earlier deploy that went live in the newest five"
-                actions={<ActionPanel>{show}</ActionPanel>}
-              />
-            )}
-          </List.Section>
-          <List.Section title="Newest deploys">
-            {recent.map((d, i) => (
-              <List.Item
-                key={`${i}-${d.commit ?? d.when ?? ""}`}
-                title={historyLine(d)}
-                actions={<ActionPanel>{show}</ActionPanel>}
               />
             ))}
           </List.Section>

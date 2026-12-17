@@ -1,5 +1,9 @@
 # Docker image
 
+[Deutsch](README.de.md)
+
+A walk-through with examples: [Read-only deploy reports on a server with Docker](https://deploycenter.app/guides/read-only-deploy-reports-on-a-server-with-docker/).
+
 The image holds the `deploys` CLI and what it needs on Linux: bash, jq, curl, git, gh, `column`
 and a pinned Vercel CLI.
 
@@ -34,9 +38,10 @@ before it matters; the check is for a container that stays up.
 ## Cron variant
 
 [`Dockerfile.cron`](Dockerfile.cron) is the CLI image plus a small scheduler ([`scheduler.sh`](scheduler.sh)) and the status
-page, badge and report scripts. It runs read-only jobs from `/config/jobs.conf` and **cannot deploy**: a job is one of
+page, badge, report and notify scripts. It runs read-only jobs from `/config/jobs.conf` and **cannot deploy**: a job is one of
 `deploys <changed|status|plan|list|digest|notes|history|risk|doctor|explain|ledger|simulate|metrics|costs|window|freeze>`,
-`statuspage`, `badges`, `badge-stats` or `report`. A line with `--yes`, or `deploys deploy`, `rollback` or anything else, is
+`statuspage`, `badges`, `badge-stats`, `report` or `notify` (posts the daily summary, `--digest` or `--ask` to
+`DEPLOYS_NOTIFY_URL`; a message, never a deploy). A line with `--yes`, or `deploys deploy`, `rollback` or anything else, is
 refused when the file is read, before any job runs.
 
 ```bash
@@ -54,6 +59,8 @@ daily 06:10 badge-stats /data/badges --days 30
 weekly mon 07:30 report --out /data/reports --period week
 ```
 
+`daily` and `weekly` jobs keep the day of their last run in `scheduler-last` in the config folder (`DEPLOYS_SCHEDULER_STATE` for another file), so a restart after their time does not run them again.
+
 A job starts with `every 30m|6h|1d`, `daily HH:MM` or `weekly mon HH:MM` (UTC), then an optional `out=FILE` (the output is
 written there, atomically), then the job. Words are split at spaces: no quotes, pipes or redirects. `every` jobs run at start
 and then after that long; `daily` and `weekly` jobs run once from their minute on. A failed job is logged and tried again at
@@ -61,10 +68,28 @@ its next time; a job that runs longer than `DEPLOYS_JOB_TIMEOUT` seconds (600) i
 `docker logs`, with no key in it. `docker run … deploys-cron --check` reads the file and prints the plan; `--once` runs every
 job now and exits.
 
+Jobs only read: each runs with `DEPLOYS_READONLY=1`, and a flag or sub-command that changes something is refused when the file
+is read (`freeze clear`, `doctor --fix`, `digest --post`). `docker stop` ends the scheduler at once (exit 143) and takes the
+running job and its half-written output with it. The heartbeat comes from a ticker of its own, so a job that runs for
+minutes does not make the container "unhealthy".
+
+| Variable | Meaning |
+| --- | --- |
+| `DEPLOYS_JOBS` | the schedule file (default `/config/jobs.conf`) |
+| `DEPLOYS_JOB_TIMEOUT` | seconds a job may run (default 600) |
+| `DEPLOYS_INTEGRATIONS` | where the integrations are (default `/opt/deploy-center/integrations`) |
+| `DEPLOYS_DIR` | the folder with `providers/` (set by the image) |
+| `DEPLOYS_HEARTBEAT_FILE` | the heartbeat file (default `/tmp/scheduler.heartbeat`) |
+| `DEPLOYS_HEARTBEAT_MAX` | how old the heartbeat may be for the healthcheck, in seconds (default 300) |
+| `DEPLOYS_JOB_STATE` | how each job did last (`rc`, `at`, failures in a row), as JSON; default: the heartbeat file plus `.jobs.json` |
+| `DEPLOYS_JOB_MAX_FAILS` | a job that failed this often in a row makes the healthcheck unhealthy (default 3) |
+| `DEPLOYS_SCHEDULER_STAGGER` | seconds between the first runs of the `every` jobs after a start, so they do not all ask GitHub at once (default 60) |
+| `DEPLOYS_PING_URL` | an `https://` URL asked after every job that worked (healthchecks.io, Uptime Kuma push): a dead man's switch. After a job that failed, `<url>/fail` is asked (the Healthchecks.io way) |
+
 The scheduler writes a heartbeat (`/tmp/scheduler.heartbeat`) at every look, and the healthcheck says "unhealthy" when it is more
 than 5 minutes old. [`compose.example.yml`](compose.example.yml) runs it as a service with a read-only root file system, no
 capabilities, keys passed by name from your shell and the same healthcheck; its `once` service (`docker compose run --rm once`)
-runs every job once.
+runs every job once, locked down the same way (both take the `x-hardened` block).
 
 Tested here without Docker: the scheduler (clock, due times, refused jobs), the healthcheck and the compose file are run by
 `integrations/tests/ops.sh` against stand-ins. Not tested here: building the two images (CI builds only `Dockerfile`; there is

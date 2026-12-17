@@ -1,0 +1,1 @@
+- `integrations/streamdeck/deploys-key.sh` gives Stream Deck keys the failed, building and waiting counts (from the prompt cache) and a key that opens the app; no key deploys.

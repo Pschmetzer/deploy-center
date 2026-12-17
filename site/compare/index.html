@@ -36,6 +36,7 @@
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
 <script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
 <link rel="stylesheet" href="/css/site.css">
 <script type="application/ld+json">
 [
@@ -81,6 +82,36 @@
      "position": 4,
      "url": "https://deploycenter.app/compare/status-page-compared/",
      "name": "Deploy status page: static file or hosted status service"
+    },
+    {
+     "@type": "ListItem",
+     "position": 5,
+     "url": "https://deploycenter.app/compare/deploy-center-vs-ignored-build-step/",
+     "name": "Deploy Center or an Ignored Build Step: a rule or a switch"
+    },
+    {
+     "@type": "ListItem",
+     "position": 6,
+     "url": "https://deploycenter.app/compare/deploy-center-vs-github-actions-gating/",
+     "name": "Gating deploys: GitHub Actions or Deploy Center"
+    },
+    {
+     "@type": "ListItem",
+     "position": 7,
+     "url": "https://deploycenter.app/compare/deploy-center-vs-vercel-spend-management/",
+     "name": "Vercel Spend Management or turning builds off: cap or cause"
+    },
+    {
+     "@type": "ListItem",
+     "position": 8,
+     "url": "https://deploycenter.app/compare/keep-pull-requests-mergeable-compared/",
+     "name": "Keep pull requests mergeable: auto-merge, merge queue or deploys prs"
+    },
+    {
+     "@type": "ListItem",
+     "position": 9,
+     "url": "https://deploycenter.app/compare/free-disk-space-on-a-mac-compared/",
+     "name": "Free disk space on a developer Mac: Storage settings, commands or deploys disk"
     }
    ]
   }
@@ -124,6 +155,11 @@
   <a href="/compare/ways-to-deploy-on-demand/"><b>Deploy on demand: hook, CLI, Actions or Deploy Center</b><span>Four ways to ship when you decide, after push builds are off: a deploy hook, the host's own CLI or button, GitHub Actions, and Deploy Center. What each gives you.</span></a>
   <a href="/compare/scheduled-deploys-compared/"><b>Scheduled deploys: cron, GitHub Actions or deploys schedule</b><span>Three ways to deploy on a timetable: cron with a deploy hook, a GitHub Actions schedule, and deploys schedule. Where each runs, what it checks and when it stops.</span></a>
   <a href="/compare/status-page-compared/"><b>Deploy status page: static file or hosted status service</b><span>A static what-shipped-when page from Deploy Center against a hosted status service: what each shows, who runs it, what leaves your machine and what it cannot do.</span></a>
+  <a href="/compare/deploy-center-vs-ignored-build-step/"><b>Deploy Center or an Ignored Build Step: a rule or a switch</b><span>An Ignored Build Step skips a push build by script; Deploy Center turns push builds off and deploys what changed when you decide. What each decides, costs and cannot do.</span></a>
+  <a href="/compare/deploy-center-vs-github-actions-gating/"><b>Gating deploys: GitHub Actions or Deploy Center</b><span>You can gate a deploy in a GitHub Actions workflow or with Deploy Center&#x27;s checks. What each gives you for CI, a freeze, a cost brake and a rollback, and how they combine.</span></a>
+  <a href="/compare/deploy-center-vs-vercel-spend-management/"><b>Vercel Spend Management or turning builds off: cap or cause</b><span>Spend Management caps and notifies on the host&#x27;s total. Turning auto-deploy off removes the builds a push starts. How each works, what the budget brake adds and why to use both.</span></a>
+  <a href="/compare/keep-pull-requests-mergeable-compared/"><b>Keep pull requests mergeable: auto-merge, merge queue or deploys prs</b><span>GitHub auto-merge, a merge queue and deploys prs compared: which resolves merge conflicts, which keeps branches up to date, where each runs and what to set up.</span></a>
+  <a href="/compare/free-disk-space-on-a-mac-compared/"><b>Free disk space on a developer Mac: Storage settings, commands or deploys disk</b><span>macOS Storage settings, cleanup commands and deploys disk compared: what each sees on a developer Mac, what it deletes, what it never touches, what runs by itself.</span></a>
 </div>
 
 <div class="related"><h2>Related</h2><ul>
@@ -154,20 +190,22 @@
       <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
       <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
       <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
     </ul></div>
     <div><h2>Deploy Center</h2><ul>
       <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
       <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
-      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
       <li><a href="/llms.txt">llms.txt</a></li>
     </ul></div>
     <div><h2>Legal</h2><ul>
       <li><a href="/impressum.html">Impressum</a></li>
-      <li><a href="/datenschutz.html">Datenschutz</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
     </ul></div>
   </div>
-  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
 </div></footer>
 <script src="/js/site.js" defer></script>
 </body>

@@ -76,7 +76,7 @@ and nothing ships by accident. Try the [cost calculator](https://deploycenter.ap
 
 1. **Connect.** Vercel uses your `vercel login`. For Render, paste an API key; it is stored in your macOS keychain.
 2. **Turn off auto-deploy.** One click for all projects. A push now builds nothing.
-3. **Deploy when you want.** The app shows what is waiting. *Select all changed* + *Deploy* is the daily deploy.
+3. **Deploy when you want.** The app shows what is waiting. *Tick all changed* + *Deploy* is the daily deploy.
 
 New to it? [Try it safely](docs/SAFE-START.md): look first, then one project, then all.
 
@@ -85,21 +85,27 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 ## Features
 
 - Turns off auto-deploy for all Vercel projects and Render services at once, and turns it back on with `deploys vercel|render autodeploy-on`. [What changes](docs/AUTO-DEPLOY.md)
-- More hosts, opt-in: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Deno Deploy and any deploy hook (`deploys providers enable <name>`). [Providers](docs/PROVIDERS.md)
+- More hosts, opt-in: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and any deploy hook (`deploys providers enable <name>`). [Providers](docs/PROVIDERS.md)
 - Reads what is waiting from GitHub or GitLab (gitlab.com or your own). [GitLab](docs/GITLAB.md)
 - Deploys the newest commit, for one project or many, and follows each deploy until live or failed
 - Shows what is waiting: commits and merged PRs not live yet, per project and in total. [How it counts](docs/NUMBERS.md)
 - Shows your Vercel build costs
 - Estimates what auto-deploy would cost a month, and what turning it off saved since. [How it estimates](docs/SAVINGS.md)
 - Menu bar icon with the number of PRs waiting, a notification when a deploy ends, Mac widgets, a command palette (⌘K, or ⌥⌘K from any app) and projects in Spotlight
+- An iPhone and iPad app: what waits, builds and failed, and deploy or roll back one project after Face ID, with your own keys and no server of ours. Built from `ios/` with Xcode until it is in the App Store. [iPhone app](docs/IPHONE.md)
 - Preview deploys and rollback to the previous live deploy, on the hosts that support them
+- Pull request upkeep (`deploys prs`, off by default): keeps your open PRs free of merge conflicts and merges the green ones when you turn it on; the speed mode works through a backlog in parallel. [PRS](docs/PRS.md)
+- Repo upkeep: keeps checkouts on top of `origin/main` and rescues left-behind work into draft pull requests. [Repos](docs/REPOS.md)
+- Session counter: lists the Claude Code sessions on this Mac, flags tasks that should have been bundled and idle sessions. [Local sessions](docs/LOCAL-SESSIONS.md)
 - A bash CLI, `deploys`, that does all of this without the app, also on Linux and in CI. [CLI reference](docs/CLI.md)
-- Add-ons: a GitHub Action, badges, a daily summary to a webhook, a pre-push hook, a Docker image, an MCP server, a Claude Code plugin, VS Code and Raycast extensions, an agent digest. [Integrations](integrations/)
+- Add-ons: a GitHub Action, badges, a daily summary to a webhook, a pre-push hook, a Docker image, an MCP server, a Claude Code plugin, VS Code and Raycast extensions, a Neovim plugin, an Emacs package, External Tools for JetBrains IDEs, tasks for Zed and a Sublime Text build system, an fzf picker, a rofi/dmenu menu, an Alfred workflow, a SwiftBar plugin, a shell prompt segment, a status page, an agent digest, a `vercel` shim. [Integrations](integrations/)
 - Autofix: a failed build goes to a Claude Code routine that opens a fix PR. [Autofix](docs/AUTOFIX.md)
 - Ask Claude, with your own Anthropic key: why a build failed, release notes, is it safe to ship. [Claude in the app](docs/CLAUDE-IN-APP.md)
 - Safe deploys (CLI: only green CI with `--when-green`, health check with rollback, deploy windows), a guard that turns auto-deploy off again, and a team mode without a server. [Safe deploys](docs/SAFE-DEPLOY.md) · [Guard](docs/GUARD.md) · [Team](docs/TEAM.md)
 - Bug scan: Claude Code on your Mac looks through a repo for bugs and opens one fix PR. [Bug scan](docs/SCAN.md)
+- Performance guard: how full the Mac is (green, yellow, red in the menu bar), heavy checks like `tsc` or `next build` wait for room instead of starting all at once, hung check runs are stopped after their time limit, Docker stacks stop and wake with a click, and orphaned dev processes are found. [Performance guard](docs/PERF.md)
 - Security check: OSV-Scanner, gitleaks and Semgrep (free; gitleaks is offline, OSV-Scanner and Semgrep ask `api.osv.dev` and `semgrep.dev`; no code leaves your Mac); findings can go to the bug scan. [Security check](docs/SCAN.md#security-check-osv-scanner-gitleaks-and-semgrep)
+- Site and repo checks: `deploys site-check` checks each production site fifteen ways (DNS, security headers, redirects, TLS, the sitemap, missing pages, images, accessibility …), `deploys repo-check` the GitHub repos (security alerts, branch protection, Actions …). Both only read. [Site checks](https://deploycenter.app/guides/#sites) · [Repo checks](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/)
 - English and German: the Mac's language, or pick one in Settings → General → Language (it takes effect after a restart)
 
 ## Deploy Center + Claude Code
@@ -111,6 +117,7 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 - **Copy for Claude.** The build log of a failed deploy has a button that copies the error and the log around it as a prompt, ready to paste.
 - **MCP server.** Claude can ask what is waiting and deploy only with your OK. [MCP server](integrations/mcp/) · [Claude Code plugin](integrations/claude-code/)
 - **Agent digest.** Once a day, what the agent pushed, for you to approve. [Digest](integrations/digest/)
+- **Session control.** `deploys control` lists the Claude Code sessions on your Mac and flags the stuck ones. Send a message to a session, or end a hung test with your OK. Off until you turn on the plugin option `session_control`. [Claude Code sessions](README-CLI.md#claude-code-sessions)
 
 More: [deploycenter.app/claude-code](https://deploycenter.app/claude-code/)
 
@@ -146,16 +153,22 @@ settings: [docs/CLI.md](docs/CLI.md).
 - [x] Menu bar, notifications, English and German
 - [x] `deploys` CLI, GitHub Action, badges, daily webhook summary, pre-push hook, Docker image
 - [x] Autofix for failed builds
-- [x] Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Deno Deploy (opt-in)
+- [x] Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy (opt-in)
 - [x] Generic deploy hook (any platform with a deploy URL)
 - [x] GitLab as a source next to GitHub
 - [x] MCP server for AI agents, Claude Code plugin, agent digest, VS Code extension
-- [x] Raycast extension
+- [x] Raycast extension, Neovim plugin, Emacs package
 - [x] Linux CLI packaging (`install.sh`, Homebrew formula)
 - [x] Team mode (a shared `deploy-center.json`, no server)
 - [x] Mac widgets, command palette, Claude in the app
 - [ ] Bitbucket and Gitea as a source
 - [ ] iPhone app in the App Store
+
+### Not planned
+
+- A server or an account of our own: everything runs on your Mac, your CLI and your platform accounts.
+- Deploying on every push by default: a deploy starts after a click, a schedule you set, or `--yes`.
+- Hosting your sites: Deploy Center starts builds on the platforms you already use.
 
 Which platform should come next? [Vote with an issue](https://github.com/Pschmetzer/deploy-center/issues/new?template=platform-request.yml).
 
@@ -173,15 +186,14 @@ Which platform should come next? [Vote with an issue](https://github.com/Pschmet
 
 **What does it cost?** Nothing. You pay your hosts (Vercel, Render, …) for the builds you start, and fewer of them.
 
-**Does it deploy anything by itself?** No. It deploys when you press **Deploy** or run a `deploys`
-command with `--yes`. A scheduled deploy is yours to set up: [examples/](examples/).
+**Does it deploy anything by itself?** No, not unless you switch on an automation: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship, or the speed mode, which deploys what changed after each pull request round. Otherwise it deploys when you press **Deploy** or run a `deploys` command with `--yes`. Examples for scheduled deploys: [examples/](examples/). The list of background jobs: [SECURITY.md](SECURITY.md#what-starts-a-build-and-what-runs-on-its-own).
 
 **Where is my Render key?** In your macOS keychain. It is sent only to api.render.com. It gives full
 access to your Render account.
 
 **Does the app send data anywhere?** No telemetry, no account, no server of ours. It talks to Vercel,
-Render and GitHub with your own logins, to your sites for logos and the check after a deploy, and once a
-day to deploycenter.app/appcast.xml for updates, downloaded from GitHub (Settings can turn that off). Errors go to `~/Library/Logs/DeployCenter.log` on your Mac.
+Render and GitHub with your own logins, to your sites for logos and the check after a deploy, to the public status pages of Vercel, Render and GitHub, and once a
+day to deploycenter.app/appcast.xml for updates, downloaded from GitHub (Settings can turn that off). Claude gets masked text or code only when you turn on Claude in the app, Autofix, a bug scan or pull request upkeep. [Privacy notes](SECURITY.md#what-is-sent-where). Errors go to `~/Library/Logs/DeployCenter.log` on your Mac.
 
 **GitLab or Bitbucket?** GitLab, yes: gitlab.com and self-managed, through `glab` or `GITLAB_TOKEN` ([GitLab](docs/GITLAB.md)). Bitbucket not yet.
 
@@ -207,7 +219,7 @@ The full list (team, install and integration tests, the public-repo check): [CON
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, GitHub or GitLab.
+MIT, see [LICENSE](LICENSE). Not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub or GitLab.
 Claude is a trademark of Anthropic; not affiliated.
 
-[Legal notice (Impressum)](https://deploycenter.app/impressum.html) · [Privacy policy (Datenschutz)](https://deploycenter.app/datenschutz.html)
+[Legal notice (Impressum)](https://deploycenter.app/impressum.html) · [Privacy policy](https://deploycenter.app/privacy.html) ([Datenschutz](https://deploycenter.app/datenschutz.html))

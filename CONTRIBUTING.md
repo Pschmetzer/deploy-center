@@ -1,5 +1,7 @@
 # Contributing
 
+[English](CONTRIBUTING.md) · [Deutsch](CONTRIBUTING.de.md)
+
 Thanks for helping. Small, focused pull requests are easiest to review. For a bigger change,
 open an issue first.
 
@@ -10,7 +12,8 @@ open an issue first.
   repos and domains with stand-ins.
 - Texts are English and German: use `L("English", "Deutsch")`.
 - Nothing may start a build without an explicit click or a command with `--yes`.
-- Add a line under `## Unreleased` in `CHANGELOG.md` for anything a user would notice.
+- Shell: the CLI stays bash 3.2 compatible (no `declare -A`, `mapfile` or `${x,,}`; `scripts/check-bash32.sh` checks). Declare and assign apart when the value comes from a command (`local x; x="$(cmd)"`, shellcheck SC2155), or a failing command goes unnoticed.
+- For anything a user would notice, add a file `changes/<branch>.md` with a `- ` line under 500 characters (see [changes/README.md](changes/README.md)); `scripts/bump.sh` moves it into `CHANGELOG.md`. The notes go into the update dialog and the GitHub release as they are (`scripts/check-docs.py` warns about long ones).
   A release with many lines may start with `### Highlights` (three to five bullets for the update window) and put the rest under `### All changes`; `release.sh` and the Sparkle notes take the whole section. A heading may carry a date (`## 0.11.0 - 2027-01-05`).
 
 ## License of your contribution
@@ -23,6 +26,7 @@ license (inbound = outbound). There is no CLA.
 The Python scripts (`scripts/*.py`) need **Python 3.9 or newer** (the `python3` of the Command Line Tools is 3.9; the checks were run on 3.9.6 and CI uses the runner's newer Python, since no 3.9 is offered for Ubuntu 26.04). Only the standard library is used.
 
 Needs macOS 15 and `swiftc` (Xcode or the Command Line Tools), plus `jq`.
+The other tools (`gh`, `node`, `shellcheck`, `actionlint`, `ruff`) are in the `Brewfile`: `brew bundle`.
 There is no Xcode project: `build.sh` compiles `app/*.swift` and `shared/*.swift` into a universal app (widgets and the iOS app: docs/WIDGETS-IOS.md).
 
 ```bash
@@ -54,21 +58,31 @@ bash tests/all.sh            # CLI, team, install, release, app (on macOS) and i
 bash tests/all.sh --quick    # without the app and integration tests (no Swift build, no node)
 bash tests/all.sh --list     # the suites, one per line (the list is tests/suites.txt)
 bash tests/all.sh --only team   # only the suites whose path contains "team"
+bash tests/all.sh --changed  # only the suites whose sources changed against origin/main (tests/suites-map.txt)
 ```
 
 The integration tests need `npm ci` in `integrations/mcp` and `integrations/vscode` first.
 
-CI (`.github/workflows/ci.yml`) runs these, and they must pass. The two checks for personal data and file sizes run on Ubuntu, shellcheck and the tests on macOS:
+**Only your change:** `scripts/precheck.sh`, then `bash tests/all.sh --changed` (or `--only <name>`). Pull requests
+here are often merged before CI has run, so run these yourself. On a busy Mac run one check after the other, not in
+parallel ([docs/PERF.md](docs/PERF.md) holds heavy commands back). A test that passes only sometimes:
+`scripts/flaky-check.sh --runs 3 --only <name>` runs it several times and lists the lines that differ.
+`scripts/coverage.sh` needs bash 4.1 or newer: on a Mac `brew install bash`, then `bash scripts/coverage.sh` with
+the Homebrew bash before `/bin` in `PATH`.
+
+`scripts/ci-local.sh` runs these before a merge, and they must pass. GitHub Actions is off for this repo, so nothing else runs them. The workflow `.github/workflows/ci.yml` lists the same checks (the two for personal data and file sizes on Ubuntu, shellcheck and the tests on macOS):
 
 ```bash
+scripts/precheck.sh                 # before a pull request (about two minutes): lint.sh and the docs, man page and text checks
 scripts/lint.sh                     # all lint steps at once: shellcheck, actionlint, check-public, check-size, plutil
 scripts/check-public.sh             # no personal data in tracked files
 scripts/check-size.sh               # line ceilings for deploys, lib/, providers/ and the Swift files
 actionlint .github/workflows/*.yml docs/deploy-on-label.yml examples/*.yml integrations/*/examples/*.yml
-shellcheck --severity=warning deploys providers/*.sh build.sh release.sh scripts/*.sh tests/*.sh tests/lib/*.sh tests/providers/*.sh lib/*.sh
+scripts/lint.sh shellcheck          # shellcheck, one file per process and several at once (seconds, not minutes)
 plutil -lint scripts/*.plist.example
 swiftc -typecheck scripts/make-icon.swift
 bash tests/script-tests.sh          # the rules in deploys, and tests/providers/*.sh
+scripts/coverage.sh --only perf     # which lines of deploys, lib/, providers/ those suites run (bash 4.1+; COVERAGE_FUNCTIONS=1 lists untested functions)
 bash tests/team-tests.sh            # team mode
 bash tests/install-tests.sh         # install.sh, the release tarball, the Homebrew formula
 bash tests/release-tests.sh         # release gate, bump.sh, site checks, check-public, Homebrew cask
@@ -80,7 +94,7 @@ REQUIRE_ALL=1 bash integrations/tests/run.sh   # needs npm ci in integrations/mc
 
 The other CI jobs:
 
-- **ios:** the iPhone app and its widgets, built for the simulator without signing (`xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`), and `bash ios/Tests/run.sh` (the log masking against the script's, no simulator).
+- **ios:** the iPhone app and its widgets ([ios/README.md](ios/README.md)), built for the simulator without signing (`xcodebuild … -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`), and `bash ios/Tests/run.sh` (the log masking against the script's, no simulator).
 - **linux-cli:** `script-tests.sh`, `team-tests.sh`, `release-tests.sh` and `ios-rule-tests.sh` on Ubuntu (GNU tools, bash 5).
 - **cli-install:** `tests/install-tests.sh` with `dash` and with bash as `sh`.
 - **integrations:** `REQUIRE_ALL=1 bash integrations/tests/run.sh` on Ubuntu (MCP server, Action, notify, digest, statuspage, badge, hooks, Claude Code plugin). A part that cannot run fails the job.
@@ -116,10 +130,36 @@ python3 -m http.server -d site 8000
 The first writes `site/docs/` and the docs part of `site/sitemap.xml`, and puts `VERSION` into
 `site/index.html`. The checks need no network. The last serves the site at http://localhost:8000.
 
-A new guide is a folder `site/guides/<slug>/index.html`. Add it by hand to `site/sitemap.xml`,
-`site/llms.txt`, the guides list in the footer of the other guides and of `site/404.html`, and the
-related links of the guides on the same topic. A new docs page is one line in `PAGES` in
-`scripts/build-docs.py`.
+A new guide is a folder `site/guides/<slug>/index.html`, copied from a guide close to it. By hand:
+
+- a card in `site/guides/index.html` and a `ListItem` for it in that page's ItemList JSON-LD;
+- its German twin in `site/de/anleitungen/<slug>/index.html`, with a card in `site/de/anleitungen/index.html`, and
+  `hreflang` links between the two pages;
+- both addresses in `site/sitemap.xml`, and one line in `site/llms.txt`;
+- the related links of the guides on the same topic.
+
+The footer's guides list is a fixed choice and does not grow with every guide. `check-site.py` names a missing card,
+ItemList entry, sitemap entry or `llms.txt` line. A new docs page is one line in `PAGES` in `scripts/build-docs.py`.
+
+## Translations
+
+Deploy Center speaks English and German. Help with either needs no Swift:
+
+- **A German text in the app reads wrong:** search for the English text in `app/`, `shared/`,
+  `widgets/` or `ios/App/`; it sits next to the German one in `L("English", "Deutsch")`. Change the
+  German half. `python3 -I scripts/check-strings.py` checks that both halves are there.
+- **A docs page has no German version:** copy `docs/X.md` to `docs/X.de.md`, translate it and list it
+  in the German part of `docs/README.md`. `scripts/build-docs.py` publishes it under `/de/docs/`.
+  Keep commands, flags and file names as they are; translate only the prose.
+- **A third language:** the app has no place for one yet. Start with the word list:
+
+  ```bash
+  python3 -I scripts/export-strings.py --json > strings.json   # every pair: file, line, English, Deutsch
+  ```
+
+  Open a discussion in the Ideas category with the language and how many texts you would take on.
+  Adding the language is a change to the app (today `L(…)` takes two texts); it starts once
+  someone is ready to keep the translation current.
 
 ## Releases (maintainer)
 
@@ -134,6 +174,14 @@ NOTARY_PROFILE=deploy-center
 The file is sourced, so whatever is in it runs as shell code: keep only these two lines in it,
 and make it yours alone with `chmod 600 .release.env`. It holds no secret itself (the notary
 password stays in the keychain profile), but the team id in it is personal: never commit it.
+
+First release on a new Mac, once: install the "Developer ID Application" certificate in the login
+keychain, `xcrun notarytool store-credentials deploy-center` (asks for the Apple ID, the team id and an
+app-specific password), bring the Sparkle private key over (`generate_keys --account deploy-center -f <file>`
+from `$(scripts/sparkle.sh)/bin`; a new key would not be trusted by installed copies), `gh auth login`,
+then `./release.sh --publish --dry-run`. The old Mac exports the key with `generate_keys --account deploy-center -x <file>`
+(the same folder). The file is the private key: delete it once the new Mac has it (`rm -P <file>`), and
+never commit it.
 
 
 1. `scripts/bump.sh patch|minor|major` (or a version) sets `VERSION`, moves the lines under
@@ -161,3 +209,9 @@ password stays in the keychain profile), but the team id in it is personal: neve
    `main`), and one in the tap with the cask and the formula. `release.sh` prints the commands.
 
 `./release.sh --publish-only` publishes the zip already in `dist/` after a failed upload.
+
+If the run stopped after the GitHub release was published but before the appcast was written, run
+`./release.sh --publish-only --force-republish`. Without `--force-republish` the run stops, because a published
+release is not replaced by default. With it, the files of the release are replaced by the same notarized zip and
+`checksums.txt` (the script checks them against the local build first) and the run goes on to the Sparkle step
+(signing and `site/appcast.xml`). Then open the appcast pull request (step 7).

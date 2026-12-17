@@ -6,7 +6,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 
 | Option | Example |
 | --- | --- |
-| Reload the lists every | Set 15 minutes on a slow connection, so the app asks Vercel, Render and GitHub less often. |
+| Reload the lists every | Set 15 minutes on a slow connection, so the app asks Vercel, Render and GitHub less often. The app stretches it on its own: twice as long in Low Power Mode, on battery while the app is in the background, while the Mac is overloaded (the load brake is red) and while GitHub's hourly budget is nearly used up, at most four times the setting. Bringing the window to the front reloads lists older than two minutes at once. |
 | Show in the menu bar / No Dock icon | Turn both on to keep Deploy Center as a small menu bar item and nothing in the Dock. |
 | Open at login | On when you deploy every morning. A build without a Developer ID signature cannot be a login item. |
 | Demo mode | On before a screen share: `my-shop` shows as a stand-in name. Shortcut ⇧⌘D. |
@@ -24,6 +24,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 | Summary of the day | 17:00: what went live today and what still waits. |
 | Week in review on Mondays | A Monday note: the last 7 days against the 7 before. The same review is shown in Settings → Costs. |
 | Quiet hours (from / to) | 22:00 to 07:00: no notification in between. |
+| Focus filter (in System Settings → Focus) | Add "Deploy Center notifications" to a Focus: while it is on, only the chosen projects notify, or only failures. A broken live site and the rollback countdown always get through. Settings names the filter while it is on; it ends with the Focus, at the latest after a day. |
 | Remind again after 30 minutes | A failure you did not open comes back once. |
 
 ## Deploy
@@ -31,7 +32,7 @@ The window Settings has the tabs General, Platforms, Projects, Deploy, Costs, Cl
 | Option | Example |
 | --- | --- |
 | Builds at the same time | 2: deploying ten projects starts two builds, then the next two. |
-| Wait before a deploy starts | 10 seconds: after you confirm, you can still cancel. |
+| Wait before a deploy starts | 8 seconds: after you confirm, you can still cancel. |
 | Ask before a single deploy | On: a row's "Deploy" asks once more. |
 | Warn when commits wait longer than | 7 days: a project with a week-old merge is flagged. |
 | Watch the site after going live | 15 minutes: the site is checked every minute; two failures in a row warn, or roll back where the project does that itself. |

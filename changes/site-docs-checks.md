@@ -1,0 +1,1 @@
+- Website: the calculator shows three example scenarios without JavaScript; `check-site.py` now requires BreadcrumbList data on every guide, comparison and post and checks that the language switch leads to the same page in the other language. `CONTRIBUTING`, `SECURITY` and `SUPPORT` have short German versions.

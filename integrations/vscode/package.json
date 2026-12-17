@@ -2,7 +2,7 @@
   "name": "deploy-center",
   "displayName": "Deploy Center",
   "description": "%description%",
-  "version": "0.5.0",
+  "version": "0.6.2",
   "publisher": "deploycenter",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -26,7 +26,21 @@
     "vercel",
     "render",
     "cursor",
-    "claude code"
+    "claude code",
+    "netlify",
+    "cloudflare pages",
+    "aws amplify",
+    "digitalocean",
+    "coolify",
+    "fly.io",
+    "railway",
+    "heroku",
+    "firebase hosting",
+    "github pages",
+    "koyeb",
+    "northflank",
+    "deno deploy",
+    "auto-deploy"
   ],
   "main": "./dist/extension.js",
   "extensionKind": [
@@ -34,7 +48,7 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "workspaceContains:.git"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -81,6 +95,12 @@
         "icon": "$(history)"
       },
       {
+        "command": "deployCenter.cancelBuild",
+        "title": "%command.cancelBuild%",
+        "category": "Deploy Center",
+        "icon": "$(debug-stop)"
+      },
+      {
         "command": "deployCenter.openSite",
         "title": "%command.openSite%",
         "category": "Deploy Center",
@@ -104,6 +124,18 @@
         "icon": "$(copy)"
       },
       {
+        "command": "deployCenter.showChanges",
+        "title": "%command.showChanges%",
+        "category": "Deploy Center",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "deployCenter.snooze",
+        "title": "%command.snooze%",
+        "category": "Deploy Center",
+        "icon": "$(clock)"
+      },
+      {
         "command": "deployCenter.copyNotes",
         "title": "%command.copyNotes%",
         "category": "Deploy Center"
@@ -111,6 +143,12 @@
       {
         "command": "deployCenter.rollbackPreview",
         "title": "%command.rollbackPreview%",
+        "category": "Deploy Center",
+        "icon": "$(history)"
+      },
+      {
+        "command": "deployCenter.recent",
+        "title": "%command.recent%",
         "category": "Deploy Center",
         "icon": "$(history)"
       },
@@ -125,6 +163,30 @@
         "title": "%command.costs%",
         "category": "Deploy Center",
         "icon": "$(credit-card)"
+      },
+      {
+        "command": "deployCenter.isLive",
+        "title": "%command.isLive%",
+        "category": "Deploy Center",
+        "icon": "$(pass)"
+      },
+      {
+        "command": "deployCenter.siteChecks",
+        "title": "%command.siteChecks%",
+        "category": "Deploy Center",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "deployCenter.repoChecks",
+        "title": "%command.repoChecks%",
+        "category": "Deploy Center",
+        "icon": "$(shield)"
+      },
+      {
+        "command": "deployCenter.whyNotLive",
+        "title": "%command.whyNotLive%",
+        "category": "Deploy Center",
+        "icon": "$(question)"
       }
     ],
     "views": {
@@ -185,9 +247,19 @@
           "command": "deployCenter.deployRepo",
           "when": "view == deployCenter.projects && deployCenter.repoWaiting",
           "group": "navigation"
+        },
+        {
+          "command": "deployCenter.recent",
+          "when": "view == deployCenter.projects",
+          "group": "navigation@2"
         }
       ],
       "view/item/context": [
+        {
+          "command": "deployCenter.cancelBuild",
+          "when": "view == deployCenter.projects && viewItem =~ /can-cancel/",
+          "group": "inline"
+        },
         {
           "command": "deployCenter.deployProject",
           "when": "view == deployCenter.projects && viewItem =~ /waiting/",
@@ -234,6 +306,21 @@
           "group": "3_log@2"
         },
         {
+          "command": "deployCenter.showChanges",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
+          "group": "4_notes@1"
+        },
+        {
+          "command": "deployCenter.snooze",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting/",
+          "group": "4_notes@2"
+        },
+        {
+          "command": "deployCenter.whyNotLive",
+          "when": "view =~ /^deployCenter\\./ && viewItem =~ /waiting|failed/",
+          "group": "4_notes@3"
+        },
+        {
           "command": "deployCenter.copyNotes",
           "when": "view == deployCenter.projects && viewItem =~ /project/",
           "group": "4_notes"
@@ -244,6 +331,16 @@
           "group": "1_deploy@4"
         },
         {
+          "command": "deployCenter.openSite",
+          "when": "view == deployCenter.pending && viewItem =~ /project/",
+          "group": "2_open@1"
+        },
+        {
+          "command": "deployCenter.showLog",
+          "when": "view == deployCenter.pending && viewItem =~ /project/",
+          "group": "3_log@1"
+        },
+        {
           "command": "deployCenter.deployProject",
           "when": "view == deployCenter.pending && viewItem =~ /project/",
           "group": "1_deploy"
@@ -252,12 +349,24 @@
           "command": "deployCenter.rollbackPreview",
           "when": "view == deployCenter.pending && viewItem =~ /can-rollback/",
           "group": "1_deploy@4"
+        },
+        {
+          "command": "deployCenter.cancelBuild",
+          "when": "view == deployCenter.projects && viewItem =~ /can-cancel/",
+          "group": "1_deploy@5"
         }
       ],
       "commandPalette": [
         {
           "command": "deployCenter.deployProject",
           "when": "false"
+        }
+      ],
+      "scm/title": [
+        {
+          "command": "deployCenter.deployRepo",
+          "when": "scmProvider == git && deployCenter.repoWaiting",
+          "group": "navigation"
         }
       ]
     },
@@ -307,9 +416,123 @@
           "type": "boolean",
           "default": true,
           "description": "%config.showCosts.description%"
+        },
+        "deployCenter.previewBeforeDeploy": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.previewBeforeDeploy.description%"
         }
       }
-    }
+    },
+    "walkthroughs": [
+      {
+        "id": "deployCenter.start",
+        "title": "%walkthrough.title%",
+        "description": "%walkthrough.description%",
+        "steps": [
+          {
+            "id": "waiting",
+            "title": "%walkthrough.waiting.title%",
+            "description": "%walkthrough.waiting.description%",
+            "media": {
+              "markdown": "media/walkthrough/waiting.md"
+            },
+            "completionEvents": [
+              "onView:deployCenter.projects"
+            ]
+          },
+          {
+            "id": "deploy",
+            "title": "%walkthrough.deploy.title%",
+            "description": "%walkthrough.deploy.description%",
+            "media": {
+              "markdown": "media/walkthrough/deploy.md"
+            },
+            "completionEvents": [
+              "onCommand:deployCenter.deployRepo"
+            ]
+          },
+          {
+            "id": "failed",
+            "title": "%walkthrough.failed.title%",
+            "description": "%walkthrough.failed.description%",
+            "media": {
+              "markdown": "media/walkthrough/ai.md"
+            },
+            "completionEvents": [
+              "onCommand:deployCenter.showLog",
+              "onCommand:deployCenter.copyForAi"
+            ]
+          }
+        ]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          "deploy-center.json",
+          ".deploy-center.json"
+        ],
+        "url": "https://deploycenter.app/schema/deploy-center.schema.json"
+      },
+      {
+        "fileMatch": [
+          "statuspage.json",
+          "statuspage.*.json"
+        ],
+        "url": "https://deploycenter.app/schema/statuspage.schema.json"
+      },
+      {
+        "fileMatch": [
+          "**/statuspage/status.json"
+        ],
+        "url": "https://deploycenter.app/schema/statuspage-status.schema.json"
+      }
+    ],
+    "taskDefinitions": [
+      {
+        "type": "deploys",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "enum": [
+              "changed",
+              "status",
+              "logs",
+              "site-check",
+              "doctor"
+            ],
+            "description": "%task.command%"
+          },
+          "project": {
+            "type": "string",
+            "description": "%task.project%"
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "deploys-build",
+        "owner": "deploys",
+        "source": "build",
+        "fileLocation": [
+          "relative",
+          "${workspaceFolder}"
+        ],
+        "pattern": {
+          "regexp": "^.*?((?:[\\w@.-]+/)*[\\w@.-]+\\.(?:ts|tsx|js|jsx|mjs|cjs|vue|svelte|astro|css|scss|py|go|rs|rb|php|java|kt))[:(](\\d+)[:,](\\d+)\\)?:?\\s*(?:-\\s*)?(?:(error|warning)\\b[^:]*:\\s*)?(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",
@@ -320,7 +543,7 @@
     "vscode:prepublish": "npm run typecheck && node esbuild.mjs --production"
   },
   "devDependencies": {
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/vscode": "1.85.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",

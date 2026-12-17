@@ -6,7 +6,7 @@ batch those pushes into one deploy, and four checks keep that deploy safe:
 1. **Green CI**: with `deploy-changed --when-green`, only commits whose checks passed go live (commits with no checks at all also go; in the app, red CI does not hold a deploy back).
 2. **Health check with rollback**: if the site is broken after the deploy, production goes back.
 3. **Deploy window**: no deploys at times you choose (Friday afternoon, holidays), unless you give a reason.
-4. **Risk light**: a red dot when the waiting diff has migrations, a very large diff, or similar.
+4. **Risk light**: a red dot when the waiting diff has migrations; a very large diff is yellow.
 
 All four work in the terminal (`deploys …`) and in the app.
 
@@ -63,10 +63,10 @@ deploys verify <project> [--path /health] [--rollback-after 10] [--no-rollback] 
 3. The check fails only when **all three** answers are 5xx or nothing at all (a timeout or no
    connection). A fresh Render service can answer 502 for a few seconds. Redirects are followed.
    Without `--path` a 4xx is not a failure: it usually means a protected page, and rolling back
-   would not fix that. With `--path` the address must exist: a 4xx there (a missing `/health`)
+   would not fix that (a 404 is noted, since the address may be wrong). With `--path` the address must exist: a 4xx there (a missing `/health`)
    counts as a failure too.
 4. On failure it counts down (`Rolling back web in 10 s – Ctrl-C to stop`), then runs
-   `deploys vercel|render rollback`. Ctrl-C stops the rollback. `--no-rollback` only reports.
+   `deploys <host> rollback` (the host of the project). Ctrl-C stops the rollback. `--no-rollback` only reports.
 
 | Exit | Meaning |
 | --- | --- |
@@ -115,6 +115,7 @@ deploy …**.
 - `days`: `mon` … `sun`. Leave it out for every day.
 - `dates`: `YYYY-MM-DD`.
 - `from` / `to`: local time, `HH:MM`. They default to `00:00` and `24:00`. If `from` is later than `to`, the rule runs over midnight.
+- `projects`: names of projects; the rule then closes only those (leave it out for all). The global check (`deploys window`) ignores such rules.
 - `reason`: the text shown. Without it the rule is described, e.g. `fri 15:00–24:00`.
 
 Inside a denied window, these commands refuse to start production deploys:
@@ -145,12 +146,24 @@ deploys window          # Open / Closed, and which rule
 deploys window --json   # {"denied":true,"reason":"fri 15:00–24:00",…}
 ```
 
-`deploys window` exits 1 while the window is closed. With `--json` it always exits 0.
+`deploys window` exits 1 while the window is closed. With `--json` it exits 0 (the verdict is in the answer) unless window.json cannot be read (2).
+
+For a team in several time zones, `deploys zones --zones Europe/Berlin,America/New_York` lists the closed times of
+the next 7 days in each zone side by side (the list can live in `zones.json` as `{"zones": [...]}`).
 
 **In the app**, Deploy in the confirmation asks first if the window is closed: "The deploy window
 is closed". Click **Deploy anyway…**, then give the reason, which goes to the deploy history.
 **Settings → Deploy → Deploy window** edits the same `window.json`: add a time (days, from, to,
 over midnight too), **Save**. Keys the editor does not know are kept.
+
+### Calendar import
+
+`deploys freeze import <calendar.ics> [--dry-run]` turns the closed dates of a calendar file into freeze days. All-day
+events close their days (the end is exclusive); a timed event of one day closes those hours. An event in UTC or in
+another zone (`TZID`) is moved into the window's zone first (New York 20:00 is Berlin 02:00 the next day); one whose
+zone is unknown, or one longer than a day, closes whole days. Events that ended before today are
+left out, and repeating events (RRULE) are left out too, with a count; add those days with `deploys freeze add`.
+`--dry-run` shows the rules without saving them.
 
 ## 4. Risk light
 
@@ -168,7 +181,7 @@ files):
 | `.env` and `.env.*` | yellow |
 | config: `vercel.json`, `render.yaml`, `Dockerfile`, `docker-compose.yml`, `Procfile`, `next/vite/nuxt/astro/svelte/remix.config.*`, `.github/workflows/` | yellow |
 | more than 500 changed lines or 30 files | yellow |
-| more than 3000 changed lines or at least 100 files | red |
+| more than 3000 changed lines or at least 100 files | yellow |
 
 The worst finding sets the level.
 

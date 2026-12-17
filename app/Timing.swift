@@ -7,6 +7,8 @@ enum Timing {
     static let autofixSync: TimeInterval = 180
     /// After the Autofix list failed, the next read waits this long (seconds).
     static let autofixBackoff: TimeInterval = 3600
+    /// Coming to the front, the lists are read at once when they are older than this (seconds).
+    static let frontRefreshAfter: TimeInterval = 120
     /// The tool check ("doctor") is repeated after this long (seconds).
     static let doctorEvery: TimeInterval = 1800
     /// Costs, triggers and budget are read again after this long (seconds).

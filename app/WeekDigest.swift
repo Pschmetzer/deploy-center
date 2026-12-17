@@ -51,8 +51,18 @@ struct WeekDigest {
     }
 
     nonisolated static func weekdayName(_ w: Int, calendar: Calendar = .current) -> String {
-        let s = calendar.weekdaySymbols
+        var cal = calendar; cal.locale = uiLocale
+        let s = cal.weekdaySymbols
         return s.indices.contains(w - 1) ? s[w - 1] : ""
+    }
+
+    /// A `mailto:` link with the subject and the digest as text (IDEEN-NEU 196): the mail program opens a draft; nothing is sent
+    /// from here. The body is cut at 1800 characters, since long links are refused by some programs.
+    nonisolated static func mailURL(markdown text: String) -> URL? {
+        let body = text.count > 1800 ? String(text.prefix(1800)) + "\n…" : text
+        func enc(_ v: String) -> String { v.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "" }
+        let subject = L("Deploys of the last 7 days", "Deploys der letzten 7 Tage")
+        return URL(string: "mailto:?subject=" + enc(subject) + "&body=" + enc(body))
     }
 
     /// Markdown for a chat or a note. Names go through `mask` (demo mode) and `scrub` (tokens).
@@ -95,8 +105,18 @@ struct WeekDigestView: View {
                 HStack {
                     Text(L("Last 7 days", "Letzte 7 Tage")).font(.headline)
                     Spacer()
+                    let prs = WeekCardData.prsLive(entries)
+                    Button(L("Copy as picture", "Als Bild kopieren")) { WeekCard.copy(prs: prs, deploys: d.deploys) }
+                        .disabled(prs == 0)
+                        .help(L("A card “\(prs) PRs live”, to paste into a chat or post; no project names.",
+                                "Eine Karte „\(prs) PRs live“ zum Einfügen in Chat oder Post; ohne Projektnamen."))
                     CopyButton(title: L("Copy as Markdown", "Als Markdown kopieren")) { d.markdown(mask: mask, scrub: scrub) }
                         .disabled(d.isEmpty)
+                    Button(L("Write an e-mail", "E-Mail schreiben")) {
+                        if let u = WeekDigest.mailURL(markdown: d.markdown(mask: mask, scrub: scrub)) { NSWorkspace.shared.open(u) }
+                    }
+                    .disabled(d.isEmpty)
+                    .help(L("Opens a draft in your mail program; nothing is sent.", "Öffnet einen Entwurf im Mail-Programm; es wird nichts gesendet."))
                 }
                 if d.isEmpty {
                     Text(L("No deploys in the last 7 days.", "Keine Deploys in den letzten 7 Tagen.")).foregroundStyle(.secondary)

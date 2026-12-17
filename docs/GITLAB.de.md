@@ -2,6 +2,8 @@
 
 Die deutsche Fassung von [GITLAB.md](GITLAB.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
+Kürzer und mit Beispielen: [Projekte, die von GitLab deployen: was wartet, und ihre Merge Requests](https://deploycenter.app/de/anleitungen/projekte-die-von-gitlab-deployen/).
+
 Deploy Center zählt, was gemergt, aber nicht live ist: die Commits zwischen dem Live-Commit und dem
 Branch, die Merge Requests darunter und die noch offenen Merge Requests. Bei einem Projekt, dessen
 Repo auf GitLab liegt (gitlab.com oder dein eigenes GitLab), liest es dafür jetzt GitLab, genauso wie es
@@ -45,6 +47,15 @@ nennt, und es geht über stdin an curl, sodass es nie in der Prozessliste auftau
 Skript selbst und übernimmt von deiner Login-Shell nur den `PATH`; `GITLAB_HOST` und `GITLAB_TOKEN` aus deinem Shell-Profil
 kommen dort also nicht an: Nimm in der App glab, dessen Login glab selbst speichert. `deploys` im Terminal liest die
 Variablen wie gewohnt aus deiner Shell.
+
+Ein zweites selbst gehostetes GitLab braucht ein eigenes Token. Ohne glab speicherst du es im Schlüsselbund unter
+dem Namen des Hosts (der Befehl fragt danach, so steht es nicht in der Shell-History); es geht nur an diesen Host:
+
+```bash
+security add-generic-password -a "$USER" -s deploy-center-gitlab:git.example.org -w
+```
+
+Nach einem `429` wartet die Anfrage so lange, wie GitLab sagt (`Retry-After`, höchstens eine Minute).
 
 Prüfe es:
 

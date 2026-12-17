@@ -1,0 +1,14 @@
+/* The German Siri and Shortcuts phrases (app/AppIntents.swift). Each key is the English phrase as written there. */
+"What waits to go live in ${applicationName}" = "Was wartet in ${applicationName} auf den Livegang";
+"What is waiting in ${applicationName}" = "Was wartet in ${applicationName}";
+"What failed in ${applicationName}" = "Was ist in ${applicationName} fehlgeschlagen";
+"Failed deploys in ${applicationName}" = "Fehlgeschlagene Deploys in ${applicationName}";
+"Status of ${project} in ${applicationName}" = "Status von ${project} in ${applicationName}";
+"${applicationName} status" = "${applicationName} Status";
+"Show ${project} in ${applicationName}" = "Zeig ${project} in ${applicationName}";
+"Show the build log of ${project} in ${applicationName}" = "Zeig das Build-Log von ${project} in ${applicationName}";
+"Deploy ${project} with ${applicationName}" = "Deploye ${project} mit ${applicationName}";
+"Free disk space in ${applicationName}" = "Freier Speicherplatz in ${applicationName}";
+"Costs this week in ${applicationName}" = "Kosten diese Woche in ${applicationName}";
+"Pause the load brake in ${applicationName}" = "Lastbremse in ${applicationName} pausieren";
+"Relieve the Mac with ${applicationName}" = "Mac mit ${applicationName} entlasten";

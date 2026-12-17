@@ -1,0 +1,80 @@
+// The shared mode of server.mjs (--http): one Streamable HTTP server for every Claude session on this Mac, instead of
+// one node process each. Only on 127.0.0.1, only with the token of <config>/mcp-token (mode 600), never for a web page
+// (no Origin, the Host must be this address). The client's environment does not reach it: it runs with its own.
+import { createServer } from "node:http";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+
+const MAX_BODY = 4_000_000;
+const IDLE_MS = 3 * 24 * 3600 * 1000; // a session nobody used for three days is closed
+
+export async function serveHttp({ newState, makeServer, watch, stop }) {
+  const config = process.env.DEPLOYS_CONFIG || join(homedir(), ".config", "deploys");
+  const tokenFile = process.env.DEPLOYS_MCP_TOKEN_FILE || join(config, "mcp-token");
+  const port = Number.parseInt(process.env.DEPLOYS_MCP_PORT ?? "47613", 10);
+  let token = "";
+  try { token = readFileSync(tokenFile, "utf8").trim(); } catch {}
+  if (token.length < 32) {
+    process.stderr.write(`deploys MCP: no token in ${tokenFile}. Set it up with: deploys mcp-shared on\n`);
+    process.exit(78);
+  }
+  const digest = (s) => createHash("sha256").update(s).digest();
+  const want = digest(`Bearer ${token}`);
+  const open = new Map(); // session id -> { transport, state, seen }
+
+  const refuse = (res, status, text) => {
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: text }, id: null }));
+  };
+  const body = (req) => new Promise((resolve, reject) => {
+    const parts = [];
+    let size = 0;
+    req.on("data", (d) => { size += d.length; if (size > MAX_BODY) { reject(new Error("too large")); req.destroy(); } else parts.push(d); });
+    req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(parts).toString("utf8"))); } catch (e) { reject(e); } });
+    req.on("error", reject);
+  });
+
+  const http = createServer(async (req, res) => {
+    try {
+      const host = req.headers.host;
+      if (req.headers.origin !== undefined || (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)) return refuse(res, 403, "Not from here.");
+      if (req.url === "/health") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, sessions: open.size })); }
+      if (req.url !== "/mcp") return refuse(res, 404, "No such path.");
+      if (!timingSafeEqual(digest(req.headers.authorization ?? ""), want)) return refuse(res, 401, "Wrong or missing token.");
+      const id = req.headers["mcp-session-id"];
+      const parsed = req.method === "POST" ? await body(req) : undefined;
+      let s = id ? open.get(id) : undefined;
+      if (!s) {
+        // A session from before a restart: 404 tells the client to start a new one.
+        if (id) return refuse(res, 404, "No such session.");
+        if (req.method !== "POST" || parsed?.method !== "initialize") return refuse(res, 400, "Not initialized.");
+        const state = newState();
+        const transport = new StreamableHTTPServerTransport({
+          sessionIdGenerator: () => randomUUID(),
+          onsessioninitialized: (sid) => open.set(sid, s),
+        });
+        s = { transport, state, seen: Date.now() };
+        transport.onclose = () => { if (transport.sessionId) open.delete(transport.sessionId); };
+        await makeServer(state).connect(transport);
+      }
+      s.seen = Date.now();
+      await s.transport.handleRequest(req, res, parsed);
+    } catch (e) {
+      if (!res.headersSent) refuse(res, 400, "Bad request.");
+      process.stderr.write(`deploys MCP: ${e?.message ?? e}\n`);
+    }
+  });
+  await new Promise((resolve, reject) => { http.once("error", reject); http.listen(port, "127.0.0.1", resolve); });
+  process.stderr.write(`deploys MCP: shared server on http://127.0.0.1:${port}/mcp\n`);
+
+  // An update of the server or a changed policy file: end when no write runs; launchd starts the new one.
+  const stamp = (f) => { try { return statSync(f).mtimeMs; } catch { return 0; } };
+  const before = watch.map(stamp);
+  setInterval(() => {
+    for (const [sid, s] of open) if (!s.state.writing && Date.now() - s.seen > IDLE_MS) { open.delete(sid); s.transport.close().catch(() => {}); }
+    if (watch.some((f, i) => stamp(f) !== before[i]) && ![...open.values()].some((s) => s.state.writing)) stop();
+  }, Number.parseInt(process.env.DEPLOYS_MCP_WATCH_MS ?? "30000", 10)).unref();
+}

@@ -6,12 +6,14 @@ import AppKit
 
 enum LogGroups {
     struct Group: Equatable { var signature: String; var sample: String; var projects: [String] }
-    struct Hit: Equatable { var project: String; var line: Int; var text: String }
+    /// `log`: which of the searched logs.
+    struct Hit: Equatable { var project: String; var line: Int; var text: String; var log = 0 }
 
     private static let steps: [(NSRegularExpression, String)] = [
         (#"https?://\S+"#, "<url>"),
         (#"(?:~|\.{0,2})/[\w@.+\-/]+"#, "<path>"),
-        (#"\b[0-9a-f]{7,40}\b"#, "<hash>"),
+        // A hash has a digit (or is long): a word such as "defaced" or "effaced" is made of hex letters only and stays.
+        (#"\b(?:(?=[0-9a-f]*\d)[0-9a-f]{7,11}|[0-9a-f]{12,40})\b"#, "<hash>"),
         (#"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?"#, "<time>"),
         (#"\d+"#, "#"),
         (#"\s+"#, " "),
@@ -38,20 +40,62 @@ enum LogGroups {
     }
 
     /// Lines that contain the query (every word, any case, accents ignored), at most `perProject` of each project.
-    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20) -> [Hit] {
-        let words = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+    /// A word with a leading "-" (`timeout -warning`) leaves out the lines that contain it; a query of only such words finds nothing.
+    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false) -> [Hit] {
+        let all = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let words = regex ? all : all.filter { !($0.hasPrefix("-") && $0.count > 1) }
+        let excluded = regex ? [] : all.filter { $0.hasPrefix("-") && $0.count > 1 }.map { String($0.dropFirst()) }
         guard !words.isEmpty else { return [] }
+        let re = regex ? try? NSRegularExpression(pattern: query, options: .caseInsensitive) : nil
+        if regex && re == nil { return [] }
         var out: [Hit] = []
-        for l in logs {
+        for (at, l) in logs.enumerated() {
             var n = 0
             for (i, raw) in l.text.components(separatedBy: "\n").enumerated() {
-                let line = LogTools.clean(raw), folded = paletteFold(line)
-                guard words.allSatisfy({ folded.contains($0) }) else { continue }
-                out.append(Hit(project: l.project, line: i + 1, text: line.trimmingCharacters(in: .whitespaces)))
+                let line = LogTools.clean(raw)
+                if let re {
+                    guard re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil else { continue }
+                } else {
+                    let folded = paletteFold(line)
+                    guard words.allSatisfy({ folded.contains($0) }), !excluded.contains(where: { folded.contains($0) }) else { continue }
+                }
+                out.append(Hit(project: l.project, line: i + 1, text: line.trimmingCharacters(in: .whitespaces), log: at))
                 n += 1; if n >= perProject { break }
             }
         }
         return out
+    }
+}
+
+/// When each error signature was first seen on this Mac; kept 30 days after it was last seen.
+enum LogFirstSeen {
+    static let key = "logFirstSeen"
+    static func update(_ held: [String: [Double]], signatures: [String], now: Double) -> [String: [Double]] {
+        var out = held.filter { $0.value.count == 2 && now - $0.value[1] < 30 * 86400 }
+        for s in signatures { out[s] = [out[s]?.first ?? now, now] }
+        return out
+    }
+    static func record(_ signatures: [String], _ d: UserDefaults = .standard, now: Date = Date()) -> [String: Date] {
+        let new = update(d.dictionary(forKey: key) as? [String: [Double]] ?? [:], signatures: signatures, now: now.timeIntervalSince1970)
+        d.set(new, forKey: key)
+        return new.compactMapValues { $0.first.map(Date.init(timeIntervalSince1970:)) }
+    }
+}
+
+/// The logs read before, per project: an unchanged last failure is not read again on "Reload".
+@MainActor enum LogCache {
+    private static var held: [String: (stamp: String, text: String)] = [:]
+    /// What changes with a new build; nil (nothing to tell by) is never cached.
+    nonisolated static func stamp(latestId: String?, lastAt: Date?) -> String? {
+        guard latestId != nil || lastAt != nil else { return nil }
+        return "\(latestId ?? "")|\(lastAt?.timeIntervalSince1970 ?? 0)"
+    }
+    static func text(_ key: String, stamp: String?) -> String? {
+        guard let stamp, let h = held[key], h.stamp == stamp else { return nil }
+        return h.text
+    }
+    static func put(_ key: String, stamp: String?, text: String) {
+        if let stamp, !text.isEmpty { held[key] = (stamp, text) }
     }
 }
 
@@ -60,37 +104,89 @@ struct LogSearchView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var logs: [(project: String, text: String)] = []
     @State private var loading = true
+    /// Also the newest build of the projects that did not fail: where a warning shows before anything breaks.
+    @State private var everyProject = false
+    static let newestLimit = 30
     @State private var query = ""
+    @State private var regex = false
+    /// Only builds of the last so many hours; 0 is any time.
+    @State private var hours = 0
+
+    private func inWindow(_ hit: LogGroups.Hit) -> Bool {
+        guard hours > 0 else { return true }
+        guard sources.indices.contains(hit.log), let at = sources[hit.log].lastAt else { return false }
+        return Date().timeIntervalSince(at) <= Double(hours) * 3600
+    }
+    /// The logs of the chosen time span, for the groups.
+    private var windowLogs: [(project: String, text: String)] {
+        guard hours > 0, sources.count == logs.count else { return logs }
+        let cut = Date().addingTimeInterval(-Double(hours) * 3600)
+        return logs.indices.filter { (sources[$0].lastAt ?? .distantPast) >= cut }.map { logs[$0] }
+    }
     @State private var unreadable = 0
     @State private var readAt: Date?
     @FocusState private var searchFocused: Bool
     @AppStorage("demoMode") private var demoMode = false
 
-    private var failed: [Item] { store.allItems.filter { $0.failed } }
+    /// The failed rows, taken once per read (`shown` runs for every line and every match).
+    @State private var failed: [Item] = []
+    @State private var firstSeen: [String: Date] = [:]
+    /// The project of each log read, and the hit whose log is open.
+    @State private var sources: [Item] = []
+    @State private var opened: Opened?
+    private struct Opened: Identifiable { let item: Item; let line: Int; var id: String { "\(item.id)|\(line)" } }
+    /// The hits, searched off the main thread (a pattern can backtrack for a long time), and what they were for.
+    @State private var found: [LogGroups.Hit] = []
+    @State private var foundFor = ""
+    private var searchKey: String { "\(query)|\(regex)|\(everyProject)|\(readAt?.timeIntervalSince1970 ?? 0)" }
     private func shown(_ s: String) -> String { Demo.scrub(LogTools.maskSecrets(s), items: failed) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(L("Failed builds", "Fehlgeschlagene Builds")).font(.headline)
+                Text(everyProject ? L("Newest builds", "Neueste Builds") : L("Failed builds", "Fehlgeschlagene Builds")).font(.headline)
                 Spacer()
                 Button(L("Reload", "Neu laden")) { Task { loading = true; await load() } }.disabled(loading)
                 Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(16)
-            TextField(L("Search the logs of failed projects", "In den Logs fehlgeschlagener Projekte suchen"), text: $query)
+            Picker(L("Search in", "Suchen in"), selection: $everyProject) {
+                Text(L("Failed", "Fehlgeschlagene")).tag(false)
+                Text(L("Newest \(Self.newestLimit), successful too", "Neueste \(Self.newestLimit), auch erfolgreiche")).tag(true)
+            }
+            .pickerStyle(.segmented).padding(.horizontal, 16).padding(.bottom, 8).disabled(loading)
+            .onChange(of: everyProject) { _, _ in loading = true; Task { await load() } }
+            TextField(L("Search the logs", "Logs durchsuchen"), text: $query)
                 .textFieldStyle(.roundedBorder).padding(.horizontal, 16).padding(.bottom, 10)
                 .focused($searchFocused)
                 .accessibilityLabel(L("Search the logs", "Logs durchsuchen"))
+            HStack {
+                Toggle(L("Regular expression", "Regulärer Ausdruck"), isOn: $regex).toggleStyle(.checkbox)
+                Spacer()
+                Picker(L("Built", "Gebaut"), selection: $hours) {
+                    Text(L("Any time", "Jederzeit")).tag(0)
+                    Text(L("Last 24 hours", "Letzte 24 Stunden")).tag(24)
+                    Text(L("Last 7 days", "Letzte 7 Tage")).tag(168)
+                }.fixedSize()
+            }.padding(.horizontal, 16).padding(.bottom, 8)
+            if regex && !query.isEmpty && (try? NSRegularExpression(pattern: query)) == nil {
+                Text(L("This is not a regular expression.", "Das ist kein regulärer Ausdruck.")).font(.caption).foregroundStyle(Color.warningText).padding(.horizontal, 16)
+            }
+            Color.clear.frame(height: 0).task(id: searchKey) {
+                let key = searchKey, text = query, all = logs, pattern = regex
+                let hits = await Task.detached(priority: .userInitiated) { LogGroups.search(text, in: all, regex: pattern) }.value
+                if !Task.isCancelled { found = hits; foundFor = key }
+            }
             Divider()
             if loading {
                 ProgressView(L("Reading the logs …", "Lese die Logs …")).padding(24).frame(maxWidth: .infinity)
             } else if logs.isEmpty {
-                Text(L("No project has failed, so there is nothing to search.", "Kein Projekt ist fehlgeschlagen, also gibt es nichts zu durchsuchen."))
+                Text(everyProject ? L("No build log could be read.", "Kein Build-Log war lesbar.")
+                     : L("No project has failed, so there is nothing to search.", "Kein Projekt ist fehlgeschlagen, also gibt es nichts zu durchsuchen."))
                     .foregroundStyle(.secondary).padding(24).frame(maxWidth: .infinity)
             } else {
                 List {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        let groups = LogGroups.group(logs)
+                        let groups = LogGroups.group(windowLogs)
                         if groups.isEmpty {
                             Text(L("No error line found in these logs.", "In diesen Logs steht keine Fehlerzeile.")).foregroundStyle(.secondary)
                         }
@@ -99,23 +195,43 @@ struct LogSearchView: View {
                                 Text(shown(g.sample)).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
                                 Text(L("\(g.projects.count) projects: ", "\(g.projects.count) Projekte: ") + g.projects.map(shown).joined(separator: ", "))
                                     .font(.caption).foregroundStyle(.secondary)
-                                CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
+                                if let at = firstSeen[g.signature] {
+                                    Text(L("First seen \(uiDate(at))", "Zuerst gesehen am \(uiDate(at))")).font(.caption).foregroundStyle(.secondary)
+                                }
+                                HStack(spacing: 12) {
+                                    CopyButton(title: L("Copy error line", "Fehlerzeile kopieren")) { shown(g.sample) }.buttonStyle(.link).font(.caption)
+                                    let same = failed.filter { $0.failed && g.projects.contains($0.name) && store.canFixWithClaude($0) }
+                                    if same.count > 1 && !store.observer {
+                                        Button(L("Fix all \(same.count) with Claude", "Alle \(same.count) mit Claude beheben")) {
+                                            Task { for i in same { await store.fixWithClaude(i) } }
+                                        }
+                                        .buttonStyle(.link).font(.caption).disabled(same.contains { store.autofixBusy($0) })
+                                    }
+                                }
                             }
                             .accessibilityElement(children: .contain)
                         }
                     } else {
-                        let hits = LogGroups.search(query, in: logs)
-                        if hits.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
+                        let hits = (foundFor == searchKey ? found : []).filter(inWindow)
+                        if foundFor != searchKey { ProgressView(L("Searching …", "Suche läuft …")).controlSize(.small) }
+                        else if hits.isEmpty { Text(L("Nothing found.", "Nichts gefunden.")).foregroundStyle(.secondary) }
                         if Dictionary(grouping: hits, by: \.project).values.contains(where: { $0.count >= 20 }) {
                             Text(L("Showing at most 20 lines per project; narrow the search to see more.", "Es werden höchstens 20 Zeilen je Projekt gezeigt; Suche eingrenzen für mehr."))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         ForEach(Array(hits.enumerated()), id: \.offset) { _, h in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(shown(h.text)).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
-                                Text("\(shown(h.project)) · " + L("line \(h.line)", "Zeile \(h.line)")).font(.caption).foregroundStyle(.secondary)
+                            Button {
+                                if sources.indices.contains(h.log) { opened = Opened(item: sources[h.log], line: h.line) }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(shown(h.text)).font(.system(.caption, design: .monospaced)).lineLimit(3)
+                                    Text("\(shown(h.project)) · " + L("line \(h.line)", "Zeile \(h.line)")).font(.caption).foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }
-                            .accessibilityElement(children: .combine)
+                            .buttonStyle(.plain)
+                            .help(L("Open the log at this line", "Log an dieser Zeile öffnen"))
+                            .contextMenu { Button(L("Copy the line", "Zeile kopieren")) { Pasteboard.copy(shown(h.text)) } }
                         }
                     }
                 }
@@ -129,16 +245,26 @@ struct LogSearchView: View {
         }
         .frame(minWidth: 560, minHeight: 420)
         .task { searchFocused = true; await load() }
+        .sheet(item: $opened) { o in BuildLog(store: store, item: o.item, line: o.line) }
     }
 
     private func load() async {
-        var got: [(project: String, text: String)] = []
+        var got: [(project: String, text: String)] = [], from: [Item] = []
         var bad = 0
+        // `failed` is what was read (the name is used to scrub what is shown): failed rows, or the newest builds.
+        failed = everyProject
+            ? Array(store.allItems.filter { $0.lastAt != nil || $0.latestId != nil }
+                .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }.prefix(Self.newestLimit))
+            : store.allItems.filter { $0.failed }
         for i in failed {
-            if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "200"]), let t = String(data: d, encoding: .utf8) {
-                got.append((i.name, t))
+            let key = "\(i.platform.cli)|\(i.id)", stamp = LogCache.stamp(latestId: i.latestId, lastAt: i.lastAt)
+            if let t = LogCache.text(key, stamp: stamp) {
+                got.append((i.name, t)); from.append(i)
+            } else if let d = try? await Tool.run([i.platform.cli, "logs", i.id, "200"]), let t = String(data: d, encoding: .utf8) {
+                LogCache.put(key, stamp: stamp, text: t)
+                got.append((i.name, t)); from.append(i)
             } else { bad += 1 }
         }
-        logs = got; unreadable = bad; readAt = Date(); loading = false
+        sources = from; logs = got; firstSeen = everyProject ? [:] : LogFirstSeen.record(LogGroups.group(got).map(\.signature)); unreadable = bad; readAt = Date(); loading = false
     }
 }

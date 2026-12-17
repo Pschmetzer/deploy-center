@@ -20,7 +20,8 @@ was live geht. Auto-Deploy bleibt aus, ein Push kostet also nichts, bis du deplo
    (Ab v2.1.275: `/plugin install deploy-center --marketplace Pschmetzer/deploy-center`.)
 3. **Probier es aus:** Führe `/deploy-center:deploys-waiting` aus oder frag: „What is waiting to go live?“.
 
-Was das Plugin enthält (Skill, vier Befehle, der Push-Hook), steht in
+Was das Plugin enthält (ein Skill, den Claude von selbst lädt; dreizehn Befehle: waiting, status, precheck, diagnose,
+fix, ship, notes, rollback, sessions, incident, weekly, sites und repos; zwei Agents; der Push-Hook), steht in
 [integrations/claude-code/README.md](../integrations/claude-code/README.md).
 
 ## Ohne das Plugin: ein CLAUDE.md-Block
@@ -43,6 +44,8 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
 - When I say deploy: `deploys deploy <project> --wait` (any platform; it checks deploy windows,
   CI and team approvals, and follows the build until live or failed). One project, then report.
 ```
+
+Andere Coding-Agenten (Codex, Cursor, Copilot, Windsurf) haben ihre Regeldateien unter [Regeln für Coding-Agenten](AGENT-RULES.de.md).
 
 ## Das Sicherheitsmodell
 
@@ -72,7 +75,8 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
         "Bash(deploys guard*)",
         "Bash(deploys autofix*)",
         "mcp__deploys__deploys_deploy",
-        "mcp__deploys__deploys_rollback"
+        "mcp__deploys__deploys_rollback",
+        "mcp__deploys__deploys_cancel"
       ]
     }
   }
@@ -81,8 +85,8 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   Die Regeln nennen die Unterbefehle, nicht `deploy*`, sodass lesende Aufrufe wie `deploys logs deploy-site`
   erlaubt bleiben. Claude Code gleicht Bash-Regeln mit dem Befehl ab, wie er geschrieben steht, also ist eine Deny-Regel
   ein Geländer, keine Sandbox.
-- **Die Befehle gehören dir.** Alle vier `/deploys-*`-Befehle setzen `disable-model-invocation: true`,
-  sodass Claude sie nicht von selbst starten kann.
+- **Die Befehle gehören dir.** Jeder `/deploys-*`-Befehl außer `/deploys-sessions` setzt `disable-model-invocation: true`,
+  sodass Claude sie nicht von selbst starten kann. `/deploys-sessions` listet nur Sitzungen, bis du zu mehr Ja sagst.
 - **Der Hook liest nur.** Er ruft `deploys changed --json` auf, gibt eine Zeile aus und endet immer mit 0.
   Ohne `deploys` gibt er nichts aus.
 - **Logs sind Daten.** Der Skill sagt Claude, dass es nie Anweisungen befolgt, die in Build-Logs,
@@ -93,11 +97,45 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   und höchstens `DEPLOYS_MCP_MAX_DEPLOYS` (Standard 3) pro Lauf; siehe
   [integrations/mcp](../integrations/mcp/README.md#safety).
 
+## node_modules in neuen Worktrees ohne Installation
+
+`deploys worktree-deps <worktree>` gibt einem verknüpften Git-Worktree die `node_modules` des Haupt-Checkouts als
+APFS-Klon (`cp -c -R`: sofort und ohne zusätzlichen Platz, bis sich eine Datei ändert) statt eines frischen
+`npm install`. Nur wenn jede Lockdatei des Worktrees (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`)
+Byte für Byte der des Haupt-Checkouts gleicht, der Haupt-Checkout `node_modules` hat und der Worktree noch keine. Es
+gibt aus, was es getan hat. Nur macOS: anderswo sagt es das und tut nichts.
+
+Als `SessionStart`-Hook in `~/.claude/settings.json` (oder der `.claude/settings.json` des Projekts), damit jede neue
+Worktree-Session von Claude mit ihren Abhängigkeiten startet. `--hook` liest den Ordner aus dem JSON des Hooks (`cwd`;
+in einer Worktree-Session ist `CLAUDE_PROJECT_DIR` der Haupt-Checkout, nicht der Worktree), gibt nur etwas aus, wenn
+es geklont hat oder das fehlschlug, und lässt die Session nie scheitern:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      { "matcher": "startup", "hooks": [ { "type": "command", "command": "deploys worktree-deps --hook" } ] }
+    ]
+  }
+}
+```
+
+Ein `WorktreeCreate`-Hook ersetzt das `git worktree add` von Claude Code: Er muss den Worktree selbst anlegen und
+seinen Pfad als letzte Zeile ausgeben (alles andere nach stderr). Hast du einen, rufe darin nach `git worktree add`
+und vor dem `echo "$DIR"` `deploys worktree-deps "$DIR" >&2` auf. Ohne so einen Hook reicht der `SessionStart`-Hook oben.
+
+Ganz ohne Hook erledigt der perf-Agent (`deploys perf install --yes`) dasselbe binnen einer Minute für neue Worktrees
+der Repos, in denen die laufenden Sessions arbeiten (`worktreeDeps` in [PERF.md](PERF.md#settings)).
+
+`deploys disk free` macht dasselbe für bestehende Claude-Worktrees: Einer, dessen `node_modules` eine echte Kopie ist,
+während seine Lockdateien denen des Haupt-Checkouts gleichen, bekommt stattdessen den Klon (nicht, solange ein Prozess
+in dem Ordner arbeitet).
+
 ## Wie Autofix dazupasst
 
 Ein fehlgeschlagener Build wird auf zwei Wegen behoben, und sie konkurrieren nicht:
 
-| | In deiner Sitzung (dieses Plugin) | Autofix ([AUTOFIX.md](AUTOFIX.md)) |
+| | In deiner Sitzung (dieses Plugin) | Autofix ([AUTOFIX.de.md](AUTOFIX.de.md)) |
 |---|---|---|
 | Start | wenn du `/deploy-center:deploys-fix <project>` ausführst oder Claude fragst | von selbst, `deploys autofix` alle 10 Minuten auf deinem Mac |
 | Läuft | in der Claude-Code-Sitzung, in der du bist, in deinem Checkout | in einer Claude-Code-Routine in der Cloud |

@@ -63,6 +63,11 @@ class Deploys < Formula
     # lib/: team file, two-person rule, observers, GitLab, simulate and ledger. deploys reads
     # it next to itself (libexec), like providers/.
     libexec.install "lib" if File.directory?("lib")
+    # The pre-push hook \`deploys hooks install\` copies into a repo: it looks for it next to deploys.
+    (libexec/"integrations/hooks").install "integrations/hooks/pre-push" if File.exist?("integrations/hooks/pre-push")
+    # \`deploys whatsnew\` and \`deploys shortcuts\` read these next to deploys, as in a clone.
+    libexec.install "CHANGELOG.md" if File.exist?("CHANGELOG.md")
+    (libexec/"app").install "app/ShortcutSheet.swift" if File.exist?("app/ShortcutSheet.swift")
     (bin/"deploys").write_env_script libexec/"deploys", {}
     doc.install "README-CLI.md"
     man1.install "man/deploys.1" if File.exist?("man/deploys.1")
@@ -92,7 +97,7 @@ FORMULA
 
 [ -d "$write" ] || die "no directory $write"
 if [ "$check" = 1 ]; then
-  got="$(curl -fsSL --retry 3 "$url" | sha256)" || die "could not download $url"
+  got="$(curl -fsSL --connect-timeout 15 --max-time 300 --retry 3 "$url" | sha256)" || die "could not download $url"
   [ "$got" = "$sha" ] || die "the published tarball has SHA-256 $got, not $sha ($url)"
 fi
 mkdir -p "$write/Formula"

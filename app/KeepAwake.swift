@@ -1,0 +1,400 @@
+// Deploy Center — keeps this Mac awake and unlocked: for good, for a while, until a time,
+// while an app runs or while a download grows.
+
+import SwiftUI
+import AppKit
+import IOKit.pwr_mgt
+import ServiceManagement
+
+/// Power assertions (no idle sleep, no display sleep) and a "somebody is here" every 30 seconds,
+/// so neither the screen saver nor the lock that follows a dark screen starts. A lock by hand
+/// (⌃⌘Q) stays a lock. Closing the lid is beyond any app: that needs `pmset disablesleep`, which
+/// macOS only lets an administrator set.
+@MainActor final class KeepAwake: ObservableObject {
+    static let shared = KeepAwake()
+
+    /// What a session waits for before it ends by itself.
+    enum Until: Equatable {
+        case forever
+        case date(Date)
+        case app(bundleID: String, name: String)
+        case download(path: String)
+    }
+
+    private enum K {
+        static let on = "keepAwake", until = "keepAwakeUntil", app = "keepAwakeApp", appName = "keepAwakeAppName"
+        static let file = "keepAwakeFile", displayOff = "keepAwakeAllowDisplayOff", saver = "keepAwakeScreenSaverMinutes"
+        static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince"
+    }
+    private let d = UserDefaults.standard
+
+    @Published private(set) var on: Bool
+    @Published private(set) var until: Until
+    /// Display off allowed: only the Mac stays awake (downloads, sessions), the screen may go dark and lock.
+    @Published var allowDisplayOff: Bool { didSet { d.set(allowDisplayOff, forKey: K.displayOff); apply() } }
+    /// 0: never. Otherwise the screen saver may start after this many idle minutes.
+    @Published var screenSaverMinutes: Int { didSet { d.set(screenSaverMinutes, forKey: K.saver) } }
+    /// What `pmset` says, not what was last clicked: the setting outlives the app.
+    @Published private(set) var lidSleepOff = false
+    @Published private(set) var error: String?
+    /// Redrawn every tick, for the time left.
+    @Published private(set) var now = Date()
+
+    private var held: [IOPMAssertionID] = []
+    private var userActivity = IOPMAssertionID(0)
+    private var tick: Timer?
+    private var lastSize: (size: UInt64, at: Date)?
+
+    private init() {
+        on = d.bool(forKey: K.on)
+        allowDisplayOff = d.bool(forKey: K.displayOff)
+        screenSaverMinutes = d.integer(forKey: K.saver)
+        let t = d.double(forKey: K.until)
+        if t > 0 { until = .date(Date(timeIntervalSince1970: t)) }
+        else if let b = d.string(forKey: K.app) { until = .app(bundleID: b, name: d.string(forKey: K.appName) ?? b) }
+        else if let f = d.string(forKey: K.file) { until = .download(path: f) }
+        else { until = .forever }
+    }
+
+    func start() {
+        apply()
+        readLid()
+    }
+
+    // MARK: Sessions
+
+    func begin(_ u: Until) {
+        until = u
+        d.removeObject(forKey: K.since)
+        d.removeObject(forKey: K.until); d.removeObject(forKey: K.app); d.removeObject(forKey: K.appName); d.removeObject(forKey: K.file)
+        switch u {
+        case .forever: d.set(Date().timeIntervalSince1970, forKey: K.since)
+        case .date(let t): d.set(t.timeIntervalSince1970, forKey: K.until)
+        case .app(let b, let n): d.set(b, forKey: K.app); d.set(n, forKey: K.appName)
+        case .download(let p): d.set(p, forKey: K.file); lastSize = nil
+        }
+        on = true
+        d.set(true, forKey: K.on)
+        apply()
+    }
+    func begin(minutes: Int) { begin(.date(Date().addingTimeInterval(TimeInterval(minutes * 60)))) }
+
+    func end() {
+        on = false
+        d.set(false, forKey: K.on)
+        apply()
+    }
+
+    func setOn(_ v: Bool) { v ? begin(.forever) : end() }
+
+    /// Only a timed session can be extended: one that follows an app or a download, or runs without end, stays what it is.
+    var canExtend: Bool { if on, case .date = until { return true } else { return false } }
+
+    /// Adds time to a timed session; for any other kind it does nothing.
+    func extend(minutes: Int) {
+        guard case .date(let t) = until else { return }
+        begin(.date(max(t, Date()).addingTimeInterval(TimeInterval(minutes * 60))))
+    }
+
+    /// "Unlimited", "1 h 20 min left (until 15:30)", "while Safari runs".
+    var statusLine: String {
+        guard on else { return L("Off", "Aus") }
+        switch until {
+        case .forever:
+            let t = d.double(forKey: K.since)
+            guard t > 0 else { return L("Unlimited", "Unbegrenzt") }
+            let since = Date(timeIntervalSince1970: t)
+            let at = since.formatted(date: Calendar.current.isDateInToday(since) ? .omitted : .abbreviated, time: .shortened)
+            return L("Unlimited (on since \(at))", "Unbegrenzt (an seit \(at))")
+        case .date(let t):
+            let left = max(0, Int(t.timeIntervalSince(now)))
+            // Whole minutes, rounded up: `now` moves every 30 s, so a seconds countdown would jump.
+            let h = left / 3600, m = (left % 3600 + 59) / 60
+            let span = h > 0 ? "\(h) h \(m % 60) min" : "\(max(1, m)) min"
+            let at = t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)
+            return L("\(span) left (until \(at))", "noch \(span) (bis \(at))")
+        case .app(_, let n): return L("While \(n) runs", "Solange \(n) läuft")
+        case .download(let p):
+            let n = (p as NSString).lastPathComponent
+            return L("While \(n) downloads", "Solange \(n) lädt")
+        }
+    }
+
+    // MARK: Holding
+
+    private func apply() {
+        held.forEach { IOPMAssertionRelease($0) }
+        held = []
+        tick?.invalidate()
+        tick = nil
+        error = nil
+        guard on else { return }
+        var types = [kIOPMAssertionTypePreventUserIdleSystemSleep]
+        if !allowDisplayOff { types.append(kIOPMAssertionTypePreventUserIdleDisplaySleep) }
+        for type in types {
+            var id = IOPMAssertionID(0)
+            let result = IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                                     "Deploy Center keeps this Mac awake" as CFString, &id)
+            if result == kIOReturnSuccess { held.append(id) }
+            else { error = L("macOS refused to keep the Mac awake.", "macOS hat das Wachhalten abgelehnt.") }
+        }
+        step()
+        tick = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+            Task { @MainActor in KeepAwake.shared.step() }
+        }
+        // Once only: after that the switch "Open at login" is the user's.
+        if !d.bool(forKey: K.askedLogin) {
+            d.set(true, forKey: K.askedLogin)
+            if SMAppService.mainApp.status == .notRegistered {
+                do { try SMAppService.mainApp.register() }
+                catch { self.error = L("\"Open at login\" could not be switched on: ", "\"Beim Anmelden öffnen\" ließ sich nicht einschalten: ") + error.localizedDescription }
+            }
+        }
+    }
+
+    private func step() {
+        now = Date()
+        guard on else { return }
+        if finished() { end(); return }
+        guard !allowDisplayOff else { return }
+        // A locked screen is left to go dark.
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        guard session?["CGSSessionScreenIsLocked"] as? Bool != true else { return }
+        // The screen saver may come after that many idle minutes: then no more "somebody is here".
+        if screenSaverMinutes > 0 {
+            if let any = CGEventType(rawValue: ~0),
+               CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: any) >= Double(screenSaverMinutes * 60) { return }
+        }
+        IOPMAssertionDeclareUserActivity("Deploy Center keeps this Mac awake" as CFString, kIOPMUserActiveLocal, &userActivity)
+    }
+
+    /// A file's size; for a download package (a folder such as .crdownload or .download) that of everything in it.
+    nonisolated static func downloadSize(_ path: String) -> UInt64? {
+        let fm = FileManager.default
+        var dir: ObjCBool = false
+        guard fm.fileExists(atPath: path, isDirectory: &dir) else { return nil }
+        if !dir.boolValue { return (try? fm.attributesOfItem(atPath: path))?[.size] as? UInt64 }
+        var sum: UInt64 = 0
+        for case let f as String in fm.enumerator(atPath: path) ?? FileManager.DirectoryEnumerator() {
+            sum += (try? fm.attributesOfItem(atPath: path + "/" + f))?[.size] as? UInt64 ?? 0
+        }
+        return sum
+    }
+
+    private func finished() -> Bool {
+        switch until {
+        case .forever: return false
+        case .date(let t): return t <= Date()
+        case .app(let b, _): return NSRunningApplication.runningApplications(withBundleIdentifier: b).isEmpty
+        case .download(let p):
+            // Over when the file is gone or has not grown for two minutes.
+            guard let size = Self.downloadSize(p) else { return true }
+            if let last = lastSize, last.size == size { return Date().timeIntervalSince(last.at) > 120 }
+            lastSize = (size, Date())
+            return false
+        }
+    }
+
+    // MARK: Lid closed
+
+    private func readLid() {
+        Task.detached {
+            let off = Self.run("/usr/bin/pmset", ["-g"]).out
+                .split(separator: "\n")
+                .contains { $0.split(whereSeparator: \.isWhitespace) == ["SleepDisabled", "1"] }
+            await MainActor.run { KeepAwake.shared.lidSleepOff = off }
+        }
+    }
+
+    /// macOS shows its own password window; the app never sees the password.
+    func setLidSleepOff(_ off: Bool) {
+        let script = "do shell script \"/usr/bin/pmset -a disablesleep \(off ? 1 : 0)\" with administrator privileges"
+        Task.detached {
+            let r = Self.run("/usr/bin/osascript", ["-e", script])
+            await MainActor.run {
+                // -128: the password window was closed, which is not an error.
+                KeepAwake.shared.error = r.ok || r.err.contains("-128") ? nil : r.err
+                KeepAwake.shared.readLid()
+            }
+        }
+    }
+
+    /// Picks the file whose download keeps the Mac awake.
+    func pickDownload() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.message = L("The Mac stays awake until this file stops growing for two minutes.",
+                          "Der Mac bleibt wach, bis diese Datei zwei Minuten nicht mehr wächst.")
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let u = panel.url { begin(.download(path: u.path)) }
+    }
+
+    private nonisolated static func run(_ path: String, _ args: [String]) -> (ok: Bool, out: String, err: String) {
+        let p = Process(), out = Pipe(), err = Pipe()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        p.standardOutput = out
+        p.standardError = err
+        do { try p.run() } catch { return (false, "", error.localizedDescription) }
+        // Both pipes at once: a full stderr pipe would stop the process while only stdout is read.
+        nonisolated(unsafe) var e = Data()
+        let errRead = DispatchGroup()
+        DispatchQueue.global().async(group: errRead) { e = err.fileHandleForReading.readDataToEndOfFile() }
+        let o = out.fileHandleForReading.readDataToEndOfFile()
+        errRead.wait()
+        p.waitUntilExit()
+        return (p.terminationStatus == 0, String(decoding: o, as: UTF8.self), String(decoding: e, as: UTF8.self))
+    }
+}
+
+/// The switches in Settings → General.
+struct KeepAwakeToggles: View {
+    @ObservedObject private var awake = KeepAwake.shared
+
+    var body: some View {
+        Toggle(L("Keep this Mac awake and unlocked", "Mac wach und entsperrt halten"),
+               isOn: Binding(get: { awake.on }, set: { awake.setOn($0) }))
+            .help(L("No sleep, no screen saver, no automatic lock while Deploy Center runs. Anyone at this Mac can use it. Also turns on “Open at login” once. Timed sessions are in the menu bar.",
+                    "Kein Ruhezustand, kein Bildschirmschoner, keine automatische Sperre, solange Deploy Center läuft. Jeder am Mac kann ihn benutzen. Schaltet einmalig „Beim Anmelden öffnen“ ein. Zeitlich begrenzte Sitzungen gibt es in der Menüleiste."))
+        if awake.on {
+            Text(awake.statusLine).font(.caption).foregroundStyle(.secondary)
+        }
+        Toggle(L("Allow the display to turn off", "Ausschalten des Displays erlauben"), isOn: $awake.allowDisplayOff)
+        Picker(L("Allow the screen saver after", "Bildschirmschoner erlauben nach"), selection: $awake.screenSaverMinutes) {
+            Text(L("Never", "Nie")).tag(0)
+            ForEach([5, 10, 15, 30, 45, 60], id: \.self) { Text(L("\($0) min idle", "\($0) Min. Inaktivität")).tag($0) }
+        }
+        Toggle(L("Stay awake with the lid closed (asks for your password)", "Auch zugeklappt wach bleiben (fragt nach dem Passwort)"),
+               isOn: Binding(get: { awake.lidSleepOff }, set: { awake.setLidSleepOff($0) }))
+            .help(L("Turns sleep off for the whole Mac until you switch this off again, even after quitting the app. A closed MacBook gets warm: not in a bag.",
+                    "Schaltet den Ruhezustand des ganzen Macs ab, bis du es wieder ausschaltest, auch nach Beenden der App. Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
+        if let error = awake.error { Text(error).font(.caption).foregroundStyle(Color.dangerText) }
+    }
+}
+
+/// The "Keep awake" submenu of the menu bar icon: what Amphetamine offers, inside Deploy Center.
+struct KeepAwakeMenu: View {
+    @ObservedObject private var awake = KeepAwake.shared
+
+    var body: some View {
+        Menu((awake.on ? "☀︎ " : "") + L("Keep awake", "Wach halten") + " – " + awake.statusLine) { KeepAwakeMenuItems() }
+    }
+}
+
+/// In the main window's top bar, next to "Mac: …": whether the Mac is kept awake, and the same menu.
+struct KeepAwakePill: View {
+    @ObservedObject private var awake = KeepAwake.shared
+    @State private var open = false
+
+    var body: some View {
+        if HeaderRules.awakePillVisible(on: awake.on) { pill }
+        else {
+            // Off is the usual state: only a small moon stays, so keeping the Mac awake is still one click away.
+            Button { open.toggle() } label: { Image(systemName: "moon.zzz").foregroundStyle(.secondary).hitArea() }
+                .buttonStyle(.borderless)
+                .popover(isPresented: $open, arrowEdge: .bottom) { popoverBody }
+                .help(L("Keep this Mac awake …", "Diesen Mac wach halten …"))
+                .accessibilityLabel(L("Keep awake: ", "Wach halten: ") + awake.statusLine)
+                .padding(.trailing, 8)
+        }
+    }
+
+    private var popoverBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            KeepAwakeToggles()
+            Menu(L("Start a session", "Sitzung starten")) { KeepAwakeMenuItems() }.fixedSize()
+        }
+        .padding(14).frame(width: 380)
+    }
+
+    private var pill: some View {
+        // A plain button with a capsule, like the disk pill: a borderless Menu here rendered with no width.
+        Button { open.toggle() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: awake.on ? "sun.max.fill" : "moon.zzz").foregroundStyle(awake.on ? Color.yellow : Color.secondary)
+                Text(L("Awake: ", "Wach: ") + awake.statusLine).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Capsule().fill(awake.on ? Color.yellow.opacity(0.18) : Color.secondary.opacity(0.12)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize().font(.callout)
+        .popover(isPresented: $open, arrowEdge: .bottom) { popoverBody }
+        .help(awake.on ? L("Deploy Center keeps this Mac awake and unlocked.", "Deploy Center hält diesen Mac wach und entsperrt.")
+                       : L("Sleep and the automatic lock are as macOS sets them.", "Ruhezustand und automatische Sperre wie in macOS eingestellt."))
+        .accessibilityLabel(L("Keep awake: ", "Wach halten: ") + awake.statusLine)
+        .padding(.trailing, 8)
+    }
+}
+
+/// The items of both menus.
+struct KeepAwakeMenuItems: View {
+    @ObservedObject private var awake = KeepAwake.shared
+
+    var body: some View {
+            if awake.on {
+                Text(awake.statusLine)
+                if awake.canExtend {
+                    Menu(L("Extend by", "Verlängern um")) {
+                        ForEach([15, 30, 60, 120], id: \.self) { m in
+                            Button(m < 60 ? L("\(m) minutes", "\(m) Minuten") : L("\(m / 60) h", "\(m / 60) Std.")) { awake.extend(minutes: m) }
+                        }
+                    }
+                }
+                Button(L("End session", "Sitzung beenden")) { awake.end() }
+                Divider()
+            }
+            Section(L("Start a new session", "Neue Sitzung starten")) {
+                Button(L("Unlimited", "Unbegrenzt")) { awake.begin(.forever) }
+                Menu(L("Minutes", "Minuten")) {
+                    ForEach([5, 10, 15, 30, 45], id: \.self) { m in Button(L("\(m) minutes", "\(m) Minuten")) { awake.begin(minutes: m) } }
+                }
+                Menu(L("Hours", "Stunden")) {
+                    ForEach([1, 2, 3, 4, 6, 8, 12, 24], id: \.self) { h in Button(L("\(h) h", "\(h) Std.")) { awake.begin(minutes: h * 60) } }
+                }
+                Menu(L("Until", "Bis")) {
+                    ForEach(Self.fullHours(), id: \.self) { t in
+                        Button(t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)) { awake.begin(.date(t)) }
+                    }
+                }
+                Menu(L("While an app runs", "Während die App läuft")) {
+                    ForEach(Self.runningApps(), id: \.bundleID) { a in
+                        Button(a.name) { awake.begin(.app(bundleID: a.bundleID, name: a.name)) }
+                    }
+                }
+                Button(L("While a file downloads …", "Während die Datei runterlädt …")) { awake.pickDownload() }
+            }
+            Divider()
+            Toggle(L("Allow the display to turn off", "Ausschalten des Displays erlauben"), isOn: $awake.allowDisplayOff)
+            Toggle(L("Stay awake with the lid closed", "Auch zugeklappt wach bleiben"),
+                   isOn: Binding(get: { awake.lidSleepOff }, set: { awake.setLidSleepOff($0) }))
+            Picker(L("Screen saver after", "Bildschirmschoner nach"), selection: $awake.screenSaverMinutes) {
+                Text(L("Never", "Nie")).tag(0)
+                ForEach([5, 10, 15, 30, 45, 60], id: \.self) { Text(L("\($0) min idle", "\($0) Min. Inaktivität")).tag($0) }
+            }
+    }
+}
+
+extension KeepAwakeMenuItems {
+    /// The next twelve full hours.
+    static func fullHours() -> [Date] {
+        let cal = Calendar.current
+        guard let next = cal.nextDate(after: Date(), matching: DateComponents(minute: 0), matchingPolicy: .nextTime) else { return [] }
+        return (0..<12).compactMap { cal.date(byAdding: .hour, value: $0, to: next) }
+    }
+
+    struct RunningApp { let bundleID: String; let name: String }
+    static func runningApps() -> [RunningApp] {
+        var seen = Set<String>()
+        return NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.bundleIdentifier != Bundle.main.bundleIdentifier }
+            .compactMap { a in
+                guard let b = a.bundleIdentifier, seen.insert(b).inserted else { return nil }
+                return RunningApp(bundleID: b, name: a.localizedName ?? b)
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}

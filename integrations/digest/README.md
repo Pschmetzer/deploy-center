@@ -1,5 +1,9 @@
 # Agent digest and approval
 
+[Deutsch](README.de.md)
+
+A walk-through with examples: [Approve agent deploys once a day from a digest](https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/).
+
 Coding agents (Claude Code, Cursor, Codex, Devin, bots like Dependabot) push many times a day.
 With auto-deploy off, their commits wait. Once a day this digest says what waits, per project:
 how many commits came from agents and how many from people, the pull requests, and what to check
@@ -49,12 +53,16 @@ every project not approved (`deploys ignore`), then runs the [Action](../action/
    `uses:` and `ref:` lines to a release tag or commit SHA.
 2. **Add secrets**: `VERCEL_TOKEN`, `RENDER_API_KEY` (leave out what you don't use) and
    `DEPLOYS_NOTIFY_URL` (your Slack, Discord, ntfy or Telegram webhook, as for
-   [notify](../notify/)). **Add variables**: `DEPLOYS_REPOS_JSON` (your
+   [notify](../notify/); the format comes from the URL, `DEPLOYS_NOTIFY_FORMAT` sets it for one the URL does
+   not tell). **Add variables**: `DEPLOYS_REPOS_JSON` (your
    `~/.config/deploys/vercel-repos.json`) and `DEPLOYS_VERCEL_TEAM` if you use a team.
 3. **Say who may approve**: the variable `DEPLOYS_APPROVERS`, GitHub logins separated by commas.
    Without it, nothing deploys. Don't list a login whose token an agent uses.
 4. **Say who counts as an agent** (optional): the variables `DEPLOYS_AGENT_AUTHORS` and
    `DEPLOYS_AGENT_LABELS`, see below. Labels the agents set on their pull requests help most.
+   If the digest runs with a token of its own (a bot account or app instead of `github-actions`), set the
+   variable `DEPLOYS_DIGEST_BOT` to that login (an app's with or without `[bot]`): the approval only trusts the issue body and the comments
+   written by that account.
 5. **Try it**: run *daily digest* by hand (Actions tab). You get the issue and the message.
    Approve with the label or the button. Locally, without posting:
    ```bash
@@ -103,7 +111,8 @@ GitLab repo (`gitlab.com/group/name`) it asks `glab api` for each merge request 
 needs a login there (`glab auth login`, or `GITLAB_TOKEN`). "Check
 before shipping" lists the files `deploys details` marks as risky, a failed CI run on the branch
 head and, when the CLI has it, what `deploys risk <project> --json` says. `DEPLOYS_DIGEST_WORKFLOW`
-names another workflow file. "Today" is the UTC day, or the day in `DEPLOYS_TZ` (for example `Europe/Berlin`).
+names another workflow file. `DEPLOYS_LANG=de` writes the digest in German; the issue title stays English, because that
+is how older digests are found. A list longer than an issue can hold is cut, and the approval part always stays. "Today" is the UTC day, or the day in `DEPLOYS_TZ` (for example `Europe/Berlin`).
 
 Without `gh` (or `glab` for GitLab), commit messages stand in for PR titles and labels are not read.
 
@@ -139,6 +148,19 @@ period, and the report says so.
 
 Tests: `integrations/tests/ops.sh` runs it against a stand-in `deploys` and a fixture (`tests/fixtures/ops/`), including the
 mail file and the refused addresses.
+
+## A calendar file
+
+[`ics.sh`](ics.sh) turns `deploys timeline --json` into an iCalendar file, so what went live, failed or was rolled back
+shows in any calendar app:
+
+```bash
+integrations/digest/ics.sh --days 30 --out deploys.ics
+integrations/digest/ics.sh --project web --result failed
+```
+
+Each entry is a 15-minute event at its time (UTC) with a stable UID, so importing the file again does not double events.
+The detail text (a commit message, an error) is left out unless you add `--details`. It only reads.
 
 ## Limits
 

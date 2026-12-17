@@ -10,6 +10,9 @@ declare -F par_fn >/dev/null || {
   # shellcheck disable=SC2163  # export -f of each function par_fn named
   xargs_par() { ( local f; for f in ${PAR_FNS[@]+"${PAR_FNS[@]}"}; do export -f "$f"; done; exec xargs "$@" ); }
 }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 RENDER_API="https://api.render.com/v1"
 RENDER_KEYCHAIN_SERVICE="deploy-center-render"
 # The name the key was stored under before Deploy Center had its own. Still read, and removed by forget-key.
@@ -22,24 +25,36 @@ render_meta() {
 
 render_key() {
   # On a server or in CI there is no keychain: the key may come from the environment (key_of).
-  key_of render \
-    || security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w 2>/dev/null \
+  key_of render && return 0
+  # A configured key that does not work is said, never silently replaced by the old keychain item.
+  [ -z "${RENDER_API_KEY:-}${RENDER_API_KEY_CMD:-}" ] || die "Render: RENDER_API_KEY or RENDER_API_KEY_CMD is set but gave no usable key (see above)"
+  security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w 2>/dev/null \
     || { if declare -F keychain_broken >/dev/null && keychain_broken render; then
            die "Render: the keychain could not be read (locked, or no access from here: launchd, SSH). Unlock it (security unlock-keychain) or set RENDER_API_KEY"
          fi
          die "No Render API key. Create one at dashboard.render.com > Account Settings > API Keys, then: deploys render set-key"; }
 }
+# render_key_safe: the key, refused when it holds a quote, backslash or control character: it goes
+# into a header line of curl's config (-K -), where such a character would end the line or add a
+# directive. key_of checks the environment; this also covers the old keychain item and a _CMD.
+render_key_safe() {
+  local k; k="$(render_key)" || return 1
+  case "$k" in *[\"\\]*|*[[:cntrl:]]*) echo "Error: the Render key has a character that cannot be in a key (quote, backslash or line break)." >&2; return 1 ;; esac
+  printf '%s\n' "$k"
+}
+
 # Whether a key is there. In a subshell: render_key ends with `die` (exit) when there is none,
 # and an exit inside an `if` ends the whole script, not only the test.
 render_ready() { ( render_key ) >/dev/null 2>&1; }
 
 # How long to wait after a 429 (try 1 or 2): Render's Retry-After in seconds from the header
-# file curl wrote (-D), at most 30 s; without one 3 s, then 6 s.
+# file curl wrote (-D), the same rule as http_call: up to 60 s is waited out, more is "stop" (the
+# 429 is reported as it is, not cut short and run into the next one). Without one 3 s, then 6 s.
 render_wait() {
   local s
-  s="$(tr -d '\r' < "$2" 2>/dev/null | awk -F': *' 'tolower($1) == "retry-after" && $2 ~ /^[0-9]+$/ { print $2; exit }')"
-  [ -n "$s" ] || s=$(( $1 * 3 ))
-  [ "$s" -le 30 ] || s=30
+  s="$(tr -d '\r' < "$2" 2>/dev/null | awk -F': *' 'tolower($1) == "retry-after" && $2 ~ /^[0-9]+$/ { print substr($2, 1, 9); exit }')"
+  [ -n "$s" ] || s=$(( $1 * 3 + RANDOM % 3 ))
+  [ "$s" -le 60 ] || s=stop
   echo "$s"
 }
 par_fn render_wait
@@ -47,14 +62,19 @@ par_fn render_wait
 # The key goes to curl on stdin so it never shows in the process list.
 render_call() {
   local method="$1" path="$2" body="${3:-}" key out code
-  key="$(render_key)" || exit 1
+  key="$(render_key_safe)" || exit 1
   # A hung connection must not hang the app: 10 s to connect, 60 s in all.
-  local args=(-sS --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body through a file (0600), not --data on the command line: it can hold an environment
   # variable's value, and `ps` shows every argument to every account on this Mac.
-  local try err hdr bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
+  local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
   if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   args+=(-D "$hdr")
+  # Ctrl-C or kill: the temp files (a body can hold an environment value) go too, then the signal's exit status.
+  local old_int old_term; old_int="$(trap -p INT)"; old_term="$(trap -p TERM)"
+  # (single quotes: the handler runs inside this function, where the locals are still set)
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 130' INT
+  trap 'rm -f "$err" "$hdr" "$bodyf"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
     # A curl failure (no network, timeout) is code 000 here, not a silent stop under set -e.
@@ -63,24 +83,28 @@ render_call() {
     # 429 (rate limit), 5xx and network errors: wait and ask again. Only reads are repeated:
     # a POST that timed out may have started a build already.
     case "$code" in
-      429) [ "$try" -lt 3 ] && { sleep "$(render_wait "$try" "$hdr")"; continue; } ;;
-      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+      429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
+      5*|000) [ "$method" = GET ] && [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
     esac
     break
   done
   [ "$code" != 000 ] || out="$(tail -n 1 "$err")"
   rm -f "$err" "$hdr" ${bodyf:+"$bodyf"}
+  trap - INT TERM; [ -z "$old_int" ] || eval "$old_int"; [ -z "$old_term" ] || eval "$old_term"
   if [[ "$code" != 2* ]]; then
     local hint="" fix="deploys render set-key"
     [ -n "${RENDER_API_KEY:-}" ] && fix="check RENDER_API_KEY in the environment"
-    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked 3 times: try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
-    die "Render $method $path -> HTTP $code$hint: $out"
+    case "$code" in 000) hint=" (no answer: network or timeout)";; 401|403) hint=" (the Render key is wrong or expired: $fix)";; 404) hint=" (not found: renamed or deleted?)";; 429) hint=" (rate limit, asked ${try:-3} time(s): try again in a minute)";; 5*) hint=" (Render had a problem${try:+, asked $try times}: try again later)";; esac
+    # One line of at most 200 characters: a proxy's HTML page must not fill the screen.
+    local msg; msg="$(printf '%s' "$out" | jq -r '.message // .error // empty' 2>/dev/null | head -n 1)" || msg=""
+    [ -n "$msg" ] || msg="$out"
+    die "Render $method $path -> HTTP $code$hint: $(printf '%s' "$msg" | tr '\r\n\t' '   ' | cut -c1-200)"
   fi
   printf '%s' "$out"
 }
 
 render_services() {
-  local cursor="" page all="[]" pages=0
+  local cursor="" page all="[]" prev=""
   while :; do
     # `|| return`: inside $(...) set -e is off, and a failed page used to loop here for ever.
     page="$(render_call GET "/services?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}")" || return 1
@@ -90,7 +114,10 @@ render_services() {
     cursor="$(echo "$page" | jq -r '.[-1].cursor // empty')"
     # No cursor on the last row: asking again with none would start over, and over, for ever.
     [ -n "$cursor" ] || break
-    pages=$((pages + 1)); [ "$pages" -lt 100 ] || { echo "Render: more than 100 pages of services; the list stops here" >&2; break; }
+    # The same cursor twice: a host that ignores it would hand out the same page for ever, and the
+    # list so far is not the whole list. A reason, never a silent hole.
+    [ "$cursor" != "$prev" ] || { echo "Render: the service list repeats a page; not all services were read" >&2; return 1; }
+    prev="$cursor"
   done
   echo "$all" | jq '[.[].service]'
 }
@@ -116,7 +143,8 @@ render_auto() { echo '(.autoDeployTrigger // (if .autoDeploy=="yes" then "commit
 
 render_id_of() {
   local name="$1" id
-  case "$name" in srv-*|crn-*) echo "$name"; return;; esac
+  # An id goes into URL paths as it is: letters, digits, _ and - only.
+  case "$name" in srv-*|crn-*) case "$name" in *[!A-Za-z0-9_-]*) die "Render: \"$name\" is not a service id";; esac; echo "$name"; return;; esac
   id="$(render_names | jq -r --arg n "$name" '.[] | select(.name==$n) | .id')" || exit 1
   # Not in the kept list: it may be new or renamed a moment ago.
   [ -n "$id" ] || id="$(render_names --fresh | jq -r --arg n "$name" '.[] | select(.name==$n) | .id')" || exit 1
@@ -126,20 +154,52 @@ render_id_of() {
   echo "$id"
 }
 
-render_has() { render_id_of "$1"; }
+render_has() {
+  case "$1" in srv-*|crn-*) ;; *) render_names >/dev/null || return 2 ;; esac
+  render_id_of "$1"
+}
 
-render_off_one() {
+# render-off.json {id: when it was turned off}, render-off-mode.json {id: the trigger it had before};
+# rewritten one at a time (the guard and a manual `off` must not lose each other's change).
+render_state_edit() {  # render_state_edit <file> <jq args…>
+  local f="$CONFIG_DIR/$1" tmp lk="" rc=0; shift
+  [ -f "$f" ] || (umask 077; echo '{}' > "$f")
+  tmp="$(mktemp "$f.XXXXXX")" || return 1
+  if declare -F file_lock >/dev/null && file_lock "$f" 60; then lk=1; fi
+  jq "$@" "$f" > "$tmp" && mv "$tmp" "$f" || { rm -f "$tmp"; rc=1; }
+  [ -z "$lk" ] || file_unlock "$f"
+  return "$rc"
+}
+
+render_off_one() {  # <id> <name> [<trigger it has now>]
+  local mode="${3:-}"
+  [ -n "$mode" ] || mode="$(render_call GET "/services/$1" 2>/dev/null | jq -r "$(render_auto)" 2>/dev/null)" || mode=""
   render_call PATCH "/services/$1" '{"autoDeployTrigger":"off"}' >/dev/null
   # When it was turned off, so a later push-triggered build can be told apart from earlier ones.
-  local f="$CONFIG_DIR/render-off.json" tmp; [ -f "$f" ] || (umask 077; echo '{}' > "$f"); tmp="$(mktemp "$f.XXXXXX")"
-  jq --arg id "$1" '.[$id] = (.[$id] // (now|floor))' "$f" > "$tmp" && mv "$tmp" "$f"
+  render_state_edit render-off.json --arg id "$1" '.[$id] = (.[$id] // (now|floor))' \
+    || echo "Render: $2 is off, but render-off.json could not be written" >&2
+  case "$mode" in commit|checksPass) render_state_edit render-off-mode.json --arg id "$1" --arg m "$mode" '.[$id] = $m' || true ;; esac
   echo "Render: $2 no longer deploys on push"
 }
 
 # render_off <service>|--all
 # Auto-deploy "On Commit" again.
 render_on_one() {
-  render_call PATCH "/services/$1" '{"autoDeployTrigger":"commit"}' >/dev/null
+  # What it was before (On Commit, or only after the CI checks passed); On Commit when not known.
+  # A file that is there but cannot be read is no "On Commit": that would deploy commits whose CI failed. The
+  # service stays off and the files stay, so the setting it had is not lost.
+  local mode mf="$CONFIG_DIR/render-off-mode.json"; mode=""
+  if [ -s "$mf" ]; then
+    mode="$(jq -re --arg id "$1" 'if type == "object" then (.[$id] // "") else error("no object") end' "$mf" 2>/dev/null)" \
+      || { echo "Render: $mf is damaged, so how $2 deployed before is unknown; it stays off (fix or remove the file)" >&2; return 1; }
+  fi
+  [ "$mode" = checksPass ] || mode=commit
+  render_call PATCH "/services/$1" "{\"autoDeployTrigger\":\"$mode\"}" >/dev/null || return 1
+  # On again: forget when and how it was switched off.
+  local f
+  for f in render-off.json render-off-mode.json; do
+    [ ! -f "$CONFIG_DIR/$f" ] || render_state_edit "$f" --arg id "$1" 'del(.[$id])' || true
+  done
   echo "Render: $2 deploys on push again"
 }
 # FEA-110: what `autodeploy-on` would do, without changing anything (reads only). Items are
@@ -168,25 +228,34 @@ render_on() {
   local target="${1:-}" bad=0 todo id name
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = "--all" ]; then
-    todo="$(render_services | jq -r '.[] | select('"$(render_auto)"' == "off") | "\(.id)\t\(.name)"')"
+    # Only what this tool turned off: switching on the others would start new build costs.
+    local all mine; all="$(render_services)" || exit 1
+    mine="$(cat "$CONFIG_DIR/render-off.json" 2>/dev/null)"; [ -n "$mine" ] || mine='{}'
+    todo="$(printf '%s' "$all" | jq -r --argjson m "$mine" '.[] | select(('"$(render_auto)"') == "off" and $m[.id] != null) | "\(.id)\t\(.name)"')"
+    printf '%s' "$all" | jq -r --argjson m "$mine" '.[] | select(('"$(render_auto)"') == "off" and $m[.id] == null)
+      | "Render: \(.name) stays off (not turned off by this tool; switch it on by its name)"'
     while IFS=$'\t' read -r id name; do
       [ -n "$id" ] || continue; ( render_on_one "$id" "$name" ) || bad=$((bad + 1))
     done <<< "$todo"
-    [ "$bad" = 0 ] || die "$bad Render services could not be switched on (see above); the others are done"
-    echo "Done. Every Render service deploys on push again."
+    [ "$bad" = 0 ] || die "$bad Render service$([ "$bad" = 1 ] || echo s) could not be switched on (see above); the others are done"
+    echo "Done. What this tool had turned off deploys on push again."
   else
-    render_on_one "$(render_id_of "$target")" "$target"
+    id="$(render_id_of "$target")" || exit 1
+    render_on_one "$id" "$target"
   fi
 }
 render_cli_autodeploy_on() { render_on "$@"; }
 
 render_on_dry() {  # <service>|--all [--json]
-  local target="$1" list
+  local target="$1" list id
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = --all ]; then list="$(render_services)" || exit 1
-  else list="$(render_call GET "/services/$(render_id_of "$target")" | jq -c '[.]')" || exit 1; fi
-  echo "$list" | jq -r --arg all "$target" '.[] | ('"$(render_auto)"') as $a
-    | if $a == "off" then [.name, .id, "on", "auto-deploy On Commit"]
+  else id="$(render_id_of "$target")" || exit 1; list="$(render_call GET "/services/$id" | jq -c '[.]')" || exit 1; fi
+  local mine modes; mine="$(cat "$CONFIG_DIR/render-off.json" 2>/dev/null)"; [ -n "$mine" ] || mine='{}'
+  modes="$(jq -c 'objects' "$CONFIG_DIR/render-off-mode.json" 2>/dev/null)" || modes=""; [ -n "$modes" ] || modes='{}'
+  echo "$list" | jq -r --arg all "$target" --argjson m "$mine" --argjson md "$modes" '.[] | ('"$(render_auto)"') as $a
+    | if $a == "off" and $all == "--all" and $m[.id] == null then [.name, .id, "skip", "not turned off by this tool"]
+      elif $a == "off" then [.name, .id, "on", (if $md[.id] == "checksPass" then "auto-deploy After CI checks pass" else "auto-deploy On Commit" end)]
       elif $all == "--all" then empty else [.name, .id, "already", "auto-deploy is \($a)"] end | @tsv' \
     | render_on_plan "${2:-}"
 }
@@ -195,14 +264,16 @@ render_off() {
   local target="${1:-}" bad todo id name
   [ -n "$target" ] || die "Give a service name or --all"
   if [ "$target" = "--all" ]; then
-    bad=0; todo="$(render_services | jq -r '.[] | select('"$(render_auto)"' != "off") | "\(.id)\t\(.name)"')"
-    while IFS=$'\t' read -r id name; do
-      [ -n "$id" ] || continue; ( render_off_one "$id" "$name" ) || bad=$((bad + 1))
+    local mode
+    bad=0; todo="$(render_services | jq -r '.[] | ('"$(render_auto)"') as $a | select($a != "off") | "\(.id)\t\($a)\t\(.name)"')"
+    while IFS=$'\t' read -r id mode name; do
+      [ -n "$id" ] || continue; ( render_off_one "$id" "$name" "$mode" ) || bad=$((bad + 1))
     done <<< "$todo"
-    [ "$bad" = 0 ] || die "$bad Render services could not be switched off (see above); the others are done"
+    [ "$bad" = 0 ] || die "$bad Render service$([ "$bad" = 1 ] || echo s) could not be switched off (see above); the others are done"
     echo "Done. No Render service deploys on push any more."
   else
-    render_off_one "$(render_id_of "$target")" "$target"
+    id="$(render_id_of "$target")" || exit 1
+    render_off_one "$id" "$target"
   fi
 }
 
@@ -228,17 +299,17 @@ render_last_of() {
   # Eight of these run at once: this is where Render's rate limit (429) hits. Wait and ask again.
   # Like render_call: a time limit (a hung service must not hold one of the eight slots, and so
   # the whole list), and 5xx or no answer asked again too.
-  local raw code try body limit=10 hdr="$out/$id.hdr"
+  local raw code try w body limit=10 hdr="$out/$id.hdr"
   fetch_deploys() {
     case "$1" in ""|*[!0-9]*) set -- 10 ;; esac
     for try in 1 2 3; do
       : > "$hdr"
       raw="$(printf 'header = "Authorization: Bearer %s"\n' "$key" \
-        | curl -sS --connect-timeout 10 --max-time 60 -K - -D "$hdr" -w '\n%{http_code}' -H "Accept: application/json" "https://api.render.com/v1/services/$id/deploys?limit=$1")" || raw=$'\n000'
+        | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -K - -D "$hdr" -w '\n%{http_code}' -H "Accept: application/json" "https://api.render.com/v1/services/$id/deploys?limit=$1")" || raw=$'\n000'
       code="${raw##*$'\n'}"
       case "$code" in
-        429) [ "$try" -lt 3 ] && { sleep "$(render_wait "$try" "$hdr")"; continue; } ;;
-        5*|000) [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;;
+        429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;
+        5*|000) [ "$try" -lt 3 ] && { sleep $((try * 2 + RANDOM % 3)); continue; } ;;
       esac
       break
     done
@@ -282,11 +353,15 @@ render_json() {
     dashboardUrl:(.dashboardUrl // null),
     domain:((.serviceDetails.url // "") | sub("^https?://";"") | if . == "" then null else . end),
     repo:((.repo // "") | '"$GITHOST_SLUG_JQ"' | if . == "" then null else . end),
+    rootDir:(.rootDir // "" | if . == "" then null else . end),
     ref:(.branch // null)}] | sort_by((.name // "") | ascii_downcase)')" || exit 1
   tmp="$(mktemp -d)"; kf="$tmp/key"
+  # Also on Ctrl-C or kill: the folder holds the key.
+  if declare -F trap_fn >/dev/null 2>&1; then trap_fn exit_rmrf "$tmp"
+  else RENDER_TMP="$tmp"; trap 'rm -rf "$RENDER_TMP"' EXIT; fi
   # The key file goes on every way out: a failed key read or xargs must not leave it behind.
-  if ! (umask 077; render_key > "$kf"); then rm -rf "$tmp"; exit 1; fi
-  echo "$list" | jq -r '.[].id' | xargs_par -P "$(parallel_limit 8)" -n 1 bash -c 'render_last_of "$2" "$0" "$1"' "$tmp" "$kf" || true
+  if ! (umask 077; render_key_safe > "$kf"); then rm -rf "$tmp"; exit 1; fi
+  echo "$list" | jq -r '.[].id' | xargs_par -r -P "$(parallel_limit 8)" -n 1 bash -c 'render_last_of "$2" "$0" "$1"' "$tmp" "$kf" || true
   rm -f "$kf"
   lasts="$(cat_all "$tmp"/*.json | jq -s 'from_entries' 2>/dev/null)" || lasts=""
   rm -rf "$tmp"
@@ -302,8 +377,8 @@ render_json() {
 render_deploy_json() {
   local id sha="" cc="" lock body out
   local name="${1:?service}" svc
-  id="$(render_id_of "$name")"; shift || true
-  while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:?commit}"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
+  id="$(render_id_of "$name")" || exit 1; shift || true
+  while [ $# -gt 0 ]; do case "$1" in --sha) sha="${2:-}"; [[ "$sha" =~ ^[0-9a-fA-F]{4,40}$ ]] || die "--sha needs a commit hash (4 to 40 hex characters)"; shift;; --clear-cache|--no-cache) cc=1;; --preview) die "Render cannot deploy a preview";; "") ;; *) die "Unknown option $1. Usage: deploy-json <service> [--sha <commit>] [--no-cache]";; esac; shift; done
   # Production waits for its approvals (two-person rule); the commit checked is the one deployed.
   # Render has no deploy for cron jobs (HTTP 400): they run the latest commit by themselves.
   svc="$(render_call GET "/services/$id")" || exit 1
@@ -327,30 +402,59 @@ render_deploy_json() {
 render_status() {
   # Into a variable: an empty answer or a proxy's page must fail here, not print nothing and exit 0
   # (`watch` reads the first line only).
-  local j; j="$(render_call GET "/services/${1:?service id}/deploys/${2:?deploy id}")" || return 1
+  local j
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${1:-}\" is not a service id" ;; esac
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${2:-}\" is not a deploy id" ;; esac
+  j="$(render_call GET "/services/$1/deploys/$2")" || return 1
   echo "$j" | jq -e 'type == "object" and .id' >/dev/null 2>&1 || { echo "Render: no deploy in the answer for ${2}" >&2; return 1; }
   echo "$j" | jq -r "$RENDER_PHASE"'"\(.id)\t\(.status | rphase // "")\t\(.status // "?")"'
 }
 
 # The newest deploy. Render has no previews: --preview changes nothing (the newest is the only kind).
 render_latest() {
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) echo "Render: \"${1:-}\" is not a service id" >&2; return 1 ;; esac
   local j; j="$(render_call GET "/services/${1:?service id}/deploys?limit=1")" || return 1
   echo "$j" | jq -e 'type == "array"' >/dev/null 2>&1 || { echo "Render: the answer is not a deploy list" >&2; return 1; }
-  echo "$j" | jq -r "$RENDER_PHASE"'(.[0].deploy // {id:"none"}) | "\(.id)\t\(.status | rphase // "")\t\(.status // "?")"'
+  echo "$j" | jq -r "$RENDER_PHASE"'.[0].deploy // null | if . == null then "none\t\tnone" else "\(.id)\t\(.status | rphase // "")\t\(.status // "?")" end'
 }
 
 render_cancel() {
-  render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq '{id, state:.status}'
+  case "${1:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${1:-}\" is not a service id" ;; esac
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Render: \"${2:-}\" is not a deploy id" ;; esac
+  render_call POST "/services/${1:?service id}/deploys/${2:?deploy id}/cancel" '{}' | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
 }
 
 # Back to the deploy that was live before the current one.
+# render_rollback_target <service>: the deploy a rollback would go back to, as JSON {id, sha, createdAt (epoch s),
+# wasLive, liveId}; reads only. render_rollback uses it, so `deploys rollback <p> --dry-run` names the same one.
+render_rollback_target() {
+  local id t
+  id="$(render_id_of "${1:?service}")" || exit 1
+  local list; list="$(render_call GET "/services/$id/deploys?limit=20")" || exit 1
+  # No live deploy among the newest 20: the newest deactivated one may be what an earlier rollback left; refuse.
+  printf '%s' "$list" | jq -e 'any(.[]?; .deploy.status == "live")' >/dev/null 2>&1 \
+    || die "Render: the live deploy of ${1} is not among the newest 20; nothing was rolled back (name the deploy to go back to)"
+  t="$(printf '%s' "$list" | jq -c "${JQ_T-}"'[.[].deploy | select(.status=="live")][0] as $live | ($live.commit.id // "") as $cur
+      # behind the oldest deploy of the live commit: after a rollback the newer, broken one is not a way back
+      | [.[].deploy] as $all
+      | ([$all | to_entries[] | select(if $cur == "" then .value.id == $live.id else (.value.commit.id // "") == $cur end) | .key] | last // 0) as $o
+      # A service built from an image has no commit: any earlier deactivated deploy is a way back.
+      | [$all[$o:][] | select(.status=="deactivated" and ($cur == "" or (.commit.id // "") != $cur))][0] as $t
+      | if $t == null then empty else {id:$t.id, sha:($t.commit.id // null), createdAt:(($t.finishedAt // $t.createdAt) | t),
+          wasLive:true, liveId:($live.id // null)} end')"
+  [ -n "$t" ] || die "No earlier live deploy to roll back to"
+  echo "$t"
+}
+
 render_rollback() {
   local id prev
-  id="$(render_id_of "${1:?service}")"
-  prev="$(render_call GET "/services/$id/deploys?limit=20" | jq -r '([.[].deploy | select(.status=="live")][0].commit.id // "") as $cur
-      | [.[].deploy | select(.status=="deactivated" and ((.commit.id // "") != $cur))][0].id // empty')"
+  id="$(render_id_of "${1:?service}")" || exit 1
+  if [ -n "${2:-}" ]; then
+    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deploy id: $2" ;; esac
+    prev="$2"
+  else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
-  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" '{id, serviceId:$s, state:.status}'
+  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
 }
 
 # render_logs <service> <lines> [deployId]
@@ -372,12 +476,20 @@ render_owner_of() {
 # FEA-093) the running service's own log (type=app, the last hour) instead.
 render_logs() {
   local id n="$2" did="${3:-}" owner win="" page all='[]' got=0 lim more next type=build
+  # The count goes into the paging and into jq: a number, 1 or more.
+  case "$n" in ''|*[!0-9]*|0) die "lines must be a number, 1 or more";; esac
   [ "$did" != --runtime ] || { type=app; did=""; }
   id="$(render_id_of "$1")"; owner="$(render_owner_of "$id")" || die "Render: could not read the owner of $1 (needed for its logs)"
   # Render's logs have no deploy filter: the deploy's own time window stands in for it.
   case "$did" in ''|dep-[a-z0-9]*) ;; *) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
   case "$did" in *[!a-z0-9-]*) die "Render: \"$did\" is not a deploy id (dep-...)";; esac
-  [ -z "$did" ] || win="$(render_call GET "/services/$id/deploys/$did" | jq -r '"&startTime=\(.createdAt | @uri)" + (if .finishedAt then "&endTime=\(.finishedAt | @uri)" else "" end)')"
+  if [ -n "$did" ]; then
+    local dep state
+    dep="$(render_call GET "/services/$id/deploys/$did")" || return 1
+    win="$(jq -r '"&startTime=\(.createdAt | @uri)" + (if .finishedAt then "&endTime=\(.finishedAt | @uri)" else "" end)' <<< "$dep")"
+    state="$(jq -r '.status // ""' <<< "$dep")"
+    case "$state" in pre_deploy_failed|update_failed) render_deploy_logs "$id" "$owner" "$n" "$did" "$state" "$dep"; return ;; esac
+  fi
   # The logs API answers at most 100 lines a question: more come page by page, newest first,
   # through the next window it names (hasMore, nextStartTime, nextEndTime). Without those, it stops.
   while [ "$got" -lt "$n" ]; do
@@ -390,11 +502,45 @@ render_logs() {
     [ "$more" = true ] && [ -n "$next" ] && [ "$(jq '.logs // [] | length' <<< "$page")" -gt 0 ] || break
     win="$next"
   done
-  jq -r '.[:'"$n"'] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
+  jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
+}
+
+# A failure after the build (pre_deploy_failed, update_failed): its output is in the app log, not the
+# build log. Lines of running instances carry an "instance" label (request logs, with people's data):
+# they are dropped, except errors for update_failed, where the new instance's crash is the cause.
+render_deploy_logs() {  # <service id> <owner> <lines> <deploy id> <status> <deploy json>
+  local id="$1" owner="$2" n="$3" did="$4" state="$5" dep="$6" start="" end="" win page all='[]' pages=0 more next out=""
+  if [ "$state" = pre_deploy_failed ]; then
+    # The window of the command itself, from the service's events; else the whole deploy.
+    start="$( (render_call GET "/services/$id/events?limit=100") 2>/dev/null \
+      | jq -r --arg d "$did" '[.[].event | select(.type == "pre_deploy_started" and .details.deployId == $d) | .timestamp][0] // empty' 2>/dev/null)" || start=""
+  fi
+  [ -n "$start" ] || start="$(jq -r '.createdAt // empty' <<< "$dep")"
+  end="$(jq -r '.finishedAt // empty' <<< "$dep")"
+  win="&startTime=$(jq -rn --arg t "$start" '$t | @uri')${end:+&endTime=$(jq -rn --arg t "$end" '$t | @uri')}"
+  # Capped by pages, not by lines kept: the running instance's lines fill most of each page.
+  while [ "$pages" -lt 20 ] && [ "$(jq 'length' <<< "$all")" -lt "$n" ]; do
+    pages=$((pages + 1))
+    page="$( (render_call GET "/logs?ownerId=$owner&resource=$id&type=app&limit=100&direction=backward$win") 2>/dev/null)" || break
+    all="$(jq -cs --arg s "$state" '.[0] + [.[1].logs // [] | .[] | (.labels // [] | map({(.name): .value}) | add // {}) as $l
+             | select($l.instance == null or ($s == "update_failed" and $l.level == "error"))]' <(printf '%s' "$all") <(printf '%s' "$page"))" || break
+    more="$(jq -r '.hasMore // false' <<< "$page")"
+    next="$(jq -r 'if .nextStartTime and .nextEndTime then "&startTime=\(.nextStartTime | @uri)&endTime=\(.nextEndTime | @uri)" else empty end' <<< "$page")"
+    [ "$more" = true ] && [ -n "$next" ] || break
+    win="$next"
+  done
+  out="$(jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  if [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
+  local what="Pre-Deploy-Befehl" cmd
+  [ "$state" != update_failed ] || what="Deploy (update_failed)"
+  cmd="$( (render_call GET "/services/$id") 2>/dev/null | jq -r '.serviceDetails.preDeployCommand // .serviceDetails.envSpecificDetails.preDeployCommand // empty' 2>/dev/null)" || cmd=""
+  if [ "$state" = pre_deploy_failed ]; then printf '%s fehlgeschlagen (Exit 1), Log nicht abrufbar\n' "$what"
+  else printf '%s fehlgeschlagen, Log nicht abrufbar\n' "$what"; fi
+  [ -z "$cmd" ] || printf 'preDeployCommand: %s\n' "$cmd"
 }
 
 render_url() {
-  local svc; svc="$(render_call GET "/services/$(render_id_of "$1")")"
+  local svc id; id="$(render_id_of "$1")" || exit 1; svc="$(render_call GET "/services/$id")"
   if [ "${2:-}" = "--dashboard" ]; then echo "$svc" | jq -r '.dashboardUrl // empty'
   else echo "$svc" | jq -r '.serviceDetails.url // .dashboardUrl // empty'; fi
 }
@@ -405,11 +551,11 @@ render_set_key() {
   # A key copied with a CR (Windows) or spaces around it: trimmed; spaces, quotes or a backslash inside are refused.
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the key in: pbpaste | deploys render set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a Render API key";; esac
+  key_shape_ok "$key" || die "That does not look like a Render API key"
   # Tried first, saved only when Render takes it: a typo must not replace a working key.
   ( RENDER_API_KEY="$key" render_call GET "/services?limit=1" >/dev/null ) || die "Render did not accept that key; nothing was saved"
   # Sent to `security -i` on stdin, so the key is never an argument anyone can see.
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "$USER" "$RENDER_KEYCHAIN_SERVICE" "$key" | security -i >/dev/null \
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "$USER" "$RENDER_KEYCHAIN_SERVICE" "$key" | security -i >/dev/null \
     || die "The key works, but could not be saved in the keychain"
   echo "Render key saved and working."
 }
@@ -417,18 +563,21 @@ render_set_key() {
 # Whether a key is there and where from, without reading it into a variable. printf, not jq.
 render_key_source() {
   if [ -n "${RENDER_API_KEY:-}" ]; then echo environment
+  elif [ -n "${RENDER_API_KEY_CMD:-}" ]; then echo command
   elif security find-generic-password -a "$USER" -s "$RENDER_KEYCHAIN_SERVICE" -w >/dev/null 2>&1 \
     || security find-generic-password -a "$USER" -s "$RENDER_LEGACY_KEYCHAIN_SERVICE" -w >/dev/null 2>&1; then echo keychain
   else echo none; fi
 }
 
 render_doctor() {
-  local src k=false; src="$(render_key_source)"; [ "$src" = none ] || k=true
-  printf '{"renderKey":%s,"renderKeySource":"%s"}\n' "$k" "$src"
+  local src k=false ok=null; src="$(render_key_source)"; [ "$src" = none ] || k=true
+  # Asked once, as the other providers do: a key that is there is not yet a key that works.
+  if [ "$k" = true ]; then ok=false; ! ( render_call GET "/owners?limit=1" ) >/dev/null 2>&1 || ok=true; fi
+  printf '{"renderKey":%s,"renderKeySource":"%s","renderKeyOk":%s}\n' "$k" "$src" "$ok"
 }
 
 render_where() {
-  local src; src="$(render_key_source)"; [ "$src" = environment ] && src="environment (RENDER_API_KEY)"
+  local src; src="$(render_key_source)"; case "$src" in environment) src="environment (RENDER_API_KEY)" ;; command) src="command (RENDER_API_KEY_CMD)" ;; esac
   printf '%-13s%s\n' "render key" "$src"
 }
 
@@ -436,7 +585,8 @@ render_history() {
   local n="${2:-20}"
   [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
   [ "$n" -le 100 ] || n=100
-  render_call GET "/services/$(render_id_of "$1")/deploys?limit=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
+  local id; id="$(render_id_of "$1")" || exit 1
+  render_call GET "/services/$id/deploys?limit=$n" | jq -r 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end; def when: t | if . then strftime("%Y-%m-%d %H:%M") else null end; def took($a; $b): ($a | t) as $x | ($b | t) as $y | if $x and $y then "\($y - $x)s" else "" end;
     .[].deploy | [(.createdAt | when), .status, ((.commit.id // "")[0:7]), (.trigger // ""),
        (if .finishedAt then took(.createdAt; .finishedAt) else "" end)]
     | map(if . == "" or . == null then "-" else . end) | @tsv' \
@@ -459,8 +609,10 @@ render_cli_deploy() { render_deploy_json "$@" | jq -r '"Render: deploy started (
 
 # render status <service name or srv- id> <deploy id>
 render_cli_status() {
-  local id; id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")"
-  render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq '{id, state:.status}'
+  local id
+  case "${2:-}" in ''|*[!A-Za-z0-9_-]*) die "Usage: deploys render status <service> <deploy id>" ;; esac
+  id="$(render_id_of "${1:?Usage: deploys render status <service> <deploy id>}")" || exit 1
+  render_call GET "/services/$id/deploys/${2:?Usage: deploys render status <service> <deploy id>}" | jq "$RENDER_PHASE"'{id, state:.status, phase:(.status | rphase)}'
 }
 
 render_cli_forget_key() {
@@ -472,3 +624,36 @@ render_cli_forget_key() {
   if [ "$gone" -gt 0 ]; then echo "Render key removed from the keychain."; else echo "No Render key was in the keychain."; fi
   [ -z "${RENDER_API_KEY:-}" ] || echo "RENDER_API_KEY is still set in the environment."
 }
+
+# ---------- Restart, resume, a cron run (IDEEN-3 #33–#35): each one only with --yes ----------
+# deploys render restart <service> [--yes]   the running service again, without a build
+# deploys render resume <service> [--yes]    a suspended service back on (Render bills it again)
+# deploys render run-cron <cron job> [--yes] one run of a cron job now, outside its schedule
+# Without --yes each says what it would do and does nothing.
+render_svc_action() {  # <what> <path suffix> <name> [--yes]
+  local what="$1" suffix="$2" name="${3:-}" yes=0 id
+  [ "${4:-}" != --yes ] || yes=1
+  [ -n "$name" ] && [ "${name:0:1}" != - ] || die "Usage: deploys render $what <service> [--yes]"
+  [ "$#" -le 4 ] || die "Usage: deploys render $what <service> [--yes]"
+  [ "$#" -lt 4 ] || [ "$yes" = 1 ] || die "Usage: deploys render $what <service> [--yes]"
+  id="$(render_id_of "$name")" || exit 1
+  case "$what" in run-cron) [[ "$id" == crn-* ]] || [ "$(render_services | jq -r --arg i "$id" '.[] | select(.id == $i) | .type')" = cron_job ] || die "$name is not a cron job (deploys render list)" ;; esac
+  if [ "$yes" != 1 ]; then
+    case "$what" in
+      restart) echo "Would restart $name ($id) without a build. Do it: deploys render restart $name --yes" ;;
+      resume) echo "Would resume $name ($id); Render bills it again from then. Do it: deploys render resume $name --yes" ;;
+      run-cron) echo "Would run the cron job $name ($id) once now. Do it: deploys render run-cron $name --yes" ;;
+    esac
+    return 0
+  fi
+  ! declare -F require_write >/dev/null || require_write "render $what"   # observer mode refuses it
+  render_call POST "$suffix" '{}' >/dev/null
+  case "$what" in
+    restart) echo "Render: $name restarts (no build)." ;;
+    resume) echo "Render: $name resumes." ;;
+    run-cron) echo "Render: the cron job $name runs once now." ;;
+  esac
+}
+render_cli_restart() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action restart "/services/$id/restart" "$@"; }
+render_cli_resume() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action resume "/services/$id/resume" "$@"; }
+render_cli_run_cron() { local id; id="$(render_id_of "${1:-x}" 2>/dev/null)" || id="x"; render_svc_action run-cron "/cron-jobs/$id/runs" "$@"; }

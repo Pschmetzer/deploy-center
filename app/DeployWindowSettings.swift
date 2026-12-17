@@ -4,10 +4,51 @@
 import SwiftUI
 
 struct DeployWindowSettings: View {
+    @AppStorage(WindowReminder.key) private var remind = false
     @State private var config = DeployWindowConfig.load()
     @State private var saved = DeployWindowConfig.load()
     @State private var error: String?
     @State private var done = false
+    /// window.json's "tz" (one for all times, as `deploys window` reads it); "" is this Mac's.
+    @State private var zone = DeployWindowSettings.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
+
+    static func zone(in data: Data?) -> String {
+        let root = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] }
+        return root?["tz"] as? String ?? ""
+    }
+
+    /// window.json with "tz" set, or removed when `tz` is empty; other keys stay. Nil for a file that is no
+    /// JSON object and for a zone this Mac does not know.
+    static func zoned(_ data: Data?, tz: String) -> Data? {
+        if DeployWindowConfig.unreadable(data) || (!tz.isEmpty && TimeZone(identifier: tz) == nil) { return nil }
+        var root = data.flatMap { (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any] } ?? ["deny": [Any]()]
+        if tz.isEmpty { root.removeValue(forKey: "tz") } else { root["tz"] = tz }
+        guard var out = try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return nil }
+        out.append(0x0A)
+        return out
+    }
+
+    private func setZone(_ new: String) async {
+        let old = try? Data(contentsOf: DeployWindowConfig.url)
+        if new == Self.zone(in: old) { zone = new; return }
+        // Moving the zone can open a time that is closed now: like any loosening, the owner check.
+        if !DeployWindowConfig.parse(old).deny.isEmpty,
+           !(await OwnerCheck.confirm(L("change the time zone of the deploy window", "die Zeitzone des Deploy-Fensters ändern"))) { return }
+        guard let data = Self.zoned(old, tz: new) else {
+            self.error = L("window.json is not valid JSON; nothing was changed. Fix it by hand first.",
+                           "window.json ist kein gültiges JSON; es wurde nichts geändert. Erst von Hand korrigieren.")
+            return
+        }
+        do { try PrivateFile.write(data, to: DeployWindowConfig.url); zone = new; self.error = nil }
+        catch let failure { self.error = failure.localizedDescription }
+    }
+
+    /// "2026-12-24", the day as the picker shows it.
+    static func dateKey(_ date: Date, calendar: Calendar = Calendar.current) -> String {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = calendar.timeZone
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
 
     static func dayName(_ d: String) -> String {
         let index = ["sun": 0, "mon": 1, "tue": 2, "wed": 3, "thu": 4, "fri": 5, "sat": 6]
@@ -20,6 +61,7 @@ struct DeployWindowSettings: View {
         content.onAppear {
             // Changed by the CLI or by hand while Settings was closed: read again, unless edits wait to be saved.
             if config == saved { let fresh = DeployWindowConfig.load(); config = fresh; saved = fresh }
+            zone = Self.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
         }
     }
     @ViewBuilder private var content: some View {
@@ -57,6 +99,14 @@ struct DeployWindowSettings: View {
                                   prompt: Text(L("e.g. weekend", "z. B. Wochenende")))
                     }
                     .labelsHidden()
+                    TextField(L("Only these projects", "Nur diese Projekte"), text: Binding(
+                        get: { ((rule.extra["projects"] as? [String]) ?? []).joined(separator: ", ") },
+                        set: { v in
+                            let names = v.split(whereSeparator: { $0 == "," }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                            if names.isEmpty { rule.extra.removeValue(forKey: "projects") } else { rule.extra["projects"] = names }
+                        }), prompt: Text(L("all projects", "alle Projekte")))
+                        .accessibilityLabel(L("Only these projects, separated by commas", "Nur diese Projekte, durch Komma getrennt"))
+                    RuleDates(dates: $rule.dates)
                     Text(Self.summary(rule)).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -66,15 +116,27 @@ struct DeployWindowSettings: View {
                 if done { Text(L("Saved", "Gespeichert")).font(.caption).foregroundStyle(.secondary) }
                 Button(L("Revert", "Zurücksetzen")) { config = saved; error = nil }.disabled(config == saved)
                 Button(L("Save", "Speichern")) {
-                    error = config.save()
-                    if error == nil { saved = config; done = true }
+                    Task {
+                        // "9:00" and "09:00" are the same block, not a loosened one.
+                        if DeployWindowConfig.loosens(from: saved.normalized, to: config.normalized),
+                           !(await OwnerCheck.confirm(L("loosen the deploy window", "das Deploy-Fenster lockern"))) { return }
+                        error = config.save()
+                        if error == nil { saved = config; done = true }
+                    }
                 }
                 .disabled(config == saved || config.problem != nil)
             }
             if let p = config.problem ?? error { ErrorText(p) }
+            Picker(L("Time zone of these times", "Zeitzone dieser Zeiten"), selection: Binding(get: { zone }, set: { z in Task { await setZone(z) } })) {
+                Text(L("This Mac's", "Die dieses Macs")).tag("")
+                if !zone.isEmpty && !TimeZone.knownTimeZoneIdentifiers.contains(zone) { Text(zone).tag(zone) }
+                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0).tag($0) }
+            }
         } header: {
             Text(L("Deploy window", "Deploy-Fenster"))
         } footer: {
+            Toggle(L("Remind me when the window opens and something waits", "Erinnern, wenn das Fenster aufgeht und etwas wartet"), isOn: $remind)
+                .help(L("One notification; nothing is deployed.", "Eine Mitteilung; nichts wird deployt."))
             Text(L("At these times a production deploy needs a reason, in the app and on the command line (deploys window). Previews and rollbacks still go out.",
                    "Zu diesen Zeiten braucht ein Deploy auf Produktion einen Grund, in der App und auf der Kommandozeile (deploys window). Vorschauen und Rollbacks gehen weiter."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -85,10 +147,37 @@ struct DeployWindowSettings: View {
     /// "Fri, Sat 15:00–24:00" / "every day 22:00–06:00 (over midnight)", plus the fixed dates.
     static func summary(_ r: DeployWindowConfig.Rule) -> String {
         let days = r.days.isEmpty ? L("every day", "jeden Tag") : r.days.map(dayName).joined(separator: ", ")
-        let from = r.from ?? "00:00", to = r.to ?? "24:00"
+        let from = DeployWindowConfig.padded(r.from ?? "00:00"), to = DeployWindowConfig.padded(r.to ?? "24:00")
         var s = days + " " + from + "–" + to
         if from > to { s += L(" (over midnight)", " (über Mitternacht)") }
         if !r.dates.isEmpty { s += " · " + r.dates.joined(separator: ", ") }
         return s
+    }
+}
+
+/// The fixed dates of a rule (holidays): one button each to remove it, and a calendar to add one.
+private struct RuleDates: View {
+    @Binding var dates: [String]
+    @State private var picked = Date()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(dates, id: \.self) { d in
+                HStack(spacing: 4) {
+                    Text(d).font(.callout.monospacedDigit())
+                    Button { dates.removeAll { $0 == d } } label: { Image(systemName: "xmark.circle") }
+                        .buttonStyle(.borderless).help(L("Remove this date", "Dieses Datum entfernen"))
+                        .accessibilityLabel(L("Remove \(d)", "\(d) entfernen"))
+                }
+            }
+            HStack {
+                DatePicker(L("Date (holiday)", "Datum (Feiertag)"), selection: $picked, displayedComponents: .date).fixedSize()
+                Button(L("Add date", "Datum hinzufügen")) {
+                    let d = DeployWindowSettings.dateKey(picked)
+                    if !dates.contains(d) { dates = (dates + [d]).sorted() }
+                }
+                .controlSize(.small)
+            }
+        }
     }
 }

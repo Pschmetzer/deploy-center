@@ -2,9 +2,30 @@
 
 Uninstalling does not turn auto-deploy back on. Your projects stay manual until you reconnect them ([AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy)). Do that first if you want it, while `~/.config/deploys/vercel-repos.json` still tells you which repo each project came from: `deploys vercel autodeploy-on --all` and `deploys render autodeploy-on --all`.
 
+A shorter walk-through with examples: [Uninstall Deploy Center completely](https://deploycenter.app/guides/uninstall-deploy-center-completely/).
+
 ## 1. Stop what runs on its own
 
 - In the app, turn off **Settings → General → Open at login** (or remove Deploy Center under System Settings → General → Login Items).
+- Every job at once, first the ones you know: `deploys jobs` lists each background job and whether it is on.
+  Then switch off each one with the command it shows. `deploys jobs` does not list `deploy-at`: cancel its plans with
+  `deploys deploy-at list` and `deploys deploy-at cancel <project>`. Without `deploys`, list them with
+  `launchctl list | grep deploycenter`, and for each label run `launchctl bootout gui/$(id -u)/<label>`
+  and delete its file in `~/Library/LaunchAgents/` (`app.deploycenter.*.plist` and `com.deploycenter.*.plist`).
+- Pull request upkeep, if you turned on its schedule (launchd job `app.deploycenter.prs`):
+  ```bash
+  deploys prs schedule off
+  ```
+- The speed mode, if you turned it on (launchd job `app.deploycenter.speed`):
+  ```bash
+  deploys speed off
+  ```
+- The performance guard, if you installed it (launchd job `app.deploycenter.perf`):
+  ```bash
+  deploys perf uninstall
+  ```
+  This removes the job only. If you copied the Claude Code hook by hand, also delete
+  `~/.claude/hooks/perf-gate.sh` and its `PreToolUse` entry in `~/.claude/settings.json`; the CLI changes neither.
 - Autofix, if you turned on its schedule (launchd job `app.deploycenter.autofix`):
   ```bash
   deploys autofix schedule off
@@ -87,8 +108,11 @@ Only the CLI, installed with Homebrew: `brew uninstall deploys`.
 |---|---|---|
 | Render API key | Keychain, a password item with the service name `deploy-center-render` (older versions: `render-api-key`) | `security delete-generic-password -a "$USER" -s deploy-center-render` |
 | Anthropic API key (Claude in the app) | Keychain, service name `deploy-center-anthropic` | `deploys ai forget-key`, or `security delete-generic-password -a "$USER" -s deploy-center-anthropic` |
+| Tasks routine tokens | Keychain, service name `deploy-center-tasks`, one per routine | `deploys tasks forget-token --routine trig_…`, or `security delete-generic-password -a trig_… -s deploy-center-tasks` |
 | Autofix routine token | Keychain, service name `deploy-center-routine` | `deploys autofix forget-token`, or `security delete-generic-password -a "$USER" -s deploy-center-routine` |
-| Keys of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify; Amplify keeps only a profile name) | Keychain, service names `deploy-center-netlify`, `deploy-center-cloudflare`, `deploy-center-digitalocean`, `deploy-center-coolify`, `deploy-center-amplify` | `security delete-generic-password -a "$USER" -s deploy-center-<name>` for each one you set |
+| Vercel token from `deploys vercel set-key` | Keychain, service name `deploy-center-vercel` | `security delete-generic-password -a "$USER" -s deploy-center-vercel` |
+| Claude accounts for PR upkeep and the other Claude calls (added with `deploys prs claude add`) | the folder `claude-profiles/` in the config folder (`~/.config/deploys/claude-profiles/`), mode 700 | `deploys prs claude remove <name>` for each account first (it signs the folder out), then delete the folder |
+| Keys of the opt-in hosts (Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy; Amplify keeps only a profile name) | Keychain, service names `deploy-center-netlify`, `deploy-center-cloudflare`, `deploy-center-digitalocean`, `deploy-center-coolify`, `deploy-center-fly`, `deploy-center-railway`, `deploy-center-heroku`, `deploy-center-firebase`, `deploy-center-ghpages`, `deploy-center-koyeb`, `deploy-center-northflank`, `deploy-center-deno`, `deploy-center-amplify` | `security delete-generic-password -a "$USER" -s deploy-center-<name>` for each one you set |
 | Deploy hook URLs | Keychain, `deploy-center-hook-<name>` (without a keychain: `~/.config/deploys/hook-urls/`) | `deploys hook remove <name>` (before you remove the CLI), or `security delete-generic-password -a "$USER" -s deploy-center-hook-<name>` |
 | GitLab token (`deploys gitlab set-token`) | Keychain, service name `deploy-center-gitlab` | `deploys gitlab forget-token`, or `security delete-generic-password -a "$USER" -s deploy-center-gitlab` |
 | The Vercel token made for the iPhone | Keychain, service name `deploy-center-phone-vercel` | `security delete-generic-password -a "$USER" -s deploy-center-phone-vercel` |
@@ -110,7 +134,7 @@ Deploy Center never had its own account. To revoke what it used:
 - Render: delete the API key at dashboard.render.com → Account Settings → API Keys.
 - Anthropic: delete the API key at console.anthropic.com → Settings → API keys, and the Autofix
   routine (and its token) at claude.ai → Code → Routines.
-- Netlify, Cloudflare, DigitalOcean, Coolify: delete the token you made for Deploy Center in each
+- Netlify, Cloudflare, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy: delete the token you made for Deploy Center in each
   dashboard. On Netlify, also delete the build hook named `deploy-center` and, if you want builds on
   push again, the `ignore` line in `netlify.toml`.
 - GitLab: `glab auth logout`, or revoke the `GITLAB_TOKEN` in GitLab → Preferences → Access tokens.

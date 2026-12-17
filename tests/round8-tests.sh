@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fast tests for the round-8 changes in `deploys`: the masker, and small commands that need no network.
 # No network, no real projects. Run: tests/round8-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 exec </dev/null
@@ -36,12 +37,12 @@ cut="$(printf '%s\n' "$long" | af_mask | wc -c | tr -d ' ')"
 [ "$cut" -lt 4100 ] && [ $((SECONDS - start)) -lt 10 ] && ok "mask: a 150000-character line is cut and handled fast" || fail "mask: long line" "bytes $cut, $((SECONDS - start)) s"
 
 # --- the scan of an untrusted repo does not see the secrets of this shell ---
-names="$(GH_TOKEN=a NPM_TOKEN=b VERCEL_TOKEN=c AWS_SECRET_ACCESS_KEY=d MY_PASSWORD=e SSH_AUTH_SOCK=/x DATABASE_URL=u STRIPE_KEY=k SENTRY_DSN=d LANG=C HTTPS_PROXY=p CLAUDE_CODE_OAUTH_TOKEN=keep ANTHROPIC_AUTH_TOKEN=keep2 HARMLESS=1 sc_secret_env_names | paste -sd, -)"
+names="$(GH_TOKEN=a NPM_TOKEN=b VERCEL_TOKEN=c AWS_SECRET_ACCESS_KEY=d MY_PASSWORD=e SSH_AUTH_SOCK=/x DATABASE_URL=u STRIPE_KEY=k SENTRY_DSN=d LANG=C HTTPS_PROXY=p CURL_CA_BUNDLE=/c.pem REQUESTS_CA_BUNDLE=/c.pem GIT_SSL_CAINFO=/c.pem GIT_SSL_CAPATH=/c CLAUDE_CODE_OAUTH_TOKEN=keep ANTHROPIC_AUTH_TOKEN=keep2 HARMLESS=1 sc_secret_env_names | paste -sd, -)"
 has_name() { case ",$names," in *",$1,"*) return 0 ;; esac; return 1; }
 for n in GH_TOKEN NPM_TOKEN VERCEL_TOKEN AWS_SECRET_ACCESS_KEY MY_PASSWORD SSH_AUTH_SOCK DATABASE_URL STRIPE_KEY SENTRY_DSN HARMLESS; do
   expect "scan env: $n is taken away" "$(has_name "$n" && echo yes || echo no)" "yes"
 done
-for n in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_AUTH_TOKEN HOME PATH LANG HTTPS_PROXY; do
+for n in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_AUTH_TOKEN HOME PATH LANG HTTPS_PROXY CURL_CA_BUNDLE REQUESTS_CA_BUNDLE GIT_SSL_CAINFO GIT_SSL_CAPATH; do
   expect "scan env: $n stays" "$(has_name "$n" && echo taken || echo stays)" "stays"
 done
 
@@ -118,9 +119,9 @@ cli() { env -u DEPLOYS_LIB bash ./deploys "$@"; }
 comp="$(cli completion bash)"
 # The bash completion is run, not read: what a word completes to is what counts.
 bcomp() { bash -c 'eval "$1"; shift; COMP_WORDS=("$@"); COMP_CWORD=$(( $# - 1 )); _deploys; echo "${COMPREPLY[*]}"' _ "$comp" "$@"; }
-expect "completion: a command of the case labels (rollback) is offered" "$(bcomp deploys roll)" "rollback"
-expect "completion bash: schedule completes daily off status" "$(bcomp deploys schedule '')" "daily off status"
-expect "completion bash: after --json the command word is still found" "$(bcomp deploys --json schedule '')" "daily off status"
+expect "completion: a command of the case labels (rollback) is offered" "$(bcomp deploys roll)" "rollback rollback-prs"
+expect "completion bash: schedule completes daily off status" "$(bcomp deploys schedule '')" "daily every off status skip skip-next skip-clear"
+expect "completion bash: after --json the command word is still found" "$(bcomp deploys --json schedule '')" "daily every off status skip skip-next skip-clear"
 expect "completion zsh: autofix completes its subcommands" "$(cli completion zsh | grep -c -F 'cmd == autofix && $pos == 3 ]]; then compadd -- set-token routine')" "1"
 expect "completion fish: hooks completes install uninstall status" "$(cli completion fish | grep -c "seen_subcommand_from hooks' -a 'install uninstall status'")" "1"
 

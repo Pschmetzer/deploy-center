@@ -5,6 +5,7 @@
 #   ./build.sh --install  also copy the app to ~/Applications (quits a running copy first); with a
 #                         signing identity it always builds the widgets too
 #   ./build.sh --widgets  also build the widget extension (widgets/) into the app, see docs/WIDGETS-IOS.md
+#   ./build.sh --strict   Swift warnings are errors (to see new warnings before they pile up; not on in a release)
 # Only the app and its zip in build/ are replaced; other files there stay.
 #
 # Environment (all optional):
@@ -19,12 +20,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
-fast=0 install=0 widgets=0
+fast=0 install=0 widgets=0 strict=0
 for arg in "$@"; do
   case "$arg" in
     --fast) fast=1 ;;
     --install) install=1 ;;
     --widgets) widgets=1 ;;
+    --strict) strict=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; echo "build.sh: unknown argument: $arg" >&2; exit 2 ;;
   esac
@@ -60,6 +62,28 @@ YEAR="$(date +%Y)"
 # built app by release.sh) the appcast's minimumSystemVersion. Change it here only.
 MIN_OS="15.0"
 
+# The MCP server inside the app carries production packages only, installed into a copy of its own
+# (build/mcp): the working tree's node_modules (with the development packages) is neither copied nor
+# cleared. The copy is made again when package.json or the lockfile changed. Fetched for --install, for a
+# release (DEPLOYS_REQUIRE_MCP=1) and where the repo's packages are installed already.
+MCP_STAGE="build/mcp"
+if [ -f integrations/mcp/server.mjs ] && { [ "$install" = 1 ] || [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ] || [ -d integrations/mcp/node_modules/@modelcontextprotocol ]; }; then
+  want_mcp="$(cat integrations/mcp/package.json integrations/mcp/package-lock.json 2>/dev/null | shasum -a 256 | cut -d' ' -f1)"
+  if [ "$(cat "$MCP_STAGE/.hash" 2>/dev/null || true)" != "$want_mcp" ] || [ ! -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ]; then
+    echo "build.sh: installing the MCP server's packages ($MCP_STAGE) ..." >&2
+    rm -rf "$MCP_STAGE"; mkdir -p "$MCP_STAGE"
+    cp integrations/mcp/package.json integrations/mcp/package-lock.json "$MCP_STAGE/"
+    if command -v npm >/dev/null && (cd "$MCP_STAGE" && npm ci --omit=dev --no-audit --no-fund >&2); then
+      echo "$want_mcp" > "$MCP_STAGE/.hash"
+    else
+      rm -rf "$MCP_STAGE"
+      [ "$install" != 1 ] || [ ! -d "$HOME/Applications/Deploy Center.app/Contents/Resources/mcp" ] \
+        || die "the MCP packages could not be installed (npm); not replacing an app that has the MCP server"
+      echo "build.sh: the MCP packages could not be installed (npm); building without the MCP server." >&2
+    fi
+  fi
+fi
+
 # Sparkle (in-app updates): the pinned, checksum-verified release from scripts/sparkle.sh.
 # SPARKLE_FEED_URL and SPARKLE_PUBLIC_KEY override the feed and key only for local update tests.
 SPARKLE="$(scripts/sparkle.sh)"
@@ -73,14 +97,21 @@ mkdir -p "$BUILD/Contents/MacOS" "$BUILD/Contents/Resources"
 
 # Universal binary: Apple silicon and Intel. macOS 15 is the floor; the app checks for jq itself.
 if [ "$fast" = 1 ]; then archs="$(uname -m)"; else archs="arm64 x86_64"; fi
+# A development build (--fast) is not optimized: much quicker to compile.
+if [ "$fast" = 1 ]; then OPT=-Onone; else OPT=-O; fi
+# The compiled SDK modules are the same for every worktree of this Mac: one cache for all of them.
+MODULES="${DC_MODULE_CACHE:-$HOME/Library/Caches/deploy-center-build}"
+mkdir -p "$MODULES" 2>/dev/null && [ -w "$MODULES" ] || MODULES="build"
+
 # One swiftc per architecture at the same time, each with its own module cache; each pid is
 # waited for on its own (a bare `wait` returns 0 and would hide a failed slice). The output of
 # each comes after, in order, so warnings do not interleave.
 slices=()
+STRICT_FLAGS=(); [ "$strict" = 0 ] || STRICT_FLAGS=(-warnings-as-errors)
 build_slices() {  # build_slices <name> <swiftc args...>: build/<name>-<arch> for every arch, into slices
   local name="$1" arch pids=() i=0 bad=""; shift; slices=()
   for arch in $archs; do
-    swiftc "$@" -target "$arch-apple-macosx$MIN_OS" -module-cache-path "build/ModuleCache-$arch" \
+    swiftc "$@" ${STRICT_FLAGS[@]+"${STRICT_FLAGS[@]}"} -target "$arch-apple-macosx$MIN_OS" -module-cache-path "$MODULES/ModuleCache-$arch" \
       -o "build/$name-$arch" > "build/$name-$arch.log" 2>&1 &
     pids+=("$!"); slices+=("build/$name-$arch")
   done
@@ -90,15 +121,65 @@ build_slices() {  # build_slices <name> <swiftc args...>: build/<name>-<arch> fo
   done
   [ -z "$bad" ] || die "swiftc failed for $name:$bad (see above)"
 }
-build_slices DeployCenter -O -parse-as-library -swift-version 5 \
-  -F "$SPARKLE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-  app/*.swift shared/*.swift
-lipo -create "${slices[@]}" -output "$BUILD/Contents/MacOS/DeployCenter"
-rm -f "${slices[@]}"
-# The binary must hold every architecture asked for (a slice that went missing would ship as a half universal app).
-have_archs="$(lipo -archs "$BUILD/Contents/MacOS/DeployCenter" | tr ' ' '\n' | sort | tr '\n' ' ')"
-want_archs="$(printf '%s\n' $archs | sort | tr '\n' ' ')"
-[ "$have_archs" = "$want_archs" ] || die "the binary has the architectures \"${have_archs% }\", expected \"${want_archs% }\""
+# intents <module> <Resources dir> <bundle id> <swiftc args…>: scripts/intents-metadata.sh. With --fast
+# the last result for the same sources and arguments is used again instead of compiling them once more.
+intents() {
+  local module="$1" out="$2" bundle="$3" a key cache req="${DEPLOYS_REQUIRE_INTENTS:-}"; shift 3
+  # "app" (release.sh): only the app's actions are required; the widgets' settings stay a warning.
+  if [ "$req" = app ]; then req=""; [ "$module" != DeployCenter ] || req=1; fi
+  local DEPLOYS_REQUIRE_INTENTS="$req"; export DEPLOYS_REQUIRE_INTENTS
+  if [ "$fast" != 1 ]; then scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"; return; fi
+  key="$( { echo "$module $bundle $MIN_OS $*"; swiftc -version 2>/dev/null; cat scripts/intents-metadata.sh
+    for a in "$@"; do case "$a" in (*.swift) cat "$a" ;; esac; done; } | shasum -a 256 | cut -d' ' -f1)"
+  cache="build/intents-cache/$module-$key"
+  if [ -d "$cache/Metadata.appintents" ]; then mkdir -p "$out"; cp -R "$cache/Metadata.appintents" "$out/"; return 0; fi
+  scripts/intents-metadata.sh "$module" "$out" "$bundle" "$MIN_OS" "$@"
+  [ ! -d "$out/Metadata.appintents" ] || { rm -rf "build/intents-cache/$module-"*; mkdir -p "$cache"; cp -R "$out/Metadata.appintents" "$cache/"; }
+}
+
+# -module-name: the App Intents metadata (scripts/intents-metadata.sh) names the types by module.
+build_app() {
+  build_slices DeployCenter "$OPT" -parse-as-library -swift-version 5 -module-name DeployCenter \
+    -F "$SPARKLE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
+    app/*.swift shared/*.swift
+  lipo -create "${slices[@]}" -output "$BUILD/Contents/MacOS/DeployCenter"
+  rm -f "${slices[@]}"
+  # The binary must hold every architecture asked for (a slice that went missing would ship as a half universal app).
+  local have_archs want_archs
+  have_archs="$(lipo -archs "$BUILD/Contents/MacOS/DeployCenter" | tr ' ' '\n' | sort | tr '\n' ' ')"
+  want_archs="$(printf '%s\n' $archs | sort | tr '\n' ' ')"
+  [ "$have_archs" = "$want_archs" ] || die "the binary has the architectures \"${have_archs% }\", expected \"${want_archs% }\""
+  # Shortcuts, Spotlight and Siri see the app's App Intents (app/AppIntents.swift) only with this metadata.
+  intents DeployCenter "$BUILD/Contents/Resources" app.deploycenter.mac \
+    -swift-version 5 -F "$SPARKLE" app/*.swift shared/*.swift
+}
+
+# Widgets (opt-in): a WidgetKit extension in Contents/PlugIns, built with swiftc like the app.
+build_widgets() {
+  mkdir -p "$APPEX/Contents/MacOS"
+  build_slices DeployCenterWidgets "$OPT" -parse-as-library -application-extension -swift-version 5 -module-name DeployCenterWidgets \
+    widgets/*.swift shared/*.swift
+  lipo -create "${slices[@]}" -output "$APPEX/Contents/MacOS/DeployCenterWidgets"
+  rm -f "${slices[@]}"
+  # The widget settings (FilterIntent) need the App Intents metadata too.
+  mkdir -p "$APPEX/Contents/Resources"
+  intents DeployCenterWidgets "$APPEX/Contents/Resources" app.deploycenter.mac.widgets \
+    -application-extension -swift-version 5 widgets/*.swift shared/*.swift
+}
+
+# App and widgets at the same time; the widgets' output follows the app's, so warnings do not interleave.
+wpid=""
+if [ "$widgets" = 1 ]; then
+  APPEX="$BUILD/Contents/PlugIns/DeployCenterWidgets.appex"
+  build_widgets > build/widgets.log 2>&1 &
+  wpid=$!
+fi
+build_app
+if [ -n "$wpid" ]; then
+  wrc=0; wait "$wpid" || wrc=$?
+  cat build/widgets.log >&2; rm -f build/widgets.log
+  [ "$wrc" = 0 ] || die "building the widgets failed (see above)"
+fi
 
 # Sparkle.framework without what a non-sandboxed app does not need: the XPC services (only for
 # sandboxed apps) and the headers.
@@ -108,33 +189,43 @@ ditto "$SPARKLE/Sparkle.framework" "$FW"
 rm -rf "$FW/XPCServices" "$FW/Versions/B/XPCServices" "$FW/Headers" "$FW/Versions/B/Headers" \
        "$FW/PrivateHeaders" "$FW/Versions/B/PrivateHeaders" "$FW/Modules" "$FW/Versions/B/Modules"
 
-# Widgets (opt-in): a WidgetKit extension in Contents/PlugIns, built with swiftc like the app.
-if [ "$widgets" = 1 ]; then
-  APPEX="$BUILD/Contents/PlugIns/DeployCenterWidgets.appex"
-  mkdir -p "$APPEX/Contents/MacOS"
-  build_slices DeployCenterWidgets -O -parse-as-library -application-extension -swift-version 5 -module-name DeployCenterWidgets \
-    widgets/*.swift shared/*.swift
-  lipo -create "${slices[@]}" -output "$APPEX/Contents/MacOS/DeployCenterWidgets"
-  rm -f "${slices[@]}"
-fi
+# The German titles of the Shortcuts actions (LocalizedStringResource reads Localizable.strings).
+mkdir -p "$BUILD/Contents/Resources/de.lproj"
+cp app/Localizable/de.lproj/Localizable.strings "$BUILD/Contents/Resources/de.lproj/Localizable.strings"
+# The German Siri and Shortcuts phrases.
+cp app/Localizable/de.lproj/AppShortcuts.strings "$BUILD/Contents/Resources/de.lproj/AppShortcuts.strings"
 
 cp deploys "$BUILD/Contents/Resources/deploys"
 chmod +x "$BUILD/Contents/Resources/deploys"
 # The platforms, one file each, next to the script: it finds them as providers/*.sh.
-cp -R providers "$BUILD/Contents/Resources/providers"
+# From git, as scripts/package-cli.sh does: a stray *.bak with a token in it must not end up in the app.
+copy_tracked() {  # copy_tracked <dir>
+  local f
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    while IFS= read -r f; do
+      [ -f "$f" ] || continue
+      mkdir -p "$BUILD/Contents/Resources/$(dirname "$f")"; cp "$f" "$BUILD/Contents/Resources/$f"
+    done < <(git ls-files -- "$1")
+  else cp -R "$1" "$BUILD/Contents/Resources/"; fi
+}
+copy_tracked providers
+# `deploys shortcuts` reads the list of ⌘/ from here.
+mkdir -p "$BUILD/Contents/Resources/app" && cp app/ShortcutSheet.swift "$BUILD/Contents/Resources/app/"
 # Team mode (lib/team.sh) and GitLab support (lib/githost.sh) are sourced by the script from next to it.
-mkdir -p "$BUILD/Contents/Resources/lib" && cp lib/*.sh "$BUILD/Contents/Resources/lib/"
+copy_tracked lib
+# The changelog: the app's "What's new" sheet after an update, and `deploys whatsnew` from the app's copy.
+cp CHANGELOG.md "$BUILD/Contents/Resources/CHANGELOG.md"
 [ -f app/AppIcon.icns ] && cp app/AppIcon.icns "$BUILD/Contents/Resources/AppIcon.icns"
 # The MCP server for Settings > Claude, only when its packages are installed (cd integrations/mcp && npm ci).
 # Without them the app points to the repo's copy, or says what is missing. A release
 # (DEPLOYS_REQUIRE_MCP=1, set by release.sh after its own npm ci) refuses to build without them,
 # so two builds of one commit do not ship different apps.
-if [ -f integrations/mcp/server.mjs ] && [ -d integrations/mcp/node_modules/@modelcontextprotocol ]; then
+if [ -f integrations/mcp/server.mjs ] && [ -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ]; then
   mkdir -p "$BUILD/Contents/Resources/mcp"
-  cp integrations/mcp/server.mjs integrations/mcp/package.json "$BUILD/Contents/Resources/mcp/"
-  ditto integrations/mcp/node_modules "$BUILD/Contents/Resources/mcp/node_modules"
+  cp integrations/mcp/server.mjs integrations/mcp/http.mjs integrations/mcp/package.json "$BUILD/Contents/Resources/mcp/"
+  ditto "$MCP_STAGE/node_modules" "$BUILD/Contents/Resources/mcp/node_modules"
 elif [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ]; then
-  die "integrations/mcp/node_modules is missing; run (cd integrations/mcp && npm ci --omit=dev)"
+  die "the MCP server's packages could not be installed into $MCP_STAGE (npm)"
 fi
 # A Claude Desktop extension (.mcpb) only when it is in git: no build script makes one, and a file
 # lying around locally must not end up in some builds and not in others.
@@ -292,13 +383,26 @@ elif [ -n "${DEVELOPER_ID:-}" ]; then
     rm build/notarize.zip
   fi
 else
-  codesign --force --deep -s - "$BUILD"
+  # Ad hoc, inside out as above: --deep would sign everything nested with the same flags (Apple advises against it).
+  sign_sparkle -
+  sign_resources -
+  codesign --force -s - "$BUILD"
+  codesign --verify --deep --strict "$BUILD"
 fi
 # A Developer ID build must carry the Hardened Runtime flag, or Apple refuses it after the long wait.
 if [ -n "${DEVELOPER_ID:-}" ] && [ "${DEVELOPER_ID:-}" != "-" ]; then
   # Read whole first: with pipefail, grep -q closing the pipe early fails codesign (SIGPIPE).
   sig="$(codesign -dvv "$BUILD" 2>&1 || true)"
   [[ "$sig" == *flags=*runtime* ]] || die "the app is signed without the Hardened Runtime flag (codesign -dvv shows it); not packing"
+fi
+# No library of this Mac's tool chain or of Homebrew may be linked: on another Mac the app would not start. Said, not stopped
+# (an unusual path can be on purpose). Every Mach-O in the app is read, the nested ones too.
+if command -v otool >/dev/null; then
+  while IFS= read -r -d '' f; do
+    case "$(file -b "$f" 2>/dev/null)" in *Mach-O*) ;; *) continue ;; esac
+    bad_ref="$(otool -L "$f" 2>/dev/null | sed 1d | awk '{print $1}' | grep -E '^(/usr/local/|/opt/homebrew/|/Applications/Xcode|/Library/Developer/)' || true)"
+    [ -z "$bad_ref" ] || echo "build.sh: ${f#"$BUILD"/} links $(printf '%s' "$bad_ref" | tr '\n' ' ')(not on every Mac)" >&2
+  done < <(find "$BUILD" -type f -print0)
 fi
 (cd build && ditto -c -k --keepParent "Deploy Center.app" "$(basename "$ZIP")")
 echo "Built: $BUILD and $ZIP"

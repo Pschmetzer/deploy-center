@@ -2,6 +2,8 @@
 
 Deploy Center is a Mac app and a bash script that run as you, with your own logins. It has no server, no account and no telemetry. This page is the plain-language version; [SECURITY.md](../SECURITY.md) at the top of the repo has the full threat model, every host it talks to and how to report a problem.
 
+A shorter walk-through with examples: [What Deploy Center reads, stores and sends](https://deploycenter.app/guides/what-deploy-center-reads-stores-and-sends/).
+
 ## What it reads
 
 - **Your hosts**: project and service lists, deploys, build logs and the auto-deploy setting from Vercel, Render and the opt-in hosts ([providers/README.md](providers/README.md)), through the `vercel` CLI login or an API key you gave it.
@@ -15,7 +17,7 @@ Everything that comes from outside (project names, commit messages, build logs, 
 
 | What | Where | Notes |
 |---|---|---|
-| The Render key, the Claude routine token, your Anthropic key, the keys of the opt-in hosts, deploy hook URLs | the macOS keychain, items named `deploy-center-…` | Read from stdin when you set them, handed to `curl` on stdin. Never a command-line argument, never printed. In CI they come from environment variables. |
+| The Render key, the Claude routine token, your Anthropic key, the keys of the opt-in hosts (Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy among them), deploy hook URLs | the macOS keychain, items named `deploy-center-…` | Read from stdin when you set them, handed to `curl` on stdin. Never a command-line argument, never printed. In CI they come from environment variables. |
 | Which repo and branch a Vercel project deployed from, the ignore list, settings, locks | `~/.config/deploys` (mode `0700`) | No API keys in it. Keep `vercel-repos.json` until Git is connected again ([AUTO-DEPLOY.md](AUTO-DEPLOY.md)). |
 | What the app and CLI started, rolled back or canceled | the deploy journal, one line each, hash-chained | Never leaves the Mac; error texts are masked ([JOURNAL.md](JOURNAL.md)). |
 | App settings | the app's preferences | [SETTINGS.md](SETTINGS.md) |
@@ -27,21 +29,24 @@ Everything that comes from outside (project names, commit messages, build logs, 
 
 | To | What | When |
 |---|---|---|
-| Vercel, Render and the other hosts you turned on | the calls you would make in their dashboards: lists, deploys, logs, starts and rollbacks | always, with your login; starts only on a click or `--yes` |
+| Vercel, Render and the other hosts you turned on | the calls you would make in their dashboards: lists, deploys, logs, starts and rollbacks | always, with your login; starts only on a click or a start command you run |
 | GitHub, GitLab | the calls for commits, pull requests and checks | with your `gh` or `glab` login or token |
 | your own domains | a GET for the icon and the site check | after a deploy with `verify`, and for icons |
 | the status pages of Vercel, Render and GitHub | a plain GET, nothing of yours | the app, to say whether a host is down |
 | `deploycenter.app/appcast.xml` | an update check, no system profile | once a day, can be turned off; the update itself comes from GitHub |
 | Anthropic | a masked log excerpt or commit titles, only with your own key or routine | only after you set up Claude in the app, Autofix or a scan, and only when you ask ([CLAUDE-IN-APP.md](CLAUDE-IN-APP.md#privacy), [AUTOFIX.md](AUTOFIX.md)) |
+| Anthropic, for pull request conflicts | the code of a conflicting PR branch, through the `claude` CLI with your login | only after you turn on `deploys prs` conflict resolution, which is off by default ([PRS.md](PRS.md)) |
+| your Claude routine, for pull request conflicts | repo, PR number and link, base and head branch, head commit and why it failed; the routine fetches the code itself | only with `cloudResolve` on (off by default); with `autoResolve` off a conflict then goes straight to the routine, without the `claude` CLI on the Mac ([PRS.md](PRS.md)) |
+| your Claude routine, for a red preview build after a conflict | the same facts and the end of the build log, masked | only with `cloudResolve` on; `deploys prs set cloudTypecheck off` stops the preview builds ([PRS.md](PRS.md)) |
 | OSV and Semgrep | package names and versions; the rule set is downloaded | only for the security check ([SCAN.md](SCAN.md)) |
 | a webhook you chose | project names and counts | only when you run the daily summary |
 
-Nothing else leaves the Mac. Masking of build logs (tokens, passwords, keys) is a help, not a guarantee: if a build can print secrets in an odd shape, do not turn Autofix on.
+Also the GitHub and GitLab calls of `deploys prs` and `deploys repos rescue` (which pushes a branch and opens a draft pull request), and your scheduled prompts to a Claude routine (`deploys tasks`). Nothing else leaves the Mac. Masking of build logs (tokens, passwords, keys) is a help, not a guarantee: if a build can print secrets in an odd shape, do not turn Autofix on.
 
 ## What it will not do on its own
 
-- Start a build, a rollback or a cancel: only a click, or a command with `--yes`. A `deploycenter://` link only shows a project or opens a settings tab.
-- Merge anything. Autofix and scans open pull requests; a person merges.
+- Start a build, a rollback or a cancel: only a click, or a command you run (`deploys deploy`, `rollback` and `cancel` act when run; `deploy-changed`, group runs and restores wait for `--yes`), except the automations you switch on yourself: scheduled deploys (`deploys schedule`, `deploys deploy-at`), autoship (`deploys autoship`) and the speed mode, which deploys what changed after each round. A `deploycenter://` link only shows a project or opens a settings tab. [SECURITY.md](../SECURITY.md#what-starts-a-build-and-what-runs-on-its-own) lists every job.
+- Merge anything, unless you switch on the merge of green pull requests (`deploys prs set autoMerge on`, off by default) or the speed mode, which merges in rounds. Autofix and scans open pull requests and never merge them; see [PRS.md](PRS.md).
 - Deploy from an AI agent: the MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it asks you for each one by default (with `DEPLOYS_MCP_CONFIRM=client` the client's own approval is the only yes) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Switch auto-deploy back on: only you can, and the [guard](GUARD.md) turns it off again.
 

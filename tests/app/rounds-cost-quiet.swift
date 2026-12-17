@@ -30,6 +30,10 @@ import AppKit
         let h = LogGroups.search("MODULE  cannot", in: logs)
         expect("search: hits", h.map { "\($0.project):\($0.line)" }, ["one:2", "two:1"])
         expect("search: empty query", LogGroups.search("  ", in: logs).count, 0)
+        let ex: [(project: String, text: String)] = [("p", "Warning: timeout once\nError: timeout twice\nok")]
+        expect("search: exclude word", LogGroups.search("timeout -warning", in: ex).map(\.line), [2])
+        expect("search: only exclusions find nothing", LogGroups.search("-warning", in: ex).count, 0)
+        expect("search: a lone dash is a word", LogGroups.search("-", in: [("p", "a - b\nc")]).count, 1)
         expect("search: cap per project", LogGroups.search("x", in: [("p", String(repeating: "x\n", count: 50))], perProject: 5).count, 5)
     }
 
@@ -106,7 +110,7 @@ import AppKit
         let closed = try! JSONDecoder().decode(FreezeReply.self, from: Data(#"{"configured":true,"closedNow":true,"reason":"Release week","rules":[{"n":1,"days":["fri"],"from":"15:00","to":"24:00","reason":"Release week"}]}"#.utf8))
         expect("freeze: closed text", closed.visible && closed.closed && closed.footerText().contains("Release week"), true)
         expect("freeze: demo hides the reason", closed.footerText(demo: true).contains("Release week"), false)
-        expect("freeze: rule text", FreezeReply.ruleText(closed.rules![0]), "fri 15:00-24:00")
+        expect("freeze: rule text", FreezeReply.ruleText(closed.rules![0]), "\(DeployWindowSettings.dayName("fri")) 15:00-24:00")
         let open = try! JSONDecoder().decode(FreezeReply.self, from: Data(#"{"configured":true,"closedNow":false,"reason":null,"rules":[{"n":1,"days":null,"from":"22:00","to":"24:00"},{"n":2}]}"#.utf8))
         expect("freeze: open with two rules", "\(open.visible) \(open.closed) \(open.ruleCount)", "true false 2")
         expect("freeze: no rules, nothing shown", try! JSONDecoder().decode(FreezeReply.self, from: Data(#"{"configured":false,"closedNow":false,"rules":[]}"#.utf8)).visible, false)

@@ -38,9 +38,7 @@ jobs:
     environment: production
     steps:
       # Pin to a release tag or a full commit SHA, not a branch: this step holds your deploy tokens.
-      # @main is only here because the `repo` input (default: this repo only) is newer than the
-      # v0.9.1 tag. Replace it with the tag of the release that ships it.
-      - uses: Pschmetzer/deploy-center/integrations/action@main
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
         id: dc
         with:
           deploy: ${{ startsWith(github.event.head_commit.message, '[deploy]') || inputs.deploy == true }}
@@ -50,6 +48,10 @@ jobs:
           repos-json: ${{ vars.DEPLOYS_REPOS_JSON }}
           # Only projects that deploy from this repo are started (the default). "*" = every repo.
           # repo: ${{ github.repository }}
+          # Follow the builds for up to 20 minutes, then tell the team's chat what went live or failed
+          # (a secret with a Slack, Discord, Teams or ntfy webhook; a message that fails only warns).
+          # wait: 20m
+          # notify-url: ${{ secrets.DEPLOYS_NOTIFY_URL }}
 
       - name: Report
         env:

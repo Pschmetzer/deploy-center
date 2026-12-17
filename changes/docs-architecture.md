@@ -1,0 +1,1 @@
+- Docs: a new page, "Architecture in ten minutes" (ARCHITECTURE.md, also in German): how the app, CLI, hosts, keychain, iPhone app, widgets and MCP server fit together.

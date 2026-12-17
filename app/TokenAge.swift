@@ -26,6 +26,11 @@ enum TokenAge {
         return out
     }
 
+    /// A new login or key for the platform (another account): its count starts again.
+    nonisolated static func reset(_ seen: [String: Double], id: String) -> [String: Double] {
+        var out = seen; out.removeValue(forKey: id); out.removeValue(forKey: id + ".off"); return out
+    }
+
     /// Whole days the platform has been signed in, nil when unknown.
     nonisolated static func days(_ seen: [String: Double], id: String, now: Date = Date()) -> Int? {
         seen[id].map { max(0, Int(now.timeIntervalSince1970 - $0) / 86400) }

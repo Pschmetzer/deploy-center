@@ -1,0 +1,186 @@
+// Browser smoke test of the website's scripts (IDEEN-15 D121/D122): the build cost calculator (formula, numbers from
+// the address, German decimal comma), the theme switch, the copy button on code blocks, the search with arrow keys
+// and Esc, and the install tabs on the home page with Home/End. Runs against a local copy of site/ served on
+// 127.0.0.1; nothing is sent anywhere. Started by tests/site-tests.sh.
+//   node tests/site/smoke.mjs http://127.0.0.1:<port>
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const base = process.argv[2];
+let fails = 0;
+const ok = (what) => console.log(`ok   ${what}`);
+const fail = (what, why) => { console.log(`FAIL ${what}: ${why}`); fails++; };
+const expect = (what, got, want) => (got === want ? ok(what) : fail(what, `expected [${want}], got [${got}]`));
+const has = (what, got, part) => (String(got).includes(part) ? ok(what) : fail(what, `[${part}] not in [${got}]`));
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+
+// The calculator: 10 pushes a day, 5 builds each, 10 cents a build, 1 hand deploy, 20 working days.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
+expect('calculator: auto-deploy cost from the address', await page.textContent('#now'), '$100');
+expect('calculator: cost by hand', await page.textContent('#after'), '$20');
+expect('calculator: saving', await page.textContent('#save'), '$80');
+// Under $10 the three results show cents, so they still add up.
+// Deploys by hand per week (?dw=1): one deploy a week is a fifth of one a day.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&dw=1`);
+expect('calculator: one deploy a week costs a fifth', await page.textContent('#after'), '$4.00');
+expect('calculator: the week box is ticked from the address', String(await page.isChecked('#dweek')), 'true');
+await page.uncheck('#dweek');
+expect('calculator: unticked, back to per day', await page.textContent('#after'), '$20');
+// Agent mode: 4 sessions x 5 pushes = 20 pushes a day; typing the pushes by hand clears the sessions.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&c=10&d=1&w=20&s=4&g=5`);
+expect('calculator: agent sessions fill the pushes', await page.inputValue('#u'), '20');
+expect('calculator: agent mode cost', await page.textContent('#now'), '$400');
+await page.click('button[data-agent="3,4"]');
+expect('calculator: a preset fills the pushes', await page.inputValue('#u'), '12');
+await page.fill('#un', '7');
+expect('calculator: pushes by hand clear the sessions', await page.inputValue('#as'), '');
+await page.goto(`${base}/vercel-build-cost-calculator/?p=1&u=2&c=10&d=1&w=20`);
+expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
+
+await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20`);
+expect('Rechner: Ersparnis auf Deutsch', (await page.textContent('#save')).replace(/ /g, ' '), '80 $');
+if (await page.$('#bm')) {
+  // "1,5" minutes at 4 cents a minute: 6 cents a build
+  await page.goto(`${base}/de/vercel-build-kosten-rechner/`);
+  await page.fill('#bm', '1,5');
+  await page.fill('#br', '4');
+  await page.dispatchEvent('#br', 'input');
+  await page.dispatchEvent('#br', 'change');
+  expect('Rechner: Dezimalkomma bei den Minuten', await page.inputValue('#c'), '6');
+}
+
+// Theme switch and copy button on a guide.
+await page.goto(`${base}/guides/`);
+const guide = await page.getAttribute('main a[href^="/guides/"]', 'href');
+await page.goto(`${base}${guide}`);
+const theme = page.locator('nav.top .theme');
+if (await theme.count()) {
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme')
+    || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
+  await theme.click();
+  const after = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  expect('theme: the switch changes the theme', after, before === 'light' ? 'dark' : 'light');
+  expect('theme: the choice is kept', await page.evaluate(() => localStorage.getItem('theme')), after);
+  await page.reload();
+  expect('theme: still there after a reload', await page.evaluate(() => document.documentElement.getAttribute('data-theme')), after);
+  // Clicking back to the system's appearance forgets the choice: the page follows the system again.
+  await page.locator('nav.top .theme').click();
+  expect('theme: back to the system forgets the choice', await page.evaluate(() => localStorage.getItem('theme')), null);
+  expect('theme: and follows the system', await page.evaluate(() => document.documentElement.getAttribute('data-theme')), null);
+} else fail('theme', 'no switch in the top navigation');
+if (await page.locator('pre').count()) {
+  expect('copy: every code block has a button', await page.locator('pre button.copy, pre + button.copy, button.copy').count() >= 1, true);
+}
+
+// Search: needs the docs index (python3 scripts/build-docs.py).
+const index = await page.request.get(`${base}/docs/search-index.json`);
+if (index.ok()) {
+  await page.goto(`${base}/blog/`);
+  const q = page.locator('input[data-site-search]');
+  await q.fill('rollback');
+  await page.waitForSelector('#site-results:not([hidden]) a', { timeout: 5000 }).catch(() => {});
+  const n = await page.locator('#site-results a').count();
+  expect('search: finds something for "rollback"', n > 0, true);
+  await q.press('ArrowDown');
+  expect('search: arrow down moves into the list', await page.evaluate(() => document.activeElement.closest('#site-results') !== null), true);
+  await page.keyboard.press('Escape');
+  expect('search: Esc closes the list', await page.locator('#site-results').isHidden(), true);
+  expect('search: Esc goes back to the field', await page.evaluate(() => document.activeElement.matches('input[data-site-search]')), true);
+} else console.log('skip search: site/docs/search-index.json is not built');
+
+// Install tabs on the home page: arrows, Home and End.
+await page.goto(`${base}/`);
+const tabs = page.locator('.tabs [role=tab]');
+const count = await tabs.count();
+if (count > 1) {
+  await tabs.first().focus();
+  await page.keyboard.press('End');
+  expect('tabs: End selects the last', await tabs.nth(count - 1).getAttribute('aria-selected'), 'true');
+  await page.keyboard.press('Home');
+  expect('tabs: Home selects the first', await tabs.first().getAttribute('aria-selected'), 'true');
+  await page.keyboard.press('ArrowRight');
+  expect('tabs: arrow right selects the second', await tabs.nth(1).getAttribute('aria-selected'), 'true');
+  const panel = await tabs.first().getAttribute('aria-controls');
+  expect('tabs: the first panel is hidden', await page.locator(`#${panel}`).isHidden(), true);
+}
+
+// The calculator by keyboard: Tab reaches the slider, arrow keys change it and the result, and the focus ring shows.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20`);
+await page.focus('#p');
+expect('calculator keyboard: the slider takes the focus', await page.evaluate(() => document.activeElement.id), 'p');
+const ring = await page.evaluate(() => { const s = getComputedStyle(document.activeElement); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0) || s.boxShadow !== 'none'; });
+expect('calculator keyboard: a focus ring is visible on the slider', ring, true);
+await page.keyboard.press('ArrowRight');
+expect('calculator keyboard: arrow right raises the slider by one', await page.inputValue('#p'), '11');
+expect('calculator keyboard: the number box follows', await page.inputValue('#pn'), '11');
+expect('calculator keyboard: the cost follows', await page.textContent('#now'), '$110');
+await page.keyboard.press('Home');
+expect('calculator keyboard: Home goes to the minimum', await page.inputValue('#p'), '1');
+// Tab moves on in the page order: slider, then the next control (never back to the top or out of the form).
+await page.keyboard.press('Tab');
+expect('calculator keyboard: Tab leaves the slider for another control', await page.evaluate(() => document.activeElement.id !== 'p' && document.activeElement !== document.body), true);
+
+// Currency sign: only the sign changes, from the link or the select; nothing is converted.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
+expect('calculator: euro sign from the address', await page.textContent('#now'), '\u20ac100');
+await page.selectOption('#cur', 'usd');
+expect('calculator: switching back to the dollar sign', await page.textContent('#now'), '$100');
+await page.goto(`${base}/de/vercel-build-kosten-rechner/?p=10&u=5&c=10&d=1&w=20&cur=eur`);
+expect('Rechner: Eurozeichen', (await page.textContent('#save')).replace(/\u00a0/g, ' '), '80 \u20ac');
+
+// The language hint: a German browser on an English page gets a quiet link to the German page; no redirect.
+for (const [locale, path, want] of [['de-DE', '/guides/', 1], ['en-US', '/guides/', 0], ['de-DE', '/de/anleitungen/', 0]]) {
+  const hctx = await browser.newContext({ locale });
+  const hp = await hctx.newPage();
+  await hp.goto(base + path);
+  expect(`language hint: ${locale} on ${path}`, await hp.locator('.langhint').count(), want);
+  if (want) {
+    expect('language hint: no redirect', new URL(hp.url()).pathname, path);
+    await hp.locator('.langhint button').click();
+    expect('language hint: closing removes it', await hp.locator('.langhint').count(), 0);
+    await hp.reload();
+    expect('language hint: closed stays closed in this tab', await hp.locator('.langhint').count(), 0);
+  }
+  await hctx.close();
+}
+
+expect('no script errors on these pages', errors.join('; '), '');
+
+// WCAG in a real browser: axe-core (when installed) on a sample of pages in light and dark, which the static
+// check-a11y.py cannot see (contrast after the CSS, focus styles, names computed by the browser). The test page
+// lets axe in past the CSP; the site itself is unchanged.
+const sample = ['/', '/de/', '/guides/', '/vercel-build-cost-calculator/', '/compare/stop-push-builds-compared/', '/blog/'];
+let axePath = null;
+try { axePath = require.resolve('axe-core/axe.min.js'); } catch { console.log('skip axe: axe-core is not installed'); }
+if (axePath) {
+  const ctx = await browser.newContext({ bypassCSP: true });
+  const ap = await ctx.newPage();
+  for (const path of sample) {
+    for (const scheme of ['light', 'dark']) {
+      await ap.emulateMedia({ colorScheme: scheme });
+      await ap.goto(base + path);
+      await ap.addScriptTag({ path: axePath });
+      const found = await ap.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }))
+        .violations.map((v) => `${v.id} at ${v.nodes[0].target}`));
+      expect(`axe: ${path} (${scheme}) has no WCAG violation`, found.join('; '), '');
+    }
+  }
+  await ctx.close();
+}
+
+// Reflow (WCAG 1.4.10): at 320 CSS pixels, as 1280 at 400 % zoom, no page scrolls sideways.
+const narrow = await browser.newPage({ viewport: { width: 320, height: 640 } });
+for (const path of sample) {
+  await narrow.goto(base + path);
+  const wide = await narrow.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(`reflow: ${path} fits 320 px without sideways scrolling`, wide <= 1, true);
+}
+await narrow.close();
+await browser.close();
+console.log(fails ? `${fails} failed` : 'All site browser tests passed.');
+process.exit(fails ? 1 : 0);

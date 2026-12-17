@@ -42,6 +42,21 @@ enum HealthScore {
                       parts: o.parts.mapValues { Part(points: $0.points, max: $0.max) })
     }
 
+    /// The score at the end of each of the last `weeks` weeks, oldest first (nil where nothing was known yet).
+    static func history(platform: String, name: String, entries: [JournalEntry], now: Date = Date(), weeks: Int = 8, days: Int = 30, ci: String? = nil) -> [Double?] {
+        (0..<weeks).reversed().map { w in
+            score(platform: platform, name: name, entries: entries, now: now.addingTimeInterval(-Double(w) * 7 * 86400), days: days, ci: w == 0 ? ci : nil).score.map(Double.init)
+        }
+    }
+
+    /// CI per project for the score: "red" for a project whose repo has a pull request with failing checks,
+    /// keyed "platform/name" in lower case. Nothing for the others: no data is better than a made-up "green".
+    static func ciStates(items: [(platform: String, name: String, repo: String?)], redRepos: Set<String>) -> [String: String] {
+        var out: [String: String] = [:]
+        for i in items { if let r = i.repo, redRepos.contains(r.lowercased()) { out[i.platform.lowercased() + "/" + i.name] = "red" } }
+        return out
+    }
+
     /// Every project with a deploy or failure in the last 365 days, the worst first, and the average.
     static func all(_ entries: [JournalEntry], now: Date = Date(), days: Int = 30, ci: [String: String] = [:]) -> (rows: [Result], average: Int?) {
         let year = now.addingTimeInterval(-365 * 86400)
@@ -49,9 +64,12 @@ enum HealthScore {
         for x in entries where x.at >= year && [.live, .forced, .failed].contains(x.kind) {
             if seen.insert(x.platform + "/" + x.name).inserted { keys.append((x.platform, x.name)) }
         }
-        let rows = keys.map { score(platform: $0.0, name: $0.1, entries: entries, now: now, days: days, ci: ci[$0.0 + "/" + $0.1]) }
+        let rows = keys.map { score(platform: $0.0, name: $0.1, entries: entries, now: now, days: days, ci: ci[$0.0 + "/" + $0.1] ?? ci[$0.0.lowercased() + "/" + $0.1]) }
             .sorted { ($0.score ?? 101) != ($1.score ?? 101) ? ($0.score ?? 101) < ($1.score ?? 101) : $0.name < $1.name }
-        let s = rows.compactMap(\.score)
+        // A project with one or two deploys says little: it does not pull the average as much as one with many.
+        // Only when none has three, they all count.
+        let solid = rows.filter { $0.deploys >= 3 }.compactMap(\.score)
+        let s = solid.isEmpty ? rows.compactMap(\.score) : solid
         return (rows, s.isEmpty ? nil : Int((Double(s.reduce(0, +)) / Double(s.count)).rounded()))
     }
 }
@@ -76,9 +94,69 @@ struct HealthScoreRow: View {
     }
 }
 
+/// The four parts of one score.
+struct HealthPartsView: View {
+    let row: HealthScore.Result
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Demo.mask(row.name)).font(.callout.weight(.semibold))
+            ForEach(["failures", "recovery", "freshness", "ci"], id: \.self) { key in
+                if let p = row.parts[key] {
+                    HStack(spacing: 16) {
+                        Text(Self.title(key)); Spacer()
+                        Text(p.points.map { "\(decimal($0)) / \(Int(p.max))" } ?? L("no data", "keine Daten")).monospacedDigit()
+                    }
+                    .font(.callout).accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .padding(12).frame(minWidth: 220)
+    }
+    static func title(_ key: String) -> String {
+        switch key {
+        case "failures": return L("Failures", "Fehler")
+        case "recovery": return L("Recovery", "Wiederherstellung")
+        case "freshness": return L("Freshness", "Aktualität")
+        default: return "CI"
+        }
+    }
+}
+
+/// The score's course over the last weeks; the weeks without a score are skipped.
+struct ScoreSparkline: View {
+    let values: [Double?]
+    var body: some View {
+        let v = values.compactMap { $0 }
+        if v.count >= 2 {
+            GeometryReader { g in
+                Path { p in
+                    for (i, x) in v.enumerated() {
+                        let pt = CGPoint(x: g.size.width * CGFloat(i) / CGFloat(v.count - 1), y: g.size.height * (1 - CGFloat(x / 100)))
+                        i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+                    }
+                }
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            }
+            .frame(width: 60, height: 14)
+            .accessibilityLabel(L("Score over the last weeks", "Wert der letzten Wochen"))
+            .accessibilityValue(v.map { String(Int($0)) }.joined(separator: ", "))
+        }
+    }
+}
+
 /// The card in Settings → Platforms: the average and the weakest projects.
 struct HealthScoreCard: View {
     @State private var result: (rows: [HealthScore.Result], average: Int?)?
+    @State private var course: [String: [Double?]] = [:]
+    /// Projects whose score fell by more than 15 points within a week, by row id.
+    @State private var drops: [String: Int] = [:]
+    @ObservedObject private var prs = PRsWatch.shared
+    @ObservedObject var store: Store
+    /// Counts the journal's new lines, so a deploy that ended is scored without a new red pull request.
+    @State private var appended = 0
+    @State private var showAll = false
+    /// The row whose points are shown.
+    @State private var detail: String?
 
     var body: some View {
         Section(L("Health score (30 days)", "Gesundheitswert (30 Tage)")) {
@@ -86,14 +164,78 @@ struct HealthScoreCard: View {
                 if let a = r.average {
                     Text(L("Average \(a) of 100", "Durchschnitt \(a) von 100")).font(.callout.weight(.semibold))
                 }
-                ForEach(Array(r.rows.prefix(5))) { HealthScoreRow(row: $0) }
-                Text(L("Failures 40, recovery 25, freshness 20 points; CI is left out here. Same formula as `deploys health`.",
-                       "Fehler 40, Wiederherstellung 25, Aktualität 20 Punkte; CI fehlt hier. Dieselbe Formel wie `deploys health`."))
+                ForEach(r.rows.filter { drops[$0.id] != nil }) { row in
+                    let n = drops[row.id] ?? 0
+                    Label(L("\(Demo.mask(row.name)): down \(n) points in a week", "\(Demo.mask(row.name)): in einer Woche \(n) Punkte gefallen"),
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundStyle(Color.warningText)
+                }
+                ForEach(showAll ? r.rows : Array(r.rows.prefix(5))) { row in
+                    HStack {
+                        HealthScoreRow(row: row); ScoreSparkline(values: course[row.id] ?? [])
+                        Button { detail = row.id } label: { Image(systemName: "info.circle") }
+                            .buttonStyle(.borderless).help(L("Where the points come from", "Woher die Punkte kommen"))
+                            .accessibilityLabel(L("Points of \(Demo.mask(row.name))", "Punkte von \(Demo.mask(row.name))"))
+                            .popover(isPresented: Binding(get: { detail == row.id }, set: { if !$0 && detail == row.id { detail = nil } })) {
+                                HealthPartsView(row: row)
+                            }
+                    }
+                    if let s = row.score, s < 80, let tip = HealthScore.tip(row) {
+                        HStack {
+                            Text(tip).font(.caption).foregroundStyle(.secondary)
+                            Button(L("Show project", "Projekt zeigen")) { store.pendingShow = .init(name: row.name, key: nil); NotifyRouter.shared.onOpen?(nil) }
+                                .buttonStyle(.link).font(.caption)
+                        }
+                    }
+                }
+                if r.rows.count > 5 {
+                    Button(showAll ? L("Show the 5 weakest", "Die 5 schwächsten zeigen") : L("Show all \(r.rows.count)", "Alle \(r.rows.count) zeigen")) { showAll.toggle() }
+                        .buttonStyle(.link)
+                }
+                Text(L("Failures 40, recovery 25, freshness 20, CI 15 points; CI counts when a pull request of the repo is red. Same formula as `deploys health`.",
+                       "Fehler 40, Wiederherstellung 25, Aktualität 20, CI 15 Punkte; CI zählt, wenn ein Pull Request des Repos rot ist. Dieselbe Formel wie `deploys health`."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 Text(L("No deploys in the history yet.", "Noch keine Deploys im Verlauf.")).foregroundStyle(.secondary)
             }
         }
-        .task { result = HealthScore.all(Journal.load(limit: .max)) }
+        .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
+        .task(id: "\(prs.report?.summary?.red ?? -1)/\(appended)/\(showAll)") {
+            let red = Set((prs.report?.conflicts ?? []).filter { $0.state == "red" }.map { $0.repo.lowercased() })
+            let ci = HealthScore.ciStates(items: store.items.values.flatMap { $0 }.map { ($0.platform.cli, $0.name, $0.repo) }, redRepos: red)
+            let everything = showAll
+            let (r, c, fell) = await Task.detached(priority: .userInitiated) {
+                let entries = Journal.load(limit: .max)
+                let r = HealthScore.all(entries, ci: ci)
+                var c: [String: [Double?]] = [:]
+                for row in everything ? r.rows : Array(r.rows.prefix(5)) {
+                    c[row.id] = HealthScore.history(platform: row.platform, name: row.name, entries: entries, ci: ci[row.platform.lowercased() + "/" + row.name])
+                }
+                var fell: [String: Int] = [:]
+                for row in r.rows {
+                    let two = HealthScore.history(platform: row.platform, name: row.name, entries: entries, weeks: 2, ci: ci[row.platform.lowercased() + "/" + row.name])
+                    if two.count == 2, let before = two[0], let after = two[1], before - after > 15 { fell[row.id] = Int(before - after) }
+                }
+                return (r, c, fell)
+            }.value
+            guard !Task.isCancelled else { return }
+            result = r; course = c; drops = fell
+        }
+    }
+}
+
+extension HealthScore {
+    /// "How the score goes up": the one largest deduction, in words.
+    static func tip(_ r: Result) -> String? {
+        let lost = r.parts.compactMap { k, p in p.points.map { (k, p.max - $0) } }.filter { $0.1 >= 1 }
+        guard let top = lost.max(by: { $0.1 < $1.1 || ($0.1 == $1.1 && $0.0 > $1.0) }) else { return nil }
+        let n = Int(top.1.rounded())
+        switch top.0 {
+        case "failures": return L("Up to +\(n): fewer failed builds", "Bis zu +\(n): weniger fehlgeschlagene Builds")
+        case "recovery": return L("Up to +\(n): fix a failed build sooner", "Bis zu +\(n): fehlgeschlagene Builds schneller beheben")
+        case "freshness": return L("Up to +\(n): deploy what waits", "Bis zu +\(n): Wartendes ausliefern")
+        case "ci": return L("Up to +\(n): get the red pull request checks green", "Bis zu +\(n): rote Pull-Request-Prüfungen grün bekommen")
+        default: return nil
+        }
     }
 }

@@ -1,0 +1,134 @@
+// Settings → "Data of this app": what lies on this iPhone, and a way to clear the cached part.
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The settings file for the system's "Save to Files" sheet.
+struct SettingsDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
+}
+
+struct AppDataView: View {
+    @State private var histories = 0
+    @State private var projects = 0
+    @State private var listAt: Date?
+    @State private var pins = 0
+    @State private var hidden = 0
+    @State private var confirm = false
+    @State private var export: SettingsDocument?
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var pending: SettingsFile?
+    @State private var outcome: String?
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(L("Last project list", "Letzte Projektliste"), value: listAt == nil ? L("none", "keine") : "\(projects)")
+                if let at = listAt {
+                    LabeledContent(L("Read", "Gelesen"), value: at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
+                }
+                LabeledContent(L("Deploy histories", "Deploy-Verläufe"), value: "\(histories)")
+            } header: { Text(L("Cache", "Zwischenspeicher")) } footer: {
+                Text(L("Names, domains, states and commit titles, so the list reads offline. No log text and no key.",
+                       "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist. Kein Log-Text und kein Schlüssel."))
+            }
+            Section {
+                LabeledContent(L("Pinned projects", "Angeheftete Projekte"), value: "\(pins)")
+                LabeledContent(L("Hidden until tomorrow", "Bis morgen ausgeblendet"), value: "\(hidden)")
+            } header: { Text(L("Your choices", "Deine Auswahl")) } footer: {
+                Text(L("Widgets keep a small copy of the state of their own. Keys lie in the keychain: remove them in Settings.",
+                       "Widgets haben eine eigene kleine Kopie des Stands. Schlüssel liegen im Schlüsselbund: entfernen in den Einstellungen."))
+            }
+            Section {
+                Button(L("Export settings …", "Einstellungen exportieren …")) { Task { await startExport() } }
+                    .fileExporter(isPresented: $exporting, document: export, contentType: .json, defaultFilename: "deploy-center-settings") { r in
+                        if case .success = r { outcome = L("Settings saved.", "Einstellungen gesichert.") }
+                        if case .failure = r { outcome = L("Could not save the file.", "Die Datei ließ sich nicht sichern.") }
+                    }
+                Button(L("Import settings …", "Einstellungen importieren …")) { importing = true }
+                    .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
+                        if case .success(let url) = r { load(url) }
+                    }
+                if let outcome { Text(outcome).font(.footnote) }
+            } header: { Text(L("Settings file", "Einstellungsdatei")) } footer: {
+                Text(L("Pins, muted projects, your notes, sorting and alert settings. Never a key or token; a file can switch Spotlight off, never a lock or a protection. The file names your projects.",
+                       "Angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen. Nie ein Schlüssel oder Token; eine Datei kann Spotlight ausschalten, aber nie eine Sperre oder einen Schutz. Die Datei nennt deine Projekte."))
+            }
+            Section {
+                Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }
+                    .disabled(histories == 0 && listAt == nil)
+            }
+        }
+        .navigationTitle(L("Data of this app", "Daten dieser App"))
+        .onAppear(perform: read)
+        .alert(L("Import these settings?", "Diese Einstellungen importieren?"),
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { file in
+            Button(L("Import", "Importieren")) { apply(file) }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { _ in
+            Text(L("Pins, muted projects, notes and settings in the file replace the ones on this iPhone.",
+                   "Angeheftete und stumme Projekte, Notizen und Einstellungen aus der Datei ersetzen die auf diesem iPhone."))
+        }
+        .confirmationDialog(L("Clear the cache?", "Zwischenspeicher leeren?"), isPresented: $confirm, titleVisibility: .visible) {
+            Button(L("Clear", "Leeren"), role: .destructive) {
+                HistoryCache.clear()
+                try? FileManager.default.removeItem(at: Background.lastURL)
+                read()
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        }
+    }
+
+    private func startExport() async {
+        // With names hidden, a file with the real ones asks first.
+        if NameMask.on, !(await PhoneStore.shared.authenticate(L("Export the project names", "Projektnamen exportieren"))) { return }
+        guard let data = try? SettingsFile.current().data() else { return }
+        export = SettingsDocument(data: data)
+        exporting = true
+    }
+
+    private func load(_ url: URL) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        outcome = nil
+        do {
+            // One byte over the limit is enough to know that a file is too big.
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            pending = try SettingsFile.read(try handle.read(upToCount: SettingsFile.maxBytes + 1) ?? Data())
+        } catch SettingsFile.Problem.tooBig {
+            outcome = L("The file is too big to be a settings file.", "Die Datei ist zu groß für eine Einstellungsdatei.")
+        } catch SettingsFile.Problem.notOurs {
+            outcome = L("This is not a Deploy Center settings file.", "Das ist keine Einstellungsdatei von Deploy Center.")
+        } catch SettingsFile.Problem.newer {
+            outcome = L("This file comes from a newer version of the app.", "Die Datei stammt aus einer neueren Version der App.")
+        } catch {
+            outcome = L("The file could not be read or has invalid values. Nothing was changed.",
+                        "Die Datei ist nicht lesbar oder enthält ungültige Werte. Nichts wurde geändert.")
+        }
+    }
+
+    private func apply(_ file: SettingsFile) {
+        file.apply()
+        NotificationCenter.default.post(name: SettingsFile.imported, object: nil)
+        let store = PhoneStore.shared
+        Spotlight.index(store.projects, demo: store.demo)
+        Task { await store.updateBadge(); await MorningSummaryNote.schedule(store.projects, demo: store.demo) }
+        read()
+        outcome = L("Settings imported.", "Einstellungen importiert.")
+    }
+
+    private func read() {
+        let last = Background.loadLast()
+        projects = last?.projects.count ?? 0
+        listAt = last?.at
+        histories = HistoryCache.count
+        pins = Pins.all().count
+        hidden = Snooze.active().count
+    }
+}

@@ -2,7 +2,7 @@
 
 Die deutsche Fassung von [AUTOFIX.md](AUTOFIX.md). Verlinkte Seiten ohne eigene deutsche Fassung sind englisch.
 
-`deploys autofix` achtet auf Builds, die fehlgeschlagen sind. Es übergibt jeden an eine Claude-Code-Routine in der Cloud. Die Routine repariert den Build und öffnet einen Pull Request. Nachdem du ihn gemergt hast, schickt der nächste Lauf eine Mitteilung; den Fix deployst du selbst, in der App oder mit `deploys`. Autofix deployt nie: Das würde die automatischen Builds zurückbringen, die Deploy Center ausschaltet.
+`deploys autofix` achtet auf Builds, die fehlgeschlagen sind. Es übergibt jeden an Claude: standardmäßig auf diesem Mac, oder an eine Claude-Code-Routine in der Cloud ([wo der Fix läuft](#wo-der-fix-läuft-dieser-mac-oder-die-cloud)). Claude repariert den Build, und ein Pull Request öffnet sich. Nachdem du ihn gemergt hast, schickt der nächste Lauf eine Mitteilung; den Fix deployst du selbst, in der App oder mit `deploys`. Autofix deployt nie: Das würde die automatischen Builds zurückbringen, die Deploy Center ausschaltet.
 
 ```
 build fails ──> deploys autofix (this Mac, every 10 min)
@@ -13,13 +13,35 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 
 ## Was es tut und was nicht
 
-- **Es feuert bei** Vercel-Produktions-Deploys mit `ERROR` und Render-Deploys mit `build_failed`. Nur diese zwei Plattformen: Ein fehlgeschlagener Build bei Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean oder Coolify wird noch nicht übergeben.
+- **Es feuert bei** Vercel-Produktions-Deploys mit `ERROR` und Render-Deploys mit `build_failed`. Bei jedem anderen Anbieter, dessen Provider Build-Logs lesen kann (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify und die übrigen), wird ein Deploy mit Phase `failed` ebenfalls übergeben; ein Anbieter ohne Logs bleibt draußen, weil es nichts gibt, woraus sich ein Fix ableiten ließe.
 - **Es meldet nur** Render `update_failed` und `pre_deploy_failed`. Das sind Laufzeit- oder Health-Check-Fehler, und das Build-Log zeigt ihre Ursache nicht. Abgebrochene Deploys zählen nie.
-- **Ein Feuern pro Lauf.** Jedes Projekt bekommt höchstens 2 Fires in 24 Stunden (`DEPLOYS_AUTOFIX_PER_PROJECT`), das Konto höchstens 6 (`DEPLOYS_AUTOFIX_PER_DAY`). Dauerhaft ändern: `~/.config/deploys/autofix-limits.json`, z. B. `{"perDay": 20, "perProject": 5}`; `0` heißt kein Limit. Die Umgebungsvariablen gehen der Datei vor.
+- **Ein Feuern pro Lauf.** Jedes Projekt bekommt höchstens 2 Fires in 24 Stunden (`DEPLOYS_AUTOFIX_PER_PROJECT`), das Konto höchstens 6 (`DEPLOYS_AUTOFIX_PER_DAY`). Dauerhaft ändern: `deploys autofix limits perDay 20` und `deploys autofix limits perProject 5` (oder in der App Einstellungen > Claude > Autofix); das schreibt `~/.config/deploys/autofix-limits.json`, `0` heißt kein Limit. Die Umgebungsvariablen gehen der Datei vor.
 - **Keine Duplikate.** Derselbe fehlgeschlagene Deploy wird nie zweimal übergeben. Solange ein Autofix-PR für ein Projekt noch offen ist, wird das Projekt nicht erneut übergeben.
 - **Ein Versuch pro Fix.** Schlägt der Fix, nachdem du ihn deployt hast, ebenfalls beim Build fehl, wird er nicht erneut übergeben. Stattdessen bekommst du eine Mitteilung.
+- **Bis es grün ist (optional).** `deploys autofix persist on` (oder der Schalter „Erneut übergeben, bis es grün ist“ in Einstellungen > Claude > Autofix) übergibt einen Build erneut, wenn seine Claude-Sitzung binnen 90 Minuten keinen Fix-PR geöffnet hat, bei jedem Lauf, so oft wie nötig, und übergibt auch einen Fix, dessen Build fehlschlägt. Ein Build, dessen Sitzung einen PR geöffnet hat (offen, geschlossen oder gemergt), wird nicht wiederholt. Standardmäßig aus; von Hand dasselbe mit `deploys autofix --only <platform> <project> --again`. Die App zeigt den Versuch („3. Versuch“).
 - **Es mergt nie.** Ein Mensch mergt, oder das GitHub-Auto-Merge des Repos. Es deployt auch nie; der Merge wird nur gemeldet.
 - **Wiederholungen.** Ein 429 der Routines-API wird beim nächsten Lauf erneut versucht. Jeder andere Fehler wird festgehalten und nicht wiederholt.
+
+## Wo der Fix läuft: dieser Mac oder die Cloud
+
+Standardmäßig (`local`) geht ein fehlgeschlagener Build an die CLI `claude` auf diesem Mac, nicht an die
+Cloud-Routine: Die Cloud-Routine ließ sich nicht beobachten, und eine Sitzung, die nichts tat, sah aus wie eine, die
+arbeitet. Der lokale Lauf checkt das Repo in einen Worktree aus, lässt Claude eingeschränkt laufen (wie beim
+Bug-Scan), mit dem maskierten Ende des Build-Logs als nicht vertrauenswürdigen Daten, und committet, pusht und öffnet
+den Pull Request auf `claude/autofix-<projekt>-<sha7>` selbst. Er läuft losgelöst, der Autofix-Job wird also nie
+blockiert, während Claude arbeitet; `deploys autofix status --json` sagt, ob sein Prozess noch lebt, sodass die App
+„arbeitet“ nur zeigt, solange er das tut. Claude soll nichts ändern, wenn die Ursache nicht im Code liegt (ein
+fehlendes Geheimnis, ein abgelaufener Schlüssel, ein Ausfall), und nie Workflows, Geheimnisse, `.env`-Dateien oder
+Deploy-Einstellungen anfassen.
+
+```bash
+deploys autofix engine          # welcher an ist: local oder cloud
+deploys autofix engine cloud    # fehlgeschlagene Builds an die Cloud-Routine geben (Einrichtung unten)
+deploys autofix engine local    # zurück zu Claude auf diesem Mac
+```
+
+Die Wahl steht in `~/.config/deploys/autofix-engine`; `DEPLOYS_AUTOFIX_ENGINE=local|cloud` geht für einen Lauf vor
+der Datei. Die Einrichtung der Routine unten braucht es nur für `cloud`.
 
 ## Einrichtung (einmalig)
 
@@ -71,12 +93,37 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
+
+A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
+reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
+Follow the same steps with the finding in place of the log: first check at the given commit that the
+bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
+branch, add or adjust a test that shows it when the project has tests, and open the pull request.
 ```
+
+
+## Ein Codex-Fund: `deploys codex fix <n>`
+
+```bash
+deploys codex last              # der neueste Bug-Scan von deploys codex, jeder Fund nummeriert
+deploys codex fix 3 --preview   # der Text, der hinausginge (maskiert); nichts wird gesendet
+deploys codex fix 3             # Fund 3 an Autofix: Claude prüft ihn und öffnet einen Fix-PR
+```
+
+Ein Fund von [`deploys codex`](CLI.md) geht an Autofix wie ein fehlgeschlagener Build, durch dieselbe Maskierung
+und an die Engine, auf die Autofix eingestellt ist (`deploys autofix engine`); einen eigenen Fix-Weg gibt es nicht.
+**local** (Standard): Claude auf diesem Mac behebt ihn in einem Worktree, das Skript committet, pusht und öffnet den
+PR; die Übergabe steht in `autofix.json` mit `kind: "codex"`, `deploys autofix status` und die App zeigen sie.
+**cloud**: Die Routine bekommt ihn; sie braucht den Absatz zu `kind: codex finding` am Ende des Prompts oben, wer
+sie vorher eingerichtet hat, fügt den Prompt neu ein (Exit 5: keine Routine gesetzt). In beiden Fällen heißt der
+Fix-Branch `claude/autofix-<repo>-<sha7>-codex<n>`, der PR `autofix(<repo>): …`, und nichts wird gemergt. Nur
+Repos, deren `origin` auf GitHub liegt. Ein Fund zählt gegen keine Obergrenze der fehlgeschlagenen Builds und wird
+von keiner aufgehalten: Jeder Aufruf übergibt ihn, `codex-fixes.json` im Konfigurationsordner hält fest, was hinausging.
 
 ## Ein Fehler jetzt: `--only`
 
 ```bash
-deploys autofix --only vercel my-project     # or render; add --dry-run to only see what it would do
+deploys autofix --only vercel my-project     # or render, netlify, … (any host with build logs); add --dry-run to only see what it would do
 ```
 
 Übergibt genau diesen fehlgeschlagenen Build jetzt an die Routine, ohne auf den nächsten Lauf zu warten. Es gelten dieselben Obergrenzen, Duplikat-Regeln und Sperren. Exit-Codes:
@@ -88,7 +135,7 @@ deploys autofix --only vercel my-project     # or render; add --dry-run to only 
 | 2 | nichts zu reparieren: Der neueste Build des Projekts ist nicht fehlgeschlagen, oder es gibt kein solches Projekt |
 | 3 | wird schon repariert: Dieser fehlgeschlagene Build wurde schon übergeben, ein Autofix-PR ist offen, oder der Fix selbst ist fehlgeschlagen |
 | 4 | eine Obergrenze ist erreicht (pro Projekt oder pro Tag) |
-| 5 | keine Routine oder kein Routine-Token gesetzt |
+| 5 | keine Routine oder kein Routine-Token gesetzt (nur Cloud-Engine) |
 | 6 | ein anderer Autofix-Lauf hält die Sperre |
 
 ## Status für die App

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Stand-in for tests/all.sh: the real vercel, started with a test HOME, opens a login page in the browser.
+echo "Error: not logged in (test stand-in)" >&2
+exit 1

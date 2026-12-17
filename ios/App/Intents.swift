@@ -18,13 +18,13 @@ struct WaitingIntent: AppIntent {
     /// Project names and failures are not for a locked phone.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    /// The dialog for Siri, and the number of waiting PRs as a value a Shortcut can use (-1: nothing read yet).
-    func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> {
-        let (text, prs) = await MainActor.run { () -> (String, Int) in
-            guard let l = Spoken.last() else { return (L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal."), -1) }
-            return (Spoken.waiting(l.projects, at: l.at, hideNames: PhoneStore.lockOnOpen), l.projects.waitingPRCount)
-        }
-        return .result(value: prs, dialog: IntentDialog(stringLiteral: text))
+    /// The dialog for Siri, and the number of waiting PRs as a value a Shortcut can use. Nothing read yet is an error,
+    /// not a value: "-1" would make "is not 0" true in an automation.
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
+        guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
+        let hide = PhoneStore.hideNames
+        return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide)),
+                       view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide)))
     }
 }
 
@@ -33,12 +33,25 @@ struct FailuresIntent: AppIntent {
     static let description = IntentDescription("Which projects failed, from the state Deploy Center read last.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let text = await MainActor.run {
-            guard let l = Spoken.last() else { return L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.") }
-            return Spoken.failures(l.projects.filter(\.failed), hideNames: PhoneStore.lockOnOpen) + Spoken.age(l.at)
-        }
-        return .result(dialog: IntentDialog(stringLiteral: text))
+    /// The value is the number of failed projects ("if greater than 0, then …").
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
+        guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
+        let failed = l.projects.filter(\.failed), hide = PhoneStore.hideNames
+        return .result(value: failed.count, dialog: IntentDialog(stringLiteral: Spoken.failures(failed, hideNames: hide) + Spoken.age(l.at)),
+                       view: SiriCard(rows: Spoken.cardRows(failed, hideNames: hide)))
+    }
+}
+
+struct LiveTodayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Live today"
+    static let description = IntentDescription("Which projects went live today, from the state Deploy Center read last.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    /// The value is the number of projects that went live today.
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> {
+        guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
+        let count = l.projects.filter { p in p.liveAt.map { Calendar.current.isDateInToday($0) } ?? false }.count
+        return .result(value: count, dialog: IntentDialog(stringLiteral: Spoken.liveToday(l.projects, hideNames: PhoneStore.hideNames) + Spoken.age(l.at)))
     }
 }
 
@@ -55,7 +68,7 @@ struct ProjectEntity: AppEntity {
 struct ProjectQuery: EntityQuery {
     private func all() async -> [ProjectEntity] {
         await MainActor.run {
-            guard !PhoneStore.lockOnOpen, let l = Spoken.last() else { return [] }
+            guard !PhoneStore.hideNames, let l = Spoken.last() else { return [] }
             return l.projects.map { ProjectEntity(id: $0.key, name: $0.name, platform: $0.provider.rawValue) }
         }
     }
@@ -93,7 +106,7 @@ struct PrepareDeployIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult {
         // A project this app cannot deploy (a GitLab source, paused): said, not a silent "done".
         if let p = Spoken.last()?.projects.first(where: { $0.key == project.id }), !p.deployable {
-            throw IntentRejected(text: L("\(p.name) cannot be deployed from this app.", "\(p.name) kann von dieser App nicht deployt werden."))
+            throw IntentRejected(text: L("\(p.shownName) cannot be deployed from this app.", "\(p.shownName) kann von dieser App nicht deployt werden."))
         }
         PhoneStore.shared.confirmDeployKey = project.id
         return .result()
@@ -102,10 +115,22 @@ struct PrepareDeployIntent: AppIntent {
 
 struct DeployCenterShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: WaitingIntent(), phrases: ["What waits in \(.applicationName)", "What is waiting in \(.applicationName)"],
+        AppShortcut(intent: WaitingIntent(), phrases: ["What waits in \(.applicationName)", "What is waiting in \(.applicationName)", "What waits at \(.applicationName)"],
                     shortTitle: "What waits", systemImageName: "clock")
         AppShortcut(intent: FailuresIntent(), phrases: ["Failed deploys in \(.applicationName)", "What failed in \(.applicationName)"],
                     shortTitle: "Failed deploys", systemImageName: "exclamationmark.triangle")
+        AppShortcut(intent: LiveTodayIntent(), phrases: ["What went live today in \(.applicationName)", "Live today in \(.applicationName)"],
+                    shortTitle: "Live today", systemImageName: "checkmark.circle")
+        AppShortcut(intent: RefreshAndAskIntent(), phrases: ["Check \(.applicationName) now"],
+                    shortTitle: "Read now", systemImageName: "arrow.clockwise")
+        AppShortcut(intent: IsLiveIntent(), phrases: ["Is \(\.$project) live in \(.applicationName)"],
+                    shortTitle: "Is it live?", systemImageName: "dot.radiowaves.left.and.right")
+        // With a project: "Open Atlas in Deploy Center" (also in Spotlight and the Shortcuts gallery). Nothing starts by itself.
+        AppShortcut(intent: OpenProjectIntent(), phrases: ["Open \(\.$target) in \(.applicationName)", "Show \(\.$target) in \(.applicationName)"],
+                    shortTitle: "Open a project", systemImageName: "folder")
+        // Only opens the confirmation: the deploy itself still needs a tap and Face ID.
+        AppShortcut(intent: PrepareDeployIntent(), phrases: ["Prepare a deploy of \(\.$project) in \(.applicationName)", "Deploy \(\.$project) with \(.applicationName)"],
+                    shortTitle: "Prepare a deploy", systemImageName: "paperplane")
     }
 }
 
@@ -116,6 +141,8 @@ import CoreSpotlight
 enum Spotlight {
     /// The activity of an open project: continues on another iPhone or iPad of the same person.
     static let activity = "app.deploycenter.project"
+    /// The activity of an open deploy question: the other device opens the same question (a tap and Face ID still start it).
+    static let deployActivity = "app.deploycenter.deploy"
     /// nil: not written in this launch yet (an earlier launch may have left items behind).
     private static var indexed: [String]? = nil
     private static var indexedIDs: Set<String> = []
@@ -125,7 +152,7 @@ enum Spotlight {
     /// The new items are written first and only the ones that are gone are removed: no gap where a project is missing.
     @MainActor static func index(_ projects: [PhoneProject], demo: Bool) {
         // No key (or "Remove all keys"): nothing of the account may stay in the system-wide index.
-        let off = demo || projects.isEmpty || UserDefaults.standard.bool(forKey: "noSpotlight") || PhoneStore.lockOnOpen
+        let off = demo || projects.isEmpty || UserDefaults.standard.bool(forKey: "noSpotlight") || PhoneStore.hideNames
         let keys = off ? [] : projects.map { $0.key + "|" + $0.name + "|" + ($0.domain ?? "") }
         guard keys != indexed else { return }
         indexed = keys
@@ -133,6 +160,7 @@ enum Spotlight {
         let now = off ? Set<String>() : Set(projects.map(\.key))
         let gone = Array(indexedIDs.subtracting(now))
         indexedIDs = now
+        if PhoneStore.hideNames || UserDefaults.standard.bool(forKey: "noSpotlight") { Donations.forgetProjects() }
         if off {
             // Also what an earlier launch left behind: the index outlives the process.
             idx.deleteAllSearchableItems { _ in }

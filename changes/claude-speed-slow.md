@@ -1,0 +1,1 @@
+- Speed mode: the badge turns yellow and the live view warns when fewer than 3 pull requests an hour get merged while 3 or more wait.

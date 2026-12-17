@@ -6,7 +6,7 @@ import Foundation
 /// The tabs of Settings. The raw value is stored under `settingsTab`; one the app no longer has
 /// (an older or newer build) opens General instead of an empty window.
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, platforms, projects, deploy, costs, claude, iphone, team, help
+    case general, platforms, projects, deploy, costs, claude, tasks, iphone, team, help
     var id: String { rawValue }
 
     static func resolve(_ raw: String?) -> SettingsTab { raw.flatMap(SettingsTab.init(rawValue:)) ?? .general }
@@ -19,6 +19,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .deploy: return L("Deploy", "Deploy")
         case .costs: return L("Costs", "Kosten")
         case .claude: return "Claude"
+        case .tasks: return L("Tasks", "Aufgaben")
         case .iphone: return "iPhone"
         case .team: return L("Team", "Team")
         case .help: return L("Help", "Hilfe")
@@ -32,6 +33,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .deploy: return "paperplane"
         case .costs: return "dollarsign.circle"
         case .claude: return "sparkles"
+        case .tasks: return "calendar.badge.clock"
         case .iphone: return "iphone"
         case .team: return "person.2"
         case .help: return "questionmark.circle"
@@ -46,24 +48,29 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .help: return 460
         case .costs, .iphone, .projects: return 440
-        case .general, .platforms, .deploy, .team: return 600
+        case .general, .platforms, .deploy, .team, .tasks: return 600
         case .claude: return 760
         }
     }
 
     /// The preferences "Reset to defaults" removes on this tab. Never keys, tokens or project data
-    /// (pinned, hidden, notes): those have their own buttons on the Projects tab.
+    /// (pinned, hidden, notes): those have their own buttons on the Projects tab. Never the safety and
+    /// privacy switches either (`SettingsTab.protectedKeys`): a reset must not end the owner check or show real names.
     var defaultsKeys: [String] {
         switch self {
-        case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "demoMode", "paletteHotKey",
+        case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey",
                                "spotlightProjects", "tipOfTheDay", "compactRows", "colorBlind", "loadLogos", "quietFrom", "quietTo", "quietHeld",
-                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "resultSounds", "neutralNotifications"]
-        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "confirmSingleDeploy",
-                              "watchMinutes", MigrationCheck.key, OwnerCheck.key]
+                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
+        case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", StatusAlerts.enabledKey]
         case .costs: return ["monthlyBudget", "savingsDays"]
-        case .platforms, .projects, .claude, .iphone, .team, .help: return []
+        case .platforms, .projects, .claude, .tasks, .iphone, .team, .help: return []
         }
     }
+}
+
+extension SettingsTab {
+    /// Switches that protect the person or the projects; no "Reset to defaults" removes them.
+    static let protectedKeys: [String] = [OwnerCheck.key, MigrationCheck.key, "confirmSingleDeploy", "demoMode", "neutralNotifications"]
 }
 
 /// Where Settings opens and which part it scrolls to. Set before opening the window.
@@ -93,6 +100,7 @@ enum SettingsChoice {
     static let undoSeconds = [0, 5, 8, 15]
     static let staleDays = [0, 2, 3, 5, 7]
     static let reminderHour = Array(0...23)
+    static let remindFailuresMinutes = [10, 30, 60, 120]
 
     /// The nearest allowed value; on a tie the smaller one (fewer builds, shorter waits).
     static func snap(_ v: Int, to allowed: [Int]) -> Int {
@@ -103,7 +111,7 @@ enum SettingsChoice {
     /// Each picker's key and its values, for snapping all of them at once.
     static let pickers: [(key: String, allowed: [Int], fallback: Int)] = [
         ("refreshMinutes", refreshMinutes, 15), ("maxParallel", maxParallel, 3), ("undoSeconds", undoSeconds, 8),
-        ("staleDays", staleDays, 0), ("reminderHour", reminderHour, 0),
+        ("staleDays", staleDays, 0), ("reminderHour", reminderHour, 0), ("remindFailuresMinutes", remindFailuresMinutes, 30),
     ]
     static func snapAll(_ d: UserDefaults = .standard) {
         for p in pickers where d.object(forKey: p.key) != nil {
@@ -149,11 +157,11 @@ enum SettingsText {
     /// Under the budget: when the warning comes, and where the pace is now.
     static func budgetHint(budget: Double, pace: Double?) -> String {
         guard budget > 0 else { return L("No warning while the budget is 0.", "Keine Warnung, solange das Budget 0 ist.") }
-        let at = (budget * 0.8).formatted(.currency(code: "USD"))
+        let at = uiMoney(budget * 0.8)
         let warn = L("A warning comes once the pace of the last 7 days passes 80 %, that is \(at) a month.",
                      "Eine Warnung kommt, sobald das Tempo der letzten 7 Tage 80 % übersteigt, also \(at) im Monat.")
         guard let pace else { return warn }
-        return warn + " " + L("Now ≈ \(pace.formatted(.currency(code: "USD"))) a month.", "Jetzt ≈ \(pace.formatted(.currency(code: "USD"))) im Monat.")
+        return warn + " " + L("Now ≈ \(uiMoney(pace)) a month.", "Jetzt ≈ \(uiMoney(pace)) im Monat.")
     }
 
     /// What Settings → Platforms says next to a platform: is it connected? Nil when the app cannot tell.
@@ -169,18 +177,20 @@ enum SettingsText {
         }
     }
 
-    /// The keyboard shortcuts of the window, for the Help tab.
+    /// The Help tab's list: the ⌘/ sheet's catalog (one list for both), plus what only shows here.
+    static var shortcutGroups: [ShortcutGroup] {
+        var groups = ShortcutCatalog.groups
+        func add(_ entries: [ShortcutEntry], to i: Int) {
+            guard groups.indices.contains(i) else { return }
+            groups[i] = ShortcutGroup(name: groups[i].name, entries: groups[i].entries + entries)
+        }
+        add([.init(keys: "⌥⌘K", title: L("Command palette from any app", "Befehlspalette aus jeder App") + " (\(SettingsTab.general.path))"),
+             .init(keys: "⇧-" + L("click", "Klick"), title: L("Tick a range of rows", "Mehrere Zeilen am Stück anhaken"))], to: 0)
+        add([.init(keys: "⌥⌘↑ / ⌥⌘↓", title: L("Previous or next error in the build log", "Voriger oder nächster Fehler im Build-Log"))], to: 1)
+        return groups
+    }
     static var shortcuts: [(keys: String, what: String)] {
-        [("⌘K", L("Command palette", "Befehlspalette")),
-         ("⌥⌘K", L("Command palette from any app", "Befehlspalette aus jeder App") + " (\(SettingsTab.general.path))"),
-         ("⌘F", L("Search", "Suchen")),
-         ("⌘R", L("Reload", "Neu laden")),
-         ("⌘A", L("Tick everything with changes", "Alles mit Änderungen anhaken")),
-         ("⌘↩", L("Deploy the ticked projects (asks first)", "Angehakte Projekte deployen (fragt vorher)")),
-         ("⌘1 …", L("Switch platform", "Plattform wechseln")),
-         ("⇧⌘D", L("Demo mode on or off", "Demo-Modus an oder aus")),
-         ("⇧-" + L("click", "Klick"), L("Tick a range of rows", "Mehrere Zeilen am Stück anhaken")),
-         ("Esc", L("Close a sheet", "Ein Fenster schließen"))]
+        shortcutGroups.flatMap(\.entries).map { ($0.keys, $0.title) }
     }
 }
 

@@ -67,9 +67,12 @@ struct PhoneProject: Identifiable, Equatable, Codable {
 
     var key: String { provider.rawValue + "/" + id }
 
-    /// The service's page on Render. Vercel's address needs the team's slug, which the list does not carry.
+    /// Vercel: the project's page, taken from a deploy's inspector address (the list does not carry the team's slug).
+    var vercelDashboard: String? = nil
+
+    /// The project's page at its provider; nil when it is not known.
     var dashboardURL: URL? {
-        guard provider == .render else { return nil }
+        if provider == .vercel { return vercelDashboard.flatMap { URL(string: $0) } }
         let section = ["static_site": "static", "cron_job": "cron", "background_worker": "worker"][kind ?? ""] ?? "web"
         return URL(string: "https://dashboard.render.com/\(section)/\(id)")
     }
@@ -87,8 +90,18 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         DeployRule.changed(deployable: deployable, paused: paused, building: building, readError: fetchError != nil,
                            compareStatus: compareStatus, liveSha: liveSha, headSha: headSha, liveAt: liveAt, headAt: headAt)
     }
+    /// Commits exist, but nothing was ever deployed to production: the first deploy waits.
+    var neverDeployed: Bool {
+        DeployRule.neverDeployed(deployable: deployable, paused: paused, building: building, readError: fetchError != nil,
+                                 liveSha: liveSha, liveAt: liveAt, liveState: liveState, headSha: headSha, headAt: headAt)
+    }
+    /// "https://vercel.com/team/project/abc123" (a deploy's inspector page) → the project's page; anything else → nil.
+    static func vercelProjectPage(inspector: String?) -> String? {
+        guard let s = inspector, let u = URL(string: s), u.scheme == "https", u.host == "vercel.com", u.pathComponents.count == 4 else { return nil }
+        return u.deletingLastPathComponent().absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
     /// "Deploy" would build what is already live: nothing new, failed or unknown.
-    var upToDate: Bool { !changed && !failed && !building && !unknown && liveSha != nil && liveSha == headSha }
+    var upToDate: Bool { !changed && !neverDeployed && !failed && !building && !unknown && liveSha != nil && liveSha == headSha }
     var unknown: Bool { deployable && !paused && !foreignRepo && (fetchError != nil || (headSha == nil && headAt == nil)) }
 
     /// A provider state ("BUILDING", "build_failed", …) in words.
@@ -104,9 +117,38 @@ struct PhoneProject: Identifiable, Equatable, Codable {
         case "canceled", "cancelled": L("canceled", "abgebrochen")
         case "deactivated": L("replaced", "abgelöst")
         case "starting": L("starting", "startet")
+        // A Render pause, resume, restart or auto-deploy switch: no deploy.
+        case "service": L("changing the service", "Dienst wird geändert")
         case "rollback", "rolling back": L("rolling back", "rollt zurück")
         default: raw.lowercased().replacingOccurrences(of: "_", with: " ")
         }
+    }
+
+    /// What the row and the status line say while this app works on the project: a deploy names itself,
+    /// a rollback and a service action must not read as one.
+    static func runningText(_ state: String) -> String {
+        ["rollback", "service"].contains(state) ? stateWord(state) : L("deploying: ", "deployt: ") + stateWord(state)
+    }
+
+    /// Why "Deploy" is off, in one sentence; nil when it can start. The order is the order of what to do first.
+    func deployBlocked(running: Bool, offline: Bool) -> String? {
+        if offline { return L("You are offline.", "Du bist offline.") }
+        if running { return L("Deploy Center is already working on this project.", "Deploy Center arbeitet schon an diesem Projekt.") }
+        if building { return L("A build is running.", "Ein Build läuft.") }
+        if deployable { return nil }
+        if paused { return L("The service is paused: resume it first.", "Der Dienst ist pausiert: erst fortsetzen.") }
+        if kind == "cron_job" { return L("A cron job runs the newest commit at its next schedule.", "Ein Cron-Job läuft mit dem neuesten Commit zum nächsten Termin.") }
+        if let h = otherHost { return L("The repository is on \(h): deploy it there.", "Das Repository liegt auf \(h): dort deployen.") }
+        return L("No Git repository and branch are known for it.", "Dafür sind weder Git-Repository noch Branch bekannt.")
+    }
+
+    /// The search of the list: what is on screen. With "Hide names" the stand-in is found and the hidden
+    /// name, repository and domain are not.
+    func matches(_ query: String, masked: Bool = NameMask.on) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return true }
+        let texts = masked ? [NameMask.alias(key), provider.rawValue] : [name, repo ?? "", domain ?? "", provider.rawValue]
+        return texts.contains { $0.localizedCaseInsensitiveContains(q) }
     }
 
     enum Group: Int, CaseIterable { case attention, waiting, live
@@ -118,10 +160,10 @@ struct PhoneProject: Identifiable, Equatable, Codable {
             }
         }
     }
-    var group: Group { building || failed ? .attention : (changed ? .waiting : .live) }
+    var group: Group { building || failed ? .attention : (changed || neverDeployed ? .waiting : .live) }
 
     var snapshotStatus: DeploySnapshot.Project.Status? {
-        building ? .building : failed ? .failed : changed ? .waiting : nil
+        building ? .building : failed ? .failed : changed || neverDeployed ? .waiting : nil
     }
 }
 
@@ -134,6 +176,26 @@ let appLocale: Locale = {
     c.languageComponents = .init(identifier: appLanguage)
     return Locale(components: c)
 }()
+
+/// Settings → "Hide names": the screen can be shown to others. Every project gets a stable stand-in
+/// ("Project K7Q") on every screen, in notifications, Siri answers and widgets; the real names stay on the phone.
+enum NameMask {
+    static var on: Bool { UserDefaults.standard.bool(forKey: "maskNames") }
+    /// The same key always gives the same stand-in (FNV-1a, three base-36 letters), so rows stay apart.
+    static func alias(_ key: String) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in key.utf8 { h = (h ^ UInt64(b)) &* 0x100000001b3 }
+        let code = String(String(h % 46656, radix: 36).uppercased().reversed()).padding(toLength: 3, withPad: "0", startingAt: 0)
+        return L("Project ", "Projekt ") + code
+    }
+}
+
+extension PhoneProject {
+    /// The name to show: the real one, or the stand-in while "Hide names" is on.
+    var shownName: String { NameMask.on ? NameMask.alias(key) : name }
+    /// The domain names the project too: hidden while "Hide names" is on.
+    var shownDomain: String? { NameMask.on ? nil : domain }
+}
 
 func L(_ en: String, _ de: String) -> String { DeploySnapshot.localized(appLanguage, en, de) }
 var appIsGerman: Bool { appLanguage == "de" }
@@ -153,6 +215,24 @@ extension PhoneProject {
         x.pendingTitles = filled.pendingTitles; x.openPRsCapped = filled.openPRsCapped; x.pendingCapped = filled.pendingCapped; x.pendingPRsAtLeast = filled.pendingPRsAtLeast
         x.fetchError = own.fetchError ?? filled.fetchError
         return x
+    }
+}
+
+extension PhoneProject {
+    /// Names as a person sorts them ("app2" before "app10", umlauts in place, case ignored); the key breaks a tie,
+    /// so two projects of one name (two teams) keep their place between loads.
+    static func nameOrder(_ a: PhoneProject, _ b: PhoneProject) -> Bool {
+        switch a.name.localizedStandardCompare(b.name) {
+        case .orderedAscending: return true
+        case .orderedDescending: return false
+        case .orderedSame: return a.key < b.key
+        }
+    }
+    /// "Atlas, Harbor, Nova, Cedar, Quartz and 35 more": at most `limit` names, then the rest as a number.
+    static func nameList(_ names: [String], limit: Int = 5) -> String {
+        guard names.count > limit else { return names.joined(separator: ", ") }
+        let more = names.count - limit
+        return names.prefix(limit).joined(separator: ", ") + L(" and \(more) more", " und \(more) weitere")
     }
 }
 
@@ -176,6 +256,13 @@ extension Array where Element == PhoneProject {
 /// A key that was cut up on its way (a line break in the middle from a clipboard or a handoff) only ever
 /// gives a 401 later. Checked before it is saved; nil when the shape is fine.
 enum TokenShape {
+    /// A Vercel team id is `team_…`; a team slug pasted instead gives a 403 only when the list loads.
+    static func teamProblem(_ value: String) -> String? {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.isEmpty || v.hasPrefix("team_") { return nil }
+        return L("A Vercel team id starts with team_ (Team Settings → General), not the team's name.",
+                 "Eine Vercel-Team-ID beginnt mit team_ (Team-Einstellungen → Allgemein), nicht mit dem Namen des Teams.")
+    }
     static func problem(_ value: String, render: Bool) -> String? {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if v.isEmpty { return nil }

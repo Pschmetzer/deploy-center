@@ -4,6 +4,9 @@
 #   full  not in `all.sh --quick` (needs a Swift build or node)
 # tests/release-tests.sh checks that every tests/*-tests.sh is listed here and has a step in ci.yml.
 tests/script-tests.sh
+tests/savings-tests.sh
+tests/source-retry-tests.sh
+tests/cli12-unit.sh
 tests/team-tests.sh
 tests/install-tests.sh
 tests/release-tests.sh
@@ -15,11 +18,32 @@ tests/round9-tests.sh
 tests/round12-tests.sh
 tests/welle10-tests.sh
 tests/cli-fixes-tests.sh
+tests/cli33-tests.sh
+tests/ideas-cli2-tests.sh
+tests/cli-coverage-tests.sh
+tests/cli-smoke-tests.sh
 tests/cli-r12b-tests.sh
+tests/cli-r15-tests.sh
+tests/cli-r33-tests.sh
+tests/cli-r35-tests.sh
+tests/cli-r36-tests.sh
+tests/cli-r37-tests.sh
+tests/cli-r38-tests.sh
+tests/cli-r43-tests.sh
+tests/cli-r44-tests.sh
+tests/cli-i6-tests.sh
+tests/ideas-cli-tests.sh
 tests/insights-tests.sh
 tests/nightly-tests.sh
+tests/nightqueue-tests.sh
 tests/bughunt-tests.sh
 tests/preview-tests.sh
+tests/perf-guard-tests.sh
+tests/perf-maint-tests.sh
+tests/perf-history-tests.sh
+tests/perf-shed-tests.sh
+tests/perf-finished-tests.sh
+tests/perf-mcp-tests.sh
 tests/perf-tests.sh
 tests/app-tests.sh mac full
 ios/Tests/run.sh mac full
@@ -27,3 +51,47 @@ ios/test.sh mac full
 integrations/tests/run.sh full
 tests/health-tests.sh
 tests/examples-tests.sh
+tests/sessions-tests.sh
+tests/localsessions-tests.sh
+tests/cloudfit-tests.sh
+tests/buildcache-tests.sh
+tests/desktopsessions-tests.sh
+tests/control-tests.sh
+tests/control-nudge-tests.sh
+tests/dispatch-tests.sh
+tests/stranded-tests.sh
+tests/prs-tests.sh
+tests/prscheck-tests.sh
+tests/prscheck-groups-tests.sh
+tests/clean-tests.sh
+tests/disk-tests.sh
+tests/disk-hardening-tests.sh
+tests/disk-lock-tests.sh
+tests/disk-safety-tests.sh
+tests/disk-archive-safety-tests.sh
+tests/disk-trash-tests.sh
+tests/disk-worktree-tests.sh
+tests/x-tests.sh
+tests/repos-tests.sh
+tests/repos-cleanup-tests.sh
+tests/nightbatch-tests.sh
+tests/morning-tests.sh
+tests/evening-tests.sh
+tests/autoship-tests.sh
+tests/tasks-tests.sh
+tests/nighttests-tests.sh
+tests/prscheck-merge-tests.sh
+tests/joblock-tests.sh
+tests/cli/claude-browser.sh
+tests/cli-early-tests.sh
+tests/site-tests.sh full
+tests/cli-sweep-tests.sh
+tests/cpuhog-tests.sh
+tests/gittune-tests.sh
+tests/mcpshared-tests.sh
+tests/pgidle-tests.sh
+tests/single-tests.sh
+tests/cli-features-tests.sh
+tests/cli-dst-tests.sh
+tests/hardening-tests.sh
+tests/cli-bugs-tests.sh

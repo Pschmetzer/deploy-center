@@ -14,6 +14,7 @@ deploys vercel list       # AUTO (owner/repo) or manual, per project
 deploys render list       # auto-deploy setting per service
 deploys changed           # what is merged on GitHub and not live
 deploys triggers          # builds in the last 24 h nobody started from here, workflows that deploy
+deploys simulate          # what auto-deploy cost you over 30 days, against one deploy a day (an estimate)
 deploys deploy-changed    # without --yes: only shows what it would deploy
 ```
 
@@ -53,7 +54,7 @@ deploys render autodeploy-off --all
 
 Or press **Turn off auto-deploy** in the app. It lists every affected project before you confirm.
 
-From then on, one daily deploy is enough. In the app: **Select all changed**, then **Deploy**. In Terminal: `deploys deploy-changed --yes`.
+From then on, one daily deploy is enough. In the app: **Tick all changed**, then **Deploy**. In Terminal: `deploys deploy-changed --yes`.
 
 ## Without the app (CLI only)
 

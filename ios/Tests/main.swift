@@ -71,6 +71,7 @@ check(p.changed && !p.upToDate && p.group == .waiting, "a new head commit waits"
 check(GitHub.prNumber("Fix the header (#12)") == 12, "squash merge title gives the PR number")
 check(GitHub.prNumber("Merge pull request #7 from someone/branch") == 7, "merge commit gives the PR number")
 check(GitHub.prNumber("Plain commit") == nil, "a plain commit has no PR number")
+check(GitHub.prNumber("Fix the header\n\nCloses the issue (#4)") == nil, "a number in the body is not the PR number")
 
 var filled = PhoneProject(provider: .vercel, id: "other", name: "other")
 filled.headSha = "h"; filled.pendingCommits = 3; filled.pendingPRs = 2; filled.fetchError = nil
@@ -89,6 +90,7 @@ let t0 = Date(timeIntervalSince1970: 1000)
 func rec(_ sec: Double, _ st: String = "READY") -> DeployRecord { DeployRecord(id: "x", state: st, at: t0, finishedAt: t0.addingTimeInterval(sec)) }
 check(BuildTime.typical([rec(30), rec(40), rec(50), rec(900, "ERROR")]) == 40, "median of finished builds, failed ones left out")
 check(BuildTime.typical([rec(30), rec(40)]) == nil, "fewer than three builds: no typical time")
+check(BuildTime.typical([rec(30), rec(40), rec(50), rec(6, "canceled"), rec(7, "canceled")]) == 40, "canceled builds do not shorten the usual time")
 check(BuildTime.fraction(elapsed: 15, typical: 30) == 0.5, "progress follows the usual time")
 check(BuildTime.fraction(elapsed: 900, typical: 30) == 0.95, "progress stops below full")
 check(TokenShape.problem("rnd_abc\ndef", render: true) != nil, "a key with a line break inside is refused")
@@ -185,7 +187,7 @@ Stub.reset()
 let manyCommits = (1...12).map { #"{"sha":"s\#($0)","commit":{"message":"plain \#($0)","committer":{"date":"2026-01-02T03:04:05Z"}}}"# }.joined(separator: ",")
 Stub.routes["/repos/o/r/commits/main"] = (200, [:], #"{"sha":"new","commit":{"message":"x","committer":{"date":"2026-01-02T03:04:05Z"}}}"#)
 Stub.routes["/repos/o/r/compare/old...main"] = (200, [:], #"{"ahead_by":12,"status":"ahead","commits":["# + manyCommits + "]}")
-Stub.routes["/repos/o/r/pulls?state=open&per_page=100"] = (200, [:], "[]")
+Stub.routes["/repos/o/r/pulls?state=open&per_page=100&base=main"] = (200, [:], "[]")
 var many = PhoneProject(provider: .vercel, id: "prj_5", name: "theta"); many.repo = "o/r"; many.branch = "main"; many.liveSha = "old"
 await GitHub(token: "g", session: Stub.session).fill(&many)
 check(many.pendingPRs == 0 && many.pendingPRsAtLeast && many.prsAtLeast, "GitHub: commits whose PRs are not looked up make the PR count a minimum")
@@ -223,7 +225,8 @@ check(oldSnap?.waitingProjects == 2 && oldSnap?.language == nil && oldSnap?.conn
 var later = DeploySnapshot.sample
 later = DeploySnapshot(at: Date().addingTimeInterval(60), demo: later.demo, waitingProjects: later.waitingProjects,
                        waitingCommits: later.waitingCommits, waitingPRs: later.waitingPRs, building: later.building,
-                       failed: later.failed, saving: later.saving, projects: later.projects, language: later.language)
+                       failed: later.failed, saving: later.saving, projects: later.projects, language: later.language,
+                       today: later.today, autopilot: later.autopilot)
 check(later.sameShown(as: DeploySnapshot.sample), "a snapshot that differs only in time shows the same")
 
 // The QR code: the Mac shows it for 60 s; a photo of it is good for 90 s, a code from the future for 30 s of clock difference.
@@ -269,6 +272,7 @@ let tdir = FileManager.default.temporaryDirectory.appendingPathComponent("dc-sna
 try? FileManager.default.createDirectory(at: tdir, withIntermediateDirectories: true)
 let tfile = tdir.appendingPathComponent("snap.json")
 check(DeploySnapshot.readOutcome(tfile).problem == .missing, "snapshot file: none yet is 'missing'")
+check(DeploySnapshot.readOutcome(nil).problem == .noContainer, "snapshot file: no App Group is not 'no file yet'")
 try? Data("not json".utf8).write(to: tfile)
 check(DeploySnapshot.readOutcome(tfile).problem == .unreadable, "snapshot file: garbage is 'unreadable'")
 try? Data(#"{"version":99,"at":"2026-01-01T00:00:00Z","somethingNew":{"x":1}}"#.utf8).write(to: tfile)
@@ -344,6 +348,29 @@ check(FollowedRuns.fresh(now: sNow).count == 1 && FollowedRuns.fresh(now: sNow).
 check(FollowedRuns.fresh(now: sNow.addingTimeInterval(21 * 60)).isEmpty, "followed runs: none after 20 minutes")
 FollowedRuns.remove("Vercel/a")
 check(FollowedRuns.fresh(now: sNow).isEmpty, "followed runs: removed at the end")
+// Notification choice and "hide until tomorrow".
+check(NoteChoice.wanted(id: "failed:p", key: "p", failuresOnly: true, muted: []) && !NoteChoice.wanted(id: "waiting:p", key: "p", failuresOnly: true, muted: []), "notes: failures only")
+check(!NoteChoice.wanted(id: "failed:p", key: "p", failuresOnly: false, muted: ["p"]) && !NoteChoice.wanted(id: "waiting:p", key: "p", failuresOnly: false, muted: [], hidden: true), "notes: muted project, hidden waiting")
+let snoozeStore = UserDefaults(suiteName: "snooze-test")!
+Snooze.clear(snoozeStore)
+Snooze.hide("Vercel/a", now: sNow, snoozeStore)
+check(Snooze.active(now: sNow, snoozeStore)["Vercel/a"] != nil && Snooze.active(now: sNow.addingTimeInterval(25 * 3600), snoozeStore).isEmpty, "hide until tomorrow ends with the day")
+Snooze.clear(snoozeStore)
+check(PhoneProject.vercelProjectPage(inspector: "https://vercel.com/team/web/abc") == "https://vercel.com/team/web" && PhoneProject.vercelProjectPage(inspector: "http://evil.example/a/b/c") == nil, "Vercel project page from the inspector address")
+// Widgets: what a failure widget may say, and which run is "next".
+var ws = DeploySnapshot.sample
+ws.failed = 2
+check(ws.failures(stale: true) == .failed(2), "widgets: a failure stays a failure when old")
+ws.failed = 0
+check(ws.failures(stale: true) == .unknown && ws.failures(stale: false) == .none, "widgets: an old snapshot cannot say nothing failed")
+ws.nextScheduled = .init(name: "web", platform: "Vercel", at: sNow)
+check(ws.upcomingRun(at: sNow.addingTimeInterval(-1))?.name == "web" && ws.upcomingRun(at: sNow) == nil, "widgets: a past run is not the next one")
+// Runs saved before rollbacks were kept still read.
+UserDefaults.standard.set(Data(#"[{"key":"Vercel/a","id":"d1","started":\#(sNow.timeIntervalSinceReferenceDate)}]"#.utf8), forKey: FollowedRuns.defaultsKey)
+check(FollowedRuns.fresh(now: sNow).first?.rollback == nil && FollowedRuns.fresh(now: sNow).first?.id == "d1", "followed runs: an older record still reads")
+FollowedRuns.add(key: "Vercel/a", id: "d3", rollback: true, byTarget: true, sha: "abc", now: sNow)
+check(FollowedRuns.fresh(now: sNow).first?.rollback == true && FollowedRuns.fresh(now: sNow).first?.byTarget == true, "followed runs: a rollback is kept")
+FollowedRuns.remove("Vercel/a")
 
 // The filtered widget picture
 let fSnap = DeploySnapshot(at: sNow, demo: false, waitingProjects: 2, waitingCommits: 3, waitingPRs: 2, building: 1, failed: 1,
@@ -436,8 +463,9 @@ check(FailureHint.hint(lines: hintLog, errorAt: nil)?.en.contains("disk") == tru
 check(FailureHint.hint(lines: hintLog, errorAt: 9)?.en.contains("disk") == true, "hint: an error index out of range falls back")
 check(FailureHint.hint(lines: [], errorAt: 0) == nil, "hint: an empty log has none")
 let anchored = FailureHint.hint(for: "deploy window closed")!
-check(FailureHint.url(for: anchored, german: true)?.absoluteString.hasSuffix("TROUBLESHOOTING.de.md#deploy-window-closed") == true
-      && FailureHint.url(for: anchored, german: false)?.absoluteString.contains("TROUBLESHOOTING.md#") == true, "hint: the link follows the language")
+check(FailureHint.url(for: anchored, german: true)?.absoluteString == "https://deploycenter.app/de/docs/troubleshooting/#deploy-window-closed"
+      && FailureHint.url(for: anchored, german: false)?.absoluteString == "https://deploycenter.app/docs/troubleshooting/#deploy-window-closed",
+      "hint: the link follows the language")
 check(FailureHint.url(for: FailureHint.hint(for: "ENOSPC")!, german: false) == nil, "hint: a cause without a topic has no link")
 check(FailureHint.causes.allSatisfy { !$0.needles.isEmpty && $0.needles.allSatisfy { $0 == $0.lowercased() } && !$0.en.isEmpty && !$0.de.isEmpty },
       "hint: every cause has lowercase phrases and both texts")
@@ -524,6 +552,9 @@ do {
     fine.latestState = "READY"
     let out = PhoneHealth.outages([broken, fine], history: { _ in [rec("1", "READY", 4), rec("2", "ERROR", 1)] }, now: now)
     check(out.map(\.name) == ["shop"], "outages: only the project whose newest deploy failed")
+    var down = PhoneProject(provider: .render, id: "s1", name: "api"); down.latestState = "build_failed"
+    let pages = PhoneHealth.statusPages(PhoneHealth.outages([broken, down, broken], history: { _ in nil }, now: now))
+    check(pages.map(\.0) == [.vercel, .render] && pages[1].1.host == "status.render.com", "outages: one status page per host")
     check(PhoneHealth.average([fine], history: { _ in nil }, now: now) == nil, "average: nothing cached, nothing said")
     check(PhoneHealth.average([fine], history: { _ in [rec("1", "READY", 1)] }, now: now)?.score == 100, "average: one clean project")
 }
@@ -539,9 +570,351 @@ do {
     check(WidgetRefresh.interval(snapshotAt: ago(Words.staleAfter), building: 1, now: now) == 5 * 60, "refresh: exactly three hours old is not yet out of date")
     check(WidgetRefresh.interval(snapshotAt: nil, building: 0, now: now) == 30 * 60, "refresh: no snapshot, every 30 minutes")
     check(WidgetRefresh.nextReload(snapshotAt: ago(60), building: 1, now: now) == now.addingTimeInterval(300), "refresh: the next reload is now plus the interval")
+    check(WidgetRefresh.staleEntryDate(snapshotAt: ago(60), building: 1, now: now) == ago(60).addingTimeInterval(Words.staleAfterBuilding), "refresh: with a build running the out-of-date entry sits ten minutes after the snapshot")
     check(WidgetRefresh.staleEntryDate(snapshotAt: ago(3600), now: now) == ago(3600).addingTimeInterval(Words.staleAfter), "refresh: the out-of-date entry sits three hours after the snapshot")
     check(WidgetRefresh.staleEntryDate(snapshotAt: ago(Words.staleAfter), now: now) == nil && WidgetRefresh.staleEntryDate(snapshotAt: nil, now: now) == nil,
           "refresh: no out-of-date entry when it is already past or there is no snapshot")
+}
+
+// Followed runs keep their start across a restart (ideas E1)
+UserDefaults.standard.removeObject(forKey: FollowedRuns.defaultsKey)
+FollowedRuns.add(key: "Vercel/r", id: "d1", now: sNow)
+FollowedRuns.add(key: "Vercel/r", id: "d1", now: sNow.addingTimeInterval(600))
+check(FollowedRuns.fresh(now: sNow.addingTimeInterval(601)).first?.started == sNow, "followed runs: the same deploy keeps its first start")
+FollowedRuns.add(key: "Vercel/r", id: "d2", now: sNow.addingTimeInterval(700))
+check(FollowedRuns.fresh(now: sNow.addingTimeInterval(701)).first?.started == sNow.addingTimeInterval(700), "followed runs: a new deploy of the project starts afresh")
+FollowedRuns.remove("Vercel/r")
+
+// A deploy that may have started (ideas E2)
+check(deployMayHaveStarted(APIError(status: 502, message: "")), "deploy: a 502 may have started the build")
+check(deployMayHaveStarted(APIError(status: 504, message: "")), "deploy: a 504 may have started the build")
+check(deployMayHaveStarted(URLError(.timedOut)), "deploy: a timeout may have started the build")
+check(!deployMayHaveStarted(URLError(.cancelled)), "deploy: a cancel did not start one")
+check(!deployMayHaveStarted(APIError(status: 403, message: "")), "deploy: a 403 started nothing")
+check(!deployMayHaveStarted(APIError(status: 429, message: "", rateLimited: true)), "deploy: a rate limit started nothing")
+
+// What follow does with a failed poll (ideas E3)
+let pNow = Date(timeIntervalSince1970: 1_800_000_000)
+check(PollFailure.decide(APIError(status: 401, message: ""), elapsed: 60, now: pNow) == .stop, "poll: 401 stops")
+check(PollFailure.decide(APIError(status: 403, message: "no"), elapsed: 60, now: pNow) == .stop, "poll: 403 without a limit stops")
+check(PollFailure.decide(APIError(status: 404, message: ""), elapsed: 5, now: pNow) == .retry, "poll: an early 404 is retried")
+check(PollFailure.decide(APIError(status: 404, message: ""), elapsed: 60, now: pNow) == .stop, "poll: a later 404 stops")
+check(PollFailure.decide(APIError(status: 403, message: "", rateLimited: true, retryAt: pNow.addingTimeInterval(90)), elapsed: 60, now: pNow) == .wait(90),
+      "poll: a GitHub 403 limit waits until it is free")
+check(PollFailure.decide(APIError(status: 429, message: "", rateLimited: true), elapsed: 60, now: pNow) == .wait(1), "poll: a 429 without a time waits a moment")
+check(PollFailure.decide(APIError(status: 503, message: ""), elapsed: 60, now: pNow) == .retry, "poll: a 503 is retried")
+check(PollFailure.decide(URLError(.notConnectedToInternet), elapsed: 60, now: pNow) == .retry, "poll: offline is retried")
+
+// A project that was never deployed (ideas E6)
+func neverCase(_ f: (inout PhoneProject) -> Void) -> PhoneProject {
+    var p = PhoneProject(provider: .vercel, id: "p1", name: "atlas"); p.deployable = true; p.headSha = "abc1234"; p.headAt = sNow; f(&p); return p
+}
+check(neverCase { _ in }.neverDeployed && neverCase { _ in }.group == .waiting && !neverCase { _ in }.upToDate, "never deployed: commits but no production deploy is waiting")
+check(!neverCase { $0.liveSha = "abc1234"; $0.liveAt = sNow; $0.liveState = "READY" }.neverDeployed, "never deployed: not once something is live")
+check(!neverCase { $0.paused = true }.neverDeployed, "never deployed: not a paused project")
+check(!neverCase { $0.headSha = nil; $0.headAt = nil }.neverDeployed, "never deployed: nothing to deploy without a commit")
+check(!neverCase { $0.fetchError = "x" }.neverDeployed, "never deployed: not when the read failed")
+check(!neverCase { $0.liveState = "BUILDING" }.neverDeployed, "never deployed: not while it builds")
+// Background timeouts are short, foreground ones are not (ideas E17)
+check(HTTP.timeout == 30 && HTTP.longestWait == 8, "timeouts: the foreground waits longer")
+check(HTTP.$inBackground.withValue(true) { (HTTP.timeout, HTTP.longestWait) } == (10, 2), "timeouts: the background run waits less")
+// Text colors keep 4.5:1 on white (ideas E45, E94)
+for (name, c) in [("warning", Contrast.warning), ("error", Contrast.error), ("success", Contrast.success), ("active", Contrast.active)] {
+    check(Contrast.ratio(c, Contrast.white) >= 4.5, "contrast: \(name) text reaches 4.5:1 on white")
+}
+check(abs(Contrast.ratio(Contrast.RGB(r: 0, g: 0, b: 0), Contrast.white) - 21) < 0.01, "contrast: black on white is 21:1")
+check(Contrast.ratio(Contrast.RGB(r: 0.204, g: 0.78, b: 0.349), Contrast.white) < 4.5, "contrast: the system green is not enough (why the colors exist)")
+// The health card reads every project at every redraw: the cache decodes UserDefaults once (ideas E19, E88)
+HistoryCache.clear()
+for i in 0..<40 { HistoryCache.save([DeployRecord(id: "d\(i)", state: "READY", at: sNow, finishedAt: sNow.addingTimeInterval(60))], for: "H/\(i)") }
+let hcBefore = HistoryCache.decodeCount
+let hcProjects = (0..<40).map { PhoneProject(provider: .vercel, id: "\($0)", name: "n\($0)") }
+var hcAverage: (score: Int, projects: Int)?
+for _ in 0..<5 { hcAverage = PhoneHealth.average(hcProjects, history: { HistoryCache.load("H/" + String($0.dropFirst("Vercel/".count))) }, now: sNow) }
+check(HistoryCache.decodeCount == hcBefore, "history cache: no decode while the cache is warm")
+check(HistoryCache.load("H/39") != nil && HistoryCache.load("H/0") != nil, "history cache: the 40 projects are all there")
+_ = hcAverage
+HistoryCache.clear()
+// Auto-deploy off on Render: the same two values as `deploys render off|on` (ideas E69)
+check(Render.autoDeployBody(on: false) as NSDictionary == ["autoDeployTrigger": "off"] as NSDictionary, "render: auto-deploy off sends autoDeployTrigger off")
+check(Render.autoDeployBody(on: true) as NSDictionary == ["autoDeployTrigger": "commit"] as NSDictionary, "render: auto-deploy on sends autoDeployTrigger commit")
+Stub.reset()
+Stub.routes["/v1/services/srv-1"] = (200, [:], #"{"id":"srv-1","autoDeployTrigger":"off"}"#)
+do {
+    let r = Render(key: "k", session: Stub.session)
+    try await r.setAutoDeploy(PhoneProject(provider: .render, id: "srv-1", name: "atlas"), on: false)
+    let req = Stub.seen.last
+    check(req?.httpMethod == "PATCH" && req?.url?.path == "/v1/services/srv-1", "render: setAutoDeploy PATCHes the service")
+} catch { check(false, "render: setAutoDeploy failed: \(error)") }
+// Error texts (ideas E81)
+check(APIError(status: 403, message: "no scope").errorDescription?.contains("403") == true && APIError(status: 403, message: "no scope").errorDescription?.contains("no scope") == true, "error text: 403 names the status and the message")
+check(APIError(status: 404, message: "gone").errorDescription?.contains("404") == true, "error text: 404")
+check(APIError(status: 500, message: "").errorDescription?.contains("500") == true, "error text: 5xx")
+check(APIError(status: 429, message: "").errorDescription?.isEmpty == false, "error text: 429 without a message still says something")
+check(APIError(status: 403, message: "Try again after 14:05", rateLimited: true).errorDescription == "Try again after 14:05", "error text: a rate limit with its time shows the time")
+check(!APIError(status: 403, message: "", rateLimited: true).isAuth && APIError(status: 403, message: "").isAuth && APIError(status: 401, message: "").isAuth, "error text: only a 403 without a limit is a key problem")
+check(explain(URLError(.notConnectedToInternet)).contains("internet"), "explain: offline")
+check(explain(URLError(.timedOut)).contains("No answer"), "explain: timeout")
+check(explain(URLError(.cannotFindHost)).contains("cannot be reached"), "explain: host not found")
+check(explain(URLError(.secureConnectionFailed)).contains("secure connection"), "explain: TLS")
+check(explain(URLError(.cancelled)) == "Canceled.", "explain: canceled")
+check(explain(NSError(domain: NSCocoaErrorDomain, code: 3840)).contains("not JSON"), "explain: an HTML answer instead of JSON")
+
+// The rule for states (ideas E84)
+check(!DeployRule.failed(latest: "canceled", building: false), "rule: canceled is neutral")
+check(DeployRule.failed(latest: "build_failed", building: false) && DeployRule.failed(latest: "update_failed", building: false), "rule: Render failures count")
+check(!DeployRule.building(live: "deactivated", latest: "deactivated"), "rule: a replaced Render deploy is not building")
+check(DeployRule.building(live: nil, latest: "build_in_progress"), "rule: Render build_in_progress is building")
+
+// The snapshot file is read across versions (ideas E86)
+func fixture(_ name: String) -> URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("fixtures/" + name) }
+let v1Snap = DeploySnapshot.read(fixture("snapshot-v1.json"))
+check(v1Snap?.waitingPRs == 2 && v1Snap?.projects.count == 2 && v1Snap?.projects.first?.id == "Vercel/atlas" && v1Snap?.saving?.month == 60, "snapshot: a file of the first app still decodes")
+check(v1Snap?.byPlatform == nil && v1Snap?.language == nil && v1Snap?.connected == nil, "snapshot: fields that came later are nil")
+let futureSnap = DeploySnapshot.read(fixture("snapshot-future.json"))
+check(futureSnap?.demo == true && futureSnap?.failed == 1 && futureSnap?.projects.first?.key == "Vercel/prj_1" && futureSnap?.language == "de", "snapshot: unknown fields are ignored, known ones kept")
+
+// The demo data stands on its own (ideas E87)
+let demoProjects = DemoData.projects()
+check(!demoProjects.isEmpty && Set(demoProjects.map(\.key)).count == demoProjects.count, "demo: projects exist and their keys are unique")
+check(demoProjects.contains { $0.group == .waiting } && demoProjects.contains { $0.group == .attention }, "demo: waiting and failing projects are shown")
+// Sorting, the name list and the team id (ideas E7, E13, E60)
+func named(_ n: String, _ id: String = "1") -> PhoneProject { PhoneProject(provider: .vercel, id: id, name: n) }
+check(PhoneProject.nameOrder(named("app2"), named("app10")), "sort: app2 comes before app10")
+check(PhoneProject.nameOrder(named("Ärger"), named("Zebra")) && PhoneProject.nameOrder(named("alpha"), named("Beta")), "sort: umlauts and case sort as a person expects")
+check(PhoneProject.nameOrder(named("web", "a"), named("web", "b")) && !PhoneProject.nameOrder(named("web", "b"), named("web", "a")), "sort: the same name is ordered by key")
+check(PhoneProject.nameList(["a", "b"]) == "a, b", "name list: a short list is shown whole")
+check(PhoneProject.nameList((1...40).map { "p\($0)" }) == "p1, p2, p3, p4, p5 and 35 more", "name list: 40 projects become five and a count")
+check(TokenShape.teamProblem("team_abc123") == nil && TokenShape.teamProblem("") == nil && TokenShape.teamProblem("my-team") != nil, "team id: a slug is refused, an id and nothing are fine")
+
+// IDEEN-33 welle2: share the failure, lock grace, live today
+let shared33 = FailureHint.shareText(project: "shop", platform: "Vercel", lines: (1...40).map { $0 == 20 ? "Error: heap out of memory" : "line \($0)" }, errorAt: 19, german: false)
+check(shared33.hasPrefix("shop (Vercel)\nLikely cause: ") && shared33.contains("line 17") && !shared33.contains("line 16\n") && !shared33.contains("line 32"), "share: cause and the lines around the error")
+let since33 = Date(timeIntervalSince1970: 1_700_000_000)
+check(LockGrace.expired(since: since33, now: since33, minutes: 0) && !LockGrace.expired(since: since33, now: since33.addingTimeInterval(59), minutes: 1)
+      && LockGrace.expired(since: since33, now: since33.addingTimeInterval(60), minutes: 1) && LockGrace.expired(since: since33, now: since33.addingTimeInterval(-5), minutes: 5), "lock grace: after the period, and when the clock went back")
+var live33 = named("shop"); live33.liveAt = since33
+check(Spoken.liveToday([live33], now: since33).contains("shop") && !Spoken.liveToday([live33], now: since33, hideNames: true).contains("shop")
+      && !Spoken.liveToday([live33], now: since33.addingTimeInterval(3 * 86400)).contains("shop"), "live today: today only, names hidden behind the lock")
+
+// Hide names: a stable stand-in per project, apart for different projects, never the real name.
+let maskA = NameMask.alias("vercel/prj_1"), maskB = NameMask.alias("render/srv-2")
+check(maskA == NameMask.alias("vercel/prj_1") && maskA != maskB && maskA.count == maskB.count, "hide names: one stand-in per key, the same every time")
+UserDefaults.standard.set(true, forKey: "maskNames")
+var masked = PhoneProject(provider: .vercel, id: "prj_1", name: "shop"); masked.domain = "shop.example.com"
+check(masked.shownName != "shop" && !masked.shownName.contains("shop") && masked.shownDomain == nil, "hide names: name and domain are hidden")
+UserDefaults.standard.removeObject(forKey: "maskNames")
+check(masked.shownName == "shop" && masked.shownDomain == "shop.example.com", "hide names: off shows the real name")
+
+// Why "Deploy" is off.
+var off = PhoneProject(provider: .render, id: "srv-9", name: "shop"); off.deployable = true
+check(off.deployBlocked(running: false, offline: false) == nil, "deploy: nothing in the way")
+check(off.deployBlocked(running: false, offline: true) != nil && off.deployBlocked(running: true, offline: false) != nil, "deploy: offline or already running is said")
+off.deployable = false; off.paused = true
+let pausedWhy = off.deployBlocked(running: false, offline: false)
+off.paused = false; off.kind = "cron_job"
+check(pausedWhy != nil && off.deployBlocked(running: false, offline: false) != pausedWhy, "deploy: paused and cron job have their own reason")
+
+// Pinned projects: on and off again, kept as keys.
+let pinStore = UserDefaults(suiteName: "deploycenter-tests-pins")!
+pinStore.removePersistentDomain(forName: "deploycenter-tests-pins")
+Pins.toggle("render/srv-9", pinStore); Pins.toggle("vercel/prj_1", pinStore)
+check(Pins.all(pinStore) == ["render/srv-9", "vercel/prj_1"], "pins: kept")
+Pins.toggle("render/srv-9", pinStore)
+check(Pins.all(pinStore) == ["vercel/prj_1"], "pins: a second toggle unpins")
+pinStore.removePersistentDomain(forName: "deploycenter-tests-pins")
+
+// Search finds what is on screen; a service action does not read as a deploy.
+var found = PhoneProject(provider: .vercel, id: "prj_9", name: "shop"); found.repo = "acme/shop"
+check(found.matches(" SHOP ", masked: false) && found.matches("acme", masked: false) && !found.matches("zebra", masked: false), "search: name and repository")
+check(found.matches(NameMask.alias(found.key), masked: true) && !found.matches("shop", masked: true) && !found.matches("acme", masked: true), "search with hidden names: the stand-in, not the hidden texts")
+check(PhoneProject.runningText("service") == PhoneProject.stateWord("service") && PhoneProject.runningText("building").hasSuffix(PhoneProject.stateWord("building"))
+      && PhoneProject.runningText("building") != PhoneProject.stateWord("building"), "running: a service action is no deploy")
+
+// Quiet hours, queue alarm, summary, refresh plan, failure note and activity words (NoteRules.swift).
+check(QuietHours.contains(23 * 60, from: 22 * 60, to: 7 * 60) && QuietHours.contains(60, from: 22 * 60, to: 7 * 60)
+      && !QuietHours.contains(12 * 60, from: 22 * 60, to: 7 * 60) && !QuietHours.contains(60, from: 60, to: 60), "quiet hours: across midnight, empty window")
+check(NoteChoice.wanted(id: "failed:a", key: "a", failuresOnly: false, muted: [], quiet: true)
+      && !NoteChoice.wanted(id: "recovered:a", key: "a", failuresOnly: false, muted: [], quiet: true)
+      && !NoteChoice.wanted(id: "queued:a", key: "a", failuresOnly: true, muted: []), "quiet hours let only red builds through")
+let rules = UserDefaults(suiteName: "deploycenter-tests-rules")!
+rules.removePersistentDomain(forName: "deploycenter-tests-rules")
+let rulesT0 = Date(timeIntervalSince1970: 1_800_000_000)
+FocusNotes.store(failuresOnly: true, now: rulesT0, rules)
+check(FocusNotes.failuresOnly(now: rulesT0.addingTimeInterval(60), rules) && !FocusNotes.failuresOnly(now: rulesT0.addingTimeInterval(25 * 3600), rules), "focus: runs out after a day")
+FocusNotes.store(failuresOnly: false, now: rulesT0, rules)
+check(!FocusNotes.failuresOnly(now: rulesT0, rules), "focus: off again")
+check(QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeInterval(1800)) && !QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeInterval(1799))
+      && !QueueAlarm.stuck(state: "BUILDING", since: rulesT0, now: rulesT0.addingTimeInterval(9000)), "queue alarm after 30 minutes")
+check(QueueAlarm.take("dpl_1", rules) && !QueueAlarm.take("dpl_1", rules), "queue alarm once per deploy")
+rules.removePersistentDomain(forName: "deploycenter-tests-rules")
+check(MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00") == nil && MorningSummary.text(waiting: 3, failed: 1, asOf: "7:00")?.contains("3") == true, "summary: nothing to tell, counts")
+check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
+check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
+      && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")
+let causeLine = NoteCause.line(lines: ["a", "Error: Cannot find module x " + String(repeating: "y", count: 300)], errorAt: 1, german: false)
+check(causeLine?.hasPrefix("Error: Cannot find module x") == true && causeLine?.contains("…\n") == true, "failure note: error line cut, then the cause")
+check(NoteCause.line(lines: ["all fine"], errorAt: nil, german: false) == nil, "failure note: nothing to say")
+check(ActivityWords.usual(nil) == "" && ActivityWords.usual(41).hasSuffix("40 s") && ActivityWords.usual(200).hasSuffix("3 min"), "usual build time")
+check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
+// Siri: "is it live?" and the rows of the card under an answer.
+var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
+up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
+check(Spoken.isLive(up).live == true && Spoken.isLive(up).text.contains("harbor"), "is live: nothing newer waits")
+check(!Spoken.isLive(up, hideNames: true).text.contains("harbor"), "is live: no name with hidden names")
+var behind = up; behind.headSha = "b"; behind.compareStatus = "ahead"
+check(Spoken.isLive(behind).live == false, "is live: newer changes wait")
+var broken = up; broken.latestState = "ERROR"
+check(Spoken.isLive(broken).live == false, "is live: a failed deploy")
+var unread = up; unread.fetchError = "x"
+check(Spoken.isLive(unread).live == nil, "is live: a read error is not a yes")
+check(Spoken.cardRows([up, behind, broken]).map(\.group) == [.attention, .waiting], "card: failed first, live left out")
+check(Spoken.cardRows([broken], hideNames: true).isEmpty, "card: no rows with hidden names")
+
+// MARK: Sorting, last visit, notes, warnings, saved logs, pull requests, previews, build time
+
+let listT = Date(timeIntervalSince1970: 1_800_000_000)
+func row(_ name: String, live: Double, commits: Int) -> PhoneProject {
+    var x = PhoneProject(provider: .vercel, id: name, name: name)
+    x.liveAt = listT.addingTimeInterval(live); x.pendingCommits = commits
+    return x
+}
+let three = [row("b", live: 10, commits: 1), row("a", live: -10, commits: 5), row("c", live: 20, commits: 0)]
+check(ListSort.standard.sorted(three).map(\.name) == ["b", "a", "c"], "sort: default keeps the order")
+check(ListSort.name.sorted(three).map(\.name) == ["a", "b", "c"] && ListSort.recent.sorted(three).map(\.name) == ["c", "b", "a"]
+      && ListSort.waiting.sorted(three).map(\.name) == ["a", "b", "c"], "sort: name, last active, most waiting")
+var redOne = row("d", live: 30, commits: 0); redOne.latestState = "ERROR"; redOne.latestAt = listT.addingTimeInterval(5)
+let visit = SinceVisit.count(three + [redOne], since: listT)
+check(visit.live == 2 && visit.failed == 1, "since last visit: new live and failed, a failed one is not live news")
+check(SinceVisit.line(three, since: listT.addingTimeInterval(100)) == nil, "since last visit: nothing new, no line")
+let noteStore = UserDefaults(suiteName: "deploycenter-tests-notes")!
+ProjectNotes.set("not on Fridays", for: "k", noteStore)
+check(ProjectNotes.get("k", noteStore) == "not on Fridays", "note saved")
+ProjectNotes.set("  ", for: "k", noteStore)
+check(ProjectNotes.get("k", noteStore) == "", "an empty note is removed")
+var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+func at(_ day: Int, _ hour: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour))! }
+check(DeployWarnings.window(now: at(18, 16), calendar: cal) != nil && DeployWarnings.window(now: at(18, 15), calendar: cal) == nil
+      && DeployWarnings.window(now: at(19, 9), calendar: cal) != nil && DeployWarnings.window(now: at(16, 23), calendar: cal) == nil, "warning: Friday from 4 pm and the weekend")
+check(DeployWarnings.risks(["Add migration for orders", "Update dependencies", "Read a new env var"]).count == 3, "risk hints from commit titles")
+check(DeployWarnings.risks(["Fix a typo", "New header", "Tidy the environment page"]).isEmpty, "no risk hint for harmless titles")
+do {
+    var q = row("q", live: 0, commits: 24); q.pendingCommits = 24; q.pendingTitles = ["Add migration for orders"]
+    check(DeployWarnings.migrationInBigQueue(q), "big queue: a migration among 24 commits is flagged")
+    q.pendingCommits = 3; q.pendingPRs = 3
+    check(!DeployWarnings.migrationInBigQueue(q), "big queue: a small queue is not")
+    q.pendingPRs = 10
+    check(DeployWarnings.migrationInBigQueue(q), "big queue: ten PRs count")
+    q.pendingTitles = ["Fix a typo"]
+    check(!DeployWarnings.migrationInBigQueue(q), "big queue: no migration, no flag")
+}
+var risky = row("m", live: 0, commits: 1); risky.pendingTitles = ["Run the migration"]
+check(DeployWarnings.many([risky, three[0]], noteStore)?.hasSuffix(": m") == true && DeployWarnings.many([three[0]], noteStore) == nil, "deploy all: names the projects to look at")
+LogCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("dc-tests-\(UUID().uuidString).json")
+LogCache.save(BuildLog(lines: ["Error: x"], errorAt: 0, full: String(repeating: "y", count: 30_000)), project: "k", deploy: "d1", now: listT)
+check(LogCache.load("k", deploy: "d1")?.full.count == LogCache.longest && LogCache.load("k", deploy: nil)?.savedAt == listT, "saved log: shortened, with its time")
+check(LogCache.load("k", deploy: "d2") == nil, "saved log: not for another deploy")
+for i in 0..<12 { LogCache.save(BuildLog(lines: ["e"], errorAt: 0), project: "p\(i)", deploy: "d", now: listT.addingTimeInterval(Double(i + 1))) }
+check(LogCache.load("k", deploy: nil) == nil && LogCache.load("p11", deploy: nil) != nil, "saved logs: only the newest few")
+LogCache.clear()
+check(LogCache.load("p11", deploy: nil) == nil, "saved logs: cleared")
+var day = row("t", live: 0, commits: 0); day.liveAt = at(16, 9)
+check(TodaySummary([day], now: at(16, 12), calendar: cal).liveToday == 1 && TodaySummary([day], now: at(17, 12), calendar: cal).liveToday == 0, "today card counts today only")
+
+Stub.reset()
+Stub.routes["/repos/o/r/pulls?state=open&per_page=50&base=main"] = (200, [:], #"[{"number":7,"title":"Header","user":{"login":"sam"},"html_url":"https://github.com/o/r/pull/7","head":{"sha":"abc"}},{"number":8,"title":"Odd link","html_url":"https://evil.example.com/x"}]"#)
+Stub.routes["/repos/o/r/commits/abc/check-runs?per_page=100"] = (200, [:], #"{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}"#)
+Stub.routes["/v6/deployments?projectId=prj_1&limit=60&state=READY"] = (200, [:], #"{"deployments":[{"uid":"a","url":"x-1.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"b","url":"x-2.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"c","url":"x-3.example.app","target":"production"}]}"#)
+Stub.routes["/v6/deployments?limit=100&since=0"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"atlas"}]}"#)
+do {
+let pulls = (try? await GitHub(token: "t", session: Stub.session).openPulls(repo: "o/r", branch: "main")) ?? []
+check(pulls.map(\.number) == [7, 8] && pulls.first?.checks == .failed && pulls.first?.url != nil && pulls.last?.url == nil, "pull requests: checks, only GitHub links")
+let pv = Vercel(token: "t", team: nil, session: Stub.session)
+var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
+check((try? await pv.previews(px))?.map(\.id) == ["a"], "previews: newest per branch, never production")
+let used = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0))
+check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false, "build time from the deploys")
+}
+
+
+// Healthy projects in the snapshot: the count and the newest go-live round-trip, and an old snapshot has neither.
+var healthy = DeploySnapshot.sample
+healthy.upToDate = 12; healthy.liveAt = Date(timeIntervalSince1970: 1_800_000_000)
+let healthyBack = try? DeploySnapshot.decoder.decode(DeploySnapshot.self, from: DeploySnapshot.encoder.encode(healthy))
+check(healthyBack?.upToDate == 12 && healthyBack?.liveAt == healthy.liveAt, "upToDate and liveAt survive the snapshot file")
+check(oldSnap?.upToDate == nil && oldSnap?.liveAt == nil, "an old snapshot has no healthy count")
+
+// LogMask, randomly: made-up keys of every shape in random text; none may survive. Seeded, so a failure repeats.
+// The keys are put together here, so no literal that looks like a real one stands in the repository.
+struct SplitMix64: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+}
+var dice = SplitMix64(state: 0xDEC0DE)
+let alnum = Array("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+func randomBody(_ n: Int) -> String { String((0..<n).map { _ in alnum.randomElement(using: &dice)! }) }
+/// (prefix, length of the random part)
+let keyShapes: [(String, Int)] = [("vcp_", 24), ("vci_", 24), ("vca_", 24), ("vcr_", 24), ("vck_", 24), ("rnd_", 28), ("github" + "_pat_", 40),
+                                  ("gh" + "p_", 36), ("rk" + "_live_", 24), ("rk" + "_test_", 24), ("sk" + "_live_", 24), ("sk" + "-", 32), ("glpat" + "-", 20), ("npm" + "_", 36)]
+let words = ["Deploying", "npm run build", "exit 1", "Cloning", "in 4s", "Umlaut ärger", "->", "{}", "200 OK", ""]
+/// Ways a key sits in a line; each has a separator before it.
+let frames: [(String, String)] = [("", ""), (" ", " "), ("key is ", "."), ("\"", "\""), ("'", "'"), ("=", ""), ("(", ")"), ("\t", ", next"), ("VALUE: ", ";"), ("https://example.com/?k=", "&x=1")]
+var survivors: [String] = []
+for _ in 0..<3000 {
+    let (prefix, length) = keyShapes.randomElement(using: &dice)!
+    let body = randomBody(length)
+    let (open, close) = frames.randomElement(using: &dice)!
+    let line = words.randomElement(using: &dice)! + " " + open + prefix + body + close + " " + words.randomElement(using: &dice)!
+    let out = LogMask.mask([line])?.joined() ?? line
+    if out.contains(body) { survivors.append(prefix) }
+}
+check(survivors.isEmpty, "log mask, random: no key survives (\(Set(survivors).sorted().joined(separator: ", ")))")
+
+// Guided start, keyboard filters, strict keys (SetupPlan.swift, Keychain.swift).
+check(SetupStep.count == 4 && SetupStep.connect.next == .test && SetupStep.notifications.next == nil, "setup: four steps in order")
+check(SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: false), "setup: due after the first connection")
+check(!SetupStep.isDue(pending: false, hasAccount: true, demo: false, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: false, demo: false, sheetOpen: false)
+      && !SetupStep.isDue(pending: true, hasAccount: true, demo: true, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: true),
+      "setup: not for existing users, without account, in the demo or over a sheet")
+check(ListShortcut.allCases.map(\.rawValue) == [1, 2, 3, 4] && ListShortcut(rawValue: 4) == .failed, "keyboard: ⌘1 to ⌘4")
+check(Screenshots.running(["app", "-settings"]) && !Screenshots.running(["app"]), "demo tour: not in screenshot runs")
+check(Keychain.protection(strict: false) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+      && Keychain.protection(strict: true) == kSecAttrAccessibleWhenUnlockedThisDeviceOnly, "keychain: strict is for the unlocked device only")
+
+// Settings file (SettingsFile.swift).
+do {
+    let suite = "ios-tests-settings-\(UUID().uuidString)", other = suite + "-b"
+    let a = UserDefaults(suiteName: suite)!, b = UserDefaults(suiteName: other)!
+    defer { a.removePersistentDomain(forName: suite); b.removePersistentDomain(forName: other) }
+    Pins.toggle("vercel:demo-site", a); ProjectNotes.set("not on Fridays", for: "vercel:demo-site", a)
+    a.set(true, forKey: QuietHours.onKey); a.set(60, forKey: QuietHours.fromKey); a.set("name", forKey: ListSort.defaultsKey)
+    a.set("made-up-token", forKey: "githubToken"); a.set(false, forKey: "lockOnOpen"); a.set(false, forKey: "noSpotlight")
+    let data = try! SettingsFile.current(a).data()
+    let text = String(decoding: data, as: UTF8.self)
+    check(!text.contains("made-up-token") && !text.contains("lockOnOpen"), "settings file: only the listed fields")
+    b.set(true, forKey: "lockOnOpen"); b.set(true, forKey: "noSpotlight")
+    try! SettingsFile.read(data).apply(b)
+    check(Pins.all(b) == ["vercel:demo-site"] && ProjectNotes.get("vercel:demo-site", b) == "not on Fridays"
+          && b.bool(forKey: QuietHours.onKey) && b.integer(forKey: QuietHours.fromKey) == 60 && b.string(forKey: ListSort.defaultsKey) == "name",
+          "settings file: round trip")
+    check(b.bool(forKey: "lockOnOpen") && b.bool(forKey: "noSpotlight"), "settings file: no protection is switched off")
+    func problem(_ json: String) -> SettingsFile.Problem? {
+        do { _ = try SettingsFile.read(Data(json.utf8)); return nil } catch { return error as? SettingsFile.Problem }
+    }
+    let head = #"{"format":"deploy-center-ios-settings","version":1"#
+    check(problem(head + "}") == nil && problem(head + #","githubToken":"x","lockOnOpen":false}"#) == nil, "settings file: unknown fields are ignored")
+    check(problem("[1]") == .notOurs && problem(#"{"format":"else","version":1}"#) == .notOurs, "settings file: a foreign file")
+    check(problem(#"{"format":"deploy-center-ios-settings","version":2}"#) == .newer, "settings file: a newer version")
+    check([#","quietOn":1}"#, #","quietFrom":1440}"#, #","listSort":"size"}"#, #","pins":[""]}"#, #","pins":[2]}"#,
+           #","projectNotes":{"a":""# + String(repeating: "x", count: 301) + #""}}"#].allSatisfy { problem(head + $0) == .invalid },
+          "settings file: wrong types and values are refused")
+    check(problem(String(repeating: " ", count: SettingsFile.maxBytes + 1)) == .tooBig, "settings file: too big")
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")

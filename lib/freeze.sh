@@ -3,7 +3,8 @@
 #
 #   deploys freeze [status] [--json]            the closed times, and whether deploys are closed now
 #   deploys freeze add <days> <from> [<to>] [--reason "why"]   e.g.  freeze add fri 15:00
-#   deploys freeze remove <n>                   take away rule n (the numbers `freeze` shows)
+#   deploys freeze add <date>[,<date>] [<from> [<to>]]          e.g.  freeze add 2026-12-24 (the whole day)
+#   deploys freeze remove <n> | --match "fri 15:00"   take away rule n (the numbers `freeze` shows), or the one that matches
 #   deploys freeze import <calendar.ics> [--dry-run]   closed dates from a calendar (all-day and timed events)
 #   deploys freeze clear                        no closed times at all
 #
@@ -69,12 +70,20 @@ freeze_days() {
   printf '%s\n' "${picked[@]}" | jq -Rsc 'split("\n") | map(select(. != ""))'
 }
 
+# freeze_dates <spec>: "2026-12-24" or a list of dates as {"dates":[...]}; fails for anything that is no date.
+freeze_dates() {
+  jq -nce --arg s "${1:-}" '($s | split(",") | map(select(. != ""))) as $d
+    | if ($d | length) > 0 and ($d | all(. as $x | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") and ((($x + "T12:00:00Z") | fromdateiso8601 | strftime("%Y-%m-%d")) == $x)))
+      then {dates:($d | unique)} else empty end' 2>/dev/null
+}
+
 # freeze_add_json <window.json text> <days json> <from> <to> <reason>: the file with one more deny rule.
+# <days json>: the weekdays as an array ([] is every day), or {"dates":[...]}.
 freeze_add_json() {
   jq -c --argjson days "$2" --arg from "$3" --arg to "$4" --arg reason "$5" '
     (if type == "object" then . else error("not an object") end)
     | .deny = ((.deny // []) + [ ({from:$from, to:$to}
-        + (if ($days | length) > 0 then {days:$days} else {} end)
+        + (if ($days | type) == "object" then $days elif ($days | length) > 0 then {days:$days} else {} end)
         + (if $reason != "" then {reason:$reason} else {} end)) ])' <<<"$1"
 }
 
@@ -95,7 +104,8 @@ freeze_view() {
         to:(.value.to // "24:00"), reason:(.value.reason // null)} + (if .value.dates then {dates:.value.dates} else {} end)))}'
 }
 
-# freeze_ics_events <file>: "<start>\t<end>\t<summary>\t<repeats 0|1>" per event. Folded lines are joined, CRLF dropped.
+# freeze_ics_events <file>: "<start>\t<end>\t<summary>\t<repeats 0|1>\t<start TZID>\t<end TZID>" per event. Folded lines
+# are joined, CRLF dropped.
 freeze_ics_events() {
   awk '
     { sub(/\r$/, "") }
@@ -104,21 +114,56 @@ freeze_ics_events() {
     END {
       for (i = 1; i <= n; i++) {
         l = line[i]; u = toupper(l)
-        if (u == "BEGIN:VEVENT") { s = ""; e = ""; t = ""; r = 0; inev = 1; continue }
-        if (u == "END:VEVENT") { if (inev && s != "") printf "%s\t%s\t%s\t%d\n", s, e, t, r; inev = 0; continue }
+        if (u == "BEGIN:VEVENT") { s = ""; e = ""; t = ""; r = 0; sz = ""; ez = ""; inev = 1; continue }
+        if (u == "END:VEVENT") { if (inev && s != "") printf "%s\t%s\t%s\t%d\t%s\t%s\n", s, e, t, r, sz, ez; inev = 0; continue }
         if (!inev) continue
         c = index(l, ":"); if (c == 0) continue
-        key = toupper(substr(l, 1, c - 1)); val = substr(l, c + 1); sub(/;.*/, "", key)
-        if (key == "DTSTART") s = val; else if (key == "DTEND") e = val
+        key = toupper(substr(l, 1, c - 1)); val = substr(l, c + 1)
+        z = ""; if (match(key, /;TZID=[^;]*/)) { z = substr(l, RSTART + 6, RLENGTH - 6); gsub(/"/, "", z) }
+        sub(/;.*/, "", key)
+        if (key == "DTSTART") { s = val; sz = z } else if (key == "DTEND") { e = val; ez = z }
         else if (key == "SUMMARY") { gsub(/\\[nN,;]/, " ", val); gsub(/\t/, " ", val); t = val }
         else if (key == "RRULE" || key == "RDATE") r = 1
       }
     }' "$1"
 }
 
+# freeze_ics_conv <YYYYMMDDTHHMMSS> <from zone> <to zone or "" for this Mac>: the same moment in the other zone,
+# YYYYMMDDTHHMMSS; nothing when a zone is unknown to date.
+freeze_ics_conv() {
+  local v="$1" e d="${1:0:4}-${1:4:2}-${1:6:2} ${1:9:2}:${1:11:2}:${1:13:2}"
+  [[ "$v" =~ ^[0-9]{8}T[0-9]{6}$ ]] && [[ "$2" =~ ^[A-Za-z0-9_+/-]{1,64}$ ]] || return 0
+  [ -z "$3" ] || [[ "$3" =~ ^[A-Za-z0-9_+/-]{1,64}$ ]] || return 0
+  # An unknown zone falls back to UTC without a word in date: such a zone is not converted.
+  [ "$2" = UTC ] || [ -e "/usr/share/zoneinfo/$2" ] || return 0
+  e="$(TZ="$2" date -j -f '%Y-%m-%d %H:%M:%S' "$d" '+%s' 2>/dev/null || TZ="$2" date -d "$d" '+%s' 2>/dev/null)" || return 0
+  if [ -n "$3" ]; then TZ="$3" date -r "$e" '+%Y%m%dT%H%M%S' 2>/dev/null || TZ="$3" date -d "@$e" '+%Y%m%dT%H%M%S' 2>/dev/null || true
+  else date -r "$e" '+%Y%m%dT%H%M%S' 2>/dev/null || date -d "@$e" '+%Y%m%dT%H%M%S' 2>/dev/null || true; fi
+}
+
+# freeze_ics_localize <events TSV> <window zone or "">: timed events in UTC (Z) or in another TZID than the window's are
+# moved into the window's zone (New York 20:00 is Berlin 02:00 the next day), so they close their own hours there.
+freeze_ics_localize() {
+  local s e t r sz ez s2 e2
+  # \x1f, not a tab: read joins two tabs in a row, and an event without an end would shift its fields.
+  while IFS=$'\x1f' read -r s e t r sz ez; do
+    [ -n "$s" ] || continue
+    case "$s" in *Z) sz=UTC; s="${s%Z}" ;; esac
+    case "$e" in *Z) ez=UTC; e="${e%Z}" ;; esac
+    s2=""; e2=""
+    if [ -n "$sz" ] && [ "$sz" != "$2" ]; then
+      s2="$(freeze_ics_conv "$s" "$sz" "$2")"
+      [ -z "$e" ] || e2="$(freeze_ics_conv "$e" "${ez:-$sz}" "$2")"
+    fi
+    if [ -n "$s2" ] && { [ -z "$e" ] || [ -n "$e2" ]; }; then s="$s2"; e="$e2"
+    else [ "$sz" != UTC ] || s="${s}Z"; [ "$ez" != UTC ] || e="${e}Z"; fi   # not converted: as before
+    printf '%s\t%s\t%s\t%s\n' "$s" "$e" "$t" "$r"
+  done < <(tr '\t' '\037' <<<"$1")
+}
+
 # freeze_ics_rules <events TSV> <today YYYY-MM-DD>: deny rules (JSON array). All-day events close their days (the end is
-# exclusive); a timed event of one day closes those hours; a longer one, or one in UTC (Z), closes whole days: the
-# calendar's zone is not window.json's, so the safe side wins. Events that ended before today and repeating events are left out.
+# exclusive); a timed event of one day closes those hours; a longer one, or one in UTC (Z) that could not be moved into
+# the window's zone (freeze_ics_localize), closes whole days: the safe side wins. Events that ended before today and repeating events are left out.
 freeze_ics_rules() {
   jq -Rsc --arg today "$2" '
     def iso: "\(.[0:4])-\(.[4:6])-\(.[6:8])";
@@ -161,25 +206,35 @@ freeze_main() {
       w="$(window_json)" || exit 2
       if [ "${json:-0}" = 1 ]; then freeze_view "$cur" "$w"; else freeze_view "$cur" "$w" | freeze_print; fi ;;
     add)
-      local spec="${1:-}" from="${2:-}" to="" reason="" days f t
-      [ -n "$spec" ] && [ -n "$from" ] || die "Usage: deploys freeze add <days> <from> [<to>] [--reason \"why\"]  (for example: freeze add fri 15:00)"
-      shift 2
+      local spec="${1:-}" from="" to="" reason="" allday="" days f t
+      local usage="Usage: deploys freeze add <days|date> <from> [<to>] [--all-day] [--reason \"why\"]  (for example: freeze add fri 15:00, freeze add 2026-12-24)"
+      [ -n "$spec" ] || die "$usage"
+      shift
+      if [ "$#" -gt 0 ] && [ "${1:0:1}" != - ]; then from="$1"; shift; fi
       if [ "$#" -gt 0 ] && [ "${1:0:1}" != - ]; then to="$1"; shift; fi
       while [ "$#" -gt 0 ]; do
         case "$1" in
-          --reason) [ "$#" -ge 2 ] || die "--reason needs the reason"; reason="$2"; shift ;;
+          --all-day) allday=1 ;;
+          --reason) [ "$#" -ge 2 ] || die_usage "--reason needs the reason"; reason="$2"; shift ;;
           --reason=*) reason="${1#--reason=}" ;;
-          *) die "Unknown option $1. Usage: deploys freeze add <days> <from> [<to>] [--reason \"why\"]" ;;
+          *) die "Unknown option $1. $usage" ;;
         esac
         shift
       done
-      days="$(freeze_days "$spec")" || die "\"$spec\" is no day: use mon..sun, a list (fri,sat), a range (mon-fri), weekend, weekdays or daily"
+      [ -z "$allday" ] || [ -z "$from" ] || die "--all-day goes without a time"
+      case "$spec" in
+        # A date closes the whole day unless a time is given.
+        [0-9][0-9][0-9][0-9]-*) days="$(freeze_dates "$spec")" || die "\"$spec\" is no date: use YYYY-MM-DD, or a list of them"; [ -n "$from" ] || from=0 ;;
+        *) [ -z "$allday" ] || from=0
+           [ -n "$from" ] || die "$usage"
+           days="$(freeze_days "$spec")" || die "\"$spec\" is no day: use mon..sun, a list (fri,sat), a range (mon-fri), weekend, weekdays, daily or a date" ;;
+      esac
       f="$(freeze_time "$from")" || die "\"$from\" is no time: use 15, 15:00 or 9:30"
       t="24:00"; [ -z "$to" ] || t="$(freeze_time "$to")" || die "\"$to\" is no time: use 15, 15:00 or 9:30"
+      [ "$f" != "24:00" ] || die "24:00 is the end of a day: as <from> it would close nothing. Use 00:00 of the next day."
       [ "$f" != "$t" ] || die "from and to are the same time: that closes nothing (or everything). Leave <to> out to close until midnight."
-      reason="$(printf '%s' "$reason" | tr -d '\000-\037' | cut -c1-120)"
+      reason="$(printf '%s' "$reason" | tr -d '\000-\037' | jq -Rrs '.[0:120]')"   # whole characters in any locale, as import does
       freeze_write add "$days" "$f" "$t" "$reason"
-      echo "Closed: $(jq -r 'if length == 0 then "every day" else join(",") end' <<<"$days") $f-$t${reason:+ ($reason)}"
       freeze_main status ;;
     import)
       local ics="${1:-}" dry=0 tsv rules before
@@ -189,7 +244,7 @@ freeze_main() {
       [ -f "$ics" ] && [ -r "$ics" ] || die "Usage: deploys freeze import <calendar.ics>: $ics was not found"
       [ "$(wc -c < "$ics")" -le 5000000 ] || die "$ics is too big for a calendar of closed days (5 MB at most)"
       grep -qi '^BEGIN:VCALENDAR' "$ics" || die "$ics is no calendar (.ics): no BEGIN:VCALENDAR. Nothing was changed."
-      tsv="$(freeze_ics_events "$ics")"
+      tsv="$(freeze_ics_localize "$(freeze_ics_events "$ics")" "$( [ -f "$WINDOW" ] && jq -r '.tz // "" | if type == "string" then . else "" end' "$WINDOW" 2>/dev/null || true)")"
       rules="$(freeze_ics_rules "$tsv" "$(now_parts | cut -d' ' -f3)")" || die "$ics could not be read as a calendar. Nothing was changed."
       before="$( [ -f "$WINDOW" ] && jq -c '.deny // []' "$WINDOW" 2>/dev/null || echo '[]')"
       rules="$(jq -c --argjson b "$before" '[.[] | select(. as $r | ($b | map(del(.reason)) | index($r | del(.reason))) == null)] | reduce .[] as $r ([]; if (map(del(.reason)) | index($r | del(.reason))) == null then . + [$r] else . end)' <<<"$rules")"
@@ -200,7 +255,19 @@ freeze_main() {
       freeze_write import "$rules"
       freeze_main status ;;
     remove|rm)
-      case "${1:-}" in ''|*[!0-9]*) die "Usage: deploys freeze remove <n>  (the numbers deploys freeze shows)" ;; esac
+      if [ "${1:-}" = --match ]; then
+        local m="${2:-}" md mf=""
+        [ "$#" -eq 2 ] && [ -n "$m" ] || die "Usage: deploys freeze remove --match \"fri 15:00\"  (the days or date, and the start if several rules share them)"
+        case "$m" in *\ *) mf="$(freeze_time "${m#* }")" || die "\"${m#* }\" is no time: use 15, 15:00 or 9:30" ;; esac
+        case "${m%% *}" in
+          [0-9][0-9][0-9][0-9]-*) md="$(freeze_dates "${m%% *}")" || die "\"${m%% *}\" is no date (YYYY-MM-DD)" ;;
+          *) md="$(freeze_days "${m%% *}")" || die "\"${m%% *}\" is no day" ;;
+        esac
+        [ -f "$WINDOW" ] || die "No closed times set ($WINDOW)."
+        freeze_write match "$md" "$mf" "$m"
+        freeze_main status; return 0
+      fi
+      case "${1:-}" in ''|*[!0-9]*) die "Usage: deploys freeze remove <n> | --match \"fri 15:00\"  (the numbers deploys freeze shows)" ;; esac
       [ -f "$WINDOW" ] || die "No closed times set ($WINDOW)."
       freeze_write remove "$1"
       freeze_main status ;;
@@ -209,28 +276,108 @@ freeze_main() {
       if [ ! -f "$WINDOW" ]; then echo "No closed times set."; return 0; fi
       freeze_write clear
       freeze_main status ;;
-    *) die "Usage: deploys freeze [status] [--json] | add <days> <from> [<to>] [--reason \"why\"] | import <calendar.ics> [--dry-run] | remove <n> | clear" ;;
+    *) die "Usage: deploys freeze [status] [--json] | add <days|date> <from> [<to>] [--reason \"why\"] | import <calendar.ics> [--dry-run] | remove <n> | clear" ;;
   esac
 }
 
-# freeze_write add <days json> <from> <to> <reason> | remove <n> | clear: window.json under a lock, all or nothing.
+# freeze_same_rule <window.json text> <days json> <from> <to>: the number of a rule that closes exactly those times
+# (whatever its reason), or nothing.
+freeze_same_rule() {
+  jq -r --argjson w "$2" --arg from "$3" --arg to "$4" '
+    ($w | if type == "object" then [[], (.dates | sort)] else [sort, []] end) as $k
+    | [(.deny // []) | to_entries[] | select([((.value.days // []) | sort), ((.value.dates // []) | sort)] == $k
+      and (.value.from // "00:00") == $from and (.value.to // "24:00") == $to) | .key + 1][0] // empty' <<<"$1" 2>/dev/null
+}
+
+# freeze_match <window.json text> <days json> <from or "">: the numbers of the rules of those days (from that time on).
+freeze_match() {
+  jq -r --argjson w "$2" --arg from "$3" '
+    ($w | if type == "object" then [[], (.dates | sort)] else [sort, []] end) as $k
+    | (.deny // []) | to_entries[] | select([((.value.days // []) | sort), ((.value.dates // []) | sort)] == $k
+      and ($from == "" or (.value.from // "00:00") == $from)) | .key + 1' <<<"$1" 2>/dev/null
+}
+
+# freeze_write add <days json> <from> <to> <reason> | remove <n> | clear | import <rules>: window.json under a lock.
+# The work runs in a subshell, so that the lock is given back on every way out, a die included.
 freeze_write() {
-  local op="$1" cur='{}' new locked=""
-  file_lock "$WINDOW" && locked=1
+  local locked="" rc=0
+  config_lock "$WINDOW"; locked=1
+  ( freeze_write_locked "$@" ) || rc=$?
+  [ -z "$locked" ] || file_unlock "$WINDOW"
+  [ "$rc" = 0 ] || exit "$rc"
+}
+
+freeze_write_locked() {
+  local op="$1" cur='{}' new="" what="" n
   if [ -f "$WINDOW" ]; then
-    cur="$(jq -c . "$WINDOW" 2>/dev/null)" || { [ -z "$locked" ] || file_unlock "$WINDOW"; die "$WINDOW could not be read: not changed (see docs/SAFE-DEPLOY.md for the format)"; }
+    cur="$(jq -c . "$WINDOW" 2>/dev/null)" || die "$WINDOW could not be read: not changed (see docs/SAFE-DEPLOY.md for the format)"
   fi
   case "$op" in
-    # `|| new=""`: a jq error must reach the message below, not end the script under set -e.
-    add) new="$(freeze_add_json "$cur" "$2" "$3" "$4" "$5" 2>/dev/null)" || new="" ;;
+    add)
+      what="$(jq -r 'if type == "object" then .dates | join(",") elif length == 0 then "every day" else join(",") end' <<<"$2") $3-$4"
+      # A script that runs twice must not pile up rules and shift the numbers `remove` takes.
+      n="$(freeze_same_rule "$cur" "$2" "$3" "$4")" || n=""
+      if [ -n "$n" ]; then echo "Already closed: $what is rule $n. Nothing was added."; return 0; fi
+      # `|| new=""`: a jq error must reach the message below, not end the script under set -e.
+      new="$(freeze_add_json "$cur" "$2" "$3" "$4" "$5" 2>/dev/null)" || new="" ;;
     remove) new="$(freeze_remove_json "$cur" "$2" 2>/dev/null)" || new="" ;;
+    # Looked up under the same lock as it is removed: the numbers cannot move in between.
+    match)
+      n="$(freeze_match "$cur" "$2" "$3")" || n=""
+      case "$n" in
+        '') die "No rule matches \"$4\" (deploys freeze shows the rules)" ;;
+        *$'\n'*) die "Several rules match \"$4\" (numbers ${n//$'\n'/, }): name the start time too, or remove by number" ;;
+      esac
+      new="$(freeze_remove_json "$cur" "$n" 2>/dev/null)" || new="" ;;
     clear) new="$(jq -c '.deny = []' <<<"$cur" 2>/dev/null)" || new="" ;;
     import) new="$(jq -c --argjson r "$2" '(if type == "object" then . else error("not an object") end) | .deny = ((.deny // []) + $r)' <<<"$cur" 2>/dev/null)" || new="" ;;
   esac
-  if [ -z "${new:-}" ]; then
-    [ -z "$locked" ] || file_unlock "$WINDOW"
+  if [ -z "$new" ]; then
     case "$op" in remove) die "There is no rule $2 (deploys freeze shows the numbers)" ;; *) die "$WINDOW is not a JSON object: not changed" ;; esac
   fi
-  jq . <<<"$new" | atomic_write "$WINDOW" || { [ -z "$locked" ] || file_unlock "$WINDOW"; die "Could not write $WINDOW"; }
-  [ -z "$locked" ] || file_unlock "$WINDOW"
+  jq . <<<"$new" | atomic_write "$WINDOW" || die "Could not write $WINDOW"
+  [ "$op" != add ] || echo "Closed: $what${5:+ ($5)}"
+}
+
+# window_test_main <when> [--json]: `deploys window test "fri 16:00"` — would the deploy window be open then, and which
+# rule closes it. <when>: "fri 16:00" (the next Friday, today included; "next fri" leaves today out), "16:00" or
+# "today 16:00", "tomorrow 16:00", or "2026-12-24 16:00". The time is
+# read in the window's own "tz" when it has one, as the window reads the clock. Exit 1 when closed (--json: always 0).
+window_test_main() {
+  local when="" tz np today d t day w
+  while [ "$#" -gt 0 ]; do
+    case "$1" in -*) die_usage "Usage: deploys window test \"fri 16:00\" | \"16:00\" | \"2026-12-24 16:00\" [--json]" ;; *) [ -z "$when" ] || die_usage "The time goes in quotes: deploys window test \"fri 16:00\""; when="$1" ;; esac
+    shift
+  done
+  [ -n "$when" ] || die_usage "Usage: deploys window test \"fri 16:00\" | \"16:00\" | \"2026-12-24 16:00\" [--json]"
+  tz=""; [ ! -f "$WINDOW" ] || tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
+  [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin"
+  np="$(now_parts "$tz")"; today="${np##* }"
+  w="$(printf '%s' "$when" | tr '[:upper:]' '[:lower:]' | sed 's/^ *//; s/ *$//')"
+  local skip=0
+  case "$w" in next\ *) w="${w#next }"; skip=1 ;; esac
+  case "$w" in
+    today\ *) d="$today"; t="${w#* }" ;;
+    tomorrow\ *) d="$(jq -nr --arg t "$today" '(($t + "T12:00:00Z") | fromdateiso8601) + 86400 | strftime("%Y-%m-%d")')"; t="${w#* }" ;;
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]\ *) d="${w%% *}"; t="${w#* }" ;;
+    [a-z][a-z][a-z]*\ *) day="$(printf '%s' "${w%% *}" | cut -c1-3)"; t="${w#* }"
+      case "$day" in mon|tue|wed|thu|fri|sat|sun) ;; *) die_usage "\"${w%% *}\" is no day (mon to sun)" ;; esac
+      d="$(jq -nr --arg t "$today" --arg day "$day" --argjson s "$skip" '[range($s; $s + 7) | (($t + "T12:00:00Z") | fromdateiso8601) + . * 86400
+        | select(strftime("%a") | ascii_downcase == $day) | strftime("%Y-%m-%d")][0]')" ;;
+    *) d="$today"; t="$w" ;;
+  esac
+  t="$(freeze_time "$t")" || die_usage "\"$when\": the time is HH:MM (fri 16:00, 16:00 or 2026-12-24 16:00)"
+  [ "$t" != "24:00" ] || die_usage "24:00 is the end of a day: use 00:00 of the next one"
+  day="$(jq -nr --arg d "$d" '($d + "T12:00:00Z") | fromdateiso8601? // empty | strftime("%a") | ascii_downcase')"
+  [ -n "$day" ] || die_usage "\"$d\" is no date (YYYY-MM-DD)"
+  local r='{"denied":false,"configured":false}'
+  if [ -f "$WINDOW" ]; then
+    r="$(jq -c --arg day "$day" --arg time "$t" --arg date "$d" "$WINDOW_RULE" "$WINDOW" 2>/dev/null)" || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
+  fi
+  r="$(jq -c --arg at "$d $t" --arg tz "$tz" '. + {at:$at, tz:(if $tz == "" then null else $tz end)} | del(.now)' <<<"$r")"
+  if [ "${json:-0}" = 1 ]; then echo "$r"; return 0; fi
+  if [ "$(jq -r .configured <<<"$r")" != true ]; then echo "Open at $day $d $t: no deploy window set ($WINDOW)."
+  elif [ "$(jq -r .denied <<<"$r")" = true ]; then echo "Closed at $day $d $t${tz:+ ($tz)}: $(jq -r .reason <<<"$r"). A deploy then needs --force \"why\"."
+  else echo "Open at $day $d $t${tz:+ ($tz)}: no rule in $WINDOW applies."; fi
+  [ "$(jq -r .denied <<<"$r")" != true ]
 }

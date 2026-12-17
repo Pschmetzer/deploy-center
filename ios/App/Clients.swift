@@ -35,6 +35,29 @@ struct APIError: LocalizedError {
     var isAuth: Bool { !rateLimited && (status == 401 || status == 403) }
 }
 
+/// A POST that failed without a clear "no": the request may have arrived and started a build anyway.
+/// A lost connection, a timeout and a 5xx from the service or a gateway (502, 504) all qualify.
+func deployMayHaveStarted(_ error: Error) -> Bool {
+    if let u = error as? URLError { return u.code != .cancelled }
+    if let e = error as? APIError { return e.status >= 500 && !e.rateLimited }
+    return false
+}
+
+/// What `follow` does with a failed poll.
+enum PollFailure: Equatable {
+    case stop                 // a refused key or a deploy that is gone: polling will not help
+    case wait(TimeInterval)   // rate limited until then
+    case retry                // a transient error: the next poll tries again
+    /// A 404 right after the start can still be the provider catching up: the first 15 s do not count.
+    static func decide(_ error: Error, elapsed: TimeInterval, now: Date = Date()) -> PollFailure {
+        guard let e = error as? APIError else { return .retry }
+        if e.rateLimited { return .wait(max(1, e.retryAt.map { $0.timeIntervalSince(now) } ?? 0)) }
+        if e.isAuth || e.status == 401 { return .stop }
+        if e.status == 404 && elapsed > 15 { return .stop }
+        return .retry
+    }
+}
+
 /// A network error in words; everything else as it describes itself.
 func explain(_ error: Error) -> String {
     if let u = error as? URLError {
@@ -115,7 +138,7 @@ struct HTTP {
     }
 
     func send(_ method: String, _ path: String, body: Any? = nil) async throws -> (json: Any, response: HTTPURLResponse?) {
-        guard let url = URL(string: base + path) else { throw APIError(status: 0, message: "bad URL") }
+        guard let url = URL(string: base + path) else { throw APIError(status: 0, message: L("Bad URL.", "Ungültige URL.")) }
         var r = URLRequest(url: url, timeoutInterval: Self.timeout)
         r.httpMethod = method
         // No header at all without a token: GitHub answers an empty "Bearer " with 401.
@@ -303,7 +326,8 @@ enum PollEvery {
 enum BuildTime {
     static func typical(_ records: [DeployRecord]) -> TimeInterval? {
         let d = records.compactMap { r -> TimeInterval? in
-            guard !r.failed, let a = r.at, let b = r.finishedAt else { return nil }
+            // Only builds that came through: a canceled one stopped early and would shorten the usual time.
+            guard ["ready", "live", "deactivated"].contains(r.state.lowercased()), let a = r.at, let b = r.finishedAt else { return nil }
             let t = b.timeIntervalSince(a)
             return t >= 5 && t <= 3600 ? t : nil
         }.sorted()
@@ -355,6 +379,13 @@ struct Vercel {
         return (teams.count == 1 ? teams[0].str("id") : nil, teams.count)
     }
 
+    /// The name of the team this client was made for; throws when the id is no team of the token.
+    func teamName() async throws -> String {
+        let id = team ?? ""
+        let r = try await http.get("/v2/teams/\(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "_-"))) ?? id)") as? JSON
+        return r?.str("name") ?? r?.str("slug") ?? id
+    }
+
     /// For "Test": who the token belongs to, and how many projects it sees.
     func whoami() async throws -> String {
         let u = try await http.get("/v2/user") as? JSON
@@ -377,7 +408,12 @@ struct Vercel {
         // The newest production attempt per project shows a build the project's target does not show yet.
         var deps: [JSON] = []
         do { deps = ((try await http.get(t("/v6/deployments?limit=100&target=production")) as? JSON)?["deployments"] as? [JSON]) ?? [] }
-        catch { notes.append(L("Running builds unknown: \(error.localizedDescription)", "Laufende Builds unbekannt: \(error.localizedDescription)")) }
+        catch { notes.append(L("Running builds unknown: \(explain(error))", "Laufende Builds unbekannt: \(explain(error))")) }
+        // A build that runs behind the 100 newest production deploys (a busy team) is still found: running ones on their own.
+        // A failure here costs nothing: the list above stands.
+        if deps.count >= 100, let running = (try? await http.get(t("/v6/deployments?limit=100&target=production&state=BUILDING,QUEUED,INITIALIZING")) as? JSON)?["deployments"] as? [JSON] {
+            deps += running
+        }
         var latest: [String: JSON] = [:]
         for d in deps {
             guard let n = d.str("name") else { continue }
@@ -403,9 +439,11 @@ struct Vercel {
             x.liveId = prod?.str("id")
             x.liveSha = meta?.str("githubCommitSha")
             x.liveMsg = firstLine(meta?.str("githubCommitMessage"))
-            x.liveAt = prod?.int("createdAt").map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            // When it went live (ready), not when its build started; older answers carry only createdAt.
+            x.liveAt = (prod?.int("readyAt") ?? prod?.int("ready") ?? prod?.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) }
             x.liveState = prod?.str("readyState")
             x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
+            x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))
             if let l = latest[name] {
                 x.latestState = l.str("state"); x.latestId = l.str("uid")
                 x.latestAt = l.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) }
@@ -437,7 +475,7 @@ struct Vercel {
 
     func deploy(_ p: PhoneProject) async throws -> String {
         let r = try await http.request("POST", t("/v13/deployments"), body: try Self.deployBody(p)) as? JSON
-        guard let id = r?.str("id") else { throw APIError(status: 0, message: "Vercel returned no deployment id.") }
+        guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Vercel returned no deployment id.", "Vercel hat keine Deployment-ID geliefert.")) }
         return id
     }
 
@@ -490,6 +528,40 @@ struct Vercel {
                                 sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
         }
     }
+    /// The newest ready preview of every branch, newest first (read only).
+    func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60&state=READY")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        var seen = Set<String>()
+        return list.compactMap { d in
+            guard d.str("target") != "production", let id = d.str("uid"), let host = d.str("url"),
+                  let url = URL(string: "https://" + host), url.host?.isEmpty == false else { return nil }
+            let branch = d.str("meta.githubCommitRef") ?? ""
+            guard seen.insert(branch.isEmpty ? id : branch).inserted else { return nil }
+            return PreviewDeploy(id: id, url: url, branch: LogMask.mask(branch) ?? "",
+                                 title: firstLine(d.str("meta.githubCommitMessage")).flatMap { LogMask.mask($0) },
+                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }
+    }
+
+    /// Time spent building since `since`, per project: every deploy (production and preview), from the start of
+    /// the build to "ready". An estimate of build minutes, not a bill. Reads at most 10 pages of 100.
+    func buildTime(since: Date) async throws -> BuildUsage {
+        var u = BuildUsage(), until: Int? = nil, pages = 0
+        let from = Int(since.timeIntervalSince1970 * 1000)
+        repeat {
+            let r = try await http.get(t("/v6/deployments?limit=100&since=\(from)" + (until.map { "&until=\($0)" } ?? ""))) as? JSON
+            for d in (r?["deployments"] as? [JSON]) ?? [] {
+                guard let name = d.str("name"), let a = d.int("buildingAt"), let b = d.int("ready"), b > a else { continue }
+                u.seconds[name, default: 0] += Double(b - a) / 1000
+                u.builds += 1
+            }
+            until = r?.int("pagination.next")
+            pages += 1
+        } while until != nil && pages < 10
+        u.partial = until != nil
+        return u
+    }
+
     /// The build output of one deploy, oldest line first (the same call as `deploys logs`). Not masked yet.
     func buildLog(_ id: String) async throws -> [String] {
         LogMask.vercelLines(try await http.get(t("/v3/deployments/\(id)/events?builds=1&direction=backward&limit=2000")))
@@ -573,7 +645,8 @@ struct Render {
         x.autoDeploy = (s.str("autoDeployTrigger").map { $0 != "off" }) ?? (s.str("autoDeploy") == "yes")
         x.domain = s.str("serviceDetails.url").map { $0.replacingOccurrences(of: "https://", with: "") }
         // Render builds from its own Git connection, so GitLab and Bitbucket services deploy too.
-        x.deployable = !x.paused
+        // A cron job cannot be deployed: it runs the newest commit at its next schedule (as `deploys changed`).
+        x.deployable = !x.paused && x.kind != "cron_job"
         // A paused service builds nothing: no read for it. Ten deploys hold the live one and the newest attempt.
         if x.paused { return x }
         // One read of the newest deploys per service. When it fails (a limit, a drop in the connection) the last good answer of
@@ -610,7 +683,7 @@ struct Render {
     }
     func deploy(_ p: PhoneProject) async throws -> String {
         let r = try await http.request("POST", "/services/\(p.id)/deploys", body: Self.deployBody(p)) as? JSON
-        guard let id = r?.str("id") else { throw APIError(status: 0, message: "Render returned no deploy id.") }
+        guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Render returned no deploy id.", "Render hat keine Deploy-ID geliefert.")) }
         return id
     }
     func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? {
@@ -667,6 +740,11 @@ struct Render {
             end = next
         }
         return lines
+    }
+    /// Render's "Auto-Deploy": "off", or "commit" (On Commit) again. The same two values `deploys render off|on` sets.
+    static func autoDeployBody(on: Bool) -> JSON { ["autoDeployTrigger": on ? "commit" : "off"] }
+    func setAutoDeploy(_ p: PhoneProject, on: Bool) async throws {
+        _ = try await http.request("PATCH", "/services/\(p.id)", body: Self.autoDeployBody(on: on))
     }
     /// Pause, resume or restart a service (Render's suspend, resume, restart).
     func service(_ p: PhoneProject, _ action: RenderAction) async throws {
@@ -730,7 +808,8 @@ struct GitHub {
             return
         } catch { RateGate.note(error); p.fetchError = explain(error); return }
         if let known { p.openPRs = known.0; p.openPRsCapped = known.1 }
-        else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100") as? [JSON] {
+        // Only the ones against this branch: pull requests into other branches do not wait for this deploy.
+        else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100&base=\(Self.queryValue(branch))") as? [JSON] {
             p.openPRs = open.count; p.openPRsCapped = open.count == 100
         }
         guard let live = p.liveSha, let head = p.headSha else { return }
@@ -743,7 +822,20 @@ struct GitHub {
             // The compare lists at most 250 commits: PRs among older ones are not seen.
             p.pendingCapped = commits.count >= 250
             p.oldestPendingAt = isoDate(commits.first?.str("commit.committer.date"))
-            p.pendingTitles = commits.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
+            // The oldest come first and one answer holds 250 at most: the newest are on the last page then.
+            var newest = commits
+            if let total = c?.int("total_commits"), total > commits.count, !commits.isEmpty {
+                let last = (total + 99) / 100
+                func page(_ n: Int) async -> [JSON] {
+                    ((try? await http.get("/repos/\(repo)/compare/\(live)...\(ref)?per_page=100&page=\(n)")) as? JSON)?["commits"] as? [JSON] ?? []
+                }
+                var tail = await page(last)
+                if !tail.isEmpty {
+                    if tail.count < 20 && last > 1 { tail = await page(last - 1) + tail }
+                    newest = tail
+                }
+            }
+            p.pendingTitles = newest.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
             var numbers = Set<Int>(), without: [String] = []
             for m in commits {
                 if let n = Self.prNumber(m.str("commit.message") ?? "") { numbers.insert(n) } else if let s = m.str("sha") { without.append(s) }
@@ -778,8 +870,46 @@ struct GitHub {
         }
     }
 
-    /// "(#12)" from a squash merge, else "Merge pull request #12".
-    static func prNumber(_ message: String) -> Int? {
+    static func queryValue(_ s: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+#?")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
+    func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
+        let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []
+        var out: [OpenPull] = list.compactMap { d in
+            guard let n = d.int("number") else { return nil }
+            let link = d.str("html_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host == "github.com" ? $0 : nil }
+            return OpenPull(number: n, title: LogMask.mask(d.str("title") ?? "") ?? "", author: d.str("user.login") ?? "?",
+                            draft: d["draft"] as? Bool ?? false, url: link, sha: d.str("head.sha"))
+        }
+        guard !http.token.isEmpty else { return out }
+        for i in out.indices.prefix(10) {
+            guard let sha = out[i].sha else { continue }
+            out[i].checks = await checks(repo: repo, sha: sha)
+        }
+        return out
+    }
+
+    /// Check runs and commit statuses together; nil when there are none or they cannot be read.
+    private func checks(repo: String, sha: String) async -> OpenPull.Checks? {
+        let runs = ((try? await http.get("/repos/\(repo)/commits/\(sha)/check-runs?per_page=100")) as? JSON)?["check_runs"] as? [JSON] ?? []
+        var states = runs.map { r -> OpenPull.Checks in
+            if r.str("status") != "completed" { return .running }
+            return ["success", "neutral", "skipped"].contains(r.str("conclusion") ?? "") ? .passed : .failed
+        }
+        let status = (try? await http.get("/repos/\(repo)/commits/\(sha)/status")) as? JSON
+        if (status?.int("total_count") ?? 0) > 0, let s = status?.str("state") {
+            states.append(s == "success" ? .passed : s == "pending" ? .running : .failed)
+        }
+        return states.contains(.failed) ? .failed : states.contains(.running) ? .running : states.first
+    }
+
+    /// "(#12)" from a squash merge, else "Merge pull request #12". The subject line only: the body names issues too.
+    static func prNumber(_ full: String) -> Int? {
+        let message = firstLine(full) ?? ""
         for pattern in [#"\(#(\d+)\)"#, #"Merge pull request #(\d+)"#] {
             if let r = message.range(of: pattern, options: .regularExpression) {
                 let digits = message[r].filter(\.isNumber)
@@ -827,4 +957,37 @@ struct BuildLog {
     /// The whole masked log (at most the last 60 000 characters), for "Copy".
     var full = ""
     var problem: String? = nil
+    /// Set when this is the copy saved on the phone (no connection, or the read failed).
+    var savedAt: Date? = nil
+}
+
+/// A preview deploy of one branch.
+struct PreviewDeploy: Identifiable, Equatable {
+    let id: String
+    let url: URL
+    let branch: String
+    var title: String? = nil
+    var at: Date? = nil
+}
+
+/// Build time per project name, see `Vercel.buildTime`.
+struct BuildUsage: Equatable {
+    var seconds: [String: Double] = [:]
+    var builds = 0
+    /// More deploys exist than were read.
+    var partial = false
+    var totalMinutes: Int { Int((seconds.values.reduce(0, +) / 60).rounded()) }
+}
+
+/// An open pull request of a project.
+struct OpenPull: Identifiable, Equatable {
+    enum Checks: Equatable { case passed, running, failed }
+    let number: Int
+    let title: String
+    let author: String
+    var draft = false
+    var url: URL? = nil
+    var sha: String? = nil
+    var checks: Checks? = nil
+    var id: Int { number }
 }

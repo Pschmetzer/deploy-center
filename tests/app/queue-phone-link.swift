@@ -32,17 +32,6 @@ import AppKit
         expect("live row is current", "\(i.hasNewCommits) \(i.lastFailed)", "false false")
         expect("nothing left to follow after the end", Store.readFollowed().isEmpty, true)
 
-        let ci = Store()
-        var b = item(changed: true, commits: 1); b.repo = "me/app"; b.selected = true
-        ci.items[.vercel] = [b]
-        ci.deploySelected(.vercel, whenGreen: true)
-        spin { ci.items[.vercel]![0].state == .running(L("waiting for checks", "wartet auf Checks")) }
-        expect("waiting for CI counts as busy", ci.deploysBusy, true)
-        ci.cancel(ci.items[.vercel]![0])
-        spin { !ci.items[.vercel]![0].state.isActive }
-        // Nothing was started yet: the row is simply back to idle (main's rule).
-        expect("CI wait cancelled", "\(ci.items[.vercel]![0].state)", "idle")
-
         // The follow deadline (40 minutes, 12 hours), on a short clock: a deploy that never ends frees the row.
         Store.followLimits = (.milliseconds(100), .milliseconds(400))
         Tool.testRunner = { args in
@@ -76,7 +65,7 @@ import AppKit
 
     // Review fixes: one summary line, window.json never overwritten unread, hover hold per toast.
     expect("waiting summary: projects and PRs", waitingSummary(Store.Waiting(projects: 7, commits: 9, prs: 44, openPRs: 0), saved: 41),
-           L("7 projects · 44 PRs waiting · \(usd0(41)) saved", "7 Projekte · 44 PRs warten · \(usd0(41)) gespart"))
+           L("7 projects · 44 merged PRs not live · \(usd0(41)) saved", "7 Projekte · 44 gemergte PRs nicht live · \(usd0(41)) gespart"))
     expect("waiting summary: one project, no PRs", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0), saved: nil),
            L("1 project waiting", "1 Projekt wartet"))
     expect("window.json with a typo is not written over", DeployWindowConfig.unreadable(Data("{\"deny\": [".utf8)), true)

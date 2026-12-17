@@ -7,7 +7,7 @@
 - **Offene PRs**: pro Repo, Entwürfe und Bots getrennt ausgewiesen.
 - **Force-Push**: ist der Live-Commit nicht mehr im Repo, steht „Branch wurde umgeschrieben“ statt einer Zahl.
 - **Nach einem Rollback**: der Stand ist älter als der Branch, die Zeile hat wieder Änderungen.
-- **GitHub-Limit**: unter 300 verbleibenden Aufrufen werden nur noch die Köpfe gelesen (kein Vergleich, keine offenen PRs).
+- **GitHub-Limit**: unter 300 verbleibenden Aufrufen werden nur noch die Köpfe gelesen (kein Vergleich, keine offenen PRs). [Mehr](https://deploycenter.app/de/anleitungen/github-api-limit-bei-vielen-repos/)
 
 ## Repos auf GitLab
 

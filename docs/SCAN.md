@@ -48,6 +48,10 @@ deploys scan list               the same as a table
 deploys scan log <id>           Claude's report of one scan
 ```
 
+Without a branch, `scan start` and `check start` take the repo's default branch (`main` when GitHub cannot be asked).
+The fix PR never carries changes under `.github/`, `.gitlab-ci.yml`, `.circleci/` or `.husky/`: CI and git hooks stay
+as they are, even when Claude touched them.
+
 ## Security check: OSV-Scanner, gitleaks and Semgrep
 
 "Security check" (right-click a row, or the project's details) runs three free tools on a fresh copy of the repo, on this Mac:
@@ -91,6 +95,18 @@ Settings > Claude > "Nightly check", or `deploys nightly schedule on`, runs the 
 - Paused and ignored projects are left out, and so is a repo you skip (`deploys nightly skip <owner/repo>`, or "Skip" in the app). GitHub repos only.
 - Build, type and test errors (tsc, ESLint, the test suite) are not part of the nightly check: they need `npm install`, which runs code of the repo unattended. The bug scan runs them when it fixes something.
 
+The state is saved after every repo, so a run that breaks off does not give Claude the same findings again; what it had not notified yet goes into the next notification. A fix scan that fails is tried once more the next night.
+
+### Nightly full test: one cloud session per repo
+
+The nightly check above does not run builds or tests. `deploys nightly-tests` (also `deploys nightly tests`) does, in the cloud: every night one Claude Code cloud session per repo checks out its branch, runs the project's own lint, typecheck, test and build (with Turborepo `turbo run lint typecheck test build`), fixes real failures at their cause and opens **one** pull request `nightly-fix/<date>`. A green branch gets no pull request. A failure that only comes from the cloud environment (a missing secret, the network) is named, not "fixed".
+
+- **The same repos** as the nightly check (`deploys nightly list`): paused, ignored and skipped ones stay out.
+- **Off per repo** until you switch it on: `deploys nightly-tests on <owner/repo>` (or `--all`), `off` the same way. `deploys nightly-tests` lists each repo with its time and its last send.
+- **Spread over the night**: the times are spread evenly over 00:00-06:00, sorted by repo, so the sessions do not all start at once. `deploys nightly-tests window 01:00-05:00` changes the window; `sync` spreads them anew (also for repos that came in).
+- **Always the account in use**: each repo is a daily task `nt-<repo>` of [`deploys tasks`](TASKS.md) with the block `nightly-full-test`. The local job of `deploys tasks schedule on` sends it at its time to the routine of the Claude account signed in **at that moment**, not to a cloud routine of a fixed account. After a switch of accounts the next night runs on the new one; a Mac that slept sends a missed time when it wakes (up to 6 hours late).
+- Nothing is merged or deployed. `deploys nightly-tests prompt` shows the text each session gets.
+
 ### Weekly review of the week's changes
 
 `deploys nightly review on [1-7]` (or "Claude reviews the week's changes" in the app, off by default) adds a review to the nightly run once a week (default Sunday; 1 is Monday). For each repo whose branch moved since its last review, Claude gets a bug scan told to read `git diff <last reviewed commit>..HEAD` and look only for bugs those changes brought in. The first time, the base is the last commit older than a week.
@@ -102,7 +118,7 @@ Settings > Claude > "Nightly check", or `deploys nightly schedule on`, runs the 
 ```
 deploys nightly schedule on [HH:MM] | off     the launchd job (log: ~/Library/Logs/DeployCenter-nightly.log)
 deploys nightly fix on | off                  new findings to a Claude bug scan
-deploys nightly history [--limit N]       what the last runs did (90 are kept)
+deploys nightly history [--limit N]           what the last runs did (90 are kept)
 deploys nightly review on [1-7] | off         the weekly review of the week's changes
 deploys nightly skip | unskip <owner/repo>
 deploys nightly list                          the repos a run checks

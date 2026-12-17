@@ -6,6 +6,20 @@ Was beim ersten Öffnen von Deploy Center zu sehen ist und was jeder Schritt tut
 
 Der Rundgang hat drei Schritte: **Überspringen** schließt ihn, **Zurück** und **Weiter** wechseln den Schritt, und du zeigst ihn mit **Erststart-Anleitung wieder zeigen** in Einstellungen → Hilfe erneut an.
 
+## Nach Ziel wählen
+
+| Du willst | Fang hier an |
+|---|---|
+| erst schauen, nichts ändern | [1. Nur ansehen](#1-nur-ansehen), oder ohne Konto die [Beispielprojekte](#ohne-konto-beispielprojekte) |
+| wissen, was Auto-Deploy dich kostet | [2. Ein Trockenlauf](#2-ein-trockenlauf) |
+| keine Builds mehr bezahlen, die keiner wollte | [3. Erst ein Projekt](#3-erst-ein-projekt), dann [Nach dem Rundgang](#nach-dem-rundgang) |
+| sehen, was noch fehlt | [die Einrichtungs-Checkliste](#wo-du-stehst-die-einrichtungs-checkliste) |
+| das Wochenende sperren, die Kosten deckeln, kleine Fixes durchlassen | [Wenn dir der Rundgang nicht reicht](#wenn-dir-der-rundgang-nicht-reicht) |
+
+## Ohne Konto: Beispielprojekte
+
+**Hilfe → Mit Beispielprojekten ausprobieren …** (auch ein Link auf dem Einrichtungsbildschirm) öffnet ein Fenster mit erfundenen Projekten neben einer kurzen Anleitung in vier Schritten: einen Host verbinden, deine Projekte finden, was Auto-Deploy aus ändert und was „wartet“ heißt. Du kannst Beispielprojekte anhaken und **Angehakte deployen (simuliert)** drücken: sie bauen kurz und gehen live, nur in diesem Fenster. Nichts wird aus einem Konto gelesen und nichts deployt.
+
 ## 1. Nur ansehen
 
 Die App liest deine Projekte von Vercel, Render und GitHub und zeigt, wie viele noch bei jedem Push bauen. Sie ändert nichts. Fehlt etwas Nötiges, steht das dort, statt „verbunden“.
@@ -14,7 +28,7 @@ Der Rundgang nutzt deine echten Projekte, keine Demo. Für Screenshots oder eine
 
 ## 2. Ein Trockenlauf
 
-Der zweite Schritt fragt „Was würde Auto-Deploy kosten?“: Er zählt die Pushes auf den Deploy-Branch jedes Projekts bei GitHub und rechnet jeden als einen Build zum Durchschnitt des Projekts. Du kannst 7 bis 90 Tage zurückschauen. Es ist eine Schätzung und ändert nichts. Dieselbe Schätzung ist `deploys simulate` ([SAVINGS.md](SAVINGS.md)).
+Der zweite Schritt fragt „Was würde Auto-Deploy kosten?“: Er zählt die Pushes auf den Deploy-Branch jedes Projekts bei GitHub und rechnet jeden als einen Build zum Durchschnitt des Projekts. Du kannst 7 bis 90 Tage zurückschauen. Es ist eine Schätzung und ändert nichts. Dieselbe Schätzung ist `deploys simulate` ([ERSPARNIS.md](ERSPARNIS.md)).
 
 ## 3. Erst ein Projekt
 
@@ -24,18 +38,22 @@ Zurücknehmen: [AUTO-DEPLOY.md](AUTO-DEPLOY.md#back-to-auto-deploy).
 
 ## Nach dem Rundgang
 
-- Auto-Deploy für eine ganze Plattform schaltest du mit dem Knopf über der Liste aus.
+- Auto-Deploy für eine ganze Plattform schaltest du mit **Auto-Deploy ausschalten …** im Hinweis oben im Hauptfenster aus (ggf. die Hinweise aufklappen).
 - [SAFE-START.de.md](SAFE-START.de.md) zeigt dieselben drei Schritte im Terminal.
 - Fehlt eine Verbindung oder erscheint ein Fehler, such ihn wörtlich in [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
-- Alle Einstellungen mit je einem Beispiel: [SETTINGS.md](SETTINGS.md).
+- Alle Einstellungen mit je einem Beispiel: [SETTINGS.de.md](SETTINGS.de.md).
+
+## Wo du stehst: die Einrichtungs-Checkliste
+
+**Einstellungen → Hilfe → Einrichtung** (oder `deploys setup` im Terminal) listet sieben Schritte und ob jeder erledigt ist: die Werkzeuge, eine Plattform, Auto-Deploy aus, der Wächter, ein Deploy von Hand und zwei, die dir überlassen sind, ein Deploy-Fenster und ein täglicher Deploy. Ein offener Schritt zeigt den einen Befehl dafür, mit Kopier-Knopf. Es liest nur.
 
 ## Wenn dir der Rundgang nicht reicht
 
 Jedes davon ist eine Datei in deinem Konfigurationsordner (`~/.config/deploys`, `deploys where` zeigt ihn) und startet nichts von allein. Fertige Dateien zum Kopieren liegen in [examples/config/](../examples/config/); `sh examples/config/validate.sh` prüft sie ohne Konto.
 
-- **Eine Zeit sperren.** `deploys freeze add fri 15:00 --reason "kein Deploy vor dem Wochenende"`, danach `deploys freeze`, um es nachzulesen ([SAFE-DEPLOY.md](SAFE-DEPLOY.md), englisch).
+- **Eine Zeit sperren.** `deploys freeze add fri 15:00 --reason "kein Deploy vor dem Wochenende"`, danach `deploys freeze`, um es nachzulesen ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md)).
 - **Kosten im Blick.** `deploys budget set 50` lässt `deploy-changed --yes` anhalten, wenn die Kosten dieses Monats bis gestern plus die Schätzung des Laufs 50 $ Vercel-Kosten überschritten; das ist eine Prüfung, keine harte Obergrenze, und ohne `--strict` läuft es weiter, wenn die Kosten nicht lesbar sind ([CLI.de.md](CLI.de.md)).
 - **Kleines von allein live gehen lassen.** Eine Regel in `rules.json` und `deploys rules check`, um zu sehen, was sie täte ([CLI.md](CLI.md#rules), englisch).
 - **Eigenes Skript ausführen.** Eine `pre-deploy`- oder `post-deploy`-Datei in `hooks.d` ([CLI.md](CLI.md#hooks-scripts-around-a-start-hooksd), englisch).
-- **Ein Monorepo, das alles baut.** Der Ignored Build Step von Vercel: [examples/config/vercel-ignored-build-step.sh](../examples/config/vercel-ignored-build-step.sh) und das [Glossar](GLOSSARY.md#ignored-build-step).
+- **Ein Monorepo, das alles baut.** Der Ignored Build Step von Vercel: [examples/config/vercel-ignored-build-step.sh](../examples/config/vercel-ignored-build-step.sh) und das [Glossar](GLOSSARY.de.md#ignored-build-step).
 - **Fragen.** [FAQ.de.md](FAQ.de.md) hat kurze Antworten, [GLOSSARY.de.md](GLOSSARY.de.md) die Wörter.

@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Check the Repos**: security alerts, secret and code scanning, branch protection, risky workflows, runtimes, repo hygiene and bot pull requests of the projects' repos in one run (`deploys repo-check`). Reads only; Copy copies the Markdown list.
+- **Why Is It Not Live?**: for a waiting or failed project, what holds it back and the command that clears each (`deploys why`); in the project menu, the tree's context menu and the command palette. Reads only; "Copy commands" copies them.
+- **Check the Production Sites**: DNS, search engines, security headers, redirects, mixed content, cookies, caching, compression, head tags, TLS versions, missing pages, security.txt, images, the sitemap and accessibility in one run, each with what needs a look (`deploys site-check`). Reads only; Copy copies the text.
+- **Is This Commit Live Yet?**: the commit checked out in this folder, or a pull request like `#42`, per project: live since when, or not yet (`deploys is-live`). Reads GitHub and the journal; starts nothing.
+- **Snooze a Waiting Project**: 6 hours to a week out of "waiting" (`deploys snooze`), from the project menu, the tree's context menu or the command palette; the message offers Undo. Deploys nothing.
+- **Show Waiting Changes**: for a waiting project, why it counts as changed and the commits and files that are not live yet, in a read-only document (project menu, tree context menu, command palette). Reads only.
+- **Show Recent Deploys**: the last 7 days from the journal (deploys, failures, rollbacks, stops), only this repo's projects when the folder matches; pick one for its actions. In the status bar menu and the tree's title bar.
+- The deploy question says what `deploys preview` knows: the risk and its reasons, a closed deploy window (the start would be refused), a rule that says hold, an exceeded budget and your checklist. `deployCenter.previewBeforeDeploy` turns it off.
+- Preview, rollback and the commit pin follow what `deploys providers --json` says each platform can do, so a rollback works on every platform that has one (Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean, Coolify, Railway, Heroku, Firebase), not only Vercel and Render.
+- **Preview a Rollback** asks the CLI itself (`deploys rollback <p> --dry-run --json`, only when its help names the option), so it shows the deploy the rollback really picks.
+- **Stop a Running Build**: a building project gets a ⏹ button and a "Stop build…" menu item; it asks first, production stays.
+- The project menu has **Open dashboard**; a command with no project that fits says so instead of an empty list.
+
+## 0.6.2
+
+- Development dependencies and tests updated; no change in behavior.
+
+## 0.6.1
+
+- An address from the CLI's output (the deploy, the preview, the dashboard) is opened in the browser only when it is `https://` or a local `http://` address (`localhost`, `127.0.0.1`, `[::1]`).
+
+## 0.6.0
+
 - The status bar shows this month's Vercel charges (`deployCenter.showCosts`), and `Deploys closed` or `Deploy window open` when `window.json` has closed times.
 - **Preview a Rollback**: what a rollback would go back to, read from the deploy history; it changes nothing.
 - A view **Waiting Commits** lists the waiting projects with their commit counts, the newest commit's message and how long it has waited.

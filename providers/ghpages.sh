@@ -5,11 +5,11 @@
 # A Pages site built with GitHub Actions deploys when its workflow runs. This provider lists the
 # repositories you name, shows the newest run of each one's workflow, and starts a deploy by
 # dispatching that workflow on its branch (`workflow_dispatch`: the workflow must have that trigger).
-# GitHub offers no way to turn a workflow's push trigger off from the API, and no rollback of
-# a Pages site, so those are refused; re-run an older run in GitHub instead.
+# GitHub offers no way to turn a workflow's push trigger off from the API, so that is refused. A rollback runs an
+# older successful run of the workflow again (POST …/rerun).
 #
 # Contract (docs/PROVIDERS.md): ghpages_meta, _ready, _json, _has, _off, _deploy_json, _status,
-# _latest, _cancel, _rollback, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
+# _latest, _cancel, _rollback, _rollback_target, _logs, _url, _set_key, _doctor. Phases: queued | building | ready | failed | canceled.
 # A deploy id is a workflow run id.
 #
 # Sites: DEPLOYS_GHPAGES_SITES="owner/repo[:workflow.yml[@branch]] …" (space separated), and/or
@@ -20,8 +20,13 @@
 
 GHPAGES_KEYCHAIN="deploy-center-ghpages"
 GHPAGES_API="${GHPAGES_API:-https://api.github.com}"
+# The address the token goes to must be https (an override is for test servers behind https): any other
+# is refused, and the calls then fail at once on a name that does not exist, instead of sending the token in the clear.
+case "$GHPAGES_API" in https://*) ;; *) echo "GitHub Pages: GHPAGES_API must be an https:// address; it is not used" >&2; GHPAGES_API="https://refused.invalid" ;; esac
 
-declare -F die >/dev/null || die() { echo "Error: $*" >&2; exit 1; }
+_sl="$(dirname "${BASH_SOURCE[0]}")/../lib/standalone.sh"
+# shellcheck source=../lib/standalone.sh
+[ ! -f "$_sl" ] || . "$_sl"; unset _sl
 # shellcheck source=../lib/http.sh
 declare -F http_call >/dev/null || { _gp_h="$(dirname "${BASH_SOURCE[0]}")/../lib/http.sh"; [ ! -f "$_gp_h" ] || . "$_gp_h"; unset _gp_h; }
 
@@ -30,7 +35,9 @@ ghpages_file() { echo "$(ghpages_config_dir)/ghpages.json"; }
 
 ghpages_key() {
   local k=""
-  if declare -F key_of >/dev/null; then k="$(key_of ghpages 2>/dev/null)" || k=""
+  # Read once per list (ghpages_json): its parallel reads must not each ask the keychain.
+  if [ -n "${_GHPAGES_KEY:-}" ]; then printf '%s' "$_GHPAGES_KEY"; return 0; fi
+  if declare -F key_of >/dev/null; then k="$(key_of ghpages)" || k=""
   elif [ -n "${GITHUB_PAGES_TOKEN:-}" ]; then k="$GITHUB_PAGES_TOKEN"
   elif [ -n "${GH_TOKEN:-}" ]; then k="$GH_TOKEN"
   elif [ -n "${GITHUB_TOKEN:-}" ]; then k="$GITHUB_TOKEN"
@@ -50,7 +57,8 @@ ghpages_call() {
   local HTTP_AUTH="Authorization: Bearer $k" HTTP_FIX="$fix"
   e="$(mktemp)"
   ( http_call "GitHub" "$1" "$GHPAGES_API$2" "${3:-}" ) 2>"$e" || rc=$?
-  [ "$rc" = 0 ] || sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2
+  # On success its stderr is dropped, except the DEPLOYS_HTTP_TRACE lines (--debug) asked for.
+  if [ "$rc" = 0 ]; then [ -z "${DEPLOYS_HTTP_TRACE:-}" ] || cat "$e" >&2; else sed '1s/^[^ ]*Error:[^ ]* //' "$e" >&2; fi
   rm -f "$e"; return "$rc"
 }
 
@@ -70,6 +78,8 @@ ghpages_sites() {
     lines="$lines$(jq -nc --arg r "$repo" --arg w "${wf:-pages.yml}" --arg f "${ref:-main}" '{repo:$r, workflow:$w, ref:$f}')"$'\n'
   done
   f="$(ghpages_file)"
+  # A damaged file is no "no sites": every site in it would vanish from the list without a word.
+  [ ! -s "$f" ] || jq -e 'type == "array"' "$f" >/dev/null 2>&1 || die "GitHub Pages: $f is damaged (not a JSON list): fix it or remove it"
   [ ! -s "$f" ] || lines="$lines$(jq -c '.[]? | select(type == "object" and (.repo | type == "string")) | {repo, workflow:(.workflow // "pages.yml"), ref:(.ref // "main")}' "$f" 2>/dev/null)"$'\n'
   printf '%s' "$lines" | jq -sc '
     map(select(.repo | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) | select(.workflow | test("^([A-Za-z0-9_.-]+\\.ya?ml|[0-9]+)$")) | select(.ref | test("^[A-Za-z0-9_./-]+$") and (startswith("-") | not)))
@@ -79,33 +89,50 @@ ghpages_sites() {
 # One site by its id (owner/repo) or its repository name; prints the JSON object.
 ghpages_site() {
   local out
-  out="$(ghpages_sites | jq -c --arg n "$1" '[.[] | select(.repo == $n or (.repo | split("/")[1]) == $n)] | .[0] // empty')"
-  [ -n "$out" ] || return 1
+  local all; all="$(ghpages_sites)" || return 1
+  # owner/repo is exact; a short name only when one repo has it (alice/site and bob/site: say so, pick none).
+  out="$(printf '%s' "$all" | jq -c --arg n "$1" '([.[] | select(.repo == $n)] | .[0]) // ([.[] | select((.repo | split("/")[1]) == $n)] | if length == 1 then .[0] else empty end) // empty')"
+  if [ -z "$out" ]; then
+    local many; many="$(printf '%s' "$all" | jq -r --arg n "$1" '[.[] | select((.repo | split("/")[1]) == $n) | .repo] | if length > 1 then join(", ") else empty end' 2>/dev/null)"
+    [ -z "$many" ] || echo "GitHub Pages: several sites are named \"$1\" ($many); use owner/repo" >&2
+    return 1
+  fi
   printf '%s' "$out"
 }
 
-# shellcheck disable=SC2016
 GHPAGES_JQ='
-  def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
+  '"${JQ_T-}"'
   def phase: if . == null then null
     elif .status != "completed" then (if .status == "in_progress" then "building" else "queued" end)
     elif .conclusion == "success" or .conclusion == "neutral" then "ready"
     elif .conclusion == "cancelled" or .conclusion == "skipped" then "canceled"
     else "failed" end;
   def state: if . == null then "?" else (if .status == "completed" then (.conclusion // "completed") else .status end) end;
-  def line: if . == null then "none\t\t?" else "\(.id)\t\(phase // "")\t\(state)" end;
+  def line: if . == null then "none\t\tnone" else "\(.id)\t\(phase // "")\t\(state)" end;
 '
 
 # The newest runs of a site's workflow on its branch, newest first, as a JSON array.
-ghpages_runs() {  # ghpages_runs <site json> [n]
+ghpages_runs() {  # ghpages_runs <site json> [n] [event]
   local repo wf ref out
   repo="$(printf '%s' "$1" | jq -r .repo)"; wf="$(printf '%s' "$1" | jq -r .workflow)"; ref="$(printf '%s' "$1" | jq -r .ref)"
-  out="$(ghpages_call GET "/repos/$repo/actions/workflows/$wf/runs?per_page=${2:-5}&branch=$ref")" || return 1
+  out="$(ghpages_call GET "/repos/$repo/actions/workflows/$wf/runs?per_page=${2:-5}&branch=$ref${3:+&event=$3}")" || return 1
   printf '%s' "$out" | jq -ce '.workflow_runs | select(type == "array")' || { echo "GitHub answered without a run list for $repo" >&2; return 1; }
 }
 
+# ghpages_live <owner/repo>: {sha, state, createdAt} of the newest deployment of the github-pages environment with its
+# newest status (the API's own word: success, failure, in_progress ...); an error when either is not readable.
+ghpages_live() {
+  local d id
+  d="$(ghpages_call GET "/repos/$1/deployments?environment=github-pages&per_page=1")" || return 1
+  id="$(printf '%s' "$d" | jq -r '.[0].id // empty' 2>/dev/null)" || return 1
+  [ -n "$id" ] || return 1
+  case "$id" in *[!0-9]*) return 1 ;; esac
+  ghpages_call GET "/repos/$1/deployments/$id/statuses?per_page=1" \
+    | jq -c --argjson d "$(printf '%s' "$d" | jq -c '.[0]')" '.[0] | select(. != null) | {sha:$d.sha, state:.state, createdAt:$d.created_at}'
+}
+
 ghpages_meta() {
-  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":false,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
+  printf '{"id":"ghpages","label":"GitHub Pages","noun":"site","defaultOn":false,"keyEnv":["GITHUB_PAGES_TOKEN","GH_TOKEN","GITHUB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":true,"logs":true,"preview":false}}\n' "$GHPAGES_KEYCHAIN"
 }
 
 ghpages_ready() {
@@ -121,25 +148,49 @@ ghpages_has() {
 }
 
 ghpages_json() {
-  local sites s repo run pg rows="" row
+  local _GHPAGES_KEY=""; _GHPAGES_KEY="$(ghpages_key 2>/dev/null)" || _GHPAGES_KEY=""
+  local sites s repo run more pg dep rows="" row tmpd lim n=0 pids=()
   sites="$(ghpages_sites)" || die "Could not read the GitHub Pages sites"
+  # One call (or two) per item, four items at a time (DEPLOYS_PARALLEL): a file each, read once at the end.
+  tmpd="$(mktemp -d)"; lim=4
+  if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
   while IFS= read -r s; do
     [ -n "$s" ] || continue
-    repo="$(printf '%s' "$s" | jq -r .repo)"
-    if run="$(ghpages_runs "$s" 5 2>&1)"; then
-      if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
-      else pg='null'; fi
-      row="$(jq -nc --argjson s "$s" --argjson r "$run" --argjson p "$pg" '{site:$s, runs:$r, pages:$p}')"
-    else
-      row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
-    fi
-    rows="$rows$row"$'\n'
+    n=$((n + 1))
+    (
+      repo="$(printf '%s' "$s" | jq -r .repo)"
+      if run="$(ghpages_runs "$s" 5 2>&1)"; then
+        # Five runs without a success: look further back once, so the live commit stays known.
+        if printf '%s' "$run" | jq -e 'length >= 5 and (map(select(.conclusion == "success")) | length) == 0' >/dev/null 2>&1; then
+          more="$(ghpages_runs "$s" 30 2>/dev/null)" && run="$more"
+        fi
+        if pg="$(ghpages_call GET "/repos/$repo/pages" 2>&1)" && printf '%s' "$pg" | jq -e 'type == "object"' >/dev/null 2>&1; then :
+        else pg='null'; fi
+        # What is live is what the Pages deployment says (environment github-pages, its newest status), not "the newest
+        # green run": a green run without a deploy job is not live. Not readable: null, and the runs decide as before.
+        dep="$(ghpages_live "$repo" 2>/dev/null)" || dep='null'
+        # Runs go in through stdin (a 30-run answer is ~150 KB, over the --argjson argument limit).
+        row="$(printf '%s\n%s\n%s\n' "$run" "$pg" "$dep" | jq -sc --argjson s "$s" '{site:$s, runs:.[0], pages:.[1], live:.[2]}')"
+      else
+        row="$(jq -nc --argjson s "$s" --arg e "$run" '{site:$s, runs:[], pages:null, err:$e}')"
+      fi
+      printf '%s\n' "$row" > "$tmpd/$n"
+    ) &
+    pids+=("$!")
+    # Only these jobs are waited for (not others of the calling shell).
+    par_room "$lim"
   done < <(printf '%s' "$sites" | jq -c '.[]')
+  # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
+  wait ${pids[@]+"${pids[@]}"}
+  rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
   printf '%s' "$rows" | jq -s "$GHPAGES_JQ"'
     map(. as $x | $x.site as $s | ($x.runs[0] // null) as $new
-      | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $live
+      | ([$x.runs[] | select(.conclusion == "success")][0] // {}) as $okrun
+      | (if ($x.live // null) != null and $x.live.state == "success"
+           then (([$x.runs[] | select(.head_sha == $x.live.sha)][0]) // {head_sha:$x.live.sha, created_at:$x.live.createdAt})
+           else $okrun end) as $live
       | ($s.repo | split("/")) as $rp
-      | {name:$rp[1], id:$s.repo, auto:false, deployable:true, paused:false, repo:$s.repo, ref:$s.ref,
+      | {name:$rp[1], id:$s.repo, auto:null, deployable:true, paused:false, repo:$s.repo, ref:$s.ref,
          domain:(($x.pages.cname // (($x.pages.html_url // "") | sub("^https?://";"") | sub("/.*$";""))) | if . == "" then null else . end),
          url:($x.pages.html_url // null),
          dashboardUrl:("https://github.com/" + $s.repo + "/actions/workflows/" + $s.workflow),
@@ -152,33 +203,93 @@ ghpages_json() {
 }
 
 ghpages_off() { die "GitHub Pages cannot turn auto-deploy off from here: remove the push trigger from the workflow file"; }
-ghpages_rollback() { die "GitHub Pages cannot roll back from here: re-run an older successful run of the workflow in GitHub (Actions)"; }
-ghpages_logs() { die "GitHub Pages cannot show logs from here: open the run in GitHub (deploys ghpages url $1 --dashboard)"; }
+# ghpages_rollback_target <site>: the run a rollback runs again (reads only), {id, sha, createdAt (epoch s), wasLive, liveId}:
+# the newest successful run before the newest successful one (the live one). Out of the last 100 runs on the branch.
+ghpages_rollback_target() {
+  local site runs t
+  site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
+  runs="$(ghpages_runs "$site" 100)" || die "GitHub: could not read the runs of $1"
+  t="$(printf '%s' "$runs" | jq -c "$GHPAGES_JQ"'[.[] | select(.conclusion == "success")] as $ok
+    | if ($ok | length) < 2 then empty else $ok[1] | {id:(.id | tostring), sha:(.head_sha // null), createdAt:(.created_at | t), wasLive:true, liveId:($ok[0].id | tostring)} end')" || t=""
+  [ -n "$t" ] || die "GitHub Pages: $1 has no earlier successful run to go back to (the last 100 runs on its branch were read)"
+  printf '%s\n' "$t"
+}
+
+# ghpages_rollback <site> [<run id>]: GitHub runs that run again (POST …/rerun), with its own commit and, for
+# Pages, its own artifact. The artifact is kept for 90 days by default: an older run may fail at once, and says so.
+# GitHub keeps the run's own date, so the list may still call the newest run "live" until the next deploy.
+ghpages_rollback() {
+  local name="$1" id="${2:-}" site repo
+  site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites"
+  repo="$(printf '%s' "$site" | jq -r .repo)"
+  if [ -z "$id" ]; then id="$(ghpages_rollback_target "$name" | jq -r .id)" || exit 1; fi
+  case "$id" in ''|*[!0-9]*) die "GitHub Pages: \"$id\" is not a run id" ;; esac
+  ghpages_call POST "/repos/$repo/actions/runs/$id/rerun" >/dev/null \
+    || die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"
+  jq -nc --arg d "$id" --arg r "$repo" '{id:$d, state:"queued", phase:"queued", message:"GitHub: run \($d) of \($r) runs again (the Pages artifact of that run is used)"}'
+}
+# ghpages_logs <site> [lines] [<run id>]: the log of each job of the run (the newest run without an id). GitHub answers the
+# log request with a redirect to a signed address: that one is fetched without the token, https only. A number under 7
+# digits is the line count, a longer one the run.
+ghpages_logs() {
+  local name="${1:-}" site repo d="" n="" a jobs j jid jname k hdr loc
+  shift || true
+  for a in "$@"; do case "$a" in ''|*[!0-9]*) [ -z "$a" ] || die "GitHub Pages: \"$a\" is neither a line count nor a run id" ;; *) if [ "${#a}" -ge 7 ]; then d="$a"; else n="$a"; fi ;; esac; done
+  site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites"
+  repo="$(printf '%s' "$site" | jq -r .repo)"
+  if [ -z "$d" ]; then d="$(ghpages_runs "$site" 1 | jq -r '.[0].id // empty')" || die "GitHub: could not read the runs of $name"; fi
+  [ -n "$d" ] || die "GitHub Pages: $name has no run yet"
+  jobs="$(ghpages_call GET "/repos/$repo/actions/runs/$d/jobs?per_page=100")" || die "GitHub: could not read the jobs of run $d"
+  k="$(ghpages_key)" || exit 1
+  while IFS= read -r j; do
+    [ -n "$j" ] || continue
+    jid="$(printf '%s' "$j" | jq -r .id)"; jname="$(printf '%s' "$j" | jq -r '.name | gsub("[^A-Za-z0-9 ._()/-]"; "?")')"
+    case "$jid" in ''|*[!0-9]*) continue ;; esac
+    echo "== $jname (run $d, job $jid) =="
+    hdr="$(mktemp)"
+    { printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github+json"\n' "$k"; curl_url_cfg "$GHPAGES_API/repos/$repo/actions/jobs/$jid/logs"; } \
+      | curl -K - -sS -o /dev/null -D "$hdr" --proto =https --connect-timeout 10 --max-time 30 2>/dev/null
+    loc="$(tr -d '\r' < "$hdr" | awk 'tolower($1) == "location:" { print $2 }' | tail -n 1)"; rm -f "$hdr"
+    case "$loc" in
+      https://*) if [ -n "$n" ]; then curl_url_cfg "$loc" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null | tail -n "$n" || echo "(could not read the log of job $jid)"
+                 else curl_url_cfg "$loc" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null || echo "(could not read the log of job $jid)"; fi ;;
+      *) echo "(no log for this job: GitHub gave no address, the job may still be running or its logs have expired)" ;;
+    esac
+  done < <(printf '%s' "$jobs" | jq -c '.jobs[]? | {id, name}')
+}
 
 # ghpages_deploy_json <site>: dispatch the workflow on the site's branch, then look for the new run.
 ghpages_deploy_json() {
-  local name="${1:-}" site repo wf ref lock="" prev new="" n=0 runs pg u
+  local name="${1:-}" site repo wf ref lock="" prev new="" n=0 runs pg u inputs="{}"
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
       --preview) die "GitHub Pages cannot deploy a preview from here" ;;
       --sha) die "GitHub Pages cannot deploy a given commit from here: a workflow dispatch runs on a branch" ;;
       --no-cache) die "GitHub Pages cannot build without a cache from here" ;;
+      # --input key=value: an input of the workflow_dispatch (e.g. environment=production), as many as needed.
+      --input) shift; case "${1:-}" in
+          [A-Za-z_]*=*) case "${1%%=*}" in *[!A-Za-z0-9_-]*) die "GitHub Pages: \"${1%%=*}\" is not an input name" ;; esac
+                        inputs="$(jq -nc --argjson i "$inputs" --arg k "${1%%=*}" --arg v "${1#*=}" '$i + {($k): $v}')" ;;
+          *) die "GitHub Pages: --input needs name=value" ;; esac ;;
       "") ;;
-      *) die "Unknown option $1. Usage: deploy-json <owner/repo>" ;;
+      *) die "Unknown option $1. Usage: deploy-json <owner/repo> [--input name=value]" ;;
     esac; shift
   done
   site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites (deploys ghpages add owner/repo)"
   repo="$(printf '%s' "$site" | jq -r .repo)"; wf="$(printf '%s' "$site" | jq -r .workflow)"; ref="$(printf '%s' "$site" | jq -r .ref)"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "ghpages-$repo")" || exit 1; fi
   runs="$(ghpages_runs "$site" 5)" || { rm -f "$lock"; die "GitHub: could not read the runs of $repo"; }
-  prev="$(printf '%s' "$runs" | jq -r '[.[].id] | max // 0')"
-  ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" '{ref:$r}')" >/dev/null \
+  # Not readable: no earlier run can be told apart from the new one, so no id is reported.
+  prev="$(ghpages_runs "$site" 5 workflow_dispatch | jq -r '[.[].id] | max // 0')" || prev=""
+  ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" --argjson i "$inputs" 'if ($i | length) > 0 then {ref:$r, inputs:$i} else {ref:$r} end')" >/dev/null \
     || { rm -f "$lock"; die "GitHub did not start $wf on $ref for $repo (does the workflow have \`on: workflow_dispatch\`, and may the token run workflows?)"; }
-  while [ "$n" -lt "${DEPLOYS_GHPAGES_POLLS:-6}" ]; do
-    new="$(ghpages_runs "$site" 5 2>/dev/null | jq -c --argjson p "$prev" '[.[] | select(.id > $p)] | sort_by(.id) | last // empty')" || new=""
+  while [ -n "$prev" ] && [ "$n" -lt "${DEPLOYS_GHPAGES_POLLS:-6}" ]; do
+    new="$(ghpages_runs "$site" 5 workflow_dispatch 2>/dev/null | jq -c --argjson p "$prev" '[.[] | select(.id > $p)] | sort_by(.id) | last // empty')" || new=""
     [ -z "$new" ] || break
-    n=$((n + 1)); sleep 3
+    # Waits grow, 3 3 5 8 10 10 s: a busy runner queue lists the run later than an idle one.
+    n=$((n + 1))
+    case "$n" in 1|2) sleep 3 ;; 3) sleep 5 ;; 4) sleep 8 ;; *) sleep 10 ;; esac
   done
   pg="$(ghpages_call GET "/repos/$repo/pages" 2>/dev/null | jq -r '.html_url // empty' 2>/dev/null)" || pg=""
   u="${pg:-https://${repo%%/*}.github.io/${repo#*/}/}"
@@ -199,7 +310,12 @@ ghpages_status() {
   printf '%s' "$r" | jq -e 'type == "object" and has("id") and has("status")' >/dev/null 2>&1 || die "GitHub answered without a run for $d"
   printf '%s\n' "$r" | jq -r "$GHPAGES_JQ"'line'
 }
-ghpages_cli_status() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_call GET "/repos/$(printf '%s' "$s" | jq -r .repo)/actions/runs/$2"; }
+ghpages_cli_status() {
+  local s
+  case "${2:-}" in ''|*[!0-9]*) die "Usage: status <owner/repo> <run id>" ;; esac
+  s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
+  ghpages_call GET "/repos/$(printf '%s' "$s" | jq -r .repo)/actions/runs/$2" || die "GitHub: could not read run $2"
+}
 
 ghpages_latest() {
   local site runs
@@ -207,7 +323,28 @@ ghpages_latest() {
   runs="$(ghpages_runs "$site" 5)" || die "GitHub: could not read the runs of $1"
   printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'.[0] // null | line'
 }
-ghpages_cli_latest() { local s; s="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"; ghpages_runs "$s" 1 | jq '.[0] // null'; }
+ghpages_cli_latest() {
+  local s runs
+  s="$(ghpages_site "${1:-}")" || die "GitHub Pages: \"${1:-}\" is not one of your sites"
+  runs="$(ghpages_runs "$s" 1)" || die "GitHub: could not read the runs of $1"
+  printf '%s' "$runs" | jq '.[0] // null'
+}
+
+# ghpages_history <site> [n]: the last n runs of the site's workflow on its branch, as a table for
+# `deploys history`. STATE is the run's conclusion (or status while it runs), TRIGGER its event,
+# TOOK from start to the last update once the run is completed.
+ghpages_history() {
+  local n="${2:-20}" site runs
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || die "History: the number of deploys is 1 to 100, not \"$n\""
+  [ "$n" -le 100 ] || n=100
+  site="$(ghpages_site "$1")" || die "GitHub Pages: \"$1\" is not one of your sites"
+  runs="$(ghpages_runs "$site" "$n")" || die "GitHub: could not read the runs of $1"
+  printf '%s' "$runs" | jq -r "$GHPAGES_JQ"'.[] | [(.created_at | t | if . then strftime("%Y-%m-%d %H:%M") else null end), state,
+      ((.head_sha // "") | .[0:7]), ((.event // "") | gsub("[^a-z_]"; "")),
+      (if .status == "completed" then ((.run_started_at // .created_at) | t) as $x | (.updated_at | t) as $y | if $x and $y then "\($y - $x)s" else "" end else "" end)]
+    | map(if . == "" or . == null then "-" else . end) | @tsv' \
+    | (printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK\n'; cat) | table
+}
 
 ghpages_cancel() {
   local name="$1" d="${2:-}" site repo
@@ -236,9 +373,16 @@ ghpages_cli_add() {
   ghpages_wf_ok "$wf" || die "\"$wf\" is not a workflow file name (for example pages.yml)"
   ghpages_ref_ok "$ref" || die "\"$ref\" is not a branch name"
   f="$(ghpages_file)"; mkdir -p "$(dirname "$f")"
-  cur='[]'; [ ! -s "$f" ] || cur="$(jq -c 'if type == "array" then . else [] end' "$f" 2>/dev/null)" || cur='[]'
+  # A file that is not a list is not overwritten: the other sites in it would be lost.
+  cur='[]'; [ ! -s "$f" ] || cur="$(jq -ce 'if type == "array" then . else error("not a list") end' "$f" 2>/dev/null)" \
+    || die "$f is not a JSON list of sites; nothing was changed. Fix or move it, then add $repo again."
   printf '%s' "$cur" | jq --arg r "$repo" --arg w "$wf" --arg f "$ref" '(map(select(.repo != $r))) + [{repo:$r, workflow:$w, ref:$f}]' | ghpages_write "$f"
   echo "GitHub Pages: $repo added (workflow $wf on $ref). The workflow needs \`on: workflow_dispatch\`."
+  # With a token at hand, a wrong file or branch name is said now rather than at the first deploy.
+  if ghpages_ready >/dev/null 2>&1; then
+    ghpages_call GET "/repos/$repo/actions/workflows/$wf" >/dev/null 2>&1 || echo "Warning: GitHub shows no workflow $wf in $repo (or the token may not read it)." >&2
+    ghpages_call GET "/repos/$repo/branches/$ref" >/dev/null 2>&1 || echo "Warning: GitHub shows no branch $ref in $repo (or the token may not read it)." >&2
+  fi
 }
 ghpages_cli_remove() {
   local repo="${1:-}" f
@@ -256,9 +400,14 @@ ghpages_set_key() {
   if [ -t 0 ]; then IFS= read -rs key || true; echo >&2; else IFS= read -r key || true; fi
   key="$(printf "%s" "$key" | tr -d "\r" | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//")"
   [ -n "$key" ] || die "Pipe the token in: pbpaste | deploys ghpages set-key"
-  case "$key" in *\'*|*\"*|*\\*|*[[:space:]]*|*[[:cntrl:]]*) die "That does not look like a GitHub token" ;; esac
-  ( GITHUB_PAGES_TOKEN="$key"; key_of() { printf '%s' "$GITHUB_PAGES_TOKEN"; }; ghpages_call GET /rate_limit >/dev/null ) || die "GitHub did not accept that token; nothing was saved"
-  printf 'add-generic-password -U -a %s -s %s -w %s\n' "${USER:-$(id -un)}" "$GHPAGES_KEYCHAIN" "$key" | security -i >/dev/null \
+  key_shape_ok "$key" || die "That does not look like a GitHub token"
+  # /rate_limit answers any token; the runs of a configured site need what a deploy needs.
+  local probe="/rate_limit" first
+  first="$(ghpages_sites 2>/dev/null | jq -r '.[0].repo // empty' 2>/dev/null)" || first=""
+  [ -z "$first" ] || probe="/repos/$first/actions/runs?per_page=1"
+  ( GITHUB_PAGES_TOKEN="$key"; key_of() { printf '%s' "$GITHUB_PAGES_TOKEN"; }; ghpages_call GET "$probe" >/dev/null ) \
+    || die "GitHub did not accept that token${first:+ for the runs of $first (it needs Actions: read and write)}; nothing was saved"
+  printf 'add-generic-password -U -a %s -s %s -w "%s"\n' "${USER:-$(id -un)}" "$GHPAGES_KEYCHAIN" "$key" | security -i >/dev/null \
     || die "The token works, but could not be saved in the keychain"
   echo "GitHub token saved and working."
 }
@@ -266,6 +415,8 @@ ghpages_set_key() {
 ghpages_doctor() {
   local src="missing" ok=false err="" n=0 e rl=null out
   if [ -n "${GITHUB_PAGES_TOKEN:-}" ] || [ -n "${GH_TOKEN:-}" ] || [ -n "${GITHUB_TOKEN:-}" ]; then src="env"
+  # A command that prints the key (<VAR>_CMD) is a source too: key_of asks it after the variable.
+  elif [ -n "${GITHUB_PAGES_TOKEN_CMD:-}${GH_TOKEN_CMD:-}${GITHUB_TOKEN_CMD:-}" ]; then src="command"
   elif security find-generic-password -a "${USER:-$(id -un)}" -s "$GHPAGES_KEYCHAIN" >/dev/null 2>&1; then src="keychain"; fi
   n="$(ghpages_sites 2>/dev/null | jq 'length' 2>/dev/null)" || n=0
   if [ "$src" != missing ]; then

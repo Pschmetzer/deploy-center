@@ -151,7 +151,7 @@ Vercel canceled the build, usually because the project's **Ignored Build Step** 
 
 ### "GitHub CLI is not logged in, so the waiting commits and PRs cannot be counted. In Terminal: gh auth login"
 
-The GitHub CLI is optional. Without it, deploying works, but the app cannot see what is waiting on GitHub: no **New changes**, no counts, and **Select all changed** has nothing to select.
+The GitHub CLI is optional. Without it, deploying works, but the app cannot see what is waiting on GitHub: no **New changes**, no counts, and **Tick all changed** has nothing to select.
 
 ```bash
 brew install gh
@@ -164,7 +164,7 @@ gh auth login
 
 ### "GitHub's hourly budget is nearly spent …"
 
-GitHub allows a fixed number of API calls per hour for your login. Under 300 left, Deploy Center reads only the newest commit of each branch and skips the counts. They come back when the hour resets. `deploys github-budget` shows what is left.
+GitHub allows a fixed number of API calls per hour for your login. Under 300 left, Deploy Center reads only the newest commit of each branch and skips the counts. They come back when the hour resets. `deploys github-budget` shows what is left. More: [GitHub's API rate limit with many repos](https://deploycenter.app/guides/github-api-rate-limit-with-many-repos/).
 
 ## GitLab
 
@@ -266,8 +266,10 @@ A deploy hook has no status API, so a 2xx answer counts as ready. The URL is a s
 ### The agent says deploys are not allowed
 
 The MCP server is read-only by default. Deploying has to be turned on in the server's environment with
-`DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it still asks you before each deploy. See
-[integrations/mcp](../integrations/mcp/README.md).
+`DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it still asks you before each deploy. Ask the agent to call
+`deploys_doctor`: its `mcpServer` part says which `deploys` the server runs (and whether from `DEPLOYS_BIN`, the
+app or `PATH`), whether writes are `on`, `preview` or `off`, the allowed projects, and how much of
+`DEPLOYS_MCP_MAX_DEPLOYS` and `DEPLOYS_MCP_MAX_PER_HOUR` is used. See [integrations/mcp](../integrations/mcp/README.md).
 
 ### The MCP server or the Claude Code plugin cannot find `deploys`
 
@@ -292,6 +294,42 @@ shown as missing and the others still run. Secrets it finds are never sent to Cl
 A rollback goes back to the deploy before the live one, on every host except a plain deploy hook. With auto-deploy on, the
 next push deploys again, so turn it off or fix forward. It does not undo database migrations or environment changes.
 `deploys verify <project>` rolls back by itself on a 5xx; `--no-rollback` only reports. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
+
+## Editor, launcher and menu bar add-ons
+
+### VS Code, Cursor or Windsurf says "deploys not found"
+
+The extension looks in the setting `deployCenter.cliPath`, then inside `Deploy Center.app` in `/Applications` or
+`~/Applications`, then on `PATH` (also `/opt/homebrew/bin` and `/usr/local/bin`). Set `deployCenter.cliPath` to the file
+you mean. In an SSH, WSL or Dev Container window the extension runs on your own machine and shows every project, because
+it cannot read the remote folder's git remote from there. See [integrations/vscode](../integrations/vscode/README.md).
+
+### Raycast finds `deploys` but not `vercel`, or a key command fails
+
+Raycast starts commands with a short `PATH`; Homebrew's folders are added, others are not. Add the folder of `vercel` (for
+example a global npm folder) under **Extra PATH** in the extension's preferences. `deploys` gets only part of the
+environment: list the names a key command needs (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR`) in `DEPLOYS_PASS_ENV`, comma
+separated. The VS Code extension works the same way. See [integrations/raycast](../integrations/raycast/README.md).
+
+### The SwiftBar plugin shows `Deploys ?`, or the prompt segment shows nothing
+
+`Deploys ?` means the CLI or `jq` is missing, or no project could be read; the plugin's menu says which. Install `jq`
+(`brew install jq`) and set `DEPLOYS` in the plugin's environment if the CLI is somewhere else. The prompt segment prints
+nothing while everything is live, and also until its first background refresh has finished:
+`deploys-prompt.sh --refresh` reads the CLI at once. See [integrations/swiftbar](../integrations/swiftbar/README.md) and
+[integrations/prompt](../integrations/prompt/README.md).
+
+### The pre-push hook says nothing
+
+It stays silent on purpose when `deploys` or `jq` is missing, the remote is not on GitHub or the check fails, and when no
+project of that repo still deploys on push. After `DEPLOYS_PREPUSH_TIMEOUT` seconds (default 20) it prints "no answer"
+and lets the push go. Check that `git config deploys.prepush.skip` is not `true` and `DEPLOYS_PREPUSH` is not `off`. See [integrations/hooks](../integrations/hooks/README.md).
+
+### The vercel shim says "the real vercel CLI was not found"
+
+Install the Vercel CLI (`npm i -g vercel`) or set `VERCEL_REAL_BIN` to it. `command -v vercel` must show the shim in
+`~/.local/bin`, before the real CLI in `PATH`. A shim that reaches itself again through a second copy or a symlink stops
+with exit 127. See [integrations/vercel-shim](../integrations/vercel-shim/README.md).
 
 ## A deploy was refused
 
@@ -359,6 +397,8 @@ Another Autofix run holds the lock, often the scheduled one. Wait for it. A run 
 
 ## iPhone
 
+How the iPhone app connects and what it does: [IPHONE.md](IPHONE.md).
+
 ### "This build cannot use iCloud Keychain. Use the QR code."
 
 A self-built (ad hoc signed) app has no keychain group to share with the iPhone. Use **Show a QR code for the iPhone …** in Settings → iPhone, or install a release.
@@ -406,6 +446,32 @@ deploys triggers
 ## The widget is not in the widget gallery
 
 Check the app list on the left of the gallery (search finds nothing there). If no app from outside Apple is listed at all, macOS has not loaded third-party widgets yet: restart the Mac, then look for **Deploy Center**. If only Deploy Center is missing, the installed copy may have no widget: `ls ~/Applications/"Deploy Center.app"/Contents/PlugIns` must show `DeployCenterWidgets.appex`. Reinstall from the release, or build with `./build.sh --widgets --install`.
+
+## Speed mode does not start
+
+`deploys speed status` says why it is off or waiting, with the load and the merges per minute. A round waits while
+the Mac is short of memory or CPU (`deploys perf status`). A normal pass that holds the lock blocks it too:
+`deploys speed kick` ends that pass and starts a round at once. [PRS.md](PRS.md)
+
+## A pull request is not merged
+
+`deploys prs` lists your open pull requests and what blocks each one. Green pull requests are merged only with
+`deploys prs set autoMerge on`, and conflicts are fixed only with `deploys prs set autoResolve on`; both are off
+until you turn them on. Repos on the deny list (`deploys prs deny <repo>`) are skipped. [PRS.md](PRS.md)
+
+## Repo upkeep and settings files
+
+### "Not rescued: the changes in … hold something that must not be pushed"
+
+`deploys repos rescue` found a file name that looks like a secret (`.env`, `*.pem`, `*.key`, `id_rsa`, `credentials` …), text that looks like a token or a private key, a file over 5 MB, more than 300 files or a nested repository; the lines below the message name them. Add build output to `.gitignore`, move a secret out of the folder, then run the rescue again. The size limits are `DEPLOYS_STRANDED_MAX_FILES` and `DEPLOYS_STRANDED_MAX_KB`. See [REPOS.md](REPOS.md#left-behind-work-and-its-rescue).
+
+### `deploys repos status` says `needs-hand`
+
+The checkout has uncommitted changes, a merge or rebase that is running, conflicts, or an ignored local file that switching would overwrite; the note next to it says which. `repos sync` never moves such a checkout. Commit or stash the changes (or let `deploys repos rescue` push them to a draft pull request), finish the merge, then sync again.
+
+### "… is not a Deploy Center settings file (deploys settings export)"
+
+`deploys settings import` and `settings diff` take only a file that `deploys settings export` or `settings backup` wrote. A file from `deploys config export` goes to `deploys config import`. "… holds a name that is not a setting that travels" means the file was edited by hand; nothing was changed.
 
 ## Still stuck?
 

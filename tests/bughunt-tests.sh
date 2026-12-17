@@ -1,8 +1,10 @@
 #!/bin/bash
 # Regression tests for bugs found by reading deploys and lib/*.sh: one block per bug, written to fail first.
 # No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+export PATH="$PWD/tests/stubs:$PATH"   # never the real vercel: it opens a login page
 exec </dev/null
 fails=0
 ok()   { echo "ok   $1"; }
@@ -69,12 +71,18 @@ for stub in nocosts emptycosts; do
   expect "budget ($stub): the spending is unknown, not a crash" "$rc:$(jq -r '.spentUsd == null and (.why | length > 0)' <<<"$b" 2>/dev/null)" "0:true"
 done
 rm -f "$DEPLOYS_CONFIG/budget.json"
+echo '{"monthlyUsd":"50"}' > "$DEPLOYS_CONFIG/budget.json"
+b="$( (budget_json 0) 2>&1)"; rc=$?
+expect "budget: a text amount is a message, not a jq error" "$rc:$(grep -c -E 'jq:|could not be read' <<<"$b")" "1:1"
+rm -f "$DEPLOYS_CONFIG/budget.json"
 
 # --- changed, deploy-changed, plan: a read that gave nothing at all is "could not tell" (exit 1), not a table or a jq crash ---
-nc="$tmp/nocfg"; mkdir -p "$nc/c" "$nc/h"
+nc="$tmp/nocfg"; mkdir -p "$nc/c" "$nc/h" "$nc/bin"
+# Stand-ins for the CLIs: the real vercel, started with an empty HOME, opens a login page in the browser.
+for cli in vercel gh glab; do printf '#!/bin/sh\necho "Error: not logged in" >&2\nexit 1\n' > "$nc/bin/$cli"; chmod +x "$nc/bin/$cli"; done
 for c in "changed" "deploy-changed" "deploy-changed --yes" "plan" "plan --json"; do
   read -ra cw <<<"$c"
-  out="$(DEPLOYS_CONFIG="$nc/c" HOME="$nc/h" DEPLOYS_NO_GITHUB=1 env -u DEPLOYS_LIB bash ./deploys "${cw[@]}" 2>&1)"; rc=$?
+  out="$(DEPLOYS_CONFIG="$nc/c" HOME="$nc/h" DEPLOYS_NO_GITHUB=1 DEPLOYS_VERCEL_NO_KEYCHAIN=1 PATH="$nc/bin:$PATH" env -u DEPLOYS_LIB bash ./deploys "${cw[@]}" 2>&1)"; rc=$?
   expect "deploys $c: nothing could be read is an error (1)" "$rc" "1"
   expect "deploys $c: no jq error, no missing command, no table or promise after the error" \
     "$(grep -c -E 'jq:|command not found|PLATFORM|Would deploy|Nothing to deploy' <<<"$out")" "0"

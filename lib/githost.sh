@@ -80,9 +80,15 @@ GITHOST_VERCEL_LINK_JQ='(if .type == "gitlab" then
   else null end)'
 
 # The GitLab token: GITLAB_TOKEN, else the keychain entry `deploys gitlab set-token` saved.
-# Empty when there is none. Never printed anywhere else.
+# Empty when there is none. Never printed anywhere else. Another host than GITLAB_HOST gets only
+# its own entry, deploy-center-gitlab:<host> (docs/GITLAB.md), never the main token.
 GITLAB_KEYCHAIN="deploy-center-gitlab"
-gitlab_token() {
+gitlab_token() {  # gitlab_token [host]
+  if [ -n "${1:-}" ] && [ "$1" != "$(gitlab_host)" ]; then
+    command -v security >/dev/null 2>&1 || return 0
+    security find-generic-password -a "${USER:-$(id -un)}" -s "$GITLAB_KEYCHAIN:$1" -w 2>/dev/null || true
+    return 0
+  fi
   if [ -n "${GITLAB_TOKEN:-}" ]; then printf '%s' "$GITLAB_TOKEN"; return 0; fi
   command -v security >/dev/null 2>&1 || return 0
   security find-generic-password -a "${USER:-$(id -un)}" -s "$GITLAB_KEYCHAIN" -w 2>/dev/null || true
@@ -136,24 +142,56 @@ gitlab_api() {
     [ "$rc" = 0 ] || return 1
     printf '%s\n' "$out"; return 0
   fi
-  [ "$host" = "$(gitlab_host)" ] && tok="$(gitlab_token)"
+  tok="$(gitlab_token "$host")"
+  # The token goes into a line of curl's config: a quote, backslash or line break would add a directive.
+  case "$tok" in *[\"\\]*|*[[:cntrl:]]*) echo "gitlab: the token has a character a token cannot have (quote, backslash or line break): set GITLAB_TOKEN again" >&2; return 1;; esac
+  local cerr; cerr="$(umask 077; mktemp)"
+  local wait ra
   for try in 1 2 3; do
     # The token on stdin as a curl config line, so it never shows in the process list.
     out="$( { [ -z "$tok" ] || printf 'header = "PRIVATE-TOKEN: %s"\n' "$tok"; } \
-      | curl -sS --connect-timeout 10 --max-time 60 -H "Accept: application/json" -K - -w '\n%{http_code}' \
-        "https://$host/api/v4/$path" 2>/dev/null)" || out=$'\n000'
+      | curl -sS --connect-timeout 10 --max-time 60 -H "Accept: application/json" -D "$cerr.h" -K - -w '\n%{http_code}' \
+        "https://$host/api/v4/$path" 2>"$cerr")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
-    case "$code" in 429|5*|000) [ "$try" -lt 3 ] && { sleep $((try * 2)); continue; } ;; esac
+    case "$code" in 429|5*|000)
+      if [ "$try" -lt 3 ]; then
+        # A rate limit says how long to wait (Retry-After, in seconds); at most a minute is waited.
+        wait=$((try * 2)); ra=""
+        [ "$code" != 429 ] || ra="$(sed -n 's/^[Rr][Ee][Tt][Rr][Yy]-[Aa][Ff][Tt][Ee][Rr]:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$cerr.h" 2>/dev/null | head -n 1)"
+        if [ -n "$ra" ]; then [ "${#ra}" -le 4 ] || ra=60; wait=$((10#$ra)); [ "$wait" -le 60 ] || wait=60; fi
+        sleep "$wait"; continue
+      fi ;;
+    esac
     break
   done
-  if [[ "$code" != 2* ]]; then echo "gitlab: HTTP $code: $(printf '%s' "$out" | head -c 300)" >&2; return 1; fi
+  if [[ "$code" != 2* ]]; then
+    # HTTP 000 has no body: curl's own line says why (certificate, DNS, timeout).
+    [ -n "$out" ] || out="$(tail -n 1 "$cerr" 2>/dev/null | cut -c1-200)"
+    rm -f "$cerr" "$cerr.h"; echo "gitlab: HTTP $code: $(printf '%s' "$out" | head -c 300)" >&2
+    case "$code:$tok" in 401:|403:|404:)
+      [ "$host" = "$(gitlab_host)" ] || echo "gitlab: no token was sent to $host (the main token goes to $(gitlab_host) only): save one for it, see docs/GITLAB.md" >&2 ;;
+    esac
+    return 1
+  fi
+  rm -f "$cerr" "$cerr.h"
   printf '%s' "$out"
 }
 
-# A path or ref for a URL: group/name -> group%2Fname.
-gitlab_enc() { jq -rn --arg s "$1" '$s | @uri'; }
+# A path or ref for a URL: group/name -> group%2Fname. Byte by byte in the C locale, without a jq per call.
+gitlab_enc() {
+  local LC_ALL=C s="$1" out="" i c n h
+  for ((i = 0; i < ${#s}; i++)); do
+    c="${s:i:1}"
+    case "$c" in
+      [a-zA-Z0-9._~-]) out="$out$c" ;;
+      # bash 3.2 gives a byte above 127 as a negative number.
+      *) printf -v n '%d' "'$c"; printf -v h '%%%02X' $((n & 255)); out="$out$h" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
 # "host project-id" of a slug.
-gitlab_project() { local host path; read -r host path < <(githost_split "$1"); printf '%s %s\n' "$host" "$(gitlab_enc "$path")"; }
+gitlab_project() { githost_split_v "$1"; printf '%s %s\n' "$GITHOST_HOST" "$(gitlab_enc "$GITHOST_PATH")"; }
 
 # jq helpers: GitLab dates carry fractions and an offset (2026-01-02T01:00:00.000+01:00), which
 # fromdateiso8601 does not read. Bots: GitLab marks few, so names decide (Renovate, Dependabot,
@@ -227,15 +265,18 @@ gitlab_pending_of() {
     [ -n "$behind" ] || behind=null
     [ "$n" -gt 0 ] && status='"diverged"' || status='"behind"'
   fi
+  # Waiting since: never before the live commit (see pending_of).
+  local lv; lv="$(gitlab_api "$host" "projects/$id/repository/commits/$(gitlab_enc "$base")" 2>/dev/null | jq -r '.committed_date // empty' 2>/dev/null)" || lv=""
   # The risk of the diff, as on GitHub, from the diffs of the same answer: no extra call.
-  echo "$cmp" | jq -c --arg k "$key" --argjson st "$status" --argjson bb "$behind" "${RISK_DEF:-def risk: null;}$GITLAB_JQ"'
+  echo "$cmp" | jq -c --arg k "$key" --argjson st "$status" --argjson bb "$behind" --arg lv "$lv" "${RISK_DEF:-def risk: null;}$GITLAB_JQ"'
       (glfiles | risk) as $risk
       | [.commits[] | {sha:.id, n:glmr}] as $c
       | {key:$k, value:{commits:(.commits | length), status:$st, behindBy:$bb,
           nums:[$c[] | .n // empty],
           # GitLab lists every commit of a comparison: the count is never a floor.
           partial:false,
-          oldestAt:([.commits[].committed_date | gldate] | min), risk:$risk,
+          oldestAt:(([.commits[].committed_date | gldate] | min) as $o
+            | if $o == null or $lv == "" then $o else [$o, ($lv | gldate)] | max end), risk:$risk,
           bare:([$c[] | select(.n == null) | .sha])}}' > "$f" 2>/dev/null || return 0
   # A squash or fast-forward merge often leaves no !number in the message. For a few such
   # commits, ask which merged MR they came from; numbers are counted once.
@@ -251,16 +292,17 @@ gitlab_pending_of() {
 }
 
 # gitlab_mrs_of <host> <project id> <sha>: the iids of the merged MRs a commit came from, one a
-# line. Kept in <config>/cache/gitlab-mrs/ once GitLab answered; a failed answer is not kept.
+# line. Kept in <config>/cache/gitlab-mrs/ once GitLab answered (an empty answer for ten minutes); a failed answer is not kept.
 gitlab_mrs_of() {
   local d f out
   d="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/cache/gitlab-mrs"
   f="$d/$(printf '%s_%s_%s' "$1" "$2" "$3" | tr -c 'A-Za-z0-9._-' '_')"
-  if [ -f "$f" ]; then cat "$f"; return 0; fi
+  # An answer with numbers is kept for good; an empty one only for ten minutes (the MR may still be open).
+  if [ -f "$f" ] && { [ -s "$f" ] || [ -z "$(find "$f" -mmin +10 2>/dev/null)" ]; }; then cat "$f"; return 0; fi
   out="$(gitlab_api "$1" "projects/$2/repository/commits/$3/merge_requests" 2>/dev/null)" || return 0
   out="$(printf '%s' "$out" | jq -r '.[] | select(.state == "merged") | .iid' 2>/dev/null)" || return 0
   if mkdir -p "$d" 2>/dev/null; then
-    printf '%s\n' "$out" | grep . > "$f.$$" || true
+    printf '%s\n' "$out" | grep . > "$f.$$" || : > "$f.$$"
     mv -f "$f.$$" "$f" 2>/dev/null || rm -f "$f.$$"
   fi
   printf '%s\n' "$out" | grep . || true
@@ -289,7 +331,7 @@ gitlab_open_prs_of() {
 # `deploys details` for a GitLab repo: the same JSON as for GitHub. Checks come from the commit
 # statuses of the branch head (one per CI job). Open MRs have no CI state in GitLab's list: "none".
 gitlab_details() {
-  local repo="$1" base="${2:-}" ref="${3:-main}" host id path dt sha
+  local repo="$1" base="${2:-}" ref="${3:-main}" host id path dt sha cmperr=""
   read -r host id < <(gitlab_project "$repo"); read -r _ path < <(githost_split "$repo")
   dt="$(mktemp -d)"; echo null > "$dt/cmp"
   if [ -n "$base" ] && [ "$base" != "null" ]; then
@@ -299,6 +341,8 @@ gitlab_details() {
               additions:((.diff // "") | split("\n") | map(select(startswith("+"))) | length),
               deletions:((.diff // "") | split("\n") | map(select(startswith("-"))) | length)}]' > "$dt/cmp.t" 2>/dev/null \
       && [ -s "$dt/cmp.t" ] && mv "$dt/cmp.t" "$dt/cmp"
+    # Not compared is not "0 commits": said in compareError, as details does for GitHub.
+    [ "$(head -c 4 "$dt/cmp")" != null ] || cmperr="GitLab could not compare $base with $ref"
   fi
   sha="$(jq -r '.commit.id // empty' "$dt/cmp")"
   [ -n "$sha" ] || sha="$(gitlab_api "$host" "projects/$id/repository/commits/$(gitlab_enc "$ref")" 2>/dev/null | jq -r '.id // empty' 2>/dev/null)"
@@ -312,19 +356,18 @@ gitlab_details() {
           draft:(.draft // .work_in_progress // false), updatedAt:.updated_at, url:.web_url, ci:"none"}]' > "$dt/open" 2>/dev/null \
     || echo '[]' > "$dt/open"
   [ -s "$dt/open" ] || echo '[]' > "$dt/open"
-  # Same list of risky files as `details` for GitHub.
-  jq -n --slurpfile c "$dt/cmp" --slurpfile checks "$dt/checks" --slurpfile open "$dt/open" \
-     --arg url "https://$host/$path/-/compare/$base...$ref" "$GITLAB_JQ"'
+  # Same list of risky files as `details` for GitHub (risky_files of RISK_DEF in lib/risk.sh).
+  jq -n --slurpfile c "$dt/cmp" --slurpfile checks "$dt/checks" --slurpfile open "$dt/open" --arg cmperr "$cmperr" \
+     --arg url "https://$host/$path/-/compare/$base...$ref" "${RISK_DEF:-}$GITLAB_JQ"'
     ($c[0] // {}) as $c |
     {commits:[($c.commits // [])[] | {sha:.id[0:7], full:.id, url:.web_url, msg:(.title // (.message | split("\n")[0])),
                author:.author_name, bot:glbot, at:(.committed_date | gldate), pr:glmr}] | sort_by(.at) | reverse,
      files:($c.diffs // [] | length), additions:($c.diffs // [] | map(.additions) | add // 0),
      deletions:($c.diffs // [] | map(.deletions) | add // 0),
-     risky:[($c.diffs // [])[] | .filename
-            | select(test("(^|/)(migrations?|prisma)/|schema\\.(prisma|sql|rb)$|(^|/)\\.env|(^|/)(package\\.json|package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|requirements\\.txt|Pipfile\\.lock|poetry\\.lock|go\\.mod|Gemfile\\.lock|Cargo\\.lock)$|Dockerfile|render\\.yaml$|vercel\\.json$|\\.github/workflows/|\\.gitlab-ci\\.yml$"))],
+     risky:({files:($c.diffs // [])} | risky_files),
      onlyBots:(($c.commits // []) | length > 0 and all(glbot)),
      compareUrl:(if $c.commits then ($c.web_url // $url) else null end),
-     checks:$checks[0], open:$open[0]}'
+     checks:$checks[0], open:$open[0], compareError:(if $cmperr == "" then null else $cmperr end)}'
   rm -rf "$dt"
 }
 
@@ -381,3 +424,18 @@ gitlab_user() { gitlab_api "$(gitlab_host)" user 2>/dev/null | jq -r '.username 
 par_fn gitlab_host githost_cache_name githost_split githost_split_v githost_of githost_head_of githost_pending_of githost_open_prs_of \
   gitlab_api gitlab_enc gitlab_project gitlab_head_of gitlab_pending_of gitlab_open_prs_of gitlab_mrs_of gitlab_token
 export GITLAB_KEYCHAIN
+
+# diff_link <repo> <project row JSON>: the last line of `deploys diff`, the same comparison on GitHub (GitHub repos only).
+diff_link() {
+  local sh rf
+  sh="$(jq -r '.lastSha // empty' <<<"$2")"; rf="$(jq -r '.ref // empty' <<<"$2")"
+  [ -z "$sh" ] || [ -z "$rf" ] || [ "$(githost_of "$1")" != github ] || echo "In the browser: https://github.com/$1/compare/$sh...$rf"
+}
+
+# project_repo_url <platform> <id> <name>: the web address of the repository a project deploys from (`open --repo`).
+project_repo_url() {
+  local r
+  r="$(DEPLOYS_ONLY="$3" DEPLOYS_ONLY_ID="$2" "$SELF" "$1" json | jq -r --arg p "$3" --arg id "$2" '[.[] | select(.id == $id or .name == $p)][0].repo // empty')"
+  [ -n "$r" ] || die "$3 has no known repo"
+  case "$(githost_of "$r")" in github) echo "https://github.com/$r" ;; *) echo "https://$r" ;; esac
+}

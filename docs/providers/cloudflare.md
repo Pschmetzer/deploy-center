@@ -118,7 +118,7 @@ says so; run `deploys cloudflare off <project>` to close it.
 | `deploys cloudflare list` | projects, whether a push still builds them, and the newest deployment |
 | `deploys cloudflare status <project> [<id>]` | one deployment (the newest without an id) |
 | `deploys cloudflare logs <project> [lines] [<id>]` | the end of the build log |
-| `deploys cloudflare rollback <project> [<id>]` | production back to the newest good deployment before the live one, or to `<id>` |
+| `deploys cloudflare rollback <project> [<id>]` | production back to the newest good deployment before the live one, or to `<id>`; `deploys rollback <project> --dry-run` names it first and changes nothing |
 | `deploys cloudflare url <project> [--dashboard]` | the site (a custom domain over `*.pages.dev`), or its dashboard page |
 
 Phases: `queued` (the queue stage), `building` (initialize, clone, build, or deploy still running),

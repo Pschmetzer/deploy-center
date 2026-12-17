@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { monthCosts } from "./lib/deploys";
 import { money, monthSentence, perBuild } from "./lib/insights";
 import { ErrorView } from "./lib/ui";
+import { plural } from "./lib/text";
 
 // What Vercel charged this month, by day and by project (`deploys costs 31`). It only reads.
 export default function Costs() {
@@ -50,7 +51,7 @@ export default function Costs() {
                   ...(data.missingDays > 0
                     ? [
                         {
-                          tag: { value: `${data.missingDays} days missing`, color: Color.Orange },
+                          tag: { value: `${plural(data.missingDays, "day")} missing`, color: Color.Orange },
                           tooltip: "Some days could not be read: the sum is a floor.",
                         },
                       ]

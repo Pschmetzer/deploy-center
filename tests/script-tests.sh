@@ -3,6 +3,7 @@
 # Tests for the rules in `deploys` that decide what has changes and what waits.
 # No network: `gh` is a stand-in that answers from the cases below. Run: tests/script-tests.sh
 set -uo pipefail
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 cd "$(dirname "$0")/.." || exit 1
 # Stubs read stdin (the security stand-in does): never wait on a terminal or a pipe.
 exec </dev/null
@@ -13,6 +14,7 @@ expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" DEPLOYS_LIB=1 DEPLOYS_TESTING=1
+unset DEPLOYS_AUTOFIX_PER_PROJECT DEPLOYS_AUTOFIX_PER_DAY   # a cap set in the caller's environment must not leak into the tests
 # A stand-in for gh: commits, a comparison, open PRs, the rate limit.
 mkdir -p "$tmp/bin"
 cat > "$tmp/bin/gh" <<'GH'
@@ -25,6 +27,8 @@ case "$args" in
       {"sha":"c1","commit":{"message":"fix: one (#11)","committer":{"date":"2026-01-01T00:00:00Z"}},"author":{"type":"User"}},
       {"sha":"c2","commit":{"message":"Merge pull request #12 from me/b","committer":{"date":"2026-01-01T01:00:00Z"}},"author":{"type":"User"}},
       {"sha":"c3","commit":{"message":"docs: rebase merged","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
+  *"repos/me/app/compare/mono...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"m1","commit":{"message":"web: header (#30)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"apps/web/header.tsx"},{"filename":"apps/web/new.tsx","previous_filename":"apps/web/old.tsx"}]}' ;;
+  *"repos/me/app/compare/shared...main"*) echo '{"ahead_by":1,"status":"ahead","commits":[{"sha":"s1","commit":{"message":"ui: button (#31)","committer":{"date":"2026-01-01T00:00:00Z"}}}],"files":[{"filename":"packages/ui/button.tsx"}]}' ;;
   *"commits/c3/pulls"*) echo 13 ;;
   *"compare/dead...main"*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
   *"compare/rate...main"*) echo "gh: API rate limit exceeded (HTTP 403)" >&2; exit 1 ;;
@@ -57,6 +61,9 @@ case "${CURLSTUB:-ok}" in
 esac
 CURL
 printf '#!/bin/bash\necho "security $*" >> "$CALLS"; cat >/dev/null; exit 0\n' > "$tmp/bin/security"
+# The Vercel token is not looked up in the (stand-in) keychain here: those calls would be counted.
+# tests/cli-misc-tests.sh covers that lookup.
+export DEPLOYS_VERCEL_NO_KEYCHAIN=1
 printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin"/*
 export CALLS="$tmp/calls.log"
@@ -147,6 +154,15 @@ out="$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true
 expect "with_heads counts commits and PRs, open PRs split" \
   "$out" '{"changed":true,"pendingCommits":3,"pendingPRs":3,"openPRs":4,"openDrafts":1,"openBots":2,"pendingPartial":false}'
 
+# --- monorepos: a project with a root folder waits only for commits under it, or for shared code ---
+mono() { with_heads "[{\"name\":\"web\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"apps/web/\"},{\"name\":\"api\",\"repo\":\"me/app\",\"ref\":\"main\",\"deployable\":true,\"lastSha\":\"$1\",\"rootDir\":\"./apps/api\"}]" | jq -c 'map({(.name): [.changed, (if has("rootUntouched") then .rootUntouched else null end)]}) | add'; }
+expect "monorepo: only the project whose folder the commits touch waits" "$(mono mono)" '{"web":[true,false],"api":[false,true]}'
+expect "monorepo: shared code (under no project's folder) counts for both" "$(mono shared)" '{"web":[true,false],"api":[true,false]}'
+expect "monorepo: without a root folder nothing changes" "$(with_heads '[{"name":"app","repo":"me/app","ref":"main","deployable":true,"lastSha":"mono"}]' | jq -c '.[0] | [.changed, has("rootUntouched")]')" '[true,false]'
+pending_of me/app mono main "$pd"
+expect "monorepo: the paths of the compare are kept, a rename at both" "$(jq -c '.value | [.paths, .pathsAll]' "$pd"/me_app_mono_main.json)" '[["apps/web/header.tsx","apps/web/new.tsx","apps/web/old.tsx"],true]'
+expect "monorepo: rootnorm" "$(jq -nc "$ROOT_DEF"'["apps/web/", "./x", "/", ".", null, ""] | map(rootnorm)')" '["apps/web","x",null,null,null,null]'
+
 # --- commands for a person: usage lines, help, version, ignore, costs, completion ---
 cli() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" HOME="$tmp" NO_COLOR=1 /bin/bash ./deploys "$@" 2>&1; }
 expect "a missing name is a usage line" "$(cli logs; echo "rc=$?")" $'Error: Usage: deploys logs <project> [lines] [--id <deploy>] [--follow]\nrc=2'
@@ -180,12 +196,12 @@ prev=""; for a in "$@"; do [ "$prev" = --input ] && cat "$a" >> "$E2E/bodies.log
 [ "${VSTUB:-}" = down ] && { echo "Error: You are not logged in" >&2; exit 1; }
 case "$*" in
   "api /v13/deployments"*POST*) echo '{"id":"dpl_new","url":"web-new.vercel.app","readyState":"QUEUED"}' ;;
-  "api /v10/projects"*) echo '{"projects":[{"name":"web","link":null,"targets":{"production":{"id":"dpl_old","createdAt":1000,"readyState":"READY","meta":{"githubCommitSha":"'"${LIVE:-aaaa}"'"}}}}],"pagination":{}}' ;;
+  "api /v10/projects"*) echo '{"projects":[{"name":"web","link":null,"targets":{"production":{"id":"dpl_old","alias":'"${ALIAS:-[]}"',"createdAt":1000,"readyState":"READY","creator":{"username":"ada"},"source":"git","meta":{"githubCommitSha":"'"${LIVE:-aaaa}"'"}}}}],"pagination":{}}' ;;
   "api /v9/projects/web"*) echo '{"id":"prj_web","name":"web","targets":{"production":{"id":"dpl_old","alias":["web.example.test"]}}}' ;;
   "api /v6/deployments?projectId=web"*) echo '{"deployments":[{"uid":"dpl_old","meta":{"githubCommitSha":"bbbb"}},{"uid":"dpl_prev","meta":{"githubCommitSha":"aaaa"}}]}' ;;
   "api /v1/projects/prj_web/rollback/dpl_prev"*POST*) echo '{}' ;;
   "api /v6/deployments?app=web"*) [ "${WSTUB:-}" = down ] && exit 1; echo '{"deployments":[{"uid":"dpl_old","state":"READY","created":1767225600000,"target":"production"}]}' ;;
-  "api /v6/deployments"*) echo '{"deployments":[]}' ;;
+  "api /v6/deployments"*) if [ -n "${TRIG:-}" ]; then echo "$TRIG"; else echo '{"deployments":[]}'; fi ;;
   "api /v1/billing"*) [ -n "${BILL:-}" ] || exit 1; echo "$BILL" ;;
   *) exit 1 ;;
 esac
@@ -199,6 +215,8 @@ case "$*" in
   *"repos/me/app/commits/main"*) hn="$(cat "$E2E/head.n" 2>/dev/null || echo 0)"; echo $((hn + 1)) > "$E2E/head.n"; hs=bbbb
     [ -n "${HEAD2:-}" ] && [ "$hn" -ge 1 ] && hs="$HEAD2"
     printf '{"sha":"%s","commit":{"message":"feat: new","committer":{"date":"2026-01-02T00:00:00Z"}}}\n' "$hs" ;;
+  # The PRs a start takes live (lib/x-shipped.sh): the live commit against the commit that is built.
+  *"compare/aaaa...bbbb"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }; echo '{"ahead_by":2,"commits":[{"sha":"c1","commit":{"message":"Add the login page (#21)"}},{"sha":"bbbb","commit":{"message":"Merge pull request #22 from me/fix\n\nFix the footer"}}]}' ;;
   *"compare/aaaa...main"*) [ -n "${BIG:-}" ] && { cat "$BIG"; exit 0; }
                            echo '{"status":"ahead","ahead_by":1,"behind_by":0,"commits":[{"sha":"bbbb","commit":{"message":"feat: new\n\nCo-Authored-By: Some Agent <agent@example.test>","committer":{"date":"2026-01-02T00:00:00Z"}},"author":{"type":"User"}}]}' ;;
   *"pulls?state=open"*) echo '{"key":"me/app","value":{"all":0,"drafts":0,"bots":0}}' ;;
@@ -253,6 +271,7 @@ case "$m $url" in
       notfound) printf 404 ;;
       flaky) n=$(( $(cat "$E2E/site" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$E2E/site"; [ "$n" = 1 ] && printf 502 || printf 200 ;;
       pathy) case "${*: -1}" in */bad) printf 503 ;; */moved) printf 301 ;; *) printf 200 ;; esac ;;
+      args) printf '%s\n' "$*" >> "$E2E/site-args"; printf 200 ;;   # keeps the options verify passed
       *) printf 200 ;;
     esac ;;
   "POST http://ai.test/v1/messages")   # deploys ai: keep the body it was given
@@ -282,10 +301,15 @@ fresh; export RENDER_API_KEY=rnd_test
 expect "everything readable: both changed" "$(run "$O" "$E" changed --json; jq -c 'map(.name) | sort' "$O")" $'0\n["api","web"]'
 expect "changed --platform render --json keeps the filter" "$(run "$O" "$E" changed --platform render --json; jq -c 'map(.name)' "$O")" $'0\n["api"]'
 expect "changed --json --platform vercel too" "$(run "$O" "$E" changed --json --platform vercel; jq -c 'map(.name)' "$O")" $'0\n["web"]'
+expect "changed --min-age 10y leaves out what has not waited that long" "$(run "$O" "$E" changed --json --min-age 3650d; jq -c 'length' "$O")" $'0\n0'
+expect "changed --sort name keeps every project" "$(run "$O" "$E" changed --json --sort name; jq -c 'map(.name)' "$O")" $'0\n["api","web"]'
+expect "changed --sort bogus is refused" "$(run "$O" "$E" changed --sort bogus; head -c 30 "$E")" $'2\nError: --sort takes age, commi'
 
 # Everything live: `vercel json` must still answer (with nothing to compare, it used to fail).
 fresh; unset RENDER_API_KEY
 expect "all current: vercel json answers" "$(LIVE=bbbb run "$O" "$E" vercel json; jq -c 'map(.changed)' "$O")" $'0\n[false]'
+expect "vercel json: who started the live deploy, and how" "$(LIVE=bbbb run "$O" "$E" vercel json; jq -c 'map([.lastBy, .lastSource])' "$O")" $'0\n[["ada","git"]]'
+expect "vercel json --one keeps the answer for that project" "$(LIVE=bbbb run "$O" "$E" vercel json --one web; jq -c 'map(.name)' "$O")" $'0\n["web"]'
 expect "all current: Nothing to deploy" "$(LIVE=bbbb run "$O" "$E" changed; cat "$O")" $'0\nNothing to deploy: every project is on its newest commit.'
 export RENDER_API_KEY=rnd_test
 
@@ -349,6 +373,7 @@ expect "status --no-github prints no change count" "$(tail -n 1 "$O")" "0 buildi
 run "$O" "$E" status --no-github --json >/dev/null
 expect "status --json carries the repo" "$(jq -r 'map(.repo) | join(",")' "$O")" "me/app,me/app"
 expect "status --json carries the phase" "$(jq -r 'map(has("phase")) | all' "$O"):$(jq length "$O")" "true:2"
+expect "status --json carries a boolean failed, true only for phase failed" "$(jq -r 'map((.failed|type) == "boolean" and (.failed == (.phase == "failed"))) | all' "$O")" "true"
 
 # watch: a finished newest deploy is reported as such; a network failure is exit 3, not "failed".
 fresh
@@ -361,7 +386,7 @@ expect "watch: Render service list not read per poll" "$(grep -c 'services?limit
 
 # history: empty fields show as "-", so the columns stay in place.
 fresh
-expect "history: one row, empty fields as -" "$(run "$O" "$E" history web; sed -n 2p "$O" | tr -s ' ')" $'0\n2026-01-01 00:00 production READY - - -'
+expect "history: one row, empty fields as -" "$(run "$O" "$E" history web; sed -n 2p "$O" | tr -s ' ')" $'0\n2026-01-01 00:00 production READY - - - -'
 # render json writes the Render names, so `ignore` knows them.
 run "$O" "$E" render json >/dev/null
 expect "render json: names remembered, ignore accepts a Render service" "$(run "$O" "$E" ignore api; run "$O" "$E" ignore --list; cat "$O")" $'0\n0\napi'
@@ -400,14 +425,29 @@ expect "when-green: checks still running after --wait are skipped" \
 expect "when-green: --wait is kept to (10+20+30 s)" "$(paste -sd' ' "$e2e/sleeps.log")" "sleep 10 sleep 20 sleep 30"
 fresh
 expect "when-green: a commit without checks goes" "$(CI=none run "$O" "$E" deploy-changed --yes --when-green; started)" $'0\n2'
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "shipped: deploy-changed writes the PRs it takes live into the journal" \
+  "$(CI=none run "$O" "$E" deploy-changed --yes --when-green; jq -sc 'map(select(.prs) | [.name, .repo, .fromSha, .sha, [.prs[].n]]) | sort' "$DEPLOYS_JOURNAL")" \
+  $'0\n[["api","me/app","aaaa","bbbb",[22,21]],["web","me/app","aaaa","bbbb",[22,21]]]'
+expect "shipped: the branch it was built from is in the journal" "$(jq -sc 'map(select(.prs) | .ref) | unique' "$DEPLOYS_JOURNAL")" '["main"]'
+expect "shipped: the journal text names them" "$(grep -c 'Started by deploy-changed from the terminal at bbbb (.*) · 2 PRs (#22, #21)' "$DEPLOYS_JOURNAL")" "2"
+expect "shipped: the titles" "$(jq -sc 'map(select(.name == "api") | .prs[].title)' "$DEPLOYS_JOURNAL")" '["Fix the footer","Add the login page"]'
+expect "shipped: deploys shipped reads them" "$(run "$O" "$E" shipped api; head -n 1 "$O")" $'0\nPull requests taken live, the last 7 days: 2'
+expect "shipped: the repo is remembered for merges" "$(cat "$e2e/config/merges-repos.txt")" "me/app"
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "shipped: deploy <p> writes them too (the branch head)" \
+  "$(run "$O" "$E" deploy web; jq -sc 'map(select(.prs) | [.name, [.prs[].n]])' "$DEPLOYS_JOURNAL")" $'0\n[["web",[22,21]]]'
+fresh; : > "$DEPLOYS_JOURNAL"
+expect "shipped: DEPLOYS_NO_SHIP=1 leaves the list out" \
+  "$(DEPLOYS_NO_SHIP=1 CI=none run "$O" "$E" deploy-changed --yes --when-green; jq -sc 'map(select(.prs)) | length' "$DEPLOYS_JOURNAL")" $'0\n0'
 fresh
 expect "when-green --json: one record per project" \
   "$(CI=red run "$O" "$E" deploy-changed --yes --when-green --json; jq -c 'map({name, action}) | sort_by(.name)' "$O")" \
   $'0\n[{"name":"api","action":"skipped"},{"name":"web","action":"skipped"}]'
-expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "when-green: a wrong --wait is refused" "$(run "$O" "$E" deploy-changed --yes --when-green --wait soon; grep -c 'takes a time' "$E")" $'2\n1'
 # A provider that cannot deploy a given commit (caps.sha false) is started without --sha, and says
 # so, instead of failing on the flag. Its own folder of providers (DEPLOYS_DIR), switched on.
-nd="$tmp/nosha"; mkdir -p "$nd/providers" "$nd/config"; cp providers/vercel.sh providers/render.sh "$nd/providers/"
+nd="$tmp/nosha"; mkdir -p "$nd/providers" "$nd/config"; cp providers/vercel.sh providers/render.sh "$nd/providers/"; cp -R lib "$nd/"
 cp "$e2e/config/vercel-repos.json" "$nd/config/"; echo '{"enabled":["nosha","vercel"]}' > "$nd/config/providers.json"
 cat > "$nd/providers/nosha.sh" <<'SH'
 # shellcheck shell=bash
@@ -435,6 +475,9 @@ expect "when-green, no sha capability: and nothing was started on it" "$(grep -c
 expect "ci: green, exit 0" "$(run "$O" "$E" ci me/app bbbb --json; jq -c '{state, checks}' "$O")" $'0\n{"state":"green","checks":2}'
 expect "ci: red, exit 1" "$(CI=red run "$O" "$E" ci me/app bbbb; cat "$O")" $'1\nred: failed: test'
 expect "ci: still pending, exit 2 (with --json 0)" "$(CI=pending run "$O" "$E" ci me/app bbbb; CI=pending run "$O" "$E" ci me/app bbbb --json; jq -r .state "$O")" $'2\n0\npending'
+expect "ci --exit-code: red is exit 1 also with --json" "$(CI=red run "$O" "$E" ci me/app bbbb --json --exit-code; jq -r .state "$O")" $'1\nred'
+expect "ci --exit-code: pending is exit 2 also with --json" "$(CI=pending run "$O" "$E" ci me/app bbbb --exit-code --json; jq -r .state "$O")" $'2\npending'
+expect "ci --exit-code: green stays 0" "$(run "$O" "$E" ci me/app bbbb --json --exit-code; jq -r .state "$O")" $'0\ngreen'
 expect "ci: GitHub down is unknown, not green" "$(GSTUB=down run "$O" "$E" ci me/app bbbb --json; jq -r .state "$O")" $'0\nunknown'
 
 # The window: Fridays from 15:00, and a night rule over midnight.
@@ -475,6 +518,11 @@ expect "window: DEPLOYS_NOW counts only with DEPLOYS_TESTING=1 (CLI-006)" \
   "$(DEPLOYS_TESTING=0 DEPLOYS_NOW='fri 14:00 2026-11-13' run "$O" "$E" window --json >/dev/null; jq -r .now "$O" | grep -c '^fri 14:00 2026-11-13$')" "0"
 echo '{"deny":' > "$e2e/config/window.json"; fresh
 expect "window: a broken window.json stops deploys" "$(run "$O" "$E" deploy-changed --yes; started)" $'1\n0'
+echo '{"deny":[{"projects":["web"],"days":["fri"],"from":"15:00","reason":"web is quiet on Fridays"}]}' > "$e2e/config/window.json"
+export DEPLOYS_NOW="fri 16:00 2026-11-13"; fresh
+expect "window: a rule naming a project closes only that project" \
+  "$(run "$O" "$E" deploy web; started; run "$O" "$E" deploy api; started)" $'1\n0\n0\n1'
+expect "window: such a rule is not the global window" "$(win 'fri 16:00 2026-11-13')" '[false,null]'
 rm -f "$e2e/config/window.json"; unset DEPLOYS_NOW
 fresh
 expect "window: none set, deploys go" "$(run "$O" "$E" deploy web; started)" $'0\n1'
@@ -504,7 +552,7 @@ fresh
 expect "deploy-changed --dry-run: lists, starts nothing" "$(run "$O" "$E" deploy-changed --dry-run; started)" $'0\n0'
 expect "deploy-changed --dry-run says what --yes would do" "$(grep -c 'Run again with --yes' "$O")" "1"
 fresh
-expect "deploy-changed --dry-run with --yes is refused" "$(run "$O" "$E" deploy-changed --dry-run --yes; grep -c 'opposites' "$E"; started)" $'1\n1\n0'
+expect "deploy-changed --dry-run with --yes is refused" "$(run "$O" "$E" deploy-changed --dry-run --yes; grep -c 'opposites' "$E"; started)" $'2\n1\n0'
 fresh
 expect "deploy-changed --only: just that project" "$(run "$O" "$E" deploy-changed --dry-run --only web; grep -c '^  vercel  web' "$O"; grep -c '^  render  api' "$O")" $'0\n1\n0'
 expect "deploy-changed --exclude: that project is left out" "$(run "$O" "$E" deploy-changed --dry-run --exclude web; grep -c '^  vercel  web' "$O"; grep -c '^  render  api' "$O")" $'0\n0\n1'
@@ -516,6 +564,10 @@ fresh
 expect "deploy --dry-run: says what would start, starts nothing" "$(run "$O" "$E" deploy web --dry-run; cat "$O"; started)" $'0\nWould deploy Vercel: web. Nothing was started.\n0'
 expect "deploy --dry-run --json" "$(run "$O" "$E" deploy web --preview --dry-run --json; jq -c '[.wouldDeploy, .preview, .platform]' "$O")" $'0\n[true,true,"vercel"]'
 expect "deploy --dry-run is allowed in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web -n)" "0"
+# An option's value is not a flag: "-n" after --timeout is no dry run, so observer mode must refuse the deploy.
+expect "deploy --timeout -n is refused in observer mode, nothing starts" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --timeout -n; started)" $'1\n0'
+expect "deploy --timeout -n: a time cannot start with -" "$(run "$O" "$E" deploy web --wait --timeout -n; grep -c 'takes a time like 30m, not' "$E"; started)" $'2\n1\n0'
+expect "deploy --sha -n is refused in observer mode" "$(DEPLOYS_READONLY=1 run "$O" "$E" deploy web --sha -n; started)" $'1\n0'
 fresh
 expect "rollback <project>: the provider rolls it back" "$(run "$O" "$E" rollback web; rolled)" $'0\n1'
 expect "rollback with no project is a usage line (exit 2: a wrong call)" "$(run "$O" "$E" rollback; grep -c 'Usage: deploys rollback' "$E")" $'2\n1'
@@ -533,15 +585,17 @@ OSSL
 chmod +x "$e2e/bin/openssl"
 expect "certs --json: a list (the fake projects have no address: empty)" "$(run "$O" "$E" certs --json; jq -r type "$O")" $'0\narray'
 expect "--json contract: idle, creds, certs and journal verify print one JSON value each" "$(for c in "idle --json" "creds --json" "certs --json" "journal verify --json"; do run "$O" "$E" $c >/dev/null; jq -e . "$O" >/dev/null 2>&1 && printf 'ok '; done)" "ok ok ok ok "
-expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "1"
+expect "certs: a certificate past its date is marked and the exit code is 1" "$(ALIAS='["web.example.test"]' run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | [.expiring, .daysLeft < 0]]' "$O")" $'1\n[[true,true]]'
+expect "certs: one far in the future is fine" "$(ALIAS='["web.example.test"]' CERT_YEAR=2099 run "$O" "$E" certs --json; jq -c '[.[] | select(.name == "web") | .expiring]' "$O")" $'0\n[false]'
+expect "certs: a bad --days is refused" "$(run "$O" "$E" certs --days x)" "2"
 expect "list --platform render: only Render" "$(run "$O" "$E" list --platform render; grep -c '^vercel ' "$O"; grep -c '^render ' "$O")" $'0\n0\n1'
 expect "list --auto and --manual together are the whole list" \
   "$(run "$O" "$E" list --json; tot="$(jq length "$O")"; run "$O" "$E" list --json --auto >/dev/null; au="$(jq length "$O")"; run "$O" "$E" list --json --manual >/dev/null; ma="$(jq length "$O")"; [ "$tot" = "$((au + ma))" ] && echo same)" $'0\nsame'
 fresh
 expect "list --format tsv: no header, one line per project" "$(run "$O" "$E" list --json >/dev/null; n="$(jq length "$O")"; run "$O" "$E" list --format tsv >/dev/null; echo "$n:$(wc -l < "$O" | tr -d ' '):$(grep -c PLATFORM "$O")")" "2:2:0"
-expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "1"
+expect "list --format xml is refused" "$(run "$O" "$E" list --format xml)" "2"
 expect "idle --json: a list, sorted, nothing paused" "$(run "$O" "$E" idle --days 1 --json; jq -r 'type' "$O")" $'0\narray'
-expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "1"
+expect "idle: a bad --days is refused" "$(run "$O" "$E" idle --days 0)" "2"
 expect "doctor --text: the settings folder is checked" "$(run "$O" "$E" doctor --text; grep -c 'ok   the settings folder is writable' "$O")" $'0\n1'
 expect "metrics: waiting commits per project, in Prometheus text" \
   "$(run "$O" "$E" metrics; grep -c '^deploycenter_waiting_commits{platform="vercel",project="web"} 1$' "$O"; grep -c '^# TYPE deploycenter_failed gauge$' "$O")" $'0\n1\n1'
@@ -551,7 +605,7 @@ expect "metrics: an unknown option is refused" "$(run "$O" "$E" metrics --nope; 
 fresh; rm -f "$e2e/polls"
 expect "watch --and: several at once, each line starts with its project" \
   "$(run "$O" "$E" watch web --and api; grep -c '^\[web\] Nothing is building' "$O"; grep -c '^\[api\] ' "$O" | grep -c '^[1-9]')" $'0\n1\n1'
-expect "watch --and without a name is refused" "$(run "$O" "$E" watch web --and; grep -c 'takes a project name' "$E")" $'1\n1'
+expect "watch --and without a name is refused" "$(run "$O" "$E" watch web --and; grep -c 'takes a project name' "$E")" $'2\n1'
 fresh
 echo '{"deny":[{"days":["fri"],"from":"15:00"}]}' > "$e2e/config/window.json"; fresh
 expect "deploy-changed --wait-for-window: closed all along, it looks again, then refuses as before" \
@@ -579,6 +633,13 @@ echo '{"projects":{"web":{"checks":["/ok","/bad"]}}}' > "$e2e/config/overrides.j
 expect "FEA-033: one failing check fails verify and names it" \
   "$(SITE=pathy run "$O" "$E" verify web --no-rollback --json; jq -c '[.healthy, .url]' "$O"; rolled)" $'2\n[false,"https://web.example.test/bad"]\n0'
 fresh
+rm -f "$e2e/site-args"
+expect "verify --max-time and --retry-connrefused reach curl" \
+  "$(SITE=args run "$O" "$E" verify web --tries 1 --max-time 7 --retry-connrefused --no-rollback; grep -vc -- '--max-time 7 ' "$e2e/site-args"; grep -vc -- '--retry-connrefused' "$e2e/site-args")" $'0\n0\n0'
+rm -f "$e2e/site-args"
+expect "verify: 20 s and no connection retries by default" \
+  "$(SITE=args run "$O" "$E" verify web --tries 1 --no-rollback; grep -vc -- '--max-time 20 ' "$e2e/site-args"; grep -c -- '--retry-connrefused' "$e2e/site-args")" $'0\n0\n0'
+expect "verify --max-time 0 is refused, nothing checked (exit 3)" "$(SITE=args run "$O" "$E" verify web --max-time 0; grep -c 'max-time takes seconds' "$E")" $'3\n1'
 expect "FEA-033: --path wins over the checks" "$(SITE=pathy run "$O" "$E" verify web --path /ok --json; jq -c '.checks | length' "$O")" $'0\n1'
 # FEA-072: a group with checks asks each member once live; stopOnFail stops the rest.
 # api has no address here, so its check fails; web comes after it.
@@ -598,17 +659,17 @@ unset DEPLOYS_JOURNAL
 # risk: the rule, then the command and the lists.
 risk_of() { jq -c "$RISK_DEF"' risk | [.level, (.reasons | map(.kind))]' <<< "$1"; }
 expect "risk: a small code change is green" "$(risk_of '{"files":[{"filename":"src/a.ts","additions":3,"deletions":1}]}')" '["green",[]]'
-expect "risk: migrations are red" "$(risk_of '{"files":[{"filename":"prisma/migrations/1/migration.sql"},{"filename":"db/x.sql"}]}')" '["red",["migrations"]]'
+expect "risk: migrations are red" "$(risk_of '{"files":[{"filename":"prisma/migrations/1/migration.sql"},{"filename":"db/x.sql"}]}')" '["red",["migrations","config"]]'
 expect "risk: lockfile, .env and config are yellow" \
-  "$(risk_of '{"files":[{"filename":"pnpm-lock.yaml"},{"filename":"apps/web/.env.production"},{"filename":"vercel.json"}]}')" '["yellow",["lockfile","env","config"]]'
+  "$(risk_of '{"files":[{"filename":"pnpm-lock.yaml"},{"filename":"apps/web/.env.production"},{"filename":"vercel.json"}]}')" '["yellow",["lockfile","env","config","lockonly"]]'
 expect "risk: .envrc-like names are not .env files" "$(risk_of '{"files":[{"filename":"docs/environment.md"}]}')" '["green",[]]'
-expect "risk: a large diff is yellow, a very large one red" \
-  "$(risk_of '{"files":[{"filename":"a","additions":600}]}'; risk_of "$(jq -nc '{files:[range(150) | {filename:"f\(.)", additions:1}]}')")" $'["yellow",["size"]]\n["red",["size"]]'
+expect "risk: a large diff is yellow, a very large one too (only migrations are red)" \
+  "$(risk_of '{"files":[{"filename":"a","additions":600}]}'; risk_of "$(jq -nc '{files:[range(150) | {filename:"f\(.)", additions:1}]}')")" $'["yellow",["size"]]\n["yellow",["size"]]'
 jq -n '{status:"ahead",ahead_by:1,behind_by:0,html_url:"x",commits:[{sha:"bbbb",commit:{message:"feat: new",committer:{date:"2026-01-02T00:00:00Z"}},author:{type:"User"}}],
         files:[{filename:"prisma/migrations/2/migration.sql",additions:10,deletions:0,patch:"x"},{filename:"package-lock.json",additions:5,deletions:5}]}' > "$e2e/risky.json"
 fresh
 expect "risk <project> --json: red, with the reasons" \
-  "$(BIG="$e2e/risky.json" run "$O" "$E" risk web --json; jq -c '[.level, (.reasons | map(.kind)), .files]' "$O")" $'0\n["red",["migrations","lockfile"],2]'
+  "$(BIG="$e2e/risky.json" run "$O" "$E" risk web --json; jq -c '[.level, (.reasons | map(.kind)), .files]' "$O")" $'0\n["red",["migrations","lockfile","lockonly"],2]'
 expect "risk <project>: for a person" "$(BIG="$e2e/risky.json" run "$O" "$E" risk web; head -n 1 "$O")" $'0\nred  web (2 files, 20 lines)'
 expect "risk: up to date is green" "$(LIVE=bbbb run "$O" "$E" risk web --json; jq -r .level "$O")" $'0\ngreen'
 expect "changed --json carries the risk, from the same comparison" \
@@ -631,6 +692,7 @@ CURL
 chmod +x "$af/bin/curl"
 afrun() { ( set -e; PATH="$af/bin:$PATH" DEPLOYS_ROUTINE_TOKEN=sk-ant-oat01-SECRET DEPLOYS_NOTIFY=0 autofix_run "$@" ) 2>&1; }
 ALL='[]'; OPENPRS='[]'; CLOSEDPRS='[]'
+mkdir -p "$DEPLOYS_CONFIG"; echo '{"on":false}' > "$DEPLOYS_CONFIG/autofix-main-on.json"   # the main check has its own tests
 af_all() { echo "$ALL"; }
 af_logs() { printf 'npm ERR! build failed\nAPI_KEY=abc123 token: ghp_abcdefghijklmnop\n'; }
 af_deploy() { echo "deploy $*" >> "$CALLS"; }
@@ -638,14 +700,22 @@ af_prs() { echo "prs $3" >> "$CALLS"; [ "$3" = open ] && echo "$OPENPRS" || echo
 af_reset() { rm -f "$AUTOFIX_STATE"; : > "$CALLS"; }
 mkdir -p "$DEPLOYS_CONFIG"; printf 'trig_test' > "$DEPLOYS_CONFIG/autofix-routine"
 fired() { grep -c '^argv ' "$CALLS" 2>/dev/null || true; }
+# No real deploy in tests: a merged fix's redeploy is written to $CALLS instead.
+redeployed() { grep -c '^deploy ' "$CALLS" 2>/dev/null || true; }
+# The preview before a fix goes out has its own test (tests/x/autofix-fix-gate.sh).
+af_fix_gate() { echo deploy; }
 
 af_reset
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"CANCELED","latestId":"d1","latestSha":"aaaa111"},
       {"platform":"render","name":"api","repo":"me/api","lastState":"update_failed","latestId":"r1","latestSha":"bbbb"},
       {"platform":"render","name":"job","repo":"me/job","lastState":"canceled","latestId":"r2","latestSha":"cccc"}]'
 out="$(afrun)"
-expect "autofix: canceled and update_failed never fire" "$(fired)" "0"
-expect "autofix: update_failed is reported" "$(echo "$out" | grep -c 'api is update_failed')" "1"
+expect "autofix: update_failed fires, canceled never" "$(fired) $(jq -r '.fires[].project' "$AUTOFIX_STATE")" "1 api"
+
+af_reset
+ALL='[{"platform":"render","name":"api","repo":"me/api","lastState":"pre_deploy_failed","latestId":"r1","latestSha":"bbbb"}]'
+afrun >/dev/null
+expect "autofix: pre_deploy_failed fires" "$(fired) $(jq -r '.fires[0].project' "$AUTOFIX_STATE")" "1 api"
 
 af_reset
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"},
@@ -655,7 +725,7 @@ expect "autofix: one fire per run" "$(fired)" "1"
 expect "autofix: the token is never in argv" "$(grep '^argv ' "$CALLS" | grep -c SECRET)" "0"
 expect "autofix: the token goes in on stdin" "$(grep -c '^stdin header = "Authorization: Bearer sk-ant-oat01-SECRET"' "$CALLS")" "1"
 expect "autofix: fired is recorded with the session" "$(jq -r '.fires[0] | "\(.status) \(.session)"' "$AUTOFIX_STATE")" "fired https://claude.ai/code/session_x"
-expect "autofix: the fire notes the kind of failure (FEA-017)" "$(jq -r '.fires[0] | "\(.class) \(.classReason)"' "$AUTOFIX_STATE")" "unknown null"
+expect "autofix: the fire notes the kind of failure (FEA-017)" "$(jq -r '.fires[0] | "\(.class) \(.classReason)"' "$AUTOFIX_STATE")" "unknown npm ERR! build failed"
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: the same failed deploy does not fire twice; the next project does" "$(fired):$(jq -c '[.fires[].deployId]' "$AUTOFIX_STATE")" '1:["d1","r1"]'
 : > "$CALLS"; afrun >/dev/null
@@ -681,6 +751,133 @@ expect "autofix classify: env, auth, quota, outage, dependency, code, unknown" \
   "$(cls 'Error: environment variable DATABASE_URL is missing') $(cls 'Error: 401 Unauthorized') $(cls 'Build minutes quota exceeded') $(cls 'npm ERR! network ETIMEDOUT') $(cls 'npm ERR! code ERESOLVE') $(cls 'src/a.ts(3,1): error TS2322: x') $(cls 'something odd')" \
   "env auth quota outage dependency code unknown"
 expect "autofix classify: the line that says so goes along" "$(printf 'a\n  Error: 401 Unauthorized  \n' | af_classify | cut -f2)" "Error: 401 Unauthorized"
+
+# The real error line, not the first npm warning: in the reason and in the payload.
+expect "autofix classify: npm warn ERESOLVE is no cause; the TS error is" \
+  "$(printf '%s\n' 'npm warn ERESOLVE overriding peer dependency' 'src/a.ts(3,7): error TS6133: x is declared but never read.' 'Error: Command "npm run build" exited with 2' | af_classify)" \
+  "$(printf 'code\tsrc/a.ts(3,7): error TS6133: x is declared but never read.')"
+expect "autofix classify: ESLint's verdict, not the closing command line" \
+  "$(printf '%s\n' 'npm warn ERESOLVE x' 'ESLint found too many warnings (maximum: 0).' 'Error: Command "npm run build" exited with 1' | af_classify | cut -f2)" \
+  "ESLint found too many warnings (maximum: 0)."
+expect "autofix errline: ✖ over npm WARN" "$(printf '%s\n' 'npm WARN deprecated x' '✖ 3 problems (3 errors, 0 warnings)' | af_errline)" "✖ 3 problems (3 errors, 0 warnings)"
+expect "autofix payload: the error line goes along, masked" \
+  "$( ( af_logs() { printf 'npm warn ERESOLVE x\nError: token=ghp_abcdefghijklmnop failed\n'; }; af_payload '{"name":"web","platform":"vercel","repo":"me/web","latestId":"d1","latestSha":"aaaa111"}' | grep '^error line:' ) )" \
+  "error line: Error: token=[masked] failed"
+
+# Persist: a hand-over whose session opened no PR in 90 minutes goes out again by itself; with a PR, never.
+af_reset; OPENPRS='[]'; CLOSEDPRS='[]'
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; afrun >/dev/null
+expect "autofix: no PR after 90 min is handed over again without any setting" "$(fired)" "1"
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; out="$(afrun)"
+expect "autofix persist on: handed over again, tries counted" "$(fired):$(echo "$out" | grep -c 'handing it over again (persist)'):$(jq -c '.fires[0] | [.status, .tries]' "$AUTOFIX_STATE")" '1:1:["fired",2]'
+: > "$CALLS"; afrun >/dev/null
+expect "autofix persist: not again within 90 minutes" "$(fired)" "0"
+jq -n --argjson t "$(( $(date +%s) - 6000))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t,prState:"open",prNumber:4}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; afrun >/dev/null
+expect "autofix persist: a build whose session opened a PR is not handed over again" "$(fired)" "0"
+expect "autofix persist status --json" "$( (af_cfg_persist status --json) )" '{"on":true,"afterMinutes":90}'
+rm -f "$DEPLOYS_CONFIG/autofix-persist.json"
+
+# Until green: a red streak escalates to a bisect with both commits; dismiss stops it until green.
+all_before="$ALL"
+af_history() { echo '[{"state":"ERROR","commit":"ccc3333","platform":"vercel","target":"production"},{"state":"ERROR","commit":"bbb2222","platform":"vercel","target":"production"},{"state":"READY","commit":"prev000","platform":"vercel","target":"preview"},{"state":"READY","commit":"aaa1111","platform":"vercel","target":"production"}]'; }
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"ccc3333"}]'
+old="$(( $(date +%s) - 6000))"
+af_reset; printf '{"on":true}' > "$DEPLOYS_CONFIG/autofix-persist.json"
+jq -n --argjson t "$old" '{fires:[{deployId:"d1",project:"web",platform:"vercel",status:"fired",at:$t,prState:"merged",mergedSha:"bbb2222"}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix until green: still red after a merged fix is a bisect" "$(fired) $(jq -r '.fires[-1].bisect' "$AUTOFIX_STATE")" "1 true"
+pay="$(echo '{"fires":[]}' | af_escalation vercel web 2 ccc3333)"
+expect "autofix until green: last green and first red go along" "$(echo "$pay" | grep -c -e '^last green commit: aaa1111$' -e '^first red commit: bbb2222$')" "2"
+expect "autofix until green: no green in the history is said" "$( (af_history() { echo '[]'; }; echo '{"fires":[]}' | af_escalation vercel web 2 ccc3333) | grep -c '^last green commit: unknown')" "1"
+expect "autofix until green: the first hand-over is the normal one" "$(echo '{"fires":[]}' | af_escalation vercel web 1 ccc3333)" ""
+printf 'x\n' > "$tmp/nolog"; printf 'error line: boom\n' > "$tmp/errlog"
+expect "autofix until green: a log without an error bisects at once" "$(af_level 1 "$tmp/nolog" '{}') $(af_level 1 "$tmp/errlog" '{}') $(af_level 1 "$tmp/nolog" '{"lastState":"pre_deploy_failed"}')" "2 1 1"
+jq -n --argjson t "$old" '{fires:[{deployId:"d2",project:"web",platform:"vercel",status:"fired",engine:"local",at:$t}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; ( af_local_alive() { echo '["d2"]'; }; DEPLOYS_AUTOFIX_ENGINE=local; export DEPLOYS_AUTOFIX_ENGINE; af_local_fire() { echo "argv local" >> "$CALLS"; echo "$1"; }; prs_brake() { :; }; afrun >/dev/null )
+expect "autofix until green: a running local session gets no second one" "$(fired)" "0"
+: > "$CALLS"; ( af_local_alive() { echo '[]'; }; DEPLOYS_AUTOFIX_ENGINE=local; export DEPLOYS_AUTOFIX_ENGINE; af_local_fire() { echo "argv local" >> "$CALLS"; echo "$1"; }; prs_brake() { :; }; afrun >/dev/null )
+expect "autofix until green: an ended one is followed at once" "$(fired)" "1"
+local_due() { echo '{"fires":[{"deployId":"d","engine":"local","at":100}]}' | af_due d 101 && echo yes || echo no; }
+expect "autofix until green: an ended local run goes out again at once" "$(local_due)" "yes"
+: > "$CALLS"; ( af_cfg_dismiss vercel web ) >/dev/null
+jq -n --argjson t "$old" '{fires:[{deployId:"d2",project:"web",platform:"vercel",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix until green: a dismissed project gets no session" "$(fired)" "0"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d3","latestSha":"ddd4444"}]'
+afrun >/dev/null
+expect "autofix until green: green lifts the stop and ends the streak" "$(af_stopped vercel web && echo stopped || echo free) $(jq -r '.fires[0].green' "$AUTOFIX_STATE")" "free true"
+rm -f "$DEPLOYS_CONFIG/autofix-persist.json" "$DEPLOYS_CONFIG/autofix-stopped.json"
+ALL="$all_before"
+
+# A hanging build is cancelled and handed over at once, as a bisect.
+all_before="$ALL"; af_reset; printf '{"on":true}' > "$DEPLOYS_CONFIG/autofix-persist.json"
+t=$(date +%s)
+af_history() { printf '[{"state":"BUILDING","commit":"ccc3333","target":"production","at":%s},{"state":"READY","commit":"aaa1111","target":"production","build":"300s"},{"state":"READY","commit":"aaa0000","target":"production","build":"100s"}]' "$hang_start"; }
+af_cancel() { echo "cancel $2 $3" >> "$CALLS"; }
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","phase":"building","latestState":"BUILDING","latestId":"d9","latestSha":"ccc3333"}]'
+expect "autofix hang: cancel by project name reaches Vercel with the deploy id" "$( (vercel_cancel() { echo "$2"; }; vercel_cli_cancel prj_web dpl_x; vercel_cli_cancel dpl_y) | tr '\n' ' ')" "dpl_x dpl_y "
+expect "autofix hang: at least 10 minutes are allowed" "$(echo '[{"state":"READY","build":"40s"}]' | af_hang_limit)" "600"
+hang_start=$((t - 500)); afrun >/dev/null
+expect "autofix hang: a build within the limit runs on" "$(grep -c '^cancel' "$CALLS") $(fired)" "0 0"
+hang_start=$((t - 2000)); afrun >/dev/null
+expect "autofix hang: cancelled and handed over at once" "$(grep -c '^cancel web d9' "$CALLS") $(fired) $(jq -r '.fires[-1] | "\(.class) \(.bisect)"' "$AUTOFIX_STATE")" "1 1 hang true"
+rm -f "$DEPLOYS_CONFIG/autofix-persist.json" "$DEPLOYS_CONFIG/autofix-hangs.json"; ALL="$all_before"
+
+# Preview build of main after merges: off unless turned on, one at a time, red goes to autofix.
+all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-main.json"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","phase":"ready","latestState":"READY","latestId":"p1","latestSha":"aaaa111"}]'
+af_heads() { echo "$ALL" | jq --arg h "$mhead" 'map(. + {headSha:$h})'; }
+af_preview_build() { echo "preview $1 $2" >> "$CALLS"; echo '{"id":"pv1"}'; }
+pv=building; af_preview_status() { echo "$pv"; }
+mhead=bbbb222; afrun >/dev/null
+expect "autofix main: the preview's state is read from vercel status" "$( (unset -f af_preview_status; . ./lib/autofixmain.sh; printf '#!/bin/bash\necho "{\\"state\\":\\"ERROR\\"}"\n' > "$tmp/st"; chmod +x "$tmp/st"; SELF="$tmp/st" af_preview_status dpl_x) )" "failed"
+expect "autofix main: off starts nothing" "$(grep -c '^preview' "$CALLS")" "0"
+rm -f "$DEPLOYS_CONFIG/autofix-main-on.json"   # on without any setting
+afrun >/dev/null; mhead=cccc333; afrun >/dev/null
+expect "autofix main: one build at a time" "$(grep -c '^preview web bbbb222' "$CALLS") $(grep -c '^preview' "$CALLS") $(fired)" "1 1 0"
+pv=failed; : > "$CALLS"; afrun >/dev/null
+expect "autofix main: a red preview goes to autofix" "$(fired) $(jq -r '.fires[-1] | "\(.deployId) \(.sha) \(.preview)"' "$AUTOFIX_STATE") $(jq -r .web.redSince "$DEPLOYS_CONFIG/autofix-main.json")" "1 pv1 bbbb222 true bbbb222"
+expect "autofix main: the last built commit is the anchor" "$(echo '{"fires":[]}' | af_escalation vercel web 2 bbbb222 | grep -c '^last green commit: aaaa111$')" "1"
+: > "$CALLS"; afrun >/dev/null
+expect "autofix main: newest head is built next, nothing handed over twice" "$(grep -c '^preview web cccc333' "$CALLS") $(fired)" "1 0"
+pv=ready; afrun >/dev/null
+expect "autofix main: green ends it" "$(jq -r .web.redSince "$DEPLOYS_CONFIG/autofix-main.json") $(jq -r '.fires[-1].done' "$AUTOFIX_STATE")" "null true"
+rm -f "$DEPLOYS_CONFIG/autofix-main.json"; echo '{"on":false}' > "$DEPLOYS_CONFIG/autofix-main-on.json"; ALL="$all_before"
+
+logs_before="$(declare -f af_logs)"
+# Remote bisect: one preview build per run, the culprit goes to Claude; nothing is built here.
+all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"
+af_commits() { echo '["c1","c2","c3","c4"]'; }
+af_preview_build() { echo "preview $2" >> "$CALLS"; echo "{\"id\":\"pv-$2\"}"; }
+af_preview_status() { case "$1" in pv-c1|pv-c2) echo ready ;; *) echo failed ;; esac; }
+af_logs() { printf 'log of %s\n' "${2:-}"; }
+printf 'mode: bisect\nlast green commit: aaaa111\n' > "$tmp/bp"
+row='{"repo":"me/web"}'
+step() { now=$(date +%s); dry=""; af_bisect_step vercel web 2 ffff999 "$tmp/bp" "$row" >/dev/null && echo fire || echo wait; }
+: > "$CALLS"; r="$(step) $(step) $(step) $(step)"
+expect "autofix bisect: red end first, then halving, then Claude" "$r / $(tr '\n' ' ' < "$CALLS")" "wait wait wait fire / preview c4 preview c2 preview c3 "
+expect "autofix bisect: the culprit goes along" "$(grep -c -e '^culprit commit: c3$' -e '^last good commit before it: c2$' "$tmp/bp")" "2"
+rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"; printf 'last green commit: aaaa111\n' > "$tmp/bp"; af_preview_status() { echo ready; }
+r="$(step) $(step)"
+expect "autofix bisect: a red end that builds as preview stops it" "$r $(grep -c '^bisect: a preview build of the red commit' "$tmp/bp")" "wait fire 1"
+expect "autofix bisect: the first hand-over and Render start no preview" "$( (af_preview_build() { echo started; }; af_bisect_step vercel web 1 x "$tmp/bp" "$row" && af_bisect_step render api 3 x "$tmp/bp" "$row") )" ""
+rm -f "$DEPLOYS_CONFIG/autofix-bisect.json"; ALL="$all_before"; eval "$logs_before"
+
+# The same error type three times in a week starts one root-cause session.
+all_before="$ALL"; af_reset; rm -f "$DEPLOYS_CONFIG/autofix-root-checked"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"READY","latestId":"p1","latestSha":"aaaa111"}]'
+t=$(date +%s)
+jq -n --argjson t "$t" '{fires:[range(3) | {deployId:"d\(.)",project:"web",platform:"vercel",status:"fired",class:"dependency",classReason:"missing module",at:($t - 90000 - .),prNumber:(. + 1),prState:"merged",mergedSha:"m",done:true}]}' > "$AUTOFIX_STATE"
+afrun >/dev/null
+expect "autofix root cause: three of a kind start one session" "$(fired) $(jq -r '.fires[-1] | "\(.kind) \(.class) \(.fixBranch | startswith("claude/rootcause-web-dependency-"))"' "$AUTOFIX_STATE")" "1 rootcause dependency true"
+rm -f "$DEPLOYS_CONFIG/autofix-root-checked"; : > "$CALLS"; afrun >/dev/null
+expect "autofix root cause: not twice within a week" "$(fired)" "0"
+expect "autofix root cause: the last fixes are named" "$(af_root_payload vercel web dependency "$t" me/web main < "$AUTOFIX_STATE" | grep -c 'missing module (fix PR #')" "3"
+rm -f "$DEPLOYS_CONFIG/autofix-root-checked"; ALL="$all_before"
 
 # 429 is retried next run; any other error is recorded and not retried.
 af_reset; AFCODE=429 afrun >/dev/null
@@ -712,20 +909,21 @@ rm -f "$DEPLOYS_CONFIG/autofix-limits.json"
 expect "autofix limits: no file, the default" "$(af_limit "" perDay 6)" "6"
 af_reset
 jq -n --argjson t "$now" '{fires:[{deployId:"o1",project:"web",status:"fired",at:($t-100)},{deployId:"o2",project:"web",status:"failed",at:($t-200)}]}' > "$AUTOFIX_STATE"
+# shellcheck disable=SC2034  # read by the autofix code afrun runs
 ( AUTOFIX_PER_PROJECT=0; AUTOFIX_PER_DAY=0; afrun | grep -c 'already had' ) > "$af/nocap.out"
 expect "autofix: cap 0 never stops a fire" "$(cat "$af/nocap.out")" "0"
 
-# Merged fix: never deployed, only recorded and announced; its own failure does not fire again.
+# Merged fix of a still-failed build: deployed at its merge commit and recorded; its own failure does not fire again.
 af_reset
 jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
 CLOSEDPRS="[{\"number\":8,\"merged_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"merge_commit_sha\":\"ffff999\",\"ref\":\"claude/autofix-web-aaaa111\"}]"
 afrun >/dev/null
-expect "autofix: a merged fix is never deployed" "$(grep -c '^deploy ' "$CALLS"):$(jq -r '.fires[0].mergedSha' "$AUTOFIX_STATE")" "0:ffff999"
+expect "autofix: a merged fix of a still-failed build is deployed at its merge commit" "$(grep '^deploy ' "$CALLS"):$(jq -r '.fires[0].mergedSha' "$AUTOFIX_STATE")" "deploy vercel web ffff999:ffff999"
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: a merged fix stays undeployed on the next run" "$(grep -c '^deploy ' "$CALLS")" "0"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"ffff999"}]'
-: > "$CALLS"; out="$(afrun)"
-expect "autofix: the fix failing too is not fired again" "$(fired):$(echo "$out" | grep -c 'failed to build too')" "0:1"
+: > "$CALLS"; out="$( af_bisect_step() { return 0; }; afrun )"   # (the bisect has its own tests)
+expect "autofix: the fix failing too is handed over again" "$(fired)" "1"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d3","latestSha":"ffff999"}]'
 CLOSEDPRS='[]'
 
@@ -789,8 +987,10 @@ rmdir "$DEPLOYS_CONFIG/locks/autofix"
 af_reset; mv "$DEPLOYS_CONFIG/autofix-routine" "$af/routine.off"
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_ROUTINE_TOKEN=sk-ant-x /bin/bash ./deploys autofix --only vercel web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: no routine is 5" "$rc:$(echo "$out" | grep -c 'No routine set')" "5:1"
+out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_AUTOFIX_ENGINE=local /bin/bash ./deploys autofix --only vercel nope 2>&1 </dev/null)"
+expect "autofix --only: the local engine needs no routine or token" "$(echo "$out" | grep -c 'No routine')" "0"
 mv "$af/routine.off" "$DEPLOYS_CONFIG/autofix-routine"
-out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only heroku web 2>&1 </dev/null)"; rc=$?
+out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only hook web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: a wrong platform is a usage error" "$rc:$(echo "$out" | grep -c 'Usage: deploys autofix --only')" "2:1"
 
 # PR state per fire: open, then merged; only the exact fix branch counts.
@@ -813,6 +1013,21 @@ ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","l
 # shellcheck disable=SC2034  # all/dry are read by af_sync_fires (dynamic scope)
 expect "autofix sync: a merged fix PR is recorded, nothing fired" \
   "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.prState, .mergedSha]' ) ):$(fired)" '["merged","ffff999"]:0'
+expect "autofix sync: a merged fix of a still-failed build is deployed once, at the fix commit" \
+  "$(grep '^deploy ' "$CALLS")" "deploy vercel web ffff999"
+# A second sync does not deploy again (mergedSha ends it).
+( st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | af_save )
+expect "autofix sync: a redeployed fix is not deployed twice" "$(redeployed)" "1"
+# Green by now, or a PR not on the project's autofix branch: only announced.
+af_reset
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+expect "autofix sync: a project that is green again is not deployed" \
+  "$( ( st="$(af_state)"; all='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d2","latestSha":"bbbb222"}]'; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null ); redeployed)" "0"
+OTHERPRS="$(echo "$CLOSEDPRS" | jq -c 'map(.ref = "fix-by-hand")')"
+expect "autofix sync: a fix PR on another branch is only announced" \
+  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; CLOSEDPRS="$OTHERPRS"; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.mergedSha, .redeployedSha]' ) ):$(redeployed)" '["ffff999",null]:0'
+af_reset
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
 expect "autofix --only: syncs that project's PR first (merged, so not handed over again)" \
   "$(afonly vercel web):$(fired):$(jq -c '.fires[0].prState' "$AUTOFIX_STATE")" '3:0:"merged"'
 # On means loaded: a job file launchd dropped is not "scheduled".
@@ -912,7 +1127,7 @@ VLIST='[{"name":"web","id":"web","auto":false},{"name":"lost","id":"lost","auto"
 RLIST='[{"name":"api","id":"srv-1","auto":false}]'
 : > "$CALLS"; out="$( ( allow_main all --all 1 ) 2>&1)"; rc=$?
 expect "autodeploy allow all --all: the * allowance, remembered ones on, unknown repos skipped" \
-  "$rc:$(jq -c 'has("*")' "$ALLOW_FILE"):$(grep '^on ' "$CALLS" | cut -d' ' -f2,3 | tr '\n' ','):$(echo "$out" | grep -c '1 Vercel projects left manual')" "0:true:vercel web,render api,:1"
+  "$rc:$(jq -c 'has("*")' "$ALLOW_FILE"):$(grep '^on ' "$CALLS" | cut -d' ' -f2,3 | tr '\n' ','):$(echo "$out" | grep -c '1 Vercel project left manual')" "0:true:vercel web,render api,:1"
 expect "autodeploy allowed --json: platform all, project * for everything" \
   "$(allow_list | jq -c '[.[] | [.platform, .project, (.expiresAt | type)]]')" '[["all","*","number"],["vercel","web","number"]]'
 
@@ -946,10 +1161,6 @@ render_call() { echo "render_call $*" >> "$CALLS"; echo '{}'; }
 expect "autodeploy-on: Render is set to On Commit" "$(cat "$CALLS")" 'render_call PATCH /services/srv-1 {"autoDeployTrigger":"commit"}'
 unset -f render_call
 unset DEPLOYS_LAUNCH_DIR
-# Savings (simulate, ledger) have their own file with fixtures.
-bash tests/savings-tests.sh || fails=$((fails+1))
-# Round 12: digest, freeze, doctor --fix, --json on more lists, and direct tests of lib/ helpers.
-bash tests/cli12-unit.sh || fails=$((fails+1))
 
 # --- Claude in the app (deploys ai): masked body, key only on stdin, cap before the call, tally, refusals ---
 # A fake curl: logs argv and stdin, copies the body it was given, answers what AISTUB says. No network.
@@ -962,7 +1173,7 @@ case "${AISTUB:-ok}" in
   ok) printf '%s\n200' '{"content":[{"type":"thinking","thinking":""},{"type":"text","text":"Cause: x.\nLikely fix: y."}],"stop_reason":"end_turn","usage":{"input_tokens":100,"output_tokens":20}}' ;;
   refusal) printf '%s\n200' '{"content":[],"stop_reason":"refusal","stop_details":{"category":"cyber"},"usage":{"input_tokens":10,"output_tokens":0}}' ;;
   401) printf '%s\n401' '{"error":{"message":"invalid x-api-key"}}' ;;
-  models) printf '%s\n200' '{"id":"claude-opus-5-5"}' ;;
+  models) printf '%s\n200' '{"id":"claude-haiku-5-5"}' ;;
 esac
 CURL
 chmod +x "$ai/bin/curl"
@@ -977,9 +1188,12 @@ rm -f "$DEPLOYS_CONFIG/ai-usage.json" "$DEPLOYS_CONFIG/ai-cap" "$DEPLOYS_CONFIG/
 expect "ai explain: prints the text blocks only" "$out" $'Cause: x.\nLikely fix: y.'
 expect "ai: the key is never in argv" "$(grep '^argv ' "$CALLS" | grep -c TESTKEY)" "0"
 expect "ai: the key goes in on stdin as x-api-key" "$(grep -c '^stdin header = "x-api-key: sk-ant-api03-TESTKEY"' "$CALLS")" "1"
-expect "ai: current API version and model, low effort, fallback on" \
+expect "ai: current API version and model, low effort" \
   "$(grep -c 'anthropic-version: 2026-10-21' "$CALLS"):$(grep -c 'stdin header = "anthropic-beta: server-side-fallback-2026-07-01"' "$CALLS"):$(jq -r '"\(.model) \(.output_config.effort) \(.fallbacks) \(.max_tokens)"' "$AIBODY")" \
-  "1:1:claude-opus-5-5 low default 4000"
+  "1:0:claude-haiku-5-5 low null 4000"
+echo claude-opus-5-5 > "$DEPLOYS_CONFIG/ai-model"; : > "$CALLS"; airun ai_run explain web >/dev/null
+expect "ai: Opus goes with the server-side fallback" "$(grep -c 'anthropic-beta: server-side-fallback-2026-07-01' "$CALLS"):$(jq -r .fallbacks "$AIBODY")" "1:default"
+rm -f "$DEPLOYS_CONFIG/ai-model" "$DEPLOYS_CONFIG/ai-usage.json"; : > "$CALLS"; airun ai_run explain web >/dev/null
 body="$(cat "$AIBODY")"
 expect "ai masking: tokens, keys, passwords, JWTs and emails never reach the body" \
   "$(echo "$body" | grep -c 'ghp_abcdef\|LEAKED-KEY\|AKIAABCDEF\|hunter2\|eyJhbGci\|dev@example.com')" "0"
@@ -1027,7 +1241,7 @@ expect "ai: a refused key is said plainly" "$(echo "$out" | grep -c 'refused the
 out="$( ( set -e; PATH="$ai/bin:$PATH"; unset ANTHROPIC_API_KEY; security() { :; }; ai_run explain web ) 2>&1)"; rc=$?
 expect "ai: no key, no call" "$(echo "$out" | grep -c 'No Anthropic API key'):$rc" "1:1"
 : > "$CALLS"
-expect "ai verify: a free models lookup" "$(env -u DEPLOYS_LIB AISTUB=models PATH="$ai/bin:$PATH" ANTHROPIC_API_KEY=sk-ant-x NO_COLOR=1 ./deploys ai verify 2>&1; grep -c 'argv .*-X GET .*/models/claude-opus-5-5' "$CALLS")" $'The key works, claude-opus-5-5 is available.\n1'
+expect "ai verify: a free models lookup" "$(env -u DEPLOYS_LIB AISTUB=models PATH="$ai/bin:$PATH" ANTHROPIC_API_KEY=sk-ant-x NO_COLOR=1 ./deploys ai verify 2>&1; grep -c 'argv .*-X GET .*/models/claude-haiku-5-5' "$CALLS")" $'The key works, claude-haiku-5-5 is available.\n1'
 expect "ai model: only known models" "$(cli ai model gpt-x | grep -c 'Choose one of'):$(cli ai model claude-sonnet-5-5)" "1:Claude model set to claude-sonnet-5-5"
 rm -f "$DEPLOYS_CONFIG/ai-model"
 # The whole command as the app runs it: real lookups (stand-ins for vercel, gh, Render), --json kept.
@@ -1035,7 +1249,7 @@ fresh; export RENDER_API_KEY=rnd_test
 expect "ai ship (whole command): --json answer for a Vercel project" \
   "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai ship web --json; jq -r .text "$O"; jq -r '.messages[0].content' "$e2e/ai-body" | grep -c 'feat: new')" $'0\nRisk: low.\n1'
 expect "ai ship (whole command): a Render service by its srv- id, as the app passes it" \
-  "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai ship srv-1 --json; jq -r .model "$O"; jq -r '.messages[0].content' "$e2e/ai-body" | grep -c 'api (render)')" $'0\nclaude-opus-5-5\n1'
+  "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai ship srv-1 --json; jq -r .model "$O"; jq -r '.messages[0].content' "$e2e/ai-body" | grep -c 'api (render)')" $'0\nclaude-haiku-5-5\n1'
 expect "ai notes (whole command): no author names or emails" \
   "$(ANTHROPIC_API_KEY=sk-ant-x DEPLOYS_ANTHROPIC_API=http://ai.test/v1 run "$O" "$E" ai notes web --lang de; grep -c 'agent@example.test\|Some Agent' "$e2e/ai-body")" $'0\n0'
 unset RENDER_API_KEY
@@ -1094,7 +1308,7 @@ expect "vercel deploy refuses a path in the name, nothing started" "$rc:$(grep -
 rc="$(run "$O" "$E" render status srv-1 'dep-1?x')"
 expect "render status refuses a query in the deploy id" "$rc:$(wc -l < "$e2e/calls.log" | tr -d ' ')" "1:0"
 rc="$(run "$O" "$E" logs web 5x)"
-expect "logs: the line count is digits only" "$rc:$(grep -c 'Unknown option' "$E")" "2:1"
+expect "logs: the line count is digits only" "$rc:$(grep -c 'line count must be a number' "$E")" "2:1"
 
 # The routine token goes to `security -i` on one line: spaces or quotes would add arguments.
 : > "$CALLS"
@@ -1170,8 +1384,11 @@ rm -rf "$glabcfg"
 expect "githost_of: Bitbucket is neither" "$(githost_of https://bitbucket.org/me/app)" "unknown"
 expect "slug: GitHub stays owner/name, GitLab keeps its host" \
   "$(jq -nc "[\"https://github.com/me/app.git\", \"https://gitlab.com/g/s/app.git\"] | map($GITHOST_SLUG_JQ)")" '["me/app","gitlab.com/g/s/app"]'
+# The input is piped in: bash 3.2 brace-expands {a,b} inside "$(…)", so jq got broken programs and both
+# sides came out empty.
+links='[{"type":"github","org":"me","repo":"app"},{"type":"gitlab","projectUrl":"https://gitlab.com/g/app"}]'
 expect "slug of a Vercel link: GitHub and GitLab" \
-  "$(jq -nc "[{type:\"github\",org:\"me\",repo:\"app\"},{type:\"gitlab\",projectUrl:\"https://gitlab.com/g/app\"}] | map($GITHOST_VERCEL_LINK_JQ)")" '["me/app","gitlab.com/g/app"]'
+  "$(jq -c "map($GITHOST_VERCEL_LINK_JQ)" <<<"$links")" '["me/app","gitlab.com/g/app"]'
 expect "GitLab dates with fractions and offsets" \
   "$(jq -nc "$GITLAB_JQ"'["2026-01-02T01:00:00.000+01:00","2026-01-01T18:30:00-05:30","2026-01-02T00:00:00Z"] | map(gldate)')" '[1767312000,1767312000,1767312000]'
 
@@ -1222,7 +1439,7 @@ expect "details (GitLab): files, lines, risky files, CI, open MRs" \
   "$(echo "$d" | jq -c '{files, additions, deletions, risky, onlyBots, compareUrl, checks, open:(.open | map([.number, .draft, .bot, .ci]))}')" \
   '{"files":2,"additions":3,"deletions":2,"risky":[".gitlab-ci.yml"],"onlyBots":false,"compareUrl":"https://gl/compare","checks":{"total":3,"failed":1,"running":1},"open":[[20,false,false,"none"],[21,true,false,"none"],[22,false,true,"none"],[23,false,true,"none"]]}'
 expect "details (GitLab): the keys the app reads, as for GitHub" \
-  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareUrl","deletions","files","onlyBots","open","risky"]'
+  "$(echo "$d" | jq -c 'keys')" '["additions","checks","commits","compareError","compareUrl","deletions","files","onlyBots","open","risky"]'
 
 # doctor: gitlabCli and gitlabLoggedIn, from glab or from GITLAB_TOKEN.
 expect "doctor: glab installed and logged in" "$(glcli doctor | jq -c '{gitlabCli, gitlabLoggedIn}')" '{"gitlabCli":true,"gitlabLoggedIn":true}'
@@ -1240,9 +1457,9 @@ vercel() { local i=""; while [ $# -gt 0 ]; do [ "$1" = --input ] && i="$2"; shif
 echo '{"gh":{"org":"me","repo":"app","ref":"main"}}' > "$REPOS"; rm -rf "$DEPLOYS_CONFIG/locks"; : > "$CALLS"
 ( vercel_off glv ) >/dev/null 2>&1
 expect "vercel_off: a GitLab link is remembered" "$(jq -c '.glv | del(.offAt)' "$REPOS")" '{"type":"gitlab","repo":"gitlab.com/g/app","projectId":"77","ref":"prod"}'
-( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json glv --sha abc ) >/dev/null 2>&1; ( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json gh ) >/dev/null 2>&1
+( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json glv --sha abc1234 ) >/dev/null 2>&1; ( DEPLOYS_VERCEL_TEAM=t vercel_deploy_json gh ) >/dev/null 2>&1
 expect "vercel deploy: gitSource for GitLab and GitHub" "$(cat "$CALLS")" \
-  $'{"type":"gitlab","ref":"prod","projectId":"77","sha":"abc"}\n{"type":"github","ref":"main","org":"me","repo":"app"}'
+  $'{"type":"gitlab","ref":"prod","projectId":"77","sha":"abc1234"}\n{"type":"github","ref":"main","org":"me","repo":"app"}'
 unset -f vercel; eval "$real_vercel_call"
 
 # deploys without lib/ next to it (an old copy in ~/bin): GitHub works as before.
@@ -1346,6 +1563,44 @@ expect "check: osv and semgrep go to the bug scan" "$(echo "$pr" | grep -c 'loda
 expect "check: no gitleaks and no secret rule go to the bug scan" "$(echo "$pr" | grep -ci 'aws')" "0"
 expect "check: no findings, no prompt" "$(echo '{"osv":{"items":[]},"semgrep":{"items":[]}}' > "$SCAN_DIR/checks/c2.json"; ck_findings_prompt c2 | wc -c | tr -d ' ')" "0"
 
+# --- check_start / check_run / ck_reap: a whole check on the local stand-in repo (gh clones $sc/remote.git) ---
+gh() { case "$*" in "repo clone"*) git clone -q "$sc/remote.git" "$4";; *) return 1;; esac; }
+export DEPLOYS_SCAN_FOREGROUND=1
+sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1)"
+cid="$(echo "$out" | tail -n 1)"
+# (a case inside $( ) inside quotes is a syntax error in bash 3.2, so the id is judged first)
+cid_ok="$cid"; case "$cid" in check-*web-[0-9]*) cid_ok=ok ;; esac
+expect "check run: an id for the repo, printed last" "$cid_ok" "ok"
+expect "check run: done, with the counts (semgrep secret rules count as secrets)" \
+  "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .osv, .gitleaks, .semgrep, .tools.osv, .tools.gitleaks, .tools.semgrep]' "$SCAN_STATE")" \
+  '["done",1,2,1,"found","found","found"]'
+expect "check run: the commit checked is the branch head" "$(jq -r .sha "$SCAN_DIR/checks/$cid.json")" "$(git -C "$sc/remote.git" rev-parse main)"
+expect "check run: the findings file holds no secret value" "$(grep -c 'AKIATHESECRETVALUE\|REDACTED' "$SCAN_DIR/checks/$cid.json")" "0"
+expect "check run: the worktree is given back" "$([ -e "$SCAN_DIR/work/$cid" ] && echo left || echo gone)" "gone"
+expect "check run: the notification counts" "$(echo "$out" | grep -c '^Security check of me/web: 1 vulnerable packages, 2 secrets, 1 code findings.$')" "1"
+sc_reset; out="$( ( PATH="$ck/bin:$PATH"; check_start me/web nope ) 2>&1)"; cid="$(echo "$out" | tail -n 1)"
+expect "check run: a checkout that fails is recorded with the reason" "$(jq -c --arg i "$cid" '.checks[] | select(.id == $i) | [.status, .error]' "$SCAN_STATE")" '["failed","could not clone the repo"]'
+expect "check run: no findings file for a failed checkout" "$([ -e "$SCAN_DIR/checks/$cid.json" ] && echo kept || echo none)" "none"
+sc_reset
+expect "check start: no checker installed is refused" "$( ( PATH=/usr/bin:/bin; check_start me/web main ) 2>&1 | grep -c 'No checker is installed')" "1"
+echo '{"runs":[],"checks":[{"id":"c0","repo":"me/web","at":'"$(date +%s)"',"status":"running"}]}' > "$SCAN_STATE"
+expect "check start: one check of a repo at a time" "$( ( PATH="$ck/bin:$PATH"; check_start me/web main ) 2>&1 | grep -c 'a check of me/web is running already')" "1"
+expect "check start: a bad branch name is refused" "$( ( PATH="$ck/bin:$PATH"; check_start me/web 'a..b' ) 2>&1 | grep -c 'not a branch name')" "1"
+now_s="$(date +%s)"
+bash -c 'perl -e "sleep 60"; :' x "check run" & livepid=$!   # perl: sleep is a stub here
+for _ in $(seq 50); do case "$(ps -o command= -p "$livepid" 2>/dev/null)" in *"check run"*) break ;; esac; perl -e 'select(undef,undef,undef,0.1)'; done
+echo '{"runs":[],"checks":[{"id":"gone","repo":"me/a","at":'"$now_s"',"status":"running","pid":999999},
+  {"id":"young","repo":"me/b","at":'"$now_s"',"status":"running"},
+  {"id":"old","repo":"me/c","at":1,"status":"running"},
+  {"id":"live","repo":"me/d","at":1,"status":"running","pid":'"$livepid"'},
+  {"id":"over","repo":"me/e","at":1,"status":"done"}]}' > "$SCAN_STATE"
+ck_reap
+expect "ck_reap: a check whose process is gone, or that never got one in 2 minutes, failed; the rest stay" \
+  "$(jq -c '[.checks[] | "\(.id)=\(.status)"]' "$SCAN_STATE")" '["gone=failed","young=running","old=failed","live=running","over=done"]'
+expect "ck_reap: says why" "$(jq -r '.checks[0].error' "$SCAN_STATE")" "the check stopped"
+kill "$livepid" 2>/dev/null
+sc_reset; unset -f gh; unset DEPLOYS_SCAN_FOREGROUND
+
 # --- appcast.py: newest first, same version replaced, bad input refused ---
 ac="$tmp/appcast.xml"; printf -- '- one & <two>\n' > "$tmp/notes.md"; sig="$(printf 'A%.0s' $(seq 86))=="
 acadd() { python3 -I scripts/appcast.py --appcast "$ac" --version "$1" --url "https://github.com/me/app/releases/download/v$1/a.zip" \
@@ -1407,7 +1662,7 @@ expect "watch_line: no known phase is no answer" "$(watch_line $'d4\t\tweird'):$
 # CLI-023: watch --timeout ends a deploy that does not finish (exit 4).
 fresh; rm -f "$e2e/polls"
 expect "CLI-023: watch --timeout ends with exit 4" "$(run "$O" "$E" watch api --timeout 0s; grep -c -- '--timeout' "$E")" $'4\n1'
-expect "CLI-023: a bad --timeout is refused" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'1\n1'
+expect "CLI-023: a bad --timeout is refused (a usage error)" "$(run "$O" "$E" watch api --timeout soon; grep -c 'takes a time' "$E")" $'2\n1'
 
 # INT-014: deploys logs masks secrets like autofix and ai do.
 fresh; mv "$e2e/bin/vercel" "$e2e/bin/vercel.orig"
@@ -1449,7 +1704,7 @@ expect "CLI-032: deploy --help shows its lines" "$(run "$O" "$E" deploy --help; 
 expect "CLI-033: an unknown command is named" "$(run "$O" "$E" deplyo; grep -ci 'unknown command "deplyo"' "$E")" $'2\n1'
 expect "CLI-034: vercel map without arguments is a usage line" "$(run "$O" "$E" vercel map; grep -c 'Usage: deploys vercel map' "$E"; grep -c 'unbound' "$E")" $'2\n1\n0'
 fresh
-expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'1\n1\n0'
+expect "CLI-048: changed --platform with a typo is refused, nothing read" "$(run "$O" "$E" changed --platform verzel; grep -c 'takes one of' "$E"; wc -l < "$e2e/calls.log" | tr -d ' ')" $'2\n1\n0'
 expect "CLI-050: status --watch --json is refused" "$(run "$O" "$E" status --watch --json; grep -c 'watch draws a table' "$E")" $'1\n1'
 
 # CLI-076: deploy-changed --when-green --strict says so when something was skipped.
@@ -1521,8 +1776,8 @@ expect "PRV-084: a platform that cannot be asked is named, not \"no project\"" \
   "$(l53 'vercel_has() { return 2; }' "" other | grep -c 'could not be asked (network or login)')" "1"
 expect "PRV-084: p:name says so too" "$(l53 'vercel_has() { return 2; }' "" vercel:web | grep -c 'Vercel could not be asked')" "1"
 expect "PRV-084: not found stays not found" "$(l53 'vercel_has() { return 1; }' "" other | grep -c '^Error: No .*named "other"')" "1"
-# PRV-042 (main's way since round 6): a start that names no deploy id follows the newest deploy;
-# when that cannot be followed either it is exit 3 and says so, and the group stops there.
+# PRV-042: a start that names no deploy id cannot be followed (the newest deploy would be the
+# previous one, already live): exit 3, it says so, and a group stops there (IDEEN-55).
 mkdir -p "$tmp/p42/providers" "$tmp/p42/cfg"; cp deploys "$tmp/p42/"; cp -R lib "$tmp/p42/"
 printf '%s\n' 'zz_meta() { echo "{\"id\":\"zz\",\"label\":\"Zed\",\"noun\":\"site\",\"defaultOn\":true,\"caps\":{}}"; }' 'zz_ready() { return 0; }' \
   'zz_has() { echo "$1"; }' 'zz_list() { echo "[]"; }' 'zz_deploy_json() { echo "{\"id\":null,\"state\":\"accepted\"}"; }' > "$tmp/p42/providers/zz.sh"
@@ -1568,8 +1823,9 @@ printf '#!/bin/bash\necho "gh $*" >> "%s/calls"\ncase "$*" in "repo view"*) echo
 for c in xcrun npm ditto codesign; do printf '#!/bin/bash\necho "%s $*" >> "%s/calls"\n' "$c" "$rd" > "$rd/bin/$c"; done
 chmod +x "$rd/bin"/*
 ( cd "$rd/repo" && git init -q -b main && git add -A && git -c user.email=t@t -c user.name=t commit -qm one )
+# The signing settings of a real release run (release.sh sources .release.env and runs these tests) stay out.
 expect "CLI-107: --publish --dry-run prints the plan and exits 0" \
-  "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" ./release.sh --publish --dry-run 2>&1 | grep -c -e '^Dry run' -e 'is new: created' -e 'would upload' -e 'not checked'; echo "rc=${PIPESTATUS[0]}")" $'4\nrc=0'
+  "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" env -u DEVELOPER_ID -u NOTARY_PROFILE -u RELEASE_REPO -u TAP_DIR ./release.sh --publish --dry-run 2>&1 | grep -c -e '^Dry run' -e 'is new: created' -e 'would upload' -e 'not checked'; echo "rc=${PIPESTATUS[0]}")" $'4\nrc=0'
 expect "CLI-107: only reads were made: no release, tag, build, notarization or upload" \
   "$(grep -v -e '^gh repo view' -e '^gh api' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
 # A release never takes the Sparkle feed or key from the environment (local update tests only).
@@ -1675,7 +1931,7 @@ expect "FEA-114: plan --json lists what deploy-changed would start, each with a 
   $'0\n["plan",true,'"$dc"',true,'"$(echo "$dc" | jq length)"']'$'\n0'
 expect "plan --since: a window that holds the old commit keeps the list, a short one empties it" \
   "$(run "$O" "$E" plan --json --since 100000d >/dev/null; jq '.projects | length' "$O"; run "$O" "$E" plan --json --since 1h >/dev/null; jq '.projects | length' "$O")" "$(jq length <<<"$dc")"$'\n0'
-expect "plan --since: a bad time is refused" "$(run "$O" "$E" plan --since soon)" "1"
+expect "plan --since: a bad time is refused" "$(run "$O" "$E" plan --since soon)" "2"
 expect "FEA-114: deploy-changed --json is unchanged (no price fields)" "$(run "$O" "$E" deploy-changed --json; jq -c '.[0] | keys' "$O")" $'0\n["action","commits","name","platform","risk","sha"]'
 expect "FEA-010: price set is read by plan (a rate, not billing)" \
   "$(run "$O" "$E" price set render 0.5; run "$O" "$E" price --json; jq -c '[.renderUsdPerMinute, .source.render]' "$O")" $'0\n0\n[0.5,"file"]'
@@ -1690,13 +1946,15 @@ expect "FEA-009: costs sums per month" \
 export DEPLOYS_JOURNAL="$e2e/journal.jsonl" RENDER_API_KEY=rnd_test
 fresh; : > "$DEPLOYS_JOURNAL"; run "$O" "$E" budget set 1 >/dev/null
 bill='{"BilledCost":5,"ServiceName":"Build","Tags":{"ProjectName":"web"}}'
-if [ "$(date -u +%d)" != 01 ]; then
+# A fixed day in the middle of a month: on the 1st no day of this month is billed yet.
+export DEPLOYS_TEST_TODAY=2026-11-15
   expect "FEA-002: over budget, deploy-changed --yes starts nothing" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes; started; grep -c 'Over budget' "$E")" $'1\n0\n1'
   expect "FEA-002: --force \"why\" goes ahead and journals it" \
     "$(BILL="$bill" run "$O" "$E" deploy-changed --yes --force "release day"; started; grep -c 'over budget.*release day' "$DEPLOYS_JOURNAL")" $'0\n2\n2'
   expect "FEA-002: plan says it would go over" "$(BILL="$bill" run "$O" "$E" plan --json; jq -c '.budget | [.monthlyUsd, .over]' "$O")" $'0\n[1,true]'
-fi
+  expect "FEA-002: only this month's days count" "$(BILL="$bill" run "$O" "$E" budget; cat "$O")" $'0\n$70 of $1 spent this month.'
+unset DEPLOYS_TEST_TODAY
 fresh
 expect "FEA-002: unknown spending warns and goes ahead" "$(run "$O" "$E" deploy-changed --yes; started; grep -c 'budget is not checked' "$E")" $'0\n2\n1'
 fresh; run "$O" "$E" budget set 1 --strict >/dev/null
@@ -1765,7 +2023,7 @@ k="$(cat)"; echo "$*|$k" >> "$HTTP_LOG"
 case "$HTTP_MODE" in ok) printf '%s\n200' '{"ok":true}' ;; down) printf '%s\n503' 'busy' ;; auth) printf '%s\n401' 'no' ;; esac
 C
 printf '#!/bin/bash\nexit 0\n' > "$hb/sleep"; chmod +x "$hb/curl" "$hb/sleep"
-hcall() { ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE="$1"; : > "$HTTP_LOG"; . ./lib/http.sh; HTTP_AUTH="Authorization: Bearer sekret"; HTTP_FIX="deploys x set-key"; ( http_call X "$2" "https://api.x.test/v1/things" ) 2>&1; echo "|rc=$?"; ) }
+hcall() { ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE="$1"; : > "$HTTP_LOG"; . ./lib/http.sh; export HTTP_AUTH="Authorization: Bearer sekret" HTTP_FIX="deploys x set-key"; ( http_call X "$2" "https://api.x.test/v1/things" ) 2>&1; echo "|rc=$?"; ) }
 expect "PRV-130: a 2xx gives the body" "$(hcall ok GET)" '{"ok":true}|rc=0'
 expect "PRV-130: the key goes on stdin, not in the arguments" "$(hcall ok GET >/dev/null; grep -c '|header = "Authorization: Bearer sekret"' "$tmp/http/log"; cut -d'|' -f1 "$tmp/http/log" | grep -c sekret)" $'1\n0'
 expect "PRV-130: a 503 read is asked three times, a POST once" "$(hcall down GET >/dev/null; wc -l < "$tmp/http/log" | tr -d ' '; hcall down POST >/dev/null; wc -l < "$tmp/http/log" | tr -d ' ')" $'3\n1'
@@ -1777,9 +2035,15 @@ echo '{"web":{"org":"me","repo":"web","offAt":1}}' > "$REPOS"
 tv='{"deployments":[{"name":"web","source":"git","created":1767000000000,"buildingAt":1767000000000,"ready":1767000090000},{"name":"web","source":"git","created":1767000000000}]}'
 expect "FEA-007: triggers: minutes and usd per build, null when unknown" \
   "$(echo "$tv" | trig_vercel_rows 0.1 | jq -sc 'map([.minutes, .usd])'):$(echo "$tv" | trig_vercel_rows "" | jq -sc 'map(.usd)')" '[[1.5,0.15],[null,null]]:[null,null]'
+nms=$(( $(date +%s) * 1000 - 60000 ))   # a minute ago: after auto-deploy was turned off, inside the 24 h
+tv2='{"deployments":[{"name":"web","source":"git","created":'$nms',"buildingAt":'$nms',"ready":'$((nms + 90000))'},{"name":"web","source":"cli","created":'$nms'}]}'
+cp "$e2e/config/vercel-repos.json" "$e2e/repos.bak" 2>/dev/null; echo '{"web":{"org":"me","repo":"web","offAt":1}}' > "$e2e/config/vercel-repos.json"
+expect "FEA-007: deploys triggers lists the git build, not the one started by hand" \
+  "$(TRIG="$tv2" run "$O" "$E" triggers; jq -c '[.[] | select(.kind == "vercel-build") | [.where, .minutes]]' "$O")" $'0\n[["web",1.5]]'
+if [ -f "$e2e/repos.bak" ]; then mv "$e2e/repos.bak" "$e2e/config/vercel-repos.json"; else rm -f "$e2e/config/vercel-repos.json"; fi
 # lib/http.sh: a body from a file, and the response headers kept where asked.
 echo '{"big":1}' > "$tmp/http/body.json"
-out="$( ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE=ok; : > "$HTTP_LOG"; . ./lib/http.sh; HTTP_HEADERS="$tmp/http/h.txt"; http_call X POST https://api.x.test/v1/things "@$tmp/http/body.json" ) 2>&1)"
+out="$( ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE=ok; : > "$HTTP_LOG"; . ./lib/http.sh; export HTTP_HEADERS="$tmp/http/h.txt"; http_call X POST https://api.x.test/v1/things "@$tmp/http/body.json" ) 2>&1)"
 expect "http_call: @file is sent as the body, -D keeps the headers" "$out:$(grep -c -- "--data-binary @$tmp/http/body.json" "$tmp/http/log"):$(grep -c -- "-D $tmp/http/h.txt" "$tmp/http/log")" '{"ok":true}:1:1'
 out="$( ( PATH="$hb:$PATH"; export HTTP_LOG="$tmp/http/log" HTTP_MODE=ok; : > "$HTTP_LOG"; . ./lib/http.sh; http_call X POST https://api.x.test/v1/things "@$tmp/http/none.json" ) 2>&1)"; rc=$?
 expect "http_call: a body file that is not there is an error, no call" "$rc:$(echo "$out" | grep -c 'cannot be read'):$(grep -c . "$tmp/http/log")" "1:1:0"

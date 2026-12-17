@@ -4,6 +4,7 @@
 #
 # Self-contained until the A1 provider PR lands tests/lib/fake-curl.sh and
 # tests/providers/contract.sh; the contract checks below mirror that contract.
+. "$(dirname "${BASH_SOURCE[0]}")/../isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 fails=0
@@ -88,17 +89,18 @@ printf '#!/bin/bash\nexit 0\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin"/*
 export PATH="$tmp/bin:$PATH"
 calls() { grep -c -- "$1" "$CALLS" 2>/dev/null || true; }
-reset() { : > "$CALLS"; rm -f "$FAKE_STATE"/*; }
+reset() { : > "$CALLS"; rm -f "${FAKE_STATE:?}"/*; }
 last_body() { local f; f="$(grep -o 'BODY\[body-[0-9]*\.json\]' "$CALLS" | tail -n 1 | tr -d '[]' | sed 's/^BODY//')"; cat "$FAKE_STATE/$f"; }
 
 # shellcheck source=../../providers/digitalocean.sh
 . ./providers/digitalocean.sh
 
 # --- contract ---
+missing=0
 for f in meta ready json has off deploy_json status latest cancel rollback logs url set_key doctor; do
-  declare -F "digitalocean_$f" >/dev/null || fail "contract: digitalocean_$f" "not defined"
+  declare -F "digitalocean_$f" >/dev/null || { fail "contract: digitalocean_$f" "not defined"; missing=1; }
 done
-ok "contract: all 14 functions defined"
+[ "$missing" = 0 ] && ok "contract: all 14 functions defined"
 meta="$(digitalocean_meta)"
 expect "meta: shape" "$(echo "$meta" | jq -c '[.id, .label, .keyEnv, .keychain, (.caps | keys)]')" \
   '["digitalocean","DigitalOcean App Platform",["DIGITALOCEAN_TOKEN"],"deploy-center-digitalocean",["cancel","logs","off","preview","rollback","sha"]]'
@@ -140,7 +142,7 @@ out="$(digitalocean_json)"; rc=$?
 expect "json: exit 0" "$rc" 0
 expect "json: both pages, sorted" "$(echo "$out" | jq -c 'map(.name)')" '["blog","image","Pinned","shop"]'
 expect "json: every contract field on every app" "$(echo "$out" | jq -c 'map(keys) | unique')" \
-  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","name","paused","phase","ref","repo","url"]]'
+  '[["auto","dashboardUrl","deployable","domain","fetchError","id","lastAt","lastMsg","lastSha","lastState","latestId","latestSha","liveAt","name","paused","phase","ref","repo","url"]]'
 expect "json: phases are contract phases" "$(echo "$out" | jq '[.[].phase] - ["queued","building","ready","failed","canceled",null] | length')" 0
 shop="$(echo "$out" | jq -c '.[] | select(.name=="shop")')"
 expect "json: shop auto, deployable" "$(echo "$shop" | jq -c '[.auto, .deployable, .paused]')" '[true,true,false]'
@@ -181,6 +183,7 @@ expect "off again: backup kept" "$(jq -cS . "$bk")" "$(echo "$spec" | jq -cS .)"
 : > "$CALLS"
 out="$(digitalocean_on shop 2>&1)"; rc=$?
 expect "on shop: exit 0" "$rc" 0
+expect "on shop: the saved spec is set aside" "$([ -e "$bk" ] && echo there || echo aside):$([ -e "$bk.restored" ] && echo kept)" "aside:kept"
 expect "on shop: spec as before (bitbucket flag stays explicit false)" "$(last_body | jq -cS .spec)" \
   "$(echo "$spec" | jq -cS '.jobs[0].bitbucket.deploy_on_push = false')"
 expect "on shop: auto again" "$(digitalocean_json | jq -c '.[] | select(.name=="shop") | .auto')" true
@@ -230,7 +233,7 @@ expect "status: needs the app" "$rc" 1
 expect "latest" "$(digitalocean_latest_json shop | jq -c '[.id, .phase]')" '["d-shop-3","building"]'
 expect "latest: the contract line" "$(digitalocean_latest shop | cut -f1,2)" "d-shop-3	building"
 expect "latest: none" "$(digitalocean_latest_json image)" null
-expect "latest: none, as the contract line" "$(digitalocean_latest image)" "none		?"
+expect "latest: none, as the contract line" "$(digitalocean_latest image)" "none		none"
 expect "has: gives the id" "$(digitalocean_has shop)" "app-shop"
 out="$(digitalocean_cancel shop d-shop-3)"
 expect "cancel: posted" "$(calls 'curl POST .*/v2/apps/app-shop/deployments/d-shop-3/cancel')" 1
@@ -241,6 +244,9 @@ expect "rollback: exit 0" "$rc" 0
 has "rollback: to the one live before, skipping the failed one" "$out" "rolling back to deployment d-shop-1"
 has "rollback: warnings shown" "$out" "missing an image digest"
 expect "rollback: validated, then rolled back, unpinned" "$(calls 'rollback/validate'):$(last_body)" '1:{"deployment_id":"d-shop-1","skip_pin":true}'
+expect "rollback: the id is the rollback's own deployment" "$(digitalocean_rollback shop 2>/dev/null | jq -r .id)" "d-shop-rb"
+cp -R "$FIX" "$tmp/fixrb"; echo '{}' > "$tmp/fixrb/deployment-rollback.json"
+expect "R36: without a deployment in the answer there is no id (not the old target)" "$(FIX="$tmp/fixrb" digitalocean_rollback shop 2>/dev/null | jq -r .id)" "null"
 reset
 out="$(FAKE_VALIDATE=401 digitalocean_rollback shop 2>&1)"; rc=$?
 expect "rollback: an expired token is an auth error, not \"no earlier deployment\"" "$rc:$(grep -c 'token is wrong or expired' <<< "$out"):$(grep -c 'no earlier deployment' <<< "$out"):$(calls 'rollback/validate')" "1:1:0:1"
@@ -270,6 +276,14 @@ reset
 out="$(digitalocean_logs shop --id d-shop-3 --component web 2>&1)"
 expect "logs --component: only that one" "$(calls 'components/.*/logs')" 1
 
+reset
+out="$(digitalocean_logs shop --id d-shop-3 --component web --type run 2>&1)"; rc=$?
+expect "logs --type run: exit 0, RUN asked for" "$rc:$(calls 'components/web/logs?type=RUN&follow=false')" "0:1"
+out="$(digitalocean_logs shop --id d-shop-3 --component api --type deploy 2>&1)"
+expect "logs --type deploy: DEPLOY asked for" "$(calls 'components/api/logs?type=DEPLOY&follow=false')" 1
+out="$(digitalocean_logs shop --type nonsense 2>&1)"; rc=$?
+expect "logs --type nonsense: refused" "$rc" 1
+
 # --- 401: a wrong token is an error with a reason, never an empty list ---
 reset
 out="$(FAKE_STATUS=401 digitalocean_json 2>&1)"; rc=$?
@@ -295,8 +309,8 @@ expect "set-key 401: keychain untouched" "$(calls '^security')" 0
 reset
 out="$( unset DIGITALOCEAN_TOKEN; echo "dop_v1_good" | digitalocean_set_key 2>&1 )"; rc=$?
 expect "set-key: exit 0" "$rc" 0
-expect "set-key: checked with /v2/account" "$(calls 'curl GET https://api.digitalocean.com/v2/account')" 1
-expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-digitalocean -w dop_v1_good\]' "$CALLS")" 1
+expect "set-key: checked with /v2/apps" "$(calls 'curl GET https://api.digitalocean.com/v2/apps?per_page=1')" 1
+expect "set-key: saved via stdin" "$(grep -c 'security -i STDIN\[add-generic-password -U -a tester -s deploy-center-digitalocean -w "dop_v1_good"\]' "$CALLS")" 1
 expect "set-key: token never an argument" "$(grep -- 'dop_v1_good' "$CALLS" | grep -vc 'STDIN\[')" 0
 out="$(printf '' | digitalocean_set_key 2>&1)"; rc=$?
 expect "set-key: empty refused" "$rc" 1
@@ -319,6 +333,20 @@ reset
 out="$( http_stub; FAKE_STATUS=401 digitalocean_call GET /v2/account 2>&1 >/dev/null )"; rc=$?
 expect "PRV-130: a 401 returns 1" "$rc" 1
 hasnt "PRV-130: no Error: prefix" "$out" "Error:"
+
+# --- history: the last deployments as a table (deploys history) ---
+reset
+out="$(table() { cat; }; digitalocean_history app-shop 4 2>&1)"
+expect "history: header" "$(echo "$out" | head -n 1)" "$(printf 'WHEN (UTC)\tSTATE\tCOMMIT\tTRIGGER\tTOOK')"
+expect "history: n asked as per_page" "$(calls 'deployments?page=1&per_page=4')" 1
+expect "history: a running build has no TOOK" "$(echo "$out" | sed -n 2p)" "$(printf '2026-11-02 09:00\tBUILDING\t-\tmanual\t-')"
+expect "history: active, commit of the component, took" "$(echo "$out" | sed -n 3p | cut -f2-5)" "$(printf 'ACTIVE\t2222222\tdeploy_on_push\t200s')"
+expect "history: commit from the cause, an offset time read as UTC" "$(echo "$out" | sed -n 4p)" "$(printf '2026-10-31 10:00\tERROR\t3333333\t-\t42s')"
+expect "history: a static site's commit, no updated_at" "$(echo "$out" | sed -n 5p | cut -f2-5)" "$(printf 'SUPERSEDED\t1111111\tmanual\t-')"
+hasnt "history: no repository path from the cause" "$out" "github.com"
+( digitalocean_history app-shop 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
+reset; ( table() { cat; }; digitalocean_history app-shop 500 >/dev/null 2>&1 )
+expect "history: more than 100 is asked as 100" "$(calls 'deployments?page=1&per_page=100')" 1
 
 echo
 [ "$fails" = 0 ] && echo "All DigitalOcean provider tests passed." || { echo "$fails failed."; exit 1; }

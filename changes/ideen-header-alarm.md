@@ -1,0 +1,1 @@
+- A high failure rate today (half or more of at least 4 deploys) shows as a red button in the top bar that lists failed projects first, and "Claude: N done" has an "Archive all N" button (it asks first).

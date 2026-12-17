@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find soft 404 pages on your sites · Deploy Center</title>
+<meta name="description" content="Find out whether a page that does not exist answers 404 on each of your sites, or 200 (a soft 404 search engines index), with deploys notfound-check.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/guides/find-soft-404-pages/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/find-soft-404-pages/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/soft-404-seiten-finden/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/find-soft-404-pages/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Find soft 404 pages on your sites · Deploy Center">
+<meta property="og:description" content="Find out whether a page that does not exist answers 404 on each of your sites, or 200 (a soft 404 search engines index), with deploys notfound-check.">
+<meta property="og:url" content="https://deploycenter.app/guides/find-soft-404-pages/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Find soft 404 pages on your sites · Deploy Center">
+<meta name="twitter:description" content="Find out whether a page that does not exist answers 404 on each of your sites, or 200 (a soft 404 search engines index), with deploys notfound-check.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Find soft 404 pages on your sites",
+  "description": "Find out whether a page that does not exist answers 404 on each of your sites, or 200 (a soft 404 search engines index), with deploys notfound-check.",
+  "url": "https://deploycenter.app/guides/find-soft-404-pages/",
+  "mainEntityOfPage": "https://deploycenter.app/guides/find-soft-404-pages/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Does deploys notfound-check change anything?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. It asks one made-up address per site and prints what came back. Nothing starts a build, a deploy or a rollback without a click or a command with --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Which address does it ask?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "A path like /deploys-notfound-check- followed by a number, which no site has. It follows up to five redirects."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Is a redirect to the home page fine?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Not for search engines: Google treats it as a soft 404. Answer 404 and offer a link to the home page on the 404 page instead."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Guides",
+    "item": "https://deploycenter.app/guides/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Find soft 404 pages",
+    "item": "https://deploycenter.app/guides/find-soft-404-pages/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Find soft 404 pages on your sites",
+  "description": "Find out whether a page that does not exist answers 404 on each of your sites, or 200 (a soft 404 search engines index), with deploys notfound-check.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Run it",
+    "url": "https://deploycenter.app/guides/find-soft-404-pages/#run"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Why a soft 404 hurts",
+    "url": "https://deploycenter.app/guides/find-soft-404-pages/#why"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Fix it",
+    "url": "https://deploycenter.app/guides/find-soft-404-pages/#fix"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In the Mac app and for agents",
+    "url": "https://deploycenter.app/guides/find-soft-404-pages/#app"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
+<h1>Find soft 404 pages: does a missing page answer 404?</h1>
+<p class="answer">A soft 404 is a page that says "not found" but answers with status 200. Search engines index it, uptime monitors and link checkers see nothing wrong. <code>deploys notfound-check</code> asks each production site for a made-up path that cannot exist and reports the status it gets: 404 is right, 200 is a soft 404, a 5xx is a server error. It only reads.</p>
+<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="langnote"><a href="/de/anleitungen/soft-404-seiten-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+
+<h2 id="run">1. Run it</h2>
+<pre tabindex="0" role="region" aria-label="Code example: Run it"><code class="language-bash">deploys notfound-check
+deploys notfound-check shop-web
+deploys notfound-check --json</code></pre>
+<p>The answer looks like this (made-up projects):</p>
+<pre tabindex="0" role="region" aria-label="Code example: Run it (2)"><code class="language-bash">Missing pages on the production sites, most problems first:
+  vercel:shop-web  /deploys-notfound-check-1797170000123  200 SOFT 404
+    PROBLEM  a missing page answers 200: a soft 404
+  netlify:docs-web  /deploys-notfound-check-1797170000123  404 ok
+    note     the 404 page has no link back to the site
+  render:blog-web  /deploys-notfound-check-1797170000123  404 ok
+Answer unknown paths with status 404 (for a single-page app: a 404 rewrite for paths the app does not know). Nothing was changed here.</code></pre>
+<p>With a soft 404 or a server error the command exits 1, so it fits a script; <code>--exit-zero</code> keeps 0.</p>
+<h2 id="why">2. Why a soft 404 hurts</h2>
+<p>A missing page that answers 200 looks like a real page. Search engines may index the error page under many addresses, old links never drop out of the index, and a monitor or <a href="/guides/find-broken-links-on-your-sites/">link checker</a> cannot tell a broken link from a working one. It is common for single-page apps that answer every path with <code>index.html</code>.</p>
+<p>The check also notes a redirect instead of a 404 (sending every unknown path to the home page is a soft 404 in disguise) and a 404 page with no link back to the site.</p>
+<h2 id="fix">3. Fix it</h2>
+<p>Answer unknown paths with status 404. On a static host, make sure a <code>404.html</code> exists; Vercel, Netlify and Cloudflare Pages then send it with status 404. For a single-page app, rewrite only the app's own routes to <code>index.html</code>, not every path:</p>
+<pre tabindex="0" role="region" aria-label="Code example: Fix it"><code class="language-json">{
+  "rewrites": [
+    { "source": "/app/:path*", "destination": "/index.html" }
+  ]
+}</code></pre>
+<pre tabindex="0" role="region" aria-label="Code example: Fix it (2)"><code class="language-text"># public/_redirects: only the app's own routes go to index.html
+/app/*   /index.html   200
+/*       /404.html     404</code></pre>
+<p>A server-rendered app sets the status itself: <code>notFound()</code> in Next.js, or <code>res.status(404)</code> in Express. Deploy the change yourself, then run the check again.</p>
+<h2 id="app">4. In the Mac app and for agents</h2>
+<p>The Mac app's "Site checks" card in Settings → Platforms has a row for missing pages, and <code>deploys site-check</code> runs it with the other checks. An AI agent with the <a href="/docs/integrations/mcp/">MCP server</a> asks with <code>deploys_notfound_check</code>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Does deploys notfound-check change anything?</summary><p>No. It asks one made-up address per site and prints what came back. Nothing starts a build, a deploy or a rollback without a click or a command with <code>--yes</code>.</p></details>
+  <details><summary>Which address does it ask?</summary><p>A path like <code>/deploys-notfound-check-</code> followed by a number, which no site has. It follows up to five redirects.</p></details>
+  <details><summary>Is a redirect to the home page fine?</summary><p>Not for search engines: Google treats it as a soft 404. Answer 404 and offer a link to the home page on the 404 page instead.</p></details>
+
+<div class="ctabox">
+  <h2>Use Vercel or Render too?</h2>
+  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
+  </div>
+</div>
+
+<p class="reference"><b>Reference:</b> <a href="/docs/cli/">CLI reference</a> · <a href="/docs/troubleshooting/">Troubleshooting</a></p>
+
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/check-your-production-sites/">Check your production sites</a></li>
+  <li><a href="/guides/find-broken-links-on-your-sites/">Find broken links on your sites</a></li>
+  <li><a href="/guides/page-weight-after-each-deploy/">Page weight after each deploy</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -11,7 +11,9 @@
 # /waiting (what has commits that are not live), /failed (newest build failed), /help.
 # Runs where `deploys` and its logins are (your Mac, a small server). Long polling: no webhook,
 # no open port. The token goes to curl on stdin, never on the command line.
+set +x   # also under `bash -x`: a trace would print the token
 set -euo pipefail
+umask 077   # the state file and its folder are the owner's only
 DEPLOYS="${DEPLOYS:-deploys}"
 
 # The reply to one Telegram update, or nothing. Pure apart from the deploys call.
@@ -34,7 +36,7 @@ reply_to() {
         || echo "Could not read the projects." ;;
     /failed)
       "$DEPLOYS" status --json --no-github </dev/null 2>/dev/null | jq -r 'if type != "array" then "Could not read the projects."
-        else map(select((.state // "") | test("error|fail"; "i"))) | if length == 0 then "No newest build failed."
+        else map(select(.phase == "failed")) | if length == 0 then "No newest build failed."
         else "Newest build failed (\(length)):\n" + (map("• \(.name) (\(.platform // "?")): \(.state)") | join("\n")) end end' \
         || echo "Could not read the projects." ;;
     /help|/start) echo "Read-only Deploy Center bot. /waiting: what is not live yet. /failed: failed builds. It never deploys." ;;
@@ -47,8 +49,21 @@ if [ "${1:-}" = --reply ]; then reply_to "${2:?--reply needs an update}"; exit 0
 : "${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN}"; : "${DEPLOYS_BOT_CHATS:?set DEPLOYS_BOT_CHATS (the chat ids that may ask)}"
 case "$TELEGRAM_BOT_TOKEN" in *[!A-Za-z0-9:_-]*) echo "TELEGRAM_BOT_TOKEN has characters a token cannot have" >&2; exit 1 ;; esac
 api() {  # api <method> [JSON body]: the URL (with the token) on curl's stdin
-  printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TELEGRAM_BOT_TOKEN" "$1" \
-    | curl -fsS -K - --max-time 70 -H 'Content-Type: application/json' --data-binary "${2:-{\}}"
+  # The empty body on a line of its own: `${2:-{\}}` keeps its backslash under bash 3.2 (macOS).
+  local body="${2:-}" out code wait
+  [ -n "$body" ] || body='{}'
+  # No -f: on an error Telegram's answer says why (and, for a 429, how long to wait); the code is read here.
+  out="$(printf 'url = "https://api.telegram.org/bot%s/%s"\n' "$TELEGRAM_BOT_TOKEN" "$1" \
+    | curl -sS --proto =https --proto-redir =https -K - --max-time 70 -H 'Content-Type: application/json' --data-binary "$body" -w '\n%{http_code}')" || return 1
+  code="${out##*$'\n'}"; out="${out%$'\n'*}"
+  case "$code" in
+    2*) printf '%s\n' "$out" ;;
+    # Too many requests: the seconds Telegram asks for go to stdout, status 2.
+    429) wait="$(jq -r '.parameters.retry_after // empty' <<<"$out" 2>/dev/null)"
+         case "$wait" in ''|*[!0-9]*) wait=10 ;; esac
+         printf '%s' "$wait"; return 2 ;;
+    *) echo "Telegram answered HTTP $code: $(jq -r '.description // empty' <<<"$out" 2>/dev/null | cut -c1-200)" >&2; return 1 ;;
+  esac
 }
 # The next update id is kept in a file: after a restart Telegram would otherwise send the
 # unconfirmed updates of the last 24 hours again, and every one would be answered twice.
@@ -56,7 +71,7 @@ state="${DEPLOYS_BOT_STATE:-$HOME/.local/state/deploys-telegram-bot.offset}"
 mkdir -p "$(dirname "$state")"
 offset="$(cat "$state" 2>/dev/null || echo 0)"; case "$offset" in ''|*[!0-9]*) offset=0 ;; esac
 while :; do
-  updates="$(api getUpdates "$(jq -nc --argjson o "$offset" '{offset:$o, timeout:50, allowed_updates:["message"]}')")" || { sleep 10; continue; }
+  updates="$(api getUpdates "$(jq -nc --argjson o "$offset" '{offset:$o, timeout:50, allowed_updates:["message"]}')")" || { case "$updates" in ''|*[!0-9]*) updates=10 ;; esac; [ "$updates" -le 120 ] || updates=120; sleep "$updates"; continue; }
   while IFS= read -r u; do
     offset="$(( $(jq -r '.update_id' <<<"$u") + 1 ))"; printf '%s' "$offset" > "$state"
     r="$(reply_to "$u")"

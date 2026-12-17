@@ -6,3 +6,4 @@
 !integrations/statuspage/page.css
 !integrations/badge/*.sh
 !integrations/digest/report.sh
+!integrations/notify/notify.sh

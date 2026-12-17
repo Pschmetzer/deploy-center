@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Langsame Builds: Dauer und welche langsamer wurden · Deploy Center</title>
+<meta name="description" content="Build-Zeit je Projekt (Median, p90, längste) mit deploys buildtimes und ein Alarm, wenn die neuesten Builds viel langsamer sind als sonst, mit deploys slowbuilds.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/slow-builds-and-build-times/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/slow-builds-and-build-times/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Langsame Builds: Dauer und welche langsamer wurden · Deploy Center">
+<meta property="og:description" content="Build-Zeit je Projekt (Median, p90, längste) mit deploys buildtimes und ein Alarm, wenn die neuesten Builds viel langsamer sind als sonst, mit deploys slowbuilds.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Langsame Builds: Dauer und welche langsamer wurden · Deploy Center">
+<meta name="twitter:description" content="Build-Zeit je Projekt (Median, p90, längste) mit deploys buildtimes und ein Alarm, wenn die neuesten Builds viel langsamer sind als sonst, mit deploys slowbuilds.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Langsame Builds: Dauer und welche langsamer wurden",
+  "description": "Build-Zeit je Projekt (Median, p90, längste) mit deploys buildtimes und ein Alarm, wenn die neuesten Builds viel langsamer sind als sonst, mit deploys slowbuilds.",
+  "url": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Woher kommen die Zeiten?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Aus dem Deploy-Journal auf deinem Mac: Die App schreibt, wie lange jeder Build dauerte, als er live ging. Builds, deren Ende Deploy Center nicht sah, stehen nicht darin."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Ändert es etwas?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Nein. Beide lesen das Journal und zeigen an. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit --yes."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum der Vergleich mit dem Median?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Ein ungewöhnlich langsamer oder schneller Build verschiebt einen Durchschnitt stark, einen Median kaum, also bleibt die übliche Zeit stabil."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Langsame Builds",
+    "item": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Langsame Builds: Dauer und welche langsamer wurden",
+  "description": "Build-Zeit je Projekt (Median, p90, längste) mit deploys buildtimes und ein Alarm, wenn die neuesten Builds viel langsamer sind als sonst, mit deploys slowbuilds.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Wie lange Builds dauern",
+    "url": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/#table"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Welche langsamer wurden",
+    "url": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/#alarm"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Warum ein Build langsamer wurde",
+    "url": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/#why"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "In Skripten und für Agenten",
+    "url": "https://deploycenter.app/de/anleitungen/langsame-builds-und-build-zeiten/#agents"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Langsame Builds: wie lange jedes Projekt baut und welche langsamer wurden</h1>
+<p class="answer"><code>deploys buildtimes</code> listet, wie lange jedes Projekt baut, aus dem Deploy-Journal: den Median, das 90. Perzentil und den längsten Build der letzten 30 Tage. <code>deploys slowbuilds</code> vergleicht die neuesten drei Builds jedes Projekts mit seiner üblichen Zeit (dem Median der älteren) und meldet ein Projekt, das mehr als 40 % langsamer ist; dann endet es mit Exit 1. Build-Minuten rechnen die meisten Hosts ab, ein langsamerer Build kostet also bei jedem Push. Beide lesen nur.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/slow-builds-and-build-times/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="table">1. Wie lange Builds dauern</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wie lange Builds dauern"><code class="language-bash">deploys buildtimes
+deploys slowbuilds
+deploys slowbuilds --recent 5 --threshold 25 --project shop-web</code></pre>
+<p>Die Tabelle (erfundene Projekte; die Ausgabe ist englisch):</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Wie lange Builds dauern (2)"><code class="language-bash">Build times of the last 30 days (from the journal), the slowest p90 first
+  project    builds  p50      p90      longest
+  shop-web   42      3.1 min  5.4 min  9.8 min
+  docs-web   18      48 s     71 s     2.2 min
+  blog-web   6       35 s     40 s     52 s</code></pre>
+<p>Das p90 ist die Zeit, unter der neun von zehn Builds bleiben; ein großer Abstand zwischen p50 und p90 heißt, dass manche Builds viel länger brauchen, oft wegen eines kalten Caches.</p>
+<h2 id="alarm">2. Welche langsamer wurden</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Welche langsamer wurden"><code class="language-bash">Build times of the last 30 days: the newest 3 builds against the usual (median), alarm above +40%
+  SLOWER  shop-web (vercel): 290s against usually 186s (+56%)
+  ok      docs-web (netlify): 50s against usually 48s (+4%)
+  blog-web (render): too few builds to compare (2 older)
+1 project(s) build slower than usual: look at new dependencies, a lost cache or a bigger bundle (deploys logs &lt;project&gt;).</code></pre>
+<p><code>--recent</code> legt fest, wie viele der neuesten Builds zählen, <code>--threshold</code> die Prozent über dem Üblichen, <code>--project</code> ein Projekt. Mit zu wenigen älteren Builds wird ein Projekt nicht verglichen.</p>
+<h2 id="why">3. Warum ein Build langsamer wurde</h2>
+<ul>
+<li>Eine neue, schwere Abhängigkeit oder eine Lockfile, die jetzt mehr installiert.</li>
+<li>Ein verlorener Build-Cache: ein geänderter Cache-Schlüssel, eine neue Node-Version, ein geleerter Cache beim Host.</li>
+<li>Ein größeres Bundle oder mehr Seiten zum Rendern; siehe <a href="/de/anleitungen/seitengewicht-nach-jedem-deploy/">Seitengewicht nach jedem Deploy</a>.</li>
+<li>Eine langsamere Build-Maschine oder eine Warteschlange beim Host: Der Build selbst hat sich vielleicht nicht geändert.</li>
+</ul>
+<p>Vergleich die Zeiten im Log eines langsamen Builds mit einem älteren (<code>deploys logs &lt;projekt&gt;</code>). Um insgesamt weniger Minuten zu verbrauchen, siehe <a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen</a>.</p>
+<h2 id="agents">4. In Skripten und für Agenten</h2>
+<p><code>deploys slowbuilds</code> endet mit Exit 1, wenn ein Projekt langsamer ist, passt also in einen täglichen Job; <code>--json</code> geht bei beiden. Ein KI-Agent mit dem <a href="/de/docs/integrations/mcp/">MCP-Server</a> fragt mit <code>deploys_insight</code> und dem Bericht <code>slowbuilds</code>; der Prompt <code>weekly-review</code> enthält es.</p>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Woher kommen die Zeiten?</summary><p>Aus dem Deploy-Journal auf deinem Mac: Die App schreibt, wie lange jeder Build dauerte, als er live ging. Builds, deren Ende Deploy Center nicht sah, stehen nicht darin.</p></details>
+  <details><summary>Ändert es etwas?</summary><p>Nein. Beide lesen das Journal und zeigen an. Nichts startet einen Build, einen Deploy oder einen Rollback ohne Klick oder einen Befehl mit <code>--yes</code>.</p></details>
+  <details><summary>Warum der Vergleich mit dem Median?</summary><p>Ein ungewöhnlich langsamer oder schneller Build verschiebt einen Durchschnitt stark, einen Median kaum, also bleibt die übliche Zeit stabil.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/extras/#buildtimes-wie-lange-builds-dauern">buildtimes: wie lange Builds dauern</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und die Build-Warteschlange</a></li>
+  <li><a href="/de/anleitungen/build-minuten-sparen/">Build-Minuten sparen</a></li>
+  <li><a href="/de/anleitungen/wackelige-deploy-builds-finden/">Wackelige Deploy-Builds finden</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

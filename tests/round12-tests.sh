@@ -1,8 +1,10 @@
 #!/bin/bash
 # Tests for the round-12 CLI fixes: lock files, time limits, log following, hooks.d, the risk rules,
 # the window zone, GitLab hosts, doctor, version and small helpers. No network, no real projects.
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
+export PATH="$PWD/tests/stubs:$PATH"   # never the real vercel: it opens a login page
 exec </dev/null
 fails=0
 ok()   { echo "ok   $1"; }
@@ -70,8 +72,7 @@ cfs="$tmp/cf.json"
   echo '{}' > "$cfs"
   # shellcheck source=../providers/cloudflare.sh
   . providers/cloudflare.sh 2>/dev/null
-  # shellcheck disable=SC2034  # read by cf_state_set
-  CLOUDFLARE_STATE="$cfs"
+  export CLOUDFLARE_STATE="$cfs"
   w() { local i; for i in $(seq 1 20); do cf_state_set '.[$k] = 1' --arg k "$1$i"; done; }
   w a & w b & wait
   jq 'length' "$cfs"
@@ -101,7 +102,7 @@ expect "risk: drizzle, alembic and flyway are migrations" "$(risk_of "drizzle/00
 expect "risk: pyproject.toml and Gemfile are dependencies" "$(risk_of "pyproject.toml")/$(risk_of "Gemfile")" "yellow:lockfile/yellow:lockfile"
 expect "risk: a runtime pin is its own kind" "$(risk_of ".nvmrc")" "yellow:runtime"
 expect "risk: a lockfile of 4000 lines does not make the diff very large" \
-  "$(printf '%s' '{"files":[{"filename":"yarn.lock","additions":4000,"deletions":0}]}' | jq -r "$RISK_DEF"' risk | .level + ":" + ([.reasons[].kind] | join(","))')" "yellow:lockfile"
+  "$(printf '%s' '{"files":[{"filename":"yarn.lock","additions":4000,"deletions":0}]}' | jq -r "$RISK_DEF"' risk | .level + ":" + ([.reasons[].kind] | join(","))')" "yellow:lockfile,lockonly"
 
 # --- the deploy window: a zone that is no zone ---
 printf '{"tz":"../../etc/localtime","deny":[]}\n' > "$DEPLOYS_CONFIG/window.json"

@@ -13,7 +13,7 @@
 
 # streak_from <now> <days> <project>: stdin is the journal.
 streak_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
+  insights_window "$1" "$2" | jq -cRs --argjson now "$1" --argjson days "$2" --arg project "$3" "$INSIGHTS_JQ"'
     lines($now; $days) as $l
     | [ $l[] | select(started or .result == "failed") | select($project == "" or ((.name // "") | tostring) == $project) ]
     | group_by([(.platform // ""), (.name // "")])
@@ -22,7 +22,10 @@ streak_from() {
             if $e.result == "failed" then .cur = 0 | .failures += 1 | .lastFail = $e.t
             else .cur += 1 | .deploys += 1 | .best = ([.best, .cur] | max) end)) as $r
         | {name:($s[0].name // "" | clean), platform:($s[0].platform // "" | clean), deploys:$r.deploys, failures:$r.failures,
-           current:$r.cur, longest:$r.best, lastFailure:(if $r.lastFail == null then null else ($r.lastFail | todate) end)})
+           current:$r.cur, longest:$r.best,
+           # The last round number the current streak passed (10, 25, 50, 100 …), for a word of praise.
+           milestone:([[10, 25, 50, 100, 250, 500, 1000][] | select(. <= $r.cur)] | last),
+           lastFailure:(if $r.lastFail == null then null else ($r.lastFail | todate) end)})
     | sort_by(-.current, .name) as $p
     | {days:$days, project:(if $project == "" then null else $project end), projects:$p[0:50],
        bestCurrent:($p[0] // null)}'
@@ -32,20 +35,20 @@ streak_print() {  # stdin is streak JSON
   jq -r '
     "Deploys in a row without a failure, last \(.days) day\(if .days == 1 then "" else "s" end)\(if .project then " for " + .project else "" end)",
     (if (.projects | length) == 0 then "  No deploys in the journal for this time."
-     else .projects[] | "  \(.name) (\(.platform)): \(.current) now, longest \(.longest) (\(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failed\(if .lastFailure then ", last failure " + .lastFailure[0:10] else "" end))" end)'
+     else .projects[] | "  \(.name) (\(.platform)): \(.current) now, longest \(.longest) (\(.deploys) deploy\(if .deploys == 1 then "" else "s" end), \(.failures) failed\(if .lastFailure then ", last failure " + .lastFailure[0:10] else "" end))" + (if .milestone and .current == .milestone then "  \(.milestone) in a row!" else "" end) end)'
 }
 
 streak_main() {
   local days=90 project="" jf now out
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) case "${2:-}" in ''|*[!0-9]*|0) die "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
-      --project) [ -n "${2:-}" ] || die "--project takes a project name"; project="$2"; shift ;;
-      *) die "Unknown option $1. Usage: deploys streak [--days 90] [--project <name>] [--json]" ;;
+      --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --project) [ -n "${2:-}" ] || die_usage "--project takes a project name"; project="$2"; shift ;;
+      *) die_usage "Unknown option $1. Usage: deploys streak [--days 90] [--project <name>] [--json]" ;;
     esac
     shift
   done
-  [ "$days" -le 3650 ] || die "--days: 3650 at most"
+  [ "$days" -le 3650 ] || die_usage "--days: 3650 at most"
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(streak_from "$now" "$days" "$project" < "$jf")"; else out="$(streak_from "$now" "$days" "$project" < /dev/null)"; fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else streak_print <<<"$out"; fi
@@ -66,8 +69,26 @@ note_main() {
   local name="${1:-}" text
   [ "$#" -ge 2 ] || die "Usage: deploys note <project> \"text\""
   shift
-  case "$name" in *[!A-Za-z0-9._:/@-]*|'') die "A project name has letters, digits and . _ : / @ - only" ;; esac
+  case "$name" in *[!A-Za-z0-9._:/@-]*|'') die_usage "A project name has letters, digits and . _ : / @ - only" ;; esac
   text="$(note_text "$*")" || exit 1
   journal_add cli "$name" note "$text"
   if [ "${json:-0}" = 1 ]; then jq -nc --arg n "$name" --arg t "$text" '{ok:true, name:$n, note:$t}'; else echo "Noted for $name: $text"; fi
+}
+
+# notes_format <slack|markdown|html> <project>: stdin is `deploys details`; the commits grouped by kind (the
+# conventional prefix of the message: feat, fix, security, docs; the rest is "Changes"; bots apart).
+notes_format() {
+  jq -r --arg f "$1" --arg p "$2" '
+    def kind: if .bot then "Dependency updates" else (.msg | ascii_downcase) as $m |
+      if ($m | test("^feat(\\(|!|:)")) then "Features" elif ($m | test("^fix(\\(|!|:)")) then "Fixes"
+      elif ($m | test("^security(\\(|!|:)")) then "Security" elif ($m | test("^docs?(\\(|!|:)")) then "Docs" else "Changes" end end;
+    def esc: if $f == "html" then gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;")
+      elif $f == "slack" then gsub("&"; "&amp;") | gsub("<"; "&lt;") | gsub(">"; "&gt;") else . end;
+    def line: ((.msg | sub("^(?i)(feat|fix|security|docs?)(\\([^)]*\\))?!?: *"; "")) + (if .pr then " (#\(.pr))" else "" end)) | esc;
+    [.commits[] | . + {kind: kind}] as $c
+    | ["Features", "Fixes", "Security", "Changes", "Docs", "Dependency updates"] as $order
+    | [ $order[] as $k | {k:$k, c:[$c[] | select(.kind == $k)]} | select(.c | length > 0) ] as $g
+    | if $f == "html" then "<h2>\($p | esc)</h2>", ($g[] | "<h3>\(.k)</h3>", "<ul>", (.c[] | "  <li>\(line)</li>"), "</ul>")
+      elif $f == "slack" then "*\($p | esc)*", ($g[] | "", "*\(.k)*", (.c[] | "• \(line)"))
+      else "## \($p)", ($g[] | "", "### \(.k)", (.c[] | "- \(line)")) end'
 }

@@ -41,11 +41,14 @@ struct TeamSettings: View {
     /// Read so the output redraws at once when demo mode is switched (⇧⌘D).
     @AppStorage("demoMode") private var demoMode = false
     @State private var config: TeamConfig?
+    /// The repos added here (`deploys team list`): these can be removed again.
+    @State private var added: [String] = []
     @State private var repo = ""
     @State private var busy = false
     @State private var message: String?
     @State private var failed = false
     @State private var readError = false
+    @State private var removing: String?
 
     /// The switch is this Mac's file; DEPLOYS_READONLY and the observers list are shown, not switched.
     private var fromFile: Bool { config?.readonly.from.hasSuffix("/readonly exists") ?? false }
@@ -70,14 +73,25 @@ struct TeamSettings: View {
 
             if let c = config {
                 let found = c.sources.filter { $0.found }
-                if found.isEmpty {
+                if found.isEmpty && added.isEmpty {
                     Text(L("No shared config found in the repos this Mac knows.", "In den Repos, die dieser Mac kennt, keine gemeinsame Konfiguration gefunden."))
                         .foregroundStyle(.secondary)
                 }
                 ForEach(found) { s in
                     LabeledContent(Demo.mask(s.repo)) {
-                        Text((s.path ?? "") + ((s.stale ?? false) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
-                            .foregroundStyle(.secondary)
+                        HStack {
+                            Text((s.path ?? "") + ((s.stale ?? false) ? L(" (saved copy)", " (gespeicherte Kopie)") : ""))
+                                .foregroundStyle(.secondary)
+                            if added.contains(s.repo) { removeButton(s.repo) }
+                        }
+                    }
+                }
+                ForEach(added.filter { r in !found.contains { $0.repo == r } }, id: \.self) { r in
+                    LabeledContent(Demo.mask(r)) {
+                        HStack {
+                            Text(L("added, no deploy-center.json", "hinzugefügt, keine deploy-center.json")).foregroundStyle(.secondary)
+                            removeButton(r)
+                        }
                     }
                 }
                 ForEach(c.sources.filter { $0.error != nil }) { s in
@@ -105,7 +119,7 @@ struct TeamSettings: View {
                 Button(L("Add", "Hinzufügen")) { add() }
                     .disabled(!canAdd)
                 Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let message {
                 if failed { ErrorText(Demo.scrub(message, items: allItems)) }
@@ -115,10 +129,27 @@ struct TeamSettings: View {
             Text(L("Team", "Team"))
         }
         .task { await reload() }
+        .confirmationDialog(L("Remove this repo from the team list?", "Dieses Repo aus der Team-Liste entfernen?"),
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { r in
+            Button(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"), role: .destructive) {
+                Task { await run(["team", "remove", r], show: true) }
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { _ in
+            Text(L("Only the entry in the list goes; the repo itself is not changed.", "Nur der Eintrag in der Liste verschwindet; das Repo selbst bleibt unverändert."))
+        }
     }
 
     private var allItems: [Item] { store.allItems }
     private var canAdd: Bool { Self.ownerRepo(repo) != nil && !busy }
+
+    private func removeButton(_ r: String) -> some View {
+        Button { removing = r } label: { Image(systemName: "minus.circle") }
+            .buttonStyle(.borderless).disabled(busy)
+            .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
+            .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
+    }
 
     /// "owner/repo" from what people paste: the name itself, a github.com address or a git remote.
     static func ownerRepo(_ text: String) -> String? {
@@ -156,7 +187,8 @@ struct TeamSettings: View {
         } catch {
             if message == nil { message = L("Could not read the team config: ", "Team-Konfiguration nicht lesbar: ") + error.localizedDescription; failed = true; readError = true }
         }
-        if let c = config { store.teamObserver = c.readonly.value }
+        if let list = try? await Tool.json(["team", "list", "--json"], as: [String].self, timeout: 30) { added = list }
+        if let c = config { store.teamObserver = c.readonly.value; store.teamApprovals = Dictionary(c.guarded.map { ($0.name, $0.approvals) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     private func run(_ args: [String], show: Bool = false) async {
@@ -167,7 +199,9 @@ struct TeamSettings: View {
             message = show && !out.isEmpty ? LogTools.maskSecrets(out) : nil; failed = false
         } catch { message = LogTools.maskSecrets(error.localizedDescription); failed = true }
         await reload()
-        // The doctor carries the observer flag for the window; read it again.
-        if let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { store.doctor = d }
+        // `reload` took the observer flag from `config --json`. The doctor (it starts jq, vercel, gh …) is only
+        // read again when its own flag no longer agrees, as `Store.observer` counts either one.
+        if readError || (store.doctor != nil && store.doctor?.readonly != config?.readonly.value),
+           let d = try? await Tool.json(["doctor"], as: Doctor.self, timeout: 60) { store.doctor = d }
     }
 }

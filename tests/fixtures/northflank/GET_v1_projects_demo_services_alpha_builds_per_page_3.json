@@ -1,0 +1,2 @@
+{"data":{"builds":[{"id":"bld-alpha-4","status":"BUILDING","sha":"bbbbbbb2222222","createdAt":"2026-03-03T09:00:00Z","branch":"main"},{"id":"bld-alpha-3","status":"SUCCESS","sha":"aaaaaaa1111111","concluded":true,"buildConcludedAt":1772445900,"createdAt":"2026-03-02T12:00:00.456+02:00","branch":"main","message":"change"},{"id":"bld-alpha-2","status":"FAILURE","createdAt":"2026-03-01T10:00:00Z","concluded":true,"buildConcludedAt":1772359240,"branch":"feat/x y"}]}}
+200

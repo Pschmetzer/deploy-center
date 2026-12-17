@@ -2,6 +2,8 @@
 
 Deno Deploy builds from its GitHub integration (or `deployctl` in your CI). Deploy Center shows the projects of one organization with their newest deployment and can **redeploy that deployment as production**. It never builds another commit and never uploads code.
 
+> **Deploy Classic only.** This provider speaks `api.deno.com/v1`, the API of Deno Deploy Classic, which Deno has announced it is ending. Projects on the new Deno Deploy do not show up here.
+
 ## What you need
 
 An organization access token from the Deno Deploy dashboard, and the id of that organization (the UUID in the dashboard address). The token must be able to read projects and deployments, and to redeploy.
@@ -30,7 +32,7 @@ Not available. The Git integration is changed in the dashboard; `deploys deno au
 deploys deno deploy <project> --yes
 ```
 
-This redeploys the newest deployment of the project as production. The deploy id is the new deployment; `deploys deno status <project> <deployment id>` follows it: `pending` counts as building, `success` as ready, `failed` as failed. `--sha`, `--preview`, `--no-cache`, cancel, rollback and logs are refused before anything is sent.
+This redeploys the newest deployment of the project's production branch as production, never a preview branch's. Deno's API does not name that branch: it is `main` (or `master` when only that one has deployments), or what `{"branches":{"<project>":"<branch>"}}` in `deno.json` of the config folder says. A deployment without a branch (`deployctl`) counts. The deploy id is the new deployment; `deploys deno status <project> <deployment id>` follows it: `pending` counts as building, `success` as ready, `failed` as failed. `--sha`, `--preview`, `--no-cache`, cancel, rollback and logs are refused before anything is sent.
 
 ## Other commands
 

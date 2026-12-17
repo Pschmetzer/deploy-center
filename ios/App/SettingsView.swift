@@ -14,10 +14,25 @@ struct SettingsView: View {
     @State private var saved: [Key: String] = [:]
     @AppStorage("notify") private var notify = false
     @AppStorage("lockOnOpen") private var lockOnOpen = false
+    @AppStorage("maskNames") private var maskNames = false
+    @AppStorage(LockGrace.key) private var lockGrace = 0
     @AppStorage("biometricsOnly") private var biometricsOnly = false
     @AppStorage("noSpotlight") private var noSpotlight = false
+    @AppStorage(Keychain.strictKey) private var strictKeys = false
+    @AppStorage("showTips") private var showTips = true
+    @State private var guide = false
+    @AppStorage(QuietHours.onKey) private var quietOn = false
+    @AppStorage(QuietHours.fromKey) private var quietFrom = QuietHours.defaultFrom
+    @AppStorage(QuietHours.toKey) private var quietTo = QuietHours.defaultTo
+    @AppStorage(MorningSummary.onKey) private var summaryOn = false
+    @AppStorage(MorningSummary.timeKey) private var summaryTime = MorningSummary.defaultTime
+    @AppStorage(LiveDeploy.autoKey) private var liveForForeign = false
+    @State private var activitiesOn = LiveDeploy.enabled
     @State private var connect = false
     @State private var notesDenied = false
+    @AppStorage(NoteChoice.failuresOnlyKey) private var failuresOnly = false
+    @AppStorage("badgeFailed") private var badgeFailed = false
+    @State private var mutedUntil = Notes.muted ? UserDefaults.standard.object(forKey: Notes.mutedKey) as? Date : nil
     @State private var testResults: [String] = []
     @State private var saveFailed = false
     @State private var badKey: String?
@@ -32,9 +47,23 @@ struct SettingsView: View {
     private var writeScopes: [String] { (githubScopes ?? []).filter { ["repo", "workflow", "write:packages", "delete_repo", "admin:org"].contains($0) } }
 
     private func field(_ k: Key) -> Binding<String> { Binding(get: { fields[k] ?? "" }, set: { fields[k] = $0 }) }
+    /// Minutes of the day as the time a DatePicker shows.
+    private func clock(_ minutes: Binding<Int>) -> Binding<Date> {
+        Binding(get: { Calendar.current.date(bySettingHour: minutes.wrappedValue / 60, minute: minutes.wrappedValue % 60, second: 0, of: Date()) ?? Date() },
+                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); minutes.wrappedValue = (c.hour ?? 0) * 60 + (c.minute ?? 0) })
+    }
     /// The placeholder says when the Mac's key is in use for an empty field.
     private func prompt(_ k: Key, _ en: String, _ de: String) -> String {
         store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en, de) + L(" (from the Mac)", " (vom Mac)") : L(en, de)
+    }
+
+    /// One line: where each key comes from right now ("Vercel: from the Mac · Render: typed · GitHub: none").
+    private var activeKeys: String {
+        func src(_ k: Key) -> String {
+            if let own = store.ownToken(k), !own.isEmpty { return L("typed", "eingetippt") }
+            return store.linkedToken(k) != nil ? L("from the Mac", "vom Mac") : L("none", "keiner")
+        }
+        return "Vercel: \(src(.vercel)) · Render: \(src(.render)) · GitHub: \(src(.github))"
     }
 
     var body: some View {
@@ -43,14 +72,14 @@ struct SettingsView: View {
                 // The toast lies under this sheet: an error is shown here as text, not only said to VoiceOver (IDEEN-12 C11).
                 if let m = store.message, store.messageIsError {
                     Section {
-                        Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText)
                         Button(L("Dismiss", "Ausblenden")) { store.message = nil }
                     }
                 }
                 Section {
                     if store.linked != nil && !store.ignoreLink {
                         Label(L("Connected to the Mac (iCloud Keychain)", "Mit dem Mac verbunden (iCloud-Schlüsselbund)"), systemImage: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(Color.successText)
                     }
                     Button(store.linked == nil || store.ignoreLink ? L("Connect to the Mac …", "Mit dem Mac verbinden …") : L("Connection details …", "Verbindung …")) { connect = true }
                 } header: { Text("Mac") } footer: {
@@ -76,20 +105,47 @@ struct SettingsView: View {
                     .disabled(testing)
                     ForEach(testResults, id: \.self) { Text($0).font(.footnote) }
                 } header: { Text(L("Accounts", "Konten")) } footer: {
+                    VStack(alignment: .leading, spacing: 6) {
+                    Text(activeKeys).accessibilityIdentifier("activeKeys")
                     Text(L("Keys typed here stay in this device's keychain, never synced. Sent only to api.vercel.com, api.render.com and api.github.com. Use the smallest scope and a short lifetime: a Vercel token for one team that expires, a read-only GitHub token.",
                            "Hier eingetragene Schlüssel bleiben im Schlüsselbund dieses Geräts, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Nimm den kleinsten Bereich und eine kurze Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token."))
+                    }
                 }
                 Section {
+                    // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
+                    Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
+                        .onChange(of: maskNames) { _, _ in
+                            store.projects = store.projects    // every row and title reads the name again
+                            store.writeSnapshot()               // widgets, quick actions, Spotlight
+                        }
                     Toggle(L("Unlock on open", "Beim Öffnen entsperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
                         .onChange(of: lockOnOpen) { _, _ in
                             Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
+                            store.writeSnapshot()               // the widget catalog drops the names at once
                         }
+                    if lockOnOpen {
+                        // A longer wait protects less: it asks first, like switching the lock off.
+                        Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
+                            if new <= lockGrace { lockGrace = new; return }
+                            Task { if await store.authenticate(L("Wait longer before locking", "Später sperren")) { lockGrace = new } }
+                        })) {
+                            ForEach(LockGrace.choices, id: \.self) { m in
+                                Text(m == 0 ? L("Immediately", "Sofort") : L("\(m) min", "\(m) Min.")).tag(m)
+                            }
+                        }
+                    }
                     Toggle(L("Face ID or Touch ID only (no passcode) to deploy", "Zum Deployen nur Face ID oder Touch ID (kein Code)"), isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
+                    Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"), isOn: guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
+                        .onChange(of: strictKeys) { _, _ in rewriteKeys() }
                     Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
                         .onChange(of: noSpotlight) { _, _ in Spotlight.index(store.projects, demo: store.demo) }
                 } footer: {
-                    Text(L("Asks for \(store.unlockName) when Deploy Center opens, and hides the list in the app switcher.",
-                           "Fragt beim Öffnen nach \(store.unlockName) und verdeckt die Liste im App-Umschalter."))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Asks for \(store.unlockName) when Deploy Center opens, and hides the list in the app switcher.",
+                               "Fragt beim Öffnen nach \(store.unlockName) und verdeckt die Liste im App-Umschalter."))
+                        Text(L("Strict protection: keys typed or scanned here can be read only while the iPhone is unlocked, and nothing is checked in the background (no notifications). It does not cover keys that come from the Mac.",
+                               "Strenger Schutz: Hier eingetragene oder gescannte Schlüssel sind nur bei entsperrtem iPhone lesbar, und im Hintergrund wird nichts geprüft (keine Mitteilungen). Für Schlüssel vom Mac gilt er nicht."))
+                    }
                 }
                 Section {
                     // Turning it on replaces the real list with made-up projects: with keys in place, ask first.
@@ -107,8 +163,25 @@ struct SettingsView: View {
                                                  "Mitteilungen sind für Deploy Center in den iOS-Einstellungen aus."))
                                 }
                                 await checkNotes(); await store.updateBadge(); Background.schedule()
+                                await MorningSummaryNote.schedule(store.projects, demo: store.demo)
                             }
                         }
+                    if notify {
+                        Picker(L("Tell me about", "Melden"), selection: $failuresOnly) {
+                            Text(L("Everything", "Alles")).tag(false)
+                            Text(L("Failures only", "Nur Fehler")).tag(true)
+                        }
+                        Picker(L("Icon badge counts", "Symbol-Badge zählt"), selection: $badgeFailed) {
+                            Text(L("Waiting PRs", "Wartende PRs")).tag(false)
+                            Text(L("Failed projects", "Fehlgeschlagene Projekte")).tag(true)
+                        }
+                        .onChange(of: badgeFailed) { _, _ in Task { await store.updateBadge() } }
+                    }
+                    // "Mute for today" from a note: visible here, and undone here.
+                    if let until = mutedUntil {
+                        LabeledContent(L("Muted until", "Stumm bis"), value: until.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
+                        Button(L("Unmute", "Aufheben")) { UserDefaults.standard.removeObject(forKey: Notes.mutedKey); mutedUntil = nil }
+                    }
                     if notesDenied {
                         Button(L("Notifications are off for Deploy Center. Open Settings …", "Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …")) {
                             openSettings()
@@ -129,6 +202,51 @@ struct SettingsView: View {
                         }
                     }
                 }
+                if notify {
+                    Section {
+                        Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn)
+                        if quietOn {
+                            DatePicker(L("From", "Von"), selection: clock($quietFrom), displayedComponents: .hourAndMinute)
+                            DatePicker(L("To", "Bis"), selection: clock($quietTo), displayedComponents: .hourAndMinute)
+                        }
+                        Toggle(L("Daily summary", "Tägliche Zusammenfassung"), isOn: $summaryOn)
+                            .onChange(of: summaryOn) { _, _ in Task { await MorningSummaryNote.schedule(store.projects, demo: store.demo) } }
+                        if summaryOn {
+                            DatePicker(L("At", "Um"), selection: clock($summaryTime), displayedComponents: .hourAndMinute)
+                                .onChange(of: summaryTime) { _, _ in Task { await MorningSummaryNote.schedule(store.projects, demo: store.demo) } }
+                        }
+                        if FocusNotes.failuresOnly() {
+                            Text(L("A Focus filter is on: only failures.", "Ein Fokus-Filter ist an: nur Fehler."))
+                        }
+                    } footer: {
+                        Text(L("In quiet hours the background check reports only failed builds. The summary counts what waited and failed at the last check.",
+                               "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Die Zusammenfassung zählt, was bei der letzten Prüfung wartete und fehlschlug."))
+                    }
+                }
+                Section {
+                    if activitiesOn {
+                        Toggle(L("Show builds started elsewhere", "Fremd gestartete Builds zeigen"), isOn: $liveForForeign)
+                            .onChange(of: liveForForeign) { _, on in if on { store.followForeignBuilds() } }
+                        if let e = LiveDeploy.lastError {
+                            Text(L("The last Live Activity could not start: ", "Die letzte Live-Aktivität ließ sich nicht starten: ") + e)
+                                .font(.footnote).foregroundStyle(Color.warningText)
+                        }
+                    } else {
+                        Text(L("Live Activities are off for Deploy Center in iOS.", "Live-Aktivitäten sind in iOS für Deploy Center ausgeschaltet."))
+                        Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
+                    }
+                } header: { Text(L("Live Activities", "Live-Aktivitäten")) } footer: {
+                    Text(L("A running build that a push started gets a Live Activity when you open the app. Starts no build.",
+                           "Ein laufender Build, den ein Push gestartet hat, bekommt beim Öffnen der App eine Live-Aktivität. Startet keinen Build."))
+                }
+                Section {
+                    Toggle(L("Tips", "Tipps"), isOn: $showTips)
+                    Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        NavigationLink(L("Keyboard shortcuts", "Tastaturkürzel")) { ShortcutsView() }
+                    }
+                    NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
+                }
                 Section {
                     Button(L("Language …", "Sprache …")) { openSettings() }
                 } footer: {
@@ -144,8 +262,10 @@ struct SettingsView: View {
                            "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem iPhone nicht mehr. Der Mac behält seine."))
                 }
                 Section {
-                    Link(L("Privacy policy", "Datenschutz"), destination: URL(string: "https://deploycenter.app/datenschutz.html")!)
-                    Link(L("Website and help", "Website und Hilfe"), destination: URL(string: "https://deploycenter.app")!)
+                    // English users get the English translation; the German page is the binding text (IDEAS 135).
+                    Link(L("Privacy policy", "Datenschutz"), destination: URL(string: appIsGerman ? "https://deploycenter.app/datenschutz.html" : "https://deploycenter.app/privacy.html")!)
+                    Link(L("Help for this app", "Hilfe zu dieser App"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
+                    Link(L("Website and help", "Website und Hilfe"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
                     LabeledContent(L("Version", "Version"), value: store.versionText)
                     // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
                     if let u = store.reportURL { Link(L("Report a problem …", "Fehler melden …"), destination: u) }
@@ -176,9 +296,12 @@ struct SettingsView: View {
             }
             .onAppear(perform: loadFields)
             .task { await checkNotes() }
+            // Back from the iOS Settings, where Live Activities are switched.
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in activitiesOn = LiveDeploy.enabled }
             .task(id: store.token(.github)) { githubScopes = await GitHub(token: store.token(.github)).scopes() }
             // A QR code scanned from here writes the keychain: read it again, or "Done" would save the old fields over it.
             .sheet(isPresented: $connect, onDismiss: loadFields) { ConnectMacView(store: store) }
+            .sheet(isPresented: $guide) { SetupGuideView(store: store) }
             .confirmationDialog(L("Switch to demo data?", "Zu Demodaten wechseln?"), isPresented: $confirmDemo, titleVisibility: .visible) {
                 Button(L("Show demo projects", "Demo-Projekte zeigen")) { store.demo = true }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
@@ -207,6 +330,12 @@ struct SettingsView: View {
             if on { b.wrappedValue = true; return }
             Task { if await store.authenticate(reason) { b.wrappedValue = false } }
         })
+    }
+
+    /// The protection of a key is set when it is written: write each one again.
+    private func rewriteKeys() {
+        let ok = Key.allCases.compactMap { k in store.ownToken(k).map { store.setOwnToken(k, $0) } }.allSatisfy { $0 }
+        if !ok { saveFailed = true }
     }
 
     private func loadFields() {
@@ -239,7 +368,11 @@ struct SettingsView: View {
             let typed = (fields[k] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return typed.isEmpty ? store.linkedToken(k) : typed
         }
-        let v = pick(.vercel), t = pick(.vercelTeam), r = pick(.render), g = pick(.github)
+        let v = pick(.vercel), r = pick(.render), g = pick(.github)
+        // The team of the token tested: a typed token goes with the typed team only, never with the Mac's.
+        let typedVercel = !(fields[.vercel] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let typedTeam = (fields[.vercelTeam] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let t: String? = typedVercel ? (typedTeam.isEmpty ? nil : typedTeam) : pick(.vercelTeam)
         if let v {
             testResults.append("Vercel: " + (await result {
                 // No team typed: the one team the token sees, as the list does; with several, say so.
@@ -249,6 +382,8 @@ struct SettingsView: View {
                     team = r.id
                     if r.teams > 1 { note = L(" · personal account (\(r.teams) teams: enter a team id)", " · persönliches Konto (\(r.teams) Teams: Team-ID eintragen)") }
                 }
+                // A typed team id is asked about too: a typo would otherwise only show as an empty list.
+                if let id = t { note = " · " + L("Team: ", "Team: ") + (try await Vercel(token: v, team: id).teamName()) }
                 return try await Vercel(token: v, team: team).whoami() + note
             }))
         }
@@ -263,7 +398,8 @@ struct SettingsView: View {
 
     private func save() -> Bool {
         guard dirty else { return true }
-        for k in Key.allCases where (fields[k] ?? "") != (saved[k] ?? "") && k != .vercelTeam {
+        for k in Key.allCases where (fields[k] ?? "") != (saved[k] ?? "") {
+            if k == .vercelTeam { if let why = TokenShape.teamProblem(fields[k] ?? "") { badKey = why; return false }; continue }
             if let why = TokenShape.problem(fields[k] ?? "", render: k == .render) { badKey = why; return false }
         }
         // Only what was changed: a key that could not be read (locked keychain) shows as an empty field,
@@ -283,5 +419,11 @@ struct SettingsView: View {
 
 extension Color {
     /// Orange for small text: the system orange is about 2.3:1 on white; this one reaches 4.5:1 in light mode and is the system orange in dark mode.
-    static let warningText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.62, green: 0.30, blue: 0, alpha: 1) })
+    static let warningText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : Contrast.warning.ui })
+    /// Red, green and blue for small text: the system colors are under 4.5:1 on white (see Contrast).
+    static let errorText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemRed : Contrast.error.ui })
+    static let successText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemGreen : Contrast.success.ui })
+    static let activeText = Color(UIColor { $0.userInterfaceStyle == .dark ? .systemBlue : Contrast.active.ui })
 }
+
+extension Contrast.RGB { var ui: UIColor { UIColor(red: r, green: g, blue: b, alpha: 1) } }

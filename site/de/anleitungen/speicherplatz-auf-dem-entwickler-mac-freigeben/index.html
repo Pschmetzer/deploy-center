@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speicherplatz auf dem Entwickler-Mac freigeben · Deploy Center</title>
+<meta name="description" content="Sieh mit deploys disk, wohin der Platz auf deinem Mac geht (Docker, node_modules, Xcode, Caches), und gib nur frei, was von selbst wiederkommt.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/guides/free-disk-space-on-a-developer-mac/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/guides/free-disk-space-on-a-developer-mac/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="de_DE">
+<meta property="article:author" content="https://deploycenter.app/">
+<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:published_time" content="2026-12-13">
+<meta property="og:title" content="Speicherplatz auf dem Entwickler-Mac freigeben · Deploy Center">
+<meta property="og:description" content="Sieh mit deploys disk, wohin der Platz auf deinem Mac geht (Docker, node_modules, Xcode, Caches), und gib nur frei, was von selbst wiederkommt.">
+<meta property="og:url" content="https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Speicherplatz auf dem Entwickler-Mac freigeben · Deploy Center">
+<meta name="twitter:description" content="Sieh mit deploys disk, wohin der Platz auf deinem Mac geht (Docker, node_modules, Xcode, Caches), und gib nur frei, was von selbst wiederkommt.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: nicht mehr bei jedem Push für einen Build zahlen. Kostenlose Mac-App für Vercel und Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Speicherplatz auf dem Entwickler-Mac freigeben",
+  "description": "Sieh mit deploys disk, wohin der Platz auf deinem Mac geht (Docker, node_modules, Xcode, Caches), und gib nur frei, was von selbst wiederkommt.",
+  "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/",
+  "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/",
+  "datePublished": "2026-12-13",
+  "dateModified": "2026-12-14",
+  "inLanguage": "de",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Kann es meine Arbeit löschen?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "disk free räumt nur Caches und Build-Ausgaben, die wiederkommen. Alte Worktrees zu entfernen ist ein eigener Schritt, und sie behalten ihre Änderungen in einem Backup-Ref und ihre ignorierten Dateien wie .env in einem Backup-Ordner; Scratch-Ordner mit nicht gepushter git-Arbeit werden nie entfernt."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Warum ändert sich die Größe nach dedupe nicht?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "du zählt Dateien, die APFS als Klone teilt, jeweils einmal, also kann eine Kategorie so groß aussehen wie vorher, während der freie Platz wächst."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Läuft es von selbst?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "Erst nach deploys disk schedule on --yes, und dann nur, was wiederkommt. Docker-Volumes, iPhone-Backups und der Papierkorb gehören nie zum automatischen Lauf."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Startseite",
+    "item": "https://deploycenter.app/de/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Anleitungen",
+    "item": "https://deploycenter.app/de/anleitungen/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 3,
+    "name": "Speicherplatz auf dem Mac freigeben",
+    "item": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Speicherplatz auf dem Entwickler-Mac freigeben",
+  "description": "Sieh mit deploys disk, wohin der Platz auf deinem Mac geht (Docker, node_modules, Xcode, Caches), und gib nur frei, was von selbst wiederkommt.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Sehen, wohin er geht",
+    "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#see"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Was wiederkommt und was nicht",
+    "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#back"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Eine Kategorie nach der anderen",
+    "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#one"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Platz von selbst frei halten",
+    "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#auto"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Alte Git-Worktrees",
+    "url": "https://deploycenter.app/de/anleitungen/speicherplatz-auf-dem-entwickler-mac-freigeben/#worktrees"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+<nav class="top" aria-label="Hauptmenü"><div class="wrap">
+  <a class="brand" href="/de/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/de/docs/">Doku</a><a href="/de/anleitungen/">Anleitungen</a><a href="/de/vercel-build-kosten-rechner/">Rechner</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
+<h1>Speicherplatz auf dem Entwickler-Mac freigeben, und wissen, was wiederkommt</h1>
+<p class="answer"><code>deploys disk</code> misst, wohin der Platz geht: Docker, Paket-Caches, Xcode, Simulatoren, alte Worktrees, Claude-Code-Verläufe, der Papierkorb und mehr, jedes mit Zeitlimit und niedriger Priorität. <code>deploys disk free --yes</code> räumt dann nur, was beim nächsten Installieren oder Bauen von selbst wiederkommt. Was nicht wiederkommen kann, etwa Docker-Volumes oder der Papierkorb, geht nur einzeln, per Klick oder <code>--yes</code>. Ohne <code>--yes</code> wird nichts gelöscht.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="langnote"><a href="/guides/free-disk-space-on-a-developer-mac/" hreflang="en" lang="en">English version</a></p>
+
+<h2 id="see">1. Sehen, wohin er geht</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Sehen, wohin er geht"><code class="language-bash">deploys disk                    # where the space goes, per category (kept 6 hours)
+deploys disk --refresh
+deploys disk free               # what would go; nothing is deleted
+deploys disk free --yes         # only what comes back by itself</code></pre>
+<p>Eine Kategorie, deren Zeit abläuft, zeigt ihre letzte vollständige Zählung, so markiert. Liegt der belegte Platz weit über dem Gemessenen, wird der Rest als nicht zugeordnet genannt (andere Benutzer, Systemdaten, lokale Schnappschüsse).</p>
+<h2 id="back">2. Was wiederkommt und was nicht</h2>
+<div class="tablewrap" role="region" aria-label="Tabelle: was wiederkommt" tabindex="0"><table>
+<thead><tr><th>Was</th><th>Wie es wiederkommt</th></tr></thead>
+<tbody>
+<tr><td>npm-, pnpm-, Yarn- und Homebrew-Caches, Xcode DerivedData, Docker-Build-Cache</td><td>beim nächsten Installieren oder Bauen neu geladen oder gebaut</td></tr>
+<tr><td>Nicht mehr verfügbare Simulatoren, Xcode-Testgeräte</td><td>von Xcode neu angelegt</td></tr>
+<tr><td>Installer, App-Reste, Xcode-Archive</td><td>aus dem Papierkorb, bis du ihn leerst</td></tr>
+<tr><td>Docker-Volumes</td><td><b>gar nicht</b>: nur einzeln, per Klick oder <code>--yes</code></td></tr>
+<tr><td>Der Papierkorb</td><td>gar nicht</td></tr>
+</tbody></table></div>
+<p>Die volle Liste mit jeder Kategorie steht in der <a href="/de/docs/cli/">CLI-Referenz</a> unter „Disk“. Claude-Code-Verläufe, die Ordner der Claude-App, geladene Modelle und alles, was git verfolgt, fasst <code>disk free</code> nie an.</p>
+<h2 id="one">3. Eine Kategorie nach der anderen</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Eine Kategorie nach der anderen"><code class="language-bash">deploys disk clear sim-runtimes          # older simulator runtimes; the newest stays
+deploys disk clear docker-volumes        # unused volumes, WITH their data
+deploys disk clear installers            # old .dmg, .pkg, .xip in Downloads: to the Trash
+deploys disk clear xcode-archives        # Xcode archives older than 90 days: to the Trash</code></pre>
+<p>Jede zeigt ohne <code>--yes</code> ihren Plan und ändert nichts; <code>--json</code> listet die Einträge mit ihrer Größe. Simulator-Runtimes und Xcode-Archive werden abgelehnt, solange Xcode läuft. Was in den Papierkorb geht, macht erst Platz, wenn er geleert wird.</p>
+<h2 id="auto">4. Platz von selbst frei halten</h2>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Platz von selbst frei halten"><code class="language-bash">deploys perf install --yes                # the agent that looks every 10 minutes
+deploys disk schedule on --min-free 100 --yes</code></pre>
+<p>Unter dem freien Platz, den du festlegst (Standard 100 GB), führt der Agent <code>disk free --yes</code> im Hintergrund aus, höchstens alle sechs Stunden, mit einer Mitteilung über die freigegebenen GB. In der Mac-App: Deploy → Speicher freigeben. Wird der Mac eher langsam als voll, siehe <a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">eine Lastbremse für Agenten, die den Mac aufhängen</a>.</p>
+
+<h2 id="worktrees">5. Alte Git-Worktrees</h2>
+<p>Parallele Sessions hinterlassen Worktrees, jede mit eigenem <code>node_modules</code> und eigener Build-Ausgabe. <code>deploys clean</code> gibt diesen Platz in den Git-Repos unter einem Ordner frei, den du nennst, oder unter den <code>roots</code> in <code>clean.json</code>.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alte Git-Worktrees"><code class="language-bash">deploys clean --root ~/Code                 # was ginge und wie viel Platz; löscht nichts
+deploys clean --root ~/Code --yes           # Build-Ausgabe in Worktrees, 2 Tage unberührt
+deploys clean --worktrees --docker --yes    # auch gemergte Worktrees und Dockers alter Build-Cache
+deploys clean schedule on --min-free 60     # täglich um 04:30, wenn weniger als 60 GB frei sind</code></pre>
+<p>Build-Ausgabe (<code>node_modules</code>, <code>.next</code>, <code>dist</code>, <code>target</code> und Ähnliches) geht nur, wenn Git den Ordner ignoriert und keine Datei darin verfolgt; <code>npm install</code> bringt sie zurück. Mit <code>--worktrees</code> geht ein ganzer Worktree, wenn er keine offene Änderung hat und alles darauf schon in <code>origin/main</code> ist; sein Branch bleibt. Der Haupt-Checkout wird nie angefasst, ebenso wenig ein Worktree, der in den letzten zwei Tagen benutzt wurde (<code>--days</code>).</p>
+
+<p>Damit neue Worktrees gar nicht erst groß werden, gibt <code>deploys worktree-deps</code> einem frischen Worktree das <code>node_modules</code> des Haupt-Checkouts als APFS-Klon, wenn jede Lockfile Byte für Byte gleich ist: sofort und ohne zusätzlichen Platz, bis sich eine Datei ändert. Als SessionStart-Hook von Claude Code läuft es für jede neue Session; es bleibt still, außer es hat geklont, und lässt den Hook nie scheitern.</p>
+<pre tabindex="0" role="region" aria-label="Codebeispiel: Alte Git-Worktrees (2)"><code class="language-bash">deploys worktree-deps ../shop-web-fix-cart   # node_modules aus dem Haupt-Checkout klonen (macOS)
+deploys worktree-deps --hook                 # dasselbe aus einem SessionStart-Hook</code></pre>
+
+<h2 id="faq">Fragen</h2>
+  <details><summary>Kann es meine Arbeit löschen?</summary><p><code>disk free</code> räumt nur Caches und Build-Ausgaben, die wiederkommen. Alte Worktrees zu entfernen ist ein eigener Schritt, und sie behalten ihre Änderungen in einem Backup-Ref und ihre ignorierten Dateien wie <code>.env</code> in einem Backup-Ordner; Scratch-Ordner mit nicht gepushter git-Arbeit werden nie entfernt.</p></details>
+  <details><summary>Warum ändert sich die Größe nach dedupe nicht?</summary><p><code>du</code> zählt Dateien, die APFS als Klone teilt, jeweils einmal, also kann eine Kategorie so groß aussehen wie vorher, während der freie Platz wächst.</p></details>
+  <details><summary>Läuft es von selbst?</summary><p>Erst nach <code>deploys disk schedule on --yes</code>, und dann nur, was wiederkommt. Docker-Volumes, iPhone-Backups und der Papierkorb gehören nie zum automatischen Lauf.</p></details>
+
+<div class="ctabox">
+  <h2>Du nutzt Vercel oder Render?</h2>
+  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind optional, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
+  </div>
+</div>
+
+<p class="reference"><b>Nachschlagen:</b> <a href="/de/docs/perf/">Leistungswächter</a> · <a href="/de/docs/cli/">Kommandozeile (Kurzfassung)</a></p>
+
+<div class="related"><h2>Verwandt</h2><ul>
+  <li><a href="/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/">Eine Lastbremse für Claude-Code-Agenten</a></li>
+  <li><a href="/de/anleitungen/alte-branches-zum-loeschen-finden/">Alte Branches zum Löschen finden</a></li>
+  <li><a href="/de/anleitungen/einrichtung-pruefen-deploys-doctor/">Einrichtung prüfen</a></li>
+  <li><a href="/de/vergleich/speicherplatz-auf-dem-mac-freigeben-vergleich/">Speicher auf dem Entwickler-Mac: Speicher-Einstellungen, Befehle oder deploys disk</a></li>
+  <li><a href="/de/blog/was-coding-agenten-auf-der-platte-lassen/">Was Coding-Agenten auf der Platte lassen</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Anleitungen</h2><ul>
+      <li><a href="/de/anleitungen/vercel-auto-deploy-abschalten/">Vercel-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/vercel-bei-jedem-push-nicht-bauen/">Vercel nicht bei jedem Push bauen</a></li>
+      <li><a href="/de/anleitungen/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/de/anleitungen/render-auto-deploy-abschalten/">Render-Auto-Deploy abschalten</a></li>
+      <li><a href="/de/anleitungen/netlify-builds-stoppen/">Netlify-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/vercel-build-minuten-und-build-warteschlange/">Vercel-Build-Minuten und Build-Warteschlange</a></li>
+      <li><a href="/de/anleitungen/vercel-aus-github-actions-deployen/">Aus GitHub Actions auf Vercel deployen</a></li>
+      <li><a href="/de/anleitungen/vercel-vorschauen-fuer-bots-und-agenten-ueberspringen/">Vercel-Vorschauen für Bots überspringen</a></li>
+      <li><a href="/de/anleitungen/ignored-build-step-oder-auto-deploy-aus/">Ignored Build Step oder Auto-Deploy aus</a></li>
+      <li><a href="/de/anleitungen/cloudflare-pages-builds-stoppen/">Cloudflare-Pages-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/aws-amplify-auto-build-abschalten/">AWS Amplify Auto-Build abschalten</a></li>
+      <li><a href="/de/anleitungen/digitalocean-app-platform-builds-stoppen/">DigitalOcean-App-Platform-Builds stoppen</a></li>
+      <li><a href="/de/anleitungen/coolify-auto-deploy-aus/">Coolify: Auto Deploy aus</a></li>
+      <li><a href="/de/anleitungen/deploy-zurueckrollen-vercel-render/">Deploy bei Vercel oder Render zurückrollen</a></li>
+      <li><a href="/de/anleitungen/vercel-kosten-senken/">Vercel-Kosten senken</a></li>
+      <li><a href="/de/anleitungen/fehlgeschlagene-builds-mit-claude-autofix/">Fehlgeschlagene Builds mit Claude fixen</a></li>
+      <li><a href="/de/anleitungen/deploy-hooks-fuer-jeden-hoster/">Deploy-Hooks für jeden Hoster</a></li>
+      <li><a href="/de/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/de/vercel-build-kosten-rechner/">Build-Kosten-Rechner</a></li>
+      <li><a href="/de/blog/ki-agenten-und-die-build-rechnung/">KI-Agenten und die Build-Rechnung</a></li>
+      <li><a href="/de/anleitungen/">Alle Anleitungen</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/de/">Startseite</a></li>
+      <li><a href="/de/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download für den Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/blob/main/CHANGELOG.md" lang="en">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Rechtliches</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/datenschutz.html">Datenschutz</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · kostenlos und Open Source (MIT) · nicht verbunden mit Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab oder Anthropic. Claude ist eine Marke von Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>
