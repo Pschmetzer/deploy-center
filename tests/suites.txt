@@ -106,6 +106,7 @@ tests/pgidle-tests.sh tag:cli
 tests/single-tests.sh tag:cli
 tests/apple-tests.sh tag:cli
 tests/testtools-tests.sh tag:cli
+tests/mutate-rule-tests.sh tag:cli
 tests/cli-features-tests.sh tag:cli
 tests/cli-dst-tests.sh tag:cli
 tests/hardening-tests.sh tag:cli

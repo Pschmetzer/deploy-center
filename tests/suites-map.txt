@@ -418,7 +418,6 @@ tests/testtools-tests.sh tests/isolate.sh
 tests/testtools-tests.sh tests/suites*
 tests/testtools-tests.sh scripts/check-fixture-age.py
 tests/testtools-tests.sh scripts/record-fixture.py
-tests/testtools-tests.sh tests/fixtures/*/RECORDED
 tests/testtools-tests.sh tests/fixtures/mask-corpus.txt
 tests/testtools-tests.sh ios/Tests/fixtures/mask-in.txt
 tests/testtools-tests.sh tests/README.md
@@ -443,3 +442,5 @@ tests/cli-r47-tests.sh deploys
 tests/cli-r47-tests.sh lib/*
 tests/cli-r49-tests.sh deploys
 tests/cli-r49-tests.sh lib/*
+tests/mutate-rule-tests.sh deploys
+tests/mutate-rule-tests.sh tests/fixtures/changed-rule/*

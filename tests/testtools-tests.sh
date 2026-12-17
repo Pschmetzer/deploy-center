@@ -149,5 +149,22 @@ expect "mask corpus: no value with SECRET survives af_mask" "$(printf '%s\n' "$m
 miss=0; while IFS= read -r line; do grep -qxF -- "$line" tests/fixtures/mask-corpus.txt || miss=$((miss + 1)); done < <(cat tests/fixtures/mask/secrets.txt tests/fixtures/mask/secrets-new.txt ios/Tests/fixtures/mask-in.txt)
 expect "mask corpus: holds every line of the older mask fixtures (add new secrets here)" "$miss" 0
 
+# tests/suites-map.txt: every row is for a suite in suites.txt, and every pattern still matches a tracked file (a row that matches
+# nothing is a file that was renamed or removed: its suite no longer runs for that path)
+unknown="$(awk '!/^#/ && NF { print $1 }' tests/suites-map.txt | sort -u | while read -r s; do awk -v s="$s" '$1 == s { f = 1 } END { exit f ? 0 : 1 }' tests/suites.txt || echo "$s"; done | tr '\n' ' ')"
+expect "suites-map.txt: every row is for a suite in suites.txt" "$unknown" ""
+dead="$(python3 -I - <<'PY'
+import fnmatch, subprocess
+files = subprocess.run(["git", "ls-files"], capture_output=True, text=True).stdout.split("\n")
+for line in open("tests/suites-map.txt"):
+    if not line.strip() or line.startswith("#"):
+        continue
+    suite, pat = line.split(None, 1)
+    if not any(fnmatch.fnmatchcase(f, pat.strip()) for f in files):
+        print(suite, pat.strip())
+PY
+)"
+expect "suites-map.txt: every pattern matches a tracked file" "$dead" ""
+
 [ "$fails" = 0 ] && { echo "All tests/all.sh tests passed."; exit 0; }
 echo "$fails failed."; exit 1
