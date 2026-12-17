@@ -7,6 +7,10 @@
         [--phased-rollout-interval <seconds>] [--critical] [--channel beta] [--minimum-autoupdate-version 0.9.0]
 
     scripts/appcast.py --appcast site/appcast.xml --remove 0.9.0     take a bad release out of the feed again
+    scripts/appcast.py --appcast site/appcast.xml --prune 5          keep only the five newest releases (the feed is read by every check)
+
+--short-notes (with a release): when the notes have a "### Highlights" section, the feed carries only that section and a link to the
+full notes (--release-page); one release with a long list of changes weighed 75 KB, and every installation downloads the whole feed.
 
 With --zip, the app's LSMinimumSystemVersion is read from the zip and must equal --min-os (without --min-os it is
 taken from there): Sparkle must not offer an update to a Mac the app no longer starts on.
@@ -70,6 +74,37 @@ def remove(a):
     print(f"appcast: {a.remove} removed from {a.appcast}")
 
 
+def prune(a):
+    """--prune N: the N newest releases stay, the older items leave the feed."""
+    if a.prune < 1:
+        sys.exit("appcast.py: --prune keeps at least one release")
+    if not os.path.exists(a.appcast):
+        sys.exit(f"appcast.py: no {a.appcast}")
+    tree = ET.parse(a.appcast)
+    channel = tree.getroot().find("channel")
+    if channel is None:
+        sys.exit(f"appcast.py: {a.appcast} has no <channel>")
+    items = channel.findall("item")
+    ordered = sorted(items, key=lambda el: [int(n) for n in re.findall(r"\d+", el.findtext(S + "version") or "")], reverse=True)
+    gone = ordered[a.prune:]
+    for el in gone:
+        channel.remove(el)
+    if gone:
+        write(tree, a.appcast)
+    print(f"appcast: {len(gone)} older release(s) removed, {len(items) - len(gone)} left in {a.appcast}")
+
+
+def short_notes(notes, release_page):
+    """The "### Highlights" section of the notes and a link to the rest; the notes as they are when there is none."""
+    m = re.search(r"^###\s+Highlights\s*$(.*?)(?=^#{1,3}\s|\Z)", notes, re.M | re.S)
+    if not m or not m.group(1).strip():
+        return notes
+    out = "### Highlights\n\n" + m.group(1).strip()
+    if release_page:
+        out += f"\n\n[All changes]({release_page})"
+    return out
+
+
 def write(tree, path):
     ET.indent(tree, space="  ")
     tmp = path + ".tmp"
@@ -83,6 +118,8 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--appcast", required=True)
     p.add_argument("--remove", default="", metavar="VERSION", help="take this version out of the feed (nothing else is changed)")
+    p.add_argument("--prune", type=int, default=None, metavar="N", help="keep only the N newest releases in the feed (nothing else is changed)")
+    p.add_argument("--short-notes", action="store_true", help="only the Highlights section of the notes, with a link to the full notes")
     p.add_argument("--version")
     p.add_argument("--url")
     p.add_argument("--length", type=int)
@@ -101,6 +138,8 @@ def main(argv=None):
 
     if a.remove:
         return remove(a)
+    if a.prune is not None:
+        return prune(a)
     for need in ("version", "url", "length", "signature", "notes"):
         if getattr(a, need) is None:
             p.error(f"--{need} is required (or --remove <version>)")
@@ -136,6 +175,8 @@ def main(argv=None):
         sys.exit(f"appcast.py: not a macOS version: {a.min_os}")
     with open(a.notes, encoding="utf-8") as f:
         notes = f.read().strip()
+    if a.short_notes:
+        notes = short_notes(notes, a.release_page)
 
     if os.path.exists(a.appcast):
         tree = ET.parse(a.appcast)

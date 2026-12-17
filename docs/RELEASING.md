@@ -12,7 +12,7 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
 | Developer ID certificate | A "Developer ID Application" certificate in the login keychain (Xcode → Settings → Accounts → Manage Certificates). `security find-identity -v -p codesigning` lists it. |
 | Notarization profile | `xcrun notarytool store-credentials deploy-center` with an app-specific password or an App Store Connect API key. Only the profile name goes into the release, never the password. |
 | Sparkle signing key | `"$(scripts/sparkle.sh)/bin/generate_keys --account deploy-center"` once; the private key stays in the login keychain. Its public half is `PUBLIC_ED_KEY` in `build.sh`, and every release checks that the built app carries that one. |
-| `.release.env` | Not tracked, `chmod 600` (start from `.release.env.example`). `DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"` and `NOTARY_PROFILE=deploy-center`; optional `SPARKLE_ACCOUNT`, `RELEASE_REPO`, `TAP_DIR`. |
+| `.release.env` | Not tracked, `chmod 600`. `DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"` and `NOTARY_PROFILE=deploy-center`; optional `SPARKLE_ACCOUNT`, `RELEASE_REPO`, `TAP_DIR`, `NOTARY_DEADLINE`. If `DEVELOPER_ID` is not set there, `release.sh` reads `~/.config/deploys/signing-identity`, the file `build.sh` reads; a difference between the two is said. |
 | `gh` | Logged in with the rights to create releases in the repo and pull requests in the Homebrew tap. |
 
 ## Each release
@@ -30,11 +30,47 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
    public. Apple's notarization log is kept as `dist/notarization-<version>.json`, also when it accepted.
 5. **Appcast.** `release.sh` signs the zip for Sparkle and writes `site/appcast.xml` (the minimum macOS comes from
    the app in the zip). It prints the commands for an `appcast-<version>` pull request; installed copies see the update
-   once that is merged and the website is published.
+   once that is merged and the website is published (`./release.sh --publish --open-prs` opens that pull request and the tap's
+   itself; it merges nothing). The feed carries the `### Highlights` of the notes and a link to the full notes, not the whole list.
 6. **Homebrew.** It writes `Casks/deploy-center.rb` and `Formula/deploys.rb` into a clone of the tap and prints the
    commands for the pull request there. Nothing is pushed by itself.
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of
    [VERIFY.md](../integrations/VERIFY.md) on the downloaded zip.
+
+## Backing up and changing the Sparkle key
+
+The private EdDSA key exists once: in the login keychain of the releasing Mac, account `deploy-center`. If that Mac is lost
+and there is no copy, nobody can sign updates any more, and every installed app (which trusts only the public half) has to be
+replaced by hand. So, once and again after every change of Mac:
+
+- Export it: `"$(scripts/sparkle.sh)/bin/generate_keys" --account deploy-center -x deploy-center-sparkle.key`. The file is the key;
+  keep it in a password manager or on an encrypted disk, never in the repo, never in a chat or a ticket. Import on another Mac with
+  `generate_keys --account deploy-center -f deploy-center-sparkle.key`.
+- Check that the copy matches: `generate_keys --account deploy-center -p` prints the public half, which must be `PUBLIC_ED_KEY` in `build.sh`.
+- Changing the key is a release of its own: Sparkle accepts an update signed with a new key only when the app also carries the
+  Developer ID team that signed it (the app pins the team). Ship one release signed with the old key that carries the new public
+  key (`PUBLIC_ED_KEY`), then sign the following ones with the new key. Never change both in the same release.
+
+## The update settings in the app
+
+`build.sh` writes `SUScheduledCheckInterval` (86400 seconds: one check a day) and `SUAllowsAutomaticUpdates` (true: the update
+window offers to download in the background) into `Info.plist`; both were Sparkle's defaults and are now set where the behaviour can
+be read and tested. Whether the app checks at all is the user's setting (Settings → General).
+
+## Download addresses without a version
+
+Every release carries the same zip a second time as `DeployCenter-universal.zip`: for scripts and for provisioning (MDM)
+that need an address which does not change, `https://github.com/<owner>/<repo>/releases/latest/download/DeployCenter-universal.zip`.
+`install.sh` of the release commit is attached with `install.sh.sha256` (`shasum -a 256 -c install.sh.sha256`), so `curl | sh` can be
+pinned like the tarball. `build-info-<version>.json` (tool chain) and `notarization-<version>.json` (Apple's answer) are attached too.
+
+## When Intel ends
+
+Apple ends macOS on Intel with macOS 27. The app is built universal (`arm64` and `x86_64`, `build.sh`), and the Intel slice is
+about half of the zip. The plan: the first release after macOS 27 comes out builds `arm64` only (`archs` in `build.sh`, the
+`arm64 x86_64` check in `release.sh` and `scripts/verify-app.sh`); the feed's `minimumSystemVersion` stays as it is, and the last universal
+release stays in the appcast for Intel Macs (Sparkle offers an Intel Mac only releases whose binary runs there, so keep that item
+until nobody asks). Decide with the download numbers of the last universal release; write the decision here.
 
 ## Updates are full downloads
 
@@ -47,7 +83,7 @@ is the simple and safe choice.
 
 | What you see | What to do |
 | --- | --- |
-| "Still waiting for Apple" for a long time | Normal on the first submission of a new certificate. The script waits up to 30 rounds; if the network drops, run `./release.sh --publish` again: it resumes the same submission of the same commit instead of sending a new one. `xcrun notarytool history --keychain-profile deploy-center` shows what Apple has. |
+| "Still waiting for Apple" for a long time | Normal on the first submission of a new certificate. The script waits up to 30 rounds, or until `NOTARY_DEADLINE` (default 6h) is over; if the network drops, run `./release.sh --publish` again: it resumes the same submission of the same commit instead of sending a new one. `xcrun notarytool history --keychain-profile deploy-center` shows what Apple has. |
 | "Apple refused the app (Invalid)" | The log is printed. Usual causes: a binary without the Hardened Runtime, a helper signed without a timestamp, a debugging entitlement. Fix, then run again. |
 | "is signed with com.apple.security.get-task-allow" | A debugging entitlement got into `build/app.entitlements` or the widgets' file. A release refuses it. |
 | "does not pass Gatekeeper once quarantined" | The uploaded zip lost its ticket or seal on the way. The release stays a draft; `./release.sh --publish-only` uploads the zip in `dist/` again. |

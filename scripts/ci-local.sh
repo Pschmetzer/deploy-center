@@ -36,5 +36,8 @@ dirty="$(git status --porcelain -- site docs 2>/dev/null | wc -l | tr -d ' ')"
 step "website: build, pages, links, accessibility (the committed state)" site_checks
 step "commits of this branch" scripts/check-public.sh --commits "$base..HEAD"
 echo "ci-local: time per step:$times"
-if [ -n "$bad" ]; then echo "ci-local: failed:$bad"; exit 1; fi
+# The commit it passed for, in .git/ci-local-ok: release.sh --publish says when HEAD is another one.
+stamp="$(git rev-parse --git-dir)/ci-local-ok"
+if [ -n "$bad" ]; then rm -f "$stamp"; echo "ci-local: failed:$bad"; exit 1; fi
+if [ -z "$(git status --porcelain)" ]; then git rev-parse HEAD > "$stamp"; else rm -f "$stamp"; echo "ci-local: the tree has uncommitted changes, so no stamp for release.sh was written" >&2; fi
 echo "ci-local: ok"
