@@ -95,9 +95,19 @@ enum CoolingLog {
         return n
     }
 
+    /// How many non-empty lines cannot be read (a cut-off line, a newer format): shown as a count, not dropped without a word.
+    static func skipped(text: String) -> Int {
+        let dec = JSONDecoder()
+        return text.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) && (try? dec.decode(CoolingSample.self, from: Data($0.utf8))) == nil }.count
+    }
+
     static func load(text: String) -> [CoolingSample] {
         let dec = JSONDecoder()
         return text.split(separator: "\n").compactMap { try? dec.decode(CoolingSample.self, from: Data($0.utf8)) }
+    }
+
+    @MainActor static func skipped() -> Int {
+        (try? String(contentsOf: file, encoding: .utf8)).map(skipped(text:)) ?? 0
     }
 
     @MainActor static func load() -> [CoolingSample] {
