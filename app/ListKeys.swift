@@ -6,6 +6,16 @@ import Foundation
 
 @MainActor
 enum ListKeys {
+    /// J / K (IDEEN-NACHTRAG 53): the key of the next / previous row among those shown; from no row (or a
+    /// vanished one) J lands on the first and K on the last. Stays at the ends. nil only when no row is shown.
+    static func step(from key: String?, in rows: [Item], forward: Bool) -> String? {
+        guard !rows.isEmpty else { return nil }
+        guard let key, let at = rows.firstIndex(where: { Store.key($0) == key }) else {
+            return Store.key(forward ? rows[0] : rows[rows.count - 1])
+        }
+        return Store.key(rows[min(max(at + (forward ? 1 : -1), 0), rows.count - 1)])
+    }
+
     /// The row the highlight is on, among the rows shown; nil when it is gone (filtered away).
     static func item(_ key: String?, in visible: [Item]) -> Item? {
         guard let key else { return nil }
