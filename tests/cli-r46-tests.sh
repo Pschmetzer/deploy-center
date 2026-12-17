@@ -14,7 +14,7 @@ has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$2] lacks [$3]" ;; esac; 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" TZ=UTC DEPLOYS_NOTIFY=0
 mkdir -p "$HOME" "$DEPLOYS_CONFIG" "$tmp/bin"
-lib() { ( DEPLOYS_LIB=1; . ./deploys; "$@" ); }
+lib() { ( export DEPLOYS_LIB=1; . ./deploys; "$@" ); }
 
 expect "sc_slug: a plain name stays as it was" "$(lib sc_slug acme/web-app)" "acme-web-app"
 s="$(lib sc_slug 'Фирма/Сайт')"

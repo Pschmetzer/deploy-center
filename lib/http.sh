@@ -111,7 +111,7 @@ http_call() {
   local proto="=https"; case "$url" in http://localhost[:/]*|http://127.0.0.1[:/]*|http://\[::1\][:/]*) proto="=http,https" ;; esac
   # A self-hosted instance on plain http that the user allowed on purpose (Coolify: DEPLOYS_COOLIFY_ALLOW_HTTP=1).
   [ -z "${DEPLOYS_COOLIFY_ALLOW_HTTP:-}" ] && [ -z "${DEPLOYS_ALLOW_HTTP:-}" ] || proto="=http,https"
-  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir =https --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir "=https" --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)

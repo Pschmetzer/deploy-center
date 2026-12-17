@@ -32,11 +32,11 @@ words="$(bash deploys completion bash 2>/dev/null | tr ' ' '\n' | sort -u | wc -
 [ "$words" -ge 100 ] && ok "completion: well over a hundred words (the case labels are read: $words)" || fail "completion: the list shrank to the safety net" "$words"
 
 # The copy is kept per key; a second run at once keeps the file of the first.
-bash deploys completion bash >/dev/null 2>&1; a="$(ls "$DEPLOYS_CONFIG/completions" | grep -c '^bash\.')"
+bash deploys completion bash >/dev/null 2>&1; a="$(find "$DEPLOYS_CONFIG/completions" -name 'bash.*' | wc -l | tr -d ' ')"
 expect "completion: one copy" "$a" 1
 touch "$DEPLOYS_CONFIG/completions/bash.1"
-f="$(ls "$DEPLOYS_CONFIG/completions"/bash.* | grep -v 'bash\.1$')"; rm -f "$f"
+for f in "$DEPLOYS_CONFIG/completions"/bash.*; do case "$f" in */bash.1) ;; *) rm -f "$f" ;; esac; done
 bash deploys completion bash >/dev/null 2>&1
-expect "completion: a copy of another key is removed, the new one is kept" "$(ls "$DEPLOYS_CONFIG/completions" | grep -c '^bash\.')" 1
+expect "completion: a copy of another key is removed, the new one is kept" "$(find "$DEPLOYS_CONFIG/completions" -name 'bash.*' | wc -l | tr -d ' ')" 1
 
 echo; [ "$fails" = 0 ] && echo "cli r49 tests: all ok" || { echo "cli r49 tests: $fails failed"; exit 1; }

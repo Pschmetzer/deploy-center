@@ -13,7 +13,7 @@ has() { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "[$2] lacks [$3]" ;; esac; 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1 DEPLOYS_JOURNAL="$tmp/journal.jsonl" TZ=UTC DEPLOYS_NOTIFY=0
 mkdir -p "$HOME" "$DEPLOYS_CONFIG"
-lib() { ( DEPLOYS_LIB=1; . ./deploys; "$@" ); }
+lib() { ( export DEPLOYS_LIB=1; . ./deploys; "$@" ); }
 
 # job_lock_wait: free at once; held by a living process: gives up after the time; freed in the meantime: gets it.
 d="$tmp/lock1"
@@ -30,18 +30,18 @@ wait 2>/dev/null
 
 # perf maint: a living holder keeps the lock; a dead one is taken over.
 PD="$tmp/perf"; mkdir -p "$PD/maint.lock"; sleep 30 & h2=$!; echo "$h2" > "$PD/maint.lock/pid"
-out="$( ( DEPLOYS_LIB=1; . ./deploys; PERF_DIR="$PD"; perf_maint_main --yes ) 2>&1 )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; export PERF_DIR="$PD"; perf_maint_main --yes ) 2>&1 )"
 has "perf maint: a living holder is named" "$out" "perf maint runs already (pid $h2)"
 kill "$h2" 2>/dev/null; wait "$h2" 2>/dev/null
 rm -rf "$PD/maint.lock"; mkdir -p "$PD/maint.lock"; echo 999999 > "$PD/maint.lock/pid"
-out="$( ( DEPLOYS_LIB=1; . ./deploys; PERF_DIR="$PD"; perf_maint_plan() { :; }; perf_maint_main --yes ) 2>&1 )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; export PERF_DIR="$PD"; perf_maint_plan() { :; }; perf_maint_main --yes ) 2>&1 )"
 case "$out" in *"runs already"*) fail "perf maint: the lock of a dead run is taken over" "$out" ;; *) ok "perf maint: the lock of a dead run is taken over" ;; esac
 expect "perf maint: the lock is gone at the end" "$([ -e "$PD/maint.lock" ] && echo held || echo free)" free
 
 # all_json: a provider that never answers is given up after DEPLOYS_PROVIDER_TIMEOUT and named; the others still count.
 printf '#!/bin/bash\ncase "$1" in vercel) sleep 30 ;; *) echo "[{\\"name\\":\\"x\\"}]" ;; esac\n' > "$tmp/fakeself"; chmod +x "$tmp/fakeself"
 t0="$(date +%s)"
-out="$( ( DEPLOYS_LIB=1; . ./deploys; SELF="$tmp/fakeself"; active_providers() { echo vercel; echo render; }; DEPLOYS_PROVIDER_TIMEOUT=1 all_json 2>&1 ) )"
+out="$( ( export DEPLOYS_LIB=1; . ./deploys; export SELF="$tmp/fakeself"; active_providers() { echo vercel; echo render; }; DEPLOYS_PROVIDER_TIMEOUT=1 all_json 2>&1 ) )"
 t1="$(date +%s)"
 has "all_json: the provider that hangs is named" "$out" "could not read vercel"
 has "all_json: the answer of the other one is there" "$out" '"platform": "render"'
