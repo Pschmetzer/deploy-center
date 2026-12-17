@@ -70,6 +70,7 @@ export
 failing
 flaky
 follow
+footprint
 forecast
 git-tune
 github-budget
