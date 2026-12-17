@@ -6,13 +6,14 @@
 
 One GET, https only, no body. The token comes from the environment variable you name (never an argument, never
 written down). The answer is saved as <out>/GET_<path>.json in the form tests/lib/fake-curl.sh reads (body, a
-newline, the status), and <out>/HOST is written when it is missing. Before it is saved:
+newline, the status), and <out>/HOST is written when it is missing; <out>/RECORDED holds the date. Before it is saved:
   - every string that looks like a name, slug, title, domain, e-mail, URL, id or sha is replaced by a stable made-up
     one (alpha, beta, gamma ... / host1.example.com / id-000001), the same value everywhere in the answer;
   - the file is refused when something that looks like a token or key is left in it.
 Read the file before you commit it: this removes what it can recognise, not everything. Only the standard library: python3 -I.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -132,6 +133,9 @@ def save(body, status, a):
     f = os.path.join(a.out, f"GET_{path_key(a.path)}.json")
     with open(f, "w", encoding="utf-8") as fh:
         fh.write(f"{clean}\n{status}")
+    # When the answer was recorded: platform APIs change quietly, scripts/check-fixture-age.py names the old ones.
+    with open(os.path.join(a.out, "RECORDED"), "w", encoding="utf-8") as fh:
+        fh.write(datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d") + "\n")
     hf = os.path.join(a.out, "HOST")
     if not os.path.exists(hf):
         with open(hf, "w", encoding="utf-8") as fh:
