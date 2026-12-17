@@ -27,6 +27,7 @@ tests/cli-r15-tests.sh
 tests/cli-r33-tests.sh
 tests/cli-r35-tests.sh
 tests/cli-r36-tests.sh
+tests/cli-r49-tests.sh
 tests/cli-r37-tests.sh
 tests/cli-r48-tests.sh
 tests/cli-r38-tests.sh
