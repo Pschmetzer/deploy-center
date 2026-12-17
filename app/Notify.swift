@@ -50,6 +50,10 @@ enum Notify {
     static func schedule(_ title: String, _ body: String, id: String, after: TimeInterval) {
         let d = UserDefaults.standard
         guard available, after > 0, d.object(forKey: "notifications") as? Bool ?? true else { return }
+        // Quiet hours hold a note that would ring at night until they end, like `post` and `remind` do.
+        var after = after
+        let quiet = QuietHours.current(d), fireAt = Date().addingTimeInterval(after)
+        if quiet.isQuiet(fireAt) { after += quiet.endsIn(fireAt) }
         let n = neutralText(title, body, failed: false, neutral: d.bool(forKey: PrefKeys.neutralNotifications))
         add(n.title, n.body, id: id, after: after)
     }
