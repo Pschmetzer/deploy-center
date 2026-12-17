@@ -22,6 +22,11 @@ enum MenuBarSummary {
             .sorted { ($0.lastAt ?? .distantPast) > ($1.lastAt ?? .distantPast) }
     }
 
+    /// Rows whose deploy is really running (a queued one has not started), not hidden.
+    static func building(_ items: [Item], hidden: (Item) -> Bool) -> Int {
+        items.filter { $0.state.isActive && $0.state != .queued && !hidden($0) }.count
+    }
+
     /// ⌘1 – ⌘9 for the first nine waiting projects of the menu (they show the project in the window); nil after.
     static func digit(_ index: Int) -> Character? {
         (0..<9).contains(index) ? Character(String(index + 1)) : nil
