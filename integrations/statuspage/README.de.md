@@ -223,7 +223,7 @@ integrations/statuspage/push.sh --config push.json          # zeigt, was gesetzt
 STATUSPAGE_PUSH_KEY=… integrations/statuspage/push.sh --config push.json --yes
 ```
 
-Der Schlüssel kommt aus `STATUSPAGE_PUSH_KEY` und geht über stdin an curl. `STATUSPAGE_PUSH_API` ersetzt die API-Adresse für einen Testserver (nur https). Das Skript setzt einen Status und deployt nie.
+Der Schlüssel kommt aus `STATUSPAGE_PUSH_KEY` und geht über stdin an curl. `STATUSPAGE_PUSH_API` ersetzt die API-Adresse für einen Testserver (nur https). Bei 429 oder 5xx wird bis zu dreimal wiederholt. Mit `"failAfter": 2` in der Config setzt es einen Ausfall erst, wenn zwei Läufe hintereinander den neuesten Build als fehlgeschlagen sahen (gegen Flattern; die Zähler stehen in `statuspage-push-state.json` im Config-Ordner, `STATUSPAGE_PUSH_STATE` verlegt sie). Die letzte Zeile nennt, wie viele Komponenten gesetzt, nicht gesetzt und zurückgehalten wurden. Das Skript setzt einen Status und deployt nie.
 Better Stack wird noch nicht unterstützt (andere API).
 
 ## Tests

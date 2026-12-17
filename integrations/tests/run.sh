@@ -1906,6 +1906,20 @@ case "$(cat "$tmp/curl.args")" in *k3y*) fail "push: key not in argv" "found" ;;
 expect "push: --yes without a key fails" "$(RENDER_API_KEY=x env -u STATUSPAGE_PUSH_KEY statuspage/push.sh --config "$tmp/push.json" --yes 2>&1 | head -1)" "Set STATUSPAGE_PUSH_KEY to send."
 sed 's/"statuspage"/"instatus"/' "$tmp/push.json" > "$tmp/push-i.json"
 contains "push: Instatus spelling" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-i.json" 2>&1)" 'to PARTIALOUTAGE'
+# failAfter: a failed build is held back until enough runs in a row saw it; a live build resets; the summary line counts
+sed 's/"components"/"failAfter":2,"components"/' "$tmp/push.json" > "$tmp/push-h.json"
+rm -f "$tmp/push-state.json"
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY=k3y STATUSPAGE_PUSH_STATE="$tmp/push-state.json" statuspage/push.sh --config "$tmp/push-h.json" --yes 2>&1)"
+contains "push: failAfter 2 holds the first failed run back" "$out" 'api: newest build failed in 1 of 2 runs; not set yet'
+contains "push: the summary counts set and held back" "$out" '1 set, 0 not set, 1 held back'
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY=k3y STATUSPAGE_PUSH_STATE="$tmp/push-state.json" statuspage/push.sh --config "$tmp/push-h.json" --yes 2>&1)"
+contains "push: the second failed run sets the outage" "$out" 'set api to partial_outage'
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_STATE="$tmp/push-state.json" statuspage/push.sh --config "$tmp/push-h.json" 2>&1)"
+contains "push: a dry run says what it would do and does not count" "$out" 'would set api (cmpB) to partial_outage'
+expect "push: the count is kept for the next run" "$(jq -r '.["pg1/api"]' "$tmp/push-state.json")" "2"
+contains "push: --retry is handed to curl" "$(cat "$tmp/curl.args")" '--retry'
+echo '{"page":"pg1","failAfter":0,"components":{"x":"y"}}' > "$tmp/push-h0.json"
+contains "push: failAfter 0 is refused" "$(statuspage/push.sh --config "$tmp/push-h0.json" 2>&1)" 'failAfter'
 echo '{"page":"a/b","components":{"x":"y"}}' > "$tmp/push-bad.json"
 contains "push: ids are checked" "$(statuspage/push.sh --config "$tmp/push-bad.json" 2>&1)" 'ids may only hold'
 

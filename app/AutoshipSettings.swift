@@ -5,6 +5,20 @@
 
 import SwiftUI
 
+/// One line of `deploys autoship run --dry-run --json`.
+struct AutoshipDryRow: Decodable, Identifiable, Equatable {
+    let project: String
+    let deploy: Bool
+    let code: String
+    let reason: String
+    var id: String { project }
+
+    /// The JSON lines of the output, in order; lines that are not a project's answer are left out.
+    static func parse(_ text: String) -> [AutoshipDryRow] {
+        text.split(whereSeparator: \.isNewline).compactMap { try? JSONDecoder().decode(AutoshipDryRow.self, from: Data($0.utf8)) }
+    }
+}
+
 struct AutoshipConfig: Equatable {
     var projects: [String] = []        // "vercel/<name>"
     var patterns: [String] = []        // regular expressions on the full commit message
@@ -200,6 +214,8 @@ struct AutoshipStatus: Decodable {
 struct AutoshipSettings: View {
     @State private var showAllRuns = false
     @State private var projectFilter = ""
+    /// The last "Check now", one row per project (nothing was deployed).
+    @State private var dryRows: [AutoshipDryRow] = []
     @ObservedObject var store: Store
     @AppStorage("demoMode") private var demoMode = false
     @State private var config = AutoshipConfig.load()
@@ -307,12 +323,26 @@ struct AutoshipSettings: View {
                 Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || problem != nil || busy)
                 Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)
                 Spacer()
-                Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await run(["autoship", "run", "--dry-run"], show: true) } }
+                Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await runDry() } }
                     .disabled(busy || dirty)
                 if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))
+            }
+            if !dryRows.isEmpty {
+                // One line per project: what the check says and why (a table, not the script's raw lines).
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(dryRows) { r in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(shown(r.project)).font(.caption.weight(.semibold))
+                            Text(r.deploy ? L("would deploy: ", "würde deployen: ") + Demo.scrub(r.reason, items: allItems) : Demo.scrub(r.reason, items: allItems))
+                                .font(.caption).foregroundStyle(r.deploy ? Color.good : (r.code == "error" ? Color.warningText : Color.secondary))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
             if let message {
                 if failed { ErrorText(message) }
@@ -335,6 +365,12 @@ struct AutoshipSettings: View {
             }
         } header: {
             Text(L("Autoship", "Auto-Deploy für freigegebene Commits"))
+        }
+        .task {
+            // Changed by hand or by the CLI while Settings stays open: read again, unless edits wait to be saved.
+            await FileStamp.watch(AutoshipConfig.url) {
+                if !dirty { let fresh = AutoshipConfig.load(); config = fresh; saved = fresh; patternText = fresh.patterns.joined(separator: "\n") }
+            }
         }
         .task {
             // Changed by hand or by the CLI while Settings was closed: read again, unless edits wait to be saved.
@@ -371,8 +407,25 @@ struct AutoshipSettings: View {
         } catch { readError = error.localizedDescription }
     }
 
+    /// `deploys autoship run --dry-run --json`: one JSON line per project. Anything that is not such a line is shown as text.
+    private func runDry() async {
+        busy = true; defer { busy = false }
+        dryRows = []; message = nil
+        do {
+            let out = String(data: try await Tool.run(["autoship", "run", "--dry-run", "--json"], timeout: 300), encoding: .utf8) ?? ""
+            dryRows = AutoshipDryRow.parse(out)
+            if dryRows.isEmpty {
+                let t = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                message = t.isEmpty ? nil : Demo.scrub(LogTools.maskSecrets(t), items: allItems)
+            }
+            failed = false
+        } catch { message = Demo.scrub(LogTools.maskSecrets(error.localizedDescription), items: allItems); failed = true }
+        await reload()
+    }
+
     private func run(_ args: [String], show: Bool = false) async {
         busy = true; defer { busy = false }
+        dryRows = []
         do {
             let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

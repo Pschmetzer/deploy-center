@@ -1,0 +1,1 @@
+- Latest messages: a checkbox "Only failures" hides the successful lines.
