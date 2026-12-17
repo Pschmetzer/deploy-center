@@ -35,6 +35,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$config" ] && [ -f "$config" ] || { echo "Need --config <file>; see the header of this script for its shape." >&2; exit 1; }
+# A config that others can change could point the status at other components: refuse one that is group- or world-writable.
+[ -z "$(find "$config" -maxdepth 0 \( -perm -020 -o -perm -002 \) 2>/dev/null)" ] \
+  || { echo "$config is writable by others. Run: chmod go-w \"$config\"" >&2; exit 1; }
 jq -e 'type == "object" and (.components | type == "object" and length > 0) and (.page | type == "string")' "$config" >/dev/null 2>&1 \
   || { echo "$config: needs \"page\" and a non-empty \"components\" object (project -> component id)." >&2; exit 1; }
 provider="$(jq -r '.provider // "statuspage"' "$config")"
@@ -79,7 +82,9 @@ while IFS=$'\t' read -r name comp st; do
   fi
   if [ "$yes" != 1 ]; then echo "would set $name ($comp) to $word"; continue; fi
   [ -n "${STATUSPAGE_PUSH_KEY:-}" ] || { echo "Set STATUSPAGE_PUSH_KEY to send." >&2; exit 1; }
-  case "$STATUSPAGE_PUSH_KEY" in *[!A-Za-z0-9_.-]*) echo "STATUSPAGE_PUSH_KEY has characters a key cannot have" >&2; exit 1 ;; esac
+  # Only what could break out of the curl config line or the header: quotes, backslash, spaces and control characters.
+  # (Instatus tokens are not limited to letters, digits and . _ -.)
+  case "$STATUSPAGE_PUSH_KEY" in *[\"\\]*|*[[:space:]]*|*[[:cntrl:]]*) echo "STATUSPAGE_PUSH_KEY has characters a key cannot have (quote, backslash, space or control character)" >&2; exit 1 ;; esac
   if [ "$provider" = instatus ]; then auth="Authorization: Bearer $STATUSPAGE_PUSH_KEY"; else auth="Authorization: OAuth $STATUSPAGE_PUSH_KEY"; fi
   if { printf 'url = "%s"\nheader = "%s"\n' "$url" "$auth"; } \
       | curl -fsS -K - --connect-timeout 5 --max-time 20 -X "$method" -H 'Content-Type: application/json' --data-binary "$body" -o /dev/null; then

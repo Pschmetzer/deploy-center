@@ -1906,6 +1906,11 @@ case "$(cat "$tmp/curl.args")" in *k3y*) fail "push: key not in argv" "found" ;;
 expect "push: --yes without a key fails" "$(RENDER_API_KEY=x env -u STATUSPAGE_PUSH_KEY statuspage/push.sh --config "$tmp/push.json" --yes 2>&1 | head -1)" "Set STATUSPAGE_PUSH_KEY to send."
 sed 's/"statuspage"/"instatus"/' "$tmp/push.json" > "$tmp/push-i.json"
 contains "push: Instatus spelling" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-i.json" 2>&1)" 'to PARTIALOUTAGE'
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY='in/stat+us=tok:en~1' statuspage/push.sh --config "$tmp/push.json" --yes 2>&1)"
+contains "push: a key with other characters than letters and digits is accepted" "$out" 'set api to partial_outage'
+contains "push: a key with a quote is refused" "$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY='a"b' statuspage/push.sh --config "$tmp/push.json" --yes 2>&1)" 'characters a key cannot have'
+cp "$tmp/push.json" "$tmp/push-open.json"; chmod 666 "$tmp/push-open.json"
+contains "push: a config others can write is refused" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-open.json" 2>&1)" 'writable by others'
 echo '{"page":"a/b","components":{"x":"y"}}' > "$tmp/push-bad.json"
 contains "push: ids are checked" "$(statuspage/push.sh --config "$tmp/push-bad.json" 2>&1)" 'ids may only hold'
 
