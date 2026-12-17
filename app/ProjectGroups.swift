@@ -17,6 +17,13 @@ enum ProjectGroups {
     /// The group names in use, sorted.
     static func names(_ d: UserDefaults = .standard) -> [String] { Array(Set(table(d).values)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } }
 
+    /// The same by `Store.key`, for a row dropped on a group chip.
+    nonisolated static func setKey(_ key: String, _ name: String, _ d: UserDefaults = .standard) {
+        var t = table(d); let n = clean(name)
+        if n.isEmpty { t[key] = nil } else { t[key] = n }
+        d.set(t, forKey: Self.key)
+    }
+
     @MainActor static func set(_ i: Item, _ name: String, _ d: UserDefaults = .standard) {
         var t = table(d); let n = clean(name)
         if n.isEmpty { t[Store.key(i)] = nil } else { t[Store.key(i)] = n }

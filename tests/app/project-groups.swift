@@ -10,5 +10,10 @@ import Foundation
     expect("group: the rest stays a word", SearchQuery("group:team-a api").terms, ["api"])
     let d = UserDefaults(suiteName: "groups-test-\(UUID().uuidString)")!
     d.set(["vercel/1": "b", "vercel/2": "a", "vercel/3": "a"], forKey: ProjectGroups.key)
+    ProjectGroups.setKey("vercel/9", "New Team", d)
+    expect("group: a dropped row joins the group", ProjectGroups.table(d)["vercel/9"] ?? "nil", "New-Team")
+    ProjectGroups.setKey("vercel/9", "", d)
+    expect("group: dropped on nothing leaves it", ProjectGroups.table(d)["vercel/9"] == nil, true)
+    expect("group: the chip toggles its operator", SearchQuery.toggled("api", "group:team-a"), "api group:team-a")
     expect("group: names sorted and unique", ProjectGroups.names(d), ["a", "b"])
 }
