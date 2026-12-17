@@ -369,6 +369,8 @@ struct QuickFilterBar: View {
     @Binding var search: String
     let items: [Item]
     let platforms: [String]
+    /// A row (its `Store.key`) dropped on a group chip: put it in that group.
+    var assignGroup: ((String, String) -> Void)? = nil
 
     var body: some View {
         let platform = SearchQuery(search).platform
@@ -389,6 +391,18 @@ struct QuickFilterBar: View {
                 }
                 .keyboardShortcut("4", modifiers: [.command, .option])
             }
+            // The person's own groups (project menu → Group): a click filters, a dropped row joins the group.
+            ForEach(ProjectGroups.names(), id: \.self) { g in
+                let on = SearchQuery(search).group == g.lowercased()
+                chip(title: g, symbol: "folder", count: nil, on: on,
+                     help: L("Shows only this group; drop a row here to add it", "Zeigt nur diese Gruppe; eine hierher gezogene Zeile kommt in die Gruppe")) {
+                    search = SearchQuery.toggled(search, "group:" + g.lowercased())
+                }
+                .dropDestination(for: String.self) { keys, _ in
+                    keys.forEach { assignGroup?($0, g) }
+                    return !keys.isEmpty && assignGroup != nil
+                }
+            }
             Spacer()
         }
         .padding(.horizontal, 12).padding(.vertical, shown ? 5 : 0)
@@ -397,7 +411,7 @@ struct QuickFilterBar: View {
     }
 
     private var shown: Bool {
-        SearchQuery(search).platform != nil || QuickFilter.allCases.contains { $0.count(in: items) > 0 || $0.active(in: search) }
+        SearchQuery(search).platform != nil || !ProjectGroups.names().isEmpty || QuickFilter.allCases.contains { $0.count(in: items) > 0 || $0.active(in: search) }
     }
 
     private func chip(title: String, symbol: String, count: Int?, on: Bool, help: String, action: @escaping () -> Void) -> some View {
