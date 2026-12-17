@@ -92,7 +92,7 @@ struct Setup: View {
                     }
                 }
                 .buttonStyle(.borderedProminent).disabled(checking)
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let back { Button(L("Back to the list", "Zurück zur Liste"), action: back) }
             if let result { Text(result).font(.caption).foregroundStyle(.secondary).accessibilityLabel(result) }

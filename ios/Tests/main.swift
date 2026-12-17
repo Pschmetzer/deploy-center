@@ -570,6 +570,7 @@ do {
     check(WidgetRefresh.interval(snapshotAt: ago(Words.staleAfter), building: 1, now: now) == 5 * 60, "refresh: exactly three hours old is not yet out of date")
     check(WidgetRefresh.interval(snapshotAt: nil, building: 0, now: now) == 30 * 60, "refresh: no snapshot, every 30 minutes")
     check(WidgetRefresh.nextReload(snapshotAt: ago(60), building: 1, now: now) == now.addingTimeInterval(300), "refresh: the next reload is now plus the interval")
+    check(WidgetRefresh.staleEntryDate(snapshotAt: ago(60), building: 1, now: now) == ago(60).addingTimeInterval(Words.staleAfterBuilding), "refresh: with a build running the out-of-date entry sits ten minutes after the snapshot")
     check(WidgetRefresh.staleEntryDate(snapshotAt: ago(3600), now: now) == ago(3600).addingTimeInterval(Words.staleAfter), "refresh: the out-of-date entry sits three hours after the snapshot")
     check(WidgetRefresh.staleEntryDate(snapshotAt: ago(Words.staleAfter), now: now) == nil && WidgetRefresh.staleEntryDate(snapshotAt: nil, now: now) == nil,
           "refresh: no out-of-date entry when it is already past or there is no snapshot")

@@ -194,7 +194,7 @@ struct DiskDupesView: View {
                 Label(L("Duplicate files", "Doppelte Dateien"), systemImage: "doc.on.doc").font(.headline)
                 Spacer()
                 if model.searching {
-                    ProgressView().controlSize(.small); DiskElapsed(op: "dupes", short: true)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); DiskElapsed(op: "dupes", short: true)
                     Button(L("Cancel", "Abbrechen")) { model.cancel() }.controlSize(.small)
                 }
                 Button(model.dupes == nil ? L("Find duplicates", "Dubletten suchen") : L("Search again", "Neu suchen")) {

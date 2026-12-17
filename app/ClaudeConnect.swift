@@ -620,7 +620,7 @@ struct ClaudeSettings: View {
         } header: {
             HStack {
                 Text("Claude")
-                if link.busy { ProgressView().controlSize(.small) }
+                if link.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
         }
         .task { await link.refresh() }

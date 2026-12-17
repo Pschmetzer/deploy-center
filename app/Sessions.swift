@@ -103,6 +103,7 @@ enum SessionsNews {
                 await w.refresh()
             }
         }
+        timer?.tolerance = 6
     }
     private var lastPoll: Date?
     private var rerun = false
@@ -209,7 +210,7 @@ struct SessionsView: View {
                 }
                 footer(r)
             } else if watch.loading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+                ProgressView().accessibilityLabel(L("Loading", "Lädt")).frame(maxWidth: .infinity, minHeight: 80)
             }
         }
         .padding(14)

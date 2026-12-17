@@ -82,7 +82,9 @@ FLY_JQ='
   # A stopped machine is normal (autostop) unless its last exit was a crash nobody asked for.
   def crashed: (.state == "stopped") and ([(.events // [])[] | select(.type == "exit")] | max_by(.timestamp // 0)
       | (.request.exit_event // empty) | (.requested_stop != true) and ((.exit_code // 0) != 0 or .oom_killed == true)) // false;
-  def mphase: if crashed then "failed" else (.state | phase) end;
+  # A started machine whose health check is critical does not serve: failed, not ready.
+  def unhealthy: (.state == "started") and ([(.checks // [])[] | select(.status == "critical")] | length > 0);
+  def mphase: if crashed or unhealthy then "failed" else (.state | phase) end;
   def live: map(select((.state // "") | test("^destroy") | not));
 '
 
@@ -168,20 +170,31 @@ fly_logs() { die "Fly.io cannot show logs from here: use \`fly logs -a $1\`"; }
 # fly_deploy_json <app>: restart the machines that are running, one after another, on the image
 # they have. The id is the first machine; its state is what `status` follows.
 fly_deploy_json() {
-  local app="${1:-}" ms ids first id lock="" n=0 done_="" out verb=restart
+  local app="${1:-}" ms ids first id lock="" n=0 done_="" out verb=restart group="" waitsecs
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in
+      --group) shift; group="${1:-}"
+        case "$group" in ''|*[!A-Za-z0-9_.-]*) die "Fly.io: --group needs a process group name (letters, digits, - _ .)" ;; esac ;;
       --preview) die "Fly.io cannot deploy a preview from here" ;;
       --sha) die "Fly.io cannot deploy a given commit from here: it restarts the image the machines have" ;;
       --no-cache) die "Fly.io cannot build without a cache from here: it restarts the image the machines have" ;;
       "") ;;
-      *) die "Unknown option $1. Usage: deploy-json <app>" ;;
+      *) die "Unknown option $1. Usage: deploy-json <app> [--group <process group>]" ;;
     esac; shift
   done
+  # How long one machine may take to start again: FLY_WAIT_SECS, 1 to 600 (default 60).
+  waitsecs="${FLY_WAIT_SECS:-60}"
+  case "$waitsecs" in ''|*[!0-9]*) die "FLY_WAIT_SECS must be a number of seconds (1 to 600)" ;; esac
+  [ "$waitsecs" -ge 1 ] && [ "$waitsecs" -le 600 ] || die "FLY_WAIT_SECS must be a number of seconds (1 to 600)"
   fly_valid "$app" || die "Fly.io: \"$app\" is not an app name"
   if declare -F start_lock >/dev/null; then lock="$(start_lock "fly-$app")" || exit 1; fi
   ms="$(fly_machines "$app")" || { rm -f "$lock"; die "Fly.io: could not read the machines of $app"; }
+  # --group: only the machines of that process group (web, worker, cron ...), not the whole app.
+  if [ -n "$group" ]; then
+    ms="$(printf '%s' "$ms" | jq -c --arg g "$group" 'map(select((.config.metadata.fly_process_group // "") == $g))')"
+    [ "$(printf '%s' "$ms" | jq 'length')" != 0 ] || { rm -f "$lock"; die "Fly.io: $app has no machine in the process group \"$group\""; }
+  fi
   ids="$(printf '%s' "$ms" | jq -r '.[] | select(.state == "started") | .id')"
   # Autostop leaves an idle app with every machine stopped: then start those (not the crashed ones).
   if [ -z "$ids" ]; then
@@ -198,8 +211,8 @@ fly_deploy_json() {
     fi
     done_="${done_:+$done_ }$id"; n=$((n + 1))
     # The next one only when this one runs again: restarting all at once could leave nothing serving.
-    # The wait lasts up to 60 s; curl waits 75, so a slow start is not read as "no answer" and asked again.
-    if ! out="$(HTTP_MAX_TIME=75 fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=60" 2>&1)"; then
+    # The wait lasts up to FLY_WAIT_SECS (60); curl waits 15 s longer, so a slow start is not read as "no answer" and asked again.
+    if ! out="$(HTTP_MAX_TIME=$((waitsecs + 15)) fly_call GET "/apps/$app/machines/$id/wait?state=started&timeout=$waitsecs" 2>&1)"; then
       rm -f "$lock"; die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
     fi
   done <<< "$ids"

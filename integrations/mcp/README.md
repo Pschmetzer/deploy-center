@@ -467,6 +467,7 @@ and tells you to deploy in Deploy Center or with `deploys vercel deploy app-web`
 | `DEPLOYS_BIN` | search | The `deploys` to run. |
 | `DEPLOYS_MCP_TIMEOUT` | `90` | Seconds per command. |
 | `DEPLOYS_MCP_PORT` | `47613` | The port of the shared server (`--http`); it listens only on 127.0.0.1. |
+| `DEPLOYS_MCP_MAX_SESSIONS` | `64` | Open sessions the shared server accepts at once; more get HTTP 429. It also refuses to start when `mcp-token` is readable by others, and locks for 30 seconds after 20 wrong tokens in a minute. |
 | `DEPLOYS_MCP_TOKEN_FILE` | `<config>/mcp-token` | Where the shared server reads its token (mode 600). |
 | `DEPLOYS_MCP_WATCH_MS` | `30000` | Milliseconds between the shared server's checks for an update or a changed policy file; it ends when no write runs, and launchd starts the new one. |
 | `DEPLOYS_MCP_SLOW_TIMEOUT` | `300` | Seconds for the slow reads: `deploys_simulate`, `deploys_ledger`, `deploys_plan`, `deploys_costs`, `deploys_repos` with `refresh` and the other calls that ask GitHub or every host at once. |

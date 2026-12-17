@@ -145,7 +145,7 @@ struct CodexScanSettings: View {
             Button(L("Check with Codex now", "Jetzt mit Codex prüfen")) { Task { await scanNow() } }
                 .disabled(busy || scanning || !installed)
             if scanning {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                 Text(L("Codex is reading … a few minutes per repo.", "Codex liest … ein paar Minuten je Repo."))
                     .font(.caption).foregroundStyle(.secondary)
             }

@@ -84,8 +84,22 @@ fly_call() { echo "call $1 $2 max=${HTTP_MAX_TIME:-}" >> "$CALLS"; echo '{}'; }
 d="$(fly_deploy_json gone)"
 expect "deploy: stopped machines are started, not restarted" "$(grep -c 'POST /apps/gone/machines/[a-z0-9]*/start' "$CALLS"):$(grep -c '/restart' "$CALLS")" "2:0"
 expect "deploy: the wait gets 75 s of curl time for its 60 s" "$(grep -c 'wait?state=started&timeout=60 max=75' "$CALLS")" "2"
+: > "$CALLS"
+d="$(FLY_WAIT_SECS=200 fly_deploy_json gone)"
+expect "deploy: FLY_WAIT_SECS sets the wait and 15 s more of curl time" "$(grep -c 'wait?state=started&timeout=200 max=215' "$CALLS")" "2"
+expect "deploy: a bad FLY_WAIT_SECS is refused before a call" "$(: > "$CALLS"; (FLY_WAIT_SECS=0 fly_deploy_json gone) >/dev/null 2>&1; echo $?:"$(grep -c . "$CALLS")")" "1:0"
+expect "deploy: a word as FLY_WAIT_SECS is refused" "$( (FLY_WAIT_SECS=soon fly_deploy_json gone) 2>&1 | grep -c 'FLY_WAIT_SECS must be')" "1"
+# --group restarts only that process group.
+fly_machines() { printf '[{"id":"aa11","state":"started","config":{"metadata":{"fly_process_group":"web"}}},{"id":"bb22","state":"started","config":{"metadata":{"fly_process_group":"worker"}}}]'; }
+: > "$CALLS"
+d="$(fly_deploy_json gone --group worker)"
+expect "deploy --group: only the machines of that group" "$(grep -c 'POST /apps/gone/machines/bb22/restart' "$CALLS"):$(grep -c 'machines/aa11/restart' "$CALLS")" "1:0"
+expect "deploy --group: a group without machines is refused" "$( (fly_deploy_json gone --group cron) 2>&1 | grep -c 'no machine in the process group')" "1"
+expect "deploy --group: an odd name is refused" "$( (fly_deploy_json gone --group 'a b') 2>&1 | grep -c 'needs a process group name')" "1"
 )"
 printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
+
+expect "phase: a started machine with a critical check is failed" "$(echo '[{"id":"a","state":"started","checks":[{"name":"http","status":"critical"}]},{"id":"b","state":"started","checks":[{"status":"passing"}]}]' | jq -c "$FLY_JQ"'map(mphase)')" '["failed","ready"]'
 
 doc="$(fly_doctor)"
 expect "doctor: key works, org and count" "$(echo "$doc" | jq -c '[.key, .keyOk, .org, .apps, .expiresAt, .rateLimit]')" '["env",true,"fixture-org",4,null,null]'

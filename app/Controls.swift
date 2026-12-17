@@ -180,3 +180,8 @@ extension NSColor {
             ? .systemRed : NSColor(red: 0.78, green: 0.10, blue: 0.10, alpha: 1)
     }
 }
+
+/// `withAnimation`, except when the person turned on "Reduce motion" in the system settings: then the change happens at once.
+func withCalmAnimation<T>(_ animation: Animation? = .default, _ body: () throws -> T) rethrows -> T {
+    try withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation, body)
+}

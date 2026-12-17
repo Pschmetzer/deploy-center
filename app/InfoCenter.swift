@@ -108,7 +108,7 @@ struct InfoCenterView: View {
                 Button(L("Copy as Markdown", "Als Markdown kopieren")) { Pasteboard.copy(export(csv: false)) }
                 Button(L("Copy as CSV", "Als CSV kopieren")) { Pasteboard.copy(export(csv: true)) }
             }.fixedSize().disabled(repos.isEmpty)
-            if loading { ProgressView().controlSize(.small) }
+            if loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             Button(L("Reload", "Neu laden")) { Task { await reload() } }.disabled(loading)
         }
     }
@@ -188,7 +188,7 @@ struct InfoCenterView: View {
         } else if data == nil {
             // The first read joins all repos and takes about half a minute; say so instead of an empty window.
             VStack(spacing: 8) {
-                ProgressView()
+                ProgressView().accessibilityLabel(L("Loading", "Lädt"))
                 Text(L("Reading all repos – takes about 30 seconds …", "Lese alle Repos – dauert etwa 30 Sekunden …")).foregroundStyle(.secondary)
             }
         } else {

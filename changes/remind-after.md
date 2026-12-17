@@ -1,0 +1,1 @@
+- Settings → General: the repeat reminder for an unseen failure can wait 10, 30 (as before), 60 or 120 minutes.
