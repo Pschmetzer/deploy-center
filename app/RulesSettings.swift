@@ -211,6 +211,14 @@ struct RulesSettings: View {
         }
     }
     /// The fixed choices plus a value set by hand, so the picker never shows an empty selection (IDEEN-11 175).
+    /// Moves a rule and says its new place: the order decides which rule wins.
+    private func moveRule(_ id: RulesConfig.Rule.ID, by step: Int) {
+        config.move(id, by: step)
+        if let i = config.rules.firstIndex(where: { $0.id == id }) {
+            AccessibilityNotification.Announcement(L("Rule \(i + 1) of \(config.rules.count)", "Regel \(i + 1) von \(config.rules.count)")).post()
+        }
+    }
+
     private static func options<T: Comparable & Hashable>(_ base: [T], _ current: T?) -> [T] {
         guard let c = current, !base.contains(c) else { return base }
         return (base + [c]).sorted()
@@ -253,9 +261,9 @@ struct RulesSettings: View {
                     Picker(L("Then", "Dann"), selection: Binding(get: { r.then }, set: { r.then = $0; r.rawThen = nil })) { ForEach(RulesConfig.Action.allCases) { Text($0.title).tag($0) } }
                     HStack {
                         // The first matching rule decides, so the order matters.
-                        Button { config.move(r.id, by: -1) } label: { Image(systemName: "arrow.up") }
+                        Button { moveRule(r.id, by: -1) } label: { Image(systemName: "arrow.up") }
                             .disabled(config.rules.first?.id == r.id).help(L("Move up", "Nach oben")).accessibilityLabel(L("Move up", "Nach oben"))
-                        Button { config.move(r.id, by: 1) } label: { Image(systemName: "arrow.down") }
+                        Button { moveRule(r.id, by: 1) } label: { Image(systemName: "arrow.down") }
                             .disabled(config.rules.last?.id == r.id).help(L("Move down", "Nach unten")).accessibilityLabel(L("Move down", "Nach unten"))
                         Spacer()
                         Button(L("Remove this rule", "Diese Regel entfernen"), role: .destructive) { config.rules.removeAll { $0.id == r.id } }
