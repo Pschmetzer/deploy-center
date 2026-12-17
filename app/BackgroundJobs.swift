@@ -244,6 +244,7 @@ struct BackgroundJobsSettings: View {
     @AppStorage(StatusAlerts.enabledKey) private var statusAlerts = true
     @State private var jobs: [BackgroundJob] = []
     @State private var jobsError: String?
+    @State private var unreadableJobs = 0
     /// The job whose switch is running (up to two minutes).
     @State private var switching: String?
     @State private var busy = false
@@ -284,6 +285,11 @@ struct BackgroundJobsSettings: View {
                     Button(L("Try again", "Erneut versuchen")) { Task { await reload() } }
                 }
             } else if jobs.isEmpty { Text(L("Reading the jobs …", "Jobs werden gelesen …")).font(.caption).foregroundStyle(.secondary) }
+            if unreadableJobs > 0 {
+                Text(L("\(unreadableJobs) job(s) could not be read and are not shown (the app and the script may differ in version).",
+                       "\(unreadableJobs) Job(s) ließen sich nicht lesen und werden nicht angezeigt (App und Skript haben vielleicht verschiedene Versionen)."))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         } header: {
             Text(L("Background jobs", "Hintergrund-Jobs"))
@@ -294,7 +300,9 @@ struct BackgroundJobsSettings: View {
 
     private func reload() async {
         do {
-            jobs = try await Tool.json(["jobs", "--json"], as: [Lossy<BackgroundJob>].self, timeout: 30).compactMap(\.value)
+            let all = try await Tool.json(["jobs", "--json"], as: [Lossy<BackgroundJob>].self, timeout: 30)
+            jobs = all.compactMap(\.value)
+            unreadableJobs = all.count - jobs.count
             jobsError = nil
         } catch { jobsError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
     }
