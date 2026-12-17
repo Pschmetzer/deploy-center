@@ -1,0 +1,1 @@
+- CLI: with `--json` an error also says `limit` (HTTP 429, rate limit) and `network` (no answer: DNS, refused, timeout, TLS) in `error.code`, so scripts can wait or retry on those.
