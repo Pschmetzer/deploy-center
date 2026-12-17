@@ -27,6 +27,28 @@ enum SpeedStats {
         return L("At this pace the backlog is empty in ~\(h) h", "Bei diesem Tempo ist der Rückstau in ~\(h) h leer")
     }
 
+    /// "Today 7 merged · record 12 · 3-day streak" over the journal's 14 days (IDEEN-NEU 176); nil when nothing was merged in them.
+    /// The record is the best day of the window (today included); the streak counts the days in a row with a merge, ending today
+    /// (or yesterday while today has none yet, so the morning does not read "streak 0").
+    static func dayLine(_ entries: [SpeedJournalEntry], now: Date, calendar: Calendar = .current) -> String? {
+        var perDay: [Date: Int] = [:]
+        for e in entries where e.kind == "merge" && e.result == "merged" {
+            perDay[calendar.startOfDay(for: Date(timeIntervalSince1970: e.at)), default: 0] += 1
+        }
+        guard !perDay.isEmpty else { return nil }
+        let today = calendar.startOfDay(for: now)
+        let n = perDay[today] ?? 0, record = perDay.values.max() ?? 0
+        var day = n > 0 ? today : (calendar.date(byAdding: .day, value: -1, to: today) ?? today), streak = 0
+        while (perDay[day] ?? 0) > 0 {
+            streak += 1
+            guard let prev = calendar.date(byAdding: .day, value: -1, to: day) else { break }
+            day = prev
+        }
+        var parts = [L("Today \(n) merged", "Heute \(n) gemergt"), L("record \(record)", "Rekord \(record)")]
+        if streak >= 2 { parts.append(L("\(streak)-day streak", "\(streak) Tage in Folge")) }
+        return parts.joined(separator: " · ")
+    }
+
     struct Stuck: Equatable, Identifiable {
         let repo: String, pr: Int, url: String?, tries: Int, reason: String
         var id: String { "\(repo)#\(pr)" }
@@ -72,23 +94,26 @@ struct SpeedHistory: View {
     @State private var bins: [Int] = []
     @State private var stuck: [SpeedStats.Stuck] = []
     @State private var showStuck = false
+    @State private var dayLine: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let s = status, s.active == true, let eta = SpeedStats.eta(backlog: s.backlog ?? 0, mergedLastHour: s.mergedLastHour ?? 0) {
                 Text(eta).font(.caption).foregroundStyle(.secondary)
             }
+            if let l = dayLine { Text(l).font(.caption).foregroundStyle(.secondary) }
             if bins.contains(where: { $0 > 0 }) { bars }
             if !stuck.isEmpty { hanging }
         }
         .task {
             while !Task.isCancelled {
                 let now = Date()
-                let r = await Task.detached { () -> ([Int], [SpeedStats.Stuck]) in
-                    let all = SpeedStats.entries(from: now.addingTimeInterval(-7 * 86400), now: now)
-                    return (SpeedStats.hourly(all, now: now.timeIntervalSince1970), SpeedStats.stuck(all))
+                let r = await Task.detached { () -> ([Int], [SpeedStats.Stuck], String?) in
+                    let long = SpeedStats.entries(from: now.addingTimeInterval(-14 * 86400), now: now)
+                    let all = long.filter { $0.at >= now.timeIntervalSince1970 - 7 * 86400 }
+                    return (SpeedStats.hourly(all, now: now.timeIntervalSince1970), SpeedStats.stuck(all), SpeedStats.dayLine(long, now: now))
                 }.value
-                (bins, stuck) = r
+                (bins, stuck, dayLine) = r
                 try? await Task.sleep(for: .seconds(30))
             }
         }
