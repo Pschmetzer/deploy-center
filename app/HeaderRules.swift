@@ -40,6 +40,12 @@ enum HeaderRules {
         return L("deploy in parts", "in Teilen deployen")
     }
 
+    /// The other rows with the same repo and branch whose waiting commits are the same (they can be ticked together).
+    @MainActor static func sharing(_ item: Item, in rows: [Item]) -> [Item] {
+        guard item.hasNewCommits, let k = RepoGroup.sharedKey(item) else { return [] }
+        return rows.filter { Store.key($0) != Store.key(item) && $0.hasNewCommits && $0.deployable && !$0.state.isActive && RepoGroup.sharedKey($0) == k }
+    }
+
     enum StampAge { case fresh, aging, old }
     /// The "as of" time: yellow after 5 minutes, red after twice the refresh interval (whichever is later).
     static func stampAge(minutes age: Int, refreshMinutes: Int) -> StampAge {

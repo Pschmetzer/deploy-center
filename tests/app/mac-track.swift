@@ -253,7 +253,7 @@ import AppKit
     var repoA = item(changed: true, commits: 4), repoB = item(.render, changed: true, commits: 2)
     expect("repo header", ContentView.repoSummary([repoA, repoB]), L("2 projects · 4 commits waiting", "2 Projekte · 4 Commits warten"))
     repoA.changed = false; repoB.changed = false
-    expect("repo header, nothing waits", ContentView.repoSummary([repoA, repoB]), L("2 projects", "2 Projekte"))
+    expect("repo header, nothing waits", ContentView.repoSummary([repoA, repoB]), L("2 projects · nothing waiting", "2 Projekte · nichts wartet"))
     expect("confirmation names the platform", DeployConfirm.line(item(.render, changed: true, commits: 1), platform: true),
            "app (Render) – " + L("1 commit waiting", "1 Commit wartet"))
 
