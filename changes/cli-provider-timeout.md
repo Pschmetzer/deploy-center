@@ -1,0 +1,1 @@
+- CLI: `doctor` and `creds` read the key age from the keychain's change date, so a key that was set again is no longer shown as old; the provider lists of `changed`, `plan` and the app are given up on after `DEPLOYS_PROVIDER_TIMEOUT` seconds (default 600) and the provider is named, instead of waiting for ever.

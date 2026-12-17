@@ -583,6 +583,9 @@ size past which a job log is renamed to .1 (default 1 MB); runs from launchd rot
 .B DEPLOYS_CLI_TIMEOUT
 seconds a gh api or vercel api call may take (default 90; 0 no limit; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
 .TP
+.B DEPLOYS_PROVIDER_TIMEOUT
+seconds one provider may take to list its projects for changed, plan and the app (default 600; 0 no limit); after that it is named as unreadable and the others still count
+.TP
 .B DEPLOYS_CONFIRM_TIMEOUT
 seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed
 .TP
@@ -603,6 +606,9 @@ the aws CLI profile for Amplify
 .TP
 .B DEPLOYS_COOLIFY_ALLOW_HTTP
 1: the Coolify token may go to a plain http:// instance that is not this machine
+.TP
+.B DEPLOYS_ALLOW_HTTP
+1: API calls may use a plain http:// address that is not this machine (they are https only otherwise; a typo in an API address must not send a key unencrypted)
 .TP
 .B DEPLOYS_NETLIFY_POLLS
 how often a Netlify start looks for its new build (default 15)
