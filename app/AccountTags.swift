@@ -1,6 +1,7 @@
 // Deploy Center — With more than one saved account for a host, the header names the one whose projects are shown.
 
 import SwiftUI
+import AppKit
 
 struct AccountTags: View {
     let platforms: [Platform]
@@ -15,12 +16,19 @@ struct AccountTags: View {
         }
     }
 
+    @Environment(\.openSettings) private var openSettings
+
     var body: some View {
         ForEach(Self.texts(platforms, listed: listed), id: \.self) { t in
-            Text(t).font(.caption).lineLimit(1).padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Capsule().fill(Color.secondary.opacity(0.15)))
-                .help(L("The account whose projects are shown (Settings → Platforms → Accounts)",
-                        "Das Konto, dessen Projekte gezeigt werden (Einstellungen → Plattformen → Konten)"))
+            // A click goes to Settings → Platforms → Accounts, where the account is switched.
+            Button { SettingsNav.prepare(.platforms); NSApp.activate(ignoringOtherApps: true); openSettings() } label: {
+                Text(t).font(.caption).lineLimit(1).padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().fill(Color.secondary.opacity(0.15)))
+            }
+            .buttonStyle(.plain)
+            .help(L("The account whose projects are shown. Click to switch it (Settings → Platforms → Accounts)",
+                    "Das Konto, dessen Projekte gezeigt werden. Klicken zum Wechseln (Einstellungen → Plattformen → Konten)"))
+            .accessibilityHint(L("Opens the account settings", "Öffnet die Konto-Einstellungen"))
         }
     }
 }

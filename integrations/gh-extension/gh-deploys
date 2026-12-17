@@ -2,6 +2,8 @@
 # gh deploys: Deploy Center's `deploys` as a GitHub CLI extension. Every argument goes to deploys as it is:
 #   gh deploys changed
 #   gh deploys explain example-web
+#   gh deploys pr 42 [--repo owner/name]   where pull request 42 stands: `deploys pr-lead owner/name#42` (the repo is this
+#                                          folder's: gh's own answer, else the origin remote). Read-only.
 # It finds deploys on PATH, else in DEPLOYS_BIN, else inside Deploy Center.app. It adds nothing of its own and
 # asks nothing: `gh deploys deploy web` starts at once, as `deploys deploy web` does (look first with --dry-run).
 set -u
@@ -15,4 +17,23 @@ if [ -z "$bin" ]; then
   fi
 fi
 [ -n "$bin" ] && [ -x "$bin" ] || { echo "gh deploys: the deploys CLI was not found. Install it (https://deploycenter.app) or set DEPLOYS_BIN." >&2; exit 127; }
+if [ "${1:-}" = pr ]; then
+  shift; num="" repo=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --repo) repo="${2:-}"; shift ;;
+      --repo=*) repo="${1#--repo=}" ;;
+      -*) echo "gh deploys pr: unknown option $1 (usage: gh deploys pr <number> [--repo owner/name])" >&2; exit 2 ;;
+      *) num="${1#\#}" ;;
+    esac; shift
+  done
+  case "$num" in ""|*[!0-9]*) echo "gh deploys pr: give the pull request number (gh deploys pr 42)" >&2; exit 2 ;; esac
+  if [ -z "$repo" ] && command -v gh >/dev/null 2>&1; then repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)"; fi
+  if [ -z "$repo" ]; then
+    repo="$(git remote get-url origin 2>/dev/null | sed -E 's#^(ssh://)?([^@/]*@)?github\.com[:/]##; s#^https?://([^@/]*@)?github\.com/##; s#\.git$##; s#/$##')"
+  fi
+  case "$repo" in */*/*|*[!A-Za-z0-9._/-]*|""|*/) echo "gh deploys pr: no GitHub repository found here (use --repo owner/name)" >&2; exit 2 ;; esac
+  case "$repo" in */*) ;; *) echo "gh deploys pr: no GitHub repository found here (use --repo owner/name)" >&2; exit 2 ;; esac
+  DEPLOYS_SOURCE="${DEPLOYS_SOURCE:-gh}" exec "$bin" pr-lead "$repo#$num"
+fi
 DEPLOYS_SOURCE="${DEPLOYS_SOURCE:-gh}" exec "$bin" "$@"

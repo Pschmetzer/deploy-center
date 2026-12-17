@@ -225,7 +225,7 @@ integrations/statuspage/push.sh --config push.json          # shows what it woul
 STATUSPAGE_PUSH_KEY=… integrations/statuspage/push.sh --config push.json --yes
 ```
 
-The key comes from `STATUSPAGE_PUSH_KEY` and goes to curl on stdin. `STATUSPAGE_PUSH_API` replaces the API address for a test server (https only). It sets a status, it never deploys. Better Stack is not
+The key comes from `STATUSPAGE_PUSH_KEY` and goes to curl on stdin. `STATUSPAGE_PUSH_API` replaces the API address for a test server (https only). A 429 or 5xx is tried again up to three times. Add `"failAfter": 2` to the config to set an outage only after two runs in a row saw the newest build failed (against flapping; the counts live in `statuspage-push-state.json` in the config folder, `STATUSPAGE_PUSH_STATE` moves it). The last line says how many components were set, not set and held back. It sets a status, it never deploys. Better Stack is not
 supported yet (its API differs).
 
 ## Tests
