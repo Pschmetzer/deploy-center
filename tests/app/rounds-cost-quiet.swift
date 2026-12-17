@@ -33,7 +33,7 @@ import AppKit
         let ex: [(project: String, text: String)] = [("p", "Warning: timeout once\nError: timeout twice\nok")]
         expect("search: exclude word", LogGroups.search("timeout -warning", in: ex).map(\.line), [2])
         expect("search: only exclusions find nothing", LogGroups.search("-warning", in: ex).count, 0)
-        expect("search: a lone dash is a word", LogGroups.search("-", in: [("p", "a - b\nc")]).count, 0)
+        expect("search: a lone dash is a word", LogGroups.search("-", in: [("p", "a - b\nc")]).count, 1)
         expect("search: cap per project", LogGroups.search("x", in: [("p", String(repeating: "x\n", count: 50))], perProject: 5).count, 5)
     }
 
