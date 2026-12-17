@@ -29,7 +29,7 @@ snooze_names() {
 }
 
 # snooze_when <epoch>: a local date and time (BSD date -r, GNU date -d @).
-snooze_when() { date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$1" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$1"; }
+snooze_when() { LC_ALL=C date -r "$1" '+%Y-%m-%d %H:%M' 2>/dev/null || LC_ALL=C date -d "@$1" '+%Y-%m-%d %H:%M' 2>/dev/null || echo "$1"; }
 
 snooze_list() {
   local live now; live="$(snooze_live)"; now="$(snooze_now)"
@@ -62,9 +62,9 @@ snooze_epoch() {
   local d="${1%%T*}" t="00:00" e
   case "$1" in *T*) t="${1#*T}" ;; esac
   [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "$t" =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || return 1
-  e="$(date -j -f '%Y-%m-%d %H:%M:%S' "$d $t:00" '+%s' 2>/dev/null || date -d "$d $t:00" '+%s' 2>/dev/null)" || return 1
+  e="$(LC_ALL=C date -j -f '%Y-%m-%d %H:%M:%S' "$d $t:00" '+%s' 2>/dev/null || LC_ALL=C date -d "$d $t:00" '+%s' 2>/dev/null)" || return 1
   # BSD date rolls 02-30 over into March: the time must read back the same
-  [ "$(date -r "$e" '+%Y-%m-%d %H:%M' 2>/dev/null || date -d "@$e" '+%Y-%m-%d %H:%M' 2>/dev/null)" = "$d $t" ] || return 1
+  [ "$(LC_ALL=C date -r "$e" '+%Y-%m-%d %H:%M' 2>/dev/null || LC_ALL=C date -d "@$e" '+%Y-%m-%d %H:%M' 2>/dev/null)" = "$d $t" ] || return 1
   echo "$e"
 }
 

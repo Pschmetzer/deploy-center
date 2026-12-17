@@ -136,7 +136,7 @@ nq_fix_order() {
   # of the queue older than a week go at the same time.
   ( tasks_locked
     tasks_conf | jq -c --arg id "nq-$id" --arg r "$repo" --arg d "$d" --arg hm "$hm" --rawfile t "$pf" \
-      --arg old "$(date -d '7 days ago' +%Y-%m-%d 2>/dev/null || date -v-7d +%Y-%m-%d)" '
+      --arg old "$(days_ago 7)" '
       ([.tasks[] | select((.id | startswith("nq-")) and .schedule.kind == "once" and .schedule.date < $old) | .id]) as $gone
       | .tasks |= map(select(.id as $x | $gone | index($x) | not)) | .blocks |= map(select(.id as $x | $gone | index($x) | not))
       | .blocks += [{id:$id, name:"Night queue fix", text:($t | .[0:19000])}]

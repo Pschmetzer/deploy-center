@@ -5,7 +5,7 @@
 # `autodeploy-on <name>|--all [--dry-run] [--json]` for a provider that remembers what it switched off.
 # --all restores only that, one by one; a failure does not stop the rest.
 on_many() {
-  local p="$1" label="$2" one="$3" mine="$4" a t="" dry="" j="" todo id bad=0 failed=""; shift 4
+  local p="$1" label="$2" one="$3" mine="$4" a t="" dry="" j="" todo id bad=0; shift 4
   # --dry-run=… counts as a dry run (as the guard in deploys reads it); any other option is a mistake, never a name.
   for a in "$@"; do case "$a" in --dry-run|--dry-run=*) dry=1 ;; --json) j=1 ;; --all) t="$a" ;; -*) die "Unknown option $a" ;; *) t="$a" ;; esac; done
   [ "${json:-0}" != 1 ] || j=1
@@ -24,7 +24,7 @@ on_many() {
   if [ "$t" != --all ]; then "$one" "$t"; return; fi
   [ -n "$todo" ] || { echo "$label: this tool has switched nothing off, so there is nothing to switch on."; return 0; }
   while IFS= read -r id; do
-    [ -n "$id" ] || continue; ( "$one" "$id" ) || { bad=$((bad + 1)); failed="$failed${failed:+, }$id"; }
+    [ -n "$id" ] || continue; ( "$one" "$id" ) || bad=$((bad + 1))
   done <<< "$todo"
-  [ "$bad" = 0 ] || die "$bad could not be switched on ($failed; see above); the others are done"
+  [ "$bad" = 0 ] || die "$bad could not be switched on (see above); the others are done"
 }
