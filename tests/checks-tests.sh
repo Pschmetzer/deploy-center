@@ -85,6 +85,9 @@ sed 's/exact: "[0-9.]*"/exact: "0.0.1"/' Package.swift > "$tmp/cb/Package.swift"
 expect "check-build: a different Sparkle pin fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
 cp Package.swift "$tmp/cb/Package.swift"; sed 's/^MIN_OS="[0-9.]*"/MIN_OS="13.0"/' build.sh > "$tmp/cb/build.sh"
 expect "check-build: a different minimum macOS fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
+cp build.sh "$tmp/cb/build.sh"; sed 's/needs macOS 15/needs macOS 14/;s/^| macOS 15 or newer/| macOS 14 or newer/' README.md > "$tmp/cb/README.md"
+expect "check-build: a README naming another minimum macOS fails" "$(python3 -I scripts/check-build.py "$tmp/cb" >/dev/null 2>&1; echo $?)" 1
+rm "$tmp/cb/README.md"
 
 # --- scripts/check-workflows.py: pinned actions, timeouts, checkout without credentials ---
 expect "check-workflows: the repo passes" "$(python3 -I scripts/check-workflows.py >/dev/null 2>&1; echo $?)" 0
