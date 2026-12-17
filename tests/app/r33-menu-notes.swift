@@ -5,6 +5,8 @@ import Foundation
 @MainActor func suite_r33_menu_notes() {
     expect("counter waiting", MenuBarSummary.counter(.waiting, waiting: 3, failed: 1, backlog: nil, freeBytes: nil) ?? "", "3")
     expect("counter nothing", MenuBarSummary.counter(.failed, waiting: 3, failed: 0, backlog: nil, freeBytes: nil) == nil, true)
+    expect("counter critical", MenuBarSummary.counter(.critical, waiting: 3, failed: 2, backlog: nil, freeBytes: nil, critical: 1) ?? "", "1")
+    expect("counter critical: none", MenuBarSummary.counter(.critical, waiting: 3, failed: 2, backlog: nil, freeBytes: nil) == nil, true)
     expect("counter backlog", MenuBarSummary.counter(.backlog, waiting: 0, failed: 0, backlog: 21, freeBytes: nil) ?? "", "21")
     expect("counter disk", MenuBarSummary.counter(.disk, waiting: 0, failed: 0, backlog: nil, freeBytes: 12_500_000_000) ?? "", "12 GB")
     let now = Date(timeIntervalSince1970: 100_000)
