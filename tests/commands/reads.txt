@@ -211,6 +211,7 @@ whatsnew
 when
 where
 why
+why-expensive
 window
 worktree-deps
 wrapped

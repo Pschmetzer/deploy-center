@@ -95,7 +95,19 @@ expect "set-key: and was in no argument" "$(grep -c '^security add' "$CALLS"):$(
 expect "set-key refuses a token Deno Deploy does not take" "$(printf 'ddo_bad\n' | CURLSTUB=401 deno_set_key 2>&1 | tail -n 1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a token with a quote" "$(printf 'a"b\n' | deno_set_key 2>&1 | grep -c 'does not look like')" "1"
 
-for f in "deno_off alpha" "deno_cancel alpha x" "deno_rollback alpha" "deno_logs alpha 10"; do
+# rollback: the earlier successful deployment of the production branch goes live again
+expect "rollback target: the one before the live deployment" "$(deno_rollback_target alpha | jq -c '[.id, .sha, .liveId, .wasLive]')" '["dpl-alpha-2","aaaa222","dpl-alpha-3",true]'
+: > "$CALLS"; r="$(deno_rollback alpha)"
+expect "rollback: redeploys the earlier one as production" "$(echo "$r" | jq -r '.id'):$(grep -c '^curl POST .*/deployments/dpl-alpha-2/redeploy' "$CALLS")" "dpl-alpha-5:1"
+: > "$CALLS"; ( deno_rollback alpha dpl-alpha-2 ) >/dev/null 2>&1
+expect "rollback: a given id is read first, then promoted" "$(grep -c '^curl GET .*/deployments/dpl-alpha-2$' "$CALLS"):$(grep -c '^curl POST .*/deployments/dpl-alpha-2/redeploy' "$CALLS")" "1:1"
+: > "$CALLS"; ( deno_rollback alpha 'a/b' ) >/dev/null 2>&1
+expect "rollback: an odd id sends nothing" "$(grep -c '^curl' "$CALLS")" "0"
+: > "$CALLS"; msg="$( (deno_rollback delta) 2>&1 )"; rc=$?
+expect "rollback: a project without an earlier deployment is refused, no POST" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"
+expect "logs: the build log of the newest deployment, a JSON line or a plain one, no escape characters" "$(deno_logs alpha 10 | tr '\n' '|')" "Cloning[0m|plain line|Done|"
+expect "logs: only the last lines" "$(deno_logs alpha 1)" "Done"
+for f in "deno_off alpha" "deno_cancel alpha x"; do
   : > "$CALLS"; msg="$( ($f) 2>&1 )"; rc=$?
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "Deno Deploy cannot"

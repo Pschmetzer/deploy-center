@@ -365,35 +365,6 @@ trap_pop() {
   [ "$n" -gt 0 ] || return 0
   if [ "$n" -eq 1 ]; then EXIT_CMDS=(); EXIT_DEPTH=(); trap - EXIT; else EXIT_CMDS=("${EXIT_CMDS[@]:0:$((n - 1))}"); EXIT_DEPTH=("${EXIT_DEPTH[@]:0:$((n - 1))}"); fi
 }
-mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
-
-# A lock (file or folder) older than <seconds> is taken away, and only that one: it is renamed
-# to a name of its own first (one rename wins), and if what was moved is not the stale lock that
-# was judged (a new holder made it in between), it is given back without ever overwriting one.
-lock_clear_stale() {  # lock_clear_stale <path> <seconds>
-  local f="$1" m t; [ -e "$f" ] || return 0
-  m="$(mtime "$f" 2>/dev/null)" || return 0
-  [ $(( $(date +%s) - m )) -ge "$2" ] || return 0
-  t="$f.stale.$$.$RANDOM"
-  mv "$f" "$t" 2>/dev/null || return 0
-  if [ "$(mtime "$t" 2>/dev/null)" = "$m" ]; then rm -rf "$t"; return 0; fi
-  if [ -d "$t" ]; then mkdir "$f" 2>/dev/null || true; rmdir "$t" 2>/dev/null || true
-  else ln "$t" "$f" 2>/dev/null; rm -f "$t"; fi
-  return 0
-}
-# A short lock for a small file that two runs may rewrite at once (counts, lists): waited for five
-# seconds at most, taken over after <stale> seconds (0: never), and without it the write still
-# happens (as before). No trap: callers unlock themselves, so AF_RUN_LOCK's trap stays theirs.
-file_lock() {  # file_lock <file> [stale seconds, default 10]; then file_unlock <file>
-  local i=0
-  [ "${2:-10}" = 0 ] || lock_clear_stale "$1.lock" "${2:-10}"
-  # A lock file made by the shell itself (noclobber: open with O_EXCL), not by mkdir: the Rust
-  # coreutils of Ubuntu 26.04 answer a mkdir of an existing folder with success when two run at once.
-  while [ "$i" -lt 50 ]; do ( set -C; : > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
-  return 1
-}
-file_unlock() { rm -rf "$1.lock" 2>/dev/null || true; }
-par_fn mtime   # team_fetch_one runs under xargs
 # A file name for a key like owner/repo@ref: "/" and "@" become "_", as always. A key that has
 # a "_" of its own also gets its checksum, so a_b/c and a/b_c no longer meet in one file (one
 # answer was lost when they did).
@@ -601,7 +572,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
