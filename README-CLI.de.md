@@ -74,6 +74,22 @@ aus (macOS: `shasum -a 256 -c checksums.txt --ignore-missing`), entpacke und leg
 | `security` (macOS) | der Schlüsselbund; auf Linux und in CI kommen die Schlüssel stattdessen aus Umgebungsvariablen (unten) |
 | `column` | optional: ohne es füllt awk die Tabellen auf (`bsdextrautils` auf Debian/Ubuntu) |
 
+## Linux und WSL
+
+Die CLI ist reines Bash mit `curl` und `jq`; Lesen, Deployen, `deploys changed`, `plan`, `verify`, `ci` und die Prüfungen
+laufen unter Linux, in WSL und in Shells mit diesen Werkzeugen genauso. Anders ist:
+
+- **Schlüssel** kommen aus Umgebungsvariablen (oder `<NAME>_CMD`, einem Befehl, der den Schlüssel ausgibt) statt aus dem
+  Schlüsselbund: unter Linux gibt es kein `security`. `deploys doctor` zeigt, wo jeder Schlüssel gefunden wurde.
+- **Geplante Jobs** (`schedule`, `autoship`, `nightly`, `prs schedule`, `morning`, `clean`, die perf-Agenten, `desktop-sessions`)
+  legen einen macOS-Launch-Agent an (`launchctl`). Unter Linux installieren sie nichts: derselbe Befehl läuft dort aus cron
+  oder einem systemd-Timer, zum Beispiel `deploys deploy-changed --yes` nachts.
+- **Nur für den Mac**: `desktop-sessions`, `login-items`, `startup` und die Time-Machine- und Xcode-Teile von `perf` und
+  `disk` lesen macOS-Ordner und -Werkzeuge; unter Linux finden sie nichts und sagen das.
+- **WSL**: `deploys` in der Linux-Seite ausführen, mit `~/.config/deploys` als Konfigurationsordner; eine Shell auf der
+  Windows-Seite sieht ihn nicht. Benachrichtigungen können an `DEPLOYS_NOTIFY_CMD` gehen (zum Beispiel `notify-send` oder
+  ein Webhook mit `curl`).
+
 ## Wo jeder Befehl beschrieben ist
 
 `deploys --help` listet alle auf. Die vollständige Referenz ist [docs/CLI.md](docs/CLI.md)
