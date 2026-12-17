@@ -565,6 +565,8 @@ struct CommandPaletteHost: ViewModifier {
     @State private var noteText = ""
     @State private var previewItem: Item?
     @State private var stopping = false
+    /// A line from a `deploycenter://log?…&line=N` link, marked when that log opens.
+    @State private var logLine: Int?
 
     enum PaletteSheet: Identifiable {
         case log(Item), journal, costs, logSearch
@@ -587,7 +589,7 @@ struct CommandPaletteHost: ViewModifier {
             }
             .sheet(item: $sheet) { s in
                 switch s {
-                case .log(let i): BuildLog(store: store, item: i)
+                case .log(let i): BuildLog(store: store, item: i, line: logLine)
                 case .journal: JournalView(costs: store.costs)
                 case .logSearch: LogSearchView(store: store)
                 case .costs: if let c = store.costs { CostsSheet(costs: c) } else { PaletteCosts() }
@@ -617,7 +619,9 @@ struct CommandPaletteHost: ViewModifier {
             .onChange(of: store.pendingLog, initial: true) { _, k in
                 guard let k else { return }
                 store.pendingLog = nil
-                if let i = store.itemNamed(key: k) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .log(i) } }
+                let ln = store.pendingLogLine
+                store.pendingLogLine = nil
+                if let i = store.itemNamed(key: k) { logLine = ln; DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { sheet = .log(i) } }
             }
             .onChange(of: store.pendingRollback, initial: true) { _, k in
                 guard let k else { return }
@@ -706,7 +710,7 @@ struct CommandPaletteHost: ViewModifier {
             case .rollback:
                 guard i.deployable && !i.state.isActive && !store.observer else { refuse(i); return }
                 rollbackItem = i
-            case .log: sheet = .log(i)
+            case .log: logLine = nil; sheet = .log(i)
             case .open: if let l = i.link, let u = URL(string: l) { SafeLink.open(u) }
             case .dashboard:
                 if let u = i.dashboardURL { SafeLink.open(u) }
