@@ -125,6 +125,7 @@ enum PRsNews {
                 await w.refresh()
             }
         }
+        timer?.tolerance = 30
     }
     private var lastPoll: Date?
     private var inFlight = false
@@ -406,6 +407,7 @@ enum ClaudeLimitText {
             // Not while the screens sleep: nobody sees the account then, and the next look after waking catches up.
             Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false); await ClaudeAccountWatch.shared.loadSaver() }
         }
+        timer?.tolerance = 12
     }
     /// Each read gets a number; an answer that is no longer the newest is dropped, so a slow read started before
     /// `use` cannot put the account switched away from back.
