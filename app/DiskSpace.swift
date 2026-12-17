@@ -54,6 +54,19 @@ struct DiskFreeResult: Decodable {
 
 /// Pure rules around the disk: warning levels, plan age, log text, trash and Docker volume choices.
 enum DiskRules {
+    /// What a recalculated plan says differently from the old one ("Estimate: 4.1 GB before, 3.2 GB now. New: Logs."), or nil when it is the same.
+    static func planChange(old: DiskFreeResult?, new: DiskFreeResult?) -> String? {
+        guard let old, let new else { return nil }
+        var parts: [String] = []
+        let a = old.estimateKB ?? 0, b = new.estimateKB ?? 0
+        if a != b { parts.append(L("Estimate: \(DiskText.gb(a)) before, \(DiskText.gb(b)) now.", "Schätzung: vorher \(DiskText.gb(a)), jetzt \(DiskText.gb(b)).")) }
+        let was = Set(old.steps.map(\.id)), now = Set(new.steps.map(\.id))
+        let added = new.steps.map(\.id).filter { !was.contains($0) }, gone = old.steps.map(\.id).filter { !now.contains($0) }
+        if !added.isEmpty { parts.append(L("New: ", "Neu: ") + added.map { DiskText.name($0) }.joined(separator: ", ") + ".") }
+        if !gone.isEmpty { parts.append(L("No longer in it: ", "Nicht mehr dabei: ") + gone.map { DiskText.name($0) }.joined(separator: ", ") + ".") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
     enum Level { case ok, low, critical }
 
     /// Critical: under 15 GB or 5 % of the disk (whichever is more), or full within 3 days. Low: under 40 GB or 12 %,
@@ -531,8 +544,11 @@ final class DiskModel: ObservableObject {
     @discardableResult func free() async -> Bool {
         // An old plan may no longer match the disk: calculate it again and let the person look once more.
         if DiskRules.planStale(planAt) {
+            let before = plan
             guard await prepare(atMap: messageAtMap) else { return false }
-            error = L("The plan was more than 2 minutes old and is recalculated. Check it and press again.", "Der Plan war über 2 Minuten alt und ist neu berechnet. Prüfe ihn und drücke noch einmal.")
+            let change = DiskRules.planChange(old: before, new: plan).map { $0 + "\n" } ?? ""
+            error = L("The plan was more than 2 minutes old and is recalculated. ", "Der Plan war über 2 Minuten alt und ist neu berechnet. ") + change
+                + L("Check it and press again.", "Prüfe ihn und drücke noch einmal.")
             return true
         }
         freeing = true; error = nil; done = nil; begin("free")
