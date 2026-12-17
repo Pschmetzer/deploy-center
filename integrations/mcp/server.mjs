@@ -117,7 +117,7 @@ const CONFIRM = process.env.DEPLOYS_MCP_CONFIRM === "client" ? "client" : "ask";
 const HTTP = process.argv.includes("--http");
 // What belongs to one client: its server (the human is asked through it), its count of starts, its write in progress.
 const sessions = new AsyncLocalStorage();
-const newState = () => ({ server: null, started: 0, writing: false, asking: null, startedIds: new Set() });
+const newState = () => ({ server: null, started: 0, writing: false, asking: null, startedIds: new Set(), rolledBack: new Map() });
 const soleState = newState();
 const sess = () => sessions.getStore()?.state ?? soleState;
 
@@ -3737,6 +3737,7 @@ if (ALLOW_DEPLOY) {
         "(an id from deploys_rollback_preview or deploys_history). " +
         "This changes a live site. Ask the human first and call only after they said yes to this exact project (and id). " +
         "The server then asks the human itself and changes nothing without that yes. " +
+        "A second rollback of the same project without an id within ten minutes is refused (a retry would go back one more deploy); name the deploy to go further back. " +
         "Returns the id (and url when known) of the deploy that is live again.",
       inputSchema: {
         type: "object",
@@ -3761,11 +3762,18 @@ if (ALLOW_DEPLOY) {
           if (a.id !== undefined && a.id !== "" && !(typeof a.id === "string" && /^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$/.test(a.id)))
             throw new ToolError("id must be a deploy id: letters, digits, dash, underscore, not starting with a dash.");
           const to = typeof a.id === "string" && a.id !== "" ? a.id : null;
+          // An agent that retries after a timeout would roll back a second time, and "the deploy before" is then one
+          // further back. Within ten minutes a rollback without an id is refused after one that was sent.
+          const lastRb = sess().rolledBack.get(`${platform}:${name}`);
+          if (!to && lastRb && Date.now() - lastRb < 10 * 60 * 1000) {
+            throw new ToolError(`${platform}:${name} was rolled back ${Math.max(1, Math.round((Date.now() - lastRb) / 60000))} minute(s) ago in this session. A second rollback without an id would go back one more deploy. Check deploys_status first; to go back further on purpose, name the deploy (an id from deploys_rollback_preview). Nothing was started.`);
+          }
           await confirmWithHuman(
             to
               ? `Roll back ${platform}:${name} now: production goes back to the deploy ${to}.${await recentDeploys(platform, name)}`
               : `Roll back ${platform}:${name} now: production goes back to the deploy that was live before.${await recentDeploys(platform, name)}`,
           );
+          sess().rolledBack.set(`${platform}:${name}`, Date.now());
           const d = await startOne([platform, "rollback", name, ...(to ? [to] : [])], platform, name);
           return JSON.stringify({ project: name, platform, id: d.id ?? null, url: d.url ?? null, state: d.state ?? null }, null, 2);
         });
