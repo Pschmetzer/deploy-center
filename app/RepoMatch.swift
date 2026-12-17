@@ -35,7 +35,7 @@ struct RepoSuggestions: View {
                     }
                 }
             } else if !asked {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
         }
         .task(id: item.id) {

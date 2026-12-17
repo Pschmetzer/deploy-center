@@ -117,6 +117,31 @@ enum Accounts {
         return true
     }
 
+    /// Why `rename` would refuse, in words; nil when the new name is usable (the same name, or one that differs only in spaces, counts as no change).
+    static func renameProblem(host: String, from: String, to: String, _ d: UserDefaults = .standard) -> String? {
+        guard let l = cleanLabel(to) else {
+            return L("Name not usable: 1 to 40 letters, digits, spaces, dots or dashes.", "Name unbrauchbar: 1 bis 40 Buchstaben, Ziffern, Leerzeichen, Punkte oder Striche.")
+        }
+        guard names(host, d).contains(from) else { return L("This account does not exist any more.", "Dieses Konto gibt es nicht mehr.") }
+        if l != from && names(host, d).contains(l) { return L("An account named \(l) exists already.", "Ein Konto namens \(l) gibt es schon.") }
+        return nil
+    }
+
+    /// Renames an account without asking for its key again: the key is copied to the new keychain entry first, and only then is the
+    /// old one removed, so a refused write loses nothing. The place in the list and the active / removed marks follow the name.
+    /// False when the name is unusable or taken, the account has no key in the keychain or the keychain refused.
+    @discardableResult
+    static func rename(host: String, from: String, to: String, secrets: SecretStore = KeychainSecrets(), _ d: UserDefaults = .standard) -> Bool {
+        guard renameProblem(host: host, from: from, to: to, d) == nil, let l = cleanLabel(to) else { return false }
+        if l == from { return true }
+        guard let k = secrets.read(service: service(host), account: from), secrets.write(k, service: service(host), account: l) else { return false }
+        secrets.delete(service: service(host), account: from)
+        d.set(names(host, d).map { $0 == from ? l : $0 }, forKey: namesKey(host))
+        if active(host, d) == from { d.set(l, forKey: activeKey(host)) }
+        if stale(host, d) == from { d.set(l, forKey: staleKey(host)) }
+        return true
+    }
+
     /// The key of an account, for the hand-over only.
     static func key(host: String, label: String, secrets: SecretStore = KeychainSecrets()) -> String? {
         secrets.read(service: service(host), account: label)
@@ -152,7 +177,10 @@ struct AccountsCard: View {
     @State private var message: String?
     @State private var tick = 0
     @State private var removing: RemoveAsk?
+    @State private var renaming: RemoveAsk?
+    @State private var newName = ""
     @State private var switching: String?
+    @FocusState private var nameFocus: Bool
     struct RemoveAsk: Identifiable { let host: String, label: String; var id: String { host + "/" + label } }
 
     private var hosts: [ProviderInfo] { store.enabledProviders }
@@ -186,7 +214,7 @@ struct AccountsCard: View {
                                 }
                                 Spacer()
                                 if n != active {
-                                    if switching == h.id + "/" + n { ProgressView().controlSize(.small) }
+                                    if switching == h.id + "/" + n { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                                     Button(L("Switch", "Wechseln")) {
                                         // One switch at a time: a second click while the script still tries the key does nothing.
                                         guard switching == nil else { return }
@@ -197,6 +225,9 @@ struct AccountsCard: View {
                                     }
                                     .disabled(switching != nil)
                                 }
+                                Button { newName = n; renaming = RemoveAsk(host: h.id, label: n) } label: { Image(systemName: "pencil") }
+                                    .buttonStyle(.borderless).accessibilityLabel(L("Rename account \(n)", "Konto \(n) umbenennen"))
+                                    .help(L("Rename; the key stays in the keychain", "Umbenennen; der Schlüssel bleibt im Schlüsselbund"))
                                 Button(role: .destructive) { removing = RemoveAsk(host: h.id, label: n) } label: { Image(systemName: "trash") }
                                     .buttonStyle(.borderless).accessibilityLabel(L("Remove account \(n)", "Konto \(n) entfernen"))
                             }
@@ -206,6 +237,8 @@ struct AccountsCard: View {
                         }
                         if host == h.id {
                             TextField(L("Name, e.g. Work", "Name, z. B. Arbeit"), text: $label)
+                                .focused($nameFocus)
+                                .onAppear { nameFocus = true }
                                 .onSubmit { save(h.id) }
                             SecureField(L("API key (saved in the keychain only)", "API-Schlüssel (nur im Schlüsselbund)"), text: $key)
                                 .onSubmit { save(h.id) }
@@ -225,6 +258,15 @@ struct AccountsCard: View {
                        "Schlüssel bleiben im macOS-Schlüsselbund. Beim Wechsel wird der Schlüssel fürs Skript gespeichert; es prüft ihn zuerst."))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            .alert(L("Rename account", "Konto umbenennen"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { r in
+                TextField(L("Name", "Name"), text: $newName)
+                Button(L("Rename", "Umbenennen")) {
+                    if let why = Accounts.renameProblem(host: r.host, from: r.label, to: newName) { message = why }
+                    else if Accounts.rename(host: r.host, from: r.label, to: newName) { message = nil; tick += 1 }
+                    else { message = L("The key could not be moved to the new name; nothing was changed.", "Der Schlüssel ließ sich nicht auf den neuen Namen übertragen; nichts wurde geändert.") }
+                }
+                Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: { r in Text(L("The key stays in the keychain; you do not need to enter it again.", "Der Schlüssel bleibt im Schlüsselbund; du musst ihn nicht neu eingeben.")) }
             .confirmationDialog(L("Remove this account?", "Dieses Konto entfernen?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                                 titleVisibility: .visible, presenting: removing) { r in
                 Button(L("Remove \(r.label)", "\(r.label) entfernen"), role: .destructive) {

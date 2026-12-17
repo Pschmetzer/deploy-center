@@ -316,6 +316,8 @@ final class DiskModel: ObservableObject {
     @Published var checkingMerged = false
     /// Which slow check runs now ("7 of 20: Old installers").
     @Published var checkProgress: String?
+    /// 0…1: the share of the slow checks that have been started (the bar next to `checkProgress`).
+    @Published var checkFraction = 0.0
     var merged: DiskReport.Category? { extras["worktrees-merged"] }
     /// After how many days Claude Code transcripts go with the button (`deploys disk transcript-days`).
     @Published var transcriptDays = UserDefaults.standard.integer(forKey: "diskTranscriptDays") == 0 ? 14 : UserDefaults.standard.integer(forKey: "diskTranscriptDays")
@@ -477,7 +479,7 @@ final class DiskModel: ObservableObject {
         async let first: Void = checkWorker()
         async let second: Void = checkWorker()
         _ = await (first, second)
-        checkProgress = nil
+        checkProgress = nil; checkFraction = 0
     }
 
     private var checkQueue: [String] = []
@@ -488,6 +490,7 @@ final class DiskModel: ObservableObject {
             ran += 1
             let id = checkQueue.removeFirst()
             checksStarted += 1
+            checkFraction = Double(checksStarted - 1) / Double(max(Self.slowChecks.count, 1))
             checkProgress = L("\(checksStarted) of \(Self.slowChecks.count): \(DiskText.name(id))", "\(checksStarted) von \(Self.slowChecks.count): \(DiskText.name(id))")
             await check(id)
         }
@@ -576,7 +579,7 @@ struct DiskDetailSheet: View {
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
                     ForEach(t.recent, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
                     Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
-                } else if error == nil { ProgressView() }
+                } else if error == nil { ProgressView().accessibilityLabel(L("Loading", "Lädt")) }
             case .volumes:
                 if let v = volumes {
                     if v.isEmpty { Text(L("No unused volumes.", "Keine ungenutzten Volumes.")).foregroundStyle(.secondary) }
@@ -598,10 +601,10 @@ struct DiskDetailSheet: View {
                             Button(L("Cancel", "Abbrechen")) { removing = nil }.disabled(deleting)
                             Button(L("Delete volume", "Volume löschen"), role: .destructive) { Task { await remove(n) } }
                                 .disabled(deleting || !DiskRules.typedConfirmOK(typed, expected: n))
-                            if deleting { ProgressView().controlSize(.small) }
+                            if deleting { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         }
                     }
-                } else if error == nil { ProgressView() }
+                } else if error == nil { ProgressView().accessibilityLabel(L("Loading", "Lädt")) }
             }
             HStack { Spacer(); Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction) }
         }
@@ -763,7 +766,7 @@ struct DiskPill: View {
                   + [disk.trendText, disk.forecastText].compactMap { $0 }.map { "\n" + $0 }.joined())
 
             if disk.freeing {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                 Text(L("Freeing …", "Wird freigegeben …")).foregroundStyle(.secondary)
                 DiskElapsed(op: "free", short: true)
             } else {
@@ -860,7 +863,7 @@ struct DiskSpaceSection: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if disk.freeing || disk.preparing { ProgressView().controlSize(.small) }
+                if disk.freeing || disk.preparing { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Free up space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirming = true } } }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(disk.freeing || disk.preparing)
@@ -889,7 +892,8 @@ struct DiskSpaceSection: View {
                 group(L("You decide", "Entscheidest du"), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
                 if disk.checkingMerged {
                     HStack {
-                        ProgressView(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).controlSize(.small)
+                        ProgressView(value: disk.checkFraction) { Text(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).font(.caption) }
+                            .progressViewStyle(.linear).frame(maxWidth: 320)
                         DiskElapsed(op: "merged")
                         Button(L("Cancel", "Abbrechen")) { disk.cancelChecks() }.controlSize(.small)
                     }
@@ -955,7 +959,7 @@ struct DiskSpaceSection: View {
                         }
                         if DiskText.clearable.contains(c.id) && c.kb > 0 {
                             if disk.clearing == c.id {
-                                HStack(spacing: 4) { ProgressView().controlSize(.small); DiskElapsed(op: "clear-" + c.id, short: true) }
+                                HStack(spacing: 4) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); DiskElapsed(op: "clear-" + c.id, short: true) }
                                     .frame(width: 110, alignment: .trailing)
                             } else {
                                 Button(DiskText.clearButton(c.id), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { toClear = c }

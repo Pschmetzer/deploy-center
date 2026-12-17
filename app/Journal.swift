@@ -665,7 +665,7 @@ struct JournalView: View {
             } else if stats && !entries.isEmpty {
                 JournalStatsView(entries: entries, costs: costs)
             } else if entries.isEmpty && reading {
-                ProgressView().controlSize(.small).padding(16)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")).padding(16)
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)

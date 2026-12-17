@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # lib/morning.sh — `deploys morning`: what happened overnight, as a few lines, a text file and one notification.
 #
-#   deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline]
+#   deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline] [--speak]
 #   deploys morning schedule on [HH:MM] | off | status [--json]     (launchd, 08:00 by default; off until turned on)
 #
 # From what this Mac already has: the journal (deployed, failed), prs-state.json of `deploys prs` (merged),
@@ -175,7 +175,7 @@ morning_schedule() {
 }
 
 morning_main() {
-  local hours=24 notify=1 file=1 offline=0 now w="null" out txt f d
+  local hours=24 notify=1 file=1 offline=0 speak=0 now w="null" out txt f d
   [ "${1:-}" != schedule ] || { shift; morning_schedule "$@"; return; }
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -183,7 +183,8 @@ morning_main() {
       --no-notify) notify=0 ;;
       --no-file) file=0 ;;
       --offline) offline=1 ;;
-      *) die_usage "Unknown option $1. Usage: deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline] | schedule on [HH:MM]|off|status" ;;
+      --speak) speak=1 ;;
+      *) die_usage "Unknown option $1. Usage: deploys morning [--hours 24] [--json] [--no-notify] [--no-file] [--offline] [--speak] | schedule on [HH:MM]|off|status" ;;
     esac
     shift
   done
@@ -216,5 +217,12 @@ morning_main() {
   fi
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else printf '%s\n' "$txt"; fi
   if [ "$notify" = 1 ]; then ( af_notify "Morning: $(morning_line <<<"$out")" >/dev/null ); fi
+  # --speak (IDEEN-NEU #174): the one line read aloud by the system voice (say on a Mac, spd-say or espeak elsewhere).
+  if [ "$speak" = 1 ]; then
+    local sp=""
+    for sp in say spd-say espeak; do command -v "$sp" >/dev/null 2>&1 && break; sp=""; done
+    if [ -n "$sp" ]; then "$sp" "Deploy Center, good morning. $(morning_line <<<"$out")" >/dev/null 2>&1 || true
+    else echo "No voice found for --speak (say, spd-say or espeak)." >&2; fi
+  fi
   return 0
 }

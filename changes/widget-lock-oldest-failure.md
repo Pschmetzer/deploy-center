@@ -1,0 +1,1 @@
+- iPhone lock screen widget (rectangular): with a failure it names the one that has been red longest and since when.

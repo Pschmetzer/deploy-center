@@ -32,6 +32,22 @@ final class FakeSecrets: SecretStore {
     Accounts.remove(host: "render", label: "Work", secrets: fake, d)
     expect("remove: gone from names, store and active", Accounts.names("render", d).isEmpty && fake.store.isEmpty && Accounts.active("render", d) == nil, true)
 
+    // Rename
+    _ = Accounts.add(host: "render", label: "Work", key: "rnd_1", secrets: fake, d)
+    _ = Accounts.add(host: "render", label: "Home", key: "rnd_2", secrets: fake, d)
+    Accounts.markActive(host: "render", label: "Work", d)
+    expect("rename: taken name refused", Accounts.rename(host: "render", from: "Work", to: "Home", secrets: fake, d), false)
+    expect("rename: unusable name refused", Accounts.rename(host: "render", from: "Work", to: "a/b", secrets: fake, d), false)
+    expect("rename: unknown account refused", Accounts.rename(host: "render", from: "Nobody", to: "X", secrets: fake, d), false)
+    expect("rename: works", Accounts.rename(host: "render", from: "Work", to: " Office ", secrets: fake, d), true)
+    expect("rename: place kept", Accounts.names("render", d), ["Office", "Home"])
+    expect("rename: active follows", Accounts.active("render", d) ?? "nil", "Office")
+    expect("rename: key moved", Accounts.key(host: "render", label: "Office", secrets: fake) ?? "nil", "rnd_1")
+    expect("rename: old entry gone", Accounts.key(host: "render", label: "Work", secrets: fake) == nil, true)
+    expect("rename: same name is no change", Accounts.rename(host: "render", from: "Office", to: "Office", secrets: fake, d), true)
+    Accounts.remove(host: "render", label: "Office", secrets: fake, d)
+    Accounts.remove(host: "render", label: "Home", secrets: fake, d)
+
     // Sessions news
     func row(_ branch: String, _ state: String, repo: String = "me/app", title: String? = nil, pr: Int? = nil) -> SessionsReport.Row {
         SessionsReport.Row(repo: repo, branch: branch, state: state, title: title, pr: pr, url: nil, session: nil, began: nil, ended: nil, minutes: nil, idleMinutes: nil)
@@ -65,6 +81,19 @@ final class FakeSecrets: SecretStore {
     expect("search: empty query", LogGroups.search("  ", in: [("a", "x")]).count, 0)
 
     // Deploy window dates
+    expect("signature: a word of hex letters is no hash", LogGroups.signature("Error: file defaced"), "error: file defaced")
+    expect("signature: a hash with a digit goes", LogGroups.signature("Error: commit 1badcafe failed"), "error: commit <hash> failed")
+    expect("signature: a long hash goes", LogGroups.signature("at abcdefabcdefabcdef"), "at <hash>")
+    expect("signature: times and urls", LogGroups.signature("2026-12-17 10:11:12 GET https://x.test/a?b=1 failed"), "<time> get <url> failed")
+    expect("quit: Claude, Deploy Center, terminals never", ["com.anthropic.claude", "com.anthropic.anything", "app.deploycenter.mac", "dev.warp.Warp-Stable", "com.mitchellh.ghostty", "com.apple.Terminal", "com.apple.dt.Xcode"].map { QuitApps.allowed($0) }, Array(repeating: false, count: 7))
+    expect("quit: an ordinary app may be", QuitApps.allowed("com.example.notes"), true)
+    expect("window date: leap day", DeployWindowConfig.validDate("2028-02-29"), true)
+    expect("window date: no leap day in 2026", DeployWindowConfig.validDate("2026-02-29"), false)
+    expect("window date: April has 30 days", DeployWindowConfig.validDate("2026-04-31"), false)
+    expect("window date: 1900 was no leap year", DeployWindowConfig.validDate("1900-02-29"), false)
+    expect("window date: month 13", DeployWindowConfig.validDate("2026-13-01"), false)
+    expect("window rule: over midnight says which day counts", DeployWindowSettings.summary(.init(days: ["fri"], from: "22:00", to: "06:00")).contains(L("day it started", "Tag, an dem es beginnt")), true)
+    expect("window rule: a plain rule says nothing of midnight", DeployWindowSettings.summary(.init(days: ["fri"], from: "15:00")).contains(L("day it started", "Tag, an dem es beginnt")), false)
     expect("window date: valid", DeployWindowConfig.validDate("2026-12-24"), true)
     expect("window date: no such day", DeployWindowConfig.validDate("2026-02-30"), false)
     expect("window date: not padded", DeployWindowConfig.validDate("2026-1-5"), false)

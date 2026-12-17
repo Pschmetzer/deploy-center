@@ -66,7 +66,7 @@ struct RuntimesCard: View {
                                           "Welche Node- und Python-Version jedes Repo festlegt und wann ihr Support endet (liest die Repos mit gh)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

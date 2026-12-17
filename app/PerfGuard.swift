@@ -36,7 +36,7 @@ struct PerfStatus: Decodable, Equatable {
     init(from d: Decoder) throws {
         let l = Lax(d)
         guard let t = l.num("time") else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "perf status without time")) }
-        time = Int(t); level = l.str("level") ?? "green"; reasons = l.list("reasons"); admit = l.bool("admit") ?? true
+        time = Int(t); level = l.str("level") ?? "unknown"   // a broken measurement is grey, not "all good"; reasons = l.list("reasons"); admit = l.bool("admit") ?? true
         load = l.obj("load") ?? Load(one: 0, cores: 1, perCore: 0)
         swap = l.obj("swap") ?? Swap(usedMB: 0, freeMB: nil, swapoutMBPerMin: nil)
         checks = l.obj("checks") ?? Checks(running: 0, cap: 0)
