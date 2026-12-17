@@ -151,13 +151,24 @@
   };
 
   function render(v, mode, what) {
+    var off = mode === 'off';
     return head('Render: ' + what + ' for the service named ' + v.name) +
       ': "${RENDER_API_KEY:?set RENDER_API_KEY to a Render API key}"\n' +
       "NAME='" + v.name + "'\n" +
-      'ID="$(curl -sS -f "https://api.render.com/v1/services?limit=100" -H "Authorization: Bearer $RENDER_API_KEY" \\\n  | jq -r --arg n "$NAME" \'[.[].service | select(.name == $n)][0].id // empty\')"\n' +
-      '[ -n "$ID" ] || { echo "No service named $NAME in the first 100 services" >&2; exit 1; }\n' +
-      'curl -sS -f -X PATCH "https://api.render.com/v1/services/$ID" \\\n  -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \\\n  -d \'{"autoDeployTrigger":"' + mode + '"}\' >/dev/null\n' +
-      'echo "Done: autoDeployTrigger of $NAME is ' + mode + '."\n';
+      'svc="$(curl -sS -f "https://api.render.com/v1/services?limit=100" -H "Authorization: Bearer $RENDER_API_KEY" \\\n  | jq -c --arg n "$NAME" \'[.[].service | select(.name == $n)][0] // empty\')"\n' +
+      '[ -n "$svc" ] || { echo "No service named $NAME in the first 100 services" >&2; exit 1; }\n' +
+      'ID="$(echo "$svc" | jq -r .id)"\n' +
+      'BACKUP="render-$ID.before.txt"\n' +
+      (off
+        ? '# What the service did before (commit, checksPass), kept once: an existing file is the first, true state.\n' +
+          'now="$(echo "$svc" | jq -r \'.autoDeployTrigger // (if .autoDeploy == "yes" then "commit" else "off" end)\')"\n' +
+          '[ -f "$BACKUP" ] || { [ "$now" = off ] || echo "$now" > "$BACKUP"; }\n' +
+          'MODE=off\n'
+        : '# The setting the off script kept; without that file: commit (every commit).\n' +
+          'MODE=commit\n[ -f "$BACKUP" ] && MODE="$(cat "$BACKUP")"\n') +
+      'curl -sS -f -X PATCH "https://api.render.com/v1/services/$ID" \\\n  -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \\\n  -d "{\\"autoDeployTrigger\\":\\"$MODE\\"}" >/dev/null\n' +
+      (off ? '' : 'rm -f "$BACKUP"\n') +
+      'echo "Done: autoDeployTrigger of $NAME is $MODE."\n';
   }
   function netlify(v, flag, what) {
     return head('Netlify: ' + what + ' for site ' + v.name) +
