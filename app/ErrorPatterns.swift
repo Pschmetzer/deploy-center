@@ -409,6 +409,9 @@ struct FailureGroupsCard: View {
                         HStack {
                             if let c = g.pattern.command { Text(c).font(.caption.monospaced()).textSelection(.enabled) }
                             Spacer()
+                            Button(L("One fix session …", "Eine Fix-Sitzung …")) { ClaudeOpen.open(prompt: ClaudeQuestions.fixGroup(g)) }
+                                .buttonStyle(.borderless)
+                                .help(L("Opens Claude with one prepared prompt for all these projects. Nothing is sent until you send it.", "Öffnet Claude mit einem vorbereiteten Auftrag für alle diese Projekte. Gesendet wird erst, wenn du es abschickst."))
                             CopyButton(title: L("Copy fix", "Fix kopieren")) { ErrorPatterns.summary(g) }
                         }
                     }
