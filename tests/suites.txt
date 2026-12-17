@@ -1,101 +1,106 @@
 # The test suites, one per line: the one list that tests/all.sh runs (the rows of .github/workflows/ci.yml and the
-# PR template point here). A line is `<path> [mac] [full]`:
+# PR template point here). A line is `<path>` and then flags and tags, in any order:
 #   mac   runs only on macOS (Swift)
 #   full  not in `all.sh --quick` (needs a Swift build or node)
+#   slow  not in `all.sh --fast` (a minute or more on its own)
+#   nook  its output is not `ok` lines (all.sh does not fail it for printing none)
+#   tag:<name>  for `all.sh --tag <name>`: cli, app, site, release or integrations
 # tests/release-tests.sh checks that every tests/*-tests.sh is listed here and has a step in ci.yml.
-tests/script-tests.sh
-tests/savings-tests.sh
-tests/source-retry-tests.sh
-tests/cli12-unit.sh
-tests/team-tests.sh
-tests/install-tests.sh
-tests/release-tests.sh
-tests/checks-tests.sh
-tests/cli-misc-tests.sh
-tests/ios-rule-tests.sh
-tests/round8-tests.sh
-tests/round9-tests.sh
-tests/round12-tests.sh
-tests/welle10-tests.sh
-tests/cli-fixes-tests.sh
-tests/cli33-tests.sh
-tests/ideas-cli2-tests.sh
-tests/cli-coverage-tests.sh
-tests/cli-smoke-tests.sh
-tests/cli-r12b-tests.sh
-tests/cli-r15-tests.sh
-tests/cli-r33-tests.sh
-tests/cli-r35-tests.sh
-tests/cli-r36-tests.sh
-tests/cli-r49-tests.sh
-tests/cli-r37-tests.sh
-tests/cli-r48-tests.sh
-tests/cli-r38-tests.sh
-tests/cli-r43-tests.sh
-tests/cli-r44-tests.sh
-tests/cli-r45-tests.sh
-tests/cli-i6-tests.sh
-tests/ideas-cli-tests.sh
-tests/insights-tests.sh
-tests/nightly-tests.sh
-tests/nightqueue-tests.sh
-tests/bughunt-tests.sh
-tests/preview-tests.sh
-tests/perf-guard-tests.sh
-tests/perf-maint-tests.sh
-tests/perf-history-tests.sh
-tests/perf-shed-tests.sh
-tests/perf-finished-tests.sh
-tests/perf-mcp-tests.sh
-tests/perf-tests.sh
-tests/app-tests.sh mac full
-ios/Tests/run.sh mac full
-ios/test.sh mac full
-integrations/tests/run.sh full
-tests/health-tests.sh
-tests/examples-tests.sh
-tests/sessions-tests.sh
-tests/localsessions-tests.sh
-tests/cloudfit-tests.sh
-tests/buildcache-tests.sh
-tests/desktopsessions-tests.sh
-tests/control-tests.sh
-tests/control-nudge-tests.sh
-tests/dispatch-tests.sh
-tests/stranded-tests.sh
-tests/prs-tests.sh
-tests/prscheck-tests.sh
-tests/prscheck-groups-tests.sh
-tests/clean-tests.sh
-tests/disk-tests.sh
-tests/disk-hardening-tests.sh
-tests/disk-lock-tests.sh
-tests/disk-safety-tests.sh
-tests/disk-archive-safety-tests.sh
-tests/disk-trash-tests.sh
-tests/disk-worktree-tests.sh
-tests/x-tests.sh
-tests/repos-tests.sh
-tests/repos-cleanup-tests.sh
-tests/nightbatch-tests.sh
-tests/morning-tests.sh
-tests/evening-tests.sh
-tests/autoship-tests.sh
-tests/tasks-tests.sh
-tests/nighttests-tests.sh
-tests/prscheck-merge-tests.sh
-tests/joblock-tests.sh
-tests/cli/claude-browser.sh
-tests/cli-early-tests.sh
-tests/site-tests.sh full
-tests/cli-sweep-tests.sh
-tests/cpuhog-tests.sh
-tests/gittune-tests.sh
-tests/mcpshared-tests.sh
-tests/pgidle-tests.sh
-tests/single-tests.sh
-tests/cli-features-tests.sh
-tests/cli-dst-tests.sh
-tests/hardening-tests.sh
-tests/cli-bugs-tests.sh
-tests/cli-r46-tests.sh
+tests/script-tests.sh slow tag:cli
+tests/savings-tests.sh tag:cli
+tests/source-retry-tests.sh tag:cli
+tests/cli12-unit.sh tag:cli
+tests/team-tests.sh slow tag:cli
+tests/install-tests.sh tag:release
+tests/release-tests.sh tag:release
+tests/checks-tests.sh tag:cli
+tests/cli-misc-tests.sh tag:cli
+tests/ios-rule-tests.sh tag:cli
+tests/round8-tests.sh tag:cli
+tests/round9-tests.sh tag:cli
+tests/round12-tests.sh tag:cli
+tests/welle10-tests.sh tag:release
+tests/cli-fixes-tests.sh tag:cli
+tests/cli33-tests.sh tag:cli
+tests/ideas-cli2-tests.sh tag:cli
+tests/cli-coverage-tests.sh tag:cli
+tests/cli-smoke-tests.sh slow tag:cli
+tests/cli-r12b-tests.sh tag:cli
+tests/cli-r15-tests.sh tag:cli
+tests/cli-r33-tests.sh slow tag:cli
+tests/cli-r35-tests.sh tag:cli
+tests/cli-r36-tests.sh tag:cli
+tests/cli-r37-tests.sh tag:cli
+tests/cli-r38-tests.sh tag:cli
+tests/cli-r43-tests.sh tag:cli
+tests/cli-r44-tests.sh tag:cli
+tests/cli-r45-tests.sh tag:cli
+tests/cli-r46-tests.sh tag:cli
+tests/cli-r48-tests.sh tag:cli
+tests/cli-r49-tests.sh tag:cli
+tests/cli-i6-tests.sh tag:cli
+tests/ideas-cli-tests.sh tag:cli
+tests/insights-tests.sh tag:cli
+tests/nightly-tests.sh slow tag:cli
+tests/nightqueue-tests.sh slow tag:cli
+tests/bughunt-tests.sh tag:cli
+tests/preview-tests.sh tag:cli
+tests/perf-guard-tests.sh tag:cli
+tests/perf-maint-tests.sh tag:cli
+tests/perf-history-tests.sh tag:cli
+tests/perf-shed-tests.sh tag:cli
+tests/perf-finished-tests.sh tag:cli
+tests/perf-mcp-tests.sh tag:cli
+tests/perf-tests.sh tag:cli
+tests/app-tests.sh mac full tag:app
+ios/Tests/run.sh mac full tag:app
+ios/test.sh mac full tag:app
+integrations/tests/run.sh full tag:integrations
+tests/health-tests.sh tag:cli
+tests/examples-tests.sh tag:release
+tests/sessions-tests.sh tag:cli
+tests/localsessions-tests.sh tag:cli
+tests/cloudfit-tests.sh tag:cli
+tests/buildcache-tests.sh tag:cli
+tests/desktopsessions-tests.sh tag:cli
+tests/control-tests.sh slow tag:cli
+tests/control-nudge-tests.sh tag:cli
+tests/dispatch-tests.sh tag:cli
+tests/stranded-tests.sh tag:cli
+tests/prs-tests.sh slow tag:cli
+tests/prscheck-tests.sh tag:cli
+tests/prscheck-groups-tests.sh tag:cli
+tests/clean-tests.sh tag:cli
+tests/disk-tests.sh slow tag:cli
+tests/disk-hardening-tests.sh tag:cli
+tests/disk-lock-tests.sh tag:cli
+tests/disk-safety-tests.sh tag:cli
+tests/disk-archive-safety-tests.sh tag:cli
+tests/disk-trash-tests.sh tag:cli
+tests/disk-worktree-tests.sh tag:cli
+tests/x-tests.sh slow tag:cli
+tests/repos-tests.sh tag:cli
+tests/repos-cleanup-tests.sh tag:cli
+tests/nightbatch-tests.sh tag:cli
+tests/morning-tests.sh tag:cli
+tests/evening-tests.sh tag:cli
+tests/autoship-tests.sh tag:cli
+tests/tasks-tests.sh tag:cli
+tests/nighttests-tests.sh tag:cli
+tests/prscheck-merge-tests.sh tag:cli
+tests/joblock-tests.sh tag:cli
+tests/cli/claude-browser.sh tag:cli
+tests/cli-early-tests.sh slow tag:cli
+tests/site-tests.sh full tag:site
+tests/cli-sweep-tests.sh slow tag:cli
+tests/cpuhog-tests.sh tag:cli
+tests/gittune-tests.sh tag:cli
+tests/mcpshared-tests.sh tag:cli
+tests/pgidle-tests.sh tag:cli
+tests/single-tests.sh tag:cli
+tests/apple-tests.sh tag:cli
+tests/testtools-tests.sh tag:cli
+tests/cli-features-tests.sh tag:cli
+tests/cli-dst-tests.sh tag:cli
+tests/hardening-tests.sh tag:cli
+tests/cli-bugs-tests.sh tag:cli
