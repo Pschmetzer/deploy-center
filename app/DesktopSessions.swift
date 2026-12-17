@@ -74,6 +74,26 @@ enum DesktopSessionsText {
         Demo.mask(s.title.isEmpty ? s.folder : s.title)
     }
 
+    /// The project a session works in (IDEEN-NACHTRAG 42): the last folder name; for a worktree
+    /// (`…/shop/.claude/worktrees/x`) the folder it belongs to; "?" without a folder.
+    nonisolated static func project(_ folder: String) -> String {
+        let parts = folder.split(separator: "/").map(String.init)
+        if let i = parts.firstIndex(of: ".claude"), i > 0 { return parts[i - 1] }
+        return parts.last ?? "?"
+    }
+
+    /// The finished sessions per project, the project with most sessions first, then by name; sessions keep their order.
+    nonisolated static func byProject(_ sessions: [DesktopSessionsSnapshot.Session]) -> [(project: String, sessions: [DesktopSessionsSnapshot.Session])] {
+        var order: [String] = [], by: [String: [DesktopSessionsSnapshot.Session]] = [:]
+        for x in sessions {
+            let p = project(x.folder)
+            if by[p] == nil { order.append(p) }
+            by[p, default: []].append(x)
+        }
+        return order.map { (project: $0, sessions: by[$0] ?? []) }
+            .sorted { $0.sessions.count != $1.sessions.count ? $0.sessions.count > $1.sessions.count : $0.project.localizedCaseInsensitiveCompare($1.project) == .orderedAscending }
+    }
+
     static func prs(_ s: DesktopSessionsSnapshot.Session) -> String {
         s.prs.map { "#\($0.number.map(String.init) ?? "?")" }.joined(separator: ", ")
     }
