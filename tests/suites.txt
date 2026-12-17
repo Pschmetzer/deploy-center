@@ -23,12 +23,12 @@ tests/ideas-cli2-tests.sh
 tests/cli-coverage-tests.sh
 tests/cli-smoke-tests.sh
 tests/cli-r12b-tests.sh
-tests/cli-r47-tests.sh
 tests/cli-r15-tests.sh
 tests/cli-r33-tests.sh
 tests/cli-r35-tests.sh
 tests/cli-r36-tests.sh
 tests/cli-r37-tests.sh
+tests/cli-r48-tests.sh
 tests/cli-r38-tests.sh
 tests/cli-r43-tests.sh
 tests/cli-r44-tests.sh

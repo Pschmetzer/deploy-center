@@ -57,6 +57,8 @@ site_check_print() {
     (if .problems > 0 then "Details: deploys dns-check, seo-check, headers-check, redirect-check, mixed-content, cookie-check, cache-check, compress-check, meta-check, tls-check, notfound-check, security-txt, image-check, sitemap-check, access-check. Nothing was changed." else empty end)' <<<"$1"
 }
 
+# What the exit trap does: the checks still running end, then the folder goes.
+site_check_cleanup() { local j; for j in $(jobs -p 2>/dev/null); do kill "$j" 2>/dev/null || true; done; rm -rf "$1"; }
 x_site_check_main() {
   local zero=0 names=() t out usage="Usage: deploys site-check [<project>...] [--exit-zero] [--json]" d s h r m c k z g v n x i p a
   while [ "$#" -gt 0 ]; do
@@ -69,22 +71,32 @@ x_site_check_main() {
     shift
   done
   t="$(mktemp -d)"
-  "$SELF" dns-check --json --exit-zero > "$t/d" 2>/dev/null &
-  "$SELF" seo-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/s" 2>/dev/null &
-  "$SELF" headers-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/h" 2>/dev/null &
-  "$SELF" redirect-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/r" 2>/dev/null &
-  "$SELF" mixed-content ${names[@]+"${names[@]}"} --json --exit-zero > "$t/m" 2>/dev/null &
-  "$SELF" cookie-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/c" 2>/dev/null &
-  "$SELF" cache-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/k" 2>/dev/null &
-  "$SELF" compress-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/z" 2>/dev/null &
-  "$SELF" meta-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/g" 2>/dev/null &
-  "$SELF" tls-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/v" 2>/dev/null &
-  "$SELF" notfound-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/n" 2>/dev/null &
-  "$SELF" security-txt ${names[@]+"${names[@]}"} --json --exit-zero > "$t/x" 2>/dev/null &
-  "$SELF" image-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/i" 2>/dev/null &
-  "$SELF" sitemap-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/p" 2>/dev/null &
-  "$SELF" access-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/a" 2>/dev/null &
+  # Ctrl-C ends the checks that run and removes the folder (it was left, and the children kept running).
+  trap_fn site_check_cleanup "$t"
+  "$SELF" dns-check --json --exit-zero > "$t/d" 2>"$t/d.err" &
+  "$SELF" seo-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/s" 2>"$t/s.err" &
+  "$SELF" headers-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/h" 2>"$t/h.err" &
+  "$SELF" redirect-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/r" 2>"$t/r.err" &
+  "$SELF" mixed-content ${names[@]+"${names[@]}"} --json --exit-zero > "$t/m" 2>"$t/m.err" &
+  "$SELF" cookie-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/c" 2>"$t/c.err" &
+  "$SELF" cache-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/k" 2>"$t/k.err" &
+  "$SELF" compress-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/z" 2>"$t/z.err" &
+  "$SELF" meta-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/g" 2>"$t/g.err" &
+  "$SELF" tls-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/v" 2>"$t/v.err" &
+  "$SELF" notfound-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/n" 2>"$t/n.err" &
+  "$SELF" security-txt ${names[@]+"${names[@]}"} --json --exit-zero > "$t/x" 2>"$t/x.err" &
+  "$SELF" image-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/i" 2>"$t/i.err" &
+  "$SELF" sitemap-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/p" 2>"$t/p.err" &
+  "$SELF" access-check ${names[@]+"${names[@]}"} --json --exit-zero > "$t/a" 2>"$t/a.err" &
   wait
+  # A check that gave no answer (not installed, no network, a crash) is said with its last error line: "no problems" must
+  # not be what a missing answer looks like.
+  local pair
+  for pair in d:dns-check s:seo-check h:headers-check r:redirect-check m:mixed-content c:cookie-check k:cache-check z:compress-check \
+      g:meta-check v:tls-check n:notfound-check x:security-txt i:image-check p:sitemap-check a:access-check; do
+    [ -s "$t/${pair%%:*}" ] && jq -e 'type == "object" and (has("error") | not)' "$t/${pair%%:*}" >/dev/null 2>&1 && continue
+    echo "Warning: ${pair#*:} gave no answer$(tail -n 1 "$t/${pair%%:*}.err" 2>/dev/null | cut -c1-160 | sed 's/^/: /;s/^: $//')" >&2
+  done
   d="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/d" 2>/dev/null)"; [ -n "$d" ] || d=null
   s="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
   h="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/h" 2>/dev/null)"; [ -n "$h" ] || h=null
@@ -100,7 +112,7 @@ x_site_check_main() {
   i="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/i" 2>/dev/null)"; [ -n "$i" ] || i=null
   p="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/p" 2>/dev/null)"; [ -n "$p" ] || p=null
   a="$(jq -c 'select(type == "object" and (has("error") | not))' "$t/a" 2>/dev/null)"; [ -n "$a" ] || a=null
-  rm -rf "$t"
+  rm -rf "$t"; trap_pop
   out="$(site_check_from "$d" "$s" "$h" "$r" "$m" "$c" "$k" "$z" "$g" "$v" "$n" "$x" "$i" "$p" "$a")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else site_check_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1
