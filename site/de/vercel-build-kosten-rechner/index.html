@@ -48,7 +48,7 @@
   "url": "https://deploycenter.app/de/vercel-build-kosten-rechner/",
   "mainEntityOfPage": "https://deploycenter.app/de/vercel-build-kosten-rechner/",
   "datePublished": "2026-11-10",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-17",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -159,7 +159,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a></p>
 <h1>Vercel-Build-Kosten-Rechner</h1>
 <p class="answer">Auto-Deploy kostet im Monat ungefähr <b>Projekte × Pushes pro Tag × Kosten pro Build × Arbeitstage</b>. Deploy von Hand kostet dieselbe Formel mit deiner Zahl an Deploys statt deiner Zahl an Pushes; verschiebe die Regler, um beides mit deinen Zahlen zu sehen.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-17">17. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 
 <div class="calc">
   <div class="card">
@@ -171,6 +171,12 @@
     </div>
     <div class="field"><div class="fh"><label for="p">Mit Git verbundene Projekte</label><input class="num" id="pn" type="number" inputmode="numeric" step="1" aria-label="Mit Git verbundene Projekte, als Zahl"></div><input id="p" type="range" min="1" max="80" value="20"></div>
     <div class="field"><div class="fh"><label for="u">Pushes pro Projekt und Arbeitstag</label><input class="num" id="un" type="number" inputmode="numeric" step="1" aria-label="Pushes pro Projekt und Arbeitstag, als Zahl"></div><input id="u" type="range" min="1" max="60" value="8"><div class="hint">Zähle jeden Push, nicht jeden Commit. KI-Coding-Agenten pushen oft nach jedem Schritt.</div></div>
+    <div class="field"><div class="fh"><label for="as">Oder: Agent-Sitzungen pro Projekt und Tag</label><input class="num" id="as" type="text" inputmode="decimal" autocomplete="off" aria-label="Agent-Sitzungen pro Projekt und Tag"></div><div class="fh"><label for="ap">Pushes pro Sitzung</label><input class="num" id="ap" type="text" inputmode="decimal" autocomplete="off" aria-label="Pushes pro Agent-Sitzung"></div>
+      <div class="presets" role="group" aria-label="Agent-Voreinstellungen"><span class="hint">Agent-Voreinstellungen (Annahmen, keine Messwerte: prüfe deine eigenen Sitzungen):</span>
+      <button class="btn" type="button" data-agent="4,5">Claude Code (angenommen: 4 Sitzungen, 5 Pushes)</button>
+      <button class="btn" type="button" data-agent="3,4">Cursor (angenommen: 3 Sitzungen, 4 Pushes)</button>
+      <button class="btn" type="button" data-agent="6,8">Lovable (angenommen: 6 Sitzungen, 8 Pushes)</button></div>
+      <div class="hint">Optional: Sitzungen mal Pushes füllt die Pushes pro Projekt und Arbeitstag oben. Die Voreinstellungen sind Schätzungen zum Einstieg, nicht das, was diese Werkzeuge tun.</div></div>
     <div class="field"><div class="fh"><label for="c">Durchschnittliche Kosten pro Build</label><input class="num" id="cn" type="number" inputmode="numeric" step="1" aria-label="Durchschnittliche Kosten pro Build in Cent, als Zahl"></div><input id="c" type="range" min="1" max="100" value="6"><div class="hint">In Cent. Deine echte Zahl: die Build-Kosten des letzten Monats geteilt durch die Zahl der Builds, auf deiner Vercel- oder Render-Nutzungsseite.</div></div>
     <div class="field"><div class="fh"><label for="bm">Oder: Minuten pro Build</label><input class="num" id="bm" type="text" inputmode="decimal" autocomplete="off" aria-label="Minuten pro Build"></div><div class="fh"><label for="br">Preis pro Build-Minute, in Cent</label><input class="num" id="br" type="text" inputmode="decimal" autocomplete="off" aria-label="Preis pro Build-Minute in Cent"></div><div class="hint">Optional, für jeden Anbieter mit Build-Minuten (Vercel, Render, Netlify …): Minuten mal Cent pro Minute füllt die Kosten pro Build oben. Den Preis pro Minute nimmst du von der Preisseite deines Anbieters; diese Seite kennt keinen Preis.</div></div>
     <div class="field"><div class="fh"><label for="d">Deploys von Hand pro Projekt und Tag</label><input class="num" id="dn" type="number" inputmode="numeric" step="1" aria-label="Deploys von Hand pro Projekt und Tag, als Zahl"></div><input id="d" type="range" min="1" max="5" value="1"><div class="hint"><label><input type="checkbox" id="dweek"> Pro Woche statt pro Tag (ein Deploy am Freitag ist 1)</label></div></div>
