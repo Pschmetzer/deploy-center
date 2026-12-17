@@ -1,0 +1,1 @@
+- `deploys preflight [<dir>] --yes` runs the project's own build command (vercel.json `buildCommand`, else `npm run build`) on this computer before the paid build. Without `--yes` it only says what it would run. It starts no deploy.

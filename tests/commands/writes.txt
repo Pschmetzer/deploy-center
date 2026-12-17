@@ -23,6 +23,7 @@ limit
 maintenance
 night-queue
 nightly
+preflight
 purge
 render
 render-job
