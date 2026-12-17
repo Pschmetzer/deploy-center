@@ -57,6 +57,13 @@ expect "the list's parallel reads wait for Retry-After too" "$(grep '^sleep' "$C
 # --- a service without deploys: the contract's none line ---
 expect "latest: no deploy is none, none" "$(lib 'render_latest srv-b')" "$(printf 'none\t\tnone')"
 
+# --- environment variable names: keys only, never a value; one environment, so no env-diff ---
+out="$(lib 'render_env_names srv-a')"
+expect "env names: the keys as production names" "$(echo "$out" | jq -c 'map([.key, .targets[0]])')" '[["DATABASE_URL","production"],["API_TOKEN","production"]]'
+case "$out" in *postgres*|*s3cret*|*value*) fail "env names: no value in the answer" "$out" ;; *) ok "env names: no value in the answer" ;; esac
+expect "env names: an odd id is refused before a call" "$(lib '(render_env_names "a/b") >/dev/null 2>&1; echo $?:$(grep -c "^curl" "$CALLS")')" "1:0"
+expect "env diff: Render has one environment, so env-diff does not compare it" "$(lib 'envdiff_supported render && echo yes || echo no')" "no"
+
 # --- a keychain key with a quote never reaches curl's config ---
 out="$(lib 'unset RENDER_API_KEY; security() { printf "%s\n" "ab\"c"; }; render_call GET /services/srv-a')"; rc=$?
 expect "a key with a quote is refused before curl" "$rc:$(grep -c '^curl' "$CALLS"):$(grep -c 'cannot be in a key' "$tmp/err")" "1:0:1"

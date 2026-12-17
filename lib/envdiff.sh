@@ -47,7 +47,8 @@ envdiff_warn() {
 }
 # envdiff_supported <platform>: the host lists names per target. hook_env_names is another thing (the variables in
 # a hook's headers) and never counts.
-envdiff_supported() { [ "$1" != hook ] && declare -F "${1}_env_names" >/dev/null; }
+# A host with a single environment (<p>_env_single, like Render) has names to check but no preview to compare with.
+envdiff_supported() { [ "$1" != hook ] && declare -F "${1}_env_names" >/dev/null && ! declare -F "${1}_env_single" >/dev/null; }
 # envdiff_quick <platform> <id>: the envdiff JSON, from the cache when it is fresh; nothing when the host has no split
 # or the names could not be read (a check before a deploy never stops it).
 envdiff_quick() {
