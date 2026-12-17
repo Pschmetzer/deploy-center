@@ -84,7 +84,7 @@ for round in first second; do
 done
 [ -s "$w/gh304" ] && ok "etag: the second read asks with If-None-Match" || fail "etag: If-None-Match is sent" "no 304"
 grep -q 'HTTP 304' "$w/err2" && fail "etag: a 304 is no error on stderr" "$(head -2 "$w/err2")" || ok "etag: a 304 is no error on stderr"
-ls "$w/cfg2/etag"/*.etag >/dev/null 2>&1 && ok "etag: kept under the config folder" || fail "etag: kept" "$(ls "$w/cfg2")"
+ls "$w/cfg2/etag"/*.cache >/dev/null 2>&1 && ok "etag: kept under the config folder" || fail "etag: kept" "$(ls "$w/cfg2")"
 # A batch of answers is merged with one jq; a broken answer (or a head without a date) leaves only itself out.
 eval "$(grep -E '^(json_esc(_v)?\(\)|HEAD_JQ=)' deploys | sed 's/; par_fn.*$//')"
 eval "$(awk '/^git_merge\(\)/,/^}/' deploys)"

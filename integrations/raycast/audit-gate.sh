@@ -2,6 +2,8 @@
 # audit-gate.sh — `npm audit --omit=dev --audit-level=high`, except for advisories listed in
 # audit-allow.txt (one GHSA id per line, "#" comments). An allowed advisory needs a reason there.
 # A GHSA id alone on a line is allowed only with a comment that names it and says why ("# GHSA-… why").
+# An id may carry an expiry: "GHSA-… until 2027-03-01". From that day the id is no longer allowed and the gate fails,
+# so an exception is looked at again instead of staying for ever.
 # Everything else at high or critical still fails. The allowance goes away by itself when the line
 # is deleted; delete it when a patched version exists.
 set -euo pipefail
@@ -10,6 +12,12 @@ allow="$(grep -v '^[[:space:]]*#' audit-allow.txt 2>/dev/null | grep -oE 'GHSA(-
 for id in $allow; do
   grep -qE "^[[:space:]]*#[[:space:]]*${id}[[:space:]]+[^[:space:]]" audit-allow.txt || { echo "audit-allow.txt: $id has no reason (a comment line \"# $id why\")." >&2; exit 1; }
 done
+today="${AUDIT_GATE_TODAY:-$(date +%Y-%m-%d)}"
+while IFS= read -r line; do
+  [[ "$line" =~ ^[[:space:]]*(GHSA(-[a-z0-9]{4}){3})[[:space:]]+until[[:space:]]+([0-9]{4}-[0-9]{2}-[0-9]{2})[[:space:]]*$ ]] || continue
+  id="${BASH_REMATCH[1]}"; until_day="${BASH_REMATCH[3]}"
+  [[ "$until_day" > "$today" ]] || { echo "audit-allow.txt: the allowance for $id ended on $until_day. Update the dependency, or look at it again and set a new date." >&2; exit 1; }
+done < <(grep -v '^[[:space:]]*#' audit-allow.txt 2>/dev/null || true)
 report="$(npm audit --omit=dev --json 2>/dev/null || true)"
 bad="$(jq -r --arg allow "$allow" '
   ($allow | split("\n") | map(select(. != ""))) as $ok
