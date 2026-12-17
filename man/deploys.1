@@ -583,6 +583,9 @@ size past which a job log is renamed to .1 (default 1 MB); runs from launchd rot
 .B DEPLOYS_CLI_TIMEOUT
 seconds a gh api or vercel api call may take (default 90; 0 no limit; glab api follows DEPLOYS_GITLAB_TIMEOUT). The Vercel CLI asks DEPLOYS_VERCEL_TIMEOUT first (default 60), then this one
 .TP
+.B DEPLOYS_PROVIDER_TIMEOUT
+seconds one provider may take to list its projects for changed, plan and the app (default 600; 0 no limit); after that it is named as unreadable and the others still count
+.TP
 .B DEPLOYS_CONFIRM_TIMEOUT
 seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed
 .TP

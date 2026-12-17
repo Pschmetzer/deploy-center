@@ -77,6 +77,18 @@ SEC
 chmod +x "$tmp/fakebin/security"
 age="$( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/agecfg" PATH="$tmp/fakebin:$PATH"; . ./deploys; keychain_age_days render )"
 expect "keychain_age_days: a key saved in 2020 is over 2000 days old" "$([ "${age:-0}" -gt 2000 ] && echo yes || echo "no:$age")" "yes"
+# idea 1 of IDEEN-NEU-2026-12-17: a key set again keeps its creation date; the change date (mdat) is the age of the key.
+cat > "$tmp/fakebin/security" <<'SEC'
+#!/bin/bash
+printf '    "cdat"<timedate>=0x32303230303130313132303030305A00  "20200101120000Z\\000"\n'
+printf '    "mdat"<timedate>=0x32303939303130313132303030305A00  "%s\\000"\n' "$(date -u +%Y%m%d%H%M%S)Z"
+SEC
+age2="$( export DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/agecfg" PATH="$tmp/fakebin:$PATH"; . ./deploys; keychain_age_days render )"
+expect "keychain_age_days: a key set again today is 0 days old although it was created in 2020" "$age2" "0"
+cat > "$tmp/fakebin/security" <<'SEC'
+#!/bin/bash
+printf '    "cdat"<timedate>=0x32303230303130313132303030305A00  "20200101120000Z\\000"\n'
+SEC
 expect "creds --json: a list with a rotate flag" "$(PATH="$tmp/fakebin:$PATH" cli creds --json 2>/dev/null | jq -r 'map(has("rotate")) | all')" "true"
 expect "creds: a bad --max-age is refused" "$(cli creds --max-age 0 >/dev/null 2>&1; echo $?)" "2"
 

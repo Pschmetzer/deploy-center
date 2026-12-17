@@ -804,12 +804,14 @@ keychain_broken() {  # keychain_broken <p>: true when its key is not in the envi
   case "$rc" in 0|44|127) return 1 ;; esac
   return 0
 }
-# keychain_age_days <p>: how many days ago the key of <p> was saved in the keychain (its creation date), or nothing when
+# keychain_age_days <p>: how many days ago the key of <p> was last saved in the keychain (its change date), or nothing when
 # there is no keychain item or no date. A key in the environment has no age we can read.
 keychain_age_days() {
   local out ts t now
   out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$1" 2>/dev/null)" || return 0
-  ts="$(printf '%s\n' "$out" | grep -Eo '"cdat"<timedate>=[^"]*"[0-9]{14}' | grep -Eo '[0-9]{14}$')" || return 0
+  # mdat (last change), not cdat (created): a key set again with -U keeps its creation date. cdat only without mdat.
+  ts="$(printf '%s\n' "$out" | grep -Eo '"mdat"<timedate>=[^"]*"[0-9]{14}' | grep -Eo '[0-9]{14}$')" \
+    || ts="$(printf '%s\n' "$out" | grep -Eo '"cdat"<timedate>=[^"]*"[0-9]{14}' | grep -Eo '[0-9]{14}$')" || return 0
   [ -n "$ts" ] || return 0
   t="$(date -j -u -f %Y%m%d%H%M%S "$ts" +%s 2>/dev/null || date -u -d "${ts:0:4}-${ts:4:2}-${ts:6:2} ${ts:8:2}:${ts:10:2}:${ts:12:2}" +%s 2>/dev/null)" || return 0
   now="$(date +%s)"; echo $(( (now - t) / 86400 ))
@@ -1160,14 +1162,15 @@ all_json() {
       echo "Error: $(meta_str "$p" label): the keychain could not be read (locked? run it in a logged-in session, or set $(key_env_names "$p"))" > "$t/$p.err"
       : > "$t/$p.failed"; continue
     fi
-    ( "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
+    # with_timeout: a provider that hangs must not hang `changed`, the app and `plan` with it.
+    ( with_timeout "${DEPLOYS_PROVIDER_TIMEOUT:-600}" "$SELF" "$p" json 2>"$t/$p.err" | jq --arg p "$p" 'map(. + {platform:$p})' > "$t/$p.json" || : > "$t/$p.failed" ) &
   done
   wait
   for p in "${PROVIDERS[@]}"; do
     [ -f "$t/$p.failed" ] || continue
     rc=1; rm -f "$t/$p.json"
     why="$(grep 'Error' "$t/$p.err" | tail -n 1)" || why="$(grep -v '^[[:space:]]*$' "$t/$p.err" | tail -n 1)" || why=""
-    echo "Error: could not read $p: $(printf '%s' "$why" | sed 's/^Error: //' | cut -c1-300)" >&2
+    echo "Error: could not read $p: $(printf '%s' "${why:-no answer within ${DEPLOYS_PROVIDER_TIMEOUT:-600}s or no readable list}" | sed 's/^Error: //' | cut -c1-300)" >&2
   done
   cat_all "$t"/*.json | jq -s 'add // []'
   rm -rf "$t"
