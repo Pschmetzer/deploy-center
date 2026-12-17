@@ -316,6 +316,8 @@ final class DiskModel: ObservableObject {
     @Published var checkingMerged = false
     /// Which slow check runs now ("7 of 20: Old installers").
     @Published var checkProgress: String?
+    /// 0…1: the share of the slow checks that have been started (the bar next to `checkProgress`).
+    @Published var checkFraction = 0.0
     var merged: DiskReport.Category? { extras["worktrees-merged"] }
     /// After how many days Claude Code transcripts go with the button (`deploys disk transcript-days`).
     @Published var transcriptDays = UserDefaults.standard.integer(forKey: "diskTranscriptDays") == 0 ? 14 : UserDefaults.standard.integer(forKey: "diskTranscriptDays")
@@ -477,7 +479,7 @@ final class DiskModel: ObservableObject {
         async let first: Void = checkWorker()
         async let second: Void = checkWorker()
         _ = await (first, second)
-        checkProgress = nil
+        checkProgress = nil; checkFraction = 0
     }
 
     private var checkQueue: [String] = []
@@ -488,6 +490,7 @@ final class DiskModel: ObservableObject {
             ran += 1
             let id = checkQueue.removeFirst()
             checksStarted += 1
+            checkFraction = Double(checksStarted - 1) / Double(max(Self.slowChecks.count, 1))
             checkProgress = L("\(checksStarted) of \(Self.slowChecks.count): \(DiskText.name(id))", "\(checksStarted) von \(Self.slowChecks.count): \(DiskText.name(id))")
             await check(id)
         }
@@ -889,7 +892,8 @@ struct DiskSpaceSection: View {
                 group(L("You decide", "Entscheidest du"), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
                 if disk.checkingMerged {
                     HStack {
-                        ProgressView(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).controlSize(.small)
+                        ProgressView(value: disk.checkFraction) { Text(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).font(.caption) }
+                            .progressViewStyle(.linear).frame(maxWidth: 320)
                         DiskElapsed(op: "merged")
                         Button(L("Cancel", "Abbrechen")) { disk.cancelChecks() }.controlSize(.small)
                     }

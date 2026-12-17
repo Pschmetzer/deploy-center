@@ -366,6 +366,10 @@ struct SettingsView: View {
         Section(L("Updates", "Updates")) {
             if let why = updates.failure {
                 Label(L("Update failed: ", "Update fehlgeschlagen: ") + why, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
+                HStack {
+                    Button(L("Try again", "Erneut versuchen")) { SoftwareUpdate.shared.check() }.disabled(!updates.canCheck)
+                    Button(L("Download by hand", "Von Hand laden")) { SafeLink.open(URL(string: "https://github.com/Pschmetzer/deploy-center/releases/latest")!) }
+                }
             }
             Toggle(L("Check for updates automatically", "Automatisch nach Updates suchen"), isOn: $checkUpdates)
                 .onChange(of: checkUpdates) { _, on in SoftwareUpdate.shared.setAutomatic(on) }

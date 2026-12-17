@@ -449,6 +449,9 @@ struct QuitAppsSettings: View {
                     Text("\(Demo.mask(a.name)) – \(PerfText.gb(a.mb))").font(.callout)
                 }
             }
+            Text(L("Not in this list on purpose: Claude, terminals, Xcode, Finder, calls and meetings, VPNs, password managers, sync and backup tools, and Deploy Center itself.",
+                   "Mit Absicht nicht in dieser Liste: Claude, Terminals, Xcode, Finder, Anruf- und Meeting-Apps, VPNs, Passwortmanager, Sync- und Backup-Werkzeuge und Deploy Center selbst."))
+                .font(.caption).foregroundStyle(.secondary)
             let notRunning = q.config.apps.filter { id in !q.apps.contains { $0.id == id } }
             if !notRunning.isEmpty {
                 Text(L("Picked, not running:", "Ausgewählt, läuft nicht:")).font(.caption).foregroundStyle(.secondary)
