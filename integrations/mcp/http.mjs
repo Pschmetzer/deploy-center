@@ -51,7 +51,12 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
     try {
       const host = req.headers.host;
       if (req.headers.origin !== undefined || (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)) return refuse(res, 403, "Not from here.");
-      if (req.url === "/health") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, sessions: open.size })); }
+      // /health says only that it runs; how many sessions are open is for the holder of the token.
+      if (req.url === "/health") {
+        const known = timingSafeEqual(digest(req.headers.authorization ?? ""), want);
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify(known ? { ok: true, sessions: open.size } : { ok: true }));
+      }
       if (req.url !== "/mcp") return refuse(res, 404, "No such path.");
       const now = Date.now();
       if (now < lockedUntil) { res.setHeader("retry-after", String(Math.ceil((lockedUntil - now) / 1000))); return refuse(res, 429, "Too many wrong tokens. Wait a moment."); }
