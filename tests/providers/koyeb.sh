@@ -80,11 +80,23 @@ expect "set-key: and was in no argument" "$(grep -c '^security add' "$CALLS"):$(
 expect "set-key refuses a token Koyeb does not take" "$(printf 'kyb_bad\n' | CURLSTUB=401 koyeb_set_key 2>&1 | tail -n 1 | grep -c 'nothing was saved'):$(grep -c '^security -i' "$CALLS")" "1:0"
 expect "set-key refuses a token with a quote" "$(printf 'a"b\n' | koyeb_set_key 2>&1 | grep -c 'does not look like')" "1"
 
-for f in "koyeb_off alpha" "koyeb_cancel alpha x" "koyeb_rollback alpha" "koyeb_logs alpha 10"; do
+for f in "koyeb_off alpha" "koyeb_rollback alpha"; do
   : > "$CALLS"; msg="$( ($f) 2>&1 )"; rc=$?
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "Koyeb cannot"
 done
+
+# cancel: only a deployment that is still being made; one POST
+: > "$CALLS"; c="$(koyeb_cancel svc-alpha dep-alpha-4)"
+expect "cancel: a pending deployment is cancelled" "$(echo "$c" | jq -c '[.id, .phase]'):$(grep -c '^curl POST .*/deployments/dep-alpha-4/cancel' "$CALLS")" '["dep-alpha-4","canceled"]:1'
+: > "$CALLS"; msg="$( (koyeb_cancel svc-alpha dep-alpha-3) 2>&1 )"; rc=$?
+expect "cancel: a healthy deployment is refused, nothing posted" "$rc:$(grep -c '^curl POST' "$CALLS")" "1:0"
+has "cancel: says why" "$msg" "HEALTHY"
+expect "cancel: odd ids never reach the API" "$( : > "$CALLS"; (koyeb_cancel svc-alpha '../x') >/dev/null 2>&1; echo "$?:$(grep -c '^curl' "$CALLS")")" "1:0"
+# logs: the newest deployment's build log, oldest line first, control characters gone; --runtime for the service's own
+expect "logs: build log, oldest first, no escape characters" "$(koyeb_logs svc-alpha 200 | tr '\n' '|')" "Step 1: clone[2J|Step 2: build|"
+expect "logs: --runtime reads the service's log" "$(koyeb_logs svc-alpha 200 --runtime)" "listening on 8000"
+expect "logs: an odd deployment id is refused before a call" "$( : > "$CALLS"; (koyeb_logs svc-alpha 10 'a/b') >/dev/null 2>&1; echo "$?:$(grep -c '^curl' "$CALLS")")" "1:0"
 
 doc="$(koyeb_doctor)"
 expect "doctor: key works and the count" "$(echo "$doc" | jq -c '[.key, .keyOk, .services, .expiresAt, .rateLimit]')" '["env",true,4,null,null]'

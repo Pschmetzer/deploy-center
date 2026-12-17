@@ -17,9 +17,9 @@ Vercel and Render are on by default; the others are opt-in (`deploys providers e
 | [Heroku](heroku.md) | no | no | no | yes | yes | no |
 | [Firebase Hosting](firebase.md) | no | no | no | yes | no | no |
 | [GitHub Pages](ghpages.md) | no | no | yes | yes | yes | no |
-| [Koyeb](koyeb.md) | no | no | no | no | no | no |
+| [Koyeb](koyeb.md) | no | no | yes | no | yes | no |
 | [Northflank](northflank.md) | no | yes | no | no | no | no |
-| [Deno Deploy](deno.md) | no | no | no | no | no | no |
+| [Deno Deploy](deno.md) | no | no | no | yes | yes | no |
 | [Deploy hook](hook.md) | no | no | no | no | no | no |
 
 `deploys history <name> [n]` lists the last deploys (time, state, commit, trigger, build time; `--json` too) on every host except Fly.io (its API keeps no release list) and deploy hooks (no API behind them).
