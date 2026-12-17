@@ -94,8 +94,14 @@ enum LogFirstSeen {
         guard let stamp, let h = held[key], h.stamp == stamp else { return nil }
         return h.text
     }
+    /// Oldest first: past `limit` logs the oldest go, so the full texts do not pile up while the app runs for weeks.
+    private static var order: [String] = []
+    static let limit = 40
     static func put(_ key: String, stamp: String?, text: String) {
-        if let stamp, !text.isEmpty { held[key] = (stamp, text) }
+        guard let stamp, !text.isEmpty else { return }
+        held[key] = (stamp, text)
+        order.removeAll { $0 == key }; order.append(key)
+        while order.count > limit { held[order.removeFirst()] = nil }
     }
 }
 

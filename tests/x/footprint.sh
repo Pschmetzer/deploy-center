@@ -1,0 +1,16 @@
+#!/bin/bash
+# deploys footprint (lib/x-footprint.sh): energy and CO2 estimate from build minutes, with settable factors.
+. "$(dirname "$0")/lib.sh"
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+{ printf '{"at":"%s","platform":"Vercel","name":"web","result":"live","seconds":600}\n' "$now"
+  printf '{"at":"%s","platform":"Vercel","name":"web","result":"failed","seconds":600}\n' "$now"
+  printf '{"at":"%s","platform":"Render","name":"api","result":"live","seconds":0}\n' "$now"; } > "$DEPLOYS_JOURNAL"
+j="$(cli footprint --json)"
+expect "minutes of live and failed builds" "$(jq -c '[.totals.builds, .totals.minutes]' <<<"$j")" "[2,20]"
+expect "kWh and CO2 with the defaults" "$(jq -c '[.totals.kWh, .totals.co2Kg]' <<<"$j")" "[0.2,0.08]"
+expect "own factors" "$(DEPLOYS_KWH_PER_MIN=0.05 DEPLOYS_G_CO2_PER_KWH=100 cli footprint --json | jq -c '[.totals.kWh, .totals.co2Kg]')" "[1,0.1]"
+has "text names the assumption" "$(cli footprint)" "a rough estimate: 0.01 kWh per build minute"
+expect "no journal" "$(DEPLOYS_JOURNAL="$tmp/none" cli footprint | tail -n 1)" "  No timed builds in the journal for this time."
+DEPLOYS_KWH_PER_MIN=x cli footprint >/dev/null 2>&1; expect "a bad factor exits 2" "$?" "2"
+cli footprint --days 0 >/dev/null 2>&1; expect "--days 0 exits 2" "$?" "2"
+exit "$fails"
