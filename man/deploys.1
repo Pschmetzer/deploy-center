@@ -96,7 +96,7 @@ No key is ever printed.
   deploys window test "fri 16:00" [\-\-json]  would it be open then, and which rule closes it
   deploys freeze [status] [\-\-json]          the closed times of window.json and whether deploys are closed now
   deploys freeze add <days|date> <from> [<to>] [\-\-reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
-  deploys lock <p> "why" | lock [list] [\-\-json]   close one project for starts until it is unlocked (no time window)
+  deploys lock <p> "why" [\-\-for 2h] | lock [list]   close one project for starts until it is unlocked (\-\-for: it opens by itself)
   deploys limit <p> 3/h|10/d|off | limit [\-\-json] at most n production starts per hour or day; over it a start needs \-\-force
   deploys unlock <p>                        open a locked project again
   deploys since [\-\-peek] [\-\-hours N] [\-\-json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless \-\-peek)
@@ -585,6 +585,9 @@ seconds a gh api or vercel api call may take (default 90; 0 no limit; glab api f
 .TP
 .B DEPLOYS_CONFIRM_TIMEOUT
 seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed
+.TP
+.B DEPLOYS_JOURNAL_STRICT
+1: when a line cannot be written to the history (full disk, read\-only file), the command stops with an error instead of a warning, for setups that must keep a complete record
 .TP
 .B DEPLOYS_VERCEL_TIMEOUT
 seconds one vercel call may take (default 60; falls back to DEPLOYS_CLI_TIMEOUT when that is set)

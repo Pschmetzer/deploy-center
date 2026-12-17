@@ -90,7 +90,7 @@
 #   deploys window test "fri 16:00" [--json]  would it be open then, and which rule closes it
 #   deploys freeze [status] [--json]          the closed times of window.json and whether deploys are closed now
 #   deploys freeze add <days|date> <from> [<to>] [--reason "why"] | remove <n> | clear   e.g. freeze add fri 15:00
-#   deploys lock <p> "why" | lock [list] [--json]   close one project for starts until it is unlocked (no time window)
+#   deploys lock <p> "why" [--for 2h] | lock [list]   close one project for starts until it is unlocked (--for: it opens by itself)
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
@@ -1437,7 +1437,7 @@ journal_cli() {  # journal_cli <platform> <name> <result> <detail> [<extra JSON>
 journal_file() {
   if [ -n "${DEPLOYS_JOURNAL:-}" ]; then echo "$DEPLOYS_JOURNAL"
   elif [ -n "$REAL_HOME" ] && [ "$HOME" = "$REAL_HOME" ]; then echo "$CONFIG_DIR/journal.jsonl"
-  elif [ "$(uname)" = Darwin ]; then echo "$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl"
+  elif case "${OSTYPE:-$(uname)}" in [Dd]arwin*) true ;; *) false ;; esac; then echo "$HOME/Library/Application Support/app.deploycenter.mac/journal.jsonl"
   else echo "$CONFIG_DIR/journal.jsonl"; fi
 }
 journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON object: repo, sha, prs (lib/x-shipped.sh)>]
@@ -1447,7 +1447,9 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   mkdir -p "$(dirname "$f")" 2>/dev/null || { echo "Warning: could not write the history (no folder for $f); this action is not in it" >&2; return 0; }
   # The app shortens the file now and then: both take "<file>.lock" (a folder) for that moment.
   # Waited for five seconds; a lock left for 30 is taken over, and without the lock the line is still written (and said).
-  local locked=""; if file_lock "$f" 30; then locked=1; else echo "Warning: the history is locked by another run; written anyway (check: deploys journal verify)" >&2; fi
+  # One more wait before it is written without: lines written next to each other (deploy-changed with many projects) would
+  # otherwise be out of order and break the hash chain.
+  local locked=""; if file_lock "$f" 30 || { sleep 1; file_lock "$f" 30; }; then locked=1; else echo "Warning: the history is locked by another run; written anyway (check: deploys journal verify)" >&2; fi
   # FEA-041: prevHash is the SHA-256 of the line before (as written), so a changed or removed
   # line shows; null for the first line or without shasum/sha256sum.
   # A last line cut off by a crash or a full disk has no newline: end it first, or this entry would be glued to it
@@ -1466,7 +1468,9 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" \
     '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' 2>/dev/null)" \
     && printf '%s\n' "$jline" >> "$f" 2>/dev/null \
-    || { jline=""; echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2; }
+    || { jline=""; echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
+         # DEPLOYS_JOURNAL_STRICT=1: an action that cannot be recorded ends the command (a history that must be complete).
+         if [ -n "${DEPLOYS_JOURNAL_STRICT:-}" ]; then [ -z "$locked" ] || file_unlock "$f"; die "the history could not be written and DEPLOYS_JOURNAL_STRICT is set"; fi; }
   # The hash of the line just written goes to <journal>.head (mode 600): `journal verify` and `doctor` find a journal whose
   # end was cut off (a chain cannot show that: the lines before a cut still link). Only the line's hash, nothing else.
   hasher="$(journal_hasher)"
@@ -4241,7 +4245,7 @@ case "${1:-} ${2:-}" in
 
   "lock "*|"unlock "*)
     declare -F locks_main >/dev/null || die "$1 needs lib/locks.sh next to deploys."
-    locks_main "$@" ;;
+    locks_main "$@"; exit 0 ;;
   "preview "*|"domains "*|"forecast "*|"env-diff "*|"group "*|"prepare "*|"perf "*|"local-sessions "*|"desktop-sessions "*|"clean "*|"repos "*|"disk "*)
     case "$1" in env-diff) _f=envdiff_main ;; group) _f=groups_main ;; local-sessions) _f=localsessions_main ;; desktop-sessions) _f=desktopsessions_main ;; *) _f="${1}_main" ;; esac
     declare -F "$_f" >/dev/null || die "$1 needs its file in lib/ next to deploys."
