@@ -21,6 +21,12 @@ import Foundation
     a.patterns = [#"docs\h+x"#]
     expect("f autoship: \\h warns", a.problem == nil && a.warning != nil, true)
 
+    // The check's JSON lines become one row per project; other text is dropped.
+    let dry = "note\n" + #"{"project":"vercel/shop","dryRun":true,"deploy":true,"code":"deploy","detail":"","reason":"2 commits match"}"# + "\n"
+        + #"{"project":"render/api","dryRun":true,"deploy":false,"code":"quiet","detail":"4","reason":"too fresh"}"#
+    expect("autoship dry rows: two projects", AutoshipDryRow.parse(dry).map(\.project), ["vercel/shop", "render/api"])
+    expect("autoship dry rows: would deploy", AutoshipDryRow.parse(dry).map(\.deploy), [true, false])
+
     // Rules: a kept decimal is a condition; the number shows the order.
     let kept = RulesConfig.parse(Data(#"{"rules":[{"name":"r","when":{"minAgeDays":1.5},"then":"deploy"},{"name":"s","then":"hold"}]}"#.utf8))
     expect("f rules: decimal age is a condition", kept.problem == nil, true)
