@@ -730,6 +730,12 @@ struct DiskPill: View {
     @State private var showingError = false
 
     var body: some View {
+        // Quiet while there is plenty of room (50 GB and more): it comes back when space gets short.
+        if HeaderRules.diskPillVisible(freeGB: disk.freeBytes.map { Double($0) / 1_000_000_000 }, ok: disk.level == .ok,
+                                       busy: disk.freeing || disk.preparing || disk.error != nil) { pill } else { Color.clear.frame(width: 0, height: 0).task { disk.start() } }
+    }
+
+    private var pill: some View {
         HStack(spacing: 8) {
             Button { openWindow(id: "clean"); NSApp.activate(ignoringOtherApps: true) } label: {
                 HStack(spacing: 6) {
