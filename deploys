@@ -268,9 +268,9 @@ CONFIG_DIR="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
 REAL_HOME=""
 if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
   # No eval of the user name: the passwd entry (Linux), the directory service (macOS), else the shell's own ~ of this user.
-  REAL_HOME="$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f6)"
-  [ -n "$REAL_HOME" ] || REAL_HOME="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{ print $2 }')"
-  [ -n "$REAL_HOME" ] || REAL_HOME="$(cd ~ 2>/dev/null && pwd)"
+  REAL_HOME="$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f6)" || REAL_HOME=""
+  [ -n "$REAL_HOME" ] || REAL_HOME="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{ print $2 }')" || REAL_HOME=""
+  [ -n "$REAL_HOME" ] || REAL_HOME="$(cd ~ 2>/dev/null && pwd)" || REAL_HOME="$HOME"
   [ "$CONFIG_DIR" != "$REAL_HOME/.config/deploys" ] || CONFIG_DIR="${TMPDIR:-/tmp}/deploys-test-config.$(id -u)"
   case "${DEPLOYS_JOURNAL:-}" in "$REAL_HOME/Library/Application Support/app.deploycenter.mac/"*|"$REAL_HOME/.config/deploys/"*)
     echo "Error: a test run must not write the real history ($DEPLOYS_JOURNAL)" >&2; exit 1 ;;
