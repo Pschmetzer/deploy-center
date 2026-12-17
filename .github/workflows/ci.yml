@@ -172,6 +172,8 @@ jobs:
         run: /bin/bash tests/cli-r43-tests.sh
       - name: CLI round 44 tests
         run: /bin/bash tests/cli-r44-tests.sh
+      - name: CLI round 45 tests
+        run: /bin/bash tests/cli-r45-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: /bin/bash tests/cli-i6-tests.sh
       - name: CLI sweeps over every extra command
@@ -517,6 +519,8 @@ jobs:
         run: bash tests/cli-r43-tests.sh
       - name: CLI round 44 tests
         run: bash tests/cli-r44-tests.sh
+      - name: CLI round 45 tests
+        run: bash tests/cli-r45-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: bash tests/cli-i6-tests.sh
       - name: CLI sweeps over every extra command

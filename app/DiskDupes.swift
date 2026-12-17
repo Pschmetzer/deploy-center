@@ -38,7 +38,10 @@ enum DupeRules {
         switch rule {
         case .newest: keep = sorted.max { (mtimes[$0] ?? .distantPast) < (mtimes[$1] ?? .distantPast) }!
         case .oldest: keep = sorted.min { (mtimes[$0] ?? .distantFuture) < (mtimes[$1] ?? .distantFuture) }!
-        case .shortestPath: keep = sorted.min { $0.count < $1.count }!
+        case .shortestPath:
+            // The fewest folders first, then the fewest characters; what is left to the sorted order is a tie.
+            func depth(_ p: String) -> Int { p.split(separator: "/").count }
+            keep = sorted.min { (depth($0), $0.count) < (depth($1), $1.count) }!
         }
         return paths.filter { $0 != keep }
     }
@@ -129,7 +132,8 @@ final class DiskDupesModel: ObservableObject {
         for p in g.paths { m[p] = (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
         error = nil
         var problems: [String] = []
-        undo = Undo(items: [], groups: dupes?.groups ?? [])
+        // One Undo for the moves of several groups: the first snapshot stays, later moves are added to it.
+        if undo == nil { undo = Undo(items: [], groups: dupes?.groups ?? []) }
         for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) {
             if let e = await move(p) { problems.append(DiskMapText.short(p) + ": " + e) }
         }

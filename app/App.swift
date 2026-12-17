@@ -35,6 +35,7 @@ private struct UpdateMenuSection: View {
 struct SettingsView: View {
     /// What "Show all" brought back, for its Undo.
     @State private var shownAgain: Set<String>?
+    @State private var hiddenFilter = ""
     @ObservedObject var store: Store
     @AppStorage("refreshMinutes") private var refreshMinutes = 15
     @State private var language = AppLanguage.chosen
@@ -492,10 +493,18 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             } else {
                 DisclosureGroup(L("\(store.hidden.count) hidden", "\(store.hidden.count) ausgeblendet")) {
-                    ForEach(store.hidden.sorted(), id: \.self) { k in
+                    if store.hidden.count > 8 {
+                        TextField(L("Search hidden projects", "Ausgeblendete Projekte suchen"), text: $hiddenFilter).textFieldStyle(.roundedBorder)
+                    }
+                    // By platform, then by name; the search looks at the name and the platform.
+                    let rows = store.hidden.map { (key: $0, name: hiddenName($0), platform: hiddenPlatform($0)) }
+                        .filter { hiddenFilter.isEmpty || $0.name.localizedCaseInsensitiveContains(hiddenFilter) || $0.platform.localizedCaseInsensitiveContains(hiddenFilter) }
+                        .sorted { ($0.platform, $0.name.lowercased(), $0.key) < ($1.platform, $1.name.lowercased(), $1.key) }
+                    ForEach(rows, id: \.key) { r in
+                        let k = r.key
                         HStack {
-                            Text(Demo.mask(hiddenName(k)))
-                            Text(hiddenPlatform(k)).font(.caption).foregroundStyle(.secondary)
+                            Text(Demo.mask(r.name))
+                            Text(r.platform).font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Button(L("Show", "Zeigen")) { store.unhide(k) }
                         }

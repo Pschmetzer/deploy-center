@@ -85,6 +85,19 @@ for h in 2606:4700:4700::1111 2001:4860:4860::8888 0:0:0:0:0:ffff:808:808; do
   hook_private_host "$h"; expect "hook_private_host: $h is public" "$?" "1"
 done
 
+# --- hook hosts: the odd spellings of IPv4, the edges of each private range, names and trailing dots ---
+for h in 2130706433 0x7f.1 0x7f000001 0x7f.0.0.1 017.0.0.1 0177.0.0.1 08.0.0.1 127.1 169.254.1 1.2.3 1.2.3.4.5 256.1.1.1 \
+         localhost. LOCALHOST Localhost. 127.0.0.1. 127.0.0.1.. '' intranet db.internal x.local x.lan '[::1]' FE80::1 ff02::1 ::ffff:7f00:1 0::0 :: \
+         64:ff9b::7f00:1 2002:7f00:1:: 2001:db8::1 0.0.0.0 10.0.0.0 10.255.255.255 172.16.0.0 172.31.255.255 192.168.0.0 192.168.255.255 \
+         169.254.169.254 100.64.0.0 100.127.255.255 198.18.0.0 198.19.255.255 224.0.0.1 239.255.255.255 255.255.255.255 192.0.2.1 203.0.113.9; do
+  hook_private_host "$h"; expect "hook_private_host edge: [$h] is private" "$?" "0"
+done
+for h in 8.8.8.8 1.1.1.1 9.255.255.255 11.0.0.1 172.15.255.255 172.32.0.1 192.167.255.255 192.169.0.0 169.253.255.255 169.255.0.0 \
+         100.63.255.255 100.128.0.0 198.17.255.255 198.20.0.0 223.255.255.255 192.0.3.1 203.0.114.1 example.com Example.COM. a.b.c.d \
+         1.1.1.1.nip.io 2606:4700:4700::1111 2a00:1450:4001:81b::200e; do
+  hook_private_host "$h"; expect "hook_private_host edge: [$h] is public" "$?" "1"
+done
+
 # --- API bases must be https ---
 for pv in heroku:HEROKU_API netlify:NETLIFY_API cloudflare:CLOUDFLARE_API_BASE; do
   p="${pv%%:*}"; v="${pv##*:}"

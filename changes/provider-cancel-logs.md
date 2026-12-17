@@ -1,0 +1,1 @@
+- Koyeb: `deploys cancel` stops a deployment that is still being made, `deploys logs` shows the build log (`--runtime` the service log). Deno Deploy: `deploys rollback` promotes the earlier successful deployment of the production branch (also with a given id), `deploys logs` shows the build log.

@@ -21,6 +21,13 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
     /// Jobs with a command that does one run at once. None of them deploys or merges.
     static let runNow = ["guard": ["guard"], "morning": ["morning"], "evening": ["evening"]]
 
+    /// Whole days since a switched-on job wrote anything, from 7 on (a job that runs and says nothing for a week is probably stuck); else nil.
+    func silentDays(now: Date = Date()) -> Int? {
+        guard enabled == true, let t = lastOutput else { return nil }
+        let days = Int((now.timeIntervalSince1970 - t) / 86_400)
+        return days >= 7 ? days : nil
+    }
+
     /// Which group a job is listed under in Settings: (sort order, title). A job this app does not know yet goes to "Other".
     var group: (order: Int, title: String) {
         switch name {
@@ -335,6 +342,10 @@ struct BackgroundJobsSettings: View {
                     if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
                     else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
                     if let t = j.lastRunText { Text(t).font(.caption).foregroundStyle(.secondary) }
+                    if let n = j.silentDays() {
+                        Text(L("On, but no output for \(n) days: check that it still runs.", "An, aber seit \(n) Tagen keine Ausgabe: prüfen, ob es noch läuft."))
+                            .font(.caption).foregroundStyle(Color.warningText)
+                    }
                     if j.enabled == true, let e = j.lastError {
                         Text(LogTools.maskSecrets(Demo.mask(e))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2).textSelection(.enabled)
                     }

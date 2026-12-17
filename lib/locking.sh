@@ -1,0 +1,46 @@
+# shellcheck shell=bash
+# lib/locking.sh: file locks and process checks, sourced by deploys (first of the libs; par_fn comes from deploys).
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+# A process id that lives: kill -0 answers "not permitted" (EPERM) for another user's process, which is alive all the same.
+pid_alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
+
+# A lock (file or folder) older than <seconds> is taken away, and only that one: it is renamed
+# to a name of its own first (one rename wins), and if what was moved is not the stale lock that
+# was judged (a new holder made it in between), it is given back without ever overwriting one.
+lock_clear_stale() {  # lock_clear_stale <path> <seconds>
+  local f="$1" m t h; [ -e "$f" ] || return 0
+  m="$(mtime "$f" 2>/dev/null)" || return 0
+  [ $(( $(date +%s) - m )) -ge "$2" ] || return 0
+  # A file lock names its holder (file_lock writes the pid in it): one that still lives is slow, not gone (a journal write on a
+  # slow disk), and keeps the lock for up to six times the limit (at least a minute); only after that is it taken. A pid that
+  # another program got since is no longer the holder after that wait.
+  if [ -f "$f" ]; then
+    h="$(cat "$f" 2>/dev/null || true)"
+    case "$h" in ''|*[!0-9]*) ;; *) if pid_alive "$h" && [ $(( $(date +%s) - m )) -lt $(( $2 * 6 > 60 ? $2 * 6 : 60 )) ]; then return 0; fi ;; esac
+  fi
+  t="$f.stale.$$.$RANDOM"
+  mv "$f" "$t" 2>/dev/null || return 0
+  if [ "$(mtime "$t" 2>/dev/null)" = "$m" ]; then rm -rf "$t"; return 0; fi
+  if [ -d "$t" ]; then mkdir "$f" 2>/dev/null || true; rmdir "$t" 2>/dev/null || true
+  else ln "$t" "$f" 2>/dev/null; rm -f "$t"; fi
+  return 0
+}
+# A short lock for a small file that two runs may rewrite at once (counts, lists): waited for five
+# seconds at most, taken over after <stale> seconds (0: never), and without it the write still
+# happens (as before). No trap: callers unlock themselves, so AF_RUN_LOCK's trap stays theirs.
+file_lock() {  # file_lock <file> [stale seconds, default 10]; then file_unlock <file>
+  local i=0
+  [ "${2:-10}" = 0 ] || lock_clear_stale "$1.lock" "${2:-10}"
+  # A lock file made by the shell itself (noclobber: open with O_EXCL), not by mkdir: the Rust
+  # coreutils of Ubuntu 26.04 answer a mkdir of an existing folder with success when two run at once.
+  while [ "$i" -lt 50 ]; do ( set -C; echo "$$" > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
+  return 1
+}
+# Only our own lock goes: one taken over from a slow holder (and now another run's) stays theirs. A lock without a pid
+# (an older version made it) goes as before.
+file_unlock() {
+  local h; h="$(cat "$1.lock" 2>/dev/null || true)"
+  case "$h" in ''|*[!0-9]*|"$$") rm -rf "$1.lock" 2>/dev/null || true ;; esac
+  return 0
+}
+par_fn mtime   # team_fetch_one runs under xargs
