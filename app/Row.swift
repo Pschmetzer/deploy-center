@@ -130,8 +130,9 @@ struct Row: View {
                     }
                     if let slower {
                         Text(L("build \(slower) % longer", "Build \(slower) % länger")).font(.caption2).foregroundStyle(Color.warningText)
-                            .help(slowerTimes.map { L("Last build \($0.last) min, usually \($0.usual) min (median of the builds before it)", "Letzter Build \($0.last) min, sonst \($0.usual) min (Median der Builds davor)") }
+                            .help((slowerTimes.map { L("Last build \($0.last) min, usually \($0.usual) min (median of the builds before it)", "Letzter Build \($0.last) min, sonst \($0.usual) min (Median der Builds davor)") }
                                   ?? L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
+                                  + (Demo.on ? "" : (Journal.recordsNow()["\(item.platform.rawValue)/\(item.name)"]?.slowHint.map { "\n" + $0 } ?? "")))
                     }
                     // Only red is shown in the row; yellow and the reasons are in the details.
                     if item.hasNewCommits, let r = item.risk, r.isRed {
