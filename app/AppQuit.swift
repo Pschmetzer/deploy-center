@@ -35,7 +35,12 @@ enum QuitApps {
                                      "io.tailscale.ipn.macos", "com.tailscale.ipn.macsys", "com.wireguard.macos", "net.mullvad.vpn", "com.nordvpn.macos",
                                      "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "org.keepassxc.keepassxc",
                                      "com.getdropbox.dropbox", "com.backblaze.bzbmenu", "com.apple.TimeMachine", "com.apple.backup.launcher",
-                                     "com.apple.QuickTimePlayerX", "com.obsproject.obs-studio", "com.apple.PhotoBooth"]
+                                     "com.apple.QuickTimePlayerX", "com.obsproject.obs-studio", "com.apple.PhotoBooth",
+                                     // More terminals and editors (a running command or unsaved work), and the container engines: quitting
+                                     // Docker Desktop or OrbStack stops every container.
+                                     "net.kovidgoyal.kitty", "com.github.wez.wezterm", "org.alacritty", "co.zeit.hyper", "org.tabby",
+                                     "com.todesktop.230313mzl4w4u92", "com.microsoft.VSCode", "dev.zed.Zed", "com.mitchellh.ghostty", "dev.warp.Warp-Stable",
+                                     "com.docker.docker", "dev.orbstack.OrbStack", "com.electron.orbstack", "com.github.abiosoft.colima"]
     /// Not in the "not needed" suggestion (they may still be picked by hand).
     static let notSuggested: Set<String> = ["com.google.Chrome"]
 
