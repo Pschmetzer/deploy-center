@@ -9,6 +9,7 @@ claude
 codex
 comment-live
 comment-next
+commit-status
 config
 deploy
 deploy-at

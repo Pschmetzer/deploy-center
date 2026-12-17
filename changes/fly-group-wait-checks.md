@@ -1,0 +1,1 @@
+- Fly.io: `deploys fly deploy <app> --group web` restarts only one process group (not workers or cron machines), `FLY_WAIT_SECS` sets how long each machine may take to start again, and a started machine with a critical health check now shows as failed instead of ready.

@@ -44,7 +44,7 @@ struct CIMinutesCard: View {
             HStack {
                 Text(L("GitHub Actions minutes", "GitHub-Actions-Minuten")).font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.controlSize(.small).disabled(checking)
             }
             if let r = report {

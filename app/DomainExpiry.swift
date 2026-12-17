@@ -55,7 +55,7 @@ struct DomainExpiryCard: View {
                                           "Wann jede eigene Domain beim Registrar ausläuft (fragt rdap.org mit den Domainnamen)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

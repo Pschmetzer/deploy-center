@@ -50,7 +50,7 @@ struct ScanAlertsReport: Decodable, Equatable {
         return parts.joined(separator: " · ")
     }
 
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/security") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/security") : nil }
 }
 
 struct ScanAlertsCard: View {
@@ -65,7 +65,7 @@ struct ScanAlertsCard: View {
                                           "Offene Secret- und Code-Scanning-Warnungen im Repo jedes Projekts (per gh gelesen; Secrets bleiben verborgen)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

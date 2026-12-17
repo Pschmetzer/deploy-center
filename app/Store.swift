@@ -1771,6 +1771,8 @@ final class Store: ObservableObject {
     func show(_ i: Item) { pendingShow = ShowRequest(name: i.name, key: Self.key(i)) }
     /// A notification's "Show log" / "Roll back …": the key (Store.key) of the project, for the palette host.
     @Published var pendingLog: String?
+    /// With `pendingLog`, from `deploycenter://log?…&line=N`: the line to mark when the log opens.
+    var pendingLogLine: Int?
     @Published var pendingRollback: String?
     func itemNamed(key: String) -> Item? { item(key: key) }
     /// Counts up when code outside a view wants the main window in front (a notification click).

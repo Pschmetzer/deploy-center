@@ -155,8 +155,16 @@ g comment-live web --yes >/dev/null
 has "comment-live --yes: a second run adds none" "$(g comment-live web --yes)" "every pull request of this deploy has its comment"
 expect "comment-live: two comments in all" "$(grep -c 'issues/1[24]/comments' "$tmp/gh.log")" "2"
 expect "tag-live: a bad name" "$(g tag-live web --name '../x' --yes >/dev/null; echo $?)" "2"
+# commit-status: nothing without --yes, the full commit with it
+: > "$tmp/gh.log"
+has "commit-status: only says what it would do" "$(g commit-status web)" "Would set the status deploy-center/live"
+expect "commit-status: no GitHub call without --yes" "$(wc -l < "$tmp/gh.log" | tr -d ' ')" "0"
+has "commit-status --yes" "$(g commit-status web --yes)" "Set deploy-center/live (success)"
+has "commit-status: the status call" "$(cat "$tmp/gh.log")" "statuses/0123456789abcdef0123456789abcdef01234567 -f state=success -f context=deploy-center/live"
+expect "commit-status: a bad name" "$(g commit-status web --context '' --yes >/dev/null; echo $?)" "2"
 mkdir -p "$tmp/roconf"; : > "$tmp/roconf/readonly"
 has "tag-live --yes: observers are refused" "$(DEPLOYS_CONFIG="$tmp/roconf" g tag-live web --yes)" "Observer mode"
+has "commit-status --yes: observers are refused" "$(DEPLOYS_CONFIG="$tmp/roconf" g commit-status web --yes)" "Observer mode"
 
 # savings-card: totals only
 sc="$(lib savings_card_from "$(cat tests/fixtures/savings/ledger-report.json)" md)"

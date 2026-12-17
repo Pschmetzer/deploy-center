@@ -30,7 +30,7 @@ struct Provider: TimelineProvider {
         // the snapshot is three hours old, so "out of date" shows without the app (iOS only, see isStale).
         let r = DeploySnapshot.readOutcome(), snap = r.snapshot, now = Date()
         var entries = [Entry(date: now, snap: snap, problem: r.problem)]
-        if let s = snap, let d = WidgetRefresh.staleEntryDate(snapshotAt: s.at, now: now) { entries.append(Entry(date: d, snap: s)) }
+        if let s = snap, let d = WidgetRefresh.staleEntryDate(snapshotAt: s.at, building: s.building, now: now) { entries.append(Entry(date: d, snap: s)) }
         if let s = snap {
             entries += WidgetRefresh.turningPoints(nextRun: s.nextScheduled?.at, validUntil: s.validUntil, now: now).map { Entry(date: $0, snap: s) }
             entries.sort { $0.date < $1.date }

@@ -145,9 +145,10 @@ struct DeploySnapshot: Codable, Equatable {
             let kind: Kind
             let title: String         // already masked when the Mac app was in demo mode
             let detail: String
-            /// Set by `sorted` for a second entry with the same texts, so the ids stay apart in a list.
+            /// Set by `sorted` for a second entry with the same kind and title, so the ids stay apart in a list.
             var seq: Int? = nil
-            var id: String { kind.rawValue + "/" + title + "/" + detail + (seq.map { "#\($0)" } ?? "") }
+            /// Kind and title only: a changed detail ("2 h" → "3 h") is the same row, not a new one.
+            var id: String { kind.rawValue + "/" + title + (seq.map { "#\($0)" } ?? "") }
         }
         /// Claude Code sessions on this Mac that need a look, as `deploys control count --json` counts them.
         struct Control: Codable, Equatable {
