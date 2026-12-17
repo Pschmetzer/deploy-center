@@ -33,6 +33,14 @@ struct DeployWindowConfig: Equatable {
         return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) == nil
     }
     static let weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    private static let dayNames: [String: String] = [
+        "montag": "mon", "dienstag": "tue", "mittwoch": "wed", "donnerstag": "thu", "freitag": "fri", "samstag": "sat", "sonntag": "sun",
+        "monday": "mon", "tuesday": "tue", "wednesday": "wed", "thursday": "thu", "friday": "fri", "saturday": "sat", "sunday": "sun"]
+    /// "Dienstag", "Tuesday" and "tue" are all "tue"; anything else is cut to three letters so the check can report it.
+    static func dayCode(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        return dayNames[t] ?? String(t.prefix(3))
+    }
 
     /// "9:00" becomes "09:00"; anything else stays as typed.
     static func padded(_ s: String) -> String {
@@ -84,7 +92,7 @@ struct DeployWindowConfig: Equatable {
             // A hand-written number stays (as text), so saving reports it instead of dropping it.
             func texts(_ v: Any?) -> [String] { (v as? [Any] ?? []).map { $0 as? String ?? "\($0)" } }
             func text(_ v: Any?) -> String? { v.map { $0 as? String ?? "\($0)" } }
-            return Rule(days: texts(r["days"]).map { String($0.lowercased().prefix(3)) }, dates: texts(r["dates"]),
+            return Rule(days: texts(r["days"]).map(Self.dayCode), dates: texts(r["dates"]),
                  from: text(r["from"]), to: text(r["to"]), reason: text(r["reason"]),
                  extra: r.filter { !["days", "dates", "from", "to", "reason"].contains($0.key) })
         })
