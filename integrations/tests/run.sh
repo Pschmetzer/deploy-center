@@ -677,6 +677,17 @@ expect "telegram bot: a chat not listed gets nothing" "$(tg 7 /waiting)" ""
 expect "telegram bot: no list, no answers" "$(CHATS='' tg 42 /waiting)" ""
 expect "telegram bot: other text is ignored" "$(tg 42 'deploy app-web')" ""
 expect "telegram bot: /failed" "$(tg 42 /failed)" "No newest build failed."
+# the audit log notes the command word only; the rate limit answers once, then is silent, per chat
+export DEPLOYS_BOT_DIR="$tmp/tgbot"; rm -rf "$DEPLOYS_BOT_DIR"
+tg 42 '/waiting secret-words' >/dev/null
+expect "telegram bot: the audit log has the chat and the command word, not the rest" "$(sed 's/^[^ ]* //' "$DEPLOYS_BOT_DIR/audit.log")" "42 - /waiting"
+expect "telegram bot: unknown text is not logged" "$(tg 42 'hello' >/dev/null; wc -l < "$DEPLOYS_BOT_DIR/audit.log" | tr -d ' ')" 1
+rm -rf "$DEPLOYS_BOT_DIR"; export DEPLOYS_BOT_RATE=2
+tg 42 /help >/dev/null; tg 42 /help >/dev/null
+expect "telegram bot: the first command over the limit gets one note" "$(tg 42 /help)" "Too many requests from this chat. Try again in a minute."
+expect "telegram bot: the next gets nothing" "$(tg 42 /help)" ""
+expect "telegram bot: another chat is not held back" "$(tg -100 /help | head -c 9)" "Read-only"
+unset DEPLOYS_BOT_RATE DEPLOYS_BOT_DIR
 
 # --- examples/plan-comment.sh: the plan as a PR comment ---
 pc="$(../examples/plan-comment.sh <<<'{"total":{"builds":2,"usd":1.2,"unpriced":0},"window":{"denied":true,"reason":"weekend"},"budget":{"monthlyUsd":50,"spentUsd":12.5,"over":true},"projects":[{"platform":"vercel","name":"app|web `x`","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"held-by-rule","usd":null}]}')"
