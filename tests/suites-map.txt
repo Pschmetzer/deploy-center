@@ -69,6 +69,8 @@ tests/cli-r33-tests.sh providers/*
 tests/cli-r33-tests.sh tests/fixtures/*
 tests/cli-r35-tests.sh deploys
 tests/cli-r35-tests.sh lib/*
+tests/cli-r50-tests.sh deploys
+tests/cli-r50-tests.sh lib/*
 tests/cli-r36-tests.sh deploys
 tests/cli-r36-tests.sh lib/*
 tests/cli-r37-tests.sh deploys

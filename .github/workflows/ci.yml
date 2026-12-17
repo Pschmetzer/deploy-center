@@ -162,6 +162,8 @@ jobs:
         run: /bin/bash tests/cli-r33-tests.sh
       - name: CLI round 35 tests
         run: /bin/bash tests/cli-r35-tests.sh
+      - name: CLI round 50 tests
+        run: /bin/bash tests/cli-r50-tests.sh
       - name: CLI round 36 tests
         run: /bin/bash tests/cli-r36-tests.sh
       - name: CLI round 49 tests
@@ -519,6 +521,8 @@ jobs:
         run: bash tests/cli-r33-tests.sh
       - name: CLI round 35 tests
         run: bash tests/cli-r35-tests.sh
+      - name: CLI round 50 tests
+        run: bash tests/cli-r50-tests.sh
       - name: CLI round 36 tests
         run: bash tests/cli-r36-tests.sh
       - name: CLI round 49 tests
