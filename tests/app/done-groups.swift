@@ -3,8 +3,8 @@
 import Foundation
 
 @MainActor func suite_done_groups() {
-    expect("project: a plain folder", DesktopSessionsText.project("/Users/x/Code/shop"), "shop")
-    expect("project: a worktree belongs to its folder", DesktopSessionsText.project("/Users/x/Code/shop/.claude/worktrees/calm-owl-1"), "shop")
+    expect("project: a plain folder", DesktopSessionsText.project("/Users/you/Code/shop"), "shop")
+    expect("project: a worktree belongs to its folder", DesktopSessionsText.project("/Users/you/Code/shop/.claude/worktrees/calm-owl-1"), "shop")
     expect("project: no folder", DesktopSessionsText.project(""), "?")
     func s(_ id: String, _ folder: String) -> DesktopSessionsSnapshot.Session? {
         try? JSONDecoder().decode(DesktopSessionsSnapshot.Session.self,

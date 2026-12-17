@@ -14,4 +14,4 @@ tragen keine Geheimnisse, nichts startet ohne `--yes` oder Klick, Sperren werden
 - [Bug|S] lib/digest.sh — die Highlights verloren Journalzeilen mit Sekundenbruchteilen → wie `digest_from`. Status: PR.
 - [UX|S] lib/morning.sh, digest.sh, health.sh, stranded.sh, plan.sh, groups.sh — „1 PRs merged“, „1 commits“, „1 deploys“, „1 folders, 1 changed files“, „1 builds“, „Start these 1 deploys“ → Einzahl. Status: PR.
 - [Bug|S] lib/plan.sh — ein `budget.json` mit `"monthlyUsd":"50"` (Text) endet in einem nackten jq-Fehler statt der Meldung; startet nichts. Status: PR.
-- [Bug|S] lib/stranded.sh — `rescue schedule on` mit beschädigter `rescue.json` richtet den Job ein, der Status sagt „off“. Status: offen.
+- [Bug|S] lib/stranded.sh — `rescue schedule on` mit beschädigter `rescue.json` richtet den Job ein, der Status sagt „off“. Status: PR.
