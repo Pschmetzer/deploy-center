@@ -1,0 +1,1 @@
+- Failed-deploy notifications offer "Remind me in 15 min" and "Remind me tomorrow morning" next to 1 h, and failures are ranked above successes in the system's notification summary.

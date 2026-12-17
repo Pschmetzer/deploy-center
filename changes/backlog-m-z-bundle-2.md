@@ -1,0 +1,1 @@
+- Keys and codes copied from Deploy Center leave the clipboard after a minute (if nothing else was copied meanwhile). A command the system ended is explained ("often for lack of memory") instead of "Exit code 9". A broken performance measurement shows grey instead of green. A routine id with odd characters shows a message instead of a dead button.

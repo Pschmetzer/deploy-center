@@ -17,6 +17,10 @@ struct DeployWindowConfig: Equatable {
         var reason: String? = nil
         /// Keys of the rule this app does not know (projects, tz …), written back unchanged (IDEEN-11 177).
         var extra: [String: Any] = [:]
+        /// The same time block, whatever the reason text says.
+        func sameBlock(_ o: Rule) -> Bool {
+            days == o.days && dates == o.dates && from == o.from && to == o.to && NSDictionary(dictionary: extra).isEqual(to: o.extra)
+        }
         static func == (a: Rule, b: Rule) -> Bool {
             a.days == b.days && a.dates == b.dates && a.from == b.from && a.to == b.to && a.reason == b.reason
                 && NSDictionary(dictionary: a.extra).isEqual(to: b.extra)
@@ -117,8 +121,9 @@ struct DeployWindowConfig: Equatable {
 
     /// True when saving `new` over `old` removes or changes a block (a freeze is a safety rule like the guard,
     /// so loosening it asks for the owner check; adding a block does not).
+    /// Only the explanation text of a rule changed: when it blocks stays the same, so this does not loosen.
     static func loosens(from old: DeployWindowConfig, to new: DeployWindowConfig) -> Bool {
-        old.deny.contains { r in !new.deny.contains(r) }
+        old.deny.contains { r in !new.deny.contains { $0.sameBlock(r) } }
     }
 
     static func load() -> DeployWindowConfig { parse(try? Data(contentsOf: url)) }

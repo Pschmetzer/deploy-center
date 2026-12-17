@@ -49,6 +49,7 @@ struct SettingsView: View {
     @AppStorage(SessionControlText.quietFromKey) private var sessionQuietFrom = SessionControlText.quietHours().from
     @AppStorage(SessionControlText.quietToKey) private var sessionQuietTo = SessionControlText.quietHours().to
     @AppStorage("remindFailures") private var remindFailures = false
+    @AppStorage("remindFailuresMinutes") private var remindFailuresMinutes = 30
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("perfIndicator") private var perfIndicator = true
     @AppStorage(LocalSessionsMonitor.key) private var localSessionsIndicator = true
@@ -118,7 +119,7 @@ struct SettingsView: View {
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }
         let a = anchor
-        DispatchQueue.main.async { withAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
+        DispatchQueue.main.async { withCalmAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
     }
 
     var body: some View {
@@ -133,7 +134,7 @@ struct SettingsView: View {
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
-                ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
+                ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
@@ -346,8 +347,13 @@ struct SettingsView: View {
                 Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
                       systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
+            Toggle(L("Remind again when a failure was not looked at", "Noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
+            if remindFailures {
+                Picker(L("Remind after", "Erinnern nach"), selection: $remindFailuresMinutes) {
+                    ForEach(SettingsChoice.remindFailuresMinutes, id: \.self) { Text(L("\($0) minutes", "\($0) Minuten")).tag($0) }
+                }
+            }
             if notificationsDenied {
                 HStack {
                     Text(L("Notifications are turned off for Deploy Center in System Settings.",
@@ -366,6 +372,10 @@ struct SettingsView: View {
         Section(L("Updates", "Updates")) {
             if let why = updates.failure {
                 Label(L("Update failed: ", "Update fehlgeschlagen: ") + why, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
+                HStack {
+                    Button(L("Try again", "Erneut versuchen")) { SoftwareUpdate.shared.check() }.disabled(!updates.canCheck)
+                    Button(L("Download by hand", "Von Hand laden")) { SafeLink.open(URL(string: "https://github.com/Pschmetzer/deploy-center/releases/latest")!) }
+                }
             }
             Toggle(L("Check for updates automatically", "Automatisch nach Updates suchen"), isOn: $checkUpdates)
                 .onChange(of: checkUpdates) { _, on in SoftwareUpdate.shared.setAutomatic(on) }
@@ -399,7 +409,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(info.label)
-                            if switching == info.id { ProgressView().controlSize(.small) }
+                            if switching == info.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         }
                         if cliOnly {
                             Text(L("Command line only (deploys); the window cannot show it yet",
@@ -778,7 +788,7 @@ struct DeployCenterApp: App {
                     case .select: store.pendingShow = req
                     // deploycenter://log?project=name: the build log of that project, read only; with no single match the project is shown.
                     case .log:
-                        if let key = req.key { store.pendingLog = key; store.windowRequest += 1 } else { store.pendingShow = req }
+                        if let key = req.key { store.pendingLogLine = action.line; store.pendingLog = key; store.windowRequest += 1 } else { store.pendingShow = req }
                     }
                 }
                 // A Spotlight hit: the project is found in the window, never deployed.
@@ -965,10 +975,14 @@ struct MenuBarContent: View {
             if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
                 Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle")
             }
+            // Nothing waits any more, but builds still run (the last waiting project was started).
+            if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) {
+                Text(line).font(.caption).foregroundStyle(.secondary)
+            }
         } else {
             Text(L(plural(w.projects, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
                    plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
-            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count) { Text(line).font(.caption).foregroundStyle(.secondary) }
+            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
             // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
             ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in

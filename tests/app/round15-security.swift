@@ -14,6 +14,9 @@ import AppKit
     expect("window: removing a block loosens", W.loosens(from: W(deny: [fri, sat]), to: W(deny: [fri])), true)
     expect("window: emptying loosens", W.loosens(from: W(deny: [fri]), to: W()), true)
     expect("window: no change does not loosen", W.loosens(from: W(deny: [fri]), to: W(deny: [fri])), false)
+    let friWhy = W.Rule(days: ["fri"], from: "15:00", reason: "Release freeze")
+    expect("window: only the reason text changed does not loosen", W.loosens(from: W(deny: [fri]), to: W(deny: [friWhy])), false)
+    expect("window: a changed time loosens", W.loosens(from: W(deny: [friWhy]), to: W(deny: [W.Rule(days: ["fri"], from: "16:00", reason: "Release freeze")])), true)
 
     typealias R = RulesConfig
     let notify = R.Rule(name: "n", then: .notify), ship = R.Rule(name: "s", then: .deploy)
