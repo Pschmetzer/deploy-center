@@ -1320,7 +1320,8 @@ struct ContentView: View {
     @ViewBuilder private var quickFilters: some View {
         if !allItems.isEmpty {
             QuickFilterBar(search: $search, items: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) },
-                           platforms: chipPlatforms)
+                           platforms: chipPlatforms,
+                           assignGroup: { key, name in ProjectGroups.setKey(key, name); store.objectWillChange.send() })
         }
     }
 
@@ -2194,6 +2195,8 @@ struct ContentView: View {
             // From a list that could not be loaded again: grey (no colour, the text keeps its contrast).
             .saturation(StaleList.greyed(item.platform, failed: failedLists, loadedAt: store.loadedAt) ? 0 : 1)
             .tag(Store.key(item))
+            // Drag a row onto a group chip above the list to put it in that group (ProjectGroups).
+            .draggable(Store.key(item))
     }
 
     /// The saved copy may be hours old; tick from what is true now. If reading it again failed,
