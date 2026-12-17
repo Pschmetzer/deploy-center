@@ -96,3 +96,4 @@ tests/cli-features-tests.sh
 tests/cli-dst-tests.sh
 tests/hardening-tests.sh
 tests/cli-bugs-tests.sh
+tests/cli-r46-tests.sh
