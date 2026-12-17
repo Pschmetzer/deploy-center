@@ -317,8 +317,14 @@ struct SettingsView: View {
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
+            // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
+            Toggle(L("Quiet hours", "Ruhezeit"), isOn: Binding(
+                get: { quietFrom != quietTo },
+                set: { on in
+                    if on { if quietFrom == quietTo { quietFrom = 22; quietTo = 7 } }
+                    else { quietTo = quietFrom }
+                }))
             HStack {
-                Text(L("Quiet hours", "Ruhezeit"))
                 Spacer()
                 Picker(L("from", "von"), selection: $quietFrom) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }
                     .labelsHidden().frame(width: 90)
@@ -326,6 +332,7 @@ struct SettingsView: View {
                 Picker(L("to", "bis"), selection: $quietTo) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }
                     .labelsHidden().frame(width: 90)
             }
+            .disabled(quietFrom == quietTo)
             .help(L("Inside these hours only failures notify; the rest comes as one note when they end. The same hour twice: off. macOS Focus applies as well.",
                     "In diesen Stunden melden sich nur Fehler; alles andere kommt gebündelt, wenn sie enden. Zweimal dieselbe Stunde: aus. Der macOS-Fokus gilt zusätzlich."))
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)

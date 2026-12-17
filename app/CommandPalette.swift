@@ -69,7 +69,7 @@ enum PaletteAction: String, CaseIterable {
     case repeatRun, pauseHour, pauseTomorrow, resumeUpdates
 }
 enum PaletteVerb: String, CaseIterable {
-    case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show
+    case deploy, log, open, dashboard, rollback, notes, preview, pin, hide, show, stop
     /// What the person may type, in both languages: an English verb also works on a German Mac.
     var words: (en: String, de: String) {
         switch self {
@@ -83,6 +83,7 @@ enum PaletteVerb: String, CaseIterable {
         case .pin: return ("pin", "anheften")
         case .hide: return ("hide", "ausblenden")
         case .show: return ("show", "zeigen")
+        case .stop: return ("stop", "abbrechen")
         }
     }
     /// Asks first, in the same words as the window.
@@ -190,6 +191,7 @@ enum PaletteCommands {
                 case .open: guard i.link.flatMap({ URL(string: $0) }) != nil else { continue }
                 case .dashboard: guard i.platform == .vercel || i.dashboardURL != nil else { continue }
                 case .show: continue   // only for hidden projects, below
+                case .stop: guard i.state.isActive && !looksOnly else { continue }
                 case .log: guard info?.caps.logs ?? true else { continue }
                 case .notes, .pin, .hide: break
                 }
@@ -206,6 +208,7 @@ enum PaletteCommands {
                 case .pin: symbol = store.isPinned(i) ? "pin.slash" : "pin"
                 case .hide: symbol = "eye.slash"
                 case .show: symbol = "eye"
+                case .stop: symbol = "stop.circle"
                 }
                 let title = v == .pin && store.isPinned(i) ? L("unpin", "nicht mehr anheften") : L(words.en, words.de)
                 out.append(PaletteCommand(id: v.rawValue + "|" + Store.key(i), title: title + " " + name,
@@ -565,6 +568,7 @@ struct CommandPaletteHost: ViewModifier {
     @State private var noteText = ""
     @State private var previewItem: Item?
     @State private var stopping = false
+    @State private var stopItem: Item?
     /// A line from a `deploycenter://log?…&line=N` link, marked when that log opens.
     @State private var logLine: Int?
 
@@ -606,6 +610,13 @@ struct CommandPaletteHost: ViewModifier {
                                                                  month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")) } ?? ""
                 Text(L("\(Demo.mask(previewItem?.name ?? "")) gets a preview build. Production stays as it is; the build costs build minutes.",
                        "\(Demo.mask(previewItem?.name ?? "")) bekommt einen Vorschau-Build. Live bleibt, wie es ist; der Build kostet Build-Minuten.") + cost)
+            }
+            .alert(L("Stop this deploy?", "Diesen Deploy abbrechen?"), isPresented: Binding(get: { stopItem != nil }, set: { if !$0 { stopItem = nil } })) {
+                Button(L("Keep running", "Weiterlaufen lassen"), role: .cancel) { stopItem = nil }
+                Button(L("Stop", "Abbrechen"), role: .destructive) { if let i = stopItem, !store.observer { store.cancel(i) }; stopItem = nil }
+            } message: {
+                Text(L("\(Demo.mask(stopItem?.name ?? "")) is cancelled at the platform; the others keep running.",
+                       "\(Demo.mask(stopItem?.name ?? "")) wird beim Anbieter abgebrochen; die anderen laufen weiter."))
             }
             .alert(L("Stop every deploy?", "Alle Deploys abbrechen?"), isPresented: $stopping) {
                 Button(L("Keep running", "Weiterlaufen lassen"), role: .cancel) {}
@@ -733,6 +744,13 @@ struct CommandPaletteHost: ViewModifier {
                 if i.selected { store.toggle(i.platform, i.id) }
                 store.hideWithUndo(i)
             case .show: store.unhide(Store.key(i))
+            case .stop:
+                guard i.state.isActive, !store.observer else {
+                    store.show(Store.Toast(text: store.observer ? L("Observer mode: nothing is stopped from here.", "Beobachter-Modus: von hier wird nichts abgebrochen.")
+                                           : L("\(Demo.mask(i.name)) is not running.", "\(Demo.mask(i.name)) läuft nicht."), ok: false))
+                    return
+                }
+                stopItem = i
             }
         }
     }

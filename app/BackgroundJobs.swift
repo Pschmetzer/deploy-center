@@ -28,6 +28,33 @@ struct BackgroundJob: Decodable, Identifiable, Equatable {
         return days >= 7 ? days : nil
     }
 
+    /// Which group a job is listed under in Settings: (sort order, title). A job this app does not know yet goes to "Other".
+    var group: (order: Int, title: String) {
+        switch name {
+        case "deploy-every", "deploy-daily", "prepare", "autoship", "speed", "loadguard", "guard", "env-diff":
+            return (0, L("Deploy", "Deploy"))
+        case "prs", "prs-cloud", "autofix", "autofix-persist":
+            return (1, L("Pull requests and fixes", "Pull Requests und Fixes"))
+        case "repos", "repos-clean", "rescue", "clean", "clean-worktrees", "disk", "disk-daily", "settings-backup":
+            return (2, L("Cleanup and backup", "Aufräumen und Sichern"))
+        case "morning", "evening", "nightly", "tasks", "perf", "warn-archive":
+            return (3, L("Reports and checks", "Berichte und Prüfungen"))
+        case "cloud-move", "opus-saver", "claude-auto", "idle-archive", "wake", "codex":
+            return (4, "Claude")
+        default:
+            return (5, L("Other", "Weitere"))
+        }
+    }
+
+    /// The jobs by group, groups in a fixed order, each keeping the order of the list.
+    static func grouped(_ jobs: [BackgroundJob]) -> [BackgroundJobGroup] {
+        let orders = Set(jobs.map { $0.group.order }).sorted()
+        return orders.compactMap { o in
+            let mine = jobs.filter { $0.group.order == o }
+            return mine.first.map { BackgroundJobGroup(title: $0.group.title, jobs: mine) }
+        }
+    }
+
     var lastRunText: String? {
         lastOutput.map { L("Last output ", "Letzte Ausgabe ") + uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .shortened) }
     }
@@ -245,16 +272,25 @@ struct AutoDeploySettings: View {
     }
 }
 
+struct BackgroundJobGroup: Identifiable {
+    let title: String
+    let jobs: [BackgroundJob]
+    var id: String { title }
+}
+
 struct BackgroundJobsSettings: View {
     /// Only these jobs, without the rest of the section (the first start's last step).
     var only: Set<String>? = nil
     @AppStorage(StatusAlerts.enabledKey) private var statusAlerts = true
     @State private var jobs: [BackgroundJob] = []
     @State private var jobsError: String?
+    @State private var unreadableJobs = 0
     /// The job whose switch is running (up to two minutes).
     @State private var switching: String?
     @State private var busy = false
     @State private var message: String?
+    /// Titles of the job groups the person folded.
+    @State private var collapsed: Set<String> = []
     /// Shown by the automatic deploy above (one picker for both).
     private static let shownAbove: Set<String> = ["deploy-every", "deploy-daily", "speed", "evening"]
 
@@ -263,27 +299,18 @@ struct BackgroundJobsSettings: View {
             Text(L("Everything that runs by itself, also while the app is closed. All are off until switched on; deploys jobs in the terminal shows the same.",
                    "Alles, was von selbst läuft, auch bei geschlossener App. Alles ist aus, bis du es einschaltest; deploys jobs im Terminal zeigt dasselbe."))
                 .font(.caption).foregroundStyle(.secondary)
-            ForEach(jobs.filter { only?.contains($0.name) ?? !Self.shownAbove.contains($0.name) }) { j in
-                Toggle(isOn: Binding(get: { j.enabled ?? false }, set: { on in Task { await switchJob(j, on: on) } })) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(j.title)
-                        if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
-                        else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
-                        if let t = j.lastRunText { Text(t).font(.caption).foregroundStyle(.secondary) }
-                        if let n = j.silentDays() {
-                            Text(L("On, but no output for \(n) days: check that it still runs.", "An, aber seit \(n) Tagen keine Ausgabe: prüfen, ob es noch läuft."))
-                                .font(.caption).foregroundStyle(Color.warningText)
-                        }
-                        if j.enabled == true, let e = j.lastError {
-                            Text(LogTools.maskSecrets(Demo.mask(e))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2).textSelection(.enabled)
-                        }
+            let shown = jobs.filter { only?.contains($0.name) ?? !Self.shownAbove.contains($0.name) }
+            if only != nil || shown.count < 8 {
+                ForEach(shown) { j in jobRow(j) }
+            } else {
+                // Many jobs: one folding group for each kind, all open until the person closes one.
+                ForEach(BackgroundJob.grouped(shown)) { g in
+                    DisclosureGroup(isExpanded: Binding(get: { !collapsed.contains(g.title) },
+                                                        set: { open in if open { collapsed.remove(g.title) } else { collapsed.insert(g.title) } })) {
+                        ForEach(g.jobs) { j in jobRow(j) }
+                    } label: {
+                        Text(g.title + " (\(g.jobs.count), " + L("\(g.jobs.filter { $0.enabled == true }.count) on", "\(g.jobs.filter { $0.enabled == true }.count) an") + ")")
                     }
-                    if switching == j.name { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
-                }
-                .help(j.what ?? "")
-                if BackgroundJob.runNow.keys.contains(j.name) {
-                    Button(L("Run “\(j.title)” now", "„\(j.title)“ jetzt ausführen")) { Task { await run(j) } }
-                        .buttonStyle(.link).font(.caption).disabled(busy)
                 }
             }
             if only == nil {
@@ -295,6 +322,11 @@ struct BackgroundJobsSettings: View {
                     Button(L("Try again", "Erneut versuchen")) { Task { await reload() } }
                 }
             } else if jobs.isEmpty { Text(L("Reading the jobs …", "Jobs werden gelesen …")).font(.caption).foregroundStyle(.secondary) }
+            if unreadableJobs > 0 {
+                Text(L("\(unreadableJobs) job(s) could not be read and are not shown (the app and the script may differ in version).",
+                       "\(unreadableJobs) Job(s) ließen sich nicht lesen und werden nicht angezeigt (App und Skript haben vielleicht verschiedene Versionen)."))
+                    .font(.caption).foregroundStyle(Color.warningText)
+            }
             if let message { Text(message).font(.caption).foregroundStyle(.secondary).textSelection(.enabled) }
         } header: {
             Text(L("Background jobs", "Hintergrund-Jobs"))
@@ -303,9 +335,35 @@ struct BackgroundJobsSettings: View {
         .task { await reload() }
     }
 
+    @ViewBuilder private func jobRow(_ j: BackgroundJob) -> some View {
+            Toggle(isOn: Binding(get: { j.enabled ?? false }, set: { on in Task { await switchJob(j, on: on) } })) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(j.title)
+                    if j.deploys == true { Text(L("Can deploy", "Kann deployen")).font(.caption).foregroundStyle(.orange) }
+                    else if j.merges == true { Text(L("Can merge", "Kann mergen")).font(.caption).foregroundStyle(.orange) }
+                    if let t = j.lastRunText { Text(t).font(.caption).foregroundStyle(.secondary) }
+                    if let n = j.silentDays() {
+                        Text(L("On, but no output for \(n) days: check that it still runs.", "An, aber seit \(n) Tagen keine Ausgabe: prüfen, ob es noch läuft."))
+                            .font(.caption).foregroundStyle(Color.warningText)
+                    }
+                    if j.enabled == true, let e = j.lastError {
+                        Text(LogTools.maskSecrets(Demo.mask(e))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2).textSelection(.enabled)
+                    }
+                }
+                if switching == j.name { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
+            }
+            .help(j.what ?? "")
+            if BackgroundJob.runNow.keys.contains(j.name) {
+                Button(L("Run “\(j.title)” now", "„\(j.title)“ jetzt ausführen")) { Task { await run(j) } }
+                    .buttonStyle(.link).font(.caption).disabled(busy)
+            }
+    }
+
     private func reload() async {
         do {
-            jobs = try await Tool.json(["jobs", "--json"], as: [Lossy<BackgroundJob>].self, timeout: 30).compactMap(\.value)
+            let all = try await Tool.json(["jobs", "--json"], as: [Lossy<BackgroundJob>].self, timeout: 30)
+            jobs = all.compactMap(\.value)
+            unreadableJobs = all.count - jobs.count
             jobsError = nil
         } catch { jobsError = LogTools.maskSecrets((error as? ToolError)?.message ?? error.localizedDescription) }
     }

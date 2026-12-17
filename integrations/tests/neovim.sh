@@ -24,6 +24,8 @@ case "$*" in
   "logs render:api"|"logs api") echo "Build failed: missing module" ;;
   "is-live abc1234") echo "abc1234: live on app-web since 10:02"; exit 0 ;;
   "vercel deploy app-web") echo "Started app-web" ;;
+  "--version") echo "0.17.1" ;;
+  "doctor --json") echo '{"githubLoggedIn":true,"vercelLoggedIn":false,"renderKey":false,"readonly":true}' ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
 SH
@@ -62,6 +64,23 @@ wait(function() return buftext():find("Nothing holds it back", 1, true) ~= nil e
 expect(":DeploysWhy shows what the CLI says", buftext():find("4 commits wait", 1, true) ~= nil, true)
 expect(":DeploysWhy runs only why", log(), "why app-web\n")
 vim.cmd("close")
+
+-- :checkhealth deploy-center: recorded through stand-ins for vim.health
+do
+  local seen = {}
+  local real = vim.health
+  local function rec(kind) return function(msg) table.insert(seen, kind .. ":" .. msg) end end
+  vim.health = { start = rec("start"), ok = rec("ok"), warn = rec("warn"), error = rec("error") }
+  package.loaded["deploy-center.health"] = nil
+  clear()
+  require("deploy-center.health").check()
+  vim.health = real
+  local all = table.concat(seen, "\n")
+  expect("health: names the CLI and its version", all:find("ok:CLI: ", 1, true) ~= nil and all:find("ok:version 0.17.1", 1, true) ~= nil, true)
+  expect("health: the logins it found", all:find("ok:signed in: github", 1, true) ~= nil, true)
+  expect("health: observer mode is a warning", all:find("warn:observer mode is on", 1, true) ~= nil, true)
+  expect("health: it only reads (--version, doctor)", log(), "--version\ndoctor --json\n")
+end
 
 clear()
 vim.cmd("DeploysLive abc1234")

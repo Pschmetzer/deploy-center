@@ -167,6 +167,18 @@ expect "sentry: a deploy on the sha, in the environment" "$(grep -c 'sentry-cli 
 : > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_SHA='x; rm -rf /'
 expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
 
+# 9c. grafana: a dashboard and a region; sentry: set-commits and finalize only when asked
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture GRAFANA_DASHBOARD_UID=abc_12 GRAFANA_REGION_SECONDS=120
+expect "grafana: dashboardUID and timeEnd are in the body" "$(grep -q '"timeEnd":' "$tmp/gr.log" && grep -q '"dashboardUID":"abc_12"' "$tmp/gr.log" && echo yes)" yes
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: by default a point, no dashboard" "$(grep -c 'timeEnd\|dashboardUID' "$tmp/gr.log")" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture 'GRAFANA_DASHBOARD_UID=a/b'
+expect "grafana: an odd dashboard UID makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr SENTRY_SET_COMMITS=1 SENTRY_FINALIZE=1
+expect "sentry: set-commits --auto and finalize on the sha" "$(grep -c 'releases set-commits abc1234def --auto\|releases finalize abc1234def' "$tmp/gr.log")" 2
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr
+expect "sentry: without the switches only the deploy" "$(grep -c 'set-commits\|finalize' "$tmp/gr.log")" 0
+
 # 10. the gh extension hands every argument to deploys, with source gh
 printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
 expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
@@ -226,5 +238,12 @@ expect "migration check: rails, a down migration stops the start" "$(mg MIGRATIO
 expect "migration check: rails, all up" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails)" 0
 expect "migration check: a preview start is not checked" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1 DEPLOYS_TARGET=preview)" 0
 expect "migration check: no known app is no refusal" "$(mg MIGRATION_DIR="$tmp")" 0
+
+# 10b. gh deploys pr <n>: pr-lead for the repo of --repo, gh or the origin remote
+expect "gh deploys pr: --repo and a number" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr '#42' --repo example-org/example-web)" "[gh] pr-lead example-org/example-web#42"
+expect "gh deploys pr: a number is required" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr x --repo a/b 2>&1 >/dev/null | grep -c 'pull request number')" 1
+expect "gh deploys pr: an odd repo is refused" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr 1 --repo 'a/b;c' 2>&1 >/dev/null | grep -c 'no GitHub repository')" 1
+mkdir -p "$tmp/ghrepo"; git -C "$tmp/ghrepo" init -q; git -C "$tmp/ghrepo" remote add origin git@github.com:example-org/example-api.git
+expect "gh deploys pr: without gh, the origin remote names the repo" "$(cd "$tmp/ghrepo" && PATH="/usr/bin:/bin" DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash "$OLDPWD/integrations/gh-extension/gh-deploys" pr 7)" "[gh] pr-lead example-org/example-api#7"
 
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }
