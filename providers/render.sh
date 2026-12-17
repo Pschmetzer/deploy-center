@@ -539,6 +539,24 @@ render_deploy_logs() {  # <service id> <owner> <lines> <deploy id> <status> <dep
   [ -z "$cmd" ] || printf 'preDeployCommand: %s\n' "$cmd"
 }
 
+# render_env_names <service id>: [{key, targets}] of the service's environment variables. The answer carries the values
+# ([{envVar:{key,value}, cursor}]): only the key is taken, in the same pipe, so no value is kept (lib/envdiff.sh).
+# A Render service has one environment: every name counts as production (render_env_single keeps env-diff from
+# comparing it with a preview that does not exist). At most 5 pages of 100.
+render_env_single() { :; }
+render_env_names() {
+  local id="${1:?service id}" cursor="" page names="[]" n=0 last
+  case "$id" in *[!A-Za-z0-9_-]*) die "Render: \"$id\" is not a service id" ;; esac
+  while [ "$n" -lt 5 ]; do
+    page="$(render_call GET "/services/$id/env-vars?limit=100${cursor:+&cursor=$(jq -rn --arg c "$cursor" '$c|@uri')}" \
+      | jq -c 'if type == "array" then {k:[.[] | .envVar.key // .key | select(type == "string")], c:(last.cursor // "")} else error("not a list") end')" || return 1
+    names="$(jq -c --argjson p "$page" '. + ($p.k | map({key:., targets:["production"]}))' <<<"$names")"
+    last="$(jq -r '.k | length' <<<"$page")"; cursor="$(jq -r '.c' <<<"$page")"; n=$((n + 1))
+    [ "$last" -ge 100 ] && [ -n "$cursor" ] || break
+  done
+  printf '%s\n' "$names"
+}
+
 render_url() {
   local svc id; id="$(render_id_of "$1")" || exit 1; svc="$(render_call GET "/services/$id")"
   if [ "${2:-}" = "--dashboard" ]; then echo "$svc" | jq -r '.dashboardUrl // empty'

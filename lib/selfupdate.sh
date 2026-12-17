@@ -68,17 +68,30 @@ selfupdate_main() {
   [ "$check" = 1 ] || { echo "Usage: deploys self-update --check [--json]   (this command only checks; it never installs)" >&2; return 2; }
   local base="${DEPLOYS_UPDATE_BASE:-$SELFUPDATE_DEFAULT_BASE}" cur sums latest err
   cur="$(deploys_version)"
-  sums="$(curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 10 --max-time 30 --retry 2 \
+  # --retry-all-errors: without it curl tries again only after a time-out or a 5xx of a few kinds; with it also after
+  # a refused connection or a reset (only where this curl knows the option: from 7.71).
+  local ra=(); curl --help all 2>/dev/null | grep -q -- '--retry-all-errors' && ra=(--retry-all-errors)
+  sums="$(curl -fsSL --proto '=https,file' --proto-redir '=https' --connect-timeout 10 --max-time 30 --retry 2 ${ra[@]+"${ra[@]}"} \
     "$base/latest/download/checksums.txt" 2>/dev/null)" || sums=""
   latest="$(printf '%s\n' "$sums" | sed -n 's/^[0-9a-f]\{64\}  deploys-cli-\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)\.tar\.gz$/\1/p')"
   # Exactly one CLI tarball, as install.sh requires: two lines (a release put together by hand) is no answer.
   [ "$(printf '%s\n' "$latest" | grep -c .)" -le 1 ] || latest=""
+  local lf="$CONFIG_DIR/latest.json" known=""
   if [ -z "$latest" ]; then
     err="could not read the latest release from $base (offline, behind a proxy that blocks it, or no CLI release yet)"
-    if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg e "$err" '{current:$c, latest:null, update:null, error:$e}'
-    else echo "Error: $err. Running: deploys $cur" >&2; fi
+    # The last answer that was read, so offline there is still "last checked 3 days ago: 0.17.1".
+    if [ -s "$lf" ]; then
+      known="$(jq -r 'select(.latest and .at) | "\(.latest) \(((now - .at) / 86400) | floor)"' "$lf" 2>/dev/null)" || known=""
+    fi
+    if [ "$json" = 1 ]; then
+      jq -nc --arg c "$cur" --arg e "$err" --arg k "$known" '{current:$c, latest:null, update:null, error:$e}
+        + (if $k == "" then {} else {lastKnown:{latest:($k | split(" ")[0]), daysAgo:($k | split(" ")[1] | tonumber)}} end)'
+    else echo "Error: $err. Running: deploys $cur" >&2
+      [ -z "$known" ] || echo "Last checked ${known#* } day(s) ago: the latest release was ${known%% *}." >&2; fi
     return 1
   fi
+  # Remembered for the next offline check (only the version and the time).
+  printf '{"latest":"%s","at":%s}\n' "$latest" "$(date +%s)" | atomic_write "$lf" 2>/dev/null || true
   if ! printf '%s' "$cur" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
     # unknown or a development version: nothing to compare, so no claim either way
     if [ "$json" = 1 ]; then jq -nc --arg c "$cur" --arg l "$latest" '{current:$c, latest:$l, update:null, error:null}'

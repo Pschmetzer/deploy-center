@@ -67,11 +67,16 @@ completion_uninstall() {
 completion_main() {
   local sh="${2:-}" dir="$CONFIG_DIR/completions" key f t
   case "$sh" in zsh|bash|fish) ;; *) completion_gen "$@"; return $? ;; esac
-  key="$(printf '%s %s' "$(deploys_version)" "${PROVIDERS[*]}" | cksum | cut -d' ' -f1)"; f="$dir/$sh.$key"
+  # The sizes of the sources are part of the key too: a checkout that sets the same modification time (git) still changes it.
+  key="$(printf '%s %s %s' "$(deploys_version)" "${PROVIDERS[*]}" "$(wc -c "$SELF" "$LIB_DIR/completion.sh" "$LIB_DIR"/x-*.sh 2>/dev/null | tr -s ' ' | tr '\n' ' ')" | cksum | cut -d' ' -f1)"; f="$dir/$sh.$key"
   if [ -s "$f" ] && [ -z "$(find "$SELF" "$LIB_DIR/completion.sh" "$LIB_DIR"/x-*.sh -newer "$f" 2>/dev/null | head -n 1)" ]; then cat "$f"; return 0; fi
   if ! ( umask 077; mkdir -p "$dir" ) 2>/dev/null; then completion_gen "$@"; return $?; fi
   t="$(mktemp "$dir/.tmp.XXXXXX")" || { completion_gen "$@"; return $?; }
-  if completion_gen "$@" > "$t"; then rm -f "$dir/$sh".*; mv -f "$t" "$f" && cat "$f"; return 0; fi
+  # Only the copies of other keys go: the file another run has just made for this key stays.
+  if completion_gen "$@" > "$t"; then
+    local o; for o in "$dir/$sh".*; do [ "$o" = "$f" ] || rm -f "$o"; done
+    mv -f "$t" "$f" && cat "$f"; return 0
+  fi
   rm -f "$t"; return 1
 }
 
@@ -151,8 +156,6 @@ slowbuilds:--days --recent --threshold --project --json
 settings:--out --yes
 when:--days --by --json
 savings:--format --json
-rollback:
-cancel:
 ai:explain notes ship ask slow risk set-key forget-key verify model cap status
 gitlab:set-token forget-token
 providers:enable disable
@@ -197,6 +200,13 @@ control:--waiting-min --json
 digest:--by-owner --days --json
 disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
 perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
+    # Flags that take a value, with what to offer after them (the provider names for --platform). A word after such a
+    # flag is its value, not a project: "--platform <TAB>" offers platforms, "--sort <TAB>" age, commits, name.
+    pnames="${PROVIDERS[*]}"
+    vals_table="--platform:$pnames
+--sort:age commits name
+--format:markdown text json csv md tsv table slack html plain tmux zsh starship
+--lang:en de"
     verbs_of() {
       local v="list deploy rollback status cancel autodeploy-off json" x
       for x in $(declare -F | sed -n "s/^declare -f ${1}_cli_//p" | tr '_' '-'); do [[ " $v " == *" $x "* ]] || v="$v $x"; done
@@ -224,6 +234,12 @@ perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
       zfl="$zfl    [[ \$cmd == $_c || \$words[sub+1] == $_c || \$words[sub+2] == $_c ]] && { compadd -- $_w; return; }"$'\n'
       bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
     done <<< "$flags_table"
+    zvl=""; bvl=""; fvl=""
+    while IFS=: read -r _f _w; do
+      [ -n "$_w" ] || continue
+      zvl="$zvl  if [[ \$words[CURRENT-1] == $_f ]]; then compadd -- $_w; return; fi"$'\n'
+      bvl="$bvl  if [ \"\${COMP_WORDS[COMP_CWORD-1]}\" = $_f ]; then COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; fi"$'\n'
+    done <<< "$vals_table"
     # The names file, written so a folder with a space or a quote in its name still works (printf %q).
     nq="$(printf '%q' "$CONFIG_DIR/names")"; wq="$(printf '%q' "$CONFIG_DIR/waiting")"
     case "${2:-zsh}" in
@@ -231,7 +247,7 @@ perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
 _deploys() {
   local -a names; names=(\${(f)"\$(cat $nq 2>/dev/null)"})
   $zpre
-  if [[ \$PREFIX == -* ]]; then
+$zvl  if [[ \$PREFIX == -* ]]; then
 $zfl    compadd -- --json --quiet --debug --no-color --force; return
   fi
   if [[ \$cmd == deploy && \$pos == 3 && -s $wq ]]; then
@@ -252,7 +268,7 @@ ZSH
 _deploys() {
   local cur=\${COMP_WORDS[COMP_CWORD]}
   $bpre
-  if [[ \$cur == -* ]]; then
+$bvl  if [[ \$cur == -* ]]; then
 $bfl    COMPREPLY=(\$(compgen -W "--json --quiet --debug --no-color --force" -- "\$cur")); return
   fi
   if [ \$COMP_CWORD -eq \$sub ]; then COMPREPLY=(\$(compgen -W "$cmds" -- "\$cur"))
@@ -275,7 +291,12 @@ BASH
           [ -n "$_w" ] && echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -a '$_w'"
         done <<< "$subs_table"
         while IFS=: read -r _c _w; do
-          [ -n "$_w" ] && for _f in $_w; do echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}"; done
+          [ -n "$_w" ] && for _f in $_w; do
+            # A flag that takes a value is -r (the value is required): fish then offers the value, not the next word.
+            _r=""; case " --days --limit --sort --format --platform --lang --timeout --interval --min-age --path --expect --sha --ref --to --id --out --root --top --max --since --between --only --exclude --name --when --tries --every --need --max-time --match --header --url --zones --at --date --hours --repo --status --grep --runtime --tz --threshold --question --within --min --weekdays --min-free --idle-hours " in *" $_f "*) _r=" -r" ;; esac
+            _v=""; _line="$(grep -F -- "$_f:" <<<"$vals_table" | head -1)"; [ -z "$_line" ] || _v=" -a '${_line#*:}'"
+            echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}$_r$_v"
+          done
         done <<< "$flags_table"
         printf "complete -c deploys -n '__fish_seen_subcommand_from deploy' -k -a '(cat %s 2>/dev/null)'\n" "$wq"
         printf "complete -c deploys -n 'not __fish_use_subcommand' -a '(cat %s 2>/dev/null)'\n" "$nq" ;;

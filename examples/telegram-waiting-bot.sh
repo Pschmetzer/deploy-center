@@ -9,6 +9,9 @@
 # every member of the chat could ask: DEPLOYS_BOT_USERS=111,222 (Telegram user ids) narrows it to
 # those people. Commands:
 # /waiting (what has commits that are not live), /failed (newest build failed), /help.
+# Each allowed chat may ask DEPLOYS_BOT_RATE commands a minute (default 10); the first one over gets one "slow down",
+# the rest nothing. Every command from an allowed chat is noted in <DEPLOYS_BOT_DIR>/audit.log (time, chat, user id,
+# the command word; never the text after it), default ~/.local/state/deploys-telegram-bot/.
 # Runs where `deploys` and its logins are (your Mac, a small server). Long polling: no webhook,
 # no open port. The token goes to curl on stdin, never on the command line.
 set +x   # also under `bash -x`: a trace would print the token
@@ -16,6 +19,22 @@ set -euo pipefail
 umask 077   # the state file and its folder are the owner's only
 DEPLOYS="${DEPLOYS:-deploys}"
 
+botdir="${DEPLOYS_BOT_DIR:-$HOME/.local/state/deploys-telegram-bot}"
+# rate_ok <chat>: 0 while the chat is under its limit, 1 once over, 2 for the one message that says so.
+rate_ok() {
+  local chat="$1" limit="${DEPLOYS_BOT_RATE:-10}" now f n
+  case "$chat" in -[0-9]*|[0-9]*) ;; *) return 1 ;; esac
+  case "$chat" in *[!0-9-]*) return 1 ;; esac
+  case "$limit" in ''|*[!0-9]*) limit=10 ;; esac
+  [ "$limit" -gt 0 ] || return 0
+  mkdir -p "$botdir"; now="$(date +%s)"; f="$botdir/rate$chat"
+  # The times of the last minute, then this one.
+  { awk -v n="$now" '$1 > n - 60' "$f" 2>/dev/null || true; echo "$now"; } > "$f.new" && mv "$f.new" "$f"
+  n="$(wc -l < "$f" | tr -d ' ')"
+  [ "$n" -le "$limit" ] && return 0
+  [ "$n" -eq $((limit + 1)) ] && return 2
+  return 1
+}
 # The reply to one Telegram update, or nothing. Pure apart from the deploys call.
 reply_to() {
   local u="$1" chat text allowed
@@ -28,6 +47,13 @@ reply_to() {
     from="$(jq -r '.message.from.id // empty' <<<"$u")"
     [ -n "$from" ] && [ "$(printf '%s' "$DEPLOYS_BOT_USERS" | tr ',' ' ' | tr -s ' ' '\n' | grep -cxF -- "$from" || true)" -gt 0 ] || return 0
   fi
+  case "${text%%[ @]*}" in /waiting|/failed|/help|/start) ;; *) return 0 ;; esac
+  # Noted for the owner, before the answer: who asked what (the command word only).
+  mkdir -p "$botdir"
+  printf '%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$chat" "$(jq -r '.message.from.id // "-"' <<<"$u" | tr -cd '0-9-')" "${text%%[ @]*}" >> "$botdir/audit.log"
+  local rc=0; rate_ok "$chat" || rc=$?
+  [ "$rc" != 2 ] || { echo "Too many requests from this chat. Try again in a minute."; return 0; }
+  [ "$rc" = 0 ] || return 0
   case "${text%%[ @]*}" in
     /waiting)
       "$DEPLOYS" changed --json </dev/null 2>/dev/null | jq -r 'if type != "array" then "Could not read the projects."

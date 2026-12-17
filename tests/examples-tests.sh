@@ -101,6 +101,17 @@ res="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/hcfg" DEPLOY_BACKUP_DIR="$tmp/hbk" bas
 expect "hook_run: runs the backup and returns 0" "$(printf '%s\n' "$res" | grep -c 'rc=0')" 1
 expect "hook_run: the tar is there" "$(ls "$tmp"/hbk/deploys-*.tar 2>/dev/null | wc -l | tr -d ' ')" 1
 
+# 8b. deploys hooks test <name>: shows by default, runs just that one with --yes, and says when a pre-deploy hook would stop a start
+printf '#!/bin/sh\necho "ran $DEPLOYS_HOOK $DEPLOYS_PROJECT $DEPLOYS_TARGET" >> "$HT_LOG"\nexit "${HT_RC:-0}"\n' > "$hd/pre-deploy-probe"
+cp "$hd/pre-deploy-probe" "$hd/pre-deploy-probe2"; chmod 700 "$hd/pre-deploy-probe" "$hd/pre-deploy-probe2"
+ht() { env HT_LOG="$tmp/ht.log" DEPLOYS_TESTING=1 DEPLOYS_CONFIG="$tmp/hcfg" ./deploys hooks test pre-deploy-probe "$@" 2>&1; }
+: > "$tmp/ht.log"
+expect "hooks test: without --yes nothing runs" "$(ht >/dev/null; wc -c < "$tmp/ht.log" | tr -d ' ')" 0
+ht --yes >/dev/null
+expect "hooks test: --yes runs only the named hook, with the sample environment" "$(cat "$tmp/ht.log")" "ran pre-deploy example-web production"
+expect "hooks test: a failing pre-deploy hook says it would stop a start" "$(HT_RC=3 ht --yes | grep -c 'would stop a start')" 1
+expect "hooks test: an unknown hook is refused" "$(DEPLOYS_CONFIG="$tmp/hcfg" ./deploys hooks test nope-hook --yes >/dev/null 2>&1; echo $?)" 1
+
 # The Telegram bot stops before any request here (no chats listed); a trace must not have printed the token.
 trace="$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN DEPLOYS_BOT_CHATS='' bash -x examples/telegram-waiting-bot.sh 2>&1)"
 expect "telegram bot: bash -x does not print the token" "$(printf '%s\n' "$trace" | grep -c SECRETTOKEN)" 0
@@ -166,8 +177,98 @@ expect "sentry: a deploy on the sha, in the environment" "$(grep -c 'sentry-cli 
 : > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_SHA='x; rm -rf /'
 expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
 
+# 9c. grafana: a long name is cut to 200 characters; pre-deploy-db-backup: an empty dump stops the deploy, age, keep days
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr DEPLOYS_PROJECT="$(printf 'p%.0s' $(seq 1 400))" GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: the text is at most 200 characters" "$(grep '^{' "$tmp/gr.log" | jq -r '.text | length')" 200
+mkdir -p "$tmp/bk/bin" "$tmp/bk/out"
+printf '#!/bin/bash\nfor a in "$@"; do case "$a" in --file=*) f="${a#--file=}" ;; esac; done\n[ -n "${BK_EMPTY:-}" ] && : > "$f" || echo data > "$f"\n' > "$tmp/bk/bin/pg_dump"
+printf '#!/bin/bash\n[ -s "$2" ]\n' > "$tmp/bk/bin/pg_restore"
+printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case "$1" in -o) o="$2"; shift ;; *) i="$1" ;; esac; shift; done\ncp "$i" "$o"\n' > "$tmp/bk/bin/age"
+chmod +x "$tmp/bk/bin/"*; : > "$tmp/bk/env"
+bk() { env -i PATH="$tmp/bk/bin:/usr/bin:/bin" HOME="$tmp/bk" BACKUP_PROJECTS=example-web BACKUP_ENVFILE="$tmp/bk/env" BACKUP_DIR="$tmp/bk/out" DEPLOYS_PROJECT=example-web DEPLOYS_TARGET=production "$@" bash examples/pre-deploy-db-backup.sh >/dev/null 2>&1; }
+bk; expect "backup: a readable dump is kept" "$(ls "$tmp/bk/out" | grep -c '\.dump$')" 1
+rm -f "$tmp/bk/out/"*; bk BK_EMPTY=1; expect "backup: an empty dump stops the deploy (exit 1), nothing kept" "$? $(ls "$tmp/bk/out" | wc -l | tr -d ' ')" "1 0"
+rm -f "$tmp/bk/out/"*; bk BACKUP_AGE_RECIPIENT=age1abcdef; expect "backup: age leaves only the encrypted file" "$(ls "$tmp/bk/out" | sed 's/.*\.dump//' | tr '\n' ' ')" ".age "
+touch -t 202001010000 "$tmp/bk/out/example-web-old.dump" "$tmp/bk/out/other-old.dump"
+bk BACKUP_KEEP_DAYS=30; expect "backup: old backups of this project go, others stay" "$(ls "$tmp/bk/out" | grep -c 'old')" 1
+
+# 9d. grafana: a dashboard and a region; sentry: set-commits and finalize only when asked
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture GRAFANA_DASHBOARD_UID=abc_12 GRAFANA_REGION_SECONDS=120
+expect "grafana: dashboardUID and timeEnd are in the body" "$(grep -q '"timeEnd":' "$tmp/gr.log" && grep -q '"dashboardUID":"abc_12"' "$tmp/gr.log" && echo yes)" yes
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: by default a point, no dashboard" "$(grep -c 'timeEnd\|dashboardUID' "$tmp/gr.log")" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture 'GRAFANA_DASHBOARD_UID=a/b'
+expect "grafana: an odd dashboard UID makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr SENTRY_SET_COMMITS=1 SENTRY_FINALIZE=1
+expect "sentry: set-commits --auto and finalize on the sha" "$(grep -c 'releases set-commits abc1234def --auto\|releases finalize abc1234def' "$tmp/gr.log")" 2
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr
+expect "sentry: without the switches only the deploy" "$(grep -c 'set-commits\|finalize' "$tmp/gr.log")" 0
+
 # 10. the gh extension hands every argument to deploys, with source gh
 printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
 expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
+
+# 11. every example script parses (bash -n), is named in examples/README.md and keeps its token off the command line
+for f in examples/*.sh; do
+  b="$(basename "$f")"
+  expect "$b parses (bash -n)" "$(bash -n "$f" 2>/dev/null; echo $?)" 0
+  expect "$b is named in examples/README.md" "$(grep -c "($b)" examples/README.md | sed 's/^0$/0/;s/^[1-9].*/1/')" 1
+done
+
+# 12. the new post-deploy hooks: one POST each, secrets only on curl's stdin, odd input makes no call
+mkdir -p "$tmp/hkbin"
+cat > "$tmp/hkbin/curl" <<'SH'
+#!/bin/bash
+echo "curl $*" >> "$HK_LOG"; cat >> "$HK_LOG"
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s\n' "$a" >> "$HK_LOG"; prev="$a"; done
+printf '%s' "${HK_CODE:-202}"
+SH
+chmod +x "$tmp/hkbin/curl"
+hk() { env -i PATH="$tmp/hkbin:$PATH" HK_LOG="$tmp/hk.log" DEPLOYS_PLATFORM=vercel DEPLOYS_PROJECT=example-web DEPLOYS_SHA=abc1234def "$@" bash "$EX" 2>&1; }
+: > "$tmp/hk.log"; EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture DD_SITE=datadoghq.eu >/dev/null
+expect "datadog: one call to the EU site's events API" "$(grep -c 'api.datadoghq.eu/api/v1/events' "$tmp/hk.log")" 1
+expect "datadog: the key is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c ddfixture)" 0
+expect "datadog: tags carry project and env" "$(grep -q '"project:example-web"' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture DD_SITE='x.test/../evil' >/dev/null
+expect "datadog: an odd site makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+expect "datadog: an error code is said, exit 0" "$(EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture HK_CODE=403 | grep -c 'HTTP 403')" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-honeycomb-marker.sh hk HONEYCOMB_API_KEY=hcfixture HONEYCOMB_DATASET=web-api >/dev/null
+expect "honeycomb: one call to the dataset's markers" "$(grep -c '1/markers/web-api' "$tmp/hk.log")" 1
+expect "honeycomb: the key is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c hcfixture)" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-honeycomb-marker.sh hk HONEYCOMB_API_KEY=hcfixture 'HONEYCOMB_DATASET=a/b' >/dev/null
+expect "honeycomb: an odd dataset makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture >/dev/null
+expect "cdn purge: the whole zone" "$(grep -q '"purge_everything":true' "$tmp/hk.log" && echo 1)" 1
+expect "cdn purge: the token is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c cffixture)" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture CDN_PURGE_URLS='https://example.test/a https://example.test/b' >/dev/null
+expect "cdn purge: the listed URLs only" "$(grep -q '"files":\["https://example.test/a","https://example.test/b"\]' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture DEPLOYS_TARGET=preview >/dev/null
+expect "cdn purge: a preview start purges nothing" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture CDN_PURGE_PROJECTS='other-app' >/dev/null
+expect "cdn purge: a project not on the list purges nothing" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-indexnow.sh hk INDEXNOW_HOST=www.example.test INDEXNOW_KEY=abc123 >/dev/null
+expect "indexnow: one call with host and key in the body" "$(grep -q '"host":"www.example.test","key":"abc123"' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-indexnow.sh hk INDEXNOW_HOST=www.example.test INDEXNOW_KEY=abc123 INDEXNOW_URLS='https://other.example.test/x' >/dev/null
+expect "indexnow: a URL on another host makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+
+# 13. pre-deploy-migration-check.sh: a stand-in npx and rails
+mkdir -p "$tmp/mg/prisma" "$tmp/mg/bin" "$tmp/mgrails/bin" "$tmp/mgbin"
+: > "$tmp/mg/prisma/schema.prisma"
+printf '#!/bin/bash\n[ "${MG_PENDING:-0}" = 1 ] && exit 1\nexit 0\n' > "$tmp/mgbin/npx"; chmod +x "$tmp/mgbin/npx"
+printf '#!/bin/bash\nif [ "${MG_PENDING:-0}" = 1 ]; then printf "  down  20260101000000  Add things\\n"; else printf "   up  20260101000000  Add things\\n"; fi\n' > "$tmp/mgrails/bin/rails"; chmod +x "$tmp/mgrails/bin/rails"
+mg() { env -i PATH="$tmp/mgbin:$PATH" DEPLOYS_PROJECT=example-web "$@" bash examples/pre-deploy-migration-check.sh >/dev/null 2>&1; echo $?; }
+expect "migration check: prisma, nothing pending" "$(mg MIGRATION_DIR="$tmp/mg")" 0
+expect "migration check: prisma, pending stops the start" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1)" 1
+expect "migration check: rails, a down migration stops the start" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails MG_PENDING=1)" 1
+expect "migration check: rails, all up" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails)" 0
+expect "migration check: a preview start is not checked" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1 DEPLOYS_TARGET=preview)" 0
+expect "migration check: no known app is no refusal" "$(mg MIGRATION_DIR="$tmp")" 0
+
+# 10b. gh deploys pr <n>: pr-lead for the repo of --repo, gh or the origin remote
+expect "gh deploys pr: --repo and a number" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr '#42' --repo example-org/example-web)" "[gh] pr-lead example-org/example-web#42"
+expect "gh deploys pr: a number is required" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr x --repo a/b 2>&1 >/dev/null | grep -c 'pull request number')" 1
+expect "gh deploys pr: an odd repo is refused" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr 1 --repo 'a/b;c' 2>&1 >/dev/null | grep -c 'no GitHub repository')" 1
+mkdir -p "$tmp/ghrepo"; git -C "$tmp/ghrepo" init -q; git -C "$tmp/ghrepo" remote add origin git@github.com:example-org/example-api.git
+expect "gh deploys pr: without gh, the origin remote names the repo" "$(cd "$tmp/ghrepo" && PATH="/usr/bin:/bin" DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash "$OLDPWD/integrations/gh-extension/gh-deploys" pr 7)" "[gh] pr-lead example-org/example-api#7"
 
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }

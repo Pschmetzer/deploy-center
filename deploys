@@ -94,7 +94,7 @@
 #   deploys limit <p> 3/h|10/d|off | limit [--json] at most n production starts per hour or day; over it a start needs --force
 #   deploys unlock <p>                        open a locked project again
 #   deploys since [--peek] [--hours N] [--json]   what happened since you last looked: deploys, failures, rollbacks, notes, what fails now (journal; the mark moves unless --peek)
-#   deploys morning [--hours 24] [--json] [--no-notify] [--offline] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims, Codex bugs (a file and a notification)
+#   deploys morning [--hours 24] [--json] [--no-notify] [--offline] [--speak] | schedule on [HH:MM]|off|status   overnight: deployed, failed, merged, waiting, on call, claims, Codex bugs (a file and a notification)
 #   deploys evening [--hours N] [--json] [--offline] | last | schedule on [HH:MM]|off|status   the day: PRs merged per owner, live, failed, fixed by autofix, still open (a file and a notification)
 #   deploys codex [--only <repo>] [--full] [--dry-run] [--json] | last | fix <n> [--preview] | schedule on [HH:MM]|off|status   OpenAI Codex reads the new commits of each repo and lists bugs; fix <n> hands one to the autofix routine (a fix PR)
 #   deploys autoship on|off|status | run [--dry-run] [--yes]   deploy by itself only when every waiting commit matches your patterns (off until turned on)
@@ -126,7 +126,7 @@
 #   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
 #   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
-#   deploys report [--week|--month] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
+#   deploys report [--week|--month|--quarter] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
 #   deploys besttime [--days 90] [--min 5] [--next]   when deploys went best and worst; the next good slot the window leaves open
@@ -176,6 +176,7 @@
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
 #   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
+#   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
 #                                             after a pre-push that is there already (core.hooksPath counts)
 #   deploys readonly [on|off]                 observer mode: commands that change something are refused
@@ -266,7 +267,10 @@ CONFIG_DIR="${DEPLOYS_CONFIG:-$HOME/.config/deploys}"
 # A test run (DEPLOYS_TESTING=1, tests/isolate.sh) never touches this account's real files; REAL_HOME is set only then.
 REAL_HOME=""
 if [ "${DEPLOYS_TESTING:-}" = 1 ]; then
-  REAL_HOME="$(eval "printf '%s' ~$(id -un)")"
+  # No eval of the user name: the passwd entry (Linux), the directory service (macOS), else the shell's own ~ of this user.
+  REAL_HOME="$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f6)"
+  [ -n "$REAL_HOME" ] || REAL_HOME="$(dscl . -read "/Users/$(id -un)" NFSHomeDirectory 2>/dev/null | awk '{ print $2 }')"
+  [ -n "$REAL_HOME" ] || REAL_HOME="$(cd ~ 2>/dev/null && pwd)"
   [ "$CONFIG_DIR" != "$REAL_HOME/.config/deploys" ] || CONFIG_DIR="${TMPDIR:-/tmp}/deploys-test-config.$(id -u)"
   case "${DEPLOYS_JOURNAL:-}" in "$REAL_HOME/Library/Application Support/app.deploycenter.mac/"*|"$REAL_HOME/.config/deploys/"*)
     echo "Error: a test run must not write the real history ($DEPLOYS_JOURNAL)" >&2; exit 1 ;;
@@ -357,6 +361,9 @@ tmp_sweep() {
   # Also the rescue's git index (a copy of your code) and the session lists a crashed run left behind.
   find "$(tmp_base)" -maxdepth 1 \( -name 'deploys.????????' -o -name 'stranded-idx.??????' -o -name 'dsess.??????' \) \
     -user "$(id -un)" -mtime +0 -exec rm -rf {} + 2>/dev/null || true
+  # What an aborted atomic_write (<file>.XXXXXX), a names update (names.<pid>.<n>) or a taken-over lock (…stale…) left in the config folder.
+  find "$CONFIG_DIR" -maxdepth 1 \( -name 'names.[0-9]*.[0-9]*' -o -name '*.json.??????' -o -name '*.jsonl.??????' -o -name '*.lock.stale.*' \) \
+    -mtime +0 -exec rm -rf {} + 2>/dev/null || true
   : > "$stamp" 2>/dev/null || true
 }
 trap_pop() {
@@ -364,35 +371,6 @@ trap_pop() {
   [ "$n" -gt 0 ] || return 0
   if [ "$n" -eq 1 ]; then EXIT_CMDS=(); EXIT_DEPTH=(); trap - EXIT; else EXIT_CMDS=("${EXIT_CMDS[@]:0:$((n - 1))}"); EXIT_DEPTH=("${EXIT_DEPTH[@]:0:$((n - 1))}"); fi
 }
-mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
-
-# A lock (file or folder) older than <seconds> is taken away, and only that one: it is renamed
-# to a name of its own first (one rename wins), and if what was moved is not the stale lock that
-# was judged (a new holder made it in between), it is given back without ever overwriting one.
-lock_clear_stale() {  # lock_clear_stale <path> <seconds>
-  local f="$1" m t; [ -e "$f" ] || return 0
-  m="$(mtime "$f" 2>/dev/null)" || return 0
-  [ $(( $(date +%s) - m )) -ge "$2" ] || return 0
-  t="$f.stale.$$.$RANDOM"
-  mv "$f" "$t" 2>/dev/null || return 0
-  if [ "$(mtime "$t" 2>/dev/null)" = "$m" ]; then rm -rf "$t"; return 0; fi
-  if [ -d "$t" ]; then mkdir "$f" 2>/dev/null || true; rmdir "$t" 2>/dev/null || true
-  else ln "$t" "$f" 2>/dev/null; rm -f "$t"; fi
-  return 0
-}
-# A short lock for a small file that two runs may rewrite at once (counts, lists): waited for five
-# seconds at most, taken over after <stale> seconds (0: never), and without it the write still
-# happens (as before). No trap: callers unlock themselves, so AF_RUN_LOCK's trap stays theirs.
-file_lock() {  # file_lock <file> [stale seconds, default 10]; then file_unlock <file>
-  local i=0
-  [ "${2:-10}" = 0 ] || lock_clear_stale "$1.lock" "${2:-10}"
-  # A lock file made by the shell itself (noclobber: open with O_EXCL), not by mkdir: the Rust
-  # coreutils of Ubuntu 26.04 answer a mkdir of an existing folder with success when two run at once.
-  while [ "$i" -lt 50 ]; do ( set -C; : > "$1.lock" ) 2>/dev/null && return 0; i=$((i + 1)); sleep 0.1; done
-  return 1
-}
-file_unlock() { rm -rf "$1.lock" 2>/dev/null || true; }
-par_fn mtime   # team_fetch_one runs under xargs
 # A file name for a key like owner/repo@ref: "/" and "@" become "_", as always. A key that has
 # a "_" of its own also gets its checksum, so a_b/c and a/b_c no longer meet in one file (one
 # answer was lost when they did).
@@ -483,7 +461,12 @@ table() {
 cli_limit() {  # cli_limit <program> <args...>
   local s="${DEPLOYS_CLI_TIMEOUT:-${DEPLOYS_TIMEOUT:-90}}"
   case "$s" in ''|*[!0-9]*|0) command "$@"; return ;; esac
-  if type -P perl >/dev/null 2>&1; then limit_run "$s" "no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
+  # What was asked, in the message (the path without its query: that can hold a token): "gh: api repos/o/r: no answer ...".
+  # A --paginate reads many pages: three times the time, so a big list is not cut in the middle.
+  local w="" a what=""
+  for a in "${@:2}"; do case "$a" in --paginate) s=$((s * 3)) ;; -*) ;; *) a="${a%%\?*}"; case "$a" in *[!A-Za-z0-9_./-]*) ;; *) [ ${#what} -ge 60 ] || what="$what${what:+ }$a" ;; esac ;; esac; done
+  [ -z "$what" ] || w="$what: "
+  if type -P perl >/dev/null 2>&1; then limit_run "$s" "${w}no answer after ${s}s (DEPLOYS_CLI_TIMEOUT)" "$@"
   elif type -P timeout >/dev/null 2>&1; then timeout "$s" "$@"
   elif type -P gtimeout >/dev/null 2>&1; then gtimeout "$s" "$@"
   else command "$@"; fi
@@ -600,7 +583,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2307,7 +2290,8 @@ SCAN_TOOLS=(Read Grep Glob Edit Write MultiEdit TodoWrite
 sc_state() { [ -s "$SCAN_STATE" ] && cat "$SCAN_STATE" || echo '{"runs":[]}'; }
 # Same directory, so mv is atomic.
 sc_save() { atomic_write "$SCAN_STATE"; }
-sc_slug() { echo "$1" | tr '/' '-' | tr -cd 'A-Za-z0-9._-'; }
+# A name with no Latin letter or digit (a repo in Cyrillic or CJK) would be an empty slug: its checksum stands in for it.
+sc_slug() { local s; s="$(echo "$1" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')"; case "$s" in *[A-Za-z0-9]*) ;; *) s="r$(printf '%s' "$1" | cksum | cut -d' ' -f1)" ;; esac; echo "$s"; }
 # Every read-change-write of scan.json under one lock: the app reads status while scans write.
 sc_lock() {
   local d="$CONFIG_DIR/locks/scan-state"; mkdir -p "$CONFIG_DIR/locks"
@@ -2317,7 +2301,8 @@ sc_unlock() { job_unlock "$CONFIG_DIR/locks/scan-state"; }
 sc_edit() {  # sc_edit <jq filter> [jq args...]: change scan.json under the lock
   local f="$1" st; shift; sc_lock
   # A jq that fails leaves the state as it was, and never the lock held.
-  { st="$(sc_state | jq "$@" "$f")" && echo "$st" | sc_save; } || true
+  # A change that is lost (jq error, full disk) is said on stderr: a run would otherwise stay "running" without a trace.
+  { st="$(sc_state | jq "$@" "$f")" && echo "$st" | sc_save; } || echo "Warning: the scan state ($SCAN_STATE) could not be updated" >&2
   sc_unlock
 }
 sc_update() { sc_edit '(.runs[] | select(.id == $i)) |= . + $o' --arg i "$1" --argjson o "$2"; }
@@ -2339,14 +2324,16 @@ sc_secret_env_names() {
 sc_claude() {  # sc_claude <dir> <prompt> [<stdin file>]: the report on stdout. The CLI's own login, not an API key.
   local cleanenv=(-u ANTHROPIC_API_KEY) v
   while IFS= read -r v; do [ -z "$v" ] || cleanenv+=(-u "$v"); done < <(sc_secret_env_names)
-  ( cd "$1" && env "${cleanenv[@]}" perl -e 'alarm shift; exec @ARGV or die' "$SCAN_TIMEOUT" \
+  # limit_run: after the time the whole tree (npm install, vitest ...) ends, not only claude itself.
+  ( cd "$1" && limit_run "$SCAN_TIMEOUT" "" env "${cleanenv[@]}" \
       "$(sc_claude_bin)" -p "$2" --model "$SCAN_MODEL" --restricted --strict-mcp-config \
       --tools "Read,Grep,Glob,Edit,Write,MultiEdit,TodoWrite,Bash" --allowedTools "${SCAN_TOOLS[@]}" \
       --permission-mode acceptEdits --permission-prompts none --no-session-persistence --output-format json ) < "${3:-/dev/null}" \
     | { local ans; ans="$(cat)"; prs_usage_record <<<"$ans"; printf '%s\n' "$ans"; } | tee "${SC_RAW:-/dev/null}" | jq -r 'if .is_error == true then ("claude: " + (.result // "error") + "\n" | halt_error(1)) else (.result // empty) end'
 }
 sc_open_prs() {  # open scan PRs of a repo
-  gh api "repos/$1/pulls?state=open&per_page=100" | jq -c --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'
+  # --paginate: from the 101st open PR on the page would not show our own scan PRs, and they would be opened twice.
+  gh api --paginate "repos/$1/pulls?state=open&per_page=100" | jq -cs --arg b "claude/scan-$(sc_slug "${1#*/}")-" '[.[][] | select(.head.ref | startswith($b)) | {number, url:.html_url}]'
 }
 sc_pr() { gh pr create --repo "$1" --head "$2" --base "$3" --title "$4" --body-file "$5"; }
 
@@ -2362,7 +2349,11 @@ sc_checkout() {
   local repo="$1" br="$2" work="$3" nb="${4:-}" cache sha rc=0
   cache="$SCAN_DIR/repos/$(sc_slug "$repo")"; mkdir -p "$SCAN_DIR/repos" "$SCAN_DIR/work"
   sc_repo_lock "$repo"
-  if [ -d "$cache/.git" ]; then git -C "$cache" fetch -q origin "$br" 2>/dev/null || { echo "git fetch failed" >&2; rc=1; }
+  if [ -d "$cache/.git" ]; then
+    local fe; fe="$(git -C "$cache" fetch -q origin "$br" 2>&1 >/dev/null)" || {
+      # The reason (login, network, a deleted branch): the last line of git's message, masked like a log.
+      fe="$(printf '%s' "$fe" | grep -v '^[[:space:]]*$' | tail -n 1 | cut -c1-200)"; ! declare -F af_mask >/dev/null 2>&1 || fe="$(printf '%s' "$fe" | af_mask 2>/dev/null)" || fe=""
+      echo "git fetch failed${fe:+: $fe}" >&2; rc=1; }
   else rm -rf "$cache"   # what an ended clone left behind would make every later one fail
     { { gh repo clone "$repo" "$cache" -- -q --filter=blob:none || { rm -rf "$cache"; false; }; } && git -C "$cache" fetch -q origin "$br"; } >/dev/null 2>&1 || { echo "could not clone the repo" >&2; rc=1; }; fi
   if [ "$rc" = 0 ]; then
@@ -3658,6 +3649,7 @@ case "${1:-} ${2:-}" in
     declare -F hooks_install >/dev/null || die "lib/hooks.sh is not next to deploys."
     # hooks install|uninstall|status [<repo folder>] [--hook pre-push|pre-commit] [--yes]
     r="."; hk="pre-push"; export HOOKS_YES=""; hsub="${2:-}"
+    [ "$hsub" != test ] || { shift 2; hooks_test "$@"; exit $?; }
     if [ $# -ge 2 ]; then shift 2; else shift $#; fi
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -3789,7 +3781,7 @@ case "${1:-} ${2:-}" in
       dout="$dout"$'\n'"$(dtool openssl "certs"; dtool git "hooks"; dtool column "tables (plain padding is used instead)"
         if [ "$(uname)" = Darwin ]; then dtool security "the keychain (keys fall back to the environment)"; dtool launchctl "schedule, guard, autofix jobs"
         else dtool secret-tool "the keychain (keys fall back to the environment)"; fi
-        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi )"
+        dtool claude "scan, autofix"; dtool shasum "journal verify"; if declare -F lint_doctor_lines >/dev/null; then lint_doctor_lines; fi; if declare -F journal_backup_doctor >/dev/null; then journal_backup_doctor; fi; if declare -F journal_chain_doctor >/dev/null; then journal_chain_doctor; fi; if declare -F plainkeys_doctor >/dev/null; then plainkeys_doctor; fi; if declare -F keyage_doctor >/dev/null; then keyage_doctor; fi; if declare -F control_doctor >/dev/null; then control_doctor; fi )"
       printf '%s\n' "$dout"
       # --strict: a FIX line is a failed check (a gate for install tests and CI).
       if [ -n "$dstrict" ] && printf '%s\n' "$dout" | grep -q '^FIX'; then exit 1; fi

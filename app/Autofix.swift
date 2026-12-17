@@ -68,6 +68,8 @@ struct AutofixSettings: View {
                                : L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-."))
                 check(status?.token == true)
             }
+            // A typed token does not wait in memory after the panel is closed.
+            .onDisappear { token = "" }
             if !token.isEmpty, !token.hasPrefix("sk-ant-") {
                 Text(L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-.")).font(.caption).foregroundStyle(.secondary)
             }
@@ -110,7 +112,7 @@ struct AutofixSettings: View {
                 // One hand-over at a time: a row's "Fix with Claude" holds the script's lock too.
                 Button(L("Run now", "Jetzt ausführen")) { confirmRun = true }
                     .disabled(!ready || busy || !store.autofixRunning.isEmpty)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autofix status: ", "Autofix-Status nicht lesbar: ") + Demo.scrub(readError, items: items))
@@ -128,7 +130,7 @@ struct AutofixSettings: View {
                     if fires.count > 10 {
                         Button(showAllFires ? L("Show fewer", "Weniger zeigen") : L("Show all \(fires.count)", "Alle \(fires.count) zeigen")) { showAllFires.toggle() }.buttonStyle(.link)
                     }
-                    ForEach(fires.sorted { $0.at > $1.at }.prefix(showAllFires ? fires.count : 10)) { f in
+                    ForEach(Self.newestFirst(fires, limit: showAllFires ? fires.count : 10)) { f in
                         HStack {
                             Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
                                 .foregroundStyle(.secondary)
@@ -152,7 +154,13 @@ struct AutofixSettings: View {
         } header: {
             Text("Autofix")
         }
-        .task { await reload() }
+        .task {
+            // While the settings are open: hand-overs that happen in the background show up without closing and opening again.
+            while !Task.isCancelled {
+                if !busy { await reload() }
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
         .confirmationDialog(L("Send build logs to your Claude routine?", "Build-Logs an deine Claude-Routine senden?"), isPresented: $confirmRun, titleVisibility: .visible) {
             Button(L("Run now", "Jetzt ausführen")) { Task {
                 guard await OwnerCheck.confirm(L("send build logs to your Claude routine", "Build-Logs an deine Claude-Routine senden")) else { return }
@@ -171,6 +179,13 @@ struct AutofixSettings: View {
 
     /// What VoiceOver says for the saved / not saved mark.
     static func savedLabel(_ ok: Bool) -> String { ok ? L("Saved", "Gespeichert") : L("Not saved", "Nicht gespeichert") }
+
+    /// The newest `limit` hand-overs, newest first. The list usually comes in time order already: that is one pass, no sort.
+    static func newestFirst(_ fires: [AutofixReport.Fire], limit: Int) -> [AutofixReport.Fire] {
+        let asc = zip(fires, fires.dropFirst()).allSatisfy { $0.at <= $1.at }
+        let ordered = asc ? Array(fires.reversed()) : fires.sorted { $0.at > $1.at }
+        return Array(ordered.prefix(limit))
+    }
 
     static func label(_ f: AutofixReport.Fire) -> String {
         if let r = f.redeployedSha { return L("fix deployed", "Fix deployt") + " (\(r.prefix(7)))" }

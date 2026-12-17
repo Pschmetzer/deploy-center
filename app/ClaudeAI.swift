@@ -137,7 +137,25 @@ enum ClaudeAI {
     /// Claude answers in Markdown: bold, code and links rendered, line breaks and list dashes kept.
     /// Text that is no valid Markdown is shown as written.
     static func rendered(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+        guard var out = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else { return AttributedString(text) }
+        return showingLinkTargets(&out)
+    }
+
+    /// A link in an answer may come from a log (prompt injection): only web links stay clickable, and the domain stands
+    /// behind each one, so the click is not blind. "[docs](https://example.com/x)" reads "docs (example.com)".
+    static func showingLinkTargets(_ s: inout AttributedString) -> AttributedString {
+        let links = s.runs.compactMap { r in r.link.map { (range: r.range, url: $0) } }
+        // From the back, so the places of the earlier links stay as they are.
+        for (range, url) in links.reversed() {
+            guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host?.lowercased(), !host.isEmpty else {
+                s[range].link = nil
+                continue
+            }
+            let shown = String(s[range].characters)
+            if shown.lowercased().contains(host) { continue }
+            s.characters.insert(contentsOf: " (\(host))", at: range.upperBound)
+        }
+        return s
     }
 }
 
@@ -187,7 +205,7 @@ struct ClaudeAISettings: View {
                         .help(L("Looks up the chosen model with the key; costs nothing", "Fragt mit dem Schlüssel das gewählte Modell ab; kostet nichts"))
                     Button(L("Get a key", "Schlüssel holen")) { NSWorkspace.shared.open(URL(string: "https://console.anthropic.com/settings/keys")!) }
                     Spacer()
-                    if busy { ProgressView().controlSize(.small) }
+                    if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     if status?.source == "keychain" {
                         Button(L("Forget key", "Schlüssel löschen"), role: .destructive) { Task { await run(["ai", "forget-key"]) } }
                     }
@@ -203,10 +221,14 @@ struct ClaudeAISettings: View {
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(min(s.used, s.cap)), total: Double(max(s.cap, 1)))
-                            .tint(s.used >= s.cap ? .red : .accentColor)
+                            .tint(s.used >= s.cap ? .red : s.used * 5 >= s.cap * 4 ? .orange : .accentColor)
                         Text(L("\(s.used.formatted()) of \(s.cap.formatted()) tokens this month (counted on this Mac)",
                                "\(s.used.formatted()) von \(s.cap.formatted()) Tokens diesen Monat (auf diesem Mac gezählt)"))
                             .font(.caption).foregroundStyle(.secondary)
+                        // From 80 % on, before the red bar at 100 %: the person can raise the cap or wait for the next month.
+                        if s.cap > 0, s.used * 5 >= s.cap * 4, s.used < s.cap {
+                            Text(L("80 % of the monthly cap is used.", "80 % des Monatslimits sind verbraucht.")).font(.caption).foregroundStyle(Color.warningText)
+                        }
                     }
                 }
                 if let message {
@@ -410,7 +432,12 @@ struct ClaudeAnswerSheet: View {
                         Button(L("Try again", "Nochmal versuchen")) { attempt += 1 }
                     }
                 } else {
-                    ProgressView(L("Asking Claude …", "Frage Claude …")).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    VStack(spacing: 8) {
+                        ProgressView(L("Asking Claude …", "Frage Claude …"))
+                        // Closing the sheet ends the task and with it the call: no tokens are spent on an answer nobody reads.
+                        Button(L("Cancel the question", "Frage abbrechen")) { dismiss() }.controlSize(.small)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .frame(minHeight: 120, maxHeight: .infinity, alignment: .topLeading)

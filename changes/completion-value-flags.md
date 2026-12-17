@@ -1,0 +1,1 @@
+- Tab completion: after `--platform`, `--sort`, `--format` and `--lang` the shell offers their values instead of project names, and fish treats value flags as requiring one.

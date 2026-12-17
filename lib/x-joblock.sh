@@ -10,6 +10,7 @@
 # touched for JOB_LOCK_MAX seconds goes even with a living pid: after a restart the number can be another program's.
 JOB_LOCK_NEW=60
 JOB_LOCK_MAX=86400
+declare -F pid_alive >/dev/null || pid_alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
 job_lock_age() { local m; m="$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)" || return 1; echo $(( $(date +%s) - m )); }
 job_locked() {  # job_locked <dir>
   local pid age
@@ -17,7 +18,7 @@ job_locked() {  # job_locked <dir>
   age="$(job_lock_age "$1")" || return 1
   [ "$age" -lt "$JOB_LOCK_MAX" ] || return 1
   pid="$(cat "$1/pid" 2>/dev/null || true)"
-  case "$pid" in ''|*[!0-9]*) [ "$age" -lt "$JOB_LOCK_NEW" ] ;; *) kill -0 "$pid" 2>/dev/null ;; esac
+  case "$pid" in ''|*[!0-9]*) [ "$age" -lt "$JOB_LOCK_NEW" ] ;; *) pid_alive "$pid" ;; esac
 }
 job_lock() {  # job_lock <dir>
   local d="$1" old was

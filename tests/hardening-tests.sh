@@ -87,6 +87,18 @@ case "$out" in *RENDER_API_KEY*) fail "doctor: a key read by a command is fine" 
 rm -f "$HOME/.zshrc" "$HOME/.env"
 case "$(bash deploys doctor --text 2>&1)" in *"ok   no key in plain text"*) ok "doctor: clean profiles say ok" ;; *) fail "doctor: clean profiles say ok" "no ok line" ;; esac
 
+# doctor: the age of a key in the keychain (a stand-in `security` answers with a modified date; no key is printed).
+mkdir -p "$tmp/kbin"
+cat > "$tmp/kbin/security" <<'SH'
+#!/bin/bash
+case "$*" in *"-s deploy-center-vercel"*) printf 'keychain: "/x"\n    "acct"<blob>="u"\n    "mdat"<timedate>=0x32303230303130313030303030305A00  "%s\\000"\n' "${FAKE_MDAT:-20200101000000Z}"; exit 0 ;; esac
+exit 44
+SH
+chmod +x "$tmp/kbin/security"
+case "$(PATH="$tmp/kbin:$PATH" bash deploys doctor --text 2>&1)" in *"WARN the vercel key was saved "*" days ago (more than 180)"*) ok "doctor: an old key in the keychain is a reminder to rotate it" ;; *) fail "doctor: an old key in the keychain is a reminder" "no WARN" ;; esac
+case "$(PATH="$tmp/kbin:$PATH" FAKE_MDAT="$(date -u +%Y%m%d%H%M%S)Z" bash deploys doctor --text 2>&1)" in *"ok   keys in the keychain are younger than 180 days"*) ok "doctor: a new key is fine" ;; *) fail "doctor: a new key is fine" "no ok" ;; esac
+case "$(PATH="$tmp/kbin:$PATH" DEPLOYS_KEY_MAX_AGE_DAYS=0 bash deploys doctor --text 2>&1)" in *"keychain are younger"*|*"key was saved"*) fail "doctor: DEPLOYS_KEY_MAX_AGE_DAYS=0 turns it off" "still there" ;; *) ok "doctor: DEPLOYS_KEY_MAX_AGE_DAYS=0 turns it off" ;; esac
+
 # Temp files: TMPDIR if set, else a private folder of ours.
 expect "tmp_base: TMPDIR wins" "$( (DEPLOYS_LIB=1 . ./deploys; TMPDIR="$tmp/t/" tmp_base) )" "$tmp/t"
 d="$( (DEPLOYS_LIB=1 . ./deploys; unset TMPDIR; XDG_RUNTIME_DIR=""; x="$(tmp_base)"; printf "%s" "$x") )"

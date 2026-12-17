@@ -180,3 +180,25 @@ extension NSColor {
             ? .systemRed : NSColor(red: 0.78, green: 0.10, blue: 0.10, alpha: 1)
     }
 }
+
+/// `withAnimation`, except when the person turned on "Reduce motion" in the system settings: then the change happens at once.
+func withCalmAnimation<T>(_ animation: Animation? = .default, _ body: () throws -> T) rethrows -> T {
+    try withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation, body)
+}
+
+/// Looks at a config file's modification time, so a setting edited by the CLI or an editor while Settings is open shows up.
+enum FileStamp {
+    static func of(_ url: URL) -> Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+
+    /// Calls `changed` whenever the file's time differs from the last look (a new, changed or removed file); ends with the task.
+    /// One `stat` every few seconds: cheap, and no file observer to keep alive.
+    @MainActor static func watch(_ url: URL, every seconds: UInt64 = 3, _ changed: @MainActor () -> Void) async {
+        var last = of(url)
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+            if Task.isCancelled { return }
+            let now = of(url)
+            if now != last { last = now; changed() }
+        }
+    }
+}

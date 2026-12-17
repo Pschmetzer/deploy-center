@@ -5,6 +5,20 @@
 
 import SwiftUI
 
+/// One line of `deploys autoship run --dry-run --json`.
+struct AutoshipDryRow: Decodable, Identifiable, Equatable {
+    let project: String
+    let deploy: Bool
+    let code: String
+    let reason: String
+    var id: String { project }
+
+    /// The JSON lines of the output, in order; lines that are not a project's answer are left out.
+    static func parse(_ text: String) -> [AutoshipDryRow] {
+        text.split(whereSeparator: \.isNewline).compactMap { try? JSONDecoder().decode(AutoshipDryRow.self, from: Data($0.utf8)) }
+    }
+}
+
 struct AutoshipConfig: Equatable {
     var projects: [String] = []        // "vercel/<name>"
     var patterns: [String] = []        // regular expressions on the full commit message
@@ -38,6 +52,9 @@ struct AutoshipConfig: Equatable {
 
     /// Valid here and for jq, but read differently there: \h, \R and \N{…} stand for themselves in the script.
     var warning: String? {
+        for p in patterns where Self.approvesEverything(p) {
+            return L("This pattern approves every commit: \(p)", "Dieses Muster gibt jeden Commit frei: \(p)")
+        }
         for p in patterns {
             // Escaped backslashes are taken out first, so "\\h" does not count.
             let plain = p.replacingOccurrences(of: "\\\\", with: "")
@@ -46,6 +63,14 @@ struct AutoshipConfig: Equatable {
             }
         }
         return nil
+    }
+
+    /// A pattern that matches the empty text and a few unlike ones ("." , ".*", "^"): it would approve every commit.
+    static func approvesEverything(_ p: String) -> Bool {
+        guard let re = try? NSRegularExpression(pattern: p) else { return false }
+        return ["", "a", "fix: typo in README", "Zq 7!\u{00E4}\n--"].allSatisfy {
+            re.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+        }
     }
 
     private static func hasWordFlag(_ p: String) -> Bool {
@@ -85,6 +110,8 @@ struct AutoshipConfig: Equatable {
     }
 
     static func load() -> AutoshipConfig { parse(try? Data(contentsOf: url)) }
+    /// The file exists but is no JSON object: the defaults on screen are not what is on disk.
+    static var fileUnreadable: Bool { DeployWindowConfig.unreadable(try? Data(contentsOf: url)) }
     /// An error text when it failed; a file that is not valid JSON is never written over.
     func save() -> String? {
         if let p = problem { return p }
@@ -138,6 +165,8 @@ struct AutoshipPatternTest: View {
             p.arguments = ["-n", "--arg", "m", message, "--argjson", "pats", json, "[$pats[] as $p | $m | test($p)] | any"]
             p.standardOutput = out; p.standardError = FileHandle.nullDevice
             do { try p.run() } catch { return nil }
+            // A pattern with endless backtracking must not hang this for good: jq is stopped after 5 seconds.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5) { if p.isRunning { p.terminate() } }
             let data = out.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
             guard p.terminationStatus == 0 else { return nil }
@@ -184,6 +213,9 @@ struct AutoshipStatus: Decodable {
 
 struct AutoshipSettings: View {
     @State private var showAllRuns = false
+    @State private var projectFilter = ""
+    /// The last "Check now", one row per project (nothing was deployed).
+    @State private var dryRows: [AutoshipDryRow] = []
     @ObservedObject var store: Store
     @AppStorage("demoMode") private var demoMode = false
     @State private var config = AutoshipConfig.load()
@@ -191,6 +223,7 @@ struct AutoshipSettings: View {
     @State private var patternText = AutoshipConfig.load().patterns.joined(separator: "\n")
     @State private var status: AutoshipStatus?
     @State private var readError: String?
+    @State private var fileBad = AutoshipConfig.fileUnreadable
     @State private var saveError: String?
     @State private var message: String?
     @State private var failed = false
@@ -240,7 +273,18 @@ struct AutoshipSettings: View {
                 if choices.isEmpty {
                     Text(L("No project with a repo has been read yet.", "Noch kein Projekt mit Repo gelesen.")).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(choices, id: \.self) { key in
+                if choices.count > 6 {
+                    TextField(L("Search projects", "Projekte suchen"), text: $projectFilter).textFieldStyle(.roundedBorder)
+                }
+                let visible = projectFilter.isEmpty ? choices : choices.filter { shown($0).localizedCaseInsensitiveContains(projectFilter) }
+                HStack {
+                    // Only a selection on screen: nothing is deployed until it is saved (and, with the job on, the owner check passed).
+                    Button(L("Choose all shown", "Alle angezeigten wählen")) { config.projects = Array(Set(config.projects).union(visible)).sorted() }
+                        .disabled(visible.isEmpty)
+                    Button(L("Choose none", "Keine wählen")) { config.projects = [] }.disabled(config.projects.isEmpty)
+                }
+                .buttonStyle(.link).font(.caption)
+                ForEach(visible, id: \.self) { key in
                     Toggle(shown(key), isOn: Binding(
                         get: { config.projects.contains(key) },
                         set: { on in config.projects = on ? (config.projects + [key]).sorted() : config.projects.filter { $0 != key } }))
@@ -263,22 +307,42 @@ struct AutoshipSettings: View {
 
             picker(L("Check every", "Prüfen alle"), [5, 10, 15, 30, 60], $config.intervalMinutes) { L("\($0) min", "\($0) Min") }
             picker(L("Quiet time after the last commit", "Ruhezeit nach dem letzten Commit"), [0, 5, 10, 20, 30, 60], $config.quietMinutes) { L("\($0) min", "\($0) Min") }
-            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [1, 2, 3, 5, 10], $config.maxPerDay) { "\($0)" }
+            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [0, 1, 2, 3, 5, 10], $config.maxPerDay) { $0 == 0 ? L("0 (never: nothing deploys)", "0 (nie: nichts wird deployt)") : "\($0)" }
             Toggle(L("Notify on a deploy or an error", "Mitteilung bei Deploy oder Fehler"), isOn: $config.notify)
 
-            if let p = config.problem { ErrorText(p) }
+            if fileBad {
+                ErrorText(L("autoship.json is not valid JSON, so the values here are the defaults, not what is in the file. Fix it by hand first.",
+                            "autoship.json ist kein gültiges JSON; die Werte hier sind die Standardwerte, nicht der Inhalt der Datei. Erst von Hand korrigieren."))
+            }
+            // The patterns are compiled once per redraw, not three times.
+            let problem = config.problem
+            if let p = problem { ErrorText(p) }
             else if let saveError { ErrorText(saveError) }
-            if config.problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
+            if problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
             HStack {
-                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || config.problem != nil || busy)
+                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || problem != nil || busy)
                 Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)
                 Spacer()
-                Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await run(["autoship", "run", "--dry-run"], show: true) } }
+                Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await runDry() } }
                     .disabled(busy || dirty)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))
+            }
+            if !dryRows.isEmpty {
+                // One line per project: what the check says and why (a table, not the script's raw lines).
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(dryRows) { r in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(shown(r.project)).font(.caption.weight(.semibold))
+                            Text(r.deploy ? L("would deploy: ", "würde deployen: ") + Demo.scrub(r.reason, items: allItems) : Demo.scrub(r.reason, items: allItems))
+                                .font(.caption).foregroundStyle(r.deploy ? Color.good : (r.code == "error" ? Color.warningText : Color.secondary))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
             }
             if let message {
                 if failed { ErrorText(message) }
@@ -290,7 +354,7 @@ struct AutoshipSettings: View {
                     if runs.count > 20 {
                         Button(showAllRuns ? L("Show fewer", "Weniger zeigen") : L("Show all \(runs.count)", "Alle \(runs.count) zeigen")) { showAllRuns.toggle() }.buttonStyle(.link)
                     }
-                    ForEach(runs.prefix(showAllRuns ? runs.count : 20)) { r in
+                    ForEach(Array(runs.prefix(showAllRuns ? runs.count : 20).enumerated()), id: \.offset) { _, r in
                         VStack(alignment: .leading, spacing: 1) {
                             Text(shown(r.project) + " · " + uiDate(Date(timeIntervalSince1970: r.at), date: .abbreviated, time: .shortened))
                             Text(Demo.scrub(r.text, items: allItems)).foregroundStyle(r.code == "failed" || r.code == "error" ? Color.warningText : .secondary)
@@ -301,6 +365,12 @@ struct AutoshipSettings: View {
             }
         } header: {
             Text(L("Autoship", "Auto-Deploy für freigegebene Commits"))
+        }
+        .task {
+            // Changed by hand or by the CLI while Settings stays open: read again, unless edits wait to be saved.
+            await FileStamp.watch(AutoshipConfig.url) {
+                if !dirty { let fresh = AutoshipConfig.load(); config = fresh; saved = fresh; patternText = fresh.patterns.joined(separator: "\n") }
+            }
         }
         .task {
             // Changed by hand or by the CLI while Settings was closed: read again, unless edits wait to be saved.
@@ -337,8 +407,25 @@ struct AutoshipSettings: View {
         } catch { readError = error.localizedDescription }
     }
 
+    /// `deploys autoship run --dry-run --json`: one JSON line per project. Anything that is not such a line is shown as text.
+    private func runDry() async {
+        busy = true; defer { busy = false }
+        dryRows = []; message = nil
+        do {
+            let out = String(data: try await Tool.run(["autoship", "run", "--dry-run", "--json"], timeout: 300), encoding: .utf8) ?? ""
+            dryRows = AutoshipDryRow.parse(out)
+            if dryRows.isEmpty {
+                let t = out.trimmingCharacters(in: .whitespacesAndNewlines)
+                message = t.isEmpty ? nil : Demo.scrub(LogTools.maskSecrets(t), items: allItems)
+            }
+            failed = false
+        } catch { message = Demo.scrub(LogTools.maskSecrets(error.localizedDescription), items: allItems); failed = true }
+        await reload()
+    }
+
     private func run(_ args: [String], show: Bool = false) async {
         busy = true; defer { busy = false }
+        dryRows = []
         do {
             let out = String(data: try await Tool.run(args, timeout: 300), encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

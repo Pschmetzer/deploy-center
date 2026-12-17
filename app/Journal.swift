@@ -135,8 +135,19 @@ enum Journal {
         let fm = FileManager.default
         guard fm.fileExists(atPath: pendingURL.path), let text = try? String(contentsOf: pendingURL, encoding: .utf8) else { return }
         let dec = JSONDecoder(); dec.dateDecodingStrategy = .iso8601
+        var bad: [Substring] = []
         for l in text.split(separator: "\n") {
-            if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)) { appendLocked(e) }
+            if let e = try? dec.decode(JournalEntry.self, from: Data(l.utf8)) { appendLocked(e) } else { bad.append(l) }
+        }
+        // A line that cannot be read is not thrown away with the file: it is kept beside it for a look by hand.
+        if !bad.isEmpty {
+            let badURL = pendingURL.appendingPathExtension("bad")
+            let data = Data((bad.joined(separator: "\n") + "\n").utf8)
+            if let h = try? FileHandle(forWritingTo: badURL) {
+                defer { try? h.close() }
+                try? h.seekToEnd(); try? h.write(contentsOf: data)
+            } else { fm.createFile(atPath: badURL.path, contents: data, attributes: [.posixPermissions: 0o600]) }
+            Log.write("journal: \(bad.count) unreadable parked line(s) kept in \(badURL.lastPathComponent)")
         }
         try? fm.removeItem(at: pendingURL)
     }
@@ -654,7 +665,7 @@ struct JournalView: View {
             } else if stats && !entries.isEmpty {
                 JournalStatsView(entries: entries, costs: costs)
             } else if entries.isEmpty && reading {
-                ProgressView().controlSize(.small).padding(16)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")).padding(16)
             } else if entries.isEmpty {
                 Text(L("Nothing yet. Deploys that end are listed here.", "Noch nichts. Beendete Deploys stehen hier."))
                     .foregroundStyle(.secondary).padding(16)

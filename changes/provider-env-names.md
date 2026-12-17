@@ -1,0 +1,1 @@
+- `deploys env-check` also works for Render services: it compares the variable names the waiting code reads with the names set on the service (names only, never a value).

@@ -164,12 +164,22 @@ jobs:
         run: /bin/bash tests/cli-r35-tests.sh
       - name: CLI round 36 tests
         run: /bin/bash tests/cli-r36-tests.sh
+      - name: CLI round 49 tests
+        run: /bin/bash tests/cli-r49-tests.sh
       - name: CLI round 37 tests
         run: /bin/bash tests/cli-r37-tests.sh
+      - name: CLI round 48 tests
+        run: /bin/bash tests/cli-r48-tests.sh
       - name: CLI round 38 tests
         run: /bin/bash tests/cli-r38-tests.sh
+      - name: CLI round 46 tests
+        run: /bin/bash tests/cli-r46-tests.sh
       - name: CLI round 43 tests
         run: /bin/bash tests/cli-r43-tests.sh
+      - name: CLI round 44 tests
+        run: /bin/bash tests/cli-r44-tests.sh
+      - name: CLI round 45 tests
+        run: /bin/bash tests/cli-r45-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: /bin/bash tests/cli-i6-tests.sh
       - name: CLI sweeps over every extra command
@@ -511,12 +521,22 @@ jobs:
         run: bash tests/cli-r35-tests.sh
       - name: CLI round 36 tests
         run: bash tests/cli-r36-tests.sh
+      - name: CLI round 49 tests
+        run: bash tests/cli-r49-tests.sh
       - name: CLI round 37 tests
         run: bash tests/cli-r37-tests.sh
+      - name: CLI round 48 tests
+        run: bash tests/cli-r48-tests.sh
       - name: CLI round 38 tests
         run: bash tests/cli-r38-tests.sh
+      - name: CLI round 46 tests
+        run: bash tests/cli-r46-tests.sh
       - name: CLI round 43 tests
         run: bash tests/cli-r43-tests.sh
+      - name: CLI round 44 tests
+        run: bash tests/cli-r44-tests.sh
+      - name: CLI round 45 tests
+        run: bash tests/cli-r45-tests.sh
       - name: CLI tests for docs/IDEEN-6 and IDEEN-11
         run: bash tests/cli-i6-tests.sh
       - name: CLI sweeps over every extra command

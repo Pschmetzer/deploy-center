@@ -67,6 +67,9 @@ expect "morning --offline: exit 0" "$rc" "0"
 expect "morning: today's file is written" "$(grep -c '^  Deployed: 1 (shop)' "$DEPLOYS_CONFIG/morning/$(date +%Y-%m-%d).txt" 2>/dev/null)" "1"
 expect "morning: the newest 30 files stay" "$(find "$DEPLOYS_CONFIG/morning" -name '*.txt' | wc -l | tr -d ' ')" "30"
 expect "morning --json: an object" "$(env -u DEPLOYS_LIB bash ./deploys morning --offline --no-file --json 2>/dev/null | jq -r '.deployed | length')" "1"
+mkdir -p "$tmp/voice"; printf '#!/bin/bash\necho "$*" > "%s/said"\n' "$tmp" > "$tmp/voice/say"; chmod +x "$tmp/voice/say"
+PATH="$tmp/voice:$PATH" env -u DEPLOYS_LIB bash ./deploys morning --offline --no-file --no-notify --speak >/dev/null 2>&1
+expect "morning --speak: the voice reads the one line" "$(cat "$tmp/said" 2>/dev/null)" "Deploy Center, good morning. 1 deployed, 1 failed, 0 PRs merged"
 rc=0; env -u DEPLOYS_LIB bash ./deploys morning --nope >/dev/null 2>&1 || rc=$?
 expect "morning: an unknown option is a wrong call" "$rc" "2"
 rc=0; env -u DEPLOYS_LIB bash ./deploys morning --hours 0 >/dev/null 2>&1 || rc=$?

@@ -1534,7 +1534,7 @@ final class Store: ObservableObject {
         }
         switch s {
         case .done:
-            if countsAsLive { say(L("\(name) is live", "\(name) ist live"), p.rawValue, ok: true, project: name, key: rowKey, row: rowKey, silent: rang) }
+            if countsAsLive { say(L("\(name) is live", "\(name) ist live"), Self.liveBody(p.rawValue, slowdown: buildSlowdownTimes(row)), ok: true, project: name, key: rowKey, row: rowKey, silent: rang) }
             else if row.previewId != nil { say(L("\(name): preview is ready", "\(name): Vorschau ist fertig"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
             else { say(L("\(name) rolled back", "\(name) zurückgerollt"), p.rawValue, ok: true, project: name, row: rowKey, silent: rang) }
         case .failed(let m):
@@ -1771,6 +1771,8 @@ final class Store: ObservableObject {
     func show(_ i: Item) { pendingShow = ShowRequest(name: i.name, key: Self.key(i)) }
     /// A notification's "Show log" / "Roll back …": the key (Store.key) of the project, for the palette host.
     @Published var pendingLog: String?
+    /// With `pendingLog`, from `deploycenter://log?…&line=N`: the line to mark when the log opens.
+    var pendingLogLine: Int?
     @Published var pendingRollback: String?
     func itemNamed(key: String) -> Item? { item(key: key) }
     /// Counts up when code outside a view wants the main window in front (a notification click).
@@ -2115,6 +2117,11 @@ final class Store: ObservableObject {
     static func slowdownTimes(_ d: [Double]) -> (last: Int, usual: Int)? {
         guard slowdown(d) != nil, let last = d.last, let usual = median(Array(d.dropLast())) else { return nil }
         return (max(1, Int((last / 60).rounded())), max(1, Int((usual / 60).rounded())))
+    }
+    /// The body of "X is live": the host, and when this build took clearly longer than usual, "Build 8 min (usually 3 min)".
+    static func liveBody(_ host: String, slowdown t: (last: Int, usual: Int)?) -> String {
+        guard let t else { return host }
+        return host + " · " + L("Build \(t.last) min (usually \(t.usual) min)", "Build \(t.last) Min (sonst \(t.usual) Min)")
     }
     func buildSlowdownTimes(_ i: Item) -> (last: Int, usual: Int)? { Self.slowdownTimes(durations[Self.key(i)] ?? []) }
     static func slowdown(_ d: [Double]) -> Int? {

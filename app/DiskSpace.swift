@@ -54,6 +54,19 @@ struct DiskFreeResult: Decodable {
 
 /// Pure rules around the disk: warning levels, plan age, log text, trash and Docker volume choices.
 enum DiskRules {
+    /// What a recalculated plan says differently from the old one ("Estimate: 4.1 GB before, 3.2 GB now. New: Logs."), or nil when it is the same.
+    static func planChange(old: DiskFreeResult?, new: DiskFreeResult?) -> String? {
+        guard let old, let new else { return nil }
+        var parts: [String] = []
+        let a = old.estimateKB ?? 0, b = new.estimateKB ?? 0
+        if a != b { parts.append(L("Estimate: \(DiskText.gb(a)) before, \(DiskText.gb(b)) now.", "Schätzung: vorher \(DiskText.gb(a)), jetzt \(DiskText.gb(b)).")) }
+        let was = Set(old.steps.map(\.id)), now = Set(new.steps.map(\.id))
+        let added = new.steps.map(\.id).filter { !was.contains($0) }, gone = old.steps.map(\.id).filter { !now.contains($0) }
+        if !added.isEmpty { parts.append(L("New: ", "Neu: ") + added.map { DiskText.name($0) }.joined(separator: ", ") + ".") }
+        if !gone.isEmpty { parts.append(L("No longer in it: ", "Nicht mehr dabei: ") + gone.map { DiskText.name($0) }.joined(separator: ", ") + ".") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
     enum Level { case ok, low, critical }
 
     /// Critical: under 15 GB or 5 % of the disk (whichever is more), or full within 3 days. Low: under 40 GB or 12 %,
@@ -316,6 +329,8 @@ final class DiskModel: ObservableObject {
     @Published var checkingMerged = false
     /// Which slow check runs now ("7 of 20: Old installers").
     @Published var checkProgress: String?
+    /// 0…1: the share of the slow checks that have been started (the bar next to `checkProgress`).
+    @Published var checkFraction = 0.0
     var merged: DiskReport.Category? { extras["worktrees-merged"] }
     /// After how many days Claude Code transcripts go with the button (`deploys disk transcript-days`).
     @Published var transcriptDays = UserDefaults.standard.integer(forKey: "diskTranscriptDays") == 0 ? 14 : UserDefaults.standard.integer(forKey: "diskTranscriptDays")
@@ -432,7 +447,7 @@ final class DiskModel: ObservableObject {
     func load(refresh: Bool) async {
         measuring = true; measureError = nil; begin("measure"); defer { measuring = false; end("measure") }
         do {
-            report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
+            report = try DiskDecode.decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
             if let report { DiskWeekly.record(report) }
         }
         catch { measureError = "\(error.localizedDescription)" }
@@ -444,7 +459,7 @@ final class DiskModel: ObservableObject {
         messageAtMap = atMap
         preparing = true; error = nil; done = nil; begin("prepare"); defer { preparing = false; end("prepare") }
         do {
-            plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
+            plan = try DiskDecode.decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
             planAt = Date()
             return true
         } catch { self.error = "\(error.localizedDescription)"; return false }
@@ -477,7 +492,7 @@ final class DiskModel: ObservableObject {
         async let first: Void = checkWorker()
         async let second: Void = checkWorker()
         _ = await (first, second)
-        checkProgress = nil
+        checkProgress = nil; checkFraction = 0
     }
 
     private var checkQueue: [String] = []
@@ -488,6 +503,7 @@ final class DiskModel: ObservableObject {
             ran += 1
             let id = checkQueue.removeFirst()
             checksStarted += 1
+            checkFraction = Double(checksStarted - 1) / Double(max(Self.slowChecks.count, 1))
             checkProgress = L("\(checksStarted) of \(Self.slowChecks.count): \(DiskText.name(id))", "\(checksStarted) von \(Self.slowChecks.count): \(DiskText.name(id))")
             await check(id)
         }
@@ -528,8 +544,11 @@ final class DiskModel: ObservableObject {
     @discardableResult func free() async -> Bool {
         // An old plan may no longer match the disk: calculate it again and let the person look once more.
         if DiskRules.planStale(planAt) {
+            let before = plan
             guard await prepare(atMap: messageAtMap) else { return false }
-            error = L("The plan was more than 2 minutes old and is recalculated. Check it and press again.", "Der Plan war über 2 Minuten alt und ist neu berechnet. Prüfe ihn und drücke noch einmal.")
+            let change = DiskRules.planChange(old: before, new: plan).map { $0 + "\n" } ?? ""
+            error = L("The plan was more than 2 minutes old and is recalculated. ", "Der Plan war über 2 Minuten alt und ist neu berechnet. ") + change
+                + L("Check it and press again.", "Prüfe ihn und drücke noch einmal.")
             return true
         }
         freeing = true; error = nil; done = nil; begin("free")
@@ -576,7 +595,7 @@ struct DiskDetailSheet: View {
                     if t.recent.isEmpty { Text(L("None", "Keine")).foregroundStyle(.secondary) }
                     ForEach(t.recent, id: \.name) { i in HStack { Text(Demo.file(i.name)).lineLimit(1); Spacer(); Text(i.modified.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(uiLocale))).foregroundStyle(.secondary) } }
                     Text(L("Empty the Trash in Finder.", "Leere den Papierkorb im Finder.")).font(.caption).foregroundStyle(.secondary)
-                } else if error == nil { ProgressView() }
+                } else if error == nil { ProgressView().accessibilityLabel(L("Loading", "Lädt")) }
             case .volumes:
                 if let v = volumes {
                     if v.isEmpty { Text(L("No unused volumes.", "Keine ungenutzten Volumes.")).foregroundStyle(.secondary) }
@@ -598,10 +617,10 @@ struct DiskDetailSheet: View {
                             Button(L("Cancel", "Abbrechen")) { removing = nil }.disabled(deleting)
                             Button(L("Delete volume", "Volume löschen"), role: .destructive) { Task { await remove(n) } }
                                 .disabled(deleting || !DiskRules.typedConfirmOK(typed, expected: n))
-                            if deleting { ProgressView().controlSize(.small) }
+                            if deleting { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         }
                     }
-                } else if error == nil { ProgressView() }
+                } else if error == nil { ProgressView().accessibilityLabel(L("Loading", "Lädt")) }
             }
             HStack { Spacer(); Button(L("Close", "Schließen")) { dismiss() }.keyboardShortcut(.cancelAction) }
         }
@@ -763,7 +782,7 @@ struct DiskPill: View {
                   + [disk.trendText, disk.forecastText].compactMap { $0 }.map { "\n" + $0 }.joined())
 
             if disk.freeing {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                 Text(L("Freeing …", "Wird freigegeben …")).foregroundStyle(.secondary)
                 DiskElapsed(op: "free", short: true)
             } else {
@@ -860,7 +879,7 @@ struct DiskSpaceSection: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if disk.freeing || disk.preparing { ProgressView().controlSize(.small) }
+                if disk.freeing || disk.preparing { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Free up space …", "Platz freigeben …")) { Task { if await disk.prepare() { confirming = true } } }
                     .buttonStyle(.borderedProminent).controlSize(.large)
                     .disabled(disk.freeing || disk.preparing)
@@ -889,7 +908,8 @@ struct DiskSpaceSection: View {
                 group(L("You decide", "Entscheidest du"), "hand.raised", disk.extras.values.filter { $0.kb > 0 }.sorted { $0.kb > $1.kb } + cats(r, Set(r.categories.map(\.action)).subtracting(["auto", "never"])))
                 if disk.checkingMerged {
                     HStack {
-                        ProgressView(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).controlSize(.small)
+                        ProgressView(value: disk.checkFraction) { Text(disk.checkProgress ?? L("Checking …", "Wird geprüft …")).font(.caption) }
+                            .progressViewStyle(.linear).frame(maxWidth: 320)
                         DiskElapsed(op: "merged")
                         Button(L("Cancel", "Abbrechen")) { disk.cancelChecks() }.controlSize(.small)
                     }
@@ -955,7 +975,7 @@ struct DiskSpaceSection: View {
                         }
                         if DiskText.clearable.contains(c.id) && c.kb > 0 {
                             if disk.clearing == c.id {
-                                HStack(spacing: 4) { ProgressView().controlSize(.small); DiskElapsed(op: "clear-" + c.id, short: true) }
+                                HStack(spacing: 4) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); DiskElapsed(op: "clear-" + c.id, short: true) }
                                     .frame(width: 110, alignment: .trailing)
                             } else {
                                 Button(DiskText.clearButton(c.id), role: DiskText.keepsFiles.contains(c.id) ? nil : .destructive) { toClear = c }
@@ -1005,6 +1025,19 @@ struct DiskHistoryChart: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Decodes what `deploys disk` printed; when that fails the error says what came instead, not "The data couldn't be read".
+enum DiskDecode {
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do { return try JSONDecoder().decode(type, from: data) }
+        catch {
+            let start = String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let shown = start.isEmpty ? L("(nothing)", "(nichts)") : LogTools.maskSecrets(start)
+            throw ToolError(message: L("The script's answer could not be read (the app and the script may differ in version). It began with: ",
+                                       "Die Antwort des Skripts ließ sich nicht lesen (App und Skript haben vielleicht verschiedene Versionen). Sie begann mit: ") + shown)
         }
     }
 }

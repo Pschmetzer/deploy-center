@@ -35,6 +35,7 @@ private struct UpdateMenuSection: View {
 struct SettingsView: View {
     /// What "Show all" brought back, for its Undo.
     @State private var shownAgain: Set<String>?
+    @State private var hiddenFilter = ""
     @ObservedObject var store: Store
     @AppStorage("refreshMinutes") private var refreshMinutes = 15
     @State private var language = AppLanguage.chosen
@@ -49,6 +50,7 @@ struct SettingsView: View {
     @AppStorage(SessionControlText.quietFromKey) private var sessionQuietFrom = SessionControlText.quietHours().from
     @AppStorage(SessionControlText.quietToKey) private var sessionQuietTo = SessionControlText.quietHours().to
     @AppStorage("remindFailures") private var remindFailures = false
+    @AppStorage("remindFailuresMinutes") private var remindFailuresMinutes = 30
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("perfIndicator") private var perfIndicator = true
     @AppStorage(LocalSessionsMonitor.key) private var localSessionsIndicator = true
@@ -118,7 +120,7 @@ struct SettingsView: View {
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }
         let a = anchor
-        DispatchQueue.main.async { withAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
+        DispatchQueue.main.async { withCalmAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
     }
 
     var body: some View {
@@ -133,7 +135,7 @@ struct SettingsView: View {
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
-                ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
+                ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
@@ -315,8 +317,14 @@ struct SettingsView: View {
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
+            // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
+            Toggle(L("Quiet hours", "Ruhezeit"), isOn: Binding(
+                get: { quietFrom != quietTo },
+                set: { on in
+                    if on { if quietFrom == quietTo { quietFrom = 22; quietTo = 7 } }
+                    else { quietTo = quietFrom }
+                }))
             HStack {
-                Text(L("Quiet hours", "Ruhezeit"))
                 Spacer()
                 Picker(L("from", "von"), selection: $quietFrom) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }
                     .labelsHidden().frame(width: 90)
@@ -324,6 +332,7 @@ struct SettingsView: View {
                 Picker(L("to", "bis"), selection: $quietTo) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }
                     .labelsHidden().frame(width: 90)
             }
+            .disabled(quietFrom == quietTo)
             .help(L("Inside these hours only failures notify; the rest comes as one note when they end. The same hour twice: off. macOS Focus applies as well.",
                     "In diesen Stunden melden sich nur Fehler; alles andere kommt gebündelt, wenn sie enden. Zweimal dieselbe Stunde: aus. Der macOS-Fokus gilt zusätzlich."))
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)
@@ -346,8 +355,13 @@ struct SettingsView: View {
                 Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
                       systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
+            Toggle(L("Remind again when a failure was not looked at", "Noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
+            if remindFailures {
+                Picker(L("Remind after", "Erinnern nach"), selection: $remindFailuresMinutes) {
+                    ForEach(SettingsChoice.remindFailuresMinutes, id: \.self) { Text(L("\($0) minutes", "\($0) Minuten")).tag($0) }
+                }
+            }
             if notificationsDenied {
                 HStack {
                     Text(L("Notifications are turned off for Deploy Center in System Settings.",
@@ -366,6 +380,10 @@ struct SettingsView: View {
         Section(L("Updates", "Updates")) {
             if let why = updates.failure {
                 Label(L("Update failed: ", "Update fehlgeschlagen: ") + why, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.warningText)
+                HStack {
+                    Button(L("Try again", "Erneut versuchen")) { SoftwareUpdate.shared.check() }.disabled(!updates.canCheck)
+                    Button(L("Download by hand", "Von Hand laden")) { SafeLink.open(URL(string: "https://github.com/Pschmetzer/deploy-center/releases/latest")!) }
+                }
             }
             Toggle(L("Check for updates automatically", "Automatisch nach Updates suchen"), isOn: $checkUpdates)
                 .onChange(of: checkUpdates) { _, on in SoftwareUpdate.shared.setAutomatic(on) }
@@ -399,7 +417,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(info.label)
-                            if switching == info.id { ProgressView().controlSize(.small) }
+                            if switching == info.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         }
                         if cliOnly {
                             Text(L("Command line only (deploys); the window cannot show it yet",
@@ -475,10 +493,18 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             } else {
                 DisclosureGroup(L("\(store.hidden.count) hidden", "\(store.hidden.count) ausgeblendet")) {
-                    ForEach(store.hidden.sorted(), id: \.self) { k in
+                    if store.hidden.count > 8 {
+                        TextField(L("Search hidden projects", "Ausgeblendete Projekte suchen"), text: $hiddenFilter).textFieldStyle(.roundedBorder)
+                    }
+                    // By platform, then by name; the search looks at the name and the platform.
+                    let rows = store.hidden.map { (key: $0, name: hiddenName($0), platform: hiddenPlatform($0)) }
+                        .filter { hiddenFilter.isEmpty || $0.name.localizedCaseInsensitiveContains(hiddenFilter) || $0.platform.localizedCaseInsensitiveContains(hiddenFilter) }
+                        .sorted { ($0.platform, $0.name.lowercased(), $0.key) < ($1.platform, $1.name.lowercased(), $1.key) }
+                    ForEach(rows, id: \.key) { r in
+                        let k = r.key
                         HStack {
-                            Text(Demo.mask(hiddenName(k)))
-                            Text(hiddenPlatform(k)).font(.caption).foregroundStyle(.secondary)
+                            Text(Demo.mask(r.name))
+                            Text(r.platform).font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Button(L("Show", "Zeigen")) { store.unhide(k) }
                         }
@@ -778,7 +804,7 @@ struct DeployCenterApp: App {
                     case .select: store.pendingShow = req
                     // deploycenter://log?project=name: the build log of that project, read only; with no single match the project is shown.
                     case .log:
-                        if let key = req.key { store.pendingLog = key; store.windowRequest += 1 } else { store.pendingShow = req }
+                        if let key = req.key { store.pendingLogLine = action.line; store.pendingLog = key; store.windowRequest += 1 } else { store.pendingShow = req }
                     }
                 }
                 // A Spotlight hit: the project is found in the window, never deployed.
@@ -890,7 +916,8 @@ struct DeployCenterApp: App {
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
                     : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
-                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count)
+                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count,
+                            critical: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).filter { store.isCritical($0) }.count)
         }
     }
 }
@@ -900,13 +927,15 @@ struct MenuCounterText: View {
     let choice: MenuBarSummary.Counter
     let waiting: Int
     let failed: Int
+    /// Failed projects that are marked critical (the "critical" choice of the counter).
+    var critical: Int = 0
     @ObservedObject private var speed = SpeedWatch.shared
     @ObservedObject private var disk = DiskModel.shared
     @ObservedObject private var awake = KeepAwake.shared
     var body: some View {
         // A sun while the Mac is kept awake (KeepAwake.swift), so it shows at a glance.
         let sun = awake.on ? "☀︎" : nil
-        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes)
+        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical)
         let line = [t, sun].compactMap({ $0 }).joined(separator: " ")
         if !line.isEmpty { Text(line) }
     }
@@ -965,10 +994,14 @@ struct MenuBarContent: View {
             if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
                 Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle")
             }
+            // Nothing waits any more, but builds still run (the last waiting project was started).
+            if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) {
+                Text(line).font(.caption).foregroundStyle(.secondary)
+            }
         } else {
             Text(L(plural(w.projects, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
                    plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
-            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count) { Text(line).font(.caption).foregroundStyle(.secondary) }
+            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
             // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
             ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in

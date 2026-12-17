@@ -17,6 +17,10 @@ struct DeployWindowConfig: Equatable {
         var reason: String? = nil
         /// Keys of the rule this app does not know (projects, tz …), written back unchanged (IDEEN-11 177).
         var extra: [String: Any] = [:]
+        /// The same time block, whatever the reason text says.
+        func sameBlock(_ o: Rule) -> Bool {
+            days == o.days && dates == o.dates && from == o.from && to == o.to && NSDictionary(dictionary: extra).isEqual(to: o.extra)
+        }
         static func == (a: Rule, b: Rule) -> Bool {
             a.days == b.days && a.dates == b.dates && a.from == b.from && a.to == b.to && a.reason == b.reason
                 && NSDictionary(dictionary: a.extra).isEqual(to: b.extra)
@@ -33,6 +37,14 @@ struct DeployWindowConfig: Equatable {
         return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any]) == nil
     }
     static let weekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    private static let dayNames: [String: String] = [
+        "montag": "mon", "dienstag": "tue", "mittwoch": "wed", "donnerstag": "thu", "freitag": "fri", "samstag": "sat", "sonntag": "sun",
+        "monday": "mon", "tuesday": "tue", "wednesday": "wed", "thursday": "thu", "friday": "fri", "saturday": "sat", "sunday": "sun"]
+    /// "Dienstag", "Tuesday" and "tue" are all "tue"; anything else is cut to three letters so the check can report it.
+    static func dayCode(_ s: String) -> String {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        return dayNames[t] ?? String(t.prefix(3))
+    }
 
     /// "9:00" becomes "09:00"; anything else stays as typed.
     static func padded(_ s: String) -> String {
@@ -84,7 +96,7 @@ struct DeployWindowConfig: Equatable {
             // A hand-written number stays (as text), so saving reports it instead of dropping it.
             func texts(_ v: Any?) -> [String] { (v as? [Any] ?? []).map { $0 as? String ?? "\($0)" } }
             func text(_ v: Any?) -> String? { v.map { $0 as? String ?? "\($0)" } }
-            return Rule(days: texts(r["days"]).map { String($0.lowercased().prefix(3)) }, dates: texts(r["dates"]),
+            return Rule(days: texts(r["days"]).map(Self.dayCode), dates: texts(r["dates"]),
                  from: text(r["from"]), to: text(r["to"]), reason: text(r["reason"]),
                  extra: r.filter { !["days", "dates", "from", "to", "reason"].contains($0.key) })
         })
@@ -109,8 +121,9 @@ struct DeployWindowConfig: Equatable {
 
     /// True when saving `new` over `old` removes or changes a block (a freeze is a safety rule like the guard,
     /// so loosening it asks for the owner check; adding a block does not).
+    /// Only the explanation text of a rule changed: when it blocks stays the same, so this does not loosen.
     static func loosens(from old: DeployWindowConfig, to new: DeployWindowConfig) -> Bool {
-        old.deny.contains { r in !new.deny.contains(r) }
+        old.deny.contains { r in !new.deny.contains { $0.sameBlock(r) } }
     }
 
     static func load() -> DeployWindowConfig { parse(try? Data(contentsOf: url)) }

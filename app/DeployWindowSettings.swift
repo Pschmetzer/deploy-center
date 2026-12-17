@@ -63,6 +63,13 @@ struct DeployWindowSettings: View {
             if config == saved { let fresh = DeployWindowConfig.load(); config = fresh; saved = fresh }
             zone = Self.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
         }
+        // Changed by the CLI or an editor while Settings stays open (the same rule: not while edits wait to be saved).
+        .task {
+            await FileStamp.watch(DeployWindowConfig.url) {
+                if config == saved { let fresh = DeployWindowConfig.load(); config = fresh; saved = fresh }
+                zone = Self.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
+            }
+        }
     }
     @ViewBuilder private var content: some View {
         Section {
@@ -149,7 +156,7 @@ struct DeployWindowSettings: View {
         let days = r.days.isEmpty ? L("every day", "jeden Tag") : r.days.map(dayName).joined(separator: ", ")
         let from = DeployWindowConfig.padded(r.from ?? "00:00"), to = DeployWindowConfig.padded(r.to ?? "24:00")
         var s = days + " " + from + "–" + to
-        if from > to { s += L(" (over midnight)", " (über Mitternacht)") }
+        if from > to { s += L(" (over midnight; the hours after it belong to the day it started)", " (über Mitternacht; die Stunden danach gehören zum Tag, an dem es beginnt)") }
         if !r.dates.isEmpty { s += " · " + r.dates.joined(separator: ", ") }
         return s
     }

@@ -2,7 +2,7 @@
 // A plain JSON-RPC client over stdio talks to the server; the server runs the stand-in
 // `deploys` from run.sh (DEPLOYS_BIN), which logs each call to $FAKE_MCP_CALLS. No network.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1080,6 +1080,9 @@ r = await s.call("deploys_rollback", { project: "app-web" });
 d = r.error ? {} : JSON.parse(r.text);
 check("rollback returns the id", d.id === "dpl_0" && d.platform === "vercel", r.text);
 check("rollback asks the human too", /Roll back vercel:app-web/.test(s.asked.at(-1)?.message ?? ""), JSON.stringify(s.asked.at(-1)));
+writeFileSync(calls, "");
+r = await s.call("deploys_rollback", { project: "app-web" });
+check("a second rollback without an id (an agent's retry) is refused and sends nothing", r.error && /rolled back .* ago/.test(r.text) && !/rollback/.test(callLog()), r.text + " | " + callLog());
 r = await s.call("deploys_rollback", { project: "app-web", id: "dpl_old" });
 check("rollback to a named deploy passes its id and names it in the question", !r.error && JSON.parse(r.text).id === "dpl_old" && /production goes back to the deploy dpl_old/.test(s.asked.at(-1)?.message ?? ""), r.text);
 r = await s.call("deploys_rollback", { project: "app-web", id: "dpl;x" });
@@ -1573,6 +1576,12 @@ s.stop();
   check("http: another Host is refused (DNS rebinding)", (await status({ ...auth, host: "evil.example" })) === 403);
   check("http: a web page is refused", (await status({ ...auth, origin: "https://evil.example" })) === 403);
   check("http: an unknown session is told to start again", (await status({ ...auth, "mcp-session-id": "gone" })) === 404);
+  const health = (headers) => new Promise((resolve) => {
+    request({ host: "127.0.0.1", port, path: "/health", method: "GET", headers }, (res) => { let t = ""; res.on("data", (d) => (t += d)); res.on("end", () => resolve(JSON.parse(t))); }).end();
+  });
+  const hOpen = await health({}), hAuth = await health(auth);
+  check("http: /health without a token says ok and nothing else", hOpen.ok === true && !("sessions" in hOpen), JSON.stringify(hOpen));
+  check("http: /health with the token also gives the session count", hAuth.ok === true && typeof hAuth.sessions === "number", JSON.stringify(hAuth));
   const connect = async (answer) => {
     const asked = [];
     const c = new Client({ name: "t", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
@@ -1588,8 +1597,18 @@ s.stop();
   r = await b.text("deploys_deploy", { project: "app-web" });
   check("http: a client that cannot ask is refused", r.error && /cannot ask the human/.test(r.text) && a.asked.length === 1, r.text);
   await a.c.close(); await b.c.close();
+  let last = 0;
+  for (let i = 0; i < 25; i++) last = await status({ authorization: "Bearer nope" });
+  check("http: many wrong tokens lock the door for a moment, even for the right one", last === 429 && (await status(auth)) === 429);
   child.kill("SIGTERM");
   rmSync(dir, { recursive: true, force: true });
+  // A token file others can read is refused at start.
+  const open = mkdtempSync(join(tmpdir(), "mcp-http-"));
+  writeFileSync(join(open, "mcp-token"), `${token}\n`, { mode: 0o644 });
+  chmodSync(join(open, "mcp-token"), 0o644);
+  const code = await new Promise((resolve) => { const c2 = spawn(process.execPath, [server, "--http"], { stdio: "ignore", env: { ...process.env, DEPLOYS_CONFIG: open, DEPLOYS_MCP_PORT: String(port + 1) } }); c2.on("exit", resolve); });
+  check("http: a token file readable by others is refused (exit 78)", code === 78, String(code));
+  rmSync(open, { recursive: true, force: true });
 }
 
 process.exit(fails ? 1 : 0);

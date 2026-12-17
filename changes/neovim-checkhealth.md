@@ -1,0 +1,1 @@
+- Neovim: `:checkhealth deploy-center` checks the CLI, its version, jq and the logins `deploys doctor` sees. It only reads.

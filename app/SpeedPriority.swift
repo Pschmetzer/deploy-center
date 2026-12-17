@@ -46,9 +46,9 @@ struct SpeedPriorityRow: View {
             ForEach(Array(l.enumerated()), id: \.element) { i, r in
                 HStack(spacing: 2) {
                     Text("\(i + 1). " + Demo.text(r, words: words)).font(.caption.monospaced())
-                    Button { set(SpeedPriority.moved(l, i, by: -1)) } label: { Image(systemName: "chevron.left") }
+                    Button { move(l, i, by: -1) } label: { Image(systemName: "chevron.left") }
                         .disabled(i == 0).help(L("Earlier", "Früher")).accessibilityLabel(L("Move \(r) up", "\(r) nach vorn"))
-                    Button { set(SpeedPriority.moved(l, i, by: 1)) } label: { Image(systemName: "chevron.right") }
+                    Button { move(l, i, by: 1) } label: { Image(systemName: "chevron.right") }
                         .disabled(i == l.count - 1).help(L("Later", "Später")).accessibilityLabel(L("Move \(r) down", "\(r) nach hinten"))
                     Button { set(l.filter { $0 != r }) } label: { Image(systemName: "xmark") }
                         .help(L("Remove from the priority", "Aus der Priorität nehmen")).accessibilityLabel(L("Remove \(r)", "\(r) entfernen"))
@@ -71,5 +71,11 @@ struct SpeedPriorityRow: View {
                 "Diese Repos werden zuerst gemergt, in dieser Reihenfolge. Worker, die nach einem pro Repo übrig sind, gehen an ihre Konflikte. Alles andere läuft weiter."))
     }
 
+    /// Moves one repo and says where it is now, since nothing on screen tells VoiceOver.
+    private func move(_ l: [String], _ i: Int, by d: Int) {
+        set(SpeedPriority.moved(l, i, by: d))
+        let n = min(max(i + d, 0), l.count - 1) + 1
+        AccessibilityNotification.Announcement(L("Now number \(n) of \(l.count)", "Jetzt Platz \(n) von \(l.count)")).post()
+    }
     private func set(_ l: [String]) { Task { await watch.run(SpeedPriority.args(l)) } }
 }

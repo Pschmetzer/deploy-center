@@ -545,6 +545,29 @@ plainkeys_doctor() {
   if [ -n "$hits" ]; then printf '%s\n' "$hits"; else printf 'ok   no key in plain text in the shell profiles or .env\n'; fi
 }
 
+# keyage_doctor: `deploys doctor --text` — how long ago each key in the keychain was saved (its "modified" date). A key
+# older than DEPLOYS_KEY_MAX_AGE_DAYS (default 180; 0 turns it off) is a reminder to rotate it. Only providers whose
+# key is in the keychain are looked at; a key from the environment or a command has no date. Never prints a key.
+keyage_doctor() {
+  local max="${DEPLOYS_KEY_MAX_AGE_DAYS:-180}" p out m ts days old="" n=0 now
+  case "$max" in ''|*[!0-9]*) max=180 ;; esac
+  [ "$max" -gt 0 ] || return 0
+  command -v security >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+  now="$(date +%s)"
+  for p in $(enabled_providers); do
+    out="$(security find-generic-password -a "${USER:-$(id -un)}" -s "deploy-center-$p" 2>/dev/null)" || continue
+    m="$(printf '%s\n' "$out" | sed -n 's/.*"mdat"<timedate>=[^"]*"\([0-9]\{14\}\)Z.*/\1/p' | head -n 1)"
+    [ -n "$m" ] || continue
+    ts="$(jq -nr --arg m "$m" '$m | strptime("%Y%m%d%H%M%S") | mktime' 2>/dev/null)" || continue
+    case "$ts" in ''|*[!0-9]*) continue ;; esac
+    days=$(( (now - ts) / 86400 )); [ "$days" -ge 0 ] || days=0
+    n=$((n + 1))
+    if [ "$days" -gt "$max" ]; then old="$old${old:+$'\n'}WARN the $p key was saved $days days ago (more than $max)   -> create a new one in the host's console, then: deploys $p set-key"; fi
+  done
+  if [ -n "$old" ]; then printf '%s\n' "$old"
+  elif [ "$n" -gt 0 ]; then printf 'ok   keys in the keychain are younger than %s days\n' "$max"; fi
+}
+
 journal_hasher() { if command -v sha256sum >/dev/null 2>&1; then echo sha256sum; elif command -v shasum >/dev/null 2>&1; then echo 'shasum -a 256'; fi; }
 
 # journal_backup_files <dir>: the copies, newest first (the names sort by time).

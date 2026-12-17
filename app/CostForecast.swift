@@ -21,7 +21,8 @@ enum CostForecast {
     /// still to come. Without the 1st in the data: the pace times the real days of the month.
     /// Days are UTC like the billing data. Nil without a whole day to take a pace from.
     nonisolated static func monthEstimate(_ days: [Costs.Day], today: String) -> Double? {
-        let whole = days.filter { $0.day < today }.suffix(7)
+        // The last 7 whole days by date, whatever order the data came in.
+        let whole = days.filter { $0.day < today }.sorted { $0.day < $1.day }.suffix(7)
         guard !whole.isEmpty else { return nil }
         let pace = whole.map(\.build).reduce(0, +) / Double(whole.count)
         let dim = daysIn(today)
@@ -92,8 +93,10 @@ enum PlatformSwitch {
     }
 
     /// prices.json read once; the card used to read the file at every redraw.
+    private static let pricesLock = NSLock()
     nonisolated(unsafe) private static var cachedPrices: (stamp: Date?, data: Data?)?
     static func pricesData() -> Data? {
+        pricesLock.lock(); defer { pricesLock.unlock() }
         let stamp = (try? FileManager.default.attributesOfItem(atPath: pricesURL.path))?[.modificationDate] as? Date
         if let c = cachedPrices, c.stamp == stamp { return c.data }
         let d = try? Data(contentsOf: pricesURL)
@@ -101,7 +104,12 @@ enum PlatformSwitch {
         return d
     }
 
-    static var pricesURL: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys/prices.json") }
+    /// In the config folder every other setting uses: `DEPLOYS_CONFIG` when set, else `~/.config/deploys`.
+    static var pricesURL: URL {
+        let dir = ProcessInfo.processInfo.environment["DEPLOYS_CONFIG"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/deploys")
+        return dir.appendingPathComponent("prices.json")
+    }
 
     /// Per project with minutes and a price for both hosts. A project without them is left out: no guessing.
     static func options(_ r: SimulateReport, rates: [String: Double]) -> [Option] {
@@ -128,10 +136,15 @@ enum CostMoney {
     static func code(_ chosen: String) -> String { codes.contains(chosen) ? chosen : "USD" }
     static func rate(_ code: String, prices: Data?) -> Double {
         guard let base = fallback[code] else { return 1 }
-        if let prices, let o = try? JSONSerialization.jsonObject(with: prices) as? [String: Any],
-           let v = o[code.lowercased() + "PerUsd"] as? Double, v > 0, v.isFinite { return v }
-        return base
+        return fromPrices(code, prices) ?? base
     }
+    private static func fromPrices(_ code: String, _ prices: Data?) -> Double? {
+        guard let prices, let o = try? JSONSerialization.jsonObject(with: prices) as? [String: Any],
+              let v = o[code.lowercased() + "PerUsd"] as? Double, v > 0, v.isFinite else { return nil }
+        return v
+    }
+    /// True when the rate of a foreign currency is the built-in rough one: prices.json has no `<code>PerUsd` for it.
+    static func isEstimated(_ code: String, prices: Data?) -> Bool { fallback[code] != nil && fromPrices(code, prices) == nil }
     static func format(_ usd: Double, code: String, prices: Data?) -> String {
         uiMoney(usd * rate(code, prices: prices), code: code)
     }

@@ -80,6 +80,8 @@ struct CloudCleanerRow: Decodable, Equatable {
     @Published private(set) var cloudNoPR: [String: Int] = [:]
     @Published private(set) var lastNow: String?      // what the last "archive now" did, one line
     private var task: Task<Void, Never>?
+    /// When the hourly run last started (for the catch-up after a wake).
+    private var lastAutoRun = Date()
     private var signIn: [String: SignInWindow] = [:]
 
     static var dir: URL { QuitApps.configDir }
@@ -91,11 +93,23 @@ struct CloudCleanerRow: Decodable, Equatable {
     func start() {
         ClaudeBridge.shared.start()
         guard task == nil else { return }
+        // The hour of sleep does not count the time the Mac slept: after the wake, an overdue run is made at once.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, CloudCleaner.on, Date().timeIntervalSince(self.lastAutoRun) >= 3300 else { return }
+                self.lastAutoRun = Date()
+                await self.runAll(test: false)
+            }
+        }
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000_000)   // let the app settle first
             while !Task.isCancelled {
-                if CloudCleaner.on { await self?.runAll(test: false) }
-                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+                // Not while the screens are off; on battery, in Low Power Mode or under load the next run comes later (PollPace).
+                if CloudCleaner.on {
+                    await MainActor.run { self?.lastAutoRun = Date() }
+                    if !PollPace.screensAsleep { await self?.runAll(test: false) }
+                }
+                try? await Task.sleep(nanoseconds: UInt64(3_600 * PollPace.now) * 1_000_000_000)
             }
         }
     }
@@ -325,7 +339,18 @@ struct CloudCleanerRow: Decodable, Equatable {
 
     private func update(_ id: String, _ f: (inout CloudCleanerState.Account) -> Void) {
         var a = state.accounts[id] ?? .init(); f(&a); state.accounts[id] = a
-        save()
+        scheduleSave()
+    }
+    private var saveScheduled = false
+    /// Several updates of one run (every account, every step) are written once, a moment later.
+    private func scheduleSave() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            self?.saveScheduled = false
+            self?.save()
+        }
     }
     private func load() {
         if let d = try? Data(contentsOf: Self.stateFile), let s = try? JSONDecoder().decode(CloudCleanerState.self, from: d) { state = s }
@@ -353,6 +378,12 @@ struct CloudCleanerRow: Decodable, Equatable {
             } else {
                 try PrivateFile.write(Data(lines.utf8), to: Self.journalFile)
             }
+            // Past 512 KB the file is cut to the last 500 lines (the ones `load` shows), so reading it stays cheap.
+            let size = (try? FileManager.default.attributesOfItem(atPath: Self.journalFile.path))?[.size] as? NSNumber
+            if (size?.intValue ?? 0) > 512_000 {
+                let kept = journal.compactMap { try? JSONEncoder().encode($0) }.compactMap { String(data: $0, encoding: .utf8) }.joined(separator: "\n") + "\n"
+                try PrivateFile.write(Data(kept.utf8), to: Self.journalFile)
+            }
         } catch { Log.write("cloud cleaner: journal not written: \(error.localizedDescription)") }
     }
 }
@@ -378,7 +409,20 @@ struct CloudCleanerRow: Decodable, Equatable {
         super.init()
         window.title = L("Sign in to claude.ai: ", "Bei claude.ai anmelden: ") + label
         window.isReleasedWhenClosed = false
-        window.contentView = web
+        // Google blocks its sign-in in a built-in browser: said above the page, with the way that works.
+        let note = NSTextField(wrappingLabelWithString: L("Google sign-in often does not work in this window. Choose “Continue with email”: Claude sends a link or code to your inbox.",
+                                                          "Die Google-Anmeldung funktioniert in diesem Fenster oft nicht. „Mit E-Mail fortfahren“ wählen: Claude schickt einen Link oder Code per E-Mail."))
+        note.font = .systemFont(ofSize: 11); note.textColor = .secondaryLabelColor
+        note.setContentCompressionResistancePriority(.required, for: .vertical)
+        web.translatesAutoresizingMaskIntoConstraints = false
+        let stack = NSStackView(views: [note, web])
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 4
+        stack.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 0, right: 8)
+        window.contentView = stack
+        NSLayoutConstraint.activate([
+            note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -16),
+            web.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -16),
+        ])
         window.delegate = self
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -573,7 +617,7 @@ struct CloudCleanerSection: View {
                         .foregroundStyle(cleaner.signedIn(a.id) ? Color.good : Color.secondary)
                     Text(Demo.mask(a.label)).lineLimit(1)
                     Spacer(minLength: 8)
-                    if cleaner.running == a.id { ProgressView().controlSize(.small) }
+                    if cleaner.running == a.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     Text(CloudCleanerText.status(s)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     let n = cleaner.doneCount(a.id)
                     if n > 0 {
@@ -622,6 +666,16 @@ struct CloudCleanerSection: View {
             if let last = cleaner.journal.last {
                 Text(CloudCleanerText.entry(last)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
+            // The last test run as a list: every title it would have archived (the journal keeps them; nothing was archived).
+            let wouldArchive = CloudCleanerText.lastTestRun(cleaner.journal)
+            if !wouldArchive.isEmpty {
+                DisclosureGroup(L("Last test run: would archive \(wouldArchive.count)", "Letzter Testlauf: würde \(wouldArchive.count) archivieren")) {
+                    ForEach(wouldArchive) { e in
+                        Text(Demo.mask(e.title)).font(.caption).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                .font(.caption)
+            }
             Text(L("Hourly: only cloud sessions whose PR is merged or closed, not running, not pinned, nothing unread, unchanged for 24 h. Never deleted. Undo: Claude's Archived list → Restore.",
                    "Stündlich: nur Cloud-Sitzungen mit gemergtem oder geschlossenem PR, die nicht laufen, nicht angeheftet sind, nichts Ungelesenes haben und 24 h unverändert sind. Nie gelöscht. Rückgängig: Archiv-Liste in Claude → Wiederherstellen."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -639,6 +693,11 @@ struct CloudCleanerSection: View {
 }
 
 enum CloudCleanerText {
+    /// The entries of the newest test run (every account is read within a few minutes), in the order they were found.
+    static func lastTestRun(_ journal: [CloudCleanerJournalEntry]) -> [CloudCleanerJournalEntry] {
+        guard let at = journal.last(where: { $0.action == "would-archive" })?.at else { return [] }
+        return journal.filter { $0.action == "would-archive" && $0.at >= at - 600 }
+    }
     static func status(_ s: CloudCleanerState.Account?) -> String {
         guard let s, s.signedIn else { return s?.lastError ?? L("not signed in", "nicht angemeldet") }
         if let e = s.lastError { return e }

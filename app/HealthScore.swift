@@ -44,7 +44,9 @@ enum HealthScore {
 
     /// The score at the end of each of the last `weeks` weeks, oldest first (nil where nothing was known yet).
     static func history(platform: String, name: String, entries: [JournalEntry], now: Date = Date(), weeks: Int = 8, days: Int = 30, ci: String? = nil) -> [Double?] {
-        (0..<weeks).reversed().map { w in
+        // The project's own entries once, not once per week.
+        let entries = entries.filter { $0.platform == platform && $0.name == name }
+        return (0..<weeks).reversed().map { w in
             score(platform: platform, name: name, entries: entries, now: now.addingTimeInterval(-Double(w) * 7 * 86400), days: days, ci: w == 0 ? ci : nil).score.map(Double.init)
         }
     }
@@ -64,9 +66,15 @@ enum HealthScore {
         for x in entries where x.at >= year && [.live, .forced, .failed].contains(x.kind) {
             if seen.insert(x.platform + "/" + x.name).inserted { keys.append((x.platform, x.name)) }
         }
-        let rows = keys.map { score(platform: $0.0, name: $0.1, entries: entries, now: now, days: days, ci: ci[$0.0 + "/" + $0.1] ?? ci[$0.0.lowercased() + "/" + $0.1]) }
+        // Grouped once by project: every score then reads its own entries, not the whole journal.
+        var byProject: [String: [JournalEntry]] = [:]
+        for x in entries { byProject[x.platform + "/" + x.name, default: []].append(x) }
+        let rows = keys.map { score(platform: $0.0, name: $0.1, entries: byProject[$0.0 + "/" + $0.1] ?? [], now: now, days: days, ci: ci[$0.0 + "/" + $0.1] ?? ci[$0.0.lowercased() + "/" + $0.1]) }
             .sorted { ($0.score ?? 101) != ($1.score ?? 101) ? ($0.score ?? 101) < ($1.score ?? 101) : $0.name < $1.name }
-        let s = rows.compactMap(\.score)
+        // A project with one or two deploys says little: it does not pull the average as much as one with many.
+        // Only when none has three, they all count.
+        let solid = rows.filter { $0.deploys >= 3 }.compactMap(\.score)
+        let s = solid.isEmpty ? rows.compactMap(\.score) : solid
         return (rows, s.isEmpty ? nil : Int((Double(s.reduce(0, +)) / Double(s.count)).rounded()))
     }
 }
@@ -119,24 +127,31 @@ struct HealthPartsView: View {
     }
 }
 
-/// The score's course over the last weeks; the weeks without a score are skipped.
+/// The score's course over the last weeks. A week without a score is a gap in the line: the weeks keep their places.
 struct ScoreSparkline: View {
     let values: [Double?]
     var body: some View {
         let v = values.compactMap { $0 }
         if v.count >= 2 {
             GeometryReader { g in
+                let n = max(values.count - 1, 1)
+                let point: (Int, Double) -> CGPoint = { i, x in CGPoint(x: g.size.width * CGFloat(i) / CGFloat(n), y: g.size.height * (1 - CGFloat(x / 100))) }
                 Path { p in
-                    for (i, x) in v.enumerated() {
-                        let pt = CGPoint(x: g.size.width * CGFloat(i) / CGFloat(v.count - 1), y: g.size.height * (1 - CGFloat(x / 100)))
-                        i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+                    for (i, x) in values.enumerated() {
+                        guard let x else { continue }
+                        // A line only between neighbouring weeks; a lone week is a dot.
+                        let joined = i > 0 && values[i - 1] != nil
+                        let alone = !joined && !(i + 1 < values.count && values[i + 1] != nil)
+                        let pt = point(i, x)
+                        if alone { p.addEllipse(in: CGRect(x: pt.x - 1.5, y: pt.y - 1.5, width: 3, height: 3)) }
+                        else if joined, let prev = values[i - 1] { p.move(to: point(i - 1, prev)); p.addLine(to: pt) }
                     }
                 }
                 .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             .frame(width: 60, height: 14)
             .accessibilityLabel(L("Score over the last weeks", "Wert der letzten Wochen"))
-            .accessibilityValue(v.map { String(Int($0)) }.joined(separator: ", "))
+            .accessibilityValue(values.map { $0.map { String(Int($0)) } ?? L("no score", "kein Wert") }.joined(separator: ", "))
         }
     }
 }
@@ -198,6 +213,8 @@ struct HealthScoreCard: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
         .task(id: "\(prs.report?.summary?.red ?? -1)/\(appended)/\(showAll)") {
+            // Many deploys in a day append many lines: a new line waits two seconds, and a second one within them replaces it.
+            if appended > 0 { try? await Task.sleep(nanoseconds: 2_000_000_000); if Task.isCancelled { return } }
             let red = Set((prs.report?.conflicts ?? []).filter { $0.state == "red" }.map { $0.repo.lowercased() })
             let ci = HealthScore.ciStates(items: store.items.values.flatMap { $0 }.map { ($0.platform.cli, $0.name, $0.repo) }, redRepos: red)
             let everything = showAll
