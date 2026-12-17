@@ -3,6 +3,11 @@
 import AppKit
 
 @MainActor func suite_ux() {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    let exported = MessagesExport.text([Store.Message(date: t0.addingTimeInterval(60), text: "b\nfailed", ok: false), Store.Message(date: t0, text: "a", ok: true)],
+                                       timeZone: TimeZone(identifier: "UTC")!)
+    expect("messages export: oldest first, one line each", exported.split(separator: "\n").count, 2)
+    expect("messages export: status words", exported.contains("OK") && exported.contains("FAILED  b failed"), true)
     expect("menu bar: both", MenuBarSummary.text(waiting: 5, failed: 2) ?? "", L("5 waiting, 2 failed", "5 warten, 2 fehlgeschlagen"))
     expect("menu bar: only failed", MenuBarSummary.text(waiting: 0, failed: 1) ?? "", L("1 failed", "1 fehlgeschlagen"))
     expect("menu bar: nothing", MenuBarSummary.text(waiting: 0, failed: 0) == nil, true)

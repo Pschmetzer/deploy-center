@@ -1,0 +1,1 @@
+- Latest messages: "Copy as text" copies them oldest first with date, time and OK/FAILED, for an incident report.
