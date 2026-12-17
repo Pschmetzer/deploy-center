@@ -147,6 +147,7 @@ deploys slo --by-month [--months 6] [--json]   # the same per calendar month (UT
 deploys slo set 99.5 | off               # write or remove the goal (refused in observer mode)
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # projects that deploy at a steady pace and now have not for more than 3x their usual gap (median); exit 1 when one is (from the journal; reads only)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # build time per project as median (p50), p90 and the longest, the slowest p90 first (from the journal; reads only)
+deploys provider-status [github] [vercel] [--all] [--json]   # is a host in trouble right now? asks the public status pages (Atlassian Statuspage, no key) of your providers and GitHub before you start a build; exit 1 on an incident. Reads only
 deploys repeat-failures [--times 3] [--days 7] [--json]   # the projects whose newest builds failed the same way N times in a row (same failure text, digits ignored, no success between): another start will most likely cost another build; exit 1 when there is one. Reads only
 deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]   # deploys outside working hours and at weekends (local time), per project, and the failure rate inside against outside (from the journal; reads only)
 deploys by-platform [--days 30] [--json]   # per platform: projects, deploys, failures, failure rate and the median build time (from the journal; reads only)

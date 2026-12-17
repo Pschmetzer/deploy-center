@@ -137,6 +137,7 @@ price
 project-budget
 prompt
 provider-check
+provider-status
 providers
 prs
 prs-usage
