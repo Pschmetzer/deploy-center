@@ -1,0 +1,1 @@
+- The list menu has "Copy the ticked rows as a table": a Markdown table (project, host, state, waiting, last live) for a stand-up or a chat. Names are masked in demo mode.

@@ -1,0 +1,1 @@
+- `deploys config-check [<dir>]` reads `vercel.json`, `render.yaml` and `netlify.toml` for cost traps with file and line (a build that deletes the cache, no ignored build step, `autoDeploy: true`, several regions or instances). It changes nothing.

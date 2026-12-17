@@ -69,15 +69,20 @@ struct CoolingChart: View {
 struct CoolingChartRow: View {
     @State private var samples: [CoolingSample] = []
     @State private var error: String?
+    @State private var skipped = 0
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             CoolingChart(samples: samples)
+            if skipped > 0 {
+                Text(L("\(skipped) line(s) of the log could not be read and are left out.", "\(skipped) Zeile(n) des Logs ließen sich nicht lesen und fehlen hier."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             HStack {
                 Button(L("Export CSV …", "CSV exportieren …")) { save() }.buttonStyle(.link).font(.caption).disabled(samples.isEmpty)
                 if let error { Text(error).font(.caption).foregroundStyle(Color.warningText) }
             }
         }
-        .task { samples = CoolingLog.load() }
+        .task { samples = CoolingLog.load(); skipped = CoolingLog.skipped() }
     }
     private func save() {
         let panel = NSSavePanel()
