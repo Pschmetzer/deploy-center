@@ -1744,6 +1744,15 @@ struct ContentView: View {
                 peekItem = i; return .handled
             }
             .sheet(item: $peekItem) { PeekSheet(item: $0) }
+            // J / K move the highlight like ↓ / ↑; G goes live with the highlighted row, after the usual question.
+            .onKeyPress(characters: CharacterSet(charactersIn: "jkg")) { press in
+                guard press.modifiers.isEmpty else { return .ignored }
+                if press.characters == "g" { keyDeploy(); return .handled }
+                guard let key = ListKeys.step(from: cursor, in: shownRows, forward: press.characters == "j") else { return .ignored }
+                cursor = key
+                if let i = shownRows.first(where: { Store.key($0) == key }) { proxy.scrollTo(i.id) }
+                return .handled
+            }
             .onKeyPress(.escape) {
                 guard EscapeClear.applies(search: search, onlyChanged: onlyChanged) else { return .ignored }
                 // The search first; a second Esc turns "Changed only" off.

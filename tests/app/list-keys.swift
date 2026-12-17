@@ -19,6 +19,14 @@ import AppKit
     expect("keys: up from a row without changes", ListKeys.waitingTarget(from: k[4], in: rows, forward: false) ?? "nil", k[3])
     expect("keys: none waits", ListKeys.waitingTarget(from: nil, in: [rows[1], rows[4]], forward: true), nil as String?)
     expect("keys: the failed jump still finds the failed row", FailedJump.target(from: nil, in: rows, forward: true) ?? "nil", k[2])
+    // J / K: one row down / up, stopping at the ends; from nothing J takes the first and K the last.
+    expect("keys: j steps down", ListKeys.step(from: k[1], in: rows, forward: true) ?? "nil", k[2])
+    expect("keys: k steps up", ListKeys.step(from: k[1], in: rows, forward: false) ?? "nil", k[0])
+    expect("keys: j stops at the end", ListKeys.step(from: k[4], in: rows, forward: true) ?? "nil", k[4])
+    expect("keys: k stops at the start", ListKeys.step(from: k[0], in: rows, forward: false) ?? "nil", k[0])
+    expect("keys: j from nothing takes the first", ListKeys.step(from: nil, in: rows, forward: true) ?? "nil", k[0])
+    expect("keys: k from a vanished row takes the last", ListKeys.step(from: "x/gone", in: rows, forward: false) ?? "nil", k[4])
+    expect("keys: no rows, no step", ListKeys.step(from: nil, in: [], forward: true), nil as String?)
     // ⌘L: only where the platform can show a log (unknown counts as yes, as the row's menu does).
     expect("keys: a log where the platform has logs", ListKeys.canShowLog(logs: true), true)
     expect("keys: no log where it has none", ListKeys.canShowLog(logs: false), false)
