@@ -1,15 +1,15 @@
 # shellcheck shell=bash
 # lib/x-report.sh — `deploys report`: the week or the month in one report, from the journal.
 #
-#   deploys report [--week | --month] [--json | --csv | --md] [--no-savings]
+#   deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]
 #
-# --week is the last 7 days (the default), --month the last 30. The report holds the deploys, the failures and their
+# --week is the last 7 days (the default), --month the last 30, --quarter the last 90 (against the 90 before; IDEEN-NEU #189). The report holds the deploys, the failures and their
 # rate, the build minutes (the `seconds` the app writes on "live" lines), the slowest builds, the projects, the same
 # numbers for the period before (to compare), and the money saved by auto-deploy off (the estimate of `deploys ledger`,
 # which needs the network: --no-savings leaves it out). --csv prints one line per project (for a spreadsheet);
 # --md the same report as Markdown, a table per project (for an issue, a wiki or a monthly mail; IDEEN-12 E #60).
 # Reads only; starts nothing. Sourced by deploys; uses journal_file, SELF, die_usage, json and digest_savings.
-# x-command: report | the week or the month: deploys, failures, build minutes, savings, slowest builds | deploys report [--week|--month] [--json|--csv|--md] [--no-savings]
+# x-command: report | the week or the month: deploys, failures, build minutes, savings, slowest builds | deploys report [--week|--month|--quarter] [--json|--csv|--md] [--no-savings]
 
 # report_from <now epoch> <days>: stdin is the journal (JSON lines); prints the report as one JSON object.
 report_from() {
@@ -26,7 +26,7 @@ report_from() {
     | ($all | map(select(.t >= $since - $days * 86400 and .t < $since))) as $p
     | def sums($x): ($x | map(select(started)) | length) as $d | ($x | map(select(.result == "failed")) | length) as $f
         | {deploys:$d, failures:$f, failureRate:rate($d; $f), buildMinutes:($x | map(select(.result == "live" or .result == "failed")) | mins)};
-      {period:(if $days == 7 then "week" elif $days == 30 then "month" else "days" end), days:$days,
+      {period:(if $days == 7 then "week" elif $days == 30 then "month" elif $days == 90 then "quarter" else "days" end), days:$days,
        since:($since | todate), until:($now | todate)}
       + sums($l)
       + {rollbacks:($l | map(select(.result == "rollback")) | length),
@@ -46,7 +46,7 @@ report_print() {
     def plural($n; $w): "\($n) \($w)\(if $n == 1 then "" else "s" end)";
     def delta($a; $b): if $b == 0 then "" else " (\(if $a >= $b then "+" else "" end)\($a - $b) against the \(.days) days before)" end;
     def dur: if . >= 60 then "\(. / 60 | floor)m \(. % 60 | floor)s" else "\(. | floor)s" end;
-    "Report of the last \(if .period == "week" then "week" elif .period == "month" then "month" else plural(.days; "day") end) (\(.since[0:10]) to \(.until[0:10]))",
+    "Report of the last \(if .period == "week" or .period == "month" or .period == "quarter" then .period else plural(.days; "day") end) (\(.since[0:10]) to \(.until[0:10]))",
     "  Deploys: \(.deploys)\(delta(.deploys; .previous.deploys))",
     "  Failures: \(.failures)\(if .failureRate != null then " (\(.failureRate)%)" else "" end)\(delta(.failures; .previous.failures))",
     "  Build minutes: \(.buildMinutes)\(if .previous.buildMinutes > 0 then " (\(.previous.buildMinutes) before)" else "" end)",
@@ -93,11 +93,12 @@ x_report_main() {
     case "$1" in
       --week) days=7 ;;
       --month) days=30 ;;
+      --quarter) days=90 ;;
       --json) fmt=json ;;
       --csv) fmt=csv ;;
       --md|--markdown) fmt=md ;;
       --no-savings) savings=0 ;;
-      *) die_usage "Unknown option $1. Usage: deploys report [--week|--month] [--json|--csv|--md] [--no-savings]" ;;
+      *) die_usage "Unknown option $1. Usage: deploys report [--week|--month|--quarter] [--json|--csv|--md] [--no-savings]" ;;
     esac
     shift
   done

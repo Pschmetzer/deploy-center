@@ -12,7 +12,7 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
 | Developer ID certificate | A "Developer ID Application" certificate in the login keychain (Xcode → Settings → Accounts → Manage Certificates). `security find-identity -v -p codesigning` lists it. |
 | Notarization profile | `xcrun notarytool store-credentials deploy-center` with an app-specific password or an App Store Connect API key. Only the profile name goes into the release, never the password. |
 | Sparkle signing key | `"$(scripts/sparkle.sh)/bin/generate_keys --account deploy-center"` once; the private key stays in the login keychain. Its public half is `PUBLIC_ED_KEY` in `build.sh`, and every release checks that the built app carries that one. |
-| `.release.env` | Not tracked, `chmod 600`. `DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"` and `NOTARY_PROFILE=deploy-center`; optional `SPARKLE_ACCOUNT`, `RELEASE_REPO`, `TAP_DIR`. |
+| `.release.env` | Not tracked, `chmod 600` (start from `.release.env.example`). `DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"` and `NOTARY_PROFILE=deploy-center`; optional `SPARKLE_ACCOUNT`, `RELEASE_REPO`, `TAP_DIR`. |
 | `gh` | Logged in with the rights to create releases in the repo and pull requests in the Homebrew tap. |
 
 ## Each release

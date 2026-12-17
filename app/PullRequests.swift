@@ -125,6 +125,7 @@ enum PRsNews {
                 await w.refresh()
             }
         }
+        timer?.tolerance = 30
     }
     private var lastPoll: Date?
     private var inFlight = false
@@ -406,6 +407,7 @@ enum ClaudeLimitText {
             // Not while the screens sleep: nobody sees the account then, and the next look after waking catches up.
             Task { @MainActor in guard !PollPace.screensAsleep else { return }; await ClaudeAccountWatch.shared.load(probe: false); await ClaudeAccountWatch.shared.loadSaver() }
         }
+        timer?.tolerance = 12
     }
     /// Each read gets a number; an answer that is no longer the newest is dropped, so a slow read started before
     /// `use` cannot put the account switched away from back.
@@ -458,7 +460,7 @@ struct ClaudeAccountChip: View {
             // Only next to the account it checks: alone in the footer the arrow says nothing.
             if (account.info ?? watch.report?.claude) != nil {
                 Button { Task { await account.load(probe: true) } } label: {
-                    if account.checking { ProgressView().controlSize(.mini) } else { Image(systemName: "arrow.clockwise") }
+                    if account.checking { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) } else { Image(systemName: "arrow.clockwise") }
                 }
                 .buttonStyle(.borderless).font(.caption)
                 .disabled(account.checking)
@@ -705,7 +707,7 @@ struct ClaudePlanView: View {
                 Button(L("Check all", "Alle prüfen")) { Task { await load(probe: true) } }.buttonStyle(.link).font(.caption).disabled(busy)
                     .help(L("Asks each account once for its current use (one tiny Claude call each).",
                             "Fragt jedes Konto einmal nach seinem Stand (je ein winziger Claude-Aufruf)."))
-                if busy { ProgressView().controlSize(.mini) }
+                if busy { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) }
             }
             ForEach(plan?.accounts ?? []) { a in
                 Text(line(a)).font(.caption).foregroundStyle(a.name == plan?.next ? Color.primary : Color.secondary)

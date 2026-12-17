@@ -199,6 +199,7 @@ struct AutoshipStatus: Decodable {
 
 struct AutoshipSettings: View {
     @State private var showAllRuns = false
+    @State private var projectFilter = ""
     @ObservedObject var store: Store
     @AppStorage("demoMode") private var demoMode = false
     @State private var config = AutoshipConfig.load()
@@ -256,7 +257,18 @@ struct AutoshipSettings: View {
                 if choices.isEmpty {
                     Text(L("No project with a repo has been read yet.", "Noch kein Projekt mit Repo gelesen.")).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(choices, id: \.self) { key in
+                if choices.count > 6 {
+                    TextField(L("Search projects", "Projekte suchen"), text: $projectFilter).textFieldStyle(.roundedBorder)
+                }
+                let visible = projectFilter.isEmpty ? choices : choices.filter { shown($0).localizedCaseInsensitiveContains(projectFilter) }
+                HStack {
+                    // Only a selection on screen: nothing is deployed until it is saved (and, with the job on, the owner check passed).
+                    Button(L("Choose all shown", "Alle angezeigten wählen")) { config.projects = Array(Set(config.projects).union(visible)).sorted() }
+                        .disabled(visible.isEmpty)
+                    Button(L("Choose none", "Keine wählen")) { config.projects = [] }.disabled(config.projects.isEmpty)
+                }
+                .buttonStyle(.link).font(.caption)
+                ForEach(visible, id: \.self) { key in
                     Toggle(shown(key), isOn: Binding(
                         get: { config.projects.contains(key) },
                         set: { on in config.projects = on ? (config.projects + [key]).sorted() : config.projects.filter { $0 != key } }))
@@ -279,23 +291,29 @@ struct AutoshipSettings: View {
 
             picker(L("Check every", "Prüfen alle"), [5, 10, 15, 30, 60], $config.intervalMinutes) { L("\($0) min", "\($0) Min") }
             picker(L("Quiet time after the last commit", "Ruhezeit nach dem letzten Commit"), [0, 5, 10, 20, 30, 60], $config.quietMinutes) { L("\($0) min", "\($0) Min") }
-            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [1, 2, 3, 5, 10], $config.maxPerDay) { "\($0)" }
+            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [0, 1, 2, 3, 5, 10], $config.maxPerDay) { $0 == 0 ? L("0 (never: nothing deploys)", "0 (nie: nichts wird deployt)") : "\($0)" }
             Toggle(L("Notify on a deploy or an error", "Mitteilung bei Deploy oder Fehler"), isOn: $config.notify)
 
+<<<<<<< HEAD
             if fileBad {
                 ErrorText(L("autoship.json is not valid JSON, so the values here are the defaults, not what is in the file. Fix it by hand first.",
                             "autoship.json ist kein gültiges JSON; die Werte hier sind die Standardwerte, nicht der Inhalt der Datei. Erst von Hand korrigieren."))
             }
             if let p = config.problem { ErrorText(p) }
+=======
+            // The patterns are compiled once per redraw, not three times.
+            let problem = config.problem
+            if let p = problem { ErrorText(p) }
+>>>>>>> origin/main
             else if let saveError { ErrorText(saveError) }
-            if config.problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
+            if problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
             HStack {
-                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || config.problem != nil || busy)
+                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || problem != nil || busy)
                 Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)
                 Spacer()
                 Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await run(["autoship", "run", "--dry-run"], show: true) } }
                     .disabled(busy || dirty)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))

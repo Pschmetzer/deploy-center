@@ -21,6 +21,7 @@ __pycache__/
 *.provisionprofile
 *.mobileprovision
 .release.env.*
+!.release.env.example
 # Editors and Xcode
 .vscode/
 .idea/

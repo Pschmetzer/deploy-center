@@ -222,11 +222,22 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         VERCEL_TOKEN: ${{ inputs.vercel-token }}
         VERCEL_TEAM: ${{ inputs.vercel-team }}
+        RENDER_API_KEY: ${{ inputs.render-api-key }}
+        GH_TOKEN: ${{ inputs.github-token }}
         REPOS_JSON: ${{ inputs.repos-json }}
         CLI_VERSION: ${{ inputs.vercel-cli-version }}
         WAIT: ${{ inputs.wait }}
       run: |
         set -euo pipefail
+        # A key passed as a plain value (from vars, or another step) is not masked by GitHub: mask each key, its
+        # "Bearer" form and its URL-encoded form, so a value derived from it stays out of the log as well.
+        for k in "${VERCEL_TOKEN:-}" "${RENDER_API_KEY:-}" "${GH_TOKEN:-}"; do
+          [ -n "$k" ] || continue
+          while IFS= read -r line; do [ -z "$line" ] || echo "::add-mask::$line"; done <<<"$k"
+          case "$k" in *$'\n'*) continue ;; esac
+          echo "::add-mask::Bearer $k"
+          enc="$(printf '%s' "$k" | jq -sRr @uri)"; [ "$enc" = "$k" ] || echo "::add-mask::$enc"
+        done
         cfg="$RUNNER_TEMP/deploys-config"; mkdir -p "$cfg"
         # wait: checked here, before anything starts. Seconds go to the deploy and wait steps.
         if [ -n "${WAIT:-}" ] && [ "$WAIT" != 0 ]; then

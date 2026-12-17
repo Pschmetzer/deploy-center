@@ -1,0 +1,1 @@
+- Log search: a word with a leading minus (`timeout -warning`) leaves out the lines that contain it.
