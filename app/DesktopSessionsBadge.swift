@@ -181,7 +181,19 @@ struct DesktopSessionsPanel: View {
                                            "In Claude gerade nicht angemeldet: zum Öffnen oder Archivieren dort das Konto wechseln."))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
-                                ForEach(a.sessions.filter { $0.state == "done" }) { x in
+                                ForEach(DesktopSessionsText.byProject(a.sessions.filter { $0.state == "done" }), id: \.project) { group in
+                                  if group.sessions.count > 1 {
+                                    HStack {
+                                        Text(Demo.mask(group.project) + " (\(group.sessions.count))").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                        Spacer(minLength: 8)
+                                        if a.active {
+                                            Button(L("Archive this group …", "Diese Gruppe archivieren …")) {
+                                                Task { await DesktopArchive.queue(group.sessions.map(\.id), count: group.sessions.count) }
+                                            }.buttonStyle(.link).font(.caption)
+                                        }
+                                    }.padding(.top, 2)
+                                  }
+                                  ForEach(group.sessions) { x in
                                     HStack(spacing: 6) {
                                         Text(DesktopSessionsText.name(x)).lineLimit(1).truncationMode(.middle)
                                         let p = DesktopSessionsText.prs(x)
@@ -192,6 +204,7 @@ struct DesktopSessionsPanel: View {
                                         Button(L("Archive …", "Archivieren …")) { Task { await DesktopArchive.queue([x.id], count: 1) } }
                                             .buttonStyle(.link).font(.caption)
                                     }
+                                  }
                                 }
                             }
                         }
