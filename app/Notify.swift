@@ -120,10 +120,10 @@ enum Notify {
         } else {
             add(title, body, id: failed && key != nil ? failNotePrefix + key! : UUID().uuidString, category: category, project: project, key: key, silent: silent)
         }
-        // A failure nobody looked at comes back once, 30 minutes later (Settings), unless the app was opened.
+        // A failure nobody looked at comes back once, later (30 minutes unless Settings says otherwise), unless the app was opened.
         if failed, let key, d.bool(forKey: "remindFailures") {
             // The repeat does not wake anyone in quiet hours: it waits for them to end.
-            let wait = repeatWait(30 * 60, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
+            let wait = repeatWait(Double(remindMinutes(d.object(forKey: "remindFailuresMinutes") as? Int)) * 60, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
             // Neutral: "A deploy still needs a look", not "Still failing: A deploy needs a look".
             let again = neutral ? L("A deploy still needs a look", "Ein Deploy braucht noch einen Blick")
                 : (unknown ? L("Still unclear: ", "Immer noch unklar: ") : L("Still failing: ", "Immer noch fehlgeschlagen: ")) + title
@@ -131,6 +131,8 @@ enum Notify {
                 category: category, project: project, key: key, after: wait)
         }
     }
+    /// Minutes until an unseen failure is repeated: the picker's value, 30 when unset; clamped so a stray value cannot mean "now".
+    nonisolated static func remindMinutes(_ stored: Int?) -> Int { min(max(stored ?? 30, 5), 480) }
     static let batchId = "live-batch"
     /// The successes of the last ten minutes, newest last (see `post`).
     private static var batch: [(at: Date, title: String)] = []

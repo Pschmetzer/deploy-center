@@ -49,6 +49,7 @@ struct SettingsView: View {
     @AppStorage(SessionControlText.quietFromKey) private var sessionQuietFrom = SessionControlText.quietHours().from
     @AppStorage(SessionControlText.quietToKey) private var sessionQuietTo = SessionControlText.quietHours().to
     @AppStorage("remindFailures") private var remindFailures = false
+    @AppStorage("remindFailuresMinutes") private var remindFailuresMinutes = 30
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("perfIndicator") private var perfIndicator = true
     @AppStorage(LocalSessionsMonitor.key) private var localSessionsIndicator = true
@@ -346,8 +347,13 @@ struct SettingsView: View {
                 Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
                       systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
+            Toggle(L("Remind again when a failure was not looked at", "Noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
+            if remindFailures {
+                Picker(L("Remind after", "Erinnern nach"), selection: $remindFailuresMinutes) {
+                    ForEach(SettingsChoice.remindFailuresMinutes, id: \.self) { Text(L("\($0) minutes", "\($0) Minuten")).tag($0) }
+                }
+            }
             if notificationsDenied {
                 HStack {
                     Text(L("Notifications are turned off for Deploy Center in System Settings.",
