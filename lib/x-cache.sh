@@ -45,7 +45,7 @@ cache_stat() {
 }
 
 x_cache_main() {
-  local act=ls all="" yes="" names="" line name rel st b n m now rows="" usage="Usage: deploys cache [ls] [--json] | clear <name>...|--all [--yes]"
+  local act=ls all="" yes="" names="" name rel st b n m now rows="" usage="Usage: deploys cache [ls] [--json] | clear <name>...|--all [--yes]"
   case "${1:-}" in ls|clear) act="$1"; shift ;; esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
