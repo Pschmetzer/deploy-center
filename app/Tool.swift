@@ -9,7 +9,28 @@ import AppKit
 /// so `Locale.preferredLanguages` and the system texts follow it. No key: the Mac's language.
 let isGerman = (Locale.preferredLanguages.first ?? "en").hasPrefix("de")
 /// Only the text of the chosen language is built (each one may interpolate numbers and names).
-func L(_ en: @autoclosure () -> String, _ de: @autoclosure () -> String) -> String { isGerman ? de() : en() }
+func L(_ en: @autoclosure () -> String, _ de: @autoclosure () -> String) -> String {
+    isGerman ? de() : isPseudoLocale ? pseudoLocalized(en()) : en()
+}
+
+/// A start option for looking only (`open -a "Deploy Center" --args --pseudo-locale`, or DC_PSEUDO_LOCALE=1 in the environment):
+/// every English text comes out accented and about 40 % longer, in brackets, so a text that would be cut off in German or Finnish
+/// shows itself without changing the language. Texts that are also compared or sent to the CLI break on purpose; it is not a setting.
+let isPseudoLocale = ProcessInfo.processInfo.arguments.contains("--pseudo-locale") || ProcessInfo.processInfo.environment["DC_PSEUDO_LOCALE"] == "1"
+
+/// "Settings" becomes "[Šéţţíñĝš ····]": accents on the vowels and common consonants, dots for the added length.
+func pseudoLocalized(_ text: String) -> String {
+    let map: [Character: Character] = ["a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú", "y": "ý", "c": "ç", "n": "ñ", "s": "š", "t": "ţ", "g": "ĝ",
+                                       "A": "Å", "E": "É", "I": "Í", "O": "Ó", "U": "Ú", "Y": "Ý", "C": "Ç", "N": "Ñ", "S": "Š", "T": "Ţ", "G": "Ĝ"]
+    var out = ""
+    var skip = false   // a format specifier such as %@ or %d stays as it is
+    for ch in text {
+        if ch == "%" { skip = true; out.append(ch); continue }
+        if skip { skip = false; out.append(ch); continue }
+        out.append(map[ch] ?? ch)
+    }
+    return "[" + out + " " + String(repeating: "·", count: max(2, text.count * 4 / 10)) + "]"
+}
 
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, en, de

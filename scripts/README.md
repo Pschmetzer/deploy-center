@@ -21,10 +21,12 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
 | `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |
 | `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##"... |
+| `check-fixture-age.py` | Names the recorded host answers (tests/fixtures/<provider>/) that are older than six months. |
 | `check-ios-pure.py` | A file in ios/App that imports only Foundation holds logic ios/test.sh can run on a Mac: it must be in the list there, so new pure code is not left untested. |
 | `check-links.py` | Check every link in site/: pages, files and #anchors. |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
+| `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |
 | `check-script-flags.py` | Every scripts/*.sh sets `set -e` or `set -u` (any flag group containing e or u, or -o errexit/nounset), so a typo or a failed step cannot slip through silently. |
 | `check-secrets.py` | Secrets stay off command lines and out of traces. |
 | `check-shortcuts.py` | The Siri phrases of the iPhone app: every phrase in ios/App/Intents.swift is in AppShortcuts.xcstrings in English and German, and contains ${applicationName} (iOS rejects a phrase without it). |
