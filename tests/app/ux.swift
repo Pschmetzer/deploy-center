@@ -6,6 +6,8 @@ import AppKit
     expect("menu bar: both", MenuBarSummary.text(waiting: 5, failed: 2) ?? "", L("5 waiting, 2 failed", "5 warten, 2 fehlgeschlagen"))
     expect("menu bar: only failed", MenuBarSummary.text(waiting: 0, failed: 1) ?? "", L("1 failed", "1 fehlgeschlagen"))
     expect("menu bar: nothing", MenuBarSummary.text(waiting: 0, failed: 0) == nil, true)
+    expect("menu bar: running builds come first", MenuBarSummary.text(waiting: 2, failed: 0, building: 1) ?? "", L("1 building, 2 waiting", "1 baut, 2 warten"))
+    expect("menu bar: only builds", MenuBarSummary.text(waiting: 0, failed: 0, building: 3) ?? "", L("3 building", "3 bauen"))
     var bad = Item(id: "f", name: "f", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     bad.lastAt = Date(); bad.lastState = "ERROR"
     var ok = bad; ok = Item(id: "o", name: "o", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)

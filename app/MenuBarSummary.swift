@@ -3,9 +3,10 @@
 import Foundation
 
 enum MenuBarSummary {
-    /// "5 waiting, 2 failed", "3 waiting", "1 failed"; nil when there is nothing to say.
-    static func text(waiting: Int, failed: Int) -> String? {
+    /// "2 building, 5 waiting, 2 failed", "3 waiting", "1 failed"; nil when there is nothing to say.
+    static func text(waiting: Int, failed: Int, building: Int = 0) -> String? {
         var parts: [String] = []
+        if building > 0 { parts.append(building == 1 ? L("1 building", "1 baut") : L("\(building) building", "\(building) bauen")) }
         if waiting > 0 { parts.append(waiting == 1 ? L("1 waiting", "1 wartet") : L("\(waiting) waiting", "\(waiting) warten")) }
         if failed > 0 { parts.append(L("\(failed) failed", "\(failed) fehlgeschlagen")) }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
