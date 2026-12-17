@@ -246,6 +246,7 @@
 - [CLI reference](https://deploycenter.app/docs/cli/): Every command of the deploys CLI: changed, deploy-changed, status, watch, logs, Vercel, Render, autofix, CI variables, exit codes and settings.
 - [Extra commands](https://deploycenter.app/docs/extras/): deploys more lists the extra commands that live in lib/x-*.sh, one line each, and how to add one.
 - [Claude Code](https://deploycenter.app/docs/claude-code/): Deploy Center with Claude Code: the MCP server, the plugin and Autofix. Claude writes and fixes the code, you decide what ships.
+- [Rules for coding agents](https://deploycenter.app/docs/agent-rules/): Copy-paste rule files for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf: a push does not go live, deploys only through deploys.
 - [Hosts and what they can do](https://deploycenter.app/docs/hosts/): A table of what each host supports in Deploy Center: turning auto-deploy off, deploying a commit, cancel, rollback, build logs and previews.
 - [Fly.io](https://deploycenter.app/docs/fly-io/): Fly.io in Deploy Center: see your apps and machines and restart them by hand. It never builds or uploads code.
 - [Railway](https://deploycenter.app/docs/railway/): Railway in Deploy Center: list services, redeploy by hand, cancel, go back to an earlier deployment and read build logs.

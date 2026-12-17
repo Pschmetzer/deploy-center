@@ -56,15 +56,32 @@
     $('c').value = Math.min(+$('c').max, Math.max(+$('c').min || 1, Math.round(raw)));
     return true;
   }
+  // Agent mode: sessions per project per day x pushes per session fills the pushes per day (rounded, within the slider)
+  var ags = $('as'), agp = $('ap');
+  if (ags && agp) {
+    var qs = parseFloat(q.get('s')), qg = parseFloat(q.get('g'));
+    if (qs > 0) ags.value = qs;
+    if (qg > 0) agp.value = qg;
+  }
+  function fromAgent() {
+    var raw = num(ags) * num(agp);
+    if (!(raw > 0)) return false;
+    $('u').value = Math.min(+$('u').max, Math.max(+$('u').min || 1, Math.round(raw)));
+    return true;
+  }
   // "per week": the deploys by hand count per week of five working days (?dw=1 in the link)
   var dweek = $('dweek');
   if (dweek && q.get('dw') === '1') dweek.checked = true;
   function weekly() { return !!(dweek && dweek.checked); }
   function extra() {
-    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '') + (weekly() ? '&dw=1' : '') + (cur === '$' ? '' : '&cur=eur');
+    return (num(bm) ? '&m=' + num(bm) : '') + (num(br) ? '&r=' + num(br) : '') + (num(ags) && num(agp) ? '&s=' + num(ags) + '&g=' + num(agp) : '') + (weekly() ? '&dw=1' : '') + (cur === '$' ? '' : '&cur=eur');
   }
   // A cost per build in the link wins: it may have been set by hand after the minutes.
   if (bm && br && num(bm) && num(br) && !(q.get('c') > 0)) fromMinutes();
+
+  if (ags && agp && num(ags) && num(agp) && !(q.get('u') > 0)) fromAgent();
+  // Pushes set by hand: the sessions no longer say where they came from, nor go into the link.
+  function clearAgent() { if (ags && agp) { ags.value = ''; agp.value = ''; } }
 
   // The cost per build set by hand: the minutes and price no longer say where it came from, nor go into the link.
   function clearMinutes() { if (bm && br) { bm.value = ''; br.value = ''; } }
@@ -101,10 +118,10 @@
 
   ids.forEach(function (id) {
     var r = $(id), n = $(id + 'n');
-    r.addEventListener('input', function () { if (id === 'c') clearMinutes(); moved = true; calc(); sayLater(); });
+    r.addEventListener('input', function () { if (id === 'c') clearMinutes(); if (id === 'u') clearAgent(); moved = true; calc(); sayLater(); });
     // the number field sets the slider, within its limits
     n.min = r.min; n.max = r.max;
-    n.addEventListener('input', function () { var v = Math.round(+n.value); if (v >= +r.min && v <= +r.max) { if (id === 'c') clearMinutes(); r.value = v; moved = true; calc(); sayLater(); } });
+    n.addEventListener('input', function () { var v = Math.round(+n.value); if (v >= +r.min && v <= +r.max) { if (id === 'c') clearMinutes(); if (id === 'u') clearAgent(); r.value = v; moved = true; calc(); sayLater(); } });
     n.addEventListener('change', function () {
       var v = Math.min(+r.max, Math.max(+r.min, Math.round(+n.value) || +r.min));
       r.value = v; n.value = v; moved = true; sayLater();
@@ -134,6 +151,19 @@
   [bm, br].forEach(function (el) {
     if (!el) return;
     el.addEventListener('input', function () { if (fromMinutes()) { moved = true; calc(); sayLater(); } else if (moved) { moved = true; calc(); } });
+  });
+
+  [ags, agp].forEach(function (el) {
+    if (!el) return;
+    el.addEventListener('input', function () { if (fromAgent()) { moved = true; calc(); sayLater(); } else if (moved) { moved = true; calc(); } });
+  });
+  // agent presets: sessions a day and pushes per session are assumptions, not measurements; they fill the two fields only
+  document.querySelectorAll('button[data-agent]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-agent').split(',');
+      ags.value = v[0]; agp.value = v[1];
+      if (fromAgent()) { moved = true; say(); }
+    });
   });
 
   // example scenarios: they set projects, pushes and deploys by hand, never the cost per build

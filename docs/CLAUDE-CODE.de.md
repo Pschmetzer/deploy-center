@@ -45,6 +45,8 @@ Git auto-deploy is off on this project's Vercel/Render. A push does not go live;
   CI and team approvals, and follows the build until live or failed). One project, then report.
 ```
 
+Andere Coding-Agenten (Codex, Cursor, Copilot, Windsurf) haben ihre Regeldateien unter [Regeln für Coding-Agenten](AGENT-RULES.de.md).
+
 ## Das Sicherheitsmodell
 
 - **Deployen braucht dich.** Der Skill und der CLAUDE.md-Block sagen es in klaren Worten. Der Befehl

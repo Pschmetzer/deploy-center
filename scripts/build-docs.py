@@ -91,6 +91,8 @@ PAGES = [
      "Ask Claude with your own Anthropic API key why a build failed, for release notes, and whether a deploy is safe to ship."),
     ("claude-code", "Claude Code", "Using it", "docs/CLAUDE-CODE.md",
      "Deploy Center with Claude Code: the MCP server, the plugin and Autofix. Claude writes and fixes the code, you decide what ships."),
+    ("agent-rules", "Rules for coding agents", "Using it", "docs/AGENT-RULES.md",
+     "Copy-paste rule files for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf: a push does not go live, deploys only through deploys."),
     ("gitlab", "GitLab as a source", "Using it", "docs/GITLAB.md",
      "Read commits and merge requests waiting to deploy from gitlab.com or a self-managed GitLab, with glab or GITLAB_TOKEN."),
     ("deploy-hooks", "Deploy hooks (any host)", "Hosts", "docs/providers/hook.md",

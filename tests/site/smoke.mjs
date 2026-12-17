@@ -31,6 +31,14 @@ expect('calculator: one deploy a week costs a fifth', await page.textContent('#a
 expect('calculator: the week box is ticked from the address', String(await page.isChecked('#dweek')), 'true');
 await page.uncheck('#dweek');
 expect('calculator: unticked, back to per day', await page.textContent('#after'), '$20');
+// Agent mode: 4 sessions x 5 pushes = 20 pushes a day; typing the pushes by hand clears the sessions.
+await page.goto(`${base}/vercel-build-cost-calculator/?p=10&c=10&d=1&w=20&s=4&g=5`);
+expect('calculator: agent sessions fill the pushes', await page.inputValue('#u'), '20');
+expect('calculator: agent mode cost', await page.textContent('#now'), '$400');
+await page.click('button[data-agent="3,4"]');
+expect('calculator: a preset fills the pushes', await page.inputValue('#u'), '12');
+await page.fill('#un', '7');
+expect('calculator: pushes by hand clear the sessions', await page.inputValue('#as'), '');
 await page.goto(`${base}/vercel-build-cost-calculator/?p=1&u=2&c=10&d=1&w=20`);
 expect('calculator: cents under $10', await page.textContent('#save'), '$2.00');
 
