@@ -69,6 +69,21 @@ unpack, and put the folder anywhere; run `deploys` from inside it (it reads `VER
 | `security` (macOS) | the keychain; on Linux and in CI the keys come from environment variables instead (below) |
 | `column` | optional: without it the tables are padded by awk (`bsdextrautils` on Debian/Ubuntu) |
 
+## Linux and WSL
+
+The CLI is plain bash with `curl` and `jq`, so reading, deploying, `deploys changed`, `plan`, `verify`, `ci` and the
+checks work the same on Linux, in WSL and in Git Bash-like shells that have those tools. What differs:
+
+- **Keys** come from environment variables (or `<NAME>_CMD`, a command that prints the key) instead of the keychain:
+  there is no `security` on Linux. `deploys doctor` shows where each key was found.
+- **Scheduled jobs** (`schedule`, `autoship`, `nightly`, `prs schedule`, `morning`, `clean`, `perf` agents, `desktop-sessions`)
+  install a macOS launch agent (`launchctl`). On Linux they do not install anything: run the same command from cron or a
+  systemd timer instead, for example `deploys deploy-changed --yes` at night.
+- **Mac-only commands**: `desktop-sessions`, `login-items`, `startup` and the Time Machine and Xcode parts of `perf` and
+  `disk` read macOS folders and tools; on Linux they find nothing and say so.
+- **WSL**: run `deploys` inside the Linux side, with `~/.config/deploys` as the config folder; a Windows-side shell does
+  not see it. Notifications can go to `DEPLOYS_NOTIFY_CMD` (for example `notify-send` or a webhook with `curl`).
+
 ## Where each command is described
 
 `deploys --help` lists all of them. The full reference is [docs/CLI.md](docs/CLI.md) ([online](https://deploycenter.app/docs/cli/)); the manual page is installed with the script and with Homebrew (`man deploys`).
