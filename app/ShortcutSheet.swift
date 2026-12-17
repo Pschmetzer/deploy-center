@@ -35,6 +35,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘1 – ⌥⌘3", title: L("Quick filters: failed, waiting, running", "Schnellfilter: Fehler, wartend, läuft")),
                 .init(keys: "⌥⌘4", title: L("Next platform (under All)", "Nächste Plattform (unter Alle)")),
                 .init(keys: "⌥⌘5", title: L("Quick filter: migrations", "Schnellfilter: Migrationen")),
+                .init(keys: "⌥⌘6", title: L("Quick filter: risk (migration, red, big queue)", "Schnellfilter: Risiko (Migration, rot, große Warteschlange)")),
                 .init(keys: "⇧⌘U", title: L("Read the summary aloud", "Zusammenfassung vorlesen")),
                 .init(keys: "↓ / ⇥", title: L("From the search field into the list", "Aus dem Suchfeld in die Liste")),
                 .init(keys: "↑ / ↓", title: L("Move between the rows of the list", "Zwischen den Zeilen der Liste wechseln")),

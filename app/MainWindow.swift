@@ -296,6 +296,10 @@ struct ContentView: View {
             // The longest wait first; rows with nothing waiting after them, by name.
             let since: (Item) -> Date = { $0.hasNewCommits ? ($0.oldestPendingAt ?? .distantFuture) : .distantFuture }
             return pins + rest.sorted { a, b in since(a) != since(b) ? since(a) < since(b) : byName(a, b) }
+        case "risk":
+            // What is riskiest to take live first (RiskRank); the rest by name.
+            let r: (Item) -> Int = { RiskRank.score($0) }
+            return pins + rest.sorted { a, b in r(a) != r(b) ? r(a) > r(b) : byName(a, b) }
         case "recent":
             return pins + rest.sorted { a, b in
                 if a.lastAt != b.lastAt { return (a.lastAt ?? .distantPast) > (b.lastAt ?? .distantPast) }
@@ -330,6 +334,7 @@ struct ContentView: View {
         Text(L("Waiting first", "Wartende zuerst")).tag("waiting")
         Text(L("Waiting longest first", "Am längsten wartende zuerst")).tag("oldest")
         Text(L("Failed first", "Fehler zuerst")).tag("failed")
+        Text(L("Risk first", "Risiko zuerst")).tag("risk")
         Text(L("Last deployed", "Zuletzt deployt")).tag("recent")
         Text(L("Build costs (Vercel)", "Build-Kosten (Vercel)")).tag("cost")
         Text(L("Name", "Name")).tag("name")

@@ -16,6 +16,7 @@ enum SearchFilter {
         }
         if q.unread && !SeenHeads.isNew(i) { return false }
         if q.noted && (note ?? "").isEmpty { return false }
+        if q.risky && !RiskRank.isRisky(i) { return false }
         if q.migration && !(i.hasNewCommits && hasMigration(i)) { return false }
         if let c = q.color, marks.color?.lowercased() != c { return false }
         // Branch names can tell as much as repo names: nothing to find in demo mode.

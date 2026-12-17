@@ -39,7 +39,7 @@ struct SearchQuery {
     var platform: String?
     var repo: String?
     /// `is:pinned`, `is:auto`, `is:migration`, `has:note`, `color:red`, `branch:dev`, `pr:123`.
-    var pinned = false, auto = false, migration = false, noted = false
+    var pinned = false, auto = false, migration = false, risky = false, noted = false
     /// `is:stale`: waiting longer than the reminder's days (Settings), 7 without one.
     var stale = false
     /// Read once per query, not once per row.
@@ -57,7 +57,7 @@ struct SearchQuery {
     /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
     var typo: (word: String, suggestion: String)?
 
-    static let operators = ["is:failed", "is:waiting", "is:running", "is:pinned", "is:auto", "is:stale", "is:migration", "is:unread", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
+    static let operators = ["is:failed", "is:waiting", "is:running", "is:pinned", "is:auto", "is:stale", "is:migration", "is:risky", "is:unread", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
 
     /// What the word being typed (the last one) could become; empty unless it starts like an operator.
     static func completions(for raw: String) -> [String] {
@@ -138,6 +138,7 @@ struct SearchQuery {
             }
             else if l == "is:unread" { unread = true }
             else if l == "is:migration" { migration = true }
+            else if l == "is:risky" { risky = true }
             else if l == "has:note" { noted = true }
             else if l.hasPrefix("color:"), l.count > 6 { color = String(l.dropFirst(6)) }
             else if l.hasPrefix("branch:"), l.count > 7 { branch = String(l.dropFirst(7)) }

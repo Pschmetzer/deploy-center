@@ -165,10 +165,10 @@ struct FreezeNote: View {
 }
 
 enum QuickFilter: CaseIterable {
-    case failed, waiting, running, migrations
+    case failed, waiting, running, migrations, risky
 
     var token: String {
-        switch self { case .failed: return "is:failed"; case .waiting: return "is:waiting"; case .running: return "is:running"; case .migrations: return "is:migration" }
+        switch self { case .failed: return "is:failed"; case .waiting: return "is:waiting"; case .running: return "is:running"; case .migrations: return "is:migration"; case .risky: return "is:risky" }
     }
     var title: String {
         switch self {
@@ -176,14 +176,15 @@ enum QuickFilter: CaseIterable {
         case .waiting: return L("Waiting", "Wartend")
         case .running: return L("Running", "Läuft")
         case .migrations: return L("Migrations", "Migrationen")
+        case .risky: return L("Risk", "Risiko")
         }
     }
     var symbol: String {
-        switch self { case .failed: return "xmark.octagon"; case .waiting: return "arrow.up.circle"; case .running: return "arrow.triangle.2.circlepath"; case .migrations: return "cylinder.split.1x2" }
+        switch self { case .failed: return "xmark.octagon"; case .waiting: return "arrow.up.circle"; case .running: return "arrow.triangle.2.circlepath"; case .migrations: return "cylinder.split.1x2"; case .risky: return "exclamationmark.triangle" }
     }
-    /// ⌥⌘1, ⌥⌘2, ⌥⌘3, ⌥⌘5 (⌥⌘4 cycles the platform).
+    /// ⌥⌘1, ⌥⌘2, ⌥⌘3, ⌥⌘5, ⌥⌘6 (⌥⌘4 cycles the platform).
     var key: Character {
-        switch self { case .failed: return "1"; case .waiting: return "2"; case .running: return "3"; case .migrations: return "5" }
+        switch self { case .failed: return "1"; case .waiting: return "2"; case .running: return "3"; case .migrations: return "5"; case .risky: return "6" }
     }
 
     func active(in search: String) -> Bool { SearchQuery.has(search, token) }
@@ -194,6 +195,7 @@ enum QuickFilter: CaseIterable {
         case .waiting: return items.filter(\.hasNewCommits).count
         case .running: return items.filter { $0.state.isActive }.count
         case .migrations: return items.filter { $0.hasNewCommits && SearchFilter.hasMigration($0) }.count
+        case .risky: return items.filter(RiskRank.isRisky).count
         }
     }
 }
@@ -372,7 +374,7 @@ struct QuickFilterBar: View {
         let platform = SearchQuery(search).platform
         HStack(spacing: 6) {
             // "Migrations" only when there is one: it is the chip that asks for handwork.
-            ForEach(QuickFilter.allCases.filter { $0 != .migrations || $0.count(in: items) > 0 || $0.active(in: search) }, id: \.token) { f in
+            ForEach(QuickFilter.allCases.filter { ($0 != .migrations && $0 != .risky) || $0.count(in: items) > 0 || $0.active(in: search) }, id: \.token) { f in
                 chip(title: f.title, symbol: f.symbol, count: f.count(in: items), on: f.active(in: search),
                      help: L("Shows only these projects (⌥⌘\(String(f.key)))", "Zeigt nur diese Projekte (⌥⌘\(String(f.key)))")) {
                     search = SearchQuery.toggled(search, f.token)
