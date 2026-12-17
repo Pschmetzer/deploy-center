@@ -391,3 +391,6 @@ tests/hardening-tests.sh lib/*
 tests/hardening-tests.sh providers/*
 tests/cli-bugs-tests.sh deploys
 tests/cli-bugs-tests.sh lib/*
+tests/cli-r44-tests.sh deploys
+tests/cli-r44-tests.sh lib/*
+tests/cli-r44-tests.sh providers/*

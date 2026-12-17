@@ -317,7 +317,7 @@ struct DiskLargeSection: View {
             HStack {
                 Text(L("Large files & apps", "Große Dateien & Apps")).font(.title2.bold())
                 Spacer()
-                if model.loadingFiles || model.loadingApps { ProgressView().controlSize(.small) }
+                if model.loadingFiles || model.loadingApps { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 if tab == .files ? model.loadingFiles : model.loadingApps {
                     Button(L("Cancel", "Abbrechen")) { model.cancel(apps: tab == .apps) }.controlSize(.small)
                 }

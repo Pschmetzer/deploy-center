@@ -10,12 +10,21 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 
 const MAX_BODY = 4_000_000;
 const IDLE_MS = 3 * 24 * 3600 * 1000; // a session nobody used for three days is closed
+const MAX_SESSIONS = Number.parseInt(process.env.DEPLOYS_MCP_MAX_SESSIONS ?? "64", 10); // open sessions at once
+const MAX_FAILS = 20, FAIL_WINDOW_MS = 60_000, LOCK_MS = 30_000; // wrong tokens per minute before a short lock
 
 export async function serveHttp({ newState, makeServer, watch, stop }) {
   const config = process.env.DEPLOYS_CONFIG || join(homedir(), ".config", "deploys");
   const tokenFile = process.env.DEPLOYS_MCP_TOKEN_FILE || join(config, "mcp-token");
   const port = Number.parseInt(process.env.DEPLOYS_MCP_PORT ?? "47613", 10);
   let token = "";
+  // A token other users can read is no token: refuse it (POSIX modes only).
+  try {
+    if (process.platform !== "win32" && (statSync(tokenFile).mode & 0o077) !== 0) {
+      process.stderr.write(`deploys MCP: ${tokenFile} is readable by others. Run: chmod 600 "${tokenFile}"\n`);
+      process.exit(78);
+    }
+  } catch {}
   try { token = readFileSync(tokenFile, "utf8").trim(); } catch {}
   if (token.length < 32) {
     process.stderr.write(`deploys MCP: no token in ${tokenFile}. Set it up with: deploys mcp-shared on\n`);
@@ -24,6 +33,7 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
   const digest = (s) => createHash("sha256").update(s).digest();
   const want = digest(`Bearer ${token}`);
   const open = new Map(); // session id -> { transport, state, seen }
+  let fails = [], lockedUntil = 0; // times of wrong tokens, and the end of a lock after too many
 
   const refuse = (res, status, text) => {
     res.writeHead(status, { "content-type": "application/json" });
@@ -43,7 +53,13 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
       if (req.headers.origin !== undefined || (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`)) return refuse(res, 403, "Not from here.");
       if (req.url === "/health") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true, sessions: open.size })); }
       if (req.url !== "/mcp") return refuse(res, 404, "No such path.");
-      if (!timingSafeEqual(digest(req.headers.authorization ?? ""), want)) return refuse(res, 401, "Wrong or missing token.");
+      const now = Date.now();
+      if (now < lockedUntil) { res.setHeader("retry-after", String(Math.ceil((lockedUntil - now) / 1000))); return refuse(res, 429, "Too many wrong tokens. Wait a moment."); }
+      if (!timingSafeEqual(digest(req.headers.authorization ?? ""), want)) {
+        fails = fails.filter((t) => now - t < FAIL_WINDOW_MS); fails.push(now);
+        if (fails.length >= MAX_FAILS) { lockedUntil = now + LOCK_MS; fails = []; }
+        return refuse(res, 401, "Wrong or missing token.");
+      }
       const id = req.headers["mcp-session-id"];
       const parsed = req.method === "POST" ? await body(req) : undefined;
       let s = id ? open.get(id) : undefined;
@@ -51,6 +67,7 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
         // A session from before a restart: 404 tells the client to start a new one.
         if (id) return refuse(res, 404, "No such session.");
         if (req.method !== "POST" || parsed?.method !== "initialize") return refuse(res, 400, "Not initialized.");
+        if (open.size >= MAX_SESSIONS) return refuse(res, 429, "Too many open sessions.");
         const state = newState();
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: () => randomUUID(),
@@ -67,6 +84,8 @@ export async function serveHttp({ newState, makeServer, watch, stop }) {
       process.stderr.write(`deploys MCP: ${e?.message ?? e}\n`);
     }
   });
+  // Slow clients (Slowloris): headers and the whole request must arrive in time; idle connections are dropped.
+  http.headersTimeout = 10_000; http.requestTimeout = 30_000; http.keepAliveTimeout = 5_000;
   await new Promise((resolve, reject) => { http.once("error", reject); http.listen(port, "127.0.0.1", resolve); });
   process.stderr.write(`deploys MCP: shared server on http://127.0.0.1:${port}/mcp\n`);
 

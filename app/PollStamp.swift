@@ -14,6 +14,13 @@ struct PollStamp: View {
         .fixedSize()
     }
 
+    /// What VoiceOver reads: the age and why the lists are not newer.
+    nonisolated static func spoken(_ at: Date, now: Date) -> String {
+        let min = max(0, Int(now.timeIntervalSince(at) / 60))
+        return L("Updated \(min) minutes ago. The app refreshes less often to save power.",
+                 "Vor \(min) Minuten aktualisiert. Die App aktualisiert seltener, um Strom zu sparen.")
+    }
+
     nonisolated static func text(_ at: Date, now: Date) -> String {
         let min = max(0, Int(now.timeIntervalSince(at) / 60))
         return L("Updated \(min) min ago (saving power)", "Vor \(min) Min. aktualisiert (Stromsparen)")
@@ -29,6 +36,7 @@ private struct PollStampLine: View {
         if PollPace.now > 1, let at = loadedAt {
             HStack(spacing: 4) {
                 Text(PollStamp.text(at, now: now)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .accessibilityLabel(PollStamp.spoken(at, now: now))
                 Button(L("Now", "Jetzt"), action: refresh).buttonStyle(.link).font(.caption)
                     .accessibilityLabel(L("Refresh now", "Jetzt aktualisieren"))
             }

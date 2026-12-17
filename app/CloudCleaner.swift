@@ -353,6 +353,12 @@ struct CloudCleanerRow: Decodable, Equatable {
             } else {
                 try PrivateFile.write(Data(lines.utf8), to: Self.journalFile)
             }
+            // Past 512 KB the file is cut to the last 500 lines (the ones `load` shows), so reading it stays cheap.
+            let size = (try? FileManager.default.attributesOfItem(atPath: Self.journalFile.path))?[.size] as? NSNumber
+            if (size?.intValue ?? 0) > 512_000 {
+                let kept = journal.compactMap { try? JSONEncoder().encode($0) }.compactMap { String(data: $0, encoding: .utf8) }.joined(separator: "\n") + "\n"
+                try PrivateFile.write(Data(kept.utf8), to: Self.journalFile)
+            }
         } catch { Log.write("cloud cleaner: journal not written: \(error.localizedDescription)") }
     }
 }
@@ -573,7 +579,7 @@ struct CloudCleanerSection: View {
                         .foregroundStyle(cleaner.signedIn(a.id) ? Color.good : Color.secondary)
                     Text(Demo.mask(a.label)).lineLimit(1)
                     Spacer(minLength: 8)
-                    if cleaner.running == a.id { ProgressView().controlSize(.small) }
+                    if cleaner.running == a.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     Text(CloudCleanerText.status(s)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     let n = cleaner.doneCount(a.id)
                     if n > 0 {
@@ -622,6 +628,16 @@ struct CloudCleanerSection: View {
             if let last = cleaner.journal.last {
                 Text(CloudCleanerText.entry(last)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
+            // The last test run as a list: every title it would have archived (the journal keeps them; nothing was archived).
+            let wouldArchive = CloudCleanerText.lastTestRun(cleaner.journal)
+            if !wouldArchive.isEmpty {
+                DisclosureGroup(L("Last test run: would archive \(wouldArchive.count)", "Letzter Testlauf: würde \(wouldArchive.count) archivieren")) {
+                    ForEach(wouldArchive) { e in
+                        Text(Demo.mask(e.title)).font(.caption).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                .font(.caption)
+            }
             Text(L("Hourly: only cloud sessions whose PR is merged or closed, not running, not pinned, nothing unread, unchanged for 24 h. Never deleted. Undo: Claude's Archived list → Restore.",
                    "Stündlich: nur Cloud-Sitzungen mit gemergtem oder geschlossenem PR, die nicht laufen, nicht angeheftet sind, nichts Ungelesenes haben und 24 h unverändert sind. Nie gelöscht. Rückgängig: Archiv-Liste in Claude → Wiederherstellen."))
                 .font(.caption).foregroundStyle(.secondary)
@@ -639,6 +655,11 @@ struct CloudCleanerSection: View {
 }
 
 enum CloudCleanerText {
+    /// The entries of the newest test run (every account is read within a few minutes), in the order they were found.
+    static func lastTestRun(_ journal: [CloudCleanerJournalEntry]) -> [CloudCleanerJournalEntry] {
+        guard let at = journal.last(where: { $0.action == "would-archive" })?.at else { return [] }
+        return journal.filter { $0.action == "would-archive" && $0.at >= at - 600 }
+    }
     static func status(_ s: CloudCleanerState.Account?) -> String {
         guard let s, s.signedIn else { return s?.lastError ?? L("not signed in", "nicht angemeldet") }
         if let e = s.lastError { return e }

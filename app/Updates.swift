@@ -42,7 +42,7 @@ struct AppUpdatesView: View {
             }
             HStack {
                 Button(L("Check again", "Neu prüfen")) { Task { await load() } }.disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
         }
         .padding(16)

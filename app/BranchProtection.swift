@@ -61,7 +61,7 @@ struct BranchProtectionReport: Decodable, Equatable {
     }
 
     /// The repo's branch settings. Pure.
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/settings/branches") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/settings/branches") : nil }
 }
 
 struct BranchProtectionCard: View {
@@ -76,7 +76,7 @@ struct BranchProtectionCard: View {
                                           "Ist der Branch, von dem Produktion deployt, in jedem Repo geschützt? (per gh gelesen)"))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

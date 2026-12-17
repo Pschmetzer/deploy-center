@@ -102,7 +102,7 @@ struct SetupChecklistSection: View {
                 }
                 Text(r.summary).font(.caption).foregroundStyle(.secondary)
             } else if loading {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
             Button(report == nil ? L("Check the setup", "Einrichtung prüfen") : L("Check again", "Erneut prüfen")) { Task { await load() } }
                 .disabled(loading)
