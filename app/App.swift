@@ -35,6 +35,7 @@ private struct UpdateMenuSection: View {
 struct SettingsView: View {
     /// What "Show all" brought back, for its Undo.
     @State private var shownAgain: Set<String>?
+    @State private var hiddenFilter = ""
     @ObservedObject var store: Store
     @AppStorage("refreshMinutes") private var refreshMinutes = 15
     @State private var language = AppLanguage.chosen
@@ -316,8 +317,14 @@ struct SettingsView: View {
                 .help(L("Spoken by VoiceOver when it is on, else by the Mac's voice.", "Mit VoiceOver von VoiceOver, sonst von der Stimme des Macs."))
             Toggle(L("Week in review on Mondays", "Wochenrückblick am Montag"), isOn: $weeklySummary)
                 .onChange(of: weeklySummary) { _, on in if on { Notify.ask() } }
+            // An explicit switch for what the stored hours say (the same hour twice is "off"): off keeps the hours, on gives 22:00 to 07:00 when there were none.
+            Toggle(L("Quiet hours", "Ruhezeit"), isOn: Binding(
+                get: { quietFrom != quietTo },
+                set: { on in
+                    if on { if quietFrom == quietTo { quietFrom = 22; quietTo = 7 } }
+                    else { quietTo = quietFrom }
+                }))
             HStack {
-                Text(L("Quiet hours", "Ruhezeit"))
                 Spacer()
                 Picker(L("from", "von"), selection: $quietFrom) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }
                     .labelsHidden().frame(width: 90)
@@ -325,6 +332,7 @@ struct SettingsView: View {
                 Picker(L("to", "bis"), selection: $quietTo) { ForEach(0...23, id: \.self) { Text(uiHour($0)).tag($0) } }
                     .labelsHidden().frame(width: 90)
             }
+            .disabled(quietFrom == quietTo)
             .help(L("Inside these hours only failures notify; the rest comes as one note when they end. The same hour twice: off. macOS Focus applies as well.",
                     "In diesen Stunden melden sich nur Fehler; alles andere kommt gebündelt, wenn sie enden. Zweimal dieselbe Stunde: aus. Der macOS-Fokus gilt zusätzlich."))
             Text(SettingsText.quietHint(from: quietFrom, to: quietTo)).font(.caption).foregroundStyle(.secondary)
@@ -485,10 +493,18 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             } else {
                 DisclosureGroup(L("\(store.hidden.count) hidden", "\(store.hidden.count) ausgeblendet")) {
-                    ForEach(store.hidden.sorted(), id: \.self) { k in
+                    if store.hidden.count > 8 {
+                        TextField(L("Search hidden projects", "Ausgeblendete Projekte suchen"), text: $hiddenFilter).textFieldStyle(.roundedBorder)
+                    }
+                    // By platform, then by name; the search looks at the name and the platform.
+                    let rows = store.hidden.map { (key: $0, name: hiddenName($0), platform: hiddenPlatform($0)) }
+                        .filter { hiddenFilter.isEmpty || $0.name.localizedCaseInsensitiveContains(hiddenFilter) || $0.platform.localizedCaseInsensitiveContains(hiddenFilter) }
+                        .sorted { ($0.platform, $0.name.lowercased(), $0.key) < ($1.platform, $1.name.lowercased(), $1.key) }
+                    ForEach(rows, id: \.key) { r in
+                        let k = r.key
                         HStack {
-                            Text(Demo.mask(hiddenName(k)))
-                            Text(hiddenPlatform(k)).font(.caption).foregroundStyle(.secondary)
+                            Text(Demo.mask(r.name))
+                            Text(r.platform).font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Button(L("Show", "Zeigen")) { store.unhide(k) }
                         }

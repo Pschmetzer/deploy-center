@@ -661,9 +661,12 @@ expect "bot-only: an unknown option is refused" "$(../examples/bot-only.sh --all
 mkdir -p "$tmp/ag/bin"; cp raycast/audit-gate.sh "$tmp/ag/"
 printf '#!/bin/sh\necho "{}"\n' > "$tmp/ag/bin/npm"; chmod +x "$tmp/ag/bin/npm"
 ag() { PATH="$tmp/ag/bin:$PATH" bash "$tmp/ag/audit-gate.sh" >/dev/null 2>&1; echo $?; }
-cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(ag)" 0
+cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(AUDIT_GATE_TODAY=2026-12-17 ag)" 0
 printf 'GHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id without a reason fails" "$(ag)" 1
 printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id with a reason passes" "$(ag)" 0
+printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc until 2027-03-01\n' > "$tmp/ag/audit-allow.txt"
+expect "audit gate: an id before its expiry passes" "$(AUDIT_GATE_TODAY=2027-02-28 ag)" 0
+expect "audit gate: an id on its expiry day fails" "$(AUDIT_GATE_TODAY=2027-03-01 ag)" 1
 
 # --- examples/telegram-waiting-bot.sh: only listed chats, read-only answers ---
 case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac  # secrets-ok (test with a fake token)
@@ -674,6 +677,17 @@ expect "telegram bot: a chat not listed gets nothing" "$(tg 7 /waiting)" ""
 expect "telegram bot: no list, no answers" "$(CHATS='' tg 42 /waiting)" ""
 expect "telegram bot: other text is ignored" "$(tg 42 'deploy app-web')" ""
 expect "telegram bot: /failed" "$(tg 42 /failed)" "No newest build failed."
+# the audit log notes the command word only; the rate limit answers once, then is silent, per chat
+export DEPLOYS_BOT_DIR="$tmp/tgbot"; rm -rf "$DEPLOYS_BOT_DIR"
+tg 42 '/waiting secret-words' >/dev/null
+expect "telegram bot: the audit log has the chat and the command word, not the rest" "$(sed 's/^[^ ]* //' "$DEPLOYS_BOT_DIR/audit.log")" "42 - /waiting"
+expect "telegram bot: unknown text is not logged" "$(tg 42 'hello' >/dev/null; wc -l < "$DEPLOYS_BOT_DIR/audit.log" | tr -d ' ')" 1
+rm -rf "$DEPLOYS_BOT_DIR"; export DEPLOYS_BOT_RATE=2
+tg 42 /help >/dev/null; tg 42 /help >/dev/null
+expect "telegram bot: the first command over the limit gets one note" "$(tg 42 /help)" "Too many requests from this chat. Try again in a minute."
+expect "telegram bot: the next gets nothing" "$(tg 42 /help)" ""
+expect "telegram bot: another chat is not held back" "$(tg -100 /help | head -c 9)" "Read-only"
+unset DEPLOYS_BOT_RATE DEPLOYS_BOT_DIR
 
 # --- examples/plan-comment.sh: the plan as a PR comment ---
 pc="$(../examples/plan-comment.sh <<<'{"total":{"builds":2,"usd":1.2,"unpriced":0},"window":{"denied":true,"reason":"weekend"},"budget":{"monthlyUsd":50,"spentUsd":12.5,"over":true},"projects":[{"platform":"vercel","name":"app|web `x`","action":"would-deploy","usd":0.8},{"platform":"render","name":"api","action":"held-by-rule","usd":null}]}')"
@@ -1906,6 +1920,25 @@ case "$(cat "$tmp/curl.args")" in *k3y*) fail "push: key not in argv" "found" ;;
 expect "push: --yes without a key fails" "$(RENDER_API_KEY=x env -u STATUSPAGE_PUSH_KEY statuspage/push.sh --config "$tmp/push.json" --yes 2>&1 | head -1)" "Set STATUSPAGE_PUSH_KEY to send."
 sed 's/"statuspage"/"instatus"/' "$tmp/push.json" > "$tmp/push-i.json"
 contains "push: Instatus spelling" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-i.json" 2>&1)" 'to PARTIALOUTAGE'
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY='in/stat+us=tok:en~1' statuspage/push.sh --config "$tmp/push.json" --yes 2>&1)"
+contains "push: a key with other characters than letters and digits is accepted" "$out" 'set api to partial_outage'
+contains "push: a key with a quote is refused" "$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY='a"b' statuspage/push.sh --config "$tmp/push.json" --yes 2>&1)" 'characters a key cannot have'
+cp "$tmp/push.json" "$tmp/push-open.json"; chmod 666 "$tmp/push-open.json"
+contains "push: a config others can write is refused" "$(RENDER_API_KEY=x statuspage/push.sh --config "$tmp/push-open.json" 2>&1)" 'writable by others'
+# failAfter: a failed build is held back until enough runs in a row saw it; a live build resets; the summary line counts
+sed 's/"components"/"failAfter":2,"components"/' "$tmp/push.json" > "$tmp/push-h.json"
+rm -f "$tmp/push-state.json"
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY=k3y STATUSPAGE_PUSH_STATE="$tmp/push-state.json" statuspage/push.sh --config "$tmp/push-h.json" --yes 2>&1)"
+contains "push: failAfter 2 holds the first failed run back" "$out" 'api: newest build failed in 1 of 2 runs; not set yet'
+contains "push: the summary counts set and held back" "$out" '1 set, 0 not set, 1 held back'
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_KEY=k3y STATUSPAGE_PUSH_STATE="$tmp/push-state.json" statuspage/push.sh --config "$tmp/push-h.json" --yes 2>&1)"
+contains "push: the second failed run sets the outage" "$out" 'set api to partial_outage'
+out="$(RENDER_API_KEY=x STATUSPAGE_PUSH_STATE="$tmp/push-state.json" statuspage/push.sh --config "$tmp/push-h.json" 2>&1)"
+contains "push: a dry run says what it would do and does not count" "$out" 'would set api (cmpB) to partial_outage'
+expect "push: the count is kept for the next run" "$(jq -r '.["pg1/api"]' "$tmp/push-state.json")" "2"
+contains "push: --retry is handed to curl" "$(cat "$tmp/curl.args")" '--retry'
+echo '{"page":"pg1","failAfter":0,"components":{"x":"y"}}' > "$tmp/push-h0.json"
+contains "push: failAfter 0 is refused" "$(statuspage/push.sh --config "$tmp/push-h0.json" 2>&1)" 'failAfter'
 echo '{"page":"a/b","components":{"x":"y"}}' > "$tmp/push-bad.json"
 contains "push: ids are checked" "$(statuspage/push.sh --config "$tmp/push-bad.json" 2>&1)" 'ids may only hold'
 

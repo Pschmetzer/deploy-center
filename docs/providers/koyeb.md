@@ -28,7 +28,7 @@ Not available. The Git integration is changed in the Koyeb console; `deploys koy
 deploys koyeb deploy <service> --yes
 ```
 
-The service is read first, then redeployed. The deploy id is the new deployment; `deploys koyeb status <service id> <deployment id>` follows it: `PENDING`, `STARTING` and similar count as building, `HEALTHY` as ready, `ERROR` as failed. `--sha`, `--preview`, `--no-cache`, cancel, rollback and logs are refused before anything is sent (`koyeb services logs` does the last).
+The service is read first, then redeployed. The deploy id is the new deployment; `deploys koyeb status <service id> <deployment id>` follows it: `PENDING`, `STARTING` and similar count as building, `HEALTHY` as ready, `ERROR` as failed. `--sha`, `--preview`, `--no-cache` and rollback are refused before anything is sent. `deploys cancel` stops a deployment that is still being made (a finished one is refused with its state); `deploys logs <service>` shows the build log of the newest deployment (or of a given id), `--runtime` the log of the running service.
 
 ## Other commands
 

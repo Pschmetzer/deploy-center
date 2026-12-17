@@ -28,7 +28,7 @@ Nicht möglich. Die Git-Integration änderst du in der Koyeb-Konsole; `deploys k
 deploys koyeb deploy <service> --yes
 ```
 
-Der Service wird zuerst gelesen, dann neu deployt. Die Deploy-ID ist das neue Deployment; `deploys koyeb status <service id> <deployment id>` verfolgt es: `PENDING`, `STARTING` und Ähnliches zählen als Bauen, `HEALTHY` als fertig, `ERROR` als fehlgeschlagen. `--sha`, `--preview`, `--no-cache`, Abbrechen, Zurückrollen und Logs werden abgelehnt, bevor etwas gesendet wird (Letzteres kann `koyeb services logs`).
+Der Service wird zuerst gelesen, dann neu deployt. Die Deploy-ID ist das neue Deployment; `deploys koyeb status <service id> <deployment id>` verfolgt es: `PENDING`, `STARTING` und Ähnliches zählen als Bauen, `HEALTHY` als fertig, `ERROR` als fehlgeschlagen. `--sha`, `--preview`, `--no-cache` und Zurückrollen werden abgelehnt, bevor etwas gesendet wird. `deploys cancel` bricht einen Deploy ab, der noch entsteht (ein fertiger wird mit seinem Zustand abgelehnt); `deploys logs <service>` zeigt das Build-Log des neuesten Deployments (oder einer angegebenen ID), `--runtime` das Log des laufenden Dienstes.
 
 ## Weitere Befehle
 

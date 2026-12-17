@@ -1,0 +1,1 @@
+- Mac app: "Quiet hours" for notifications is an explicit switch (off keeps the hours; on starts at 22:00 to 07:00 when none were set).

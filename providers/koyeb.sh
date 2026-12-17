@@ -67,7 +67,7 @@ KOYEB_JQ='
 '
 
 koyeb_meta() {
-  printf '{"id":"koyeb","label":"Koyeb","noun":"service","defaultOn":false,"keyEnv":["KOYEB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$KOYEB_KEYCHAIN"
+  printf '{"id":"koyeb","label":"Koyeb","noun":"service","defaultOn":false,"keyEnv":["KOYEB_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":true,"rollback":false,"logs":true,"preview":false},"runtimeLogs":true}\n' "$KOYEB_KEYCHAIN"
 }
 
 koyeb_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && koyeb_key >/dev/null 2>&1; }
@@ -145,9 +145,47 @@ koyeb_json() {
 }
 
 koyeb_off() { die "Koyeb cannot turn auto-deploy off from here: change the Git integration in the console"; }
-koyeb_cancel() { die "Koyeb cannot cancel a deployment from here"; }
+# koyeb_cancel <service id> <deployment id>: stop a deployment that has not finished. A finished one is no error here
+# but a refusal with the reason, so nothing is sent for it.
+koyeb_cancel() {
+  local s="${1:-}" d="${2:-}" cur st
+  koyeb_valid "$s" || die "Koyeb: \"$s\" is not a service id"
+  koyeb_valid "$d" || die "Koyeb: \"$d\" is not a deployment id"
+  cur="$(koyeb_call GET "/deployments/$d")" || die "Koyeb: could not read deployment $d"
+  st="$(printf '%s' "$cur" | jq -r '.deployment.status // empty')"
+  [ -n "$st" ] || die "Koyeb answered without a deployment for $d"
+  case "$st" in
+    PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING) ;;
+    *) die "Koyeb: deployment $d is $st; only one that is still being made can be cancelled" ;;
+  esac
+  koyeb_call POST "/deployments/$d/cancel" '{}' >/dev/null || die "Koyeb: could not cancel deployment $d"
+  jq -nc --arg i "$d" "$KOYEB_JQ"'{id:$i, state:"CANCELING", phase:"canceled", message:"Koyeb is cancelling \($i)"}'
+}
 koyeb_rollback() { die "Koyeb cannot roll back from here: redeploy an earlier deployment in the console"; }
-koyeb_logs() { die "Koyeb cannot show build logs from here: use \`koyeb services logs $1\`"; }
+
+# koyeb_logs <service id> [lines] [deployment id | --runtime]: the end of the build log of a deployment (the newest
+# by default), or with --runtime the running service's own log. Plain text.
+koyeb_logs() {
+  local s="${1:-}" n="${2:-200}" d="${3:-}" kind=build q out
+  koyeb_valid "$s" || die "Koyeb: \"$s\" is not a service id"
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || n=200
+  [ "$n" -le 1000 ] || n=1000
+  if [ "$d" = --runtime ]; then kind=runtime; d=""; fi
+  if [ "$kind" = runtime ]; then q="service_id=$s"
+  else
+    if [ -z "$d" ]; then
+      out="$(koyeb_call GET "/deployments?service_id=$s&limit=1")" || die "Koyeb: could not read the deployments of $s"
+      d="$(printf '%s' "$out" | jq -r '.deployments[0].id // empty')"
+      [ -n "$d" ] || die "Koyeb: $s has no deployments yet"
+    fi
+    koyeb_valid "$d" || die "Koyeb: \"$d\" is not a deployment id"
+    q="deployment_id=$d"
+  fi
+  out="$(koyeb_call GET "/streams/logs/query?type=$kind&$q&limit=$n&order=desc")" || die "Koyeb: could not read the $kind log"
+  printf '%s' "$out" | jq -e '(.data // []) | type == "array"' >/dev/null 2>&1 || die "Koyeb answered without a log"
+  # Newest first on the wire; shown oldest first. No control characters from the log reach the terminal.
+  printf '%s' "$out" | jq -r '(.data // []) | reverse | .[] | (.msg // .result.msg // "") | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")'
+}
 
 # koyeb_deploy_json <service id>: redeploy the service with its current definition.
 koyeb_deploy_json() {

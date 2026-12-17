@@ -109,7 +109,9 @@ struct CostsSheet: View {
                 Text(L("Costs", "Kosten")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if CostMoney.code(currency) != "USD" {
-                    Text(L("1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd aus prices.json)"))
+                    Text(CostMoney.isEstimated(currency, prices: PlatformSwitch.pricesData())
+                         ? L("1 USD ≈ \(decimal(rate, 2)) \(currency) (rough built-in rate; set \(currency.lowercased())PerUsd in prices.json)", "1 USD ≈ \(decimal(rate, 2)) \(currency) (grober eingebauter Kurs; \(currency.lowercased())PerUsd in prices.json setzen)")
+                         : L("1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd in prices.json)", "1 USD = \(decimal(rate, 2)) \(currency) (\(currency.lowercased())PerUsd aus prices.json)"))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Picker(L("Currency", "Währung"), selection: $currency) { ForEach(CostMoney.codes, id: \.self) { c in Text(c).tag(c) } }
