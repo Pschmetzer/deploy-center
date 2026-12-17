@@ -1350,6 +1350,7 @@ struct ContentView: View {
                     Text(line).font(.callout.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
                         .help([line, summaryHelp(w)].filter { !$0.isEmpty }.joined(separator: "\n"))
                 }
+                FailureAlarm(sortOrder: $sortOrder)
                 Spacer()
                 // The performance guard: how full this Mac is, with its panel (PerfGuard.swift).
                 // Free disk space with its button (DiskSpace.swift).
@@ -2444,24 +2445,6 @@ private struct StateRotors: ViewModifier {
             .accessibilityRotor(L("Failed", "Fehlgeschlagen"), entries: failed, entryLabel: \.rotorName)
             .accessibilityRotor(L("Waiting", "Wartend"), entries: waiting, entryLabel: \.rotorName)
             .accessibilityRotor(L("Running", "Laufend"), entries: running, entryLabel: \.rotorName)
-    }
-}
-
-/// The footer's "as of 14:05 · 3 min ago"; red once it is older than twice the refresh interval.
-private struct ReadStamp: View {
-    let at: Date
-    let minutes: Int
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 30)) { ctx in
-            let age = max(0, Int(ctx.date.timeIntervalSince(at) / 60))
-            let level = HeaderRules.stampAge(minutes: age, refreshMinutes: minutes)
-            let old = level == .old
-            Text(L("as of \(uiTime(at))", "Stand \(uiTime(at))"))
-                .font(.caption).foregroundStyle(old ? Color.dangerText : level == .aging ? Color.warningText : Color.secondary).lineLimit(1)
-                .help(L("Lists read \(age) min ago", "Listen vor \(age) Min. gelesen")
-                      + (old ? L(": older than expected, reload with ⌘R", ": älter als erwartet, mit ⌘R neu laden") : ""))
-        }
-        .fixedSize()
     }
 }
 
