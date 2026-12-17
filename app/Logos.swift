@@ -194,7 +194,7 @@ actor LogoCache {
         }
         guard isPublic else { return (nil, false) }
         var req = URLRequest(url: url, timeoutInterval: 8)
-        req.setValue("Mozilla/5.0 (Macintosh) DeployCenter", forHTTPHeaderField: "User-Agent")
+        req.setValue("DeployCenter (logo fetch; https://github.com/Pschmetzer/deploy-center)", forHTTPHeaderField: "User-Agent")
         guard let (bytes, resp) = try? await Self.session.bytes(for: req, delegate: Guard()),
               let http = resp as? HTTPURLResponse else { return (nil, true) }
         if http.statusCode == 429 || http.statusCode >= 500 { return (nil, true) }

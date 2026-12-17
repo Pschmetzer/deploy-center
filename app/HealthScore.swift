@@ -44,7 +44,9 @@ enum HealthScore {
 
     /// The score at the end of each of the last `weeks` weeks, oldest first (nil where nothing was known yet).
     static func history(platform: String, name: String, entries: [JournalEntry], now: Date = Date(), weeks: Int = 8, days: Int = 30, ci: String? = nil) -> [Double?] {
-        (0..<weeks).reversed().map { w in
+        // The project's own entries once, not once per week.
+        let entries = entries.filter { $0.platform == platform && $0.name == name }
+        return (0..<weeks).reversed().map { w in
             score(platform: platform, name: name, entries: entries, now: now.addingTimeInterval(-Double(w) * 7 * 86400), days: days, ci: w == 0 ? ci : nil).score.map(Double.init)
         }
     }
@@ -64,7 +66,10 @@ enum HealthScore {
         for x in entries where x.at >= year && [.live, .forced, .failed].contains(x.kind) {
             if seen.insert(x.platform + "/" + x.name).inserted { keys.append((x.platform, x.name)) }
         }
-        let rows = keys.map { score(platform: $0.0, name: $0.1, entries: entries, now: now, days: days, ci: ci[$0.0 + "/" + $0.1] ?? ci[$0.0.lowercased() + "/" + $0.1]) }
+        // Grouped once by project: every score then reads its own entries, not the whole journal.
+        var byProject: [String: [JournalEntry]] = [:]
+        for x in entries { byProject[x.platform + "/" + x.name, default: []].append(x) }
+        let rows = keys.map { score(platform: $0.0, name: $0.1, entries: byProject[$0.0 + "/" + $0.1] ?? [], now: now, days: days, ci: ci[$0.0 + "/" + $0.1] ?? ci[$0.0.lowercased() + "/" + $0.1]) }
             .sorted { ($0.score ?? 101) != ($1.score ?? 101) ? ($0.score ?? 101) < ($1.score ?? 101) : $0.name < $1.name }
         // A project with one or two deploys says little: it does not pull the average as much as one with many.
         // Only when none has three, they all count.
@@ -201,6 +206,8 @@ struct HealthScoreCard: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: Journal.didAppend)) { _ in appended += 1 }
         .task(id: "\(prs.report?.summary?.red ?? -1)/\(appended)/\(showAll)") {
+            // Many deploys in a day append many lines: a new line waits two seconds, and a second one within them replaces it.
+            if appended > 0 { try? await Task.sleep(nanoseconds: 2_000_000_000); if Task.isCancelled { return } }
             let red = Set((prs.report?.conflicts ?? []).filter { $0.state == "red" }.map { $0.repo.lowercased() })
             let ci = HealthScore.ciStates(items: store.items.values.flatMap { $0 }.map { ($0.platform.cli, $0.name, $0.repo) }, redRepos: red)
             let everything = showAll

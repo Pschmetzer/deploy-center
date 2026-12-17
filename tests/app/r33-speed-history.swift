@@ -24,3 +24,17 @@ import Foundation
     expect("waiting link", DeepLink.panel(URL(string: "deploycenter://waiting")!) == .waiting, true)
     expect("speed link only looks", DeepLink.panel(URL(string: "deploycenter://speed?on=1")!) == .speed, true)
 }
+
+@MainActor func suite_neu176_dayline() {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    let day = 86_400.0, noon = 1_800_000_000.0 - 1_800_000_000.0.truncatingRemainder(dividingBy: day) + 43_200
+    func m(_ at: Double) -> SpeedJournalEntry { SpeedJournalEntry(at: at, kind: "merge", text: "", repo: nil, pr: nil, url: nil, result: "merged") }
+    let now = Date(timeIntervalSince1970: noon)
+    expect("176 nothing", SpeedStats.dayLine([], now: now, calendar: cal) == nil, true)
+    let l = SpeedStats.dayLine([m(noon), m(noon + 1), m(noon - day), m(noon - 2 * day), m(noon - 2 * day), m(noon - 2 * day)], now: now, calendar: cal) ?? ""
+    expect("176 today", l.contains(L("Today 2 merged", "Heute 2 gemergt")), true)
+    expect("176 record", l.contains(L("record 3", "Rekord 3")), true)
+    expect("176 streak", l.contains(L("3-day streak", "3 Tage in Folge")), true)
+    let morning = SpeedStats.dayLine([m(noon - day)], now: now, calendar: cal) ?? ""
+    expect("176 no merge yet today", morning.contains(L("Today 0 merged", "Heute 0 gemergt")), true)
+}

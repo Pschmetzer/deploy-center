@@ -4,6 +4,21 @@
 import Foundation
 
 enum DeployETA {
+    /// The last table and the journal file's modification time it was made from: asking again for an unchanged journal costs no read.
+    private static let held = NSLock()
+    nonisolated(unsafe) private static var kept: (stamp: Date, medians: [String: Double], spreads: [String: ClosedRange<Double>])?
+
+    /// Medians and spreads from the journal's last 5000 lines. Made again only when the journal file changed.
+    static func table() -> (medians: [String: Double], spreads: [String: ClosedRange<Double>]) {
+        let stamp = ((try? FileManager.default.attributesOfItem(atPath: Journal.url.path))?[.modificationDate] as? Date) ?? .distantPast
+        held.lock(); defer { held.unlock() }
+        if let k = kept, k.stamp == stamp, Date().timeIntervalSince(stamp) > 1 { return (k.medians, k.spreads) }
+        let entries = Journal.load(limit: 5000)
+        let m = medians(entries), sp = spreads(entries)
+        kept = (stamp, m, sp)
+        return (m, sp)
+    }
+
     /// The median build seconds per project ("vercel/web"), from the live entries of the last `days` days. Pure.
     static func medians(_ entries: [JournalEntry], now: Date = Date(), days: Double = 90) -> [String: Double] {
         let since = now.addingTimeInterval(-days * 86400)
