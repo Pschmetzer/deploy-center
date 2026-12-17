@@ -89,6 +89,16 @@ enum SpeedText {
         return head + L("no cause reported; see the live view", "keine Ursache gemeldet; siehe Live-Ansicht")
     }
 
+    /// From here on a rate counts as slow (IDEEN-NACHTRAG 38).
+    static let slowBelow = 3
+
+    /// Work waits, the mode runs, and fewer than `slowBelow` pull requests got through in the hour (but not none: that is `stall`).
+    static func slow(_ s: SpeedStatus) -> String? {
+        guard s.active == true, let m = s.mergedLastHour, m > 0, m < slowBelow, (s.backlog ?? 0) >= slowBelow else { return nil }
+        return L("Only \(m) merged in the last hour with \(s.backlog ?? 0) waiting: slower than \(slowBelow) an hour.",
+                 "Nur \(m) in der letzten Stunde gemergt, \(s.backlog ?? 0) warten: langsamer als \(slowBelow) pro Stunde.")
+    }
+
     /// The menu's line while it does not run.
     static func menuLine(_ s: SpeedStatus) -> String {
         L("Speed: \(s.backlog ?? 0) open, \(s.mergedLastHour ?? 0) merged in the last hour",
@@ -242,7 +252,7 @@ struct SpeedBadge: View {
     private var tooltip: String {
         if let s = watch.status, s.active == true {
             var out: String = SpeedText.why(s)
-            if let c = SpeedText.stall(s) { out += "\n" + c }
+            if let c = SpeedText.stall(s) ?? SpeedText.slow(s) { out += "\n" + c }
             return out + L("\nClick: live view", "\nKlick: Live-Ansicht")
         }
         if watch.status == nil && watch.readError != nil {
@@ -261,7 +271,7 @@ struct SpeedBadge: View {
         let s = watch.status
         let active = s?.active == true
         // Running, but nothing merged for an hour with work waiting: yellow, the cause is in the tooltip.
-        let stalled = s.map { SpeedText.stall($0) != nil } ?? false
+        let stalled = s.map { SpeedText.stall($0) != nil || SpeedText.slow($0) != nil } ?? false
         // A click opens the live window (SpeedLive.swift); the switch is in there, so a click never turns it off by accident.
         Button {
             openWindow(id: "speed")

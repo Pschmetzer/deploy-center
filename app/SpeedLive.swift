@@ -316,7 +316,7 @@ struct SpeedLiveView: View {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",
                            "\(s.mergedLastHour ?? 0) gemergt in der letzten Stunde · \(s.backlog ?? 0) warten · \(SpeedText.line(s))"))
                         .font(.callout.monospacedDigit())
-                    if let c = SpeedText.stall(s) { Text(d(c)).font(.caption).foregroundStyle(.orange) }
+                    if let c = SpeedText.stall(s) ?? SpeedText.slow(s) { Text(d(c)).font(.caption).foregroundStyle(.orange) }
                     else if let b = s.brake { Text(L("Waiting: \(d(b))", "Wartet: \(d(b))")).font(.caption).foregroundStyle(.orange) }
                     if s.loadGuard?.throttled == true {
                         Text(L("Stepped back (\(d((s.loadGuard?.reasons ?? []).joined(separator: "; ")))), fewer workers",
