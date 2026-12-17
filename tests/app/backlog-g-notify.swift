@@ -47,6 +47,11 @@ import Foundation
 
     // Guard: overdue only when on and the last run is over 90 minutes old.
     func status(_ json: String) -> GuardStatus? { try? JSONDecoder().decode(GuardStatus.self, from: Data(json.utf8)) }
+    expect("g: remind default 30", Notify.remindMinutes(nil), 30)
+    expect("g: remind 60", Notify.remindMinutes(60), 60)
+    expect("g: remind never now", Notify.remindMinutes(0), 5)
+    expect("g: remind capped", Notify.remindMinutes(99_999), 480)
+    expect("g: remind picker snaps", SettingsChoice.snap(45, to: SettingsChoice.remindFailuresMinutes), 30)
     let at = Date(timeIntervalSince1970: 100_000)
     expect("g: guard overdue", status(#"{"enabled":true,"lastRun":90000}"#)?.overdue(now: at) != nil, true)
     expect("g: guard on time", status(#"{"enabled":true,"lastRun":99000}"#)?.overdue(now: at) == nil, true)
