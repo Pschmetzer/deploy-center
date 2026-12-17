@@ -40,8 +40,21 @@ enum LogGroups {
     }
 
     /// Lines that contain the query (every word, any case, accents ignored), at most `perProject` of each project.
+    /// True when the expression finds something in `line`; gives up (false) after `deadline`, so a pattern with
+    /// endless backtracking cannot hold a core for good.
+    static func found(_ re: NSRegularExpression, in line: String, deadline: Date) -> Bool {
+        var hit = false
+        re.enumerateMatches(in: line, options: [.reportProgress], range: NSRange(line.startIndex..., in: line)) { m, flags, stop in
+            if m != nil { hit = true; stop.pointee = true }
+            else if flags.contains(.progress), Date() > deadline { stop.pointee = true }
+        }
+        return hit
+    }
+
     /// A word with a leading "-" (`timeout -warning`) leaves out the lines that contain it; a query of only such words finds nothing.
-    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false) -> [Hit] {
+    /// `seconds`: how long an own expression may search in all (the words search is quick and not limited).
+    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false, seconds: Double = 5) -> [Hit] {
+        let deadline = Date().addingTimeInterval(seconds)
         let all = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
         let words = regex ? all : all.filter { !($0.hasPrefix("-") && $0.count > 1) }
         let excluded = regex ? [] : all.filter { $0.hasPrefix("-") && $0.count > 1 }.map { String($0.dropFirst()) }
@@ -54,7 +67,8 @@ enum LogGroups {
             for (i, raw) in l.text.components(separatedBy: "\n").enumerated() {
                 let line = LogTools.clean(raw)
                 if let re {
-                    guard re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil else { continue }
+                    if Date() > deadline { return out }
+                    guard found(re, in: line, deadline: deadline) else { continue }
                 } else {
                     let folded = paletteFold(line)
                     guard words.allSatisfy({ folded.contains($0) }), !excluded.contains(where: { folded.contains($0) }) else { continue }
