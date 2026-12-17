@@ -128,7 +128,7 @@ struct AutofixSettings: View {
                     if fires.count > 10 {
                         Button(showAllFires ? L("Show fewer", "Weniger zeigen") : L("Show all \(fires.count)", "Alle \(fires.count) zeigen")) { showAllFires.toggle() }.buttonStyle(.link)
                     }
-                    ForEach(fires.sorted { $0.at > $1.at }.prefix(showAllFires ? fires.count : 10)) { f in
+                    ForEach(Self.newestFirst(fires, limit: showAllFires ? fires.count : 10)) { f in
                         HStack {
                             Text(uiDate(Date(timeIntervalSince1970: f.at), date: .abbreviated, time: .shortened))
                                 .foregroundStyle(.secondary)
@@ -171,6 +171,13 @@ struct AutofixSettings: View {
 
     /// What VoiceOver says for the saved / not saved mark.
     static func savedLabel(_ ok: Bool) -> String { ok ? L("Saved", "Gespeichert") : L("Not saved", "Nicht gespeichert") }
+
+    /// The newest `limit` hand-overs, newest first. The list usually comes in time order already: that is one pass, no sort.
+    static func newestFirst(_ fires: [AutofixReport.Fire], limit: Int) -> [AutofixReport.Fire] {
+        let asc = zip(fires, fires.dropFirst()).allSatisfy { $0.at <= $1.at }
+        let ordered = asc ? Array(fires.reversed()) : fires.sorted { $0.at > $1.at }
+        return Array(ordered.prefix(limit))
+    }
 
     static func label(_ f: AutofixReport.Fire) -> String {
         if let r = f.redeployedSha { return L("fix deployed", "Fix deployt") + " (\(r.prefix(7)))" }

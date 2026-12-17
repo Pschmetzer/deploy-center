@@ -250,7 +250,7 @@ struct BuildLog: View {
                 // 5 s while it grows, up to 20 s while nothing new comes.
                 try? await Task.sleep(nanoseconds: UInt64(min(5 + quiet * 5, 20)) * 1_000_000_000)
                 // The app is in the background: nobody reads, so no request until it is back.
-                while !NSApp.isActive && !Task.isCancelled { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+                await PollPace.waitUntilActive()
                 if Task.isCancelled { break }
                 // The content, not the count: a log cut to N lines keeps its length while it grows.
                 let before = lines
