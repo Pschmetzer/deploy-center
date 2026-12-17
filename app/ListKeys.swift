@@ -123,6 +123,28 @@ enum ListKeys {
     static func nameCopy(_ i: Item, demo: Bool) -> String { demo ? Demo.mask(i.name) : i.name }
     static func nameToast(_ name: String) -> String { L("Copied: \(name)", "Kopiert: \(name)") }
 
+    /// The ticked rows as a Markdown table for a stand-up or a chat (IDEEN-NEU 193): name, host, state, what waits and when
+    /// the last deploy was. Names are masked in demo mode; a `|` in a name is escaped; nothing is read from the network.
+    static func markdownTable(_ rows: [Item], demo: Bool) -> String {
+        func cell(_ s: String) -> String { s.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ") }
+        var out = ["| " + [L("Project", "Projekt"), L("Host", "Anbieter"), L("State", "Zustand"), L("Waiting", "Wartend"),
+                            L("Last live", "Zuletzt live")].joined(separator: " | ") + " |",
+                   "| --- | --- | --- | --- | --- |"]
+        for i in rows {
+            let state: String
+            switch Row.keyFigure(i) {
+            case .failed: state = L("failed", "fehlgeschlagen")
+            case .waiting: state = L("changes waiting", "Änderungen warten")
+            case .lastDeploy: state = L("up to date", "aktuell")
+            case .never: state = L("never deployed", "nie deployt")
+            }
+            let waiting = i.hasNewCommits ? Row.waitingText(i) : "–"
+            let last = i.lastAt.map { Row.ago($0) } ?? "–"
+            out.append("| " + [demo ? Demo.mask(i.name) : i.name, i.platform.rawValue, state, waiting, last].map(cell).joined(separator: " | ") + " |")
+        }
+        return out.joined(separator: "\n")
+    }
+
     /// ⌥⌘J copies the note of the highlighted row (IDEEN-31 9): nil without one, and in demo mode, where a note may
     /// name real things.
     static func noteCopy(_ note: String?, demo: Bool) -> String? {
