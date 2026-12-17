@@ -15,6 +15,9 @@ import AppKit
     expect("estimate: february", CostForecast.daysIn("2028-02-03"), 29)
     expect("budget pace uses the estimate", Store.monthPace(part, today: "2026-11-10") ?? -1, 90.0)
     expect("money: eur uses the file's rate", CostMoney.rate("EUR", prices: Data(#"{"eurPerUsd":0.5}"#.utf8)), 0.5)
+    expect("money: no rate in the file is an estimate", CostMoney.isEstimated("EUR", prices: nil), true)
+    expect("money: a rate in the file is no estimate", CostMoney.isEstimated("EUR", prices: Data(#"{"eurPerUsd":0.5}"#.utf8)), false)
+    expect("money: usd is never an estimate", CostMoney.isEstimated("USD", prices: nil), false)
     expect("money: usd is 1", CostMoney.rate("USD", prices: nil), 1.0)
 
     // Journal: isVercel, pending file when the lock is busy.

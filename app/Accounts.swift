@@ -133,7 +133,16 @@ enum Accounts {
     }
 
     static func markActive(host: String, label: String, _ d: UserDefaults = .standard) {
-        if names(host, d).contains(label) { d.set(label, forKey: activeKey(host)); d.removeObject(forKey: staleKey(host)) }
+        guard names(host, d).contains(label) else { return }
+        // The account that stops being the active one remembers when: "last active …" in the list.
+        if let before = d.string(forKey: activeKey(host)), before != label { d.set(Date().timeIntervalSince1970, forKey: lastKey(host, before)) }
+        d.set(label, forKey: activeKey(host)); d.removeObject(forKey: staleKey(host))
+    }
+
+    private static func lastKey(_ host: String, _ label: String) -> String { "accounts.last." + host + "." + label }
+    /// When an account was last the active one (it stopped being it then); nil when this app never saw it switch away.
+    static func lastActive(host: String, label: String, _ d: UserDefaults = .standard) -> Date? {
+        d.object(forKey: lastKey(host, label)) == nil ? nil : Date(timeIntervalSince1970: d.double(forKey: lastKey(host, label)))
     }
 
     /// Hands the account's key to the script. Nil on success, else a message (never with the key in it).
@@ -165,6 +174,7 @@ struct AccountsCard: View {
     @State private var renaming: RemoveAsk?
     @State private var newName = ""
     @State private var switching: String?
+    @State private var switched: String?
     @FocusState private var nameFocus: Bool
     struct RemoveAsk: Identifiable { let host: String, label: String; var id: String { host + "/" + label } }
 
@@ -197,6 +207,10 @@ struct AccountsCard: View {
                                     Text(days == 1 ? L("key in use for 1 day", "Schlüssel seit 1 Tag genutzt") : L("key in use for \(days) days", "Schlüssel seit \(days) Tagen genutzt"))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
+                                if n != active, let last = Accounts.lastActive(host: h.id, label: n) {
+                                    Text(L("last active \(last.formatted(date: .abbreviated, time: .omitted))", "zuletzt aktiv \(last.formatted(date: .abbreviated, time: .omitted))"))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
                                 // The name is kept in the app's settings, the key in the keychain: after a keychain reset only the name is left.
                                 if !KeychainSecrets().exists(service: Accounts.service(h.id), account: n) {
                                     Text(L("key missing: remove and add again", "Schlüssel fehlt: entfernen und neu hinzufügen")).font(.caption).foregroundStyle(Color.warningText)
@@ -210,7 +224,13 @@ struct AccountsCard: View {
                                         switching = h.id + "/" + n
                                         Task { defer { switching = nil }
                                             guard await OwnerCheck.confirm(L("switch the \(h.id) account to \(n)", "das \(h.id)-Konto auf \(n) umschalten")) else { return }
-                                            message = await Accounts.activate(host: h.id, label: n); tick += 1; if message == nil, let p = Platform.allCases.first(where: { $0.cli == h.id }) { await store.load(p, fresh: true) } }
+                                            message = await Accounts.activate(host: h.id, label: n); tick += 1; switched = nil
+                                            if message == nil, let p = Platform.allCases.first(where: { $0.cli == h.id }) {
+                                                await store.load(p, fresh: true)
+                                                // Said after the new account answered: what it shows, not only that the key changed.
+                                                let count = store.items[p]?.count ?? 0
+                                                switched = L("Now using \(n) on \(h.label): \(count) projects read.", "Jetzt \(n) bei \(h.label): \(count) Projekte gelesen.")
+                                            } }
                                     }
                                     .disabled(switching != nil)
                                 }
@@ -243,6 +263,7 @@ struct AccountsCard: View {
                     .id(tick)
                 }
                 if let m = message { ErrorText(m) }
+                else if let ok = switched { Text(ok).font(.caption).foregroundStyle(.secondary) }
                 Text(L("Keys stay in the macOS keychain. Switching saves the key for the script, which tries it first.",
                        "Schlüssel bleiben im macOS-Schlüsselbund. Beim Wechsel wird der Schlüssel fürs Skript gespeichert; es prüft ihn zuerst."))
                     .font(.caption).foregroundStyle(.secondary)
