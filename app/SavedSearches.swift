@@ -49,6 +49,8 @@ struct SearchQuery {
     /// Operators written with "-" or "!" in front: what matches them is left out.
     var excluded: [SearchQuery] = []
     var color: String?, branch: String?, pr: Int?
+    /// `group:team-a`: the person's own group (ProjectGroups).
+    var group: String?
     /// `file:migrations`: a file the risk check named in what waits.
     var file: String?
     var text = ""
@@ -140,6 +142,7 @@ struct SearchQuery {
             else if l == "is:migration" { migration = true }
             else if l == "is:risky" { risky = true }
             else if l == "has:note" { noted = true }
+            else if l.hasPrefix("group:"), l.count > 6 { group = String(l.dropFirst(6)) }
             else if l.hasPrefix("color:"), l.count > 6 { color = String(l.dropFirst(6)) }
             else if l.hasPrefix("branch:"), l.count > 7 { branch = String(l.dropFirst(7)) }
             else if l.hasPrefix("file:"), l.count > 5 { file = String(l.dropFirst(5)) }
