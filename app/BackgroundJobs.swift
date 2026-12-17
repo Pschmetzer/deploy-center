@@ -268,7 +268,7 @@ struct BackgroundJobsSettings: View {
                             Text(LogTools.maskSecrets(Demo.mask(e))).font(.caption).foregroundStyle(Color.dangerText).lineLimit(2).textSelection(.enabled)
                         }
                     }
-                    if switching == j.name { ProgressView().controlSize(.small) }
+                    if switching == j.name { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 }
                 .help(j.what ?? "")
                 if BackgroundJob.runNow.keys.contains(j.name) {

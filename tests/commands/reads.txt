@@ -70,6 +70,7 @@ export
 failing
 flaky
 follow
+footprint
 forecast
 git-tune
 github-budget
@@ -91,6 +92,7 @@ is-live
 issue-report
 journal
 journal-check
+journal-tail
 ledger
 link-check
 lint
@@ -144,6 +146,7 @@ quiet-hours
 readonly
 recovery
 redirect-check
+repeat-failures
 repo-check
 repo-hygiene
 repo-match

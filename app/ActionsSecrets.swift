@@ -33,7 +33,7 @@ struct ActionsSecretsReport: Decodable, Equatable {
     }
 
     /// The repo's Actions secrets page. Pure.
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/settings/secrets/actions") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/settings/secrets/actions") : nil }
 }
 
 struct ActionsSecretsCard: View {
@@ -48,7 +48,7 @@ struct ActionsSecretsCard: View {
                                           "Repository-Secrets, die ein Jahr nicht geändert wurden (nur Namen und Daten, per gh gelesen)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

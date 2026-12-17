@@ -519,7 +519,7 @@ struct PresetManagerView: View {
                 Text(m).font(.caption).foregroundStyle(failed ? Color.dangerText : Color.secondary).textSelection(.enabled).lineLimit(3)
             }
             Spacer()
-            if busy { ProgressView().controlSize(.small) }
+            if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             Button(L("Settings > Tasks …", "Einstellungen › Aufgaben …")) { openTasksSettings() }
         }
     }

@@ -412,6 +412,8 @@ struct Item: Identifiable {
     /// A platform's deploy state that means it failed ("error", "build_failed", "update_failed" …).
     nonisolated static func isFailureState(_ raw: String?) -> Bool {
         let s = (raw ?? "").lowercased()
+        // "failover" or "no_failure" are not failures; "failed", "build_failed", "update_failed" and "failure" are.
+        if s.contains("failover") || s.contains("no_fail") || s.contains("nofail") || s.contains("not_fail") { return false }
         return s.contains("fail") || s == "error"
     }
 

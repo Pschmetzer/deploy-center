@@ -1,0 +1,1 @@
+- Mac app: spinners are named for VoiceOver ("Loading"), the log says "Error 3 of 12" next to the arrows and announces it, the new account name field has focus, the deploy question can grow with the text, and the animations in Settings and "Done today" stop with "Reduce motion".

@@ -5,14 +5,22 @@ import Foundation
 
 enum DeepLink {
     enum Kind: Equatable { case select, log }
-    /// `deploycenter://select?project=name` and `deploycenter://log?project=name` (`platform:name` works too); nil for anything else.
-    static func action(_ url: URL) -> (kind: Kind, project: String)? {
-        guard url.scheme == "deploycenter" else { return nil }
+    /// `deploycenter://select?project=name` and `deploycenter://log?project=name&line=42` (`platform:name` works too); nil for anything else.
+    /// `line` (from 1) is only read for a log link: that line is marked when the log opens, so an error line can be shared.
+    static func action(_ url: URL) -> (kind: Kind, project: String, line: Int?)? {
+        guard url.scheme?.lowercased() == "deploycenter" else { return nil }
         let kind: Kind
-        switch url.host { case "select"?: kind = .select; case "log"?: kind = .log; default: return nil }
+        switch url.host?.lowercased() { case "select"?: kind = .select; case "log"?: kind = .log; default: return nil }
         guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "project" })?.value,
               !value.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        return (kind, value)
+        let line = kind == .log ? lineNumber(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "line" })?.value) : nil
+        return (kind, value, line)
+    }
+
+    /// A line number from a link: a whole number from 1 to 1,000,000; anything else is dropped, never trusted.
+    static func lineNumber(_ s: String?) -> Int? {
+        guard let n = s?.trimmingCharacters(in: .whitespaces), let v = Int(n), (1...1_000_000).contains(v) else { return nil }
+        return v
     }
 
     /// Links that open a panel, read only: `deploycenter://disk`, `waiting`, `speed`, `report?days=7`, `costs`, `sessions`,
@@ -20,7 +28,7 @@ enum DeepLink {
     /// dropped: the link is never trusted further than "look here".
     enum Panel: Equatable { case disk, report(days: Int?), costs, sessions, journal(project: String?), waiting, speed }
     static func panel(_ url: URL) -> Panel? {
-        guard url.scheme == "deploycenter", let host = url.host else { return nil }
+        guard url.scheme?.lowercased() == "deploycenter", let host = url.host?.lowercased() else { return nil }
         let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ n: String) -> String? { q.first { $0.name == n }?.value?.trimmingCharacters(in: .whitespaces).nilIfEmpty }
         switch host {

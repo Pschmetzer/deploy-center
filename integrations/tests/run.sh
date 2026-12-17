@@ -1229,6 +1229,11 @@ if command -v ruby >/dev/null; then
   REPO='*' run_step deploy.sh; contains "action: a started project links to its deploy in the summary" "$(cat "$tmp/sum")" '| app-web | vercel | started | [open](https://x) |'
   REPO='*' FAKE_TEXT=1 run_step deploy.sh; expect "action: an answer that is not JSON fails the step" "$?" 1
   expect "action: and says the counts are unknown" "$(grep -v "^started-json=" "$tmp/out" | tr "\n" " ")" "started=0 failed=0 deployed=false "
+  # Setup masks the keys it is given, and their Bearer and URL-encoded forms (a derived value stays out of the log).
+  m="$(RUNNER_TEMP="$tmp" GITHUB_ENV="$tmp/env" VERCEL_TOKEN='tok/en+1' RENDER_API_KEY='' GH_TOKEN='' CLI_VERSION=1.0 WAIT='' REPOS_JSON='' VERCEL_TEAM='' bash "$tmp/setup.sh" 2>/dev/null | grep '^::add-mask::')"
+  contains "action: setup masks the key" "$m" '::add-mask::tok/en+1'
+  contains "action: setup masks its Bearer form" "$m" '::add-mask::Bearer tok/en+1'
+  contains "action: setup masks its URL-encoded form" "$m" '::add-mask::tok%2Fen%2B1'
   expect "action: repo defaults to the workflow's repository" "$(ruby -ryaml -e 'puts YAML.load_file(ARGV[0])["inputs"]["repo"]["default"]' action/action.yml)" '${{ github.repository }}'
   # Only this repo: the other repos' projects go into this run's ignored.json, then deploy-changed.
   mkdir -p "$DEPLOYS_CONFIG"; : > "$tmp/deploy.log"; rm -f "$DEPLOYS_CONFIG/ignored.json"

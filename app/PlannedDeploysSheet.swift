@@ -28,7 +28,7 @@ struct PlannedDeploysSheet: View {
                     .frame(maxHeight: 260)
                 }
             } else if error == nil {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
             HStack {
                 Spacer()

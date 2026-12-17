@@ -1,0 +1,1 @@
+- `deploys journal-tail` reads the journal live like `tail -f`: one coloured line per entry, with `--project` and `--result` filters, for a second screen or a team monitor.

@@ -15,6 +15,29 @@ struct CoolingSample: Codable, Equatable {
     let pad: Bool       // "Cooling pad on" at that minute
 }
 
+/// Reads thermal.jsonl once, then only the lines added since: the file has up to 12 000 lines and is looked at every 3 minutes.
+final class CoolingReader: @unchecked Sendable {
+    private var samples: [CoolingSample] = []
+    private var offset: UInt64 = 0
+    private let lock = NSLock()
+
+    func read(_ file: URL) -> [CoolingSample] {
+        lock.lock(); defer { lock.unlock() }
+        guard let h = try? FileHandle(forReadingFrom: file) else { samples = []; offset = 0; return [] }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        // Smaller than before: the file was trimmed or replaced, so it is read from the start.
+        if size < offset { samples = []; offset = 0 }
+        guard size > offset, (try? h.seek(toOffset: offset)) != nil, let data = try? h.readToEnd(), !data.isEmpty,
+              let nl = data.lastIndex(of: 0x0A) else { return samples }
+        // Whole lines only: one that is still being written waits for the next look.
+        let whole = data[data.startIndex...nl]
+        samples += CoolingLog.load(text: String(decoding: whole, as: UTF8.self))
+        offset += UInt64(whole.count)
+        return samples
+    }
+}
+
 enum CoolingLog {
     static let padKey = "coolingPadOn"
     static var padOn: Bool { UserDefaults.standard.bool(forKey: padKey) }
@@ -37,11 +60,19 @@ enum CoolingLog {
         let n = countedLines(f, added: line.count + 1)
         if n > 12_000, let text = try? String(contentsOf: f, encoding: .utf8) {
             let cut = s.t - 7 * 86_400
-            let keep = load(text: text).filter { $0.t >= cut }
-            let out = keep.compactMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n"
+            // The time stamp comes first in every line (`{"t":…`): lines are cut by it without decoding 12 000 samples.
+            let keep = text.split(separator: "\n").filter { lineTime($0).map { $0 >= cut } ?? false }
+            let out = keep.joined(separator: "\n") + "\n"
             try? out.write(to: f, atomically: true, encoding: .utf8)
             counts[f.path] = (keep.count, fileSize(f))
         }
+    }
+
+    /// The `t` of a line that starts with `{"t":`, or nil for anything else.
+    static func lineTime(_ line: Substring) -> Int? {
+        let head = "{\"t\":"
+        guard line.hasPrefix(head) else { return nil }
+        return Int(line.dropFirst(head.count).prefix { $0.isNumber })
     }
 
     private static func fileSize(_ f: URL) -> Int {
@@ -163,6 +194,7 @@ enum CoolingCompare {
 struct CoolingCard: View {
     @AppStorage(CoolingLog.padKey) private var padOn = false
     @ObservedObject private var perf = PerfMonitor.shared
+    @State private var reader = CoolingReader()
     @State private var bands: [CoolingCompare.Band] = []
     @AppStorage(CoolingCompare.minSamplesKey) private var minSamples = 15
     @AppStorage(CoolingCompare.settleKey) private var settleMinutes = 10
@@ -215,8 +247,10 @@ struct CoolingCard: View {
             let file = CoolingLog.file
             while !Task.isCancelled {
                 let since = switched, now = Int(Date().timeIntervalSince1970)
+                let reader = self.reader
                 let read = await Task.detached(priority: .utility) { () -> ([CoolingCompare.Band], Bool) in
-                    let samples = (try? String(contentsOf: file, encoding: .utf8)).map(CoolingLog.load(text:)) ?? []
+                    // Only what was appended since the last look (the reader keeps the samples and the place).
+                    let samples = reader.read(file)
                     return (CoolingCompare.compare(samples), CoolingCompare.forgotten(samples, switched: since, now: now))
                 }.value
                 guard !Task.isCancelled else { return }

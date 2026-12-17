@@ -1,0 +1,1 @@
+- Log groups no longer take a word made only of hex letters (such as "defaced") for a commit hash, so those errors group by their real text.

@@ -123,7 +123,7 @@ struct GuardSettings: View {
             HStack {
                 Button(L("Test (changes nothing)", "Testen (ändert nichts)")) { Task { await run(["guard", "--dry-run"], show: true) } }
                     .disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the guard status: ", "Wächter-Status nicht lesbar: ") + readError)
@@ -136,7 +136,7 @@ struct GuardSettings: View {
             GuardAllowances(allowances: status?.allowances ?? [], busy: busy, expired: { Task { await reload(); await store.loadAgentStatus() } }) { a in
                 Task {
                     // A name from an answer that starts with "-" would be read as an option by the script: not handed over.
-                    guard a.project == "*" || Store.safeArg(a.project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
+                    guard a.project == "*" || Store.safeArg(a.project) else { refuseDashName(); return }
                     guard await OwnerCheck.confirm(L("revoke an auto-deploy allowance", "eine Auto-Deploy-Erlaubnis widerrufen")) else { return }
                     await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true, only: a.platform)
                 }
@@ -144,7 +144,7 @@ struct GuardSettings: View {
 
             GuardAllowForm(store: store, busy: busy) { platform, project, hours, reason in
                 Task {
-                    guard project == "--all" || Store.safeArg(project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
+                    guard project == "--all" || Store.safeArg(project) else { refuseDashName(); return }
                     guard await OwnerCheck.confirm(L("allow auto-deploy for \(hours) h", "Auto-Deploy für \(hours) h erlauben")) else { return }
                     await run(["autodeploy", "allow", platform, project, String(hours)], show: true, only: platform)
                     if !job.failed {
@@ -157,6 +157,11 @@ struct GuardSettings: View {
         } header: {
             Text(L("Auto-deploy guard", "Auto-Deploy-Wächter"))
         }
+    }
+
+    /// A name that starts with "-" would be read as an option by the script: said once, the same way in both places.
+    private func refuseDashName() {
+        job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true
     }
 
     private func reload() async {
@@ -195,12 +200,17 @@ struct GuardSettings: View {
 
 /// When the guard last ran and what it did.
 extension GuardStatus {
+    /// One formatter for all action rows (a DateFormatter is costly to make).
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
+        return f
+    }()
+
     /// Builds skipped on a project since the guard turned its auto-deploy off again: what the connection would have built.
     static func wouldHaveBuilt(_ a: Action, ledger: LedgerReport?) -> Int? {
         guard a.action == "off", let name = a.project,
               let row = ledger?.projects.first(where: { $0.platform == a.platform && $0.name == name }) else { return nil }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
-        let day = f.string(from: Date(timeIntervalSince1970: a.at))
+        let day = dayFormatter.string(from: Date(timeIntervalSince1970: a.at))
         let n = row.skippedPushes.filter { $0.day >= day }.count
         return n > 0 ? n : nil
     }
