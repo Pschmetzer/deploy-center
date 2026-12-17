@@ -402,3 +402,7 @@ tests/cli-r45-tests.sh lib/*
 tests/cli-r45-tests.sh providers/*
 tests/cli-r48-tests.sh deploys
 tests/cli-r48-tests.sh lib/*
+tests/cli-r47-tests.sh deploys
+tests/cli-r47-tests.sh lib/*
+tests/cli-r49-tests.sh deploys
+tests/cli-r49-tests.sh lib/*

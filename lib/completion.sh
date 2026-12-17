@@ -67,11 +67,16 @@ completion_uninstall() {
 completion_main() {
   local sh="${2:-}" dir="$CONFIG_DIR/completions" key f t
   case "$sh" in zsh|bash|fish) ;; *) completion_gen "$@"; return $? ;; esac
-  key="$(printf '%s %s' "$(deploys_version)" "${PROVIDERS[*]}" | cksum | cut -d' ' -f1)"; f="$dir/$sh.$key"
+  # The sizes of the sources are part of the key too: a checkout that sets the same modification time (git) still changes it.
+  key="$(printf '%s %s %s' "$(deploys_version)" "${PROVIDERS[*]}" "$(wc -c "$SELF" "$LIB_DIR/completion.sh" "$LIB_DIR"/x-*.sh 2>/dev/null | tr -s ' ' | tr '\n' ' ')" | cksum | cut -d' ' -f1)"; f="$dir/$sh.$key"
   if [ -s "$f" ] && [ -z "$(find "$SELF" "$LIB_DIR/completion.sh" "$LIB_DIR"/x-*.sh -newer "$f" 2>/dev/null | head -n 1)" ]; then cat "$f"; return 0; fi
   if ! ( umask 077; mkdir -p "$dir" ) 2>/dev/null; then completion_gen "$@"; return $?; fi
   t="$(mktemp "$dir/.tmp.XXXXXX")" || { completion_gen "$@"; return $?; }
-  if completion_gen "$@" > "$t"; then rm -f "$dir/$sh".*; mv -f "$t" "$f" && cat "$f"; return 0; fi
+  # Only the copies of other keys go: the file another run has just made for this key stays.
+  if completion_gen "$@" > "$t"; then
+    local o; for o in "$dir/$sh".*; do [ "$o" = "$f" ] || rm -f "$o"; done
+    mv -f "$t" "$f" && cat "$f"; return 0
+  fi
   rm -f "$t"; return 1
 }
 
