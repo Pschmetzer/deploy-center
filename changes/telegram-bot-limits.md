@@ -1,0 +1,1 @@
+- The example Telegram bot (`examples/telegram-waiting-bot.sh`) limits each chat to 10 commands a minute (`DEPLOYS_BOT_RATE`, one "too many" note, then silence) and notes who asked which command in `~/.local/state/deploys-telegram-bot/audit.log` (command word only).
