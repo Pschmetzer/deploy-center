@@ -81,3 +81,12 @@ import Foundation
     expect("50 reminder: nothing waits", WindowReminder.opened(wasDenied: true, nowDenied: false, waitingProjects: 0), false)
     expect("50 reminder: still closed", WindowReminder.opened(wasDenied: true, nowDenied: true, waitingProjects: 2), false)
 }
+
+@MainActor func suite_day_close() {
+    let a = JournalEntry(platform: "Vercel", name: "shop", result: "live", seconds: nil, detail: "")
+    let b = JournalEntry(platform: "Vercel", name: "shop", result: "live", seconds: nil, detail: "")
+    let c = JournalEntry(platform: "Render", name: "api", result: "failed", seconds: nil, detail: "")
+    let d = DayClose.day([a, b, c])
+    expect("48 day close: each project once", d, DayClose.Day(live: ["shop"], failed: ["api"]))
+    expect("48 day close: empty day says none", DayClose.text(DayClose.Day(live: [], failed: [])).contains("none") || DayClose.text(DayClose.Day(live: [], failed: [])).contains("keine"), true)
+}
