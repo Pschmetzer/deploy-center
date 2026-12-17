@@ -1,0 +1,1 @@
+- CLI: one wait helper for job locks (`job_lock_wait`) replaces three counters of their own; `perf maint` takes its lock the same way as the other jobs (a dead run's lock goes by rename, two runs cannot delete each other's); `mtime` asks `stat -f` first on macOS.

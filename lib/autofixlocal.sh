@@ -30,8 +30,8 @@ af_local_alive() {
 
 # One change to this run's fire, under the autofix lock (the job holds it only for seconds; this waits for it).
 af_local_update() {  # af_local_update <deploy id> <json object>
-  local d="$CONFIG_DIR/locks/autofix" st i=0; mkdir -p "$CONFIG_DIR/locks"
-  while ! job_lock "$d"; do sleep 1; i=$((i + 1)); [ "$i" -lt 900 ] || return 1; done
+  local d="$CONFIG_DIR/locks/autofix" st; mkdir -p "$CONFIG_DIR/locks"
+  job_lock_wait "$d" 900 || return 1
   st="$(af_state | jq --arg i "$1" --argjson o "$2" --argjson t "$(date +%s)" '(.fires[] | select(.deployId == $i)) |= . + {stepAt:$t} + $o')" \
     && echo "$st" | af_save
   job_unlock "$d"

@@ -229,8 +229,8 @@ PROMPT
 codex_scan_fixes_file() { echo "$CONFIG_DIR/codex-fixes.json"; }
 # One record more in codex-fixes.json, under a lock of its own: two fixes at once both stay (no cap, no autofix lock).
 codex_scan_fix_record() {  # codex_scan_fix_record <record JSON>
-  local d="$CONFIG_DIR/locks/codex-fixes" i=0; mkdir -p "$CONFIG_DIR/locks"
-  while ! job_lock "$d"; do sleep 0.1; i=$((i + 1)); [ "$i" -lt 300 ] || { echo "codex-fixes.json is locked; the record is left out." >&2; return 0; }; done
+  local d="$CONFIG_DIR/locks/codex-fixes"; mkdir -p "$CONFIG_DIR/locks"
+  job_lock_wait "$d" 30 || { echo "codex-fixes.json is locked; the record is left out." >&2; return 0; }
   { [ -s "$(codex_scan_fixes_file)" ] && jq -c 'objects | .fixes // []' "$(codex_scan_fixes_file)" 2>/dev/null || echo '[]'; } \
     | jq -c --argjson r "$1" '{fixes: (. + [$r])}' | atomic_write "$(codex_scan_fixes_file)"
   job_unlock "$d"

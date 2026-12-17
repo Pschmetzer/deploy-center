@@ -169,12 +169,12 @@ perf_maint_main() {
     return 0
   fi
   mkdir -p "$PERF_DIR" || return 1
-  if ! mkdir "$lock" 2>/dev/null; then
-    a="$(cat "$lock/pid" 2>/dev/null)"
-    if [ -n "$a" ] && kill -0 "$a" 2>/dev/null; then echo "perf maint runs already (pid $a)." >&2; return 1; fi
-    rm -rf "$lock"; mkdir "$lock" 2>/dev/null || return 1
+  # job_lock (lib/x-joblock.sh): the lock of a run that died is taken over by rename (one of two runs wins), and a living run
+  # keeps it. It was rm -rf and mkdir: two runs could delete each other's lock and both go on.
+  declare -F job_lock >/dev/null || . "${BASH_SOURCE[0]%/*}/x-joblock.sh"
+  if ! job_lock "$lock"; then
+    a="$(cat "$lock/pid" 2>/dev/null)"; echo "perf maint runs already${a:+ (pid $a)}." >&2; return 1
   fi
-  echo "$$" > "$lock/pid"   # a lock of a run that died is taken over (its pid is gone)
   before="$(perf_maint_kb)"
   { printf '%s perf maint%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$([ "$auto" = 1 ] && echo " (agent)")"; } >> "$PERF_DIR/maint.log"
   while IFS="$(printf '\t')" read -r id what; do
@@ -187,7 +187,7 @@ perf_maint_main() {
   out="$(jq -nc --argjson t "$(perf_now)" --argjson s "$steps" --argjson b "${before:-0}" --argjson a "${after:-0}" \
     '{time: $t, steps: $s, freedKB: (if $a > $b then $a - $b else 0 end)}')"
   echo "$out" > "$PERF_DIR/maint.json.$$" && mv -f "$PERF_DIR/maint.json.$$" "$PERF_DIR/maint.json"
-  rm -rf "$lock"
+  job_unlock "$lock"
   if [ "${json:-0}" = 1 ]; then echo "$out"
   else jq -r '"Routine upkeep done: " + ([.steps[] | "\(.id) \(if .ok then "ok" else "failed" end)"] | join(", ")) + ", about \(.freedKB / 1048576 * 10 | round / 10) GB freed. Log: ~/.config/deploys/perf/maint.log"' <<<"$out"; fi
 }
