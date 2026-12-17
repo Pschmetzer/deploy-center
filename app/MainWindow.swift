@@ -1676,7 +1676,9 @@ struct ContentView: View {
                 let incomplete = appliedSearch.isEmpty && scopes.contains { store.lastLoadError[$0] != nil || store.loadError[$0] != nil || store.loading.contains($0) }
                 Text(!appliedSearch.isEmpty ? L("Nothing matches “\(appliedSearch)”", "Nichts passt zu „\(appliedSearch)“")
                      : incomplete ? MainTexts.incomplete
-                     : elsewhere.isEmpty ? L("Everything is live", "Alles ist live")
+                     : elsewhere.isEmpty ? (Calendar.current.component(.hour, from: Date()) >= 18
+                                            ? L("Everything is live. Enjoy your evening.", "Alles ist live. Schönen Feierabend.")
+                                            : L("Everything is live", "Alles ist live"))
                      : L("Nothing waits on \(currentLabel)", "Bei \(currentLabel) wartet nichts"))
                     .font(.headline)
                 // "Everything is live" as of when?
