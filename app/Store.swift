@@ -1810,7 +1810,14 @@ final class Store: ObservableObject {
         let ticked = { (p: Platform) in self.selected(p).filter { !self.isHidden($0) } }   // a hidden project never goes out with the others
         // A refusal keeps the ticks: nothing went out.
         guard namesTyped(platforms.flatMap(ticked), preview: preview) else { return }
-        for p in platforms { queueTicked(p, ticked(p), preview: preview, force: force) }
+        // Projects with migrations are queued first, also across platforms (MigrationOrder).
+        let chosen = Dictionary(uniqueKeysWithValues: platforms.map { ($0, MigrationOrder.first(ticked($0))) })
+        let order = platforms.enumerated().sorted { a, b in
+            let ma = chosen[a.element]?.contains { MigrationCheck.needed($0, sha: nil) } == true
+            let mb = chosen[b.element]?.contains { MigrationCheck.needed($0, sha: nil) } == true
+            return ma != mb ? ma : a.offset < b.offset
+        }.map(\.element)
+        for p in order { queueTicked(p, chosen[p] ?? [], preview: preview, force: force) }
     }
     private func queueTicked(_ p: Platform, _ chosen: [Item], preview: Bool, force: String?) {
         let queued = enqueue(chosen.map { Job(item: $0, preview: preview, force: force) })
