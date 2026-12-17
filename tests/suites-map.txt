@@ -427,6 +427,8 @@ tests/examples-tests.sh docs/deploy-center.schema.json
 tests/cli-r46-tests.sh deploys
 tests/cli-r46-tests.sh lib/*
 tests/cli-r46-tests.sh providers/*
+tests/cli-r52-tests.sh deploys
+tests/cli-r52-tests.sh lib/*
 tests/cli-r44-tests.sh deploys
 tests/cli-r44-tests.sh lib/*
 tests/cli-r44-tests.sh providers/*

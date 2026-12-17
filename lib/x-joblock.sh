@@ -38,6 +38,17 @@ job_lock() {  # job_lock <dir>
   # and then only one of them gets the file.
   ( set -C; echo "$$" > "$d/pid" ) 2>/dev/null || return 1
 }
+# job_lock_wait <dir> <seconds>: job_lock, tried again every tenth of a second (every second after the first ten seconds, so a long
+# wait is no busy loop) for at most <seconds>; 0 when this process holds the lock, 1 when the time is over. One place for the
+# waits that scan, autofix and night queue each counted for themselves.
+job_lock_wait() {
+  local d="$1" max="${2:-30}" t0 step=0.1; t0="$(date +%s)"
+  while ! job_lock "$d"; do
+    [ $(( $(date +%s) - t0 )) -lt "$max" ] || return 1
+    [ $(( $(date +%s) - t0 )) -lt 10 ] || step=1
+    sleep "$step"
+  done
+}
 job_unlock() {  # job_unlock <dir>
   [ "$(cat "$1/pid" 2>/dev/null || true)" = "$$" ] || return 0
   rm -f "$1/pid"; rmdir "$1" 2>/dev/null || true

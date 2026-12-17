@@ -1,6 +1,10 @@
 # shellcheck shell=bash
 # lib/locking.sh: file locks and process checks, sourced by deploys (first of the libs; par_fn comes from deploys).
-mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+# macOS and BSD: stat -f only (a stat -c there fails first, a second process for every call; file_lock asks for each lock).
+case "${OSTYPE:-}" in
+  darwin*|freebsd*|openbsd*) mtime() { stat -f %m "$1"; } ;;
+  *) mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; } ;;
+esac
 # A process id that lives: kill -0 answers "not permitted" (EPERM) for another user's process, which is alive all the same.
 pid_alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
 

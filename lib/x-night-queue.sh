@@ -37,9 +37,9 @@ nq_conf() {
 nq_save() { mkdir -p "$CONFIG_DIR"; atomic_write "$NQ_FILE"; }
 # nq_edit <jq> [args]: one change under the file's lock (add from a session and the night run may meet).
 nq_edit() {
-  local p="$1" c i=0; shift
+  local p="$1" c; shift
   mkdir -p "$CONFIG_DIR"
-  while ! job_lock "$NQ_FILE.lock"; do i=$((i + 1)); [ "$i" -le 100 ] || die "the night queue is busy; try again"; sleep 0.2; done
+  job_lock_wait "$NQ_FILE.lock" 20 || die "the night queue is busy; try again"
   c="$(nq_conf | jq -c "$@" "$p")" && echo "$c" | nq_save
   job_unlock "$NQ_FILE.lock"
 }
