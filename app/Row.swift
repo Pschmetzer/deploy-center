@@ -130,7 +130,7 @@ struct Row: View {
                     }
                     if let slower {
                         Text(L("build \(slower) % longer", "Build \(slower) % länger")).font(.caption2).foregroundStyle(Color.warningText)
-                            .help(slowerTimes.map { L("Last build \($0.last) min, usually \($0.usual) min", "Letzter Build \($0.last) min, sonst \($0.usual) min") }
+                            .help(slowerTimes.map { L("Last build \($0.last) min, usually \($0.usual) min (median of the builds before it)", "Letzter Build \($0.last) min, sonst \($0.usual) min (Median der Builds davor)") }
                                   ?? L("The last build took longer than the builds before it usually did", "Der letzte Build dauerte länger als die Builds davor üblicherweise"))
                     }
                     // Only red is shown in the row; yellow and the reasons are in the details.
@@ -143,7 +143,8 @@ struct Row: View {
                     }
                     if let d = item.domain, let u = item.link.flatMap(URL.init(string:)) {
                         Button { SafeLink.open(u) } label: { Text(Demo.on ? AttributedString(Demo.mask(d)) : highlighted(d)).font(.caption).lineLimit(1).truncationMode(.middle) }
-                            .buttonStyle(.link).help(L("Open site", "Seite öffnen") + " – " + Demo.mask(d))
+                            .buttonStyle(.link).help(L("Open site", "Seite öffnen") + " – " + Demo.mask(d) + L(" (right-click copies it)", " (Rechtsklick kopiert)"))
+                            .contextMenu { Button(L("Copy the domain", "Domain kopieren")) { Pasteboard.copy(d) } }
                     }
                 }
                 // Found by its source only (repo, service type): show that line, so the hit has a reason.
@@ -228,8 +229,8 @@ struct Row: View {
             }
             status
             if let showDetails {
-                Button(action: showDetails) { Image(systemName: "info.circle").hitArea() }
-                    .buttonStyle(.borderless)
+                Button(action: showDetails) { Image(systemName: RowHints.infoWarns(item) ? "info.circle.fill" : "info.circle").hitArea() }
+                    .buttonStyle(.borderless).foregroundStyle(RowHints.infoWarns(item) ? Color.warningText : Color.accentColor)
                     .help(L("Details: waiting commits, files, CI, open PRs", "Details: wartende Commits, Dateien, CI, offene PRs"))
                     .accessibilityLabel(L("Details for \(Demo.mask(item.name))", "Details zu \(Demo.mask(item.name))"))
             } else {
@@ -658,7 +659,7 @@ struct Row: View {
                 } else if item.rolledBack {
                     Label(L("Rolled back", "Zurückgerollt"), systemImage: "arrow.uturn.backward.circle.fill").foregroundStyle(Color.infoText).font(.caption.weight(.semibold))
                 } else {
-                    Label(L("Live", "Live"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
+                    Label(RowHints.liveText(since: item.lastAt), systemImage: "checkmark.circle.fill").foregroundStyle(Color.good).font(.caption.weight(.semibold))
                 }
                 if let url, let u = URL(string: url) {
                     Button { SafeLink.open(u) } label: { Image(systemName: "arrow.up.right.square") }
