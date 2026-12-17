@@ -39,6 +39,8 @@ tests/cli-r46-tests.sh tag:cli
 tests/cli-r48-tests.sh tag:cli
 tests/cli-r49-tests.sh tag:cli
 tests/cli-r50-tests.sh tag:cli
+tests/cli-r51-tests.sh tag:cli
+tests/cli-r47-tests.sh tag:cli
 tests/cli-i6-tests.sh tag:cli
 tests/ideas-cli-tests.sh tag:cli
 tests/insights-tests.sh tag:cli

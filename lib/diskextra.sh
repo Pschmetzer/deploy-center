@@ -13,7 +13,7 @@ DISK_CLEAR_MORE="sim-runtimes docker-volumes"
 # Whether Xcode, xcodebuild or swift build runs: then simulators, their runtimes and DerivedData are left alone.
 # Read whole before grep: under pipefail `ps | grep -q` fails with SIGPIPE when grep stops at an early match while ps
 # still writes, and a running Xcode would read as not running.
-disk_xcode_busy() { local p; p="$(ps -axo args= 2>/dev/null)" || true; grep -Eq '(^|/)(xcodebuild|swift-build)( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)' <<<"$p"; }
+disk_xcode_busy() { local p; p="$(ps -axwwo args= 2>/dev/null)" || true; grep -Eq '(^|/)(xcodebuild|swift-build)( |$)|/Xcode\.app/Contents/MacOS/Xcode( |$)' <<<"$p"; }
 
 # DerivedData folders in which nothing changed for 7 days. The folder's own time is not enough: a build writes deep
 # inside it and leaves it as it is.

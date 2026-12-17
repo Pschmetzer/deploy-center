@@ -185,10 +185,11 @@ disk_measure_one() {  # disk_measure_one <id> <seconds> <dir>
 
 # Measures every category at once; writes and prints the report.
 # A process and everything it started (du runs a level below the job).
+# lib/locking.sh has the faster version (one reading of the process table); this is for a lib sourced alone.
+declare -F proc_descendants >/dev/null || proc_descendants() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do proc_descendants "$c"; echo "$c"; done; }
 disk_kill_tree() {  # disk_kill_tree <pid>
   local c
-  for c in $(pgrep -P "$1" 2>/dev/null); do disk_kill_tree "$c"; done
-  kill "$1" 2>/dev/null || true
+  for c in $(proc_descendants "$1") "$1"; do kill "$c" 2>/dev/null || true; done
 }
 disk_measure() (  # its own shell: the traps end the du jobs and remove the temp folder on Ctrl-C
   local t="${DEPLOYS_DISK_TIMEOUT:-120}" tmp c id pids="" left start now
@@ -294,7 +295,7 @@ disk_deps_old() {
   local days="${DEPLOYS_DEPS_DAYS:-14}" r repo cwds="" procs
   # A dev server may run from a project nobody has edited for weeks: its dependencies stay.
   ! declare -F disk_wt_cwds >/dev/null || cwds="$(disk_wt_cwds)" || return 0
-  procs="$(ps -axo args= 2>/dev/null)"
+  procs="$(ps -axwwo args= 2>/dev/null)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"
     [ -d "$r" ] || continue

@@ -44,3 +44,17 @@ file_unlock() {
   return 0
 }
 par_fn mtime   # team_fetch_one runs under xargs
+
+# proc_descendants <pid>: every process below <pid>, deepest first, from ONE reading of the process table (a pgrep per level
+# started many processes and raced against new children). Nothing when there are none.
+proc_descendants() {
+  ps -A -o pid= -o ppid= 2>/dev/null | awk -v root="$1" '
+    { kids[$2] = kids[$2] " " $1 }
+    function walk(p,   n, a, i) { n = split(kids[p], a, " "); for (i = 1; i <= n; i++) { walk(a[i]); print a[i] } }
+    END { walk(root) }'
+}
+# sha256_stdin: the SHA-256 of stdin, as the hex word only (sha256sum, else shasum -a 256; nothing when neither exists).
+sha256_stdin() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; fi
+}
