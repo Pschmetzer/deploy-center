@@ -15,11 +15,12 @@ watch_json() {  # watch_json <phase> <project> <id> [state] [url]
   jq -nc --arg ph "$1" --arg p "$2" --arg id "${3:-}" --arg st "${4:-$1}" --arg u "${5:-}" \
     '{project:$p, id:(if $id == "" then null else $id end), phase:$ph, state:$st, url:(if $u == "" then null else $u end)}'
 }
+# lib/locking.sh has the faster version (one reading of the process table); this is for a lib sourced alone.
+declare -F proc_descendants >/dev/null || proc_descendants() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do proc_descendants "$c"; echo "$c"; done; }
 # A process and everything below it, deepest first (vercel CLI -> node -> a native program, not only two levels).
 watch_kill_tree() {  # watch_kill_tree <pid>
   local c
-  for c in $(pgrep -P "$1" 2>/dev/null); do watch_kill_tree "$c"; done
-  kill -TERM "$1" 2>/dev/null || true
+  for c in $(proc_descendants "$1") "$1"; do kill -TERM "$c" 2>/dev/null || true; done
 }
 # Ctrl-C of `watch a --and b`: every background watch and what it started.
 watch_stop_all() {

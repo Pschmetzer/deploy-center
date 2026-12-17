@@ -346,7 +346,7 @@ disk_backups_list() {
     printf '%s\t%s\t%s\t%s\t%s\n' "${d##*/}" "$(disk_junk_kb "$d")" "$n" "$t" "$m"
   done
 }
-disk_backups_busy() { ps -axo args= 2>/dev/null | grep -Eq '(^|/)AppleMobileBackup( |$)'; }
+disk_backups_busy() { ps -axwwo args= 2>/dev/null | grep -Eq '(^|/)AppleMobileBackup( |$)'; }
 
 disk_ios_backups_main() {
   local yes=0 only="" a l kb n p

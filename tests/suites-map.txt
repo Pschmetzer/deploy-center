@@ -91,6 +91,8 @@ tests/cli-r15-tests.sh providers/*
 tests/cli-r15-tests.sh tests/fixtures/*
 tests/cli-r15-tests.sh tests/cli/*
 tests/cli-r15-tests.sh tests/providers/*
+tests/cli-r51-tests.sh deploys
+tests/cli-r51-tests.sh lib/*
 tests/insights-tests.sh deploys
 tests/insights-tests.sh lib/*
 tests/insights-tests.sh providers/*

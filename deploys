@@ -526,8 +526,9 @@ readonly_from() {
 # too (a ~/bin/deploys link keeps working). The one place that works it out; providers/, lib/
 # and VERSION are found from here.
 script_dir() {
-  local f="$1" d
-  while [ -L "$f" ]; do d="$(cd -P "$(dir_of "$f")" && pwd)"; f="$(readlink "$f")"; case "$f" in /*) ;; *) f="$d/$f";; esac; done
+  local f="$1" d n=0
+  # At most 40 links: a loop of links (a -> b -> a) ends here instead of for ever (the system's own limit is about the same).
+  while [ -L "$f" ] && [ "$n" -lt 40 ]; do n=$((n + 1)); d="$(cd -P "$(dir_of "$f")" && pwd)"; f="$(readlink "$f")"; case "$f" in /*) ;; *) f="$d/$f";; esac; done
   cd -P "$(dir_of "$f")" && pwd
 }
 # dirname of a file path without starting dirname (each start counts at every run of deploys).
@@ -780,7 +781,10 @@ key_of() {
     c="${v}_CMD"
     [ -n "${!c:-}" ] || continue
     local ke why=""; ke="$(umask 077; mktemp)"
-    k="$(with_timeout 20 bash -c "${!c}" </dev/null 2>"$ke" | head -n 1 | tr -d '\r')" || k=""
+    local kall nl; kall="$(with_timeout 20 bash -c "${!c}" </dev/null 2>"$ke" | tr -d '\r')" || kall=""
+    k="${kall%%$'\n'*}"
+    # More than one line (a trailing note, a banner): only the first is the key, and that is said (never what the lines hold).
+    nl="$(printf '%s\n' "$kall" | grep -c .)"; [ "${nl:-0}" -le 1 ] || echo "Warning: $c printed $nl lines; only the first is used as the key." >&2
     # The command's own complaint ("1Password is locked", "no agent"), masked, so "printed no key" has a reason.
     why="$(tail -n 1 "$ke" 2>/dev/null | cut -c1-200 | af_mask 2>/dev/null)" || why=""; rm -f "$ke"
     [ -n "$k" ] || { echo "Error: $c printed no key.${why:+ It said: $why}" >&2; return 1; }
@@ -1451,7 +1455,7 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
   if [ -s "$f" ] && [ -n "$(tail -c 1 "$f" 2>/dev/null | tr -d '\n')" ]; then printf '\n' >> "$f" 2>/dev/null || true; fi
   local prev=""
   if [ -s "$f" ]; then
-    prev="$(tail -n 1 "$f" | { sha256sum 2>/dev/null || shasum -a 256 2>/dev/null; } | cut -d' ' -f1)" || prev=""
+    prev="$(tail -n 1 "$f" | sha256_stdin)" || prev=""
   fi
   # A hand-typed reason ("--force ...") may hold a secret: masked when written, not only when read.
   local det="$4" name="$2" ex="${5:-}"; printf '%s' "$ex" | jq -e 'type == "object"' >/dev/null 2>&1 || ex='{}'

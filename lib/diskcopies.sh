@@ -134,7 +134,7 @@ disk_copies_app_list() {
   declare -F clean_cfg >/dev/null || return 0
   local days r d rd e n apps ok procs a ar ap seen=""
   days="$(disk_copies_days)"
-  procs="$(ps -axo args= 2>/dev/null)"
+  procs="$(ps -axwwo args= 2>/dev/null)"
   ap="$(for a in "${DEPLOYS_DISK_APPS:-/Applications}" "$HOME/Applications"; do (cd "$a" 2>/dev/null && pwd -P) || printf '%s\n' "$a"; done)"
   while IFS= read -r r; do
     [ -n "$r" ] || continue; r="${r/#\~/$HOME}"; [ -d "$r" ] || continue
@@ -191,7 +191,7 @@ disk_copies_run() {  # disk_copies_run <id>
     case "$1" in
       repo-copies) disk_copies_repo_one "$p" "$x" || rc=1 ;;
       app-copies)  # checked again: nothing may have started or changed since the list
-        procs="$(ps -axo args= 2>/dev/null)"   # in a variable: grep's own command line names the folder too
+        procs="$(ps -axwwo args= 2>/dev/null)"   # in a variable: grep's own command line names the folder too
         if printf '%s\n' "$procs" | grep -qF "$p/" || printf '%s\n' "$procs" | grep -qF "$(cd "$p" && pwd -P)/"; then echo "kept $p: an app in it runs"; rc=1
         elif [ -n "$(find "$p" -mtime "-$days" -print -quit 2>/dev/null)" ]; then echo "kept $p: changed recently"; rc=1
         else disk_copies_trash "$p" || rc=1; fi ;;

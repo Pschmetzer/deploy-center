@@ -36,7 +36,7 @@ perf_maint_has() { command -v "$1" >/dev/null 2>&1; }
 
 # Docker or OrbStack is up when its engine process runs: a docker call alone could start OrbStack.
 perf_maint_engine() {
-  local p; p="$(perf_src ps ps -axo args=)" || p=""
+  local p; p="$(perf_src ps ps -axwwo args=)" || p=""
   if grep -Eq 'OrbStack Helper|/OrbStack\.app/Contents/|(^|/)orbstack( |$)' <<<"$p"; then echo orbstack
   elif grep -Eq 'com\.docker\.backend|com\.docker\.vmnetd|/Docker\.app/Contents/MacOS/|(^|/)dockerd( |$)|(^|/)colima( |$)' <<<"$p"; then echo docker
   fi
