@@ -74,3 +74,10 @@ import Foundation
     expect("51 rollback preview: a host that cannot say ahead has none", RollbackPreview.line(Data(#"{"known":false,"target":null}"#.utf8)) == nil, true)
     expect("51 rollback preview: garbage is nil", RollbackPreview.line(Data("x".utf8)) == nil && RollbackPreview.line(nil) == nil, true)
 }
+
+@MainActor func suite_window_reminder() {
+    expect("50 reminder: closed to open with a waiting project", WindowReminder.opened(wasDenied: true, nowDenied: false, waitingProjects: 2), true)
+    expect("50 reminder: first look says nothing", WindowReminder.opened(wasDenied: nil, nowDenied: false, waitingProjects: 2), false)
+    expect("50 reminder: nothing waits", WindowReminder.opened(wasDenied: true, nowDenied: false, waitingProjects: 0), false)
+    expect("50 reminder: still closed", WindowReminder.opened(wasDenied: true, nowDenied: true, waitingProjects: 2), false)
+}
