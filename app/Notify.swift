@@ -258,6 +258,10 @@ enum Notify {
             if let project { info["project"] = project }
             if let key { info["key"] = key }
             c.userInfo = info
+            // The system's summary lists failures before successes.
+            let bad = category == NotifyRouter.failedCategory || category == NotifyRouter.brokenCategory || category == NotifyRouter.rollbackCategory
+            c.relevanceScore = bad ? 1.0 : (category == nil ? 0.3 : 0.5)
+            if let key { c.targetContentIdentifier = key }
             // Many deploys ending together are one stack in Notification Center, not a wall.
             // One stack per platform; the summary line names the project.
             if category != NotifyRouter.rollbackCategory && id != NotifyRouter.reminderId {
@@ -300,6 +304,20 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
     static let autoOffAction = "auto-off"
     /// "Remind me in 1 h" of a failure: handled here, the app is not opened.
     static let snoozeAction = "snooze"
+    static let snooze15Action = "snooze15"
+    static let snoozeMorningAction = "snoozeMorning"
+    static let snoozeActions = [snooze15Action, snoozeAction, snoozeMorningAction]
+    /// Seconds until the reminder of a snooze action: 15 minutes, 1 hour, or 08:00 tomorrow.
+    nonisolated static func snoozeDelay(_ action: String, now: Date = Date(), calendar: Calendar = .current) -> TimeInterval {
+        switch action {
+        case "snooze15": return 15 * 60
+        case "snoozeMorning":
+            let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now.addingTimeInterval(86400)
+            let eight = calendar.date(bySettingHour: 8, minute: 0, second: 0, of: tomorrow) ?? tomorrow
+            return max(60, eight.timeIntervalSince(now))
+        default: return 3600
+        }
+    }
     static let liveCategory = "deploy-live"
     static let openSiteAction = "open-site"
     static let sessionCategory = "cloud-session"
@@ -341,6 +359,8 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let back = UNNotificationAction(identifier: Self.rollbackAction, title: L("Roll back …", "Zurückrollen …"), options: [.foreground])
         let off = UNNotificationAction(identifier: Self.autoOffAction, title: L("Turn off", "Ausschalten"), options: [])
         let later = UNNotificationAction(identifier: Self.snoozeAction, title: L("Remind me in 1 h", "In 1 h erinnern"), options: [])
+        let later15 = UNNotificationAction(identifier: Self.snooze15Action, title: L("Remind me in 15 min", "In 15 Min. erinnern"), options: [])
+        let laterMorning = UNNotificationAction(identifier: Self.snoozeMorningAction, title: L("Remind me tomorrow morning", "Morgen früh erinnern"), options: [])
         let site = UNNotificationAction(identifier: Self.openSiteAction, title: L("Open site", "Seite öffnen"), options: [.foreground])
         let retry = UNNotificationAction(identifier: Self.retryAction, title: L("Retry …", "Nochmal …"), options: [.foreground])
         let fix = UNNotificationAction(identifier: Self.fixAction, title: L("Fix with Claude", "Mit Claude beheben"), options: [.foreground])
@@ -352,7 +372,7 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.rollbackCategory, actions: [cancel],
                                                                  intentIdentifiers: [], options: []),
-                                          UNNotificationCategory(identifier: Self.failedCategory, actions: [log, retry, fix, later],
+                                          UNNotificationCategory(identifier: Self.failedCategory, actions: [log, retry, fix, later, later15, laterMorning],
                                                                  intentIdentifiers: [], options: []),
                                           UNNotificationCategory(identifier: Self.brokenCategory, actions: [log, back, later],
                                                                  intentIdentifiers: [], options: []),
@@ -371,10 +391,10 @@ final class NotifyRouter: NSObject, UNUserNotificationCenterDelegate, @unchecked
         let id = response.notification.request.identifier
         let info = response.notification.request.content.userInfo
         if response.actionIdentifier == Self.cancelAction { Task { @MainActor in self.route(.cancel(id)) } }
-        else if response.actionIdentifier == Self.snoozeAction, let key = info["key"] as? String {
+        else if Self.snoozeActions.contains(response.actionIdentifier), let key = info["key"] as? String {
             // The same note again under the reminder's id, so opening the app or a new run of the project drops it.
             let d = UserDefaults.standard
-            let wait = Notify.repeatWait(3600, from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
+            let wait = Notify.repeatWait(Self.snoozeDelay(response.actionIdentifier), from: d.integer(forKey: "quietFrom"), to: d.integer(forKey: "quietTo"))
             center.add(UNNotificationRequest(identifier: Notify.escalationPrefix + key, content: response.notification.request.content,
                                              trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)), withCompletionHandler: nil)
         }

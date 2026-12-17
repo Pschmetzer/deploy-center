@@ -30,6 +30,9 @@ import Foundation
     let noon = Date(timeIntervalSince1970: 12 * 3600)
     expect("g: repeat outside quiet hours", Int(Notify.repeatWait(3600, from: 22, to: 7, now: noon, calendar: cal)), 3600)
     expect("g: repeat waits for the end", Int(Notify.repeatWait(3600, from: 12, to: 15, now: noon, calendar: cal)), 3 * 3600)
+    expect("g: snooze 15 min", Int(NotifyRouter.snoozeDelay("snooze15", now: noon, calendar: cal)), 900)
+    expect("g: snooze 1 h", Int(NotifyRouter.snoozeDelay("snooze", now: noon, calendar: cal)), 3600)
+    expect("g: snooze to tomorrow 08:00", Int(NotifyRouter.snoozeDelay("snoozeMorning", now: noon, calendar: cal)), 20 * 3600)
 
     // A click before its handler is set is not lost.
     let router = NotifyRouter()
