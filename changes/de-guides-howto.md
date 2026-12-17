@@ -1,0 +1,1 @@
+- Website: the German guides under /de/anleitungen/ now get the same HowTo structured data as their English twins (the generator only looked in /guides/); 19 translation-drift warnings of the site check are gone.
