@@ -1,0 +1,1 @@
+- The "is live" notification says when the build took clearly longer than usual: "Vercel · Build 8 min (usually 3 min)".
