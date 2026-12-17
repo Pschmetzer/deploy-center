@@ -1526,7 +1526,9 @@ def sync_page_seo():
                 else:
                     new = re.sub(r'(<meta property="og:locale" content="[^"]*">\n)', lambda m, line=line: m.group(1) + line, new, count=1)
             # a HowTo from numbered <h2> steps (two or more), once
-            steps = _howto_steps(new) if "/guides/" in path.replace(os.sep, "/") else []
+            # German guides live under /de/anleitungen/: without it they never got the HowTo their English twin has
+            norm = path.replace(os.sep, "/")
+            steps = _howto_steps(new) if ("/guides/" in norm or "/anleitungen/" in norm) else []
             if len(steps) >= 2:
                 url = article.get("url") or ""
                 how = {"@context": "https://schema.org", "@type": "HowTo", "name": article.get("headline", ""),
