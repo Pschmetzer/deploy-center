@@ -104,6 +104,7 @@ struct SearchHelpButton: View {
          ("is:waiting", L("projects with changes waiting", "Projekte mit wartenden Änderungen")),
          ("is:running", L("deploys that are running", "laufende Deploys")),
          ("host:render", L("one platform (also platform:vercel)", "eine Plattform (auch platform:vercel)")),
+         ("group:name", L("your own group (project menu → Group)", "deine eigene Gruppe (Projektmenü → Gruppe)")),
          ("repo:name", L("part of the repo name", "Teil des Repo-Namens")),
          ("\"my app\"", L("a phrase with spaces", "eine Wortgruppe mit Leerzeichen"))]
     }

@@ -1,0 +1,1 @@
+- Own groups: "Group" in a project's menu names a group (kept on this Mac); search `group:name` shows only its projects.

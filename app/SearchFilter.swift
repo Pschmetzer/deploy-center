@@ -18,6 +18,7 @@ enum SearchFilter {
         if q.noted && (note ?? "").isEmpty { return false }
         if q.risky && !RiskRank.isRisky(i) { return false }
         if q.migration && !(i.hasNewCommits && hasMigration(i)) { return false }
+        if let g = q.group, marks.group?.lowercased() != g { return false }
         if let c = q.color, marks.color?.lowercased() != c { return false }
         // Branch names can tell as much as repo names: nothing to find in demo mode.
         if let b = q.branch, Demo.on || !(i.ref ?? "").lowercased().contains(b) { return false }
@@ -42,6 +43,8 @@ enum SearchFilter {
     struct Marks {
         var pinned = false
         var color: String? = nil
+        /// The person's own group of the project (ProjectGroups).
+        var group: String? = nil
         /// Pull request numbers this project's deploys took live.
         var shipped: [Int] = []
     }
