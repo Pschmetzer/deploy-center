@@ -12,7 +12,8 @@ enum LogGroups {
     private static let steps: [(NSRegularExpression, String)] = [
         (#"https?://\S+"#, "<url>"),
         (#"(?:~|\.{0,2})/[\w@.+\-/]+"#, "<path>"),
-        (#"\b[0-9a-f]{7,40}\b"#, "<hash>"),
+        // A hash has a digit (or is long): a word such as "defaced" or "effaced" is made of hex letters only and stays.
+        (#"\b(?:(?=[0-9a-f]*\d)[0-9a-f]{7,11}|[0-9a-f]{12,40})\b"#, "<hash>"),
         (#"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?"#, "<time>"),
         (#"\d+"#, "#"),
         (#"\s+"#, " "),
