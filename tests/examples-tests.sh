@@ -227,4 +227,11 @@ expect "migration check: rails, all up" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRA
 expect "migration check: a preview start is not checked" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1 DEPLOYS_TARGET=preview)" 0
 expect "migration check: no known app is no refusal" "$(mg MIGRATION_DIR="$tmp")" 0
 
+# 10b. gh deploys pr <n>: pr-lead for the repo of --repo, gh or the origin remote
+expect "gh deploys pr: --repo and a number" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr '#42' --repo example-org/example-web)" "[gh] pr-lead example-org/example-web#42"
+expect "gh deploys pr: a number is required" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr x --repo a/b 2>&1 >/dev/null | grep -c 'pull request number')" 1
+expect "gh deploys pr: an odd repo is refused" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys pr 1 --repo 'a/b;c' 2>&1 >/dev/null | grep -c 'no GitHub repository')" 1
+mkdir -p "$tmp/ghrepo"; git -C "$tmp/ghrepo" init -q; git -C "$tmp/ghrepo" remote add origin git@github.com:example-org/example-api.git
+expect "gh deploys pr: without gh, the origin remote names the repo" "$(cd "$tmp/ghrepo" && PATH="/usr/bin:/bin" DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash "$OLDPWD/integrations/gh-extension/gh-deploys" pr 7)" "[gh] pr-lead example-org/example-api#7"
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }
