@@ -33,6 +33,7 @@ import AppKit
         expect("palette verbs: every verb has an English and a German word",
                PaletteVerb.allCases.allSatisfy { !$0.words.en.isEmpty && !$0.words.de.isEmpty }, true)
         expect("palette verbs: only deploy, rollback and preview ask first", PaletteVerb.allCases.filter(\.asks).map(\.rawValue), ["deploy", "rollback", "preview"])
+        expect("palette verbs: stop does not ask like a start", PaletteVerb.stop.asks, false)
     }
 
     // The Claude nudge: stored only when it changes; once dismissed, refresh leaves it alone (and reads no config).

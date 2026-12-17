@@ -131,6 +131,14 @@ notes_of() {
     f' CHANGELOG.md
 }
 
+# What users read (GitHub release, Sparkle update window): the notes without the lines for contributors
+# ("- Tests: ...", "- Repo: ...", "- Repo checks: ..."). A section that is only such lines is kept whole.
+public_notes_of() {
+  local all pub; all="$(notes_of)"
+  pub="$(printf '%s\n' "$all" | grep -Ev '^- (Tests|Repo|Repo checks):' || true)"
+  if grep -q '^- ' <<<"$pub"; then printf '%s\n' "$pub"; else printf '%s\n' "$all"; fi
+}
+
 publishing() { [ "$mode" != build ]; }
 
 # The Sparkle key and feed the app is built with: the defaults in build.sh.
@@ -399,7 +407,7 @@ ASSETS=("$ZIP" "$ZIP.sha256" "$CLI" "$DIST/checksums.txt")
 notes="$(mktemp)"; TMPS+=("$notes")
 # The brew name follows the tap repository (owner/homebrew-tap is owner/tap), as written further down.
 _tap="${TAP_REPO:-${REPO%%/*}/homebrew-tap}"; BREW_TAP="${_tap%%/*}/${_tap#*/homebrew-}"
-{ notes_of
+{ public_notes_of
   printf '\nNotarized by Apple: opens without a warning.\n\nSHA-256 of the zip: `%s`\n' "$SHA"
   printf '\nThe CLI on its own (macOS, Linux, CI): `curl -fsSL https://deploycenter.app/install.sh | sh` or `brew install %s/deploys`. SHA-256 of %s: `%s`\n' "$BREW_TAP" "$(basename "$CLI")" "$CLI_SHA"; } > "$notes"
 # The zip as it is about to go up, unpacked: seal, architectures and ticket are read before the upload (the check on the
@@ -470,7 +478,7 @@ echo "Published: https://github.com/$REPO/releases/tag/$TAG"
 sig="$("$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" -p "$ZIP")" || die "sign_update failed"
 "$SPARKLE/bin/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$ZIP" "$sig" >/dev/null || die "the EdDSA signature does not verify"
 notes="$(mktemp)"; TMPS+=("$notes")
-notes_of > "$notes"
+public_notes_of > "$notes"
 length="$(wc -c < "$ZIP" | tr -d ' ')"   # not stat: GNU coreutils on the PATH read -f%z differently
 # The oldest macOS comes from the app itself (build.sh MIN_OS), so Sparkle never offers the update
 # to a Mac it does not start on.

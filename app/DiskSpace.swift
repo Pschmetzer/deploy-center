@@ -54,6 +54,19 @@ struct DiskFreeResult: Decodable {
 
 /// Pure rules around the disk: warning levels, plan age, log text, trash and Docker volume choices.
 enum DiskRules {
+    /// What a recalculated plan says differently from the old one ("Estimate: 4.1 GB before, 3.2 GB now. New: Logs."), or nil when it is the same.
+    static func planChange(old: DiskFreeResult?, new: DiskFreeResult?) -> String? {
+        guard let old, let new else { return nil }
+        var parts: [String] = []
+        let a = old.estimateKB ?? 0, b = new.estimateKB ?? 0
+        if a != b { parts.append(L("Estimate: \(DiskText.gb(a)) before, \(DiskText.gb(b)) now.", "Schätzung: vorher \(DiskText.gb(a)), jetzt \(DiskText.gb(b)).")) }
+        let was = Set(old.steps.map(\.id)), now = Set(new.steps.map(\.id))
+        let added = new.steps.map(\.id).filter { !was.contains($0) }, gone = old.steps.map(\.id).filter { !now.contains($0) }
+        if !added.isEmpty { parts.append(L("New: ", "Neu: ") + added.map { DiskText.name($0) }.joined(separator: ", ") + ".") }
+        if !gone.isEmpty { parts.append(L("No longer in it: ", "Nicht mehr dabei: ") + gone.map { DiskText.name($0) }.joined(separator: ", ") + ".") }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+
     enum Level { case ok, low, critical }
 
     /// Critical: under 15 GB or 5 % of the disk (whichever is more), or full within 3 days. Low: under 40 GB or 12 %,
@@ -434,7 +447,7 @@ final class DiskModel: ObservableObject {
     func load(refresh: Bool) async {
         measuring = true; measureError = nil; begin("measure"); defer { measuring = false; end("measure") }
         do {
-            report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
+            report = try DiskDecode.decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
             if let report { DiskWeekly.record(report) }
         }
         catch { measureError = "\(error.localizedDescription)" }
@@ -446,7 +459,7 @@ final class DiskModel: ObservableObject {
         messageAtMap = atMap
         preparing = true; error = nil; done = nil; begin("prepare"); defer { preparing = false; end("prepare") }
         do {
-            plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
+            plan = try DiskDecode.decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
             planAt = Date()
             return true
         } catch { self.error = "\(error.localizedDescription)"; return false }
@@ -531,8 +544,11 @@ final class DiskModel: ObservableObject {
     @discardableResult func free() async -> Bool {
         // An old plan may no longer match the disk: calculate it again and let the person look once more.
         if DiskRules.planStale(planAt) {
+            let before = plan
             guard await prepare(atMap: messageAtMap) else { return false }
-            error = L("The plan was more than 2 minutes old and is recalculated. Check it and press again.", "Der Plan war über 2 Minuten alt und ist neu berechnet. Prüfe ihn und drücke noch einmal.")
+            let change = DiskRules.planChange(old: before, new: plan).map { $0 + "\n" } ?? ""
+            error = L("The plan was more than 2 minutes old and is recalculated. ", "Der Plan war über 2 Minuten alt und ist neu berechnet. ") + change
+                + L("Check it and press again.", "Prüfe ihn und drücke noch einmal.")
             return true
         }
         freeing = true; error = nil; done = nil; begin("free")
@@ -1009,6 +1025,19 @@ struct DiskHistoryChart: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Decodes what `deploys disk` printed; when that fails the error says what came instead, not "The data couldn't be read".
+enum DiskDecode {
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do { return try JSONDecoder().decode(type, from: data) }
+        catch {
+            let start = String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let shown = start.isEmpty ? L("(nothing)", "(nichts)") : LogTools.maskSecrets(start)
+            throw ToolError(message: L("The script's answer could not be read (the app and the script may differ in version). It began with: ",
+                                       "Die Antwort des Skripts ließ sich nicht lesen (App und Skript haben vielleicht verschiedene Versionen). Sie begann mit: ") + shown)
         }
     }
 }

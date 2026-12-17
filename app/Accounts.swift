@@ -37,6 +37,12 @@ struct KeychainSecrets: SecretStore {
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
         return String(data: d, encoding: .utf8)
     }
+    /// Whether the keychain holds the key, asked without reading it (no secret is loaded, no prompt can come).
+    func exists(service: String, account: String) -> Bool {
+        var q = query(service, account); q[kSecMatchLimit as String] = kSecMatchLimitOne; q[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+        let status = SecItemCopyMatching(q as CFDictionary, nil)
+        return status != errSecItemNotFound
+    }
     func write(_ secret: String, service: String, account: String) -> Bool {
         let data = Data(secret.utf8)
         let status = SecItemUpdate(query(service, account) as CFDictionary, [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly] as CFDictionary)
@@ -211,6 +217,10 @@ struct AccountsCard: View {
                                 if n == active, let days = TokenAge.days(TokenAge.load(), id: h.id, now: Date()) {
                                     Text(days == 1 ? L("key in use for 1 day", "Schlüssel seit 1 Tag genutzt") : L("key in use for \(days) days", "Schlüssel seit \(days) Tagen genutzt"))
                                         .font(.caption).foregroundStyle(.secondary)
+                                }
+                                // The name is kept in the app's settings, the key in the keychain: after a keychain reset only the name is left.
+                                if !KeychainSecrets().exists(service: Accounts.service(h.id), account: n) {
+                                    Text(L("key missing: remove and add again", "Schlüssel fehlt: entfernen und neu hinzufügen")).font(.caption).foregroundStyle(Color.warningText)
                                 }
                                 Spacer()
                                 if n != active {

@@ -34,6 +34,10 @@ Es braucht die `deploys`-CLI. Gesucht wird in `setup({ cli = "…" })`, dann in 
 
 `:help deploy-center` zeigt dasselbe in Neovim (englisch). Projektnamen ergänzt Tab, sobald die Liste gelesen ist. Ein Name, den es auf zwei Hosts gibt, heißt `plattform:name`.
 
+## Health
+
+`:checkhealth deploy-center` sagt, ob die CLI gefunden wurde, welche Version sie hat, ob `jq` installiert ist und welche Logins `deploys doctor` sieht. Es liest nur.
+
 ## Statuszeile
 
 ```lua
