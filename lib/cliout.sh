@@ -14,7 +14,9 @@ die_json() {
   # budget" is no auth error: the guess looks for what http_call and the login checks say (HTTP 401, HTTP 403, not logged in).
   local code="${DIE_CODE:-error}"
   if [ "$code" = error ]; then
-    case "$1" in Usage:*|Unknown\ option*|Unknown\ command*) code=usage ;; *[Nn]ot\ logged\ in*|*HTTP\ 401*|*HTTP\ 403*|*is\ wrong\ or\ expired*) code=auth ;; esac
+    case "$1" in Usage:*|Unknown\ option*|Unknown\ command*) code=usage ;; *[Nn]ot\ logged\ in*|*HTTP\ 401*|*HTTP\ 403*|*is\ wrong\ or\ expired*) code=auth ;;
+      # What http_call says for a rate limit and for no answer at all (DNS, refused, timeout, TLS): scripts can wait or retry on these.
+      *HTTP\ 429*|*rate\ limit*) code=limit ;; *"HTTP 000"*|*"no answer"*) code=network ;; esac
   fi
   jq -cn --arg c "$code" --arg m "$1" '{error:{code:$c, message:$m}}' 2>/dev/null || true
 }

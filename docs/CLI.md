@@ -593,7 +593,7 @@ group one array of the starts), `status`, `list`, `providers`, `config`, `team j
 `doctor`, `details`, `costs`, `triggers` and `github-budget` always answer JSON (the app reads
 them); in a terminal without `--json`, `costs` and `github-budget` print a short summary instead.
 `watch`, `logs`, `explain` and `diff` are text only. With `--json` an error goes to stderr as text,
-with a non-zero exit code, and also to stdout as one line `{"error":{"code":"usage|auth|error","message":"…"}}`.
+with a non-zero exit code, and also to stdout as one line `{"error":{"code":"usage|auth|limit|network|conflict|not_found|error","message":"…"}}`.
 `deploy` and `deploy-changed` leave that line out: their stdout holds only what was done before the error
 (a group that stopped halfway prints the array of the starts so far), else nothing.
 Everything after `--` is passed on as it is (a value `--json` stays a value).
