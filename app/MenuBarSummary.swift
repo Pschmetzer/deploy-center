@@ -34,12 +34,13 @@ enum MenuBarSummary {
 
     /// What the number next to the menu bar icon counts (the menu's "Menu bar shows").
     enum Counter: String, CaseIterable {
-        case waiting, failed, backlog, disk
+        case waiting, failed, total, backlog, disk
         static let key = "menuCounter"
         var title: String {
             switch self {
             case .waiting: return L("Waiting projects", "Wartende Projekte")
             case .failed: return L("Failed deploys", "Fehlgeschlagene Deploys")
+            case .total: return L("Everything that needs a look (waiting + failed)", "Alles, was Aufmerksamkeit braucht (wartend + fehlgeschlagen)")
             case .backlog: return L("Speed backlog", "Speed-Rückstau")
             case .disk: return L("Free disk space", "Freier Speicher")
             }
@@ -51,6 +52,7 @@ enum MenuBarSummary {
         switch c {
         case .waiting: return waiting > 0 ? "\(waiting)" : nil
         case .failed: return failed > 0 ? "\(failed)" : nil
+        case .total: return waiting + failed > 0 ? "\(waiting + failed)" : nil
         case .backlog: return backlog.flatMap { $0 > 0 ? "\($0)" : nil }
         case .disk: return freeBytes.map { "\($0 / 1_000_000_000) GB" }
         }
