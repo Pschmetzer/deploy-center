@@ -166,7 +166,7 @@
 <h2>Undo</h2>
 <div class="gen-bar"><button class="btn" id="copy-undo" type="button">Copy</button></div>
 <pre tabindex="0" role="region" aria-label="Undo"><code id="undo"></code></pre>
-<p class="hint">The scripts need <code>bash</code>, <code>curl</code> and, where it says so, <code>jq</code> or the host's command line. Read them before you run them. They never start a deploy.</p>
+<p class="hint">The scripts need <code>bash</code>, <code>curl</code> and, where it says so, <code>jq</code> or the host's command line. Read them before you run them. One exception: on DigitalOcean the script saves the app spec, and DigitalOcean then starts one deployment with the current commit.</p>
 </div>
 <noscript><p>The generator needs JavaScript.</p></noscript>
 
@@ -175,7 +175,7 @@
   <li><b>They change exactly one switch</b> (per host: disconnect Git, <code>autoDeployTrigger</code>, <code>stop_builds</code>, <code>deployments_enabled</code>, <code>--no-enable-auto-build</code>, <code>deploy_on_push</code> or <code>is_auto_deploy_enabled</code>).</li>
   <li><b>They do not stop builds that are already running</b>, and they delete nothing: no project, no domain, no deploys.</li>
   <li><b>The key stays with you.</b> Set the environment variable named in the script in your terminal; it is never in the script and never sent to this page.</li>
-  <li><b>Undo:</b> for Cloudflare Pages and DigitalOcean the off script saves the old state in a file next to it, and the undo script puts back exactly that. Run both in the same folder.</li>
+  <li><b>Undo:</b> for Cloudflare Pages and DigitalOcean the off script saves the old state in a file next to it, and the undo script puts back only the push switches from it (not the whole state) and deletes the file afterwards. Run both in the same folder; running the off script a second time does not overwrite the file.</li>
   <li><b>After that you deploy by hand</b>, for example with <code>vercel deploy --prod</code> or your host's deploy button. The <a href="/">Mac app</a> does it for all projects at once.</li>
 </ul>
 <p>A German version: <a href="https://deploycenter.app/de/abschalt-skript-generator/" hreflang="de" lang="de">Abschalt-Skript-Generator</a>.</p>

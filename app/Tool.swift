@@ -584,9 +584,16 @@ enum CrashLog {
     }
     /// Appends to the log file, created private if it is not there yet.
     static func writeNow(_ text: String) {
+        // The lock the log's own rotation takes, so a crash line cannot fall between its read and its replace.
+        // Recursive: the exception may have been raised on a thread that holds it. Not the log's queue, which does not run now.
+        Log.fileLock.lock(); defer { Log.fileLock.unlock() }
         let url = Log.url
         if let h = try? FileHandle(forWritingTo: url) { _ = try? h.seekToEnd(); try? h.write(contentsOf: Data(text.utf8)); try? h.close() }
-        else { FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8), attributes: [.posixPermissions: 0o600]) }
+        else {
+            // The same guard as Log.append: a data folder named by DEPLOYCENTER_DATA_DIR may not exist yet.
+            if AppDirs.override != nil { try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
+            FileManager.default.createFile(atPath: url.path, contents: Data(text.utf8), attributes: [.posixPermissions: 0o600])
+        }
     }
     /// Once, at launch. Keeps an earlier handler (a framework's) and calls it afterwards.
     static func install() {
@@ -625,7 +632,10 @@ enum Log {
     /// Waits until everything written so far is in the file (tests, before reading it).
     static func flush() { queue.sync {} }
     nonisolated(unsafe) private static var written = 0, sized = false   // only touched on `queue`
+    /// Taken by every write to the file and by the crash handler (CrashLog.writeNow).
+    static let fileLock = NSRecursiveLock()
     private static func append(_ text: String) {
+        fileLock.lock(); defer { fileLock.unlock() }
         _ = privateOnce
         let fm = FileManager.default
         // The throwing calls: the old ones raise an Objective-C exception on a full disk, and the app ends.

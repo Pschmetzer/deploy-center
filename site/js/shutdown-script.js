@@ -30,7 +30,7 @@
       label: 'Vercel',
       fields: [
         { id: 'name', label: L('Project name', 'Projektname'), re: NAME, req: true, ph: 'my-shop' },
-        { id: 'repo', label: L('Git repo to reconnect (owner/repo)', 'Git-Repo zum Wiederverbinden (owner/repo)'), re: SLUG, req: true, ph: 'my-org/my-shop' },
+        { id: 'repo', label: L('GitHub repo to reconnect (owner/repo; GitHub only)', 'GitHub-Repo zum Wiederverbinden (owner/repo; nur GitHub)'), re: SLUG, req: true, ph: 'my-org/my-shop' },
         { id: 'team', label: L('Team ID (optional, team_…)', 'Team-ID (optional, team_…)'), re: ID, req: false, ph: 'team_abc123' }
       ],
       off: function (v) {
@@ -65,21 +65,26 @@
       fields: [{ id: 'name', label: L('Project name', 'Projektname'), re: NAME, req: true, ph: 'my-site' }],
       off: function (v) {
         return head('Cloudflare Pages: stop builds on push for ' + v.name + ' (production and previews)') + cfCommon(v) +
-          '# Keep what the settings were, so the undo script puts back exactly that.\n' +
+          '# Keep what the settings were, so the undo script puts back exactly that. A file that is already there\n' +
+          '# is the first, true state: it is never overwritten (a second run would only see "off").\n' +
+          'BACKUP="cloudflare-$CLOUDFLARE_ACCOUNT_ID-$NAME.before.json"\n' +
           'info="$(curl -sS -f "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"\n' +
-          'echo "$info" | jq -c \'.result.source.config | {production_deployments_enabled, preview_deployment_setting}\' > "cloudflare-$NAME.before.json"\n' +
+          'if [ -f "$BACKUP" ]; then echo "Keeping the saved state in $BACKUP (an earlier run of this script wrote it)"\n' +
+          'else echo "$info" | jq -c \'.result.source.config | {production_deployments_enabled, preview_deployment_setting}\' > "$BACKUP.tmp" && mv "$BACKUP.tmp" "$BACKUP"; fi\n' +
           'body="$(echo "$info" | jq -c \'{source:{type:.result.source.type, config:(.result.source.config + {production_deployments_enabled:false, preview_deployment_setting:"none"})}}\')"\n' +
           'curl -sS -f -X PATCH "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d "$body" >/dev/null\n' +
-          'echo "$NAME no longer builds on push. The old settings are in cloudflare-$NAME.before.json"\n';
+          'echo "$NAME no longer builds on push. The old settings are in $BACKUP"\n';
       },
       undo: function (v) {
         return head('Cloudflare Pages: build ' + v.name + ' on push again') + cfCommon(v) +
           '# The settings the off script kept; without that file: production on, previews on every branch.\n' +
           'before=\'{"production_deployments_enabled":true,"preview_deployment_setting":"all"}\'\n' +
-          '[ -f "cloudflare-$NAME.before.json" ] && before="$(cat "cloudflare-$NAME.before.json")"\n' +
+          'BACKUP="cloudflare-$CLOUDFLARE_ACCOUNT_ID-$NAME.before.json"\n' +
+          '[ -f "$BACKUP" ] && before="$(cat "$BACKUP")"\n' +
           'info="$(curl -sS -f "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"\n' +
           'body="$(echo "$info" | jq -c --argjson b "$before" \'{source:{type:.result.source.type, config:(.result.source.config + $b)}}\')"\n' +
           'curl -sS -f -X PATCH "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d "$body" >/dev/null\n' +
+          '[ -f "$BACKUP" ] && rm "$BACKUP"\n' +
           'echo "$NAME builds on push again."\n';
       }
     },
@@ -109,21 +114,29 @@
         return head('DigitalOcean App Platform: set deploy_on_push to false everywhere in app ' + v.name) +
           ': "${DIGITALOCEAN_TOKEN:?set DIGITALOCEAN_TOKEN to an API token}"\n' +
           "APP_ID='" + v.name + "'\nAPI=\"https://api.digitalocean.com/v2/apps/$APP_ID\"\n" +
-          '# The whole spec goes back with PUT, so the current one is saved first; the undo script puts that back.\n' +
-          'curl -sS -f "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" | jq \'.app.spec\' > "app-$APP_ID.spec.before.json"\n' +
-          'jq \'{spec: (walk(if type == "object" and ((.deploy_on_push | type) == "boolean") then .deploy_on_push = false\n' +
-          '   elif type == "object" and ((.deploy_on_push | type) == "object") then .deploy_on_push.enabled = false else . end))}\' \\\n' +
-          '  "app-$APP_ID.spec.before.json" > "app-$APP_ID.spec.off.json"\n' +
+          '# Only the push flags are changed. The spec as it was is kept once (an existing file is the first, true state\n' +
+          '# and is never overwritten), written to a temporary file first so a failed request cannot empty it.\n' +
+          'BACKUP="app-$APP_ID.spec.before.json"\n' +
+          'curl -sS -f "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" | jq \'.app.spec\' > "$BACKUP.new"\n' +
+          'if [ -f "$BACKUP" ]; then rm "$BACKUP.new"; echo "Keeping the saved spec in $BACKUP (an earlier run wrote it)"; else mv "$BACKUP.new" "$BACKUP"; fi\n' +
+          'curl -sS -f "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" | jq \'{spec: (.app.spec | walk(if type == "object" and ((.deploy_on_push | type) == "boolean") then .deploy_on_push = false\n' +
+          '   elif type == "object" and ((.deploy_on_push | type) == "object") then .deploy_on_push.enabled = false else . end))}\' > "app-$APP_ID.spec.off.json"\n' +
           'curl -sS -f -X PUT "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" -H "Content-Type: application/json" -d @"app-$APP_ID.spec.off.json" >/dev/null\n' +
-          'echo "App $APP_ID no longer deploys on push. The old spec is in app-$APP_ID.spec.before.json"\n';
+          'rm "app-$APP_ID.spec.off.json"\n' +
+          'echo "App $APP_ID no longer deploys on push. Saving the spec changes made a DigitalOcean deployment (current commit) start once; the old push flags are in $BACKUP"\n';
       },
       undo: function (v) {
-        return head('DigitalOcean App Platform: put back the spec of app ' + v.name + ' that the off script saved') +
+        return head('DigitalOcean App Platform: put back the push flags of app ' + v.name + ' that the off script saved') +
           ': "${DIGITALOCEAN_TOKEN:?set DIGITALOCEAN_TOKEN to an API token}"\n' +
           "APP_ID='" + v.name + "'\nAPI=\"https://api.digitalocean.com/v2/apps/$APP_ID\"\n" +
-          '[ -f "app-$APP_ID.spec.before.json" ] || { echo "app-$APP_ID.spec.before.json is missing: run the off script first, in this folder" >&2; exit 1; }\n' +
-          'jq \'{spec: .}\' "app-$APP_ID.spec.before.json" | curl -sS -f -X PUT "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" -H "Content-Type: application/json" -d @- >/dev/null\n' +
-          'echo "App $APP_ID has its old spec again."\n';
+          'BACKUP="app-$APP_ID.spec.before.json"\n' +
+          '[ -f "$BACKUP" ] || { echo "$BACKUP is missing: run the off script first, in this folder" >&2; exit 1; }\n' +
+          '# Only the push flags come back; anything changed in the app since (environment, sizes, domains) stays as it is now.\n' +
+          'curl -sS -f "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" | jq --slurpfile b "$BACKUP" \'$b[0] as $b | {spec: (.app.spec | reduce ($b | paths | select(.[-1] == "deploy_on_push")) as $p (.;\n' +
+          '   if ($b | getpath($p) | type) == "object" then setpath($p + ["enabled"]; $b | getpath($p + ["enabled"])) else setpath($p; $b | getpath($p)) end))}\' > "app-$APP_ID.spec.on.json"\n' +
+          'curl -sS -f -X PUT "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" -H "Content-Type: application/json" -d @"app-$APP_ID.spec.on.json" >/dev/null\n' +
+          'rm "app-$APP_ID.spec.on.json" "$BACKUP"\n' +
+          'echo "App $APP_ID deploys on push again as before (one deployment may start, as the spec changed)."\n';
       }
     },
     coolify: {

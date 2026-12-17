@@ -166,7 +166,7 @@
 <h2>Rückgängig</h2>
 <div class="gen-bar"><button class="btn" id="copy-undo" type="button">Kopieren</button></div>
 <pre tabindex="0" role="region" aria-label="Rückgängig"><code id="undo"></code></pre>
-<p class="hint">Die Skripte brauchen <code>bash</code>, <code>curl</code> und, wo es steht, <code>jq</code> oder die Kommandozeile des Hosts. Sieh sie dir an, bevor du sie ausführst. Sie lösen nie einen Deploy aus.</p>
+<p class="hint">Die Skripte brauchen <code>bash</code>, <code>curl</code> und, wo es steht, <code>jq</code> oder die Kommandozeile des Hosts. Sieh sie dir an, bevor du sie ausführst. Eine Ausnahme: Bei DigitalOcean speichert das Skript die App-Spezifikation, und DigitalOcean startet danach einmal einen Deploy mit dem aktuellen Commit.</p>
 </div>
 <noscript><p>Der Generator braucht JavaScript.</p></noscript>
 
@@ -175,7 +175,7 @@
   <li><b>Sie ändern genau einen Schalter</b> (je Host: Git trennen, <code>autoDeployTrigger</code>, <code>stop_builds</code>, <code>deployments_enabled</code>, <code>--no-enable-auto-build</code>, <code>deploy_on_push</code> oder <code>is_auto_deploy_enabled</code>).</li>
   <li><b>Laufende Builds stoppen sie nicht</b>, und sie löschen nichts: kein Projekt, keine Domain, keine Deploys.</li>
   <li><b>Der Schlüssel bleibt bei dir.</b> Setze die genannte Umgebungsvariable in deinem Terminal; er steht nie im Skript und wird nie an diese Seite gesendet.</li>
-  <li><b>Rückgängig:</b> Bei Cloudflare Pages und DigitalOcean speichert das Abschalt-Skript den alten Stand in eine Datei neben dem Skript; das Rückgängig-Skript spielt genau diesen zurück. Führe beide im selben Ordner aus.</li>
+  <li><b>Rückgängig:</b> Bei Cloudflare Pages und DigitalOcean speichert das Abschalt-Skript den alten Stand in eine Datei neben dem Skript; das Rückgängig-Skript stellt daraus nur die Push-Schalter wieder her (nicht den ganzen Stand) und löscht die Datei danach. Führe beide im selben Ordner aus; ein zweiter Lauf des Abschalt-Skripts überschreibt die Datei nicht.</li>
   <li><b>Danach deployst du von Hand</b>, zum Beispiel mit <code>vercel deploy --prod</code> oder dem Deploy-Knopf deines Hosts. Mit der <a href="/">Mac-App</a> geht das für alle Projekte auf einmal.</li>
 </ul>
 <p>Englische Version: <a href="https://deploycenter.app/shutdown-script-generator/" hreflang="en" lang="en">Shut-off script generator</a>.</p>
