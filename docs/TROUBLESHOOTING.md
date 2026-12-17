@@ -20,6 +20,24 @@ First steps for any problem:
 
 The app runs the `deploys` script inside it (`Deploy Center.app/Contents/Resources/deploys`), so every error below can be reproduced in Terminal with the same command.
 
+## The short version: message, cause, fix
+
+The messages that every host shares come from one place (`lib/http.sh`), so one table covers them. The rest of this page has the details per host.
+
+| You see | Cause | Fix |
+|---|---|---|
+| `-> HTTP 401 (the key is wrong or expired …)` | The key was revoked, expired or copied wrong. | Save a new key (`pbpaste \| deploys <host> set-key`); `deploys creds` shows where each key comes from and whether it is accepted. |
+| `-> HTTP 403 (the key is wrong or expired …)` | The key lacks the permission for this call (a read-only token, a team or scope it does not cover). | Create a key with the rights the host's page in [docs/providers](providers/README.md) names, and save it again. |
+| `-> HTTP 403 (rate limit: … try again later)` | GitHub answers its rate limit with 403. | Wait the seconds it names. `DEPLOYS_NO_GITHUB=1` skips the GitHub calls. |
+| `-> HTTP 404 (not found: renamed or deleted?)` | The project or service is gone, was renamed, or the key's account cannot see it. | `deploys list` for the current names; map a renamed project again. |
+| `-> HTTP 429 (rate limit: …)` | The host's API budget is spent; several apps and scripts may share it. | Wait. Calls with a `Retry-After` are tried again by themselves, up to a minute. Fewer parallel readers, a longer refresh. |
+| `-> HTTP 5xx (… had a problem: try again later)` | The host's API is down or overloaded. | Check the host's status page; try again later. A read is retried; a start is not. |
+| `-> HTTP 000 (no answer: network or timeout)` | No network, a proxy or VPN in the way, or a timeout. | Check the connection; behind a proxy, set `HTTPS_PROXY`. |
+| Fly.io: `HTTP 401` with a token from `fly tokens create` | A token that starts with `FlyV1 ` has to be sent as it is, not as a Bearer token; an old copy was saved without the prefix. | Save the whole token including `FlyV1 ` again: `deploys fly set-key`. |
+| Amplify: `credentials expired: aws sso login` | The AWS SSO session ran out. | `aws sso login` (with `--profile` if the message names one), then try again. |
+| `… repeats a cursor; not all … were read` (Northflank), `the service list repeats a page` (Render) | The host's paging answered the same page twice; the read stops instead of looping. | Try again later. If it stays, open an issue with the host and its `--debug` output (no key in it). |
+| `hooks.d: <file> … was not run` | The script is writable by its group or others, or is not yours. | `chmod 700` it; see above. |
+
 ## Installing
 
 ### Homebrew asks you to trust the tap
