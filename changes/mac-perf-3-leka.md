@@ -1,0 +1,1 @@
+- Mac app: the Cooling card reads only the lines added since its last look, the health score groups the journal once per project and waits two seconds after a new line, and a Claude session found by listing is remembered for the next poll.

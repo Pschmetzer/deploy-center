@@ -362,8 +362,9 @@ struct LogText: NSViewRepresentable {
     static func overlap(_ old: [String], _ new: [String]) -> Int? {
         // The log ends in an empty line, which every new load moves.
         let old = old.last == "" ? Array(old.dropLast()) : old
-        guard !old.isEmpty else { return nil }
-        for k in 0..<old.count where old.count - k <= new.count && new.starts(with: old[k...]) { return k }
+        guard !old.isEmpty, let first = new.first else { return nil }
+        // Only a shift whose first old line is the first new line can match: the others cost one comparison, not a walk.
+        for k in 0..<old.count where old.count - k <= new.count && old[k] == first && new.starts(with: old[k...]) { return k }
         return nil
     }
 
