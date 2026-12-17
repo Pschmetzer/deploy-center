@@ -573,7 +573,7 @@ struct CloudCleanerSection: View {
                         .foregroundStyle(cleaner.signedIn(a.id) ? Color.good : Color.secondary)
                     Text(Demo.mask(a.label)).lineLimit(1)
                     Spacer(minLength: 8)
-                    if cleaner.running == a.id { ProgressView().controlSize(.small) }
+                    if cleaner.running == a.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     Text(CloudCleanerText.status(s)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     let n = cleaner.doneCount(a.id)
                     if n > 0 {

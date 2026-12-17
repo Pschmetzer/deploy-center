@@ -63,7 +63,7 @@ struct StartupItemsCard: View {
                        "Anmeldeobjekte, Agenten und Daemons mit ihrem Verbrauch. Ausschalten lässt sich hier rückgängig machen."))
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Show", "Anzeigen")) { Task { await load() } }.disabled(busy)
             }
             if let message { Text(message).font(.caption).foregroundStyle(Color.warningText) }

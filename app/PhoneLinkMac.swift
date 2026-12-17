@@ -275,7 +275,7 @@ struct PhoneLinkSettings: View {
             if on, link.available {
                 HStack {
                     Button(L("Hand over again now", "Jetzt erneut übergeben")) { Task { await link.push() } }.disabled(link.busy)
-                    if link.busy { ProgressView().controlSize(.small) }
+                    if link.busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 }
             }
             if let p = link.problem { ErrorText(p) }
@@ -355,7 +355,7 @@ struct PhoneQRSheet: View {
                 Text(L("The keys do not fit into one QR code. Hand them over with iCloud Keychain in Settings instead.",
                        "Die Schlüssel passen nicht in einen QR-Code. Nimm in den Einstellungen den iCloud-Schlüsselbund."))
                     .frame(width: 300)
-            } else { ProgressView() }
+            } else { ProgressView().accessibilityLabel(L("Loading", "Lädt")) }
             HStack {
                 if image != nil {
                     // Universal Clipboard takes it to the iPhone; it is cleared again when the code closes.

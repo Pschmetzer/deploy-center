@@ -64,7 +64,7 @@ struct RepoHygieneCard: View {
                                           "README, LICENSE, SECURITY.md, CODEOWNERS, Update-Konfiguration und .gitignore im Repo jedes Projekts (per gh gelesen)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

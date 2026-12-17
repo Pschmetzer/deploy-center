@@ -275,7 +275,7 @@ struct AutoshipSettings: View {
                 Spacer()
                 Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await run(["autoship", "run", "--dry-run"], show: true) } }
                     .disabled(busy || dirty)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))

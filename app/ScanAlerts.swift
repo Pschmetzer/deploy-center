@@ -65,7 +65,7 @@ struct ScanAlertsCard: View {
                                           "Offene Secret- und Code-Scanning-Warnungen im Repo jedes Projekts (per gh gelesen; Secrets bleiben verborgen)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

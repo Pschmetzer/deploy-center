@@ -76,7 +76,7 @@ struct BranchProtectionCard: View {
                                           "Ist der Branch, von dem Produktion deployt, in jedem Repo geschützt? (per gh gelesen)"))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

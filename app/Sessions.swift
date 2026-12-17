@@ -209,7 +209,7 @@ struct SessionsView: View {
                 }
                 footer(r)
             } else if watch.loading {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+                ProgressView().accessibilityLabel(L("Loading", "Lädt")).frame(maxWidth: .infinity, minHeight: 80)
             }
         }
         .padding(14)
