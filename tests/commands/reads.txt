@@ -91,6 +91,7 @@ is-live
 issue-report
 journal
 journal-check
+journal-tail
 ledger
 link-check
 lint
