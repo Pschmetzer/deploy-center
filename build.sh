@@ -6,7 +6,10 @@
 #                         signing identity it always builds the widgets too
 #   ./build.sh --widgets  also build the widget extension (widgets/) into the app, see docs/WIDGETS-IOS.md
 #   ./build.sh --strict   Swift warnings are errors (to see new warnings before they pile up; not on in a release)
-# Only the app and its zip in build/ are replaced; other files there stay.
+#   ./build.sh --typecheck  only swiftc -typecheck over app/ and shared/ for this Mac's architecture: seconds, no link, no
+#                         intents, no signature, nothing written to build/
+#   ./build.sh --prune    after the build, keep only the two newest zips in build/ (older DeployCenter-*-universal.zip go)
+# Only the app and its zip in build/ are replaced; other files there stay (--prune thins out the old zips).
 #
 # Environment (all optional):
 #   DEVELOPER_ID         signing identity "Developer ID Application: … (TEAMID)"; "-" forces ad hoc
@@ -16,23 +19,29 @@
 #                        (default: ~/.config/deploys/mac-developer-id.provisionprofile)
 #   SPARKLE_FEED_URL     update feed, and SPARKLE_PUBLIC_KEY its key: for local update tests only
 #                        (release.sh ignores both)
+#   DEPLOYS_REQUIRE_MCP=1  a release build: refuses to build without the MCP server and stops when a Mach-O file in the app
+#                        links a library of this Mac's tool chain or of Homebrew (it would not start on another Mac)
 set -euo pipefail
 cd "$(dirname "$0")"
 
 usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; }
-fast=0 install=0 widgets=0 strict=0
+fast=0 install=0 widgets=0 strict=0 typecheck=0 prune=0
 for arg in "$@"; do
   case "$arg" in
     --fast) fast=1 ;;
     --install) install=1 ;;
     --widgets) widgets=1 ;;
     --strict) strict=1 ;;
+    --typecheck) typecheck=1 ;;
+    --prune) prune=1 ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; echo "build.sh: unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
 
 die() { echo "build.sh: $*" >&2; exit 1; }
+# What the notarization leaves in build/ (the zip sent to Apple, Apple's answer) goes on every way out, a failed submission too.
+trap 'rm -f build/notarize.zip build/notarize.log' EXIT
 # --install replaces the copy in ~/Applications. Without the widgets that copy loses them, and any
 # widget placed on the desktop goes blank, so an install with a signing identity always has them.
 if [ "$install" = 1 ] && [ "$widgets" = 0 ] && { [ -n "${DEVELOPER_ID:-}" ] || [ -s "$HOME/.config/deploys/signing-identity" ]; } \
@@ -48,6 +57,10 @@ done
 if [ "$install" = 1 ]; then
   for tool in pgrep osascript; do command -v "$tool" >/dev/null || die "$tool is missing (needed by --install)"; done
 fi
+# A quote missing in a strings file is found in the running app otherwise, in the first window that shows the text.
+for f in app/Localizable/de.lproj/Localizable.strings app/Localizable/de.lproj/AppShortcuts.strings; do
+  plutil -lint -s "$f" >/dev/null 2>&1 || die "$f is not a valid strings file (plutil -lint $f shows where)"
+done
 # An Xcode whose license was never accepted makes swiftc fail with a confusing message.
 if ! swiftc -version >/dev/null 2>&1; then
   die "swiftc does not run. If Xcode is new: sudo xcodebuild -license accept"
@@ -67,7 +80,7 @@ MIN_OS="15.0"
 # cleared. The copy is made again when package.json or the lockfile changed. Fetched for --install, for a
 # release (DEPLOYS_REQUIRE_MCP=1) and where the repo's packages are installed already.
 MCP_STAGE="build/mcp"
-if [ -f integrations/mcp/server.mjs ] && { [ "$install" = 1 ] || [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ] || [ -d integrations/mcp/node_modules/@modelcontextprotocol ]; }; then
+if [ "$typecheck" = 0 ] && [ -f integrations/mcp/server.mjs ] && { [ "$install" = 1 ] || [ "${DEPLOYS_REQUIRE_MCP:-}" = 1 ] || [ -d integrations/mcp/node_modules/@modelcontextprotocol ]; }; then
   want_mcp="$(cat integrations/mcp/package.json integrations/mcp/package-lock.json 2>/dev/null | shasum -a 256 | cut -d' ' -f1)"
   if [ "$(cat "$MCP_STAGE/.hash" 2>/dev/null || true)" != "$want_mcp" ] || [ ! -d "$MCP_STAGE/node_modules/@modelcontextprotocol" ]; then
     echo "build.sh: installing the MCP server's packages ($MCP_STAGE) ..." >&2
@@ -91,6 +104,18 @@ FEED_URL="${SPARKLE_FEED_URL:-https://deploycenter.app/appcast.xml}"
 # The public half of the EdDSA key (the private half is in the release Mac's keychain, account "deploy-center").
 PUBLIC_ED_KEY="${SPARKLE_PUBLIC_KEY:-E9FOsb2DUpGj2c6VBR+/8/v4/diczdqTaVJ6RvCkOXQ=}"
 
+STRICT_FLAGS_TC=(); [ "$strict" = 0 ] || STRICT_FLAGS_TC=(-warnings-as-errors)
+# --typecheck: the quickest feedback, the same sources and flags as the app, this Mac's architecture, nothing written.
+if [ "$typecheck" = 1 ]; then
+  tc_modules="${DC_MODULE_CACHE:-$HOME/Library/Caches/deploy-center-build}"
+  mkdir -p "$tc_modules" 2>/dev/null && [ -w "$tc_modules" ] || tc_modules="$(mktemp -d)"
+  swiftc -typecheck -parse-as-library -swift-version 5 -module-name DeployCenter -F "$SPARKLE" \
+    -target "$(uname -m)-apple-macosx$MIN_OS" -module-cache-path "$tc_modules/ModuleCache-$(uname -m)" \
+    ${STRICT_FLAGS_TC[@]+"${STRICT_FLAGS_TC[@]}"} app/*.swift shared/*.swift || die "the type check failed (see above)"
+  echo "build.sh: type check passed (app/ and shared/, $(uname -m))"
+  exit 0
+fi
+
 mkdir -p build
 rm -rf "$BUILD" "$ZIP" build/notarize.zip build/DeployCenter-arm64 build/DeployCenter-x86_64
 mkdir -p "$BUILD/Contents/MacOS" "$BUILD/Contents/Resources"
@@ -102,6 +127,13 @@ if [ "$fast" = 1 ]; then OPT=-Onone; else OPT=-O; fi
 # The compiled SDK modules are the same for every worktree of this Mac: one cache for all of them.
 MODULES="${DC_MODULE_CACHE:-$HOME/Library/Caches/deploy-center-build}"
 mkdir -p "$MODULES" 2>/dev/null && [ -w "$MODULES" ] || MODULES="build"
+# The cache of one architecture is made by one compiler. After an Xcode update the old one is never read again, and nothing
+# ever deleted it: it is cleared when the compiler changed.
+swift_id="$(swiftc -version 2>&1 | head -n 1)"
+if [ "$(cat "$MODULES/.swiftc-version" 2>/dev/null || true)" != "$swift_id" ]; then
+  rm -rf "$MODULES"/ModuleCache-* 2>/dev/null || true
+  printf '%s\n' "$swift_id" > "$MODULES/.swiftc-version" 2>/dev/null || true
+fi
 
 # One swiftc per architecture at the same time, each with its own module cache; each pid is
 # waited for on its own (a bare `wait` returns 0 and would hide a failed slice). The output of
@@ -290,6 +322,8 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>SUFeedURL</key><string>${FEED_URL}</string>
   <key>SUPublicEDKey</key><string>${PUBLIC_ED_KEY}</string>
   <key>SUVerifyUpdateBeforeExtraction</key><true/>
+  <key>SUScheduledCheckInterval</key><integer>86400</integer>
+  <key>SUAllowsAutomaticUpdates</key><true/>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.deploycenter.mac</string><key>CFBundleURLSchemes</key><array><string>deploycenter</string></array></dict></array>
   ${GROUP_KEY}
 </dict></plist>
@@ -343,6 +377,21 @@ fi
 # Sparkle's helpers and its framework are signed first (inside out) with the app's identity.
 # In both branches only deploys is signed on its own; providers/*.sh and lib/*.sh are resources,
 # covered by the bundle's seal (codesign --verify --strict fails when one of them changes).
+# notarize: the app is zipped, sent to Apple and waited for (the same in every branch below); a refusal prints Apple's log, as
+# release.sh does, and stops. Accepted: the ticket is stapled to the app.
+notarize() {
+  local nlog="build/notarize.log" nid nstatus
+  (cd build && ditto -c -k --keepParent "Deploy Center.app" notarize.zip)
+  xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --wait 2>&1 | tee "$nlog" || true
+  nid="$(sed -n 's/^ *id: *\([0-9A-Fa-f-]\{36\}\).*/\1/p' "$nlog" | head -n 1)"
+  nstatus="$(sed -n 's/^ *status: *//p' "$nlog" | tail -n 1)"
+  if [ "$nstatus" != Accepted ]; then
+    [ -z "$nid" ] || xcrun notarytool log "$nid" --keychain-profile "$NOTARY_PROFILE" >&2 || true
+    die "Apple did not accept the app (status: ${nstatus:-unknown}); Apple's log is above"
+  fi
+  xcrun stapler staple "$BUILD"
+  rm -f build/notarize.zip "$nlog"
+}
 sign_sparkle() {
   local id="$1"; shift
   for p in "$FW/Versions/B/Autoupdate" "$FW/Versions/B/Updater.app" "$FW"; do codesign --force "$@" -s "$id" "$p"; done
@@ -365,10 +414,7 @@ if [ "$widgets" = 1 ]; then
   codesign --force ${rt[@]+"${rt[@]}"} -s "$sid" --entitlements build/app.entitlements "$BUILD"
   codesign --verify --strict --deep "$BUILD"
   if [ -n "${DEVELOPER_ID:-}" ] && [ -n "${NOTARY_PROFILE:-}" ]; then
-    (cd build && ditto -c -k --keepParent "Deploy Center.app" notarize.zip)
-    xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --wait
-    xcrun stapler staple "$BUILD"
-    rm build/notarize.zip
+    notarize
   fi
 elif [ -n "${DEVELOPER_ID:-}" ]; then
   sign_sparkle "$DEVELOPER_ID" --options runtime --timestamp
@@ -377,10 +423,7 @@ elif [ -n "${DEVELOPER_ID:-}" ]; then
   codesign --force --options runtime --timestamp ${ent[@]+"${ent[@]}"} -s "$DEVELOPER_ID" "$BUILD"
   codesign --verify --deep --strict "$BUILD"
   if [ -n "${NOTARY_PROFILE:-}" ]; then
-    (cd build && ditto -c -k --keepParent "Deploy Center.app" notarize.zip)
-    xcrun notarytool submit build/notarize.zip --keychain-profile "$NOTARY_PROFILE" --wait
-    xcrun stapler staple "$BUILD"
-    rm build/notarize.zip
+    notarize
   fi
 else
   # Ad hoc, inside out as above: --deep would sign everything nested with the same flags (Apple advises against it).
@@ -397,16 +440,31 @@ if [ -n "${DEVELOPER_ID:-}" ] && [ "${DEVELOPER_ID:-}" != "-" ]; then
 fi
 # No library of this Mac's tool chain or of Homebrew may be linked: on another Mac the app would not start. Said, not stopped
 # (an unusual path can be on purpose). Every Mach-O in the app is read, the nested ones too.
+foreign=0
 if command -v otool >/dev/null; then
   while IFS= read -r -d '' f; do
     case "$(file -b "$f" 2>/dev/null)" in *Mach-O*) ;; *) continue ;; esac
     bad_ref="$(otool -L "$f" 2>/dev/null | sed 1d | awk '{print $1}' | grep -E '^(/usr/local/|/opt/homebrew/|/Applications/Xcode|/Library/Developer/)' || true)"
-    [ -z "$bad_ref" ] || echo "build.sh: ${f#"$BUILD"/} links $(printf '%s' "$bad_ref" | tr '\n' ' ')(not on every Mac)" >&2
+    if [ -n "$bad_ref" ]; then
+      echo "build.sh: ${f#"$BUILD"/} links $(printf '%s' "$bad_ref" | tr '\n' ' ')(not on every Mac)" >&2
+      foreign=1
+    fi
   done < <(find "$BUILD" -type f -print0)
+  # A release (release.sh sets DEPLOYS_REQUIRE_MCP=1) stops here: such a link breaks the start on every Mac without that path.
+  [ "$foreign" = 0 ] || [ "${DEPLOYS_REQUIRE_MCP:-}" != 1 ] || die "a file of the app links a library that is not on every Mac (above); not packing a release"
 fi
 (cd build && ditto -c -k --keepParent "Deploy Center.app" "$(basename "$ZIP")")
 echo "Built: $BUILD and $ZIP"
 [ "$fast" = 0 ] || echo "Note: --fast built only $archs; the zip is not universal."
+# --prune: build/ keeps every zip of every version otherwise (hundreds of MB after a few releases). The two newest stay.
+if [ "$prune" = 1 ]; then
+  keep=0
+  while IFS= read -r z; do
+    [ -f "$z" ] || continue
+    keep=$((keep + 1))
+    if [ "$keep" -gt 2 ]; then rm -f "$z"; echo "build.sh: pruned $(basename "$z")"; fi
+  done < <(ls -1 build/DeployCenter-*-universal.zip 2>/dev/null | sed -E 's/^(.*DeployCenter-)([0-9.]+)(-universal\.zip)$/\2 \1\2\3/' | sort -t. -k1,1nr -k2,2nr -k3,3nr | sed 's/^[^ ]* //')
+fi
 
 if [ "$install" = 1 ]; then
   dest="$HOME/Applications/Deploy Center.app"
@@ -429,5 +487,16 @@ if [ "$install" = 1 ]; then
   fi
   rm -rf "$old"
   echo "Installed: $dest"
+  # A local build is not a release: say which one this is (a quarantine flag, a stapled ticket) and not just "installed".
+  if command -v xattr >/dev/null && xattr -l "$dest" 2>/dev/null | grep -q 'com.apple.quarantine'; then
+    echo "build.sh: the installed app carries the quarantine flag"
+  else
+    echo "build.sh: the installed app has no quarantine flag (built here, not downloaded)"
+  fi
+  if command -v xcrun >/dev/null && xcrun stapler validate "$dest" >/dev/null 2>&1; then
+    echo "build.sh: the installed app has a notarization ticket"
+  else
+    echo "build.sh: the installed app is not notarized (a local build: Gatekeeper would not accept it from the internet)"
+  fi
   [ "$was_running" = 0 ] || open "$dest"
 fi

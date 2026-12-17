@@ -490,6 +490,18 @@ case "$(cat "$tmp/ac.xml")" in *"<sparkle:version>1.2.3<"*) fail "appcast: the r
 contains "appcast: the channel itself stays" "$(cat "$tmp/ac.xml")" "<title>Deploy Center</title>"
 rm -f "$tmp/ac.xml"
 
+# build.sh: one notarize function for both signing branches, a clean-up trap, the new options.
+expect "build.sh: notarize is defined once" "$(grep -c '^notarize() {' build.sh)" 1
+expect "build.sh: both branches call it" "$(grep -c '^    notarize$' build.sh)" 2
+expect "build.sh: notarytool is called in one place" "$(grep -c 'notarytool submit' build.sh)" 1
+contains "build.sh: the notarization leftovers go with a trap" "$(grep -n "^trap " build.sh)" "notarize.zip"
+contains "build.sh: Apple's log is printed on a refusal" "$(cat build.sh)" 'notarytool log "$nid"'
+contains "build.sh: the strings files are linted" "$(cat build.sh)" "plutil -lint -s"
+contains "build.sh: --typecheck is an option" "$(bash build.sh --help 2>&1)" "--typecheck"
+contains "build.sh: --prune is an option" "$(bash build.sh --help 2>&1)" "--prune"
+contains "build.sh: the Sparkle check interval is written down" "$(cat build.sh)" "<key>SUScheduledCheckInterval</key><integer>86400</integer>"
+contains "build.sh: a release stops on a foreign library" "$(cat build.sh)" "not packing a release"
+
 # verify-feed.py: the newest item of the live feed, its size and its version (IDEEN-72 #543). The download is faked.
 mkdir -p "$tmp/vf"; printf 'zipdata' > "$tmp/vf/r.zip"
 cat > "$tmp/vf/feed.xml" <<'XML'

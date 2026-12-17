@@ -38,6 +38,8 @@ There is no Xcode project: `build.sh` compiles `app/*.swift` and `shared/*.swift
 ```
 
 The first builds `build/Deploy Center.app`; `--install` also copies it to `~/Applications`.
+`./build.sh --typecheck` only type-checks `app/` and `shared/` for this Mac's architecture (seconds: no link, no signature, nothing in `build/`);
+`./build.sh --prune` keeps only the two newest zips in `build/`.
 Without a Developer ID certificate the app is signed ad hoc: it runs, but macOS refuses it as a
 login item.
 
