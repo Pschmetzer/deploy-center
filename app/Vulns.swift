@@ -44,7 +44,7 @@ struct VulnsReport: Decodable, Equatable {
     }
 
     /// The repo's Dependabot page. Pure.
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/security/dependabot") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/security/dependabot") : nil }
 }
 
 struct VulnsCard: View {
