@@ -458,7 +458,8 @@ stranded_schedule() {
     on)
       mkdir -p "$CONFIG_DIR"
       jq -n --argjson cur "$( [ -f "$CONFIG_DIR/rescue.json" ] && cat "$CONFIG_DIR/rescue.json" || echo '{}')" '$cur + {auto: true}' \
-        > "$CONFIG_DIR/rescue.json.tmp" && mv -f "$CONFIG_DIR/rescue.json.tmp" "$CONFIG_DIR/rescue.json"
+        > "$CONFIG_DIR/rescue.json.tmp" && mv -f "$CONFIG_DIR/rescue.json.tmp" "$CONFIG_DIR/rescue.json" \
+        || { rm -f "$CONFIG_DIR/rescue.json.tmp"; die "$CONFIG_DIR/rescue.json is damaged: fix or remove it, then run this again (no job was set up)"; }
       job_on "$RESCUE_LABEL" 3600 deploys-rescue repos rescue --auto --yes
       echo "Left-behind work is rescued to draft pull requests every hour (archived sessions, or idle for a day; public repos only by hand). Log: ~/Library/Logs/deploys-rescue.log" ;;
     off)
