@@ -276,6 +276,7 @@ deploys spikes [--days 30] [--factor 3]  # Tage, an denen ein Projekt viel öfte
 deploys host-compare [--price netlify=0.007]  # die Build-Minuten je Projekt und Monat (Journal), bepreist für jede Plattform mit bekanntem Preis; eine Schätzung nur der Minuten
 deploys tag-live shop [--yes]            # ein Git-Tag auf GitHub für den Commit, den der neueste Deploy live brachte (deploy-shop-<UTC-Zeit>; --name wählt); ohne --yes sagt er nur, was er täte
 deploys comment-live shop [--yes]        # „Live auf … seit …" an jedem Pull Request, den der neueste Deploy live brachte, einmal je Pull Request und Commit; ohne --yes nur die Liste
+deploys commit-status shop [--yes]       # der Commit-Status "deploy-center/live" auf dem Commit, den der neueste Deploy live brachte, für Branch-Regeln und Werkzeuge, die Status lesen (--context benennt um); ohne --yes sagt er nur, was er täte
 deploys comment-next shop [--yes]        # vor dem Deploy: „geht mit dem nächsten Deploy live" an jedem wartenden Pull Request, einmal; ohne --yes nur Liste
 deploys savings-card [--svg]             # übersprungene Builds und gespartes Geld seit Auto-Deploy aus ist (deploys ledger) als Karte zum Teilen; nur Summen, keine Namen
 deploys error-watch shop [--minutes 10]  # nach einem Deploy neue Fehlerzeilen im Laufzeit-Log zählen; Exit 1 über --max 5 (rollt nichts zurück)
