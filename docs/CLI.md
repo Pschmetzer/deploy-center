@@ -786,6 +786,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare deploys switch push-builds on for the start ([providers/cloudflare.md](providers/cloudflare.md)) |
 | `DEPLOYS_COOLIFY_ALLOW_HTTP` | `1`: the Coolify token may go to a plain `http://` instance that is not this machine |
+| `DEPLOYS_ALLOW_HTTP` | `1`: API calls may use a plain `http://` address that is not this machine (they are `https` only otherwise; a typo in an API address must not send a key unencrypted) |
 | `DEPLOYS_NETLIFY_POLLS` | how often a Netlify start looks for its new build (default 15) |
 | `<NAME>_CMD` | a command that prints a key, asked after the variable `<NAME>` and before the keychain (`RENDER_API_KEY_CMD='op read op://vault/render/key'`; 1Password, pass, Vault, a company tool). First line of its output, 20 s limit. For CI and for Macs where the keychain is off limits. Started from the MCP server, VS Code or Raycast, `deploys` gets only an allowlist of their environment: name what the command needs in `DEPLOYS_PASS_ENV` (`OP_SERVICE_ACCOUNT_TOKEN`, `VAULT_ADDR,VAULT_TOKEN`) |
 | `DEPLOYS_NOTIFY_CMD` | your own command for notifications (ntfy, a webhook through `curl`, `notify-send` on Linux): the text is on its stdin and in `DEPLOYS_MESSAGE`, 20 s limit. `deploy-changed` sends one at its end when it started something and nobody watches the terminal (the scheduled job) |

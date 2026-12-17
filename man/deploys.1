@@ -607,6 +607,9 @@ the aws CLI profile for Amplify
 .B DEPLOYS_COOLIFY_ALLOW_HTTP
 1: the Coolify token may go to a plain http:// instance that is not this machine
 .TP
+.B DEPLOYS_ALLOW_HTTP
+1: API calls may use a plain http:// address that is not this machine (they are https only otherwise; a typo in an API address must not send a key unencrypted)
+.TP
 .B DEPLOYS_NETLIFY_POLLS
 how often a Netlify start looks for its new build (default 15)
 .TP
