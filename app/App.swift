@@ -965,10 +965,14 @@ struct MenuBarContent: View {
             if !connected.isEmpty && failed.isEmpty && unread.isEmpty {
                 Label(L("Everything merged is live", "Alles Gemergte ist live"), systemImage: "checkmark.circle")
             }
+            // Nothing waits any more, but builds still run (the last waiting project was started).
+            if let line = MenuBarSummary.text(waiting: 0, failed: 0, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) {
+                Text(line).font(.caption).foregroundStyle(.secondary)
+            }
         } else {
             Text(L(plural(w.projects, "project", "projects") + " · " + plural(w.prs, "PR", "PRs") + " waiting",
                    plural(w.projects, "Projekt", "Projekte") + " · " + plural(w.prs, "PR", "PRs") + (w.projects == 1 ? " wartet" : " warten")))
-            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count) { Text(line).font(.caption).foregroundStyle(.secondary) }
+            if let line = MenuBarSummary.text(waiting: w.projects, failed: failedRows.count, building: MenuBarSummary.building(store.allItems, hidden: { store.isHidden($0) })) { Text(line).font(.caption).foregroundStyle(.secondary) }
             Divider()
             // ⌘1 – ⌘9 while the menu is open: the first nine show their project in the window (never a deploy).
             ForEach(Array(changed.prefix(12).enumerated()), id: \.element.id) { n, i in
