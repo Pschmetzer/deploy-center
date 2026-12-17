@@ -661,9 +661,12 @@ expect "bot-only: an unknown option is refused" "$(../examples/bot-only.sh --all
 mkdir -p "$tmp/ag/bin"; cp raycast/audit-gate.sh "$tmp/ag/"
 printf '#!/bin/sh\necho "{}"\n' > "$tmp/ag/bin/npm"; chmod +x "$tmp/ag/bin/npm"
 ag() { PATH="$tmp/ag/bin:$PATH" bash "$tmp/ag/audit-gate.sh" >/dev/null 2>&1; echo $?; }
-cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(ag)" 0
+cp raycast/audit-allow.txt "$tmp/ag/"; expect "audit gate: the repo's allow list has its reasons" "$(AUDIT_GATE_TODAY=2026-12-17 ag)" 0
 printf 'GHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id without a reason fails" "$(ag)" 1
 printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc\n' > "$tmp/ag/audit-allow.txt"; expect "audit gate: an id with a reason passes" "$(ag)" 0
+printf '# GHSA-aaaa-bbbb-cccc  no patch yet\nGHSA-aaaa-bbbb-cccc until 2027-03-01\n' > "$tmp/ag/audit-allow.txt"
+expect "audit gate: an id before its expiry passes" "$(AUDIT_GATE_TODAY=2027-02-28 ag)" 0
+expect "audit gate: an id on its expiry day fails" "$(AUDIT_GATE_TODAY=2027-03-01 ag)" 1
 
 # --- examples/telegram-waiting-bot.sh: only listed chats, read-only answers ---
 case "$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN bash -x ../examples/telegram-waiting-bot.sh 2>&1)" in *SECRETTOKEN*) fail "telegram: bash -x does not print the token" printed ;; *) ok "telegram: bash -x does not print the token" ;; esac  # secrets-ok (test with a fake token)
