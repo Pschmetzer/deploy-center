@@ -1,0 +1,1 @@
+- Rows show a small bar with the share of failed builds among the last ten (from the history), and "red since <commit>" on a failed row.
