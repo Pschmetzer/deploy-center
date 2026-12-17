@@ -65,6 +65,17 @@ final class FakeSecrets: SecretStore {
     expect("search: empty query", LogGroups.search("  ", in: [("a", "x")]).count, 0)
 
     // Deploy window dates
+    expect("signature: a word of hex letters is no hash", LogGroups.signature("Error: file defaced"), "error: file defaced")
+    expect("signature: a hash with a digit goes", LogGroups.signature("Error: commit 1badcafe failed"), "error: commit <hash> failed")
+    expect("signature: a long hash goes", LogGroups.signature("at abcdefabcdefabcdef"), "at <hash>")
+    expect("signature: times and urls", LogGroups.signature("2026-12-17 10:11:12 GET https://x.test/a?b=1 failed"), "<time> get <url> failed")
+    expect("quit: Claude, Deploy Center, terminals never", ["com.anthropic.claude", "com.anthropic.anything", "app.deploycenter.mac", "dev.warp.Warp-Stable", "com.mitchellh.ghostty", "com.apple.Terminal", "com.apple.dt.Xcode"].map { QuitApps.allowed($0) }, Array(repeating: false, count: 7))
+    expect("quit: an ordinary app may be", QuitApps.allowed("com.example.notes"), true)
+    expect("window date: leap day", DeployWindowConfig.validDate("2028-02-29"), true)
+    expect("window date: no leap day in 2026", DeployWindowConfig.validDate("2026-02-29"), false)
+    expect("window date: April has 30 days", DeployWindowConfig.validDate("2026-04-31"), false)
+    expect("window date: 1900 was no leap year", DeployWindowConfig.validDate("1900-02-29"), false)
+    expect("window date: month 13", DeployWindowConfig.validDate("2026-13-01"), false)
     expect("window date: valid", DeployWindowConfig.validDate("2026-12-24"), true)
     expect("window date: no such day", DeployWindowConfig.validDate("2026-02-30"), false)
     expect("window date: not padded", DeployWindowConfig.validDate("2026-1-5"), false)
