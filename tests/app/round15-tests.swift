@@ -32,6 +32,22 @@ final class FakeSecrets: SecretStore {
     Accounts.remove(host: "render", label: "Work", secrets: fake, d)
     expect("remove: gone from names, store and active", Accounts.names("render", d).isEmpty && fake.store.isEmpty && Accounts.active("render", d) == nil, true)
 
+    // Rename
+    _ = Accounts.add(host: "render", label: "Work", key: "rnd_1", secrets: fake, d)
+    _ = Accounts.add(host: "render", label: "Home", key: "rnd_2", secrets: fake, d)
+    Accounts.markActive(host: "render", label: "Work", d)
+    expect("rename: taken name refused", Accounts.rename(host: "render", from: "Work", to: "Home", secrets: fake, d), false)
+    expect("rename: unusable name refused", Accounts.rename(host: "render", from: "Work", to: "a/b", secrets: fake, d), false)
+    expect("rename: unknown account refused", Accounts.rename(host: "render", from: "Nobody", to: "X", secrets: fake, d), false)
+    expect("rename: works", Accounts.rename(host: "render", from: "Work", to: " Office ", secrets: fake, d), true)
+    expect("rename: place kept", Accounts.names("render", d), ["Office", "Home"])
+    expect("rename: active follows", Accounts.active("render", d) ?? "nil", "Office")
+    expect("rename: key moved", Accounts.key(host: "render", label: "Office", secrets: fake) ?? "nil", "rnd_1")
+    expect("rename: old entry gone", Accounts.key(host: "render", label: "Work", secrets: fake) == nil, true)
+    expect("rename: same name is no change", Accounts.rename(host: "render", from: "Office", to: "Office", secrets: fake, d), true)
+    Accounts.remove(host: "render", label: "Office", secrets: fake, d)
+    Accounts.remove(host: "render", label: "Home", secrets: fake, d)
+
     // Sessions news
     func row(_ branch: String, _ state: String, repo: String = "me/app", title: String? = nil, pr: Int? = nil) -> SessionsReport.Row {
         SessionsReport.Row(repo: repo, branch: branch, state: state, title: title, pr: pr, url: nil, session: nil, began: nil, ended: nil, minutes: nil, idleMinutes: nil)
