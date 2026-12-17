@@ -2,7 +2,8 @@
 # lib/locks.sh — `deploys lock <project> "why"`, `deploys unlock <project>`, `deploys lock [list] [--json]`: one project is closed
 # for starts until someone opens it again, with no time window (`freeze` closes every project at set times). A start of a locked
 # project is refused like one inside a deploy window: only --force "why" goes ahead, and the journal says so.
-# The locks are in project-locks.json in the config folder: {"<project>": {"reason", "at", "by"}}.
+# The locks are in project-locks.json in the config folder: {"<project>": {"reason", "at", "by", "until"?}}. `lock <p> "why" --for 2h`
+# opens itself again after that time ("until" is the epoch second); an ended lock no longer closes anything and is shown as ended.
 # Sourced by deploys; uses CONFIG_DIR, die, journal_add, atomic_write, is_provider, table.
 
 LOCKS_FILE="${DEPLOYS_LOCKS:-$CONFIG_DIR/project-locks.json}"
@@ -18,7 +19,7 @@ lock_denied() {
     echo "$LOCKS_FILE is damaged, so which projects are locked is unknown. Fix it or move it away"; return 0
   fi
   if [ ! -s "$LOCKS_FILE" ]; then ! declare -F limit_denied >/dev/null || limit_denied "$1"; return 0; fi
-  jq -r --arg n "$(lock_name "$1")" 'if type == "object" and (.[$n] | type) == "object" then "\($n) is locked: \(.[$n].reason // "no reason")" + (if .[$n].at then " (since \(.[$n].at[0:10]))" else "" end) + ". Open it with: deploys unlock \($n)" else empty end' "$LOCKS_FILE" 2>/dev/null | grep . || { ! declare -F limit_denied >/dev/null || limit_denied "$1"; }
+  jq -r --arg n "$(lock_name "$1")" 'if type == "object" and (.[$n] | type) == "object" and ((.[$n].until | type) != "number" or .[$n].until > now) then "\($n) is locked: \(.[$n].reason // "no reason")" + (if .[$n].at then " (since \(.[$n].at[0:10]))" else "" end) + (if (.[$n].until | type) == "number" then " (until \(.[$n].until | todate))" else "" end) + ". Open it with: deploys unlock \($n)" else empty end' "$LOCKS_FILE" 2>/dev/null | grep . || { ! declare -F limit_denied >/dev/null || limit_denied "$1"; }
   return 0
 }
 
@@ -28,11 +29,13 @@ locks_main() {  # locks_main lock|unlock [args...]
   json_keep "$LOCKS_FILE"
   [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c . "$LOCKS_FILE")"
   if [ "$cmd" = lock ] && { [ "$#" = 0 ] || [ "$1" = list ] || [ "$1" = --json ]; }; then
-    if [ "${json:-0}" = 1 ] || [ "${1:-}" = --json ]; then echo "$cur"; exit 0; fi
-    if [ "$cur" = '{}' ]; then echo "No project is locked."; exit 0; fi
-    echo "$cur" | jq -r 'to_entries[] | [.key, (.value.at // "")[0:10], (.value.by // "-"), (.value.reason // "")] | @tsv' \
-      | (printf 'PROJECT\tSINCE\tBY\tREASON\n'; cat) | table
-    exit 0
+    if [ "${json:-0}" = 1 ] || [ "${1:-}" = --json ]; then echo "$cur"; return 0; fi
+    if [ "$cur" = '{}' ]; then echo "No project is locked."; return 0; fi
+    # Days since the lock was made (a lock forgotten for months shows) and, for a timed one, when it ends.
+    echo "$cur" | jq -r 'to_entries[] | [.key, (.value.at // "")[0:10], (if .value.at then "\(((now - (.value.at | fromdateiso8601? // now)) / 86400) | floor) d" else "-" end), (.value.by // "-"),
+        (if (.value.until | type) == "number" then (if .value.until > now then "until \(.value.until | todate)" else "ended" end) else "-" end), (.value.reason // "")] | @tsv' \
+      | (printf 'PROJECT\tSINCE\tAGE\tBY\tUNTIL\tREASON\n'; cat) | table
+    return 0
   fi
   n="${1:-}"; shift || true
   # Spaces inside are fine (a Render service name may hold them), not at either end.
@@ -45,20 +48,30 @@ locks_main() {  # locks_main lock|unlock [args...]
   cur='{}'; [ ! -s "$LOCKS_FILE" ] || cur="$(jq -c . "$LOCKS_FILE" 2>/dev/null)" || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; die "$LOCKS_FILE could not be read (damaged JSON): fix it or move it away; nothing was changed."; }
   case "$cmd" in
     lock)
-      reason="$*"
+      # --for <time> (30m, 2h, 1d) at the end: the lock ends by itself.
+      local lk_until="" a args=("$@") i=0
+      for a in ${args[@]+"${args[@]}"}; do
+        if [ "$a" = --for ]; then
+          local d; d="$(duration_s "${args[$((i + 1))]:-}")" && [ "$d" -gt 0 ] || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; die "Usage: deploys lock <project> \"why\" --for 30m|2h|1d"; }
+          lk_until=$(( $(date +%s) + d )); args=("${args[@]:0:$i}" "${args[@]:$((i + 2))}"); break
+        fi
+        i=$((i + 1))
+      done
+      reason="${args[*]:-}"
       [ -n "$reason" ] || die "Usage: deploys lock <project> \"why\" (a lock without a reason is no use to the next person)"
       by="${USER:-$(id -un 2>/dev/null || echo unknown)}"
-      printf '%s' "$cur" | jq --arg n "$n" --arg r "$reason" --arg by "$by" '. + {($n): {reason:$r, at:(now | floor | todate), by:$by}}' | atomic_write "$LOCKS_FILE" \
+      printf '%s' "$cur" | jq --arg n "$n" --arg r "$reason" --arg by "$by" --arg u "$lk_until" '. + {($n): ({reason:$r, at:(now | floor | todate), by:$by} + (if $u == "" then {} else {until:($u | tonumber)} end))}' | atomic_write "$LOCKS_FILE" \
         || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; die "Could not write $LOCKS_FILE."; }
       [ -z "$held" ] || file_unlock "$LOCKS_FILE"
       journal_add local "$n" locked "Locked: $reason" || true
-      echo "$n is locked: $reason. Starts are refused until: deploys unlock $n" ;;
+      if [ -n "$lk_until" ]; then echo "$n is locked: $reason. Starts are refused for $(( (lk_until - $(date +%s) + 30) / 60 )) minutes (or until: deploys unlock $n)"
+      else echo "$n is locked: $reason. Starts are refused until: deploys unlock $n"; fi ;;
     unlock)
-      [ "$(printf '%s' "$cur" | jq --arg n "$n" 'has($n)')" = true ] || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; echo "$n was not locked."; exit 0; }
+      [ "$(printf '%s' "$cur" | jq --arg n "$n" 'has($n)')" = true ] || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; echo "$n was not locked."; return 0; }
       printf '%s' "$cur" | jq --arg n "$n" 'del(.[$n])' | atomic_write "$LOCKS_FILE" || { [ -z "$held" ] || file_unlock "$LOCKS_FILE"; die "Could not write $LOCKS_FILE."; }
       [ -z "$held" ] || file_unlock "$LOCKS_FILE"
       journal_add local "$n" unlocked "Unlocked" || true
       echo "$n is open again." ;;
   esac
-  exit 0
+  return 0
 }
