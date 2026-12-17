@@ -1,0 +1,1 @@
+- The Claude limit details say whether the weekly use lasts until the reset at the pace of the week so far, or when it runs out.

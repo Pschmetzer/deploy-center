@@ -323,6 +323,26 @@ enum ClaudeLimitText {
         if h > 0 { return L("in \(h) h \(mm) min", "in \(h) Std. \(mm) Min.") }
         return L("in \(mm) min", "in \(mm) Min.")
     }
+    /// Whether the weekly use lasts until the reset, at the pace of the week so far. nil for other windows, a window
+    /// that has just begun (under 5 % of the week, too noisy) or without figures. Pure (IDEEN-NACHTRAG 40).
+    static func forecast(key: String, utilization: Double?, resetsAt: Double?, now: Double = Date().timeIntervalSince1970) -> String? {
+        guard key.hasPrefix("seven_day"), let u = utilization, let r = resetsAt, r > now else { return nil }
+        let week = 604800.0, left = r - now
+        guard left <= week else { return nil }
+        let elapsed = week - left
+        guard elapsed >= week * 0.05 else { return nil }
+        if u >= 1 { return L("Used up; back \(until(r)).", "Aufgebraucht; wieder \(until(r)).") }
+        guard u > 0 else { return L("Nothing used so far.", "Bisher nichts verbraucht.") }
+        let rate = u / elapsed
+        let toFull = (1 - u) / rate
+        if toFull >= left {
+            return L("At this pace the week lasts until the reset (about \(percent(rate * week)) in total).",
+                     "In diesem Tempo reicht die Woche bis zum Reset (etwa \(percent(rate * week)) insgesamt).")
+        }
+        let gone = until(now + toFull)
+        return L("At this pace it runs out \(gone), \(until(r).replacingOccurrences(of: "in ", with: "")) before the reset.",
+                 "In diesem Tempo ist sie \(gone) leer, \(until(r).replacingOccurrences(of: "in ", with: "")) vor dem Reset.")
+    }
     static func percent(_ u: Double?) -> String { "\(Int(((u ?? 0) * 100).rounded())) %" }
     static func plan(_ p: String?) -> String {
         switch p ?? "" {
@@ -485,6 +505,9 @@ struct ClaudeAccountChip: View {
                                 .tint((w.utilization ?? 0) >= 1 ? .red : ((w.utilization ?? 0) >= 0.8 ? .orange : .accentColor))
                             if let r = w.resetsAt, r > 0 {
                                 Text(L("Resets \(ClaudeLimitText.when(r))", "Wird zurückgesetzt: \(ClaudeLimitText.when(r))") + Self.untilSuffix(r)).font(.caption).foregroundStyle(.secondary)
+                                if let f = ClaudeLimitText.forecast(key: k, utilization: w.utilization, resetsAt: r) {
+                                    Text(f).font(.caption).foregroundStyle((w.utilization ?? 0) >= 1 || f.contains("runs out") || f.contains("leer") ? Color.dangerText : Color.secondary)
+                                }
                             }
                         }
                     }
