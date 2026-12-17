@@ -91,6 +91,17 @@ res="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$tmp/hcfg" DEPLOY_BACKUP_DIR="$tmp/hbk" bas
 expect "hook_run: runs the backup and returns 0" "$(printf '%s\n' "$res" | grep -c 'rc=0')" 1
 expect "hook_run: the tar is there" "$(ls "$tmp"/hbk/deploys-*.tar 2>/dev/null | wc -l | tr -d ' ')" 1
 
+# 8b. deploys hooks test <name>: shows by default, runs just that one with --yes, and says when a pre-deploy hook would stop a start
+printf '#!/bin/sh\necho "ran $DEPLOYS_HOOK $DEPLOYS_PROJECT $DEPLOYS_TARGET" >> "$HT_LOG"\nexit "${HT_RC:-0}"\n' > "$hd/pre-deploy-probe"
+cp "$hd/pre-deploy-probe" "$hd/pre-deploy-probe2"; chmod 700 "$hd/pre-deploy-probe" "$hd/pre-deploy-probe2"
+ht() { env HT_LOG="$tmp/ht.log" DEPLOYS_TESTING=1 DEPLOYS_CONFIG="$tmp/hcfg" ./deploys hooks test pre-deploy-probe "$@" 2>&1; }
+: > "$tmp/ht.log"
+expect "hooks test: without --yes nothing runs" "$(ht >/dev/null; wc -c < "$tmp/ht.log" | tr -d ' ')" 0
+ht --yes >/dev/null
+expect "hooks test: --yes runs only the named hook, with the sample environment" "$(cat "$tmp/ht.log")" "ran pre-deploy example-web production"
+expect "hooks test: a failing pre-deploy hook says it would stop a start" "$(HT_RC=3 ht --yes | grep -c 'would stop a start')" 1
+expect "hooks test: an unknown hook is refused" "$(DEPLOYS_CONFIG="$tmp/hcfg" ./deploys hooks test nope-hook --yes >/dev/null 2>&1; echo $?)" 1
+
 # The Telegram bot stops before any request here (no chats listed); a trace must not have printed the token.
 trace="$(TELEGRAM_BOT_TOKEN=1:SECRETTOKEN DEPLOYS_BOT_CHATS='' bash -x examples/telegram-waiting-bot.sh 2>&1)"
 expect "telegram bot: bash -x does not print the token" "$(printf '%s\n' "$trace" | grep -c SECRETTOKEN)" 0
