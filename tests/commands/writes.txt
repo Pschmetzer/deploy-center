@@ -19,6 +19,7 @@ freeze
 freeze-say
 guard
 hook
+incident
 jobs
 limit
 maintenance
