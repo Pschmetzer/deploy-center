@@ -284,6 +284,23 @@ struct KeepAwakePill: View {
 
     var body: some View {
         if HeaderRules.awakePillVisible(on: awake.on) { pill }
+        else {
+            // Off is the usual state: only a small moon stays, so keeping the Mac awake is still one click away.
+            Button { open.toggle() } label: { Image(systemName: "moon.zzz").foregroundStyle(.secondary).hitArea() }
+                .buttonStyle(.borderless)
+                .popover(isPresented: $open, arrowEdge: .bottom) { popoverBody }
+                .help(L("Keep this Mac awake …", "Diesen Mac wach halten …"))
+                .accessibilityLabel(L("Keep awake: ", "Wach halten: ") + awake.statusLine)
+                .padding(.trailing, 8)
+        }
+    }
+
+    private var popoverBody: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            KeepAwakeToggles()
+            Menu(L("Start a session", "Sitzung starten")) { KeepAwakeMenuItems() }.fixedSize()
+        }
+        .padding(14).frame(width: 380)
     }
 
     private var pill: some View {
@@ -299,13 +316,7 @@ struct KeepAwakePill: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain).fixedSize().font(.callout)
-        .popover(isPresented: $open, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 10) {
-                KeepAwakeToggles()
-                Menu(L("Start a session", "Sitzung starten")) { KeepAwakeMenuItems() }.fixedSize()
-            }
-            .padding(14).frame(width: 380)
-        }
+        .popover(isPresented: $open, arrowEdge: .bottom) { popoverBody }
         .help(awake.on ? L("Deploy Center keeps this Mac awake and unlocked.", "Deploy Center hält diesen Mac wach und entsperrt.")
                        : L("Sleep and the automatic lock are as macOS sets them.", "Ruhezustand und automatische Sperre wie in macOS eingestellt."))
         .accessibilityLabel(L("Keep awake: ", "Wach halten: ") + awake.statusLine)
