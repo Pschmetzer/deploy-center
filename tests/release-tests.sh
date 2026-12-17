@@ -150,6 +150,16 @@ expect "bump: and changes nothing" "$(cat "$d/VERSION")" 1.2.0
 d="$(bump_repo 1.2.0 1.2.0)"; printf '%s\n' '- nothing' > "$d/CHANGELOG.md"
 bash "$d/scripts/bump.sh" patch >/dev/null 2>&1; expect "bump: no Unreleased section fails" "$?" 1
 
+# --- release.sh: public_notes_of leaves out the lines for contributors ------------------------
+pn="$tmp/pn"; mkdir -p "$pn"
+printf '# Changelog\n\n## 1.0.0 - 2026-01-01\n\n- Mac app: a user change.\n- Tests: a suite got faster.\n- Repo checks: a new check.\n' > "$pn/CHANGELOG.md"
+printf '## 0.9.0\n\n- Repo: only internal.\n' >> "$pn/CHANGELOG.md"
+pub_of() { ( cd "$pn" && VERSION="$1"; eval "$(sed -n '/^notes_of() {/,/^}/p;/^public_notes_of() {/,/^}/p' "$OLDPWD/release.sh")"; public_notes_of ); }
+out="$(pub_of 1.0.0)"
+expect "release notes: a user line stays" "$(printf '%s\n' "$out" | grep -c '^- Mac app')" 1
+expect "release notes: Tests and Repo checks lines go" "$(printf '%s\n' "$out" | grep -c '^- Tests\|^- Repo')" 0
+expect "release notes: a section of only internal lines is kept" "$(pub_of 0.9.0 | grep -c '^- Repo')" 1
+
 # --- check-site.py and check-links.py: a broken page is caught -----------------------------
 site="$tmp/site"; mkdir -p "$site/docs/a"
 page() {  # $1 file, $2 canonical path, $3 extra body

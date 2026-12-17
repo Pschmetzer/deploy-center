@@ -3,6 +3,11 @@ import Foundation
 @MainActor func suite_r33_rest() {
     expect("file: is an operator", SearchQuery("file:migrations").file ?? "", "migrations")
     expect("a job that runs at once never deploys or merges", BackgroundJob.runNow.keys.sorted(), ["evening", "guard", "morning"])
+    // Jobs by group
+    func job(_ n: String) -> BackgroundJob? { try? JSONDecoder().decode(BackgroundJob.self, from: Data(#"{"name":"\#(n)","enabled":true,"deploys":false,"merges":false,"what":"x"}"#.utf8)) }
+    let listed = ["morning", "autoship", "disk", "mystery", "guard"].compactMap(job)
+    expect("job groups: fixed order, each keeps the list order", BackgroundJob.grouped(listed).map { $0.jobs.map(\.name) },
+           [["autoship", "guard"], ["disk"], ["morning"], ["mystery"]])
     // The automatic deploy's choices and command lines
     expect("deploy choice: an interval wins over a daily time", AutoDeployChoice.from(everyMinutes: 30, dailyAt: "08:00"), AutoDeployChoice.every(30))
     expect("deploy choice: daily with a time", AutoDeployChoice.from(everyMinutes: nil, dailyAt: "08:00"), AutoDeployChoice.daily)
