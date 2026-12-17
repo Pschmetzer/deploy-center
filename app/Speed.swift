@@ -69,7 +69,10 @@ enum SpeedText {
 
     /// The capsule: what waits and what got through, in words.
     static func badge(_ s: SpeedStatus) -> String {
-        L("\(s.backlog ?? 0) open · \(s.mergedLastHour ?? 0) merged/h", "\(s.backlog ?? 0) offen · \(s.mergedLastHour ?? 0) gemergt/Std.")
+        let base = L("\(s.backlog ?? 0) open · \(s.mergedLastHour ?? 0) merged/h", "\(s.backlog ?? 0) offen · \(s.mergedLastHour ?? 0) gemergt/Std.")
+        // How many hang on a conflict or an error: the failed ones of the last round (IDEEN-NACHTRAG 36).
+        guard let f = s.lastRound?.failed, f > 0 else { return base }
+        return base + L(" · \(f) stuck", " · \(f) hängen")
     }
 
     /// With pull requests waiting and none merged for an hour: the likely cause, from what the status reports. Else nil.

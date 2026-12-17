@@ -67,6 +67,8 @@ enum CodexScanText {
 /// The pill next to "Speed": the two bug checks, both in Settings > Claude. It starts nothing by itself.
 struct CheckMenu: View {
     let open: (_ anchor: String) -> Void
+    /// Findings of the last Codex scan (`deploys codex last --json`), read once; 0 shows no number.
+    @State private var findings = 0
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -78,7 +80,7 @@ struct CheckMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "ladybug").accessibilityHidden(true)
-                Text(L("Code checks", "Code-Prüfungen")).font(.caption.weight(.semibold))
+                Text(L("Code checks", "Code-Prüfungen") + (findings > 0 ? " (\(findings))" : "")).font(.caption.weight(.semibold))
             }
             .padding(.horizontal, 6).padding(.vertical, 2)
             .foregroundStyle(Color.secondary)
@@ -89,6 +91,9 @@ struct CheckMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .layoutPriority(2)
+        .task {
+            if let d = try? await Tool.run(["codex", "last", "--json"], timeout: 30), let r = try? JSONDecoder().decode(CodexScanResult.self, from: d) { findings = r.findings ?? 0 }
+        }
         .help(L("Check the repos for bugs and leaked keys", "Repos auf Bugs und geleakte Keys prüfen"))
         .accessibilityLabel(L("Check the repos", "Repos prüfen"))
     }

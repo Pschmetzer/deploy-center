@@ -18,4 +18,8 @@ func suite_header_rules() {
     expect("header: failure list", HeaderRules.failureList(ms, since: .distantPast).contains("• a failed"), true)
     expect("header: failure list empty", HeaderRules.failureList(ms, since: Date().addingTimeInterval(60)), "")
     expect("header: thousands mark", uiInt(1234), isGerman ? "1.234" : "1,234")
+    let sp = try? JSONDecoder().decode(SpeedStatus.self, from: Data(#"{"backlog":5,"mergedLastHour":2,"lastRound":{"failed":3}}"#.utf8))
+    expect("speed: stuck count in the badge", sp.map { SpeedText.badge($0).contains(L("3 stuck", "3 hängen")) } ?? false, true)
+    let sq = try? JSONDecoder().decode(SpeedStatus.self, from: Data(#"{"backlog":5,"mergedLastHour":2}"#.utf8))
+    expect("speed: no stuck count without failures", sq.map { !SpeedText.badge($0).contains(L("stuck", "hängen")) } ?? false, true)
 }
