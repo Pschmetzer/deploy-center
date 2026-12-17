@@ -34,6 +34,21 @@ if pkg_os != build_os:
     bad.append(f"minimum macOS: Package.swift says {pkg_os}, build.sh MIN_OS says {build_os}")
 if pkg_sparkle != script_sparkle:
     bad.append(f"Sparkle: Package.swift pins {pkg_sparkle}, scripts/sparkle.sh pins {script_sparkle}")
+# The minimum macOS is also written out in the texts people read: they must say the number MIN_OS says.
+SAID = re.compile(
+    r"(?:[Nn]eeds|[Rr]equires|braucht|\|) macOS (\d+)\b"
+    r"|macOS (\d+)\+|macOS-(\d+)%2B"
+    r"|macOS (\d+) (?:or newer|or later|oder neuer|und neuer)"
+)
+for rel in ("README.md", "README.de.md", "CONTRIBUTING.md", "CONTRIBUTING.de.md", "docs/FAQ.md", "docs/FAQ.de.md",
+            "site/index.html", "site/de/index.html", "site/llms.txt"):
+    if not (root / rel).exists():
+        continue
+    for lineno, line in enumerate(read(rel).splitlines(), 1):
+        for m in SAID.finditer(line):
+            said = next(g for g in m.groups() if g)
+            if said != build_os:
+                bad.append(f"{rel}:{lineno}: says macOS {said}, build.sh MIN_OS says {build_os}")
 for b in bad:
     print("check-build: " + b, file=sys.stderr)
 if bad:

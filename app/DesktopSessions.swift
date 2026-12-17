@@ -331,8 +331,8 @@ enum NudgeSetting {
     }
     private static func write(_ o: [String: Any]) -> Bool {
             guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
-            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            return (try? d.write(to: url, options: .atomic)) != nil
+            // 0600 like the other config files.
+            return (try? PrivateFile.write(d, to: url)) != nil
     }
 }
 
@@ -361,8 +361,7 @@ enum IdleHoursSetting {
         }
         o["idleHours"] = max(hours, 1)
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys]) else { return false }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        return (try? d.write(to: url, options: .atomic)) != nil
+        return (try? PrivateFile.write(d, to: url)) != nil
     }
 }
 
