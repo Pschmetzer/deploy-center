@@ -876,7 +876,7 @@ struct ContentView: View {
             Button { browser.toggleDock() } label: {
                 HStack(spacing: 5) {
                     Image(systemName: browser.docked ? "sidebar.right" : "globe")
-                    Text(L("AI windows", "KI-Fenster")).lineLimit(1)
+                    Text(L("AI windows", "KI-Fenster") + (browser.tabs.isEmpty ? "" : " (\(browser.tabs.count))")).lineLimit(1)
                 }
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(Capsule().fill(Color.accentColor.opacity(browser.docked ? 0.35 : 0.18)))

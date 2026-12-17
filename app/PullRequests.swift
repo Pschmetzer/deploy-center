@@ -441,6 +441,10 @@ struct ClaudeAccountChip: View {
                 Text(L("Opus saving mode active since \(ClaudeLimitText.when(since)), \(s.asked ?? 0) sessions asked",
                        "Opus-Sparmodus aktiv seit \(ClaudeLimitText.when(since)), \(s.asked ?? 0) Sitzungen gefragt"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Button(L("Turn off", "Ausschalten")) { Task { _ = try? await Tool.run(["opus-saver", "off"], timeout: 30); await account.loadSaver() } }
+                    .buttonStyle(.link).font(.caption)
+                    .help(L("Stops asking Opus sessions to use Sonnet. Turn it on again with `deploys opus-saver on`.",
+                            "Hört auf, Opus-Sitzungen um Sonnet zu bitten. Wieder an mit `deploys opus-saver on`."))
             }
             if let s = account.suggestion {
                 let free = ClaudeLimitText.percent(1 - (s.usage?.week ?? 0))
