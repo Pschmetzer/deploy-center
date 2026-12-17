@@ -1,0 +1,1 @@
+- Integrations: the Raycast, VS Code and Claude Code plugin listings now carry keywords for all 16 hosts (Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy were missing), so searches in their stores find them.

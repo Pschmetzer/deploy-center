@@ -1,0 +1,1 @@
+- The weekly digest card has "Write an e-mail": a draft in your mail program with the subject and the digest as text. Nothing is sent from the app.

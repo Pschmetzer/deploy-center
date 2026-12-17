@@ -1991,7 +1991,7 @@ struct SessionControlView: View {
                         }.frame(maxHeight: 300)
                     }
                 } else {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                 }
                 Text(L("Newest first, the last 20. Only shown; nothing is sent.", "Neueste zuerst, die letzten 20. Nur angezeigt; nichts wird gesendet."))
                     .font(.caption).foregroundStyle(.secondary)
@@ -2134,7 +2134,7 @@ struct SessionControlView: View {
                 Text(L("Change it in Terminal: deploys control limit <word> <minutes>", "Ändern im Terminal: deploys control limit <Wort> <Minuten>"))
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             } else {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
         }
         .padding(12).frame(width: 340)
@@ -2192,7 +2192,7 @@ struct SessionControlView: View {
                     }
                 }
             } else {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
             Spacer(minLength: 0)
             if let rows = historyRows, !rows.isEmpty {

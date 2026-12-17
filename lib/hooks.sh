@@ -181,3 +181,31 @@ hooks_uninstall() {  # hooks_uninstall <repo> [pre-push|pre-commit]
   if [ -e "$d/$kind.local" ]; then mv "$d/$kind.local" "$d/$kind"; echo "Removed; the old $kind is back."
   else echo "Removed."; fi
 }
+
+# `deploys hooks test <name> [--project P] [--sha S] [--target production|preview] [--platform X] [--yes]`: one script of hooks.d
+# with a sample environment (made-up project, sha and platform unless you name them). Without --yes it only shows what
+# would run; with --yes it runs just that script (hook_run's checks apply: owner, permissions, timeout). It starts no build:
+# the script is yours, so read what it does before you run it. A pre-deploy script that fails says it would stop a start.
+hooks_test() {  # hooks_test <name> [options]
+  local name="${1:-}" proj="example-web" sha="0123456789abcdef0123456789abcdef01234567" tgt="production" plat="vercel" yes="" kind rc=0
+  [ -n "$name" ] && [[ "$name" != -* ]] || die_usage "Usage: deploys hooks test <name> [--project P] [--sha S] [--target production|preview] [--platform X] [--yes]"
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --project) proj="${2:-}"; shift ;; --sha) sha="${2:-}"; shift ;; --platform) plat="${2:-}"; shift ;;
+      --target) tgt="${2:-}"; shift ;; --yes) yes=1 ;;
+      *) die_usage "Unknown option $1. Usage: deploys hooks test <name> [--project P] [--sha S] [--target production|preview] [--platform X] [--yes]" ;;
+    esac; shift
+  done
+  case "$name" in *[!A-Za-z0-9._-]*|.*) die_usage "A hook name is a file name in hooks.d, like pre-deploy-smoke." ;; esac
+  case "$tgt" in production|preview) ;; *) die_usage "--target is production or preview" ;; esac
+  case "$sha" in *[!0-9a-fA-F]*|"") die_usage "--sha is a commit hash (hex)" ;; esac
+  case "$proj$plat" in *[!A-Za-z0-9._:-]*|"") die_usage "--project and --platform take plain names" ;; esac
+  case "$name" in pre-deploy*) kind=pre-deploy ;; post-deploy*) kind=post-deploy ;; on-failure*) kind=on-failure ;; *) die "$name is no hook: a name starts with pre-deploy, post-deploy or on-failure." ;; esac
+  [ -f "$CONFIG_DIR/hooks.d/$name" ] || die "No $name in $CONFIG_DIR/hooks.d."
+  echo "hook: $name ($kind), project $proj, platform $plat, sha ${sha:0:7}, target $tgt"
+  if [ -z "$yes" ]; then echo "Not run. Add --yes to run it once with this environment (it may do what it does on a real start, except the start itself)."; return 0; fi
+  HOOK_ONLY="$name" DEPLOY_TARGET="$tgt" hook_run "$kind" "$plat" "$proj" "$sha" "$([ "$kind" = on-failure ] && echo failed || ([ "$kind" = post-deploy ] && echo READY))" "example-deploy-id" || rc=$?
+  if [ "$rc" != 0 ]; then echo "result: exit non-zero: this pre-deploy hook would stop a start."; return 1; fi
+  echo "result: ok (ran without a refusal)"
+}

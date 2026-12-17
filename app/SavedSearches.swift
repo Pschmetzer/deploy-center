@@ -36,6 +36,9 @@ struct SearchQuery {
     var failed = false
     var waiting = false
     var running = false
+    /// `is:live`: the newest deploy went live and nothing is running now. `domain:shop`: part of the live address.
+    var live = false
+    var domain: String?
     var platform: String?
     var repo: String?
     /// `is:pinned`, `is:auto`, `is:migration`, `has:note`, `color:red`, `branch:dev`, `pr:123`.
@@ -59,7 +62,7 @@ struct SearchQuery {
     /// A word that looks like an operator but is none (`is:faild`): what it was probably meant to be.
     var typo: (word: String, suggestion: String)?
 
-    static let operators = ["is:failed", "is:waiting", "is:running", "is:pinned", "is:auto", "is:stale", "is:migration", "is:risky", "is:unread", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
+    static let operators = ["is:failed", "is:waiting", "is:running", "is:building", "is:live", "is:pinned", "is:auto", "is:stale", "is:migration", "is:risky", "is:unread", "has:note", "platform:vercel", "platform:render", "host:vercel", "host:render"]
 
     /// What the word being typed (the last one) could become; empty unless it starts like an operator.
     static func completions(for raw: String) -> [String] {
@@ -131,7 +134,9 @@ struct SearchQuery {
             }
             else if l == "is:failed" { failed = true }
             else if l == "is:waiting" { waiting = true }
-            else if l == "is:running" { running = true }
+            else if l == "is:running" || l == "is:building" { running = true }
+            else if l == "is:live" { live = true }
+            else if l.hasPrefix("domain:"), l.count > 7 { domain = String(l.dropFirst(7)) }
             else if l == "is:pinned" { pinned = true }
             else if l == "is:auto" { auto = true }
             else if l == "is:stale" {

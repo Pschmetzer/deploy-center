@@ -123,7 +123,7 @@ struct GuardSettings: View {
             HStack {
                 Button(L("Test (changes nothing)", "Testen (ändert nichts)")) { Task { await run(["guard", "--dry-run"], show: true) } }
                     .disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the guard status: ", "Wächter-Status nicht lesbar: ") + readError)
@@ -200,12 +200,17 @@ struct GuardSettings: View {
 
 /// When the guard last ran and what it did.
 extension GuardStatus {
+    /// One formatter for all action rows (a DateFormatter is costly to make).
+    private static let dayFormatter: DateFormatter = {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
+        return f
+    }()
+
     /// Builds skipped on a project since the guard turned its auto-deploy off again: what the connection would have built.
     static func wouldHaveBuilt(_ a: Action, ledger: LedgerReport?) -> Int? {
         guard a.action == "off", let name = a.project,
               let row = ledger?.projects.first(where: { $0.platform == a.platform && $0.name == name }) else { return nil }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
-        let day = f.string(from: Date(timeIntervalSince1970: a.at))
+        let day = dayFormatter.string(from: Date(timeIntervalSince1970: a.at))
         let n = row.skippedPushes.filter { $0.day >= day }.count
         return n > 0 ? n : nil
     }

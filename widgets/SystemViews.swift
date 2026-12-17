@@ -99,10 +99,18 @@ struct ProjectRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 // Names and commit lines are hidden on a locked device's lock screen; the counts are not.
                 Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
-                Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                detailText.font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+    /// A running build shows how long it has run; the timer counts by itself, without a reload of the widget.
+    /// Not for a start older than six hours: that is a stuck or stale entry, not a build.
+    private var detailText: Text {
+        if p.status == .building, let s = p.since, s <= Date(), Date().timeIntervalSince(s) < 6 * 3600 {
+            return Text(detail + " · ") + Text(s, style: .timer)
+        }
+        return Text(detail)
     }
     private var icon: String {
         switch p.status { case .building: "hammer.fill"; case .failed: "xmark.octagon.fill"; case .waiting: "arrow.up.circle.fill" }
@@ -158,7 +166,13 @@ struct AccessoryView: View {
                          + (s.building > 0 ? w(" · \(s.building) building", " · \(s.building) im Bau") : "")
                          + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
                         .font(.caption)
-                    if let p = s.projects.first { Text(p.name).font(.caption2).lineLimit(1).privacySensitive() }
+                    // With a failure: the one that has been red longest, and since when. The name stays private on a locked device.
+                    if !stale, let f = s.projects.filter({ $0.status == .failed }).min(by: { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }) {
+                        Group {
+                            if let since = f.since { Text("\(f.name) · \(w("since", "seit")) ") + Text(since, style: .relative) } else { Text(f.name) }
+                        }
+                        .font(.caption2).lineLimit(1).privacySensitive()
+                    } else if let p = s.projects.first { Text(p.name).font(.caption2).lineLimit(1).privacySensitive() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken)

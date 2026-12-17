@@ -1,0 +1,1 @@
+- `deploys hooks test <name>` tries one `hooks.d` script with a sample environment (made-up project, commit and platform, or the ones you name). It only shows what it would run until you add `--yes`, and says when a pre-deploy hook would stop a start. It starts no build.

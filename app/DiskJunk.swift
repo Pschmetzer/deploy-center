@@ -52,7 +52,7 @@ struct DiskListSheet: View {
                 Divider()
                 HStack { Text(L("Together", "Zusammen")).bold(); Spacer(); Text(DiskText.gb(p.kb)).bold().monospacedDigit() }
             } else if error == nil {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             }
             HStack {
                 Spacer()

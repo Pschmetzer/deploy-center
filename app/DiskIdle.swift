@@ -146,7 +146,7 @@ struct DiskIdleSection: View {
                 Text(L("Idle folders", "Ruhende Ordner")).font(.title2.bold())
                 Spacer()
                 if model.searching {
-                    ProgressView().controlSize(.small); DiskElapsed(op: "idle", short: true)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); DiskElapsed(op: "idle", short: true)
                     Button(L("Cancel", "Abbrechen")) { model.cancel() }.controlSize(.small)
                 }
                 Button(model.idle == nil ? L("Rate folders", "Ordner bewerten") : L("Rate again", "Neu bewerten")) { Task { await model.load(refresh: true) } }
@@ -224,7 +224,7 @@ struct DiskIdleSection: View {
             HStack {
                 if f.rating != "red", !f.goes.isEmpty {
                     if model.applying == f.path {
-                        ProgressView().controlSize(.small)
+                        ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                     } else {
                         Button(L("Carry out recommendation", "Empfehlung umsetzen") + " (" + DiskIdleText.size(f.freesKB) + ")") { toApply = f }
                             .controlSize(.small)

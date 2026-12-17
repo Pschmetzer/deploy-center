@@ -22,7 +22,15 @@
     "cloudflare-pages",
     "amplify",
     "digitalocean",
-    "coolify"
+    "coolify",
+    "fly.io",
+    "railway",
+    "heroku",
+    "firebase-hosting",
+    "github-pages",
+    "koyeb",
+    "northflank",
+    "deno-deploy"
   ],
   "userConfig": {
     "push_reminder": {

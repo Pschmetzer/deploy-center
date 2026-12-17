@@ -118,12 +118,9 @@ struct DeployConfirmSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 440)
+        .frame(minWidth: 440, idealWidth: 440)
         .task {
-            let (m, s) = await Task.detached(priority: .utility) {
-                let entries = Journal.load(limit: 5000)
-                return (DeployETA.medians(entries), DeployETA.spreads(entries))
-            }.value
+            let (m, s) = await Task.detached(priority: .utility) { DeployETA.table() }.value
             medians = m; spreads = s
         }
     }

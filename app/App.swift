@@ -49,6 +49,7 @@ struct SettingsView: View {
     @AppStorage(SessionControlText.quietFromKey) private var sessionQuietFrom = SessionControlText.quietHours().from
     @AppStorage(SessionControlText.quietToKey) private var sessionQuietTo = SessionControlText.quietHours().to
     @AppStorage("remindFailures") private var remindFailures = false
+    @AppStorage("remindFailuresMinutes") private var remindFailuresMinutes = 30
     @AppStorage("showMenuBar") private var showMenuBar = true
     @AppStorage("perfIndicator") private var perfIndicator = true
     @AppStorage(LocalSessionsMonitor.key) private var localSessionsIndicator = true
@@ -118,7 +119,7 @@ struct SettingsView: View {
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }
         let a = anchor
-        DispatchQueue.main.async { withAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
+        DispatchQueue.main.async { withCalmAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
     }
 
     var body: some View {
@@ -133,7 +134,7 @@ struct SettingsView: View {
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
-                ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
+                ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
@@ -346,8 +347,13 @@ struct SettingsView: View {
                 Label(L("Focus filter on: \(rule.summary)", "Fokusfilter an: \(rule.summary)"),
                       systemImage: "moon.fill").font(.caption).foregroundStyle(.secondary)
             }
-            Toggle(L("Remind again after 30 minutes when a failure was not looked at", "Nach 30 Minuten noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
+            Toggle(L("Remind again when a failure was not looked at", "Noch einmal erinnern, wenn ein Fehler nicht angesehen wurde"),
                    isOn: $remindFailures)
+            if remindFailures {
+                Picker(L("Remind after", "Erinnern nach"), selection: $remindFailuresMinutes) {
+                    ForEach(SettingsChoice.remindFailuresMinutes, id: \.self) { Text(L("\($0) minutes", "\($0) Minuten")).tag($0) }
+                }
+            }
             if notificationsDenied {
                 HStack {
                     Text(L("Notifications are turned off for Deploy Center in System Settings.",
@@ -403,7 +409,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(info.label)
-                            if switching == info.id { ProgressView().controlSize(.small) }
+                            if switching == info.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         }
                         if cliOnly {
                             Text(L("Command line only (deploys); the window cannot show it yet",
@@ -782,7 +788,7 @@ struct DeployCenterApp: App {
                     case .select: store.pendingShow = req
                     // deploycenter://log?project=name: the build log of that project, read only; with no single match the project is shown.
                     case .log:
-                        if let key = req.key { store.pendingLog = key; store.windowRequest += 1 } else { store.pendingShow = req }
+                        if let key = req.key { store.pendingLogLine = action.line; store.pendingLog = key; store.windowRequest += 1 } else { store.pendingShow = req }
                     }
                 }
                 // A Spotlight hit: the project is found in the window, never deployed.
@@ -894,7 +900,8 @@ struct DeployCenterApp: App {
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
                     : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
-                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count)
+                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count,
+                            critical: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).filter { store.isCritical($0) }.count)
         }
     }
 }
@@ -904,13 +911,15 @@ struct MenuCounterText: View {
     let choice: MenuBarSummary.Counter
     let waiting: Int
     let failed: Int
+    /// Failed projects that are marked critical (the "critical" choice of the counter).
+    var critical: Int = 0
     @ObservedObject private var speed = SpeedWatch.shared
     @ObservedObject private var disk = DiskModel.shared
     @ObservedObject private var awake = KeepAwake.shared
     var body: some View {
         // A sun while the Mac is kept awake (KeepAwake.swift), so it shows at a glance.
         let sun = awake.on ? "☀︎" : nil
-        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes)
+        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical)
         let line = [t, sun].compactMap({ $0 }).joined(separator: " ")
         if !line.isEmpty { Text(line) }
     }

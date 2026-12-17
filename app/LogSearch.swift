@@ -12,7 +12,8 @@ enum LogGroups {
     private static let steps: [(NSRegularExpression, String)] = [
         (#"https?://\S+"#, "<url>"),
         (#"(?:~|\.{0,2})/[\w@.+\-/]+"#, "<path>"),
-        (#"\b[0-9a-f]{7,40}\b"#, "<hash>"),
+        // A hash has a digit (or is long): a word such as "defaced" or "effaced" is made of hex letters only and stays.
+        (#"\b(?:(?=[0-9a-f]*\d)[0-9a-f]{7,11}|[0-9a-f]{12,40})\b"#, "<hash>"),
         (#"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?Z?"#, "<time>"),
         (#"\d+"#, "#"),
         (#"\s+"#, " "),
@@ -39,8 +40,11 @@ enum LogGroups {
     }
 
     /// Lines that contain the query (every word, any case, accents ignored), at most `perProject` of each project.
+    /// A word with a leading "-" (`timeout -warning`) leaves out the lines that contain it; a query of only such words finds nothing.
     static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false) -> [Hit] {
-        let words = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let all = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let words = regex ? all : all.filter { !($0.hasPrefix("-") && $0.count > 1) }
+        let excluded = regex ? [] : all.filter { $0.hasPrefix("-") && $0.count > 1 }.map { String($0.dropFirst()) }
         guard !words.isEmpty else { return [] }
         let re = regex ? try? NSRegularExpression(pattern: query, options: .caseInsensitive) : nil
         if regex && re == nil { return [] }
@@ -53,7 +57,7 @@ enum LogGroups {
                     guard re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil else { continue }
                 } else {
                     let folded = paletteFold(line)
-                    guard words.allSatisfy({ folded.contains($0) }) else { continue }
+                    guard words.allSatisfy({ folded.contains($0) }), !excluded.contains(where: { folded.contains($0) }) else { continue }
                 }
                 out.append(Hit(project: l.project, line: i + 1, text: line.trimmingCharacters(in: .whitespaces), log: at))
                 n += 1; if n >= perProject { break }
@@ -90,8 +94,14 @@ enum LogFirstSeen {
         guard let stamp, let h = held[key], h.stamp == stamp else { return nil }
         return h.text
     }
+    /// Oldest first: past `limit` logs the oldest go, so the full texts do not pile up while the app runs for weeks.
+    private static var order: [String] = []
+    static let limit = 40
     static func put(_ key: String, stamp: String?, text: String) {
-        if let stamp, !text.isEmpty { held[key] = (stamp, text) }
+        guard let stamp, !text.isEmpty else { return }
+        held[key] = (stamp, text)
+        order.removeAll { $0 == key }; order.append(key)
+        while order.count > limit { held[order.removeFirst()] = nil }
     }
 }
 

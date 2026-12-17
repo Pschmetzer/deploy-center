@@ -1,0 +1,1 @@
+- The GitHub Action masks its keys and their "Bearer" and URL-encoded forms at setup, so a value derived from a key that was not a secret stays out of the log.

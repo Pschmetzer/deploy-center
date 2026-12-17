@@ -90,6 +90,7 @@ hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [
   for h in "$d/$1"*; do
     # Backups and editor files are no hooks (pre-deploy.bak, pre-deploy.sh~), and a link may point anywhere.
     case "$h" in *'~'|*.bak|*.orig|*.swp|*.disabled|*.dpkg-*|*.rpmsave|*.rpmnew) continue ;; esac
+    [ -z "${HOOK_ONLY:-}" ] || [ "${h##*/}" = "$HOOK_ONLY" ] || continue   # `deploys hooks test <name>`: just that one
     if [ -L "$h" ]; then echo "hooks.d: $(basename "$h") is a symbolic link and was not run" >&2; continue; fi
     [ -f "$h" ] && [ -x "$h" ] || continue
     perm="$(ls -ld "$h" | cut -c1-10)"
