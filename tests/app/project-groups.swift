@@ -16,4 +16,9 @@ import Foundation
     expect("group: dropped on nothing leaves it", ProjectGroups.table(d)["vercel/9"] == nil, true)
     expect("group: the chip toggles its operator", SearchQuery.toggled("api", "group:team-a"), "api group:team-a")
     expect("group: names sorted and unique", ProjectGroups.names(d), ["a", "b"])
+    // The search completes the person's own groups.
+    let saved = UserDefaults.standard.object(forKey: ProjectGroups.key)
+    UserDefaults.standard.set(["vercel/1": "Team-A"], forKey: ProjectGroups.key)
+    expect("group: completed in the search", SearchQuery.completions(for: "api group:te"), ["group:team-a"])
+    if let saved { UserDefaults.standard.set(saved, forKey: ProjectGroups.key) } else { UserDefaults.standard.removeObject(forKey: ProjectGroups.key) }
 }

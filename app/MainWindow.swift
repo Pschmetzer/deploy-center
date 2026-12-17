@@ -1754,8 +1754,9 @@ struct ContentView: View {
             }
             .sheet(item: $peekItem) { PeekSheet(item: $0) }
             // J / K move the highlight like ↓ / ↑; G goes live with the highlighted row, after the usual question.
-            .onKeyPress(characters: CharacterSet(charactersIn: "jkg")) { press in
+            .onKeyPress(characters: CharacterSet(charactersIn: "jkg/")) { press in
                 guard press.modifiers.isEmpty else { return .ignored }
+                if press.characters == "/" { searchFocused = true; return .handled }
                 if press.characters == "g" { keyDeploy(); return .handled }
                 guard let key = ListKeys.step(from: cursor, in: shownRows, forward: press.characters == "j") else { return .ignored }
                 cursor = key

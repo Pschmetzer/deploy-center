@@ -66,8 +66,9 @@ struct SearchQuery {
         guard let last = raw.split(separator: " ", omittingEmptySubsequences: false).last else { return [] }
         var w = last.lowercased()
         if w.hasPrefix("-") || w.hasPrefix("!") { w = String(w.dropFirst()) }
-        guard w.contains(":") || w == "is" || w == "has" || w == "host" || w == "platform" else { return [] }
-        return operators.filter { $0.hasPrefix(w) && $0 != w }
+        guard w.contains(":") || w == "is" || w == "has" || w == "host" || w == "platform" || w == "group" else { return [] }
+        // The person's own groups are completed too (ProjectGroups).
+        return (operators + ProjectGroups.names().map { "group:" + $0.lowercased() }).filter { $0.hasPrefix(w) && $0 != w }
     }
 
     /// `raw` with the word being typed replaced by `op` (its "-" or "!" stays).

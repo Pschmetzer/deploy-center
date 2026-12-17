@@ -61,6 +61,7 @@ enum ShortcutCatalog {
                 .init(keys: "⌥⌘X", title: L("Turn Critical on or off for the highlighted row", "Kritisch der hervorgehobenen Zeile ein- oder ausschalten")),
                 .init(keys: "⇧⌥⌘D", title: L("Open the dashboard of the highlighted row", "Dashboard der hervorgehobenen Zeile öffnen")),
                 .init(keys: "J / K", title: L("Highlight the next / previous row", "Nächste / vorherige Zeile hervorheben")),
+                .init(keys: "/", title: L("Go to the search box", "Zum Suchfeld")),
                 .init(keys: "G", title: L("Go live with the highlighted row (asks first)", "Hervorgehobene Zeile live stellen (fragt vorher)")),
                 .init(keys: "⌥⌘↩", title: L("Deploy the highlighted row (asks first)", "Hervorgehobene Zeile deployen (fragt vorher)")),
                 .init(keys: "⌥⌘.", title: L("Cancel the deploy of the highlighted row", "Deploy der hervorgehobenen Zeile abbrechen")),
