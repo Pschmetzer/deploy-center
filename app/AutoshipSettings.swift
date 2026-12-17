@@ -184,6 +184,7 @@ struct AutoshipStatus: Decodable {
 
 struct AutoshipSettings: View {
     @State private var showAllRuns = false
+    @State private var projectFilter = ""
     @ObservedObject var store: Store
     @AppStorage("demoMode") private var demoMode = false
     @State private var config = AutoshipConfig.load()
@@ -240,7 +241,18 @@ struct AutoshipSettings: View {
                 if choices.isEmpty {
                     Text(L("No project with a repo has been read yet.", "Noch kein Projekt mit Repo gelesen.")).font(.caption).foregroundStyle(.secondary)
                 }
-                ForEach(choices, id: \.self) { key in
+                if choices.count > 6 {
+                    TextField(L("Search projects", "Projekte suchen"), text: $projectFilter).textFieldStyle(.roundedBorder)
+                }
+                let visible = projectFilter.isEmpty ? choices : choices.filter { shown($0).localizedCaseInsensitiveContains(projectFilter) }
+                HStack {
+                    // Only a selection on screen: nothing is deployed until it is saved (and, with the job on, the owner check passed).
+                    Button(L("Choose all shown", "Alle angezeigten wählen")) { config.projects = Array(Set(config.projects).union(visible)).sorted() }
+                        .disabled(visible.isEmpty)
+                    Button(L("Choose none", "Keine wählen")) { config.projects = [] }.disabled(config.projects.isEmpty)
+                }
+                .buttonStyle(.link).font(.caption)
+                ForEach(visible, id: \.self) { key in
                     Toggle(shown(key), isOn: Binding(
                         get: { config.projects.contains(key) },
                         set: { on in config.projects = on ? (config.projects + [key]).sorted() : config.projects.filter { $0 != key } }))

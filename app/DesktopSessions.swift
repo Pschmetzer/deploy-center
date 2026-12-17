@@ -155,6 +155,8 @@ enum DesktopSessionsText {
 final class DesktopSessionsMonitor: ObservableObject {
     static let shared = DesktopSessionsMonitor()
     @Published private(set) var snapshot: DesktopSessionsSnapshot?
+    /// Since when the list could not be read (set with the third failed read in a row, which empties `snapshot`).
+    @Published private(set) var lostSince: Date?
     private var task: Task<Void, Never>?
     private let seenKey = "desktopSessionsSeen"
     /// Notifications for stopped sessions are opt-in (the switch in the menu).
@@ -214,19 +216,19 @@ final class DesktopSessionsMonitor: ObservableObject {
         do {
             let s = try await Tool.json(["desktop-sessions", "--json"], as: DesktopSessionsSnapshot.self, timeout: 60)
             if s != snapshot { snapshot = s }
-            failures = 0
+            failures = 0; lostSince = nil
             tell(s)
         } catch {
             // One failed read keeps what is shown (no flicker); after three in a row it is too old to show.
             failures += 1
-            if failures >= 3, snapshot != nil { snapshot = nil }
+            if failures >= 3, snapshot != nil { snapshot = nil; lostSince = Date() }
         }
     }
 
     /// One notification per session that newly became done or newly waits on you. The first look is the silent
     /// baseline, so a fresh install does not announce everything that is already there.
     private func tell(_ s: DesktopSessionsSnapshot) {
-        var stoppedNow = 0
+        var stoppedNow = 0, doneNow = 0, waitingNow = 0
         let d = UserDefaults.standard
         let first = d.object(forKey: seenKey) == nil
         var seen = Set(d.stringArray(forKey: seenKey) ?? [])
@@ -249,11 +251,16 @@ final class DesktopSessionsMonitor: ObservableObject {
                                     "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.reason(x)). In Claude öffnen, um weiterzumachen."),
                                   id: "desktop-session-" + key)
                 } else if x.state == "done" {
+                    doneNow += 1
+                    // Never dropped: past three in one look, the rest is one summary.
+                    if doneNow > 3 { continue }
                     Notify.remind(L("Session done, still open", "Sitzung fertig, noch offen"),
                                   L("\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.prs(x)) merged or closed. The Claude app can archive it.",
                                     "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label))): \(DesktopSessionsText.prs(x)) gemergt oder geschlossen. Die Claude-App kann sie archivieren."),
                                   id: "desktop-session-" + key)
                 } else {
+                    waitingNow += 1
+                    if waitingNow > 3 { continue }
                     Notify.remind(L("A session waits on you", "Eine Sitzung wartet auf dich"),
                                   "\(DesktopSessionsText.name(x)) (\(Demo.mask(a.label)))", id: "desktop-session-" + key)
                 }
@@ -262,6 +269,12 @@ final class DesktopSessionsMonitor: ObservableObject {
         // Only keys still shown are kept, so the memory does not grow without end.
         if stoppedNow > 3 {
             Notify.remind(L("More sessions stopped", "Weitere Sitzungen stehen"), L("\(stoppedNow - 3) more sessions stopped.", "\(stoppedNow - 3) weitere Sitzungen sind stehen geblieben."), id: "desktop-sessions-more")
+        }
+        if doneNow > 3 {
+            Notify.remind(L("More sessions done", "Weitere Sitzungen fertig"), L("\(doneNow - 3) more sessions are done and still open.", "\(doneNow - 3) weitere Sitzungen sind fertig und noch offen."), id: "desktop-sessions-done-more")
+        }
+        if waitingNow > 3 {
+            Notify.remind(L("More sessions wait on you", "Weitere Sitzungen warten auf dich"), L("\(waitingNow - 3) more sessions wait on you.", "\(waitingNow - 3) weitere Sitzungen warten auf dich."), id: "desktop-sessions-waiting-more")
         }
         // A session missing from one scan keeps its "already told": only after two scans in a row is it forgotten.
         let missingKey = seenKey + "Missing"
@@ -397,7 +410,10 @@ struct DesktopSessionsMenuSection: View {
     @State private var nudgeWindow = NudgeSetting.window
 
     var body: some View {
-        if let s = mon.snapshot, s.totals.accounts > 0 {
+        if mon.snapshot == nil, let since = mon.lostSince {
+            // The list could not be read three times in a row: say so instead of showing nothing.
+            Text(L("Claude sessions: data out of date since \(since.formatted(date: .omitted, time: .shortened))", "Claude-Sitzungen: Daten veraltet seit \(since.formatted(date: .omitted, time: .shortened))"))
+        } else if let s = mon.snapshot, s.totals.accounts > 0 {
             Menu(DesktopSessionsText.summary(s)) {
                 Text(L("Claude desktop sessions whose pull requests are all merged or closed, with nothing running.",
                        "Claude-Desktop-Sitzungen, deren Pull Requests alle gemergt oder geschlossen sind und in denen nichts läuft."))

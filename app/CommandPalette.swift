@@ -599,8 +599,11 @@ struct CommandPaletteHost: ViewModifier {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) { previewItem = nil }
                 Button(L("Build a preview", "Vorschau bauen")) { if let i = previewItem, !store.observer { store.deployOne(i, preview: true) }; previewItem = nil }
             } message: {
+                // The same line as in the deploy question: what such a build costs, about, when the week's builds tell.
+                let cost = previewItem.map { i in Store.costNote(perBuild: [i.platform == .vercel ? store.costs?.perBuild(i.name) : nil],
+                                                                 month: store.monthPace, budget: UserDefaults.standard.double(forKey: "monthlyBudget")) } ?? ""
                 Text(L("\(Demo.mask(previewItem?.name ?? "")) gets a preview build. Production stays as it is; the build costs build minutes.",
-                       "\(Demo.mask(previewItem?.name ?? "")) bekommt einen Vorschau-Build. Live bleibt, wie es ist; der Build kostet Build-Minuten."))
+                       "\(Demo.mask(previewItem?.name ?? "")) bekommt einen Vorschau-Build. Live bleibt, wie es ist; der Build kostet Build-Minuten.") + cost)
             }
             .alert(L("Stop every deploy?", "Alle Deploys abbrechen?"), isPresented: $stopping) {
                 Button(L("Keep running", "Weiterlaufen lassen"), role: .cancel) {}
