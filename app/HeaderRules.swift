@@ -31,6 +31,15 @@ enum HeaderRules {
         return "\n\n" + L("Unread failures:", "Ungelesene Fehler:") + out
     }
 
+    /// From about 10 waiting pull requests or 20 commits in one group: the hint to deploy in parts; nil below.
+    static func partsHint(_ items: [Item]) -> String? {
+        let waiting = items.filter(\.hasNewCommits)
+        let commits = waiting.map { $0.pendingCommits ?? 0 }.max() ?? 0
+        let prs = waiting.map { $0.pendingPRs ?? 0 }.max() ?? 0
+        guard commits >= 20 || prs >= 10 else { return nil }
+        return L("deploy in parts", "in Teilen deployen")
+    }
+
     enum StampAge { case fresh, aging, old }
     /// The "as of" time: yellow after 5 minutes, red after twice the refresh interval (whichever is later).
     static func stampAge(minutes age: Int, refreshMinutes: Int) -> StampAge {
