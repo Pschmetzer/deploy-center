@@ -11,7 +11,10 @@ remember_names() {  # remember_names <p>, the list on stdin
   # Two providers' lists are read at the same time: each writes its own temp file, and a lost
   # race only costs a name until the next read, never the list itself.
   # Two jq that write straight to the temp file (it was 3 jq, grep, sort and 2 mktemp).
-  local p="$1" t="$CONFIG_DIR/names.$$.$RANDOM" n="$CONFIG_DIR/names.json"
+  local p="$1" t="$CONFIG_DIR/names.$$.$RANDOM" n="$CONFIG_DIR/names.json" nj="$CONFIG_DIR/names.json" locked=""
+  # Read, change and write under a short lock: two providers read in parallel no longer overwrite each other's entries
+  # (without the lock, as before, a lost race only costs a name until the next read).
+  ! file_lock "$nj" 10 || locked=1
   [ -f "$n" ] || n=/dev/null
   # Both are read raw, so a broken one counts as [] and cannot spoil the other.
   jq -cn --arg p "$p" --rawfile l /dev/stdin --rawfile n "$n" '
@@ -24,9 +27,10 @@ remember_names() {  # remember_names <p>, the list on stdin
   # test() with a regex for every name is many times slower. A name with a line break fails whole.
   jq -r '([range(128)] | map(false)) as $f
     | (reduce ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:@ +,=-" | explode[]) as $c ($f; .[$c] = true)) as $ok
-    | [.[]? | .name | strings | select(length > 0 and all(explode[]; $ok[.] == true))] | unique | .[]' \
+    | [.[]? | .name | strings | select(length > 0 and all(explode[]; $ok[.] == true) and any(explode[]; ($ok[.] == true) and (. == 46 or . == 95 or . == 45 or . == 58 or . == 64 or . == 32 or . == 43 or . == 44 or . == 61 | not)))] | unique | .[]' \
     "$CONFIG_DIR/names.json" > "$t" 2>/dev/null && mv -f "$t" "$CONFIG_DIR/names" 2>/dev/null
   [ ! -e "$t" ] || rm -f "$t"
+  [ -z "$locked" ] || file_unlock "$nj"
   return 0
 }
 
