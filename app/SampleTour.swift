@@ -196,7 +196,7 @@ struct SampleTourView: View {
 
     @ViewBuilder private func status(_ p: SampleProject) -> some View {
         switch p.state {
-        case .building: HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Building", "Baut")) }
+        case .building: HStack(spacing: 6) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(L("Building", "Baut")) }
         case .failed: Label(L("Failed – waits", "Fehlgeschlagen – wartet"), systemImage: "xmark.octagon").foregroundStyle(.red)
         case .live: Label(L("Live", "Live"), systemImage: "checkmark.circle").foregroundStyle(.green)
         case .waiting:

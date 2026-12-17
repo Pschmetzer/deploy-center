@@ -96,7 +96,10 @@ enum ForceReason {
         a.messageText = L("Deploy window closed", "Deploy-Fenster geschlossen")
         a.informativeText = (closedBecause.isEmpty ? "" : closedBecause + "\n\n")
             + L("To deploy anyway, give a reason. It goes into the journal.", "Um trotzdem zu deployen, einen Grund angeben. Er kommt ins Journal.")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        // A combo box: the last reasons are one pick away, and a new one can still be typed.
+        let field = NSComboBox(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.addItems(withObjectValues: recent)
+        field.completes = true
         field.setAccessibilityLabel(L("Reason", "Grund"))
         a.accessoryView = field
         a.addButton(withTitle: L("Deploy anyway", "Trotzdem deployen"))
@@ -109,7 +112,16 @@ enum ForceReason {
         let answer = a.runModal()
         withExtendedLifetime(gate) {}
         guard answer == .alertFirstButtonReturn, !text().isEmpty else { return nil }
+        remember(text())
         return text()
+    }
+
+    private static let recentKey = "forceReasonsRecent"
+    /// The last five reasons, newest first.
+    static var recent: [String] { UserDefaults.standard.stringArray(forKey: recentKey) ?? [] }
+    static func remember(_ reason: String, in d: UserDefaults = .standard) {
+        let list = [reason] + (d.stringArray(forKey: recentKey) ?? []).filter { $0 != reason }
+        d.set(Array(list.prefix(5)), forKey: recentKey)
     }
 }
 

@@ -638,12 +638,12 @@ struct Row: View {
             }
         case .starting:
             HStack(spacing: 6) {
-                ProgressView().controlSize(.small); Text(L("starting", "startet")).font(.caption)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(L("starting", "startet")).font(.caption)
                 StuckHint(state: item.state, startedAt: item.startedAt, usualMinutes: usualMinutes, showLog: showLog)
             }
         case .running(let s):
             HStack(spacing: 6) {
-                ProgressView().controlSize(.small)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                 if let start = item.startedAt {
                     // Seconds since the start, so a long build is seen as long.
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -833,7 +833,7 @@ struct AgentChips: View {
         if let onFix {
             Button(action: onFix) {
                 HStack(spacing: 4) {
-                    if busy { ProgressView().controlSize(.mini) } else { Image(systemName: "wand.and.stars") }
+                    if busy { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) } else { Image(systemName: "wand.and.stars") }
                     Text(L("Fix with Claude", "Mit Claude beheben"))
                 }
             }

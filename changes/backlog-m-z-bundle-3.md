@@ -1,0 +1,1 @@
+- The "Today" list in the widgets and on the iPhone keeps a row in place when only its detail changes ("2 h" → "3 h") instead of flickering as a new row. Background polling timers allow the system to bundle wake-ups, which saves a little battery.

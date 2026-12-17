@@ -1,0 +1,1 @@
+- `deploys commit-status <project> --yes` sets the commit status `deploy-center/live` on the commit the newest deploy took live, so branch rules and other tools can read it. Without `--yes` it only says what it would do.

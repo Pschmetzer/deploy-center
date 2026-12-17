@@ -2,7 +2,7 @@
 // A plain JSON-RPC client over stdio talks to the server; the server runs the stand-in
 // `deploys` from run.sh (DEPLOYS_BIN), which logs each call to $FAKE_MCP_CALLS. No network.
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1588,8 +1588,18 @@ s.stop();
   r = await b.text("deploys_deploy", { project: "app-web" });
   check("http: a client that cannot ask is refused", r.error && /cannot ask the human/.test(r.text) && a.asked.length === 1, r.text);
   await a.c.close(); await b.c.close();
+  let last = 0;
+  for (let i = 0; i < 25; i++) last = await status({ authorization: "Bearer nope" });
+  check("http: many wrong tokens lock the door for a moment, even for the right one", last === 429 && (await status(auth)) === 429);
   child.kill("SIGTERM");
   rmSync(dir, { recursive: true, force: true });
+  // A token file others can read is refused at start.
+  const open = mkdtempSync(join(tmpdir(), "mcp-http-"));
+  writeFileSync(join(open, "mcp-token"), `${token}\n`, { mode: 0o644 });
+  chmodSync(join(open, "mcp-token"), 0o644);
+  const code = await new Promise((resolve) => { const c2 = spawn(process.execPath, [server, "--http"], { stdio: "ignore", env: { ...process.env, DEPLOYS_CONFIG: open, DEPLOYS_MCP_PORT: String(port + 1) } }); c2.on("exit", resolve); });
+  check("http: a token file readable by others is refused (exit 78)", code === 78, String(code));
+  rmSync(open, { recursive: true, force: true });
 }
 
 process.exit(fails ? 1 : 0);

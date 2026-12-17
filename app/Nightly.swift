@@ -149,7 +149,7 @@ struct NightlySettings: View {
 
             HStack {
                 Button(L("Run now", "Jetzt ausführen")) { confirmRun = true }.disabled(busy || waiting != nil)
-                if busy || waiting != nil { ProgressView().controlSize(.small) }
+                if busy || waiting != nil { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 if waiting != nil { Text(L("The check is running …", "Prüfung läuft …")).font(.caption).foregroundStyle(.secondary) }
             }
             if let readError {

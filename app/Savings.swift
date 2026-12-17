@@ -490,7 +490,7 @@ struct SavingsEntry: View {
                 Spacer()
                 // An old reading ("as of 4 days ago") can be read again at once (IDEEN-NACHTRAG 12).
                 if let refresh {
-                    if model.loadingLedger { ProgressView().controlSize(.mini) }
+                    if model.loadingLedger { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")) }
                     else { Button(L("Recalculate", "Neu berechnen"), action: refresh).buttonStyle(.link)
                         .help(L("Reads the ledger again now; it takes a moment.", "Liest die Bilanz jetzt neu; das dauert einen Moment.")) }
                 }
@@ -584,7 +584,7 @@ private struct EstimateFooter: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if loading { ProgressView().controlSize(.small) }
+                if loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Estimate again", "Neu schätzen"), action: reload).disabled(loading)
             }
         }
@@ -663,7 +663,7 @@ struct SimulatorView: View {
 
     private var loading: some View {
         HStack(spacing: 8) {
-            ProgressView().controlSize(.small)
+            ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
             Text(L("Counting pushes and measuring builds … (this takes a minute)", "Zähle Pushes und messe Builds … (das dauert eine Minute)"))
                 .foregroundStyle(.secondary)
             SimulationProgress(model: model)
@@ -785,7 +785,7 @@ struct LedgerView: View {
                 report(l)
             } else if model.loadingLedger {
                 HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                     Text(L("Counting the pushes that did not build …", "Zähle die Pushes, die nicht gebaut haben …")).foregroundStyle(.secondary)
                 }
             } else if model.ledger != nil {

@@ -1,0 +1,1 @@
+- A deploy-window rule that runs over midnight now says in its summary that the hours after midnight belong to the day it started.
