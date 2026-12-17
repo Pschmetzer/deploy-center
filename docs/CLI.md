@@ -147,6 +147,7 @@ deploys slo --by-month [--months 6] [--json]   # the same per calendar month (UT
 deploys slo set 99.5 | off               # write or remove the goal (refused in observer mode)
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # projects that deploy at a steady pace and now have not for more than 3x their usual gap (median); exit 1 when one is (from the journal; reads only)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # build time per project as median (p50), p90 and the longest, the slowest p90 first (from the journal; reads only)
+deploys why-expensive [--days 7] [--json]   # why the last days cost what they did: the three biggest causes in one sentence each (the busiest project, minutes lost on failed builds, a busy day), against the days before; from the journal. `why` explains one deploy. Reads only
 deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]   # deploys outside working hours and at weekends (local time), per project, and the failure rate inside against outside (from the journal; reads only)
 deploys by-platform [--days 30] [--json]   # per platform: projects, deploys, failures, failure rate and the median build time (from the journal; reads only)
 deploys bursts [--days 90] [--factor 3] [--min 5] [--json]   # days (UTC) with 3x the usual number of deploys or more, with their failures and projects (from the journal; reads only)
