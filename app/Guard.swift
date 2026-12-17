@@ -136,7 +136,7 @@ struct GuardSettings: View {
             GuardAllowances(allowances: status?.allowances ?? [], busy: busy, expired: { Task { await reload(); await store.loadAgentStatus() } }) { a in
                 Task {
                     // A name from an answer that starts with "-" would be read as an option by the script: not handed over.
-                    guard a.project == "*" || Store.safeArg(a.project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
+                    guard a.project == "*" || Store.safeArg(a.project) else { refuseDashName(); return }
                     guard await OwnerCheck.confirm(L("revoke an auto-deploy allowance", "eine Auto-Deploy-Erlaubnis widerrufen")) else { return }
                     await run(["autodeploy", "revoke", a.platform, a.project == "*" ? "--all" : a.project], show: true, only: a.platform)
                 }
@@ -144,7 +144,7 @@ struct GuardSettings: View {
 
             GuardAllowForm(store: store, busy: busy) { platform, project, hours, reason in
                 Task {
-                    guard project == "--all" || Store.safeArg(project) else { job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true; return }
+                    guard project == "--all" || Store.safeArg(project) else { refuseDashName(); return }
                     guard await OwnerCheck.confirm(L("allow auto-deploy for \(hours) h", "Auto-Deploy für \(hours) h erlauben")) else { return }
                     await run(["autodeploy", "allow", platform, project, String(hours)], show: true, only: platform)
                     if !job.failed {
@@ -157,6 +157,11 @@ struct GuardSettings: View {
         } header: {
             Text(L("Auto-deploy guard", "Auto-Deploy-Wächter"))
         }
+    }
+
+    /// A name that starts with "-" would be read as an option by the script: said once, the same way in both places.
+    private func refuseDashName() {
+        job.message = L("The name starts with \"-\": not handed to the script.", "Der Name beginnt mit \"-\": nicht ans Skript übergeben."); job.failed = true
     }
 
     private func reload() async {
