@@ -1,6 +1,18 @@
 // Deploy Center — The popover with the latest messages (More > Latest messages).
 
 import SwiftUI
+import AppKit
+
+/// The messages as plain text for an incident report: oldest first, one line each with date, time and OK/FAILED.
+enum MessagesExport {
+    static func text(_ messages: [Store.Message], scrub: (String) -> String = { $0 }, timeZone: TimeZone = .current) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = timeZone; f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return messages.sorted { $0.date < $1.date }
+            .map { f.string(from: $0.date) + (($0.ok ? "  OK      " : "  FAILED  ")) + scrub($0.text).replacingOccurrences(of: "\n", with: " ") }
+            .joined(separator: "\n")
+    }
+}
 
 struct MessagesPopover: View {
     @ObservedObject var store: Store
@@ -11,16 +23,20 @@ struct MessagesPopover: View {
     /// VoiceOver starts on the heading, the keyboard on the newest message.
     @AccessibilityFocusState private var onHeading: Bool
     @FocusState private var focusedRow: Store.Message.ID?
+    /// Only the lines that failed (an incident hunt); the list itself is not touched.
+    @State private var onlyFailures = false
+    private var shown: [Store.Message] { onlyFailures ? store.messages.filter { !$0.ok } : store.messages }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(L("Latest messages", "Letzte Meldungen")).font(.headline)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($onHeading)
+            Toggle(L("Only failures", "Nur Fehlschläge"), isOn: $onlyFailures).toggleStyle(.checkbox).font(.caption)
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
-                    if store.messages.isEmpty { Text(L("No messages yet", "Noch keine Meldungen")).font(.caption).foregroundStyle(.secondary) }
-                    ForEach(store.messages) { m in
+                    if shown.isEmpty { Text(store.messages.isEmpty ? L("No messages yet", "Noch keine Meldungen") : L("No failures among the messages", "Keine Fehlschläge unter den Meldungen")).font(.caption).foregroundStyle(.secondary) }
+                    ForEach(shown) { m in
                         row(m).focusable().focused($focusedRow, equals: m.id)
                     }
                 }
@@ -33,6 +49,13 @@ struct MessagesPopover: View {
                 store.messages.removeAll(); close()
                 store.show(Store.Toast(text: L(plural(n, "message", "messages") + " cleared", plural(n, "Meldung", "Meldungen") + " geleert"), ok: true,
                                  undoLabel: L("Undo", "Rückgängig"), undo: { [weak store] in store?.messages = old }))
+            }
+            .buttonStyle(.link).font(.caption)
+            .disabled(store.messages.isEmpty)
+            Button(L("Copy as text", "Als Text kopieren")) {
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.setString(MessagesExport.text(store.messages, scrub: { Demo.scrub($0, items: store.allItems) }), forType: .string)
             }
             .buttonStyle(.link).font(.caption)
             .disabled(store.messages.isEmpty)

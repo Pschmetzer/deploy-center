@@ -12,12 +12,17 @@
 #     "page": "abc123",                    // the page id
 #     "failed": "partial_outage",          // optional: what a failed build sets (default partial_outage; statuspage.io
 #                                          //   also major_outage, degraded_performance; Instatus the same in its own spelling)
+#     "failAfter": 2,                      // optional: a project goes to the outage only after this many runs in a row
+#                                          //   saw its newest build failed (default 1: at once). A live build resets it.
 #     "components": { "app-web": "cmp1", "api": "cmp2" } }   // project name -> component id
 #
 # Env: STATUSPAGE_PUSH_KEY  the API key (Statuspage: the page's API key; Instatus: an API token). Read from the
 #                           environment and handed to curl on stdin, never on its command line.
 #      DEPLOYS              the CLI to call (default: deploys on PATH)
 #      STATUSPAGE_PUSH_API  the API base, for a test server (default: the provider's own, https only)
+#      STATUSPAGE_PUSH_STATE  where the failed-run counts of failAfter are kept (default: <config>/statuspage-push-state.json)
+# A 429 or 5xx is tried again up to three times (curl --retry, which waits as Retry-After says). The exit code is 1 when
+# any component could not be set, and the last line says how many were set and how many were not.
 set -euo pipefail
 DEPLOYS="${DEPLOYS:-deploys}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -47,6 +52,11 @@ case "$provider" in statuspage|instatus) ;; *) echo "$config: provider must be s
 bad="$(jq -r '[.page] + (.components | to_entries | map(.value | tostring)) | map(select(test("^[A-Za-z0-9_-]+$") | not)) | .[0] // empty' "$config")"
 [ -z "$bad" ] || { echo "$config: ids may only hold letters, digits, - and _ (got \"$bad\")." >&2; exit 1; }
 
+fail_after="$(jq -r '.failAfter // 1' "$config")"
+case "$fail_after" in ""|*[!0-9]*|0) echo "$config: \"failAfter\" must be a number of runs, 1 or more" >&2; exit 1 ;; esac
+state_file="${STATUSPAGE_PUSH_STATE:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}/statuspage-push-state.json}"
+state="$(jq -c 'if type == "object" then . else {} end' "$state_file" 2>/dev/null)" || state='{}'
+[ -n "$state" ] || state='{}'
 failed_as="$(jq -r '.failed // "partial_outage"' "$config")"
 case "$failed_as" in partial_outage|major_outage|degraded_performance) ;; *) echo "$config: \"failed\" must be partial_outage, major_outage or degraded_performance" >&2; exit 1 ;; esac
 # Instatus spells them without underscores, in capitals.
@@ -72,25 +82,38 @@ if [ -z "$base" ]; then
 fi
 case "$base" in https://*) ;; http://localhost*|http://127.0.0.1*) ;; *) echo "STATUSPAGE_PUSH_API must be https://" >&2; exit 1 ;; esac
 
-rc=0
+rc=0 nset=0 nfail=0 nwait=0
 while IFS=$'\t' read -r name comp st; do
   word="$(status_word "$st")"
+  # Hysteresis: a failed newest build counts one more run; anything else resets. Held back until failAfter runs.
+  key="$page/$name"
+  prev="$(jq -r --arg k "$key" '.[$k] // 0 | tonumber? // 0' <<<"$state")"
+  if [ "$st" = operational ]; then runs=0; else runs=$((prev + 1)); fi
+  state="$(jq -c --arg k "$key" --argjson n "$runs" '. + {($k): $n}' <<<"$state")"
+  if [ "$st" != operational ] && [ "$runs" -lt "$fail_after" ]; then
+    echo "$name: newest build failed in $runs of $fail_after runs; not set yet"; nwait=$((nwait + 1)); continue
+  fi
   if [ "$provider" = instatus ]; then
     url="$base/$page/components/$comp"; method=PUT; body="$(jq -nc --arg s "$word" '{status:$s}')"
   else
     url="$base/$page/components/$comp"; method=PATCH; body="$(jq -nc --arg s "$word" '{component:{status:$s}}')"
   fi
-  if [ "$yes" != 1 ]; then echo "would set $name ($comp) to $word"; continue; fi
+  if [ "$yes" != 1 ]; then echo "would set $name ($comp) to $word"; state="$(jq -c --arg k "$key" --argjson n "$prev" '. + {($k): $n}' <<<"$state")"; continue; fi
   [ -n "${STATUSPAGE_PUSH_KEY:-}" ] || { echo "Set STATUSPAGE_PUSH_KEY to send." >&2; exit 1; }
   # Only what could break out of the curl config line or the header: quotes, backslash, spaces and control characters.
   # (Instatus tokens are not limited to letters, digits and . _ -.)
   case "$STATUSPAGE_PUSH_KEY" in *[\"\\]*|*[[:space:]]*|*[[:cntrl:]]*) echo "STATUSPAGE_PUSH_KEY has characters a key cannot have (quote, backslash, space or control character)" >&2; exit 1 ;; esac
   if [ "$provider" = instatus ]; then auth="Authorization: Bearer $STATUSPAGE_PUSH_KEY"; else auth="Authorization: OAuth $STATUSPAGE_PUSH_KEY"; fi
   if { printf 'url = "%s"\nheader = "%s"\n' "$url" "$auth"; } \
-      | curl -fsS -K - --connect-timeout 5 --max-time 20 -X "$method" -H 'Content-Type: application/json' --data-binary "$body" -o /dev/null; then
-    echo "set $name to $word"
+      | curl -fsS -K - --connect-timeout 5 --max-time 20 --retry 3 --retry-max-time 60 -X "$method" -H 'Content-Type: application/json' --data-binary "$body" -o /dev/null; then
+    echo "set $name to $word"; nset=$((nset + 1))
   else
-    echo "$name: could not set the component" >&2; rc=1
+    echo "$name: could not set the component" >&2; rc=1; nfail=$((nfail + 1))
   fi
 done <<<"$plan"
+# The counts are kept only after a real run (a dry run leaves them as they were).
+if [ "$yes" = 1 ]; then
+  mkdir -p "$(dirname "$state_file")" 2>/dev/null && printf '%s\n' "$state" > "$state_file.tmp.$$" 2>/dev/null && mv "$state_file.tmp.$$" "$state_file" || rm -f "$state_file.tmp.$$" 2>/dev/null
+  echo "$nset set, $nfail not set, $nwait held back"
+fi
 exit "$rc"

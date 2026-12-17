@@ -80,6 +80,8 @@ struct CloudCleanerRow: Decodable, Equatable {
     @Published private(set) var cloudNoPR: [String: Int] = [:]
     @Published private(set) var lastNow: String?      // what the last "archive now" did, one line
     private var task: Task<Void, Never>?
+    /// When the hourly run last started (for the catch-up after a wake).
+    private var lastAutoRun = Date()
     private var signIn: [String: SignInWindow] = [:]
 
     static var dir: URL { QuitApps.configDir }
@@ -91,11 +93,23 @@ struct CloudCleanerRow: Decodable, Equatable {
     func start() {
         ClaudeBridge.shared.start()
         guard task == nil else { return }
+        // The hour of sleep does not count the time the Mac slept: after the wake, an overdue run is made at once.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, CloudCleaner.on, Date().timeIntervalSince(self.lastAutoRun) >= 3300 else { return }
+                self.lastAutoRun = Date()
+                await self.runAll(test: false)
+            }
+        }
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000_000)   // let the app settle first
             while !Task.isCancelled {
-                if CloudCleaner.on { await self?.runAll(test: false) }
-                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+                // Not while the screens are off; on battery, in Low Power Mode or under load the next run comes later (PollPace).
+                if CloudCleaner.on {
+                    await MainActor.run { self?.lastAutoRun = Date() }
+                    if !PollPace.screensAsleep { await self?.runAll(test: false) }
+                }
+                try? await Task.sleep(nanoseconds: UInt64(3_600 * PollPace.now) * 1_000_000_000)
             }
         }
     }
@@ -325,7 +339,18 @@ struct CloudCleanerRow: Decodable, Equatable {
 
     private func update(_ id: String, _ f: (inout CloudCleanerState.Account) -> Void) {
         var a = state.accounts[id] ?? .init(); f(&a); state.accounts[id] = a
-        save()
+        scheduleSave()
+    }
+    private var saveScheduled = false
+    /// Several updates of one run (every account, every step) are written once, a moment later.
+    private func scheduleSave() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            self?.saveScheduled = false
+            self?.save()
+        }
     }
     private func load() {
         if let d = try? Data(contentsOf: Self.stateFile), let s = try? JSONDecoder().decode(CloudCleanerState.self, from: d) { state = s }
@@ -384,7 +409,20 @@ struct CloudCleanerRow: Decodable, Equatable {
         super.init()
         window.title = L("Sign in to claude.ai: ", "Bei claude.ai anmelden: ") + label
         window.isReleasedWhenClosed = false
-        window.contentView = web
+        // Google blocks its sign-in in a built-in browser: said above the page, with the way that works.
+        let note = NSTextField(wrappingLabelWithString: L("Google sign-in often does not work in this window. Choose “Continue with email”: Claude sends a link or code to your inbox.",
+                                                          "Die Google-Anmeldung funktioniert in diesem Fenster oft nicht. „Mit E-Mail fortfahren“ wählen: Claude schickt einen Link oder Code per E-Mail."))
+        note.font = .systemFont(ofSize: 11); note.textColor = .secondaryLabelColor
+        note.setContentCompressionResistancePriority(.required, for: .vertical)
+        web.translatesAutoresizingMaskIntoConstraints = false
+        let stack = NSStackView(views: [note, web])
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 4
+        stack.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 0, right: 8)
+        window.contentView = stack
+        NSLayoutConstraint.activate([
+            note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -16),
+            web.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -16),
+        ])
         window.delegate = self
         web.navigationDelegate = self
         web.uiDelegate = self

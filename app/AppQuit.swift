@@ -35,7 +35,12 @@ enum QuitApps {
                                      "io.tailscale.ipn.macos", "com.tailscale.ipn.macsys", "com.wireguard.macos", "net.mullvad.vpn", "com.nordvpn.macos",
                                      "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "org.keepassxc.keepassxc",
                                      "com.getdropbox.dropbox", "com.backblaze.bzbmenu", "com.apple.TimeMachine", "com.apple.backup.launcher",
-                                     "com.apple.QuickTimePlayerX", "com.obsproject.obs-studio", "com.apple.PhotoBooth"]
+                                     "com.apple.QuickTimePlayerX", "com.obsproject.obs-studio", "com.apple.PhotoBooth",
+                                     // More terminals and editors (a running command or unsaved work), and the container engines: quitting
+                                     // Docker Desktop or OrbStack stops every container.
+                                     "net.kovidgoyal.kitty", "com.github.wez.wezterm", "org.alacritty", "co.zeit.hyper", "org.tabby",
+                                     "com.todesktop.230313mzl4w4u92", "com.microsoft.VSCode", "dev.zed.Zed", "com.mitchellh.ghostty", "dev.warp.Warp-Stable",
+                                     "com.docker.docker", "dev.orbstack.OrbStack", "com.electron.orbstack", "com.github.abiosoft.colima"]
     /// Not in the "not needed" suggestion (they may still be picked by hand).
     static let notSuggested: Set<String> = ["com.google.Chrome"]
 
@@ -101,6 +106,11 @@ enum QuitApps {
     /// RSS in MB of each pid with everything below it (one ps). Shared pages count twice: enough to sort by.
     static func treeMB(_ pids: [pid_t]) -> [pid_t: Int] { treeUsage(pids).mb }
 
+    /// A `ps` or `launchctl` that does not answer (a stuck system) is ended after `seconds`, so the reading cannot wait for ever.
+    static func stopAfter(_ p: Process, seconds: Double = 10) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) { if p.isRunning { p.terminate() } }
+    }
+
     /// The CPU percent of each process with everything below it.
     static func treeCPU(_ pids: [pid_t]) -> [pid_t: Double] { treeUsage(pids).cpu }
 
@@ -109,6 +119,7 @@ enum QuitApps {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-axo", "pid=,ppid=,rss=,%cpu="]
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return ([:], [:]) }
+        stopAfter(p)
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
         var kids: [pid_t: [pid_t]] = [:], rss: [pid_t: Double] = [:], cpu: [pid_t: Double] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
@@ -131,6 +142,7 @@ enum QuitApps {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-U", String(getuid()), "-o", "pid=,ppid=,lstart=,comm="]
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return [:] }
+        stopAfter(p)
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
         var out: [pid_t: (ppid: pid_t, start: String, exe: String)] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
@@ -180,6 +192,7 @@ enum QuitApps {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/launchctl"); p.arguments = ["list"]
         let pipe = Pipe(); p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return nil }
+        stopAfter(p)
         let data = pipe.fileHandleForReading.readDataToEndOfFile(); p.waitUntilExit()
         guard p.terminationStatus == 0, !data.isEmpty else { return nil }
         return Set(String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { pid_t($0.split(separator: "\t").first ?? "") })
@@ -250,7 +263,8 @@ final class AppQuitter: ObservableObject {
     private func reloadConfig() {
         let a = try? FileManager.default.attributesOfItem(atPath: QuitApps.confFile.path)
         let when = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
-        let stamp = "\(when)/\((a?[.size] as? NSNumber)?.intValue ?? -1)"
+        // The file number too: a save writes a new file and moves it over, so a change of the same size in the same second still shows.
+        let stamp = "\(when)/\((a?[.size] as? NSNumber)?.intValue ?? -1)/\((a?[.systemFileNumber] as? NSNumber)?.intValue ?? 0)"
         guard stamp != confStamp else { return }
         // A file that cannot be read now is asked again at the next tick: permissions do not change the stamp.
         confStamp = a != nil && !FileManager.default.isReadableFile(atPath: QuitApps.confFile.path) ? nil : stamp

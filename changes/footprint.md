@@ -1,0 +1,1 @@
+- `deploys footprint` gives a rough energy (kWh) and CO2 estimate of your builds per project from the journal. The factors are assumptions you can set (`DEPLOYS_KWH_PER_MIN`, `DEPLOYS_G_CO2_PER_KWH`) and the output names them.

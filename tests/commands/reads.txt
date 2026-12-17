@@ -34,6 +34,7 @@ comments
 compare
 completion
 compress-check
+config-check
 control
 cookie-check
 cost
@@ -70,6 +71,7 @@ export
 failing
 flaky
 follow
+footprint
 forecast
 git-tune
 github-budget
@@ -137,6 +139,7 @@ price
 project-budget
 prompt
 provider-check
+provider-status
 providers
 prs
 prs-usage

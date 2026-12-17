@@ -82,6 +82,20 @@ import Foundation
     expect("31-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘Y" }.count, 1)
 }
 
+@MainActor func suite_neu193_markdowntable() {
+    let t = ListKeys.markdownTable([item(.vercel)], demo: false)
+    let lines = t.components(separatedBy: "\n")
+    expect("193 rows", lines.count, 3)
+    expect("193 header cols", lines[0].components(separatedBy: " | ").count, 5)
+    expect("193 name", lines[2].hasPrefix("| app | Vercel | "), true)
+    expect("193 empty", ListKeys.markdownTable([], demo: false).components(separatedBy: "\n").count, 2)
+}
+
+@MainActor func suite_neu183_livebody() {
+    expect("183 plain", Store.liveBody("Vercel", slowdown: nil), "Vercel")
+    expect("183 slow", Store.liveBody("Vercel", slowdown: (last: 8, usual: 3)), "Vercel · " + L("Build 8 min (usually 3 min)", "Build 8 Min (sonst 3 Min)"))
+}
+
 @MainActor func suite_neu196_mailurl() {
     let u = WeekDigest.mailURL(markdown: "a & b + c\n| x |")
     expect("196 scheme", u?.scheme ?? "", "mailto")

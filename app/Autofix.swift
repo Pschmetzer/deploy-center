@@ -68,6 +68,8 @@ struct AutofixSettings: View {
                                : L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-."))
                 check(status?.token == true)
             }
+            // A typed token does not wait in memory after the panel is closed.
+            .onDisappear { token = "" }
             if !token.isEmpty, !token.hasPrefix("sk-ant-") {
                 Text(L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-.")).font(.caption).foregroundStyle(.secondary)
             }
@@ -152,7 +154,13 @@ struct AutofixSettings: View {
         } header: {
             Text("Autofix")
         }
-        .task { await reload() }
+        .task {
+            // While the settings are open: hand-overs that happen in the background show up without closing and opening again.
+            while !Task.isCancelled {
+                if !busy { await reload() }
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+            }
+        }
         .confirmationDialog(L("Send build logs to your Claude routine?", "Build-Logs an deine Claude-Routine senden?"), isPresented: $confirmRun, titleVisibility: .visible) {
             Button(L("Run now", "Jetzt ausführen")) { Task {
                 guard await OwnerCheck.confirm(L("send build logs to your Claude routine", "Build-Logs an deine Claude-Routine senden")) else { return }
