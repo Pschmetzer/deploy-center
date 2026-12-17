@@ -1305,7 +1305,7 @@ Gegen IDEEN 1–5, CHANGELOG und git log abgeglichen; nur Neues. ★ = die 15 st
 901. ✅ [Fun] **Grüne Serie pro Projekt.** Zählt aufeinanderfolgende erfolgreiche Deploys je Projekt und feiert runde Zahlen dezent.
 902. [Fun] **Sparschwein in der Menüleiste.** Bei jedem Meilenstein der Ersparnis eine kurze Animation des Menüleisten-Symbols, bei „Bewegung reduzieren“ aus.
 903. [Fun] **Team-Sparliga.** In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person.
-904. [Fun] **Alles-live-Moment.** Ist abends nichts mehr wartend und alles grün, zeigt die App einmal ein kleines „Feierabend“-Bild statt einer leeren Liste.
+904. ◐ (PR: nach 18 Uhr sagt der leere Stand „Schönen Feierabend“; kein Bild, kein Einmal-Zähler) [Fun] **Alles-live-Moment.** Ist abends nichts mehr wartend und alles grün, zeigt die App einmal ein kleines „Feierabend“-Bild statt einer leeren Liste.
 905. ◐ (teilweise: deploys setup checklist [global] + health score per project; no per-project setup maturity score) [Feature] **Setup-Reifegrad.** Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt.
 
 
