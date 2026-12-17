@@ -29,6 +29,9 @@ enum SearchFilter {
         if q.failed && !i.failed { return false }
         if q.waiting && !i.hasNewCommits { return false }
         if q.running && !i.state.isActive { return false }
+        if q.live && (i.failed || i.lastAt == nil || i.state.isActive) { return false }
+        // The live address is the project's own; in demo mode it must not be searchable.
+        if let dom = q.domain, Demo.on || !(i.domain ?? "").lowercased().contains(dom) { return false }
         if let p = q.platform, i.platform.cli != p { return false }
         // In demo mode the real repo name must not be searchable.
         if let r = q.repo, Demo.on || !(i.repo ?? "").lowercased().contains(r) { return false }

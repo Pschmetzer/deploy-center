@@ -6,6 +6,10 @@ import Foundation
     expect("group: name cleaned", ProjectGroups.clean("  Team  A "), "Team-A")
     expect("group: empty stays empty", ProjectGroups.clean("   "), "")
     expect("group: cut at 30", ProjectGroups.clean(String(repeating: "x", count: 50)).count, 30)
+    expect("search: is:building is is:running", SearchQuery("is:building").running, true)
+    expect("search: is:live", SearchQuery("is:live shop").live, true)
+    expect("search: domain:", SearchQuery("domain:shop.example").domain ?? "nil", "shop.example")
+    expect("search: -is:live is excluded, not a word", SearchQuery("-is:live").excluded.first?.live ?? false, true)
     expect("group: operator read", SearchQuery("group:team-a api").group ?? "nil", "team-a")
     expect("group: the rest stays a word", SearchQuery("group:team-a api").terms, ["api"])
     let d = UserDefaults(suiteName: "groups-test-\(UUID().uuidString)")!
