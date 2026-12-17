@@ -258,12 +258,24 @@ perf_dur() {  # perf_dur 10m|90s|1h|90 → seconds; anything else (1.5h) fails i
   case "$1" in *m) echo $(( ${1%m} * 60 )) ;; *h) echo $(( ${1%h} * 3600 )) ;; *s) echo "${1%s}" ;; *) echo "$1" ;; esac
 }
 
+# A process id that lives: kill -0 answers "not permitted" (EPERM) for another user's process, which is alive all the same.
+declare -F pid_alive >/dev/null || pid_alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
+# Seconds since the file changed; 999999 (old) when that cannot be read, so a lock of unknown age is not kept for ever.
+perf_age() { local m; m="$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null)" || { echo 999999; return 0; }; echo $(( $(date +%s) - m )); }
 perf_lock() {  # mkdir lock with pid and time; a lock of a dead process, or one without a pid after 30 s, is broken
-  local l="$PERF_DIR/admit.lock" i=0 pid age
+  local l="$PERF_DIR/admit.lock" i=0 pid age t
   mkdir -p "$PERF_DIR" 2>/dev/null || return 1
   while ! mkdir "$l" 2>/dev/null; do
-    pid="$(cat "$l/pid" 2>/dev/null || true)"; age=$(( $(date +%s) - $(stat -c %Y "$l" 2>/dev/null || stat -f %m "$l" 2>/dev/null || date +%s) ))
-    if { [ -z "$pid" ] && [ "$age" -gt 30 ]; } || { [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; }; then rm -rf "$l"; continue; fi
+    pid="$(cat "$l/pid" 2>/dev/null || true)"; age="$(perf_age "$l")"
+    if { [ -z "$pid" ] && [ "$age" -gt 30 ]; } || { [ -n "$pid" ] && ! pid_alive "$pid"; }; then
+      # Moved away first (one rename wins); if what was moved is not what was judged (a new holder made it in between),
+      # it is given back, as lock_clear_stale does.
+      t="$l.stale.$$.$RANDOM"
+      if mv "$l" "$t" 2>/dev/null; then
+        if [ "$(cat "$t/pid" 2>/dev/null || true)" = "$pid" ]; then rm -rf "$t"; else [ -e "$l" ] || mv "$t" "$l" 2>/dev/null || true; rm -rf "$t"; fi
+      fi
+      continue
+    fi
     i=$((i + 1)); [ "$i" -lt 50 ] || return 1; sleep 0.2
   done
   ( set -C; echo "$$" > "$l/pid" ) 2>/dev/null || return 1   # O_EXCL: of two mkdirs that both "succeeded", one holds it
@@ -274,20 +286,32 @@ perf_unlock() { [ "$(cat "$PERF_DIR/admit.lock/pid" 2>/dev/null || true)" = "$$"
 # The line of waiting heavy commands: perf/queue/<epoch>.<pid>, one file per command that had to wait. Only the oldest
 # live one may start; a newcomer does not jump the line while others wait. A file whose process is gone (a hook that
 # timed out, a killed shell) is removed by whoever looks next.
+# A ticket is live when its process is, and (a ticket made with a start time) is the same process: a pid that another program got
+# since would keep the ticket, and the line, for ever.
+perf_ticket_live() {  # perf_ticket_live <ticket name> <pid>
+  local st="" now
+  pid_alive "$2" || return 1
+  IFS= read -r st < "$PERF_DIR/queue/$1" 2>/dev/null || true
+  [ -z "$st" ] && return 0
+  now="$(ps -o lstart= -p "$2" 2>/dev/null)" || return 0
+  [ -z "$now" ] || [ "$now" = "$st" ]
+}
 perf_queue_head() {  # the oldest live ticket's name, or nothing; removes dead ones
   local f p
-  for f in $(ls "$PERF_DIR/queue" 2>/dev/null | sort); do
+  for f in "$PERF_DIR/queue"/*; do
+    [ -e "$f" ] || continue; f="${f##*/}"
     p="${f#*.}"; case "$p" in ''|*[!0-9]*) rm -f "$PERF_DIR/queue/$f"; continue ;; esac
-    if kill -0 "$p" 2>/dev/null; then echo "$f"; return 0; fi
+    if perf_ticket_live "$f" "$p"; then echo "$f"; return 0; fi
     rm -f "$PERF_DIR/queue/$f"
   done
 }
 perf_queue_ahead() {  # perf_queue_ahead <my ticket or nothing>: how many live tickets are older than mine
   local f p n=0
-  for f in $(ls "$PERF_DIR/queue" 2>/dev/null | sort); do
+  for f in "$PERF_DIR/queue"/*; do
+    [ -e "$f" ] || continue; f="${f##*/}"
     [ "$f" != "$1" ] || break
     p="${f#*.}"; case "$p" in ''|*[!0-9]*) continue ;; esac
-    ! kill -0 "$p" 2>/dev/null || n=$((n + 1))
+    ! perf_ticket_live "$f" "$p" || n=$((n + 1))
   done
   echo "$n"
 }
@@ -375,7 +399,7 @@ perf_wait_loop() {
     # Had to wait: take a place in the line (once).
     if [ -z "$PERF_TICKET" ] && mkdir -p "$PERF_DIR/queue" 2>/dev/null; then
       PERF_TICKET="$(printf '%010d.%s' "$start" "$$")"
-      : > "$PERF_DIR/queue/$PERF_TICKET" 2>/dev/null || PERF_TICKET=""
+      { ps -o lstart= -p "$$" 2>/dev/null || true; } > "$PERF_DIR/queue/$PERF_TICKET" 2>/dev/null || PERF_TICKET=""
     fi
     now="$(date +%s)"
     if [ $(( now - start )) -ge "$maxw" ]; then

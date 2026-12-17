@@ -1,0 +1,1 @@
+- CLI: file locks name their holder: a slow but living holder keeps the lock for up to a minute, and a run only removes its own lock; the perf admit lock is taken over by rename (no race), counts an unreadable age as old, and a process of another user counts as alive; waiting tickets with a blank in the name or a reused pid no longer hold the line.
