@@ -16,6 +16,7 @@ deploy-at
 deploy-changed
 dispatch
 freeze
+freeze-say
 guard
 hook
 jobs

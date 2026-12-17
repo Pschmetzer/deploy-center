@@ -52,6 +52,9 @@ struct AutoshipConfig: Equatable {
 
     /// Valid here and for jq, but read differently there: \h, \R and \N{…} stand for themselves in the script.
     var warning: String? {
+        for p in patterns where Self.approvesEverything(p) {
+            return L("This pattern approves every commit: \(p)", "Dieses Muster gibt jeden Commit frei: \(p)")
+        }
         for p in patterns {
             // Escaped backslashes are taken out first, so "\\h" does not count.
             let plain = p.replacingOccurrences(of: "\\\\", with: "")
@@ -60,6 +63,14 @@ struct AutoshipConfig: Equatable {
             }
         }
         return nil
+    }
+
+    /// A pattern that matches the empty text and a few unlike ones ("." , ".*", "^"): it would approve every commit.
+    static func approvesEverything(_ p: String) -> Bool {
+        guard let re = try? NSRegularExpression(pattern: p) else { return false }
+        return ["", "a", "fix: typo in README", "Zq 7!\u{00E4}\n--"].allSatisfy {
+            re.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+        }
     }
 
     private static func hasWordFlag(_ p: String) -> Bool {
@@ -99,6 +110,8 @@ struct AutoshipConfig: Equatable {
     }
 
     static func load() -> AutoshipConfig { parse(try? Data(contentsOf: url)) }
+    /// The file exists but is no JSON object: the defaults on screen are not what is on disk.
+    static var fileUnreadable: Bool { DeployWindowConfig.unreadable(try? Data(contentsOf: url)) }
     /// An error text when it failed; a file that is not valid JSON is never written over.
     func save() -> String? {
         if let p = problem { return p }
@@ -152,6 +165,8 @@ struct AutoshipPatternTest: View {
             p.arguments = ["-n", "--arg", "m", message, "--argjson", "pats", json, "[$pats[] as $p | $m | test($p)] | any"]
             p.standardOutput = out; p.standardError = FileHandle.nullDevice
             do { try p.run() } catch { return nil }
+            // A pattern with endless backtracking must not hang this for good: jq is stopped after 5 seconds.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 5) { if p.isRunning { p.terminate() } }
             let data = out.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
             guard p.terminationStatus == 0 else { return nil }
@@ -208,6 +223,7 @@ struct AutoshipSettings: View {
     @State private var patternText = AutoshipConfig.load().patterns.joined(separator: "\n")
     @State private var status: AutoshipStatus?
     @State private var readError: String?
+    @State private var fileBad = AutoshipConfig.fileUnreadable
     @State private var saveError: String?
     @State private var message: String?
     @State private var failed = false
@@ -294,6 +310,10 @@ struct AutoshipSettings: View {
             picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [0, 1, 2, 3, 5, 10], $config.maxPerDay) { $0 == 0 ? L("0 (never: nothing deploys)", "0 (nie: nichts wird deployt)") : "\($0)" }
             Toggle(L("Notify on a deploy or an error", "Mitteilung bei Deploy oder Fehler"), isOn: $config.notify)
 
+            if fileBad {
+                ErrorText(L("autoship.json is not valid JSON, so the values here are the defaults, not what is in the file. Fix it by hand first.",
+                            "autoship.json ist kein gültiges JSON; die Werte hier sind die Standardwerte, nicht der Inhalt der Datei. Erst von Hand korrigieren."))
+            }
             // The patterns are compiled once per redraw, not three times.
             let problem = config.problem
             if let p = problem { ErrorText(p) }
@@ -334,7 +354,7 @@ struct AutoshipSettings: View {
                     if runs.count > 20 {
                         Button(showAllRuns ? L("Show fewer", "Weniger zeigen") : L("Show all \(runs.count)", "Alle \(runs.count) zeigen")) { showAllRuns.toggle() }.buttonStyle(.link)
                     }
-                    ForEach(runs.prefix(showAllRuns ? runs.count : 20)) { r in
+                    ForEach(Array(runs.prefix(showAllRuns ? runs.count : 20).enumerated()), id: \.offset) { _, r in
                         VStack(alignment: .leading, spacing: 1) {
                             Text(shown(r.project) + " · " + uiDate(Date(timeIntervalSince1970: r.at), date: .abbreviated, time: .shortened))
                             Text(Demo.scrub(r.text, items: allItems)).foregroundStyle(r.code == "failed" || r.code == "error" ? Color.warningText : .secondary)
