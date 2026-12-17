@@ -394,3 +394,6 @@ tests/cli-bugs-tests.sh lib/*
 tests/cli-r44-tests.sh deploys
 tests/cli-r44-tests.sh lib/*
 tests/cli-r44-tests.sh providers/*
+tests/cli-r45-tests.sh deploys
+tests/cli-r45-tests.sh lib/*
+tests/cli-r45-tests.sh providers/*

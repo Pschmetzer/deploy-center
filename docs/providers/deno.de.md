@@ -32,7 +32,7 @@ Nicht möglich. Die Git-Integration änderst du im Dashboard; `deploys deno auto
 deploys deno deploy <project> --yes
 ```
 
-Das deployt das neueste Deployment des Produktions-Branches des Projekts neu als Produktion, nie das eines Vorschau-Branches. Die API von Deno nennt diesen Branch nicht: Er ist `main` (oder `master`, wenn nur dieser Deployments hat) oder was `{"branches":{"<project>":"<branch>"}}` in `deno.json` im Konfigurationsordner sagt. Ein Deployment ohne Branch (`deployctl`) zählt. Die Deploy-ID ist das neue Deployment; `deploys deno status <project> <deployment id>` verfolgt es: `pending` zählt als Bauen, `success` als fertig, `failed` als fehlgeschlagen. `--sha`, `--preview`, `--no-cache`, Abbrechen, Zurückrollen und Logs werden abgelehnt, bevor etwas gesendet wird.
+Das deployt das neueste Deployment des Produktions-Branches des Projekts neu als Produktion, nie das eines Vorschau-Branches. Die API von Deno nennt diesen Branch nicht: Er ist `main` (oder `master`, wenn nur dieser Deployments hat) oder was `{"branches":{"<project>":"<branch>"}}` in `deno.json` im Konfigurationsordner sagt. Ein Deployment ohne Branch (`deployctl`) zählt. Die Deploy-ID ist das neue Deployment; `deploys deno status <project> <deployment id>` verfolgt es: `pending` zählt als Bauen, `success` als fertig, `failed` als fehlgeschlagen. `--sha`, `--preview`, `--no-cache` und Abbrechen werden abgelehnt, bevor etwas gesendet wird. `deploys rollback <project>` setzt den neuesten früheren erfolgreichen Deploy des Produktions-Branches live (`--dry-run` nennt ihn; auch mit angegebener Deployment-ID), `deploys logs <project>` zeigt das Build-Log des neuesten Deployments.
 
 ## Weitere Befehle
 

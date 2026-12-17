@@ -93,7 +93,7 @@ deno_branches() {
 }
 
 deno_meta() {
-  printf '{"id":"deno","label":"Deno Deploy","noun":"project","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":false,"logs":false,"preview":false}}\n' "$DENO_KEYCHAIN"
+  printf '{"id":"deno","label":"Deno Deploy","noun":"project","defaultOn":false,"keyEnv":["DENO_DEPLOY_TOKEN"],"keychain":"%s","caps":{"off":false,"sha":false,"cancel":false,"rollback":true,"logs":true,"preview":false}}\n' "$DENO_KEYCHAIN"
 }
 
 deno_ready() { command -v curl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && deno_key >/dev/null 2>&1 && deno_org >/dev/null 2>&1; }
@@ -197,8 +197,54 @@ deno_json() {
 # Deno Deploy builds from its GitHub integration or deployctl; this tool does not switch that.
 deno_off() { die "Deno Deploy cannot turn auto-deploy off from here: change the Git integration in the dashboard"; }
 deno_cancel() { die "Deno Deploy cannot cancel a deployment from here"; }
-deno_rollback() { die "Deno Deploy cannot roll back from here: promote an earlier deployment in the dashboard"; }
-deno_logs() { die "Deno Deploy cannot show build logs from here: open the deployment in the dashboard"; }
+
+# deno_rollback_target <project>: the deployment a rollback goes back to (reads only): the newest successful one of the
+# production branch before the one that is live. {id, sha, createdAt, wasLive, liveId}.
+deno_rollback_target() {
+  local p="${1:-}" ds t
+  deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
+  ds="$(deno_deployments_prod "$p")" || die "Deno Deploy: could not read the deployments of $p"
+  t="$(printf '%s' "$ds" | jq -c --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'
+      [prod($br[$p])[] | select(.status == "success")] as $ok
+      | if ($ok | length) < 2 then empty else $ok[1] as $x
+        | {id:$x.id, sha:($x.relatedCommit.hash // null), createdAt:($x.createdAt | t), wasLive:true, liveId:$ok[0].id} end')"
+  [ -n "$t" ] || die "Deno Deploy: $p has no earlier successful deployment to go back to"
+  printf '%s\n' "$t"
+}
+
+# deno_rollback <project> [deployment id]: promote the earlier deployment to production (the same redeploy a start uses,
+# with an old deployment). Without an id, the one deno_rollback_target names.
+deno_rollback() {
+  local p="${1:-}" id="${2:-}" out
+  deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
+  if [ -z "$id" ]; then id="$(deno_rollback_target "$p" | jq -r .id)" || exit 1
+  else
+    deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
+    out="$(deno_call GET "/deployments/$id")" || die "Deno Deploy: could not read deployment $id"
+    [ "$(printf '%s' "$out" | jq -r '.status // empty')" = success ] || die "Deno Deploy: deployment $id did not succeed; it cannot go live"
+  fi
+  deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
+  out="$(deno_call POST "/deployments/$id/redeploy" '{"production":true}' 2>&1)" || die "Deno Deploy: could not roll $p back: $out"
+  printf '%s' "$out" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1 || die "Deno Deploy answered without a deployment for the rollback of $p"
+  printf '%s' "$out" | jq -c --arg b "$id" "$DENO_JQ"'{id:.id, state:(.status // "pending"), phase:((.status // "pending") | phase), message:"Deno Deploy: \($b) is going back to production"}'
+}
+
+# deno_logs <project> [lines] [deployment id]: the end of a build log (the newest production deployment by default).
+# The API streams one JSON object per line ({time, level, message}); other lines are shown as they are.
+deno_logs() {
+  local p="${1:-}" n="${2:-200}" d="${3:-}" out ds
+  deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -ge 1 ] || n=200
+  if [ -z "$d" ]; then
+    ds="$(deno_deployments_prod "$p")" || die "Deno Deploy: could not read the deployments of $p"
+    d="$(printf '%s' "$ds" | jq -r --argjson br "$(deno_branches)" --arg p "$p" "$DENO_JQ"'prod($br[$p])[0].id // empty')"
+    [ -n "$d" ] || die "Deno Deploy: $p has no deployments yet"
+  fi
+  deno_valid_id "$d" || die "Deno Deploy: odd deployment id \"$d\""
+  out="$(deno_call GET "/deployments/$d/build_logs")" || die "Deno Deploy: could not read the build log of $d"
+  printf '%s\n' "$out" | jq -Rr 'fromjson? // {message: .} | if type == "object" then (.message // .msg // "") else tostring end
+    | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "")' | tail -n "$n"
+}
 
 # deno_deploy_json <project>: redeploy the newest deployment of the production branch as production.
 deno_deploy_json() {

@@ -1,0 +1,24 @@
+#!/bin/bash
+# deploys freeze-say (lib/x-freeze-say.sh): everyday words to a freeze rule; writes only with --yes.
+. "$(dirname "$0")/lib.sh"
+set +e
+fs() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e; fsay_parse "$1"' _ "$1"; }
+expect "friday after 15:00" "$(fs "no deploys friday after 15:00")" "fri 15:00 "
+expect "German" "$(fs "Freitag nach 15 Uhr nichts")" "fri 15:00 "
+expect "a range of hours" "$(fs "samstag ab 9:30 bis 18 Uhr")" "sat 09:30 18:00"
+expect "weekend" "$(fs "Wochenende")" "sat,sun 00:00 "
+expect "weekdays before 8" "$(fs "weekdays before 8")" "mon,tue,wed,thu,fri 00:00 08:00"
+expect "a German date" "$(fs "am 24.12.2026 nichts")" "2026-12-24 00:00 "
+expect "an ISO date" "$(fs "2026-12-31")" "2026-12-31 00:00 "
+expect "daily" "$(fs "daily after 22")" "daily 22:00 "
+fs "friday after banana" >/dev/null 2>&1; expect "an unknown word is refused" "$?" "1"
+fs "after 15:00" >/dev/null 2>&1; expect "no day is refused" "$?" "1"
+fs "friday 2026-12-24" >/dev/null 2>&1; expect "days and dates together are refused" "$?" "1"
+o="$(cli freeze-say "Freitag nach 15 Uhr nichts")"
+has "preview" "$o" 'Read as: deploys freeze add fri 15:00 --reason "Freitag nach 15 Uhr nichts"'
+expect "no window.json without --yes" "$(ls "$DEPLOYS_CONFIG" | grep -c window.json)" "0"
+cli freeze-say "friday after 15:00" --yes >/dev/null
+expect "--yes writes the rule" "$(jq -c '.deny[0] | [.days, .from]' "$DEPLOYS_CONFIG/window.json")" '[["fri"],"15:00"]'
+cli freeze-say "banana" >/dev/null 2>&1; expect "unreadable: exit 2" "$?" "2"
+cli freeze-say >/dev/null 2>&1; expect "no sentence: exit 2" "$?" "2"
+exit "$fails"

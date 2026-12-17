@@ -19,9 +19,9 @@ Vercel und Render sind standardmäßig an; die anderen sind opt-in (`deploys pro
 | [Heroku](heroku.de.md) | nein | nein | nein | ja | ja | nein |
 | [Firebase Hosting](firebase.de.md) | nein | nein | nein | ja | nein | nein |
 | [GitHub Pages](ghpages.de.md) | nein | nein | ja | ja | ja | nein |
-| [Koyeb](koyeb.de.md) | nein | nein | nein | nein | nein | nein |
+| [Koyeb](koyeb.de.md) | nein | nein | ja | nein | ja | nein |
 | [Northflank](northflank.de.md) | nein | ja | nein | nein | nein | nein |
-| [Deno Deploy](deno.de.md) | nein | nein | nein | nein | nein | nein |
+| [Deno Deploy](deno.de.md) | nein | nein | nein | ja | ja | nein |
 | [Deploy-Hook](hook.de.md) | nein | nein | nein | nein | nein | nein |
 
 `deploys history <name> [n]` listet die letzten Deploys (Zeit, Zustand, Commit, Auslöser, Build-Dauer; auch mit `--json`) bei jedem Host außer Fly.io (seine API führt keine Liste der Releases) und Deploy-Hooks (keine API dahinter).
