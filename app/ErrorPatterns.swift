@@ -55,7 +55,7 @@ enum ErrorPatterns {
                              "Den Speicher von Node für den Build erhöhen oder den Build in kleinere Schritte teilen."),
                      command: "NODE_OPTIONS=--max-old-space-size=4096"),
         ErrorPattern(id: "node",
-                     needles: ["the engine \"node\" is incompatible", "unsupported engine", "requires node", "node version", "unsupported node"],
+                     needles: ["the engine \"node\" is incompatible", "unsupported engine", "requires node", "incompatible node version", "wrong node version", "node version is not supported", "unsupported node"],
                      title: L("The Node version does not fit", "Die Node-Version passt nicht"),
                      hint: L("Set the Node version the project needs: the engines field in package.json or the host's Node setting.",
                              "Die Node-Version setzen, die das Projekt braucht: das Feld engines in package.json oder die Node-Einstellung beim Host."),

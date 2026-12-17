@@ -44,6 +44,9 @@ import ServiceManagement
     private var userActivity = IOPMAssertionID(0)
     private var tick: Timer?
     private var lastSize: (size: UInt64, at: Date)?
+    /// The newest size read in the background (nil size: the file is gone); a big .download package is not walked on the main thread.
+    private var downloadProbe: (size: UInt64?, at: Date)?
+    private var probing = false
 
     private init() {
         on = d.bool(forKey: K.on)
@@ -71,7 +74,7 @@ import ServiceManagement
         case .forever: d.set(Date().timeIntervalSince1970, forKey: K.since)
         case .date(let t): d.set(t.timeIntervalSince1970, forKey: K.until)
         case .app(let b, let n): d.set(b, forKey: K.app); d.set(n, forKey: K.appName)
-        case .download(let p): d.set(p, forKey: K.file); lastSize = nil
+        case .download(let p): d.set(p, forKey: K.file); lastSize = nil; downloadProbe = nil
         }
         on = true
         d.set(true, forKey: K.on)
@@ -193,6 +196,15 @@ import ServiceManagement
         Notify.remind(L("Keeping the Mac awake ended", "Wachhalten beendet"), why + " " + L("It may sleep now.", "Der Mac darf jetzt schlafen."), id: "keep-awake-ended")
     }
 
+    private func probeDownload(_ path: String) {
+        guard !probing else { return }
+        probing = true
+        Task.detached(priority: .utility) {
+            let n = Self.downloadSize(path)
+            await MainActor.run { KeepAwake.shared.downloadProbe = (n, Date()); KeepAwake.shared.probing = false }
+        }
+    }
+
     private func finished() -> Bool {
         switch until {
         case .forever: return false
@@ -200,7 +212,10 @@ import ServiceManagement
         case .app(let b, _): return NSRunningApplication.runningApplications(withBundleIdentifier: b).isEmpty
         case .download(let p):
             // Over when the file is gone or has not grown for two minutes.
-            guard let size = Self.downloadSize(p) else { return true }
+            probeDownload(p)
+            // The first answer is not back yet: it counts at the next tick (30 s).
+            guard let probe = downloadProbe else { return false }
+            guard let size = probe.size else { return true }
             if let last = lastSize, last.size == size { return Date().timeIntervalSince(last.at) > 120 }
             lastSize = (size, Date())
             return false
