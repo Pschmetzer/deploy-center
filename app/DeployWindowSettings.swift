@@ -4,6 +4,7 @@
 import SwiftUI
 
 struct DeployWindowSettings: View {
+    @AppStorage(WindowReminder.key) private var remind = false
     @State private var config = DeployWindowConfig.load()
     @State private var saved = DeployWindowConfig.load()
     @State private var error: String?
@@ -134,6 +135,8 @@ struct DeployWindowSettings: View {
         } header: {
             Text(L("Deploy window", "Deploy-Fenster"))
         } footer: {
+            Toggle(L("Remind me when the window opens and something waits", "Erinnern, wenn das Fenster aufgeht und etwas wartet"), isOn: $remind)
+                .help(L("One notification; nothing is deployed.", "Eine Mitteilung; nichts wird deployt."))
             Text(L("At these times a production deploy needs a reason, in the app and on the command line (deploys window). Previews and rollbacks still go out.",
                    "Zu diesen Zeiten braucht ein Deploy auf Produktion einen Grund, in der App und auf der Kommandozeile (deploys window). Vorschauen und Rollbacks gehen weiter."))
                 .font(.caption).foregroundStyle(.secondary)

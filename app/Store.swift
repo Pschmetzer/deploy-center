@@ -831,7 +831,7 @@ final class Store: ObservableObject {
                 last = Date()
                 await autoRefresh()
                 await PhoneLinkModel.shared.pushIfStale()
-                remindIfDue(); summaryIfDue()
+                remindIfDue(); summaryIfDue(); WindowReminder.checkIfDue(store: self)
             }
         }
     }
@@ -860,7 +860,7 @@ final class Store: ObservableObject {
             self.wokeAlways = false
             // Still offline: the network monitor reads the lists when it is back.
             if due, self.online, !RefreshPause.active { await self.autoRefresh() }
-            self.remindIfDue(); self.summaryIfDue(); Notify.catchUpDigest()
+            self.remindIfDue(); self.summaryIfDue(); WindowReminder.checkIfDue(store: self); Notify.catchUpDigest()
         }
     }
 
