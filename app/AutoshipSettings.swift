@@ -294,17 +294,13 @@ struct AutoshipSettings: View {
             picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [0, 1, 2, 3, 5, 10], $config.maxPerDay) { $0 == 0 ? L("0 (never: nothing deploys)", "0 (nie: nichts wird deployt)") : "\($0)" }
             Toggle(L("Notify on a deploy or an error", "Mitteilung bei Deploy oder Fehler"), isOn: $config.notify)
 
-<<<<<<< HEAD
             if fileBad {
                 ErrorText(L("autoship.json is not valid JSON, so the values here are the defaults, not what is in the file. Fix it by hand first.",
                             "autoship.json ist kein gültiges JSON; die Werte hier sind die Standardwerte, nicht der Inhalt der Datei. Erst von Hand korrigieren."))
             }
-            if let p = config.problem { ErrorText(p) }
-=======
             // The patterns are compiled once per redraw, not three times.
             let problem = config.problem
             if let p = problem { ErrorText(p) }
->>>>>>> origin/main
             else if let saveError { ErrorText(saveError) }
             if problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
             HStack {
