@@ -68,6 +68,8 @@ struct AutofixSettings: View {
                                : L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-."))
                 check(status?.token == true)
             }
+            // A typed token does not wait in memory after the panel is closed.
+            .onDisappear { token = "" }
             if !token.isEmpty, !token.hasPrefix("sk-ant-") {
                 Text(L("An API token starts with sk-ant-.", "Ein API-Token beginnt mit sk-ant-.")).font(.caption).foregroundStyle(.secondary)
             }
