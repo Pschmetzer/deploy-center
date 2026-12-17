@@ -148,6 +148,8 @@ deploys slo set 99.5 | off               # write or remove the goal (refused in 
 deploys overdue [--days 180] [--factor 3] [--min 4] [--project <name>] [--json]   # projects that deploy at a steady pace and now have not for more than 3x their usual gap (median); exit 1 when one is (from the journal; reads only)
 deploys buildtimes [--days 30] [--project <name>] [--json]   # build time per project as median (p50), p90 and the longest, the slowest p90 first (from the journal; reads only)
 deploys incident start "site is down" [--rollback shop] [--project shop] [--yes] | end [--yes]   # the first minutes of an incident in one step: close deploys every day, optionally put one project back to its previous deploy, one journal line, a postmortem template under config/incidents/; without --yes only the plan; `end` removes the closing rule (not the rollback)
+deploys export-iac [<project>...] [--json]   # the lines for vercel.json (git.deploymentEnabled false) or render.yaml (autoDeployTrigger: off) that keep auto-deploy off in the repository, for the projects where it is off now, so a re-import or Blueprint sync cannot switch it on quietly; prints only, writes nothing
+deploys preflight [<dir>] [--yes] [--timeout 600]   # the project's own build (buildCommand of vercel.json, else npm run build) on this computer before the paid build, so a compile error costs seconds; without --yes it only says what it would run; starts no deploy
 deploys freeze-say "friday after 15:00" [--yes]   # a closed time in everyday words, English or German ("Freitag nach 15 Uhr nichts", "am 24.12.2026 nichts", "weekend"), read by a small fixed parser (not a model) into the `freeze add` line; shows it first, writes only with --yes; a sentence it cannot read fully is refused
 deploys why-expensive [--days 7] [--json]   # why the last days cost what they did: the three biggest causes in one sentence each (the busiest project, minutes lost on failed builds, a busy day), against the days before; from the journal. `why` explains one deploy. Reads only
 deploys provider-status [github] [vercel] [--all] [--json]   # is a host in trouble right now? asks the public status pages (Atlassian Statuspage, no key) of your providers and GitHub before you start a build; exit 1 on an incident. Reads only
@@ -775,6 +777,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_TIMEOUT` | the older name of `DEPLOYS_CLI_TIMEOUT`, used where that is not set |
 | `DEPLOYS_LOG_MAX_BYTES` | size past which a job log is renamed to `.1` (default 1 MB); runs from launchd rotate by themselves, others with `DEPLOYS_LOG_ROTATE=1` |
 | `DEPLOYS_CLI_TIMEOUT` | seconds a `gh api` or `vercel api` call may take (default 90; `0` no limit; `glab api` follows `DEPLOYS_GITLAB_TIMEOUT`). The Vercel CLI asks `DEPLOYS_VERCEL_TIMEOUT` first (default 60), then this one |
+| `DEPLOYS_CONFIRM_TIMEOUT` | seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed |
 | `DEPLOYS_VERCEL_TIMEOUT` | seconds one `vercel` call may take (default 60; falls back to `DEPLOYS_CLI_TIMEOUT` when that is set) |
 | `DEPLOYS_VERCEL_TEAM` | the Vercel team id, if the token sees several teams |
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
