@@ -3,6 +3,7 @@
 
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 enum SettingsTransfer {
     static let prefsKey = "appPreferences"
@@ -126,6 +127,7 @@ struct SettingsTransferSection: View {
     private func export() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "deploy-center-settings.json"
+        panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         busy = true
         Task {
@@ -145,6 +147,7 @@ struct SettingsTransferSection: View {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url), SettingsTransfer.document(data) != nil else {
             fail(L("This is not a Deploy Center settings file.", "Das ist keine Einstellungsdatei von Deploy Center.")); return

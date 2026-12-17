@@ -48,6 +48,7 @@ struct TeamSettings: View {
     @State private var message: String?
     @State private var failed = false
     @State private var readError = false
+    @State private var removing: String?
 
     /// The switch is this Mac's file; DEPLOYS_READONLY and the observers list are shown, not switched.
     private var fromFile: Bool { config?.readonly.from.hasSuffix("/readonly exists") ?? false }
@@ -128,13 +129,23 @@ struct TeamSettings: View {
             Text(L("Team", "Team"))
         }
         .task { await reload() }
+        .confirmationDialog(L("Remove this repo from the team list?", "Dieses Repo aus der Team-Liste entfernen?"),
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { r in
+            Button(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"), role: .destructive) {
+                Task { await run(["team", "remove", r], show: true) }
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+        } message: { _ in
+            Text(L("Only the entry in the list goes; the repo itself is not changed.", "Nur der Eintrag in der Liste verschwindet; das Repo selbst bleibt unverändert."))
+        }
     }
 
     private var allItems: [Item] { store.allItems }
     private var canAdd: Bool { Self.ownerRepo(repo) != nil && !busy }
 
     private func removeButton(_ r: String) -> some View {
-        Button { Task { await run(["team", "remove", r], show: true) } } label: { Image(systemName: "minus.circle") }
+        Button { removing = r } label: { Image(systemName: "minus.circle") }
             .buttonStyle(.borderless).disabled(busy)
             .help(L("Remove from the list; the repo itself is not changed", "Aus der Liste entfernen; das Repo selbst bleibt unverändert"))
             .accessibilityLabel(L("Remove \(Demo.mask(r))", "\(Demo.mask(r)) entfernen"))
