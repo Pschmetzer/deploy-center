@@ -34,6 +34,7 @@ comments
 compare
 completion
 compress-check
+config-check
 control
 cookie-check
 cost
