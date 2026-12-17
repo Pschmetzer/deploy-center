@@ -103,6 +103,7 @@ enum SessionsNews {
                 await w.refresh()
             }
         }
+        timer?.tolerance = 6
     }
     private var lastPoll: Date?
     private var rerun = false

@@ -1,0 +1,57 @@
+# scripts/
+
+One line per script, written by `python3 scripts/build-scripts-readme.py` from the comment at the top of
+each file (`--check` is part of `scripts/check-docs.py`). Edit the comment in the script, not this table.
+Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merge, `install-hooks.sh` once per clone.
+
+| Script | What it does |
+| --- | --- |
+| `appcast.py` | Adds a release to Sparkle's appcast (site/appcast.xml), newest first. |
+| `bench.sh` | scripts/bench.sh — how fast is the CLI with a large account? |
+| `build-docs.py` | Build site/docs/ from the repo's Markdown. |
+| `build-man.py` | Writes man/deploys.1, the manual page of the deploys CLI, from `deploys --help` and docs/CLI.md. |
+| `build-scripts-readme.py` | Writes scripts/README.md: one line per script, taken from the comment at the top of each file. |
+| `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
+| `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
+| `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |
+| `check-appstore.py` | The App Store texts of the iPhone app (ios/AppStore/en.md and de.md) fit Apple's limits: every section headed "## <field> (<limit>)" holds at most that many characters (name 30, subtitle 30, promotional text 170, keywords 100,... |
+| `check-bash32.py` | Bash 3.2 compatibility: the CLI runs on the bash macOS ships (3.2), so deploys, lib/, providers/ and the integration scripts must not use bash 4+ features. |
+| `check-bash32.sh` | The CLI must run on the bash that macOS ships (3.2). |
+| `check-build.py` | Package.swift (the editor's view) and build.sh / scripts/sparkle.sh (the release build) must agree: the same minimum macOS and the same pinned Sparkle. |
+| `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
+| `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |
+| `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##"... |
+| `check-ios-pure.py` | A file in ios/App that imports only Foundation holds logic ios/test.sh can run on a Mac: it must be in the list there, so new pure code is not left untested. |
+| `check-links.py` | Check every link in site/: pages, files and #anchors. |
+| `check-public.sh` | This repo is public. |
+| `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
+| `check-script-flags.py` | Every scripts/*.sh sets `set -e` or `set -u` (any flag group containing e or u, or -o errexit/nounset), so a typo or a failed step cannot slip through silently. |
+| `check-secrets.py` | Secrets stay off command lines and out of traces. |
+| `check-shortcuts.py` | The Siri phrases of the iPhone app: every phrase in ios/App/Intents.swift is in AppShortcuts.xcstrings in English and German, and contains ${applicationName} (iOS rejects a phrase without it). |
+| `check-site.py` | Checks the static website in site/ without a network: - every internal link (href/src) resolves to a file, and #anchors exist on the target page - every JSON-LD block is valid JSON with @context and @type - every indexable... |
+| `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
+| `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
+| `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
+| `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |
+| `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |
+| `ci-step-times.py` | The slowest steps of a GitHub Actions run, as a Markdown table for the job summary. |
+| `clean-worktrees.sh` | Lists the stale agent worktrees in .claude/worktrees/ and, only with --remove, removes the safe ones. |
+| `coverage.py` | Line and function coverage of the bash code (deploys, lib/, providers/) from xtrace files. |
+| `coverage.sh` | Which lines of deploys, lib/ and providers/ the tests run: the suites run with a bash xtrace into files, and scripts/coverage.py counts the lines and lists the functions no test reaches. |
+| `export-strings.py` | Exports every L("English", "Deutsch") pair of the Swift sources for translators, and finds user-visible texts that are not in a pair. |
+| `flaky-check.sh` | Finds flaky tests: runs the suites twice (or --runs N times) and reports every test line that came out differently. |
+| `homebrew-cask.sh` | Prints the Homebrew cask for a release, or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Casks/deploy-center.rb). |
+| `homebrew-formula.sh` | Prints the Homebrew formula for the CLI (macOS and Linux), or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Formula/deploys.rb). |
+| `import-strings.py` | Puts edited German texts back into the Swift sources: the way back of scripts/export-strings.py (IDEEN-14 #13). |
+| `indexnow-urls.py` | Which URLs to tell IndexNow about: only the pages a push changed, as a JSON array. |
+| `install-hooks.sh` | Turns on the hooks in .githooks/ for this clone and its worktrees (git config core.hooksPath). |
+| `intents-metadata.sh` | Writes Metadata.appintents into a bundle's Resources. |
+| `lint.sh` | The lint steps of CI in one command: shellcheck, actionlint, the checks for personal data and file sizes, and plutil on the example LaunchAgents. |
+| `make-icon.swift` | Draws the app icon: a paper plane on a blue gradient, and writes app/AppIcon.icns. |
+| `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |
+| `package-cli.sh` | Builds the CLI release tarball and its checksums, for GitHub Releases, install.sh and the Homebrew formula. |
+| `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
+| `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
+| `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
+| `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |
+| `verify-feed.py` | Reads the live update feed the way Sparkle does: the newest item, its download, the size it promises. |

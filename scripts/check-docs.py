@@ -121,6 +121,14 @@ if os.path.exists(builder) and os.path.exists(os.path.join(root, "man", "deploys
     if r.returncode != 0:
         problems.append("man/deploys.1 is out of date: run python3 scripts/build-man.py")
 
+# 5b. scripts/README.md is what scripts/build-scripts-readme.py writes from the header comments
+readme_builder = os.path.join(root, "scripts", "build-scripts-readme.py")
+if os.path.exists(readme_builder):
+    import subprocess
+    r = subprocess.run([sys.executable, "-I", readme_builder, "--check"], capture_output=True, text=True)
+    if r.returncode != 0:
+        problems.append("scripts/README.md is out of date: run python3 scripts/build-scripts-readme.py")
+
 # 6. a provider in providers/ must not be missing from the places that list hosts by hand
 PROVIDER_NAMES = {  # id -> the name the text must contain; a new provider has to be added here
     "vercel": "Vercel", "render": "Render", "netlify": "Netlify", "cloudflare": "Cloudflare",
