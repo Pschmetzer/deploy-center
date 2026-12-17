@@ -173,7 +173,7 @@ ng_review_all() {
 nightly_run() {
   local started ran=""; started="$(date +%s)"; local checked="" st cfg fix repo br cid prints seen rep newfix fresh newleaks nfix nnew nleak scans=0 reviews=0 sid reason code base total=0 tleak=0 tpr=0 failing="" now
   ng_lock || { echo "nightly: a run is in progress already."; return 0; }
-  trap_add 'ng_unlock'
+  trap_fn ng_unlock
   log_rotate DeployCenter-nightly
   # Session control: the records of Claude Code sessions that ended over a day ago go (deploys control clean). Only
   # files under <config>/control of sessions that ended; a live session is never touched.

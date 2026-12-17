@@ -1,0 +1,1 @@
+- CLI: `perf brake pause 1.5h` takes decimals; a PR check that runs out of time ends at once instead of after a fixed 5-second wait; the repos and nightly locks are released through the quoting-safe exit trap (a path with a quote broke it).

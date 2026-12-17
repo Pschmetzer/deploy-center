@@ -253,7 +253,10 @@ perf_print() {  # stdin: status JSON
     (if (.runaways // [] | length) > 0 then "", "  KEEPING A CORE BUSY", (.runaways[] | "    \(.min) min  \(.name) pid \(.pid)") else empty end)'
 }
 
-perf_dur() {  # perf_dur 10m|90s|1h|90 → seconds; anything else (1.5h) fails instead of ending deploys in $(( ))
+perf_dur() {  # perf_dur 10m|90s|1h|1.5h|90 → seconds; anything else fails instead of ending deploys in $(( ))
+  if [[ "${1:-}" =~ ^[0-9]+\.[0-9]+[smh]$ ]]; then   # 1.5h: a decimal is worked out by awk (bash has no fractions)
+    awk -v v="${1%[smh]}" -v u="${1: -1}" 'BEGIN { printf "%d\n", v * (u == "h" ? 3600 : u == "m" ? 60 : 1) }'; return 0
+  fi
   [[ "${1:-}" =~ ^[0-9]+[smh]?$ ]] || return 1
   case "$1" in *m) echo $(( ${1%m} * 60 )) ;; *h) echo $(( ${1%h} * 3600 )) ;; *s) echo "${1%s}" ;; *) echo "$1" ;; esac
 }

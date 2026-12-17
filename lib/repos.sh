@@ -340,7 +340,7 @@ repos_main() {
     fi
     return 0
   fi
-  trap_add "job_unlock '$lock'"
+  trap_fn job_unlock "$lock"
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   # A few repos at a time (each its own row file, joined in order): fetches wait on the network, not the Mac.
   local rows r i=0 par="${DEPLOYS_REPOS_PARALLEL:-6}" parts; rows="$(mktemp)"; parts="$(mktemp -d)"
@@ -528,7 +528,7 @@ repos_clean() {
   mkdir -p "$CONFIG_DIR/locks"
   local lock="$CONFIG_DIR/locks/repos.lock"
   job_lock "$lock" || { echo "A repos run is going on; try again in a minute." >&2; [ "${json:-0}" != 1 ] || echo '{"ranAt":null,"busy":true}'; return 0; }
-  trap_add "job_unlock '$lock'"
+  trap_fn job_unlock "$lock"
   local GIT_OPTIONAL_LOCKS=0; export GIT_OPTIONAL_LOCKS
   local live sess rows r i=0 par="${DEPLOYS_REPOS_PARALLEL:-6}" parts f; live="$(STRANDED_STRICT=1 stranded_live_cwds 2>/dev/null)" || {
     job_unlock "$lock"; trap_pop

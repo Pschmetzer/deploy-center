@@ -172,8 +172,8 @@ prscheck_timed() {  # <dir> <command>
   (cd "$1" && env ${cleanenv[@]+"${cleanenv[@]}"} perl -e '
     my ($s, $c) = @ARGV; my $pid = fork() // exit 127;
     if (!$pid) { setpgrp(0, 0); exec "/bin/bash", "-c", $c or exit 127; }
-    local $SIG{ALRM} = sub { kill "TERM", -$pid; sleep 5; kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
-    $SIG{INT} = $SIG{TERM} = sub { kill "TERM", -$pid; sleep 2; kill "KILL", -$pid; exit 130; };
+    local $SIG{ALRM} = sub { kill "TERM", -$pid; for (1 .. 50) { waitpid($pid, 1); last unless kill 0, -$pid; select(undef, undef, undef, 0.1) } kill "KILL", -$pid; print "\n== timed out after ${s}s\n"; exit 124; };
+    $SIG{INT} = $SIG{TERM} = sub { kill "TERM", -$pid; for (1 .. 20) { waitpid($pid, 1); last unless kill 0, -$pid; select(undef, undef, undef, 0.1) } kill "KILL", -$pid; exit 130; };
     alarm $s; waitpid($pid, 0); my $st = $?; alarm 0;
     if (kill 0, -$pid) { kill "TERM", -$pid; sleep 1; kill "KILL", -$pid; }   # a dev server the check left behind
     exit($st & 127 ? 128 + ($st & 127) : $st >> 8);' "${PRSCHECK_TIMEOUT:-1200}" "$2") </dev/null
