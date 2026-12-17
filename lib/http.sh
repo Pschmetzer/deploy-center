@@ -72,6 +72,8 @@ http_retry_after() {  # http_retry_after <header file>
   case "$v" in *[!0-9]*) ;; *) v="${v#"${v%%[!0]*}"}"; [ -n "$v" ] || v=0; [ "${#v}" -le 9 ] || v=999999999 ;; esac
   case "$v" in
     *[!0-9]*) local t now   # the date form: GNU date -d, BSD date -j -f
+      # RFC 9110 allows GMT only, some hosts say UTC, Z or +0000: all the same moment for BSD date, which wants "GMT".
+      case "$v" in *" UTC"|*" Z"|*" +0000"|*" -0000") v="${v% *} GMT" ;; esac
       t="$(LC_ALL=C date -u -d "$v" +%s 2>/dev/null || LC_ALL=C date -j -u -f '%a, %d %b %Y %H:%M:%S GMT' "$v" +%s 2>/dev/null)" || return 0
       [ -n "$t" ] || return 0
       now="$(date +%s)"; v=$((t - now)); [ "$v" -ge 0 ] || v=0 ;;
@@ -104,7 +106,10 @@ http_call() {
   # Under `bash -x` the trace would print the key (and the body): off for this call, on again at its end.
   local xt=""; case $- in *x*) xt=1; set +x ;; esac
   # A name of its own (hosts can tell these calls apart in their logs) and gzip, which large JSON lists shrink well with.
-  local args=(-sS --compressed -A "deploy-center-cli" --proto =http,https --proto-redir =https --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
+  # Only https, except for a server on this machine (the tests, a local proxy): a typo in a DEPLOYS_*_API address must not
+  # send the key unencrypted.
+  local proto="=https"; case "$url" in http://localhost[:/]*|http://127.0.0.1[:/]*|http://\[::1\][:/]*) proto="=http,https" ;; esac
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "$proto" --proto-redir =https --connect-timeout 10 --max-time "${HTTP_MAX_TIME:-60}" -X "$method" -H "Accept: application/json" -K -)
   # A signed URL holds its secret in the query: it goes to curl on stdin with the key, not as an argument.
   local ucfg="" uarg="$url"
   case "$url" in *[?\&]sig=*|*[?\&]signature=*|*[?\&]token=*|*[Xx]-[Aa]mz-*|*[Xx]-[Gg]oog-*)
@@ -140,8 +145,11 @@ http_call() {
   [ -z "$trace" ] || wfmt='\n%{http_code}|%{time_total}'
   for try in 1 2 3; do
     rc=0
+    # What is left of the whole budget limits this try (never below 10 s): three tries of 60 s do not make 180 s.
+    local mt="${HTTP_MAX_TIME:-60}" left=$(( deadline - ($(date +%s) - t0) ))
+    [ "$left" -ge "$mt" ] || { mt="$left"; [ "$mt" -ge 10 ] || mt=10; }
     out="$({ printf 'header = "%s"\n' "$q"; [ -z "$ucfg" ] || printf '%s\n' "$ucfg"; } \
-      | curl "${args[@]}" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
+      | curl "${args[@]}" --max-time "$mt" -w "$wfmt" ${uarg:+"$uarg"} 2>"$err")" || { rc=$?; out=$'\n000'; }
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     if [ -n "$trace" ]; then case "$code" in *"|"*) ttot="${code#*|}"; code="${code%%|*}" ;; *) ttot=0 ;; esac; http_trace "$method" "$url" "$code" "$ttot" "$try"; fi
     # How long to wait before the next try, and whether the whole budget allows another one.
@@ -176,7 +184,11 @@ http_call() {
     path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"
     path="${path%%[?#]*}"   # a signed URL's query (sig=, token=) stays out of the message
     case "$code" in
-      000) hint=" (no answer: network or timeout)" ;;
+      000) case "$rc" in
+             6) hint=" (no answer: DNS, the host name was not found)" ;; 7) hint=" (no answer: the connection was refused)" ;;
+             28) hint=" (no answer: timed out)" ;; 35|51|58|59|60|77|83) hint=" (no answer: TLS problem, certificate or handshake)" ;;
+             5|97) hint=" (no answer: proxy problem)" ;; *) hint=" (no answer: network or timeout)" ;;
+           esac ;;
       403) if [ -n "$limited" ]; then hint=" (rate limit: ${limit_hit:+the server asks to wait ${limit_hit} s; }try again later)"
            else hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})"; fi ;;
       401) hint=" (the key is wrong or expired${HTTP_FIX:+: $HTTP_FIX})" ;;

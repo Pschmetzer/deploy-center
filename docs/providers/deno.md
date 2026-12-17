@@ -32,7 +32,7 @@ Not available. The Git integration is changed in the dashboard; `deploys deno au
 deploys deno deploy <project> --yes
 ```
 
-This redeploys the newest deployment of the project's production branch as production, never a preview branch's. Deno's API does not name that branch: it is `main` (or `master` when only that one has deployments), or what `{"branches":{"<project>":"<branch>"}}` in `deno.json` of the config folder says. A deployment without a branch (`deployctl`) counts. The deploy id is the new deployment; `deploys deno status <project> <deployment id>` follows it: `pending` counts as building, `success` as ready, `failed` as failed. `--sha`, `--preview`, `--no-cache`, cancel, rollback and logs are refused before anything is sent.
+This redeploys the newest deployment of the project's production branch as production, never a preview branch's. Deno's API does not name that branch: it is `main` (or `master` when only that one has deployments), or what `{"branches":{"<project>":"<branch>"}}` in `deno.json` of the config folder says. A deployment without a branch (`deployctl`) counts. The deploy id is the new deployment; `deploys deno status <project> <deployment id>` follows it: `pending` counts as building, `success` as ready, `failed` as failed. `--sha`, `--preview`, `--no-cache` and cancel are refused before anything is sent. `deploys rollback <project>` promotes the newest earlier successful deployment of the production branch (`--dry-run` names it; a given deployment id works too), `deploys logs <project>` shows the build log of the newest deployment.
 
 ## Other commands
 
