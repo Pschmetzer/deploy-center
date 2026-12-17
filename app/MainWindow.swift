@@ -2414,7 +2414,8 @@ struct ContentView: View {
                 .foregroundStyle(store.unreadFailures > 0 ? Color.dangerText : Color.primary)
         }
         .fixedSize()
-        .help(L("Tick all changed, preview deploy, deploy history, messages", "Alle mit Änderungen anhaken, Vorschau-Deploy, Deploy-Verlauf, Meldungen"))
+        .help(L("Tick all changed, preview deploy, deploy history, messages", "Alle mit Änderungen anhaken, Vorschau-Deploy, Deploy-Verlauf, Meldungen")
+              + HeaderRules.failureList(store.messages, since: store.messagesSeenAt))
         .accessibilityLabel(L("More actions", "Weitere Aktionen"))
         .accessibilityValue(store.unreadFailures > 0 ? L("\(plural(store.unreadFailures, "unread failure", "unread failures"))", "\(plural(store.unreadFailures, "ungelesener Fehler", "ungelesene Fehler"))") : "")
         .onChange(of: showMessages) { _, on in if on { store.markMessagesSeen() } }

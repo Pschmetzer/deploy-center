@@ -15,6 +15,22 @@ enum HeaderRules {
     /// Today's failure rate is an alarm from 4 deploys on when half or more failed: shown red, as a button.
     static func failureAlarm(all: Int, failed: Int) -> Bool { all >= 4 && failed * 2 >= all }
 
+    /// "load 3.2 · 41 % free": the pill's extra figures (load average of one minute, free memory).
+    static func loadText(load: Double, freePct: Double?) -> String {
+        let l = L("load ", "Last ") + decimal(load)
+        guard let f = freePct else { return "· " + l }
+        return "· " + l + " · " + L("\(Int(f.rounded())) % RAM free", "\(Int(f.rounded())) % RAM frei")
+    }
+
+    /// The unread failures (newest first, at most 5) as lines for a tooltip; empty without any.
+    static func failureList(_ messages: [Store.Message], since: Date, limit: Int = 5) -> String {
+        let bad = messages.filter { !$0.ok && $0.date > since }.sorted { $0.date > $1.date }
+        guard !bad.isEmpty else { return "" }
+        var out = bad.prefix(limit).map { "\n• " + String(($0.text.split(separator: "\n").first ?? "").prefix(90)) }.joined()
+        if bad.count > limit { out += "\n" + L("+\(bad.count - limit) more", "+\(bad.count - limit) weitere") }
+        return "\n\n" + L("Unread failures:", "Ungelesene Fehler:") + out
+    }
+
     enum StampAge { case fresh, aging, old }
     /// The "as of" time: yellow after 5 minutes, red after twice the refresh interval (whichever is later).
     static func stampAge(minutes age: Int, refreshMinutes: Int) -> StampAge {
