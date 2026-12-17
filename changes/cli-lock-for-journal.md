@@ -1,0 +1,1 @@
+- CLI: `deploys lock <project> "why" --for 2h` closes a project only for that long (the list shows age and end, an ended lock closes nothing); `DEPLOYS_JOURNAL_STRICT=1` stops a command whose history line cannot be written; the history lock is waited for once more before a line is written without it; `autodeploy-on --all` names the projects it could not switch on.
