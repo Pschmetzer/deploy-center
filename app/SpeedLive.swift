@@ -169,6 +169,7 @@ enum SpeedNow {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
             Task { @MainActor in SpeedLiveModel.current?.tick() }
         }
+        timer?.tolerance = 0.2
         SpeedLiveModel.current = self
         Task { await SpeedWatch.shared.refresh() }
     }

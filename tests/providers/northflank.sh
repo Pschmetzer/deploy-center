@@ -127,5 +127,21 @@ has "cli deploy-json: and says so" "$out" 'No Northflank service named "nope"'
 out="$(cli deploy-json '../x')"
 expect "cli: .. stays refused" "$?:$(grep -c '^curl' "$CALLS")" "1:0"
 
+# A base64 cursor (+ / =) is followed percent-encoded; a cursor with a space or quote is refused.
+res="$(
+northflank_call() {
+  echo "call $2" >> "$CALLS"
+  case "$2" in
+    *cursor=ab%2Bc%2Fd%3D*) echo '{"data":{"items":[{"id":"two"}]}}' ;;
+    *) echo '{"data":{"items":[{"id":"one"}],"pagination":{"hasNextPage":true,"cursor":"'"${NFCUR:-ab+c/d=}"'"}}}' ;;
+  esac
+}
+: > "$CALLS"
+expect "pages: a base64 cursor is encoded and the next page read" "$(northflank_pages /v1/x items | jq -c 'map(.id)')" '["one","two"]'
+expect "pages: the encoded cursor is in the call" "$(grep -c 'cursor=ab%2Bc%2Fd%3D' "$CALLS")" "1"
+expect "pages: a cursor with a space is refused" "$(NFCUR='a b' northflank_pages /v1/x items 2>&1 | grep -c 'cannot be used')" "1"
+)"
+printf '%s\n' "$res"; fails=$((fails + $(printf '%s\n' "$res" | grep -c '^FAIL')))
+
 echo
 [ "$fails" = 0 ] && echo "All Northflank tests passed." || { echo "$fails failed."; exit 1; }
