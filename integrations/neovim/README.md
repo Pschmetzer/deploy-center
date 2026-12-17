@@ -34,6 +34,10 @@ in `/Applications` or `~/Applications`, then on `PATH` (also `/opt/homebrew/bin`
 
 `:help deploy-center` has the same in Neovim. Project names complete with Tab once the list was read. A name that exists on two hosts is written `platform:name`.
 
+## Health
+
+`:checkhealth deploy-center` says whether the CLI was found, which version it is, whether `jq` is installed and which logins `deploys doctor` sees. It only reads.
+
 ## Statusline
 
 ```lua
