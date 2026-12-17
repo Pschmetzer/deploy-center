@@ -14,6 +14,16 @@ import Foundation
     expect("g: no generic second cause", ErrorPatterns.matches("Cannot find module 'x'\nexit status 1").map(\.id), ["module"])
     expect("g: peer deps", ErrorPatterns.match("npm error ERESOLVE unable to resolve dependency tree")?.id ?? "", "peer-deps")
     expect("g: command not found", ErrorPatterns.match("sh: line 1: next: command not found")?.id ?? "", "command-not-found")
+    expect("g: econnreset", ErrorPatterns.match("npm ERR! code ECONNRESET")?.id ?? "", "network-reset")
+    expect("g: eacces", ErrorPatterns.match("Error: EACCES: permission denied, mkdir '/usr/lib/x'")?.id ?? "", "permissions")
+    expect("g: eperm is a word", ErrorPatterns.match("temperature is fine") == nil, true)
+    expect("g: gyp", ErrorPatterns.match("gyp ERR! build error")?.id ?? "", "node-gyp")
+    expect("g: openssl 3", ErrorPatterns.match("Error: error:0308010C:digital envelope routines::unsupported")?.id ?? "", "openssl-legacy")
+    expect("g: next page data", ErrorPatterns.match("Failed to collect page data for /api/x")?.id ?? "", "next-page-data")
+    expect("g: docker", ErrorPatterns.match("ERROR: failed to solve: process did not complete successfully")?.id ?? "", "docker-solve")
+    expect("g: go", ErrorPatterns.match("main.go:4:2: imported and not used: \"os\"")?.id ?? "", "go-build")
+    expect("g: rust", ErrorPatterns.match("error[E0382]: borrow of moved value")?.id ?? "", "rust-build")
+    expect("g: gradle", ErrorPatterns.match("Execution failed for task ':app:compileJava'.")?.id ?? "", "jvm-build")
 
     // Notifications: one rule for post and wouldShow, repeats wait out the quiet hours.
     let suite = "g-notify-\(UUID().uuidString)"
