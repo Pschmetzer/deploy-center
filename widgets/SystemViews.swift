@@ -99,10 +99,18 @@ struct ProjectRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 // Names and commit lines are hidden on a locked device's lock screen; the counts are not.
                 Text(p.name).font(.caption.weight(.semibold)).lineLimit(1).privacySensitive()
-                Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                detailText.font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+    /// A running build shows how long it has run; the timer counts by itself, without a reload of the widget.
+    /// Not for a start older than six hours: that is a stuck or stale entry, not a build.
+    private var detailText: Text {
+        if p.status == .building, let s = p.since, s <= Date(), Date().timeIntervalSince(s) < 6 * 3600 {
+            return Text(detail + " · ") + Text(s, style: .timer)
+        }
+        return Text(detail)
     }
     private var icon: String {
         switch p.status { case .building: "hammer.fill"; case .failed: "xmark.octagon.fill"; case .waiting: "arrow.up.circle.fill" }
