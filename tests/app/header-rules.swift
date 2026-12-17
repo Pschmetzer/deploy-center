@@ -11,4 +11,5 @@ func suite_header_rules() {
     expect("header: stamp fresh", HeaderRules.stampAge(minutes: 3, refreshMinutes: 1) == .fresh, true)
     expect("header: stamp yellow after 5 min", HeaderRules.stampAge(minutes: 6, refreshMinutes: 5) == .aging, true)
     expect("header: stamp red after twice the interval", HeaderRules.stampAge(minutes: 11, refreshMinutes: 5) == .old, true)
+    expect("header: failure alarm", "\(HeaderRules.failureAlarm(all: 273, failed: 210)) \(HeaderRules.failureAlarm(all: 3, failed: 3)) \(HeaderRules.failureAlarm(all: 20, failed: 2))", "true false false")
 }

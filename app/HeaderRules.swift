@@ -12,10 +12,51 @@ enum HeaderRules {
     /// "Awake" shows only when the Mac is kept awake (a deviation from macOS); the menu bar item stays for starting it.
     static func awakePillVisible(on: Bool) -> Bool { on }
 
+    /// Today's failure rate is an alarm from 4 deploys on when half or more failed: shown red, as a button.
+    static func failureAlarm(all: Int, failed: Int) -> Bool { all >= 4 && failed * 2 >= all }
+
     enum StampAge { case fresh, aging, old }
     /// The "as of" time: yellow after 5 minutes, red after twice the refresh interval (whichever is later).
     static func stampAge(minutes age: Int, refreshMinutes: Int) -> StampAge {
         if refreshMinutes > 0 && age > 2 * refreshMinutes && age > 5 { return .old }
         return age > 5 ? .aging : .fresh
+    }
+}
+
+import SwiftUI
+
+/// Red button in the top bar when half or more of today's deploys failed; a click sorts failed projects first.
+struct FailureAlarm: View {
+    @Binding var sortOrder: String
+
+    var body: some View {
+        let today = JournalStats.today(SearchJournal.recent())
+        if HeaderRules.failureAlarm(all: today.all, failed: today.failed) {
+            Button { sortOrder = "failed" } label: {
+                Label(L("\(today.failed) of \(today.all) deploys failed today", "\(today.failed) von \(today.all) Deploys heute fehlgeschlagen"),
+                      systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout.weight(.semibold)).foregroundStyle(Color.dangerText).lineLimit(1)
+            }
+            .buttonStyle(.plain)
+            .help(L("Click: projects with a failed build first", "Klick: Projekte mit fehlgeschlagenem Build zuerst"))
+        }
+    }
+}
+
+/// The footer's "as of 14:05 · 3 min ago"; red once it is older than twice the refresh interval.
+struct ReadStamp: View {
+    let at: Date
+    let minutes: Int
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { ctx in
+            let age = max(0, Int(ctx.date.timeIntervalSince(at) / 60))
+            let level = HeaderRules.stampAge(minutes: age, refreshMinutes: minutes)
+            let old = level == .old
+            Text(L("as of \(uiTime(at))", "Stand \(uiTime(at))"))
+                .font(.caption).foregroundStyle(old ? Color.dangerText : level == .aging ? Color.warningText : Color.secondary).lineLimit(1)
+                .help(L("Lists read \(age) min ago", "Listen vor \(age) Min. gelesen")
+                      + (old ? L(": older than expected, reload with ⌘R", ": älter als erwartet, mit ⌘R neu laden") : ""))
+        }
+        .fixedSize()
     }
 }

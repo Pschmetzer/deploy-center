@@ -35,6 +35,16 @@ struct DesktopSessionsPill: View {
             .accessibilityLabel(DesktopSessionsBadgeText.pill(done: s.totals.done, archived: cleaner.archivedLastWeek))
             .popover(isPresented: $open, arrowEdge: .bottom) { DesktopSessionsPanel().frame(width: 460) }
             .padding(.trailing, 8)
+            // One click to the confirmation that archives them all (the list is shown there first).
+            if s.totals.done > 1 {
+                Button(L("Archive all \(s.totals.done)", "Alle \(s.totals.done) archivieren")) {
+                    let all = (s.accounts.first { $0.active }?.sessions ?? []).filter { $0.state == "done" }.map(\.id)
+                    Task { await DesktopArchive.queue(all.isEmpty ? nil : all, count: all.isEmpty ? s.totals.done : all.count) }
+                }
+                .controlSize(.small).font(.callout).padding(.trailing, 8)
+                .help(L("Asks first and shows the list. Only sessions of the signed-in account can be archived now.",
+                        "Fragt zuerst und zeigt die Liste. Nur Sitzungen des angemeldeten Kontos lassen sich jetzt archivieren."))
+            }
         }
     }
 }
