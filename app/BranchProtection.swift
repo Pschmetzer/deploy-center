@@ -61,7 +61,7 @@ struct BranchProtectionReport: Decodable, Equatable {
     }
 
     /// The repo's branch settings. Pure.
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/settings/branches") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/settings/branches") : nil }
 }
 
 struct BranchProtectionCard: View {

@@ -43,7 +43,7 @@ struct ActionsAuditReport: Decodable, Equatable {
     }
 
     /// The repo's workflows folder on GitHub. Pure.
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/tree/HEAD/.github/workflows") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/tree/HEAD/.github/workflows") : nil }
 }
 
 struct ActionsAuditCard: View {

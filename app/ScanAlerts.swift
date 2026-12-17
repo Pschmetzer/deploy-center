@@ -50,7 +50,7 @@ struct ScanAlertsReport: Decodable, Equatable {
         return parts.joined(separator: " · ")
     }
 
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/security") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/security") : nil }
 }
 
 struct ScanAlertsCard: View {

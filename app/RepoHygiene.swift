@@ -49,7 +49,7 @@ struct RepoHygieneReport: Decodable, Equatable {
         L("Missing: ", "Fehlt: ") + r.missing.map { label($0.key) }.joined(separator: ", ")
     }
 
-    static func url(_ repo: String) -> URL? { URL(string: "https://github.com/\(repo)/community") }
+    static func url(_ repo: String) -> URL? { GitHost(repo: repo) == .github ? URL(string: GitHost.web(repo) + "/community") : nil }
 }
 
 struct RepoHygieneCard: View {
