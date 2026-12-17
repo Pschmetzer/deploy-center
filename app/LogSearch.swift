@@ -39,7 +39,20 @@ enum LogGroups {
     }
 
     /// Lines that contain the query (every word, any case, accents ignored), at most `perProject` of each project.
-    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false) -> [Hit] {
+    /// True when the expression finds something in `line`; gives up (false) after `deadline`, so a pattern with
+    /// endless backtracking cannot hold a core for good.
+    static func found(_ re: NSRegularExpression, in line: String, deadline: Date) -> Bool {
+        var hit = false
+        re.enumerateMatches(in: line, options: [.reportProgress], range: NSRange(line.startIndex..., in: line)) { m, flags, stop in
+            if m != nil { hit = true; stop.pointee = true }
+            else if flags.contains(.progress), Date() > deadline { stop.pointee = true }
+        }
+        return hit
+    }
+
+    /// `seconds`: how long an own expression may search in all (the words search is quick and not limited).
+    static func search(_ query: String, in logs: [(project: String, text: String)], perProject: Int = 20, regex: Bool = false, seconds: Double = 5) -> [Hit] {
+        let deadline = Date().addingTimeInterval(seconds)
         let words = paletteFold(query).split(whereSeparator: { $0.isWhitespace }).map(String.init)
         guard !words.isEmpty else { return [] }
         let re = regex ? try? NSRegularExpression(pattern: query, options: .caseInsensitive) : nil
@@ -50,7 +63,8 @@ enum LogGroups {
             for (i, raw) in l.text.components(separatedBy: "\n").enumerated() {
                 let line = LogTools.clean(raw)
                 if let re {
-                    guard re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil else { continue }
+                    if Date() > deadline { return out }
+                    guard found(re, in: line, deadline: deadline) else { continue }
                 } else {
                     let folded = paletteFold(line)
                     guard words.allSatisfy({ folded.contains($0) }) else { continue }
