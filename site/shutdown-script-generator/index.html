@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shut-off script generator for auto-deploy · Deploy Center</title>
+<meta name="description" content="Pick a host, paste a project name: get a script that stops builds on every push and the matching undo script. Runs in your browser, no Mac needed.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/shutdown-script-generator/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/shutdown-script-generator/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/abschalt-skript-generator/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/shutdown-script-generator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Shut-off script generator for auto-deploy · Deploy Center">
+<meta property="og:description" content="Pick a host, paste a project name: get a script that stops builds on every push and the matching undo script. Runs in your browser, no Mac needed.">
+<meta property="og:url" content="https://deploycenter.app/shutdown-script-generator/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shut-off script generator for auto-deploy · Deploy Center">
+<meta name="twitter:description" content="Pick a host, paste a project name: get a script that stops builds on every push and the matching undo script. Runs in your browser, no Mac needed.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "headline": "Shut-off script generator",
+  "description": "Pick a host, paste a project name: get a script that stops builds on every push and the matching undo script. Runs in your browser, no Mac needed.",
+  "url": "https://deploycenter.app/shutdown-script-generator/",
+  "mainEntityOfPage": "https://deploycenter.app/shutdown-script-generator/",
+  "datePublished": "2026-12-17",
+  "dateModified": "2026-12-17",
+  "inLanguage": "en",
+  "image": "https://deploycenter.app/img/og.png",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://deploycenter.app/img/icon-512.png"
+   }
+  },
+  "about": {
+   "@type": "SoftwareApplication",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+   {
+    "@type": "Question",
+    "name": "Is anything sent to a server?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "No. The page builds the text in your browser; no request carries what you type."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "Why does the page check my input so strictly?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "What you type ends up in the script. Only letters, digits and a few characters are allowed, so that nothing (not even pasted text) can add a second command."
+    }
+   },
+   {
+    "@type": "Question",
+    "name": "What about other hosts?",
+    "acceptedAnswer": {
+     "@type": "Answer",
+     "text": "The page knows Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform and Coolify. The guide for each host is under Guides."
+    }
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "Shut-off script generator",
+    "item": "https://deploycenter.app/shutdown-script-generator/"
+   }
+  ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Shut-off script generator",
+  "url": "https://deploycenter.app/shutdown-script-generator/",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Any (web browser)",
+  "offers": {
+   "@type": "Offer",
+   "price": "0",
+   "priceCurrency": "USD"
+  },
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  }
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a></p>
+<h1>Shut-off script generator</h1>
+<p class="answer">Pick your host and type the project name. You get a script that stops builds on every push and a second one that takes it back. Everything runs in your browser; a key is never typed here, the scripts read it from an environment variable.</p>
+<p class="meta">Last updated <time datetime="2026-12-17">17 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+
+<div class="card">
+  <div class="field"><div class="fh"><label for="host">Host</label></div><select id="host" class="gen-sel"></select></div>
+  <div id="fields"></div>
+  <p class="hint" id="gen-msg" role="status" aria-live="polite"></p>
+</div>
+
+<div id="out" hidden>
+<h2>Turn off</h2>
+<div class="gen-bar"><button class="btn" id="copy-off" type="button">Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Turn off"><code id="off"></code></pre>
+<h2>Undo</h2>
+<div class="gen-bar"><button class="btn" id="copy-undo" type="button">Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Undo"><code id="undo"></code></pre>
+<p class="hint">The scripts need <code>bash</code>, <code>curl</code> and, where it says so, <code>jq</code> or the host's command line. Read them before you run them. They never start a deploy.</p>
+</div>
+<noscript><p>The generator needs JavaScript.</p></noscript>
+
+<h2>What the scripts do and do not do</h2>
+<ul>
+  <li><b>They change exactly one switch</b> (per host: disconnect Git, <code>autoDeployTrigger</code>, <code>stop_builds</code>, <code>deployments_enabled</code>, <code>--no-enable-auto-build</code>, <code>deploy_on_push</code> or <code>is_auto_deploy_enabled</code>).</li>
+  <li><b>They do not stop builds that are already running</b>, and they delete nothing: no project, no domain, no deploys.</li>
+  <li><b>The key stays with you.</b> Set the environment variable named in the script in your terminal; it is never in the script and never sent to this page.</li>
+  <li><b>Undo:</b> for Cloudflare Pages and DigitalOcean the off script saves the old state in a file next to it, and the undo script puts back exactly that. Run both in the same folder.</li>
+  <li><b>After that you deploy by hand</b>, for example with <code>vercel deploy --prod</code> or your host's deploy button. The <a href="/">Mac app</a> does it for all projects at once.</li>
+</ul>
+<p>A German version: <a href="https://deploycenter.app/de/abschalt-skript-generator/" hreflang="de" lang="de">Abschalt-Skript-Generator</a>.</p>
+
+<h2 id="faq">Questions</h2>
+  <details><summary>Is anything sent to a server?</summary><p>No. The page builds the text in your browser; no request carries what you type.</p></details>
+  <details><summary>Why does the page check my input so strictly?</summary><p>What you type ends up in the script. Only letters, digits and a few characters are allowed, so that nothing (not even pasted text) can add a second command.</p></details>
+  <details><summary>What about other hosts?</summary><p>The page knows Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform and Coolify. The guide for each host is under Guides.</p></details>
+<div class="related"><h2>Related</h2><ul>
+  <li><a href="/guides/">All guides</a></li>
+  <li><a href="/vercel-build-cost-calculator/">Vercel build cost calculator</a></li>
+  <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+  <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+  <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+  <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+  <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+  <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+  <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+</ul></div>
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/shutdown-script.js" defer></script>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,221 @@
+// The shut-off script generator (English and German page). Runs in the browser; nothing is sent anywhere.
+// It writes two bash scripts for the host you pick: one that stops builds on push, one that undoes it.
+// No key is typed in: the scripts read it from an environment variable. Every typed value is checked
+// against a short list of allowed characters before it goes into a script, so it cannot add a command.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  if (!$('host')) return;
+  var de = (document.documentElement.lang || 'en').slice(0, 2) === 'de';
+  var T = de ? {
+    bad: 'enthält Zeichen, die hier nicht erlaubt sind', need: 'fehlt', copied: 'Kopiert', failed: 'Kopieren fehlgeschlagen', copy: 'Kopieren',
+    ready: 'Skripte für diesen Host sind bereit.', fix: 'Bitte prüfen: ', saved: 'Datei speichern'
+  } : {
+    bad: 'has characters that are not allowed here', need: 'is missing', copied: 'Copied', failed: 'Copy failed', copy: 'Copy',
+    ready: 'The scripts for this host are ready.', fix: 'Please check: ', saved: 'Save file'
+  };
+
+  var NAME = /^[A-Za-z0-9._-]{1,100}$/;
+  var SLUG = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]{1,100}$/;
+  var ID = /^[A-Za-z0-9_-]{1,64}$/;
+  var BRANCH = /^[A-Za-z0-9._\/-]{1,100}$/;
+  var URLRE = /^https:\/\/[A-Za-z0-9.-]{1,100}(:[0-9]{1,5})?$/;
+
+  function L(en, d) { return de ? d : en; }
+  var head = function (what) {
+    return '#!/usr/bin/env bash\n# ' + what + '\n# Nothing here deploys or deletes anything; it changes one switch.\nset -euo pipefail\n';
+  };
+
+  var HOSTS = {
+    vercel: {
+      label: 'Vercel',
+      fields: [
+        { id: 'name', label: L('Project name', 'Projektname'), re: NAME, req: true, ph: 'my-shop' },
+        { id: 'repo', label: L('Git repo to reconnect (owner/repo)', 'Git-Repo zum Wiederverbinden (owner/repo)'), re: SLUG, req: true, ph: 'my-org/my-shop' },
+        { id: 'team', label: L('Team ID (optional, team_…)', 'Team-ID (optional, team_…)'), re: ID, req: false, ph: 'team_abc123' }
+      ],
+      off: function (v) {
+        return head('Vercel: stop deploying on push by disconnecting the Git repo of ' + v.name) +
+          ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
+          "NAME='" + v.name + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
+          '# The undo script connects the repo you typed again.\n' +
+          'echo "Disconnecting $NAME from ' + v.repo + ' (undo: connect it again with the other script)"\n' +
+          'curl -sS -f -X DELETE "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN"\necho\necho "$NAME no longer deploys on push. Deploy by hand with: vercel deploy --prod"\n';
+      },
+      undo: function (v) {
+        return head('Vercel: connect ' + v.name + ' to ' + v.repo + ' again, so every push deploys') +
+          ': "${VERCEL_TOKEN:?set VERCEL_TOKEN to a Vercel access token}"\n' +
+          "NAME='" + v.name + "'\nREPO='" + v.repo + "'\n" + (v.team ? "TEAM='" + v.team + "'\nQS=\"?teamId=$TEAM\"\n" : 'QS=""\n') +
+          'curl -sS -f -X POST "https://api.vercel.com/v9/projects/$NAME/link$QS" \\\n  -H "Authorization: Bearer $VERCEL_TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d "{\\"type\\":\\"github\\",\\"repo\\":\\"$REPO\\"}"\necho\necho "$NAME deploys on push again."\n';
+      }
+    },
+    render: {
+      label: 'Render',
+      fields: [{ id: 'name', label: L('Service name', 'Service-Name'), re: NAME, req: true, ph: 'api' }],
+      off: function (v) { return render(v, 'off', 'turn auto-deploy off'); },
+      undo: function (v) { return render(v, 'commit', 'turn auto-deploy on again (every commit)'); }
+    },
+    netlify: {
+      label: 'Netlify',
+      fields: [{ id: 'name', label: L('Site ID (Site configuration → General)', 'Site-ID (Site configuration → General)'), re: ID, req: true, ph: '1a2b3c4d-…' }],
+      off: function (v) { return netlify(v, 'true', 'stop builds on push'); },
+      undo: function (v) { return netlify(v, 'false', 'start building on push again'); }
+    },
+    cloudflare: {
+      label: 'Cloudflare Pages',
+      fields: [{ id: 'name', label: L('Project name', 'Projektname'), re: NAME, req: true, ph: 'my-site' }],
+      off: function (v) {
+        return head('Cloudflare Pages: stop builds on push for ' + v.name + ' (production and previews)') + cfCommon(v) +
+          '# Keep what the settings were, so the undo script puts back exactly that.\n' +
+          'info="$(curl -sS -f "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"\n' +
+          'echo "$info" | jq -c \'.result.source.config | {production_deployments_enabled, preview_deployment_setting}\' > "cloudflare-$NAME.before.json"\n' +
+          'body="$(echo "$info" | jq -c \'{source:{type:.result.source.type, config:(.result.source.config + {production_deployments_enabled:false, preview_deployment_setting:"none"})}}\')"\n' +
+          'curl -sS -f -X PATCH "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d "$body" >/dev/null\n' +
+          'echo "$NAME no longer builds on push. The old settings are in cloudflare-$NAME.before.json"\n';
+      },
+      undo: function (v) {
+        return head('Cloudflare Pages: build ' + v.name + ' on push again') + cfCommon(v) +
+          '# The settings the off script kept; without that file: production on, previews on every branch.\n' +
+          'before=\'{"production_deployments_enabled":true,"preview_deployment_setting":"all"}\'\n' +
+          '[ -f "cloudflare-$NAME.before.json" ] && before="$(cat "cloudflare-$NAME.before.json")"\n' +
+          'info="$(curl -sS -f "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN")"\n' +
+          'body="$(echo "$info" | jq -c --argjson b "$before" \'{source:{type:.result.source.type, config:(.result.source.config + $b)}}\')"\n' +
+          'curl -sS -f -X PATCH "$API" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d "$body" >/dev/null\n' +
+          'echo "$NAME builds on push again."\n';
+      }
+    },
+    amplify: {
+      label: 'AWS Amplify',
+      fields: [
+        { id: 'name', label: L('App ID', 'App-ID'), re: ID, req: true, ph: 'd1a2b3c4d5e6f7' },
+        { id: 'branch', label: L('Branch', 'Branch'), re: BRANCH, req: true, ph: 'main', def: 'main' }
+      ],
+      off: function (v) {
+        return head('AWS Amplify: stop auto-build for branch ' + v.branch + ' of app ' + v.name) +
+          "APP_ID='" + v.name + "'\nBRANCH='" + v.branch + "'\n" +
+          'aws amplify update-branch --app-id "$APP_ID" --branch-name "$BRANCH" --no-enable-auto-build\n' +
+          'echo "$BRANCH no longer builds on push. Build by hand with: aws amplify start-job --app-id $APP_ID --branch-name $BRANCH --job-type RELEASE"\n';
+      },
+      undo: function (v) {
+        return head('AWS Amplify: build branch ' + v.branch + ' of app ' + v.name + ' on push again') +
+          "APP_ID='" + v.name + "'\nBRANCH='" + v.branch + "'\n" +
+          'aws amplify update-branch --app-id "$APP_ID" --branch-name "$BRANCH" --enable-auto-build\n' +
+          'echo "$BRANCH builds on push again."\n';
+      }
+    },
+    digitalocean: {
+      label: 'DigitalOcean App Platform',
+      fields: [{ id: 'name', label: L('App ID (a UUID)', 'App-ID (eine UUID)'), re: ID, req: true, ph: '00000000-0000-0000-0000-000000000000' }],
+      off: function (v) {
+        return head('DigitalOcean App Platform: set deploy_on_push to false everywhere in app ' + v.name) +
+          ': "${DIGITALOCEAN_TOKEN:?set DIGITALOCEAN_TOKEN to an API token}"\n' +
+          "APP_ID='" + v.name + "'\nAPI=\"https://api.digitalocean.com/v2/apps/$APP_ID\"\n" +
+          '# The whole spec goes back with PUT, so the current one is saved first; the undo script puts that back.\n' +
+          'curl -sS -f "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" | jq \'.app.spec\' > "app-$APP_ID.spec.before.json"\n' +
+          'jq \'{spec: (walk(if type == "object" and ((.deploy_on_push | type) == "boolean") then .deploy_on_push = false\n' +
+          '   elif type == "object" and ((.deploy_on_push | type) == "object") then .deploy_on_push.enabled = false else . end))}\' \\\n' +
+          '  "app-$APP_ID.spec.before.json" > "app-$APP_ID.spec.off.json"\n' +
+          'curl -sS -f -X PUT "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" -H "Content-Type: application/json" -d @"app-$APP_ID.spec.off.json" >/dev/null\n' +
+          'echo "App $APP_ID no longer deploys on push. The old spec is in app-$APP_ID.spec.before.json"\n';
+      },
+      undo: function (v) {
+        return head('DigitalOcean App Platform: put back the spec of app ' + v.name + ' that the off script saved') +
+          ': "${DIGITALOCEAN_TOKEN:?set DIGITALOCEAN_TOKEN to an API token}"\n' +
+          "APP_ID='" + v.name + "'\nAPI=\"https://api.digitalocean.com/v2/apps/$APP_ID\"\n" +
+          '[ -f "app-$APP_ID.spec.before.json" ] || { echo "app-$APP_ID.spec.before.json is missing: run the off script first, in this folder" >&2; exit 1; }\n' +
+          'jq \'{spec: .}\' "app-$APP_ID.spec.before.json" | curl -sS -f -X PUT "$API" -H "Authorization: Bearer $DIGITALOCEAN_TOKEN" -H "Content-Type: application/json" -d @- >/dev/null\n' +
+          'echo "App $APP_ID has its old spec again."\n';
+      }
+    },
+    coolify: {
+      label: 'Coolify',
+      fields: [
+        { id: 'url', label: L('Coolify address', 'Coolify-Adresse'), re: URLRE, req: true, ph: 'https://coolify.example.com' },
+        { id: 'name', label: L('Application UUID', 'Application-UUID'), re: ID, req: true, ph: 'abc123def456' }
+      ],
+      off: function (v) { return coolify(v, 'false', 'turn Auto Deploy off'); },
+      undo: function (v) { return coolify(v, 'true', 'turn Auto Deploy on again'); }
+    }
+  };
+
+  function render(v, mode, what) {
+    return head('Render: ' + what + ' for the service named ' + v.name) +
+      ': "${RENDER_API_KEY:?set RENDER_API_KEY to a Render API key}"\n' +
+      "NAME='" + v.name + "'\n" +
+      'ID="$(curl -sS -f "https://api.render.com/v1/services?limit=100" -H "Authorization: Bearer $RENDER_API_KEY" \\\n  | jq -r --arg n "$NAME" \'[.[].service | select(.name == $n)][0].id // empty\')"\n' +
+      '[ -n "$ID" ] || { echo "No service named $NAME in the first 100 services" >&2; exit 1; }\n' +
+      'curl -sS -f -X PATCH "https://api.render.com/v1/services/$ID" \\\n  -H "Authorization: Bearer $RENDER_API_KEY" -H "Content-Type: application/json" \\\n  -d \'{"autoDeployTrigger":"' + mode + '"}\' >/dev/null\n' +
+      'echo "Done: autoDeployTrigger of $NAME is ' + mode + '."\n';
+  }
+  function netlify(v, flag, what) {
+    return head('Netlify: ' + what + ' for site ' + v.name) +
+      ': "${NETLIFY_AUTH_TOKEN:?set NETLIFY_AUTH_TOKEN to a personal access token}"\n' +
+      "SITE_ID='" + v.name + "'\n" +
+      'curl -sS -f -X PATCH "https://api.netlify.com/api/v1/sites/$SITE_ID" \\\n  -H "Authorization: Bearer $NETLIFY_AUTH_TOKEN" -H "Content-Type: application/json" \\\n  -d \'{"build_settings":{"stop_builds":' + flag + '}}\' >/dev/null\n' +
+      'echo "Done: stop_builds of $SITE_ID is ' + flag + '."\n';
+  }
+  function cfCommon(v) {
+    return ': "${CLOUDFLARE_API_TOKEN:?set CLOUDFLARE_API_TOKEN (permission: Cloudflare Pages, Edit)}"\n' +
+      ': "${CLOUDFLARE_ACCOUNT_ID:?set CLOUDFLARE_ACCOUNT_ID}"\n' +
+      "NAME='" + v.name + "'\nAPI=\"https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$NAME\"\n";
+  }
+  function coolify(v, flag, what) {
+    return head('Coolify: ' + what + ' for application ' + v.name) +
+      ': "${COOLIFY_TOKEN:?set COOLIFY_TOKEN to an API token}"\n' +
+      "COOLIFY_URL='" + v.url + "'\nAPP_UUID='" + v.name + "'\n" +
+      'curl -sS -f -X PATCH "$COOLIFY_URL/api/v1/applications/$APP_UUID" \\\n  -H "Authorization: Bearer $COOLIFY_TOKEN" -H "Content-Type: application/json" \\\n  -d \'{"is_auto_deploy_enabled": ' + flag + '}\' >/dev/null\n' +
+      'echo "Done: is_auto_deploy_enabled of $APP_UUID is ' + flag + '."\n';
+  }
+
+  var sel = $('host'), box = $('fields'), msg = $('gen-msg');
+  Object.keys(HOSTS).forEach(function (k) {
+    var o = document.createElement('option'); o.value = k; o.textContent = HOSTS[k].label; sel.appendChild(o);
+  });
+
+  function drawFields() {
+    var h = HOSTS[sel.value];
+    box.textContent = '';
+    h.fields.forEach(function (f) {
+      var wrap = document.createElement('div'); wrap.className = 'field';
+      var lab = document.createElement('label'); lab.htmlFor = 'f-' + f.id; lab.textContent = f.label;
+      var inp = document.createElement('input'); inp.type = 'text'; inp.id = 'f-' + f.id; inp.className = 'gen-in';
+      inp.autocomplete = 'off'; inp.spellcheck = false; inp.placeholder = f.ph || ''; if (f.def) inp.value = f.def;
+      inp.addEventListener('input', update);
+      var fh = document.createElement('div'); fh.className = 'fh'; fh.appendChild(lab);
+      wrap.appendChild(fh); wrap.appendChild(inp); box.appendChild(wrap);
+    });
+    update();
+  }
+
+  function update() {
+    var h = HOSTS[sel.value], v = {}, problems = [];
+    h.fields.forEach(function (f) {
+      var val = ($('f-' + f.id).value || '').trim();
+      if (!val) { if (f.req) problems.push(f.label + ' ' + T.need); return; }
+      if (!f.re.test(val)) { problems.push(f.label + ' ' + T.bad); return; }
+      v[f.id] = val;
+    });
+    if (problems.length) {
+      msg.textContent = T.fix + problems.join('; ');
+      $('off').textContent = ''; $('undo').textContent = '';
+      $('out').hidden = true;
+      return;
+    }
+    $('off').textContent = h.off(v);
+    $('undo').textContent = h.undo(v);
+    $('out').hidden = false;
+    msg.textContent = T.ready;
+  }
+
+  function copyBtn(btn, src) {
+    btn.addEventListener('click', function () {
+      var text = $(src).textContent;
+      var done = function (t) { var o = btn.textContent; btn.textContent = t; setTimeout(function () { btn.textContent = o; }, 1500); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(T.copied); }, function () { done(T.failed); });
+      else done(T.failed);
+    });
+  }
+  copyBtn($('copy-off'), 'off');
+  copyBtn($('copy-undo'), 'undo');
+  sel.addEventListener('change', drawFields);
+  drawFields();
+})();
