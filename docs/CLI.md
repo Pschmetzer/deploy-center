@@ -157,7 +157,7 @@ deploys journal-check [--limit 50] [--json]   # the journal checked line by line
 deploys claim shop "looking at the build" [--for 4h]   # "I am on it" for a failure, so nobody else starts on it: runs out by itself (5m to 24h), `claim --done shop` sooner, `claim` lists them; `outages` shows the note next to an open outage
 deploys quiet-days [--days 30] [--project <name>] [--json]   # days (UTC) without a deploy and without a failure, from the journal; reads only
 deploys slowbuilds [--days 30] [--recent 3] [--threshold 40] [--project <name>] [--json]   # projects whose newest builds are more than 40% slower than their usual build time (median of the older ones); exit 1 when one is (from the journal; reads only)
-deploys report [--week | --month] [--json | --csv | --md] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
+deploys report [--week | --month | --quarter] [--json | --csv | --md] [--no-savings]   # the last 7 (or 30) days in one report: deploys, failures and rate, build minutes, the slowest builds, the projects, the period before, and the money saved by auto-deploy off (an estimate, needs the network; --csv is one line per project, --md Markdown for an issue or a wiki; reads only)
 deploys settings export [--out <file>] | import <file> [--yes] | list   # this Mac's settings (rules, window, budget, groups, prices ...) as one JSON file for another Mac; never keys or webhook URLs; import shows what changes and writes only with --yes, keeping <name>.bak
 deploys settings backup [--keep 14] [--dir <folder>]   # the same export as a dated file in config/backups (0600), only when something changed; the oldest over --keep go. `settings backups [--json]` lists them, `settings import <file>` brings one back, `settings backup schedule on [03:30]|off` once a day
 deploys settings diff <file> [--json]    # field by field, what importing an export or a backup would change here: ~ changed, + comes, - goes (an import replaces a whole file); files the export lacks stay as they are
@@ -361,6 +361,7 @@ deploys team validate deploy-center.json    # unknown keys and wrong types, befo
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
+deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # read the journal live like tail -f: one coloured line per entry (time, result, platform/project, detail), filtered; for a second screen. Reads only
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
 deploys readonly [on|off]               # observer mode: every command that changes something is refused (readonly --json: {readonly, from})
@@ -431,6 +432,7 @@ deploys spikes [--days 30] [--factor 3]  # days on which one project built far m
 deploys host-compare [--price netlify=0.007]  # each project's build minutes a month (journal) priced on every platform you have a price for; an estimate of the minutes alone
 deploys tag-live shop [--yes]            # a Git tag on GitHub for the commit the newest deploy took live (deploy-shop-<UTC time>; --name to choose); without --yes only says what it would do
 deploys comment-live shop [--yes]        # "Live on … since …" on each pull request the newest deploy took live, once per pull request and commit; without --yes only lists them
+deploys commit-status shop [--yes]       # the commit status "deploy-center/live" on the commit the newest deploy took live, for branch rules and tools that read statuses (--context to rename); without --yes only says what it would do
 deploys comment-next shop [--yes]        # before a deploy: "goes live with the next deploy" on each waiting pull request, once; without --yes only lists them
 deploys savings-card [--svg]             # builds skipped and money saved since auto-deploy is off (deploys ledger) as a card to share; totals only, no names
 deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines in the runtime log; exit 1 over --max 5 (rolls back nothing)

@@ -87,11 +87,13 @@ import ServiceManagement
 
     func setOn(_ v: Bool) { v ? begin(.forever) : end() }
 
-    /// Adds time to a timed session; an open-ended one becomes timed from now.
+    /// Only a timed session can be extended: one that follows an app or a download, or runs without end, stays what it is.
+    var canExtend: Bool { if on, case .date = until { return true } else { return false } }
+
+    /// Adds time to a timed session; for any other kind it does nothing.
     func extend(minutes: Int) {
-        let base: Date
-        if case .date(let t) = until, t > Date() { base = t } else { base = Date() }
-        begin(.date(base.addingTimeInterval(TimeInterval(minutes * 60))))
+        guard case .date(let t) = until else { return }
+        begin(.date(max(t, Date()).addingTimeInterval(TimeInterval(minutes * 60))))
     }
 
     /// "Unlimited", "1 h 20 min left (until 15:30)", "while Safari runs".
@@ -106,8 +108,9 @@ import ServiceManagement
             return L("Unlimited (on since \(at))", "Unbegrenzt (an seit \(at))")
         case .date(let t):
             let left = max(0, Int(t.timeIntervalSince(now)))
-            let h = left / 3600, m = (left % 3600) / 60, s = left % 60
-            let span = h > 0 ? "\(h) h \(m) min" : (m > 0 ? "\(m) min \(s) s" : "\(s) s")
+            // Whole minutes, rounded up: `now` moves every 30 s, so a seconds countdown would jump.
+            let h = left / 3600, m = (left % 3600 + 59) / 60
+            let span = h > 0 ? "\(h) h \(m % 60) min" : "\(max(1, m)) min"
             let at = t.formatted(date: Calendar.current.isDateInToday(t) ? .omitted : .abbreviated, time: .shortened)
             return L("\(span) left (until \(at))", "noch \(span) (bis \(at))")
         case .app(_, let n): return L("While \(n) runs", "Solange \(n) läuft")
@@ -142,7 +145,10 @@ import ServiceManagement
         // Once only: after that the switch "Open at login" is the user's.
         if !d.bool(forKey: K.askedLogin) {
             d.set(true, forKey: K.askedLogin)
-            if SMAppService.mainApp.status == .notRegistered { try? SMAppService.mainApp.register() }
+            if SMAppService.mainApp.status == .notRegistered {
+                do { try SMAppService.mainApp.register() }
+                catch { self.error = L("\"Open at login\" could not be switched on: ", "\"Beim Anmelden öffnen\" ließ sich nicht einschalten: ") + error.localizedDescription }
+            }
         }
     }
 
@@ -156,8 +162,8 @@ import ServiceManagement
         guard session?["CGSSessionScreenIsLocked"] as? Bool != true else { return }
         // The screen saver may come after that many idle minutes: then no more "somebody is here".
         if screenSaverMinutes > 0 {
-            let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)
-            if idle >= Double(screenSaverMinutes * 60) { return }
+            if let any = CGEventType(rawValue: ~0),
+               CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: any) >= Double(screenSaverMinutes * 60) { return }
         }
         IOPMAssertionDeclareUserActivity("Deploy Center keeps this Mac awake" as CFString, kIOPMUserActiveLocal, &userActivity)
     }
@@ -331,9 +337,11 @@ struct KeepAwakeMenuItems: View {
     var body: some View {
             if awake.on {
                 Text(awake.statusLine)
-                Menu(L("Extend by", "Verlängern um")) {
-                    ForEach([15, 30, 60, 120], id: \.self) { m in
-                        Button(m < 60 ? L("\(m) minutes", "\(m) Minuten") : L("\(m / 60) h", "\(m / 60) Std.")) { awake.extend(minutes: m) }
+                if awake.canExtend {
+                    Menu(L("Extend by", "Verlängern um")) {
+                        ForEach([15, 30, 60, 120], id: \.self) { m in
+                            Button(m < 60 ? L("\(m) minutes", "\(m) Minuten") : L("\(m / 60) h", "\(m / 60) Std.")) { awake.extend(minutes: m) }
+                        }
                     }
                 }
                 Button(L("End session", "Sitzung beenden")) { awake.end() }

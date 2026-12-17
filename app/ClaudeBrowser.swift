@@ -159,7 +159,7 @@ struct ClaudeBrowserView: View {
                         .font(.caption).foregroundStyle(cleaner.signedIn(a) ? Color.good : Color.secondary).lineLimit(1)
                 }
                 Spacer()
-                if cleaner.running != nil { ProgressView().controlSize(.small) }
+                if cleaner.running != nil { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Text(L("\(cleaner.archivedLastWeek) archived (7 days)", "\(cleaner.archivedLastWeek) archiviert (7 Tage)"))
                     .font(.caption).foregroundStyle(.secondary)
                 Button(L("Clean up now", "Jetzt aufräumen")) { Task { await cleaner.runAll(test: false) } }

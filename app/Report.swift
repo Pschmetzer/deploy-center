@@ -184,7 +184,7 @@ struct ReportView: View {
             Divider()
             ScrollView {
                 if let report { ReportBody(report: report).padding(16) }
-                else { ProgressView().controlSize(.small).padding(24).frame(maxWidth: .infinity) }
+                else { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")).padding(24).frame(maxWidth: .infinity) }
             }
             if let error { ErrorText(error).padding(.horizontal, 16).padding(.bottom, 10) }
             ReportAutoBar().padding(.horizontal, 16).padding(.bottom, 10)

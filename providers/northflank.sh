@@ -196,7 +196,7 @@ northflank_deploy_json() {
     case "$1" in
       --preview) die "Northflank cannot deploy a preview from here" ;;
       --no-cache) die "Northflank cannot build without a cache from here" ;;
-      --sha) shift; sha="${1:-}"; case "$sha" in ''|*[!0-9a-fA-F]*) die "Northflank: --sha needs a commit hash" ;; esac ;;
+      --sha) shift; sha="${1:-}"; [[ "$sha" =~ ^[0-9a-fA-F]{4,40}$ ]] || die "Northflank: --sha needs a commit hash (4 to 40 hex characters)" ;;
       "") ;;
       *) die "Unknown option $1. Usage: deploy-json <project/service> [--sha S]" ;;
     esac; shift

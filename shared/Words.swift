@@ -25,4 +25,7 @@ struct Words {
     }
     /// After this long without a new snapshot the numbers are greyed and marked as old.
     static let staleAfter: TimeInterval = 3 * 3600
+    /// While a build runs the picture changes within minutes, so a snapshot that old is already "old" for the widget.
+    static let staleAfterBuilding: TimeInterval = 10 * 60
+    static func staleLimit(building: Int) -> TimeInterval { building > 0 ? staleAfterBuilding : staleAfter }
 }

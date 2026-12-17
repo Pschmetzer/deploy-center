@@ -77,7 +77,7 @@ struct BotPRsCard: View {
                                           "Die offenen Dependabot- und Renovate-Pull-Requests im Repo jedes Projekts, mit ihren Checks (liest sie mit gh)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {
