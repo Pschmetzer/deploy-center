@@ -317,6 +317,12 @@ struct AutoshipSettings: View {
             Text(L("Autoship", "Auto-Deploy für freigegebene Commits"))
         }
         .task {
+            // Changed by hand or by the CLI while Settings stays open: read again, unless edits wait to be saved.
+            await FileStamp.watch(AutoshipConfig.url) {
+                if !dirty { let fresh = AutoshipConfig.load(); config = fresh; saved = fresh; patternText = fresh.patterns.joined(separator: "\n") }
+            }
+        }
+        .task {
             // Changed by hand or by the CLI while Settings was closed: read again, unless edits wait to be saved.
             if !dirty { let fresh = AutoshipConfig.load(); config = fresh; saved = fresh; patternText = fresh.patterns.joined(separator: "\n") }
             await reload()
