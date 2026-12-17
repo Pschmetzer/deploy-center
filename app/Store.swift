@@ -1011,6 +1011,7 @@ final class Store: ObservableObject {
         // Counted here, before any suspension: two `fresh` callers must not get the same number.
         let gen = (loadGeneration[p] ?? 0) + 1
         loadGeneration[p] = gen
+        expireSnoozes()
         let task = Task { await self.read(p, gen: gen) }
         inflight[p] = (gen, task)
         await task.value
@@ -1708,7 +1709,26 @@ final class Store: ObservableObject {
         show(Toast(text: L("\(i.name) hidden", "\(i.name) ausgeblendet"), ok: true,
                    undoLabel: L("Undo", "Rückgängig"), undo: { [weak self] in self?.unhide(Self.key(i)) }))
     }
+    /// Keys hidden "until tomorrow" (Snooze.swift) and when they come back; kept on this Mac.
+    private var snoozeUntil: [String: Double] = (UserDefaults.standard.dictionary(forKey: "snoozeUntil") as? [String: Double]) ?? [:]
+    /// "Not today": hide with a way back, and back again at the next midnight by itself.
+    func snoozeToday(_ i: Item, now: Date = Date()) {
+        if !hidden.contains(Self.key(i)) { toggleHidden(i) }
+        snoozeUntil[Self.key(i)] = Snooze.untilTomorrow(now: now).timeIntervalSince1970
+        UserDefaults.standard.set(snoozeUntil, forKey: "snoozeUntil")
+        show(Toast(text: L("\(i.name) hidden until tomorrow", "\(i.name) bis morgen ausgeblendet"), ok: true,
+                   undoLabel: L("Undo", "Rückgängig"), undo: { [weak self] in self?.unhide(Self.key(i)) }))
+    }
+    /// Shows the projects again whose "Not today" is over. Called with every list read.
+    func expireSnoozes(now: Date = Date()) {
+        let due = Snooze.expired(snoozeUntil, now: now)
+        guard !due.isEmpty else { return }
+        for k in due { snoozeUntil[k] = nil; hidden.remove(k) }
+        UserDefaults.standard.set(snoozeUntil, forKey: "snoozeUntil")
+        UserDefaults.standard.set(hidden.sorted(), forKey: "hidden")
+    }
     func unhide(_ key: String) {
+        if snoozeUntil.removeValue(forKey: key) != nil { UserDefaults.standard.set(snoozeUntil, forKey: "snoozeUntil") }
         hidden.remove(key); UserDefaults.standard.set(hidden.sorted(), forKey: "hidden")
     }
     func setNote(_ i: Item, _ text: String) {
