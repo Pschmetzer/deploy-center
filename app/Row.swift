@@ -156,6 +156,15 @@ struct Row: View {
                 // One figure per row; the rest is in the tooltip and for VoiceOver.
                 HStack(spacing: 6) {
                     keyFigure
+                    if !Demo.on, let rec = Journal.recordsNow()["\(item.platform.rawValue)/\(item.name)"] {
+                        if rec.showsBar { FailBar(record: rec) }
+                        if let sha = rec.redSha, rec.redSince != nil, Self.keyFigure(item) == .failed {
+                            Text(L("red since \(String(sha.prefix(7)))", "rot seit \(String(sha.prefix(7)))")).font(.caption2.weight(.semibold))
+                                .foregroundStyle(Color.warningText).lineLimit(1)
+                                .help(L("The first failed build of the current streak (\(rec.redCount) in a row) was commit \(String(sha.prefix(7))).",
+                                        "Der erste fehlgeschlagene Build der aktuellen Serie (\(rec.redCount) in Folge) war Commit \(String(sha.prefix(7)))."))
+                        }
+                    }
                     AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
                     if let mainRedSince {

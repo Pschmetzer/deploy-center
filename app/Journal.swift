@@ -40,12 +40,13 @@ enum Journal {
     static var dir: URL { AppDirs.support }
     static var url: URL { dir.appendingPathComponent("journal.jsonl") }
     private static var oldURL: URL { Store.cacheDir.appendingPathComponent("journal.jsonl") }
-    private static let maxEntries = 500
+    static let maxEntries = 500
     /// Lines in the file, counted once; trimmed only past a margin, so an entry does not
     /// read and decode the whole file.
     private static var lines: Int?
     /// The file's modification time when `lines` was last known: another writer (the script) changed it otherwise.
     private static var linesStamp: Date?
+    static func fileStamp() -> Date? { stamp() }
     private static func stamp() -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
