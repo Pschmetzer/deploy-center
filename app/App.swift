@@ -900,7 +900,8 @@ struct DeployCenterApp: App {
                     : failed ? L("a deploy failed", "ein Deploy ist fehlgeschlagen")
                     : MenuBarSummary.text(waiting: n, failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count) ?? L("everything is live", "alles ist live"))
             MenuCounterText(choice: MenuBarSummary.Counter(rawValue: menuCounter) ?? .waiting, waiting: n,
-                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count)
+                            failed: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count,
+                            critical: MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).filter { store.isCritical($0) }.count)
         }
     }
 }
@@ -910,13 +911,15 @@ struct MenuCounterText: View {
     let choice: MenuBarSummary.Counter
     let waiting: Int
     let failed: Int
+    /// Failed projects that are marked critical (the "critical" choice of the counter).
+    var critical: Int = 0
     @ObservedObject private var speed = SpeedWatch.shared
     @ObservedObject private var disk = DiskModel.shared
     @ObservedObject private var awake = KeepAwake.shared
     var body: some View {
         // A sun while the Mac is kept awake (KeepAwake.swift), so it shows at a glance.
         let sun = awake.on ? "☀︎" : nil
-        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes)
+        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical)
         let line = [t, sun].compactMap({ $0 }).joined(separator: " ")
         if !line.isEmpty { Text(line) }
     }

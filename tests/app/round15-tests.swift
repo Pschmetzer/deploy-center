@@ -92,6 +92,8 @@ final class FakeSecrets: SecretStore {
     expect("window date: April has 30 days", DeployWindowConfig.validDate("2026-04-31"), false)
     expect("window date: 1900 was no leap year", DeployWindowConfig.validDate("1900-02-29"), false)
     expect("window date: month 13", DeployWindowConfig.validDate("2026-13-01"), false)
+    expect("window rule: over midnight says which day counts", DeployWindowSettings.summary(.init(days: ["fri"], from: "22:00", to: "06:00")).contains(L("day it started", "Tag, an dem es beginnt")), true)
+    expect("window rule: a plain rule says nothing of midnight", DeployWindowSettings.summary(.init(days: ["fri"], from: "15:00")).contains(L("day it started", "Tag, an dem es beginnt")), false)
     expect("window date: valid", DeployWindowConfig.validDate("2026-12-24"), true)
     expect("window date: no such day", DeployWindowConfig.validDate("2026-02-30"), false)
     expect("window date: not padded", DeployWindowConfig.validDate("2026-1-5"), false)

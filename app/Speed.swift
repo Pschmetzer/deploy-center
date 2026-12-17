@@ -171,6 +171,7 @@ enum SpeedText {
                 await SpeedWatch.shared.refresh()
             }
         }
+        timer?.tolerance = 3
     }
 
     private var again = false
