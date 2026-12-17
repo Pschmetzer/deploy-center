@@ -199,6 +199,8 @@ enum CodexThreads {
             p.standardOutput = out
             p.standardError = FileHandle.nullDevice
             do { try p.run() } catch { return [] }
+            // A database that stays locked must not hold this for good: sqlite3 is stopped after 15 seconds.
+            DispatchQueue.global().asyncAfter(deadline: .now() + 15) { if p.isRunning { p.terminate() } }
             let data = out.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
             guard p.terminationStatus == 0 else { return [] }
