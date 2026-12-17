@@ -1,3 +1,5 @@
+// Fixes from the list "Mac app A-L" (17.12.2026), batch 8: disk report errors.
+import Foundation
 
 func suite_ideen_al8() {
     do { _ = try DiskDecode.decode(DiskReport.self, from: Data("warning: old script".utf8)); expect("al8: garbage fails", true, false) }
