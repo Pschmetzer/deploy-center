@@ -16,6 +16,10 @@ import Foundation
     expect("group: dropped on nothing leaves it", ProjectGroups.table(d)["vercel/9"] == nil, true)
     expect("group: the chip toggles its operator", SearchQuery.toggled("api", "group:team-a"), "api group:team-a")
     expect("group: names sorted and unique", ProjectGroups.names(d), ["a", "b"])
+    ProjectGroups.setKey("vercel/8", "B", d)
+    expect("group: another spelling joins the existing group", ProjectGroups.table(d)["vercel/8"] ?? "nil", "b")
+    expect("group: still two groups", ProjectGroups.names(d), ["a", "b"])
+    expect("group: a cut never splits an emoji", ProjectGroups.clean(String(repeating: "👨‍👩‍👧", count: 40)).count, 30)
     // The search completes the person's own groups.
     let saved = UserDefaults.standard.object(forKey: ProjectGroups.key)
     UserDefaults.standard.set(["vercel/1": "Team-A"], forKey: ProjectGroups.key)
