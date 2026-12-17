@@ -118,7 +118,7 @@ struct TeamSettings: View {
                 Button(L("Add", "Hinzufügen")) { add() }
                     .disabled(!canAdd)
                 Button(L("Read again", "Neu lesen")) { Task { await run(["team", "refresh"]) } }.disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let message {
                 if failed { ErrorText(Demo.scrub(message, items: allItems)) }

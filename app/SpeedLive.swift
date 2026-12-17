@@ -280,10 +280,10 @@ struct SpeedLiveView: View {
                     Text(d(e)).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
                     Button(L("Try again", "Erneut versuchen")) { Task { await watch.refresh() } }.controlSize(.small)
                 } else if s == nil {
-                    HStack(spacing: 6) { ProgressView().controlSize(.small); Text(L("Loading …", "Lädt …")).font(.headline) }
+                    HStack(spacing: 6) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(L("Loading …", "Lädt …")).font(.headline) }
                 } else if watch.starting && !active {
                     HStack(spacing: 6) {
-                        ProgressView().controlSize(.small)
+                        ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                         Text(L("Speed mode is starting …", "Speed-Modus startet …")).font(.headline).foregroundStyle(.orange)
                     }
                     Text(L("The first round takes up to a minute to appear here.", "Bis die erste Runde hier erscheint, kann es bis zu einer Minute dauern."))
@@ -304,7 +304,7 @@ struct SpeedLiveView: View {
                     Button {
                         Task { await watch.run(["kick"]) }
                     } label: {
-                        if watch.busy { HStack(spacing: 4) { ProgressView().controlSize(.mini); Text(L("Starting …", "Startet …")) } }
+                        if watch.busy { HStack(spacing: 4) { ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt")); Text(L("Starting …", "Startet …")) } }
                         else { Label(L("Start now", "Jetzt starten"), systemImage: "play.fill") }
                     }
                     .buttonStyle(.borderedProminent).tint(.orange).controlSize(.small)

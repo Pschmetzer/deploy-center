@@ -132,6 +132,7 @@ struct AccountsCard: View {
     @State private var tick = 0
     @State private var removing: RemoveAsk?
     @State private var switching: String?
+    @FocusState private var nameFocus: Bool
     struct RemoveAsk: Identifiable { let host: String, label: String; var id: String { host + "/" + label } }
 
     private var hosts: [ProviderInfo] { store.enabledProviders }
@@ -165,7 +166,7 @@ struct AccountsCard: View {
                                 }
                                 Spacer()
                                 if n != active {
-                                    if switching == h.id + "/" + n { ProgressView().controlSize(.small) }
+                                    if switching == h.id + "/" + n { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                                     Button(L("Switch", "Wechseln")) {
                                         // One switch at a time: a second click while the script still tries the key does nothing.
                                         guard switching == nil else { return }
@@ -185,6 +186,8 @@ struct AccountsCard: View {
                         }
                         if host == h.id {
                             TextField(L("Name, e.g. Work", "Name, z. B. Arbeit"), text: $label)
+                                .focused($nameFocus)
+                                .onAppear { nameFocus = true }
                                 .onSubmit { save(h.id) }
                             SecureField(L("API key (saved in the keychain only)", "API-Schlüssel (nur im Schlüsselbund)"), text: $key)
                                 .onSubmit { save(h.id) }

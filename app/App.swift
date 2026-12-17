@@ -118,7 +118,7 @@ struct SettingsView: View {
     private func scroll(_ proxy: ScrollViewProxy, on t: SettingsTab) {
         guard !anchor.isEmpty, SettingsTab.resolve(tabRaw) == t else { return }
         let a = anchor
-        DispatchQueue.main.async { withAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
+        DispatchQueue.main.async { withCalmAnimation { proxy.scrollTo(a, anchor: .top) }; anchor = "" }
     }
 
     var body: some View {
@@ -133,7 +133,7 @@ struct SettingsView: View {
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
-                ClaudeSettings { withAnimation { proxy.scrollTo("autofix", anchor: .top) } }
+                ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
@@ -399,7 +399,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
                             Text(info.label)
-                            if switching == info.id { ProgressView().controlSize(.small) }
+                            if switching == info.id { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         }
                         if cliOnly {
                             Text(L("Command line only (deploys); the window cannot show it yet",

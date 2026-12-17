@@ -102,7 +102,7 @@ struct SettingsTransferSection: View {
                 if !store.observer {
                     Button(L("Import settings …", "Einstellungen importieren …")) { choose() }.disabled(busy)
                 }
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             Text(L("One file with rules, deploy window, budget and the options of this window. No keys or tokens.",
                    "Eine Datei mit Regeln, Deploy-Fenster, Budget und den Optionen dieses Fensters. Keine Schlüssel oder Tokens."))

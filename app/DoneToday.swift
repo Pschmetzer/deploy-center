@@ -78,7 +78,7 @@ struct DoneTodayBar: View {
     @ViewBuilder private var bar: some View {
         if on, let s = mon.snapshot, s.count > 0 {
             VStack(alignment: .leading, spacing: 4) {
-                Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
+                Button { withCalmAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "checkmark.seal.fill").foregroundStyle(.green).accessibilityHidden(true)
                         Text(DoneTodayText.header(s.count)).font(.callout.weight(.semibold))

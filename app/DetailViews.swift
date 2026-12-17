@@ -74,6 +74,8 @@ struct BuildLog: View {
     @State private var askRebuild = false
     @State private var jump = 0
     @State private var nextError = 0
+    /// "Error 3 of 12": where the arrows stand in the log (empty until one was used).
+    @State private var errorPosition = ""
     @State private var prevError = 0
     @State private var attempt = 0
     /// The last lines first; "Load more" asks for ten times as many.
@@ -109,7 +111,7 @@ struct BuildLog: View {
                     Text([subtitle(live), cutNote].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if live.state.isActive {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt"))
                     Toggle(L("Follow", "Folgen"), isOn: $follow).toggleStyle(.button).controlSize(.small)
                         .help(L("Scroll to the newest line while the build runs", "Beim laufenden Build zur neuesten Zeile springen"))
                 }
@@ -221,12 +223,18 @@ struct BuildLog: View {
                 }
                 if live.failed, let text { ErrorHintCard(log: text, project: FailureCauses.key(platform: live.platform.cli, name: live.name)) }
                 LogText(lines: shownLines, onlyErrors: onlyErrors, firstError: firstError, jump: jump, nextError: nextError, prevError: prevError, fontSize: fontSize, line: line,
+                        onPosition: { a, b in
+                            let text = L("Error \(a) of \(b)", "Fehler \(a) von \(b)")
+                            errorPosition = text
+                            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.low.rawValue])
+                        },
                         label: L("Build log of \(Demo.mask(live.name))", "Build-Log von \(Demo.mask(live.name))"), follow: follow)
                 // The error buttons sit in a bar under the log, so they never cover its last lines.
                 if firstError != nil {
                     Divider()
                     HStack(spacing: 6) {
                         Spacer()
+                        if !errorPosition.isEmpty { Text(errorPosition).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
                         Button { prevError += 1 } label: { Image(systemName: "chevron.up") }
                             .keyboardShortcut(.upArrow, modifiers: [.command, .option])
                             .help(L("Previous error (⌥⌘↑)", "Voriger Fehler (⌥⌘↑)")).accessibilityLabel(L("Previous error", "Voriger Fehler"))
@@ -238,7 +246,7 @@ struct BuildLog: View {
                     }
                     .padding(8)
                 }
-            } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
+            } else { ProgressView().accessibilityLabel(L("Loading", "Lädt")).frame(maxWidth: .infinity, maxHeight: .infinity) }
         }
         // Not wider than the main window may be (680), so the sheet never sticks out of it.
         .frame(minWidth: 640, idealWidth: 760, maxWidth: .infinity, minHeight: 420, idealHeight: 520, maxHeight: .infinity)
@@ -334,6 +342,8 @@ struct LogText: NSViewRepresentable {
     var fontSize = Double(NSFont.smallSystemFontSize)
     /// A line (from 1) to mark once, when the log first shows.
     var line: Int? = nil
+    /// Told where the error cursor stands after a jump or an arrow: (number from 1, how many errors).
+    var onPosition: ((Int, Int) -> Void)? = nil
     /// What VoiceOver calls the text view ("Build log of shop").
     var label = ""
     /// Keep the newest line in view.
@@ -440,6 +450,7 @@ struct LogText: NSViewRepresentable {
         if c.jump != jump {
             c.jump = jump; c.cursor = c.errorRange.flatMap { r in c.errorRanges.firstIndex(of: r) } ?? -1
             if let r = c.errorRange { tv.scrollRangeToVisible(r); tv.showFindIndicator(for: r) }
+            report(c)
         }
         // Next and previous error: the ranges are rebuilt with the text, so the place is the index.
         let step = (nextError != c.next ? 1 : 0) - (prevError != c.prev ? 1 : 0)
@@ -449,7 +460,15 @@ struct LogText: NSViewRepresentable {
             c.cursor = c.cursor < 0 ? (step > 0 ? 0 : n - 1) : (c.cursor + step + n) % n
             let r = c.errorRanges[c.cursor]
             tv.scrollRangeToVisible(r); tv.showFindIndicator(for: r)
+            report(c)
         }
+    }
+
+    /// Tells the bar under the log which error the cursor is on (after this update, not during it).
+    private func report(_ c: Coordinator) {
+        guard c.cursor >= 0, let tell = onPosition else { return }
+        let a = c.cursor + 1, b = c.errorRanges.count
+        DispatchQueue.main.async { tell(a, b) }
     }
 }
 
@@ -529,7 +548,7 @@ struct ProjectDetail: View {
                     Text(Demo.mask(item.name)).font(.title3.weight(.semibold))
                     Text(demoMode ? item.platform.rawValue : item.detail).font(.caption).foregroundStyle(.secondary)
                 }
-                if item.state.isActive { ProgressView().controlSize(.small) }
+                if item.state.isActive { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Spacer()
                 // What one does from here, without closing the sheet first.
                 if staleSince == nil, let d = details, let newest = d.commits.first, deployCommit != nil, item.deployable, !item.state.isActive, newest.full != nil {
@@ -586,7 +605,7 @@ struct ProjectDetail: View {
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).padding(.vertical, 4)
                 } else if let staleSince {
                     HStack(spacing: 6) {
-                        ProgressView().controlSize(.mini)
+                        ProgressView().controlSize(.mini).accessibilityLabel(L("Loading", "Lädt"))
                         Text(L("As of \(uiTime(staleSince)) – updating …", "Stand von \(uiTime(staleSince)) – wird aktualisiert …"))
                         Spacer()
                     }
@@ -652,7 +671,7 @@ struct ProjectDetail: View {
                     if can {
                         Button { Task { await store.fixWithClaude(item) } } label: {
                             HStack(spacing: 4) {
-                                if busy { ProgressView().controlSize(.small) }
+                                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                                 Text(L("Fix with Claude", "Mit Claude beheben"))
                             }
                         }
@@ -680,7 +699,7 @@ struct ProjectDetail: View {
                 HStack(spacing: 10) {
                     Button { Task { await store.securityCheck(item) } } label: {
                         HStack(spacing: 4) {
-                            if c?.running == true { ProgressView().controlSize(.small) }
+                            if c?.running == true { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                             Text(L("Security check", "Sicherheits-Check"))
                         }
                     }
@@ -718,7 +737,7 @@ struct ProjectDetail: View {
             HStack(spacing: 10) {
                 Button { Task { await store.scanForBugs(item) } } label: {
                     HStack(spacing: 4) {
-                        if starting || run?.running == true { ProgressView().controlSize(.small) }
+                        if starting || run?.running == true { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                         Text(L("Find bugs with Claude", "Mit Claude nach Bugs suchen"))
                     }
                 }

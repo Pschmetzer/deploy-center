@@ -58,7 +58,7 @@ struct ActionsAuditCard: View {
                                           "Riskante Muster in den Workflows: write-all, Pwn-Requests, Skript-Injection, ungepinnte Actions (per gh gelesen)."))
                     .font(.callout).foregroundStyle(report == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

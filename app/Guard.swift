@@ -123,7 +123,7 @@ struct GuardSettings: View {
             HStack {
                 Button(L("Test (changes nothing)", "Testen (ändert nichts)")) { Task { await run(["guard", "--dry-run"], show: true) } }
                     .disabled(busy)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the guard status: ", "Wächter-Status nicht lesbar: ") + readError)
