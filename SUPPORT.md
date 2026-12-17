@@ -10,3 +10,7 @@ Deploy Center is a free project maintained in spare time. These are the fastest 
 4. **A security problem** goes privately to [Security advisories](https://github.com/Pschmetzer/deploy-center/security/advisories/new), never into a public issue ([SECURITY.md](SECURITY.md)).
 
 Please replace your own project names, domains and team IDs with stand-ins before you post anything.
+
+## Which macOS versions
+
+The app supports the current macOS and the one before it. The minimum is `MIN_OS` in `build.sh` (today macOS 15); it is raised only when a new macOS has been out for about a year and the oldest version no longer gets security updates from Apple, and the release notes say so one release ahead. `scripts/check-build.py` fails when the README, FAQ, website or `Package.swift` name a different minimum. The `deploys` CLI is bash and has no macOS minimum beyond bash 3.2.

@@ -88,9 +88,18 @@ enum LocalSessionModels {
         let enc = String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") ? $0 : "-" })
         let direct = projects.appendingPathComponent(enc).appendingPathComponent(file)
         if fm.fileExists(atPath: direct.path) { return direct }
+        // A session found by listing the project folders is remembered: the next poll goes straight to it.
+        found.lock(); let known = foundPaths[projects.path + "|" + file]; found.unlock()
+        if let known, fm.fileExists(atPath: known.path) { return known }
         let dirs = (try? fm.contentsOfDirectory(at: projects, includingPropertiesForKeys: nil)) ?? []
-        return dirs.map { $0.appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+        let hit = dirs.map { $0.appendingPathComponent(file) }.first { fm.fileExists(atPath: $0.path) }
+        if let hit {
+            found.lock(); if foundPaths.count > 500 { foundPaths = [:] }; foundPaths[projects.path + "|" + file] = hit; found.unlock()
+        }
+        return hit
     }
+    nonisolated private static let found = NSLock()
+    nonisolated(unsafe) private static var foundPaths: [String: URL] = [:]
 
     /// Sessions per model name.
     nonisolated static func counts(_ sessions: [(id: String, cwd: String)]) -> [String: Int] {
