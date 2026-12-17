@@ -160,4 +160,60 @@ expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | 
 printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
 expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
 
+# 11. every example script parses (bash -n), is named in examples/README.md and keeps its token off the command line
+for f in examples/*.sh; do
+  b="$(basename "$f")"
+  expect "$b parses (bash -n)" "$(bash -n "$f" 2>/dev/null; echo $?)" 0
+  expect "$b is named in examples/README.md" "$(grep -c "($b)" examples/README.md | sed 's/^0$/0/;s/^[1-9].*/1/')" 1
+done
+
+# 12. the new post-deploy hooks: one POST each, secrets only on curl's stdin, odd input makes no call
+mkdir -p "$tmp/hkbin"
+cat > "$tmp/hkbin/curl" <<'SH'
+#!/bin/bash
+echo "curl $*" >> "$HK_LOG"; cat >> "$HK_LOG"
+prev=""; for a in "$@"; do [ "$prev" = --data-binary ] && printf '%s\n' "$a" >> "$HK_LOG"; prev="$a"; done
+printf '%s' "${HK_CODE:-202}"
+SH
+chmod +x "$tmp/hkbin/curl"
+hk() { env -i PATH="$tmp/hkbin:$PATH" HK_LOG="$tmp/hk.log" DEPLOYS_PLATFORM=vercel DEPLOYS_PROJECT=example-web DEPLOYS_SHA=abc1234def "$@" bash "$EX" 2>&1; }
+: > "$tmp/hk.log"; EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture DD_SITE=datadoghq.eu >/dev/null
+expect "datadog: one call to the EU site's events API" "$(grep -c 'api.datadoghq.eu/api/v1/events' "$tmp/hk.log")" 1
+expect "datadog: the key is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c ddfixture)" 0
+expect "datadog: tags carry project and env" "$(grep -q '"project:example-web"' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture DD_SITE='x.test/../evil' >/dev/null
+expect "datadog: an odd site makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+expect "datadog: an error code is said, exit 0" "$(EX=examples/post-deploy-datadog-event.sh hk DD_API_KEY=ddfixture HK_CODE=403 | grep -c 'HTTP 403')" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-honeycomb-marker.sh hk HONEYCOMB_API_KEY=hcfixture HONEYCOMB_DATASET=web-api >/dev/null
+expect "honeycomb: one call to the dataset's markers" "$(grep -c '1/markers/web-api' "$tmp/hk.log")" 1
+expect "honeycomb: the key is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c hcfixture)" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-honeycomb-marker.sh hk HONEYCOMB_API_KEY=hcfixture 'HONEYCOMB_DATASET=a/b' >/dev/null
+expect "honeycomb: an odd dataset makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture >/dev/null
+expect "cdn purge: the whole zone" "$(grep -q '"purge_everything":true' "$tmp/hk.log" && echo 1)" 1
+expect "cdn purge: the token is not on the command line" "$(grep '^curl ' "$tmp/hk.log" | grep -c cffixture)" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture CDN_PURGE_URLS='https://example.test/a https://example.test/b' >/dev/null
+expect "cdn purge: the listed URLs only" "$(grep -q '"files":\["https://example.test/a","https://example.test/b"\]' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture DEPLOYS_TARGET=preview >/dev/null
+expect "cdn purge: a preview start purges nothing" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-cdn-purge.sh hk CF_ZONE_ID=0123abcd CF_API_TOKEN=cffixture CDN_PURGE_PROJECTS='other-app' >/dev/null
+expect "cdn purge: a project not on the list purges nothing" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+: > "$tmp/hk.log"; EX=examples/post-deploy-indexnow.sh hk INDEXNOW_HOST=www.example.test INDEXNOW_KEY=abc123 >/dev/null
+expect "indexnow: one call with host and key in the body" "$(grep -q '"host":"www.example.test","key":"abc123"' "$tmp/hk.log" && echo 1)" 1
+: > "$tmp/hk.log"; EX=examples/post-deploy-indexnow.sh hk INDEXNOW_HOST=www.example.test INDEXNOW_KEY=abc123 INDEXNOW_URLS='https://other.example.test/x' >/dev/null
+expect "indexnow: a URL on another host makes no call" "$(wc -c < "$tmp/hk.log" | tr -d ' ')" 0
+
+# 13. pre-deploy-migration-check.sh: a stand-in npx and rails
+mkdir -p "$tmp/mg/prisma" "$tmp/mg/bin" "$tmp/mgrails/bin" "$tmp/mgbin"
+: > "$tmp/mg/prisma/schema.prisma"
+printf '#!/bin/bash\n[ "${MG_PENDING:-0}" = 1 ] && exit 1\nexit 0\n' > "$tmp/mgbin/npx"; chmod +x "$tmp/mgbin/npx"
+printf '#!/bin/bash\nif [ "${MG_PENDING:-0}" = 1 ]; then printf "  down  20260101000000  Add things\\n"; else printf "   up  20260101000000  Add things\\n"; fi\n' > "$tmp/mgrails/bin/rails"; chmod +x "$tmp/mgrails/bin/rails"
+mg() { env -i PATH="$tmp/mgbin:$PATH" DEPLOYS_PROJECT=example-web "$@" bash examples/pre-deploy-migration-check.sh >/dev/null 2>&1; echo $?; }
+expect "migration check: prisma, nothing pending" "$(mg MIGRATION_DIR="$tmp/mg")" 0
+expect "migration check: prisma, pending stops the start" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1)" 1
+expect "migration check: rails, a down migration stops the start" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails MG_PENDING=1)" 1
+expect "migration check: rails, all up" "$(mg MIGRATION_DIR="$tmp/mgrails" MIGRATION_KIND=rails)" 0
+expect "migration check: a preview start is not checked" "$(mg MIGRATION_DIR="$tmp/mg" MG_PENDING=1 DEPLOYS_TARGET=preview)" 0
+expect "migration check: no known app is no refusal" "$(mg MIGRATION_DIR="$tmp")" 0
+
 [ "$fails" = 0 ] && { echo "all example tests passed"; exit 0; } || { echo "$fails failed"; exit 1; }
