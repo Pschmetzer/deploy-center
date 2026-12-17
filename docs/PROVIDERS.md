@@ -248,7 +248,7 @@ Not every platform lets an API start a build from a commit. The providers for su
 
 | Provider | `deploy` is | Refused |
 |---|---|---|
-| `fly` | a restart of the started machines on their current image (a start of the stopped ones when none runs) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
+| `fly` | a restart of the started machines on their current image (a start of the stopped ones when none runs); `--group <process group>` limits it to one group, `FLY_WAIT_SECS` (1 to 600, default 60) is how long each machine may take to start again; a started machine with a critical health check counts as failed | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `rollback`, `logs` |
 | `railway` | `serviceInstanceRedeploy` of the newest deployment | `--sha`, `--preview`, `--no-cache`, `off` |
 | `heroku` | a restart of the dynos (a deploy id is a release id; `status` also looks at the dynos) | `--sha`, `--preview`, `--no-cache`, `off`, `cancel` |
 | `firebase` | releasing the newest finished version that is newer than the live one and was live before | `--sha`, `--preview`, `--no-cache`, `off`, `cancel`, `logs` |
