@@ -50,6 +50,14 @@ import Foundation
 }
 
 @MainActor func suite_extras33_texts() {
+    let wk = 604800.0, n0 = 1_000_000_000.0
+    expect("40 forecast: other windows have none", ClaudeLimitText.forecast(key: "five_hour", utilization: 0.5, resetsAt: n0 + 3600, now: n0) == nil, true)
+    expect("40 forecast: first hours of a week are too early", ClaudeLimitText.forecast(key: "seven_day", utilization: 0.1, resetsAt: n0 + wk - 3600, now: n0) == nil, true)
+    let calm = ClaudeLimitText.forecast(key: "seven_day", utilization: 0.4, resetsAt: n0 + wk / 2, now: n0) ?? ""
+    expect("40 forecast: slow use lasts", calm.contains("lasts") || calm.contains("reicht"), true)
+    let out = ClaudeLimitText.forecast(key: "seven_day", utilization: 0.8, resetsAt: n0 + wk / 2, now: n0) ?? ""
+    expect("40 forecast: fast use runs out before the reset", out.contains("runs out") || out.contains("leer"), true)
+    expect("40 forecast: used up says when it is back", ClaudeLimitText.forecast(key: "seven_day", utilization: 1, resetsAt: n0 + wk / 2, now: n0) != nil, true)
     let json = #"{"email":"someone@example.com","signedIn":true,"limit":{"unifiedWindows":{"seven_day":{"utilization":0,"resetsAt":2000000000}}}}"#
     let c = try! JSONDecoder().decode(PRsReport.Claude.self, from: Data(json.utf8))
     let line = ClaudeLimitText.line(c)
