@@ -1354,7 +1354,8 @@ WINDOW_RULE='def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") | tonu
   ($time | hm) as $t
   | (($date + "T00:00:00Z") | fromdateiso8601 - 86400) as $y
   | ($y | strftime("%Y-%m-%d")) as $pdate | ($y | strftime("%a") | ascii_downcase) as $pday
-  | [(.deny // [])[] | select(((.from // "00:00") | hm) as $f | ((.to // "24:00") | hm) as $u
+  | ($ARGS.named.proj // "") as $proj
+  | [(.deny // [])[] | select((.projects == null) or (($proj != "") and (.projects | map(ascii_downcase) | index($proj | ascii_downcase)))) | select(((.from // "00:00") | hm) as $f | ((.to // "24:00") | hm) as $u
       | if $f <= $u then on($day; $date) and $t >= $f and $t < $u
         else (on($day; $date) and $t >= $f) or (on($pday; $pdate) and $t < $u) end)] as $hit
   | if ($hit | length) > 0 then {denied:true, reason:($hit[0] | says), rule:$hit[0]} else {denied:false} end
@@ -1374,13 +1375,13 @@ WINDOW_LINT='def time_ok: type == "string" and (test("^([01][0-9]|2[0-3]):[0-5][
   (if has("deny") then (keys - ["deny", "tz"] | .[] | "unknown key \"\(.)\" at the top (only deny and tz)")
    else "no \"deny\" list: the deploy window reads only deny (the team-mode shape days/from/to belongs in deploy-center.json)" end),
   ((.deny // []) | to_entries[] | .key as $i | .value
-   | ((keys - ["days", "dates", "from", "to", "reason"])[] | "rule \($i + 1): unknown key \"\(.)\""),
+   | ((keys - ["days", "dates", "from", "to", "reason", "projects"])[] | "rule \($i + 1): unknown key \"\(.)\""),
      (.from, .to | select(. != null and (time_ok | not)) | "rule \($i + 1): \"\(.)\" is no time (HH:MM)"),
      ((.days // [])[] | select((ascii_downcase | .[0:3]) as $d | ["mon","tue","wed","thu","fri","sat","sun"] | index($d) | not)
       | "rule \($i + 1): \"\(.)\" is no day"),
      ((.dates // [])[] | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") | not) | "rule \($i + 1): \"\(.)\" is no date (YYYY-MM-DD)"))'
 
-window_json() {
+window_json() {  # window_json [<project>]: with a project, the rules that name it count too
   [ -f "$WINDOW" ] || { echo '{"denied":false,"configured":false}'; return 0; }
   local n tz; tz="$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null || true)"
   [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+/-]+$ ]] || die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin"
@@ -1390,7 +1391,7 @@ window_json() {
     echo "Warning: $WINDOW: the time zone \"$tz\" is not known on this machine; the window would be read in UTC" >&2
   fi
   n="$(now_parts "$tz")"
-  jq -c --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
+  jq -c --arg proj "${1:-}" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
     || die "$WINDOW could not be read (see docs/SAFE-DEPLOY.md for the format)"
 }
 
@@ -1417,6 +1418,7 @@ freeze_check() {
   for n in "$@"; do
     [ -n "$n" ] || continue
     why="$(team_window_denied "$n")"
+    [ -n "$why" ] || { w="$(window_json "$n")" || exit 1; [ "$(echo "$w" | jq -r .denied)" != true ] || why="the deploy window says \"$(echo "$w" | jq -r .reason)\" for it"; }
     [ -n "$why" ] || why="$(lock_denied "$n")"
     [ -n "$why" ] || continue
     [ "$forced" = 1 ] || die "No deploys of $n now: $why. To deploy anyway: --force \"why\""

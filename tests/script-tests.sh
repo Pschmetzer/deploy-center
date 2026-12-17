@@ -518,6 +518,11 @@ expect "window: DEPLOYS_NOW counts only with DEPLOYS_TESTING=1 (CLI-006)" \
   "$(DEPLOYS_TESTING=0 DEPLOYS_NOW='fri 14:00 2026-11-13' run "$O" "$E" window --json >/dev/null; jq -r .now "$O" | grep -c '^fri 14:00 2026-11-13$')" "0"
 echo '{"deny":' > "$e2e/config/window.json"; fresh
 expect "window: a broken window.json stops deploys" "$(run "$O" "$E" deploy-changed --yes; started)" $'1\n0'
+echo '{"deny":[{"projects":["web"],"days":["fri"],"from":"15:00","reason":"web is quiet on Fridays"}]}' > "$e2e/config/window.json"
+export DEPLOYS_NOW="fri 16:00 2026-11-13"; fresh
+expect "window: a rule naming a project closes only that project" \
+  "$(run "$O" "$E" deploy web; started; run "$O" "$E" deploy api; started)" $'1\n0\n0\n1'
+expect "window: such a rule is not the global window" "$(win 'fri 16:00 2026-11-13')" '[false,null]'
 rm -f "$e2e/config/window.json"; unset DEPLOYS_NOW
 fresh
 expect "window: none set, deploys go" "$(run "$O" "$E" deploy web; started)" $'0\n1'
