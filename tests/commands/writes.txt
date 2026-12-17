@@ -18,6 +18,7 @@ dispatch
 freeze
 guard
 hook
+incident
 jobs
 limit
 maintenance
