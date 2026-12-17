@@ -332,7 +332,9 @@ deploys besttime [--days 90] [--next]    # wann es am besten und am schlechteste
 deploys after-hours [--hours 08-18]      # Deploys außerhalb der Arbeitszeit und am Wochenende, mit Fehlerquote drinnen und draußen
 deploys by-platform [--days 30]          # je Plattform: Deploys, Fehler, Fehlerquote, typische Bauzeit
 deploys buildtimes [--days 30]           # Bauzeit je Projekt: Median, p90, längste
+deploys provider-status [github] [vercel] [--all] [--json]   # hat ein Anbieter gerade eine Störung? fragt die öffentlichen Statusseiten (Atlassian Statuspage, ohne Schlüssel) deiner Anbieter und von GitHub, bevor du einen Build startest; Exit 1 bei einer Störung. Liest nur
 deploys footprint [--days 30] [--project shop] [--json]   # eine grobe Energie- (kWh) und CO2-Schätzung der Builds im Journal: Build-Minuten mal DEPLOYS_KWH_PER_MIN (Standard 0.01) und DEPLOYS_G_CO2_PER_KWH (Standard 400), beides Annahmen, die du setzen kannst; fehlgeschlagene Builds zählen mit. Liest nur
+deploys config-check [<dir>] [--json]   # liest vercel.json, render.yaml und netlify.toml auf Kostenfallen mit Datei und Zeile: ein Build, der den Cache löscht, kein ignoreCommand / ignore, autoDeploy: true, mehrere Regionen oder Instanzen; Exit 1 bei einem Fund. Einfache Textprüfung; ändert nichts
 deploys repeat-failures [--times 3] [--days 7] [--json]   # die Projekte, deren neueste Builds N-mal hintereinander gleich fehlschlugen (gleicher Fehlertext, Ziffern ignoriert, kein Erfolg dazwischen): ein neuer Start kostet wahrscheinlich wieder einen Build; Exit 1, wenn es eins gibt. Liest nur
 deploys slowbuilds [--threshold 40]      # Projekte, deren neueste Builds viel langsamer sind als üblich
 deploys flaky [--days 30] [--within 30m] # Builds, die scheitern und kurz darauf wieder gehen (ein Neuversuch half)

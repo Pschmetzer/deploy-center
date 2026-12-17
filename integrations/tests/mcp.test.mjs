@@ -1573,6 +1573,12 @@ s.stop();
   check("http: another Host is refused (DNS rebinding)", (await status({ ...auth, host: "evil.example" })) === 403);
   check("http: a web page is refused", (await status({ ...auth, origin: "https://evil.example" })) === 403);
   check("http: an unknown session is told to start again", (await status({ ...auth, "mcp-session-id": "gone" })) === 404);
+  const health = (headers) => new Promise((resolve) => {
+    request({ host: "127.0.0.1", port, path: "/health", method: "GET", headers }, (res) => { let t = ""; res.on("data", (d) => (t += d)); res.on("end", () => resolve(JSON.parse(t))); }).end();
+  });
+  const hOpen = await health({}), hAuth = await health(auth);
+  check("http: /health without a token says ok and nothing else", hOpen.ok === true && !("sessions" in hOpen), JSON.stringify(hOpen));
+  check("http: /health with the token also gives the session count", hAuth.ok === true && typeof hAuth.sessions === "number", JSON.stringify(hAuth));
   const connect = async (answer) => {
     const asked = [];
     const c = new Client({ name: "t", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
