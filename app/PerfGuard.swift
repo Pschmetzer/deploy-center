@@ -386,6 +386,7 @@ struct PerfPill: View {
                 HStack(spacing: 5) {
                     Image(nsImage: lvl.map(PerfMonitor.dot) ?? PerfMonitor.greyDot())
                     Text(lvl?.text ?? PerfMonitor.outdatedText).foregroundStyle(lvl == .yellow || lvl == .red ? Color.primary : Color.secondary)
+                    Text(HeaderRules.loadText(load: s.load.one, freePct: s.memory?.freePct)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                     if let c = perf.cpuCelsius {
                         Text(String(format: "· %.0f °C", c)).monospacedDigit()
                             .foregroundStyle(perf.thermalState.rawValue >= 2 ? Color.red : (perf.thermalState == .fair ? Color.orange : Color.secondary))

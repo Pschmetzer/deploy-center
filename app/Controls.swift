@@ -117,7 +117,10 @@ struct CopyButton: View {
 
 /// "1 project", "3 projects": the number with the word that fits it. In both languages:
 /// `L(plural(n, "project", "projects"), plural(n, "Projekt", "Projekte"))`.
-func plural(_ n: Int, _ one: String, _ other: String) -> String { "\(n) " + (n == 1 ? one : other) }
+func plural(_ n: Int, _ one: String, _ other: String) -> String { uiInt(n) + " " + (n == 1 ? one : other) }
+
+/// A whole number with the thousands mark of the app's language ("1.234" in German, "1,234" in English).
+func uiInt(_ n: Int) -> String { abs(n) < 1000 ? "\(n)" : n.formatted(.number.locale(uiLocale)) }
 
 /// An error under a setting: a symbol as well as the colour, so it does not rely on red alone.
 struct ErrorText: View {
