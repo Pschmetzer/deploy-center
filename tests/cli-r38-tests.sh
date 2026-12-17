@@ -82,5 +82,12 @@ expect "schedule every 20h: daily" "$(PATH="$pathnolc" bash ./deploys schedule e
 expect "schedule every 2h: every two hours" "$(PATH="$pathnolc" bash ./deploys schedule every 2h 2>&1 | sed -n 2p | cut -d' ' -f1-5)" "0 */2 * * *"
 expect "deploy-changed --dry-run --yes: exit 2" "$(rc_of deploy-changed --dry-run --yes)" 2
 
+# completion: a value flag offers its values, not project names; fish marks it -r
+expect "completion bash: --platform offers the platforms" "$(bash ./deploys completion bash | grep -c 'COMP_CWORD-1\]}" = --platform .*vercel')" 1
+expect "completion bash: --sort offers age commits name" "$(bash ./deploys completion bash | grep -c '= --sort .*age commits name')" 1
+expect "completion zsh: --sort offers age commits name" "$(bash ./deploys completion zsh | grep -c 'CURRENT-1\] == --sort')" 1
+expect "completion fish: --platform is -r with the platforms" "$(bash ./deploys completion fish | grep -- '-l platform' | grep -vc -- '-r -a .*vercel')" 0
+expect "completion: no empty rollback:/cancel: entries left" "$(grep -c '^rollback:$\|^cancel:$' lib/completion.sh)" 0
+
 echo
 [ "$fails" = 0 ] && echo "All round 38 CLI tests passed." || { echo "$fails failed."; exit 1; }

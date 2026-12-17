@@ -1,0 +1,1 @@
+- Mac app: fewer background reads and redraw costs (one `ps` for memory and CPU of quit-apps, the log waits for the app to come forward instead of looking every second, the Cooling trim and the Cloud Cleaner journal stay small), and "at most per project and day" can be set to 0 (never).

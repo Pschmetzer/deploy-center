@@ -269,7 +269,7 @@ struct DiskMapSection: View {
                 Text(L("Where is the space?", "Wo ist der Platz?")).font(.title2.bold())
                 Spacer()
                 if model.scanning {
-                    ProgressView().controlSize(.small); DiskElapsed(op: "map")
+                    ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); DiskElapsed(op: "map")
                     Button(L("Cancel", "Abbrechen")) { model.cancel() }.controlSize(.small)
                 }
                 Button(model.map == nil ? L("Search the Mac", "Mac durchsuchen") : L("Search again", "Neu durchsuchen")) { Task { await model.load(refresh: true) } }
@@ -402,7 +402,7 @@ struct DiskMapSection: View {
         switch DiskMapText.action(n) {
         case .clear(let id)?:
             if disk.clearing == id {
-                ProgressView().controlSize(.small).frame(width: 130, alignment: .trailing)
+                ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")).frame(width: 130, alignment: .trailing)
             } else {
                 Button(L("Clean up …", "Aufräumen …")) { toClear = id }
                     .controlSize(.small).frame(width: 130, alignment: .trailing)

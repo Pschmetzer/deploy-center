@@ -711,7 +711,13 @@ struct TasksSettings: View {
     /// like a token (starts with "sk-ant-", one word) is stored for that routine and removed from the clipboard.
     /// Nothing else on the clipboard is read further or kept.
     private func fetchToken(routine: String) async {
-        guard let url = URL(string: "https://claude.ai/code/routines/\(routine)") else { return }
+        // The id goes into an address: letters, digits, "_" and "-" only.
+        guard !routine.isEmpty, routine.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }),
+              let url = URL(string: "https://claude.ai/code/routines/\(routine)") else {
+            message = L("This routine's id has characters that cannot go into an address. Open the routine on claude.ai by hand.",
+                        "Die ID dieser Routine hat Zeichen, die nicht in eine Adresse passen. Öffne die Routine selbst auf claude.ai.")
+            failed = true; return
+        }
         NSWorkspace.shared.open(url)
         watching = routine; defer { watching = "" }
         let pb = NSPasteboard.general

@@ -3,6 +3,7 @@
 
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 enum SettingsTransfer {
     static let prefsKey = "appPreferences"
@@ -40,7 +41,7 @@ enum SettingsTransfer {
         let on = ["showMenuBar", "notifications", "checkUpdates", "tipOfTheDay", "loadLogos", "sound.live", "sound.failed",
                   "sound.rollback", LocalSessionsMonitor.key, StatusAlerts.enabledKey]
         var out: [String: Any] = ["refreshMinutes": 15, "reminderHour": 0, "quietFrom": 0, "quietTo": 0, "summaryHour": 0,
-                                  "maxParallel": 3, "undoSeconds": 8, "staleDays": 0, "watchMinutes": 0, "savingsDays": 30,
+                                  "maxParallel": 3, "undoSeconds": 8, "remindFailuresMinutes": 30, "staleDays": 0, "watchMinutes": 0, "savingsDays": 30,
                                   "monthlyBudget": 0.0]
         for k in off { out[k] = false }
         for k in on { out[k] = true }
@@ -102,7 +103,7 @@ struct SettingsTransferSection: View {
                 if !store.observer {
                     Button(L("Import settings …", "Einstellungen importieren …")) { choose() }.disabled(busy)
                 }
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             Text(L("One file with rules, deploy window, budget and the options of this window. No keys or tokens.",
                    "Eine Datei mit Regeln, Deploy-Fenster, Budget und den Optionen dieses Fensters. Keine Schlüssel oder Tokens."))
@@ -126,6 +127,7 @@ struct SettingsTransferSection: View {
     private func export() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "deploy-center-settings.json"
+        panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         busy = true
         Task {
@@ -145,6 +147,7 @@ struct SettingsTransferSection: View {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url), SettingsTransfer.document(data) != nil else {
             fail(L("This is not a Deploy Center settings file.", "Das ist keine Einstellungsdatei von Deploy Center.")); return

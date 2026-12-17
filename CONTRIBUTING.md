@@ -26,6 +26,7 @@ license (inbound = outbound). There is no CLA.
 The Python scripts (`scripts/*.py`) need **Python 3.9 or newer** (the `python3` of the Command Line Tools is 3.9; the checks were run on 3.9.6 and CI uses the runner's newer Python, since no 3.9 is offered for Ubuntu 26.04). Only the standard library is used.
 
 Needs macOS 15 and `swiftc` (Xcode or the Command Line Tools), plus `jq`.
+The other tools (`gh`, `node`, `shellcheck`, `actionlint`, `ruff`) are in the `Brewfile`: `brew bundle`.
 There is no Xcode project: `build.sh` compiles `app/*.swift` and `shared/*.swift` into a universal app (widgets and the iOS app: docs/WIDGETS-IOS.md).
 
 ```bash

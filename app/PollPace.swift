@@ -68,3 +68,17 @@ extension Store {
         now.timeIntervalSince(last) >= Timing.frontRefreshAfter
     }
 }
+
+extension PollPace {
+    /// Returns when the app is in the front: waits for `didBecomeActive` instead of looking once a second.
+    /// A 30 s look in between covers an activation that came while the wait was starting.
+    @MainActor static func waitUntilActive() async {
+        while !NSApp.isActive && !Task.isCancelled {
+            await withTaskGroup(of: Void.self) { g in
+                g.addTask { for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) { return } }
+                g.addTask { try? await Task.sleep(nanoseconds: 30_000_000_000) }
+                await g.next(); g.cancelAll()
+            }
+        }
+    }
+}

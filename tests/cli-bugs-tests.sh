@@ -39,7 +39,7 @@ for g in "$g1" "$g2"; do PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 DEPLOYS_ETAG_DIR="$
 r1="$(cat "$g1" "$g2")"; [ ! -s "$tmp/gerr" ] || r1="$r1 $(cat "$tmp/gerr")"
 expect "gh_etag: two readers of one path get the body" "$r1" '{"sha":"1"}{"sha":"1"}'
 expect "gh_etag: no .out file is left" "$(ls "$et" | grep -c '\.out' || true)" 0
-expect "gh_etag: body and etag are kept" "$(ls "$et" | grep -c '\.body$\|\.etag$')" 2
+expect "gh_etag: answer and etag are kept in one file" "$(ls "$et" | grep -c "\.cache$")" 1
 
 # 331: watch_kill_tree ends three levels.
 ( . lib/verify.sh; bash -c 'bash -c "sleep 30 & wait" & wait' & top=$!; sleep 0.5

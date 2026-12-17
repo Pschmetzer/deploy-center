@@ -33,7 +33,7 @@ struct FilteredProvider: AppIntentTimelineProvider {
         let e = entry(configuration, preview: false)
         var entries = [e]
         // A second entry once the snapshot is three hours old, so "out of date" shows without the app (as in Provider).
-        if let s = e.snap, let d = WidgetRefresh.staleEntryDate(snapshotAt: s.at, now: e.date) { entries.append(Entry(date: d, snap: s)) }
+        if let s = e.snap, let d = WidgetRefresh.staleEntryDate(snapshotAt: s.at, building: s.building, now: e.date) { entries.append(Entry(date: d, snap: s)) }
         return Timeline(entries: entries, policy: .after(WidgetRefresh.nextReload(snapshotAt: e.snap?.at, building: e.snap?.building ?? 0, now: e.date)))
     }
 }
