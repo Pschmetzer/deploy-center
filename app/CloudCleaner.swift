@@ -80,6 +80,8 @@ struct CloudCleanerRow: Decodable, Equatable {
     @Published private(set) var cloudNoPR: [String: Int] = [:]
     @Published private(set) var lastNow: String?      // what the last "archive now" did, one line
     private var task: Task<Void, Never>?
+    /// When the hourly run last started (for the catch-up after a wake).
+    private var lastAutoRun = Date()
     private var signIn: [String: SignInWindow] = [:]
 
     static var dir: URL { QuitApps.configDir }
@@ -91,11 +93,22 @@ struct CloudCleanerRow: Decodable, Equatable {
     func start() {
         ClaudeBridge.shared.start()
         guard task == nil else { return }
+        // The hour of sleep does not count the time the Mac slept: after the wake, an overdue run is made at once.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, CloudCleaner.on, Date().timeIntervalSince(self.lastAutoRun) >= 3300 else { return }
+                self.lastAutoRun = Date()
+                await self.runAll(test: false)
+            }
+        }
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000_000)   // let the app settle first
             while !Task.isCancelled {
                 // Not while the screens are off; on battery, in Low Power Mode or under load the next run comes later (PollPace).
-                if CloudCleaner.on, !PollPace.screensAsleep { await self?.runAll(test: false) }
+                if CloudCleaner.on {
+                    await MainActor.run { self?.lastAutoRun = Date() }
+                    if !PollPace.screensAsleep { await self?.runAll(test: false) }
+                }
                 try? await Task.sleep(nanoseconds: UInt64(3_600 * PollPace.now) * 1_000_000_000)
             }
         }
