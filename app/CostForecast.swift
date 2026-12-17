@@ -136,10 +136,15 @@ enum CostMoney {
     static func code(_ chosen: String) -> String { codes.contains(chosen) ? chosen : "USD" }
     static func rate(_ code: String, prices: Data?) -> Double {
         guard let base = fallback[code] else { return 1 }
-        if let prices, let o = try? JSONSerialization.jsonObject(with: prices) as? [String: Any],
-           let v = o[code.lowercased() + "PerUsd"] as? Double, v > 0, v.isFinite { return v }
-        return base
+        return fromPrices(code, prices) ?? base
     }
+    private static func fromPrices(_ code: String, _ prices: Data?) -> Double? {
+        guard let prices, let o = try? JSONSerialization.jsonObject(with: prices) as? [String: Any],
+              let v = o[code.lowercased() + "PerUsd"] as? Double, v > 0, v.isFinite else { return nil }
+        return v
+    }
+    /// True when the rate of a foreign currency is the built-in rough one: prices.json has no `<code>PerUsd` for it.
+    static func isEstimated(_ code: String, prices: Data?) -> Bool { fallback[code] != nil && fromPrices(code, prices) == nil }
     static func format(_ usd: Double, code: String, prices: Data?) -> String {
         uiMoney(usd * rate(code, prices: prices), code: code)
     }

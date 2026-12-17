@@ -122,24 +122,31 @@ struct HealthPartsView: View {
     }
 }
 
-/// The score's course over the last weeks; the weeks without a score are skipped.
+/// The score's course over the last weeks. A week without a score is a gap in the line: the weeks keep their places.
 struct ScoreSparkline: View {
     let values: [Double?]
     var body: some View {
         let v = values.compactMap { $0 }
         if v.count >= 2 {
             GeometryReader { g in
+                let n = max(values.count - 1, 1)
+                let point: (Int, Double) -> CGPoint = { i, x in CGPoint(x: g.size.width * CGFloat(i) / CGFloat(n), y: g.size.height * (1 - CGFloat(x / 100))) }
                 Path { p in
-                    for (i, x) in v.enumerated() {
-                        let pt = CGPoint(x: g.size.width * CGFloat(i) / CGFloat(v.count - 1), y: g.size.height * (1 - CGFloat(x / 100)))
-                        i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+                    for (i, x) in values.enumerated() {
+                        guard let x else { continue }
+                        // A line only between neighbouring weeks; a lone week is a dot.
+                        let joined = i > 0 && values[i - 1] != nil
+                        let alone = !joined && !(i + 1 < values.count && values[i + 1] != nil)
+                        let pt = point(i, x)
+                        if alone { p.addEllipse(in: CGRect(x: pt.x - 1.5, y: pt.y - 1.5, width: 3, height: 3)) }
+                        else if joined, let prev = values[i - 1] { p.move(to: point(i - 1, prev)); p.addLine(to: pt) }
                     }
                 }
                 .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             .frame(width: 60, height: 14)
             .accessibilityLabel(L("Score over the last weeks", "Wert der letzten Wochen"))
-            .accessibilityValue(v.map { String(Int($0)) }.joined(separator: ", "))
+            .accessibilityValue(values.map { $0.map { String(Int($0)) } ?? L("no score", "kein Wert") }.joined(separator: ", "))
         }
     }
 }

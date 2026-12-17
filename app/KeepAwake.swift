@@ -155,7 +155,7 @@ import ServiceManagement
     private func step() {
         now = Date()
         guard on else { return }
-        if finished() { end(); return }
+        if finished() { tellEnded(); end(); return }
         guard !allowDisplayOff else { return }
         // A locked screen is left to go dark.
         let session = CGSessionCopyCurrentDictionary() as? [String: Any]
@@ -179,6 +179,18 @@ import ServiceManagement
             sum += (try? fm.attributesOfItem(atPath: path + "/" + f))?[.size] as? UInt64 ?? 0
         }
         return sum
+    }
+
+    /// A session that ended by itself (time, app, download) says so: the Mac may fall asleep from now on. Not for a switch turned off by hand.
+    private func tellEnded() {
+        let why: String
+        switch until {
+        case .forever: return
+        case .date: why = L("The time is up.", "Die Zeit ist um.")
+        case .app(_, let name): why = L("\(name) was closed.", "\(name) wurde beendet.")
+        case .download: why = L("The download is finished.", "Der Download ist fertig.")
+        }
+        Notify.remind(L("Keeping the Mac awake ended", "Wachhalten beendet"), why + " " + L("It may sleep now.", "Der Mac darf jetzt schlafen."), id: "keep-awake-ended")
     }
 
     private func finished() -> Bool {
