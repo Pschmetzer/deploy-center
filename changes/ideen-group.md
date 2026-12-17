@@ -1,0 +1,1 @@
+- Repo groups: "Tick N waiting" is a bordered button, and a group with about 10 waiting pull requests or 20 commits suggests deploying in parts.

@@ -449,7 +449,8 @@ struct SavingsEntry: View {
         // No green bar while nothing is saved (or its size is not known yet).
         // The ledger is read weekly: an older one says how old it is.
         let age = model.ledgerAt.flatMap { Self.age($0) }
-        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l, age: age)) { sheet = .ledger }
+        return bar(icon: "leaf", text: l.bannerText + (age.map { " · " + $0 } ?? ""), button: L("Ledger …", "Bilanz …"), neutral: l.savedAmount == nil, figures: figures(l, age: age),
+                   refresh: age == nil ? nil : { Task { await model.loadLedger() } }) { sheet = .ledger }
     }
 
     /// "≈ $4.20 saved since 3 Nov · 12 builds skipped" with both figures opening a popover; nil while no amount is known.
@@ -473,7 +474,7 @@ struct SavingsEntry: View {
         }.accessibilityElement(children: .contain))
     }
 
-    private func bar(icon: String, text: String, button: String, neutral: Bool = false, figures: AnyView? = nil, close: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+    private func bar(icon: String, text: String, button: String, neutral: Bool = false, figures: AnyView? = nil, close: (() -> Void)? = nil, refresh: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             Button { collapsed.toggle() } label: { Image(systemName: collapsed ? "chevron.right" : "chevron.down").frame(width: 10) }
                 .buttonStyle(.borderless)
@@ -487,6 +488,12 @@ struct SavingsEntry: View {
             } else {
                 if let figures { figures } else { Text(text).font(.callout) }
                 Spacer()
+                // An old reading ("as of 4 days ago") can be read again at once (IDEEN-NACHTRAG 12).
+                if let refresh {
+                    if model.loadingLedger { ProgressView().controlSize(.mini) }
+                    else { Button(L("Recalculate", "Neu berechnen"), action: refresh).buttonStyle(.link)
+                        .help(L("Reads the ledger again now; it takes a moment.", "Liest die Bilanz jetzt neu; das dauert einen Moment.")) }
+                }
                 Button(button, action: action).buttonStyle(.link)
             }
             if let close, !collapsed {

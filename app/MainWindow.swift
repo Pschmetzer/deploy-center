@@ -2104,6 +2104,10 @@ struct ContentView: View {
             .accessibilityLabel(collapsed ? L("Expand repository \(Demo.mask(repo))", "Repository \(Demo.mask(repo)) aufklappen")
                                           : L("Collapse repository \(Demo.mask(repo))", "Repository \(Demo.mask(repo)) zuklappen"))
             Spacer()
+            if let hint = HeaderRules.partsHint(items) {
+                Label(hint, systemImage: "scissors").font(.caption).foregroundStyle(Color.warningText).lineLimit(1)
+                    .help(L("A lot waits at once. Deploying in parts finds a problem sooner and makes a rollback smaller.", "Es wartet sehr viel auf einmal. In Teilen deployen findet ein Problem früher und macht einen Rollback kleiner."))
+            }
             if !failedTickable.isEmpty && failedTickable.count < tickable.count && !store.observer {
                 Button(L("Tick \(failedTickable.count) failed", "\(failedTickable.count) fehlgeschlagene anhaken")) {
                     failedTickable.forEach { store.toggle($0.platform, $0.id) }
@@ -2115,7 +2119,7 @@ struct ContentView: View {
                 Button(L("Tick \(tickable.count) waiting", "\(tickable.count) wartende anhaken")) {
                     tickable.forEach { store.toggle($0.platform, $0.id) }
                 }
-                .buttonStyle(.link).font(.caption)
+                .buttonStyle(.bordered).controlSize(.small).font(.caption)
                 .help(L("Ticks every project of this repo with changes waiting", "Hakt alle Projekte dieses Repos mit wartenden Änderungen an"))
             } else if items.contains(where: \.selected) && !store.observer {
                 Button(L("Untick the group", "Gruppe abhaken")) {
