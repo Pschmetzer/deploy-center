@@ -1,0 +1,1 @@
+- Mac app: "Check now" in Autoship shows one line per project (would deploy, or why not) instead of raw text, and a disk plan that had to be recalculated says what changed (estimate, steps that came or went).

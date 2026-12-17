@@ -63,6 +63,13 @@ struct DeployWindowSettings: View {
             if config == saved { let fresh = DeployWindowConfig.load(); config = fresh; saved = fresh }
             zone = Self.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
         }
+        // Changed by the CLI or an editor while Settings stays open (the same rule: not while edits wait to be saved).
+        .task {
+            await FileStamp.watch(DeployWindowConfig.url) {
+                if config == saved { let fresh = DeployWindowConfig.load(); config = fresh; saved = fresh }
+                zone = Self.zone(in: try? Data(contentsOf: DeployWindowConfig.url))
+            }
+        }
     }
     @ViewBuilder private var content: some View {
         Section {

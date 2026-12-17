@@ -1,0 +1,1 @@
+- `gh deploys pr 42` (the GitHub CLI extension) shows where a pull request stands: merged, and live on which project (`deploys pr-lead`). The repo is the one `gh` finds, the `origin` remote, or `--repo owner/name`. It only reads.

@@ -137,7 +137,25 @@ enum ClaudeAI {
     /// Claude answers in Markdown: bold, code and links rendered, line breaks and list dashes kept.
     /// Text that is no valid Markdown is shown as written.
     static func rendered(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(text)
+        guard var out = try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else { return AttributedString(text) }
+        return showingLinkTargets(&out)
+    }
+
+    /// A link in an answer may come from a log (prompt injection): only web links stay clickable, and the domain stands
+    /// behind each one, so the click is not blind. "[docs](https://example.com/x)" reads "docs (example.com)".
+    static func showingLinkTargets(_ s: inout AttributedString) -> AttributedString {
+        let links = s.runs.compactMap { r in r.link.map { (range: r.range, url: $0) } }
+        // From the back, so the places of the earlier links stay as they are.
+        for (range, url) in links.reversed() {
+            guard ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host?.lowercased(), !host.isEmpty else {
+                s[range].link = nil
+                continue
+            }
+            let shown = String(s[range].characters)
+            if shown.lowercased().contains(host) { continue }
+            s.characters.insert(contentsOf: " (\(host))", at: range.upperBound)
+        }
+        return s
     }
 }
 
