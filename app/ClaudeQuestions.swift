@@ -10,6 +10,15 @@ enum ClaudeQuestions {
                  "Repository \(repo), Stand \(at): Lies die Datenbank-Migrationen \(list) und sag je in zwei Sätzen, was sie tun (Spalte weg, Index, Datenkopie) und was beim Deploy schiefgehen kann. Ändere nichts.")
     }
 
+    /// One session for one cause that failed several projects (IDEEN-NACHTRAG 44): the cause, the known fix
+    /// and the projects, so Claude fixes them in one go. Claude shows it; the person sends it.
+    static func fixGroup(_ g: ErrorPatterns.Group) -> String {
+        let names = g.projects.map { Demo.mask(FailureCauses.name(of: $0)) }.joined(separator: ", ")
+        let cmd = g.pattern.command.map { "\n" + $0 } ?? ""
+        return L("\(g.projects.count) projects fail to build for the same cause: \(g.pattern.title).\nKnown fix: \(g.pattern.hint)\(cmd)\nProjects: \(names).\nFix them one after another, one pull request each (do not deploy anything), and tell me which ones are done.",
+                 "\(g.projects.count) Projekte schlagen aus demselben Grund beim Build fehl: \(g.pattern.title).\nBekannter Fix: \(g.pattern.hint)\(cmd)\nProjekte: \(names).\nBehebe sie nacheinander, je eine Pull Request (nichts deployen), und sag mir, welche fertig sind.")
+    }
+
     /// The waiting and failed projects in short lines, for "why does X wait, what broke".
     static func state(_ items: [Item]) -> String {
         let all = items.filter { $0.hasNewCommits || $0.failed }
