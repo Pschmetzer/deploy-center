@@ -16,4 +16,13 @@ import Foundation
     let green = RowRecord.table([e(1, "failed"), e(2, "live"), e(3, "live")])["vercel/shop"]
     expect("record: green now, no red streak", green?.redSha == nil && green?.redCount == 0, true)
     expect("record: too few builds, no bar", RowRecord.table([e(1, "failed"), e(2, "live")])["vercel/shop"]?.showsBar ?? true, false)
+    // Why a build may have been slow: only what the history shows.
+    let cold = RowRecord.table([e(1, "live"), e(2, "failed"), e(3, "live")])["vercel/shop"]
+    expect("slow hint: right after a failed build", cold?.afterFailure ?? false, true)
+    expect("slow hint: has a text", cold?.slowHint != nil, true)
+    let gap = RowRecord.table([e(1, "live"), e(1 + 9 * 86_400, "live")])["vercel/shop"]
+    expect("slow hint: a pause of nine days", gap?.gapDays ?? 0, 9)
+    expect("slow hint: and a text", gap?.slowHint != nil, true)
+    let plain = RowRecord.table([e(1, "live"), e(2 * 3600, "live")])["vercel/shop"]
+    expect("slow hint: nothing to say, nothing said", plain?.slowHint == nil, true)
 }

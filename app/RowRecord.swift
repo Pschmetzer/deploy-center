@@ -13,6 +13,19 @@ struct RowRecord: Equatable {
     /// How many builds in a row failed since then.
     let redCount: Int
 
+    /// The newest build went live right after a failed one.
+    var afterFailure = false
+    /// Days between the newest build and the one before it (live or failed); nil with fewer than two.
+    var gapDays: Int? = nil
+
+    /// Why the last build may have been slow, from the history only (IDEEN-NACHTRAG 16): a cold build cache after a
+    /// failed build or a long pause. nil when the history shows no such thing; it is a hint, not a finding.
+    var slowHint: String? {
+        if afterFailure { return L("It came right after a failed build: the build cache may have been cold.", "Er kam direkt nach einem fehlgeschlagenen Build: der Build-Cache war womöglich kalt.") }
+        if let g = gapDays, g >= 7 { return L("The build before it was \(g) days earlier: the build cache may have expired.", "Der Build davor lag \(g) Tage zurück: der Build-Cache ist womöglich abgelaufen.") }
+        return nil
+    }
+
     var share: Double { total > 0 ? Double(failed) / Double(total) : 0 }
     /// Worth a bar: at least three builds known and one failed.
     var showsBar: Bool { total >= 3 && failed > 0 }
@@ -27,8 +40,14 @@ struct RowRecord: Equatable {
             var streak: [JournalEntry] = []
             for e in s.reversed() { if e.result == "failed" { streak.append(e) } else { break } }
             let first = streak.last
-            return RowRecord(failed: w.filter { $0.result == "failed" }.count, total: w.count,
-                             redSince: first?.at, redSha: first?.sha, redCount: streak.count)
+            var r = RowRecord(failed: w.filter { $0.result == "failed" }.count, total: w.count,
+                              redSince: first?.at, redSha: first?.sha, redCount: streak.count)
+            if s.count >= 2 {
+                let last = s[s.count - 1], before = s[s.count - 2]
+                r.afterFailure = last.result == "live" && before.result == "failed"
+                r.gapDays = Int(last.at.timeIntervalSince(before.at) / 86_400)
+            }
+            return r
         }
     }
 }

@@ -1,0 +1,1 @@
+- The tooltip of "build N % longer" adds a hint when the history shows a likely cause: right after a failed build, or after a pause of a week or more (the build cache may have been cold).
