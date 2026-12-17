@@ -195,7 +195,7 @@ struct ContentView: View {
         let projects = L("\(n) \(n == 1 ? "project" : "projects")", "\(n) \(n == 1 ? "Projekt" : "Projekte")")
         let failed = items.filter { Row.keyFigure($0) == .failed }.count
         let failedText = failed > 0 ? " · " + L("\(failed) failed", "\(failed) fehlgeschlagen") : ""
-        guard waiting > 0 else { return projects + failedText }
+        guard waiting > 0 else { return projects + failedText + " · " + L("nothing waiting", "nichts wartet") }
         return projects + failedText + " · " + L("\(waiting) \(waiting == 1 ? "commit waits" : "commits waiting")",
                                     "\(waiting) \(waiting == 1 ? "Commit wartet" : "Commits warten")")
     }
@@ -419,7 +419,11 @@ struct ContentView: View {
                 store.toggle(i.platform, i.id)
             }
         } else {
+            // "Same changes as above": the rows that share this row's waiting commits are ticked and unticked with it,
+            // in the order of the list (IDEEN-NACHTRAG 19).
+            let on = !item.selected
             store.toggle(item.platform, item.id)
+            for o in HeaderRules.sharing(item, in: visible) where o.selected != on { store.toggle(o.platform, o.id) }
         }
         // The keyboard highlight follows the click, so ⌘L and the ⌥⌘ keys act on the row just touched.
         cursor = key
@@ -1331,7 +1335,8 @@ struct ContentView: View {
         // On a tab: what waits on the other platforms, so "everything is live" is never said wrongly.
         let elsewhere = showsAll ? 0 : store.waiting.projects - w.projects
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
-        let saved = costs?.saved(today: CostsSheet.today())
+        // One definition of "saved": the ledger's "saved since <date>" in the Savings line (IDEEN-NACHTRAG 13), not a second figure here.
+        let saved: Double? = nil
         // A list that failed or still loads says nothing about what waits there.
         let line = w.projects == 0 && elsewhere == 0 && listsIncomplete ? MainTexts.incomplete
             : waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
@@ -1425,13 +1430,9 @@ struct ContentView: View {
             lines.append(L("\(w.openPRs) more \(w.openPRs == 1 ? "PR is" : "PRs are") still open (not merged)",
                            "\(w.openPRs) weitere \(w.openPRs == 1 ? "PR ist" : "PRs sind") noch offen (nicht gemergt)"))
         }
-        if store.costs?.saved(today: CostsSheet.today()) != nil {
-            lines.append(L("Saved: build costs on the whole days since auto-deploy was turned off, against the days before",
-                           "Gespart: Build-Kosten der ganzen Tage, seit Auto-Deploy aus ist, gegenüber den Tagen davor"))
-        } else if store.costs?.saving(today: CostsSheet.today()) != nil {
-            // Measured, but under 50 cents or more than before: said, not left out.
-            lines.append(L("Since auto-deploy was turned off: no saving in build costs yet",
-                           "Seit Auto-Deploy aus ist: noch keine Ersparnis bei den Build-Kosten"))
+        if store.costs?.saving(today: CostsSheet.today()) != nil || store.costs?.saved(today: CostsSheet.today()) != nil {
+            lines.append(L("What auto-deploy being off saved: see the Savings line (saved since the date it went off)",
+                           "Was das Ausschalten von Auto-Deploy gespart hat: siehe Zeile „Ersparnis“ (gespart seit dem Datum)"))
         }
         if w.projects > 0 { lines.append(L("Click to show them", "Klicken zeigt sie")) }
         return lines.joined(separator: "\n")

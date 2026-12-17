@@ -1,0 +1,2 @@
+- Rows that share the same waiting changes are ticked and unticked together, a ticked row shows a green square the blue selection cannot hide, group headers without waiting commits say "nothing waiting", and the top line no longer shows a second savings figure (the Savings line is the one place: saved since the date).
+- The footer shows the Opus saving mode in short; the details are in its tooltip.

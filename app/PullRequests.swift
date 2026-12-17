@@ -438,9 +438,11 @@ struct ClaudeAccountChip: View {
         HStack(spacing: 6) {
             chip
             if let s = account.saver, let since = s.since {
-                Text(L("Opus saving mode active since \(ClaudeLimitText.when(since)), \(s.asked ?? 0) sessions asked",
-                       "Opus-Sparmodus aktiv seit \(ClaudeLimitText.when(since)), \(s.asked ?? 0) Sitzungen gefragt"))
+                // Short in the footer; the date and the number asked are in the tooltip (the footer ran out of room).
+                Text(L("Opus saving on · \(s.asked ?? 0) asked", "Opus-Sparmodus an · \(s.asked ?? 0) gefragt"))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .help(L("Opus saving mode active since \(ClaudeLimitText.when(since)), \(s.asked ?? 0) sessions asked",
+                            "Opus-Sparmodus aktiv seit \(ClaudeLimitText.when(since)), \(s.asked ?? 0) Sitzungen gefragt"))
                 Button(L("Turn off", "Ausschalten")) { Task { _ = try? await Tool.run(["opus-saver", "off"], timeout: 30); await account.loadSaver() } }
                     .buttonStyle(.link).font(.caption)
                     .help(L("Stops asking Opus sessions to use Sonnet. Turn it on again with `deploys opus-saver on`.",

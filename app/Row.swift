@@ -95,9 +95,9 @@ struct Row: View {
     private var layout: some View {
         HStack(spacing: 12) {
             Button(action: toggle) {
-                Image(systemName: item.selected ? "checkmark.circle.fill" : "circle")
+                Image(systemName: item.selected ? "checkmark.square.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(item.selected ? Color.accentColor : .secondary)
+                    .foregroundStyle(item.selected ? Color.good : .secondary)   // a green square: the blue selection of the row does not hide it
                     .opacity(item.deployable ? 1 : 0.3)
             }
             .buttonStyle(.plain)
