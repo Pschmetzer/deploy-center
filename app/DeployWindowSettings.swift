@@ -98,6 +98,13 @@ struct DeployWindowSettings: View {
                                   prompt: Text(L("e.g. weekend", "z. B. Wochenende")))
                     }
                     .labelsHidden()
+                    TextField(L("Only these projects", "Nur diese Projekte"), text: Binding(
+                        get: { ((rule.extra["projects"] as? [String]) ?? []).joined(separator: ", ") },
+                        set: { v in
+                            let names = v.split(whereSeparator: { $0 == "," }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                            if names.isEmpty { rule.extra.removeValue(forKey: "projects") } else { rule.extra["projects"] = names }
+                        }), prompt: Text(L("all projects", "alle Projekte")))
+                        .accessibilityLabel(L("Only these projects, separated by commas", "Nur diese Projekte, durch Komma getrennt"))
                     RuleDates(dates: $rule.dates)
                     Text(Self.summary(rule)).font(.caption).foregroundStyle(.secondary)
                 }

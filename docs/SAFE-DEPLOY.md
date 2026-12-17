@@ -115,6 +115,7 @@ deploy …**.
 - `days`: `mon` … `sun`. Leave it out for every day.
 - `dates`: `YYYY-MM-DD`.
 - `from` / `to`: local time, `HH:MM`. They default to `00:00` and `24:00`. If `from` is later than `to`, the rule runs over midnight.
+- `projects`: names of projects; the rule then closes only those (leave it out for all). The global check (`deploys window`) ignores such rules.
 - `reason`: the text shown. Without it the rule is described, e.g. `fri 15:00–24:00`.
 
 Inside a denied window, these commands refuse to start production deploys:
