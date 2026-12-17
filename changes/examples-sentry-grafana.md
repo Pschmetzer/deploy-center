@@ -1,0 +1,1 @@
+- The Sentry hook example can also set the commits (`SENTRY_SET_COMMITS=1`, for suspect commits) and finalize the release (`SENTRY_FINALIZE=1`); the Grafana example can pin the annotation to a dashboard and mark a region (`GRAFANA_DASHBOARD_UID`, `GRAFANA_REGION_SECONDS`).

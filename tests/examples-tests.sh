@@ -167,6 +167,18 @@ expect "sentry: a deploy on the sha, in the environment" "$(grep -c 'sentry-cli 
 : > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr DEPLOYS_SHA='x; rm -rf /'
 expect "sentry: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
 
+# 9c. grafana: a dashboard and a region; sentry: set-commits and finalize only when asked
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture GRAFANA_DASHBOARD_UID=abc_12 GRAFANA_REGION_SECONDS=120
+expect "grafana: dashboardUID and timeEnd are in the body" "$(grep -q '"timeEnd":' "$tmp/gr.log" && grep -q '"dashboardUID":"abc_12"' "$tmp/gr.log" && echo yes)" yes
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture
+expect "grafana: by default a point, no dashboard" "$(grep -c 'timeEnd\|dashboardUID' "$tmp/gr.log")" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture 'GRAFANA_DASHBOARD_UID=a/b'
+expect "grafana: an odd dashboard UID makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr SENTRY_SET_COMMITS=1 SENTRY_FINALIZE=1
+expect "sentry: set-commits --auto and finalize on the sha" "$(grep -c 'releases set-commits abc1234def --auto\|releases finalize abc1234def' "$tmp/gr.log")" 2
+: > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr
+expect "sentry: without the switches only the deploy" "$(grep -c 'set-commits\|finalize' "$tmp/gr.log")" 0
+
 # 10. the gh extension hands every argument to deploys, with source gh
 printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
 expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
