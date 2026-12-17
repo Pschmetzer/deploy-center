@@ -132,7 +132,7 @@ No key is ever printed.
   deploys is\-live <commit>|'#<pr>' [\-\-repo <owner/name>] [\-\-json]   is it live yet, on which projects, since when; exit 1 while one waits
   deploys pr\-lead '#<n>'|<owner/name>#<n> [\-\-markdown] [\-\-json]   one pull request's way: opened, merged, live on each project, the waits between
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
-  deploys report [\-\-week|\-\-month] [\-\-json|\-\-csv|\-\-md]   the week or the month: deploys, failures, build minutes, savings (journal)
+  deploys report [\-\-week|\-\-month|\-\-quarter] [\-\-json|\-\-csv|\-\-md]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys dora [\-\-days 30] [\-\-project <p>] [\-\-offline] [\-\-markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
   deploys flaky [\-\-days 30] [\-\-within 30m] [\-\-min 2]   projects whose builds fail and pass again within minutes
   deploys besttime [\-\-days 90] [\-\-min 5] [\-\-next]   when deploys went best and worst; the next good slot the window leaves open
@@ -182,6 +182,7 @@ No key is ever printed.
   deploys config [\-\-json] [\-\-refresh]       the effective config, and where each value came from
   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
+  deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
                                             after a pre\-push that is there already (core.hooksPath counts)
   deploys readonly [on|off]                 observer mode: commands that change something are refused

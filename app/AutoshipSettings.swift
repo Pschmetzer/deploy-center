@@ -263,19 +263,21 @@ struct AutoshipSettings: View {
 
             picker(L("Check every", "Prüfen alle"), [5, 10, 15, 30, 60], $config.intervalMinutes) { L("\($0) min", "\($0) Min") }
             picker(L("Quiet time after the last commit", "Ruhezeit nach dem letzten Commit"), [0, 5, 10, 20, 30, 60], $config.quietMinutes) { L("\($0) min", "\($0) Min") }
-            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [1, 2, 3, 5, 10], $config.maxPerDay) { "\($0)" }
+            picker(L("At most per project and day", "Höchstens je Projekt und Tag"), [0, 1, 2, 3, 5, 10], $config.maxPerDay) { $0 == 0 ? L("0 (never: nothing deploys)", "0 (nie: nichts wird deployt)") : "\($0)" }
             Toggle(L("Notify on a deploy or an error", "Mitteilung bei Deploy oder Fehler"), isOn: $config.notify)
 
-            if let p = config.problem { ErrorText(p) }
+            // The patterns are compiled once per redraw, not three times.
+            let problem = config.problem
+            if let p = problem { ErrorText(p) }
             else if let saveError { ErrorText(saveError) }
-            if config.problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
+            if problem == nil, let w = config.warning { Text(w).font(.caption).foregroundStyle(Color.warningText) }
             HStack {
-                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || config.problem != nil || busy)
+                Button(L("Save", "Sichern")) { Task { await save() } }.disabled(!dirty || problem != nil || busy)
                 Button(L("Revert", "Zurücksetzen")) { config = saved; patternText = saved.patterns.joined(separator: "\n"); saveError = nil }.disabled(!dirty)
                 Spacer()
                 Button(L("Check now (deploys nothing)", "Jetzt prüfen (deployt nichts)")) { Task { await run(["autoship", "run", "--dry-run"], show: true) } }
                     .disabled(busy || dirty)
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
             }
             if let readError {
                 ErrorText(L("Could not read the autoship status: ", "Autoship-Status nicht lesbar: ") + Demo.scrub(readError, items: allItems))

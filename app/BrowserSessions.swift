@@ -24,7 +24,7 @@ struct BrowserSessionsPanel: View {
                 HStack {
                     Text(L("Cloud sessions", "Cloud-Sessions")).font(.headline)
                     Spacer()
-                    if loading { ProgressView().controlSize(.small) }
+                    if loading { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                     Button(L("Load", "Laden")) { Task { await load() } }.disabled(loading)
                 }
                 if let cloudNote { Text(cloudNote).font(.caption).foregroundStyle(.secondary) }

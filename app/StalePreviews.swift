@@ -56,7 +56,7 @@ struct StalePreviewsCard: View {
                           "Vorschauen gemergter oder geschlossener Pull Requests und solche, die 14 Tage niemand angefasst hat."))
                     .font(.callout).foregroundStyle(list == nil ? .secondary : .primary)
                 Spacer()
-                if checking { ProgressView().controlSize(.small) }
+                if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
             }
             if failed {

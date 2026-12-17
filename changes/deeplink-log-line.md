@@ -1,0 +1,1 @@
+- `deploycenter://log?project=name&line=42` opens the build log with that line marked, so an error line can be shared as a link.

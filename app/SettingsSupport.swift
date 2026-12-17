@@ -60,7 +60,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return ["refreshMinutes", "showMenuBar", "hideDock", "notifications", "reminderHour", "checkUpdates", "paletteHotKey",
                                "spotlightProjects", "tipOfTheDay", "compactRows", "colorBlind", "loadLogos", "quietFrom", "quietTo", "quietHeld",
-                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
+                               "summaryHour", "weeklySummary", "speakResults", "remindFailures", "remindFailuresMinutes", "resultSounds", "sound.live", "sound.failed", "sound.rollback", LocalSessionsMonitor.key]
         case .deploy: return ["maxParallel", "undoSeconds", "staleDays", "watchMinutes", StatusAlerts.enabledKey]
         case .costs: return ["monthlyBudget", "savingsDays"]
         case .platforms, .projects, .claude, .tasks, .iphone, .team, .help: return []
@@ -100,6 +100,7 @@ enum SettingsChoice {
     static let undoSeconds = [0, 5, 8, 15]
     static let staleDays = [0, 2, 3, 5, 7]
     static let reminderHour = Array(0...23)
+    static let remindFailuresMinutes = [10, 30, 60, 120]
 
     /// The nearest allowed value; on a tie the smaller one (fewer builds, shorter waits).
     static func snap(_ v: Int, to allowed: [Int]) -> Int {
@@ -110,7 +111,7 @@ enum SettingsChoice {
     /// Each picker's key and its values, for snapping all of them at once.
     static let pickers: [(key: String, allowed: [Int], fallback: Int)] = [
         ("refreshMinutes", refreshMinutes, 15), ("maxParallel", maxParallel, 3), ("undoSeconds", undoSeconds, 8),
-        ("staleDays", staleDays, 0), ("reminderHour", reminderHour, 0),
+        ("staleDays", staleDays, 0), ("reminderHour", reminderHour, 0), ("remindFailuresMinutes", remindFailuresMinutes, 30),
     ]
     static func snapAll(_ d: UserDefaults = .standard) {
         for p in pickers where d.object(forKey: p.key) != nil {

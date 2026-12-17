@@ -473,7 +473,7 @@ struct ContentView: View {
                 // Over the list, not above it: the list does not jump when the line comes and goes.
                 .overlay(alignment: .top) {
                     if let msg = store.busyMessage {
-                        HStack { ProgressView().controlSize(.small); Text(msg).font(.callout) }
+                        HStack { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")); Text(msg).font(.callout) }
                             .padding(.horizontal, 12).padding(.vertical, 6)
                             .background(Capsule().fill(panelFill))
                             .padding(.top, 8)
@@ -930,7 +930,7 @@ struct ContentView: View {
 
             let busy = scopes.contains { store.loading.contains($0) }
             Button { reloadNow() } label: {
-                if busy { ProgressView().controlSize(.small) }
+                if busy { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 else { Image(systemName: "arrow.clockwise") }
             }
             .accessibilityLabel(L("Reload", "Neu laden"))
@@ -1535,7 +1535,7 @@ struct ContentView: View {
                     errorDetails(raw)
                 }
                 Spacer()
-                if store.loading.contains(p) { ProgressView().controlSize(.small) }
+                if store.loading.contains(p) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 else {
                     if Connection.needsReconnect(f.message) {
                         Button(L("Connect again", "Neu verbinden")) { select(.provider(p.cli)); forceSetup = p }
@@ -1648,7 +1648,7 @@ struct ContentView: View {
                 Text(L("Could not load \(p.rawValue)", "\(p.rawValue) konnte nicht geladen werden")).font(.headline)
                 Text(Self.friendlyError(err, p.rawValue) ?? Demo.scrub(err, items: allItems)).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
                 errorDetails(Demo.scrub(err, items: allItems)).frame(maxWidth: 420)
-                if store.loading.contains(p) { ProgressView().controlSize(.small) }
+                if store.loading.contains(p) { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 else {
                     HStack {
                         if Connection.needsReconnect(err) {

@@ -86,7 +86,7 @@ extension DeploySnapshot {
     /// when its content changes, so its time is the last change, not the last look: old there means nothing.
     func isStale(at date: Date) -> Bool {
         #if os(iOS)
-        date.timeIntervalSince(at) > Words.staleAfter
+        date.timeIntervalSince(at) > Words.staleLimit(building: building)
         #else
         validUntil.map { date > $0 } ?? false
         #endif
