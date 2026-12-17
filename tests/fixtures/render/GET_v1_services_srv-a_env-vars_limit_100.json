@@ -1,0 +1,2 @@
+[{"envVar":{"key":"DATABASE_URL","value":"postgres://user:pw@example.test/db"},"cursor":"c1"},{"envVar":{"key":"API_TOKEN","value":"s3cret-value"},"cursor":"c2"}]
+200
