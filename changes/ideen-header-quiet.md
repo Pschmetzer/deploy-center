@@ -1,0 +1,1 @@
+- The top bar is quieter: the disk pill shows only under 50 GB free (or when something is wrong), the "Awake" pill only while the Mac is kept awake, the "as of" time turns yellow after 5 minutes, and the 7-day build cost keeps its amount when the bar is full.

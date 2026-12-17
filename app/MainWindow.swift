@@ -1355,8 +1355,9 @@ struct ContentView: View {
                 if let c = costs {
                     Button { showCosts = true } label: {
                         HStack(spacing: 4) {
-                            Text(L("Builds, 7 days", "Builds, 7 Tage")).foregroundStyle(.secondary)
-                            Text(uiMoney(c.week)).monospacedDigit()
+                            // The amount stays; the label gives way when the bar is full.
+                            Text(L("Builds, 7 days", "Builds, 7 Tage")).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                            Text(uiMoney(c.week)).monospacedDigit().lineLimit(1).fixedSize().layoutPriority(2)
                             // The last read failed: an older number, said as such.
                             if let s = store.staleNote("costs") { Text("· " + s).font(.caption).foregroundStyle(Color.warningText) }
                             Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
@@ -2240,7 +2241,7 @@ struct ContentView: View {
             PollStamp(loadedAt: scopes.compactMap { store.loadedAt[$0] }.min(), refresh: reloadNow)
             // In power-saving mode the line above says it already.
             if PollPace.now <= 1, let at = scopes.compactMap({ store.loadedAt[$0] }).min() {
-                ReadStamp(at: at, minutes: store.effectiveRefreshMinutes)
+                ReadStamp(at: at, minutes: store.effectiveRefreshMinutes).padding(.leading, 8)
             }
             // What these builds cost, before the button is pressed (an average build of the week each).
             let cost = Store.selectionCost(perBuild: selectedAll.map { $0.platform == .vercel ? store.costs?.perBuild($0.name) : nil })
@@ -2448,9 +2449,10 @@ private struct ReadStamp: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { ctx in
             let age = max(0, Int(ctx.date.timeIntervalSince(at) / 60))
-            let old = minutes > 0 && age > 2 * minutes
+            let level = HeaderRules.stampAge(minutes: age, refreshMinutes: minutes)
+            let old = level == .old
             Text(L("as of \(uiTime(at))", "Stand \(uiTime(at))"))
-                .font(.caption).foregroundStyle(old ? Color.dangerText : Color.secondary).lineLimit(1)
+                .font(.caption).foregroundStyle(old ? Color.dangerText : level == .aging ? Color.warningText : Color.secondary).lineLimit(1)
                 .help(L("Lists read \(age) min ago", "Listen vor \(age) Min. gelesen")
                       + (old ? L(": older than expected, reload with ⌘R", ": älter als erwartet, mit ⌘R neu laden") : ""))
         }

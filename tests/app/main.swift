@@ -291,6 +291,7 @@ suite_ideen33_autopilot()
     suite_ideen15_c2()
     suite_ideen33_c3()
     suite_ideen44_d()
+    suite_header_rules()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

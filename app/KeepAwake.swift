@@ -283,6 +283,10 @@ struct KeepAwakePill: View {
     @State private var open = false
 
     var body: some View {
+        if HeaderRules.awakePillVisible(on: awake.on) { pill }
+    }
+
+    private var pill: some View {
         // A plain button with a capsule, like the disk pill: a borderless Menu here rendered with no width.
         Button { open.toggle() } label: {
             HStack(spacing: 5) {
