@@ -1,0 +1,1 @@
+- CLI: `prepare run` with a damaged `window.json` prepares nothing and says the window is closed, instead of treating it as open.

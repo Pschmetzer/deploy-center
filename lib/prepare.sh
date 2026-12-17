@@ -70,10 +70,12 @@ prepare_on() {
 
 prepare_run() {
   [ -f "$PREPARE_FILE" ] || die "No prepared deploy is set up: deploys prepare on 08:30 --when-green --no-freeze"
-  local entry frozen=false args=() line rows dec state cmd
+  local entry frozen=false args=() line rows dec state cmd wj
   entry="$(cat "$PREPARE_FILE")"
   while IFS= read -r line; do [ -z "$line" ] || args+=("$line"); done < <(prepare_args "$entry")
-  [ "$(window_json | jq -r .denied)" != true ] || frozen=true
+  # A window file that cannot be read counts as closed: better nothing prepared than a wrong "not frozen".
+  wj="$(window_json 2>/dev/null)" || wj='{"denied":true}'
+  [ "$(echo "$wj" | jq -r .denied 2>/dev/null)" != true ] || frozen=true
   local raw rc=0 errf why
   errf="$(mktemp)"
   raw="$("$SELF" deploy-changed --json ${args[@]+"${args[@]}"} 2>"$errf")" || rc=$?

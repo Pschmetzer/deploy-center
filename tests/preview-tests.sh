@@ -332,7 +332,7 @@ po() {  # po <prepare_on or prepare_run> [arguments]: in a subshell with the sta
   (
     export SELF="$tmp/pv/deploys"   # the stand-in, read by preview_main and prepare_run
     job_on() { echo "job_on $*"; }
-    window_json() { if [ -n "${PREP_WIN:-}" ]; then echo "$PREP_WIN"; else echo '{"denied":false}'; fi; }
+    window_json() { if [ -n "${PREP_WINBAD:-}" ]; then return 1; elif [ -n "${PREP_WIN:-}" ]; then echo "$PREP_WIN"; else echo '{"denied":false}'; fi; }
     "$fn" "$@"
   ) 2>&1; echo "rc=$?"
 }
@@ -361,6 +361,7 @@ expect "prepare run: the error is kept" "$(jq -r .state "$PREPARED_FILE")" "erro
 echo '[{"platform":"vercel","name":"web","action":"would-deploy"}]' > "$PREP_ROWS"
 jq -c '.noFreeze = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"
 expect "prepare run: a closed window prepares nothing" "$(PREP_WIN='{"denied":true}' po prepare_run | grep -c '^The deploy window is closed')" "1"
+expect "prepare run: a window file that cannot be read prepares nothing" "$(PREP_WINBAD=1 po prepare_run | grep -c '^The deploy window is closed')" "1"
 jq -c '.yes = true' "$PREPARE_FILE" > "$tmp/pv/e" && mv "$tmp/pv/e" "$PREPARE_FILE"; : > "$PREP_LOG"
 out="$(po prepare_run)"
 expect "prepare run: --yes stored starts deploy-changed --yes (a stand-in here)" "$(grep -c '^deploy-changed --yes --when-green --only web --exclude api$' "$PREP_LOG"):$(grep -c 'stand-in: deploy-changed --yes' <<<"$out")" "1:1"
