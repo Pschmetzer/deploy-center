@@ -95,5 +95,13 @@ import Foundation
     let f = FileManager.default.temporaryDirectory.appendingPathComponent("cool-\(UUID().uuidString)/thermal.jsonl")
     for i in 0..<5 { CoolingLog.append(CoolingSample(t: 1_000_000 + i * 60, c: 50, fan: 2000, st: 0, lpc: 0.4, pad: false), file: f) }
     expect("d1 cooling lines", CoolingLog.load(text: (try? String(contentsOf: f, encoding: .utf8)) ?? "").count, 5)
+    // The reader keeps what it read and takes only the new lines.
+    let reader = CoolingReader()
+    expect("cooling reader: first look", reader.read(f).count, 5)
+    CoolingLog.append(CoolingSample(t: 1_000_300, c: 51, fan: 2000, st: 0, lpc: 0.4, pad: false), file: f)
+    expect("cooling reader: only the new line is added", reader.read(f).count, 6)
+    expect("cooling reader: nothing new", reader.read(f).count, 6)
+    expect("cooling: time of a line", CoolingLog.lineTime(Substring(#"{"t":1000300,"st":0}"#)), 1_000_300)
+    expect("cooling: no time in a foreign line", CoolingLog.lineTime(Substring("junk")) == nil, true)
     try? FileManager.default.removeItem(at: f.deletingLastPathComponent())
 }

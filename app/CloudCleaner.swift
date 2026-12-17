@@ -94,8 +94,9 @@ struct CloudCleanerRow: Decodable, Equatable {
         task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 120_000_000_000)   // let the app settle first
             while !Task.isCancelled {
-                if CloudCleaner.on { await self?.runAll(test: false) }
-                try? await Task.sleep(nanoseconds: 3_600_000_000_000)
+                // Not while the screens are off; on battery, in Low Power Mode or under load the next run comes later (PollPace).
+                if CloudCleaner.on, !PollPace.screensAsleep { await self?.runAll(test: false) }
+                try? await Task.sleep(nanoseconds: UInt64(3_600 * PollPace.now) * 1_000_000_000)
             }
         }
     }
@@ -325,7 +326,18 @@ struct CloudCleanerRow: Decodable, Equatable {
 
     private func update(_ id: String, _ f: (inout CloudCleanerState.Account) -> Void) {
         var a = state.accounts[id] ?? .init(); f(&a); state.accounts[id] = a
-        save()
+        scheduleSave()
+    }
+    private var saveScheduled = false
+    /// Several updates of one run (every account, every step) are written once, a moment later.
+    private func scheduleSave() {
+        guard !saveScheduled else { return }
+        saveScheduled = true
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            self?.saveScheduled = false
+            self?.save()
+        }
     }
     private func load() {
         if let d = try? Data(contentsOf: Self.stateFile), let s = try? JSONDecoder().decode(CloudCleanerState.self, from: d) { state = s }
