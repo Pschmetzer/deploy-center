@@ -1,3 +1,4 @@
+apple
 attack-mode
 autodeploy
 autofix
@@ -19,6 +20,7 @@ guard
 hook
 jobs
 limit
+login-items
 maintenance
 night-queue
 nightly

@@ -18,7 +18,9 @@ unset _v
 for _v in HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy; do export "$_v=http://127.0.0.1:9"; done
 for _v in NO_PROXY no_proxy; do export "$_v=localhost,127.0.0.1,::1"; done
 unset _v
-# A HOME of its own: no suite sees this account's settings, keychain or logins.
+# A HOME of its own: no suite sees this account's settings, keychain or logins. (The real one is kept for what may use a
+# cache of the Mac, like the compiled app tests: DEPLOYS_TEST_REAL_HOME.)
+: "${DEPLOYS_TEST_REAL_HOME:=$HOME}"; export DEPLOYS_TEST_REAL_HOME
 HOME="$(mktemp -d "${TMPDIR:-/tmp}/dc-test-home.XXXXXX")" || exit 1
 export HOME
 printf '[user]\n\tname = Test\n\temail = test@example.invalid\n[init]\n\tdefaultBranch = main\n' > "$HOME/.gitconfig"
@@ -33,3 +35,15 @@ pid_alive() {
   kill -0 "$1" 2>/dev/null || return 1
   case "$(ps -o stat= -p "$1" 2>/dev/null)" in Z*|"") return 1 ;; esac
 }
+# wait_for <seconds> <command...>: runs the command every tenth of a second until it succeeds (0) or the time is up (1). Use it
+# instead of a fixed `sleep`: a slow Mac turns a sleep that is long enough today into a flaky test, and a fast one waits for nothing.
+wait_for() {
+  local n=$(( ${1:-5} * 10 )); shift
+  while [ "$n" -gt 0 ]; do
+    "$@" >/dev/null 2>&1 && return 0
+    sleep 0.1; n=$((n - 1))
+  done
+  "$@" >/dev/null 2>&1
+}
+# free_port: a port nobody listens on, asked from the system (a fixed port is taken the day another run is still going).
+free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }

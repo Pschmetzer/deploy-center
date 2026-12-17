@@ -40,7 +40,8 @@ EOF
 # A process whose executable is named claude (a link to bash), as the hook looks for the executable, not its args.
 ln -s /bin/bash "$tmp/bin/claude"
 "$tmp/bin/claude" "$tmp/fake.sh" & fake=$!
-sleep 1.5
+fake_up() { pgrep -f "sleep 599" >/dev/null; }
+wait_for 10 fake_up
 
 hb="$DEPLOYS_CONFIG/control/sessions/$sid.json"
 expect "heartbeat written" "$([ -f "$hb" ] && echo yes)" "yes"
@@ -168,7 +169,8 @@ pgrep -f "sleep 600; true" >/dev/null && ok "hung call still runs" || fail "hung
 expect "abort --pid of another call ends nothing" "$("$D" control abort abcd1234 --min-age 0 --pid 1 --yes --json | jq -r '.ended | length')" "0"
 pgrep -f "sleep 600; true" >/dev/null && ok "abort --pid: the unlisted call still runs" || fail "abort --pid: the unlisted call still runs" "ended"
 "$D" control abort abcd1234 --min-age 0 --yes --note "nimm --run" >/dev/null
-sleep 0.5
+hung_gone() { ! pgrep -f "sleep 600; true" >/dev/null; }
+wait_for 5 hung_gone
 pgrep -f "sleep 600; true" >/dev/null && fail "abort --yes ends the call" "still running" || ok "abort --yes ends the call"
 out="$(hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUseFailure","tool_name":"Bash"}')"
 case "$(jq -r .hookSpecificOutput.additionalContext <<<"$out")" in

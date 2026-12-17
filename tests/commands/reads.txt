@@ -67,6 +67,7 @@ evening
 exit-codes
 explain
 export
+fail-cost
 failing
 flaky
 follow

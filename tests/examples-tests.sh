@@ -60,7 +60,17 @@ if python3 -I -c 'import jsonschema' 2>/dev/null; then
   for c in "$P"/*/deploy-center.json; do
     expect "$c fits the schema" "$(python3 -I -c 'import json,sys,jsonschema; jsonschema.validate(json.load(open(sys.argv[2])), json.load(open(sys.argv[1])))' docs/deploy-center.schema.json "$c" >/dev/null 2>&1; echo $?)" 0
   done
-else echo "skip schema checks (python3 jsonschema is not installed)"; fi
+else echo "skip jsonschema checks (python3 jsonschema is not installed); scripts/check-schema.py below needs only python3"; fi
+# 6b. the same with scripts/check-schema.py, which needs nothing installed: every example config, and made-up wrong ones
+out="$(python3 -I scripts/check-schema.py --examples 2>&1)"; rc=$?
+expect "every example config fits the schema (check-schema.py)" "$rc" 0
+expect "check-schema.py looked at the examples" "$(printf '%s\n' "$out" | grep -c '^ok')" "$(find examples -name 'deploy-center*.json' | wc -l | tr -d ' ')"
+printf '{"version": 1, "projects": {"app": {"branch": 5}}}' > "$tmp/bad1.json"
+printf '{"version": 1, "nonsense": true}' > "$tmp/bad2.json"
+printf '{"version": 1, "projects": {}}' > "$tmp/good.json"
+expect "check-schema: a wrong type fails" "$(python3 -I scripts/check-schema.py "$tmp/bad1.json" >/dev/null 2>&1; echo $?)" 1
+expect "check-schema: an unknown key fails" "$(python3 -I scripts/check-schema.py "$tmp/bad2.json" >/dev/null 2>&1; echo $?)" 1
+expect "check-schema: a small valid file passes" "$(python3 -I scripts/check-schema.py "$tmp/good.json" >/dev/null 2>&1; echo $?)" 0
 
 # 7. hooks: the backup and the smoke test, with the variables deploys sets
 H=examples/config/hooks.d

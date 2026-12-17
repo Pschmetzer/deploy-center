@@ -12,7 +12,7 @@ d set issuer nope >/dev/null 2>&1; expect "bad issuer is a usage error" "$?" 2
 d set team ABCDE12345 >/dev/null
 k="$T/AuthKey_TESTKEY123.p8"; printf -- '-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\n' > "$k"
 d import-key "$k" >/dev/null
-expect "key copied with mode 600" "$(stat -f %Lp "$APPLE_KEY_DIR/AuthKey_TESTKEY123.p8")" 600
+expect "key copied with mode 600" "$(stat -c %a "$APPLE_KEY_DIR/AuthKey_TESTKEY123.p8" 2>/dev/null || stat -f %Lp "$APPLE_KEY_DIR/AuthKey_TESTKEY123.p8")" 600
 expect "original kept" "$([ -f "$k" ] && echo yes)" yes
 expect "key id from the name" "$(d status --json | jq -r .keyId)" TESTKEY123
 expect "not ready without issuer" "$(d status --json | jq -r .ready)" false
