@@ -158,7 +158,13 @@ struct AccessoryView: View {
                          + (s.building > 0 ? w(" · \(s.building) building", " · \(s.building) im Bau") : "")
                          + (s.failed > 0 ? w(" · \(s.failed) failed", " · \(s.failed) fehlgeschlagen") : ""))
                         .font(.caption)
-                    if let p = s.projects.first { Text(p.name).font(.caption2).lineLimit(1).privacySensitive() }
+                    // With a failure: the one that has been red longest, and since when. The name stays private on a locked device.
+                    if !stale, let f = s.projects.filter({ $0.status == .failed }).min(by: { ($0.since ?? .distantFuture) < ($1.since ?? .distantFuture) }) {
+                        Group {
+                            if let since = f.since { Text("\(f.name) · \(w("since", "seit")) ") + Text(since, style: .relative) } else { Text(f.name) }
+                        }
+                        .font(.caption2).lineLimit(1).privacySensitive()
+                    } else if let p = s.projects.first { Text(p.name).font(.caption2).lineLimit(1).privacySensitive() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .ignore).accessibilityLabel(spoken)
