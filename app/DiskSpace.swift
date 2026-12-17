@@ -432,7 +432,7 @@ final class DiskModel: ObservableObject {
     func load(refresh: Bool) async {
         measuring = true; measureError = nil; begin("measure"); defer { measuring = false; end("measure") }
         do {
-            report = try JSONDecoder().decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
+            report = try DiskDecode.decode(DiskReport.self, from: try await Tool.run(["disk", "--json"] + (refresh ? ["--refresh"] : []), timeout: 600))
             if let report { DiskWeekly.record(report) }
         }
         catch { measureError = "\(error.localizedDescription)" }
@@ -444,7 +444,7 @@ final class DiskModel: ObservableObject {
         messageAtMap = atMap
         preparing = true; error = nil; done = nil; begin("prepare"); defer { preparing = false; end("prepare") }
         do {
-            plan = try JSONDecoder().decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
+            plan = try DiskDecode.decode(DiskFreeResult.self, from: try await Tool.run(["disk", "free", "--json"], timeout: 600))
             planAt = Date()
             return true
         } catch { self.error = "\(error.localizedDescription)"; return false }
@@ -1005,6 +1005,19 @@ struct DiskHistoryChart: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Decodes what `deploys disk` printed; when that fails the error says what came instead, not "The data couldn't be read".
+enum DiskDecode {
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do { return try JSONDecoder().decode(type, from: data) }
+        catch {
+            let start = String(decoding: data.prefix(200), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let shown = start.isEmpty ? L("(nothing)", "(nichts)") : LogTools.maskSecrets(start)
+            throw ToolError(message: L("The script's answer could not be read (the app and the script may differ in version). It began with: ",
+                                       "Die Antwort des Skripts ließ sich nicht lesen (App und Skript haben vielleicht verschiedene Versionen). Sie begann mit: ") + shown)
         }
     }
 }
