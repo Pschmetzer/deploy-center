@@ -2364,6 +2364,11 @@ struct ContentView: View {
                 }
             }
             if count > 0 {
+                Button(L("Copy the ticked rows as a table", "Angehakte Zeilen als Tabelle kopieren")) {
+                    copyAndSay(ListKeys.markdownTable(selectedAll, demo: Demo.on), L("Table copied", "Tabelle kopiert"))
+                }
+            }
+            if count > 0 {
                 Button(L("Clear the selection", "Auswahl leeren")) { scopes.forEach { store.clearSelection($0) } }
             }
             Button(Self.previewTitle(count: count, canPreview: !previewScopes.isEmpty)) {

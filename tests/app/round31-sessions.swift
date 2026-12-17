@@ -81,3 +81,12 @@ import Foundation
     expect("31-10 toast", ListKeys.nameToast("app"), L("Copied: app", "Kopiert: app"))
     expect("31-10 listed once", ShortcutCatalog.groups.flatMap(\.entries).filter { $0.keys == "⌥⌘Y" }.count, 1)
 }
+
+@MainActor func suite_neu193_markdowntable() {
+    let t = ListKeys.markdownTable([item(.vercel)], demo: false)
+    let lines = t.components(separatedBy: "\n")
+    expect("193 rows", lines.count, 3)
+    expect("193 header cols", lines[0].components(separatedBy: " | ").count, 5)
+    expect("193 name", lines[2].hasPrefix("| app | Vercel | "), true)
+    expect("193 empty", ListKeys.markdownTable([], demo: false).components(separatedBy: "\n").count, 2)
+}
