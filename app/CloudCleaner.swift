@@ -396,7 +396,20 @@ struct CloudCleanerRow: Decodable, Equatable {
         super.init()
         window.title = L("Sign in to claude.ai: ", "Bei claude.ai anmelden: ") + label
         window.isReleasedWhenClosed = false
-        window.contentView = web
+        // Google blocks its sign-in in a built-in browser: said above the page, with the way that works.
+        let note = NSTextField(wrappingLabelWithString: L("Google sign-in often does not work in this window. Choose “Continue with email”: Claude sends a link or code to your inbox.",
+                                                          "Die Google-Anmeldung funktioniert in diesem Fenster oft nicht. „Mit E-Mail fortfahren“ wählen: Claude schickt einen Link oder Code per E-Mail."))
+        note.font = .systemFont(ofSize: 11); note.textColor = .secondaryLabelColor
+        note.setContentCompressionResistancePriority(.required, for: .vertical)
+        web.translatesAutoresizingMaskIntoConstraints = false
+        let stack = NSStackView(views: [note, web])
+        stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 4
+        stack.edgeInsets = NSEdgeInsets(top: 6, left: 8, bottom: 0, right: 8)
+        window.contentView = stack
+        NSLayoutConstraint.activate([
+            note.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -16),
+            web.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -16),
+        ])
         window.delegate = self
         web.navigationDelegate = self
         web.uiDelegate = self
