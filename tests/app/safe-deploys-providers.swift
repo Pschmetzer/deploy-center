@@ -14,6 +14,9 @@ import AppKit
         var m = item(changed: true); m.risk = r
         expect("migrations: new commits ask", MigrationCheck.needed(m, sha: nil), true)
         expect("migrations: a given commit (rollback) does not", MigrationCheck.needed(m, sha: "abc"), false)
+        let web = item(changed: true)
+        expect("migrations: first in the queue", MigrationOrder.first([web, m]).map { $0.risk != nil }, [true, false])
+        expect("migrations: none, nothing moves", MigrationOrder.first([web, web]).count, 2)
         m.changed = false
         expect("migrations: nothing waits, nothing asked", MigrationCheck.needed(m, sha: nil), false)
         expect("migrations: no migration reason", MigrationCheck.needed(item(changed: true), sha: nil), false)

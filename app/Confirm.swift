@@ -156,6 +156,16 @@ enum NameCheck {
     }
 }
 
+/// Which of several ticked projects go first (IDEEN-NACHTRAG 18): the ones that bring migrations, so the backend with
+/// the new tables is live before the web that needs them. Stable: the rest keeps its order. It only orders the queue;
+/// every question and every click stays as it was.
+enum MigrationOrder {
+    nonisolated static func first(_ items: [Item]) -> [Item] {
+        let m = items.filter { MigrationCheck.needed($0, sha: nil) }
+        return m + items.filter { !MigrationCheck.needed($0, sha: nil) }
+    }
+}
+
 /// What waits brings database migrations (`deploys risk`): going live asks for a tick that they
 /// were looked at (FEA-036). On by default; Settings → Deploy turns it off.
 enum MigrationCheck {
