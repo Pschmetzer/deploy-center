@@ -18,6 +18,9 @@ enum MorningSummaryNote {
                                              failed: mine.filter(\.failed).count, asOf: asOf),
               let at = MorningSummary.next(after: Date(), minute: d.object(forKey: MorningSummary.timeKey) as? Int ?? MorningSummary.defaultTime)
         else { return }
+        let m = Calendar.current.dateComponents([.hour, .minute], from: at)
+        guard SummaryRules.allowed(minute: (m.hour ?? 0) * 60 + (m.minute ?? 0), quietOn: d.bool(forKey: QuietHours.onKey),
+                                   from: d.object(forKey: QuietHours.fromKey) as? Int ?? QuietHours.defaultFrom, to: d.object(forKey: QuietHours.toKey) as? Int ?? QuietHours.defaultTo) else { return }
         // "Mute for today" also holds for a summary due today.
         if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
         let c = UNMutableNotificationContent()
@@ -45,6 +48,9 @@ enum EveningSummaryNote {
                                              failed: mine.filter(\.failed).count, asOf: asOf),
               let at = MorningSummary.next(after: Date(), minute: d.object(forKey: EveningSummary.timeKey) as? Int ?? EveningSummary.defaultTime)
         else { return }
+        let m = Calendar.current.dateComponents([.hour, .minute], from: at)
+        guard SummaryRules.allowed(minute: (m.hour ?? 0) * 60 + (m.minute ?? 0), quietOn: d.bool(forKey: QuietHours.onKey),
+                                   from: d.object(forKey: QuietHours.fromKey) as? Int ?? QuietHours.defaultFrom, to: d.object(forKey: QuietHours.toKey) as? Int ?? QuietHours.defaultTo) else { return }
         if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
         let c = UNMutableNotificationContent()
         c.title = "Deploy Center"; c.body = text; c.sound = .default

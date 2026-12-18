@@ -75,6 +75,11 @@ struct InsightsView: View {
                 Text(L("From the histories this iPhone has read; hosts keep only the latest deploys, so these are at least the numbers.",
                        "Aus den Verläufen, die dieses iPhone gelesen hat; die Hosts behalten nur die letzten Deploys, die Zahlen gelten also mindestens."))
             }
+            Section {
+                ShareLink(item: review.text(year: cal.component(.year, from: Date()), recovery: Recovery.typical(store.projects.compactMap { HistoryCache.load($0.key) }))) {
+                    Label(L("Share the review", "Rückblick teilen"), systemImage: "square.and.arrow.up")
+                }
+            }
             Section(L("Hand-over", "Übergabe")) {
                 let asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
                 ShareLink(item: HandoverNote.text(failed: failed.map(\.shownName), waiting: waiting.map(\.shownName), building: building.map(\.shownName), asOf: asOf,

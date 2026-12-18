@@ -129,3 +129,21 @@ enum MuteHour {
     /// The later of the two ends wins, so a short mute never shortens a longer one.
     static func extend(current: Date?, with new: Date) -> Date { max(current ?? .distantPast, new) }
 }
+
+/// A summary note falls silent when its time lies inside the quiet hours.
+enum SummaryRules {
+    static func allowed(minute: Int, quietOn: Bool, from: Int, to: Int) -> Bool {
+        !(quietOn && QuietHours.contains(minute, from: from, to: to))
+    }
+}
+
+extension Review.Stats {
+    /// The review as plain text to share; counts only, no project names.
+    func text(year: Int, recovery: TimeInterval?) -> String {
+        var lines = [L("Deploy review \(year)", "Deploy-Rückblick \(year)"),
+                     L("Deploys: \(deploys), failed: \(failures)", "Deploys: \(deploys), fehlgeschlagen: \(failures)"),
+                     L("Longest streak without a failure: \(cleanStreak) days", "Längste Serie ohne Fehler: \(cleanStreak) Tage")]
+        if let r = recovery { lines.append(L("A failure usually lasts ", "Ein Fehler dauert meist ") + Recovery.words(r)) }
+        return lines.joined(separator: "\n")
+    }
+}

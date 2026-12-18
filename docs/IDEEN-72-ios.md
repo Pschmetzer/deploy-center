@@ -164,3 +164,6 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 137. Übergabe-Notiz nennt die wahrscheinliche Ursache — ✅
 138. G113: Tests für unbekannte Felder, falsche Typen und Zeilen ohne ID (Vercel, Render) — ✅
 139. G111: Tap-Ziele 44 pt und Kontrastfarben der neuen Ansichten geprüft — ✅ (Color.*Text, minHeight 44)
+140. Widget-Konfiguration: nur wartende Projekte — ✅ FilterIntent.onlyWaiting
+141. Morgen- und Abendbericht schweigen innerhalb der Ruhezeiten — ✅ SummaryRules
+142. Rückblick als Text teilen (nur Zahlen, keine Projektnamen) — ✅ Review.Stats.text

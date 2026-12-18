@@ -1,0 +1,1 @@
+- iPhone and widgets: the configurable widget can show only waiting projects; the daily summaries stay silent in quiet hours; the yearly review can be shared as text.

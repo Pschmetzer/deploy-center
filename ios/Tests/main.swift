@@ -1128,5 +1128,13 @@ do {
     check(HandoverNote.text(failed: ["a"], waiting: [], building: [], asOf: "9:00", cause: "npm install failed").contains("npm install failed"), "handover: with the likely cause")
 }
 
+do {
+    check(SummaryRules.allowed(minute: 18 * 60, quietOn: true, from: 17 * 60, to: 19 * 60) == false && SummaryRules.allowed(minute: 18 * 60, quietOn: false, from: 17 * 60, to: 19 * 60)
+          && SummaryRules.allowed(minute: 8 * 60, quietOn: true, from: 22 * 60, to: 7 * 60), "summaries: silent inside quiet hours")
+    let st = Review.Stats(deploys: 5, failures: 1, busiest: nil, busiestWeekday: nil, cleanStreak: 3)
+    check(st.text(year: 2026, recovery: 3600).contains("2026") && st.text(year: 2026, recovery: nil).contains("3") && !st.text(year: 2026, recovery: nil).contains("usually"), "review text for sharing")
+    check(fWithSplit.onlyWaiting().projects.allSatisfy { $0.status == .waiting } && fWithSplit.onlyWaiting().failed == fWithSplit.failed, "widget: only waiting rows, numbers stay")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
