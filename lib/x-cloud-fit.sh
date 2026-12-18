@@ -70,7 +70,7 @@ cloudfit_snapshot() {
   done <<<"$repos"
   jq -c --argjson procs "$procs" --argjson needs "$needs" '
     [.sessions[] | (($needs[.cwd] // []) + ($procs[(.pid | tostring)] // [])) as $n
-      | {pid, title, folder, repo, mb, cpu, idleMin, fit: (($n | length) == 0), needs: $n}] as $s
+      | {pid, title, folder, repo, cwd, mb, cpu, idleMin, fit: (($n | length) == 0), needs: $n}] as $s
     | {count: ($s | length), fit: ([$s[] | select(.fit)] | length), mb: ([$s[] | select(.fit) | .mb] | add // 0),
        sessions: ($s | sort_by((.fit | not), -.mb))}' <<<"$snap"
 }

@@ -31,7 +31,30 @@ cloudmove_list() {
     .sessions[] | select(.fit) | . as $s
     | ([$beats[] | select(.pid == $s.pid and .entrypoint == "claude-desktop" and .state != "ended")] | max_by(.lastAt)) as $b
     | select($b != null and ($asked[$b.session] == null))
-    | {session: $b.session, title: ((if $s.title == "" then $s.folder else $s.title end) | gsub("[\\x00-\\x1f\\x7f\"\\\\]"; " ") | .[0:80])}' <<<"$fit"
+    | {session: $b.session, cwd: ($s.cwd // $s.repo), title: ((if $s.title == "" then $s.folder else $s.title end) | gsub("[\\x00-\\x1f\\x7f\"\\\\]"; " ") | .[0:80])}' <<<"$fit"
+}
+
+# cloudmove_gitstate <dir>: the commit and push check before a move, read only: {dirty, unpushed, noUpstream}.
+# dirty = files changed or new (a cloud session sees only what is pushed); unpushed = commits not on the upstream branch.
+cloudmove_gitstate() {
+  local d="$1" dirty up unp=0 nu=false
+  dirty="$(git -C "$d" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+  if up="$(git -C "$d" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)" && [ -n "$up" ]; then
+    unp="$(git -C "$d" rev-list --count "$up..HEAD" 2>/dev/null)" || unp=0
+  else nu=true; fi
+  jq -cn --argjson d "${dirty:-0}" --argjson u "${unp:-0}" --argjson n "$nu" '{dirty: $d, unpushed: $u, noUpstream: $n, ready: ($d == 0 and $u == 0 and ($n | not))}'
+}
+
+# cloudmove_list_git: cloudmove_list with the git state of each session's folder (git).
+cloudmove_list_git() {
+  local rows row cwd g
+  rows="$(cloudmove_list)" || return 1
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    cwd="$(jq -r '.cwd // ""' <<<"$row")"; g='{"dirty":null,"unpushed":null,"noUpstream":null,"ready":null}'
+    [ -d "$cwd" ] && g="$(cloudmove_gitstate "$cwd")"
+    jq -c --argjson g "$g" '. + {git: $g}' <<<"$row"
+  done <<<"$rows"
 }
 
 cloudmove_run() {  # cloudmove_run <yes 0|1>
@@ -43,7 +66,10 @@ cloudmove_run() {  # cloudmove_run <yes 0|1>
     sid="$(jq -r .session <<<"$row")"; title="$(jq -r .title <<<"$row")"
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
     n=$((n + 1))
-    if [ "$1" != 1 ]; then echo "  would ask: $title"; continue; fi
+    if [ "$1" != 1 ]; then
+      local gs=""; gs="$(cloudmove_gitstate "$(jq -r '.cwd // ""' <<<"$row")" 2>/dev/null | jq -r 'if .ready then "committed and pushed" else "to commit/push first: \(.dirty) changed files, \(.unpushed) unpushed commits\(if .noUpstream then ", no upstream branch" else "" end)" end')" || gs=""
+      echo "  would ask: $title${gs:+ ($gs)}"; continue
+    fi
     control_send "$sid" note "$(cloudmove_text)"
     state="$(cloudmove_state)"
     new="$(jq -c --arg s "$sid" --argjson t "$now" '(if type == "object" then . else {} end) | with_entries(select(.value >= $t - 1209600)) | .[$s] = $t' "$state" 2>/dev/null)" || new=""
@@ -83,7 +109,7 @@ x_cloud_move_main() {
         echo "Sessions that need nothing of this Mac are asked to continue in the cloud, by the perf agent." ;;
     off) dsess_conf_set cloudMove false && echo "Sessions are no longer asked to move to the cloud." ;;
     status) if cloudmove_on; then echo on; else echo off; fi ;;
-    "") if [ "${json:-0}" = 1 ]; then local l; l="$(cloudmove_list)" || return 1; jq -sc '{sessions: .}' <<<"$l"; return 0; fi
+    "") if [ "${json:-0}" = 1 ]; then local l; l="$(cloudmove_list_git)" || return 1; jq -sc '{sessions: .}' <<<"$l"; return 0; fi
         cloudmove_run "$yes" ;;
   esac
 }
