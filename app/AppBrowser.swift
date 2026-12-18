@@ -20,6 +20,8 @@ import UniformTypeIdentifiers
     let web: WKWebView
     @Published var title = ""
     @Published var url: URL?
+    /// Which plain cookie store the tab was made with (BrowserGitHub.swift); a tab is only reused for the same one.
+    var storeKey = ""
     private var watch: Set<AnyCancellable> = []
 
     init(web: WKWebView, account: String?) {
@@ -93,8 +95,9 @@ import UniformTypeIdentifiers
         let id = Self.isClaude(url) ? signedInAccount() : nil
         if id != nil, account == nil { account = id }
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: HostBrowser.platform(url) != nil ? HostBrowser.storeID : Self.storeID)
+        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? Self.plainStore(for: url)
         let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
+        t.storeKey = Self.storeKey(url)
         t.web.load(URLRequest(url: url))
         tabs.append(t); current = t.id
         return t
@@ -104,6 +107,7 @@ import UniformTypeIdentifiers
     func popup(_ configuration: WKWebViewConfiguration, from web: WKWebView) -> WKWebView {
         let id = tabs.first { $0.web === web }?.account
         let t = BrowserTab(web: makeWeb(configuration, claude: id != nil), account: id)
+        t.storeKey = tabs.first { $0.web === web }?.storeKey ?? ""
         tabs.append(t); current = t.id
         return t.web
     }
@@ -118,14 +122,14 @@ import UniformTypeIdentifiers
     /// A quick link: the tab that already shows that place, else a new one.
     func show(_ url: URL) {
         let id = Self.isClaude(url) ? signedInAccount() : nil
-        if let t = tabs.first(where: { $0.account == id && $0.url?.host == url.host && $0.url?.path == url.path }) { current = t.id; return }
+        if let t = tabs.first(where: { $0.account == id && (id != nil || $0.storeKey == Self.storeKey(url)) && $0.url?.host == url.host && $0.url?.path == url.path }) { current = t.id; return }
         newTab(url)
     }
 
     func go(_ text: String) {
         guard let u = Self.address(text) else { return }
         // A claude.ai address needs the account's store, another one must not get it.
-        if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
+        if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil), t.account != nil || t.storeKey == Self.storeKey(u) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
     }
 
     /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).
@@ -272,7 +276,7 @@ import UniformTypeIdentifiers
         return u
     }
 
-    private func deliver(title: String, source: String, folder: String?, messages: [ChatGPTMessage]) async {
+    func deliver(title: String, source: String, folder: String?, messages: [ChatGPTMessage]) async {
         do {
             let brief = try ChatGPTHandover.prepare(title: title, source: source, messages: messages)
             let prompt = ChatGPTHandover.prompt(file: brief.path)
@@ -488,6 +492,9 @@ struct BrowserToolbar: View {
                 .alert(importNote ?? "", isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {}
             Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }
                 .popover(isPresented: $showThreads, arrowEdge: .bottom) { ChatGPTThreadList { showThreads = false } }
+            GitHubMenu(tab: tab)
+            BrowserUsageMenu()
+            BrowserSearchMenu()
             if AppBrowser.isChatGPT(tab.url) {
                 Button(L("Hand to Claude", "An Claude übergeben")) { Task { await browser.handOverPage() } }
                     .buttonStyle(.borderedProminent)
@@ -499,6 +506,7 @@ struct BrowserToolbar: View {
         }
         .controlSize(.small)
         .padding(8)
+        .onReceive(ChatGPTStatus.shared.$openList) { if $0 != nil { showThreads = true; Task { await browser.loadThreads() } } }
         .onAppear { address = tab.url?.absoluteString ?? "" }
         .onChange(of: tab.url) { _, u in if !typing { address = u?.absoluteString ?? "" } }
     }
@@ -524,71 +532,6 @@ struct LoginAddForm: View {
             .disabled(BrowserCredentials.host(host) == nil || user.isEmpty || password.isEmpty)
         }
         .padding(12).frame(width: 300)
-    }
-}
-
-struct ChatGPTThreadList: View {
-    let close: () -> Void
-    @ObservedObject var browser = AppBrowser.shared
-    @State private var search = ""
-
-    /// The sessions whose title or folder holds the search text.
-    private var shown: [CodexThreads.Entry] {
-        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return browser.threads }
-        return browser.threads.filter {
-            ($0.title ?? "").localizedCaseInsensitiveContains(q) || ($0.cwd ?? "").localizedCaseInsensitiveContains(q)
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L("Sessions of the ChatGPT app and Codex on this Mac", "Sitzungen der ChatGPT-App und von Codex auf diesem Mac")).font(.headline)
-            if !browser.threads.isEmpty {
-                TextField(L("Search title or folder", "Titel oder Ordner suchen"), text: $search).textFieldStyle(.roundedBorder)
-            }
-            if browser.threads.isEmpty {
-                Text(browser.threadsLoaded ? L("None found under ~/.codex.", "Unter ~/.codex keine gefunden.") : L("Loading …", "Lädt …"))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else {
-                ScrollView {
-                    VStack(spacing: 6) {
-                        ForEach(shown) { t in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(Demo.mask(CodexThreads.shortTitle(t.title))).lineLimit(1)
-                                    Text(detail(t)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                                }
-                                Spacer()
-                                Button(L("Hand to Claude", "An Claude übergeben")) { close(); Task { await browser.handOver(t) } }
-                                    .controlSize(.small)
-                                Button { Task { await browser.archive(t) } } label: { Image(systemName: "archivebox") }
-                                    .controlSize(.small)
-                                    .help(L("Archive in Codex (codex archive)", "In Codex archivieren (codex archive)"))
-                                    .accessibilityLabel(L("Archive", "Archivieren"))
-                            }
-                        }
-                    }
-                }
-                .frame(height: min(CGFloat(shown.count) * 40, 360))   // a popover gives a scroll view no height
-                if browser.threads.count >= browser.threadLimit {
-                    HStack {
-                        Text(L("Only the newest \(browser.threads.count) sessions are listed.", "Nur die neuesten \(browser.threads.count) Sitzungen sind gelistet."))
-                            .font(.caption).foregroundStyle(.secondary)
-                        Button(L("Load older", "Ältere laden")) { Task { await browser.loadOlderThreads() } }
-                            .buttonStyle(.link).font(.caption)
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .frame(width: 520, alignment: .leading)
-    }
-
-    private func detail(_ t: CodexThreads.Entry) -> String {
-        let when = t.updated.map { uiDate(Date(timeIntervalSince1970: TimeInterval($0)), date: .abbreviated, time: .shortened) } ?? ""
-        let folder = Demo.mask((t.cwd ?? "").split(separator: "/").last.map(String.init) ?? "")
-        return [when, folder].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

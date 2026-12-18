@@ -1,0 +1,3 @@
+- Browser: the ChatGPT session list can be searched and filtered, several sessions can be marked and handed to Claude as one brief, sessions that look like code or a task get a "handover candidate" hint (only a hint), and the ChatGPT sign-in state is shown.
+- Browser: github.com tabs (own cookie store) with a read-only list of the open pull requests of your projects and an overview of title, state and size of pull request pages you read. Nothing is merged, closed or commented from the browser.
+- Browser: a usage page with limit and reset per Claude account next to the ChatGPT sign-in state, and one search over Claude sessions, ChatGPT sessions and pull request titles.

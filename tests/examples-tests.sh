@@ -204,6 +204,32 @@ expect "sentry: set-commits --auto and finalize on the sha" "$(grep -c 'releases
 : > "$tmp/gr.log"; EX=examples/post-deploy-sentry-release.sh gr
 expect "sentry: without the switches only the deploy" "$(grep -c 'set-commits\|finalize' "$tmp/gr.log")" 0
 
+# 9e. sentry new issues: counts groups of the release, token only on stdin, rollback hint from the limit, https only
+mkdir -p "$tmp/sibin"
+cat > "$tmp/sibin/curl" <<'SH'
+#!/bin/bash
+echo "curl $*" >> "$GR_LOG"; cat >> "$GR_LOG"
+cat "$SI_BODY"
+SH
+chmod +x "$tmp/sibin/curl"
+si() { env -i PATH="$tmp/sibin:$PATH" GR_LOG="$tmp/gr.log" SI_BODY="$tmp/si.json" DEPLOYS_PROJECT=example-web DEPLOYS_SHA=abc1234def SENTRY_AUTH_TOKEN=sntrys_fixture SENTRY_ORG=example-org SENTRY_PROJECT=example-web "$@" bash examples/post-deploy-sentry-new-issues.sh 2>&1; }
+jq -cn '[range(0;6) | {shortId: "EX-\(.)", title: "Error \(.)"}]' > "$tmp/si.json"
+: > "$tmp/gr.log"; out="$(si)"
+expect "sentry issues: asks for the release of the sha" "$(grep -c 'firstRelease%3Aabc1234def' "$tmp/gr.log")" 1
+expect "sentry issues: the token is not on the command line" "$(grep '^curl ' "$tmp/gr.log" | grep -c sntrys_fixture)" 0
+expect "sentry issues: six groups are counted" "$(printf '%s' "$out" | grep -c '6 new issue group')" 1
+expect "sentry issues: six is over the default limit, a rollback is suggested" "$(printf '%s' "$out" | grep -c 'deploys rollback example-web')" 1
+out="$(si SENTRY_ROLLBACK_AT=7)"
+expect "sentry issues: under a higher limit no rollback hint" "$(printf '%s' "$out" | grep -c 'Roll back')" 0
+echo '[]' > "$tmp/si.json"; out="$(si)"
+expect "sentry issues: none is said as none" "$(printf '%s' "$out" | grep -c 'no new issue groups')" 1
+echo '{"detail":"nope"}' > "$tmp/si.json"; out="$(si)"
+expect "sentry issues: an error answer is no count" "$(printf '%s' "$out" | grep -c 'nothing counted')" 1
+: > "$tmp/gr.log"; si SENTRY_URL=http://sentry.example.test >/dev/null
+expect "sentry issues: an http address makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+: > "$tmp/gr.log"; si DEPLOYS_SHA='x; rm' >/dev/null
+expect "sentry issues: a sha that is not hex makes no call" "$(wc -c < "$tmp/gr.log" | tr -d ' ')" 0
+
 # 10. the gh extension hands every argument to deploys, with source gh
 printf '#!/bin/bash\necho "[$DEPLOYS_SOURCE] $*"\n' > "$tmp/ghbin/fake-deploys"; chmod +x "$tmp/ghbin/fake-deploys"
 expect "gh deploys: arguments unchanged, source gh" "$(DEPLOYS_BIN="$tmp/ghbin/fake-deploys" bash integrations/gh-extension/gh-deploys explain "a b" --json)" "[gh] explain a b --json"
