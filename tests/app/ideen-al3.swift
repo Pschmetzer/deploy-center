@@ -10,7 +10,7 @@ func suite_ideen_al3() {
     expect("al3: the pace is the newest 7 days, not the first 7", CostForecast.monthEstimate(Array(old.reversed()), today: "2026-11-10") ?? -1,
            CostForecast.monthEstimate(old, today: "2026-11-10") ?? -2)
     setenv("DEPLOYS_CONFIG", "/tmp/al3-config", 1)
-    expect("al3: prices follow DEPLOYS_CONFIG", CostForecast.pricesURL.path, "/tmp/al3-config/prices.json")
+    expect("al3: prices follow DEPLOYS_CONFIG", PlatformSwitch.pricesURL.path, "/tmp/al3-config/prices.json")
     unsetenv("DEPLOYS_CONFIG")
-    expect("al3: and the home folder without it", CostForecast.pricesURL.path.hasSuffix("/.config/deploys/prices.json"), true)
+    expect("al3: and the home folder without it", PlatformSwitch.pricesURL.path.hasSuffix("/.config/deploys/prices.json"), true)
 }
