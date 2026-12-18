@@ -39,7 +39,7 @@ import UniformTypeIdentifiers
     nonisolated static let claudeCode = URL(string: "https://claude.ai/code")!
     static let folderKey = "chatgptHandoverFolder"
     /// The cookie store of the tabs that belong to no Claude account.
-    private static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
+    static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
 
     @Published var tabs: [BrowserTab] = []
     @Published var current: UUID?
@@ -93,7 +93,7 @@ import UniformTypeIdentifiers
         let id = Self.isClaude(url) ? signedInAccount() : nil
         if id != nil, account == nil { account = id }
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: Self.storeID)
+        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: HostBrowser.platform(url) != nil ? HostBrowser.storeID : Self.storeID)
         let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
         t.web.load(URLRequest(url: url))
         tabs.append(t); current = t.id
@@ -125,7 +125,7 @@ import UniformTypeIdentifiers
     func go(_ text: String) {
         guard let u = Self.address(text) else { return }
         // A claude.ai address needs the account's store, another one must not get it.
-        if let t = tab, (t.account != nil) == Self.isClaude(u) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
+        if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
     }
 
     /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).
@@ -310,6 +310,11 @@ final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
         // A data: or blob: page as the whole tab is how a phishing page hides its address.
         if (action.targetFrame?.isMainFrame ?? true), ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? ""),
            !action.shouldPerformDownload { return .cancel }
+        // A Vercel or Render tab stays on the dashboards and their sign-in pages (HostBrowser.swift).
+        if (action.targetFrame?.isMainFrame ?? true), await MainActor.run(body: { HostBrowser.blocks(webView, action.request.url) }) {
+            if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
+            return .cancel
+        }
         if Self.allowed(action.request.url) { return .allow }
         if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
         return .cancel
@@ -368,6 +373,7 @@ struct AppBrowserView: View {
             Button("Claude") { browser.show(AppBrowser.claude) }
             Button("Claude Code") { browser.show(AppBrowser.claudeCode) }
             Button { browser.show(AppBrowser.chatGPT) } label: { Text(verbatim: "ChatGPT") }
+            HostBrowserLinks()
             if isDocked {
                 Button { browser.open() } label: { Image(systemName: "macwindow") }
                     .help(L("Open in its own window", "In eigenem Fenster öffnen")).accessibilityLabel(L("Own window", "Eigenes Fenster"))
@@ -417,6 +423,15 @@ struct BrowserToolbar: View {
         loginNote = BrowserLogins.importCSV(url)
         logins = BrowserLogins.store.list()
     }
+    @State private var importNote: String?
+
+    private func importCookies(_ p: ChromeProfile, _ t: ChromeCookieImport.Target, account: String?) async {
+        let store: WKWebsiteDataStore? = t == .claude ? account.flatMap { CloudCleaner.store($0) } : WKWebsiteDataStore(forIdentifier: AppBrowser.storeID)
+        guard let store else { importNote = L("No Claude account selected.", "Kein Claude-Konto gewählt."); return }
+        let r = await ChromeCookieImport.run(profile: p, target: t, into: store)
+        importNote = r.error ?? L("\(r.imported) cookies taken over. Reload the page.", "\(r.imported) Cookies übernommen. Seite neu laden.")
+        if r.error == nil { tab.web.reload() }
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -459,6 +474,15 @@ struct BrowserToolbar: View {
                     }
                 }
                 .alert(loginNote ?? "", isPresented: Binding(get: { loginNote != nil }, set: { if !$0 { loginNote = nil } })) {}
+            Menu {
+                let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
+                ForEach(ChromeCookieImport.profiles()) { p in
+                    Button(L("Claude ← ", "Claude ← ") + p.title) { Task { await importCookies(p, .claude, account: acct) } }
+                    Button(L("ChatGPT ← ", "ChatGPT ← ") + p.title) { Task { await importCookies(p, .chatgpt, account: nil) } }
+                }
+            } label: { Label(L("Sign in from Chrome", "Aus Chrome anmelden"), systemImage: "person.badge.key") }
+                .help(L("Copies your existing Chrome sign-in (cookies of that site only) into this browser. The keychain asks first.", "Übernimmt deine bestehende Chrome-Anmeldung (nur Cookies dieser Seite) in diesen Browser. Der Schlüsselbund fragt vorher."))
+                .alert(importNote ?? "", isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {}
             Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }
                 .popover(isPresented: $showThreads, arrowEdge: .bottom) { ChatGPTThreadList { showThreads = false } }
             if AppBrowser.isChatGPT(tab.url) {
@@ -466,6 +490,7 @@ struct BrowserToolbar: View {
                     .buttonStyle(.borderedProminent)
                     .help(L("Saves the open conversation (or the selected text) as a .md brief and starts Claude Code with it", "Speichert das offene Gespräch (oder den markierten Text) als .md-Auftrag und startet damit Claude Code"))
             }
+            HostBrowserLogButton(url: tab.url)
             Toggle(isOn: $panel) { Image(systemName: "sidebar.right") }.toggleStyle(.button)
                 .help(L("Claude sessions", "Claude-Sitzungen")).accessibilityLabel(L("Claude sessions", "Claude-Sitzungen"))
         }
