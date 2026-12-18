@@ -1,0 +1,2 @@
+- iPhone: the detail explains why the newest commit is not live yet, and the deploy question adds the usual build time and risk hints.
+- iPhone: a project shows the names of its environment variables (never the values) with targets and change time, and the differences between production and preview.
