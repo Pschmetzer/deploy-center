@@ -153,6 +153,32 @@ struct ChromeSignInFile: Codable, Equatable {
         objectWillChange.send()
     }
 
+    /// One click for everything: every account (and ChatGPT) in turn with its Chrome profile. The keychain is asked once;
+    /// the key is kept in memory for this run only. An account without a profile is skipped and named.
+    func renewAll() async {
+        guard !busy else { return }
+        busy = true; defer { busy = false }
+        let ids = CloudCleaner.shared.accounts.map(\.id) + [Self.chatGPTID]
+        var done: [String] = [], skipped: [String] = [], failed: [String] = []
+        await ChromeCookieImport.withKeyCache {
+            for id in ids {
+                guard let store = store(id) else { continue }
+                guard let p = profile(for: id) else { skipped.append(name(id)); continue }
+                let r = await ChromeCookieImport.run(profile: p, target: id == Self.chatGPTID ? .chatgpt : .claude, into: store)
+                if r.error != nil { failed.append(name(id)); continue }
+                file.profiles[id] = p.id
+                file.known[id] = r.earliest?.timeIntervalSince1970 ?? 0
+                done.append(name(id))
+            }
+        }
+        file.save()
+        var parts = [L("\(done.count) taken over", "\(done.count) übernommen")]
+        if !failed.isEmpty { parts.append(L("failed: ", "fehlgeschlagen: ") + failed.joined(separator: ", ")) }
+        if !skipped.isEmpty { parts.append(L("no Chrome profile chosen: ", "kein Chrome-Profil gewählt: ") + skipped.joined(separator: ", ")) }
+        say(parts.joined(separator: " · "))
+        await checkAll()
+    }
+
     /// One click: copies the matching Chrome sign-in into the account's store. The keychain asks the person here.
     func renew(_ id: String, with p: ChromeProfile) async {
         guard let store = store(id), !busy else { return }
@@ -171,6 +197,9 @@ struct ChromeSignInFile: Codable, Equatable {
 struct ChromeSignInTools: View {
     @ObservedObject var s = ChromeSignIn.shared
     var body: some View {
+        if s.problems.count > 1 {
+            Button { Task { await s.renewAll() } } label: { Label(L("All accounts from Chrome", "Alle Konten aus Chrome übernehmen"), systemImage: "person.crop.circle.badge.checkmark") }
+        }
         ForEach(s.problems) { p in
             if let prof = s.profile(for: p.id) {
                 Button { Task { await s.renew(p.id, with: prof) } } label: {
@@ -205,6 +234,8 @@ struct ChromeAccountMapMenu: View {
                     Button(L("No profile", "Kein Profil")) { s.assign(id, nil) }
                 }
             }
+            Divider()
+            Button(L("Take over all accounts from Chrome", "Alle Konten aus Chrome übernehmen")) { Task { await s.renewAll() } }
         } label: { Label(L("Chrome profiles", "Chrome-Profile"), systemImage: "person.2") }
             .help(L("Which Chrome profile belongs to which account (matched by e-mail address, kept only on this Mac).", "Welches Chrome-Profil zu welchem Konto gehört (nach E-Mail-Adresse zugeordnet, nur auf diesem Mac gespeichert)."))
     }

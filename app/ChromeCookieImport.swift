@@ -70,7 +70,25 @@ enum ChromeCookieImport {
         }
     }
 
+    /// Chrome's key for the length of one "all accounts" run: in memory only, dropped at the end, so the keychain asks once.
+    private static let cache = NSLock()
+    nonisolated(unsafe) private static var cachedKey: Data?
+    nonisolated(unsafe) private static var caching = false
+    static func withKeyCache<T>(_ body: () async -> T) async -> T {
+        cache.withLock { caching = true; cachedKey = nil }
+        defer { cache.withLock { caching = false; cachedKey = nil } }
+        return await body()
+    }
+
     private static func key() throws -> Data {
+        cache.lock(); defer { cache.unlock() }
+        if caching, let k = cachedKey { return k }
+        let k = try deriveKey()
+        if caching { cachedKey = k }
+        return k
+    }
+
+    private static func deriveKey() throws -> Data {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         p.arguments = ["find-generic-password", "-w", "-s", "Chrome Safe Storage", "-a", "Chrome"]
         let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
