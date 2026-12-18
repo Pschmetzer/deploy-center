@@ -1045,6 +1045,8 @@ do {
     var nogit = PhoneProject(provider: .vercel, id: "n", name: "n"); nogit.liveState = "READY"
     check(nogit.noGitSource && !w("g", repo: "x/y", titles: []).noGitSource, "no Git source")
     check(RowDensity.allCases.count == 2, "row density")
+}
+
 // MARK: Many projects, unknown states (G108, G113)
 do {
     let odd = ["", "WEIRD_STATE", "ready", "Building", "created", "ERROR", "x\u{0}y", "canceled"]
