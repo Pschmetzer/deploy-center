@@ -11,6 +11,7 @@ struct DeployHistoryView: View {
     let project: PhoneProject
     @State private var records: [DeployRecord]?
     @State private var again: DeployRecord?
+    @State private var filter = HistoryFilter.all
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
     /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
@@ -34,7 +35,8 @@ struct DeployHistoryView: View {
                     Label(L("Could not refresh. This is the last state read.", "Konnte nicht aktualisieren. Das ist der zuletzt gelesene Stand."),
                           systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.warningText)
                 }
-                ForEach(records) { r in
+                if records.count >= 2 { statsSection(records) }
+                ForEach(filter.apply(records)) { r in
                     NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r) }
                         .swipeActions {
                             if r.reusable && canGoBack {
@@ -48,6 +50,20 @@ struct DeployHistoryView: View {
             } else { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
         }
         .navigationTitle(L("History", "Verlauf"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker(L("Show", "Zeigen"), selection: $filter) { ForEach(HistoryFilter.allCases) { Text($0.title).tag($0) } }
+                    if let records, !records.isEmpty {
+                        // Ids, states, times, commits and titles only: no log lines, no keys.
+                        ShareLink(item: HistoryFilter.csv(filter.apply(records)), subject: Text(project.shownName)) {
+                            Label(L("Export as CSV", "Als CSV exportieren"), systemImage: "tablecells")
+                        }
+                    }
+                } label: { Image(systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                    .accessibilityLabel(L("Filter and export", "Filtern und exportieren"))
+            }
+        }
         .task { await load() }
         .refreshable { await load() }
         // A rollback or deploy that ended moved "live now": read the list again.
@@ -77,6 +93,18 @@ struct DeployHistoryView: View {
         else { loadFailed = true; if records == nil { records = [] } }
     }
 
+    /// Numbers from the deploys read here (IDEEN-72 B52); the history holds the last 15, so they are "recent", not all time.
+    @ViewBuilder private func statsSection(_ records: [DeployRecord]) -> some View {
+        let st = DeployStats.from(records)
+        Section(L("Recent numbers", "Aktuelle Zahlen")) {
+            if let w = st.perWeek { LabeledContent(L("Deploys per week", "Deploys pro Woche"), value: String(format: "%.1f", w)) }
+            if let f = st.failureRate { LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(Int((f * 100).rounded())) %") }
+            if let m = st.medianBuild { LabeledContent(L("Usual build time", "Übliche Bauzeit"), value: DeployStats.duration(m)) }
+            if let t = st.recovery { LabeledContent(L("Back to live after a failure", "Wieder live nach einem Fehler"), value: DeployStats.duration(t)) }
+        }
+        .font(.callout)
+    }
+
     private func row(_ r: DeployRecord) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
@@ -84,6 +112,9 @@ struct DeployHistoryView: View {
                 if r.current { Text(L("live now", "jetzt live")).font(.caption).foregroundStyle(Color.successText) }
                 Spacer()
                 if let a = r.at { Text(relative(a)).font(.caption).foregroundStyle(.secondary) }
+            }
+            if let c = BuildCompare.of(r, typical: BuildTime.typical(records ?? [])), r.failed == false {
+                Text(c.text).font(.caption2).foregroundStyle(.secondary)
             }
             HStack(spacing: 6) {
                 if let s = r.sha { Text(s.prefix(7)).monospaced().font(.caption) }
