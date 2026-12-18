@@ -163,6 +163,7 @@ struct HTTP {
                 try await Task.sleep(for: .seconds(min(Double(2 * attempt), Self.longestWait))); continue
             }
             let http = resp as? HTTPURLResponse
+            if let http, let h = url.host { KeyHealth.note(host: h) { http.value(forHTTPHeaderField: $0) } }
             var code = http?.statusCode ?? 0
             var data = fresh
             // Unchanged since the last read: the answer kept in memory.
