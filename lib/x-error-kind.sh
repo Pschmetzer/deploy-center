@@ -6,12 +6,17 @@
 #   deploys error-kind --stdin [--json]                     reads a log you pipe in
 #   deploys error-kind --failing [--json]                   each project that fails now (deploys failing), one line each
 #
+# Runtime kinds (runtime-oom, runtime-crash, health-check) come from the failure line deploys logs puts first for a deploy that
+# built but then failed (Render update_failed).
 # The first rule (in the order below) that matches a line wins; the line is shown, masked (af_mask). Exit 1 when no rule
 # matches. Reads only. Sourced by deploys; uses SELF, af_mask, die, die_usage, json.
 # x-command: error-kind | the kind of a build failure from its log by fixed rules (lockfile, missing module, types, memory, env …) with the usual fix; offline | deploys error-kind <project>|--stdin|--failing [--lines 300] [--json]
 
 # One rule per line: kind <TAB> extended regular expression (case does not count) <TAB> the usual fix.
-ERROR_KIND_RULES='database-state	P3009|P3018|migrate resolve|P100[0-9]|P1017|Can.t reach database server|(ECONNREFUSED|connection refused).*(5432|3306)|could not connect to (the )?database	Needs a person, code cannot fix it: the database itself (a failed migration: prisma migrate resolve; or it cannot be reached).
+ERROR_KIND_RULES='runtime-oom	^runtime failure: (oom|evicted)	The new instance ran out of memory at start (exit 134/137, heap out of memory): lower memory use at boot (lazy loading, smaller caches), raise --max-old-space-size or the instance size.
+runtime-crash	^runtime failure: crash	The new instance crashed while starting (exit code in the line): the lines above it in deploys logs say why; fix the start path.
+health-check	^runtime failure: health-check|Port scan timeout|No open ports detected|health check (failed|timed out)	The build is fine but the service never answered the health check: it must listen on $PORT (0.0.0.0) and answer the health path in time.
+database-state	P3009|P3018|migrate resolve|P100[0-9]|P1017|Can.t reach database server|(ECONNREFUSED|connection refused).*(5432|3306)|could not connect to (the )?database	Needs a person, code cannot fix it: the database itself (a failed migration: prisma migrate resolve; or it cannot be reached).
 memory	JavaScript heap out of memory|ENOMEM|exit code 137|signal: killed|Killed$|out of memory	The build ran out of memory: raise the build machine size, or NODE_OPTIONS=--max-old-space-size for Node.
 timeout	Build exceeded maximum duration|timed out after|deadline exceeded|build time limit	The build hit the time limit: cache dependencies, build less (a monorepo root folder), or raise the limit.
 lockfile	frozen-lockfile|lockfile.*(out of date|not up to date|needs to be updated)|npm ci can only install|ERESOLVE|ERR_PNPM_OUTDATED_LOCKFILE|Your lockfile needs to be updated	The lockfile does not match package.json: run the install locally and commit the lockfile.

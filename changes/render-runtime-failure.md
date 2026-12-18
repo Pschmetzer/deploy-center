@@ -1,0 +1,1 @@
+- A Render deploy that builds but then fails at start (update_failed: out of memory, crash, health check) now gets its start output and the reason Render gives into the auto-fix brief; `deploys error-kind` knows runtime-oom, runtime-crash and health-check, and `deploys why` says "start crash".

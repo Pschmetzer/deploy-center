@@ -76,6 +76,13 @@ why_online() {
     unknown:*) why_row changed true "not known whether there is anything new: ${e#unknown: }" "deploys doctor" ;;
     *) why_row changed true "the platform could not be asked: ${e:-no answer}" "deploys doctor" ;;
   esac
+  # A deploy that built but crashed at start: say why, not only "update failed".
+  r="$("$SELF" error-kind "$p" --json 2>/dev/null)" || r=""
+  case "$(jq -r '.kind // ""' <<<"${r:-{\}}" 2>/dev/null)" in
+    runtime-oom) why_row runtime false "start crash: out of memory ($(jq -r '.line' <<<"$r"))" "deploys logs $p" ;;
+    runtime-crash) why_row runtime false "start crash: $(jq -r '.line | sub("^runtime failure: crash "; "")' <<<"$r")" "deploys logs $p" ;;
+    health-check) why_row runtime false "start failed: health check" "deploys logs $p" ;;
+  esac
   if [ -s "$CONFIG_DIR/rules.json" ]; then
     r="$("$SELF" rules check --json 2>/dev/null | jq -c --arg b "${p#*:}" '[.[]? | select((.name == $b or .project == $b) and .matched == true and .action == "hold")][0] // empty' 2>/dev/null)" || r=""
     [ -z "$r" ] || why_row rule true "a hold rule matches: $(jq -r '.rule // "rule \(.index)"' <<<"$r")" "deploys rules check"
