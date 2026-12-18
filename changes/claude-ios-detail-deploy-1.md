@@ -1,0 +1,1 @@
+- iPhone: the history can be filtered (all, failed, went live) and exported as CSV, shows recent numbers (deploys per week, failure rate, usual build time, time back to live) and how each build compares to the usual time; the waiting commits warn about migrations, environment changes, reverts and big queues.
