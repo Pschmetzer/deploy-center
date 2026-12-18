@@ -1,0 +1,1 @@
+- Amplify: `deploys deploy-json` and `cancel` now report the raw job status (for example `PENDING`) as `state`, like the other hosts, instead of repeating the phase.
