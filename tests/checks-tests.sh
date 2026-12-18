@@ -324,7 +324,7 @@ expect "record-fixture: the status line follows the body" "$(tail -n 1 "$tmp/rf/
 expect "record-fixture: HOST is written" "$(cat "$tmp/rf/HOST")" "api.host.test"
 rm -rf "$tmp/rf"
 out="$(rf '{"data":[{"note":"token ghp_abcdefghijklmnopqrstuvwxyz0123"}]}' tok123 2>&1)"
-expect "record-fixture: a key left in the answer refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')/$(ls "$tmp/rf" 2>/dev/null | grep -c GET_)" "1/0"
+expect "record-fixture: a key left in the answer refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')/$(find "$tmp/rf" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c GET_)" "1/0"
 out="$(rf '{"echo":"tok123-value"}' tok123 2>&1)"
 expect "record-fixture: the token itself refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')" 1
 
