@@ -131,7 +131,7 @@ struct SettingsView: View {
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
                 AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
-                ConflictPilotCard(); MainCheckCard(); SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
+                ConflictPilotCard(); MainCheckCard(); ChromaSyncCard(); SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in

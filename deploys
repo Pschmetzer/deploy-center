@@ -32,6 +32,7 @@
 #   deploys preview-links [--pr <n>|--branch <b>] [--all] [--markdown] [--json]   the preview address of every project in one list (reads only)
 #   deploys conflicts [--repo <owner/name>]... [--json]   open pull requests that change the same files, with a suggested merge order (display only)
 #   deploys main-check [run|status|prompt <owner/name>] [--repo <owner/name>]... [--force] [--json]   after merges: is the new main still type-correct? Red: suspects and a fix job; a warning, never a gate
+#   deploys chroma-sync [--json]   pull requests of a main repo without a companion pull request or a "Chroma" section (pairs from the config; reads only)
 #   deploys stale-previews [--days 14] [--json]   previews whose pull request is merged or closed, or untouched for days (reads only)
 #   deploys review-queue [--all] [--no-drafts] [--markdown] [--json]   open pull requests with a ready preview, newest first, with their addresses
 #   deploys deploy <p>|<group> [--preview] [--sha <c> | --ref <branch>] [--wait [--timeout 30m]] [--dry-run] [--force "reason"]

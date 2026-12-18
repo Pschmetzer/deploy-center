@@ -187,6 +187,7 @@ stale-branches
 stale-previews
 conflicts
 main-check
+chroma-sync
 star
 startup
 status
