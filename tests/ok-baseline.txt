@@ -21,6 +21,7 @@ tests/cli/claude-browser.sh 9
 tests/cli12-unit.sh 195
 tests/cli33-tests.sh 42
 tests/cloudfit-tests.sh 8
+tests/sessionflow-tests.sh 14
 tests/control-nudge-tests.sh 17
 tests/control-tests.sh 134
 tests/cpuhog-tests.sh 4

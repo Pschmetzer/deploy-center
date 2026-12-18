@@ -1059,6 +1059,7 @@ struct MenuBarContent: View {
         if perfIndicator { PerfMenuSection() }
         if localSessionsIndicator { LocalSessionsMenuSection() }
         if localSessionsIndicator { DesktopSessionsMenuSection() }
+        if localSessionsIndicator { SessionFlowMenuSection() }
         if localSessionsIndicator { SessionControlMenuSection() }
         StrandedMenuSection()
         PRsMenuSection()

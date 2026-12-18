@@ -366,6 +366,10 @@ deploys disk large | apps | idle         # die größten Dateien, die Apps, unge
 deploys clean [--worktrees] [--yes]      # Platz in alten Worktrees freigeben (ohne --yes nur ein Bericht)
 deploys repos status | sync [--yes] | unpushed | stranded   # Checkouts auf origin/main, liegen gebliebene Arbeit (REPOS.md)
 deploys perf status|gate|brake|clean     # wie voll der Mac ist; schwere Befehle zurückhalten (PERF.md)
+deploys best-account [--json]            # das Claude-Konto mit dem meisten freien 7-Tage-Limit: neue Sitzungen dort starten
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, den Rest mit „weiter“ anstoßen
+deploys start-day [--json]               # erster Blick des Tages: Anmeldungen, fehlgeschlagene Builds, Fix-PRs, Konto mit Reserve (nur lesen)
+deploys fix-job <plattform> <projekt> [--json]   # ein fehlgeschlagener Build als ein Auftrag für Claude: Log-Link, Fehlertext, Projekt und Konto (startet nichts)
 deploys cloud-fit [--json]               # lokale Claude-Code-Sitzungen, die nichts von diesem Mac brauchen (kein Xcode, Simulator, lokale DB): könnten in die Cloud
 deploys perf maint [--yes]               # wöchentliche Pflege im perf-Agent: eigene Logs, Docker/OrbStack, DerivedData, pnpm/npm/brew (PERF.md)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # schwere lokale Läufe warten aufs Nachtfenster (01:00-06:00) und laufen nacheinander mit voller Last (`schedule on`, `run --yes`); Ergebnisse ins Journal, ein Fehler wird zur Fix-Aufgabe (list, remove, clear, window, autofix; PERF.de.md)

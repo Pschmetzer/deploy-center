@@ -178,7 +178,11 @@ deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back
 deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
 deploys prs claude plan [--probe] [--json]          # every account: week used, reset, which is next
 deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
-deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud
+deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
+deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
+deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send the rest a "continue"
+deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
+deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
 deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
