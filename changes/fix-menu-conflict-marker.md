@@ -1,0 +1,1 @@
+- Fixed a leftover merge-conflict marker in the menu bar menu that stopped the app from building.
