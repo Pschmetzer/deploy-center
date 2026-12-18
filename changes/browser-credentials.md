@@ -1,0 +1,1 @@
+- Built-in browser: a "Logins" menu keeps sign-in details in the macOS keychain (Touch ID before use), fills the login form of the exact saved site on a click without submitting, and imports a Chrome or Passwords-app CSV.
