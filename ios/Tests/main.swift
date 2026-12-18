@@ -941,6 +941,29 @@ do {
     check(ListSort.deployed.sorted([d1, d2, proj("never")]).map(\.id) == ["d2", "d1", "never"], "sort: last deployed")
     check(ListHeadline.line([]) == L("Everything is up to date.", "Alles ist aktuell."), "headline: calm")
     check(ListSort.allCases.count == 6, "sort: six orders")
+    let d0 = Date(timeIntervalSince1970: 1_000_000)
+    func r(_ id: String, _ st: String, _ at: Double, _ dur: Double, title: String? = nil) -> DeployRecord {
+        DeployRecord(id: id, state: st, at: d0.addingTimeInterval(at), finishedAt: d0.addingTimeInterval(at + dur), sha: "abc", title: title)
+    }
+    check(RiskHint.hints(titles: ["Add migration for users", "Revert x"], pending: 3) == [.migration, .revert], "risk: migration and revert")
+    check(RiskHint.hints(titles: ["fix"], pending: 25) == [.bigQueue], "risk: big queue by the count")
+    check(RiskHint.hints(titles: ["fix typo"], pending: 1).isEmpty, "risk: nothing to say")
+    check(BuildCompare.of(r("a", "READY", 0, 150), typical: 100) == .slower(50), "compare: slower")
+    check(BuildCompare.of(r("a", "READY", 0, 50), typical: 100) == .faster(50), "compare: faster")
+    check(BuildCompare.of(r("a", "READY", 0, 105), typical: 100) == .usual, "compare: usual")
+    check(BuildCompare.of(r("a", "READY", 0, 105), typical: nil) == nil, "compare: no typical time")
+    let rs = [r("1", "READY", 0, 60), r("2", "ERROR", 3600, 30), r("3", "READY", 7200, 70), r("4", "CANCELED", 9000, 5)]
+    check(HistoryFilter.failed.apply(rs).map(\.id) == ["2"], "filter: failed excludes canceled")
+    check(HistoryFilter.live.apply(rs).map(\.id) == ["1", "3"], "filter: live")
+    check(HistoryFilter.all.apply(rs, since: d0.addingTimeInterval(3000)).count == 3, "filter: since")
+    let csv = HistoryFilter.csv([r("1", "READY", 0, 60, title: "=cmd, \"x\"\nnext")])
+    check(csv.hasPrefix("id,state,started,finished,seconds,commit,title\n1,READY,"), "csv: header and row")
+    check(csv.contains(",60,abc,\"'=cmd, \"\"x\"\" next\""), "csv: quoting and formula guard")
+    let st = DeployStats.from(rs)
+    check(st.deploys == 4 && st.failureRate == 1.0 / 3.0, "stats: count and failure rate")
+    check(st.recovery == 3600 + 70, "stats: recovery from the failure to the next live finish")
+    check(DeployStats.from([]).perWeek == nil && DeployStats.from([]).failureRate == nil, "stats: empty history")
+    check(DeployStats.duration(45) == "45 s" && DeployStats.duration(600) == "10 min", "stats: duration text")
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
