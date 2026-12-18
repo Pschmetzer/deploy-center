@@ -176,6 +176,40 @@ speed_worker() {
   DEPLOYS_PRS_REPO="$repo" DEPLOYS_PRS_SHARD="$shard" DEPLOYS_PRS_STATE_FILE="$sf" DEPLOYS_PRS_SPEED=1 bash "$SELF" prs run --yes 2>&1 | sed "s#^#[$repo${shard:+ $shard}] #"
 }
 
+# Hard limits (a hung job must never stall the round, a hung round never the tick): speed.json jobSeconds / roundSeconds,
+# or DEPLOYS_SPEED_JOB_SECONDS / DEPLOYS_SPEED_ROUND_SECONDS. Waiting (load guard, clone, GitHub) counts against them.
+speed_limit() {  # speed_limit job|round
+  local v k=jobSeconds d=600 e="${DEPLOYS_SPEED_JOB_SECONDS:-}"
+  [ "$1" != round ] || { k=roundSeconds; d=900; e="${DEPLOYS_SPEED_ROUND_SECONDS:-}"; }
+  v="$e"; [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -ge 1 ] || v="$(jq -r --arg k "$k" '.[$k] // empty' "$(speed_file)" 2>/dev/null)"
+  [[ "$v" =~ ^[0-9]+$ ]] && [ "$v" -ge 1 ] || v="$d"
+  echo "$v"
+}
+# speed_job <job>: speed_worker in its own process group with a deadline. Over the limit (or when the round sets
+# $DEPLOYS_SPEED_DIR/abort): the whole group is killed, the journal gets kind "error" with the pull request and the
+# reason, and the round goes on with the next job.
+speed_job() {
+  local job="$1" repo="${1%@*}" shard="" d="${DEPLOYS_SPEED_DIR:?}" lim t=$SECONDS pid why="" pr sf
+  [ "$job" = "$repo" ] || shard="${job##*@}"
+  lim="$(speed_limit job)"
+  sf="$d/${repo//\//__}${shard:+.s${shard%/*}}.json"
+  perl -e 'setpgrp(0, 0); exec @ARGV or exit 127' bash "$SELF" speed worker "$job" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ $((SECONDS - t)) -ge "$lim" ]; then why="job over its limit of ${lim} s"; break; fi
+    if [ -e "$d/abort" ]; then why="round aborted"; break; fi
+    sleep "${DEPLOYS_SPEED_POLL:-1}"
+  done
+  if [ -n "$why" ]; then
+    pr="$(jq -r '.running.pr // empty' "$sf" 2>/dev/null)"
+    kill -TERM -- "-$pid" 2>/dev/null || true; sleep 2; kill -KILL -- "-$pid" 2>/dev/null || true
+    echo "[$repo${shard:+ $shard}] killed: $why after $((SECONDS - t)) s${pr:+ (PR #$pr)}"
+    speed_jlog error "Job killed: $why after $((SECONDS - t)) s" "$repo" "$pr"
+  fi
+  wait "$pid" 2>/dev/null || true
+  return 0
+}
+
 # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
 # Sets SPEED_MERGED, SPEED_RESOLVED, SPEED_FAILED.
 speed_collect() {  # speed_collect <dir of the workers' state files>
@@ -254,14 +288,24 @@ speed_jobs() {
     | if $k <= 1 then .repo else range(0; $k) as $i | "\(.repo)@\($i)/\($k)" end' <<<"$1"
 }
 
+speed_backoff() { local n="$1" w=30; while [ "$n" -gt 1 ] && [ "$w" -lt 600 ]; do w=$((w * 2)); n=$((n - 1)); done; [ "$w" -le 600 ] || w=600; echo "$w"; }
+
 speed_round() {
   local now report backlog dec active reason brake d repos w merged=0 resolved=0 failed=0 t0
   now="$(speed_now)"; t0=$SECONDS
+  local until_; until_="$(speed_state | jq -r '.ghUntil // 0')"
+  if [ "${until_%.*}" -gt "$now" ] 2>/dev/null; then speed_put '.outcome = "error"'; return 1; fi
+  speed_put 'if .outcome == "hung" then .outcome = null else . end'
   report="$(prs_report)"
   if jq -e '.errors | length > 0' <<<"$report" >/dev/null; then
     speed_put --arg e "$(jq -r '.errors[0].error' <<<"$report" | head -1)" --argjson now "$now" '.at = $now | .error = $e | .outcome = "error"'
-    speed_say "GitHub was not read: $(jq -r '.errors[0].error' <<<"$report" | head -1)"; return 1
+    local ge n; ge="$(jq -r '.errors[0].error' <<<"$report" | head -1)"
+    n="$(speed_state | jq -r '(.ghFails // 0) + 1')"
+    # Backoff: 30 s, 60 s, 120 s ... up to 10 minutes; one journal line per failure streak step, not per try.
+    speed_put --argjson n "$n" --argjson now "$now" --argjson w "$(speed_backoff "$n")" '.ghFails = $n | .ghUntil = ($now + $w) | .warning = {kind: "github", since: (.warning.since // $now), tries: $n}'
+    speed_say "GitHub was not read: $ge (try $n, next in $(speed_backoff "$n") s)"; return 1
   fi
+  speed_put '.ghFails = 0 | .ghUntil = null | .warning = null'
   backlog="$(speed_backlog "$report")"
   dec="$(speed_decide "$backlog")"; active="${dec%%$'\t'*}"; reason="${dec#*$'\t'}"
   speed_put --argjson now "$now" --argjson a "$active" --arg r "$reason" --argjson b "$backlog" --argjson load "$(speed_load)" --argjson cpus "$(speed_cpus)" '
@@ -289,14 +333,30 @@ speed_round() {
   jobs="$(speed_jobs "$report" "$sh" "$w" "$prio" "$([ -z "$off" ] && echo 1 || echo 0)")"
   speed_say "$backlog pull requests in $(printf '%s\n' "$repos" | wc -l | tr -d ' ') repos, $(printf '%s\n' "$jobs" | wc -l | tr -d ' ') jobs, $w workers ($reason)$(jq -r 'if length > 0 then "; first: " + join(", ") else "" end' <<<"$prio")"
   speed_put --arg d "$d" --argjson now "$now" --arg j "$jobs" '.live = {dir: $d, at: $now, jobs: ($j | split("\n") | map(select(. != "")))}'
-  printf '%s\n' "$jobs" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed worker
+  local xp rl hung=""; rl="$(speed_limit round)"
+  printf '%s\n' "$jobs" | DEPLOYS_SPEED_DIR="$d" DEPLOYS_PRS_REPORT="$d/report.json" DEPLOYS_PRS_OFFLOAD="$off" xargs -P "$w" -n 1 bash "$SELF" speed job &
+  xp=$!
+  while kill -0 "$xp" 2>/dev/null; do
+    if [ $((SECONDS - t0)) -ge "$rl" ]; then
+      hung=1; : > "$d/abort"
+      for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$xp" 2>/dev/null || break; sleep 1; done
+      kill -TERM "$xp" 2>/dev/null || true; break
+    fi
+    sleep "${DEPLOYS_SPEED_POLL:-1}"
+  done
+  wait "$xp" 2>/dev/null || true
   speed_collect "$d"
+  if [ -n "$hung" ]; then
+    speed_put --argjson now "$now" --argjson s "$((SECONDS - t0))" '.outcome = "hung" | .hung = {at: $now, seconds: $s}'
+    speed_jlog error "Runde hing, abgebrochen (round hung, aborted) after $((SECONDS - t0)) s; next round starts at once"
+    echo "speed: round hung, aborted after $((SECONDS - t0)) s"
+  else speed_put '.hung = null'; fi
   speed_put '.live = null'
   merged="$SPEED_MERGED" resolved="$SPEED_RESOLVED" failed="$SPEED_FAILED"
   rm -rf "$d"
   speed_put --argjson now "$now" --argjson m "$merged" --argjson r "$resolved" --argjson fl "$failed" --argjson s "$((SECONDS - t0))" --argjson w "$w" '
     .round = {at: $now, seconds: $s, merged: $m, resolved: $r, failed: $fl, workers: $w}
-    | .outcome = (if $m + $r > 0 then "worked" else "nothing" end)
+    | .outcome = (if .outcome == "hung" then "hung" elif $m + $r > 0 then "worked" else "nothing" end)
     | .merges = (((.merges // []) + [range(0; $m) | $now]) | map(select(. >= $now - 3600)))'
   speed_say "round done in $((SECONDS - t0)) s: $merged merged, $resolved brought up to date, $failed failed"
   speed_put --argjson m "$merged" '.tally.merged = ((.tally.merged // 0) + $m)'
@@ -344,7 +404,7 @@ speed_after() {
 # speed_tick [--once]: rounds while speed is active, at most DEPLOYS_SPEED_MAX seconds (launchd starts the next stretch);
 # a round with nothing to do waits 30 s. It holds the global lock of deploys prs the whole time.
 speed_tick() {
-  local once="" lock t0=$SECONDS max="${DEPLOYS_SPEED_MAX:-3000}" rc
+  local once="" lock t0=$SECONDS max="${DEPLOYS_SPEED_MAX:-3000}" rc w
   [ "${1:-}" != --once ] || once=1
   speed_conf | jq -e '.on or .auto.enabled' >/dev/null || { echo "speed: off"; return 0; }
   command -v gh >/dev/null 2>&1 || die "deploys speed needs the GitHub CLI (gh), logged in: gh auth login"
@@ -363,7 +423,12 @@ speed_tick() {
     speed_conf | jq -e '.on or .auto.enabled' >/dev/null || break
     # Auto mode below its threshold: this stretch ends; launchd asks again in 5 minutes.
     [ "$(speed_state | jq -r '.active // false')" = true ] || break
-    [ "$rc" = 0 ] || sleep "${DEPLOYS_SPEED_IDLE:-30}"
+    if [ "$rc" != 0 ]; then
+      w="$(speed_state | jq -r '(.ghUntil // 0) - '"$(speed_now)"' | if . > 0 then . else 0 end')"
+      [ "${w:-0}" -gt 0 ] 2>/dev/null || w="${DEPLOYS_SPEED_IDLE:-30}"
+      [ "$w" -le 30 ] || [ "$w" -le $((max - (SECONDS - t0))) ] || break
+      sleep "$w"
+    fi
   done
   return 0
 }
@@ -380,7 +445,7 @@ speed_status_json() {
       mergesPerMinute: ((([$s.merges[]? | select(. >= $now - 600)] | length) / 10 * 10 | floor) / 10),
       mergedLastHour: ([$s.merges[]? | select(. >= $now - 3600)] | length),
       deploysLastHour: ([$s.deploys[]? | select(. >= $now - 3600)] | length),
-      deploying: ($s.deploying != null), lastRound: ($s.round // null), error: ($s.error // null), now: $nowr,
+      deploying: ($s.deploying != null), lastRound: ($s.round // null), error: ($s.error // null), outcome: ($s.outcome // null), hung: ($s.hung // null), warning: ($s.warning // null), now: $nowr,
       focus: ($s.focus // {} | {active: (.wanted == true), phase: (.phase // null), since: (.since // null), waitingFor: (.waitingFor // null),
               closed: [.closed[]? | if .kind == "app" then .name else "session \(.pid)" end], endedSessions: (.endedSessions // null),
               last: (.last // null)})}'
@@ -464,6 +529,7 @@ x_speed_main() {
       esac ;;
     log) shift; speed_log "$@" ;;
     kick|start) speed_kick ;;
+    job) shift; speed_job "$@" ;;
     tick) shift; speed_tick "$@" ;;
     focus) shift; speed_focus_main "$@" ;;
     focus-step) speed_focus_step ;;      # the job's steps alone (tests/x/speed-focus.sh)

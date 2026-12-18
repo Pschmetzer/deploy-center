@@ -86,7 +86,7 @@ cat > "$tmp/bin/gh" <<SH
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
   *"api graphql"*) [ -f "$tmp/gh-broken" ] && { echo "HTTP 502" >&2; exit 1; }; cat "$tmp/answer.json" ;;
-  *"pr merge"*) exit 0 ;;
+  *"pr merge"*) [ -f "$tmp/merge-hang" ] && sleep 60; exit 0 ;;
   *"update-branch"*) [ -f "$tmp/update-broken" ] && exit 1; exit 0 ;;
   "auth git-credential"*) exit 0 ;;
   *) exit 1 ;;
@@ -434,6 +434,33 @@ cli speed set loadguard off >/dev/null
 expect "load guard off: the state lets go" "$(jq -r .throttled "$DEPLOYS_CONFIG/loadguard-state.json")" false
 out="$(DEPLOYS_LOADGUARD_SNAPSHOT="$red" cli prs run --yes --dry-run)"
 expect "load guard off: conflicts are not held back" "$(grep -c 'overloaded' <<<"$out")" 0
+
+# --- hang guards: a job over its limit is killed, a round over its limit is aborted, GitHub errors back off ---
+answer; rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json"; rm -rf "$DEPLOYS_CONFIG/speed-journal"; : > "$tmp/gh.log"
+cli speed set loadguard off >/dev/null; cli speed set workers 2 >/dev/null; cli speed on >/dev/null
+touch "$tmp/merge-hang"; t1=$SECONDS
+out="$(DEPLOYS_SPEED_JOB_SECONDS=3 DEPLOYS_SPEED_POLL=0.2 cli speed tick --once)"
+expect "hang: a job over its limit is killed and the round ends" "$(grep -c 'killed: job over its limit' <<<"$out" | awk '$1 > 0 {print "yes"}'):$([ $((SECONDS - t1)) -lt 40 ] && echo fast)" "yes:fast"
+expect "hang: the journal has kind error with the repo" "$(cat "$DEPLOYS_CONFIG"/speed-journal/*.jsonl | jq -s '[.[] | select(.kind == "error" and (.text | test("over its limit")) and .repo == "acme/web")] | length > 0')" true
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json"; : > "$tmp/gh.log"
+out="$(DEPLOYS_SPEED_JOB_SECONDS=100 DEPLOYS_SPEED_ROUND_SECONDS=3 DEPLOYS_SPEED_POLL=0.2 cli speed tick --once)"
+expect "hang: a round over its limit is aborted" "$(grep -c 'round hung, aborted' <<<"$out" | awk '$1 > 0 {print "yes"}')" yes
+s="$(cli speed status --json)"
+expect "hang: the status says hung" "$(jq -r .outcome <<<"$s")" hung
+expect "hang: the journal says Runde hing, abgebrochen" "$(cat "$DEPLOYS_CONFIG"/speed-journal/*.jsonl | grep -c 'Runde hing, abgebrochen' | awk '$1 > 0 {print "yes"}')" yes
+rm -f "$tmp/merge-hang"
+rm -rf "$DEPLOYS_CONFIG/locks"; rm -f "$DEPLOYS_CONFIG/prs-state.json" "$DEPLOYS_CONFIG/speed-state.json"
+touch "$tmp/gh-broken"
+out="$(DEPLOYS_NOW=5000 cli speed tick --once)"
+expect "backoff: GitHub error is counted with the next try" "$(grep -c 'GitHub was not read.*try 1, next in 30 s' <<<"$out")" 1
+rm -rf "$DEPLOYS_CONFIG/locks"; out="$(DEPLOYS_NOW=5010 cli speed tick --once)"
+expect "backoff: no new try inside the wait" "$(grep -c 'GitHub was not read' <<<"$out")" 0
+rm -rf "$DEPLOYS_CONFIG/locks"; out="$(DEPLOYS_NOW=5100 cli speed tick --once)"
+expect "backoff: the second failure waits longer" "$(grep -c 'try 2, next in 60 s' <<<"$out")" 1
+expect "backoff: status carries a warning" "$(cli speed status --json | jq -r .warning.kind)" github
+rm -f "$tmp/gh-broken"; rm -rf "$DEPLOYS_CONFIG/locks"; DEPLOYS_NOW=9000 cli speed tick --once >/dev/null
+expect "backoff: reading again clears the warning" "$(cli speed status --json | jq -r '.warning')" null
+cli speed off >/dev/null
 
 cli prs set autoMerge off >/dev/null; cli prs set perRun 2 >/dev/null; cli prs set mergesPerRun 10 >/dev/null
 

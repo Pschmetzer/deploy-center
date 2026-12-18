@@ -175,7 +175,7 @@ af_level() {  # <attempt> <payload file> <candidate row json>
 
 # What a later hand-over adds to the payload (state on stdin): the two commits to bisect between.
 af_escalation() {  # <platform> <project> <attempt> <red sha>
-  [ "$3" -gt 1 ] || return 0
+  [ "$3" -gt 1 ] || { cat >/dev/null 2>&1; return 0; }   # drain stdin: the writer must not get SIGPIPE
   local last shas
   last="$(jq -r --arg pl "$1" --arg p "$2" '[.fires[] | select(.platform == $pl and .project == $p and .green != true and .error != null)] | last | .error // ""' | tr '\n' ' ' | cut -c1-200)"
   shas="$(af_history "$1" "$2" 2>/dev/null </dev/null | jq -r --arg pl "$1" '

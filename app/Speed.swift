@@ -25,6 +25,10 @@ struct SpeedStatus: Decodable, Equatable {
     let deploysLastHour: Int?
     let deploying: Bool?
     let lastRound: Round?
+    /// "hung" when the last round was aborted for taking too long; `warning` is set while GitHub cannot be read (backoff).
+    var outcome: String? = nil
+    struct Warning: Decodable, Equatable { let kind: String?; let since: Double?; let tries: Int? }
+    var warning: Warning? = nil
     /// `speed focus` (lib/speedfocus.sh): Claude closed until the backlog is worked off.
     struct Focus: Decodable, Equatable {
         struct Last: Decodable, Equatable { let at: Double?; let reason: String?; let reopened: [String]? }
@@ -70,6 +74,13 @@ enum SpeedText {
     /// One plain verdict on what the speed mode does right now: (icon, text, orange = not at full speed).
     static func verdict(_ s: SpeedStatus, now t: Double = Date().timeIntervalSince1970) -> (String, String, Bool) {
         let busy = (s.now?.jobs ?? []).filter { $0.pr != nil }
+        if s.warning?.kind == "github" {
+            let n = s.warning?.tries ?? 1
+            return ("exclamationmark.triangle.fill", L("GitHub not reachable (try \(n)), waiting before the next round", "GitHub nicht erreichbar (Versuch \(n)), Pause vor der nächsten Runde"), true)
+        }
+        if s.outcome == "hung" {
+            return ("exclamationmark.triangle.fill", L("Round hung, aborted", "Runde hing, abgebrochen"), true)
+        }
         var load = ""
         if let p = s.load?.percent { load = " (\(L("load", "Last")) \(p) %)" }
         if s.loadGuard?.throttled == true {
