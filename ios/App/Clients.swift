@@ -836,6 +836,7 @@ struct GitHub {
                 }
             }
             p.pendingTitles = newest.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
+            p.pendingInfo = PendingInfo.parse(c, newest: newest)
             var numbers = Set<Int>(), without: [String] = []
             for m in commits {
                 if let n = Self.prNumber(m.str("commit.message") ?? "") { numbers.insert(n) } else if let s = m.str("sha") { without.append(s) }
