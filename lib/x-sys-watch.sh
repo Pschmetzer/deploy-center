@@ -145,7 +145,13 @@ x_sys_watch_main() {
       local r; while IFS= read -r r; do roots+=("$r"); done < <(jq -r '.roots[]' <<<"$conf")
     fi
   fi
-  local i tilde="~"; for i in "${!roots[@]}"; do case "${roots[$i]}" in "$tilde") roots[i]="$HOME" ;; "$tilde/"*) roots[i]="$HOME/${roots[$i]#"$tilde/"}" ;; esac; done
+  local i tilde='~'
+  for i in "${!roots[@]}"; do
+    case "${roots[i]}" in
+      "$tilde") roots[i]="$HOME" ;;
+      "$tilde"/*) roots[i]="$HOME/${roots[i]#"$tilde"/}" ;;
+    esac
+  done
 
   disk="$(syswatch_disk)"; [ -n "$disk" ] || disk=null
   mem="$(syswatch_memory)"; [ -n "$mem" ] || mem=null

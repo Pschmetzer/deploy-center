@@ -17,6 +17,7 @@ struct AppDataView: View {
     @State private var projects = 0
     @State private var listAt: Date?
     @State private var pins = 0
+    @State private var cacheBytes = 0
     @State private var hidden = 0
     @State private var confirm = false
     @State private var export: SettingsDocument?
@@ -33,6 +34,7 @@ struct AppDataView: View {
                     LabeledContent(L("Read", "Gelesen"), value: at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
                 }
                 LabeledContent(L("Deploy histories", "Deploy-Verläufe"), value: "\(histories)")
+                LabeledContent(L("Size", "Größe"), value: Diagnostics.size(cacheBytes))
             } header: { Text(L("Cache", "Zwischenspeicher")) } footer: {
                 Text(L("Names, domains, states and commit titles, so the list reads offline. No log text and no key.",
                        "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist. Kein Log-Text und kein Schlüssel."))
@@ -58,6 +60,12 @@ struct AppDataView: View {
             } header: { Text(L("Settings file", "Einstellungsdatei")) } footer: {
                 Text(L("Pins, muted projects, your notes, sorting and alert settings. Never a key or token; a file can switch Spotlight off, never a lock or a protection. The file names your projects.",
                        "Angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen. Nie ein Schlüssel oder Token; eine Datei kann Spotlight ausschalten, aber nie eine Sperre oder einen Schutz. Die Datei nennt deine Projekte."))
+            }
+            Section {
+                ShareLink(item: diagnostics) { Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope") }
+            } footer: {
+                Text(L("Versions, counts and sizes only. No project names, domains, error texts or keys.",
+                       "Nur Versionen, Anzahlen und Größen. Keine Projektnamen, Domains, Fehlertexte oder Schlüssel."))
             }
             Section {
                 Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }
@@ -123,7 +131,19 @@ struct AppDataView: View {
         outcome = L("Settings imported.", "Einstellungen importiert.")
     }
 
+    private var diagnostics: String {
+        let s = PhoneStore.shared, info = Bundle.main.infoDictionary
+        return Diagnostics.report(.init(
+            version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
+            system: ProcessInfo.processInfo.operatingSystemVersionString, language: appLanguage,
+            projects: s.projects.count, failed: s.projects.filter(\.failed).count, waiting: s.projects.filter { $0.group == .waiting }.count,
+            histories: histories, pins: pins, hidden: hidden, listAt: s.loadedAt, offline: s.offline, demo: s.demo,
+            vercelKey: s.token(.vercel) != nil, renderKey: s.token(.render) != nil, githubKey: s.token(.github) != nil,
+            errors: s.errors, cacheBytes: cacheBytes))
+    }
+
     private func read() {
+        cacheBytes = Diagnostics.bytes(of: [Background.lastURL, LogCache.url]) + (UserDefaults.standard.data(forKey: "historyCache.v1")?.count ?? 0)
         let last = Background.loadLast()
         projects = last?.projects.count ?? 0
         listAt = last?.at
