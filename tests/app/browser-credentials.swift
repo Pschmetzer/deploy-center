@@ -41,3 +41,11 @@ func suite_browser_credentials() {
     expect("import: saved to the store", store.list().map(\.host), ["x.example.com"])
     expect("import: says to delete the CSV", msg.contains(L("Delete the CSV", "Lösche die CSV")), true)
 }
+
+func suite_browser_credentials_idn() {
+    let h = BrowserCredentials.host("https://bücher.example/") ?? "nil"
+    expect("logins: host is ASCII", h.allSatisfy { $0.isASCII }, true)
+    expect("logins: the same site matches its saved host", BrowserCredentials.matches(page: URL(string: "https://bücher.example/x"), entry: h), true)
+    let js = BrowserCredentials.fillScript(host: "example.com", user: "u", password: "p")!
+    expect("fill: no blind first-field fallback", js.contains("ids[0]"), false)
+}

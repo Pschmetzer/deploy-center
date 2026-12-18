@@ -23,14 +23,15 @@ enum BrowserCredentials {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return nil }
         let withScheme = t.contains("://") ? t : "https://" + t
-        guard let u = URL(string: withScheme), ["http", "https"].contains(u.scheme?.lowercased() ?? ""),
-              let h = u.host?.lowercased(), !h.isEmpty, h.contains(".") || h == "localhost" else { return nil }
+        guard let c = URLComponents(string: withScheme), ["http", "https"].contains(c.scheme?.lowercased() ?? ""),
+              let h = c.encodedHost?.lowercased(), !h.isEmpty, h.allSatisfy({ $0.isASCII }),   // ASCII (punycode) form, so saving and matching agree
+              h.contains(".") || h == "localhost" else { return nil }
         return h
     }
 
     /// May the saved login of `entry` be put into a page of `page`? Exact host, https only. No parent or sibling domains.
     static func matches(page: URL?, entry: String) -> Bool {
-        guard let page, page.scheme?.lowercased() == "https", let h = page.host?.lowercased() else { return false }
+        guard let page, page.scheme?.lowercased() == "https", let h = URLComponents(url: page, resolvingAgainstBaseURL: false)?.encodedHost?.lowercased() else { return false }
         return h == entry.lowercased()
     }
 
@@ -90,8 +91,9 @@ enum BrowserCredentials {
         var names=/^(text|email|tel|)$/;
         var ids=inputs.filter(function(e){return names.test(e.type)});
         var u=null;
-        if(pw){var before=ids.filter(function(e){return e.compareDocumentPosition(pw)&Node.DOCUMENT_POSITION_FOLLOWING});u=before[before.length-1]||null}
-        else{u=ids.filter(function(e){return /user|mail|login|email/i.test((e.name||'')+(e.id||'')+(e.autocomplete||'')+(e.type||''))})[0]||ids[0]||null}
+        if(pw){var scope=pw.form?[].slice.call(pw.form.querySelectorAll('input')):inputs;
+        var before=ids.filter(function(e){return scope.indexOf(e)>=0&&e.compareDocumentPosition(pw)&Node.DOCUMENT_POSITION_FOLLOWING});u=before[before.length-1]||null}
+        else{u=ids.filter(function(e){return /user|mail|login|email/i.test((e.name||'')+(e.id||'')+(e.autocomplete||'')+(e.type||''))})[0]||null}
         if(u&&user)set(u,user);
         if(pw)set(pw,pass);
         return pw?(u?'both':'password'):(u?'user':'none')})(\(json))
@@ -150,7 +152,12 @@ struct KeychainLogins: LoginStore {
     /// Stores the password so that reading it needs Touch ID or the Mac's password. Returns an error text, or nil.
     func save(host: String, user: String, password: String) -> String? {
         guard let data = password.data(using: .utf8), !user.isEmpty, !host.isEmpty else { return L("Host, user and password are needed.", "Host, Benutzer und Passwort sind nötig.") }
-        remove(SavedLogin(host: host, user: user))
+        // Replace in place: a failed add must never cost the password that is already stored.
+        for dataProtection in [true, false] {
+            var q = base(host, user)
+            q[kSecUseDataProtectionKeychain as String] = dataProtection
+            if SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecSuccess { return nil }
+        }
         var add = base(host, user)
         add[kSecValueData as String] = data
         var err: Unmanaged<CFError>?

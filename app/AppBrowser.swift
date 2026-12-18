@@ -453,7 +453,7 @@ struct BrowserToolbar: View {
             Menu {
                 let here = logins.filter { BrowserCredentials.matches(page: tab.url, entry: $0.host) }
                 ForEach(here) { l in
-                    Button(L("Fill in: ", "Ausfüllen: ") + Demo.mask(l.user) + " @ " + l.host) { Task { loginNote = await BrowserLogins.fill(l, in: tab.web) } }
+                    Button(L("Fill in: ", "Ausfüllen: ") + Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { Task { loginNote = await BrowserLogins.fill(l, in: tab.web) } }
                 }
                 if here.isEmpty { Text(L("No saved login for this page", "Keine gespeicherte Anmeldung für diese Seite")) }
                 Divider()
@@ -461,7 +461,7 @@ struct BrowserToolbar: View {
                 Button(L("Import CSV …", "CSV importieren …")) { pickCSV() }
                 if !logins.isEmpty {
                     Menu(L("Remove", "Entfernen")) {
-                        ForEach(logins) { l in Button(Demo.mask(l.user) + " @ " + l.host) { BrowserLogins.store.remove(l); logins = BrowserLogins.store.list() } }
+                        ForEach(logins) { l in Button(Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { BrowserLogins.store.remove(l); logins = BrowserLogins.store.list() } }
                     }
                 }
             } label: { Label(L("Logins", "Zugangsdaten"), systemImage: "key.fill") }
