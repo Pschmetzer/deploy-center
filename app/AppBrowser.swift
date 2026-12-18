@@ -93,7 +93,7 @@ import UniformTypeIdentifiers
         let id = Self.isClaude(url) ? signedInAccount() : nil
         if id != nil, account == nil { account = id }
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: HostBrowser.platform(url) != nil ? HostBrowser.storeID : Self.storeID)
+        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? Self.plainStore(for: url)
         let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
         t.web.load(URLRequest(url: url))
         tabs.append(t); current = t.id
@@ -488,6 +488,7 @@ struct BrowserToolbar: View {
                 .alert(importNote ?? "", isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {}
             Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }
                 .popover(isPresented: $showThreads, arrowEdge: .bottom) { ChatGPTThreadList { showThreads = false } }
+            GitHubMenu(tab: tab)
             if AppBrowser.isChatGPT(tab.url) {
                 Button(L("Hand to Claude", "An Claude übergeben")) { Task { await browser.handOverPage() } }
                     .buttonStyle(.borderedProminent)
