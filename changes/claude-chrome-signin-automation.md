@@ -1,0 +1,1 @@
+- The built-in browser checks every hour whether the Claude accounts and ChatGPT are still signed in; if not, the browser bar and the menu bar offer "take over again from Chrome" (one click, the keychain asks first).

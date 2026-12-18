@@ -430,6 +430,7 @@ struct BrowserToolbar: View {
                 }
                 .labelsHidden().frame(maxWidth: 180)
             }
+            ChromeSignInTools()
             Menu {
                 let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
                 ForEach(ChromeCookieImport.profiles()) { p in

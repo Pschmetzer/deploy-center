@@ -19,7 +19,9 @@ enum ChromeCookieImport {
     enum Target { case claude, chatgpt
         var domains: [String] { self == .claude ? ["claude.ai", "anthropic.com"] : ["chatgpt.com", "openai.com"] }
     }
-    struct Result { var imported = 0; var skipped = 0; var error: String? }
+    struct Result { var imported = 0; var skipped = 0; var error: String?
+        /// The earliest end of a sign-in (session) cookie that was taken over; nil when there is none or it has no end.
+        var earliest: Date? }
 
     static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Google/Chrome")
 
@@ -43,6 +45,7 @@ enum ChromeCookieImport {
         for row in rows {
             guard let c = row.cookie else { r.skipped += 1; continue }
             await jar.setCookie(c); r.imported += 1
+            if let d = c.expiresDate, c.name.lowercased().contains("session") { r.earliest = min(r.earliest ?? d, d) }
         }
         if rows.isEmpty { r.error = L("No sign-in cookies for this site in that Chrome profile.", "Keine Anmelde-Cookies für diese Seite in diesem Chrome-Profil.") }
         return r
