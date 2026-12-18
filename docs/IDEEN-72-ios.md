@@ -14,25 +14,25 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
 7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
 8. Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
-9. Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
-10. Angeheftete Projekte oben.
+9. ✅ (Anheften, Deployen vorhanden; Logs/Öffnen im Kontextmenü) Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
+10. ✅ (vorhanden: Pins) Angeheftete Projekte oben.
 11. Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
 12. ✅ (Zurücksetzen-Knopf) Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
-13. Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
-14. Offline-Banner mit Alter des Caches.
-15. Skeleton-Zeilen beim ersten Laden statt Spinner.
+13. ✅ (vorhanden: Fußzeile mit Stand und Fehlern) Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
+14. ✅ (Alter des Caches im Banner) Offline-Banner mit Alter des Caches.
+15. ✅ (SkeletonRows) Skeleton-Zeilen beim ersten Laden statt Spinner.
 16. Projekt-Icons (Favicon der Domain, gecacht, Fallback Buchstabe in Farbe).
 17. Domain als Link-Chip in der Zeile.
 18. Fortschrittsbalken „2/4“ für laufende Render-Builds.
 19. „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
 20. Kompakte und ausführliche Zeilendichte (Einstellung).
 21. iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
-22. iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
+22. ✅ (vorhanden: Shortcuts.swift) iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
 23. iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
 24. Kontextmenü mit Vorschau (Peek) auf eine Zeile.
 25. Dynamic Type bis AX5 ohne abgeschnittene Zeilen.
-26. VoiceOver: Zeile liest „Name, wartet, 5 Commits, Vercel“ als ein Satz; Rotor für Filter.
-27. Zähler-Badge auf dem App-Icon = Anzahl Fehler (abschaltbar).
+26. ✅ (vorhanden: kombiniert + Rotor) VoiceOver: Zeile liest „Name, wartet, 5 Commits, Vercel“ als ein Satz; Rotor für Filter.
+27. ✅ (vorhanden: updateBadge) Zähler-Badge auf dem App-Icon = Anzahl Fehler (abschaltbar).
 28. Sparkline „Deploys pro Tag“ im Kopf.
 29. „Ersparnis seit …“-Zeile wie Mac (Ledger).
 30. Kosten-Zeile „Builds 7 Tage $X“.
