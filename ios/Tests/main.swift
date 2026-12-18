@@ -1033,6 +1033,24 @@ do {
 
 check(StartTimer.verdict(0.25) == "list after 250 ms" && StartTimer.verdict(0.5).hasSuffix("(over 400 ms)"), "start timer: verdict against the 400 ms target")
 
+do {
+    var w = PhoneProject(provider: .vercel, id: "p", name: "n")
+    w.liveSha = "a"; w.headSha = "b"; w.deployable = true
+    check(w.whyNotLive?.contains("Auto-deploy is off") == true || w.whyNotLive?.contains("Auto-Deploy ist aus") == true, "why not live: auto-deploy off")
+    w.autoDeploy = true
+    check(w.whyNotLive != nil, "why not live: auto-deploy on but not built")
+    w.liveSha = "b"
+    check(w.whyNotLive == nil, "why not live: nothing to explain when up to date")
+    check(DeployPlan.usualTime(nil) == nil, "plan: no usual time without history")
+}
+do {
+    let v = EnvName.vercel(["envs": [["key": "B", "value": "SECRET", "target": ["production", "preview"], "updatedAt": 1_700_000_000_000], ["key": "A", "target": ["production"]]]])
+    check(v.map(\.name) == ["A", "B"] && v[1].targets == ["preview", "production"] && v[1].changed != nil, "env names: vercel keys, targets, time")
+    check(EnvName.differences(v).productionOnly == ["A"] && EnvName.differences(v).previewOnly.isEmpty, "env names: production-only")
+    check(EnvName.render([["envVar": ["key": "K", "value": "v"]], ["cursor": "x"]]).map(\.name) == ["K"], "env names: render keys")
+    check(!String(describing: v).contains("SECRET"), "env names: a value never lands in the result")
+}
+
 // MARK: Many projects, unknown states (G108, G113)
 do {
     let odd = ["", "WEIRD_STATE", "ready", "Building", "created", "ERROR", "x\u{0}y", "canceled"]

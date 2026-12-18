@@ -873,7 +873,7 @@ final class PhoneStore: ObservableObject {
         return try await vercel().buildTime(since: since)
     }
 
-    private func vercel() async throws -> Vercel {
+    func vercel() async throws -> Vercel {
         let v = token(.vercel) ?? ""
         return Vercel(token: v, team: try await vercelTeam(v).id)
     }

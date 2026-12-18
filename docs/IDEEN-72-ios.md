@@ -38,33 +38,33 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 30. Kosten-Zeile „Builds 7 Tage $X“.
 
 ## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
-31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht.
+31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ⏭ später: braucht Autor/Zeit aus dem GitHub-Vergleich
 32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub. ✅ Pull requests (`PullListView`)
-33. Diff-Statistik (+/−, Dateien) der wartenden Commits.
+33. Diff-Statistik (+/−, Dateien) der wartenden Commits. ⏭ später: Diff-Statistik aus dem GitHub-Vergleich
 34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
-35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy.
+35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy. ✅ Release-Notes teilen im Detail, jetzt mit Risiko-Hinweisen
 36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
 37. Log-Live-Folgen mit Auto-Scroll und Pause.
 38. Fehlerklasse (`error_kind`) mit Erklärung und nächstem Schritt. ✅ `FailureHint`
-39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken.
+39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken. ⏭ Queue-Zeit liefern die Anbieter-Antworten der App nicht
 40. Vergleich „dieser Build vs. Median“ (langsamer/schneller). ✅ #2120 (`BuildCompare`)
 41. Rollback-Vorschau: was würde zurückgerollt (Commits), Face ID. ✅ `rollbackTarget`, Face ID
 42. Domains, TLS-Ablauf, DNS-Status des Projekts.
-43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod.
+43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod. ✅ `EnvNames` (nur Namen)
 44. Preview-Links der letzten PRs. ✅ `PreviewListView`
-45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
+45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf. ⏭ die App spricht nur mit den API-Hosts (`check-hosts.py`)
 46. Notizen je Projekt (vorhanden: Notes) mit Markdown und Checklisten. ✅ `NoteSection`
-47. „Warum nicht live?“-Erklärung (`why_not_live`).
-48. Freeze-Fenster anzeigen und vor Deploy warnen.
-49. Secrets-Scan der wartenden Commits vor Deploy anzeigen.
+47. „Warum nicht live?“-Erklärung (`why_not_live`). ✅ `whyNotLive`
+48. Freeze-Fenster anzeigen und vor Deploy warnen. ⏭ Freeze-Fenster liegen nur in der Mac-Konfiguration
+49. Secrets-Scan der wartenden Commits vor Deploy anzeigen. ⏭ ohne Diff-Dateien nur Titel, das wäre unzuverlässig
 50. Verlauf filtern nach Status/Zeitraum, Export als CSV. ✅ #2120 (Filter und CSV)
 51. Teilen-Link „Deploy-Status“ als Bild (ohne Geheimnisse).
 52. Dauer-Statistik (DORA: Häufigkeit, Lead Time, Fehlerquote, MTTR) je Projekt. ✅ #2120 (`DeployStats`, aus den letzten 15 Deploys)
 
 ## C. Deploy-Ablauf und Sicherheit (Asks, LiveDeploy, LockGrace, Keychain)
-53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten).
+53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten). ✅ `deploySummary` mit üblicher Bauzeit und Risiko
 54. Gestaffeltes „Go live: N“ mit Reihenfolge und Abbruch bei erstem Fehler. ✅ `deployMany`
-55. Abbrechen eines laufenden Builds (Face ID).
+55. Abbrechen eines laufenden Builds (Face ID). ✅ `cancelBuild` mit Face ID
 56. Deploy genau eines SHA (wie `--sha`) mit Auswahl aus Commits.
 57. Live Activity für mehrere gleichzeitige Builds (zusammengefasst). ✅ `Batch` in `PhoneStore`
 58. Dynamic Island: Phase + Restzeit-Schätzung (`eta`).
