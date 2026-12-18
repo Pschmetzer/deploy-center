@@ -149,6 +149,8 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Why each waiting project waits, with the command that moves it on. |
 | `deploys_speed_status()` | `deploys speed status --json` | Speed mode: backlog, merges, deploys, what each job does. Switches nothing. |
 | `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Free space, trend, days until full and the biggest things that would come back. Deletes nothing. |
+| `deploys_sys_watch()` | `deploys sys-watch --json` | Disk, memory and swap, battery, containers and the biggest node_modules and build caches, with cleanup suggestions. Deletes and stops nothing. |
+| `deploys_stuck_checks()` | `deploys stuck-checks --json` | Test, type-check and browser runs of your Claude sessions that run too long. Lists only; ending them (`--yes`) stays a command you run yourself. |
 | `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | The four DORA metrics with their band: deploys a day, lead time, change failure rate, time to restore. `offline` leaves GitHub out. |
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |

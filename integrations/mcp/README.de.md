@@ -151,6 +151,8 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Warum jedes wartende Projekt wartet, mit dem Befehl, der es weiterbringt. |
 | `deploys_speed_status()` | `deploys speed status --json` | Speed-Modus: Rückstand, Merges, Deploys, was jeder Job tut. Schaltet nichts um. |
 | `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Freier Platz, Verlauf, Tage bis voll und die größten Dinge, die sich zurückholen ließen. Löscht nichts. |
+| `deploys_sys_watch()` | `deploys sys-watch --json` | Platte, RAM und Swap, Akku, Container und die größten node_modules und Build-Caches, mit Aufräum-Vorschlägen. Löscht und stoppt nichts. |
+| `deploys_stuck_checks()` | `deploys stuck-checks --json` | Test-, Typprüfungs- und Browserläufe deiner Claude-Sitzungen, die zu lange laufen. Listet nur; das Beenden (`--yes`) bleibt ein Befehl, den du selbst ausführst. |
 | `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | Die vier DORA-Kennzahlen mit ihrer Stufe: Deploys pro Tag, Vorlaufzeit, Änderungsfehlerrate, Zeit bis zur Wiederherstellung. `offline` lässt GitHub weg. |
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |
