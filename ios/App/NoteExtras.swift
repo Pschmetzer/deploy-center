@@ -74,3 +74,20 @@ enum StaleWaiting {
         return true
     }
 }
+
+/// The likely cause of the last failure of a project, kept for a day so that Siri can say it without a network call.
+enum CauseMemo {
+    static let key = "causeMemo", maxAge: TimeInterval = 24 * 3600, limit = 30
+    private struct Item: Codable { var key: String; var text: String; var at: Date }
+    static func set(_ project: String, _ text: String, now: Date = Date(), _ d: UserDefaults = .standard) {
+        var all = load(d).filter { $0.key != project }
+        all.append(Item(key: project, text: text, at: now))
+        if let data = try? JSONEncoder().encode(Array(all.suffix(limit))) { d.set(data, forKey: key) }
+    }
+    static func get(_ project: String, now: Date = Date(), _ d: UserDefaults = .standard) -> String? {
+        load(d).first { $0.key == project && now.timeIntervalSince($0.at) < maxAge }?.text
+    }
+    private static func load(_ d: UserDefaults) -> [Item] {
+        d.data(forKey: key).flatMap { try? JSONDecoder().decode([Item].self, from: $0) } ?? []
+    }
+}

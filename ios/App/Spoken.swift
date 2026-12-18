@@ -25,6 +25,11 @@ enum Spoken {
         return failed.isEmpty ? L("Nothing failed.", "Nichts ist fehlgeschlagen.")
             : L("Failed: \(names).", "Fehlgeschlagen: \(names).")
     }
+    /// " Likely cause: …" for the first failed project; nothing when none is known or names are hidden.
+    static func cause(_ text: String?, hideNames: Bool) -> String {
+        guard !hideNames, let t = text, !t.isEmpty else { return "" }
+        return " " + L("Likely cause: \(t)", "Wahrscheinliche Ursache: \(t)")
+    }
     /// The projects whose live version went live today, newest first.
     static func liveToday(_ projects: [PhoneProject], now: Date = Date(), calendar: Calendar = .current, hideNames: Bool = false) -> String {
         let live = projects.filter { p in p.liveAt.map { calendar.isDate($0, inSameDayAs: now) } ?? false }

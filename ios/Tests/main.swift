@@ -943,5 +943,16 @@ do {
           && StaleWaiting.take("v/a", now: rulesT0.addingTimeInterval(86400), calendar: cal, sw), "stale: once per project and day")
 }
 
+do {
+    let m = fWithSplit.matching("B"); let all = fWithSplit.matching("  ")
+    check(all.projects.count == fWithSplit.projects.count && fWithSplit.matching(nil).projects.count == fWithSplit.projects.count, "matching: empty text keeps all")
+    check(m.projects.allSatisfy { $0.name.lowercased().contains("b") } && m.failed == fWithSplit.failed, "matching: rows by name, numbers stay")
+    let cm = UserDefaults(suiteName: "deploycenter-tests-cause")!; cm.removePersistentDomain(forName: "deploycenter-tests-cause")
+    CauseMemo.set("v/a", "npm install failed", now: rulesT0, cm)
+    check(CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(3600), cm) == "npm install failed" && CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(90000), cm) == nil
+          && CauseMemo.get("v/b", now: rulesT0, cm) == nil, "cause memo: kept a day")
+    check(Spoken.cause(nil, hideNames: false).isEmpty && Spoken.cause("x", hideNames: true).isEmpty && Spoken.cause("x", hideNames: false).contains("x"), "spoken cause")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
