@@ -1034,6 +1034,17 @@ do {
 check(StartTimer.verdict(0.25) == "list after 250 ms" && StartTimer.verdict(0.5).hasSuffix("(over 400 ms)"), "start timer: verdict against the 400 ms target")
 
 do {
+    func w(_ id: String, repo: String, titles: [String]) -> PhoneProject {
+        var p = PhoneProject(provider: .vercel, id: id, name: id)
+        p.repo = repo; p.branch = "main"; p.deployable = true; p.pendingCommits = titles.count; p.pendingTitles = titles; p.headSha = "b"; p.liveSha = "a"; p.liveState = "READY"; p.latestState = "READY"
+        return p
+    }
+    let rows = [w("a", repo: "x/y", titles: ["one"]), w("b", repo: "x/y", titles: ["one"]), w("c", repo: "x/z", titles: ["one"]), w("d", repo: "x/y", titles: ["two"])]
+    check(rows[0].changed, "same changes: fixture waits")
+    check(SameChanges.repeated(rows) == ["Vercel/b"], "same changes: only the repeat of the same repository")
+    var nogit = PhoneProject(provider: .vercel, id: "n", name: "n"); nogit.liveState = "READY"
+    check(nogit.noGitSource && !w("g", repo: "x/y", titles: []).noGitSource, "no Git source")
+    check(RowDensity.allCases.count == 2, "row density")
     var w = PhoneProject(provider: .vercel, id: "p", name: "n")
     w.liveSha = "a"; w.headSha = "b"; w.deployable = true
     check(w.whyNotLive?.contains("Auto-deploy is off") == true || w.whyNotLive?.contains("Auto-Deploy ist aus") == true, "why not live: auto-deploy off")
@@ -1077,6 +1088,7 @@ do {
 }
 
 do {
+do {
     let cmp: JSON = ["files": [["additions": 10, "deletions": 2], ["additions": 5, "deletions": 0]]]
     let commits: [JSON] = [["commit": ["message": "old\nbody", "author": ["name": "Ann"], "committer": ["date": "2026-12-01T10:00:00Z"]]],
                            ["commit": ["message": "new", "author": ["name": "Bo"], "committer": ["date": "2026-12-02T10:00:00Z"]]]]
@@ -1087,5 +1099,11 @@ do {
     let big = PendingInfo(commits: [], files: 60, additions: 1, deletions: 1, filesCapped: false)
     check(RiskHint.hints(titles: [], pending: 1, info: big) == [.bigDiff], "risk: big diff")
 }
+    var r = PhoneProject(provider: .render, id: "r", name: "r"); r.pendingTitles = ["Add migration for users", "Fix typo"]
+    var c = PhoneProject(provider: .render, id: "c", name: "c"); c.pendingTitles = ["Fix typo"]
+    check(ListSearch("is:migration").matches(r, pinned: false, masked: false) && !ListSearch("is:migration").matches(c, pinned: false, masked: false), "query: is:migration")
+    check(ListSearch("is:risky").matches(r, pinned: false, masked: false) && !ListSearch("is:risky").matches(c, pinned: false, masked: false), "query: is:risky")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

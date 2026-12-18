@@ -11,7 +11,7 @@ struct ListSearch: Equatable {
     var platforms: [String] = []     // platform:vercel, platform:render
     var repos: [String] = []         // repo:name (part of the repository)
 
-    static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned"]
+    static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration"]
     static let platformWords = ["vercel", "render"]
 
     init(_ text: String) {
@@ -40,6 +40,8 @@ struct ListSearch: Equatable {
             case "live": if p.group != .live { return false }
             case "changed": if !p.changed { return false }
             case "pinned": if !pinned { return false }
+            case "risky": if DeployWarnings.risks(p.pendingTitles ?? []).isEmpty { return false }
+            case "migration": if !DeployWarnings.risks(p.pendingTitles ?? []).contains(L("a database migration", "eine Datenbank-Migration")) { return false }
             default: break
             }
         }
@@ -81,4 +83,29 @@ enum ListHeadline {
         if building > 0 { parts.append(L("\(building) building", "\(building) bauen")) }
         return parts.isEmpty ? L("Everything is up to date.", "Alles ist aktuell.") : parts.joined(separator: " · ")
     }
+}
+
+extension PhoneProject {
+    /// A Vercel project without a Git source: this app cannot deploy it (it deploys the newest commit of a branch).
+    var noGitSource: Bool { provider == .vercel && (repo == nil || branch == nil) }
+}
+
+/// "Same changes as above": waiting projects of one repository that wait for the same commits say so once.
+enum SameChanges {
+    /// The keys of projects whose waiting commits equal those of an earlier project of the same repository in `rows`.
+    static func repeated(_ rows: [PhoneProject]) -> Set<String> {
+        var seen: [String: [String]] = [:], out = Set<String>()
+        for p in rows {
+            guard let repo = p.repo, let titles = p.pendingTitles, !titles.isEmpty, p.changed else { continue }
+            if seen[repo] == titles { out.insert(p.key) } else if seen[repo] == nil { seen[repo] = titles }
+        }
+        return out
+    }
+}
+
+/// How much the list rows say.
+enum RowDensity: String, CaseIterable {
+    case comfortable, compact
+    static let defaultsKey = "rowDensity"
+    var title: String { self == .compact ? L("Compact", "Kompakt") : L("Detailed", "Ausführlich") }
 }
