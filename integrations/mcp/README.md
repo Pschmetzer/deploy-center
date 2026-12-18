@@ -151,6 +151,9 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Free space, trend, days until full and the biggest things that would come back. Deletes nothing. |
 | `deploys_sys_watch()` | `deploys sys-watch --json` | Disk, memory and swap, battery, containers and the biggest node_modules and build caches, with cleanup suggestions. Deletes and stops nothing. |
 | `deploys_stuck_checks()` | `deploys stuck-checks --json` | Test, type-check and browser runs of your Claude sessions that run too long. Lists only; ending them (`--yes`) stays a command you run yourself. |
+| `deploys_best_account()` | `deploys best-account --json` | The Claude account with the most free 7-day limit. Switches nothing. |
+| `deploys_waiting_sessions()` | `deploys waiting-sessions --json` | Claude sessions that wait for you, with a suggestion (archive, nudge, open). Lists only; archiving and nudging (`--yes`) stay commands you run yourself. |
+| `deploys_start_day()` | `deploys start-day --json` | The first look of the day: sign-ins, failed builds, fix sessions, the account with room. |
 | `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | The four DORA metrics with their band: deploys a day, lead time, change failure rate, time to restore. `offline` leaves GitHub out. |
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | One pull request's way: opened, merged, live on each project, with the waits between. `pr` is `owner/name#42` or `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build minutes and cost behind each pull request, the dearest first, from the journal. |
