@@ -5,7 +5,7 @@ import Foundation
 
 /// The order inside each section of the list. The sections themselves stay.
 enum ListSort: String, CaseIterable {
-    case standard, name, recent, waiting
+    case standard, name, recent, waiting, oldest, deployed
     static let defaultsKey = "listSort"
     var title: String {
         switch self {
@@ -13,6 +13,8 @@ enum ListSort: String, CaseIterable {
         case .name: L("By name", "Nach Name")
         case .recent: L("Last active", "Zuletzt aktiv")
         case .waiting: L("Most waiting", "Meiste wartende")
+        case .oldest: L("Oldest change first", "Älteste Änderung zuerst")
+        case .deployed: L("Last deployed", "Zuletzt deployt")
         }
     }
     func sorted(_ all: [PhoneProject]) -> [PhoneProject] {
@@ -22,6 +24,21 @@ enum ListSort: String, CaseIterable {
         case .recent:
             func active(_ p: PhoneProject) -> Date { [p.liveAt, p.latestAt, p.headAt].compactMap { $0 }.max() ?? .distantPast }
             return all.sorted { active($0) != active($1) ? active($0) > active($1) : PhoneProject.nameOrder($0, $1) }
+        case .oldest:
+            // Projects with a waiting change first, the one that waits longest on top; the rest by name.
+            return all.sorted { a, b in
+                switch (a.oldestPendingAt, b.oldestPendingAt) {
+                case let (x?, y?): return x != y ? x < y : PhoneProject.nameOrder(a, b)
+                case (_?, nil): return true
+                case (nil, _?): return false
+                default: return PhoneProject.nameOrder(a, b)
+                }
+            }
+        case .deployed:
+            return all.sorted { a, b in
+                let x = a.liveAt ?? .distantPast, y = b.liveAt ?? .distantPast
+                return x != y ? x > y : PhoneProject.nameOrder(a, b)
+            }
         case .waiting:
             return all.sorted { a, b in
                 let x = (a.pendingCommits ?? 0, a.pendingPRs ?? 0), y = (b.pendingCommits ?? 0, b.pendingPRs ?? 0)

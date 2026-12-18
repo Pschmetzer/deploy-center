@@ -10,14 +10,14 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 2. Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
 3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
 4. „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
-5. Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
-6. Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
-7. „Nur geänderte“-Schalter.
+5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
+6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
+7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
 8. Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
 9. Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
 10. Angeheftete Projekte oben.
 11. Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
-12. Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
+12. ✅ (Zurücksetzen-Knopf) Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
 13. Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
 14. Offline-Banner mit Alter des Caches.
 15. Skeleton-Zeilen beim ersten Laden statt Spinner.
@@ -107,9 +107,9 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## F. Verbindung zum Mac und Daten (ConnectMac, SettingsFile, AppDataView, PhoneStore)
 91. QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
-92. Einstellungen exportieren/importieren (ohne Schlüssel).
+92. ✅ (vorhanden: SettingsFile/AppDataView) Einstellungen exportieren/importieren (ohne Schlüssel).
 93. iCloud-Sync von Anheften/Stumm/Notizen (optional).
-94. Cache-Größe anzeigen, leeren.
+94. ✅ (vorhanden: AppDataView) Cache-Größe anzeigen, leeren.
 95. Diagnose-Paket (maskiert) zum Teilen.
 96. Demo-Modus erweitern (alle Zustände sichtbar).
 97. Erstes Öffnen: Einrichtungsassistent mit Token-Prüfung je Schritt.
