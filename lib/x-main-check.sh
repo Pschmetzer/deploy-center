@@ -68,7 +68,7 @@ mc_check_one() {
 
 x_main_check_main() {
   local sub="run" force=0 repos=() usage="Usage: deploys main-check [run|status|prompt <owner/name>] [--repo <owner/name>]... [--force] [--json]"
-  local cf names r dir cmd entry rc level state out="[]" one prev_ok pr_list
+  local cf names r dir cmd entry rc level state out="[]" prev_ok pr_list
   case "${1:-}" in run|status|prompt) sub="$1"; shift ;; esac
   while [ "$#" -gt 0 ]; do
     case "$1" in
