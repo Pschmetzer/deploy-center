@@ -501,8 +501,8 @@ amplify_logs() {
       : > "$hdr"
       # An empty log answers a range with 416: asked once more without one.
       # The signed URL goes to curl on stdin, not into the process list; https only.
-      if out="$(curl_url_cfg "$url" | curl -K - -sSf --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -H "Range: bytes=-$cap" -D "$hdr" 2>/dev/null)" \
-        || { : > "$hdr"; out="$(curl_url_cfg "$url" | curl -K - -sSf --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 2>/dev/null)"; }; then
+      if out="$(curl_url_cfg "$url" | curl -K - -sSf --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -H "Range: bytes=-$cap" -D "$hdr" 2>/dev/null)" \
+        || { : > "$hdr"; out="$(curl_url_cfg "$url" | curl -K - -sSf --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 2>/dev/null)"; }; then
         if tr -d '\r' < "$hdr" | grep -qiE '^content-range: bytes [1-9][0-9]*-'; then out="$(printf '%s\n' "$out" | sed '1d')"; fi
         printf '%s\n' "$out" | awk -v s="$step" '{print s "  " $0}'
       else

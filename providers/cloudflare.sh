@@ -141,7 +141,7 @@ cf_call() {
     fi
     printf '%s' "$out" | jq "${CF_JQ:-.result}"; return
   fi
-  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   if [ "${1:-}" = -F ] || [ "${1:-}" = --form-string ]; then args+=("$@"); fi
   # The body from a 0600 file, like http_call: not an argument `ps` shows.
   local bodyf=""

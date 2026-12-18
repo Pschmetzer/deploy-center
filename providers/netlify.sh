@@ -122,7 +122,7 @@ netlify_call() {
            esac ;;
     *) key="$(netlify_key)" || return 1; url="$NETLIFY_API$path" ;;
   esac
-  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body from a 0600 file, like http_call: not an argument `ps` shows.
   local bodyf=""
   if [ -n "$body" ]; then bodyf="$(mktemp)"; chmod 600 "$bodyf"; printf '%s' "$body" > "$bodyf"

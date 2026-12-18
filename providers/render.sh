@@ -64,7 +64,7 @@ render_call() {
   local method="$1" path="$2" body="${3:-}" key out code
   key="$(render_key_safe)" || exit 1
   # A hung connection must not hang the app: 10 s to connect, 60 s in all.
-  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # The body through a file (0600), not --data on the command line: it can hold an environment
   # variable's value, and `ps` shows every argument to every account on this Mac.
   local try err hdr w bodyf=""; err="$(mktemp)"; hdr="$(mktemp)"
@@ -305,7 +305,7 @@ render_last_of() {
     for try in 1 2 3; do
       : > "$hdr"
       raw="$(printf 'header = "Authorization: Bearer %s"\n' "$key" \
-        | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -K - -D "$hdr" -w '\n%{http_code}' -H "Accept: application/json" "https://api.render.com/v1/services/$id/deploys?limit=$1")" || raw=$'\n000'
+        | curl -sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -K - -D "$hdr" -w '\n%{http_code}' -H "Accept: application/json" "https://api.render.com/v1/services/$id/deploys?limit=$1")" || raw=$'\n000'
       code="${raw##*$'\n'}"
       case "$code" in
         429) if [ "$try" -lt 3 ]; then w="$(render_wait "$try" "$hdr")"; [ "$w" != stop ] || break; sleep "$w"; continue; fi ;;

@@ -38,7 +38,7 @@ notify_hook() {
 
 # notify_post <text>: to the webhook. Returns 0 sent, 1 failed (said on stderr, without the URL), 3 no webhook.
 notify_post() {
-  local h u fmt body code rc esc
+  local h u fmt body code rc
   h="$(notify_hook)" || return 3
   u="$(printf '%s\n' "$h" | sed -n 1p)"; fmt="$(printf '%s\n' "$h" | sed -n 2p)"
   command -v curl >/dev/null 2>&1 || { echo "notify: curl is missing; the webhook was not called." >&2; return 1; }

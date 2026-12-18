@@ -60,7 +60,7 @@ railway_gql() {
   trap 'rm -f "$bf" "$err" "$hdr"; exit 143' TERM
   for try in 1 2 3; do
     : > "$hdr"
-    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X POST \
+    out="$(printf 'header = "Authorization: Bearer %s"\n' "$qk" | curl -sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X POST \
       -H "Content-Type: application/json" -H "Accept: application/json" -D "$hdr" -K - --data-binary "@$bf" -w '\n%{http_code}' "$RAILWAY_API" 2>"$err")" || out=$'\n000'
     code="${out##*$'\n'}"; out="${out%$'\n'*}"
     [ "$code" != 000 ] || out="$(tail -n 1 "$err")"

@@ -251,8 +251,8 @@ ghpages_logs() {
       | curl -K - -sS -o /dev/null -D "$hdr" --proto =https --connect-timeout 10 --max-time 30 2>/dev/null
     loc="$(tr -d '\r' < "$hdr" | awk 'tolower($1) == "location:" { print $2 }' | tail -n 1)"; rm -f "$hdr"
     case "$loc" in
-      https://*) if [ -n "$n" ]; then curl_url_cfg "$loc" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null | tail -n "$n" || echo "(could not read the log of job $jid)"
-                 else curl_url_cfg "$loc" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null || echo "(could not read the log of job $jid)"; fi ;;
+      https://*) if [ -n "$n" ]; then curl_url_cfg "$loc" | curl -K - -sSfL --proto "=https" --proto-redir "=https" --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null | tail -n "$n" || echo "(could not read the log of job $jid)"
+                 else curl_url_cfg "$loc" | curl -K - -sSfL --proto "=https" --proto-redir "=https" --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null || echo "(could not read the log of job $jid)"; fi ;;
       *) echo "(no log for this job: GitHub gave no address, the job may still be running or its logs have expired)" ;;
     esac
   done < <(printf '%s' "$jobs" | jq -c '.jobs[]? | {id, name}')
