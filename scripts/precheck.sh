@@ -11,7 +11,7 @@ bad=0
 # The steps are independent: they run side by side, each into its own file, and are reported in this order.
 # PRECHECK_JOBS=1 runs them one after the other (a slow machine, a readable live log).
 out_dir="$(mktemp -d)"; trap 'rm -rf "$out_dir"' EXIT
-names=() pids=() n=0
+names=() pids=() failed=() n=0
 step() {  # step <what> <command>...
   local what="$1"; shift
   n=$((n + 1)); names+=("$what")
@@ -29,7 +29,7 @@ report() {
     [ -z "${pids[$((i - 1))]}" ] || wait "${pids[$((i - 1))]}" 2>/dev/null || true
     rc="$(cat "$out_dir/$i.rc" 2>/dev/null || echo 1)"
     if [ "$rc" = 0 ]; then echo "ok    $what"
-    else echo "FAIL  $what"; tail -n 20 "$out_dir/$i.out" | sed 's/^/      /'; bad=1; fi
+    else echo "FAIL  $what"; tail -n 20 "$out_dir/$i.out" | sed 's/^/      /'; bad=1; failed+=("$what"); fi
   done
 }
 step "lint (shellcheck, actionlint, personal data, sizes, bash 3.2, disables)" bash scripts/lint.sh
@@ -42,5 +42,10 @@ step "App Store texts fit, What's New matches the iPhone version" python3 -I scr
 step "Package.swift and build.sh agree" python3 -I scripts/check-build.py
 step "no visible text without an L() pair" python3 -I scripts/export-strings.py --check --strict
 report
-if [ "$bad" = 0 ]; then echo "precheck: ok"; else echo "precheck: failed (see above; man page: python3 scripts/build-man.py)"; fi
+if [ "$bad" = 0 ]; then echo "precheck: ok"; else
+  hint=""
+  # The man page hint only when that step failed: it used to be printed for every failure and sent people to the wrong place.
+  case " ${failed[*]} " in *"docs and man page"*) hint="; man page: python3 scripts/build-man.py" ;; esac
+  echo "precheck: failed (see above$hint)"
+fi
 exit "$bad"
