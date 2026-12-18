@@ -264,6 +264,7 @@ struct SettingsView: View {
                     if UIDevice.current.userInterfaceIdiom == .pad {
                         NavigationLink(L("Keyboard shortcuts", "Tastaturkürzel")) { ShortcutsView() }
                     }
+                    NavigationLink(L("Limits and keys", "Limits und Schlüssel")) { KeyHealthView(store: store) }
                     NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
                 }
                 Section {
