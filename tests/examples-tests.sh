@@ -186,11 +186,11 @@ printf '#!/bin/bash\n[ -s "$2" ]\n' > "$tmp/bk/bin/pg_restore"
 printf '#!/bin/bash\nwhile [ $# -gt 0 ]; do case "$1" in -o) o="$2"; shift ;; *) i="$1" ;; esac; shift; done\ncp "$i" "$o"\n' > "$tmp/bk/bin/age"
 chmod +x "$tmp/bk/bin/"*; : > "$tmp/bk/env"
 bk() { env -i PATH="$tmp/bk/bin:/usr/bin:/bin" HOME="$tmp/bk" BACKUP_PROJECTS=example-web BACKUP_ENVFILE="$tmp/bk/env" BACKUP_DIR="$tmp/bk/out" DEPLOYS_PROJECT=example-web DEPLOYS_TARGET=production "$@" bash examples/pre-deploy-db-backup.sh >/dev/null 2>&1; }
-bk; expect "backup: a readable dump is kept" "$(ls "$tmp/bk/out" | grep -c '\.dump$')" 1
+bk; expect "backup: a readable dump is kept" "$(find "$tmp/bk/out" -mindepth 1 -maxdepth 1 -name '*.dump' | grep -c .)" 1
 rm -f "$tmp/bk/out/"*; bk BK_EMPTY=1; expect "backup: an empty dump stops the deploy (exit 1), nothing kept" "$? $(ls "$tmp/bk/out" | wc -l | tr -d ' ')" "1 0"
 rm -f "$tmp/bk/out/"*; bk BACKUP_AGE_RECIPIENT=age1abcdef; expect "backup: age leaves only the encrypted file" "$(ls "$tmp/bk/out" | sed 's/.*\.dump//' | tr '\n' ' ')" ".age "
 touch -t 202001010000 "$tmp/bk/out/example-web-old.dump" "$tmp/bk/out/other-old.dump"
-bk BACKUP_KEEP_DAYS=30; expect "backup: old backups of this project go, others stay" "$(ls "$tmp/bk/out" | grep -c 'old')" 1
+bk BACKUP_KEEP_DAYS=30; expect "backup: old backups of this project go, others stay" "$(find "$tmp/bk/out" -mindepth 1 -maxdepth 1 -name '*old*' | grep -c .)" 1
 
 # 9d. grafana: a dashboard and a region; sentry: set-commits and finalize only when asked
 : > "$tmp/gr.log"; EX=examples/post-deploy-grafana-annotation.sh gr GRAFANA_URL=https://grafana.example.test GRAFANA_TOKEN=glsa_fixture GRAFANA_DASHBOARD_UID=abc_12 GRAFANA_REGION_SECONDS=120

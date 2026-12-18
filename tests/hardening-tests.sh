@@ -103,7 +103,7 @@ case "$(PATH="$tmp/kbin:$PATH" DEPLOYS_KEY_MAX_AGE_DAYS=0 bash deploys doctor --
 expect "tmp_base: TMPDIR wins" "$( (DEPLOYS_LIB=1 . ./deploys; TMPDIR="$tmp/t/" tmp_base) )" "$tmp/t"
 d="$( (DEPLOYS_LIB=1 . ./deploys; unset TMPDIR; XDG_RUNTIME_DIR=""; x="$(tmp_base)"; printf "%s" "$x") )"
 case "$d" in /tmp/deploys-*) expect "tmp_base: a private folder under /tmp" "$(stat -c %a "$d" 2>/dev/null || stat -f %Lp "$d")" 700 ;; /tmp) fail "tmp_base: a private folder" "fell back to /tmp" ;; *) fail "tmp_base: a private folder" "$d" ;; esac
-f="$( (DEPLOYS_LIB=1 . ./deploys; unset TMPDIR; XDG_RUNTIME_DIR=""; mktemp) )"; case "$f" in /tmp/deploys-*/deploys.*) ok "mktemp: made in the private folder" ;; *) fail "mktemp: made in the private folder" "$f" ;; esac; rm -f "$f"
+f="$( (DEPLOYS_LIB=1 . ./deploys; unset TMPDIR; export XDG_RUNTIME_DIR=""; mktemp) )"; case "$f" in /tmp/deploys-*/deploys.*) ok "mktemp: made in the private folder" ;; *) fail "mktemp: made in the private folder" "$f" ;; esac; rm -f "$f"
 
 # One rule for the characters of a key.
 ks() { ( DEPLOYS_LIB=1 . ./deploys; key_shape_ok "$1" && echo yes || echo no ); }
