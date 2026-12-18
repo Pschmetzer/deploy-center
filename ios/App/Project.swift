@@ -52,6 +52,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     var kind: String? = nil            // Render's service type ("web_service", "static_site", …)
     /// Titles of the commits that wait (oldest first), at most 20: what goes live with the next deploy.
     var pendingTitles: [String]? = nil
+    var pendingInfo: PendingInfo? = nil
     /// GitHub lists at most 100 open PRs per page and 250 commits per compare: the counts are then "at least".
     var openPRsCapped = false
     var pendingCapped = false
@@ -212,7 +213,7 @@ extension PhoneProject {
         x.headSha = filled.headSha; x.headAt = filled.headAt; x.headMsg = filled.headMsg
         x.pendingCommits = filled.pendingCommits; x.pendingPRs = filled.pendingPRs; x.oldestPendingAt = filled.oldestPendingAt
         x.compareStatus = filled.compareStatus; x.rewritten = filled.rewritten; x.openPRs = filled.openPRs
-        x.pendingTitles = filled.pendingTitles; x.openPRsCapped = filled.openPRsCapped; x.pendingCapped = filled.pendingCapped; x.pendingPRsAtLeast = filled.pendingPRsAtLeast
+        x.pendingTitles = filled.pendingTitles; x.pendingInfo = filled.pendingInfo; x.openPRsCapped = filled.openPRsCapped; x.pendingCapped = filled.pendingCapped; x.pendingPRsAtLeast = filled.pendingPRsAtLeast
         x.fetchError = own.fetchError ?? filled.fetchError
         return x
     }

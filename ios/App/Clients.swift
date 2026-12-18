@@ -366,7 +366,7 @@ struct Vercel {
     }
     /// A team id is letters, digits, _ and -: anything else (& or =, from a pasted value) is encoded, so it cannot add a parameter.
     static let idCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
-    private func t(_ path: String) -> String {
+    func t(_ path: String) -> String {
         guard let team else { return path }
         return path + (path.contains("?") ? "&" : "?") + "teamId=" + (team.addingPercentEncoding(withAllowedCharacters: Vercel.idCharacters) ?? team)
     }
@@ -836,6 +836,7 @@ struct GitHub {
                 }
             }
             p.pendingTitles = newest.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
+            p.pendingInfo = PendingInfo.parse(c, newest: newest)
             var numbers = Set<Int>(), without: [String] = []
             for m in commits {
                 if let n = Self.prNumber(m.str("commit.message") ?? "") { numbers.insert(n) } else if let s = m.str("sha") { without.append(s) }

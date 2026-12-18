@@ -6,15 +6,16 @@ import Foundation
 
 /// Hints about what waits to go live (IDEEN-72 B34), from the commit titles and the count. No file list needed.
 enum RiskHint: Equatable {
-    case migration, env, bigQueue, revert
+    case migration, env, bigQueue, revert, bigDiff
 
-    static func hints(titles: [String], pending: Int?) -> [RiskHint] {
+    static func hints(titles: [String], pending: Int?, info: PendingInfo? = nil) -> [RiskHint] {
         let t = titles.map { $0.lowercased() }
         var out: [RiskHint] = []
         if t.contains(where: { $0.contains("migrat") || $0.contains("schema") || $0.contains("alter table") }) { out.append(.migration) }
         if t.contains(where: { $0.contains("env var") || $0.contains("environment variable") || $0.contains(".env") || $0.contains("secret") }) { out.append(.env) }
         if t.contains(where: { $0.hasPrefix("revert") }) { out.append(.revert) }
         if (pending ?? titles.count) >= 20 { out.append(.bigQueue) }
+        if info?.big == true { out.append(.bigDiff) }
         return out
     }
 
@@ -24,6 +25,7 @@ enum RiskHint: Equatable {
         case .env: return L("A title mentions environment variables or secrets.", "Ein Titel nennt Umgebungsvariablen oder Secrets.")
         case .bigQueue: return L("20 or more commits go live at once.", "20 oder mehr Commits gehen auf einmal live.")
         case .revert: return L("A title is a revert.", "Ein Titel ist ein Revert.")
+        case .bigDiff: return L("The change is large (50 files or 2000 lines).", "Die Änderung ist groß (50 Dateien oder 2000 Zeilen).")
         }
     }
 }
@@ -117,5 +119,26 @@ struct DeployStats: Equatable {
 
     static func duration(_ s: TimeInterval) -> String {
         s < 90 ? "\(Int(s.rounded())) s" : s < 5400 ? "\(Int((s / 60).rounded())) min" : String(format: "%.1f h", s / 3600)
+    }
+}
+
+extension PhoneProject {
+    /// Why the newest commit is not live yet, in one sentence (IDEEN-72 B47); nil when there is nothing to explain.
+    /// Reads the state already loaded; it asks nobody.
+    var whyNotLive: String? {
+        guard changed || neverDeployed else { return nil }
+        if building { return L("A build is running: the newest commit goes live when it is ready.", "Ein Build läuft: der neueste Commit geht live, sobald er fertig ist.") }
+        if failed { return L("The last build failed, so the live version is still the older one. Fix the cause, then deploy again.", "Der letzte Build ist fehlgeschlagen, deshalb ist noch die ältere Version live. Ursache beheben, dann neu deployen.") }
+        if paused { return L("The service is paused.", "Der Dienst ist pausiert.") }
+        if let h = otherHost { return L("The repository is on \(h): deploy it there.", "Das Repository liegt auf \(h): dort deployen.") }
+        if autoDeploy { return L("Auto-deploy is connected, but no build for the newest commit was seen: a setting (ignored build step, skipped commit) may have held it back.", "Auto-Deploy ist verbunden, aber für den neuesten Commit wurde kein Build gesehen: eine Einstellung (übersprungener Build-Schritt, übersprungener Commit) kann ihn aufgehalten haben.") }
+        return L("Auto-deploy is off: nothing goes live until you deploy.", "Auto-Deploy ist aus: nichts geht live, bis du deployst.")
+    }
+}
+
+enum DeployPlan {
+    /// "Usually takes about 2 min" from the history read before; nil without enough finished builds.
+    static func usualTime(_ records: [DeployRecord]?) -> String? {
+        BuildTime.typical(records ?? []).map { L("Usually takes about \(DeployStats.duration($0)).", "Dauert meist etwa \(DeployStats.duration($0)).") }
     }
 }

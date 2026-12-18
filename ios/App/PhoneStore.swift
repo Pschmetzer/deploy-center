@@ -826,23 +826,7 @@ final class PhoneStore: ObservableObject {
         return log
     }
 
-    // MARK: Read-only extras (pull requests, previews, build time)
-
-    func openPulls(_ p: PhoneProject) async throws -> [OpenPull] {
-        if demo { return DemoData.pulls(p) }
-        guard let repo = p.repo, let branch = p.branch else { return [] }
-        return try await GitHub(token: token(.github)).openPulls(repo: repo, branch: branch)
-    }
-    func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
-        if demo { return DemoData.previews() }
-        return try await vercel().previews(p)
-    }
-    func buildTime(since: Date) async throws -> BuildUsage {
-        if demo { return DemoData.usage() }
-        return try await vercel().buildTime(since: since)
-    }
-
-    private func vercel() async throws -> Vercel {
+    func vercel() async throws -> Vercel {
         let v = token(.vercel) ?? ""
         return Vercel(token: v, team: try await vercelTeam(v).id)
     }
@@ -1094,12 +1078,16 @@ final class PhoneStore: ObservableObject {
         for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && p.group == .waiting && StaleWaiting.stale(oldestPendingAt: p.oldestPendingAt) {
             events.append(("stale:" + p.key, p.key, L("\(p.shownName) has waited for over a day", "\(p.shownName) wartet seit über einem Tag")))
         }
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && FailureReminder.due(failed: p.failed, since: p.latestAt) {
+            events.append(("reminder:" + p.key, p.key, L("\(p.shownName) is still failing", "\(p.shownName) schlägt weiter fehl")))
+        }
         let d = UserDefaults.standard
         if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
         events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
         // Once per deploy, marked only when it is really told.
+        events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
         events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         guard !events.isEmpty else { return }

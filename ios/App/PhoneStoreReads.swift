@@ -1,0 +1,19 @@
+// Deploy Center for iPhone — Read-only extras of the store (pull requests, previews, build time). They change nothing.
+
+import Foundation
+
+extension PhoneStore {
+    func openPulls(_ p: PhoneProject) async throws -> [OpenPull] {
+        if demo { return DemoData.pulls(p) }
+        guard let repo = p.repo, let branch = p.branch else { return [] }
+        return try await GitHub(token: token(.github)).openPulls(repo: repo, branch: branch)
+    }
+    func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
+        if demo { return DemoData.previews() }
+        return try await vercel().previews(p)
+    }
+    func buildTime(since: Date) async throws -> BuildUsage {
+        if demo { return DemoData.usage() }
+        return try await vercel().buildTime(since: since)
+    }
+}

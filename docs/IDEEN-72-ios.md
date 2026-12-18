@@ -7,64 +7,64 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## A. Übersicht und Liste (ProjectList, ProjectRow, ListTools, ListExtras, Summary)
 1. Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 fehlgeschlagen)“.
-2. Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
+2. ✅ (Chips Fehler/Wartet/Läuft vorhanden; Migration/Risiko als `is:migration`, `is:risky`) Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
 3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
-4. „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
+4. ✅ (SameChanges) „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
 5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
 6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
 7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
 8. Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
-9. Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
-10. Angeheftete Projekte oben.
+9. ✅ (Anheften, Deployen vorhanden; Logs/Öffnen im Kontextmenü) Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
+10. ✅ (vorhanden: Pins) Angeheftete Projekte oben.
 11. Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
 12. ✅ (Zurücksetzen-Knopf) Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
-13. Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
-14. Offline-Banner mit Alter des Caches.
-15. Skeleton-Zeilen beim ersten Laden statt Spinner.
+13. ✅ (vorhanden: Fußzeile mit Stand und Fehlern) Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
+14. ✅ (Alter des Caches im Banner) Offline-Banner mit Alter des Caches.
+15. ✅ (SkeletonRows) Skeleton-Zeilen beim ersten Laden statt Spinner.
 16. Projekt-Icons (Favicon der Domain, gecacht, Fallback Buchstabe in Farbe).
 17. Domain als Link-Chip in der Zeile.
 18. Fortschrittsbalken „2/4“ für laufende Render-Builds.
-19. „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
-20. Kompakte und ausführliche Zeilendichte (Einstellung).
+19. ✅ (noGitSource, grauer Zustand) „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
+20. ✅ (Menü „Zeilengröße“) Kompakte und ausführliche Zeilendichte (Einstellung).
 21. iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
-22. iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
+22. ✅ (vorhanden: Shortcuts.swift) iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
 23. iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
 24. Kontextmenü mit Vorschau (Peek) auf eine Zeile.
 25. Dynamic Type bis AX5 ohne abgeschnittene Zeilen.
-26. VoiceOver: Zeile liest „Name, wartet, 5 Commits, Vercel“ als ein Satz; Rotor für Filter.
-27. Zähler-Badge auf dem App-Icon = Anzahl Fehler (abschaltbar).
+26. ✅ (vorhanden: kombiniert + Rotor) VoiceOver: Zeile liest „Name, wartet, 5 Commits, Vercel“ als ein Satz; Rotor für Filter.
+27. ✅ (vorhanden: updateBadge) Zähler-Badge auf dem App-Icon = Anzahl Fehler (abschaltbar).
 28. Sparkline „Deploys pro Tag“ im Kopf.
 29. „Ersparnis seit …“-Zeile wie Mac (Ledger).
 30. Kosten-Zeile „Builds 7 Tage $X“.
 
 ## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
-31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht.
+31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ✅ `PendingInfo`
 32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub. ✅ Pull requests (`PullListView`)
-33. Diff-Statistik (+/−, Dateien) der wartenden Commits.
+33. Diff-Statistik (+/−, Dateien) der wartenden Commits. ✅ `PendingInfo`
 34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
-35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy.
+35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy. ✅ Release-Notes teilen im Detail, jetzt mit Risiko-Hinweisen
 36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
 37. Log-Live-Folgen mit Auto-Scroll und Pause.
 38. Fehlerklasse (`error_kind`) mit Erklärung und nächstem Schritt. ✅ `FailureHint`
-39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken.
+39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken. ⏭ Queue-Zeit liefern die Anbieter-Antworten der App nicht
 40. Vergleich „dieser Build vs. Median“ (langsamer/schneller). ✅ #2120 (`BuildCompare`)
 41. Rollback-Vorschau: was würde zurückgerollt (Commits), Face ID. ✅ `rollbackTarget`, Face ID
 42. Domains, TLS-Ablauf, DNS-Status des Projekts.
-43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod.
+43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod. ✅ `EnvNames` (nur Namen)
 44. Preview-Links der letzten PRs. ✅ `PreviewListView`
-45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
+45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf. ⏭ die App spricht nur mit den API-Hosts (`check-hosts.py`)
 46. Notizen je Projekt (vorhanden: Notes) mit Markdown und Checklisten. ✅ `NoteSection`
-47. „Warum nicht live?“-Erklärung (`why_not_live`).
-48. Freeze-Fenster anzeigen und vor Deploy warnen.
-49. Secrets-Scan der wartenden Commits vor Deploy anzeigen.
+47. „Warum nicht live?“-Erklärung (`why_not_live`). ✅ `whyNotLive`
+48. Freeze-Fenster anzeigen und vor Deploy warnen. ⏭ Freeze-Fenster liegen nur in der Mac-Konfiguration
+49. Secrets-Scan der wartenden Commits vor Deploy anzeigen. ⏭ ohne Diff-Dateien nur Titel, das wäre unzuverlässig
 50. Verlauf filtern nach Status/Zeitraum, Export als CSV. ✅ #2120 (Filter und CSV)
 51. Teilen-Link „Deploy-Status“ als Bild (ohne Geheimnisse).
 52. Dauer-Statistik (DORA: Häufigkeit, Lead Time, Fehlerquote, MTTR) je Projekt. ✅ #2120 (`DeployStats`, aus den letzten 15 Deploys)
 
 ## C. Deploy-Ablauf und Sicherheit (Asks, LiveDeploy, LockGrace, Keychain)
-53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten).
+53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten). ✅ `deploySummary` mit üblicher Bauzeit und Risiko
 54. Gestaffeltes „Go live: N“ mit Reihenfolge und Abbruch bei erstem Fehler. ✅ `deployMany`
-55. Abbrechen eines laufenden Builds (Face ID).
+55. Abbrechen eines laufenden Builds (Face ID). ✅ `cancelBuild` mit Face ID
 56. Deploy genau eines SHA (wie `--sha`) mit Auswahl aus Commits.
 57. Live Activity für mehrere gleichzeitige Builds (zusammengefasst). ✅ `Batch` in `PhoneStore`
 58. Dynamic Island: Phase + Restzeit-Schätzung (`eta`).
@@ -148,3 +148,22 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## Nachträge (Liste/Verbindung)
 (Hier ergänzen die Sessions A+F eigene Funde.)
+
+## Nachträge (Mitteilungen/Widgets/Qualität)
+126. Verlauf nach Tagen gruppieren — ✅ NoteInbox.byDay
+127. Verlauf nur Fehler zeigen — ✅ Auswahl „Alle / Fehler“
+128. Verlauf leeren und alle als gelesen markieren — ✅ Menü in der Ansicht
+129. Verlauf behält nur 30 Tage — ✅ NoteInbox.prune
+130. Ungelesene Zahl am Verlauf in den Einstellungen — ✅
+131. Erinnerung, wenn ein Projekt nach 2 h noch fehlschlägt (einmal je Deploy) — ✅ FailureReminder
+132. Aktion „Eine Stunde stumm“ an Fehler-Mitteilungen — ✅ MuteHour
+133. Ampel: nachts gelb — ✅ DayLight.night
+134. Rückblick: häufigster Wochentag — ✅ Review.busiestWeekday
+135. Rückblick: typische Dauer eines Fehlers bis zur Behebung — ✅ Recovery.typical
+136. Rückblick: Fehleranteil je Anbieter — ✅ Recovery.rates
+137. Übergabe-Notiz nennt die wahrscheinliche Ursache — ✅
+138. G113: Tests für unbekannte Felder, falsche Typen und Zeilen ohne ID (Vercel, Render) — ✅
+139. G111: Tap-Ziele 44 pt und Kontrastfarben der neuen Ansichten geprüft — ✅ (Color.*Text, minHeight 44)
+140. Widget-Konfiguration: nur wartende Projekte — ✅ FilterIntent.onlyWaiting
+141. Morgen- und Abendbericht schweigen innerhalb der Ruhezeiten — ✅ SummaryRules
+142. Rückblick als Text teilen (nur Zahlen, keine Projektnamen) — ✅ Review.Stats.text

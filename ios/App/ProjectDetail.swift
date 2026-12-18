@@ -97,9 +97,20 @@ struct ProjectDetail: View {
                 if let s = p.headSha, s != p.liveSha { ShaRow(label: L("Newest commit", "Neuester Commit"), sha: s) }
             }
             .textSelection(.enabled)
+            if let why = p.whyNotLive { Section { Label(why, systemImage: "questionmark.circle").font(.callout) } header: { Text(L("Why not live?", "Warum nicht live?")) } }
             if p.changed, let titles = p.pendingTitles, !titles.isEmpty {
                 Section {
-                    ForEach(Array(titles.enumerated()), id: \.offset) { Text($0.element).font(.callout) }
+                    if let d = p.pendingInfo?.diffText { Label(d, systemImage: "plus.forwardslash.minus").font(.footnote).foregroundStyle(.secondary) }
+                    if let info = p.pendingInfo, !info.commits.isEmpty {
+                        ForEach(Array(info.commits.enumerated()), id: \.offset) { _, c in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(c.title).font(.callout)
+                                Text(c.author + (c.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    } else {
+                        ForEach(Array(titles.enumerated()), id: \.offset) { Text($0.element).font(.callout) }
+                    }
                 } header: {
                     HStack {
                         Text(L("Goes live with the next deploy", "Geht mit dem nächsten Deploy live"))
@@ -109,7 +120,7 @@ struct ProjectDetail: View {
                             .accessibilityLabel(L("Share the release notes", "Release-Notes teilen"))
                     }
                 } footer: {
-                    let risks = RiskHint.hints(titles: titles, pending: p.pendingCommits)
+                    let risks = RiskHint.hints(titles: titles, pending: p.pendingCommits, info: p.pendingInfo)
                     if !risks.isEmpty {
                         Label(risks.map(\.text).joined(separator: " "), systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
                     }
@@ -132,6 +143,9 @@ struct ProjectDetail: View {
                 }
                 NavigationLink { DeployHistoryView(store: store, project: p) } label: {
                     Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
+                }
+                NavigationLink { EnvNamesView(store: store, project: p) } label: {
+                    Label(L("Environment variables", "Umgebungsvariablen"), systemImage: "key")
                 }
                 if p.repo != nil && p.branch != nil {
                     NavigationLink { PullListView(store: store, project: p) } label: {

@@ -22,6 +22,7 @@ struct ProjectList: View {
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
     /// "Only changed": hides projects that are up to date.
+    @AppStorage(RowDensity.defaultsKey) private var density = RowDensity.comfortable
     @AppStorage("onlyChanged") private var onlyChanged = false
     @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
     /// When the list was seen before this visit; nil at the very first one.
@@ -45,8 +46,8 @@ struct ProjectList: View {
         List(selection: $selection) {
             Section {
                 if store.offline {
-                    Label(L("Offline. You can read the list; deploying and rolling back are off until the connection is back.",
-                            "Offline. Du kannst die Liste lesen; Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
+                    Label(L("Offline. You can read the list\(store.loadedAt.map { " (read " + relative($0) + ")" } ?? ""); deploying and rolling back are off until the connection is back.",
+                            "Offline. Du kannst die Liste lesen\(store.loadedAt.map { " (Stand " + relative($0) + ")" } ?? ""); Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
                           systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
                 }
                 if let s = since, let news = SinceVisit.line(store.projects, since: s) {
@@ -164,7 +165,7 @@ struct ProjectList: View {
         // ⌘F, for a keyboard on the iPad.
         .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
         .refreshable { await store.refreshByHand() }
-        .overlay { if store.loading && store.projects.isEmpty { ProgressView().accessibilityLabel(L("Loading projects", "Projekte werden geladen")) } }
+        .overlay(alignment: .top) { if store.loading && store.projects.isEmpty { SkeletonRows() } }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 ShareLink(item: store.shareText) { Image(systemName: "square.and.arrow.up") }
@@ -174,6 +175,9 @@ struct ProjectList: View {
                 Menu {
                     Picker(L("Sort", "Sortierung"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Picker(L("Row size", "Zeilengröße"), selection: $density) {
+                        ForEach(RowDensity.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     Toggle(L("Only changed", "Nur geänderte"), isOn: $onlyChanged)
                     Divider()
@@ -205,6 +209,7 @@ struct ProjectList: View {
         }
     }
 
+    private var sameAsAbove: Set<String> { SameChanges.repeated(store.projects.filter { $0.group == .waiting }) }
     private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
     private func pick(_ s: ListShortcut) {
         switch s {
@@ -217,7 +222,7 @@ struct ProjectList: View {
 
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject) -> some View {
-        Row(p: p, running: store.running[p.key]).tag(p.key)
+        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key)).tag(p.key)
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
                 Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
@@ -279,6 +284,29 @@ struct ProjectList: View {
         if onlyChanged && p.group == .live { return false }
         let q = ListSearch(query)
         return q.isEmpty || q.matches(p, pinned: pins.contains(p.key))
+    }
+}
+
+/// Grey placeholder rows while the first read is under way (instead of a lone spinner).
+struct SkeletonRows: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach(0..<6, id: \.self) { _ in
+                HStack(spacing: 12) {
+                    Image(systemName: "circle.fill").font(.title3)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Project name placeholder").font(.body.weight(.semibold))
+                        Text("waiting · Vercel").font(.caption)
+                    }
+                }
+            }
+        }
+        .redacted(reason: .placeholder)
+        .padding(.horizontal)
+        .padding(.top, 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("Loading projects", "Projekte werden geladen"))
     }
 }
 
