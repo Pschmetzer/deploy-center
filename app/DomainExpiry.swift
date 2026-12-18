@@ -78,5 +78,6 @@ struct DomainExpiryCard: View {
         // --exit-zero: "one needs renewing" is an answer here, not a failure.
         let r = DomainExpiryReport.parse(try? await Tool.run(["domains-expiry", "--json", "--exit-zero"], timeout: 180))
         report = r; failed = r == nil; checking = false
+        if let r { ExpiryAlerts.announce(r) }
     }
 }
