@@ -38,9 +38,9 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 30. Kosten-Zeile „Builds 7 Tage $X“.
 
 ## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
-31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ⏭ später: braucht Autor/Zeit aus dem GitHub-Vergleich
+31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ✅ `PendingInfo`
 32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub. ✅ Pull requests (`PullListView`)
-33. Diff-Statistik (+/−, Dateien) der wartenden Commits. ⏭ später: Diff-Statistik aus dem GitHub-Vergleich
+33. Diff-Statistik (+/−, Dateien) der wartenden Commits. ✅ `PendingInfo`
 34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
 35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy. ✅ Release-Notes teilen im Detail, jetzt mit Risiko-Hinweisen
 36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
