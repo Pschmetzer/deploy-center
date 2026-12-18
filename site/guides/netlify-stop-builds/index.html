@@ -227,10 +227,10 @@ netlify deploy --prod</code></pre>
   <details><summary>Does Deploy Center support Netlify?</summary><p>Yes, as an opt-in host: <code>deploys providers enable netlify</code>. It uses a build hook and an ignore rule in <code>netlify.toml</code>, so a push builds nothing and a deploy from Deploy Center goes through.</p></details>
 
 <div class="ctabox">
-  <h2>Use Vercel or Render too?</h2>
-  <p>Deploy Center turns off auto-deploy on Vercel and Render in one click, Netlify and other hosts opt-in, and deploys what changed when you decide. Free and open source for macOS.</p>
+  <h2>Stop paying for a Netlify build on every push</h2>
+  <p>Deploy Center switches Netlify to build-hook builds only (<code>deploys providers enable netlify</code>), so a push builds nothing and you deploy what changed when you decide. Vercel and Render go off in one click too. Free and open source for macOS.</p>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac</a>
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download Deploy Center for Mac (works with Netlify)</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">View source</a>
   </div>
 </div>

@@ -227,10 +227,10 @@ netlify deploy --prod</code></pre>
   <details><summary>Unterstützt Deploy Center Netlify?</summary><p>Ja, als zuschaltbaren Host: <code>deploys providers enable netlify</code>. Es nutzt einen Build-Hook und eine ignore-Regel in <code>netlify.toml</code>, so baut ein Push nichts und ein Deploy aus Deploy Center geht durch.</p></details>
 
 <div class="ctabox">
-  <h2>Du nutzt auch Vercel oder Render?</h2>
-  <p>Deploy Center schaltet Auto-Deploy bei Vercel und Render mit einem Klick ab, Netlify und andere Hosts sind zuschaltbar, und es deployt, was sich geändert hat, wenn du es entscheidest. Kostenlos und Open Source für macOS.</p>
+  <h2>Bezahle nicht für einen Netlify-Build bei jedem Push</h2>
+  <p>Deploy Center stellt Netlify auf Builds nur per Build-Hook um (<code>deploys providers enable netlify</code>): Ein Push baut nichts, und du deployst, was sich geändert hat, wenn du es entscheidest. Vercel und Render schaltet es mit einem Klick ab. Kostenlos und Open Source für macOS.</p>
   <div class="cta">
-    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden</a>
+    <a class="btn primary" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Deploy Center für Mac laden (funktioniert mit Netlify)</a>
     <a class="btn" href="https://github.com/Pschmetzer/deploy-center">Quellcode ansehen</a>
   </div>
 </div>
