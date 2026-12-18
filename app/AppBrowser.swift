@@ -1,7 +1,8 @@
 // Deploy Center — the built-in browser: tabs, an address bar, quick links to Claude and ChatGPT, and next to the page a
 // panel for Claude's sessions (BrowserSessions.swift). Sign-ins stay: claude.ai tabs use the cookie store of that Claude
 // account (the one the Claude browser and the cloud cleaner use), every other tab one store of this browser. The person
-// signs in themselves; Deploy Center never stores or types a password or token. From a chatgpt.com tab the open
+// signs in themselves; Deploy Center never keeps a password or token of its own. Logins the person saves live only in the
+// macOS keychain (BrowserCredentials.swift) and are filled in on a click, after Touch ID, never submitted. From a chatgpt.com tab the open
 // conversation can be handed to Claude (ChatGPTHandover.swift): the page's text is read, only on that click.
 // A "verify you are human" page is left to the person.
 
@@ -9,6 +10,7 @@ import SwiftUI
 import AppKit
 import WebKit
 import Combine
+import UniformTypeIdentifiers
 
 /// One tab: its web view and what the tab bar and the address bar show.
 @MainActor final class BrowserTab: ObservableObject, Identifiable {
@@ -410,6 +412,18 @@ struct BrowserToolbar: View {
     @State private var address = ""
     @FocusState private var typing: Bool
     @State private var showThreads = false
+    @State private var logins: [SavedLogin] = []
+    @State private var loginNote: String?
+    @State private var addingLogin = false
+
+    private func pickCSV() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.commaSeparatedText]
+        panel.message = L("Choose the CSV exported from Chrome or the Passwords app", "CSV wählen, die aus Chrome oder der Passwörter-App exportiert wurde")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        loginNote = BrowserLogins.importCSV(url)
+        logins = BrowserLogins.store.list()
+    }
     @State private var importNote: String?
 
     private func importCookies(_ p: ChromeProfile, _ t: ChromeCookieImport.Target, account: String?) async {
@@ -440,6 +454,30 @@ struct BrowserToolbar: View {
             ChromeSignInTools()
             ChromeAccountMapMenu()
             Menu {
+                let here = logins.filter { BrowserCredentials.matches(page: tab.url, entry: $0.host) }
+                ForEach(here) { l in
+                    Button(L("Fill in: ", "Ausfüllen: ") + Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { Task { loginNote = await BrowserLogins.fill(l, in: tab.web) } }
+                }
+                if here.isEmpty { Text(L("No saved login for this page", "Keine gespeicherte Anmeldung für diese Seite")) }
+                Divider()
+                Button(L("Add …", "Hinzufügen …")) { addingLogin = true }
+                Button(L("Import CSV …", "CSV importieren …")) { pickCSV() }
+                if !logins.isEmpty {
+                    Menu(L("Remove", "Entfernen")) {
+                        ForEach(logins) { l in Button(Demo.mask(l.user) + " @ " + Demo.mask(l.host)) { BrowserLogins.store.remove(l); logins = BrowserLogins.store.list() } }
+                    }
+                }
+            } label: { Label(L("Logins", "Zugangsdaten"), systemImage: "key.fill") }
+                .help(L("Sign-in details live in the macOS keychain; Touch ID asks before one is used. Filled in only on the exact saved site, never submitted.", "Zugangsdaten liegen im macOS-Schlüsselbund; Touch ID fragt vor jeder Nutzung. Nur auf genau der gespeicherten Seite ausgefüllt, nie abgeschickt."))
+                .onAppear { logins = BrowserLogins.store.list() }
+                .popover(isPresented: $addingLogin, arrowEdge: .bottom) {
+                    LoginAddForm(host: BrowserCredentials.host(tab.url?.absoluteString ?? "") ?? "") { h, u, p in
+                        loginNote = BrowserLogins.store.save(host: h, user: u, password: p) ?? L("Saved in the keychain.", "Im Schlüsselbund gespeichert.")
+                        logins = BrowserLogins.store.list(); addingLogin = false
+                    }
+                }
+                .alert(loginNote ?? "", isPresented: Binding(get: { loginNote != nil }, set: { if !$0 { loginNote = nil } })) {}
+            Menu {
                 let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
                 ForEach(ChromeCookieImport.profiles()) { p in
                     Button(L("Claude ← ", "Claude ← ") + p.title) { Task { await importCookies(p, .claude, account: acct) } }
@@ -463,6 +501,29 @@ struct BrowserToolbar: View {
         .padding(8)
         .onAppear { address = tab.url?.absoluteString ?? "" }
         .onChange(of: tab.url) { _, u in if !typing { address = u?.absoluteString ?? "" } }
+    }
+}
+
+/// Asks for host, user and password; the password goes straight to the keychain and is not kept here.
+struct LoginAddForm: View {
+    @State var host: String
+    let save: (String, String, String) -> Void
+    @State private var user = ""
+    @State private var password = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Save a login in the keychain", "Zugangsdaten im Schlüsselbund speichern")).font(.headline)
+            TextField(L("Site (e.g. example.com)", "Seite (z. B. example.com)"), text: $host).textFieldStyle(.roundedBorder)
+            TextField(L("User name or email", "Benutzername oder E-Mail"), text: $user).textFieldStyle(.roundedBorder)
+            SecureField(L("Password", "Passwort"), text: $password).textFieldStyle(.roundedBorder)
+            Button(L("Save", "Speichern")) {
+                guard let h = BrowserCredentials.host(host) else { return }
+                save(h, user, password); password = ""
+            }
+            .disabled(BrowserCredentials.host(host) == nil || user.isEmpty || password.isEmpty)
+        }
+        .padding(12).frame(width: 300)
     }
 }
 

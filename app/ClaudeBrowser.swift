@@ -1,6 +1,7 @@
 // Deploy Center — its own Claude browser: claude.ai/code in a window, one tab per Claude account, sharing the cookie
 // store CloudCleaner uses (one WKWebsiteDataStore per account id). The person signs in there themselves; Deploy Center
-// never sees, stores or types a password or token.
+// keeps no password or token of its own (nothing is typed into a page by itself; logins the person saved in the
+// keychain for the built-in browser are filled in only on a click, see BrowserCredentials.swift).
 //
 // ClaudeBridge lets the CLI steer it: `deploys claude …` drops a request into ~/.config/deploys/claude-browser/inbox
 // (only processes of this user can write there) and reads the answer from outbox. Commands: status, list, archive <id>,
