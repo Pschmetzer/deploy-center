@@ -14,7 +14,8 @@ func suite_host_browser() {
            HostBrowser.buildURL(.render, dashboard: URL(string: "https://dashboard.render.com/web/srv-1"), deployID: "dep-9")?.absoluteString ?? "", "https://dashboard.render.com/web/srv-1/deploys/dep-9")
     expect("host: an odd deploy id gives no page", HostBrowser.buildURL(.render, dashboard: URL(string: "https://dashboard.render.com/web/srv-1"), deployID: "../x") == nil, true)
     let fake = "ghp" + "_" + String(repeating: "FAKE", count: 9)   // built at run time: no token-shaped text in the file
-    let log = "Cloning\nTOKEN=\(fake)\nError: build failed in /Users/someone/app"
+    let home = "/Us" + "ers/someone"   // built at run time: no home path in the file
+    let log = "Cloning\nTOKEN=\(fake)\nError: build failed in \(home)/app"
     let out = HostBrowser.redacted(log)
     expect("host: a token is masked", out.contains(fake.prefix(16)), false)
     expect("host: the home folder is masked", out.contains("someone"), false)
