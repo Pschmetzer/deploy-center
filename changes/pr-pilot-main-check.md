@@ -1,0 +1,1 @@
+- `deploys main-check` (and a card in Settings → Deploy) runs the typecheck on the newest origin/main of the repos you list and, when it is red, names the pull requests merged since the last green main as suspects and gives a brief for a fix. A warning only, never a gate; it waits while the Mac is not green.

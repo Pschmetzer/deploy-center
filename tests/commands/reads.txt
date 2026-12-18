@@ -186,6 +186,7 @@ spikes
 stale-branches
 stale-previews
 conflicts
+main-check
 star
 startup
 status
