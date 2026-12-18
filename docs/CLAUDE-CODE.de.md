@@ -146,4 +146,8 @@ Hat Autofix für den Fehler schon einen PR geöffnet, sagt der Skill Claude, nac
 `autofix(<project>)`-PR zu suchen, statt dasselbe zweimal zu beheben. In beiden Fällen ist der letzte Schritt
 derselbe: Du sagst Ja, dann geht es live.
 
+## Der Zustand als Kontext beim Start einer Sitzung
+
+[examples/claude-session-start.sh](../examples/claude-session-start.sh) ist ein `SessionStart`-Hook, der einer neuen Sitzung ein paar Zeilen Kontext gibt: den Branch und wie weit er hinter `origin/main` liegt (nach dem letzten Fetch; `DEPLOYS_SESSION_FETCH=1` holt vorher), die ersten Zeilen von `deploys perf status` und mit `DEPLOYS_SESSION_CONFLICTS=1` die Zahl deiner Pull Requests mit Merge-Konflikten (`deploys prs --json`, das GitHub fragt). Er liest nur: Er ändert keine Datei, keinen Git-Zustand und keine Einstellung, startet keinen Build und endet immer mit 0. Es wird nichts für dich eingerichtet. Kopiere ihn nach `~/.claude/hooks/session-start.sh`, mach ihn mit `chmod +x` ausführbar und trage ihn selbst in `~/.claude/settings.json` ein (der JSON-Block steht oben in der englischen Seite).
+
 Claude und Claude Code sind Marken von Anthropic. Deploy Center steht in keiner Verbindung zu Anthropic.
