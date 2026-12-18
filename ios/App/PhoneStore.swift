@@ -628,12 +628,7 @@ final class PhoneStore: ObservableObject {
         if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return }
         guard requireOnline() else { return }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
-        if UndoWindow.seconds > 0 {
-            undoKey = p.key
-            for _ in 0..<UndoWindow.steps(UndoWindow.seconds) where undoKey == p.key { try? await Task.sleep(for: .milliseconds(250)) }
-            guard undoKey == p.key else { say(L("Deploy of \(p.shownName) taken back.", "Deploy von \(p.shownName) zurückgenommen.")); return }
-            undoKey = nil
-        }
+        guard await waitOutUndo(p) else { return }
         Haptics.play(.deploy)
         let started = Date()
         do {
