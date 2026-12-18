@@ -128,6 +128,7 @@ import Combine
 
     /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).
     func loaded(_ web: WKWebView) {
+        VerificationWatch.pageLoaded(web) { [weak self] in if let t = self?.tabs.first(where: { $0.web === web }) { self?.current = t.id } }
         guard Self.isClaude(web.url), let id = tabs.first(where: { $0.web === web })?.account else { return }
         // Only a sign-in is noted: a tab on its way through the sign-in pages must not sign the account out.
         Task { @MainActor in if let who = await HiddenPage.account(in: web) { CloudCleaner.shared.markSeen(id, account: who) } }
@@ -436,6 +437,8 @@ struct BrowserToolbar: View {
                 }
                 .labelsHidden().frame(maxWidth: 180)
             }
+            ChromeSignInTools()
+            ChromeAccountMapMenu()
             Menu {
                 let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
                 ForEach(ChromeCookieImport.profiles()) { p in

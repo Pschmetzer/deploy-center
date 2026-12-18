@@ -34,6 +34,7 @@ enum WebPolicy {
     /// is enough for the hourly cleanup and `deploys claude`.
     func check(_ web: WKWebView) {
         guard let id = views.first(where: { $0.value === web })?.key else { return }
+        VerificationWatch.pageLoaded(web) { [weak self] in self?.account = id; self?.open(account: id) }
         Task { @MainActor in
             let who = await HiddenPage.account(in: web)
             CloudCleaner.shared.markSeen(id, account: who)

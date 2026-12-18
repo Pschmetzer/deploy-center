@@ -19,7 +19,9 @@ enum ChromeCookieImport {
     enum Target { case claude, chatgpt
         var domains: [String] { self == .claude ? ["claude.ai", "anthropic.com"] : ["chatgpt.com", "openai.com"] }
     }
-    struct Result { var imported = 0; var skipped = 0; var error: String? }
+    struct Result { var imported = 0; var skipped = 0; var error: String?
+        /// The earliest end of a sign-in (session) cookie that was taken over; nil when there is none or it has no end.
+        var earliest: Date? }
 
     static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Google/Chrome")
 
@@ -43,6 +45,7 @@ enum ChromeCookieImport {
         for row in rows {
             guard let c = row.cookie else { r.skipped += 1; continue }
             await jar.setCookie(c); r.imported += 1
+            if let d = c.expiresDate, c.name.lowercased().contains("session") { r.earliest = min(r.earliest ?? d, d) }
         }
         if rows.isEmpty { r.error = L("No sign-in cookies for this site in that Chrome profile.", "Keine Anmelde-Cookies für diese Seite in diesem Chrome-Profil.") }
         return r
@@ -67,7 +70,25 @@ enum ChromeCookieImport {
         }
     }
 
+    /// Chrome's key for the length of one "all accounts" run: in memory only, dropped at the end, so the keychain asks once.
+    private static let cache = NSLock()
+    nonisolated(unsafe) private static var cachedKey: Data?
+    nonisolated(unsafe) private static var caching = false
+    static func withKeyCache<T>(_ body: () async -> T) async -> T {
+        cache.withLock { caching = true; cachedKey = nil }
+        defer { cache.withLock { caching = false; cachedKey = nil } }
+        return await body()
+    }
+
     private static func key() throws -> Data {
+        cache.lock(); defer { cache.unlock() }
+        if caching, let k = cachedKey { return k }
+        let k = try deriveKey()
+        if caching { cachedKey = k }
+        return k
+    }
+
+    private static func deriveKey() throws -> Data {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/security")
         p.arguments = ["find-generic-password", "-w", "-s", "Chrome Safe Storage", "-a", "Chrome"]
         let out = Pipe(); p.standardOutput = out; p.standardError = Pipe()
