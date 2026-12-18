@@ -1,0 +1,1 @@
+- New example hook `examples/post-deploy-sentry-new-issues.sh`: after a start it counts the Sentry issue groups first seen in the commit's release and suggests `deploys rollback` from a set number. It only reports.

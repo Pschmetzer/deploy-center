@@ -154,7 +154,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 126. **Verwandte Projekte:** App erkennt (gleiches Repo, gleiche Domain-Wurzel) „Frontend/Backend/Cron“ und baut Gruppen automatisch; manuell überschreibbar (alte #27 hatte nur das Repo).
 127. **Statusfarbe der Domain:** TLS-Ablauf in Tagen, DNS erreichbar? (Idee 129 alt nennt Ablauf; hier als Ampel in der Zeile, einmal am Tag geprüft).
 128. **Echte Verfügbarkeit:** Der Live-Check läuft nicht nur nach dem Deploy, sondern einmal pro Stunde als Mini-Monitor; bei Ausfall eine Mitteilung. Ersetzt für kleine Projekte einen Uptime-Dienst.
-129. **Anbindung an Fehlermelder (Sentry u. ä.):** nach dem Deploy neue Fehler-Gruppen seit Release anzeigen; bei Anstieg „Zurückrollen?“ anbieten.
+129. ✅ (`examples/post-deploy-sentry-new-issues.sh`, als Hook-Beispiel; Status: PR) **Anbindung an Fehlermelder (Sentry u. ä.):** nach dem Deploy neue Fehler-Gruppen seit Release anzeigen; bei Anstieg „Zurückrollen?“ anbieten.
 130. **Slack/Teams-Befehl:** `/deploy status` aus dem Chat (Server nötig; als optionales Beispiel-Skript, nicht Teil der App).
 131. **Geplante Wartung:** Zeitfenster „Dienstag 3 Uhr“, in dem Deploys erlaubt sind, mit Hinweis außerhalb (Idee 25 alt als Sperre; hier als Erlaubnis-Fenster).
 132. **„Wer hat zuletzt geändert?“:** pro Projekt der Autor des Kopf-Commits, damit man bei Unklarheit gezielt nachfragen kann (Daten aus `details` da).
