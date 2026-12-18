@@ -17,7 +17,7 @@ x_start_day_main() {
     case "$1" in --json) json=1 ;; *) die_usage "Usage: deploys start-day [--json]" ;; esac
     shift
   done
-  local creds accts failed best all row repo name prs rows="[]" open
+  local creds accts failed best all row repo name rows="[]" open
   creds="$("$SELF" creds --json 2>/dev/null)" || true   # exit 1 = a key is refused; the JSON is still the answer
   printf '%s' "$creds" | jq -e 'type == "array"' >/dev/null 2>&1 || creds='[]'
   creds="$(jq -c 'map({platform, label: (.label // .platform), ok: (.accepted == true), source: (.source // "")})' <<<"$creds")"
