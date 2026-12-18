@@ -3,7 +3,13 @@ import AppKit
 
 var fails = 0
 /// Compares the printed values: unwrap an optional first (`?? "nil"`), or `Optional("x")` never equals `"x"`.
+func unwrapOptional(_ x: Any) -> Any {
+    let m = Mirror(reflecting: x)
+    guard m.displayStyle == .optional else { return x }
+    return m.children.first.map { unwrapOptional($0.value) } ?? "nil"
+}
 func expect(_ name: String, _ got: Any, _ want: Any) {
+    let got = unwrapOptional(got), want = unwrapOptional(want)
     if "\(got)" == "\(want)" { print("ok   \(name)") } else { print("FAIL \(name): expected [\(want)], got [\(got)]"); fails += 1 }
 }
 func item(_ p: Platform = .vercel, changed: Bool? = nil, last: String? = "a", head: String? = "b",

@@ -21,9 +21,9 @@ expect "cache --json: both caches, no star list" "$(bash deploys cache --json | 
 expect "cache --json: bytes and files" "$(bash deploys cache ls --json | jq -r '.[] | select(.name == "etag") | "\(.bytes):\(.files)"')" "8:1"
 has "cache: the table names the cache" "$(bash deploys cache)" "etag"
 has "cache clear: without --yes only says" "$(bash deploys cache clear build)" "Would remove build"
-expect "cache clear: without --yes nothing is gone" "$(ls "$DEPLOYS_CONFIG" | grep -c build-cache)" 1
+expect "cache clear: without --yes nothing is gone" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c build-cache)" 1
 bash deploys cache clear build etag --yes >/dev/null
-expect "cache clear --yes: the caches are gone" "$(ls "$DEPLOYS_CONFIG" | grep -c 'build-cache\|^etag$')" 0
+expect "cache clear --yes: the caches are gone" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'build-cache\|^etag$')" 0
 expect "cache clear: the settings stay" "$(cat "$DEPLOYS_CONFIG/stars.json")" '["alpha"]'
 bash deploys cache clear stars >/dev/null 2>&1; expect "cache clear: a name that is no cache is exit 2" "$?" 2
 bash deploys cache clear >/dev/null 2>&1; expect "cache clear: no name is exit 2" "$?" 2
@@ -45,7 +45,7 @@ out="$(bash deploys doctor --fix 2>&1)"
 has "doctor --fix: names an old lock file" "$out" "stars.json.lock"
 case "$out" in *new.json.lock*) fail "doctor --fix: a young lock is not named" "named" ;; *) ok "doctor --fix: a young lock is not named" ;; esac
 has "doctor --fix: the command is quoted" "$out" "rm -rf '"
-expect "doctor --fix: nothing was removed" "$(ls "$DEPLOYS_CONFIG" | grep -c 'lock')" 3
+expect "doctor --fix: nothing was removed" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c 'lock')" 3
 expect "doctor --fix --json: changed false, lock fixes in the list" "$(bash deploys doctor --fix --json | jq -r '[.changed, ([.fixes[] | select(.problem | test("lock file"))] | length)] | @csv')" "false,2"
 
 # deploy-at cancel stays open to an observer (it only takes a plan back), planning does not

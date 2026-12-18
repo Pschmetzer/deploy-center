@@ -17,7 +17,7 @@ func suite_chrome_signin() {
     }
     let early = now.addingTimeInterval(5_000), late = now.addingTimeInterval(90_000)
     let e = ChromeSignIn.earliest([cookie("sessionKey", late), cookie("session-two", early), cookie("theme", now.addingTimeInterval(10))])
-    expect("chrome: earliest end of the session cookies only", Int(e?.timeIntervalSince(now) ?? 0), 5_000)
+    expect("chrome: earliest end of the session cookies only", abs((e?.timeIntervalSince(now) ?? 0) - 5_000) <= 1.5, true)   // the cookie keeps whole seconds
     expect("chrome: none without an end", ChromeSignIn.earliest([cookie("sessionKey", nil)]) == nil, true)
     expect("verify: a code field", VerificationWatch.looksLikeCheck("Welcome", codeField: true), true)
     expect("verify: a phrase", VerificationWatch.looksLikeCheck("Enter the Code we sent", codeField: false), true)

@@ -53,7 +53,7 @@ private func unwrapped(_ x: Any) -> Any {
     expect("nightly: missing fields tolerated", n?.repos.count, 1)
     expect("nightly: defaults", n?.scheduled, false)
     let ps = try? JSONDecoder().decode(PerfStatus.self, from: Data(#"{"time":100}"#.utf8))
-    expect("perf status: only time is a must", ps?.level, "green")
+    expect("perf status: only time is a must, a missing level is unknown (grey)", ps?.level, "unknown")
     expect("perf status: no time fails", (try? JSONDecoder().decode(PerfStatus.self, from: Data("{}".utf8))) == nil, true)
     let al = try? JSONDecoder().decode(AutoDeployAllowance.self, from: Data(#"{"platform":"Render","project":"x","expiresAt":"1767225600"}"#.utf8))
     expect("allowance: numeric string expiry", al?.expiresAt, Date(timeIntervalSince1970: 1_767_225_600))

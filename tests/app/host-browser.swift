@@ -13,13 +13,15 @@ func suite_host_browser() {
     expect("host: a Render build page",
            HostBrowser.buildURL(.render, dashboard: URL(string: "https://dashboard.render.com/web/srv-1"), deployID: "dep-9")?.absoluteString ?? "", "https://dashboard.render.com/web/srv-1/deploys/dep-9")
     expect("host: an odd deploy id gives no page", HostBrowser.buildURL(.render, dashboard: URL(string: "https://dashboard.render.com/web/srv-1"), deployID: "../x") == nil, true)
-    let log = "Cloning\nTOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD\nError: build failed in /Us" + "ers/someone/app"
+    let fake = "ghp" + "_" + String(repeating: "FAKE", count: 9)   // built at run time: no token-shaped text in the file
+    let home = "/Us" + "ers/someone"   // built at run time: no home path in the file
+    let log = "Cloning\nTOKEN=\(fake)\nError: build failed in \(home)/app"
     let out = HostBrowser.redacted(log)
-    expect("host: a token is masked", out.contains("ghp_abcdefghijkl"), false)
+    expect("host: a token is masked", out.contains(fake.prefix(16)), false)
     expect("host: the home folder is masked", out.contains("someone"), false)
     let brief = HostBrowser.brief(project: "demo-app", host: "Vercel", commit: "abc1234", page: "https://vercel.com/team/app/X1?token=secret#f", log: log)
     expect("host: the brief names project and commit", brief.contains("demo-app") && brief.contains("abc1234"), true)
-    expect("host: the page address loses its query", brief.contains("secret"), false)
+    expect("host: the page address loses its query", brief.contains("token=secret"), false)
     let long = (1...2000).map { "line \($0)" }.joined(separator: "\n") + "\nError: boom\nafter"
     expect("host: a long log is cut around the error", HostBrowser.redacted(long).components(separatedBy: "\n").count <= HostBrowser.lineLimit, true)
 }

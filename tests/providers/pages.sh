@@ -19,7 +19,7 @@ page100() { jq -nc --arg p "$1" '[range(0;100) | {id:("\($p)-\(.)"), name:("n\(.
 # shellcheck source=../../providers/koyeb.sh
 . ./providers/koyeb.sh
 koyeb_call() { jq -nc '{services: [range(0;100) | {id:("s\(.)"), name:"n"}]}'; }
-out="$(koyeb_services 2>&1 >/dev/null)"; rc=$?
+out="$(koyeb_services 2>&1 >/dev/null)"
 has "koyeb: a repeated page is a reason" "$out" "repeats a page"
 koyeb_call() { case "$2" in *offset=100*) jq -nc '{services: [range(0;100) | {id:("t\(.)"), name:"n"}]}' ;; *offset=*) jq -nc '{services: []}' ;; *) jq -nc '{services: [range(0;100) | {id:("s\(.)"), name:"n"}]}' ;; esac; }
 expect "koyeb: a second page is read" "$(koyeb_services 2>&1 | jq '.services | length')" "200"

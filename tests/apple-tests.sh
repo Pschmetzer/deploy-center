@@ -1,7 +1,7 @@
 #!/bin/bash
 # deploys apple: saves team, key and issuer, copies the key with mode 600, says what is missing. Made-up values only.
 set -u
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 1
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 export DEPLOYS_CONFIG="$T/cfg" APPLE_KEY_DIR="$T/keys"
 fail=0; expect() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected [$3], got [$2]"; fail=$((fail+1)); fi; }

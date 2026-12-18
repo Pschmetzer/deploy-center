@@ -85,7 +85,7 @@ expect "deploy: one dispatch POST with the branch as the body" "$(grep -c '^curl
 ghpages_deploy_json alpha --input environment=production --input dry_run=false >/dev/null 2>&1
 expect "deploy: --input goes into the dispatch body" "$(grep '^body ' "$CALLS" | sed 's/^body //')" '{"ref":"main","inputs":{"environment":"production","dry_run":"false"}}'
 : > "$CALLS"
-expect "deploy: a bad input name is refused, nothing is sent" "$( ( (ghpages_deploy_json alpha --input 'a b=1') >/dev/null 2>&1; echo $?:$(grep -c '^curl' "$CALLS")) )" "1:0"
+expect "deploy: a bad input name is refused, nothing is sent" "$( ( (ghpages_deploy_json alpha --input 'a b=1') >/dev/null 2>&1; echo "$?:$(grep -c '^curl' "$CALLS")") )" "1:0"
 : > "$CALLS"
 ghpages_deploy_json alpha >/dev/null 2>&1
 expect "deploy: the run is not listed yet: queued, no id" "$(echo "$d" | jq -c '[.id, .phase, .url]')" '[null,"queued","https://example.github.io/alpha/"]'
@@ -107,11 +107,11 @@ expect "deploy: a refused dispatch says what to check" "$( (ghpages_deploy_json 
 expect "cancel" "$(ghpages_cancel beta 5000000010 | jq -c '[.id, .phase]')" '["5000000010","canceled"]'
 expect "cancel: a POST on the run" "$(grep -c '^curl POST .*/actions/runs/5000000010/cancel' "$CALLS")" "1"
 expect "cancel: an odd run id is refused" "$( (ghpages_cancel beta 'x;y') >/dev/null 2>&1; echo $?)" "1"
-for f in "ghpages_off alpha"; do
+f="ghpages_off alpha"; {
   : > "$CALLS"; msg="$( ($f) 2>&1 )"; rc=$?
   expect "$f is refused: $rc, nothing sent" "$rc:$(grep -c '^curl' "$CALLS")" "1:0"
   has "$f says so" "$msg" "GitHub Pages cannot"
-done
+}
 
 # rollback: the newest successful run before the live one runs again (IDEEN-72 #507)
 : > "$CALLS"

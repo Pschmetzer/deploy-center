@@ -7,7 +7,7 @@ import AppKit
     expect("window rule summary", DeployWindowSettings.summary(.init(days: ["fri", "sat"], from: "15:00")),
            L("Fri, Sat 15:00–24:00", "Fr, Sa 15:00–24:00"))
     expect("window rule over midnight", DeployWindowSettings.summary(.init(from: "22:00", to: "06:00")),
-           L("every day 22:00–06:00 (over midnight)", "jeden Tag 22:00–06:00 (über Mitternacht)"))
+           L("every day 22:00–06:00 (over midnight; the hours after it belong to the day it started)", "jeden Tag 22:00–06:00 (über Mitternacht; die Stunden danach gehören zum Tag, an dem es beginnt)"))
     do {
         let suite = "dc-test-lang-\(UUID().uuidString)"
         let d = UserDefaults(suiteName: suite)!

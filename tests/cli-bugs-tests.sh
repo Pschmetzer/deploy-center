@@ -38,8 +38,8 @@ g1="$(mktemp)"; g2="$(mktemp)"   # two processes (the app and a command of yours
 for g in "$g1" "$g2"; do PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 DEPLOYS_ETAG_DIR="$et" bash -c '. ./deploys; gh_etag repos/a/b/commits/main > "$1"' _ "$g" 2>>"$tmp/gerr" & done; wait
 r1="$(cat "$g1" "$g2")"; [ ! -s "$tmp/gerr" ] || r1="$r1 $(cat "$tmp/gerr")"
 expect "gh_etag: two readers of one path get the body" "$r1" '{"sha":"1"}{"sha":"1"}'
-expect "gh_etag: no .out file is left" "$(ls "$et" | grep -c '\.out' || true)" 0
-expect "gh_etag: answer and etag are kept in one file" "$(ls "$et" | grep -c "\.cache$")" 1
+expect "gh_etag: no .out file is left" "$(find "$et" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c '\.out' || true)" 0
+expect "gh_etag: answer and etag are kept in one file" "$(find "$et" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c "\.cache$")" 1
 
 # 331: watch_kill_tree ends three levels.
 ( . lib/verify.sh; bash -c 'bash -c "sleep 30 & wait" & wait' & top=$!; sleep 0.5
@@ -96,7 +96,7 @@ bash deploys star alpha >/dev/null 2>&1; expect "star: works when the lock is go
 rm -f "$DEPLOYS_CONFIG/ignored.json"; bash deploys ignore --list >/dev/null 2>&1
 expect "ignore: the list file is made whole" "$(cat "$DEPLOYS_CONFIG/ignored.json")" "[]"
 echo alpha > "$DEPLOYS_CONFIG/names"; bash deploys ignore zzz >/dev/null 2>&1
-expect "ignore: a typo leaves no temp file" "$(ls -a "$DEPLOYS_CONFIG" | grep -c '^\.ignore\.')" 0
+expect "ignore: a typo leaves no temp file" "$(find "$DEPLOYS_CONFIG" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c '^\.ignore\.')" 0
 
 # 394: version --json is made by jq.
 expect "version --json: valid, with the providers" "$(bash deploys --version --json | jq -r '.providers | length > 5')" true
@@ -116,11 +116,11 @@ expect "completion uninstall: the rest of the file stays" "$(cat "$HOME/.zshrc")
 has "completion uninstall: nothing left to remove" "$(bash deploys completion uninstall zsh --yes)" "Nothing to remove"
 
 # 346: the completion script is kept and used again.
-a="$(bash deploys completion zsh)"; kept="$(ls "$DEPLOYS_CONFIG/completions" | grep -c '^zsh\.')"
+a="$(bash deploys completion zsh)"; kept="$(find "$DEPLOYS_CONFIG/completions" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep -c '^zsh\.')"
 b="$(bash deploys completion zsh)"
 expect "completion: a copy is kept" "$kept" 1
 expect "completion: the second answer is the same" "$b" "$a"
-printf '#changed\n' > "$DEPLOYS_CONFIG/completions/$(ls "$DEPLOYS_CONFIG/completions" | grep '^zsh\.')"
+printf '#changed\n' > "$DEPLOYS_CONFIG/completions/$(find "$DEPLOYS_CONFIG/completions" -mindepth 1 -maxdepth 1 -exec basename {} \; 2>/dev/null | grep '^zsh\.')"
 expect "completion: a kept copy is used" "$(bash deploys completion zsh)" "#changed"
 sleep 1; touch lib/x-star.sh   # a newer lib file: made again
 expect "completion: a newer lib file makes it again" "$([ "$(bash deploys completion zsh)" = "$a" ] && echo same)" same

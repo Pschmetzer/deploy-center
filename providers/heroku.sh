@@ -63,7 +63,7 @@ heroku_call() {
   # must not add directives, so it is escaped, and a control character is refused without a call.
   qkey="$(curl_cfg_quote "$key")" || { echo "Heroku: the key has a line break or control character in it (a paste mistake?): set it again without" >&2; return 1; }
   [ -z "${HEROKU_API_KEY:-}" ] || fix="check HEROKU_API_KEY in the environment"
-  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/vnd.heroku+json; version=3" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/vnd.heroku+json; version=3" -K -)
   [ -z "$range" ] || args+=(-H "Range: $range")
   if [ -n "$body" ]; then bodyf="$(mktemp)"; printf '%s' "$body" > "$bodyf"; args+=(-H "Content-Type: application/json" --data-binary "@$bodyf"); fi
   # The headers are needed for Retry-After: a file of our own when the caller gave none.

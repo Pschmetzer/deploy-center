@@ -60,7 +60,7 @@ expect "deploy: starts a build" "$(echo "$d" | jq -c '[.id, .phase]')" '["bld-al
 expect "deploy: one POST, the build of the service" "$(grep -c '^curl POST .*/projects/demo/services/alpha/build$' "$CALLS")" "1"
 expect "deploy: a bad id sends no POST" "$(: > "$CALLS"; ( northflank_deploy_json "a/b/c" ) >/dev/null 2>&1; ( northflank_deploy_json "alpha" ) >/dev/null 2>&1; grep -c '^curl' "$CALLS")" "0"
 expect "deploy: a one-character hash is refused like on the other hosts" "$(: > "$CALLS"; ( northflank_deploy_json demo/alpha --sha a ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
-expect "deploy: a 41-character hash is refused" "$(( northflank_deploy_json demo/alpha --sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ) 2>&1 | grep -c '4 to 40')" "1"
+expect "deploy: a 41-character hash is refused" "$( ( northflank_deploy_json demo/alpha --sha aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ) 2>&1 | grep -c '4 to 40')" "1"
 expect "deploy: a bad sha sends nothing" "$(: > "$CALLS"; ( northflank_deploy_json demo/alpha --sha 'x;y' ) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 : > "$CALLS"; northflank_deploy_json demo/alpha --sha abc1234 >/dev/null
 expect "deploy --sha: the commit is in the body" "$(grep -c '^curl POST' "$CALLS")" "1"

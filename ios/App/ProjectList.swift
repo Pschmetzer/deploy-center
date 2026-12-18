@@ -342,8 +342,8 @@ struct SkeletonRows: View {
                 HStack(spacing: 12) {
                     Image(systemName: "circle.fill").font(.title3)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Project name placeholder").font(.body.weight(.semibold))
-                        Text("waiting · Vercel").font(.caption)
+                        Text(L("Project name placeholder", "Platzhalter für den Projektnamen")).font(.body.weight(.semibold))
+                        Text(L("waiting · Vercel", "wartet · Vercel")).font(.caption)
                     }
                 }
             }

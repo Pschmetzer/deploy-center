@@ -265,7 +265,7 @@ sdk_check() {
   local now last prev
   now="$(xcrun --show-sdk-version 2>/dev/null)" || return 0
   [ -n "$now" ] || return 0
-  last="$(ls -1 "$DIST"/build-info-*.json 2>/dev/null | grep -v "build-info-$VERSION.json" | sort -V | tail -n 1)"
+  last="$(find "$DIST" -maxdepth 1 -name 'build-info-*.json' ! -name "build-info-$VERSION.json" 2>/dev/null | sort -V | tail -n 1)"
   [ -n "$last" ] || return 0
   prev="$(jq -r '.macosSdk // empty' "$last" 2>/dev/null)"
   [ -n "$prev" ] || return 0

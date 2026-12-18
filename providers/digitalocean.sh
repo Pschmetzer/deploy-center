@@ -101,7 +101,7 @@ digitalocean_call() {
     [ -z "${DIGITALOCEAN_TOKEN:-}" ] || fix="check DIGITALOCEAN_TOKEN in the environment; it needs read and update scope for apps"
     digitalocean_http "$method" "$DIGITALOCEAN_API$path" "" "$key" "$fix"; return
   fi
-  local args=(-sS --compressed -A "deploy-center-cli" --proto =https --proto-redir =https --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
+  local args=(-sS --compressed -A "deploy-center-cli" --proto "=https" --proto-redir "=https" --connect-timeout 10 --max-time 60 -X "$method" -H "Accept: application/json" -K -)
   # A body goes through a private file, not an argument: a spec can hold plain env values.
   if [ -n "$body" ]; then
     bodyf="$(umask 077; mktemp)"; printf '%s' "$body" > "$bodyf"
@@ -154,7 +154,7 @@ digitalocean_call() {
 digitalocean_fetch() {
   case "$1" in https://*) ;; *) echo "DigitalOcean: skipped a log URL that is not https" >&2; return 1 ;; esac
   # On stdin, not in the process list; two redirects at most.
-  curl_url_cfg "$1" | curl -K - -sSfL --proto =https --proto-redir =https --max-redirs 2 --connect-timeout 10 --max-time 120
+  curl_url_cfg "$1" | curl -K - -sSfL --proto "=https" --proto-redir "=https" --max-redirs 2 --connect-timeout 10 --max-time 120
 }
 
 # Every app, all pages (links.pages.next is set while there are more).
