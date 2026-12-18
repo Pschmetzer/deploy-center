@@ -2236,7 +2236,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       echo "$st" | af_save; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
       [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
     fi
-    att="$(af_level "$att" "$text" "$c")"; echo "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"
+    att="$(af_level "$att" "$text" "$c")"; { printf '%s\n' "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"; } 2>/dev/null || true
     af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
     eng="$(af_bisect_engine "$eng" "$plat" "$att")"
     # FEA-017: what kind of failure it looks like, from the masked log (a hint for the app, not a gate).
