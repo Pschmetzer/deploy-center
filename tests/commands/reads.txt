@@ -185,6 +185,7 @@ snooze
 spikes
 stale-branches
 stale-previews
+conflicts
 star
 startup
 status
