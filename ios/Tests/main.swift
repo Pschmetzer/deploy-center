@@ -1087,7 +1087,9 @@ do {
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
+runListTests()
 do {
+
 do {
     let cmp: JSON = ["files": [["additions": 10, "deletions": 2], ["additions": 5, "deletions": 0]]]
     let commits: [JSON] = [["commit": ["message": "old\nbody", "author": ["name": "Ann"], "committer": ["date": "2026-12-01T10:00:00Z"]]],
@@ -1098,6 +1100,19 @@ do {
     check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
     let big = PendingInfo(commits: [], files: 60, additions: 1, deletions: 1, filesCapped: false)
     check(RiskHint.hints(titles: [], pending: 1, info: big) == [.bigDiff], "risk: big diff")
+}
+do {
+    KeyHealth.reset()
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    let h = ["x-ratelimit-remaining": "40", "x-ratelimit-limit": "5000", "x-ratelimit-reset": "1800000600", "github-authentication-token-expiration": "2027-01-10 10:00:00 UTC"]
+    KeyHealth.note(host: "api.github.com", headers: { h[$0] }, now: now)
+    let l = KeyHealth.limit(host: "api.github.com")
+    check(l?.remaining == 40 && l?.limit == 5000 && l.map(KeyHealth.low) == true && KeyHealth.limit(host: "api.vercel.com") == nil, "key health: limit noted per host, low under a tenth")
+    check(KeyHealth.expires(host: "api.github.com") != nil && KeyHealth.expiry("nonsense") == nil, "key health: token expiry parsed")
+    check(KeyHealth.expiry(of: now.addingTimeInterval(5 * 86_400), now: now) == .soon(days: 5) && KeyHealth.expiry(of: now.addingTimeInterval(-1), now: now) == .over
+          && KeyHealth.expiry(of: now.addingTimeInterval(40 * 86_400), now: now) == .ok(days: 40), "key health: expiry states")
+    check(KeyHealth.ageDays(savedAt: now.addingTimeInterval(-95 * 86_400), now: now) == 95 && KeyHealth.ageDays(savedAt: nil, now: now) == nil, "key health: key age")
+    KeyHealth.reset()
 }
     var r = PhoneProject(provider: .render, id: "r", name: "r"); r.pendingTitles = ["Add migration for users", "Fix typo"]
     var c = PhoneProject(provider: .render, id: "c", name: "c"); c.pendingTitles = ["Fix typo"]
@@ -1165,5 +1180,6 @@ do {
     check(fWithSplit.onlyWaiting().projects.allSatisfy { $0.status == .waiting } && fWithSplit.onlyWaiting().failed == fWithSplit.failed, "widget: only waiting rows, numbers stay")
 }
 
+runDetailChecks()
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

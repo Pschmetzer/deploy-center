@@ -1,0 +1,132 @@
+// Deploy Center for iPhone — The state of PhoneStore: the widget snapshot, the badge and the notes for what changed.
+
+import Foundation
+import LocalAuthentication
+import Network
+import UIKit
+import UserNotifications
+import WidgetKit
+
+@MainActor
+extension PhoneStore {
+    // MARK: Widget snapshot, badge and notifications
+
+    func makeSnapshot() -> DeploySnapshot {
+        let rows: [DeploySnapshot.Project] = projects.compactMap { p in
+            guard let s = p.snapshotStatus else { return nil }
+            // Building or failed: since the attempt started, not since what is live. No commit text: no widget shows it.
+            return .init(name: p.shownName, platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
+                         prs: p.pendingPRs ?? 0, since: s == .waiting ? p.oldestPendingAt : (p.latestAt ?? p.liveAt),
+                         message: nil, key: p.key)
+        }
+        let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
+        let sorted = rows.sorted { (order[$0.status] ?? order.count, -$0.prs, $0.name) < (order[$1.status] ?? order.count, -$1.prs, $1.name) }
+        // The saving is the Mac app's figure (handed over with the keys, a month's worth); without it the widget hides the line (IDEEN-12 C37).
+        let saving: DeploySnapshot.Saving? = {
+            guard !demo, !ignoreLink, let m = linked?.savingPerMonth, m > 0 else { return nil }
+            return .init(before: m / 30, after: 0)
+        }()
+        return DeploySnapshot(at: loadedAt ?? Date(), demo: demo, waitingProjects: waiting.count,
+                              waitingCommits: waiting.reduce(0) { $0 + ($1.pendingCommits ?? 0) }, waitingPRs: waitingPRs,
+                              building: rows.filter { $0.status == .building }.count,
+                              failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
+                              language: appLanguage, connected: demo || hasAccount,
+                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
+                              upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max())
+    }
+
+    /// The widget is reloaded only when what it shows changed, or its time is 15 minutes old:
+    /// each reload counts against the widget's daily budget.
+    func writeSnapshot() {
+        QuickActions.update(projects)
+        Spotlight.index(projects, demo: demo)
+        guard let url = DeploySnapshot.groupURL else { return }
+        let snap = makeSnapshot()
+        let old = DeploySnapshot.read(url)
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // After the first unlock (the widget reads it with the phone locked), and out of backups, like the last list.
+        try? DeploySnapshot.encoder.encode(snap).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        var res = url, v = URLResourceValues(); v.isExcludedFromBackup = true
+        try? res.setResourceValues(v)
+        // Widget reloads have a daily budget: only when the picture changed, or every 15 minutes so its
+        // "as of" time stays true.
+        let last = UserDefaults.standard.object(forKey: "widgetReloadAt") as? Date ?? .distantPast
+        if !(old?.sameShown(as: snap) ?? false) || Date().timeIntervalSince(last) > 15 * 60 {
+            UserDefaults.standard.set(Date(), forKey: "widgetReloadAt")
+            WidgetCenter.shared.reloadAllTimelines()    // both widgets read the same snapshot
+            ControlCenter.shared.reloadAllControls()
+        }
+    }
+
+    /// The number on the app icon: waiting PRs, when notifications are on.
+    func updateBadge() async {
+        let on = UserDefaults.standard.bool(forKey: "notify")
+        let n = UserDefaults.standard.bool(forKey: "badgeFailed") ? projects.filter(\.failed).count : waitingPRs
+        try? await UNUserNotificationCenter.current().setBadgeCount(on && !demo ? n : 0)
+    }
+
+    /// After a background refresh: a note for what newly failed or newly waits. Only local notifications.
+    func notifyChanges(from before: [PhoneProject]) async {
+        guard UserDefaults.standard.bool(forKey: "notify") else { return }
+        let old = Dictionary(before.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        // A provider with no rows before (a new key, or a run that failed) has nothing to compare with:
+        // all its projects would look new.
+        let seen = Set(before.map(\.provider))
+        var events: [(id: String, key: String, text: String)] = []
+        // Good news too: a project that failed before and is fine now ("is live again").
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) {
+            let o = old[p.key]
+            if p.failed && !(o?.failed ?? false) { events.append(("failed:" + p.key, p.key, L("\(p.shownName) failed", "\(p.shownName) fehlgeschlagen"))) }
+            else if (o?.failed ?? false) && !p.failed && !p.building && p.liveState != nil {
+                events.append(("recovered:" + p.key, p.key, L("\(p.shownName) is live again", "\(p.shownName) ist wieder live")))
+            }
+            // A build that ran and is now live: the news that a push or deploy is through (IDEEN-12 C22).
+            else if (o?.building ?? false) && !p.building && !p.failed && p.liveState != nil && !p.canceled {
+                events.append(("live:" + p.key, p.key, L("\(p.shownName) is live", "\(p.shownName) ist live")))
+            }
+            else if p.group == .waiting && o?.group != .waiting {
+                // A migration in a big queue: say so, and that smaller steps are safer (it never stops a deploy).
+                let text = DeployWarnings.migrationInBigQueue(p)
+                    ? L("\(p.shownName) is waiting: a database migration among many changes. Deploy in parts?",
+                        "\(p.shownName) wartet: eine Datenbank-Migration unter vielen Änderungen. In Teilen deployen?")
+                    : L("\(p.shownName) is waiting", "\(p.shownName) wartet")
+                events.append(("waiting:" + p.key, p.key, text))
+            }
+        }
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && QueueAlarm.stuck(state: p.latestState, since: p.latestAt) {
+            events.append(("queued:" + p.key, p.key, L("\(p.shownName) has been queued for 30 minutes", "\(p.shownName) ist seit 30 Minuten in der Warteschlange")))
+        }
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && p.group == .waiting && StaleWaiting.stale(oldestPendingAt: p.oldestPendingAt) {
+            events.append(("stale:" + p.key, p.key, L("\(p.shownName) has waited for over a day", "\(p.shownName) wartet seit über einem Tag")))
+        }
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && FailureReminder.due(failed: p.failed, since: p.latestAt) {
+            events.append(("reminder:" + p.key, p.key, L("\(p.shownName) is still failing", "\(p.shownName) schlägt weiter fehl")))
+        }
+        let d = UserDefaults.standard
+        if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
+        let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
+        let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
+        events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
+        // Once per deploy, marked only when it is really told.
+        events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
+        events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
+        events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
+        guard !events.isEmpty else { return }
+        // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.
+        // Many: one summary that says how many more there are.
+        if events.count <= 3 {
+            let causeBy = Date().addingTimeInterval(5)    // for all of them together
+            for e in events {
+                let p = projects.first { $0.key == e.key }
+                var cause: String?
+                if let p, e.id.hasPrefix("failed:"), !Notes.muted { cause = await HTTP.$inBackground.withValue(true) { await noteCause(p, nil, until: causeBy) } }
+                if let cause, e.id.hasPrefix("failed:") { CauseMemo.set(e.key, cause.components(separatedBy: "\n").last ?? cause) }
+                await Notes.post(e.text, project: e.key, projectName: p?.shownName, id: e.id, news: true, detail: cause)
+            }
+        } else {
+            let more = events.count - 3
+            await Notes.post(events.prefix(3).map(\.text).joined(separator: " · ") + " · " + L("+\(more) more", "+\(more) weitere"),
+                             project: nil, id: "summary", news: true)
+        }
+    }
+}
