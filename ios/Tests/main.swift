@@ -1050,5 +1050,31 @@ do {
     check(EnvName.render([["envVar": ["key": "K", "value": "v"]], ["cursor": "x"]]).map(\.name) == ["K"], "env names: render keys")
     check(!String(describing: v).contains("SECRET"), "env names: a value never lands in the result")
 }
+
+// MARK: Many projects, unknown states (G108, G113)
+do {
+    let odd = ["", "WEIRD_STATE", "ready", "Building", "created", "ERROR", "x\u{0}y", "canceled"]
+    let many = (0..<200).map { i -> PhoneProject in
+        var p = PhoneProject(provider: i % 2 == 0 ? .vercel : .render, id: "id\(i)", name: "Project-\(i)")
+        p.liveState = odd[i % odd.count]; p.latestState = odd[(i + 3) % odd.count]; p.deployable = true
+        return p
+    }
+    let t = Date()
+    let groups = many.map(\.group), hits = many.filter { $0.matches("project-1") }
+    check(groups.count == 200 && hits.count == 111 && Date().timeIntervalSince(t) < 0.5, "200 projects with odd states: grouped and searched fast, no crash")
+    check(Set(many.map(\.key)).count == 200, "200 projects: keys are unique")
+}
+
+do {
+    let f = Diagnostics.Facts(version: "1.2", build: "7", system: "iOS 27", language: "de", projects: 12, failed: 2, waiting: 3, histories: 4, pins: 1, hidden: 0,
+                              listAt: Date().addingTimeInterval(-600), offline: true, demo: false, vercelKey: true, renderKey: false, githubKey: true,
+                              errors: ["secret-project: 401"], cacheBytes: 1_500_000)
+    let r = Diagnostics.report(f)
+    check(r.contains("12 (waiting 3, failed 2)") && r.contains("10 min ago") && r.contains("offline") && r.contains("1.4 MB"), "diagnostics: facts")
+    check(!r.contains("secret-project") && r.contains("Errors: 1"), "diagnostics: no error text")
+    check(Diagnostics.size(500) == "500 B" && Diagnostics.size(2048) == "2 KB", "diagnostics: sizes")
+    check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

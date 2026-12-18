@@ -1,4 +1,6 @@
 # 1.1
+• Insights page: traffic light for the day, health grade, deploy calendar, yearly review, hand-over note
+• Notification history, evening summary, and a note when a project waits over a day
 • Autopilot card: what your Mac reports, from open pull requests to the Claude limit
 • Cancel a running build from the Live Activity, with Face ID
 • Deploy all shows one Live Activity for the whole batch

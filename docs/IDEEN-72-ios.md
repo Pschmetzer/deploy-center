@@ -106,11 +106,11 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 90. Handoff zwischen iPhone und Mac (gleiches Projekt offen). — ✅ vorhanden (userActivity Handoff, Mac empfängt)
 
 ## F. Verbindung zum Mac und Daten (ConnectMac, SettingsFile, AppDataView, PhoneStore)
-91. QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
+91. ✅ (vorhanden: ConnectMac „Schlüssel vom …“) QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
 92. ✅ (vorhanden: SettingsFile/AppDataView) Einstellungen exportieren/importieren (ohne Schlüssel).
 93. iCloud-Sync von Anheften/Stumm/Notizen (optional).
 94. ✅ (vorhanden: AppDataView) Cache-Größe anzeigen, leeren.
-95. Diagnose-Paket (maskiert) zum Teilen.
+95. ✅ (Diagnostics.swift, Teilen in AppDataView) Diagnose-Paket (maskiert) zum Teilen.
 96. Demo-Modus erweitern (alle Zustände sichtbar).
 97. Erstes Öffnen: Einrichtungsassistent mit Token-Prüfung je Schritt.
 98. Token-Formular erkennt falsche Formen (vorhanden TokenShape) – zeigt Beispiel.
