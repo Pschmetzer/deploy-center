@@ -981,5 +981,7 @@ do {
     check(!WhatsNew.unseen(current: "1.2", wn) && WhatsNew.unseen(current: "1.3", wn), "whats new: once per version")
 }
 
+check(StartTimer.verdict(0.25) == "list after 250 ms" && StartTimer.verdict(0.5).hasSuffix("(over 400 ms)"), "start timer: verdict against the 400 ms target")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
