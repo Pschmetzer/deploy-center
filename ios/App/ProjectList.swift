@@ -21,6 +21,8 @@ struct ProjectList: View {
     /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
+    /// "Only changed": hides projects that are up to date.
+    @AppStorage("onlyChanged") private var onlyChanged = false
     @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
     /// When the list was seen before this visit; nil at the very first one.
     @State private var since = UserDefaults.standard.object(forKey: SinceVisit.defaultsKey) as? Date
@@ -55,6 +57,7 @@ struct ProjectList: View {
                             .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
                     }
                 }
+                Text(ListHeadline.line(store.projects)).font(.subheadline.weight(.semibold))
                 Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
                 // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
                 if scope != .all {
@@ -122,8 +125,10 @@ struct ProjectList: View {
             // A search or a picked number with no hit says so instead of an empty list.
             if !store.projects.isEmpty && !store.projects.contains(where: matches) {
                 if query.isEmpty {
-                    Text(L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
+                    Text(onlyChanged && scope == .all ? L("Nothing has changed. Everything is up to date.", "Nichts hat sich geändert. Alles ist aktuell.")
+                                                      : L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
                         .foregroundStyle(.secondary)
+                    Button(L("Reset filter", "Filter zurücksetzen")) { scope = .all; onlyChanged = false }
                 } else {
                     ContentUnavailableView.search(text: query)
                 }
@@ -146,6 +151,11 @@ struct ProjectList: View {
             Text("Render").tag(Scope.render)
         }
         .searchFocused($searchFocus)
+        .searchSuggestions {
+            ForEach(ListSearch.suggestions(for: query), id: \.self) { s in
+                Text(s).searchCompletion(ListSearch.completing(query, with: s))
+            }
+        }
         // ⌘1–4 and ⌘P (Shortcuts.swift).
         .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
         // VoiceOver's rotor: from one failed project to the next.
@@ -165,6 +175,7 @@ struct ProjectList: View {
                     Picker(L("Sort", "Sortierung"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    Toggle(L("Only changed", "Nur geänderte"), isOn: $onlyChanged)
                     Divider()
                     Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
                     Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
@@ -265,7 +276,9 @@ struct ProjectList: View {
         case .vercel: if p.provider != .vercel { return false }
         case .render: if p.provider != .render { return false }
         }
-        return p.matches(query)
+        if onlyChanged && p.group == .live { return false }
+        let q = ListSearch(query)
+        return q.isEmpty || q.matches(p, pinned: pins.contains(p.key))
     }
 }
 

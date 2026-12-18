@@ -16,6 +16,8 @@ struct SettingsView: View {
     @AppStorage("lockOnOpen") private var lockOnOpen = false
     @AppStorage("maskNames") private var maskNames = false
     @AppStorage(LockGrace.key) private var lockGrace = 0
+    @AppStorage(UndoWindow.key) private var undoSeconds = 0
+    @AppStorage(Haptics.offKey) private var hapticsOff = false
     @AppStorage("biometricsOnly") private var biometricsOnly = false
     @AppStorage("noSpotlight") private var noSpotlight = false
     @AppStorage(Keychain.strictKey) private var strictKeys = false
@@ -139,6 +141,10 @@ struct SettingsView: View {
                     Toggle(L("Face ID or Touch ID only (no passcode) to deploy", "Zum Deployen nur Face ID oder Touch ID (kein Code)"), isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
                     Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"), isOn: guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
                         .onChange(of: strictKeys) { _, _ in rewriteKeys() }
+                    Picker(L("Undo window before a deploy", "Zurücknehmen vor dem Deploy"), selection: $undoSeconds) {
+                        ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek.")).tag($0) }
+                    }
+                    Toggle(L("Vibrate on deploy and rollback", "Vibrieren bei Deploy und Rollback"), isOn: Binding(get: { !hapticsOff }, set: { hapticsOff = !$0 }))
                     Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
                         .onChange(of: noSpotlight) { _, _ in Spotlight.index(store.projects, demo: store.demo) }
                 } footer: {

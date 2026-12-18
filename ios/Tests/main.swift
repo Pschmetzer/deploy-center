@@ -917,7 +917,31 @@ do {
     check(problem(String(repeating: " ", count: SettingsFile.maxBytes + 1)) == .tooBig, "settings file: too big")
 }
 
+check(UndoWindow.steps(5) == 20 && UndoWindow.steps(0) == 0 && UndoWindow.steps(-3) == 0 && UndoWindow.choices.contains(0), "undo window: steps and off by default")
 do {
+    func proj(_ id: String, _ prov: ProviderKind = .vercel, repo: String? = nil, state: String? = nil, pending: Int? = nil, oldest: Date? = nil, live: Date? = nil) -> PhoneProject {
+        var p = PhoneProject(provider: prov, id: id, name: id)
+        p.repo = repo; p.latestState = state; p.pendingCommits = pending; p.oldestPendingAt = oldest; p.liveAt = live
+        return p
+    }
+    let q = ListSearch("is:failed platform:render repo:Acme/web shop http:")
+    check(q.states == ["failed"] && q.platforms == ["render"] && q.repos == ["Acme/web"] && q.words == ["shop", "http:"], "query: terms and words")
+    check(ListSearch("is:bogus platform:x").words == ["is:bogus", "platform:x"], "query: unknown values stay words")
+    check(ListSearch("  ").isEmpty, "query: blank is empty")
+    let a = proj("alpha", .render, repo: "acme/web")
+    check(ListSearch("platform:render repo:web alp").matches(a, pinned: false, masked: false), "query: matches")
+    check(!ListSearch("platform:vercel").matches(a, pinned: false, masked: false), "query: platform differs")
+    check(!ListSearch("repo:web").matches(a, pinned: false, masked: true), "query: repo hidden when names are hidden")
+    check(ListSearch("is:pinned").matches(a, pinned: true, masked: false) && !ListSearch("is:pinned").matches(a, pinned: false, masked: false), "query: pinned")
+    check(ListSearch.suggestions(for: "foo is:fa") == ["is:failed"] && ListSearch.suggestions(for: "foo ").isEmpty, "query: suggestions")
+    check(ListSearch.completing("foo is:fa", with: "is:failed") == "foo is:failed " && ListSearch.completing("re", with: "repo:") == "repo:", "query: completing")
+    let now = Date()
+    let old = proj("old", oldest: now.addingTimeInterval(-9000)), new = proj("new", oldest: now.addingTimeInterval(-60)), none = proj("calm", live: now)
+    check(ListSort.oldest.sorted([none, new, old]).map(\.id) == ["old", "new", "calm"], "sort: oldest change first")
+    let d1 = proj("d1", live: now.addingTimeInterval(-500)), d2 = proj("d2", live: now)
+    check(ListSort.deployed.sorted([d1, d2, proj("never")]).map(\.id) == ["d2", "d1", "never"], "sort: last deployed")
+    check(ListHeadline.line([]) == L("Everything is up to date.", "Alles ist aktuell."), "headline: calm")
+    check(ListSort.allCases.count == 6, "sort: six orders")
     let d0 = Date(timeIntervalSince1970: 1_000_000)
     func r(_ id: String, _ st: String, _ at: Double, _ dur: Double, title: String? = nil) -> DeployRecord {
         DeployRecord(id: id, state: st, at: d0.addingTimeInterval(at), finishedAt: d0.addingTimeInterval(at + dur), sha: "abc", title: title)

@@ -13,3 +13,12 @@ enum LockGrace {
         return away < 0 || away >= Double(minutes * 60)
     }
 }
+
+/// A short wait after the confirmation, before a deploy really starts, with an "Undo" (IDEEN-72 C61). Off by default.
+enum UndoWindow {
+    static let key = "undoSeconds"
+    static let choices = [0, 5]
+    static var seconds: Int { let m = UserDefaults.standard.integer(forKey: key); return choices.contains(m) ? m : 0 }
+    /// The polling steps for a wait of `seconds`: a step every quarter second.
+    static func steps(_ seconds: Int) -> Int { max(seconds, 0) * 4 }
+}

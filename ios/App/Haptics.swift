@@ -5,7 +5,11 @@ import UIKit
 
 @MainActor
 enum Haptics {
+    /// Off in the settings (IDEEN-72 C59): then neither the tap on a deploy nor the end of one vibrates.
+    static let offKey = "hapticsOff"
+    static var on: Bool { !UserDefaults.standard.bool(forKey: offKey) }
     static func play(_ e: HapticEvent) {
+        guard on else { return }
         switch e {
         case .deploy: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         case .rollback: UINotificationFeedbackGenerator().notificationOccurred(.warning)

@@ -10,14 +10,14 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 2. Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
 3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
 4. „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
-5. Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
-6. Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
-7. „Nur geänderte“-Schalter.
+5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
+6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
+7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
 8. Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
 9. Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
 10. Angeheftete Projekte oben.
 11. Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
-12. Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
+12. ✅ (Zurücksetzen-Knopf) Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
 13. Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
 14. Offline-Banner mit Alter des Caches.
 15. Skeleton-Zeilen beim ersten Laden statt Spinner.
@@ -39,45 +39,45 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
 31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht.
-32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub.
+32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub. ✅ Pull requests (`PullListView`)
 33. Diff-Statistik (+/−, Dateien) der wartenden Commits.
-34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`.
+34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
 35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy.
-36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert).
+36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
 37. Log-Live-Folgen mit Auto-Scroll und Pause.
-38. Fehlerklasse (`error_kind`) mit Erklärung und nächstem Schritt.
+38. Fehlerklasse (`error_kind`) mit Erklärung und nächstem Schritt. ✅ `FailureHint`
 39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken.
-40. Vergleich „dieser Build vs. Median“ (langsamer/schneller).
-41. Rollback-Vorschau: was würde zurückgerollt (Commits), Face ID.
+40. Vergleich „dieser Build vs. Median“ (langsamer/schneller). ✅ #2120 (`BuildCompare`)
+41. Rollback-Vorschau: was würde zurückgerollt (Commits), Face ID. ✅ `rollbackTarget`, Face ID
 42. Domains, TLS-Ablauf, DNS-Status des Projekts.
 43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod.
-44. Preview-Links der letzten PRs.
+44. Preview-Links der letzten PRs. ✅ `PreviewListView`
 45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
-46. Notizen je Projekt (vorhanden: Notes) mit Markdown und Checklisten.
+46. Notizen je Projekt (vorhanden: Notes) mit Markdown und Checklisten. ✅ `NoteSection`
 47. „Warum nicht live?“-Erklärung (`why_not_live`).
 48. Freeze-Fenster anzeigen und vor Deploy warnen.
 49. Secrets-Scan der wartenden Commits vor Deploy anzeigen.
-50. Verlauf filtern nach Status/Zeitraum, Export als CSV.
+50. Verlauf filtern nach Status/Zeitraum, Export als CSV. ✅ #2120 (Filter und CSV)
 51. Teilen-Link „Deploy-Status“ als Bild (ohne Geheimnisse).
-52. Dauer-Statistik (DORA: Häufigkeit, Lead Time, Fehlerquote, MTTR) je Projekt.
+52. Dauer-Statistik (DORA: Häufigkeit, Lead Time, Fehlerquote, MTTR) je Projekt. ✅ #2120 (`DeployStats`, aus den letzten 15 Deploys)
 
 ## C. Deploy-Ablauf und Sicherheit (Asks, LiveDeploy, LockGrace, Keychain)
 53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten).
-54. Gestaffeltes „Go live: N“ mit Reihenfolge und Abbruch bei erstem Fehler.
+54. Gestaffeltes „Go live: N“ mit Reihenfolge und Abbruch bei erstem Fehler. ✅ `deployMany`
 55. Abbrechen eines laufenden Builds (Face ID).
 56. Deploy genau eines SHA (wie `--sha`) mit Auswahl aus Commits.
-57. Live Activity für mehrere gleichzeitige Builds (zusammengefasst).
+57. Live Activity für mehrere gleichzeitige Builds (zusammengefasst). ✅ `Batch` in `PhoneStore`
 58. Dynamic Island: Phase + Restzeit-Schätzung (`eta`).
-59. Haptik bei Erfolg/Fehler (vorhanden) – einstellbar.
-60. Face-ID-Kulanzzeit einstellbar (LockGrace).
-61. Undo-Fenster 5 s vor dem wirklichen Start.
-62. Doppeltipp-Schutz und Idempotenz beim Deploy-POST.
-63. Bei Timeout: „läuft vielleicht schon“ prüfen (vorhanden) – auch für Render.
+59. Haptik bei Erfolg/Fehler (vorhanden) – einstellbar. ✅ #2122 (Schalter)
+60. Face-ID-Kulanzzeit einstellbar (LockGrace). ✅ `LockGrace` (0/1/5 Min.)
+61. Undo-Fenster 5 s vor dem wirklichen Start. ✅ #2122 (`UndoWindow`, standardmäßig aus)
+62. Doppeltipp-Schutz und Idempotenz beim Deploy-POST. ✅ `running[key]`-Sperre vor Face ID
+63. Bei Timeout: „läuft vielleicht schon“ prüfen (vorhanden) – auch für Render. ✅ `deployMayHaveStarted` (Vercel und Render)
 64. Rate-Limit-Anzeige je Anbieter.
 65. Token-Ablauf/Rechte prüfen und vorwarnen.
 66. Mehrere Konten/Teams je Anbieter, Umschalter.
 67. Schlüssel-Rotation-Erinnerung.
-68. App-Sperre beim Wechsel in den Hintergrund (vorhanden: LockCover) – Datenschutz-Bildschirm im App-Umschalter.
+68. App-Sperre beim Wechsel in den Hintergrund (vorhanden: LockCover) – Datenschutz-Bildschirm im App-Umschalter. ✅ `LockCover`
 
 ## D. Benachrichtigungen und Hintergrund (KeepAlive, MorningSummaryNote, FocusFilter)
 69. Push bei fehlgeschlagenem Build (Hintergrundabruf), gruppiert je Projekt. — ✅ vorhanden (notifyChanges, je Projekt gruppiert)
@@ -107,9 +107,9 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## F. Verbindung zum Mac und Daten (ConnectMac, SettingsFile, AppDataView, PhoneStore)
 91. QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
-92. Einstellungen exportieren/importieren (ohne Schlüssel).
+92. ✅ (vorhanden: SettingsFile/AppDataView) Einstellungen exportieren/importieren (ohne Schlüssel).
 93. iCloud-Sync von Anheften/Stumm/Notizen (optional).
-94. Cache-Größe anzeigen, leeren.
+94. ✅ (vorhanden: AppDataView) Cache-Größe anzeigen, leeren.
 95. Diagnose-Paket (maskiert) zum Teilen.
 96. Demo-Modus erweitern (alle Zustände sichtbar).
 97. Erstes Öffnen: Einrichtungsassistent mit Token-Prüfung je Schritt.
