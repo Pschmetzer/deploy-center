@@ -229,7 +229,7 @@ expect "on: without an earlier off --all only the production branch" "$(calls up
 routes "${STD[@]}" "amplify start-job d1shop0001 start-job.json"
 out="$(amp deploy-json Shop)"; rc=$?
 expect "deploy: runs" "$rc" 0
-expect "deploy: result" "$(echo "$out" | jq -c '[.id, .phase, .state, .branch, .url]')" '["13","queued","queued","main","https://www.example.com"]'
+expect "deploy: result" "$(echo "$out" | jq -c '[.id, .phase, .state, .branch, .url]')" '["13","queued","PENDING","main","https://www.example.com"]'
 j="$(grep start-job "$CALLS")"
 has "deploy: RELEASE on the production branch" "$j" "--app-id d1shop0001 --branch-name main --job-type RELEASE"
 hasnt "deploy: no commit without --sha" "$j" "--commit-id"

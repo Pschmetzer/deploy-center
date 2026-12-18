@@ -15,4 +15,4 @@ Status: **PR** = umgesetzt, **offen** = bleibt.
 - [Tweak|S] providers (cloudflare, coolify, digitalocean, netlify, render, vercel) — „1 … projects/services/sites/apps could not be …“ → Plural. Status: PR.
 - [Bug|S] providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn; `run_started_at`/`updated_at` wäre richtig, braucht aber Fixtures mit Neustarts. Status: offen.
 - [Bug|S] providers/railway.sh — ist der neueste Deploy gescheitert, ist `lastSha` null statt des letzten erfolgreichen. Status: offen.
-- [Bug|S] providers/amplify.sh — `state` ist die Phase statt des rohen Status; eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit. Status: offen.
+- [Bug|S] providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit. Status: teils PR, Rest offen.

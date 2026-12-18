@@ -376,7 +376,7 @@ amplify_deploy_json() {
   out="$(amp_aws amplify start-job "${args[@]}")" || { rm -f "$lock"; exit 1; }
   url="$(amp_domain_of "$branch")"
   echo "$out" | jq --arg b "$branch" --arg u "$url" "$AMP_JQ"' .jobSummary | amp_job($b)
-    | {id, url:(if $u == "" then null else "https://\($u)" end), state:.phase, phase, branch, sha}'
+    | {id, url:(if $u == "" then null else "https://\($u)" end), state:(.status // .phase), phase, branch, sha}'
 }
 
 amplify_latest_json() {
@@ -437,7 +437,7 @@ amplify_cancel() {
     id="$(echo "$job" | jq -r '.id')"
   fi
   amp_aws amplify stop-job --app-id "$AMP_APP" --branch-name "$AMP_BRANCH" --job-id "$id" \
-    | jq --arg b "$AMP_BRANCH" "$AMP_JQ"' .jobSummary | amp_job($b) | {id, state:.phase, phase, branch, sha}'
+    | jq --arg b "$AMP_BRANCH" "$AMP_JQ"' .jobSummary | amp_job($b) | {id, state:(.status // .phase), phase, branch, sha}'
 }
 
 # amplify_rollback <project> [<job id>|<sha>]: build an earlier commit again. Without a target,
