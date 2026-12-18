@@ -1260,6 +1260,7 @@ final class Store: ObservableObject {
                                note: r.paused ? L("suspended", "pausiert") : (r.auto ? L("deploys on every push", "deployt bei jedem Push") : nil),
                                link: r.url, latestState: r.lastState)
                 i.kind = r.type
+                i.failReason = DeployState.startFailure(r.failReason)
                 return i
             }
         }

@@ -8,6 +8,17 @@ enum DeployState {
     static let known: Set<String> = ["", "queued", "created", "initializing", "building", "build_in_progress",
                                            "update_in_progress", "pre_deploy_in_progress"]
 
+    /// "oom (exit 134)" / "crash (exit 1)" / "health-check (timed out)" from `deploys list` in words; nil when there is none.
+    static func startFailure(_ raw: String?) -> String? {
+        guard let r = raw, !r.isEmpty else { return nil }
+        let detail = r.firstIndex(of: "(").map { " " + r[$0...] } ?? ""
+        switch r.split(separator: " ").first.map(String.init) ?? "" {
+        case "oom", "evicted": return L("Start crash: out of memory", "Start-Crash: Heap OOM") + detail
+        case "health-check": return L("Start failed: health check", "Start fehlgeschlagen: Health-Check") + detail
+        default: return L("Start crash", "Start-Crash") + detail
+        }
+    }
+
     /// A finished or running state in words ("build_failed" → "build failed").
     static func text(_ raw: String) -> String {
         switch raw.lowercased() {

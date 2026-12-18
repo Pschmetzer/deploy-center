@@ -451,7 +451,7 @@ struct Row: View {
         var lines = [Demo.on ? item.platform.rawValue : item.detail]
         if Self.keyFigure(item) != .waiting, item.hasNewCommits { lines.append(Self.waitingText(item)) }
         if let at = item.lastAt, Self.keyFigure(item) == .waiting {
-            lines.append(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + " (" + Self.stateText(item.lastState ?? "") + ")")
+            lines.append(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + " (" + (item.failReason ?? Self.stateText(item.lastState ?? "")) + ")")
         }
         if item.hasNewCommits, let m = item.headMsg {
             lines.append(L("Newest commit: ", "Neuester Commit: ") + (Demo.on ? "…" : m) + (item.headAt.map { " (\(Self.ago($0)))" } ?? ""))
@@ -600,7 +600,7 @@ struct Row: View {
                 } else {
                     Circle().fill(ok ? Color.good : failed ? Color.red : look == .cancelled ? Color.secondary : Color.orange).frame(width: 7, height: 7)
                 }
-                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + Self.stateText(s)))
+                Text(L("Last deploy ", "Zuletzt deployt ") + Self.ago(at) + (ok || (saidRight && failed) ? "" : " · " + (item.failReason ?? Self.stateText(s))))
                     .font(.caption).foregroundStyle(.secondary)
                 if failed, !saidRight, let showLog {
                     Button(action: showLog) { Image(systemName: "text.alignleft").font(.caption2) }

@@ -168,6 +168,8 @@ struct RenderService: Decodable {
     let openPRsPartial: Bool?; let budgetLow: Bool?; let partial: Bool?
     let fetchWarn: String?
     let triggeredSha: String?; let phase: String?
+    /// Why a deploy that built failed at start ("oom (exit 134)", "crash (exit 1)", "health-check …"); Render only.
+    let failReason: String?
     /// Tolerant: only the name (and id) is a must; a field an older or newer script leaves out or sends as text is unknown, not a lost row.
     init(from d: Decoder) throws {
         let l = Lax(d)
@@ -184,7 +186,7 @@ struct RenderService: Decodable {
         repo = l.str("repo")
         ref = l.str("ref")
         lastAt = l.num("lastAt")
-        lastState = l.str("lastState")
+        lastState = l.str("lastState"); failReason = l.str("failReason")
         headAt = l.num("headAt")
         headMsg = l.str("headMsg")
         lastSha = l.str("lastSha")
@@ -340,6 +342,8 @@ struct Item: Identifiable {
     var domain: String? = nil
     var lastAt: Date? = nil
     var lastState: String? = nil
+    /// Render: why a deploy that built failed at start, in words ("Start-Crash: Heap OOM"); nil otherwise.
+    var failReason: String? = nil
     var headAt: Date? = nil
     var headMsg: String? = nil
     var lastSha: String? = nil
