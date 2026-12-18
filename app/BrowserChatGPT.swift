@@ -46,6 +46,8 @@ enum ChatGPTLogin {
     /// nil: not looked at yet.
     @Published private(set) var signedIn: Bool?
     @Published private(set) var checkedAt: Date?
+    /// Set by the search: the ChatGPT tab opens its session list with this text in the search field.
+    @Published var openList: String?
 
     var text: String {
         switch signedIn {
@@ -141,7 +143,10 @@ struct ChatGPTThreadList: View {
         .controlSize(.small)
         .padding(12)
         .frame(width: 560, alignment: .leading)
-        .task { await status.refresh() }
+        .task {
+            await status.refresh()
+            if let q = status.openList { search = q; status.openList = nil }
+        }
     }
 
     private func row(_ t: CodexThreads.Entry) -> some View {

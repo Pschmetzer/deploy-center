@@ -489,6 +489,8 @@ struct BrowserToolbar: View {
             Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }
                 .popover(isPresented: $showThreads, arrowEdge: .bottom) { ChatGPTThreadList { showThreads = false } }
             GitHubMenu(tab: tab)
+            BrowserUsageMenu()
+            BrowserSearchMenu()
             if AppBrowser.isChatGPT(tab.url) {
                 Button(L("Hand to Claude", "An Claude übergeben")) { Task { await browser.handOverPage() } }
                     .buttonStyle(.borderedProminent)
@@ -500,6 +502,7 @@ struct BrowserToolbar: View {
         }
         .controlSize(.small)
         .padding(8)
+        .onReceive(ChatGPTStatus.shared.$openList) { if $0 != nil { showThreads = true; Task { await browser.loadThreads() } } }
         .onAppear { address = tab.url?.absoluteString ?? "" }
         .onChange(of: tab.url) { _, u in if !typing { address = u?.absoluteString ?? "" } }
     }
