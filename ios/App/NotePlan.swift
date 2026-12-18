@@ -29,7 +29,7 @@ struct NotePlan: Equatable {
         let name = hideNames ? nil : projectName.flatMap { $0.isEmpty ? nil : $0 }
         return NotePlan(thread: project.map { "deploy-center-" + $0 } ?? "deploy-center",
                         relevance: relevance,
-                        level: kind == "failed" ? .active : .passive,
+                        level: kind == "failed" || kind == "reminder" ? .active : .passive,
                         waiting: (id ?? "").hasPrefix("waiting:"),
                         summaryArgument: name)
     }
@@ -47,7 +47,7 @@ enum NoteChoice {
         let kind = id.split(separator: ":").first.map(String.init) ?? ""
         if hidden && (kind == "waiting" || kind == "stale") { return false }
         if quiet { return kind == "failed" }    // quiet hours: only red builds
-        return !failuresOnly || kind == "failed" || kind == "recovered"
+        return !failuresOnly || kind == "failed" || kind == "recovered" || kind == "reminder"
     }
 }
 
