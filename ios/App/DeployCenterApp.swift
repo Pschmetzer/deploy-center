@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let key = response.notification.request.content.userInfo["project"] as? String
         if response.actionIdentifier == Notes.muteAction { Notes.muteToday(); return }
+        if response.actionIdentifier == Notes.muteHourAction { Notes.muteHour(); return }
         if response.actionIdentifier == Notes.muteProjectAction { if let key { Notes.muteProject(key) }; return }
         if response.actionIdentifier == Notes.logAction, let key {
             await MainActor.run { store.logKey = key }

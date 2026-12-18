@@ -38,9 +38,9 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 30. ⏭ (Kosten liegen nur auf dem Mac) Kosten-Zeile „Builds 7 Tage $X“.
 
 ## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
-31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ⏭ später: braucht Autor/Zeit aus dem GitHub-Vergleich
+31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ✅ `PendingInfo`
 32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub. ✅ Pull requests (`PullListView`)
-33. Diff-Statistik (+/−, Dateien) der wartenden Commits. ⏭ später: Diff-Statistik aus dem GitHub-Vergleich
+33. Diff-Statistik (+/−, Dateien) der wartenden Commits. ✅ `PendingInfo`
 34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
 35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy. ✅ Release-Notes teilen im Detail, jetzt mit Risiko-Hinweisen
 36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
@@ -147,7 +147,6 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 125. Projekt-Gesundheitsnote A–F aus Fehlerquote, Dauer, Alter der Abhängigkeiten. — ✅ Note A–F (HealthGrade) in der Zustandskarte
 
 ## Nachträge (Liste/Verbindung)
-
 Alle umgesetzt:
 - N1 `is:pinned`, `is:waiting` usw. als Suchbegriffe (ListQuery.swift).
 - N2 `is:risky` und `is:migration` aus den Commit-Titeln.
@@ -165,3 +164,24 @@ Alle umgesetzt:
 - N14 Cache-Größe in „Daten dieser App“.
 - N15 Avatar-Farben mit Kontrast für weiße Buchstaben.
 - N16 Domain-Chip bereinigt Schema, „www.“ und Schrägstrich.
+
+(Hier ergänzen die Sessions A+F eigene Funde.)
+
+## Nachträge (Mitteilungen/Widgets/Qualität)
+126. Verlauf nach Tagen gruppieren — ✅ NoteInbox.byDay
+127. Verlauf nur Fehler zeigen — ✅ Auswahl „Alle / Fehler“
+128. Verlauf leeren und alle als gelesen markieren — ✅ Menü in der Ansicht
+129. Verlauf behält nur 30 Tage — ✅ NoteInbox.prune
+130. Ungelesene Zahl am Verlauf in den Einstellungen — ✅
+131. Erinnerung, wenn ein Projekt nach 2 h noch fehlschlägt (einmal je Deploy) — ✅ FailureReminder
+132. Aktion „Eine Stunde stumm“ an Fehler-Mitteilungen — ✅ MuteHour
+133. Ampel: nachts gelb — ✅ DayLight.night
+134. Rückblick: häufigster Wochentag — ✅ Review.busiestWeekday
+135. Rückblick: typische Dauer eines Fehlers bis zur Behebung — ✅ Recovery.typical
+136. Rückblick: Fehleranteil je Anbieter — ✅ Recovery.rates
+137. Übergabe-Notiz nennt die wahrscheinliche Ursache — ✅
+138. G113: Tests für unbekannte Felder, falsche Typen und Zeilen ohne ID (Vercel, Render) — ✅
+139. G111: Tap-Ziele 44 pt und Kontrastfarben der neuen Ansichten geprüft — ✅ (Color.*Text, minHeight 44)
+140. Widget-Konfiguration: nur wartende Projekte — ✅ FilterIntent.onlyWaiting
+141. Morgen- und Abendbericht schweigen innerhalb der Ruhezeiten — ✅ SummaryRules
+142. Rückblick als Text teilen (nur Zahlen, keine Projektnamen) — ✅ Review.Stats.text

@@ -24,6 +24,18 @@ struct NoteInbox: Codable, Equatable {
         entries.insert(Entry(id: (noteId ?? "note") + "@" + String(Int(at.timeIntervalSince1970)), kind: kind, text: text, project: project, at: at), at: 0)
         if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
     }
+    /// Entries older than `days` are dropped (the inbox is a short memory, not an archive).
+    mutating func prune(now: Date = Date(), days: Int = 30) {
+        entries.removeAll { now.timeIntervalSince($0.at) > Double(days) * 86400 }
+    }
+    mutating func clear() { entries = [] }
+    /// "failed" shows failures only; nil shows all.
+    func filtered(kind: String?) -> [Entry] { kind == nil ? entries : entries.filter { $0.kind == kind } }
+    /// Entries grouped by calendar day, newest day first.
+    func byDay(kind: String? = nil, calendar: Calendar = .current) -> [(day: Date, entries: [Entry])] {
+        let g = Dictionary(grouping: filtered(kind: kind)) { calendar.startOfDay(for: $0.at) }
+        return g.keys.sorted(by: >).map { ($0, g[$0]!) }
+    }
     mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }
     mutating func markRead(_ id: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].read = true } }
     mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }
@@ -89,5 +101,49 @@ enum CauseMemo {
     }
     private static func load(_ d: UserDefaults) -> [Item] {
         d.data(forKey: key).flatMap { try? JSONDecoder().decode([Item].self, from: $0) } ?? []
+    }
+}
+
+/// A project that is still red hours after it failed: one reminder, then silence until it has recovered.
+enum FailureReminder {
+    static let after: TimeInterval = 2 * 3600
+    static let notedKey = "failureReminded"
+    /// `since`: when the newest attempt started. Only a failed project that has stayed failed counts.
+    static func due(failed: Bool, since: Date?, now: Date = Date()) -> Bool {
+        guard failed, let since else { return false }
+        return now.timeIntervalSince(since) >= after
+    }
+    /// True the first time for this failed deploy.
+    static func take(_ deployId: String, _ d: UserDefaults = .standard) -> Bool {
+        var seen = d.stringArray(forKey: notedKey) ?? []
+        if seen.contains(deployId) { return false }
+        seen.append(deployId)
+        d.set(Array(seen.suffix(50)), forKey: notedKey)
+        return true
+    }
+}
+
+/// "Mute for an hour": a shorter pause than "for today". Held as the time it ends.
+enum MuteHour {
+    static func until(from now: Date = Date()) -> Date { now.addingTimeInterval(3600) }
+    /// The later of the two ends wins, so a short mute never shortens a longer one.
+    static func extend(current: Date?, with new: Date) -> Date { max(current ?? .distantPast, new) }
+}
+
+/// A summary note falls silent when its time lies inside the quiet hours.
+enum SummaryRules {
+    static func allowed(minute: Int, quietOn: Bool, from: Int, to: Int) -> Bool {
+        !(quietOn && QuietHours.contains(minute, from: from, to: to))
+    }
+}
+
+extension Review.Stats {
+    /// The review as plain text to share; counts only, no project names.
+    func text(year: Int, recovery: TimeInterval?) -> String {
+        var lines = [L("Deploy review \(year)", "Deploy-Rückblick \(year)"),
+                     L("Deploys: \(deploys), failed: \(failures)", "Deploys: \(deploys), fehlgeschlagen: \(failures)"),
+                     L("Longest streak without a failure: \(cleanStreak) days", "Längste Serie ohne Fehler: \(cleanStreak) Tage")]
+        if let r = recovery { lines.append(L("A failure usually lasts ", "Ein Fehler dauert meist ") + Recovery.words(r)) }
+        return lines.joined(separator: "\n")
     }
 }

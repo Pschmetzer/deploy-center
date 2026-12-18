@@ -6,15 +6,16 @@ import Foundation
 
 /// Hints about what waits to go live (IDEEN-72 B34), from the commit titles and the count. No file list needed.
 enum RiskHint: Equatable {
-    case migration, env, bigQueue, revert
+    case migration, env, bigQueue, revert, bigDiff
 
-    static func hints(titles: [String], pending: Int?) -> [RiskHint] {
+    static func hints(titles: [String], pending: Int?, info: PendingInfo? = nil) -> [RiskHint] {
         let t = titles.map { $0.lowercased() }
         var out: [RiskHint] = []
         if t.contains(where: { $0.contains("migrat") || $0.contains("schema") || $0.contains("alter table") }) { out.append(.migration) }
         if t.contains(where: { $0.contains("env var") || $0.contains("environment variable") || $0.contains(".env") || $0.contains("secret") }) { out.append(.env) }
         if t.contains(where: { $0.hasPrefix("revert") }) { out.append(.revert) }
         if (pending ?? titles.count) >= 20 { out.append(.bigQueue) }
+        if info?.big == true { out.append(.bigDiff) }
         return out
     }
 
@@ -24,6 +25,7 @@ enum RiskHint: Equatable {
         case .env: return L("A title mentions environment variables or secrets.", "Ein Titel nennt Umgebungsvariablen oder Secrets.")
         case .bigQueue: return L("20 or more commits go live at once.", "20 oder mehr Commits gehen auf einmal live.")
         case .revert: return L("A title is a revert.", "Ein Titel ist ein Revert.")
+        case .bigDiff: return L("The change is large (50 files or 2000 lines).", "Die Änderung ist groß (50 Dateien oder 2000 Zeilen).")
         }
     }
 }

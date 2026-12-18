@@ -1,0 +1,1 @@
+- iPhone: notification history by day with a failures filter, clear and unread count; a reminder when a project still fails after two hours; "Mute for an hour" on failure notes; Insights shows the busiest weekday, how long failures usually last and the failure share per host.
