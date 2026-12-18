@@ -7,7 +7,7 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## A. Übersicht und Liste (ProjectList, ProjectRow, ListTools, ListExtras, Summary)
 1. Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 fehlgeschlagen)“.
-2. Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
+2. ✅ (Chips Fehler/Wartet/Läuft vorhanden; Migration/Risiko als `is:migration`, `is:risky`) Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
 3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
 4. ✅ (SameChanges) „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
 5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
