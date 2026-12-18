@@ -1,0 +1,1 @@
+- Settings → Claude lists the Claude sessions whose pull requests are all merged, with "Archive all": one click queues them for the Claude app, which asks first. Pull requests are never closed and branches never deleted.

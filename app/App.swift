@@ -131,12 +131,13 @@ struct SettingsView: View {
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
                 AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
-                SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
+                ConflictPilotCard(); MainCheckCard(); ChromaSyncCard(); SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
+                SessionCleanupCard()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
                 AutofixSettings(store: store).id("autofix")
