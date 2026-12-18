@@ -1076,5 +1076,7 @@ do {
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
+runListTests()
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
