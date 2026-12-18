@@ -45,7 +45,7 @@ enum NoteChoice {
     static func wanted(id: String, key: String, failuresOnly: Bool, muted: [String], hidden: Bool = false, quiet: Bool = false) -> Bool {
         if muted.contains(key) { return false }
         let kind = id.split(separator: ":").first.map(String.init) ?? ""
-        if hidden && kind == "waiting" { return false }
+        if hidden && (kind == "waiting" || kind == "stale") { return false }
         if quiet { return kind == "failed" }    // quiet hours: only red builds
         return !failuresOnly || kind == "failed" || kind == "recovered"
     }

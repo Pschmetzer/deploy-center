@@ -1,0 +1,76 @@
+// Deploy Center for iPhone — The notes' history (an inbox with read / unread), the evening summary and the
+// hint that a project waits for too long. Pure logic (no UIKit, no UserNotifications), so ios/Tests can check it.
+
+import Foundation
+
+/// What this iPhone told the person, kept on the device: a short list with read / unread. Never leaves the device,
+/// never holds more than `limit` entries and is cleared with the other data of the app.
+struct NoteInbox: Codable, Equatable {
+    struct Entry: Codable, Equatable, Identifiable {
+        var id: String          // note id + time: the same news twice stays two entries
+        var kind: String        // "failed", "waiting", "live", "recovered", "queued", "summary", ...
+        var text: String
+        var project: String?    // project key, if any
+        var at: Date
+        var read = false
+    }
+    static let limit = 100, defaultsKey = "noteInbox"
+    var entries: [Entry] = []
+
+    var unread: Int { entries.filter { !$0.read }.count }
+
+    mutating func add(noteId: String?, text: String, project: String?, at: Date = Date()) {
+        let kind = (noteId ?? "").split(separator: ":").first.map(String.init) ?? "news"
+        entries.insert(Entry(id: (noteId ?? "note") + "@" + String(Int(at.timeIntervalSince1970)), kind: kind, text: text, project: project, at: at), at: 0)
+        if entries.count > Self.limit { entries.removeLast(entries.count - Self.limit) }
+    }
+    mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }
+    mutating func markRead(_ id: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].read = true } }
+    mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }
+
+    static func load(_ d: UserDefaults = .standard) -> NoteInbox {
+        // A damaged or foreign value is dropped instead of crashing.
+        d.data(forKey: defaultsKey).flatMap { try? JSONDecoder().decode(NoteInbox.self, from: $0) } ?? NoteInbox()
+    }
+    func save(_ d: UserDefaults = .standard) {
+        if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.defaultsKey) }
+    }
+}
+
+/// The evening note: what went live today, and what still waits or failed. Counts only, no project names.
+enum EveningSummary {
+    static let onKey = "eveningOn", timeKey = "eveningTime", id = "evening-summary"
+    static let defaultTime = 18 * 60
+    /// Nil when there is nothing to tell.
+    static func text(live: Int, waiting: Int, failed: Int, asOf: String) -> String? {
+        var parts: [String] = []
+        if live > 0 { parts.append(L("Live today: \(live)", "Heute live: \(live)")) }
+        if waiting > 0 { parts.append(L("Waiting: \(waiting)", "Wartend: \(waiting)")) }
+        if failed > 0 { parts.append(L("Failed: \(failed)", "Fehlgeschlagen: \(failed)")) }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: ", ") + " " + L("(as of \(asOf))", "(Stand \(asOf))")
+    }
+    /// Projects whose live deploy started on the calendar day of `now`.
+    static func liveToday(_ liveAts: [Date?], now: Date = Date(), calendar: Calendar = .current) -> Int {
+        liveAts.filter { $0.map { calendar.isDate($0, inSameDayAs: now) } ?? false }.count
+    }
+}
+
+/// A project whose changes have waited for more than a day: told once per day and project.
+enum StaleWaiting {
+    static let after: TimeInterval = 24 * 3600
+    static let notedKey = "staleNoted"
+    static func stale(oldestPendingAt: Date?, now: Date = Date()) -> Bool {
+        oldestPendingAt.map { now.timeIntervalSince($0) >= after } ?? false
+    }
+    /// True the first time for this project on this day.
+    static func take(_ key: String, now: Date = Date(), calendar: Calendar = .current, _ d: UserDefaults = .standard) -> Bool {
+        let c = calendar.dateComponents([.year, .month, .day], from: now)
+        let tag = "\(key)@\(c.year ?? 0)-\(c.month ?? 0)-\(c.day ?? 0)"
+        var seen = d.stringArray(forKey: notedKey) ?? []
+        if seen.contains(tag) { return false }
+        seen.append(tag)
+        d.set(Array(seen.suffix(50)), forKey: notedKey)
+        return true
+    }
+}

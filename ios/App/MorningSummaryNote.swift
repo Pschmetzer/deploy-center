@@ -28,3 +28,29 @@ enum MorningSummaryNote {
                                                           trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
     }
 }
+
+/// The evening note: what went live today and what is still open. Same rules as the morning one.
+enum EveningSummaryNote {
+    static func cancel() { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [EveningSummary.id]) }
+
+    @MainActor static func schedule(_ projects: [PhoneProject], demo: Bool) async {
+        cancel()
+        let d = UserDefaults.standard
+        guard d.bool(forKey: "notify"), d.bool(forKey: EveningSummary.onKey), !demo else { return }
+        let muted = Set(d.stringArray(forKey: NoteChoice.mutedKey) ?? []), snoozed = Snooze.active()
+        let mine = projects.filter { !muted.contains($0.key) }
+        let asOf = (PhoneStore.shared.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+        guard let text = EveningSummary.text(live: EveningSummary.liveToday(mine.map(\.liveAt)),
+                                             waiting: mine.filter { $0.group == .waiting && snoozed[$0.key] == nil }.count,
+                                             failed: mine.filter(\.failed).count, asOf: asOf),
+              let at = MorningSummary.next(after: Date(), minute: d.object(forKey: EveningSummary.timeKey) as? Int ?? EveningSummary.defaultTime)
+        else { return }
+        if let until = d.object(forKey: Notes.mutedKey) as? Date, at < until { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Deploy Center"; c.body = text; c.sound = .default
+        c.categoryIdentifier = Notes.generalCategory
+        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: EveningSummary.id, content: c,
+                                                          trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
+    }
+}

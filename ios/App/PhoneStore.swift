@@ -253,13 +253,13 @@ final class PhoneStore: ObservableObject {
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key] { d.removeObject(forKey: k) }
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
         LiveDeploy.endAll()
-        MorningSummaryNote.cancel()
+        MorningSummaryNote.cancel(); EveningSummaryNote.cancel()
         Task { await updateBadge() }
     }
 
@@ -302,6 +302,7 @@ final class PhoneStore: ObservableObject {
         } while reloadAgain && !Task.isCancelled
         loading = false
         await MorningSummaryNote.schedule(projects, demo: demo)
+        await EveningSummaryNote.schedule(projects, demo: demo)
         if !inBackground { followForeignBuilds() }
         return lastLoadComplete
     }
@@ -532,7 +533,7 @@ final class PhoneStore: ObservableObject {
             return
         }
         openKey = key
-        guard p.group == .waiting else {
+        guard p.group == .waiting || p.failed else {
             say(L("\(p.shownName) no longer waits. Nothing was started.", "\(p.shownName) wartet nicht mehr. Es wurde nichts gestartet."))
             return
         }
@@ -1118,12 +1119,16 @@ final class PhoneStore: ObservableObject {
         for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && QueueAlarm.stuck(state: p.latestState, since: p.latestAt) {
             events.append(("queued:" + p.key, p.key, L("\(p.shownName) has been queued for 30 minutes", "\(p.shownName) ist seit 30 Minuten in der Warteschlange")))
         }
+        for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && p.group == .waiting && StaleWaiting.stale(oldestPendingAt: p.oldestPendingAt) {
+            events.append(("stale:" + p.key, p.key, L("\(p.shownName) has waited for over a day", "\(p.shownName) wartet seit über einem Tag")))
+        }
         let d = UserDefaults.standard
         if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
         events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
         // Once per deploy, marked only when it is really told.
+        events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
         events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         guard !events.isEmpty else { return }
         // A few: one note each, with a fixed id, so the same news replaces itself instead of piling up.

@@ -917,5 +917,31 @@ do {
     check(problem(String(repeating: " ", count: SettingsFile.maxBytes + 1)) == .tooBig, "settings file: too big")
 }
 
+// MARK: Note inbox, evening summary, stale waiting
+do {
+    var box = NoteInbox()
+    box.add(noteId: "failed:vercel/a", text: "a failed", project: "vercel/a", at: rulesT0)
+    box.add(noteId: "live:vercel/b", text: "b live", project: "vercel/b", at: rulesT0.addingTimeInterval(60))
+    check(box.entries.first?.kind == "live" && box.unread == 2, "inbox: newest first, unread")
+    box.markRead(box.entries[0].id)
+    check(box.unread == 1, "inbox: mark one read")
+    box.markAllRead(); check(box.unread == 0, "inbox: mark all read")
+    for i in 0..<150 { box.add(noteId: "failed:x", text: "n\(i)", project: nil, at: rulesT0.addingTimeInterval(Double(i))) }
+    check(box.entries.count == NoteInbox.limit && box.entries[0].text == "n149", "inbox: capped, newest kept")
+    let ibox = UserDefaults(suiteName: "deploycenter-tests-inbox")!; ibox.removePersistentDomain(forName: "deploycenter-tests-inbox")
+    box.save(ibox); check(NoteInbox.load(ibox) == box, "inbox: round trip")
+    ibox.set(Data("not json".utf8), forKey: NoteInbox.defaultsKey)
+    check(NoteInbox.load(ibox).entries.isEmpty, "inbox: damaged value is dropped")
+    check(EveningSummary.text(live: 0, waiting: 0, failed: 0, asOf: "18:00") == nil
+          && EveningSummary.text(live: 2, waiting: 1, failed: 0, asOf: "18:00")?.contains("2") == true, "evening: nothing to tell, counts")
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    check(EveningSummary.liveToday([rulesT0, rulesT0.addingTimeInterval(-86400 * 2), nil], now: rulesT0, calendar: cal) == 1, "evening: live today")
+    check(StaleWaiting.stale(oldestPendingAt: rulesT0, now: rulesT0.addingTimeInterval(86400)) && !StaleWaiting.stale(oldestPendingAt: rulesT0, now: rulesT0.addingTimeInterval(86399))
+          && !StaleWaiting.stale(oldestPendingAt: nil), "stale: after 24 h")
+    let sw = UserDefaults(suiteName: "deploycenter-tests-stale")!; sw.removePersistentDomain(forName: "deploycenter-tests-stale")
+    check(StaleWaiting.take("v/a", now: rulesT0, calendar: cal, sw) && !StaleWaiting.take("v/a", now: rulesT0, calendar: cal, sw)
+          && StaleWaiting.take("v/a", now: rulesT0.addingTimeInterval(86400), calendar: cal, sw), "stale: once per project and day")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

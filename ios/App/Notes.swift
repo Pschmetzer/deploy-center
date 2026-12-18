@@ -20,6 +20,8 @@ enum Notes {
         // is asked by the same path as every deploy, so a tap on the note alone starts nothing.
         let deploy = UNNotificationAction(identifier: deployAction, title: L("Deploy with Face ID", "Mit Face ID deployen"),
                                           options: [.foreground, .authenticationRequired])
+        let redeploy = UNNotificationAction(identifier: deployAction, title: L("Deploy again with Face ID", "Erneut mit Face ID deployen"),
+                                            options: [.foreground, .authenticationRequired])
         let log = UNNotificationAction(identifier: logAction, title: L("View log", "Log ansehen"), options: [.foreground, .authenticationRequired])
         let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
@@ -29,7 +31,7 @@ enum Notes {
         UNUserNotificationCenter.current().setNotificationCategories([
             category(self.category, [open, muteProject, mute], news),
             category(generalCategory, [open, mute], news),
-            category(failedCategory, [log, open, muteProject, mute], news),
+            category(failedCategory, [log, redeploy, open, muteProject, mute], news),
             category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet"))
         ])
     }
@@ -75,5 +77,7 @@ enum Notes {
         if let project { c.userInfo = ["project": project] }
         let r = UNNotificationRequest(identifier: NotePlan.identifier(id: id, project: project), content: c, trigger: nil)
         try? await UNUserNotificationCenter.current().add(r)
+        // The history of this iPhone: the text without the cause line, and never the masked body.
+        var box = NoteInbox.load(); box.add(noteId: id, text: hide ? c.body : body, project: project); box.save()
     }
 }

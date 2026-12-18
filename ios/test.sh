@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the iOS app's code without UIKit (the rule, the API clients, the snapshot) on this Mac:
-# compiles ios/App/Project.swift, Clients.swift, LogMask.swift, Spoken.swift, HistoryCache.swift, FollowedRuns.swift, FailureHint.swift, NotePlan.swift, NoteRules.swift, DeployTimeline.swift, AdaptiveLayout.swift, SettingsFile.swift and shared/ with ios/Tests/main.swift for macOS
+# compiles ios/App/Project.swift, Clients.swift, LogMask.swift, Spoken.swift, HistoryCache.swift, FollowedRuns.swift, FailureHint.swift, NotePlan.swift, NoteRules.swift, DeployTimeline.swift, AdaptiveLayout.swift, SettingsFile.swift, NoteExtras.swift and shared/ with ios/Tests/main.swift for macOS
 # and runs it. Answers come from made-up JSON (ios/Tests), never the network. Needs swiftc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,5 +37,5 @@ compared 1 "$out/a.png" "$out/c.png" "$out/diff.png"
 compared 2 "$out/a.png" "$out/missing.png" "$out/diff.png"
 echo "ok   compare-shots: tolerance, diff picture, sizes"
 swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0" -o "$out/ios-tests" \
-  ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/Spoken.swift ios/App/HistoryCache.swift ios/App/FollowedRuns.swift ios/App/FailureHint.swift ios/App/NotePlan.swift ios/App/NoteRules.swift ios/App/DeployTimeline.swift ios/App/AdaptiveLayout.swift ios/App/LockGrace.swift ios/App/Keychain.swift ios/App/PhoneHealth.swift ios/App/Contrast.swift ios/App/ListTools.swift ios/App/DemoExtras.swift ios/App/SetupPlan.swift ios/App/SettingsFile.swift shared/*.swift ios/App/Demo.swift ios/Tests/main.swift
+  ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/Spoken.swift ios/App/HistoryCache.swift ios/App/FollowedRuns.swift ios/App/FailureHint.swift ios/App/NotePlan.swift ios/App/NoteRules.swift ios/App/DeployTimeline.swift ios/App/AdaptiveLayout.swift ios/App/LockGrace.swift ios/App/Keychain.swift ios/App/PhoneHealth.swift ios/App/Contrast.swift ios/App/ListTools.swift ios/App/DemoExtras.swift ios/App/SetupPlan.swift ios/App/SettingsFile.swift ios/App/NoteExtras.swift shared/*.swift ios/App/Demo.swift ios/Tests/main.swift
 "$out/ios-tests"
