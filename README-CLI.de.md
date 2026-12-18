@@ -112,6 +112,7 @@ Handbuchseite wird mit dem Skript und mit Homebrew installiert (`man deploys`).
 | `control` (Claude-Code-Sitzungen: auflisten, Nachricht senden, abbrechen, aufräumen) | [Claude-Code-Sitzungen](#claude-code-sitzungen) unten |
 | `prs` (Pflege der Pull Requests, `speed` für einen Rückstau) | [docs/PRS.de.md](docs/PRS.de.md) |
 | `perf` (Leistungswächter: Zustand des Macs, Aufräumen von Docker, Simulator und Caches) | [docs/PERF.de.md](docs/PERF.de.md) |
+| `sys-watch`, `stuck-checks`, `notify` (Platte, RAM, Akku und große Caches; hängende Testläufe deiner Claude-Sitzungen; eine Mitteilung am Mac und ein Push-Webhook) | [docs/CLI.md](docs/CLI.md), geplante Vorlagen in [examples/scheduled/](examples/scheduled/README.de.md) |
 | `repos` (Checkouts, Aufräumen, Rettung in Entwurfs-PRs) | [docs/REPOS.de.md](docs/REPOS.de.md) |
 | `local-sessions`, `desktop-sessions` | [docs/LOCAL-SESSIONS.de.md](docs/LOCAL-SESSIONS.de.md) |
 | `tasks` (deine Prompts für eine Claude-Routine nach Zeitplan) | [docs/TASKS.de.md](docs/TASKS.de.md) |
