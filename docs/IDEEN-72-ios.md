@@ -7,9 +7,9 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 
 ## A. Übersicht und Liste (ProjectList, ProjectRow, ListTools, ListExtras, Summary)
 1. Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 fehlgeschlagen)“.
-2. Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
+2. ✅ (Chips Fehler/Wartet/Läuft vorhanden; Migration/Risiko als `is:migration`, `is:risky`) Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
 3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
-4. „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
+4. ✅ (SameChanges) „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
 5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
 6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
 7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
@@ -24,8 +24,8 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 16. Projekt-Icons (Favicon der Domain, gecacht, Fallback Buchstabe in Farbe).
 17. Domain als Link-Chip in der Zeile.
 18. Fortschrittsbalken „2/4“ für laufende Render-Builds.
-19. „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
-20. Kompakte und ausführliche Zeilendichte (Einstellung).
+19. ✅ (noGitSource, grauer Zustand) „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
+20. ✅ (Menü „Zeilengröße“) Kompakte und ausführliche Zeilendichte (Einstellung).
 21. iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
 22. ✅ (vorhanden: Shortcuts.swift) iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
 23. iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).

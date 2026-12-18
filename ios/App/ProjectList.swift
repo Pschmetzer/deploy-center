@@ -22,6 +22,7 @@ struct ProjectList: View {
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
     /// "Only changed": hides projects that are up to date.
+    @AppStorage(RowDensity.defaultsKey) private var density = RowDensity.comfortable
     @AppStorage("onlyChanged") private var onlyChanged = false
     @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
     /// When the list was seen before this visit; nil at the very first one.
@@ -175,6 +176,9 @@ struct ProjectList: View {
                     Picker(L("Sort", "Sortierung"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    Picker(L("Row size", "Zeilengröße"), selection: $density) {
+                        ForEach(RowDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
                     Toggle(L("Only changed", "Nur geänderte"), isOn: $onlyChanged)
                     Divider()
                     Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
@@ -205,6 +209,7 @@ struct ProjectList: View {
         }
     }
 
+    private var sameAsAbove: Set<String> { SameChanges.repeated(store.projects.filter { $0.group == .waiting }) }
     private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
     private func pick(_ s: ListShortcut) {
         switch s {
@@ -217,7 +222,7 @@ struct ProjectList: View {
 
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject) -> some View {
-        Row(p: p, running: store.running[p.key]).tag(p.key)
+        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key)).tag(p.key)
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
                 Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }

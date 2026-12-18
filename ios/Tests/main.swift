@@ -1034,6 +1034,17 @@ do {
 check(StartTimer.verdict(0.25) == "list after 250 ms" && StartTimer.verdict(0.5).hasSuffix("(over 400 ms)"), "start timer: verdict against the 400 ms target")
 
 do {
+    func w(_ id: String, repo: String, titles: [String]) -> PhoneProject {
+        var p = PhoneProject(provider: .vercel, id: id, name: id)
+        p.repo = repo; p.branch = "main"; p.deployable = true; p.pendingCommits = titles.count; p.pendingTitles = titles; p.headSha = "b"; p.liveSha = "a"; p.liveState = "READY"; p.latestState = "READY"
+        return p
+    }
+    let rows = [w("a", repo: "x/y", titles: ["one"]), w("b", repo: "x/y", titles: ["one"]), w("c", repo: "x/z", titles: ["one"]), w("d", repo: "x/y", titles: ["two"])]
+    check(rows[0].changed, "same changes: fixture waits")
+    check(SameChanges.repeated(rows) == ["Vercel/b"], "same changes: only the repeat of the same repository")
+    var nogit = PhoneProject(provider: .vercel, id: "n", name: "n"); nogit.liveState = "READY"
+    check(nogit.noGitSource && !w("g", repo: "x/y", titles: []).noGitSource, "no Git source")
+    check(RowDensity.allCases.count == 2, "row density")
     var w = PhoneProject(provider: .vercel, id: "p", name: "n")
     w.liveSha = "a"; w.headSha = "b"; w.deployable = true
     check(w.whyNotLive?.contains("Auto-deploy is off") == true || w.whyNotLive?.contains("Auto-Deploy ist aus") == true, "why not live: auto-deploy off")
@@ -1076,6 +1087,11 @@ do {
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
+do {
+    var r = PhoneProject(provider: .render, id: "r", name: "r"); r.pendingTitles = ["Add migration for users", "Fix typo"]
+    var c = PhoneProject(provider: .render, id: "c", name: "c"); c.pendingTitles = ["Fix typo"]
+    check(ListSearch("is:migration").matches(r, pinned: false, masked: false) && !ListSearch("is:migration").matches(c, pinned: false, masked: false), "query: is:migration")
+    check(ListSearch("is:risky").matches(r, pinned: false, masked: false) && !ListSearch("is:risky").matches(c, pinned: false, masked: false), "query: is:risky")
 // MARK: Crash-proof decoding of odd answers (G113)
 do {
     Stub.reset()
