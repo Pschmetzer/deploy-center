@@ -1045,6 +1045,18 @@ do {
     var nogit = PhoneProject(provider: .vercel, id: "n", name: "n"); nogit.liveState = "READY"
     check(nogit.noGitSource && !w("g", repo: "x/y", titles: []).noGitSource, "no Git source")
     check(RowDensity.allCases.count == 2, "row density")
+// MARK: Many projects, unknown states (G108, G113)
+do {
+    let odd = ["", "WEIRD_STATE", "ready", "Building", "created", "ERROR", "x\u{0}y", "canceled"]
+    let many = (0..<200).map { i -> PhoneProject in
+        var p = PhoneProject(provider: i % 2 == 0 ? .vercel : .render, id: "id\(i)", name: "Project-\(i)")
+        p.liveState = odd[i % odd.count]; p.latestState = odd[(i + 3) % odd.count]; p.deployable = true
+        return p
+    }
+    let t = Date()
+    let groups = many.map(\.group), hits = many.filter { $0.matches("project-1") }
+    check(groups.count == 200 && hits.count == 111 && Date().timeIntervalSince(t) < 0.5, "200 projects with odd states: grouped and searched fast, no crash")
+    check(Set(many.map(\.key)).count == 200, "200 projects: keys are unique")
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
