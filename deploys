@@ -1814,7 +1814,7 @@ af_payload() {  # af_payload <candidate row json>
   state="$(echo "$c" | jq -r '.lastState // ""')"; case "$state" in pre_deploy_failed) head="Pre-deploy log" ;; update_failed) head="Deploy log" ;; *) state="" ;; esac
   printf 'project: %s\nplatform: %s\nrepo: %s\nbranch: %s\ncommit: %s\ndeploy: %s\nfix branch: claude/autofix-%s-%s\n' \
     "$p" "$plat" "$(echo "$c" | jq -r .repo)" "$(echo "$c" | jq -r '.ref // "main"')" "$sha" "$did" "$p" "${sha:0:7}"
-  [ -z "$state" ] || printf 'failure: %s (the build itself succeeded)\n' "$state"
+  [ -z "$state" ] || { printf 'failure: %s (the build itself succeeded)\n' "$state"; printf '%s\n' "$log" | grep -m 1 '^runtime failure: ' || true; }
   [ -z "$err" ] || printf 'error line: %s\n' "$err"
   printf '\n%s (last lines, secrets masked where recognised):\n```\n%s\n```\n' "$head" "$log"
 }

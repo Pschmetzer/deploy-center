@@ -505,9 +505,23 @@ render_logs() {
   jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
 }
 
+# render_failure_line <service id> <deploy id>: "runtime failure: <oom|crash|health-check|evicted|timeout> (<detail>)" from the
+# deploy_ended event of that deploy (reason.failure: nonZeroExit, evicted, timedOut, ...); nothing when it names none.
+render_failure_line() {
+  (render_call GET "/services/$1/events?limit=100") 2>/dev/null | jq -r --arg d "$2" '
+    [.[]? | .event // . | select(.type == "deploy_ended" and .details.deployId == $d)][0].details.reason.failure // empty
+    | (if type == "object" then . else {} end) as $f
+    | (if $f.nonZeroExit != null then ($f.nonZeroExit | tonumber? // 1) as $c | (if $c == 134 or $c == 137 then "oom (exit \($c))" else "crash (exit \($c))" end)
+       elif $f.evicted != null then "evicted (out of memory or disk)"
+       elif $f.oomKilled != null then "oom (killed)"
+       elif $f.timedOut != null then "health-check (timed out)"
+       elif ($f | length) > 0 then "crash (\($f | keys[0]))" else empty end)
+    | "runtime failure: " + .' 2>/dev/null || true
+}
+
 # A failure after the build (pre_deploy_failed, update_failed): its output is in the app log, not the
 # build log. Lines of running instances carry an "instance" label (request logs, with people's data):
-# they are dropped, except errors for update_failed, where the new instance's crash is the cause.
+# they are dropped, except for update_failed, where the new instance's output (a crash is often not level error) is the cause.
 render_deploy_logs() {  # <service id> <owner> <lines> <deploy id> <status> <deploy json>
   local id="$1" owner="$2" n="$3" did="$4" state="$5" dep="$6" start="" end="" win page all='[]' pages=0 more next out=""
   if [ "$state" = pre_deploy_failed ]; then
@@ -523,13 +537,15 @@ render_deploy_logs() {  # <service id> <owner> <lines> <deploy id> <status> <dep
     pages=$((pages + 1))
     page="$( (render_call GET "/logs?ownerId=$owner&resource=$id&type=app&limit=100&direction=backward$win") 2>/dev/null)" || break
     all="$(jq -cs --arg s "$state" '.[0] + [.[1].logs // [] | .[] | (.labels // [] | map({(.name): .value}) | add // {}) as $l
-             | select($l.instance == null or ($s == "update_failed" and $l.level == "error"))]' <(printf '%s' "$all") <(printf '%s' "$page"))" || break
+             | select($l.instance == null or $s == "update_failed")]' <(printf '%s' "$all") <(printf '%s' "$page"))" || break
     more="$(jq -r '.hasMore // false' <<< "$page")"
     next="$(jq -r 'if .nextStartTime and .nextEndTime then "&startTime=\(.nextStartTime | @uri)&endTime=\(.nextEndTime | @uri)" else empty end' <<< "$page")"
     [ "$more" = true ] && [ -n "$next" ] || break
     win="$next"
   done
   out="$(jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g')"
+  # The reason Render gives for the end of a failed deploy comes first, as a line error-kind knows.
+  [ "$state" != update_failed ] || render_failure_line "$id" "$did"
   if [ -n "$out" ]; then printf '%s\n' "$out"; return 0; fi
   local what="Pre-Deploy-Befehl" cmd
   [ "$state" != update_failed ] || what="Deploy (update_failed)"
