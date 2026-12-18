@@ -224,6 +224,8 @@ jobs:
         run: /bin/bash tests/gittune-tests.sh
       - name: Busy core report tests
         run: /bin/bash tests/cpuhog-tests.sh
+      - name: stuckchecks tests
+        run: /bin/bash tests/stuckchecks-tests.sh
       - name: syswatch tests
         run: /bin/bash tests/syswatch-tests.sh
       - name: Unused Postgres servers tests

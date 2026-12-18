@@ -446,3 +446,5 @@ tests/mutate-rule-tests.sh deploys
 tests/mutate-rule-tests.sh tests/fixtures/changed-rule/*
 tests/syswatch-tests.sh deploys
 tests/syswatch-tests.sh lib/*
+tests/stuckchecks-tests.sh deploys
+tests/stuckchecks-tests.sh lib/*
