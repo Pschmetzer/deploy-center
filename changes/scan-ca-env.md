@@ -1,1 +1,0 @@
-- Bug scans and autofix runs keep `CURL_CA_BUNDLE`, `REQUESTS_CA_BUNDLE`, `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH`, and the app passes `GIT_SSL_CAINFO` and `GIT_SSL_CAPATH` on to the CLI. Behind a proxy with a company certificate, git and curl no longer fail with a certificate error only in those runs.

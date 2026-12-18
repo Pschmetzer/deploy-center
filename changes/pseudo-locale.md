@@ -1,1 +1,0 @@
-- App: `--pseudo-locale` (or `DC_PSEUDO_LOCALE=1`) shows every English text accented and 40 % longer, to find texts that would be cut off in German without changing the language. For looking only.

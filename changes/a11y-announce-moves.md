@@ -1,1 +1,0 @@
-- VoiceOver now announces the new place after moving a rule ("Rule 3 of 5") or a priority repo, and reads why the refresh note says the lists are older (saving power).

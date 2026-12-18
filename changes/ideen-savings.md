@@ -1,1 +1,0 @@
-- The savings line says "as of 4 days ago" with a "Recalculate" button that reads the ledger again at once.

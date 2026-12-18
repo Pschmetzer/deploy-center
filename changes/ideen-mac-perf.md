@@ -1,1 +1,0 @@
-- Mac app: no more hidden caps on session lists and stopped notices (the rest is summed up), readable status colours, fewer background reads, cancel-all names the projects.

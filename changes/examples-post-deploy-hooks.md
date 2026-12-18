@@ -1,1 +1,0 @@
-- New hook examples in `examples/`: a Datadog event, a Honeycomb marker, a Cloudflare cache purge and an IndexNow ping after a production start, and a pre-deploy check that refuses a start while Prisma or Rails migrations are pending. Every `examples/*.sh` is now parsed and listed-in-README checked by the tests.

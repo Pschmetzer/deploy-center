@@ -1,1 +1,0 @@
-- History > Figures: a "Today" card with the projects that went live and those that failed today, and a Copy button.

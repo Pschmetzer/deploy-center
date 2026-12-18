@@ -1,1 +1,0 @@
-- `deploys idle-archive duplicates` (`duplicates on`, off by default): of two or more sessions in one folder an idle one is ended and queued for archiving; the one that stays gets a short handover.

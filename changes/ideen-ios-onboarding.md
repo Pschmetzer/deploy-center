@@ -1,1 +1,0 @@
-- iPhone: guided setup after the first connection, demo tour and tips, optional strict key protection, "Data of this app", keyboard shortcuts on iPad (⌘1–4, ⌘[, ⌘P), haptics on deploy and rollback, failed-projects rotor, more key shapes masked in logs.

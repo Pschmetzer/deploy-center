@@ -1,1 +1,0 @@
-- Background jobs: a file that macOS could not read on the first try ("Interrupted system call") is read again instead of failing the run.

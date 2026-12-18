@@ -1,1 +1,0 @@
-- Autofix can build a preview of main after merges (`deploys autofix main off` stops it, Vercel only) and hand a red one to Claude.

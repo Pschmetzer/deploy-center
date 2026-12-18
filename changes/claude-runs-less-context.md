@@ -1,2 +1,0 @@
-- Conflict resolves read only the lines around the conflicts, and autofix gets a shorter build log (no npm warnings or repeated lines): fewer tokens per run.
-- The prompts of the cloud routines ask to merge the newest base and run the type check before pushing (paste them into your routines again).

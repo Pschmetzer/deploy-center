@@ -1,2 +1,0 @@
-- Website tests: the browser smoke test now covers the calculator by keyboard (focus, arrow keys, Home, Tab) and the language hint.
-- Website: the build cost calculator can show a euro sign instead of the dollar sign (only the sign changes, `?cur=eur` in the link).

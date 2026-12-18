@@ -1,1 +1,0 @@
-- iPhone widgets: while a build runs, a snapshot older than 10 minutes is marked "old" (it was 3 hours), because the picture changes fast then.

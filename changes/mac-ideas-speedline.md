@@ -1,1 +1,0 @@
-- The live window's speed section shows "Today 7 merged · record 12 · 3-day streak" from the 14 days of the speed journal.

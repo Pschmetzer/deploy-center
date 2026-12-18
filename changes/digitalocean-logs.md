@@ -1,1 +1,0 @@
-- DigitalOcean: `logs --type deploy|run` shows the deploy step and the running app log of a deployment, not only the build log.

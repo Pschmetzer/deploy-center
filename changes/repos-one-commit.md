@@ -1,1 +1,0 @@
-- "deploys repos": a repository with one own commit says "1 commit", not "1 commits".

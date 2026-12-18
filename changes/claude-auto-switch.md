@@ -1,1 +1,0 @@
-- `deploys prs claude auto on`: Deploy Center switches its Claude account by itself, to the one with room whose week resets soonest, and leaves one at its limit (off by default; journal and notification).

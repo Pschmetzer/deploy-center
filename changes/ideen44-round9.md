@@ -1,1 +1,0 @@
-- `deploys handover` names the owner of each project that still fails and, when the owner is away today, whom to ask instead. The MCP server has a read tool for it: `deploys_deputies` (the stand-ins, or whom to ask for one project).

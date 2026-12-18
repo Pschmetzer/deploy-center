@@ -1,1 +1,0 @@
-- Deploy window: a closing rule can name projects ("projects" in window.json, or the new field in Settings) and then closes only those; the global check ignores such rules.

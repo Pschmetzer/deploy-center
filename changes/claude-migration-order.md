@@ -1,1 +1,0 @@
-- Going live with several projects at once queues the ones that bring database migrations first (the backend before the web). The questions and clicks stay as they were.

@@ -1,1 +1,0 @@
-- `statuspage/push.sh` retries a 429 or 5xx, prints how many components were set, not set and held back, and takes `"failAfter": 2` in its config: an outage is set only after that many runs in a row saw the newest build failed, so a flapping build does not flap the page.

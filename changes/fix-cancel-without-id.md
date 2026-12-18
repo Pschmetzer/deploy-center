@@ -1,1 +1,0 @@
-- `deploys cancel <project>` without a deploy id now cancels the deploy that is queued or building, and says so when nothing is running, instead of sending the project id to the host.

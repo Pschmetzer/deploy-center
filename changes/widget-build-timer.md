@@ -1,1 +1,0 @@
-- Widgets: a running build shows its running time, which counts on by itself between updates.

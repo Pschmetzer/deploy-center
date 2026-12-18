@@ -1,1 +1,0 @@
-- The troubleshooting page starts with a table: the messages every host shares (401, 403, 404, 429, 5xx, no answer, Fly.io tokens, AWS SSO, a repeated cursor), their cause and the fix.

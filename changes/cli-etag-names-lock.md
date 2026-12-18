@@ -1,1 +1,0 @@
-- CLI: the ETag cache keeps answer and ETag in one file (a 304 can no longer give an old body), an empty kept body is asked for again, and `remember_names` locks names.json so parallel providers keep each other's names.

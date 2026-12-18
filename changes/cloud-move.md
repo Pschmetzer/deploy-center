@@ -1,1 +1,0 @@
-- `deploys cloud-move on`: desktop sessions that need nothing of the Mac are asked to commit, push and continue in the cloud (off by default, each session once).

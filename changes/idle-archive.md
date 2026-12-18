@@ -1,1 +1,0 @@
-- `deploys idle-archive on` (also a background-job switch): Claude sessions that wait an hour are ended and queued for archiving, with a journal line and a notification. Sessions with a question, a running command or a pull request that needs work stay.

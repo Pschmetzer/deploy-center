@@ -1,1 +1,0 @@
-- Docs: the iPhone docs and SECURITY.md now say a QR code is refused after 90 seconds (the app's real limit), not five minutes; `check-docs.py` compares the number with the code.

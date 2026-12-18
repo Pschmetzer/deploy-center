@@ -1,1 +1,0 @@
-- `deploy-at --yes` in observer mode is refused before the host is asked (it was refused only after), with the same journal line.

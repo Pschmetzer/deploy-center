@@ -1,1 +1,0 @@
-- When the Mac is not kept awake, the top bar shows only a small moon button (instead of the "Awake: Off" pill) that opens the keep-awake choices.

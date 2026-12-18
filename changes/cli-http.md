@@ -1,1 +1,0 @@
-- Hardening: calls to a host's API never follow a redirect to plain http (curl `--proto-redir =https`).

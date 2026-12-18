@@ -1,1 +1,0 @@
-- `deploys journal report` picks the current month in UTC like the journal lines, and a `budget.json` with a text amount (`"monthlyUsd":"50"`) now says so instead of showing a jq error.

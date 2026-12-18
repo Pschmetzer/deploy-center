@@ -1,1 +1,0 @@
-- Releases: the GitHub release notes and the update window no longer list the lines for contributors ("Tests:", "Repo:", "Repo checks:"); they stay in CHANGELOG.md.

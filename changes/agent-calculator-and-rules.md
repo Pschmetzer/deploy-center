@@ -1,2 +1,0 @@
-- Build cost calculator: an agent mode (agent sessions per day times pushes per session fills the pushes) with Claude Code, Cursor and Lovable presets marked as assumptions. [dc-task:3788989967]
-- New docs page "Rules for coding agents": copy-paste rule files for AGENTS.md, Cursor, GitHub Copilot and Windsurf. [dc-task:2422410886]

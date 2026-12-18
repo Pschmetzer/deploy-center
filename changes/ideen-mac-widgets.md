@@ -1,1 +1,0 @@
-- iPhone widgets: the Live Activity shows the usual build time, ends with "Rolled back" after a rollback and appears in the Apple Watch Smart Stack; the failed-deploys control opens the failed project.

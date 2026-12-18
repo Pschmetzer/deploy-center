@@ -1,1 +1,0 @@
-- The App Store status table and the iPhone test list now say who owns each open point and since when.

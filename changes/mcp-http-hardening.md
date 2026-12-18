@@ -1,1 +1,0 @@
-- The shared MCP server (`--http`) is stricter: it refuses a token file other users can read, locks the door for 30 seconds after 20 wrong tokens in a minute, caps open sessions (`DEPLOYS_MCP_MAX_SESSIONS`, 64) and times out slow clients.

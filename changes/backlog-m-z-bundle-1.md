@@ -1,1 +1,0 @@
-- "Not today" now lasts until 06:00 and at least eight hours, so a project hidden at 23:50 does not return at midnight. Scheduled notes (end of an allowance) respect quiet hours. The menu-bar free-space counter shows "0.4 GB" instead of "0 GB", and states like "failover" or "no_failure" are no longer shown as failures.

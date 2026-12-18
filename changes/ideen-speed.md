@@ -1,1 +1,0 @@
-- The Speed capsule says how many pull requests hang (failed in the last round), "AI windows" and "Code checks" show a count, and the Opus saving mode note has a "Turn off" button.

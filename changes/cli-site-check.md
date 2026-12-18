@@ -1,2 +1,0 @@
-- CLI: `site-check` names every check that gave no answer (with its last error line) instead of showing it as fine, and Ctrl-C ends its running checks and removes its temp folder.
-- CLI: `snooze` reads and writes dates in the C locale (no failure in a locale with other digits); the night queue and `speed` use shared helpers instead of their own date and `seq` calls.

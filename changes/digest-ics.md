@@ -1,1 +1,0 @@
-- `integrations/digest/ics.sh` writes what went live, failed or was rolled back as an iCalendar file for any calendar app; deploy details stay out unless you add `--details`.

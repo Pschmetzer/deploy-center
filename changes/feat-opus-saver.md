@@ -1,1 +1,0 @@
-- Opus saving mode (on by default, `deploys opus-saver off`): while the week’s Claude usage runs ahead, idle Opus desktop sessions are asked to switch to Sonnet, and back later. The app shows since when and how many were asked.

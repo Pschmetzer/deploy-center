@@ -1,1 +1,0 @@
-- Dubletten: "Kürzesten Pfad behalten" zählt jetzt die Ordnertiefe statt der Zeichen, und "Rückgängig" nach mehreren einzeln aufgeräumten Gruppen legt alle zurück, nicht nur die letzte. / Duplicates: "Keep the shortest path" now counts folder depth instead of characters, and "Undo" after cleaning several groups one by one puts all of them back, not only the last.

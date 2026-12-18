@@ -1,1 +1,0 @@
-- `deploys morning --speak` reads the morning line aloud with the system voice (`say` on a Mac), for the car or a walk. It starts nothing.

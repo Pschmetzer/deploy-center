@@ -1,1 +1,0 @@
-- Northflank: `--sha` now takes 4 to 40 hex characters, like Vercel and Render (a single character was accepted before).

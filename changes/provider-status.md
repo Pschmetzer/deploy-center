@@ -1,1 +1,0 @@
-- `deploys provider-status` asks the public status pages of your hosts and GitHub whether one has an incident right now, so you do not pay for a build that fails during an outage. No key is sent; exit 1 on an incident. Reads only.

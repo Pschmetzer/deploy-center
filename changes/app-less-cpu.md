@@ -1,1 +1,0 @@
-- The Mac app uses less CPU and power: stars are looked up once per 2 s, the Claude browser inbox is watched instead of polled, and speed and account status redraw only on a change (and are asked less often).

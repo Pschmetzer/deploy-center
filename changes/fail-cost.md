@@ -1,1 +1,0 @@
-- `deploys fail-cost` shows what failed builds cost: minutes and money per project, the most first, and their share of all build minutes (reads the journal only).

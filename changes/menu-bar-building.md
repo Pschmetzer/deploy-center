@@ -1,1 +1,0 @@
-- Menu bar: the text line above the list now also says how many builds are running ("1 building, 2 waiting").

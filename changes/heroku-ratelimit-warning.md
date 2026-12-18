@@ -1,1 +1,0 @@
-- Heroku `doctor` says when fewer than 10% of the hourly API requests are left (`warning`).

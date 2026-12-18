@@ -1,1 +1,0 @@
-- Mac app and widgets: widgets say "out of date" when the app has not run and switch at the planned deploy time; a 403 is no longer read as an expired login; shift-click unticks too; every trigger and auto-deploy project is listed; Spotlight updates only what changed.

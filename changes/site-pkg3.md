@@ -1,1 +1,0 @@
-- Website: `check-site.py` warns (does not fail) when a page names a host that is neither an `example.*`/`.test`/`.invalid` name nor a known service; `llms.txt` lists the new-Mac guide.

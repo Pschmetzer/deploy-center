@@ -1,1 +1,0 @@
-- The MCP server refuses a second `deploys_rollback` of the same project without an id within ten minutes in one session, so an agent that retries after a timeout does not roll back one deploy further than the human agreed to.

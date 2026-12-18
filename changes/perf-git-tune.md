@@ -1,1 +1,0 @@
-- `deploys git-tune`: repos over 200 MB get `core.untrackedCache` and index version 4 (unset values only), also by the weekly upkeep.

@@ -1,1 +1,0 @@
-- `deploys morning` names open autofix pull requests whose project is green again (from `deploys autofix-stale`), and `deploys triggers` and the risk reason "a CI workflow that deploys by itself" now share one list of deploy commands (Fly, Railway, Wrangler, doctl and more for both, any letter case).

@@ -1,1 +1,0 @@
-- Main watch: `deploys autofix main status` shows since when main is green or red and the red hours per day; "Go live" on a red main offers the last green commit.

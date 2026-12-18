@@ -1,2 +1,0 @@
-- iPhone Siri and Shortcuts: "Read now" (up to 10 s) and "Is it live?" intents, numbers as values for failures and live today, a small card under answers, suggestions by habit, and the German phrase "Was wartet bei Deploy Center".
-- iPhone and iPad: an open deploy question can be continued on your other device (Face ID still required there).

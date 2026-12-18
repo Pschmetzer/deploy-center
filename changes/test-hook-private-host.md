@@ -1,1 +1,0 @@
-- Tests: the edges of every private range and the odd spellings of an IPv4 address (decimal, hex, octal, trailing dot) are now checked for `hook_private_host`, the guard that keeps a deploy hook URL out of the local network.

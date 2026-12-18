@@ -1,1 +1,0 @@
-- Website: a quiet "also available in German/English" line when the browser asks for the other language (no redirect, closable); the web manifest opens the site standalone with shortcuts to guides, calculator and docs; `check-site.py` requires a Person author on blog posts and valid manifest shortcuts.

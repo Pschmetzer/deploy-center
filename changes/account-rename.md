@@ -1,1 +1,0 @@
-- Accounts can be renamed in Settings → Platforms → Accounts (pencil button); the key stays in the keychain, no need to enter it again.

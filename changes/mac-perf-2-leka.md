@@ -1,1 +1,0 @@
-- Mac app: lighter background work: the Cloud Cleaner follows the poll pace and skips runs while the screens are off, its state is written once per run, a keep-awake download is measured off the main thread, the log search keeps at most 40 logs in memory, the deploy question reuses the build-time table while the journal is unchanged, and appending to a long log is quicker.
