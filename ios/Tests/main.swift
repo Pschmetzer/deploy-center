@@ -1033,5 +1033,19 @@ do {
 
 check(StartTimer.verdict(0.25) == "list after 250 ms" && StartTimer.verdict(0.5).hasSuffix("(over 400 ms)"), "start timer: verdict against the 400 ms target")
 
+// MARK: Many projects, unknown states (G108, G113)
+do {
+    let odd = ["", "WEIRD_STATE", "ready", "Building", "created", "ERROR", "x\u{0}y", "canceled"]
+    let many = (0..<200).map { i -> PhoneProject in
+        var p = PhoneProject(provider: i % 2 == 0 ? .vercel : .render, id: "id\(i)", name: "Project-\(i)")
+        p.liveState = odd[i % odd.count]; p.latestState = odd[(i + 3) % odd.count]; p.deployable = true
+        return p
+    }
+    let t = Date()
+    let groups = many.map(\.group), hits = many.filter { $0.matches("project-1") }
+    check(groups.count == 200 && hits.count == 111 && Date().timeIntervalSince(t) < 0.5, "200 projects with odd states: grouped and searched fast, no crash")
+    check(Set(many.map(\.key)).count == 200, "200 projects: keys are unique")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
