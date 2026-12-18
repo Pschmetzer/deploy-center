@@ -313,6 +313,10 @@ struct SpeedLiveView: View {
                     .help(L("Ends a normal pull request pass that holds the lock and starts the speed mode at once.",
                             "Beendet einen normalen PR-Durchlauf, der die Sperre hält, und startet den Speed-Modus sofort."))
                 }
+                if let s, active {
+                    let v = SpeedText.verdict(s)
+                    Label(v.1, systemImage: v.0).font(.callout.bold()).foregroundStyle(v.2 ? Color.orange : Color.green)
+                }
                 if let s {
                     Text(L("\(s.mergedLastHour ?? 0) merged in the last hour · \(s.backlog ?? 0) waiting · \(SpeedText.line(s))",
                            "\(s.mergedLastHour ?? 0) gemergt in der letzten Stunde · \(s.backlog ?? 0) warten · \(SpeedText.line(s))"))

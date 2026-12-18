@@ -67,6 +67,25 @@ enum SpeedText {
         return parts.joined(separator: " · ")
     }
 
+    /// One plain verdict on what the speed mode does right now: (icon, text, orange = not at full speed).
+    static func verdict(_ s: SpeedStatus, now t: Double = Date().timeIntervalSince1970) -> (String, String, Bool) {
+        let busy = (s.now?.jobs ?? []).filter { $0.pr != nil }
+        var load = ""
+        if let p = s.load?.percent { load = " (\(L("load", "Last")) \(p) %)" }
+        if s.loadGuard?.throttled == true {
+            return ("tortoise.fill",
+                    busy.isEmpty ? L("Slowed down: the Mac is overloaded\(load), almost nothing runs", "Gebremst: Mac überlastet\(load), es läuft kaum etwas")
+                                 : L("Slowed down: the Mac is overloaded\(load), \(busy.count) pull request(s) in progress", "Gebremst: Mac überlastet\(load), \(busy.count) PR in Arbeit"), true)
+        }
+        if busy.contains(where: { SpeedNow.stuck($0, t) }) {
+            return ("exclamationmark.triangle.fill", L("Working, but a step looks stuck", "Arbeitet, aber ein Schritt hängt vermutlich"), true)
+        }
+        if !busy.isEmpty { return ("gearshape.2.fill", L("Working: \(busy.count) pull request(s) in progress", "Arbeitet: \(busy.count) PR in Bearbeitung"), false) }
+        if (s.backlog ?? 0) == 0 { return ("checkmark.circle.fill", L("Nothing to do, queue is empty", "Nichts zu tun, Warteschlange leer"), false) }
+        if let b = s.brake { return ("pause.circle.fill", L("Waiting: \(b)", "Wartet: \(b)"), true) }
+        return ("hourglass", L("Between rounds, \(s.backlog ?? 0) waiting", "Zwischen zwei Runden, \(s.backlog ?? 0) warten"), false)
+    }
+
     /// The capsule: what waits and what got through, in words.
     static func badge(_ s: SpeedStatus) -> String {
         let base = L("\(s.backlog ?? 0) open · \(s.mergedLastHour ?? 0) merged/h", "\(s.backlog ?? 0) offen · \(s.mergedLastHour ?? 0) gemergt/Std.")
