@@ -1,0 +1,1 @@
+- iPhone: "Data of this app" shows the cache size and can share a diagnostic text (versions, counts and sizes only; no names, domains, errors or keys).
