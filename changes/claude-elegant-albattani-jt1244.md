@@ -1,0 +1,1 @@
+- `scripts/precheck.sh` names the man page only when that step failed (it used to for every failure). Dependencies: ruff 0.17.7, ovsx 1.5.0, eslint 10.17.0, @raycast/api 2.16.2, @types/node 26.6.12 and a newer Node base image digest for the Docker image.
