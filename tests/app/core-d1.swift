@@ -51,10 +51,10 @@ import Foundation
         DiskFreeResult(deleted: false, freeKB: nil, estimateKB: kb, freedKB: nil, failed: nil,
                        steps: ids.map { DiskFreeResult.Step(id: $0, kb: 1, what: nil, status: nil) }, trashedKB: nil)
     }
-    expect("d1 plan change: same plan says nothing", DiskRules.planChange(old: plan(100, ["logs"]), new: plan(100, ["logs"])), nil)
+    expect("d1 plan change: same plan says nothing", DiskRules.planChange(old: plan(100, ["logs"]), new: plan(100, ["logs"])), String?.none as Any)
     expect("d1 plan change: a new estimate is told", DiskRules.planChange(old: plan(100, ["logs"]), new: plan(200, ["logs"])) != nil, true)
     expect("d1 plan change: a step that came or went is told", DiskRules.planChange(old: plan(100, ["logs"]), new: plan(100, ["worktrees-idle"])) != nil, true)
-    expect("d1 plan change: no old plan, nothing to compare", DiskRules.planChange(old: nil, new: plan(100, [])), nil)
+    expect("d1 plan change: no old plan, nothing to compare", DiskRules.planChange(old: nil, new: plan(100, [])), String?.none as Any)
     expect("d1 plan none", DiskRules.planStale(nil, now: t), true)
     expect("d1 docker error", DiskRules.checkError("docker-volumes", "Cannot connect to the Docker daemon").lowercased().contains("docker"), true)
     expect("d1 typed confirm", DiskRules.typedConfirmOK("vol1 ", expected: "vol1"), true)
