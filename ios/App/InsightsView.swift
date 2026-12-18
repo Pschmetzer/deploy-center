@@ -49,6 +49,7 @@ struct InsightsView: View {
                         .accessibilityLabel(L("Next month", "Nächster Monat"))
                 }
                 .buttonStyle(.borderless)
+                .accessibilityElement(children: .contain)
                 let cols = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
                 LazyVGrid(columns: cols, spacing: 4) {
                     ForEach(0..<m.leading, id: \.self) { _ in Color.clear.frame(height: 30) }
@@ -62,6 +63,13 @@ struct InsightsView: View {
             Section {
                 Text(L("Deploys: \(review.deploys), failed: \(review.failures)", "Deploys: \(review.deploys), fehlgeschlagen: \(review.failures)"))
                 Text(L("Longest streak without a failure: \(review.cleanStreak) days", "Längste Serie ohne Fehler: \(review.cleanStreak) Tage"))
+                if let w = review.busiestWeekday { Text(L("Most deploys on: ", "Meiste Deploys am: ") + cal.weekdaySymbols[w - 1]) }
+                if let r = Recovery.typical(store.projects.compactMap { HistoryCache.load($0.key) }) {
+                    Text(L("A failure usually lasts ", "Ein Fehler dauert meist ") + Recovery.words(r))
+                }
+                ForEach(Recovery.rates(Dictionary(grouping: store.projects, by: { $0.provider.rawValue }).mapValues { $0.flatMap { HistoryCache.load($0.key) ?? [] } }), id: \.host) { h in
+                    Text(h.host + ": " + L("\(Int((h.rate * 100).rounded())) % failed", "\(Int((h.rate * 100).rounded())) % fehlgeschlagen"))
+                }
                 if let b = review.busiest { Text(L("Busiest day: ", "Meiste Deploys: ") + b.formatted(.dateTime.day().month(.wide).locale(appLocale))) }
             } header: { Text(L("This year", "Dieses Jahr")) } footer: {
                 Text(L("From the histories this iPhone has read; hosts keep only the latest deploys, so these are at least the numbers.",
@@ -69,7 +77,8 @@ struct InsightsView: View {
             }
             Section(L("Hand-over", "Übergabe")) {
                 let asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
-                ShareLink(item: HandoverNote.text(failed: failed.map(\.shownName), waiting: waiting.map(\.shownName), building: building.map(\.shownName), asOf: asOf)) {
+                ShareLink(item: HandoverNote.text(failed: failed.map(\.shownName), waiting: waiting.map(\.shownName), building: building.map(\.shownName), asOf: asOf,
+                                                         cause: PhoneStore.hideNames ? nil : failed.first.flatMap { CauseMemo.get($0.key) })) {
                     Label(L("Share a hand-over note", "Übergabe-Notiz teilen"), systemImage: "square.and.arrow.up")
                 }
             }
@@ -92,6 +101,7 @@ struct InsightsView: View {
         case .building(let n): return L("\(n) building", "\(n) im Bau")
         case .lateWeek: return L("Friday afternoon: little time to fix things.", "Freitagnachmittag: wenig Zeit zum Beheben.")
         case .weekend: return L("Weekend.", "Wochenende.")
+        case .night: return L("Late hours: nobody is around to fix things.", "Spät am Abend oder nachts: niemand ist da, der es beheben kann.")
         }
     }
 }

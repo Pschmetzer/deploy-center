@@ -10,7 +10,7 @@ enum Notes {
     static let waitingCategory = "deploy-center.waiting"
     static let failedCategory = "deploy-center.failed", generalCategory = "deploy-center.general"
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
-    static let logAction = "view-log", muteProjectAction = "mute-project"
+    static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour"
     static let mutedKey = "notesMutedUntil"
 
     static func registerActions() {
@@ -23,6 +23,7 @@ enum Notes {
         let redeploy = UNNotificationAction(identifier: deployAction, title: L("Deploy again with Face ID", "Erneut mit Face ID deployen"),
                                             options: [.foreground, .authenticationRequired])
         let log = UNNotificationAction(identifier: logAction, title: L("View log", "Log ansehen"), options: [.foreground, .authenticationRequired])
+        let muteHour = UNNotificationAction(identifier: muteHourAction, title: L("Mute for an hour", "Eine Stunde stumm"), options: [])
         let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
             UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], hiddenPreviewsBodyPlaceholder: placeholder, options: [])
@@ -31,7 +32,7 @@ enum Notes {
         UNUserNotificationCenter.current().setNotificationCategories([
             category(self.category, [open, muteProject, mute], news),
             category(generalCategory, [open, mute], news),
-            category(failedCategory, [log, redeploy, open, muteProject, mute], news),
+            category(failedCategory, [log, redeploy, open, muteHour, muteProject, mute], news),
             category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet"))
         ])
     }
@@ -39,6 +40,11 @@ enum Notes {
     static func muteProject(_ key: String) {
         var muted = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
         if !muted.contains(key) { muted.append(key); UserDefaults.standard.set(muted, forKey: NoteChoice.mutedKey) }
+    }
+    /// For the next hour; a longer mute stays.
+    static func muteHour(now: Date = Date()) {
+        let d = UserDefaults.standard
+        d.set(MuteHour.extend(current: d.object(forKey: mutedKey) as? Date, with: MuteHour.until(from: now)), forKey: mutedKey)
     }
     /// Until the start of tomorrow, in this device's calendar.
     static func muteToday(now: Date = Date()) {

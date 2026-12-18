@@ -229,7 +229,10 @@ struct SettingsView: View {
                             DatePicker(L("At", "Um"), selection: clock($eveningTime), displayedComponents: .hourAndMinute)
                                 .onChange(of: eveningTime) { _, _ in Task { await EveningSummaryNote.schedule(store.projects, demo: store.demo) } }
                         }
-                        NavigationLink(L("Notification history", "Mitteilungsverlauf")) { NoteInboxView(store: store) }
+                        NavigationLink { NoteInboxView(store: store) } label: {
+                            let unread = NoteInbox.load().unread
+                            Text(L("Notification history", "Mitteilungsverlauf") + (unread > 0 ? " (\(unread))" : ""))
+                        }
                         if FocusNotes.failuresOnly() {
                             Text(L("A Focus filter is on: only failures.", "Ein Fokus-Filter ist an: nur Fehler."))
                         }
