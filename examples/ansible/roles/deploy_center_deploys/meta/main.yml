@@ -1,0 +1,7 @@
+---
+galaxy_info:
+  role_name: deploy_center_deploys
+  description: Installs the deploys CLI (Deploy Center) on a build server. Starts no build.
+  license: MIT
+  min_ansible_version: "2.14"
+dependencies: []

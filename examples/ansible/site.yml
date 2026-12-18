@@ -1,0 +1,7 @@
+---
+# ansible-playbook -i inventory site.yml -e deploys_sha256=<from checksums.txt>
+# Installs the CLI only. Tokens (VERCEL_TOKEN, RENDER_API_KEY) go in through your secret store, not here.
+- hosts: build_servers
+  become: true
+  roles:
+    - deploy_center_deploys
