@@ -1087,6 +1087,7 @@ do {
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
+runListTests()
 do {
 
 do {
