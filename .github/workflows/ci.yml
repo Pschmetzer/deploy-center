@@ -224,6 +224,8 @@ jobs:
         run: /bin/bash tests/gittune-tests.sh
       - name: Busy core report tests
         run: /bin/bash tests/cpuhog-tests.sh
+      - name: notify tests
+        run: /bin/bash tests/notify-tests.sh
       - name: stuckchecks tests
         run: /bin/bash tests/stuckchecks-tests.sh
       - name: syswatch tests
