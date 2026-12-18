@@ -302,3 +302,20 @@ struct DeployCenterShortcuts: AppShortcutsProvider {
                     shortTitle: "Relieve the Mac", systemImageName: "wind")
     }
 }
+
+// MARK: - How is it going?
+
+/// One spoken sentence about the Mac, Claude, waiting sessions and red builds. Read only (app/StateLine.swift). Like the
+/// weekly report it has no App Shortcut phrase (macOS allows ten); it shows in the Shortcuts app and in Spotlight actions.
+struct HowIsItGoingIntent: AppIntent {
+    static let title: LocalizedStringResource = "How is it going?"
+    static let description = IntentDescription("Reads out the Mac's load light, the Claude limit, the sessions waiting on you and the red builds. Changes nothing. Gives the count of red builds.")
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        await ClaudeStateWatch.shared.refresh()
+        let store = try await IntentStore.ready()
+        let failed = MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) }).count
+        let s = StateSummary.current(failedBuilds: failed)
+        return .result(value: failed, dialog: IntentDialog(stringLiteral: s.spoken))
+    }
+}

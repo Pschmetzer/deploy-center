@@ -139,6 +139,18 @@ struct DeploySnapshot: Codable, Equatable {
             var checksCap: Int? = nil
             /// The load brake is paused by hand until then (`deploys perf brake pause`).
             var brakeUntil: Date? = nil
+            /// Swap in use, in whole GB (the guard's reading); nil when not known.
+            var swapUsedGB: Int? = nil
+        }
+        /// One Claude account for the "Claude state" widget: how full its week is and when it resets.
+        /// `name` is already masked when the Mac app was in demo mode. Nil values are unknown, never 0.
+        struct ClaudeAccount: Codable, Equatable {
+            let name: String
+            var weekPercent: Int? = nil
+            var resetsAt: Date? = nil
+            /// Not full and signed in; false = at its limit or signed out.
+            var ready: Bool = true
+            var active: Bool = false
         }
         struct Item: Codable, Equatable, Identifiable {
             enum Kind: String, Codable { case failed, conflict, waiting, stopped, stuck, mac }
@@ -161,6 +173,8 @@ struct DeploySnapshot: Codable, Equatable {
         var prs: PRs? = nil
         var mac: Mac? = nil
         var control: Control? = nil
+        /// Claude accounts with their weekly use and reset (nil when the app has no reading yet).
+        var claude: [ClaudeAccount]? = nil
         /// What needs a look, most urgent first; at most eight.
         var attention: [Item] = []
         /// How many items there were before the cut to eight, for "+N more".

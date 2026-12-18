@@ -972,6 +972,8 @@ struct MenuBarContent: View {
         let failedRows = MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) })
         let failed = connected.filter { store.lastLoadError[$0] != nil }
         let unread = connected.filter { store.listState($0) == .notLoaded }
+        MenuStateLine(store: store, failedRows: failedRows, openMain: openMain)
+        Divider()
         if store.doctor == nil, store.doctorError != nil {
             Text(L("Access check failed", "Zugangsprüfung fehlgeschlagen"))
             Button(L("Try again", "Nochmal")) { Task { await store.start() } }

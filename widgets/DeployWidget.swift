@@ -95,6 +95,7 @@ struct DeployWidgets: WidgetBundle {
         #if os(macOS)
         NextDeployWidget()    // the Mac app writes the schedule; the iPhone has none to show
         TodayWidget()         // sessions, deploys, PRs and the load: only the Mac knows them
+        ClaudeStateWidget()   // Claude accounts and sessions (ClaudeStateWidget.swift)
         MacLoadWidget()       // the load guard lives on the Mac (MacLoadWidget.swift)
         BacklogWidget()       // pull request backlog and speed mode (BacklogWidget.swift)
         if #available(macOS 26.0, *) { SpeedControl() }

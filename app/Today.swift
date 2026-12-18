@@ -28,6 +28,7 @@ enum TodaySummary {
         var checks: Int? = nil
         var checksCap: Int? = nil
         var brakeUntil: Date? = nil
+        var swapUsedGB: Int? = nil
     }
 
     /// The thermal state as the snapshot names it.
@@ -52,7 +53,8 @@ enum TodaySummary {
     /// The disk and the heavy checks from a fresh guard reading, the thermal state and a pause of the brake.
     static func macExtra(perf: PerfStatus?, thermal: ProcessInfo.ThermalState, brakeFile: String?, now: Date) -> MacExtra {
         MacExtra(diskFreeGB: perf?.disk?.freeGB.map { Int($0.rounded(.down)) }, thermal: thermalName(thermal),
-                 checks: perf?.checks.running, checksCap: perf?.checks.cap, brakeUntil: brakeUntil(brakeFile, now: now))
+                 checks: perf?.checks.running, checksCap: perf?.checks.cap, brakeUntil: brakeUntil(brakeFile, now: now),
+                 swapUsedGB: perf.map { Int((Double($0.swap.usedMB) / 1024).rounded()) })
     }
 
     /// Deploys that ended on the day of `now`: live (also rollbacks and forced) and failed.
@@ -106,7 +108,7 @@ enum TodaySummary {
         var mac: DeploySnapshot.Today.Mac?
         if let level, ["green", "yellow", "red"].contains(level) {
             mac = .init(level: level, freeGB: memory?.freeGB, diskFreeGB: extra.diskFreeGB, thermal: extra.thermal,
-                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil)
+                        checks: extra.checks, checksCap: extra.checksCap, brakeUntil: extra.brakeUntil, swapUsedGB: extra.swapUsedGB)
             if level == "red" {
                 items.append(Item(kind: .mac, title: L("Mac is overloaded", "Mac ist überlastet"),
                                   detail: memory?.freeGB.map { L("\($0) GB free", "\($0) GB frei") } ?? L("load is red", "Last ist rot")))
@@ -128,6 +130,7 @@ extension Store {
         guard Self.todayWatch == nil else { return }
         // Both answer from local files: the autopilot part of the snapshot stays fresh with the window closed.
         SpeedWatch.shared.start()
+        ClaudeStateWatch.shared.start()
         // @Published sends before the value is set: the debounce on the main queue reads the new one.
         let changes: [AnyPublisher<Void, Never>] = [
             DesktopSessionsMonitor.shared.$snapshot.map { _ in () }.eraseToAnyPublisher(),
@@ -135,6 +138,7 @@ extension Store {
             PRsWatch.shared.$report.map { _ in () }.eraseToAnyPublisher(),
             SessionControlStore.shared.$sessions.map { _ in () }.eraseToAnyPublisher(),
             PerfMonitor.shared.$status.map { _ in () }.eraseToAnyPublisher(),
+            ClaudeStateWatch.shared.$plan.map { _ in () }.eraseToAnyPublisher(),
             NotificationCenter.default.publisher(for: Journal.didAppend).map { _ in () }.eraseToAnyPublisher(),
             SpeedWatch.shared.$status.map { _ in () }.eraseToAnyPublisher(),
             DiskModel.shared.$history.map { _ in () }.eraseToAnyPublisher(),
@@ -164,6 +168,7 @@ extension Store {
             let c = SessionControlText.widgetCounts(control.sessions)
             today.control = .init(stuck: c.stuck, asking: c.asking, waiting: c.waiting)
         }
+        today.claude = ClaudeStateWatch.shared.accounts(masked: Demo.on, mask: Demo.mask)
         return today
     }
 
