@@ -234,7 +234,7 @@ perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
       zfl="$zfl    [[ \$cmd == $_c || \$words[sub+1] == $_c || \$words[sub+2] == $_c ]] && { compadd -- $_w; return; }"$'\n'
       bfl="$bfl    [ \"\$cmd\" = $_c ] || [ \"\${COMP_WORDS[sub+1]}\" = $_c ] || [ \"\${COMP_WORDS[sub+2]}\" = $_c ] && { COMPREPLY=(\$(compgen -W \"$_w\" -- \"\$cur\")); return; }"$'\n'
     done <<< "$flags_table"
-    zvl=""; bvl=""; fvl=""
+    zvl=""; bvl=""
     while IFS=: read -r _f _w; do
       [ -n "$_w" ] || continue
       zvl="$zvl  if [[ \$words[CURRENT-1] == $_f ]]; then compadd -- $_w; return; fi"$'\n'
@@ -290,10 +290,11 @@ BASH
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -a '$_w'"
         done <<< "$subs_table"
+          _rflags=" --days --limit --sort --format --platform --lang --timeout --interval --min-age --path --expect --sha --ref --to --id --out --root --top --max --since --between --only --exclude --name --when --tries --every --need --max-time --match --header --url --zones --at --date --hours --repo --status --grep --runtime --tz --threshold --question --within --min --weekdays --min-free --idle-hours "
         while IFS=: read -r _c _w; do
           [ -n "$_w" ] && for _f in $_w; do
             # A flag that takes a value is -r (the value is required): fish then offers the value, not the next word.
-            _r=""; case " --days --limit --sort --format --platform --lang --timeout --interval --min-age --path --expect --sha --ref --to --id --out --root --top --max --since --between --only --exclude --name --when --tries --every --need --max-time --match --header --url --zones --at --date --hours --repo --status --grep --runtime --tz --threshold --question --within --min --weekdays --min-free --idle-hours " in *" $_f "*) _r=" -r" ;; esac
+            _r=""; case "$_rflags" in *" $_f "*) _r=" -r" ;; esac
             _v=""; _line="$(grep -F -- "$_f:" <<<"$vals_table" | head -1)"; [ -z "$_line" ] || _v=" -a '${_line#*:}'"
             echo "complete -c deploys -n '__fish_seen_subcommand_from $_c' -l ${_f#--}$_r$_v"
           done
