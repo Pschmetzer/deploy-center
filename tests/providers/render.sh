@@ -106,8 +106,8 @@ out="$(lib "render_call() { echo '$nocur'; }; render_services | jq length")"
 expect "services: no cursor on the last row ends the read, no loop" "$out" 100
 out="$(lib "render_call() { echo '{\"message\":\"x\"}'; }; render_services; echo rc=\$?")"
 expect "services: a page that is not a list is an error" "$(grep -c 'not a list' "$tmp/err"):$(echo "$out" | tail -1)" "1:rc=1"
-out="$(lib "render_call() { echo '$full100'; }; render_services 2>&1 >/dev/null | grep -c 'more than 100 pages'")"
-expect "services: a host that repeats a page stops at 100 pages" "$out" 1
+out="$(lib "render_call() { echo '$full100'; }; render_services 2>&1 >/dev/null | grep -c 'repeats a page'")"
+expect "services: a host that repeats a page is a reason, not a loop" "$out" 1
 expect "meta says runtimeLogs" "$(lib 'render_meta' | jq .runtimeLogs)" true
 
 # --- a failed pre-deploy command: its output from the app log, without the running instances' lines ---
