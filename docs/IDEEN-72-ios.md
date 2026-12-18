@@ -6,36 +6,36 @@ Regel bleibt: nichts startet einen Build, Deploy oder Rollback ohne ausdrücklic
 Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verweis).
 
 ## A. Übersicht und Liste (ProjectList, ProjectRow, ListTools, ListExtras, Summary)
-1. Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 fehlgeschlagen)“.
+1. ✅ (Kopfzeile ListHeadline; ⏭ Deploy-Zähler heute: die App liest keine Deploy-Zahlen je Tag) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 fehlgeschlagen)“.
 2. ✅ (Chips Fehler/Wartet/Läuft vorhanden; Migration/Risiko als `is:migration`, `is:risky`) Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
-3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
+3. ✅ (ListMore.swift RepoGroups, Menü „Nach Repository gruppieren“, Zustand gemerkt) Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
 4. ✅ (SameChanges) „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
 5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
 6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
 7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
-8. Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
+8. ✅ (vorhanden: „Projekte auswählen …“ mit Face-ID-Bestätigung) Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
 9. ✅ (Anheften, Deployen vorhanden; Logs/Öffnen im Kontextmenü) Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
 10. ✅ (vorhanden: Pins) Angeheftete Projekte oben.
-11. Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
+11. ✅ (SnoozeLength: 1 Stunde / bis morgen / 1 Woche) Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
 12. ✅ (Zurücksetzen-Knopf) Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
 13. ✅ (vorhanden: Fußzeile mit Stand und Fehlern) Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
 14. ✅ (Alter des Caches im Banner) Offline-Banner mit Alter des Caches.
 15. ✅ (SkeletonRows) Skeleton-Zeilen beim ersten Laden statt Spinner.
-16. Projekt-Icons (Favicon der Domain, gecacht, Fallback Buchstabe in Farbe).
-17. Domain als Link-Chip in der Zeile.
-18. Fortschrittsbalken „2/4“ für laufende Render-Builds.
+16. ✅ (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht, Fallback Buchstabe in Farbe).
+17. ✅ (DomainChip in der Zeile) Domain als Link-Chip in der Zeile.
+18. ⏭ (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
 19. ✅ (noGitSource, grauer Zustand) „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
 20. ✅ (Menü „Zeilengröße“) Kompakte und ausführliche Zeilendichte (Einstellung).
-21. iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
+21. ⏭ (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
 22. ✅ (vorhanden: Shortcuts.swift) iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
-23. iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
-24. Kontextmenü mit Vorschau (Peek) auf eine Zeile.
-25. Dynamic Type bis AX5 ohne abgeschnittene Zeilen.
+23. ⏭ (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
+24. ⏭ (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile.
+25. ✅ (vorhanden: AdaptiveLayout bis AX5) Dynamic Type bis AX5 ohne abgeschnittene Zeilen.
 26. ✅ (vorhanden: kombiniert + Rotor) VoiceOver: Zeile liest „Name, wartet, 5 Commits, Vercel“ als ein Satz; Rotor für Filter.
 27. ✅ (vorhanden: updateBadge) Zähler-Badge auf dem App-Icon = Anzahl Fehler (abschaltbar).
-28. Sparkline „Deploys pro Tag“ im Kopf.
-29. „Ersparnis seit …“-Zeile wie Mac (Ledger).
-30. Kosten-Zeile „Builds 7 Tage $X“.
+28. ⏭ (kein Deploy-Verlauf für alle Projekte auf dem Gerät) Sparkline „Deploys pro Tag“ im Kopf.
+29. ⏭ (Ledger gibt es nur auf dem Mac) „Ersparnis seit …“-Zeile wie Mac (Ledger).
+30. ⏭ (Kosten liegen nur auf dem Mac) Kosten-Zeile „Builds 7 Tage $X“.
 
 ## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
 31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht. ✅ `PendingInfo`
@@ -108,14 +108,14 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 ## F. Verbindung zum Mac und Daten (ConnectMac, SettingsFile, AppDataView, PhoneStore)
 91. ✅ (vorhanden: ConnectMac „Schlüssel vom …“) QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
 92. ✅ (vorhanden: SettingsFile/AppDataView) Einstellungen exportieren/importieren (ohne Schlüssel).
-93. iCloud-Sync von Anheften/Stumm/Notizen (optional).
+93. ⏭ (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional).
 94. ✅ (vorhanden: AppDataView) Cache-Größe anzeigen, leeren.
 95. ✅ (Diagnostics.swift, Teilen in AppDataView) Diagnose-Paket (maskiert) zum Teilen.
-96. Demo-Modus erweitern (alle Zustände sichtbar).
-97. Erstes Öffnen: Einrichtungsassistent mit Token-Prüfung je Schritt.
-98. Token-Formular erkennt falsche Formen (vorhanden TokenShape) – zeigt Beispiel.
-99. Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
-100. Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke.
+96. ✅ (vorhanden: Demo.swift/DemoExtras.swift) Demo-Modus erweitern (alle Zustände sichtbar).
+97. ✅ (vorhanden: SetupGuideView) Erstes Öffnen: Einrichtungsassistent mit Token-Prüfung je Schritt.
+98. ✅ (vorhanden: TokenShape) Token-Formular erkennt falsche Formen (vorhanden TokenShape) – zeigt Beispiel.
+99. ⏭ (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
+100. ⏭ (braucht eine Mac-Brücke, die es noch nicht gibt) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke.
 
 ## G. Qualität, Tests, Leistung
 101. PhoneStore.swift (65 KB) in Module aufteilen (Loader, Deploy, Cache, Filter).
@@ -147,6 +147,24 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 125. Projekt-Gesundheitsnote A–F aus Fehlerquote, Dauer, Alter der Abhängigkeiten. — ✅ Note A–F (HealthGrade) in der Zustandskarte
 
 ## Nachträge (Liste/Verbindung)
+Alle umgesetzt:
+- N1 `is:pinned`, `is:waiting` usw. als Suchbegriffe (ListQuery.swift).
+- N2 `is:risky` und `is:migration` aus den Commit-Titeln.
+- N3 `is:stale`: wartende Änderung älter als 7 Tage (PendingAge).
+- N4 Letzte Suchen als Vorschläge bei leerem Suchfeld, fünf, ohne Duplikate (RecentSearches), löschbar unter „Daten dieser App“.
+- N5 Liste als Markdown teilen (ListMarkdown).
+- N6 Leerer Suchzustand nennt die Suche und die Syntax (QueryDescription).
+- N7 Zusammenfassung der ausgeblendeten Projekte „2 ausgeblendet, das nächste kommt um 18:00“ (Snooze.summary).
+- N8 „Stand“ in der Fußzeile färbt sich nach einer Stunde warnend (Freshness).
+- N9 Kopfzeile als Überschrift für VoiceOver.
+- N10 Alle/aufklappen und zuklappen für Repo-Gruppen.
+- N11 Offline-Banner nennt das Alter der Liste.
+- N12 Skeleton-Zeilen statt Spinner.
+- N13 Diagnose-Text zum Teilen ohne Namen und Schlüssel.
+- N14 Cache-Größe in „Daten dieser App“.
+- N15 Avatar-Farben mit Kontrast für weiße Buchstaben.
+- N16 Domain-Chip bereinigt Schema, „www.“ und Schrägstrich.
+
 (Hier ergänzen die Sessions A+F eigene Funde.)
 
 ## Nachträge (Mitteilungen/Widgets/Qualität)

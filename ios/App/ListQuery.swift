@@ -11,7 +11,7 @@ struct ListSearch: Equatable {
     var platforms: [String] = []     // platform:vercel, platform:render
     var repos: [String] = []         // repo:name (part of the repository)
 
-    static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration"]
+    static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale"]
     static let platformWords = ["vercel", "render"]
 
     init(_ text: String) {
@@ -40,6 +40,7 @@ struct ListSearch: Equatable {
             case "live": if p.group != .live { return false }
             case "changed": if !p.changed { return false }
             case "pinned": if !pinned { return false }
+            case "stale": if PendingAge.level(p.oldestPendingAt) != .stale || !p.changed { return false }
             case "risky": if DeployWarnings.risks(p.pendingTitles ?? []).isEmpty { return false }
             case "migration": if !DeployWarnings.risks(p.pendingTitles ?? []).contains(L("a database migration", "eine Datenbank-Migration")) { return false }
             default: break
