@@ -26,10 +26,10 @@ enum ChatGPTCandidate {
 
     /// The sessions the search text and the candidate filter keep. Pure.
     static func filter(_ list: [CodexThreads.Entry], query: String, onlyCandidates: Bool) -> [CodexThreads.Entry] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
         return list.filter { e in
-            (!onlyCandidates || isCandidate(title: e.title, cwd: e.cwd))
-                && (q.isEmpty || (e.title ?? "").localizedCaseInsensitiveContains(q) || (e.cwd ?? "").localizedCaseInsensitiveContains(q))
+            let hay = ((e.title ?? "") + " " + (e.cwd ?? "")).lowercased()
+            return (!onlyCandidates || isCandidate(title: e.title, cwd: e.cwd)) && words.allSatisfy { hay.contains($0) }
         }
     }
 }
@@ -74,20 +74,39 @@ extension AppBrowser {
         note = nil
         guard !marked.isEmpty else { return }
         var all: [ChatGPTMessage] = []
+        var included: [CodexThreads.Entry] = [], skipped: [CodexThreads.Entry] = [], cut: [CodexThreads.Entry] = []
         for t in marked {
             let m = await CodexThreads.messages(t.id)
-            guard !m.isEmpty else { continue }
+            guard !m.isEmpty else { skipped.append(t); continue }
+            included.append(t)
+            if await CodexThreads.truncated(t.id) { cut.append(t) }
             all.append(ChatGPTMessage(role: "──", text: L("Session: ", "Sitzung: ") + CodexThreads.shortTitle(t.title)))
             all += m
         }
         guard !all.isEmpty else {
             note = L("The marked sessions have no readable messages.", "Die markierten Sitzungen haben keine lesbaren Nachrichten."); return
         }
-        let folders = Set(marked.compactMap(\.cwd))
-        let first = CodexThreads.shortTitle(marked[0].title)
-        let title = marked.count == 1 ? first : L("\(marked.count) sessions: \(first) …", "\(marked.count) Sitzungen: \(first) …")
-        await deliver(title: title, source: L("\(marked.count) local sessions from ~/.codex", "\(marked.count) lokale Sitzungen aus ~/.codex"),
-                      folder: folders.count == 1 ? folders.first : nil, messages: all)
+        let folders = Set(included.compactMap(\.cwd))
+        let first = CodexThreads.shortTitle(included[0].title)
+        let title = included.count == 1 ? first : L("\(included.count) sessions: \(first) …", "\(included.count) Sitzungen: \(first) …")
+        var source = L("\(included.count) local sessions from ~/.codex", "\(included.count) lokale Sitzungen aus ~/.codex")
+        var warnings: [String] = []
+        if !skipped.isEmpty {
+            let names = skipped.map { CodexThreads.shortTitle($0.title) }.joined(separator: ", ")
+            warnings.append(L("Not readable and left out: \(names).", "Nicht lesbar und weggelassen: \(names)."))
+        }
+        if !cut.isEmpty {
+            warnings.append(L("Long session(s): only the newest \(CodexThreads.messageLimit) messages each were taken over.",
+                              "Lange Sitzung(en): nur die neuesten \(CodexThreads.messageLimit) Nachrichten je Sitzung wurden übernommen."))
+        }
+        if folders.count > 1 {
+            warnings.append(L("The sessions come from different folders: treat each session's requests as its own goal, and act only on those that belong to the folder you build in.",
+                              "Die Sitzungen stammen aus verschiedenen Ordnern: Die Wünsche jeder Sitzung sind ein eigenes Ziel; nur die zum Bauordner passenden umsetzen."))
+        }
+        if !warnings.isEmpty { source += "\n\n" + warnings.joined(separator: "\n") }
+        await deliver(title: title, source: source, folder: folders.count == 1 ? folders.first : nil, messages: all)
+        let shown = warnings.filter { $0 != warnings.last || folders.count <= 1 }
+        if !shown.isEmpty { note = (note.map { $0 + " " } ?? "") + shown.joined(separator: " ") }
     }
 }
 
@@ -99,6 +118,8 @@ struct ChatGPTThreadList: View {
     @State private var onlyCandidates = false
     @State private var marked: Set<String> = []
 
+    /// The marked sessions that are still in the list (an archived one drops out).
+    private var available: [CodexThreads.Entry] { browser.threads.filter { marked.contains($0.id) } }
     private var shown: [CodexThreads.Entry] { ChatGPTCandidate.filter(browser.threads, query: search, onlyCandidates: onlyCandidates) }
 
     var body: some View {
@@ -122,13 +143,13 @@ struct ChatGPTThreadList: View {
                 }
                 .frame(height: min(CGFloat(max(shown.count, 1)) * 40, 360))   // a popover gives a scroll view no height
                 HStack {
-                    Button(L("Hand all marked to Claude (\(marked.count))", "Alle markierten an Claude übergeben (\(marked.count))")) {
-                        let picked = browser.threads.filter { marked.contains($0.id) }
+                    Button(L("Hand all marked to Claude (\(available.count))", "Alle markierten an Claude übergeben (\(available.count))")) {
+                        let picked = available
                         close(); Task { await browser.handOverMany(picked) }
                     }
-                    .disabled(marked.isEmpty).buttonStyle(.borderedProminent)
+                    .disabled(available.isEmpty).buttonStyle(.borderedProminent)
                     Button(L("Mark shown", "Angezeigte markieren")) { marked.formUnion(shown.map(\.id)) }
-                    Button(L("Clear", "Leeren")) { marked = [] }.disabled(marked.isEmpty)
+                    Button(L("Clear", "Leeren")) { marked = [] }.disabled(available.isEmpty)
                 }
                 if browser.threads.count >= browser.threadLimit {
                     HStack {

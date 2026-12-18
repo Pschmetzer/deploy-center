@@ -20,6 +20,8 @@ import UniformTypeIdentifiers
     let web: WKWebView
     @Published var title = ""
     @Published var url: URL?
+    /// Which plain cookie store the tab was made with (BrowserGitHub.swift); a tab is only reused for the same one.
+    var storeKey = ""
     private var watch: Set<AnyCancellable> = []
 
     init(web: WKWebView, account: String?) {
@@ -95,6 +97,7 @@ import UniformTypeIdentifiers
         let c = WKWebViewConfiguration()
         c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? Self.plainStore(for: url)
         let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
+        t.storeKey = Self.storeKey(url)
         t.web.load(URLRequest(url: url))
         tabs.append(t); current = t.id
         return t
@@ -104,6 +107,7 @@ import UniformTypeIdentifiers
     func popup(_ configuration: WKWebViewConfiguration, from web: WKWebView) -> WKWebView {
         let id = tabs.first { $0.web === web }?.account
         let t = BrowserTab(web: makeWeb(configuration, claude: id != nil), account: id)
+        t.storeKey = tabs.first { $0.web === web }?.storeKey ?? ""
         tabs.append(t); current = t.id
         return t.web
     }
@@ -118,14 +122,14 @@ import UniformTypeIdentifiers
     /// A quick link: the tab that already shows that place, else a new one.
     func show(_ url: URL) {
         let id = Self.isClaude(url) ? signedInAccount() : nil
-        if let t = tabs.first(where: { $0.account == id && $0.url?.host == url.host && $0.url?.path == url.path }) { current = t.id; return }
+        if let t = tabs.first(where: { $0.account == id && (id != nil || $0.storeKey == Self.storeKey(url)) && $0.url?.host == url.host && $0.url?.path == url.path }) { current = t.id; return }
         newTab(url)
     }
 
     func go(_ text: String) {
         guard let u = Self.address(text) else { return }
         // A claude.ai address needs the account's store, another one must not get it.
-        if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
+        if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil), t.account != nil || t.storeKey == Self.storeKey(u) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
     }
 
     /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).

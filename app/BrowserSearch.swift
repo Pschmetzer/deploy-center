@@ -47,7 +47,7 @@ struct BrowserSearchMenu: View {
             Task {
                 await local.refresh()
                 if !browser.threadsLoaded { await browser.loadThreads() }
-                if !prs.loaded { await prs.load() }
+                if !prs.loaded || prs.note != nil { await prs.load() }
             }
         }
         .popover(isPresented: $open, arrowEdge: .bottom) { content }
@@ -57,6 +57,11 @@ struct BrowserSearchMenu: View {
         VStack(alignment: .leading, spacing: 6) {
             TextField(L("Claude sessions, ChatGPT sessions, pull requests", "Claude-Sitzungen, ChatGPT-Sitzungen, Pull Requests"), text: $query)
                 .textFieldStyle(.roundedBorder)
+            if let n = prs.note { Text(n).font(.caption).foregroundStyle(.orange) }
+            if local.live.isEmpty {
+                Text(L("No running Claude Code session is listed (the Claude Code line may be off).", "Keine laufende Claude-Code-Sitzung gelistet (die Claude-Code-Zeile ist evtl. aus)."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             if !query.trimmingCharacters(in: .whitespaces).isEmpty && hits.isEmpty {
                 Text(L("Nothing found.", "Nichts gefunden.")).font(.caption).foregroundStyle(.secondary)
             }

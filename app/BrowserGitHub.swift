@@ -37,6 +37,9 @@ enum GitHubPR {
     })()
     """
 
+    /// A pull request page has a state label; a login or error page at a PR-shaped address does not. Pure.
+    static func looksRead(_ page: Page) -> Bool { !clip(page.state, 20).isEmpty }
+
     static func clip(_ s: String?, _ n: Int) -> String {
         let t = (s ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return t.count > n ? String(t.prefix(n - 1)) + "…" : t
@@ -75,11 +78,10 @@ struct GitHubQueueRow: Decodable, Identifiable, Equatable {
         guard !loading else { return }
         loading = true; defer { loading = false }
         if let rows = try? await Tool.json(["review-queue", "--all", "--json"], as: [GitHubQueueRow].self, timeout: 90) {
-            queue = rows; note = nil
+            queue = rows; note = nil; loaded = true
         } else {
             note = L("The open pull requests could not be read.", "Die offenen Pull Requests ließen sich nicht lesen.")
         }
-        loaded = true
     }
 
     /// Reads the pull request page that is open in this tab, on a click.
@@ -90,6 +92,7 @@ struct GitHubQueueRow: Decodable, Identifiable, Equatable {
         }
         guard let json = try? await web.evaluateJavaScript(GitHubPR.readScript) as? String,
               let page = try? JSONDecoder().decode(GitHubPR.Page.self, from: Data(json.utf8)),
+              web.url == url, GitHubPR.looksRead(page),   // still the same document, and a real pull request page
               let s = GitHubPR.summary(page, url: url) else {
             note = L("The page could not be read.", "Die Seite ließ sich nicht lesen."); return
         }
@@ -103,7 +106,17 @@ extension AppBrowser {
 
     /// The cookie store of a tab with no Claude account: github.com has its own, every other address the browser's.
     static func plainStore(for url: URL) -> WKWebsiteDataStore {
-        WKWebsiteDataStore(forIdentifier: GitHubPR.isGitHub(url) ? githubStoreID : (HostBrowser.platform(url) != nil ? HostBrowser.storeID : storeID))
+        switch storeKey(url) {
+        case "github": return WKWebsiteDataStore(forIdentifier: githubStoreID)
+        case "host": return WKWebsiteDataStore(forIdentifier: HostBrowser.storeID)
+        default: return WKWebsiteDataStore(forIdentifier: storeID)
+        }
+    }
+
+    /// Which plain store an address belongs to. Pure.
+    static func storeKey(_ url: URL?) -> String {
+        if GitHubPR.isGitHub(url) { return "github" }
+        return HostBrowser.platform(url) != nil ? "host" : "plain"
     }
 }
 
