@@ -444,3 +444,5 @@ tests/cli-r49-tests.sh deploys
 tests/cli-r49-tests.sh lib/*
 tests/mutate-rule-tests.sh deploys
 tests/mutate-rule-tests.sh tests/fixtures/changed-rule/*
+tests/syswatch-tests.sh deploys
+tests/syswatch-tests.sh lib/*

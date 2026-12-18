@@ -101,6 +101,7 @@ tests/cli-early-tests.sh slow tag:cli
 tests/site-tests.sh full tag:site
 tests/cli-sweep-tests.sh slow tag:cli
 tests/cpuhog-tests.sh tag:cli
+tests/syswatch-tests.sh tag:cli
 tests/gittune-tests.sh tag:cli
 tests/mcpshared-tests.sh tag:cli
 tests/pgidle-tests.sh tag:cli

@@ -1,0 +1,36 @@
+#!/bin/bash
+# tests/syswatch-tests.sh — `deploys sys-watch`: readings from fixtures, suggestions, and that nothing is deleted.
+set -u
+. "$(dirname "$0")/isolate.sh"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+T="$(mktemp -d)"; trap 'rm -rf "$T" "$HOME"' EXIT
+fail=0; ok() { echo "ok: $1"; }; bad() { echo "FAIL: $1"; fail=1; }
+export DEPLOYS_CONFIG="$T/config" DEPLOYS_SYSWATCH_FIXTURE="$T/fx"; mkdir -p "$DEPLOYS_CONFIG" "$T/fx" "$T/r/app/node_modules/pkg/node_modules" "$T/r/app/.next" "$T/r/small/node_modules"
+head -c 3000000 /dev/zero > "$T/r/app/node_modules/pkg/f"; head -c 5000000 /dev/zero > "$T/r/app/.next/g"; head -c 10000 /dev/zero > "$T/r/small/node_modules/h"
+echo '{"folderMinMB":1}' > "$DEPLOYS_CONFIG/sys-watch.json"
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 976490576 900000000 76490576 93%% /\n' > "$T/fx/df"
+printf 'MemTotal: 16777216 kB\nMemAvailable: 8388608 kB\nSwapTotal: 8388608 kB\nSwapFree: 6291456 kB\n' > "$T/fx/meminfo"
+printf "Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t15%%; discharging; 1:10 remaining present: true\n" > "$T/fx/batt"
+printf 'api\t12.5%%\t1.5GiB / 8GiB\ndb\t0.1%%\t300MiB / 8GiB\n' > "$T/fx/docker"
+D="bash $ROOT/deploys sys-watch"
+j="$($D --json --root "$T/r")"
+[ "$(jq -r .disk.pct <<<"$j")" = 93 ] && ok "disk percent" || bad "disk: $j"
+[ "$(jq -r .memory.swapUsedMB <<<"$j")" = 2048 ] && ok "swap used" || bad "memory: $(jq -c .memory <<<"$j")"
+[ "$(jq -r .battery.pct <<<"$j")" = 15 ] && [ "$(jq -r .battery.onAC <<<"$j")" = false ] && ok "battery" || bad "battery: $(jq -c .battery <<<"$j")"
+[ "$(jq -r '.containers.list | length' <<<"$j")" = 2 ] && [ "$(jq -r '.containers.list[0].memMB' <<<"$j")" = 1536 ] && ok "containers and their memory" || bad "containers: $(jq -c .containers <<<"$j")"
+[ "$(jq -r '.folders.list | map(.kind) | join(",")' <<<"$j")" = ".next,node_modules" ] && ok "biggest folders first, nested node_modules not entered" || bad "folders: $(jq -c .folders <<<"$j")"
+[ "$(jq -r .status <<<"$j")" = warn ] && ok "status warn" || bad "status: $(jq -r .status <<<"$j")"
+[ "$(jq -r .deletes <<<"$j")" = false ] && ok "says it deletes nothing" || bad "deletes flag"
+[ -d "$T/r/app/.next" ] && [ -d "$T/r/app/node_modules" ] && ok "nothing was deleted" || bad "a folder is gone"
+t="$($D --root "$T/r")"
+case "$t" in *"Suggestions (nothing is deleted"*"rm -rf --"*) ok "text names the cleanup for you to run" ;; *) bad "text: $t" ;; esac
+[ "$($D --json --no-folders --no-containers --root "$T/r" | jq -r '[.folders, .containers] | map(. == null) | all')" = true ] && ok "--no-folders and --no-containers" || bad "--no-*"
+[ "$($D --json --top 1 --root "$T/r" | jq -r '.folders.list | length')" = 1 ] && ok "--top" || bad "--top"
+$D --top 0 >/dev/null 2>&1; [ $? = 2 ] && ok "--top 0 is a usage error" || bad "--top 0"
+$D --bogus >/dev/null 2>&1; [ $? = 2 ] && ok "unknown option exits 2" || bad "unknown option"
+rm -f "$T/fx/docker" "$T/fx/batt"
+j="$($D --json --root "$T/r")"
+[ "$(jq -r .battery <<<"$j")" = null ] && [ "$(jq -r '.containers.note' <<<"$j")" != null ] && ok "no battery, no docker: said, not an error" || bad "missing sources: $j"
+printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 1000000000 500000000 500000000 50%% /\n' > "$T/fx/df"
+[ "$($D --json --root "$T/r" | jq -r .status)" = ok ] && ok "roomy disk: ok" || bad "ok status"
+exit "$fail"

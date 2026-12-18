@@ -187,6 +187,7 @@ deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the
 deploys idle-archive [--yes] [--minutes 60] | on|off   # end Claude sessions that only wait and queue them for archiving
 deploys idle-archive duplicates [--yes] | on|off      # two sessions in one folder: end the idle one, tell the one that stays
 deploys login-items [--json] | off|on <label> [--yes]  # what starts with the Mac, with a switch for your agents
+deploys sys-watch [--json] [--top N] [--root <folder>]  # disk, memory, swap, battery, containers, the biggest node_modules; suggests, deletes nothing
 deploys mcp-shared on|off|status                     # one MCP server for all Claude Code sessions instead of a node process each
 deploys git-tune [--yes]                             # faster git status in repos over 200 MB (also done by the weekly upkeep)
 deploys cpuhog [--json]                              # processes that keep a core busy for 15 min or more (also in perf status)
@@ -270,6 +271,9 @@ deploys snooze my-project --until 2026-12-14T07:30   # the same until a fixed lo
 deploys list                            # every project on every provider that is on
 ```
 `login-items` lists the launch agents and daemons, the agents inside apps and the app login items, with memory and CPU while they run. `off` runs `launchctl disable` and `bootout` for your user and remembers the entry in `login-items.json`; `on` undoes it. System daemons and app login items are switched in System Settings → General → Login Items & Extensions. Apple's own jobs are left out, and `sudo` is never used.
+
+`sys-watch` reads how full this computer is: the disk of your home folder, memory and swap, the battery, the running containers (OrbStack or Docker, `docker stats`) and the biggest `node_modules` and build cache folders (`.next`, `.turbo`, `.nuxt`, `.svelte-kit`, `.parcel-cache`, `.vite`, `.angular`, `.cache`, `DerivedData`) under `~/Documents/Claude` or each `--root`. The status is `ok`, `warn` or `crit`. It prints suggestions for a cleanup, such as the `rm -rf` line for a folder that can be made again, and never deletes, stops or changes anything itself. The limits are in `~/.config/deploys/sys-watch.json`: `diskWarnPct` (85), `diskCritPct` (95), `diskMinFreeGB` (20), `swapWarnMB` (3072), `batteryWarnPct` (20), `folderMinMB` (200), `top` (10), `roots`. It works on a Mac and, with fewer sources, on Linux. `--json` has the same facts for a script; `--no-folders` and `--no-containers` skip the slow parts.
+
 
 
 `idle-archive` leaves a session alone while a shell runs under it. Not counted: Claude Code's git watcher shells, and a shell that has run as long as the idle minutes and used under a second of CPU. The idle time is the last real work in the transcript: a message from another program (a nudge, a notice) answered without an edit, commit, push, pull request or new session does not reset it.
