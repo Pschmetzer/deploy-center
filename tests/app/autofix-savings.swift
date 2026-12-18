@@ -153,6 +153,7 @@ import AppKit
     expect("lenient: an empty object is an empty simulation",
            (try? JSONDecoder().decode(SimulateReport.self, from: Data("{}".utf8)))?.projects.count ?? -1, 0)
     UserDefaults.standard.set(true, forKey: "demoMode")
+    RunLoop.current.run(until: Date().addingTimeInterval(0.1))   // the KVO-kept demo flag can lag a write by a moment
     expect("savings: names masked in demo mode", SavingsFormat.name("shop-api") != "shop-api", true)
     UserDefaults.standard.removeObject(forKey: "demoMode")
     expect("savings: estimates carry ≈", SavingsFormat.usd(1.5).hasPrefix("≈ "), true)
