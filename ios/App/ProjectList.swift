@@ -22,6 +22,9 @@ struct ProjectList: View {
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
     /// "Only changed": hides projects that are up to date.
+    @AppStorage(RowDensity.defaultsKey) private var density = RowDensity.comfortable
+    @AppStorage("groupByRepo") private var byRepo = false
+    @State private var collapsedRepos = RepoGroups.collapsed()
     @AppStorage("onlyChanged") private var onlyChanged = false
     @AppStorage(ListSort.defaultsKey) private var sort = ListSort.standard
     /// When the list was seen before this visit; nil at the very first one.
@@ -57,7 +60,7 @@ struct ProjectList: View {
                             .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
                     }
                 }
-                Text(ListHeadline.line(store.projects)).font(.subheadline.weight(.semibold))
+                Text(ListHeadline.line(store.projects)).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
                 // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
                 if scope != .all {
@@ -87,6 +90,7 @@ struct ProjectList: View {
                         TimelineView(.periodic(from: .now, by: 30)) { _ in
                             Text((store.offline ? L("Offline · ", "Offline · ") : "")
                                  + (store.demo ? L("Demo data · ", "Demodaten · ") : "") + L("Updated ", "Stand ") + relative(at))
+                                .foregroundStyle(Freshness.level(at) == .veryOld ? Color.warningText : Color.secondary)
                         }
                     } else if store.offline {
                         Text(L("Offline", "Offline"))
@@ -108,7 +112,27 @@ struct ProjectList: View {
             if !pinned.isEmpty {
                 Section { ForEach(pinned) { row($0) } } header: { Text(L("Pinned", "Angeheftet")) }
             }
-            ForEach(PhoneProject.Group.allCases, id: \.self) { g in
+            if byRepo {
+                ForEach(RepoGroups.groups(sort.sorted(visible.filter { !pins.contains($0.key) })), id: \.repo) { g in
+                    let open = !collapsedRepos.contains(g.repo)
+                    Section {
+                        if open { ForEach(g.projects) { row($0) } }
+                    } header: {
+                        Button { RepoGroups.toggle(g.repo); collapsedRepos = RepoGroups.collapsed() } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(g.repo == RepoGroups.noRepo ? L("No repository", "Kein Repository") : (NameMask.on ? NameMask.alias(g.repo) : g.repo)).font(.subheadline.weight(.semibold))
+                                    Text(g.line).font(.caption)
+                                }
+                                Spacer()
+                                Image(systemName: open ? "chevron.down" : "chevron.right")
+                            }
+                        }
+                        .buttonStyle(.plain).accessibilityHint(open ? L("Collapses the group", "Klappt die Gruppe zu") : L("Expands the group", "Klappt die Gruppe auf"))
+                    }
+                }
+            }
+            ForEach(byRepo ? [] : PhoneProject.Group.allCases, id: \.self) { g in
                 let all = sort.sorted(visible.filter { $0.group == g && !pins.contains($0.key) })
                 // A long "Up to date" list is cut to its first rows until asked for (IDEEN-12 C52); a search shows everything it finds.
                 let cut = g == .live && all.count > Self.collapseAbove && !showAllLive && query.isEmpty
@@ -130,13 +154,19 @@ struct ProjectList: View {
                         .foregroundStyle(.secondary)
                     Button(L("Reset filter", "Filter zurücksetzen")) { scope = .all; onlyChanged = false }
                 } else {
-                    ContentUnavailableView.search(text: query)
+                    ContentUnavailableView {
+                        Label(L("No results", "Keine Treffer"), systemImage: "magnifyingglass")
+                    } description: {
+                        Text(L("Nothing matches ", "Nichts passt zu ") + QueryDescription.text(ListSearch(query))
+                               + L(". Try is:failed, platform:render or repo:name.", ". Versuche is:failed, platform:render oder repo:name."))
+                    }
                 }
             }
             let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
             if away > 0 {
-                Button(L("Show \(away) hidden until tomorrow", "\(away) bis morgen ausgeblendete zeigen")) { Snooze.clear(); hidden = [:] }
+                Button(L("Show \(away) hidden", "\(away) ausgeblendete zeigen")) { Snooze.clear(); hidden = [:] }
                     .font(.footnote)
+                if let sum = Snooze.summary(hidden) { Text(sum).font(.caption2).foregroundStyle(.secondary) }
             }
         }
         .onAppear { StartTimer.listShown(); hidden = Snooze.active(); pins = Pins.all() }
@@ -155,7 +185,11 @@ struct ProjectList: View {
             ForEach(ListSearch.suggestions(for: query), id: \.self) { s in
                 Text(s).searchCompletion(ListSearch.completing(query, with: s))
             }
+            if query.isEmpty {
+                ForEach(RecentSearches.all(), id: \.self) { r in Label(r, systemImage: "clock").searchCompletion(r) }
+            }
         }
+        .onSubmit(of: .search) { RecentSearches.add(query) }
         // ⌘1–4 and ⌘P (Shortcuts.swift).
         .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
         // VoiceOver's rotor: from one failed project to the next.
@@ -175,7 +209,20 @@ struct ProjectList: View {
                     Picker(L("Sort", "Sortierung"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    Picker(L("Row size", "Zeilengröße"), selection: $density) {
+                        ForEach(RowDensity.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
                     Toggle(L("Only changed", "Nur geänderte"), isOn: $onlyChanged)
+                    Toggle(L("Group by repository", "Nach Repository gruppieren"), isOn: $byRepo)
+                    if byRepo {
+                        Button(L("Collapse all groups", "Alle Gruppen zuklappen")) {
+                            UserDefaults.standard.set(RepoGroups.groups(store.projects).map(\.repo), forKey: RepoGroups.collapsedKey); collapsedRepos = RepoGroups.collapsed()
+                        }
+                        Button(L("Expand all groups", "Alle Gruppen aufklappen")) {
+                            UserDefaults.standard.removeObject(forKey: RepoGroups.collapsedKey); collapsedRepos = []
+                        }
+                    }
+                    ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("Share list as Markdown", "Liste als Markdown teilen"), systemImage: "text.badge.checkmark") }
                     Divider()
                     Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
                     Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
@@ -205,6 +252,7 @@ struct ProjectList: View {
         }
     }
 
+    private var sameAsAbove: Set<String> { SameChanges.repeated(store.projects.filter { $0.group == .waiting }) }
     private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
     private func pick(_ s: ListShortcut) {
         switch s {
@@ -217,7 +265,7 @@ struct ProjectList: View {
 
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject) -> some View {
-        Row(p: p, running: store.running[p.key]).tag(p.key)
+        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key)).tag(p.key)
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
                 Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
@@ -257,7 +305,11 @@ struct ProjectList: View {
         }
         Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if p.group == .waiting {
-            Button { Snooze.hide(p.key); hidden = Snooze.active() } label: { Label(L("Hide until tomorrow", "Bis morgen ausblenden"), systemImage: "moon.zzz") }
+            Menu {
+                ForEach(SnoozeLength.allCases, id: \.self) { l in
+                    Button(l.title) { Snooze.hide(p.key, for: l); hidden = Snooze.active() }
+                }
+            } label: { Label(L("Hide …", "Ausblenden …"), systemImage: "moon.zzz") }
         }
         if let s = p.liveSha {
             Button { UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }

@@ -45,7 +45,7 @@ func runListTests() {
     RecentSearches.clear(ud); check(RecentSearches.all(ud).isEmpty, "recent searches: clear")
     // Markdown, description, domain
     let md = ListMarkdown.text(all)
-    check(md.contains("### ") && md.contains("- b:") && md.hasPrefix("**"), "markdown: sections and rows")
+    check(md.contains("### ") && md.contains("- b · ") && md.hasPrefix("**"), "markdown: sections and rows")
     check(QueryDescription.text(ListSearch("is:failed platform:render shop")) == "is:failed platform:render “shop”", "query description")
     check(DomainChip.text("https://www.example.test/") == "example.test" && DomainChip.text("  ") == nil && DomainChip.text(nil) == nil, "domain chip")
 }

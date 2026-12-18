@@ -1,0 +1,1 @@
+- iPhone: list rows say "Same changes as above" for projects of one repository, Vercel projects without a Git source are greyed out ("cannot be deployed here"), and a "Row size" setting (compact or detailed) in the list menu.

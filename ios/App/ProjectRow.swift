@@ -67,9 +67,9 @@ struct Stat: View {
 extension PhoneProject {
     var icon: String {
         building ? "hammer.fill" : failed ? "xmark.octagon.fill" : changed ? "arrow.up.circle.fill"
-            : unknown ? "questionmark.circle" : foreignRepo ? "minus.circle" : "checkmark.circle.fill"
+            : unknown ? "questionmark.circle" : foreignRepo || noGitSource ? "minus.circle" : "checkmark.circle.fill"
     }
-    var tint: Color { building ? .blue : failed ? .red : changed ? .accentColor : unknown ? .orange : foreignRepo ? .secondary : .green }
+    var tint: Color { building ? .blue : failed ? .red : changed ? .accentColor : unknown ? .orange : foreignRepo || noGitSource ? .secondary : .green }
     var stateText: String {
         if building { return L("building", "baut") }
         if failed { return latestState.map(Self.stateWord) ?? L("failed", "fehlgeschlagen") }
@@ -85,6 +85,7 @@ extension PhoneProject {
         if rewritten { return L("history rewritten", "Verlauf neu geschrieben") }
         if let h = otherHost { return L("on \(h): not checked", "auf \(h): nicht geprüft") }
         if unknown { return L("state unknown", "Stand unbekannt") }
+        if noGitSource { return L("cannot be deployed here (no Git source)", "hier nicht deploybar (keine Git-Quelle)") }
         if canceled { return L("up to date · last build canceled", "aktuell · letzter Build abgebrochen") }
         return L("up to date", "aktuell")
     }
@@ -110,7 +111,15 @@ extension PhoneProject {
 struct Row: View {
     let p: PhoneProject
     let running: String?
+    /// Waits for the same commits as the project above (same repository).
+    var same = false
+    @AppStorage(RowDensity.defaultsKey) private var density = RowDensity.comfortable
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
+    /// Dark enough for white letters (4.5:1).
+    private static let palette: [Color] = [
+        Color(red: 0.25, green: 0.28, blue: 0.62), Color(red: 0.0, green: 0.42, blue: 0.45), Color(red: 0.45, green: 0.30, blue: 0.18),
+        Color(red: 0.45, green: 0.25, blue: 0.60), Color(red: 0.70, green: 0.15, blue: 0.40), Color(red: 0.0, green: 0.38, blue: 0.60),
+        Color(red: 0.12, green: 0.45, blue: 0.25), Color(red: 0.62, green: 0.30, blue: 0.0)]
     var body: some View {
         HStack(spacing: 12) {
             if let r = running {
@@ -119,9 +128,24 @@ struct Row: View {
             } else {
                 Image(systemName: p.icon).foregroundStyle(p.tint).font(.title3).frame(width: iconWidth).accessibilityHidden(true)
             }
+            if density == .comfortable {
+                Text(Avatar.letter(p.shownName)).font(.caption.weight(.bold)).foregroundStyle(.white)
+                    .frame(width: iconWidth, height: iconWidth)
+                    .background(Self.palette[Avatar.colorIndex(p.key)], in: Circle()).accessibilityHidden(true)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.shownName).font(.body.weight(.semibold))
-                Text(line).font(.caption).foregroundStyle(.secondary)
+                if density == .comfortable || p.building || p.failed {
+                    Text(line).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text(p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if density == .comfortable, let d = DomainChip.text(p.shownDomain) {
+                    Label(d, systemImage: "link").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                }
+                if same {
+                    Text(L("Same changes as above", "Gleiche Änderungen wie oben")).font(.caption2).foregroundStyle(.tertiary)
+                }
             }
         }
         .accessibilityElement(children: .combine)

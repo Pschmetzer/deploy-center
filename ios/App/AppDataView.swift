@@ -17,6 +17,7 @@ struct AppDataView: View {
     @State private var projects = 0
     @State private var listAt: Date?
     @State private var pins = 0
+    @State private var recent = 0
     @State private var cacheBytes = 0
     @State private var hidden = 0
     @State private var confirm = false
@@ -35,6 +36,7 @@ struct AppDataView: View {
                 }
                 LabeledContent(L("Deploy histories", "Deploy-Verläufe"), value: "\(histories)")
                 LabeledContent(L("Size", "Größe"), value: Diagnostics.size(cacheBytes))
+                LabeledContent(L("Recent searches", "Letzte Suchen"), value: "\(recent)")
             } header: { Text(L("Cache", "Zwischenspeicher")) } footer: {
                 Text(L("Names, domains, states and commit titles, so the list reads offline. No log text and no key.",
                        "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist. Kein Log-Text und kein Schlüssel."))
@@ -69,7 +71,7 @@ struct AppDataView: View {
             }
             Section {
                 Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }
-                    .disabled(histories == 0 && listAt == nil)
+                    .disabled(histories == 0 && listAt == nil && recent == 0)
             }
         }
         .navigationTitle(L("Data of this app", "Daten dieser App"))
@@ -84,7 +86,7 @@ struct AppDataView: View {
         }
         .confirmationDialog(L("Clear the cache?", "Zwischenspeicher leeren?"), isPresented: $confirm, titleVisibility: .visible) {
             Button(L("Clear", "Leeren"), role: .destructive) {
-                HistoryCache.clear()
+                HistoryCache.clear(); RecentSearches.clear()
                 try? FileManager.default.removeItem(at: Background.lastURL)
                 read()
             }
@@ -148,6 +150,7 @@ struct AppDataView: View {
         projects = last?.projects.count ?? 0
         listAt = last?.at
         histories = HistoryCache.count
+        recent = RecentSearches.all().count
         pins = Pins.all().count
         hidden = Snooze.active().count
     }
