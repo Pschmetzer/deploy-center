@@ -13,6 +13,7 @@ struct ProjectDetail: View {
     @State private var mutedNotes = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
+    @State private var cardImage: Image?
 
     var body: some View {
         let p = project
@@ -24,7 +25,7 @@ struct ProjectDetail: View {
                     if let r = store.running[p.key] {
                         HStack(spacing: 6) {
                             ProgressView().controlSize(.small).accessibilityHidden(true)
-                            Text(PhoneProject.runningText(r))
+                            Text(PhoneProject.runningText(r) + (p.latestAt.flatMap { a in HistoryInsight.remaining(elapsed: Date().timeIntervalSince(a), typical: BuildTime.typical(HistoryCache.load(p.key) ?? [])) }.map { " · " + $0 } ?? ""))
                         }.foregroundStyle(Color.activeText)
                     } else {
                         HStack(spacing: 6) { Image(systemName: p.icon).accessibilityHidden(true); Text(p.stateText) }.foregroundStyle(p.tint)
@@ -97,9 +98,13 @@ struct ProjectDetail: View {
                 if let s = p.headSha, s != p.liveSha { ShaRow(label: L("Newest commit", "Neuester Commit"), sha: s) }
             }
             .textSelection(.enabled)
+            if !store.demo, let img = cardImage {
+                Section { ShareLink(item: img, preview: SharePreview(p.shownName, image: img)) { Label(L("Share the status as a picture", "Status als Bild teilen"), systemImage: "photo") } }
+            }
             if let why = p.whyNotLive { Section { Label(why, systemImage: "questionmark.circle").font(.callout) } header: { Text(L("Why not live?", "Warum nicht live?")) } }
             if p.changed, let titles = p.pendingTitles, !titles.isEmpty {
                 Section {
+                    if let a = p.pendingInfo?.authors, a.count > 1 { Label(L("\(a.count) authors", "\(a.count) Autoren") + ": " + a.prefix(3).joined(separator: ", "), systemImage: "person.2").font(.footnote).foregroundStyle(.secondary) }
                     if let d = p.pendingInfo?.diffText { Label(d, systemImage: "plus.forwardslash.minus").font(.footnote).foregroundStyle(.secondary) }
                     if let info = p.pendingInfo, !info.commits.isEmpty {
                         ForEach(Array(info.commits.enumerated()), id: \.offset) { _, c in
@@ -226,6 +231,7 @@ struct ProjectDetail: View {
             // A device without this type (the Mac today) still gets the dashboard in its browser.
             a.webpageURL = p.dashboardURL
         }
+        .task(id: p.stateText + String(p.pendingCommits ?? -1)) { cardImage = StatusCard.image(p) }
         .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
                             isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
             Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {

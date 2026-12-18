@@ -13,6 +13,8 @@ struct EnvNamesView: View {
             if let problem { Text(problem).foregroundStyle(Color.errorText) }
             if let names {
                 if names.isEmpty && problem == nil { Text(L("No variables.", "Keine Variablen.")).foregroundStyle(.secondary) }
+                let recent = HistoryInsight.recentEnvChanges(names)
+                if !recent.isEmpty { Label(L("Changed in the last 7 days: ", "In den letzten 7 Tagen geändert: ") + recent.joined(separator: ", "), systemImage: "clock.badge.exclamationmark").font(.footnote).foregroundStyle(Color.warningText) }
                 let d = EnvName.differences(names)
                 if !d.productionOnly.isEmpty || !d.previewOnly.isEmpty {
                     Section(L("Differences", "Unterschiede")) {
