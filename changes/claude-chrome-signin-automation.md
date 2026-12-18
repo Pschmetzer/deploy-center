@@ -1,1 +1,2 @@
 - The built-in browser checks every hour whether the Claude accounts and ChatGPT are still signed in; if not, the browser bar and the menu bar offer "take over again from Chrome" (one click, the keychain asks first).
+- The browser warns two days before the sign-in of a Claude account or ChatGPT ends, and offers to renew it from Chrome.

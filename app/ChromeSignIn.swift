@@ -43,8 +43,26 @@ struct ChromeSignInFile: Codable, Equatable {
     static let chatGPTID = "chatgpt"
 
     struct Problem: Identifiable, Equatable {
+        enum Kind: Equatable { case signedOut, expiring(Date) }
         let id: String          // account id or "chatgpt"
         let name: String
+        var kind: Kind = .signedOut
+        var title: String {
+            switch kind {
+            case .signedOut: return L("\(name): signed out – take over again from Chrome", "\(name): abgemeldet – aus Chrome neu übernehmen")
+            case .expiring(let d):
+                let f = d.formatted(date: .abbreviated, time: .omitted)
+                return L("\(name): sign-in ends \(f) – renew from Chrome", "\(name): Anmeldung endet \(f) – aus Chrome erneuern")
+            }
+        }
+    }
+
+    /// Two days before the earliest end of the sign-in cookies the person is warned.
+    nonisolated static let warnBefore: TimeInterval = 2 * 86_400
+    nonisolated static func warns(_ end: Date, now: Date = Date()) -> Bool { end.timeIntervalSince(now) < warnBefore }
+    /// The earliest end of the sign-in (session) cookies; nil when there is none or none has an end.
+    nonisolated static func earliest(_ cookies: [HTTPCookie]) -> Date? {
+        cookies.filter { $0.name.lowercased().contains("session") }.compactMap(\.expiresDate).min()
     }
 
     @Published private(set) var problems: [Problem] = []
@@ -80,42 +98,48 @@ struct ChromeSignInFile: Codable, Equatable {
         if cleaner.accounts.isEmpty { await DesktopSessionsMonitor.shared.refresh() }
         var found: [Problem] = []
         for a in cleaner.accounts {
-            if await check(a.id) { found.append(Problem(id: a.id, name: name(a.id))) }
+            if let k = await check(a.id) { found.append(Problem(id: a.id, name: name(a.id), kind: k)) }
         }
-        if await checkChatGPT() { found.append(Problem(id: Self.chatGPTID, name: "ChatGPT")) }
+        if let k = await checkChatGPT() { found.append(Problem(id: Self.chatGPTID, name: "ChatGPT", kind: k)) }
         problems = found
-        for p in found where told.insert(p.id).inserted {
-            Notify.remind(L("\(p.name): signed out", "\(p.name): abgemeldet"),
-                          L("Take the sign-in over again from Chrome (button in the browser bar).", "Die Anmeldung aus Chrome neu übernehmen (Knopf in der Browser-Leiste)."))
+        for p in found where told.insert(p.id + "\(p.kind)").inserted {
+            Notify.remind(p.title, L("Button in the browser bar and the menu bar; the keychain asks first.", "Knopf in der Browser-Leiste und der Menüleiste; der Schlüsselbund fragt zuerst."))
         }
-        told.formIntersection(found.map(\.id))
+        told.formIntersection(found.map { $0.id + "\($0.kind)" })
     }
 
     /// True when this Claude account was signed in before and is not any more. A network failure or a check page is not a sign-out.
-    private func check(_ id: String) async -> Bool {
-        guard file.known[id] != nil || CloudCleaner.shared.signedIn(id), let store = CloudCleaner.store(id) else { return false }
+    private func check(_ id: String) async -> Problem.Kind? {
+        guard file.known[id] != nil || CloudCleaner.shared.signedIn(id), let store = CloudCleaner.store(id) else { return nil }
         let page = HiddenPage(store: store)
         defer { page.close() }
-        guard await page.load(URL(string: "https://claude.ai/")!) else { return false }
+        guard await page.load(URL(string: "https://claude.ai/")!) else { return nil }
         let title = ((try? await page.web.evaluateJavaScript("document.title")) as? String ?? "").lowercased()
-        if title.contains("moment") || title.contains("human") || title.contains("mensch") { return false }
+        if title.contains("moment") || title.contains("human") || title.contains("mensch") { return nil }
         let who = await HiddenPage.account(in: page.web)
         CloudCleaner.shared.markSeen(id, account: who)
-        guard who != nil else { return true }
+        guard who != nil else { return .signedOut }
         if let mail = await Self.email(in: page.web), file.emails[id] != mail { file.emails[id] = mail; file.save() }
-        if file.known[id] == nil { file.known[id] = 0; file.save() }
-        return false
+        return noteEnd(id, Self.earliest(await store.httpCookieStore.allCookies().filter { c in ChromeCookieImport.Target.claude.domains.contains { c.domain.hasSuffix($0) } }))
+    }
+
+    /// Remembers the earliest end of the sign-in cookies; a near one is a warning.
+    private func noteEnd(_ id: String, _ end: Date?) -> Problem.Kind? {
+        let t = end?.timeIntervalSince1970 ?? 0
+        if file.known[id] != t { file.known[id] = t; file.save() }
+        if let end, Self.warns(end) { return .expiring(end) }
+        return nil
     }
 
     /// ChatGPT: only the cookie store is looked at (the hidden page stays on claude.ai).
-    private func checkChatGPT() async -> Bool {
-        guard let store = store(Self.chatGPTID) else { return false }
+    private func checkChatGPT() async -> Problem.Kind? {
+        guard let store = store(Self.chatGPTID) else { return nil }
         let cookies = await store.httpCookieStore.allCookies()
         let live = cookies.contains { c in
             c.name.lowercased().contains("session-token") && (c.expiresDate.map { $0 > Date() } ?? true)
         }
-        if live { if file.known[Self.chatGPTID] == nil { file.known[Self.chatGPTID] = 0; file.save() }; return false }
-        return file.known[Self.chatGPTID] != nil
+        if live { return noteEnd(Self.chatGPTID, Self.earliest(cookies.filter { $0.name.lowercased().contains("session-token") })) }
+        return file.known[Self.chatGPTID] != nil ? .signedOut : nil
     }
 
     /// The result of a click: kept for the window and shown as a notification (the menu bar has no place for an alert).
@@ -185,6 +209,10 @@ struct ChromeSignInFile: Codable, Equatable {
         busy = true; defer { busy = false }
         let r = await ChromeCookieImport.run(profile: p, target: id == Self.chatGPTID ? .chatgpt : .claude, into: store)
         if let e = r.error { say("\(name(id)): \(e)"); return }
+        // Chrome holds the same sign-in as the browser: nothing new to take over.
+        if case .expiring(let d)? = problems.first(where: { $0.id == id })?.kind, let n = r.earliest, n <= d {
+            say(L("\(name(id)): Chrome has no newer sign-in. Sign in again in Chrome first.", "\(name(id)): Chrome hat keine neuere Anmeldung. Zuerst in Chrome neu anmelden.")); return
+        }
         file.profiles[id] = p.id
         file.known[id] = r.earliest?.timeIntervalSince1970 ?? 0
         file.save()
@@ -203,7 +231,7 @@ struct ChromeSignInTools: View {
         ForEach(s.problems) { p in
             if let prof = s.profile(for: p.id) {
                 Button { Task { await s.renew(p.id, with: prof) } } label: {
-                    Label(L("\(p.name): signed out – take over again from Chrome", "\(p.name): abgemeldet – aus Chrome neu übernehmen"), systemImage: "exclamationmark.triangle.fill")
+                    Label(p.title, systemImage: "exclamationmark.triangle.fill")
                 }
                 .help(L("Copies the sign-in cookies of this site from the Chrome profile \(prof.title). The keychain asks first.", "Übernimmt die Anmelde-Cookies dieser Seite aus dem Chrome-Profil \(prof.title). Der Schlüsselbund fragt zuerst."))
             } else {
@@ -212,7 +240,7 @@ struct ChromeSignInTools: View {
                         Button(prof.title) { Task { await s.renew(p.id, with: prof) } }
                     }
                 } label: {
-                    Label(L("\(p.name): signed out – take over again from Chrome", "\(p.name): abgemeldet – aus Chrome neu übernehmen"), systemImage: "exclamationmark.triangle.fill")
+                    Label(p.title, systemImage: "exclamationmark.triangle.fill")
                 }
             }
         }
