@@ -333,6 +333,7 @@ struct PerfMenuSection: View {
                    "\(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                 .font(.caption)
             Text(PerfText.admit(s)).font(.caption)
+            if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.caption) }
             if !perf.runs.isEmpty {
                 let flagged = perf.runs.filter(\.flagged)
                 // The flagged ones first, then the biggest of the rest.
@@ -431,6 +432,7 @@ struct PerfPanel: View {
                        "Last \(decimal(s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
+                if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.callout).foregroundStyle(Color.warningText) }
                 ReliefSection()
                 Divider()
                 PerfHistoryCharts(s: s)

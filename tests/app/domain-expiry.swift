@@ -12,3 +12,15 @@ func suite_domain_expiry() {
     expect("domain expiry: unknown", DomainExpiryReport.line(r!.domains[2]), L("nobody.example – unknown", "nobody.example – unbekannt"))
     expect("domain expiry: none", DomainExpiryReport(warnDays: 30, domains: [], problems: 0).summary, L("No custom domain.", "Keine eigene Domain."))
 }
+
+func suite_expiry_alerts() {
+    func dom(_ n: String, _ d: Int?) -> DomainExpiryReport.Domain { .init(domain: n, expires: "2026-10-01T00:00:00Z", daysLeft: d, projects: [], state: "warn") }
+    expect("expiry alerts: steps", [40, 14, 10, 7, 3, 1, 0, -2].map { ExpiryAlerts.step(daysLeft: $0) } as [Int?], [nil, 14, 14, 7, 7, 1, 1, 0])
+    let a = ExpiryAlerts.due([dom("a.example", 13), dom("b.example", 60)], said: [:])
+    expect("expiry alerts: first", a.alerts.map { $0.domain.domain }, ["a.example"])
+    expect("expiry alerts: not again", ExpiryAlerts.due([dom("a.example", 12)], said: a.said).alerts.count, 0)
+    expect("expiry alerts: next step", ExpiryAlerts.due([dom("a.example", 6)], said: a.said).alerts.map(\.step), [7])
+    expect("expiry alerts: renewed forgets", ExpiryAlerts.due([dom("a.example", 90)], said: a.said).said["a.example"] == nil, true)
+    expect("cloud hint: green is silent", CloudHint.line(level: .green, claudeSessions: 3) == nil, true)
+    expect("cloud hint: red", CloudHint.line(level: .red, claudeSessions: 0) != nil, true)
+}
