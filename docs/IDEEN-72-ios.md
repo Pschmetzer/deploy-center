@@ -44,12 +44,12 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
 35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy. ✅ Release-Notes teilen im Detail, jetzt mit Risiko-Hinweisen
 36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
-37. Log-Live-Folgen mit Auto-Scroll und Pause.
+37. Log-Live-Folgen mit Auto-Scroll und Pause. ✅ Schalter „Folgen“ im Build-Log (alle 6 s, solange der Build läuft)
 38. Fehlerklasse (`error_kind`) mit Erklärung und nächstem Schritt. ✅ `FailureHint`
 39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken. ⏭ Queue-Zeit liefern die Anbieter-Antworten der App nicht
 40. Vergleich „dieser Build vs. Median“ (langsamer/schneller). ✅ #2120 (`BuildCompare`)
 41. Rollback-Vorschau: was würde zurückgerollt (Commits), Face ID. ✅ `rollbackTarget`, Face ID
-42. Domains, TLS-Ablauf, DNS-Status des Projekts.
+42. Domains, TLS-Ablauf, DNS-Status des Projekts. ⏭ Domain-Link vorhanden; TLS-Ablauf und DNS bräuchten eine Verbindung zur Domain selbst, die die App nicht aufbaut (`check-hosts.py`)
 43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod. ✅ `EnvNames` (nur Namen)
 44. Preview-Links der letzten PRs. ✅ `PreviewListView`
 45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf. ⏭ die App spricht nur mit den API-Hosts (`check-hosts.py`)
@@ -58,16 +58,16 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 48. Freeze-Fenster anzeigen und vor Deploy warnen. ⏭ Freeze-Fenster liegen nur in der Mac-Konfiguration
 49. Secrets-Scan der wartenden Commits vor Deploy anzeigen. ⏭ ohne Diff-Dateien nur Titel, das wäre unzuverlässig
 50. Verlauf filtern nach Status/Zeitraum, Export als CSV. ✅ #2120 (Filter und CSV)
-51. Teilen-Link „Deploy-Status“ als Bild (ohne Geheimnisse).
+51. Teilen-Link „Deploy-Status“ als Bild (ohne Geheimnisse). ✅ `StatusCard` (nur Name, Stand, Zeit, Anzahl; kein Commit-Text, kein Link)
 52. Dauer-Statistik (DORA: Häufigkeit, Lead Time, Fehlerquote, MTTR) je Projekt. ✅ #2120 (`DeployStats`, aus den letzten 15 Deploys)
 
 ## C. Deploy-Ablauf und Sicherheit (Asks, LiveDeploy, LockGrace, Keychain)
 53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten). ✅ `deploySummary` mit üblicher Bauzeit und Risiko
 54. Gestaffeltes „Go live: N“ mit Reihenfolge und Abbruch bei erstem Fehler. ✅ `deployMany`
 55. Abbrechen eines laufenden Builds (Face ID). ✅ `cancelBuild` mit Face ID
-56. Deploy genau eines SHA (wie `--sha`) mit Auswahl aus Commits.
+56. Deploy genau eines SHA (wie `--sha`) mit Auswahl aus Commits. ⏭ ohne Testkonto nicht prüfbar, ob der Anbieter einen beliebigen SHA aus der Liste baut; das Deployen eines falschen Stands wäre schlimmer als die Lücke
 57. Live Activity für mehrere gleichzeitige Builds (zusammengefasst). ✅ `Batch` in `PhoneStore`
-58. Dynamic Island: Phase + Restzeit-Schätzung (`eta`).
+58. Dynamic Island: Phase + Restzeit-Schätzung (`eta`). ✅ „noch etwa …“ im Status des laufenden Builds (`HistoryInsight.remaining`); die Live Activity bleibt wie sie ist
 59. Haptik bei Erfolg/Fehler (vorhanden) – einstellbar. ✅ #2122 (Schalter)
 60. Face-ID-Kulanzzeit einstellbar (LockGrace). ✅ `LockGrace` (0/1/5 Min.)
 61. Undo-Fenster 5 s vor dem wirklichen Start. ✅ #2122 (`UndoWindow`, standardmäßig aus)
@@ -185,3 +185,25 @@ Alle umgesetzt:
 140. Widget-Konfiguration: nur wartende Projekte — ✅ FilterIntent.onlyWaiting
 141. Morgen- und Abendbericht schweigen innerhalb der Ruhezeiten — ✅ SummaryRules
 142. Rückblick als Text teilen (nur Zahlen, keine Projektnamen) — ✅ Review.Stats.text
+
+## Nachträge (Detail/Deploy)
+
+Eigene Ideen dieser Session, alle umgesetzt (Logik in `HistoryInsight.swift`, `KeyHealth.swift`, Tests in `ios/Tests/detail.swift`).
+
+N1. ✅ Serie: „3 in Folge ohne Fehler“ im Verlauf.
+N2. ✅ Serie: „2 Fehlschläge in Folge“, rot.
+N3. ✅ Schnellster und langsamster Build im Verlauf.
+N4. ✅ Wochentag mit den meisten Deploys.
+N5. ✅ Verlauf durchsuchen (Commit-Titel, SHA, Status).
+N6. ✅ Verlauf nach Tagen gegliedert.
+N7. ✅ Bauzeit je Verlaufszeile.
+N8. ✅ Zurückrollen: „N neuere Deploys bleiben zurück“.
+N9. ✅ Zurückrollen auf einen Deploy über 30 Tage: Hinweis auf Datenbank und Schnittstellen.
+N10. ✅ Deploy-Frage: Hinweis am Freitagnachmittag und am Wochenende.
+N11. ✅ Laufender Build: „noch etwa 2 min“ oder „dauert länger als üblich“.
+N12. ✅ Build-Log: Zahl der Fehler- und Warnzeilen.
+N13. ✅ Variablen: in den letzten 7 Tagen geänderte Namen hervorgehoben.
+N14. ✅ Wartende Commits: wie viele Autoren, die ersten drei genannt.
+N15. ✅ Risiko-Hinweis „große Änderung“ (50 Dateien oder 2000 Zeilen).
+N16. ✅ Seite „Limits und Schlüssel“ (Alter der Schlüssel, Aufrufe übrig).
+N17. ✅ Rückgängig-Fenster und Vibrations-Schalter (Einstellungen).

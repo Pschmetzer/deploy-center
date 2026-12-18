@@ -12,6 +12,7 @@ struct DeployHistoryView: View {
     @State private var records: [DeployRecord]?
     @State private var again: DeployRecord?
     @State private var filter = HistoryFilter.all
+    @State private var query = ""
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
     /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
@@ -36,7 +37,9 @@ struct DeployHistoryView: View {
                           systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.warningText)
                 }
                 if records.count >= 2 { statsSection(records) }
-                ForEach(filter.apply(records)) { r in
+                ForEach(HistoryInsight.days(HistoryInsight.search(filter.apply(records), query)), id: \.day) { day in
+                Section(day.day.formatted(Date.FormatStyle(date: .abbreviated).locale(appLocale))) {
+                ForEach(day.items) { r in
                     NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r) }
                         .swipeActions {
                             if r.reusable && canGoBack {
@@ -47,9 +50,12 @@ struct DeployHistoryView: View {
                             if r.reusable && canGoBack {Button(L("Make live again …", "Wieder live schalten …"), systemImage: "arrow.uturn.backward") { again = r } }
                         }
                 }
+                }
+                }
             } else { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
         }
         .navigationTitle(L("History", "Verlauf"))
+        .searchable(text: $query, prompt: L("Find a commit or state", "Commit oder Status suchen"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -76,8 +82,11 @@ struct DeployHistoryView: View {
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { r in
+            let span = records.flatMap { HistoryInsight.rollbackSpan($0, target: r.id) }
             Text((r.title.map { L("\"\($0)\"", "„\($0)“") } ?? L("This deploy", "Dieser Deploy"))
-                 + L(" goes live again. Asks for \(store.unlockName).", " geht wieder live. Fragt nach \(store.unlockName)."))
+                 + L(" goes live again. Asks for \(store.unlockName).", " geht wieder live. Fragt nach \(store.unlockName).")
+                 + (span.map { $0 > 0 ? L(" \($0) newer deploys stay behind.", " \($0) neuere Deploys bleiben zurück.") : "" } ?? "")
+                 + (HistoryInsight.oldTarget(r) ? L(" It is more than 30 days old: check the database and the APIs it uses.", " Er ist über 30 Tage alt: Datenbank und genutzte Schnittstellen prüfen.") : ""))
         }
     }
 
@@ -100,6 +109,9 @@ struct DeployHistoryView: View {
             if let w = st.perWeek { LabeledContent(L("Deploys per week", "Deploys pro Woche"), value: String(format: "%.1f", w)) }
             if let f = st.failureRate { LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(Int((f * 100).rounded())) %") }
             if let m = st.medianBuild { LabeledContent(L("Usual build time", "Übliche Bauzeit"), value: DeployStats.duration(m)) }
+            if let s = HistoryInsight.streakText(records) { Label(s, systemImage: "flame").foregroundStyle(HistoryInsight.streak(records).failed > 0 ? Color.errorText : Color.successText) }
+            if let e = HistoryInsight.extremes(records) { LabeledContent(L("Fastest / slowest", "Schnellster / langsamster"), value: DeployStats.duration(e.fastest) + " / " + DeployStats.duration(e.slowest)) }
+            if let wd = HistoryInsight.busiestWeekday(records) { LabeledContent(L("Most deploys on", "Meiste Deploys am"), value: Calendar.current.weekdaySymbols[wd - 1]) }
             if let t = st.recovery { LabeledContent(L("Back to live after a failure", "Wieder live nach einem Fehler"), value: DeployStats.duration(t)) }
         }
         .font(.callout)
@@ -111,6 +123,7 @@ struct DeployHistoryView: View {
                 Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? Color.errorText : r.current ? Color.successText : Color.secondary)
                 if r.current { Text(L("live now", "jetzt live")).font(.caption).foregroundStyle(Color.successText) }
                 Spacer()
+                if let a = r.at, let b = r.finishedAt, b > a { Text(DeployStats.duration(b.timeIntervalSince(a))).font(.caption).foregroundStyle(.secondary) }
                 if let a = r.at { Text(relative(a)).font(.caption).foregroundStyle(.secondary) }
             }
             if let c = BuildCompare.of(r, typical: BuildTime.typical(records ?? [])), r.failed == false {
@@ -133,6 +146,9 @@ struct BuildLogView: View {
     let record: DeployRecord?
     @State private var log: BuildLog?
     @State private var copied = false
+    /// Read the log again every few seconds while the build runs (IDEEN-72 B37); off by default, stops with the view.
+    @State private var following = false
+    private var running: Bool { (store.projects.first { $0.key == project.key } ?? project).building }
     /// Filters the lines shown (the copied and shared text stays the whole masked log).
     @State private var find = ""
     /// The whole masked log instead of the part around the error.
@@ -166,6 +182,10 @@ struct BuildLogView: View {
                     ScrollView {
                         if !find.isEmpty && !view.lines.contains(where: { $0.localizedCaseInsensitiveContains(find) }) {
                             ContentUnavailableView.search(text: find)
+                        }
+                        let counts = HistoryInsight.logCounts(log.lines)
+                        if counts.errors + counts.warnings > 0 {
+                            Text(L("\(counts.errors) error lines, \(counts.warnings) warning lines", "\(counts.errors) Fehlerzeilen, \(counts.warnings) Warnzeilen")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
                         }
                         if let hint = FailureHint.hint(lines: log.lines, errorAt: log.errorAt) {
                             HintCard(hint: hint)
@@ -228,6 +248,19 @@ struct BuildLogView: View {
             } else { ProgressView().accessibilityLabel(L("Loading log", "Log wird geladen")) }
         }
         .navigationTitle(L("Build log", "Build-Log"))
+        .toolbar {
+            if running {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Toggle(isOn: $following) { Label(L("Follow", "Folgen"), systemImage: "dot.radiowaves.left.and.right") }.toggleStyle(.button)
+                }
+            }
+        }
+        .task(id: following) {
+            while following && running && !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(6))
+                if following && running && !Task.isCancelled { await load(clear: false) }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let full = log?.full, !full.isEmpty {
