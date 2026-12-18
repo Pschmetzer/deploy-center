@@ -67,8 +67,8 @@ struct AutoshipConfig: Equatable {
 
     /// A pattern that matches the empty text and a few unlike ones ("." , ".*", "^"): it would approve every commit.
     static func approvesEverything(_ p: String) -> Bool {
-        guard let re = try? NSRegularExpression(pattern: p) else { return false }
-        return ["", "a", "fix: typo in README", "Zq 7!\u{00E4}\n--"].allSatisfy {
+        guard let re = try? NSRegularExpression(pattern: p, options: [.anchorsMatchLines]) else { return false }  // jq (Oniguruma): ^ and $ are line anchors
+        return ["a", "fix: typo in README", "Zq 7!\u{00E4}\n--"].allSatisfy {
             re.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
         }
     }
