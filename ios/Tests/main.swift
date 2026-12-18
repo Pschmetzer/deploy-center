@@ -917,6 +917,7 @@ do {
     check(problem(String(repeating: " ", count: SettingsFile.maxBytes + 1)) == .tooBig, "settings file: too big")
 }
 
+check(UndoWindow.steps(5) == 20 && UndoWindow.steps(0) == 0 && UndoWindow.steps(-3) == 0 && UndoWindow.choices.contains(0), "undo window: steps and off by default")
 do {
     func proj(_ id: String, _ prov: ProviderKind = .vercel, repo: String? = nil, state: String? = nil, pending: Int? = nil, oldest: Date? = nil, live: Date? = nil) -> PhoneProject {
         var p = PhoneProject(provider: prov, id: id, name: id)

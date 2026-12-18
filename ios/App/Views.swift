@@ -188,7 +188,14 @@ struct RootView: View {
         }
         // Under the list, not over its last row (IDEEN-12 C10).
         .safeAreaInset(edge: .bottom) {
-            if let m = store.message { Toast(store: store, text: m) }
+            if let k = store.undoKey, let name = store.projects.first(where: { $0.key == k })?.shownName {
+                HStack {
+                    Text(L("Deploying \(name) …", "\(name) wird deployt …")).font(.callout)
+                    Spacer()
+                    Button(L("Undo", "Zurücknehmen")) { store.undoKey = nil }.buttonStyle(.borderedProminent)
+                }
+                .padding().background(.bar)
+            } else if let m = store.message { Toast(store: store, text: m) }
         }
         .sensoryFeedback(trigger: store.messageSerial) { _, _ in
             guard store.message != nil else { return nil }
