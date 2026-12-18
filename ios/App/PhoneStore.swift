@@ -21,6 +21,8 @@ final class PhoneStore: ObservableObject {
     @Published var lastOwn: [String: (text: String, ok: Bool, at: Date)] = [:]
     @Published var message: String?
     @Published var messageIsError = false
+    /// The project whose deploy waits out the undo window (IDEEN-72 C61); clearing it takes the deploy back.
+    @Published var undoKey: String?
     /// Counts every message, so the same text twice in a row is announced and felt twice.
     @Published var messageSerial = 0
     /// A project to show, from a widget link or a notification.
@@ -626,6 +628,12 @@ final class PhoneStore: ObservableObject {
         if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return }
         guard requireOnline() else { return }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
+        if UndoWindow.seconds > 0 {
+            undoKey = p.key
+            for _ in 0..<UndoWindow.steps(UndoWindow.seconds) where undoKey == p.key { try? await Task.sleep(for: .milliseconds(250)) }
+            guard undoKey == p.key else { say(L("Deploy of \(p.shownName) taken back.", "Deploy von \(p.shownName) zurückgenommen.")); return }
+            undoKey = nil
+        }
         Haptics.play(.deploy)
         let started = Date()
         do {

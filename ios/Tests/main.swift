@@ -917,5 +917,6 @@ do {
     check(problem(String(repeating: " ", count: SettingsFile.maxBytes + 1)) == .tooBig, "settings file: too big")
 }
 
+check(UndoWindow.steps(5) == 20 && UndoWindow.steps(0) == 0 && UndoWindow.steps(-3) == 0 && UndoWindow.choices.contains(0), "undo window: steps and off by default")
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
