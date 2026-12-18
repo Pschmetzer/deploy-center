@@ -9,9 +9,9 @@ import WidgetKit
 struct MacLoadWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: DeploySnapshot.macKind, provider: MacLoadProvider()) { MacLoadWidgetView(entry: $0) }
-            .configurationDisplayName(galleryWords("Mac load", "Mac-Last"))
-            .description(galleryWords("Free memory and disk, heat, heavy checks and the load brake.",
-                                      "Freier Speicher und Platz, Wärme, schwere Checks und die Lastbremse."))
+            .configurationDisplayName(galleryWords("Mac state", "Mac-Zustand"))
+            .description(galleryWords("Free memory, disk and swap, heat, heavy checks, stuck sessions and the load brake.",
+                                      "Freier Speicher, Platz und Swap, Wärme, schwere Checks, hängende Läufe und die Lastbremse."))
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -47,7 +47,7 @@ struct MacLoadWidgetView: View {
         }
         .environment(\.words, Words(entry.snap))
         .containerBackground(.fill.tertiary, for: .widget)
-        .widgetURL(URL(string: "deploycenter://"))
+        .widgetURL(URL(string: "deploycenter://disk"))
     }
 }
 
@@ -89,6 +89,7 @@ struct MacLoadText {
         if let g = m.freeGB { s += w(", \(g) GB memory free", ", \(g) GB Speicher frei") }
         if let d = m.diskFreeGB { s += w(", \(d) GB disk free", ", \(d) GB Platte frei") }
         if let t = m.thermal, t != "nominal" { s += w(", runs \(thermal(t))", ", läuft \(thermal(t))") }
+        if let sw = m.swapUsedGB { s += w(", \(sw) GB swap used", ", \(sw) GB Swap belegt") }
         if let c = m.checks, let cap = m.checksCap { s += w(", \(c) of \(cap) heavy checks", ", \(c) von \(cap) schweren Checks") }
         if let b = brake(m.brakeUntil, at: date) { s += ", " + b }
         return s + "."
@@ -172,8 +173,9 @@ struct MacLoadContent: View {
                           value: num(m?.diskFreeGB), unit: w("GB free", "GB frei"), parts: fullInDays.map { [(t.fullIn($0), $0 < 7 ? Color.orange : nil)] } ?? [])
             }
             GridRow {
-                TodayTile(title: w("Heat", "Wärme"), icon: "thermometer.medium", tint: t.thermalColor(m?.thermal) ?? .green,
-                          value: m?.thermal.map(t.thermal) ?? "–", unit: "", parts: [])
+                TodayTile(title: w("Swap", "Swap"), icon: "arrow.left.arrow.right", tint: (m?.swapUsedGB ?? 0) >= 3 ? .orange : .gray,
+                          value: num(m?.swapUsedGB), unit: w("GB used", "GB belegt"),
+                          parts: m?.thermal.flatMap { th in t.thermalColor(th).map { [(w("Runs ", "Läuft ") + t.thermal(th), $0)] } } ?? [])
                 TodayTile(title: w("Heavy checks", "Schwere Checks"), icon: "gauge.with.dots.needle.67percent", tint: .blue,
                           value: num(m?.checks), unit: m?.checksCap.map { w("of \($0)", "von \($0)") } ?? "", parts: [])
             }
