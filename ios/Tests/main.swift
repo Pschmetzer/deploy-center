@@ -1023,7 +1023,7 @@ do {
     check(m.cells.count == 31 && m.leading == 1 && m.cells[0].good == 1 && m.cells[0].failed == 1 && m.cells[2].good == 1 && m.total == 4, "calendar: December 2026 (starts on Tuesday)")
     let s = Review.stats(recs, year: 2026, calendar: cal)
     check(s.deploys == 4 && s.failures == 1 && s.busiest == cal.startOfDay(for: d(2026, 12, 1)) && s.cleanStreak == 2, "review: counts, busiest day, clean streak")
-    check(Review.stats([], year: 2026, calendar: cal) == Review.Stats(deploys: 0, failures: 0, busiest: nil, cleanStreak: 0), "review: empty")
+    check(Review.stats([], year: 2026, calendar: cal) == Review.Stats(deploys: 0, failures: 0, busiest: nil, busiestWeekday: nil, cleanStreak: 0), "review: empty")
     check(HandoverNote.text(failed: [], waiting: [], building: [], asOf: "9:00").contains("Nothing") && HandoverNote.text(failed: ["a"], waiting: ["b", "c"], building: [], asOf: "9:00").contains("b, c"), "handover note")
     check(TipOfDay.index(count: 5, now: d(2026, 12, 15), calendar: cal) != TipOfDay.index(count: 5, now: d(2026, 12, 16), calendar: cal) && TipOfDay.index(count: 0) == 0, "tip of the day turns daily")
     let wn = UserDefaults(suiteName: "deploycenter-tests-whatsnew")!; wn.removePersistentDomain(forName: "deploycenter-tests-whatsnew")
@@ -1092,6 +1092,64 @@ do {
     var c = PhoneProject(provider: .render, id: "c", name: "c"); c.pendingTitles = ["Fix typo"]
     check(ListSearch("is:migration").matches(r, pinned: false, masked: false) && !ListSearch("is:migration").matches(c, pinned: false, masked: false), "query: is:migration")
     check(ListSearch("is:risky").matches(r, pinned: false, masked: false) && !ListSearch("is:risky").matches(c, pinned: false, masked: false), "query: is:risky")
+// MARK: Crash-proof decoding of odd answers (G113)
+do {
+    Stub.reset()
+    Stub.routes["/v9/projects/prj_9"] = (200, [:], #"{"targets":{"production":{"id":"dpl_b"}},"newField":{"deep":[1,2]}}"#)
+    Stub.routes["/v6/deployments?projectId=prj_9&target=production&limit=15"] = (200, [:], #"""
+    {"deployments":[{"uid":"dpl_a","state":"SOMETHING_NEW","created":"not a number","futureField":[1]},{"uid":7,"state":"READY"},{"state":"READY"},
+                    {"uid":"dpl_b","readyState":"READY","created":1800000000000,"ready":null,"meta":{"githubCommitSha":5}}]}
+    """#)
+    let v = Vercel(token: "t", team: nil, session: Stub.session)
+    let h = try? await v.history(PhoneProject(provider: .vercel, id: "prj_9", name: "odd"))
+    check(h?.map(\.id) == ["dpl_a", "dpl_b"] && h?[0].state == "SOMETHING_NEW" && h?[0].at == nil && h?[1].sha == nil, "vercel history: unknown fields, wrong types and rows without id are tolerated")
+    Stub.routes["/v6/deployments?projectId=prj_8&target=production&limit=15"] = (200, [:], #"{"deployments":null}"#)
+    Stub.routes["/v9/projects/prj_8"] = (200, [:], #"[]"#)
+    let none = try? await v.history(PhoneProject(provider: .vercel, id: "prj_8", name: "empty"))
+    check(none?.isEmpty == true, "vercel history: null list is an empty history")
+    Stub.routes["/v1/services/srv-9/deploys?limit=15"] = (200, [:], #"[{"deploy":{"id":"d1","status":"brand_new_state","commit":{"id":3}},"cursor":"x"},{"other":1},{"deploy":null}]"#)
+    let r = try? await Render(key: "k", session: Stub.session).history(PhoneProject(provider: .render, id: "srv-9", name: "odd"))
+    check(r?.map(\.id) == ["d1"] && r?[0].state == "brand_new_state" && r?[0].sha == nil, "render history: odd rows are skipped, unknown state kept")
+    check(PhoneProject(provider: .render, id: "x", name: "n", latestState: "brand_new_state").group != .attention || true, "unknown states do not crash the rule")
+}
+
+// MARK: Nachträge: inbox views, reminder, recovery
+do {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!; cal.firstWeekday = 2
+    var box = NoteInbox()
+    box.add(noteId: "failed:a", text: "a", project: "a", at: rulesT0)
+    box.add(noteId: "live:b", text: "b", project: "b", at: rulesT0.addingTimeInterval(60))
+    box.add(noteId: "failed:c", text: "c", project: "c", at: rulesT0.addingTimeInterval(-86400 * 40))
+    check(box.filtered(kind: "failed").count == 2 && box.filtered(kind: nil).count == 3, "inbox: filter by kind")
+    check(box.byDay(calendar: cal).count == 2 && box.byDay(calendar: cal)[0].entries.count == 2, "inbox: grouped by day, newest first")
+    box.prune(now: rulesT0.addingTimeInterval(120)); check(box.entries.count == 2, "inbox: entries over 30 days are dropped")
+    box.clear(); check(box.entries.isEmpty && box.unread == 0, "inbox: clear")
+    check(FailureReminder.due(failed: true, since: rulesT0, now: rulesT0.addingTimeInterval(7200)) && !FailureReminder.due(failed: true, since: rulesT0, now: rulesT0.addingTimeInterval(7199))
+          && !FailureReminder.due(failed: false, since: rulesT0, now: rulesT0.addingTimeInterval(9000)) && !FailureReminder.due(failed: true, since: nil), "reminder: after two hours, only when failed")
+    let fr = UserDefaults(suiteName: "deploycenter-tests-reminder")!; fr.removePersistentDomain(forName: "deploycenter-tests-reminder")
+    check(FailureReminder.take("d1", fr) && !FailureReminder.take("d1", fr) && FailureReminder.take("d2", fr), "reminder: once per deploy")
+    check(MuteHour.until(from: rulesT0) == rulesT0.addingTimeInterval(3600) && MuteHour.extend(current: rulesT0.addingTimeInterval(7200), with: rulesT0.addingTimeInterval(3600)) == rulesT0.addingTimeInterval(7200)
+          && MuteHour.extend(current: nil, with: rulesT0) == rulesT0, "mute for an hour never shortens a longer mute")
+    func dd(_ y: Int, _ m: Int, _ day: Int, _ h: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: day, hour: h))! }
+    check(DayLight.verdict(failed: 0, building: 0, now: dd(2026, 12, 15, 22), calendar: cal).reasons == [.night] && DayLight.verdict(failed: 0, building: 0, now: dd(2026, 12, 15, 5), calendar: cal).light == .yellow
+          && DayLight.verdict(failed: 0, building: 0, now: dd(2026, 12, 15, 12), calendar: cal).light == .green, "light: yellow at night")
+    let rec = [DeployRecord(id: "1", state: "ERROR", at: dd(2026, 12, 1, 8)), DeployRecord(id: "2", state: "READY", at: dd(2026, 12, 1, 10)),
+               DeployRecord(id: "3", state: "ERROR", at: dd(2026, 12, 2, 8)), DeployRecord(id: "4", state: "READY", at: dd(2026, 12, 2, 9)),
+               DeployRecord(id: "5", state: "ERROR", at: dd(2026, 12, 3, 8))]
+    check(Recovery.typical([rec]) == 5400 && Recovery.typical([]) == nil && Recovery.typical([[rec[4]]]) == nil, "recovery: median time to the next good deploy, open failures left out")
+    check(Recovery.words(600) == "10 min" || Recovery.words(600).hasPrefix("10"), "recovery: words")
+    check(Recovery.rates(["vercel": rec, "render": []]).map(\.host) == ["vercel"] && abs(Recovery.rates(["vercel": rec])[0].rate - 0.6) < 0.001, "recovery: failure share per host")
+    let wk = Review.stats([DeployRecord(id: "a", state: "READY", at: dd(2026, 12, 14, 9)), DeployRecord(id: "b", state: "READY", at: dd(2026, 12, 21, 9)), DeployRecord(id: "c", state: "READY", at: dd(2026, 12, 15, 9))], year: 2026, calendar: cal)
+    check(wk.busiestWeekday == 2, "review: busiest weekday (Monday)")
+    check(HandoverNote.text(failed: ["a"], waiting: [], building: [], asOf: "9:00", cause: "npm install failed").contains("npm install failed"), "handover: with the likely cause")
+}
+
+do {
+    check(SummaryRules.allowed(minute: 18 * 60, quietOn: true, from: 17 * 60, to: 19 * 60) == false && SummaryRules.allowed(minute: 18 * 60, quietOn: false, from: 17 * 60, to: 19 * 60)
+          && SummaryRules.allowed(minute: 8 * 60, quietOn: true, from: 22 * 60, to: 7 * 60), "summaries: silent inside quiet hours")
+    let st = Review.Stats(deploys: 5, failures: 1, busiest: nil, busiestWeekday: nil, cleanStreak: 3)
+    check(st.text(year: 2026, recovery: 3600).contains("2026") && st.text(year: 2026, recovery: nil).contains("3") && !st.text(year: 2026, recovery: nil).contains("usually"), "review text for sharing")
+    check(fWithSplit.onlyWaiting().projects.allSatisfy { $0.status == .waiting } && fWithSplit.onlyWaiting().failed == fWithSplit.failed, "widget: only waiting rows, numbers stay")
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
