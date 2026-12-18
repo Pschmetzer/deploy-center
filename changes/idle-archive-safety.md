@@ -1,0 +1,1 @@
+- `idle-archive` no longer ends a session that waits on a polling loop or whose side sessions still run; `duplicates` leaves scheduled task runs out; the startup hint also covers agents without a plist file.

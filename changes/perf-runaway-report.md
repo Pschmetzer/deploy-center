@@ -1,0 +1,1 @@
+- A process that keeps a core busy for 15 minutes is now reported: one notification, and a list in `deploys perf status` (`deploys cpuhog`), which also counts the deploys runs going on.

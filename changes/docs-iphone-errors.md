@@ -1,0 +1,1 @@
+- Docs: the iPhone troubleshooting table also covers late notes (Background App Refresh, Low Power Mode), a missing Live Activity and a widget that shows old figures.

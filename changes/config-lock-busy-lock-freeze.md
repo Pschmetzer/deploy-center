@@ -1,0 +1,1 @@
+- `deploys lock`, `unlock` and `freeze` (add, remove, clear, import) say "busy" and change nothing when another run holds the file, like `snooze` and `star`; before they waited five seconds and wrote anyway, so one of two changes could be lost.

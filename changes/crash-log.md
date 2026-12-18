@@ -1,0 +1,1 @@
+- The app writes an uncaught exception (name, reason, first call-stack frames) to `DeployCenter.log` before it ends, so a crash report can attach it. [dc-task:4263437969]

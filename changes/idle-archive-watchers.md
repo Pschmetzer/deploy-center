@@ -1,0 +1,1 @@
+- `deploys idle-archive` ends waiting sessions again: hanging git watcher shells and long idle shells no longer count as work, and nudge messages answered without a change no longer reset the idle time.

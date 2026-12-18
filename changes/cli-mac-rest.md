@@ -1,0 +1,1 @@
+- `control send` takes the text from stdin (`--stdin` or `-`, so it is not in `ps`) and after `--` a message that reads `--stop` is text; `prs --json` lists the `ready` pull requests by name; the test pins that an observer can still cancel a `deploy-at` plan.

@@ -1,0 +1,1 @@
+- `deploys mcp-shared on`: all Claude Code sessions use one MCP server (localhost, with a token) instead of a node process each; `off` goes back.

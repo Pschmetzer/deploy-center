@@ -1,0 +1,1 @@
+- `deploys incident start "what is wrong" [--rollback <project>] --yes` closes deploys every day, optionally rolls one project back, writes a journal line and a postmortem template. Without `--yes` it only prints the plan; `incident end --yes` lifts the closing rule.

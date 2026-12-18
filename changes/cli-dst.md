@@ -1,0 +1,1 @@
+- Tests only: `snooze --until` and `deploy-at` are checked around the clock changes (days of 23 and 25 hours).

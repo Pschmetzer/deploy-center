@@ -1,0 +1,1 @@
+- The app starts one script process when the same list is asked for several times at once, instead of one each.

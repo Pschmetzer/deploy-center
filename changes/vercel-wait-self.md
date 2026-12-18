@@ -1,0 +1,1 @@
+- Fix: `deploys vercel deploy --wait` now follows the deploy with the real `deploys` file, also when started through a symlink or `source`.

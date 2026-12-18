@@ -1,0 +1,1 @@
+- The list of finished Claude sessions is grouped by project, with "Archive this group …" for a project with several.

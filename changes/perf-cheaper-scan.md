@@ -1,0 +1,1 @@
+- Left-behind work is looked for once an hour, not twice: the app reuses the scan the rescue just made (`repos stranded --max-age <minutes>`).

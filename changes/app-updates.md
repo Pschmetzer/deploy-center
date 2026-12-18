@@ -1,0 +1,1 @@
+- `deploys updates` and the window "App Updates": Homebrew and App Store updates that wait, with the command for each.

@@ -1,0 +1,1 @@
+- A project can leave the list until tomorrow: "Not today" in its menu. It comes back by itself at midnight (or with "Show all").

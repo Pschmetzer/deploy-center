@@ -1,0 +1,1 @@
+- Drag a project row onto a group chip above the list to put it in that group; a chip filters with a click.

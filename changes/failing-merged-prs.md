@@ -1,0 +1,1 @@
+- `deploys failing` no longer lists pull requests that were resolved, merged or closed since.

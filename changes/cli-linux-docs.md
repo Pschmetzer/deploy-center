@@ -1,0 +1,1 @@
+- Docs: README-CLI has a "Linux and WSL" section: keys from the environment, what the scheduled jobs do without launchd (cron or a systemd timer), and which commands only make sense on a Mac.

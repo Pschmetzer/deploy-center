@@ -1,0 +1,1 @@
+- New search `is:risky`, a "Risk" quick filter (⌥⌘6) and the sort "Risk first": a migration, a red risk or 10+ waiting commits come first.

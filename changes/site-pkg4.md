@@ -1,0 +1,2 @@
+- Website: a page with every common question and a link for each (`/faq/`, German `/de/haeufige-fragen/`); the home page links to it.
+- Website: a roadmap page (`/roadmap/`, German `/de/roadmap/`) with what is built, what is open and what is not planned, taken from the README.

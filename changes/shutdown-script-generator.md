@@ -1,0 +1,1 @@
+- Website: a shut-off script generator (`/shutdown-script-generator/`, German `/de/abschalt-skript-generator/`) writes a script that stops builds on push and the matching undo script for Vercel, Render, Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean and Coolify, in the browser. [dc-task:3703089932]

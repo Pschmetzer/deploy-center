@@ -1,0 +1,2 @@
+- Docker scheduler: `--check` says the schedule in words ("every 30 min", "daily 07:30 UTC"); after a start the `every` jobs are spread out (`DEPLOYS_SCHEDULER_STAGGER`); each job's last run is kept as JSON and a job that fails 3 times in a row makes the healthcheck unhealthy (`DEPLOYS_JOB_MAX_FAILS`).
+- GitHub Action: the dry run reads the plan once; CLI calls are bounded (`DEPLOYS_ACTION_TIMEOUT`); the summary lists started deploys with links. The digest's approve example deploys only green CI, stops on red risk and waits for the builds by default.
