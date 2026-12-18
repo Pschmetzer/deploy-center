@@ -1,0 +1,228 @@
+// Deploy Center for iPhone — The Vercel API client (split from Clients.swift).
+
+import Foundation
+
+// MARK: - Vercel
+
+struct Vercel {
+    let http: HTTP
+    let team: String?
+    init(token: String, team: String?, session: URLSession = HTTP.defaultSession) {
+        http = HTTP(base: "https://api.vercel.com", token: token, session: session)
+        self.team = (team?.isEmpty ?? true) ? nil : team
+    }
+    /// A team id is letters, digits, _ and -: anything else (& or =, from a pasted value) is encoded, so it cannot add a parameter.
+    static let idCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
+    func t(_ path: String) -> String {
+        guard let team else { return path }
+        return path + (path.contains("?") ? "&" : "?") + "teamId=" + (team.addingPercentEncoding(withAllowedCharacters: Vercel.idCharacters) ?? team)
+    }
+
+    /// With no team set: one team is used, none means the personal account.
+    /// `teams` is how many there are: with more than one, nobody can guess which is meant.
+    static func resolveTeam(token: String, session: URLSession = HTTP.defaultSession) async throws -> (id: String?, teams: Int) {
+        let r = try await HTTP(base: "https://api.vercel.com", token: token, session: session).get("/v2/teams") as? JSON
+        let teams = (r?["teams"] as? [JSON]) ?? []
+        return (teams.count == 1 ? teams[0].str("id") : nil, teams.count)
+    }
+
+    /// The name of the team this client was made for; throws when the id is no team of the token.
+    func teamName() async throws -> String {
+        let id = team ?? ""
+        let r = try await http.get("/v2/teams/\(id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "_-"))) ?? id)") as? JSON
+        return r?.str("name") ?? r?.str("slug") ?? id
+    }
+
+    /// For "Test": who the token belongs to, and how many projects it sees.
+    func whoami() async throws -> String {
+        let u = try await http.get("/v2/user") as? JSON
+        let n = ((try? await http.get(t("/v10/projects?limit=100")) as? JSON)?["projects"] as? [JSON])?.count
+        let who = u?.str("user.username") ?? u?.str("user.email") ?? "?"
+        return n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
+                         "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
+            ?? L("Signed in as \(who)", "Angemeldet als \(who)")
+    }
+
+    /// The projects, and notes on what could not be read completely.
+    func projects() async throws -> (list: [PhoneProject], notes: [String]) {
+        var all: [JSON] = [], until: Int? = nil, notes: [String] = []
+        repeat {
+            let r = try await http.get(t("/v10/projects?limit=100" + (until.map { "&until=\($0)" } ?? ""))) as? JSON
+            all += (r?["projects"] as? [JSON]) ?? []
+            until = r?.int("pagination.next")
+        } while until != nil && all.count < 1000
+        if until != nil { notes.append(L("Only the first \(all.count) projects are shown.", "Nur die ersten \(all.count) Projekte werden gezeigt.")) }
+        // The newest production attempt per project shows a build the project's target does not show yet.
+        var deps: [JSON] = []
+        do { deps = ((try await http.get(t("/v6/deployments?limit=100&target=production")) as? JSON)?["deployments"] as? [JSON]) ?? [] }
+        catch { notes.append(L("Running builds unknown: \(explain(error))", "Laufende Builds unbekannt: \(explain(error))")) }
+        // A build that runs behind the 100 newest production deploys (a busy team) is still found: running ones on their own.
+        // A failure here costs nothing: the list above stands.
+        if deps.count >= 100, let running = (try? await http.get(t("/v6/deployments?limit=100&target=production&state=BUILDING,QUEUED,INITIALIZING")) as? JSON)?["deployments"] as? [JSON] {
+            deps += running
+        }
+        var latest: [String: JSON] = [:]
+        for d in deps {
+            guard let n = d.str("name") else { continue }
+            if (latest[n]?.int("created") ?? -1) < (d.int("created") ?? 0) { latest[n] = d }
+        }
+        let list: [PhoneProject] = all.compactMap { p in
+            guard let name = p.str("name"), let id = p.str("id") else { return nil }
+            let prod = p[path: "targets.production"] as? JSON
+            let meta = prod?["meta"] as? JSON
+            var x = PhoneProject(provider: .vercel, id: id, name: name)
+            // GitLab and Bitbucket projects: this app reads only GitHub, and deploys with a GitHub source.
+            if let type = p.str("link.type"), type != "github" {
+                x.otherHost = type == "gitlab" ? "GitLab" : type == "bitbucket" ? "Bitbucket" : type
+            } else {
+                // Turning auto-deploy off removes the Git link; the last deploy's meta still names the repo.
+                let org = p.str("link.org") ?? meta?.str("githubCommitOrg") ?? meta?.str("githubOrg")
+                let repo = p.str("link.repo") ?? meta?.str("githubCommitRepo") ?? meta?.str("githubRepo")
+                x.repo = (org != nil && repo != nil) ? "\(org!)/\(repo!)" : nil
+                x.repoId = p.int("link.repoId") ?? (meta?.str("githubCommitRepoId")).flatMap(Int.init) ?? meta?.int("githubCommitRepoId")
+                x.branch = p.str("link.productionBranch") ?? meta?.str("githubCommitRef")
+            }
+            x.autoDeploy = p[path: "link"] != nil
+            x.liveId = prod?.str("id")
+            x.liveSha = meta?.str("githubCommitSha")
+            x.liveMsg = firstLine(meta?.str("githubCommitMessage"))
+            // When it went live (ready), not when its build started; older answers carry only createdAt.
+            x.liveAt = (prod?.int("readyAt") ?? prod?.int("ready") ?? prod?.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            x.liveState = prod?.str("readyState")
+            x.domain = (prod?["alias"] as? [String])?.first { !$0.hasSuffix(".vercel.app") }
+            x.vercelDashboard = PhoneProject.vercelProjectPage(inspector: latest[name]?.str("inspectorUrl"))
+            if let l = latest[name] {
+                x.latestState = l.str("state"); x.latestId = l.str("uid")
+                x.latestAt = l.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            }
+            // Big teams have more than 100 production deploys in the list: the project's own newest one then.
+            else if let l = (p["latestDeployments"] as? [JSON])?.first(where: { $0.str("target") == "production" }) {
+                x.latestState = l.str("readyState"); x.latestId = l.str("id") ?? l.str("uid")
+                x.latestAt = (l.int("createdAt") ?? l.int("created")).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+            }
+            x.deployable = x.repo != nil && x.branch != nil
+            return x
+        }
+        return (list, notes)
+    }
+
+    /// The request body of a production deploy. The commit the person saw (`headSha`) is pinned, so a push that
+    /// landed after the confirmation is not deployed unseen. Nil when the repo is not readable here.
+    static func deployBody(_ p: PhoneProject) throws -> JSON {
+        guard let repo = p.repo, let branch = p.branch else { throw APIError(status: 0, message: L("No repository is known for \(p.name).", "Für \(p.name) ist kein Repository bekannt.")) }
+        var git: JSON = ["type": "github", "ref": branch]
+        if let id = p.repoId { git["repoId"] = id } else {
+            let parts = repo.split(separator: "/")
+            guard parts.count >= 2 else { throw APIError(status: 0, message: L("The repository \"\(repo)\" of \(p.name) is not in the form owner/name.", "Das Repository \"\(repo)\" von \(p.name) hat nicht die Form owner/name.")) }
+            git["org"] = String(parts[0]); git["repo"] = String(parts[1])
+        }
+        if let sha = p.headSha, !p.foreignRepo, !sha.isEmpty { git["sha"] = sha }
+        return ["name": p.name, "project": p.name, "target": "production", "gitSource": git]
+    }
+
+    func deploy(_ p: PhoneProject) async throws -> String {
+        let r = try await http.request("POST", t("/v13/deployments"), body: try Self.deployBody(p)) as? JSON
+        guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Vercel returned no deployment id.", "Vercel hat keine Deployment-ID geliefert.")) }
+        return id
+    }
+
+    /// A production deploy of this project created after `since`: the one a POST that timed out may have started.
+    func recentDeploy(_ p: PhoneProject, since: Date) async throws -> String? {
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&limit=3")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        let ms = Int(since.timeIntervalSince1970 * 1000) - 5000
+        return list.first { ($0.int("created") ?? 0) >= ms }?.str("uid")
+    }
+
+    /// After an Instant Rollback Vercel stops giving new production deploys the domains until one is promoted.
+    /// `readySubstate` of a READY deploy: STAGED (never had production traffic), ROLLING or PROMOTED; nil from older answers.
+    func readySubstate(_ id: String) async throws -> String? {
+        (try await http.get(t("/v13/deployments/\(id)")) as? JSON)?.str("readySubstate")
+    }
+
+    func status(_ id: String) async throws -> String {
+        let r = try await http.get(t("/v13/deployments/\(id)")) as? JSON
+        return r?.str("readyState") ?? r?.str("status") ?? "UNKNOWN"
+    }
+
+    func cancel(_ id: String) async throws {
+        _ = try await http.request("PATCH", t("/v12/deployments/\(id)/cancel"))
+    }
+
+    /// The previous READY production deploy of a different commit (redeploys of the same commit are skipped).
+    /// Throws when the live deploy is unknown or not among the recent ones: guessing could roll back to the wrong one.
+    func rollbackTarget(_ p: PhoneProject) async throws -> RollbackTarget? {
+        guard let cur = try await productionId(p) else {
+            throw APIError(status: 0, message: L("Vercel names no live deploy for \(p.name).", "Vercel nennt keinen Live-Deploy für \(p.name)."))
+        }
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&state=READY&limit=100")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        guard let i = list.firstIndex(where: { $0.str("uid") == cur }) else {
+            throw APIError(status: 0, message: L("The live deploy of \(p.name) is not among the last \(list.count) ready deploys. Roll back in the Vercel dashboard.",
+                                                 "Der Live-Deploy von \(p.name) ist nicht unter den letzten \(list.count) fertigen Deploys. Bitte im Vercel-Dashboard zurückrollen."))
+        }
+        let curSha = list[i].str("meta.githubCommitSha")
+        guard let prev = list[(i + 1)...].first(where: { $0.str("meta.githubCommitSha") != curSha }), let id = prev.str("uid") else { return nil }
+        return RollbackTarget(id: id, sha: prev.str("meta.githubCommitSha"), title: firstLine(prev.str("meta.githubCommitMessage")),
+                              at: (prev.int("created") ?? prev.int("createdAt")).map { Date(timeIntervalSince1970: Double($0) / 1000) })
+    }
+    /// The newest production deploys, newest first.
+    func history(_ p: PhoneProject, limit: Int = 15) async throws -> [DeployRecord] {
+        let cur = try? await productionId(p)
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&target=production&limit=\(limit)")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        return list.compactMap { d in
+            guard let id = d.str("uid") else { return nil }
+            func ms(_ k: String) -> Date? { d.int(k).map { Date(timeIntervalSince1970: Double($0) / 1000) } }
+            return DeployRecord(id: id, state: d.str("state") ?? d.str("readyState") ?? "UNKNOWN", at: ms("created"), finishedAt: ms("ready"),
+                                sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
+        }
+    }
+    /// The newest ready preview of every branch, newest first (read only).
+    func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60&state=READY")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        var seen = Set<String>()
+        return list.compactMap { d in
+            guard d.str("target") != "production", let id = d.str("uid"), let host = d.str("url"),
+                  let url = URL(string: "https://" + host), url.host?.isEmpty == false else { return nil }
+            let branch = d.str("meta.githubCommitRef") ?? ""
+            guard seen.insert(branch.isEmpty ? id : branch).inserted else { return nil }
+            return PreviewDeploy(id: id, url: url, branch: LogMask.mask(branch) ?? "",
+                                 title: firstLine(d.str("meta.githubCommitMessage")).flatMap { LogMask.mask($0) },
+                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }
+    }
+
+    /// Time spent building since `since`, per project: every deploy (production and preview), from the start of
+    /// the build to "ready". An estimate of build minutes, not a bill. Reads at most 10 pages of 100.
+    func buildTime(since: Date) async throws -> BuildUsage {
+        var u = BuildUsage(), until: Int? = nil, pages = 0
+        let from = Int(since.timeIntervalSince1970 * 1000)
+        repeat {
+            let r = try await http.get(t("/v6/deployments?limit=100&since=\(from)" + (until.map { "&until=\($0)" } ?? ""))) as? JSON
+            for d in (r?["deployments"] as? [JSON]) ?? [] {
+                guard let name = d.str("name"), let a = d.int("buildingAt"), let b = d.int("ready"), b > a else { continue }
+                u.seconds[name, default: 0] += Double(b - a) / 1000
+                u.builds += 1
+            }
+            until = r?.int("pagination.next")
+            pages += 1
+        } while until != nil && pages < 10
+        u.partial = until != nil
+        return u
+    }
+
+    /// The build output of one deploy, oldest line first (the same call as `deploys logs`). Not masked yet.
+    func buildLog(_ id: String) async throws -> [String] {
+        LogMask.vercelLines(try await http.get(t("/v3/deployments/\(id)/events?builds=1&direction=backward&limit=2000")))
+    }
+    /// The deploy that has the production domains now.
+    func productionId(_ p: PhoneProject) async throws -> String? {
+        (try await http.get(t("/v9/projects/\(p.id)")) as? JSON)?.str("targets.production.id")
+    }
+    func rollback(_ p: PhoneProject, to deployment: String) async throws {
+        do { _ = try await http.request("POST", t("/v1/projects/\(p.id)/rollback/\(deployment)")) }
+        catch let e as APIError where e.status == 402 || (e.status == 403 && e.message.localizedCaseInsensitiveContains("plan")) {
+            // The Hobby plan can only go back to the deploy right before the current one.
+            throw APIError(status: 0, message: L("Vercel's Hobby plan allows rolling back only to the deploy right before. Vercel said: \(e.message)",
+                                                 "Der Hobby-Plan von Vercel erlaubt nur das Zurückrollen auf den direkt vorigen Deploy. Vercel sagt: \(e.message)"))
+        }
+    }
+}

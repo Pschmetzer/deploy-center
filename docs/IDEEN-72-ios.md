@@ -118,8 +118,8 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 100. ⏭ (braucht eine Mac-Brücke, die es noch nicht gibt) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke.
 
 ## G. Qualität, Tests, Leistung
-101. PhoneStore.swift (65 KB) in Module aufteilen (Loader, Deploy, Cache, Filter).
-102. Clients.swift (57 KB) je Anbieter aufteilen.
+101. PhoneStore.swift (65 KB) in Module aufteilen (Loader, Deploy, Cache, Filter). — ✅ Verlauf/Logs in PhoneStoreHistory.swift, Widget/Mitteilungen in PhoneStoreNotes.swift
+102. Clients.swift (57 KB) je Anbieter aufteilen. — ✅ ClientVercel/ClientRender/ClientGitHub.swift
 103. Tests für jede neue reine Logik in ios/Tests/main.swift. — ✅ laufend: jede neue Logik hat Tests
 104. Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 105. ETag/If-None-Match-Caching wo die APIs es können.
