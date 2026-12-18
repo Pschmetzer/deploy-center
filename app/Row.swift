@@ -38,6 +38,9 @@ struct Row: View {
     @State private var hoverLines: [String] = []
     @State private var showHover = false
     @State private var hoverTask: Task<Void, Never>?
+    /// After the popover was closed, no row opens one again until this time: a tall popover
+    /// leaves the pointer over another row, which would open the next one at once.
+    @MainActor static var hoverQuietUntil = Date.distantPast
     var search = ""
     var autofix: RowAutofix? = nil
     var autofixFire: AutofixReport.Fire? = nil
@@ -256,17 +259,31 @@ struct Row: View {
             guard inside, item.hasNewCommits, let loadHover else { showHover = false; return }
             hoverTask = Task {
                 try? await Task.sleep(nanoseconds: 700_000_000)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, Date() >= Self.hoverQuietUntil else { return }
                 let l = await loadHover()
                 guard !Task.isCancelled, !l.isEmpty else { return }
                 hoverLines = l; showHover = true
             }
         }
         .popover(isPresented: $showHover, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(hoverLines, id: \.self) { Text($0).font(.callout) }
+            // Long lists scroll inside a capped popover, so it never covers the window; a close
+            // button and Esc close it, and closing keeps it shut for a moment (`hoverQuietUntil`).
+            VStack(alignment: .trailing, spacing: 6) {
+                Button { showHover = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.borderless).keyboardShortcut(.cancelAction)
+                    .help(L("Close", "Schließen")).accessibilityLabel(L("Close", "Schließen"))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(hoverLines.enumerated()), id: \.offset) { Text($0.element).font(.callout).frame(maxWidth: .infinity, alignment: .leading) }
+                    }
+                }
+                .frame(maxHeight: 320)
             }
             .padding(10)
+            .frame(maxWidth: 560)
+        }
+        .onChange(of: showHover) { _, open in
+            if !open { hoverTask?.cancel(); Self.hoverQuietUntil = Date().addingTimeInterval(3) }
         }
         // Not dimmed as a whole (the text would fall under 3:1): the tick is faint and a line says why.
         .onTapGesture { if !item.state.isActive && !readOnly { toggle() } }
