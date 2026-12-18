@@ -37,7 +37,7 @@ import Combine
     nonisolated static let claudeCode = URL(string: "https://claude.ai/code")!
     static let folderKey = "chatgptHandoverFolder"
     /// The cookie store of the tabs that belong to no Claude account.
-    private static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
+    static let storeID = UUID(uuidString: "6F1C2C3E-9A57-4D0B-8E2D-C4A7B1D90F52")!
 
     @Published var tabs: [BrowserTab] = []
     @Published var current: UUID?
@@ -403,6 +403,15 @@ struct BrowserToolbar: View {
     @State private var address = ""
     @FocusState private var typing: Bool
     @State private var showThreads = false
+    @State private var importNote: String?
+
+    private func importCookies(_ p: ChromeProfile, _ t: ChromeCookieImport.Target, account: String?) async {
+        let store: WKWebsiteDataStore? = t == .claude ? account.flatMap { CloudCleaner.store($0) } : WKWebsiteDataStore(forIdentifier: AppBrowser.storeID)
+        guard let store else { importNote = L("No Claude account selected.", "Kein Claude-Konto gewählt."); return }
+        let r = await ChromeCookieImport.run(profile: p, target: t, into: store)
+        importNote = r.error ?? L("\(r.imported) cookies taken over. Reload the page.", "\(r.imported) Cookies übernommen. Seite neu laden.")
+        if r.error == nil { tab.web.reload() }
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -421,6 +430,15 @@ struct BrowserToolbar: View {
                 }
                 .labelsHidden().frame(maxWidth: 180)
             }
+            Menu {
+                let acct = browser.account ?? tab.account ?? cleaner.accounts.first(where: { cleaner.signedIn($0.id) })?.id ?? cleaner.accounts.first?.id
+                ForEach(ChromeCookieImport.profiles()) { p in
+                    Button(L("Claude ← ", "Claude ← ") + p.title) { Task { await importCookies(p, .claude, account: acct) } }
+                    Button(L("ChatGPT ← ", "ChatGPT ← ") + p.title) { Task { await importCookies(p, .chatgpt, account: nil) } }
+                }
+            } label: { Label(L("Sign in from Chrome", "Aus Chrome anmelden"), systemImage: "person.badge.key") }
+                .help(L("Copies your existing Chrome sign-in (cookies of that site only) into this browser. The keychain asks first.", "Übernimmt deine bestehende Chrome-Anmeldung (nur Cookies dieser Seite) in diesen Browser. Der Schlüsselbund fragt vorher."))
+                .alert(importNote ?? "", isPresented: Binding(get: { importNote != nil }, set: { if !$0 { importNote = nil } })) {}
             Button(L("ChatGPT sessions …", "ChatGPT-Sitzungen …")) { showThreads = true; Task { await browser.loadThreads() } }
                 .popover(isPresented: $showThreads, arrowEdge: .bottom) { ChatGPTThreadList { showThreads = false } }
             if AppBrowser.isChatGPT(tab.url) {
