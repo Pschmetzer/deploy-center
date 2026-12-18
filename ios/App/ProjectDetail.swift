@@ -109,6 +109,10 @@ struct ProjectDetail: View {
                             .accessibilityLabel(L("Share the release notes", "Release-Notes teilen"))
                     }
                 } footer: {
+                    let risks = RiskHint.hints(titles: titles, pending: p.pendingCommits)
+                    if !risks.isEmpty {
+                        Label(risks.map(\.text).joined(separator: " "), systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
+                    }
                     if let n = p.pendingCommits, n > titles.count {
                         Text(L("Newest first; \(n - titles.count) older not shown.", "Neueste zuerst; \(n - titles.count) ältere nicht gezeigt."))
                     }
