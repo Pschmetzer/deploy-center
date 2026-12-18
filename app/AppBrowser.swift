@@ -272,7 +272,7 @@ import UniformTypeIdentifiers
         return u
     }
 
-    private func deliver(title: String, source: String, folder: String?, messages: [ChatGPTMessage]) async {
+    func deliver(title: String, source: String, folder: String?, messages: [ChatGPTMessage]) async {
         do {
             let brief = try ChatGPTHandover.prepare(title: title, source: source, messages: messages)
             let prompt = ChatGPTHandover.prompt(file: brief.path)
@@ -524,71 +524,6 @@ struct LoginAddForm: View {
             .disabled(BrowserCredentials.host(host) == nil || user.isEmpty || password.isEmpty)
         }
         .padding(12).frame(width: 300)
-    }
-}
-
-struct ChatGPTThreadList: View {
-    let close: () -> Void
-    @ObservedObject var browser = AppBrowser.shared
-    @State private var search = ""
-
-    /// The sessions whose title or folder holds the search text.
-    private var shown: [CodexThreads.Entry] {
-        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return browser.threads }
-        return browser.threads.filter {
-            ($0.title ?? "").localizedCaseInsensitiveContains(q) || ($0.cwd ?? "").localizedCaseInsensitiveContains(q)
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(L("Sessions of the ChatGPT app and Codex on this Mac", "Sitzungen der ChatGPT-App und von Codex auf diesem Mac")).font(.headline)
-            if !browser.threads.isEmpty {
-                TextField(L("Search title or folder", "Titel oder Ordner suchen"), text: $search).textFieldStyle(.roundedBorder)
-            }
-            if browser.threads.isEmpty {
-                Text(browser.threadsLoaded ? L("None found under ~/.codex.", "Unter ~/.codex keine gefunden.") : L("Loading …", "Lädt …"))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else {
-                ScrollView {
-                    VStack(spacing: 6) {
-                        ForEach(shown) { t in
-                            HStack {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(Demo.mask(CodexThreads.shortTitle(t.title))).lineLimit(1)
-                                    Text(detail(t)).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                                }
-                                Spacer()
-                                Button(L("Hand to Claude", "An Claude übergeben")) { close(); Task { await browser.handOver(t) } }
-                                    .controlSize(.small)
-                                Button { Task { await browser.archive(t) } } label: { Image(systemName: "archivebox") }
-                                    .controlSize(.small)
-                                    .help(L("Archive in Codex (codex archive)", "In Codex archivieren (codex archive)"))
-                                    .accessibilityLabel(L("Archive", "Archivieren"))
-                            }
-                        }
-                    }
-                }
-                .frame(height: min(CGFloat(shown.count) * 40, 360))   // a popover gives a scroll view no height
-                if browser.threads.count >= browser.threadLimit {
-                    HStack {
-                        Text(L("Only the newest \(browser.threads.count) sessions are listed.", "Nur die neuesten \(browser.threads.count) Sitzungen sind gelistet."))
-                            .font(.caption).foregroundStyle(.secondary)
-                        Button(L("Load older", "Ältere laden")) { Task { await browser.loadOlderThreads() } }
-                            .buttonStyle(.link).font(.caption)
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .frame(width: 520, alignment: .leading)
-    }
-
-    private func detail(_ t: CodexThreads.Entry) -> String {
-        let when = t.updated.map { uiDate(Date(timeIntervalSince1970: TimeInterval($0)), date: .abbreviated, time: .shortened) } ?? ""
-        let folder = Demo.mask((t.cwd ?? "").split(separator: "/").last.map(String.init) ?? "")
-        return [when, folder].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
