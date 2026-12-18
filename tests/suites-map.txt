@@ -450,3 +450,6 @@ tests/stuckchecks-tests.sh deploys
 tests/stuckchecks-tests.sh lib/*
 tests/notify-tests.sh deploys
 tests/notify-tests.sh lib/*
+tests/scheduled-tests.sh examples/*
+tests/scheduled-tests.sh deploys
+tests/scheduled-tests.sh lib/*

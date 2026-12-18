@@ -101,6 +101,7 @@ tests/cli-early-tests.sh slow tag:cli
 tests/site-tests.sh full tag:site
 tests/cli-sweep-tests.sh slow tag:cli
 tests/cpuhog-tests.sh tag:cli
+tests/scheduled-tests.sh tag:cli
 tests/notify-tests.sh tag:cli
 tests/stuckchecks-tests.sh tag:cli
 tests/syswatch-tests.sh tag:cli
