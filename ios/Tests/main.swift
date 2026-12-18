@@ -1058,5 +1058,12 @@ do {
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
+do {
+    var r = PhoneProject(provider: .render, id: "r", name: "r"); r.pendingTitles = ["Add migration for users", "Fix typo"]
+    var c = PhoneProject(provider: .render, id: "c", name: "c"); c.pendingTitles = ["Fix typo"]
+    check(ListSearch("is:migration").matches(r, pinned: false, masked: false) && !ListSearch("is:migration").matches(c, pinned: false, masked: false), "query: is:migration")
+    check(ListSearch("is:risky").matches(r, pinned: false, masked: false) && !ListSearch("is:risky").matches(c, pinned: false, masked: false), "query: is:risky")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
