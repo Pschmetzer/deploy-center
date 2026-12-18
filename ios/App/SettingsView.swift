@@ -28,6 +28,8 @@ struct SettingsView: View {
     @AppStorage(QuietHours.toKey) private var quietTo = QuietHours.defaultTo
     @AppStorage(MorningSummary.onKey) private var summaryOn = false
     @AppStorage(MorningSummary.timeKey) private var summaryTime = MorningSummary.defaultTime
+    @AppStorage(EveningSummary.onKey) private var eveningOn = false
+    @AppStorage(EveningSummary.timeKey) private var eveningTime = EveningSummary.defaultTime
     @AppStorage(LiveDeploy.autoKey) private var liveForForeign = false
     @State private var activitiesOn = LiveDeploy.enabled
     @State private var connect = false
@@ -221,6 +223,13 @@ struct SettingsView: View {
                             DatePicker(L("At", "Um"), selection: clock($summaryTime), displayedComponents: .hourAndMinute)
                                 .onChange(of: summaryTime) { _, _ in Task { await MorningSummaryNote.schedule(store.projects, demo: store.demo) } }
                         }
+                        Toggle(L("Evening summary", "Abendbericht"), isOn: $eveningOn)
+                            .onChange(of: eveningOn) { _, _ in Task { await EveningSummaryNote.schedule(store.projects, demo: store.demo) } }
+                        if eveningOn {
+                            DatePicker(L("At", "Um"), selection: clock($eveningTime), displayedComponents: .hourAndMinute)
+                                .onChange(of: eveningTime) { _, _ in Task { await EveningSummaryNote.schedule(store.projects, demo: store.demo) } }
+                        }
+                        NavigationLink(L("Notification history", "Mitteilungsverlauf")) { NoteInboxView(store: store) }
                         if FocusNotes.failuresOnly() {
                             Text(L("A Focus filter is on: only failures.", "Ein Fokus-Filter ist an: nur Fehler."))
                         }
@@ -229,6 +238,7 @@ struct SettingsView: View {
                                "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Die Zusammenfassung zählt, was bei der letzten Prüfung wartete und fehlschlug."))
                     }
                 }
+                Section { NavigationLink(L("Insights", "Rückblick")) { InsightsView(store: store) } }
                 Section {
                     if activitiesOn {
                         Toggle(L("Show builds started elsewhere", "Fremd gestartete Builds zeigen"), isOn: $liveForForeign)

@@ -1,0 +1,97 @@
+// Deploy Center for iPhone — The Insights page: can I deploy today, health grade, calendar, review, hand-over note, tip.
+// Reads what the app already holds; starts nothing.
+
+import SwiftUI
+
+struct InsightsView: View {
+    @ObservedObject var store: PhoneStore
+    @State private var month = Date()
+
+    private var records: [DeployRecord] { store.projects.flatMap { HistoryCache.load($0.key) ?? [] } }
+    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    private static let tips: [(String, String)] = [
+        ("Swipe a row to mute, pin or hide a project.", "Wische eine Zeile, um ein Projekt stumm zu schalten, anzuheften oder auszublenden."),
+        ("The widget can show only failed deploys or one platform.", "Das Widget kann nur fehlgeschlagene Deploys oder eine Plattform zeigen."),
+        ("Ask Siri “Failed deploys” for the likely cause.", "Frag Siri nach „Fehlgeschlagene Deploys“ für die wahrscheinliche Ursache."),
+        ("Quiet hours report only failed builds.", "In den Ruhezeiten werden nur fehlgeschlagene Builds gemeldet."),
+        ("A deploy always needs Face ID: a tap on a note starts nothing.", "Ein Deploy braucht immer Face ID: ein Tipp auf eine Mitteilung startet nichts."),
+        ("Pull down on the list to read the hosts again.", "Zieh die Liste nach unten, um die Hosts neu zu lesen."),
+    ]
+
+    var body: some View {
+        let failed = store.projects.filter(\.failed), building = store.projects.filter(\.building)
+        let waiting = store.projects.filter { $0.group == .waiting }
+        let verdict = DayLight.verdict(failed: failed.count, building: building.count)
+        let cal = Calendar.current
+        let m = DeployCalendar.month(of: month, records: records)
+        let review = Review.stats(records, year: cal.component(.year, from: Date()))
+        List {
+            Section(L("Can I deploy today?", "Kann ich heute deployen?")) {
+                Label(verdict.light == .green ? L("Yes, it looks quiet.", "Ja, es sieht ruhig aus.")
+                      : verdict.light == .yellow ? L("With care.", "Mit Vorsicht.") : L("Better not: something failed.", "Besser nicht: etwas ist fehlgeschlagen."),
+                      systemImage: verdict.light == .green ? "checkmark.circle.fill" : verdict.light == .yellow ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
+                    .foregroundStyle(verdict.light == .green ? Color.successText : verdict.light == .yellow ? Color.warningText : Color.errorText)
+                ForEach(Array(verdict.reasons.enumerated()), id: \.offset) { _, r in
+                    Text(reason(r)).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let avg = PhoneHealth.average(store.projects, history: HistoryCache.load) {
+                    Text(L("Health grade ", "Zustandsnote ") + HealthGrade.letter(avg.score) + " (\(avg.score)/100)")
+                }
+            }
+            Section(month.formatted(.dateTime.month(.wide).year().locale(appLocale))) {
+                HStack {
+                    Button { month = cal.date(byAdding: .month, value: -1, to: month) ?? month } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel(L("Previous month", "Voriger Monat"))
+                    Spacer()
+                    Text(m.total == 1 ? L("1 deploy", "1 Deploy") : L("\(m.total) deploys", "\(m.total) Deploys")).font(.footnote).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { month = cal.date(byAdding: .month, value: 1, to: month) ?? month } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel(L("Next month", "Nächster Monat"))
+                }
+                .buttonStyle(.borderless)
+                let cols = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+                LazyVGrid(columns: cols, spacing: 4) {
+                    ForEach(0..<m.leading, id: \.self) { _ in Color.clear.frame(height: 30) }
+                    ForEach(m.cells, id: \.day) { c in
+                        Text("\(c.day)").font(.caption2).frame(maxWidth: .infinity, minHeight: 30)
+                            .background(c.failed > 0 ? Color.red.opacity(0.35) : c.good > 0 ? Color.green.opacity(0.35) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+                            .accessibilityLabel(L("Day \(c.day): \(c.good) live, \(c.failed) failed", "Tag \(c.day): \(c.good) live, \(c.failed) fehlgeschlagen"))
+                    }
+                }
+            }
+            Section {
+                Text(L("Deploys: \(review.deploys), failed: \(review.failures)", "Deploys: \(review.deploys), fehlgeschlagen: \(review.failures)"))
+                Text(L("Longest streak without a failure: \(review.cleanStreak) days", "Längste Serie ohne Fehler: \(review.cleanStreak) Tage"))
+                if let b = review.busiest { Text(L("Busiest day: ", "Meiste Deploys: ") + b.formatted(.dateTime.day().month(.wide).locale(appLocale))) }
+            } header: { Text(L("This year", "Dieses Jahr")) } footer: {
+                Text(L("From the histories this iPhone has read; hosts keep only the latest deploys, so these are at least the numbers.",
+                       "Aus den Verläufen, die dieses iPhone gelesen hat; die Hosts behalten nur die letzten Deploys, die Zahlen gelten also mindestens."))
+            }
+            Section(L("Hand-over", "Übergabe")) {
+                let asOf = (store.loadedAt ?? Date()).formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+                ShareLink(item: HandoverNote.text(failed: failed.map(\.shownName), waiting: waiting.map(\.shownName), building: building.map(\.shownName), asOf: asOf)) {
+                    Label(L("Share a hand-over note", "Übergabe-Notiz teilen"), systemImage: "square.and.arrow.up")
+                }
+            }
+            Section(L("Tip of the day", "Tipp des Tages")) {
+                let t = Self.tips[TipOfDay.index(count: Self.tips.count)]
+                Text(L(t.0, t.1))
+            }
+            Section(L("What's new", "Was ist neu")) {
+                Text(L("Notification history, evening summary, a note when a project waits over a day, name filter in the widget, this page.",
+                       "Mitteilungsverlauf, Abendbericht, Hinweis wenn ein Projekt über einen Tag wartet, Namensfilter im Widget, diese Seite."))
+            }
+        }
+        .navigationTitle(L("Insights", "Rückblick"))
+        .onAppear { WhatsNew.markSeen(version) }
+    }
+
+    private func reason(_ r: DayLight.Reason) -> String {
+        switch r {
+        case .failed(let n): return L("\(n) failed", "\(n) fehlgeschlagen")
+        case .building(let n): return L("\(n) building", "\(n) im Bau")
+        case .lateWeek: return L("Friday afternoon: little time to fix things.", "Freitagnachmittag: wenig Zeit zum Beheben.")
+        case .weekend: return L("Weekend.", "Wochenende.")
+        }
+    }
+}

@@ -18,13 +18,14 @@ struct FilterIntent: WidgetConfigurationIntent {
     static let description = IntentDescription("One platform, or only failed deploys.")
     @Parameter(title: "Platform", default: .all) var platform: WidgetPlatform
     @Parameter(title: "Only failed deploys", default: false) var onlyFailed: Bool
+    @Parameter(title: "Name contains") var nameContains: String?
 }
 
 struct FilteredProvider: AppIntentTimelineProvider {
     private func entry(_ c: FilterIntent, preview: Bool) -> Entry {
         let r = DeploySnapshot.readOutcome()
         let base: DeploySnapshot? = r.snapshot ?? (preview ? DeploySnapshot.sample : nil)
-        let snap = base?.filtered(platform: c.platform.name, onlyFailed: c.onlyFailed)
+        let snap = base?.filtered(platform: c.platform.name, onlyFailed: c.onlyFailed).matching(c.nameContains)
         return Entry(date: Date(), snap: snap, problem: r.problem)
     }
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), snap: .sample) }

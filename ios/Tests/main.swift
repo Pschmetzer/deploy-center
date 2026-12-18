@@ -967,5 +967,71 @@ do {
     check(DeployStats.duration(45) == "45 s" && DeployStats.duration(600) == "10 min", "stats: duration text")
 }
 
+// MARK: Note inbox, evening summary, stale waiting
+do {
+    var box = NoteInbox()
+    box.add(noteId: "failed:vercel/a", text: "a failed", project: "vercel/a", at: rulesT0)
+    box.add(noteId: "live:vercel/b", text: "b live", project: "vercel/b", at: rulesT0.addingTimeInterval(60))
+    check(box.entries.first?.kind == "live" && box.unread == 2, "inbox: newest first, unread")
+    box.markRead(box.entries[0].id)
+    check(box.unread == 1, "inbox: mark one read")
+    box.markAllRead(); check(box.unread == 0, "inbox: mark all read")
+    for i in 0..<150 { box.add(noteId: "failed:x", text: "n\(i)", project: nil, at: rulesT0.addingTimeInterval(Double(i))) }
+    check(box.entries.count == NoteInbox.limit && box.entries[0].text == "n149", "inbox: capped, newest kept")
+    let ibox = UserDefaults(suiteName: "deploycenter-tests-inbox")!; ibox.removePersistentDomain(forName: "deploycenter-tests-inbox")
+    box.save(ibox); check(NoteInbox.load(ibox) == box, "inbox: round trip")
+    ibox.set(Data("not json".utf8), forKey: NoteInbox.defaultsKey)
+    check(NoteInbox.load(ibox).entries.isEmpty, "inbox: damaged value is dropped")
+    check(EveningSummary.text(live: 0, waiting: 0, failed: 0, asOf: "18:00") == nil
+          && EveningSummary.text(live: 2, waiting: 1, failed: 0, asOf: "18:00")?.contains("2") == true, "evening: nothing to tell, counts")
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    check(EveningSummary.liveToday([rulesT0, rulesT0.addingTimeInterval(-86400 * 2), nil], now: rulesT0, calendar: cal) == 1, "evening: live today")
+    check(StaleWaiting.stale(oldestPendingAt: rulesT0, now: rulesT0.addingTimeInterval(86400)) && !StaleWaiting.stale(oldestPendingAt: rulesT0, now: rulesT0.addingTimeInterval(86399))
+          && !StaleWaiting.stale(oldestPendingAt: nil), "stale: after 24 h")
+    let sw = UserDefaults(suiteName: "deploycenter-tests-stale")!; sw.removePersistentDomain(forName: "deploycenter-tests-stale")
+    check(StaleWaiting.take("v/a", now: rulesT0, calendar: cal, sw) && !StaleWaiting.take("v/a", now: rulesT0, calendar: cal, sw)
+          && StaleWaiting.take("v/a", now: rulesT0.addingTimeInterval(86400), calendar: cal, sw), "stale: once per project and day")
+}
+
+do {
+    let m = fWithSplit.matching("B"); let all = fWithSplit.matching("  ")
+    check(all.projects.count == fWithSplit.projects.count && fWithSplit.matching(nil).projects.count == fWithSplit.projects.count, "matching: empty text keeps all")
+    check(m.projects.allSatisfy { $0.name.lowercased().contains("b") } && m.failed == fWithSplit.failed, "matching: rows by name, numbers stay")
+    let cm = UserDefaults(suiteName: "deploycenter-tests-cause")!; cm.removePersistentDomain(forName: "deploycenter-tests-cause")
+    CauseMemo.set("v/a", "npm install failed", now: rulesT0, cm)
+    check(CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(3600), cm) == "npm install failed" && CauseMemo.get("v/a", now: rulesT0.addingTimeInterval(90000), cm) == nil
+          && CauseMemo.get("v/b", now: rulesT0, cm) == nil, "cause memo: kept a day")
+    check(Spoken.cause(nil, hideNames: false).isEmpty && Spoken.cause("x", hideNames: true).isEmpty && Spoken.cause("x", hideNames: false).contains("x"), "spoken cause")
+}
+
+// MARK: Insights
+do {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!; cal.firstWeekday = 2
+    func d(_ y: Int, _ m: Int, _ day: Int, _ h: Int = 12) -> Date { cal.date(from: DateComponents(year: y, month: m, day: day, hour: h))! }
+    check(HealthGrade.letter(95) == "A" && HealthGrade.letter(80) == "B" && HealthGrade.letter(79) == "C" && HealthGrade.letter(60) == "D" && HealthGrade.letter(50) == "E" && HealthGrade.letter(10) == "F", "grade: A to F")
+    let tue = d(2026, 12, 15), fri = d(2026, 12, 18, 16), sat = d(2026, 12, 19)
+    check(DayLight.verdict(failed: 0, building: 0, now: tue, calendar: cal).light == .green, "light: green on a quiet Tuesday")
+    check(DayLight.verdict(failed: 0, building: 1, now: tue, calendar: cal).light == .yellow, "light: yellow while a build runs")
+    check(DayLight.verdict(failed: 0, building: 0, now: fri, calendar: cal).reasons == [.lateWeek] && DayLight.verdict(failed: 0, building: 0, now: d(2026, 12, 18, 10), calendar: cal).light == .green, "light: Friday afternoon")
+    check(DayLight.verdict(failed: 0, building: 0, now: sat, calendar: cal).reasons == [.weekend], "light: weekend")
+    check(DayLight.verdict(failed: 2, building: 1, now: tue, calendar: cal).light == .red, "light: red when something failed")
+    let recs = [DeployRecord(id: "1", state: "READY", at: d(2026, 12, 1)), DeployRecord(id: "2", state: "ERROR", at: d(2026, 12, 1, 13)),
+                DeployRecord(id: "3", state: "READY", at: d(2026, 12, 3)), DeployRecord(id: "3", state: "READY", at: d(2026, 12, 3)),
+                DeployRecord(id: "4", state: "READY", at: d(2026, 11, 30)), DeployRecord(id: "5", state: "READY", at: d(2026, 12, 4)),
+                DeployRecord(id: "6", state: "BUILDING", at: d(2026, 12, 5))]
+    let m = DeployCalendar.month(of: d(2026, 12, 10), records: recs, calendar: cal)
+    check(m.cells.count == 31 && m.leading == 1 && m.cells[0].good == 1 && m.cells[0].failed == 1 && m.cells[2].good == 1 && m.total == 4, "calendar: December 2026 (starts on Tuesday)")
+    let s = Review.stats(recs, year: 2026, calendar: cal)
+    check(s.deploys == 4 && s.failures == 1 && s.busiest == cal.startOfDay(for: d(2026, 12, 1)) && s.cleanStreak == 2, "review: counts, busiest day, clean streak")
+    check(Review.stats([], year: 2026, calendar: cal) == Review.Stats(deploys: 0, failures: 0, busiest: nil, cleanStreak: 0), "review: empty")
+    check(HandoverNote.text(failed: [], waiting: [], building: [], asOf: "9:00").contains("Nothing") && HandoverNote.text(failed: ["a"], waiting: ["b", "c"], building: [], asOf: "9:00").contains("b, c"), "handover note")
+    check(TipOfDay.index(count: 5, now: d(2026, 12, 15), calendar: cal) != TipOfDay.index(count: 5, now: d(2026, 12, 16), calendar: cal) && TipOfDay.index(count: 0) == 0, "tip of the day turns daily")
+    let wn = UserDefaults(suiteName: "deploycenter-tests-whatsnew")!; wn.removePersistentDomain(forName: "deploycenter-tests-whatsnew")
+    check(WhatsNew.unseen(current: "1.2", wn), "whats new: unseen at first"); WhatsNew.markSeen("1.2", wn)
+    check(!WhatsNew.unseen(current: "1.2", wn) && WhatsNew.unseen(current: "1.3", wn), "whats new: once per version")
+}
+
+check(StartTimer.verdict(0.25) == "list after 250 ms" && StartTimer.verdict(0.5).hasSuffix("(over 400 ms)"), "start timer: verdict against the 400 ms target")
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

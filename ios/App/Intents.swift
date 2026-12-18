@@ -37,7 +37,7 @@ struct FailuresIntent: AppIntent {
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Int> & ShowsSnippetView {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let failed = l.projects.filter(\.failed), hide = PhoneStore.hideNames
-        return .result(value: failed.count, dialog: IntentDialog(stringLiteral: Spoken.failures(failed, hideNames: hide) + Spoken.age(l.at)),
+        return .result(value: failed.count, dialog: IntentDialog(stringLiteral: Spoken.failures(failed, hideNames: hide) + Spoken.cause(failed.first.flatMap { CauseMemo.get($0.key) }, hideNames: hide) + Spoken.age(l.at)),
                        view: SiriCard(rows: Spoken.cardRows(failed, hideNames: hide)))
     }
 }

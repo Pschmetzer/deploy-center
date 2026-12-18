@@ -80,30 +80,30 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 68. App-Sperre beim Wechsel in den Hintergrund (vorhanden: LockCover) – Datenschutz-Bildschirm im App-Umschalter. ✅ `LockCover`
 
 ## D. Benachrichtigungen und Hintergrund (KeepAlive, MorningSummaryNote, FocusFilter)
-69. Push bei fehlgeschlagenem Build (Hintergrundabruf), gruppiert je Projekt.
-70. Aktionen in der Mitteilung: „Logs“, „Erneut deployen“ (Face ID beim Öffnen).
-71. Ruhezeiten / Fokus-Filter je Projektgruppe.
-72. Morgen- und Abendbericht (vorhanden Morgen) + Abend wie `deploys evening`.
-73. Zeitkritische Mitteilung nur bei Prod-Fehler.
-74. Zusammenfassung „heute live gegangen“.
-75. Hinweis „PR wartet seit > 24 h“.
-76. Hinweis TLS/Domain läuft bald ab.
-77. Hinweis Kostenbudget überschritten.
-78. Mitteilungs-Verlauf in der App (Inbox) mit gelesen/ungelesen.
+69. Push bei fehlgeschlagenem Build (Hintergrundabruf), gruppiert je Projekt. — ✅ vorhanden (notifyChanges, je Projekt gruppiert)
+70. Aktionen in der Mitteilung: „Logs“, „Erneut deployen“ (Face ID beim Öffnen). — ✅ „Log ansehen“ vorhanden, „Erneut mit Face ID deployen“ neu
+71. Ruhezeiten / Fokus-Filter je Projektgruppe. — ⏭ iOS kennt keine Projektgruppen; Fokus-Filter und Ruhezeiten gelten global
+72. Morgen- und Abendbericht (vorhanden Morgen) + Abend wie `deploys evening`. — ✅ Abendbericht (EveningSummaryNote)
+73. Zeitkritische Mitteilung nur bei Prod-Fehler. — ⏭ braucht die Time-Sensitive-Berechtigung (Provisionierung, nicht ohne Signierung machbar)
+74. Zusammenfassung „heute live gegangen“. — ✅ „Heute live“ im Abendbericht
+75. Hinweis „PR wartet seit > 24 h“. — ✅ Hinweis „wartet seit über einem Tag“ (StaleWaiting, einmal je Tag)
+76. Hinweis TLS/Domain läuft bald ab. — ⏭ iOS liest keine Zertifikate/Domain-Ablauf; nur über den Mac
+77. Hinweis Kostenbudget überschritten. — ⏭ iOS kennt keine Kosten; nur über den Mac
+78. Mitteilungs-Verlauf in der App (Inbox) mit gelesen/ungelesen. — ✅ Mitteilungsverlauf (NoteInboxView)
 
 ## E. Widgets, Siri, Kurzbefehle, Watch (widgets/, Intents, SiriExtras)
-79. Sperrbildschirm-Widget: Fehler-Zähler.
-80. Mittleres Widget: 4 Projekte mit Status, interaktiv (Neu laden).
-81. Großes Widget: Wartende Liste + Sparkline.
-82. Widget-Konfiguration: Projekte auswählen (AppIntentConfiguration).
-83. Control-Center-Steuerelement „Deploy Center neu laden“.
-84. Action Button: Kurzbefehl „Was wartet?“.
-85. Siri: „Ist X live?“ (vorhanden) + „Was ist fehlgeschlagen?“ mit gesprochener Ursache.
-86. Kurzbefehl „Projekt deployen“ mit Bestätigung in der App.
-87. Spotlight-Indexierung der Projekte.
-88. Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
-89. StandBy-Ansicht.
-90. Handoff zwischen iPhone und Mac (gleiches Projekt offen).
+79. Sperrbildschirm-Widget: Fehler-Zähler. — ✅ vorhanden (ProblemsWidget, accessoryCircular)
+80. Mittleres Widget: 4 Projekte mit Status, interaktiv (Neu laden). — ✅ vorhanden (DeployWidget medium, Neu laden über Steuerelement)
+81. Großes Widget: Wartende Liste + Sparkline. — ✅ vorhanden (große Liste, Verlauf im Backlog-Widget)
+82. Widget-Konfiguration: Projekte auswählen (AppIntentConfiguration). — ✅ Plattform, nur Fehler und neu: Name enthält (FilterIntent)
+83. Control-Center-Steuerelement „Deploy Center neu laden“. — ✅ vorhanden (RefreshControl)
+84. Action Button: Kurzbefehl „Was wartet?“. — ✅ vorhanden (WaitingIntent als Kurzbefehl)
+85. Siri: „Ist X live?“ (vorhanden) + „Was ist fehlgeschlagen?“ mit gesprochener Ursache. — ✅ Siri nennt die wahrscheinliche Ursache (CauseMemo)
+86. Kurzbefehl „Projekt deployen“ mit Bestätigung in der App. — ✅ vorhanden (PrepareDeployIntent, Bestätigung in der App)
+87. Spotlight-Indexierung der Projekte. — ✅ vorhanden (Spotlight.index)
+88. Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später). — ⏭ braucht ein neues Xcode-Ziel mit Signierung
+89. StandBy-Ansicht. — ✅ Widgets mit containerBackground, StandBy nutzt sie
+90. Handoff zwischen iPhone und Mac (gleiches Projekt offen). — ✅ vorhanden (userActivity Handoff, Mac empfängt)
 
 ## F. Verbindung zum Mac und Daten (ConnectMac, SettingsFile, AppDataView, PhoneStore)
 91. QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
@@ -120,11 +120,11 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 ## G. Qualität, Tests, Leistung
 101. PhoneStore.swift (65 KB) in Module aufteilen (Loader, Deploy, Cache, Filter).
 102. Clients.swift (57 KB) je Anbieter aufteilen.
-103. Tests für jede neue reine Logik in ios/Tests/main.swift.
+103. Tests für jede neue reine Logik in ios/Tests/main.swift. — ✅ laufend: jede neue Logik hat Tests
 104. Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
 105. ETag/If-None-Match-Caching wo die APIs es können.
 106. Bildcache für Icons mit Größenlimit.
-107. Startzeit messen (Signposts), Ziel < 400 ms bis Liste aus Cache.
+107. Startzeit messen (Signposts), Ziel < 400 ms bis Liste aus Cache. — ✅ StartTimer (Signpost launch-to-list)
 108. Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
 109. Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
 110. Lokalisierung: alle Texte in L(en, de), check-strings grün.
@@ -132,19 +132,19 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 112. Fehlertexte einheitlich über FailureHint.
 113. Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
 114. App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
-115. Datenschutz-Manifest bei neuen APIs ergänzen (check-privacy.py).
+115. Datenschutz-Manifest bei neuen APIs ergänzen (check-privacy.py). — ✅ geprüft: ios/test.sh (check-privacy) grün, keine neuen Required-Reason-APIs
 
 ## H. Neue kreative Funktionen
-116. „Ruhemodus-Ampel“: ein Blick, ob heute deployt werden kann (Freeze, Fehler, Kosten).
-117. Deploy-Kalender (wann wurde was live) als Monatsansicht.
-118. Streak/Wrapped wie `deploys wrapped` (Jahresrückblick).
-119. Team-Übergabe-Notiz (`handover`) erstellen und teilen.
-120. Bereitschaft (`oncall`) anzeigen.
-121. Ausfälle der Anbieter (Vercel/Render-Status) als Banner.
-122. „Was ist neu“ nach App-Update.
-123. Tipps-Karte (`deploys tips`) rotierend.
-124. Vergleich zweier Deploys (Commits dazwischen).
-125. Projekt-Gesundheitsnote A–F aus Fehlerquote, Dauer, Alter der Abhängigkeiten.
+116. „Ruhemodus-Ampel“: ein Blick, ob heute deployt werden kann (Freeze, Fehler, Kosten). — ✅ Insights: Ampel
+117. Deploy-Kalender (wann wurde was live) als Monatsansicht. — ✅ Insights: Monatskalender
+118. Streak/Wrapped wie `deploys wrapped` (Jahresrückblick). — ✅ Insights: Rückblick (Serie, Fehlerquote)
+119. Team-Übergabe-Notiz (`handover`) erstellen und teilen. — ✅ Übergabe-Notiz teilen
+120. Bereitschaft (`oncall`) anzeigen. — ⏭ Bereitschaft liegt nur auf dem Mac
+121. Ausfälle der Anbieter (Vercel/Render-Status) als Banner. — ✅ Statusseiten-Links bei Ausfall vorhanden (PhoneHealthCard)
+122. „Was ist neu“ nach App-Update. — ✅ Abschnitt „Was ist neu“ in Insights
+123. Tipps-Karte (`deploys tips`) rotierend. — ✅ Tipp des Tages in Insights
+124. Vergleich zweier Deploys (Commits dazwischen). — ⏭ braucht Vergleichs-API je Anbieter (eigene Aufgabe)
+125. Projekt-Gesundheitsnote A–F aus Fehlerquote, Dauer, Alter der Abhängigkeiten. — ✅ Note A–F (HealthGrade) in der Zustandskarte
 
 ## Nachträge (Liste/Verbindung)
 (Hier ergänzen die Sessions A+F eigene Funde.)
