@@ -1,1 +1,0 @@
-- In the evening (after 6 pm) the "Everything is live" empty state of the project list adds "Enjoy your evening" (German: "Schönen Feierabend").

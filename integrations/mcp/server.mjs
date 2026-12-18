@@ -983,6 +983,56 @@ const tools = [
     run: () => jsonListOf(["speed", "status", "--json"]),
   },
   {
+    name: "deploys_sys_watch",
+    description:
+      "How full this computer is (deploys sys-watch --json): disk, memory and swap, battery, running OrbStack or Docker containers and the biggest " +
+      "node_modules and build cache folders under ~/Documents/Claude, with cleanup suggestions as text. Read-only: nothing is deleted or stopped; a suggestion is for the human to run. " +
+      "Returns {status ok|warn|crit, disk, memory, battery, containers, folders, suggestions}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "System watch", ...READ },
+    json: true,
+    run: () => jsonListOf(["sys-watch", "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
+  },
+  {
+    name: "deploys_best_account",
+    description:
+      "The Claude account with the most free 7-day limit, to start new sessions there (deploys best-account --json). Read-only: it switches no account.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Best Claude account", ...READ },
+    json: true,
+    run: () => jsonListOf(["best-account", "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
+  },
+  {
+    name: "deploys_waiting_sessions",
+    description:
+      "Claude desktop sessions that wait for the human, each with a suggestion: archive, nudge or open (deploys waiting-sessions --json). Read-only: it lists. " +
+      "Archiving or nudging them is `deploys waiting-sessions --archive|--nudge --yes`, which only the human runs; there is no tool for it.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Waiting sessions", ...READ },
+    json: true,
+    run: () => jsonListOf(["waiting-sessions", "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
+  },
+  {
+    name: "deploys_start_day",
+    description:
+      "The first look of the day (deploys start-day --json): sign-ins, failed builds, fix sessions and the account with room. Read-only.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Start of the day", ...READ },
+    json: true,
+    run: () => jsonListOf(["start-day", "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
+  },
+  {
+    name: "deploys_stuck_checks",
+    description:
+      "Test, type-check and browser runs (vitest, jest, tsc, eslint, playwright) of the human's Claude sessions that have run longer than the limit (deploys stuck-checks --json): " +
+      "pid, tool, minutes, CPU seconds, memory, process count. Read-only: it lists, it does not end anything. Ending them is `deploys stuck-checks --yes`, which only the human runs. " +
+      "Returns {limitMin, stuck: [...]}.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Stuck checks", ...READ },
+    json: true,
+    run: () => jsonListOf(["stuck-checks", "--json"]),
+  },
+  {
     name: "deploys_disk",
     description:
       "This Mac's disk: free space with its trend and days until full (deploys disk history --json) and the five biggest things `disk free` would get back " +

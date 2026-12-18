@@ -1,2 +1,0 @@
-- MCP: `deploys_rollback` takes an optional deploy `id` (the question to the human names it); refused writes also reach the human as MCP log messages; what waits and the plan are reused for 20 s within one agent turn (cleared by any start).
-- notify: `--only-changes` posts the summary only when it changed; a failed build is named for `DEPLOYS_NOTIFY_FAILED_DAYS` (default 7) instead of forever; signed posts carry `X-Deploy-Center-Delivery` and `X-Deploy-Center-Event`.

@@ -1,1 +1,0 @@
-- Mac app: a deploy-window rule whose only change is its reason text no longer asks for Touch ID, the forced-deploy reason offers the last five, the slow disk checks have a bar, "Asking Claude" can be cancelled, the Claude token bar turns orange from 80 %, a failed update offers "Download by hand", and the quit-apps list says why some apps are never in it.

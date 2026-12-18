@@ -1,1 +1,0 @@
-- The daily disk report of the perf agent no longer starts a second time while one is still running.

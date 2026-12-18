@@ -1,1 +1,0 @@
-- `deploys cache` shows what the CLI keeps to be quicker (size, age) and `deploys cache clear <name>|--all --yes` removes it; `deploys prompt --format tmux|zsh|starship` colours the prompt line or prints the starship snippet; `deploys doctor --fix` also names lock files a crashed run left behind (it only shows the `rm` command).

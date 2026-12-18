@@ -1,1 +1,0 @@
-- `deploys freeze-say "Freitag nach 15 Uhr nichts"` turns a closed time in everyday words (English or German) into a `freeze add` rule. It shows the rule first and writes it only with `--yes`; a sentence it cannot read fully is refused. It starts nothing.

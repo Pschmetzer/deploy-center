@@ -1,1 +1,0 @@
-- `pg-idle` keeps the Postgres server of a live Claude session (one whose commands named it), and logs the restart command with the server's own options.

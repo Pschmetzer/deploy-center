@@ -151,6 +151,11 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_why(platform?, query?, limit?)` | `deploys changed --why --json` | Warum jedes wartende Projekt wartet, mit dem Befehl, der es weiterbringt. |
 | `deploys_speed_status()` | `deploys speed status --json` | Speed-Modus: Rückstand, Merges, Deploys, was jeder Job tut. Schaltet nichts um. |
 | `deploys_disk()` | `deploys disk history --json`, `disk free --dry-run --top 5 --json` | Freier Platz, Verlauf, Tage bis voll und die größten Dinge, die sich zurückholen ließen. Löscht nichts. |
+| `deploys_sys_watch()` | `deploys sys-watch --json` | Platte, RAM und Swap, Akku, Container und die größten node_modules und Build-Caches, mit Aufräum-Vorschlägen. Löscht und stoppt nichts. |
+| `deploys_stuck_checks()` | `deploys stuck-checks --json` | Test-, Typprüfungs- und Browserläufe deiner Claude-Sitzungen, die zu lange laufen. Listet nur; das Beenden (`--yes`) bleibt ein Befehl, den du selbst ausführst. |
+| `deploys_best_account()` | `deploys best-account --json` | Das Claude-Konto mit dem meisten freien 7-Tage-Limit. Schaltet nichts um. |
+| `deploys_waiting_sessions()` | `deploys waiting-sessions --json` | Claude-Sitzungen, die auf dich warten, mit Vorschlag (archivieren, anstupsen, öffnen). Listet nur; Archivieren und Anstupsen (`--yes`) bleiben Befehle, die du selbst ausführst. |
+| `deploys_start_day()` | `deploys start-day --json` | Der erste Blick des Tages: Anmeldungen, fehlgeschlagene Builds, Fix-Sitzungen, das Konto mit Reserve. |
 | `deploys_dora(days?, project?, offline?)` | `deploys dora --json` | Die vier DORA-Kennzahlen mit ihrer Stufe: Deploys pro Tag, Vorlaufzeit, Änderungsfehlerrate, Zeit bis zur Wiederherstellung. `offline` lässt GitHub weg. |
 | `deploys_pr_lead(pr)` | `deploys pr-lead <pr> --json` | Der Weg eines Pull Requests: geöffnet, gemergt, live auf jedem Projekt, mit den Wartezeiten dazwischen. `pr` ist `owner/name#42` oder `#42`. |
 | `deploys_cost_per_pr(days?, project?, top?)` | `deploys cost-per-pr --json` | Build-Minuten und Kosten hinter jedem Pull Request, die teuersten zuerst, aus dem Journal. |

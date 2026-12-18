@@ -1,1 +1,0 @@
-- `deploys export-iac` prints the lines for `vercel.json` (`git.deploymentEnabled: false`) or `render.yaml` (`autoDeployTrigger: off`) that keep auto-deploy off in the repository, so it cannot come back quietly. It writes nothing.

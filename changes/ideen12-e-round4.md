@@ -1,1 +1,0 @@
-- VS Code extension: starts only in a folder with a git repo (`workspaceContains:.git`) instead of after every start. Repo checks: the weekly link check opens or updates one "Dead links" issue, the macOS suites run under the system's bash 3.2, the changelog hint also covers `site/`, and the pull request template asks for every German twin page.

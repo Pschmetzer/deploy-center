@@ -1,1 +1,0 @@
-- Festplatte: Kann die App die Antwort von `deploys disk` nicht lesen, zeigt die Meldung jetzt den Anfang der Ausgabe statt "The data couldn't be read". / Disk: when the app cannot read the answer of `deploys disk`, the message now shows the start of the output instead of "The data couldn't be read".

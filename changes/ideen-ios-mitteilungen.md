@@ -1,2 +1,0 @@
-- iPhone: failure notes name the first error line, and offer "View log" and "Mute this project". New: quiet hours, a daily summary, a Focus filter, a note for builds queued 30 minutes, and background checks that follow the time of day.
-- iPhone Live Activities: usual build time, a sound when a build fails, the commit after a rollback, one shared activity for several builds, optional activities for pushed builds, and a "Follow a build" shortcut.

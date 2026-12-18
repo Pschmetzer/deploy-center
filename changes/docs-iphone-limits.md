@@ -1,1 +1,0 @@
-- Docs: the iPhone page lists what the app does not do (other hosts, push, deploy by voice, Apple Watch) and why.

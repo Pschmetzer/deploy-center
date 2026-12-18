@@ -1,1 +1,0 @@
-- Command palette: "stop <project>" cancels a single running deploy (it asks first); "Stop all" is still there.

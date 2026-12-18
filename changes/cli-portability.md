@@ -1,1 +1,0 @@
-- CLI: stopping a process tree (`disk`, `watch --and`) reads the process table once instead of one `pgrep` per level; process lists are read untruncated (`ps -ww`); a key command that prints several lines says so (the first line is used); a loop of symlinks around `deploys` ends.

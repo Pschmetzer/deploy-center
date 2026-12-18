@@ -1,1 +1,0 @@
-- Top bar: the Mac pill also shows the load and free RAM, "More" lists the unread failures in its tooltip, and counts of a thousand or more use the thousands mark of the app language.

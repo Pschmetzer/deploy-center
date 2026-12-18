@@ -1,1 +1,0 @@
-- iPhone: the widget snapshot now carries the number of up-to-date projects and when the newest one went live, so a widget can say "12 projects up to date".

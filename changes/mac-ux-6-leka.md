@@ -1,1 +1,0 @@
-- Mac app: background jobs are grouped (Deploy, Pull requests and fixes, Cleanup and backup, Reports and checks, Claude) and can be folded, the Autoship and deploy-window settings follow a change made by the CLI or an editor while Settings is open, and the claude.ai sign-in window says to use "Continue with email".

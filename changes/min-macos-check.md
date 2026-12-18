@@ -1,1 +1,0 @@
-- Repo: `scripts/check-build.py` now also fails when the README, FAQ, CONTRIBUTING or website name a different minimum macOS than `MIN_OS` in `build.sh`; SUPPORT.md says which macOS versions are supported and when the minimum is raised.

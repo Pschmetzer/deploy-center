@@ -1,1 +1,0 @@
-- Main window reads clearer: "deploys today, all failed", failed builds named, "Stop all deploys (n)", "AI windows", "Code checks", free disk on one line.

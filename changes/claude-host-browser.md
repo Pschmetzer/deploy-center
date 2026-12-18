@@ -1,1 +1,0 @@
-- The built-in browser knows Vercel and Render: quick links, "Failed builds" (also in the View menu) opens one tab per failed build on its build log page, and "Log to Claude" reads the visible log (secrets masked) into a .md brief for Claude Code. Own sign-in store; nothing is clicked or started.

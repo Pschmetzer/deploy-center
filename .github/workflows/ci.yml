@@ -224,6 +224,14 @@ jobs:
         run: /bin/bash tests/gittune-tests.sh
       - name: Busy core report tests
         run: /bin/bash tests/cpuhog-tests.sh
+      - name: scheduled examples and session-start hook tests
+        run: /bin/bash tests/scheduled-tests.sh
+      - name: notify tests
+        run: /bin/bash tests/notify-tests.sh
+      - name: stuckchecks tests
+        run: /bin/bash tests/stuckchecks-tests.sh
+      - name: syswatch tests
+        run: /bin/bash tests/syswatch-tests.sh
       - name: Unused Postgres servers tests
         run: /bin/bash tests/pgidle-tests.sh
       - name: One run per agent tests

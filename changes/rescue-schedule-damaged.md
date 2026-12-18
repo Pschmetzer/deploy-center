@@ -1,1 +1,0 @@
-- CLI: `repos rescue schedule on` with a damaged `rescue.json` says so and sets up no job (it used to set the job up while the status said "off").

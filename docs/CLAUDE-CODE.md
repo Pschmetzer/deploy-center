@@ -143,4 +143,12 @@ If Autofix already opened a PR for the failure, the skill tells Claude to look f
 `autofix(<project>)` PR instead of fixing the same thing twice. Either way, the last step is the
 same: you say yes, then it goes live.
 
+## The state as context at the start of a session
+
+[examples/claude-session-start.sh](../examples/claude-session-start.sh) is a `SessionStart` hook that gives a new session a few lines of context: the branch and how far it is behind `origin/main` (from the last fetch; `DEPLOYS_SESSION_FETCH=1` fetches first), the first lines of `deploys perf status`, and with `DEPLOYS_SESSION_CONFLICTS=1` the number of your pull requests with merge conflicts (`deploys prs --json`, which asks GitHub). It only reads: it changes no file, git state or setting, starts no build and always exits 0. Nothing is installed for you. Copy it to `~/.claude/hooks/session-start.sh`, `chmod +x` it, and add it to `~/.claude/settings.json` yourself:
+
+```json
+{ "hooks": { "SessionStart": [ { "hooks": [ { "type": "command", "command": "$HOME/.claude/hooks/session-start.sh", "timeout": 20 } ] } ] } }
+```
+
 Claude and Claude Code are trademarks of Anthropic. Deploy Center is not affiliated with Anthropic.

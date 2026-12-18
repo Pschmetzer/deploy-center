@@ -1,1 +1,0 @@
-- `deploys status --json` carries a boolean `failed` per project (true when the shared phase is `failed`), so integrations need not derive "failed" from state names themselves; the Alfred filter reads it first.

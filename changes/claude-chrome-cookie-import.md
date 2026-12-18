@@ -1,1 +1,0 @@
-- The built-in browser can take your existing Chrome sign-in for Claude and ChatGPT: "Sign in from Chrome" copies only that site's cookies, after you pick a Chrome profile and the keychain asks.

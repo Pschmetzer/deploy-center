@@ -1,2 +1,0 @@
-- `deploys clean schedule worktrees on` (and a switch under the background jobs): merged worktrees without changes are removed automatically, daily and every few hours by the perf agent. Open Claude sessions, locked worktrees and folders in use stay.
-- Uninstall an app: `deploys disk apps trash <app> --with-data` (in the app list: "with its data") moves its settings and data in ~/Library to the Trash with it.

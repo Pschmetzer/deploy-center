@@ -1,1 +1,0 @@
-- `deploys pg-idle`: local Postgres servers that nobody used for 60 minutes can be stopped (the data stays), by hand with `--yes` or by the perf agent after `deploys pg-idle on`.

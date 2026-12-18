@@ -1,1 +1,0 @@
-- Northflank: a list cursor with `+`, `/` or `=` (base64) is now sent percent-encoded instead of stopping the listing.

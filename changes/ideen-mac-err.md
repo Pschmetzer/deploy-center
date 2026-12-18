@@ -1,1 +1,0 @@
-- Mac app: widgets no longer go "out of date" while the app runs; a failed .env backup stops the worktree deletion; hanging process checks are cut off; "Stop all" names the projects; long fix and autoship lists can be shown in full.

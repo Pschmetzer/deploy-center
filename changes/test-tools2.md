@@ -1,1 +1,0 @@
-- Test tools: `tests/lib/fake-curl.sh` has the chaos modes `ratelimit120` (429 with Retry-After 120) and `slow`, and the provider contract test runs every provider through `ratelimit120`. `scripts/record-fixture.py` records one read-only host answer as a fixture with made-up names, ids and domains.

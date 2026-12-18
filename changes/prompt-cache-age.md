@@ -1,1 +1,0 @@
-- Prompt, Waybar and Xfce genmon: when the cached counts are older than three times the refresh interval, the tooltip says how old they are.

@@ -1,1 +1,0 @@
-- Typing a group name in another spelling ("team-a" for "Team-A") now joins the existing group instead of making a second one.

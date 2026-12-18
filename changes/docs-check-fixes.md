@@ -1,1 +1,0 @@
-- The docs index now links the Info Center v2 data contract, and the MCP README lists the three shared-server variables (`DEPLOYS_MCP_PORT`, `DEPLOYS_MCP_TOKEN_FILE`, `DEPLOYS_MCP_WATCH_MS`).

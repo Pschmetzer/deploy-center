@@ -1,1 +1,0 @@
-- `deploys report --quarter` shows the last 90 days against the 90 before (deploys, failures, build minutes, slowest builds, projects), as text, JSON, CSV or Markdown for a quarterly review.

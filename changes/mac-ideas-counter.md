@@ -1,1 +1,0 @@
-- New choice for the number next to the menu bar icon: "Everything that needs a look", the waiting projects and the failed deploys in one number.

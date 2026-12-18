@@ -119,6 +119,14 @@ deploys freeze remove 2 | clear         # Regel 2 entfernen (die Nummern zeigt `
 deploys deploy mein-projekt --force "hotfix"   # im geschlossenen Fenster; der Grund kommt ins Journal
 ```
 
+## Wachdienste: `sys-watch`, `stuck-checks`, `notify`
+
+`sys-watch` liest, wie voll der Rechner ist: Platte des Home-Ordners, RAM und Swap, Akku, laufende Container (OrbStack oder Docker) und die größten `node_modules`- und Build-Cache-Ordner unter `~/Documents/Claude` oder je `--root`. Der Status ist `ok`, `warn` oder `crit`. Es schlägt ein Aufräumen als Text vor und löscht, stoppt oder ändert nie selbst etwas. Die Grenzen stehen in `~/.config/deploys/sys-watch.json`.
+
+`stuck-checks` listet `vitest`-, `jest`-, `tsc`-, `eslint`- und `playwright`-Läufe, die länger als das Limit (30 Minuten; `--min N` oder `~/.config/deploys/stuck-checks.json`) laufen und unter einer deiner Claude-Sitzungen gestartet wurden. Prozesse anderer Nutzer und alles, was nicht unter einer Claude-Sitzung hängt, werden nie aufgeführt oder angefasst. Ohne `--yes` listet es nur, Kommandozeilen zeigt es nie (sie können ein Token enthalten). Mit `--yes` beendet es die gelisteten Läufe (TERM, nach 5 Sekunden KILL); `--pid N` beendet einen.
+
+`notify` sendet nur Hinweise: Mac-Mitteilung (`DEPLOYS_NOTIFY=0` schaltet sie ab), `DEPLOYS_NOTIFY_CMD` und ein Push-Webhook (`DEPLOYS_NOTIFY_URL` oder erste Zeile von `~/.config/deploys/notify-webhook`, `chmod 600`, nur https). Die URL geht über die Standardeingabe an `curl`, steht also auf keiner Kommandozeile und wird nie ausgegeben oder protokolliert. `notify check` meldet je einmal einen roten Build, ein abgemeldetes Claude-Konto und eine wartende Sitzung. Zum Planen: [examples/scheduled/](../examples/scheduled/README.de.md).
+
 ## Plattformen
 
 Vercel und Render sind standardmäßig an; Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages und Deploy-Hooks sind aus, bis `deploys providers enable <p>` sie einschaltet ([PROVIDERS.de.md](PROVIDERS.de.md), und je eine Seite in [providers/](providers/), englisch).
@@ -373,6 +381,9 @@ deploys best-account [--json]            # das Claude-Konto mit dem meisten frei
 deploys waiting-sessions [--json] [--archive|--nudge --yes]   # Sitzungen, die auf dich warten: mit gemergtem/geschlossenem PR archivieren, den Rest mit „weiter“ anstoßen
 deploys start-day [--json]               # erster Blick des Tages: Anmeldungen, fehlgeschlagene Builds, Fix-PRs, Konto mit Reserve (nur lesen)
 deploys fix-job <plattform> <projekt> [--json]   # ein fehlgeschlagener Build als ein Auftrag für Claude: Log-Link, Fehlertext, Projekt und Konto (startet nichts)
+deploys sys-watch [--json] [--top N] [--root <Ordner>]   # Platte, RAM/Swap, Akku, Container, größte node_modules und Build-Caches; schlägt Aufräumen vor, löscht nichts
+deploys stuck-checks [--json] [--min N] [--pid N] [--yes]   # zu lange laufende vitest/tsc/playwright-Läufe deiner Claude-Sitzungen; beendet nur mit --yes
+deploys notify "<Text>" | check [--hours N] [--dry-run] | status   # Mitteilung am Mac und Push-Webhook; check meldet roten Build, abgemeldetes Claude-Konto, wartende Sitzung
 deploys cloud-fit [--json]               # lokale Claude-Code-Sitzungen, die nichts von diesem Mac brauchen (kein Xcode, Simulator, lokale DB): könnten in die Cloud
 deploys perf maint [--yes]               # wöchentliche Pflege im perf-Agent: eigene Logs, Docker/OrbStack, DerivedData, pnpm/npm/brew (PERF.md)
 deploys night-queue add -- xcodebuild -scheme MyApp test   # schwere lokale Läufe warten aufs Nachtfenster (01:00-06:00) und laufen nacheinander mit voller Last (`schedule on`, `run --yes`); Ergebnisse ins Journal, ein Fehler wird zur Fix-Aufgabe (list, remove, clear, window, autofix; PERF.de.md)

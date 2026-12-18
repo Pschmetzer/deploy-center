@@ -104,6 +104,7 @@ checks work the same on Linux, in WSL and in Git Bash-like shells that have thos
 | `control` (Claude Code sessions: list, send, abort, clean) | [Claude Code sessions](#claude-code-sessions) below |
 | `prs` (pull request upkeep, `speed` for backlogs) | [docs/PRS.md](docs/PRS.md) |
 | `perf` (performance guard: Mac status, Docker, simulator and cache cleanup) | [docs/PERF.md](docs/PERF.md) |
+| `sys-watch`, `stuck-checks`, `notify` (disk, memory, battery and big caches; hung test runs of your Claude sessions; a notice on the Mac and a push webhook) | [docs/CLI.md](docs/CLI.md), scheduled templates in [examples/scheduled/](examples/scheduled/README.md) |
 | `repos` (checkouts, clean-up, rescue into draft PRs) | [docs/REPOS.md](docs/REPOS.md) |
 | `local-sessions`, `desktop-sessions` | [docs/LOCAL-SESSIONS.md](docs/LOCAL-SESSIONS.md) |
 | `tasks` (your prompts for a Claude routine on a schedule) | [docs/TASKS.md](docs/TASKS.md) |

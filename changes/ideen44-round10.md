@@ -1,3 +1,0 @@
-- `deploys deputies prune` removes stand-ins whose end date has passed. `deputies set` now says when the new stand-in is away that day as well.
-- `deploys mcp-policy show` now checks the file the way the MCP server does (writes, allowProjects, whole numbers) and says why it is damaged; a damaged file turns MCP writes off.
-- `deploys settings export` and `settings backup` now include `deputies.json` and `mcp-policy.json`.

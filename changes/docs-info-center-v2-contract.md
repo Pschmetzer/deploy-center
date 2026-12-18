@@ -1,1 +1,0 @@
-- Info Center v2 data contract (docs/INFO-CENTER-V2.md): stable finding fingerprints, cache, finding states, history and urgency levels.

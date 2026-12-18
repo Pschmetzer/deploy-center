@@ -1,1 +1,0 @@
-- A button in the app for a job that already runs now says so instead of looking done.

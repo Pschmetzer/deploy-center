@@ -1,1 +1,0 @@
-- Mac app fixes: company certificates and ALL_PROXY reach the CLI; a run-out Focus filter turns demo mode off; nudge and idle-hours settings keep other keys and report failed saves; monorepo .env files are saved before a worktree goes; safer links in the Claude browser; better log copy, diff links, download wait and number formats.

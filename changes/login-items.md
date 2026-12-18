@@ -1,1 +1,0 @@
-- "Starts with the Mac" (Settings → General, `deploys login-items`): login items, agents and daemons with memory and CPU, and a switch for your agents. Switching off can be undone; system daemons are only shown.

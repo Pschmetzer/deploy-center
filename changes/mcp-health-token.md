@@ -1,1 +1,0 @@
-- The shared MCP server's `/health` now tells only `{"ok":true}` without the token; the number of open sessions comes only with a valid token.

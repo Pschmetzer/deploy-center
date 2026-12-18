@@ -1,1 +1,0 @@
-- Mac app: mute a project's notifications from its row menu; save a build log as a file; copy the list as CSV; copy a prompt that bundles the running Claude sessions.

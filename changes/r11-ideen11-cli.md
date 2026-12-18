@@ -1,6 +1,0 @@
-- New `deploys prompt`: one short line for a shell prompt or tmux (failed deploys, a closed window, observer or speed mode), read from the journal without network.
-- `deploys schedule status` shows when the daily or interval deploy last ran, its exit code and the last lines of its log.
-- `deploys hooks status` says when the installed pre-push copy is older than this deploys (`outdated`).
-- `deploys secrets <project>` names files GitHub sent no patch for and exits 3 when nothing was found but some files were not scanned.
-- `deploys scan start` and `check start` take the repo's default branch when none is given; a bug-scan fix PR never carries changes to CI or git hooks, and the clone fetches file contents only when needed.
-- When `ANTHROPIC_API_KEY` is set while a key waits in the keychain, the AI commands say which one they use.

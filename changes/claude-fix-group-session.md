@@ -1,1 +1,0 @@
-- Failures with the same cause (in the platforms page): "One fix session …" opens Claude with one prepared prompt for all affected projects.

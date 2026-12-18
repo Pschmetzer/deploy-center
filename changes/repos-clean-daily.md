@@ -1,1 +1,0 @@
-- `deploys repos clean` on a schedule now runs daily instead of weekly, so worktrees of merged branches (clean, unused, no open session) do not pile up.

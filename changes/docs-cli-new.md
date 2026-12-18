@@ -1,1 +1,0 @@
-- Docs: the command line page lists `deploys cache`, `cache clear`, `notify-test`, `prompt --format`, `completion uninstall` and the lock files `doctor --fix` names (also in German).

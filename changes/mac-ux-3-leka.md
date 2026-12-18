@@ -1,1 +1,0 @@
-- Mac app: Autoship projects can be searched and chosen "all shown" or "none", the preview question names about what the build costs, the Cloud Cleaner test run lists every title it would archive, and Claude sessions in the menu say "data out of date since …" after three failed reads; more than three finished or waiting sessions in one look give one summary notice.

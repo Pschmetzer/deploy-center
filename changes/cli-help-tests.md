@@ -1,2 +1,0 @@
-- `deploys git-tune --help` and `deploys pg-idle --help` show their usage (the help of an extra command is found by its `x-command` line); `deploys jobs <unknown>` is a usage error (exit 2); `deploys follow` no longer prints a shell error without a journal; `deploys where --json` lists the versions of bash, jq, git, gh, curl and perl; the overview names `setup`, `doctor --text`, `tips`, `where` and `deploys more`.
-- The unsorted commands of `tests/commands/` are sorted and the vercel `set-key` test expects the quoted key (tests only).

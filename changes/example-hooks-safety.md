@@ -1,1 +1,0 @@
-- The example hook `pre-deploy-db-backup.sh` checks the dump with `pg_restore --list` (an empty one stops the deploy) and can encrypt with `age` and delete old backups; the Grafana annotation example cuts its text to 200 characters.

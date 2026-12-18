@@ -1,1 +1,0 @@
-- Autofix starts one root-cause session when a project fails three times in a week with the same kind of error.

@@ -1,1 +1,0 @@
-- Autofix: Ein getipptes, noch nicht gespeichertes API-Token wird aus dem Speicher der Oberfläche gelöscht, sobald die Einstellungen geschlossen werden. / Autofix: an API token that was typed but not saved is cleared from the interface as soon as the settings are closed.

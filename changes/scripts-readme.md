@@ -1,1 +1,0 @@
-- Repo: scripts/README.md lists every script with one line, generated from the header comments (`python3 scripts/build-scripts-readme.py`); `scripts/check-docs.py` fails when it is out of date.

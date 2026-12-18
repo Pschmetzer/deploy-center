@@ -1,1 +1,0 @@
-- The window's second line now also says how many deploys went out today and, if any failed, how many (with the share). The App Store text of the iPhone app no longer names Anthropic.

@@ -1,1 +1,0 @@
-- The links to a repo's security, community, branch-rule and workflow pages no longer point GitLab repos at github.com.

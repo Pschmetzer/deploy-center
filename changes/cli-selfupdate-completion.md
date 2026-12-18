@@ -1,1 +1,0 @@
-- CLI: `self-update --check` remembers the last answer and, offline, says when it last knew the latest release (`lastKnown` in `--json`), and retries on every kind of error where curl allows it; the completion copy is also renewed when a source file changes size, and a second terminal no longer deletes the copy a first one just made.

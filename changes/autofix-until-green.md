@@ -1,1 +1,0 @@
-- Autofix (persist) hands a red project over again as soon as a run ended without a PR, tells later sessions to bisect from the last green commit, and "Dismiss" now really stops it until the build is green.

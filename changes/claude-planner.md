@@ -1,1 +1,0 @@
-- `deploys prs claude plan` and a quota plan in the account menu: every Claude account with its use and reset time, and which one is next so no quota runs out unused.

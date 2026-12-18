@@ -1,1 +1,0 @@
-- Autofix (persist) cancels a Vercel or Render build that hangs far beyond its usual build time and hands it over at once.

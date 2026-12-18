@@ -1,1 +1,0 @@
-- `deploys why-expensive` explains why the last days cost what they did: the three biggest causes in one sentence each (busiest project, minutes lost on failed builds, a busy day), compared with the days before. Reads only.

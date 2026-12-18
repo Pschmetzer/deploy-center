@@ -1,1 +1,0 @@
-- `statuspage/push.sh` accepts Instatus tokens with other characters (it only refuses quotes, backslashes, spaces and control characters) and refuses a config file that others can write.

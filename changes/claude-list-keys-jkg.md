@@ -1,1 +1,0 @@
-- Main list: J and K move the highlighted row down and up, G goes live with it (asks first, as ⌥⌘↩ does).

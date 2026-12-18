@@ -1,1 +1,0 @@
-- Repo: `scripts/check-size.sh` also caps the Swift files of the iPhone app, the shared code and the widgets, so the biggest ones cannot grow unnoticed.

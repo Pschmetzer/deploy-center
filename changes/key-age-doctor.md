@@ -1,1 +1,0 @@
-- `deploys doctor --text` reminds you to rotate a key in the keychain that was saved more than 180 days ago (`DEPLOYS_KEY_MAX_AGE_DAYS`, `0` turns it off). It reads only the save date, never the key.

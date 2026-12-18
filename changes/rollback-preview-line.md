@@ -1,1 +1,0 @@
-- The question before a rollback now also says which deploy it goes back to (commit, deploy, age), from the dry run. The rollback still starts only with the click.

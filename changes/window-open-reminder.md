@@ -1,1 +1,0 @@
-- Settings > Deploy window: an optional reminder when a closed window opens and something waits to go live. One notification, nothing is deployed.

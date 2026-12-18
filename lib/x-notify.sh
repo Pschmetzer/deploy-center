@@ -1,0 +1,153 @@
+# shellcheck shell=bash
+# lib/x-notify.sh — `deploys notify`: a notice on this Mac and, if you set one up, on your phone. Notices only.
+#
+#   deploys notify "<text>" [--dry-run]       one notice: macOS notification (osascript), DEPLOYS_NOTIFY_CMD, the webhook
+#   deploys notify check [--hours N] [--dry-run] [--json]   look for a red build, a signed-out Claude account and a session
+#                                             that waits for you, and tell about each once
+#   deploys notify status [--json]            which channels are set up (never prints the webhook)
+#
+# Channels: the desktop notification (not with DEPLOYS_NOTIFY=0), your own command (DEPLOYS_NOTIFY_CMD, the text on
+# its stdin) and a push webhook. The webhook URL comes from the environment (DEPLOYS_NOTIFY_URL, as for
+# integrations/notify) or from the first line of ~/.config/deploys/notify-webhook (keep it chmod 600; an optional second
+# line `plain` posts the bare text, as ntfy wants it, instead of JSON {"text", "content"} for Slack, Discord and
+# Mattermost). The URL is handed to curl on its stdin (`--config -`), so it is on no command line, and it is never
+# printed, logged or put in the journal; a failure says only the HTTP code or the curl exit code.
+# `check` reads what is already there and starts nothing: the journal (a project whose newest build is red within
+# --hours, 6 by default), `deploys prs claude accounts` (a named account that is signed out; only when the claude
+# program is found) and the Claude desktop sessions (state waiting). What was told is kept in notify-state.json, so
+# the next run is quiet until something new happens, and a recovered thing may be told again later.
+# Tests: DEPLOYS_NOTIFY_FIXTURE = a folder with accounts.json and waiting.json (instead of the real sources).
+# Sourced by deploys; uses desktop_notify, notify_text, journal_file, with_timeout, die and die_usage.
+# x-command: notify | a notice on this Mac and a push webhook; check tells about a red build, a signed-out Claude account and a waiting session once | deploys notify "<text>" | check [--hours N] [--dry-run] [--json] | status [--json]
+
+notify_state() { echo "$CONFIG_DIR/notify-state.json"; }
+notify_hook_file() { echo "$CONFIG_DIR/notify-webhook"; }
+
+# The webhook, on stdout: "<url>\n<format>". Nothing when none is set (or it is not https).
+notify_hook() {
+  local u="${DEPLOYS_NOTIFY_URL:-}" f fmt=json
+  f="$(notify_hook_file)"
+  if [ -z "$u" ] && [ -f "$f" ]; then
+    u="$(sed -n '1p' "$f" 2>/dev/null | tr -d '\r')"
+    fmt="$(sed -n '2p' "$f" 2>/dev/null | tr -d '\r[:space:]')"
+  fi
+  case "$u" in https://*) ;; *) return 1 ;; esac
+  case "$fmt" in plain) ;; *) fmt=json ;; esac
+  printf '%s\n%s\n' "$u" "$fmt"
+}
+
+# notify_post <text>: to the webhook. Returns 0 sent, 1 failed (said on stderr, without the URL), 3 no webhook.
+notify_post() {
+  local h u fmt body code rc esc
+  h="$(notify_hook)" || return 3
+  u="$(printf '%s\n' "$h" | sed -n 1p)"; fmt="$(printf '%s\n' "$h" | sed -n 2p)"
+  command -v curl >/dev/null 2>&1 || { echo "notify: curl is missing; the webhook was not called." >&2; return 1; }
+  if [ "$fmt" = plain ]; then body="$1"; else body="$(jq -nc --arg t "$1" '{text:$t, content:$t}')"; fi
+  # curl config syntax: a quoted string, \ and " escaped, a newline as \n.
+  esc() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; printf '%s' "$s"; }
+  rc=0
+  code="$(printf 'url = "%s"\ndata = "%s"\nheader = "Content-Type: %s"\n' "$(esc "$u")" "$(esc "$body")" "$([ "$fmt" = plain ] && echo text/plain || echo application/json)" \
+    | with_timeout 20 curl -sS -m 15 -o /dev/null -w '%{http_code}' --config - 2>/dev/null)" || rc=$?
+  if [ "$rc" != 0 ]; then echo "notify: the webhook did not answer (curl exit $rc)." >&2; return 1; fi
+  case "$code" in 2??) return 0 ;; *) echo "notify: the webhook answered HTTP $code." >&2; return 1 ;; esac
+}
+
+# notify_send <text>: every channel that is set up. The text is masked first. Prints nothing.
+notify_send() {
+  local m rc=0; notify_text m "$1"
+  if [ "${DEPLOYS_NOTIFY:-1}" = 1 ]; then desktop_notify "$m"; fi
+  if [ -n "${DEPLOYS_NOTIFY_CMD:-}" ]; then printf '%s\n' "$m" | DEPLOYS_MESSAGE="$m" with_timeout 20 bash -c "$DEPLOYS_NOTIFY_CMD" >/dev/null 2>&1 || true; fi
+  notify_post "$m" || rc=$?
+  [ "$rc" = 3 ] && rc=0
+  return "$rc"
+}
+
+# The things to tell: JSON array of {key, kind, text}.
+notify_findings() {  # notify_findings <hours>
+  local j f accounts waiting red login wait now
+  now="$(date +%s)"
+  # a red build: the newest build entry of a project is a failed one, within the window
+  j="$(journal_file)"; red='[]'
+  if [ -f "$j" ]; then
+    red="$(tail -n 3000 "$j" 2>/dev/null | jq -Rsc --argjson h "$1" --argjson now "$now" '
+      [split("\n")[] | select(. != "") | (try fromjson catch empty) | select(type == "object" and (.result == "live" or .result == "failed"))]
+      | group_by([.platform, .name]) | map(last) | map(select(.result == "failed" and ((.at | fromdateiso8601? // 0) >= $now - $h * 3600)))
+      | map({key: "red:\(.platform)/\(.name)@\(.at)", kind: "red-build", text: "Build of \(.name) (\(.platform)) failed at \(.at | sub("T"; " ") | sub("Z"; " UTC")). Look: deploys explain \(.name)"})' 2>/dev/null)" || red='[]'
+    [ -n "$red" ] || red='[]'
+  fi
+  # a named Claude account that is signed out
+  if [ -n "${DEPLOYS_NOTIFY_FIXTURE:-}" ]; then accounts="$(cat "$DEPLOYS_NOTIFY_FIXTURE/accounts.json" 2>/dev/null || echo '[]')"
+  elif declare -F cp_list_json >/dev/null && declare -F sc_claude_bin >/dev/null && [ -n "$(sc_claude_bin 2>/dev/null)" ]; then accounts="$(cp_list_json 2>/dev/null || echo '[]')"
+  else accounts='[]'; fi
+  login="$(jq -c 'if type == "array" then map(select(.name != "default" and .loggedIn == false) | {key: "login:\(.name)", kind: "signed-out", text: "Claude account \(.name) is signed out. Sign in again: deploys prs claude login \(.name)"}) else [] end' <<<"$accounts" 2>/dev/null)" || login='[]'
+  # a session that waits for you
+  if [ -n "${DEPLOYS_NOTIFY_FIXTURE:-}" ]; then waiting="$(cat "$DEPLOYS_NOTIFY_FIXTURE/waiting.json" 2>/dev/null || echo '{}')"
+  elif declare -F desktopsessions_main >/dev/null; then waiting="$( ( json=1; desktopsessions_main --json ) 2>/dev/null || true)"
+  else waiting='{}'; fi
+  wait="$(jq -c '[(.accounts // [])[]? | .sessions[]? | select(.state == "waiting") | {key: "wait:\(.id)", kind: "waiting-session", text: "A Claude session waits for you: \(.title // .folder // "untitled")"}]' <<<"${waiting:-null}" 2>/dev/null)" || wait='[]'
+  jq -nc --argjson a "${red:-[]}" --argjson b "${login:-[]}" --argjson c "${wait:-[]}" '$a + $b + $c'
+}
+
+x_notify_main() {
+  local sub="${1:-}" dry=0 hours=6 text="" st f new all out n=0 fails=0
+  case "$sub" in
+    check|status) shift ;;
+    ''|-h|--help) echo 'Usage: deploys notify "<text>" [--dry-run] | check [--hours N] [--dry-run] [--json] | status [--json]'; [ -n "$sub" ] || return 2; return 0 ;;
+    *) sub=send ;;
+  esac
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      --dry-run) dry=1 ;;
+      --hours) hours="${2:-}"; shift; case "$hours" in ''|*[!0-9]*|0) die_usage "deploys notify check --hours takes a number of hours (1 or more)" ;; esac ;;
+      -*) die_usage 'Usage: deploys notify "<text>" [--dry-run] | check [--hours N] [--dry-run] [--json] | status [--json]' ;;
+      *) [ "$sub" = send ] && [ -z "$text" ] || die_usage 'Usage: deploys notify "<text>" [--dry-run] | check [--hours N] [--dry-run] [--json] | status [--json]'; text="$1" ;;
+    esac
+    shift
+  done
+  command -v jq >/dev/null 2>&1 || die "notify needs jq."
+  case "$sub" in
+    send)
+      [ -n "$text" ] || die_usage 'Usage: deploys notify "<text>"'
+      if [ "$dry" = 1 ]; then notify_text text "$text"; echo "(dry run) $text"; return 0; fi
+      notify_send "$text" || return 1 ;;
+    status)
+      local hook=false hf="" perm=""
+      notify_hook >/dev/null && hook=true
+      f="$(notify_hook_file)"; [ -f "$f" ] && hf=true
+      [ "$hf" = true ] && perm="$(ls -l "$f" 2>/dev/null | cut -c5-10)"
+      if [ "${json:-0}" = 1 ]; then
+        jq -nc --argjson hook "$hook" --arg src "$([ -n "${DEPLOYS_NOTIFY_URL:-}" ] && echo environment || { [ "$hf" = true ] && echo file || echo none; })" --argjson cmd "$([ -n "${DEPLOYS_NOTIFY_CMD:-}" ] && echo true || echo false)" --argjson desk "$([ "${DEPLOYS_NOTIFY:-1}" = 1 ] && echo true || echo false)" --arg perm "$perm" \
+          '{desktop:$desk, command:$cmd, webhook:{set:$hook, source:$src, groupOrOtherCanRead:($perm != "" and $perm != "------")}}'
+      else
+        echo "Desktop notification: $([ "${DEPLOYS_NOTIFY:-1}" = 1 ] && echo on || echo "off (DEPLOYS_NOTIFY=0)")"
+        echo "DEPLOYS_NOTIFY_CMD: $([ -n "${DEPLOYS_NOTIFY_CMD:-}" ] && echo set || echo "not set")"
+        if [ "$hook" = true ]; then echo "Webhook: set ($([ -n "${DEPLOYS_NOTIFY_URL:-}" ] && echo "DEPLOYS_NOTIFY_URL" || echo "$f")); the URL is never shown."
+        else echo "Webhook: not set. Put the https URL on the first line of $f (chmod 600), or set DEPLOYS_NOTIFY_URL."; fi
+        [ -z "$perm" ] || [ "$perm" = "------" ] || echo "Warning: $f can be read by others; chmod 600 \"$f\"."
+      fi ;;
+    check)
+      all="$(notify_findings "$hours")"
+      st="$(jq -c 'if type == "object" then . else {} end' "$(notify_state)" 2>/dev/null || echo '{}')"
+      # New: not told yet. The state keeps what is still true now (so a recovered thing may be told again) and what was told.
+      new="$(jq -nc --argjson a "$all" --argjson s "$st" '$a | map(select(.key as $k | ($s.told // []) | index($k) | not))')"
+      n="$(jq 'length' <<<"$new")"
+      if [ "$dry" != 1 ]; then
+        out="$(jq -nc --argjson a "$all" --argjson s "$st" '$a | map(.key)')"
+        mkdir -p "$CONFIG_DIR" 2>/dev/null || true
+        # What is no longer true drops out of the state (the next time it happens it is told again); what is told stays until then.
+        local sent="[]" t k
+        while IFS= read -r t; do
+          [ -n "$t" ] || continue
+          k="$(jq -r .key <<<"$t")"
+          if notify_send "$(jq -r .text <<<"$t")"; then sent="$(jq -c --arg k "$k" '. + [$k]' <<<"$sent")"; else fails=$((fails + 1)); fi
+        done < <(jq -c '.[]' <<<"$new")
+        jq -nc --argjson now "$out" --argjson s "$st" --argjson sent "$sent" '{told: ((($s.told // []) + $sent) | map(select(. as $k | $now | index($k)))), checkedAt: (now | floor | todate)}' > "$(notify_state).new" \
+          && mv -f "$(notify_state).new" "$(notify_state)"
+      fi
+      if [ "${json:-0}" = 1 ]; then jq -nc --argjson all "$all" --argjson new "$new" --argjson dry "$dry" '{found: ($all | length), toTell: $new, dryRun: ($dry == 1)}'
+      elif [ "$n" = 0 ]; then echo "Nothing new to tell ($(jq 'length' <<<"$all") known)."
+      else jq -r --argjson dry "$dry" '.[] | (if $dry == 1 then "(dry run) " else "" end) + .text' <<<"$new"; fi
+      [ "$fails" = 0 ] || return 1 ;;
+  esac
+}
