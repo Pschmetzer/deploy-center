@@ -137,6 +137,7 @@ struct SettingsView: View {
             page(.claude) { proxy in
                 ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
+                SessionCleanupCard()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
                 AutofixSettings(store: store).id("autofix")
