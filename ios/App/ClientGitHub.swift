@@ -1,0 +1,163 @@
+// Deploy Center for iPhone — The GitHub API client (split from Clients.swift).
+
+import Foundation
+
+// MARK: - GitHub
+
+struct GitHub {
+    let http: HTTP
+    init(token: String?, session: URLSession = HTTP.defaultSession) {
+        // Without a token public repos still work (60 requests an hour); ETags save most of them.
+        http = HTTP(base: "https://api.github.com", token: token ?? "",
+                    extraHeaders: ["X-GitHub-Api-Version": "2022-11-28"], conditional: true, session: session)
+    }
+
+    /// For "Test connection": the login of the token's account.
+    func whoami() async throws -> String {
+        let u = try await http.get("/user") as? JSON
+        return L("Signed in as \(u?.str("login") ?? "?")", "Angemeldet als \(u?.str("login") ?? "?")")
+    }
+
+    /// The scopes of a classic token (`X-OAuth-Scopes`); nil for fine-grained tokens, which send none.
+    /// `/rate_limit` does not count against the limit.
+    func scopes() async -> [String]? {
+        guard let r = try? await http.send("GET", "/rate_limit").response,
+              let v = r.value(forHTTPHeaderField: "x-oauth-scopes") else { return nil }
+        return v.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Head of the branch, and what waits between the live commit and it. `openPRs`: the count for this
+    /// repo when it is already known (projects of one repo share it).
+    func fill(_ p: inout PhoneProject, openPRs known: (Int, Bool)? = nil) async {
+        guard let repo = p.repo, let branch = p.branch else { return }
+        // A spent limit is remembered across launches and background runs: no calls until it is free (IDEEN-12 C17).
+        if let until = RateGate.until {
+            p.fetchError = L("GitHub's rate limit is reached, free again at \(until.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))). A GitHub token in Settings raises it.",
+                             "Das Abruflimit von GitHub ist erreicht, wieder frei um \(until.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))). Ein GitHub-Token in den Einstellungen erhöht es.")
+            return
+        }
+        let ref = branch.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? branch
+        do {
+            let head = try await http.get("/repos/\(repo)/commits/\(ref)") as? JSON
+            p.headSha = head?.str("sha")
+            p.headAt = isoDate(head?.str("commit.committer.date"))
+            p.headMsg = firstLine(head?.str("commit.message"))
+        } catch let e as APIError where e.status == 404 && http.token.isEmpty {
+            // GitHub answers a private repo without a token with 404.
+            p.fetchError = L("Repository not found. If it is private, add a GitHub token in Settings.",
+                             "Repository nicht gefunden. Ist es privat, ein GitHub-Token in den Einstellungen eintragen.")
+            return
+        } catch { RateGate.note(error); p.fetchError = explain(error); return }
+        if let known { p.openPRs = known.0; p.openPRsCapped = known.1 }
+        // Only the ones against this branch: pull requests into other branches do not wait for this deploy.
+        else if let open = try? await http.get("/repos/\(repo)/pulls?state=open&per_page=100&base=\(Self.queryValue(branch))") as? [JSON] {
+            p.openPRs = open.count; p.openPRsCapped = open.count == 100
+        }
+        guard let live = p.liveSha, let head = p.headSha else { return }
+        if live == head { p.pendingCommits = 0; p.pendingPRs = 0; p.pendingPRsAtLeast = false; p.pendingTitles = []; return }
+        do {
+            let c = try await http.get("/repos/\(repo)/compare/\(live)...\(ref)") as? JSON
+            p.pendingCommits = c?.int("ahead_by")
+            p.compareStatus = c?.str("status")
+            let commits = (c?["commits"] as? [JSON]) ?? []
+            // The compare lists at most 250 commits: PRs among older ones are not seen.
+            p.pendingCapped = commits.count >= 250
+            p.oldestPendingAt = isoDate(commits.first?.str("commit.committer.date"))
+            // The oldest come first and one answer holds 250 at most: the newest are on the last page then.
+            var newest = commits
+            if let total = c?.int("total_commits"), total > commits.count, !commits.isEmpty {
+                let last = (total + 99) / 100
+                func page(_ n: Int) async -> [JSON] {
+                    ((try? await http.get("/repos/\(repo)/compare/\(live)...\(ref)?per_page=100&page=\(n)")) as? JSON)?["commits"] as? [JSON] ?? []
+                }
+                var tail = await page(last)
+                if !tail.isEmpty {
+                    if tail.count < 20 && last > 1 { tail = await page(last - 1) + tail }
+                    newest = tail
+                }
+            }
+            p.pendingTitles = newest.suffix(20).reversed().compactMap { firstLine($0.str("commit.message")) }
+            p.pendingInfo = PendingInfo.parse(c, newest: newest)
+            var numbers = Set<Int>(), without: [String] = []
+            for m in commits {
+                if let n = Self.prNumber(m.str("commit.message") ?? "") { numbers.insert(n) } else if let s = m.str("sha") { without.append(s) }
+            }
+            var extra = Set<Int>()
+            // More than ten commits without a PR number are not looked up one by one: the count is a minimum.
+            var atLeast = without.count > 10
+            if !without.isEmpty && without.count <= 10 {
+                // At most four at a time.
+                let http = self.http
+                // nil: the lookup failed (rate limit, outage), so that commit's PRs are unknown.
+                await withTaskGroup(of: [Int]?.self) { g in
+                    var n = 0
+                    for s in without {
+                        if n >= 4, let found = await g.next() { if let f = found { f.forEach { extra.insert($0) } } else { atLeast = true }; n -= 1 }
+                        g.addTask {
+                            ((try? await http.get("/repos/\(repo)/commits/\(s)/pulls")) as? [JSON])?.compactMap { $0.int("number") }
+                        }
+                        n += 1
+                    }
+                    for await found in g { if let f = found { f.forEach { extra.insert($0) } } else { atLeast = true } }
+                }
+            }
+            p.pendingPRs = numbers.count + extra.count
+            p.pendingPRsAtLeast = atLeast
+        } catch let e as APIError where e.status == 404 || e.message.contains("No common ancestor") {
+            p.rewritten = true
+        } catch {
+            // A rate limit or an outage: say "state unknown", never "0 commits waiting".
+            RateGate.note(error)
+            p.fetchError = explain(error)
+        }
+    }
+
+    static func queryValue(_ s: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+#?")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
+    func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
+        let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []
+        var out: [OpenPull] = list.compactMap { d in
+            guard let n = d.int("number") else { return nil }
+            let link = d.str("html_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host == "github.com" ? $0 : nil }
+            return OpenPull(number: n, title: LogMask.mask(d.str("title") ?? "") ?? "", author: d.str("user.login") ?? "?",
+                            draft: d["draft"] as? Bool ?? false, url: link, sha: d.str("head.sha"))
+        }
+        guard !http.token.isEmpty else { return out }
+        for i in out.indices.prefix(10) {
+            guard let sha = out[i].sha else { continue }
+            out[i].checks = await checks(repo: repo, sha: sha)
+        }
+        return out
+    }
+
+    /// Check runs and commit statuses together; nil when there are none or they cannot be read.
+    private func checks(repo: String, sha: String) async -> OpenPull.Checks? {
+        let runs = ((try? await http.get("/repos/\(repo)/commits/\(sha)/check-runs?per_page=100")) as? JSON)?["check_runs"] as? [JSON] ?? []
+        var states = runs.map { r -> OpenPull.Checks in
+            if r.str("status") != "completed" { return .running }
+            return ["success", "neutral", "skipped"].contains(r.str("conclusion") ?? "") ? .passed : .failed
+        }
+        let status = (try? await http.get("/repos/\(repo)/commits/\(sha)/status")) as? JSON
+        if (status?.int("total_count") ?? 0) > 0, let s = status?.str("state") {
+            states.append(s == "success" ? .passed : s == "pending" ? .running : .failed)
+        }
+        return states.contains(.failed) ? .failed : states.contains(.running) ? .running : states.first
+    }
+
+    /// "(#12)" from a squash merge, else "Merge pull request #12". The subject line only: the body names issues too.
+    static func prNumber(_ full: String) -> Int? {
+        let message = firstLine(full) ?? ""
+        for pattern in [#"\(#(\d+)\)"#, #"Merge pull request #(\d+)"#] {
+            if let r = message.range(of: pattern, options: .regularExpression) {
+                let digits = message[r].filter(\.isNumber)
+                if let n = Int(digits) { return n }
+            }
+        }
+        return nil
+    }
+}

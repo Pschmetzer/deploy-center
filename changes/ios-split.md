@@ -1,0 +1,1 @@
+- iPhone: the app code is split by host and by task (Vercel, Render, GitHub clients; history and notification parts of the store). No change for users.
