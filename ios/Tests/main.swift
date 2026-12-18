@@ -1045,6 +1045,21 @@ do {
     var nogit = PhoneProject(provider: .vercel, id: "n", name: "n"); nogit.liveState = "READY"
     check(nogit.noGitSource && !w("g", repo: "x/y", titles: []).noGitSource, "no Git source")
     check(RowDensity.allCases.count == 2, "row density")
+    var w = PhoneProject(provider: .vercel, id: "p", name: "n")
+    w.liveSha = "a"; w.headSha = "b"; w.deployable = true
+    check(w.whyNotLive?.contains("Auto-deploy is off") == true || w.whyNotLive?.contains("Auto-Deploy ist aus") == true, "why not live: auto-deploy off")
+    w.autoDeploy = true
+    check(w.whyNotLive != nil, "why not live: auto-deploy on but not built")
+    w.liveSha = "b"
+    check(w.whyNotLive == nil, "why not live: nothing to explain when up to date")
+    check(DeployPlan.usualTime(nil) == nil, "plan: no usual time without history")
+}
+do {
+    let v = EnvName.vercel(["envs": [["key": "B", "value": "SECRET", "target": ["production", "preview"], "updatedAt": 1_700_000_000_000], ["key": "A", "target": ["production"]]]])
+    check(v.map(\.name) == ["A", "B"] && v[1].targets == ["preview", "production"] && v[1].changed != nil, "env names: vercel keys, targets, time")
+    check(EnvName.differences(v).productionOnly == ["A"] && EnvName.differences(v).previewOnly.isEmpty, "env names: production-only")
+    check(EnvName.render([["envVar": ["key": "K", "value": "v"]], ["cursor": "x"]]).map(\.name) == ["K"], "env names: render keys")
+    check(!String(describing: v).contains("SECRET"), "env names: a value never lands in the result")
 }
 
 // MARK: Many projects, unknown states (G108, G113)
@@ -1059,6 +1074,17 @@ do {
     let groups = many.map(\.group), hits = many.filter { $0.matches("project-1") }
     check(groups.count == 200 && hits.count == 111 && Date().timeIntervalSince(t) < 0.5, "200 projects with odd states: grouped and searched fast, no crash")
     check(Set(many.map(\.key)).count == 200, "200 projects: keys are unique")
+}
+
+do {
+    let f = Diagnostics.Facts(version: "1.2", build: "7", system: "iOS 27", language: "de", projects: 12, failed: 2, waiting: 3, histories: 4, pins: 1, hidden: 0,
+                              listAt: Date().addingTimeInterval(-600), offline: true, demo: false, vercelKey: true, renderKey: false, githubKey: true,
+                              errors: ["secret-project: 401"], cacheBytes: 1_500_000)
+    let r = Diagnostics.report(f)
+    check(r.contains("12 (waiting 3, failed 2)") && r.contains("10 min ago") && r.contains("offline") && r.contains("1.4 MB"), "diagnostics: facts")
+    check(!r.contains("secret-project") && r.contains("Errors: 1"), "diagnostics: no error text")
+    check(Diagnostics.size(500) == "500 B" && Diagnostics.size(2048) == "2 KB", "diagnostics: sizes")
+    check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")

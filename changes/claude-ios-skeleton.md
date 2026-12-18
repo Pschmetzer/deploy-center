@@ -1,0 +1,1 @@
+- iPhone: grey placeholder rows while the list loads for the first time, and the offline banner says how old the shown list is.

@@ -97,6 +97,7 @@ struct ProjectDetail: View {
                 if let s = p.headSha, s != p.liveSha { ShaRow(label: L("Newest commit", "Neuester Commit"), sha: s) }
             }
             .textSelection(.enabled)
+            if let why = p.whyNotLive { Section { Label(why, systemImage: "questionmark.circle").font(.callout) } header: { Text(L("Why not live?", "Warum nicht live?")) } }
             if p.changed, let titles = p.pendingTitles, !titles.isEmpty {
                 Section {
                     ForEach(Array(titles.enumerated()), id: \.offset) { Text($0.element).font(.callout) }
@@ -132,6 +133,9 @@ struct ProjectDetail: View {
                 }
                 NavigationLink { DeployHistoryView(store: store, project: p) } label: {
                     Label(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath")
+                }
+                NavigationLink { EnvNamesView(store: store, project: p) } label: {
+                    Label(L("Environment variables", "Umgebungsvariablen"), systemImage: "key")
                 }
                 if p.repo != nil && p.branch != nil {
                     NavigationLink { PullListView(store: store, project: p) } label: {

@@ -103,7 +103,8 @@ extension PhoneProject {
         let what = s.isEmpty ? L("The newest commit of \(branch) ", "Der neueste Commit von \(branch) ") : s
         var out = what + L("goes live on \(provider.rawValue). This can cost build minutes.", "geht auf \(provider.rawValue) live. Das kann Build-Minuten kosten.")
         if let t = latestAt { out += L(" Last deploy \(relative(t)).", " Letzter Deploy \(relative(t)).") }
-        return ([out] + DeployWarnings.lines(self)).joined(separator: "\n")
+        if let u = DeployPlan.usualTime(HistoryCache.load(key)) { out += " " + u }
+        return ([out] + RiskHint.hints(titles: pendingTitles ?? [], pending: pendingCommits).map(\.text) + DeployWarnings.lines(self)).joined(separator: "\n")
     }
 }
 
