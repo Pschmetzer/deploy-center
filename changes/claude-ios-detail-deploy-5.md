@@ -1,0 +1,1 @@
+- iPhone: Settings show "Limits and keys": calls left per host from the last answers, how old each saved key is (a hint after 90 days), and a warning when the GitHub token ends within 14 days.

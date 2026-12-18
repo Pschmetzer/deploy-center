@@ -73,10 +73,10 @@ Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verwei
 61. Undo-Fenster 5 s vor dem wirklichen Start. ✅ #2122 (`UndoWindow`, standardmäßig aus)
 62. Doppeltipp-Schutz und Idempotenz beim Deploy-POST. ✅ `running[key]`-Sperre vor Face ID
 63. Bei Timeout: „läuft vielleicht schon“ prüfen (vorhanden) – auch für Render. ✅ `deployMayHaveStarted` (Vercel und Render)
-64. Rate-Limit-Anzeige je Anbieter.
-65. Token-Ablauf/Rechte prüfen und vorwarnen.
-66. Mehrere Konten/Teams je Anbieter, Umschalter.
-67. Schlüssel-Rotation-Erinnerung.
+64. Rate-Limit-Anzeige je Anbieter. ✅ `KeyHealth` (Limits aus den Antwort-Headern)
+65. Token-Ablauf/Rechte prüfen und vorwarnen. ✅ `KeyHealth` (GitHub-Token-Ablauf aus dem Header; Vercel und Render nennen keinen Ablauf: ⏭ dort)
+66. Mehrere Konten/Teams je Anbieter, Umschalter. ⏭ eine Kennung je Anbieter im Schlüsselbund; mehrere Konten wären ein eigener Umbau von `TokenKey`
+67. Schlüssel-Rotation-Erinnerung. ✅ `KeyHealth` (Alter, Hinweis nach 90 Tagen)
 68. App-Sperre beim Wechsel in den Hintergrund (vorhanden: LockCover) – Datenschutz-Bildschirm im App-Umschalter. ✅ `LockCover`
 
 ## D. Benachrichtigungen und Hintergrund (KeepAlive, MorningSummaryNote, FocusFilter)
