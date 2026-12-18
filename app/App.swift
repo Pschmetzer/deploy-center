@@ -131,12 +131,13 @@ struct SettingsView: View {
             page(.deploy) { _ in
                 deploySection.id("deploy"); AutoDeploySettings().id("autoDeploy"); DeployWindowSettings().id("window"); RulesSettings().id("rules")
                 AutoshipSettings(store: store).id("autoship"); GuardSettings(store: store).id("guard"); PRsSettingsSection().id("prs")
-                SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
+                ConflictPilotCard(); MainCheckCard(); ChromaSyncCard(); SpeedSettings().id("speed"); EveningReportSettings().id("evening"); BackgroundJobsSettings().id("jobs")
             }
             page(.costs) { _ in costsSection }
             page(.claude) { proxy in
                 ClaudeSettings { withCalmAnimation { proxy.scrollTo("autofix", anchor: .top) } }
                 DesktopSessionsSettings()
+                SessionCleanupCard()
                 ClaudeAISettings(items: allItems).id("claudeAI")
                 PromptTemplateSettings()
                 AutofixSettings(store: store).id("autofix")
@@ -837,6 +838,7 @@ struct DeployCenterApp: App {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
+                Button(L("Open failed builds", "Fehlgeschlagene Builds öffnen")) { AppBrowser.shared.open(); Task { await AppBrowser.shared.openFailedBuilds() } }
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
@@ -970,7 +972,12 @@ struct MenuBarContent: View {
         let failedRows = MenuBarSummary.failed(store.allItems, hidden: { store.isHidden($0) })
         let failed = connected.filter { store.lastLoadError[$0] != nil }
         let unread = connected.filter { store.listState($0) == .notLoaded }
+<<<<<<< HEAD
         ChromeSignInTools()
+=======
+        MenuStateLine(store: store, failedRows: failedRows, openMain: openMain)
+        Divider()
+>>>>>>> origin/main
         if store.doctor == nil, store.doctorError != nil {
             Text(L("Access check failed", "Zugangsprüfung fehlgeschlagen"))
             Button(L("Try again", "Nochmal")) { Task { await store.start() } }
@@ -1060,6 +1067,7 @@ struct MenuBarContent: View {
         if perfIndicator { PerfMenuSection() }
         if localSessionsIndicator { LocalSessionsMenuSection() }
         if localSessionsIndicator { DesktopSessionsMenuSection() }
+        if localSessionsIndicator { SessionFlowMenuSection() }
         if localSessionsIndicator { SessionControlMenuSection() }
         StrandedMenuSection()
         PRsMenuSection()

@@ -31,7 +31,41 @@ cloudmove_list() {
     .sessions[] | select(.fit) | . as $s
     | ([$beats[] | select(.pid == $s.pid and .entrypoint == "claude-desktop" and .state != "ended")] | max_by(.lastAt)) as $b
     | select($b != null and ($asked[$b.session] == null))
-    | {session: $b.session, title: ((if $s.title == "" then $s.folder else $s.title end) | gsub("[\\x00-\\x1f\\x7f\"\\\\]"; " ") | .[0:80])}' <<<"$fit"
+    | {session: $b.session, cwd: ($s.cwd // $s.repo), title: ((if $s.title == "" then $s.folder else $s.title end) | gsub("[\\x00-\\x1f\\x7f\"\\\\]"; " ") | .[0:80])}' <<<"$fit"
+}
+
+# cloudmove_gitstate <dir>: the commit and push check before a move, read only: {dirty, unpushed, noUpstream}.
+# dirty = files changed or new (a cloud session sees only what is pushed); unpushed = commits not on the upstream branch.
+cloudmove_gitstate() {
+  local d="$1" st up unp rem
+  # Unknown (all null) when the folder is empty or git cannot be read: a failed look is not "nothing to push".
+  local unk='{"dirty":null,"unpushed":null,"noUpstream":null,"ready":null}'
+  { [ -n "$d" ] && [ -d "$d" ]; } || { echo "$unk"; return 0; }
+  st="$(git -C "$d" status --porcelain --untracked-files=all 2>/dev/null)" || { echo "$unk"; return 0; }
+  st="$(printf '%s' "$st" | grep -c . )" || true
+  if up="$(git -C "$d" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)" && [ -n "$up" ]; then
+    # A branch that tracks a local branch proves no push: the upstream must be a remote-tracking branch.
+    rem="$(git -C "$d" config --get "branch.$(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null).remote" 2>/dev/null)" || rem=""
+    if [ -z "$rem" ] || [ "$rem" = . ]; then
+      jq -cn --argjson d "${st:-0}" '{dirty: $d, unpushed: null, noUpstream: true, ready: false}'; return 0
+    fi
+    unp="$(git -C "$d" rev-list --count "$up..HEAD" 2>/dev/null)" || { echo "$unk"; return 0; }
+    jq -cn --argjson d "${st:-0}" --argjson u "${unp:-0}" '{dirty: $d, unpushed: $u, noUpstream: false, ready: ($d == 0 and $u == 0)}'
+  else
+    jq -cn --argjson d "${st:-0}" '{dirty: $d, unpushed: null, noUpstream: true, ready: false}'
+  fi
+}
+
+# cloudmove_list_git: cloudmove_list with the git state of each session's folder (git).
+cloudmove_list_git() {
+  local rows row cwd g
+  rows="$(cloudmove_list)" || return 1
+  while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    cwd="$(jq -r '.cwd // ""' <<<"$row")"; g='{"dirty":null,"unpushed":null,"noUpstream":null,"ready":null}'
+    g="$(cloudmove_gitstate "$cwd")"
+    jq -c --argjson g "$g" '. + {git: $g}' <<<"$row"
+  done <<<"$rows"
 }
 
 cloudmove_run() {  # cloudmove_run <yes 0|1>
@@ -43,7 +77,10 @@ cloudmove_run() {  # cloudmove_run <yes 0|1>
     sid="$(jq -r .session <<<"$row")"; title="$(jq -r .title <<<"$row")"
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
     n=$((n + 1))
-    if [ "$1" != 1 ]; then echo "  would ask: $title"; continue; fi
+    if [ "$1" != 1 ]; then
+      local gs=""; gs="$(cloudmove_gitstate "$(jq -r '.cwd // ""' <<<"$row")" 2>/dev/null | jq -r 'if .dirty == null then "git state unknown" elif .ready then "committed and pushed" else "to commit/push first: \(.dirty) changed files" + (if .noUpstream then ", no remote upstream branch (never pushed?)" else ", \(.unpushed) unpushed commits" end) end')" || gs=""
+      echo "  would ask: $title${gs:+ ($gs)}"; continue
+    fi
     control_send "$sid" note "$(cloudmove_text)"
     state="$(cloudmove_state)"
     new="$(jq -c --arg s "$sid" --argjson t "$now" '(if type == "object" then . else {} end) | with_entries(select(.value >= $t - 1209600)) | .[$s] = $t' "$state" 2>/dev/null)" || new=""
@@ -83,7 +120,7 @@ x_cloud_move_main() {
         echo "Sessions that need nothing of this Mac are asked to continue in the cloud, by the perf agent." ;;
     off) dsess_conf_set cloudMove false && echo "Sessions are no longer asked to move to the cloud." ;;
     status) if cloudmove_on; then echo on; else echo off; fi ;;
-    "") if [ "${json:-0}" = 1 ]; then local l; l="$(cloudmove_list)" || return 1; jq -sc '{sessions: .}' <<<"$l"; return 0; fi
+    "") if [ "${json:-0}" = 1 ]; then local l; l="$(cloudmove_list_git)" || return 1; jq -sc '{sessions: .}' <<<"$l"; return 0; fi
         cloudmove_run "$yes" ;;
   esac
 }

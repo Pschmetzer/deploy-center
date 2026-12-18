@@ -543,11 +543,11 @@
     "vscode:prepublish": "npm run typecheck && node esbuild.mjs --production"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/vscode": "1.85.0",
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
-    "ovsx": "1.4.0",
+    "ovsx": "1.5.0",
     "typescript": "7.0.2"
   },
   "l10n": "./l10n"

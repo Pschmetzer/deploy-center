@@ -92,7 +92,8 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
 4. Otherwise make the smallest fix, on the branch named in the payload ("fix branch").
    Never touch .github/workflows, secrets, .env files, or deploy settings. Do not upgrade
    dependencies unless the failure is caused by one.
-5. Install and run the project's build (and its tests, if fast) until it passes.
+5. Before pushing, merge the newest origin/<branch> into your branch (never rebase or force-push). Then install and run
+   the project's type check and build (and its tests, if fast) here in the cloud until they pass.
 6. Push the branch and open a pull request against the given branch, titled
    "autofix(<project>): <short cause>". In the body: cause, fix, how you verified it.
    Never paste raw log lines, tokens or environment values into the PR or your report.

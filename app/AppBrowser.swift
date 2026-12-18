@@ -91,7 +91,7 @@ import Combine
         let id = Self.isClaude(url) ? signedInAccount() : nil
         if id != nil, account == nil { account = id }
         let c = WKWebViewConfiguration()
-        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: Self.storeID)
+        c.websiteDataStore = id.flatMap { CloudCleaner.store($0) } ?? WKWebsiteDataStore(forIdentifier: HostBrowser.platform(url) != nil ? HostBrowser.storeID : Self.storeID)
         let t = BrowserTab(web: makeWeb(c, claude: id != nil), account: id)
         t.web.load(URLRequest(url: url))
         tabs.append(t); current = t.id
@@ -123,7 +123,7 @@ import Combine
     func go(_ text: String) {
         guard let u = Self.address(text) else { return }
         // A claude.ai address needs the account's store, another one must not get it.
-        if let t = tab, (t.account != nil) == Self.isClaude(u) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
+        if let t = tab, (t.account != nil) == Self.isClaude(u), (HostBrowser.platform(t.url) != nil) == (HostBrowser.platform(u) != nil) { t.web.load(URLRequest(url: u)) } else { newTab(u) }
     }
 
     /// After a load on claude.ai: note whether that account is signed in there (the cleaner and `deploys claude` use it).
@@ -309,6 +309,11 @@ final class BrowserNav: NSObject, WKNavigationDelegate, WKUIDelegate {
         // A data: or blob: page as the whole tab is how a phishing page hides its address.
         if (action.targetFrame?.isMainFrame ?? true), ["data", "blob"].contains(action.request.url?.scheme?.lowercased() ?? ""),
            !action.shouldPerformDownload { return .cancel }
+        // A Vercel or Render tab stays on the dashboards and their sign-in pages (HostBrowser.swift).
+        if (action.targetFrame?.isMainFrame ?? true), await MainActor.run(body: { HostBrowser.blocks(webView, action.request.url) }) {
+            if action.navigationType == .linkActivated, let u = action.request.url { await MainActor.run { SafeLink.open(u) } }
+            return .cancel
+        }
         if Self.allowed(action.request.url) { return .allow }
         if let u = action.request.url, u.scheme?.lowercased() == "mailto" { await MainActor.run { _ = NSWorkspace.shared.open(u) } }
         return .cancel
@@ -367,6 +372,7 @@ struct AppBrowserView: View {
             Button("Claude") { browser.show(AppBrowser.claude) }
             Button("Claude Code") { browser.show(AppBrowser.claudeCode) }
             Button { browser.show(AppBrowser.chatGPT) } label: { Text(verbatim: "ChatGPT") }
+            HostBrowserLinks()
             if isDocked {
                 Button { browser.open() } label: { Image(systemName: "macwindow") }
                     .help(L("Open in its own window", "In eigenem Fenster öffnen")).accessibilityLabel(L("Own window", "Eigenes Fenster"))
@@ -449,6 +455,7 @@ struct BrowserToolbar: View {
                     .buttonStyle(.borderedProminent)
                     .help(L("Saves the open conversation (or the selected text) as a .md brief and starts Claude Code with it", "Speichert das offene Gespräch (oder den markierten Text) als .md-Auftrag und startet damit Claude Code"))
             }
+            HostBrowserLogButton(url: tab.url)
             Toggle(isOn: $panel) { Image(systemName: "sidebar.right") }.toggleStyle(.button)
                 .help(L("Claude sessions", "Claude-Sitzungen")).accessibilityLabel(L("Claude sessions", "Claude-Sitzungen"))
         }

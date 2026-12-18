@@ -36,7 +36,8 @@ struct PerfStatus: Decodable, Equatable {
     init(from d: Decoder) throws {
         let l = Lax(d)
         guard let t = l.num("time") else { throw DecodingError.dataCorrupted(.init(codingPath: d.codingPath, debugDescription: "perf status without time")) }
-        time = Int(t); level = l.str("level") ?? "unknown"   // a broken measurement is grey, not "all good"; reasons = l.list("reasons"); admit = l.bool("admit") ?? true
+        time = Int(t); level = l.str("level") ?? "unknown"   // a broken measurement is grey, not "all good"
+        reasons = l.list("reasons"); admit = l.bool("admit") ?? true
         load = l.obj("load") ?? Load(one: 0, cores: 1, perCore: 0)
         swap = l.obj("swap") ?? Swap(usedMB: 0, freeMB: nil, swapoutMBPerMin: nil)
         checks = l.obj("checks") ?? Checks(running: 0, cap: 0)
@@ -333,6 +334,7 @@ struct PerfMenuSection: View {
                    "\(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                 .font(.caption)
             Text(PerfText.admit(s)).font(.caption)
+            if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.caption) }
             if !perf.runs.isEmpty {
                 let flagged = perf.runs.filter(\.flagged)
                 // The flagged ones first, then the biggest of the rest.
@@ -431,6 +433,7 @@ struct PerfPanel: View {
                        "Last \(decimal(s.load.one)) auf \(s.load.cores) Kernen · Swap \(PerfText.gb(s.swap.usedMB)) · \(s.claudeSessions) Claude-Code-Sitzungen · \(s.checks.running) schwere Checks (Grenze \(s.checks.cap))"))
                     .font(.caption).foregroundStyle(.secondary)
                 Text(PerfText.admit(s)).font(.caption)
+                if let h = CloudHint.line(level: perf.level, claudeSessions: s.claudeSessions) { Text(h).font(.callout).foregroundStyle(Color.warningText) }
                 ReliefSection()
                 Divider()
                 PerfHistoryCharts(s: s)

@@ -67,6 +67,7 @@ tests/examples-tests.sh tag:release
 tests/sessions-tests.sh tag:cli
 tests/localsessions-tests.sh tag:cli
 tests/cloudfit-tests.sh tag:cli
+tests/sessionflow-tests.sh tag:cli
 tests/buildcache-tests.sh tag:cli
 tests/desktopsessions-tests.sh tag:cli
 tests/control-tests.sh slow tag:cli
