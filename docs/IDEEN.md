@@ -70,7 +70,7 @@ Durchgesehen: `deploys` (Skript), `app/DeployCenter.swift`, `build.sh`, README.
 50. **Tab, Filter und Fenstergröße merken.**
 51. ✅ **„Zuletzt aktualisiert vor x Min."** anzeigen und automatisch alle N Minuten neu laden.
 52. **Leerer Zustand**, wenn ein Konto keine Projekte hat.
-53. **Ansicht „Alles"**, die Vercel und Render in einer Liste zeigt.
+53. ✅ (schon vorhanden: ProviderTab.all in app/MainWindow.swift) **Ansicht „Alles"**, die Vercel und Render in einer Liste zeigt.
 54. **Kompakte Ansicht** mit einer Zeile pro Projekt.
 55. **Projekt-Detailseite:** Domains, Repo, Branch, letzte 10 Deploys, Umgebung.
 56. ✅ **Fehler kopieren** per Knopf, um sie an Claude oder ein Issue zu geben.
