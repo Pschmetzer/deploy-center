@@ -954,5 +954,32 @@ do {
     check(Spoken.cause(nil, hideNames: false).isEmpty && Spoken.cause("x", hideNames: true).isEmpty && Spoken.cause("x", hideNames: false).contains("x"), "spoken cause")
 }
 
+// MARK: Insights
+do {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!; cal.firstWeekday = 2
+    func d(_ y: Int, _ m: Int, _ day: Int, _ h: Int = 12) -> Date { cal.date(from: DateComponents(year: y, month: m, day: day, hour: h))! }
+    check(HealthGrade.letter(95) == "A" && HealthGrade.letter(80) == "B" && HealthGrade.letter(79) == "C" && HealthGrade.letter(60) == "D" && HealthGrade.letter(50) == "E" && HealthGrade.letter(10) == "F", "grade: A to F")
+    let tue = d(2026, 12, 15), fri = d(2026, 12, 18, 16), sat = d(2026, 12, 19)
+    check(DayLight.verdict(failed: 0, building: 0, now: tue, calendar: cal).light == .green, "light: green on a quiet Tuesday")
+    check(DayLight.verdict(failed: 0, building: 1, now: tue, calendar: cal).light == .yellow, "light: yellow while a build runs")
+    check(DayLight.verdict(failed: 0, building: 0, now: fri, calendar: cal).reasons == [.lateWeek] && DayLight.verdict(failed: 0, building: 0, now: d(2026, 12, 18, 10), calendar: cal).light == .green, "light: Friday afternoon")
+    check(DayLight.verdict(failed: 0, building: 0, now: sat, calendar: cal).reasons == [.weekend], "light: weekend")
+    check(DayLight.verdict(failed: 2, building: 1, now: tue, calendar: cal).light == .red, "light: red when something failed")
+    let recs = [DeployRecord(id: "1", state: "READY", at: d(2026, 12, 1)), DeployRecord(id: "2", state: "ERROR", at: d(2026, 12, 1, 13)),
+                DeployRecord(id: "3", state: "READY", at: d(2026, 12, 3)), DeployRecord(id: "3", state: "READY", at: d(2026, 12, 3)),
+                DeployRecord(id: "4", state: "READY", at: d(2026, 11, 30)), DeployRecord(id: "5", state: "READY", at: d(2026, 12, 4)),
+                DeployRecord(id: "6", state: "BUILDING", at: d(2026, 12, 5))]
+    let m = DeployCalendar.month(of: d(2026, 12, 10), records: recs, calendar: cal)
+    check(m.cells.count == 31 && m.leading == 1 && m.cells[0].good == 1 && m.cells[0].failed == 1 && m.cells[2].good == 1 && m.total == 4, "calendar: December 2026 (starts on Tuesday)")
+    let s = Review.stats(recs, year: 2026, calendar: cal)
+    check(s.deploys == 4 && s.failures == 1 && s.busiest == cal.startOfDay(for: d(2026, 12, 1)) && s.cleanStreak == 2, "review: counts, busiest day, clean streak")
+    check(Review.stats([], year: 2026, calendar: cal) == Review.Stats(deploys: 0, failures: 0, busiest: nil, cleanStreak: 0), "review: empty")
+    check(HandoverNote.text(failed: [], waiting: [], building: [], asOf: "9:00").contains("Nothing") && HandoverNote.text(failed: ["a"], waiting: ["b", "c"], building: [], asOf: "9:00").contains("b, c"), "handover note")
+    check(TipOfDay.index(count: 5, now: d(2026, 12, 15), calendar: cal) != TipOfDay.index(count: 5, now: d(2026, 12, 16), calendar: cal) && TipOfDay.index(count: 0) == 0, "tip of the day turns daily")
+    let wn = UserDefaults(suiteName: "deploycenter-tests-whatsnew")!; wn.removePersistentDomain(forName: "deploycenter-tests-whatsnew")
+    check(WhatsNew.unseen(current: "1.2", wn), "whats new: unseen at first"); WhatsNew.markSeen("1.2", wn)
+    check(!WhatsNew.unseen(current: "1.2", wn) && WhatsNew.unseen(current: "1.3", wn), "whats new: once per version")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

@@ -232,6 +232,7 @@ struct SettingsView: View {
                                "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Die Zusammenfassung zählt, was bei der letzten Prüfung wartete und fehlschlug."))
                     }
                 }
+                Section { NavigationLink(L("Insights", "Rückblick")) { InsightsView(store: store) } }
                 Section {
                     if activitiesOn {
                         Toggle(L("Show builds started elsewhere", "Fremd gestartete Builds zeigen"), isOn: $liveForForeign)
