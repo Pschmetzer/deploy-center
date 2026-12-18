@@ -15,14 +15,17 @@ struct ChromeSignInFile: Codable, Equatable {
     var known: [String: Double] = [:]
     /// Account id (or "chatgpt") → Chrome profile directory chosen for it.
     var profiles: [String: String] = [:]
+    /// Claude account id → the e-mail address its page reported (to match a Chrome profile). Stays in ~/.config/deploys only.
+    var emails: [String: String] = [:]
 
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: Keys.self)
         known = (try? c.decode([String: Double].self, forKey: .known)) ?? [:]
         profiles = (try? c.decode([String: String].self, forKey: .profiles)) ?? [:]
+        emails = (try? c.decode([String: String].self, forKey: .emails)) ?? [:]
     }
-    enum Keys: String, CodingKey { case known, profiles }
+    enum Keys: String, CodingKey { case known, profiles, emails }
 
     static var url: URL { QuitApps.configDir.appendingPathComponent("chrome-signin.json") }
     static func load() -> ChromeSignInFile {
@@ -99,6 +102,7 @@ struct ChromeSignInFile: Codable, Equatable {
         let who = await HiddenPage.account(in: page.web)
         CloudCleaner.shared.markSeen(id, account: who)
         guard who != nil else { return true }
+        if let mail = await Self.email(in: page.web), file.emails[id] != mail { file.emails[id] = mail; file.save() }
         if file.known[id] == nil { file.known[id] = 0; file.save() }
         return false
     }
@@ -122,10 +126,31 @@ struct ChromeSignInFile: Codable, Equatable {
 
     // MARK: take over again
 
-    /// The Chrome profile for this account: the stored choice.
+    /// The Chrome profile for this account: the stored choice, else the one whose Chrome e-mail is the account's.
     func profile(for id: String) -> ChromeProfile? {
-        guard let p = file.profiles[id] else { return nil }
-        return ChromeCookieImport.profiles().first { $0.id == p }
+        let all = ChromeCookieImport.profiles()
+        if let p = file.profiles[id], let hit = all.first(where: { $0.id == p }) { return hit }
+        return Self.suggest(email: file.emails[id], label: id == Self.chatGPTID ? nil : CloudCleaner.shared.accounts.first { $0.id == id }?.label, in: all)
+    }
+
+    /// Matches by e-mail address (case ignored): the one the account's page reported, or the account's label when it is one.
+    nonisolated static func suggest(email: String?, label: String?, in profiles: [ChromeProfile]) -> ChromeProfile? {
+        let wanted = [email, label].compactMap { $0?.trimmingCharacters(in: .whitespaces).lowercased() }.filter { $0.contains("@") }
+        guard !wanted.isEmpty else { return nil }
+        return profiles.first { p in !p.email.isEmpty && wanted.contains(p.email.lowercased()) }
+    }
+
+    /// The account's e-mail address from its own page (one field, nothing else is read).
+    static func email(in web: WKWebView) async -> String? {
+        let js = "try { const r = await fetch('/api/account', {credentials: 'include'}); if (!r.ok) return null; const j = await r.json(); return typeof j.email_address === 'string' ? j.email_address : null } catch (e) { return null }"
+        return (try? await web.callAsyncJavaScript(js, contentWorld: .page)) as? String
+    }
+
+    /// The person's own choice (nil = none): stored, never guessed over.
+    func assign(_ id: String, _ p: ChromeProfile?) {
+        file.profiles[id] = p?.id
+        file.save()
+        objectWillChange.send()
     }
 
     /// One click: copies the matching Chrome sign-in into the account's store. The keychain asks the person here.
@@ -162,5 +187,25 @@ struct ChromeSignInTools: View {
                 }
             }
         }
+    }
+}
+
+/// "Which Chrome profile belongs to which account": the match by e-mail address is shown, a different choice can be made.
+struct ChromeAccountMapMenu: View {
+    @ObservedObject var s = ChromeSignIn.shared
+    @ObservedObject var cleaner = CloudCleaner.shared
+    var body: some View {
+        Menu {
+            ForEach(cleaner.accounts.map(\.id) + [ChromeSignIn.chatGPTID], id: \.self) { id in
+                Menu(s.name(id) + (s.profile(for: id).map { " → " + $0.title } ?? "")) {
+                    ForEach(ChromeCookieImport.profiles()) { p in
+                        Button((s.profile(for: id)?.id == p.id ? "✓ " : "") + p.title) { s.assign(id, p) }
+                    }
+                    Divider()
+                    Button(L("No profile", "Kein Profil")) { s.assign(id, nil) }
+                }
+            }
+        } label: { Label(L("Chrome profiles", "Chrome-Profile"), systemImage: "person.2") }
+            .help(L("Which Chrome profile belongs to which account (matched by e-mail address, kept only on this Mac).", "Welches Chrome-Profil zu welchem Konto gehört (nach E-Mail-Adresse zugeordnet, nur auf diesem Mac gespeichert)."))
     }
 }
