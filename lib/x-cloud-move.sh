@@ -37,12 +37,23 @@ cloudmove_list() {
 # cloudmove_gitstate <dir>: the commit and push check before a move, read only: {dirty, unpushed, noUpstream}.
 # dirty = files changed or new (a cloud session sees only what is pushed); unpushed = commits not on the upstream branch.
 cloudmove_gitstate() {
-  local d="$1" dirty up unp=0 nu=false
-  dirty="$(git -C "$d" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+  local d="$1" st up unp rem
+  # Unknown (all null) when the folder is empty or git cannot be read: a failed look is not "nothing to push".
+  local unk='{"dirty":null,"unpushed":null,"noUpstream":null,"ready":null}'
+  { [ -n "$d" ] && [ -d "$d" ]; } || { echo "$unk"; return 0; }
+  st="$(git -C "$d" status --porcelain --untracked-files=all 2>/dev/null)" || { echo "$unk"; return 0; }
+  st="$(printf '%s' "$st" | grep -c . )" || true
   if up="$(git -C "$d" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)" && [ -n "$up" ]; then
-    unp="$(git -C "$d" rev-list --count "$up..HEAD" 2>/dev/null)" || unp=0
-  else nu=true; fi
-  jq -cn --argjson d "${dirty:-0}" --argjson u "${unp:-0}" --argjson n "$nu" '{dirty: $d, unpushed: $u, noUpstream: $n, ready: ($d == 0 and $u == 0 and ($n | not))}'
+    # A branch that tracks a local branch proves no push: the upstream must be a remote-tracking branch.
+    rem="$(git -C "$d" config --get "branch.$(git -C "$d" rev-parse --abbrev-ref HEAD 2>/dev/null).remote" 2>/dev/null)" || rem=""
+    if [ -z "$rem" ] || [ "$rem" = . ]; then
+      jq -cn --argjson d "${st:-0}" '{dirty: $d, unpushed: null, noUpstream: true, ready: false}'; return 0
+    fi
+    unp="$(git -C "$d" rev-list --count "$up..HEAD" 2>/dev/null)" || { echo "$unk"; return 0; }
+    jq -cn --argjson d "${st:-0}" --argjson u "${unp:-0}" '{dirty: $d, unpushed: $u, noUpstream: false, ready: ($d == 0 and $u == 0)}'
+  else
+    jq -cn --argjson d "${st:-0}" '{dirty: $d, unpushed: null, noUpstream: true, ready: false}'
+  fi
 }
 
 # cloudmove_list_git: cloudmove_list with the git state of each session's folder (git).
@@ -52,7 +63,7 @@ cloudmove_list_git() {
   while IFS= read -r row; do
     [ -n "$row" ] || continue
     cwd="$(jq -r '.cwd // ""' <<<"$row")"; g='{"dirty":null,"unpushed":null,"noUpstream":null,"ready":null}'
-    [ -d "$cwd" ] && g="$(cloudmove_gitstate "$cwd")"
+    g="$(cloudmove_gitstate "$cwd")"
     jq -c --argjson g "$g" '. + {git: $g}' <<<"$row"
   done <<<"$rows"
 }
@@ -67,7 +78,7 @@ cloudmove_run() {  # cloudmove_run <yes 0|1>
     [[ "$sid" =~ ^[A-Za-z0-9_-]+$ ]] || continue
     n=$((n + 1))
     if [ "$1" != 1 ]; then
-      local gs=""; gs="$(cloudmove_gitstate "$(jq -r '.cwd // ""' <<<"$row")" 2>/dev/null | jq -r 'if .ready then "committed and pushed" else "to commit/push first: \(.dirty) changed files, \(.unpushed) unpushed commits\(if .noUpstream then ", no upstream branch" else "" end)" end')" || gs=""
+      local gs=""; gs="$(cloudmove_gitstate "$(jq -r '.cwd // ""' <<<"$row")" 2>/dev/null | jq -r 'if .dirty == null then "git state unknown" elif .ready then "committed and pushed" else "to commit/push first: \(.dirty) changed files" + (if .noUpstream then ", no remote upstream branch (never pushed?)" else ", \(.unpushed) unpushed commits" end) end')" || gs=""
       echo "  would ask: $title${gs:+ ($gs)}"; continue
     fi
     control_send "$sid" note "$(cloudmove_text)"

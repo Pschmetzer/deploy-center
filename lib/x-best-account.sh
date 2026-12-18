@@ -15,7 +15,7 @@ bestacct_pick() {
     [.[] | {name, active: (.active == true), ready,
             freePct: (if .usage.week == null then null else ((1 - .usage.week) * 100 | floor | if . < 0 then 0 else . end) end),
             resetsAt: (.usage.resetsAt // null)}] as $a
-    | ([$a[] | select(.ready)] | sort_by([-(.freePct // 0), (.resetsAt // 1e12)])) as $r
+    | ([$a[] | select(.ready)] | sort_by([-(.freePct // -1), (.resetsAt // 1e12)])) as $r
     | {best: ($r[0].name // null), accounts: ($a | sort_by([(.ready | not), -(.freePct // -1)]))}'
 }
 
@@ -26,7 +26,9 @@ bestacct_print() {  # stdin: bestacct_pick
     | (.accounts[] | "\(if .name == $b then "best" else "    " end)  \(.name)\(if .active then " (in use)" else "" end): "
         + (if .freePct == null then "use unknown" else "\(.freePct) % free" end) + ", " + (.resetsAt | when)
         + (if .ready then "" else " - full, blocked or signed out" end)),
-    (if $b == null then "No account has room right now." else "Start new sessions with the account \($b) (most room left). Switch Deploy Center: deploys prs claude use \($b)" end)'
+    (if $b == null then "No account has room right now."
+     elif ([.accounts[] | select(.name == $b) | .freePct] | first) == null then "Use of \($b) is not measured yet (no limit probe so far): its room is unknown. Probe first: deploys prs claude plan --probe"
+     else "Start new sessions with the account \($b) (most room left). Switch Deploy Center: deploys prs claude use \($b)" end)'
 }
 
 x_best_account_main() {

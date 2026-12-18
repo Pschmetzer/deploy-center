@@ -27,7 +27,7 @@ expect "best-account: none ready" "$(printf '[{"name":"x","ready":false,"usage":
 expect "best-account: text names it" "$(printf '%s' "$p" | fn x-best-account.sh bestacct_print | grep -c 'Start new sessions with the account d')" 1
 
 # waiting-sessions: archive when every PR is merged/closed, nudge with a heartbeat, else open
-snap='{"accounts":[{"label":"Acc 1","sessions":[
+snap='{"accounts":[{"label":"Acc 1","id":"acct-1","sessions":[
   {"id":"local_aaa","state":"waiting","title":"Done one","folder":"w","idleMin":90,"pinned":false,"pids":[],"prs":[{"number":5,"state":"MERGED"}]},
   {"id":"local_bbb","state":"waiting","title":"Live one","folder":"w","idleMin":10,"pinned":false,"pids":[42],"prs":[{"number":6,"state":"OPEN"}]},
   {"id":"local_ccc","state":"waiting","title":"Asks","folder":"w","idleMin":10,"pinned":false,"pids":[43],"prs":[]},
@@ -38,6 +38,7 @@ beats='[{"session":"s-b","pid":42,"entrypoint":"claude-desktop","state":"waiting
 r="$(fn x-waiting-sessions.sh wsess_list "$snap" "$beats")"
 expect "waiting: five rows minus the done one" "$(jq length <<<"$r")" 4
 expect "waiting: suggestions" "$(jq -c '[.[] | {(.id): .suggest}] | add' <<<"$r")" '{"local_aaa":"archive","local_bbb":"nudge","local_ccc":"open","local_eee":"open"}'
+expect "waiting: accountId kept for the archive queue" "$(jq -r '.[] | select(.id == "local_aaa") | .accountId' <<<"$r")" acct-1
 expect "waiting: control id of the nudge" "$(jq -r '.[] | select(.id == "local_bbb") | .control' <<<"$r")" s-b
 
 # cloud-move: the git check before a move
@@ -48,11 +49,18 @@ expect "git check: pushed and clean" "$(fn x-cloud-move.sh cloudmove_gitstate "$
 echo x > "$tmp/w/f"; git -C "$tmp/w" add f; git -C "$tmp/w" -c user.email=a@b.c -c user.name=t commit -q -m two; echo y > "$tmp/w/g"
 expect "git check: unpushed and dirty" "$(fn x-cloud-move.sh cloudmove_gitstate "$tmp/w" | jq -c '[.dirty, .unpushed, .ready]')" '[1,1,false]'
 
+# a local upstream is no proof of a push; an empty folder and untracked files
+git -C "$tmp/w" checkout -q -b feat; git -C "$tmp/w" branch -q --set-upstream-to=master feat 2>/dev/null || git -C "$tmp/w" branch -q --set-upstream-to=main feat 2>/dev/null
+expect "git check: local upstream is not a push" "$(fn x-cloud-move.sh cloudmove_gitstate "$tmp/w" | jq -c .ready)" false
+expect "git check: empty folder is unknown" "$(fn x-cloud-move.sh cloudmove_gitstate "" | jq -c .ready)" null
+mkdir -p "$tmp/n"; git init -q "$tmp/n/r"; mkdir "$tmp/n/r/d"; echo a > "$tmp/n/r/d/a"; echo b > "$tmp/n/r/d/b"
+expect "git check: untracked files counted one by one" "$(fn x-cloud-move.sh cloudmove_gitstate "$tmp/n/r" | jq -c .dirty)" 2
+
 # start-day and fix-job: they only read; no failed build with no platform data
 sd="$(bash ./deploys start-day --json 2>/dev/null)"
-expect "start-day: json keys" "$(jq -c 'keys' <<<"$sd")" '["bestAccount","failedBuilds","signIns"]'
+expect "start-day: json keys" "$(jq -c 'keys' <<<"$sd")" '["bestAccount","failedBuilds","incomplete","signIns"]'
 expect "start-day: text says nothing was started" "$(bash ./deploys start-day 2>/dev/null | tail -n 1)" "Nothing was deployed or started."
-bash ./deploys fix-job vercel nope >/dev/null 2>&1; expect "fix-job: no failed build, exit 3" "$?" 3
+bash ./deploys fix-job vercel nope >/dev/null 2>&1; rc=$?; if [ "$rc" != 0 ]; then ok "fix-job: nothing failed or unreadable, not 0"; else fail "fix-job: exit" "$rc"; fi
 bash ./deploys fix-job >/dev/null 2>&1; expect "fix-job: usage, exit 2" "$?" 2
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }

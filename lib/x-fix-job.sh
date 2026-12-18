@@ -26,8 +26,9 @@ x_fix_job_main() {
   all="$(af_all)" || die "$pl could not be read"
   c="$(echo "$all" | jq -c --arg pl "$pl" --arg n "$pj" "[.[] | select(.name == \$n and .platform == \$pl) | select($AUTOFIX_FAILED and .latestId != null and .repo != null)][0] // empty")"
   [ -n "$c" ] || { echo "fix-job: $pl $pj has no failed build." >&2; return 3; }
-  text="$(af_payload "$c")" || die "the log could not be masked; nothing is shown"
-  cls="$(printf '%s\n' "$text" | sed -n '/^```$/,/^```$/p' | af_classify)"; kind="${cls%%$'\t'*}"; why="${cls#*$'\t'}"
+  text="$(AF_LOG_PLATFORM="$pl" af_payload "$c")" || die "the log could not be masked; nothing is shown"
+  # The whole log between the first and the last fence line: a fence line inside the log is not its end.
+  cls="$(printf '%s\n' "$text" | awk '$0 == "```" { if (!s) { s = NR } e = NR } { l[NR] = $0 } END { for (i = s + 1; i < e; i++) print l[i] }' | af_classify)"; kind="${cls%%$'\t'*}"; why="${cls#*$'\t'}"
   dash="$(jq -r '.dashboardUrl // ""' <<<"$c")"; did="$(jq -r .latestId <<<"$c")"
   best=""; if declare -F cp_list_json >/dev/null; then best="$(cp_list_json | cp_rank | bestacct_pick 2>/dev/null | jq -r '.best // ""' 2>/dev/null)" || best=""; fi
   acct="${best:-}"

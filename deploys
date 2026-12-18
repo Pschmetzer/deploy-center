@@ -1714,7 +1714,7 @@ log_clean() {  # log_clean <file>
 }
 # Seams the tests replace: what is live, a build log, a deploy.
 af_all() { DEPLOYS_NO_GITHUB=1 all_json; }
-af_logs() { "$SELF" logs "$1" 200 --id "$2"; }
+af_logs() { "$SELF" logs "${AF_LOG_PLATFORM:+$AF_LOG_PLATFORM:}$1" 200 --id "$2"; }   # AF_LOG_PLATFORM: lib/x-fix-job.sh, a name two hosts share
 
 # Obvious secrets out of a log before it leaves this Mac. A help, not a guarantee: a token with
 # no known prefix and no telling name (TOKEN=, --token, Authorization:) still goes through.

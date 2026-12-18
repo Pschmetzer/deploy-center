@@ -18,10 +18,10 @@ wsess_text() { printf '%s' "Deploy Center: this session waited for an answer. If
 # wsess_list <snapshot> <beats JSON array>: one row per waiting session.
 wsess_list() {
   jq -c --argjson beats "$2" '
-    [.accounts[] | .label as $l | .sessions[] | select(.state == "waiting") | . as $s
+    [.accounts[] | .label as $l | .id as $aid | .sessions[] | select(.state == "waiting") | . as $s
      | ([$beats[] | select(.pid as $p | ($s.pids | index($p)) != null and .entrypoint == "claude-desktop" and .state != "ended")] | max_by(.lastAt // 0)) as $b
      | (($s.prs | length) > 0 and ($s.prs | all(.state == "MERGED" or .state == "CLOSED"))) as $done
-     | {id: $s.id, account: $l, title: ($s.title | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]), folder: $s.folder, idleMin: $s.idleMin,
+     | {id: $s.id, account: $l, accountId: $aid, title: ($s.title | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:80]), folder: $s.folder, idleMin: $s.idleMin,
         prs: [$s.prs[] | "#\(.number // "?") \(.state | ascii_downcase)"], pinned: $s.pinned,
         control: ($b.session // null), asking: (($b.asking // null) != null and ($b.asking.kind // "") == "permission"),
         suggest: (if $done and ($s.pinned | not) then "archive" elif $b != null and (($b.asking.kind // "") != "permission") then "nudge" else "open" end)}]' <<<"$1"
@@ -60,7 +60,7 @@ x_waiting_sessions_main() {
       id="$(jq -r .id <<<"$row")"
       [[ "$id" =~ ^local_[0-9a-f-]+$ ]] || continue
       jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$q" >/dev/null && continue
-      q="$(jq -c --argjson r "$row" --argjson now "$now" '. + [{id: $r.id, title: $r.title, account: $r.account, queuedAt: $now}]' <<<"$q")"
+      q="$(jq -c --argjson r "$row" --argjson now "$now" '. + [{id: $r.id, title: $r.title, account: $r.account, accountId: $r.accountId, queuedAt: $now}]' <<<"$q")"
       n=$((n + 1)); echo "  queued: $(jq -r .title <<<"$row")"
       journal_add cli waiting-sessions live "Queued waiting session $id for archiving (its pull requests are merged or closed)" 2>/dev/null || true
     done < <(jq -c '.[] | select(.suggest == "archive")' <<<"$rows")

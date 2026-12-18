@@ -18,7 +18,7 @@ x_start_day_main() {
     shift
   done
   local creds accts failed best all row repo name prs rows="[]" open
-  creds="$("$SELF" creds --json 2>/dev/null)" || creds=""
+  creds="$("$SELF" creds --json 2>/dev/null)" || true   # exit 1 = a key is refused; the JSON is still the answer
   printf '%s' "$creds" | jq -e 'type == "array"' >/dev/null 2>&1 || creds='[]'
   creds="$(jq -c 'map({platform, label: (.label // .platform), ok: (.accepted == true), source: (.source // "")})' <<<"$creds")"
   accts='[]'; best=""
@@ -27,7 +27,11 @@ x_start_day_main() {
     accts="$(jq -c 'map({name, active: (.active == true), signedIn: (.loggedIn == true)})' <<<"$l" 2>/dev/null)" || accts='[]'
     best="$(cp_rank <<<"$l" 2>/dev/null | bestacct_pick 2>/dev/null | jq -r '.best // ""' 2>/dev/null)" || best=""
   fi
-  all="$(af_all 2>/dev/null)" || all='[]'
+  af_rule
+  local incomplete=false
+  # Exit 1 can still carry the providers that could be read: keep them and say the overview is incomplete.
+  all="$(af_all 2>/dev/null)" || incomplete=true
+  printf '%s' "$all" | jq -e 'type == "array"' >/dev/null 2>&1 || { all='[]'; incomplete=true; }
   failed="$(jq -c "[.[] | select($AUTOFIX_FAILED) | {platform, name, repo: (.repo // null), deployId: (.latestId // null)}]" <<<"$all" 2>/dev/null)" || failed='[]'
   while IFS= read -r row; do
     [ -n "$row" ] || continue
@@ -37,13 +41,13 @@ x_start_day_main() {
     rows="$(jq -c --argjson r "$row" --argjson o "$open" '. + [$r + {fixPRs: $o}]' <<<"$rows")"
   done < <(jq -c '.[]' <<<"$failed")
   local out
-  out="$(jq -cn --argjson c "$creds" --argjson a "$accts" --argjson f "$rows" --arg b "$best" \
-    '{signIns: {platforms: $c, claudeAccounts: $a, problems: ([$c[] | select(.ok | not) | .label] + [$a[] | select(.signedIn | not) | "Claude " + .name])},
+  out="$(jq -cn --argjson c "$creds" --argjson a "$accts" --argjson f "$rows" --arg b "$best" --argjson inc "$incomplete" \
+    '{incomplete: $inc, signIns: {platforms: $c, claudeAccounts: $a, problems: ([$c[] | select(.ok | not) | .label] + [$a[] | select(.signedIn | not) | "Claude " + .name])},
       failedBuilds: $f, bestAccount: (if $b == "" then null else $b end)}')"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
   jq -r '
     "Sign-ins: " + (if (.signIns.problems | length) == 0 then "all fine" else "check " + (.signIns.problems | join(", ")) end),
-    "Failed builds: \(.failedBuilds | length)",
+    "Failed builds: \(.failedBuilds | length)" + (if .incomplete then " (incomplete: a host could not be read)" else "" end),
     (.failedBuilds[] | "  \(.platform) \(.name)" + (if (.fixPRs | length) > 0 then " — fix pull request open: #\(.fixPRs[0].number)" else " — no fix session yet: deploys fix-job \(.platform) \(.name)" end)),
     (if .bestAccount != null then "Claude account with the most room: \(.bestAccount)" else "No Claude account has room right now." end),
     "Nothing was deployed or started."' <<<"$out"
