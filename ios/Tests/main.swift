@@ -1088,6 +1088,17 @@ do {
 }
 
 do {
+do {
+    let cmp: JSON = ["files": [["additions": 10, "deletions": 2], ["additions": 5, "deletions": 0]]]
+    let commits: [JSON] = [["commit": ["message": "old\nbody", "author": ["name": "Ann"], "committer": ["date": "2026-12-01T10:00:00Z"]]],
+                           ["commit": ["message": "new", "author": ["name": "Bo"], "committer": ["date": "2026-12-02T10:00:00Z"]]]]
+    let i = PendingInfo.parse(cmp, newest: commits)
+    check(i?.commits.map(\.title) == ["new", "old"] && i?.commits.first?.author == "Bo" && i?.commits.first?.at != nil, "pending info: commits newest first with author and time")
+    check(i?.files == 2 && i?.additions == 15 && i?.deletions == 2 && i?.big == false, "pending info: diff sums")
+    check(PendingInfo.parse(nil, newest: []) == nil, "pending info: no compare answer")
+    let big = PendingInfo(commits: [], files: 60, additions: 1, deletions: 1, filesCapped: false)
+    check(RiskHint.hints(titles: [], pending: 1, info: big) == [.bigDiff], "risk: big diff")
+}
     var r = PhoneProject(provider: .render, id: "r", name: "r"); r.pendingTitles = ["Add migration for users", "Fix typo"]
     var c = PhoneProject(provider: .render, id: "c", name: "c"); c.pendingTitles = ["Fix typo"]
     check(ListSearch("is:migration").matches(r, pinned: false, masked: false) && !ListSearch("is:migration").matches(c, pinned: false, masked: false), "query: is:migration")
