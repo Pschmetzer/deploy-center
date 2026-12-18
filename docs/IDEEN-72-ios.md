@@ -1,0 +1,150 @@
+# Ideen 72: iPhone/iPad-App (ios/, widgets/, shared/)
+
+Stand 18.12.2026. Grundlage: ios/App (57 Dateien, ~8.800 Zeilen), docs/IDEEN-15-status-ios.md, IDEEN-34-markt.md.
+Markt-Vergleich: Vercel-App/Dashboard, Render-Dashboard, Netlify, GitHub Mobile, Expo/EAS, Codemagic, Bitrise, Sentry, Datadog, PagerDuty, Railway, Fly.io.
+Regel bleibt: nichts startet einen Build, Deploy oder Rollback ohne ausdrücklichen Tipp (Face ID). Keine echten Projektnamen.
+Vor jedem Punkt in origin/main suchen, ob es ihn schon gibt (dann ✅ mit Verweis).
+
+## A. Übersicht und Liste (ProjectList, ProjectRow, ListTools, ListExtras, Summary)
+1. Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 fehlgeschlagen)“.
+2. Filter-Chips Fehler / Wartet / Läuft / Migration / Risiko / Plattform mit Zähler (wie Mac).
+3. Gruppierung nach Repo („3 Projekte · 5 Commits wartet“), auf-/zuklappbar, Zustand gemerkt.
+4. „Gleiche Änderungen wie oben“ bei Projekten aus demselben Repo.
+5. ✅ (ListQuery.swift) Suchsyntax `is:failed platform:render repo:x` wie Mac, mit Vorschlägen beim Tippen.
+6. ✅ (ListSort oldest/deployed) Sortierung „Wartet zuerst / Älteste Änderung / Name / Zuletzt deployt“.
+7. ✅ (Menü „Nur geänderte“) „Nur geänderte“-Schalter.
+8. Mehrfachauswahl mit Häkchen + Leiste „Live stellen: N“ (Face ID, Bestätigung mit Liste).
+9. Swipe-Aktionen: Anheften, Stumm, Logs, Seite öffnen.
+10. Angeheftete Projekte oben.
+11. Projekt stumm schalten (keine Hinweise) mit Ablaufzeit.
+12. ✅ (Zurücksetzen-Knopf) Leerer Zustand je Filter mit passendem Hinweis und „Filter zurücksetzen“.
+13. Pull-to-refresh zeigt „Stand vor X s“ und Fehler je Anbieter getrennt.
+14. Offline-Banner mit Alter des Caches.
+15. Skeleton-Zeilen beim ersten Laden statt Spinner.
+16. Projekt-Icons (Favicon der Domain, gecacht, Fallback Buchstabe in Farbe).
+17. Domain als Link-Chip in der Zeile.
+18. Fortschrittsbalken „2/4“ für laufende Render-Builds.
+19. „Kann hier nicht deployt werden (keine Git-Quelle)“ als grauer Zustand.
+20. Kompakte und ausführliche Zeilendichte (Einstellung).
+21. iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
+22. iPad: Tastaturkürzel (⌘R neu laden, ⌘F Suche, ⌘1–4 Filter).
+23. iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
+24. Kontextmenü mit Vorschau (Peek) auf eine Zeile.
+25. Dynamic Type bis AX5 ohne abgeschnittene Zeilen.
+26. VoiceOver: Zeile liest „Name, wartet, 5 Commits, Vercel“ als ein Satz; Rotor für Filter.
+27. Zähler-Badge auf dem App-Icon = Anzahl Fehler (abschaltbar).
+28. Sparkline „Deploys pro Tag“ im Kopf.
+29. „Ersparnis seit …“-Zeile wie Mac (Ledger).
+30. Kosten-Zeile „Builds 7 Tage $X“.
+
+## B. Projekt-Detail (ProjectDetail, DeployHistory, DeployTimeline, RecentDeploys)
+31. Commit-Liste der wartenden Änderungen mit Autor, Zeit, Nachricht.
+32. PR-Liste je Projekt (Titel, Größe, Alter), Link zu GitHub. ✅ Pull requests (`PullListView`)
+33. Diff-Statistik (+/−, Dateien) der wartenden Commits.
+34. Risiko-Hinweis (Migrationen, env-Änderungen, große Diffs) wie `deploys risk`. ✅ #2120 (`RiskHint`, Titel statt Dateiliste)
+35. Release-Notes-Vorschau (`deploys notes`) vor dem Deploy.
+36. Build-Log-Ansicht: Suche, Sprung zum ersten Fehler, Zeilennummern, Kopieren, Teilen (maskiert). ✅ Suche, Sprung zum Fehler, Teilen maskiert (`BuildLogView`)
+37. Log-Live-Folgen mit Auto-Scroll und Pause.
+38. Fehlerklasse (`error_kind`) mit Erklärung und nächstem Schritt. ✅ `FailureHint`
+39. Zeitachse: Queue / Build / Deploy-Dauer je Deploy als Balken.
+40. Vergleich „dieser Build vs. Median“ (langsamer/schneller). ✅ #2120 (`BuildCompare`)
+41. Rollback-Vorschau: was würde zurückgerollt (Commits), Face ID. ✅ `rollbackTarget`, Face ID
+42. Domains, TLS-Ablauf, DNS-Status des Projekts.
+43. Env-Variablen-Namen (nie Werte), Alter, Unterschiede Preview/Prod.
+44. Preview-Links der letzten PRs. ✅ `PreviewListView`
+45. Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
+46. Notizen je Projekt (vorhanden: Notes) mit Markdown und Checklisten. ✅ `NoteSection`
+47. „Warum nicht live?“-Erklärung (`why_not_live`).
+48. Freeze-Fenster anzeigen und vor Deploy warnen.
+49. Secrets-Scan der wartenden Commits vor Deploy anzeigen.
+50. Verlauf filtern nach Status/Zeitraum, Export als CSV. ✅ #2120 (Filter und CSV)
+51. Teilen-Link „Deploy-Status“ als Bild (ohne Geheimnisse).
+52. Dauer-Statistik (DORA: Häufigkeit, Lead Time, Fehlerquote, MTTR) je Projekt. ✅ #2120 (`DeployStats`, aus den letzten 15 Deploys)
+
+## C. Deploy-Ablauf und Sicherheit (Asks, LiveDeploy, LockGrace, Keychain)
+53. Deploy-Bestätigung zeigt Plan (was startet, welcher Commit, geschätzte Dauer/Kosten).
+54. Gestaffeltes „Go live: N“ mit Reihenfolge und Abbruch bei erstem Fehler. ✅ `deployMany`
+55. Abbrechen eines laufenden Builds (Face ID).
+56. Deploy genau eines SHA (wie `--sha`) mit Auswahl aus Commits.
+57. Live Activity für mehrere gleichzeitige Builds (zusammengefasst). ✅ `Batch` in `PhoneStore`
+58. Dynamic Island: Phase + Restzeit-Schätzung (`eta`).
+59. Haptik bei Erfolg/Fehler (vorhanden) – einstellbar. ✅ #2122 (Schalter)
+60. Face-ID-Kulanzzeit einstellbar (LockGrace). ✅ `LockGrace` (0/1/5 Min.)
+61. Undo-Fenster 5 s vor dem wirklichen Start. ✅ #2122 (`UndoWindow`, standardmäßig aus)
+62. Doppeltipp-Schutz und Idempotenz beim Deploy-POST. ✅ `running[key]`-Sperre vor Face ID
+63. Bei Timeout: „läuft vielleicht schon“ prüfen (vorhanden) – auch für Render. ✅ `deployMayHaveStarted` (Vercel und Render)
+64. Rate-Limit-Anzeige je Anbieter.
+65. Token-Ablauf/Rechte prüfen und vorwarnen.
+66. Mehrere Konten/Teams je Anbieter, Umschalter.
+67. Schlüssel-Rotation-Erinnerung.
+68. App-Sperre beim Wechsel in den Hintergrund (vorhanden: LockCover) – Datenschutz-Bildschirm im App-Umschalter. ✅ `LockCover`
+
+## D. Benachrichtigungen und Hintergrund (KeepAlive, MorningSummaryNote, FocusFilter)
+69. Push bei fehlgeschlagenem Build (Hintergrundabruf), gruppiert je Projekt.
+70. Aktionen in der Mitteilung: „Logs“, „Erneut deployen“ (Face ID beim Öffnen).
+71. Ruhezeiten / Fokus-Filter je Projektgruppe.
+72. Morgen- und Abendbericht (vorhanden Morgen) + Abend wie `deploys evening`.
+73. Zeitkritische Mitteilung nur bei Prod-Fehler.
+74. Zusammenfassung „heute live gegangen“.
+75. Hinweis „PR wartet seit > 24 h“.
+76. Hinweis TLS/Domain läuft bald ab.
+77. Hinweis Kostenbudget überschritten.
+78. Mitteilungs-Verlauf in der App (Inbox) mit gelesen/ungelesen.
+
+## E. Widgets, Siri, Kurzbefehle, Watch (widgets/, Intents, SiriExtras)
+79. Sperrbildschirm-Widget: Fehler-Zähler.
+80. Mittleres Widget: 4 Projekte mit Status, interaktiv (Neu laden).
+81. Großes Widget: Wartende Liste + Sparkline.
+82. Widget-Konfiguration: Projekte auswählen (AppIntentConfiguration).
+83. Control-Center-Steuerelement „Deploy Center neu laden“.
+84. Action Button: Kurzbefehl „Was wartet?“.
+85. Siri: „Ist X live?“ (vorhanden) + „Was ist fehlgeschlagen?“ mit gesprochener Ursache.
+86. Kurzbefehl „Projekt deployen“ mit Bestätigung in der App.
+87. Spotlight-Indexierung der Projekte.
+88. Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
+89. StandBy-Ansicht.
+90. Handoff zwischen iPhone und Mac (gleiches Projekt offen).
+
+## F. Verbindung zum Mac und Daten (ConnectMac, SettingsFile, AppDataView, PhoneStore)
+91. QR-Kopplung mit Mac (vorhanden) – Status „zuletzt synchronisiert“.
+92. ✅ (vorhanden: SettingsFile/AppDataView) Einstellungen exportieren/importieren (ohne Schlüssel).
+93. iCloud-Sync von Anheften/Stumm/Notizen (optional).
+94. ✅ (vorhanden: AppDataView) Cache-Größe anzeigen, leeren.
+95. Diagnose-Paket (maskiert) zum Teilen.
+96. Demo-Modus erweitern (alle Zustände sichtbar).
+97. Erstes Öffnen: Einrichtungsassistent mit Token-Prüfung je Schritt.
+98. Token-Formular erkennt falsche Formen (vorhanden TokenShape) – zeigt Beispiel.
+99. Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
+100. Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke.
+
+## G. Qualität, Tests, Leistung
+101. PhoneStore.swift (65 KB) in Module aufteilen (Loader, Deploy, Cache, Filter).
+102. Clients.swift (57 KB) je Anbieter aufteilen.
+103. Tests für jede neue reine Logik in ios/Tests/main.swift.
+104. Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
+105. ETag/If-None-Match-Caching wo die APIs es können.
+106. Bildcache für Icons mit Größenlimit.
+107. Startzeit messen (Signposts), Ziel < 400 ms bis Liste aus Cache.
+108. Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
+109. Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
+110. Lokalisierung: alle Texte in L(en, de), check-strings grün.
+111. Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.
+112. Fehlertexte einheitlich über FailureHint.
+113. Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
+114. App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
+115. Datenschutz-Manifest bei neuen APIs ergänzen (check-privacy.py).
+
+## H. Neue kreative Funktionen
+116. „Ruhemodus-Ampel“: ein Blick, ob heute deployt werden kann (Freeze, Fehler, Kosten).
+117. Deploy-Kalender (wann wurde was live) als Monatsansicht.
+118. Streak/Wrapped wie `deploys wrapped` (Jahresrückblick).
+119. Team-Übergabe-Notiz (`handover`) erstellen und teilen.
+120. Bereitschaft (`oncall`) anzeigen.
+121. Ausfälle der Anbieter (Vercel/Render-Status) als Banner.
+122. „Was ist neu“ nach App-Update.
+123. Tipps-Karte (`deploys tips`) rotierend.
+124. Vergleich zweier Deploys (Commits dazwischen).
+125. Projekt-Gesundheitsnote A–F aus Fehlerquote, Dauer, Alter der Abhängigkeiten.
+
+## Nachträge (Liste/Verbindung)
+(Hier ergänzen die Sessions A+F eigene Funde.)
