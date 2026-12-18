@@ -16,7 +16,7 @@ import AppKit
     var queI = runI; queI = Item(id: "q", name: "q", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil); queI.state = .queued
     expect("menu bar: a queued deploy is not building", MenuBarSummary.building([runI, queI], hidden: { _ in false }), 1)
     expect("menu bar: only builds", MenuBarSummary.text(waiting: 0, failed: 0, building: 3) ?? "", L("3 building", "3 bauen"))
->    var bad = Item(id: "f", name: "f", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
+    var bad = Item(id: "f", name: "f", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     bad.lastAt = Date(); bad.lastState = "ERROR"
     var ok = bad; ok = Item(id: "o", name: "o", detail: "", platform: .vercel, deployable: true, auto: false, note: nil, link: nil)
     expect("menu bar: failed rows", MenuBarSummary.failed([bad, ok], hidden: { _ in false }).map(\.id), ["f"])
@@ -28,7 +28,7 @@ import AppKit
     expect("menu bar: ⌘9 for the ninth", MenuBarSummary.digit(8).map(String.init) ?? "", "9")
     expect("menu bar: none after the ninth", MenuBarSummary.digit(9) == nil && MenuBarSummary.digit(-1) == nil, true)
     expect("menu bar: never deployed is not failed", MenuBarSummary.isFailed(ok), false)
->    expect("menu bar: a hidden one is left out", MenuBarSummary.failed([bad], hidden: { _ in true }).isEmpty, true)
+    expect("menu bar: a hidden one is left out", MenuBarSummary.failed([bad], hidden: { _ in true }).isEmpty, true)
     expect("claude hint: shown when wanted", ClaudeNudge.visible(wanted: true, dismissed: false), true)
     expect("claude hint: never after the X", ClaudeNudge.visible(wanted: true, dismissed: true), false)
     expect("claude hint: not when nothing to connect", ClaudeNudge.visible(wanted: false, dismissed: false), false)
