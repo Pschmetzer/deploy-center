@@ -8,6 +8,7 @@ ai
 asof
 autofix-stale
 badge
+best-account
 besttime
 bot-prs
 branch-protection
@@ -71,6 +72,7 @@ export
 export-iac
 fail-cost
 failing
+fix-job
 flaky
 follow
 footprint
@@ -186,6 +188,7 @@ spikes
 stale-branches
 stale-previews
 star
+start-day
 startup
 status
 stranded
@@ -206,6 +209,7 @@ update
 updates
 vulns
 waiting
+waiting-sessions
 watch
 weeks
 whatsnew
