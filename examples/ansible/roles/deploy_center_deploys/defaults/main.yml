@@ -1,0 +1,14 @@
+---
+# Release of the deploys CLI to install (pin it; update by hand).
+deploys_version: "0.17.1"
+# The SHA-256 of deploys-cli-<version>.tar.gz, from the release's checksums.txt. Required:
+# the role refuses to install a tarball without it.
+deploys_sha256: ""
+# "tarball" (any Linux or macOS host) or "homebrew" (a host that already has brew).
+deploys_install_method: tarball
+deploys_release_base: "https://github.com/Pschmetzer/deploy-center/releases/download"
+deploys_prefix: /opt/deploys
+deploys_link: /usr/local/bin/deploys
+# The user whose config folder is made (mode 0700). Tokens are never written by this role.
+deploys_user: ci
+deploys_config_dir: "/home/{{ deploys_user }}/.config/deploys"

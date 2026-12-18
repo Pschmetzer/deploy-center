@@ -1,0 +1,44 @@
+---
+- name: Refuse a tarball install without a checksum
+  ansible.builtin.assert:
+    that: deploys_install_method != 'tarball' or deploys_sha256 | length == 64
+    fail_msg: "Set deploys_sha256 to the tarball's line in the release's checksums.txt."
+
+- name: Install with Homebrew
+  community.general.homebrew:
+    name: pschmetzer/tap/deploys
+    state: present
+  when: deploys_install_method == 'homebrew'
+
+- name: Install from the release tarball (SHA-256 checked)
+  when: deploys_install_method == 'tarball'
+  block:
+    - name: Download the tarball, verified against the checksum
+      ansible.builtin.get_url:
+        url: "{{ deploys_release_base }}/v{{ deploys_version }}/deploys-cli-{{ deploys_version }}.tar.gz"
+        dest: "/tmp/deploys-cli-{{ deploys_version }}.tar.gz"
+        checksum: "sha256:{{ deploys_sha256 }}"
+        mode: "0600"
+    - name: Make the prefix
+      ansible.builtin.file:
+        path: "{{ deploys_prefix }}"
+        state: directory
+        mode: "0755"
+    - name: Unpack (deploys finds providers/ and lib/ next to itself)
+      ansible.builtin.unarchive:
+        src: "/tmp/deploys-cli-{{ deploys_version }}.tar.gz"
+        dest: "{{ deploys_prefix }}"
+        remote_src: true
+        creates: "{{ deploys_prefix }}/deploys-cli-{{ deploys_version }}/deploys"
+    - name: Link the command
+      ansible.builtin.file:
+        src: "{{ deploys_prefix }}/deploys-cli-{{ deploys_version }}/deploys"
+        dest: "{{ deploys_link }}"
+        state: link
+
+- name: Config folder, owner only
+  ansible.builtin.file:
+    path: "{{ deploys_config_dir }}"
+    state: directory
+    owner: "{{ deploys_user }}"
+    mode: "0700"

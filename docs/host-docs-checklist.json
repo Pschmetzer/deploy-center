@@ -1,0 +1,17 @@
+{
+  "_comment": "Per host: the day someone last compared the guides below with the host's own docs. Set \"checked\" (YYYY-MM-DD) only after really reading the docs; null means not checked, and nothing is stamped. Then run: python3 -I scripts/stamp-host-checked.py",
+  "hosts": {
+    "Vercel": {"docs": "https://vercel.com/docs", "checked": null,
+      "guides": ["disable-vercel-auto-deploy", "stop-vercel-building-every-push", "vercel-ignored-build-step", "reduce-vercel-costs"]},
+    "Render": {"docs": "https://render.com/docs", "checked": null, "guides": ["render-auto-deploy-off"]},
+    "Netlify": {"docs": "https://docs.netlify.com", "checked": null, "guides": ["netlify-stop-builds"]},
+    "Cloudflare Pages": {"docs": "https://developers.cloudflare.com/pages", "checked": null, "guides": ["cloudflare-pages-stop-builds"]},
+    "AWS Amplify": {"docs": "https://docs.aws.amazon.com/amplify", "checked": null, "guides": ["aws-amplify-disable-auto-build"]},
+    "Coolify": {"docs": "https://coolify.io/docs", "checked": null, "guides": ["coolify-auto-deploy-off"]},
+    "DigitalOcean App Platform": {"docs": "https://docs.digitalocean.com/products/app-platform", "checked": null, "guides": ["digitalocean-app-platform-deploy-on-push"]},
+    "Fly.io": {"docs": "https://fly.io/docs", "checked": null, "guides": ["fly-io-restart-machines-from-the-terminal"]},
+    "Heroku": {"docs": "https://devcenter.heroku.com", "checked": null, "guides": ["heroku-restart-dynos-and-roll-back-from-the-terminal"]},
+    "Railway": {"docs": "https://docs.railway.com", "checked": null, "guides": ["railway-redeploy-and-roll-back-from-the-terminal"]},
+    "Firebase Hosting": {"docs": "https://firebase.google.com/docs/hosting", "checked": null, "guides": ["firebase-hosting-roll-back-and-forward-from-the-terminal"]}
+  }
+}

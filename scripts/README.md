@@ -55,6 +55,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
 | `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
+| `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
 | `swiftstrings.py` | The L("English", "Deutsch") pairs of a Swift source, for scripts/check-strings.py and scripts/export-strings.py. |
 | `verify-app.sh` | The hand checks of integrations/VERIFY.md in one command, on a release zip or an app: checksum, signature and seal, Hardened Runtime, no debugging entitlement, architectures, notarization ticket and Gatekeeper. |
 | `verify-feed.py` | Reads the live update feed the way Sparkle does: the newest item, its download, the size it promises. |
