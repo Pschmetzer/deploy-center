@@ -837,6 +837,7 @@ struct DeployCenterApp: App {
                 Toggle(L("Demo Mode", "Demo-Modus"), isOn: $demoMode).keyboardShortcut("d", modifiers: [.command, .shift])
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
+                Button(L("Open failed builds", "Fehlgeschlagene Builds öffnen")) { AppBrowser.shared.open(); Task { await AppBrowser.shared.openFailedBuilds() } }
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
