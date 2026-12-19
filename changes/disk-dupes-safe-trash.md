@@ -1,0 +1,1 @@
+- Duplicate files: "Move to Trash" by rule now checks which copies are still there, so a list from the cache can no longer send every copy of a file to the Trash; a single copy is not moved when it is the last one left. Moving one copy no longer takes away the Undo of the groups moved before it.
