@@ -106,4 +106,14 @@ cli remote unpair phone-a >/dev/null
 expect "an unpaired phone is unknown" "$(mk id-000030 23 status '{}' | run | st)" "rejected:unknown device"
 expect "verbs list never has the forbidden ones" "$(cli remote verbs --json | jq -r '[.[].verb] | map(select(test("autoship|set-deploy|readonly"))) | length')" "0"
 expect "live is class live" "$(cli remote verbs --json | jq -r '[.[] | select(.verb == "deploy") | .class] | .[0]')" "live"
+# --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
+expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"
+jq -r .publicKeyPEM ios/Tests/fixtures/remote-v1.json > "$k/fx.pem"
+expect "the fingerprint is the phone's" "$(cli remote fingerprint < "$k/fx.pem")" "$(jq -r .fingerprint ios/Tests/fixtures/remote-v1.json)"
+cli remote pair phone-a --name "Test phone" --fingerprint "$(jq -r .fingerprint ios/Tests/fixtures/remote-v1.json)" < "$k/fx.pem" >/dev/null
+for i in 0 1; do
+  e="$(jq -c --argjson i "$i" '.commands[$i] | {c: .canonical, s: .signature}' ios/Tests/fixtures/remote-v1.json)"
+  expect "test vector $i: the phone's bytes and signature pass" "$(printf '%s' "$e" | cli remote exec --json --dry-run | jq -r .state)" "dry-run"
+done
+cli remote unpair phone-a >/dev/null
 exit "$fails"

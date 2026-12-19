@@ -72,3 +72,14 @@ Das iPhone zeigt jeden Befehl als gesendet, angenommen, erledigt oder abgelehnt 
 
 Die Übergabe über iCloud zwischen echtem Mac und echtem iPhone lässt sich ohne beide nicht testen. Die Tests decken die Mac-Seite
 mit Fake-Schlüsseln und einem Ersatz für `deploys` ab.
+
+## Stand und Übergabe (für die nächste Session)
+
+Fertig: Paket 1 (`lib/x-remote.sh`, `tests/x/remote.sh`, diese Seite) und Paket 2 (`shared/RemoteCommand.swift`, Fixtures
+`ios/Tests/fixtures/remote-v1.json` und `remote-verbs-v1.json`, Prüfungen in `ios/Tests/main.swift`).
+
+Offen, in dieser Reihenfolge, je ein Pull Request: 3. Mac-App (Postfach alle 5 s, `deploys remote exec --json`, `ack.<uuid>`,
+Kopplungsdialog mit Fingerabdruck, Schalter je Klasse, Geräteliste mit Entfernen, danach `./build.sh --install`), 4. iPhone
+(Secure-Enclave-Schlüssel, Kopplung, Ausgang, Status; zuerst `read` und `session`), 5. `ops`, dann `live` mit Pin und Face ID,
+6. Steuer-Oberfläche. Details stehen auf der englischen Seite. Bleibt: kein Verb für `speed set deploy on`, `autoship on` oder
+freie Befehle; `live` standardmäßig aus; der öffentliche Schlüssel verlässt den Mac nie; kein Geheimnis in Befehl oder Antwort.

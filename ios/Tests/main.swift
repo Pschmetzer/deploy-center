@@ -3,6 +3,7 @@
 // Run with ios/test.sh (compiled for macOS together with ios/App/Project.swift, Clients.swift and shared/).
 
 import Foundation
+import CryptoKit
 
 var failures = 0
 func check(_ ok: Bool, _ what: String, line: Int = #line) {
@@ -1276,6 +1277,44 @@ do {
     let fd = UserDefaults(suiteName: "deploycenter-tests-feednotes")!; fd.removePersistentDomain(forName: "deploycenter-tests-feednotes")
     check(FeedNotes.take("cert:x:7", fd) && !FeedNotes.take("cert:x:7", fd) && FeedNotes.take("cert:x:1", fd), "feed notes: once per id")
     check(DemoData.feed().fresh() && !FeedWords.lines(DemoData.feed(), hideNames: false).isEmpty && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
+}
+
+// MARK: Remote commands (docs/REMOTE.md): the bytes that are signed, the fingerprint, the verbs of the Mac
+do {
+    let fx = try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture("remote-v1.json"))) as! [String: Any]
+    let pem = fx["publicKeyPEM"] as! String
+    let key = try! RemoteKey.publicKey(pem: pem)
+    check(try! RemoteKey.fingerprint(pem: pem) == fx["fingerprint"] as! String, "remote: the fingerprint is the Mac's (SHA-256 of the DER key, groups of four)")
+    let cmds = fx["commands"] as! [[String: String]]
+    let send = try! RemoteCommand.make(dev: "phone-a", seq: 12, now: 1797606000, verb: "session.send",
+                                       args: ["session": "abc123", "text": "Bitte weiter, schöne Grüße / ok"], id: "7b2f1c9e-1111-4222-8333-444455556666")
+    check(String(data: try! send.canonicalBytes(), encoding: .utf8) == cmds[0]["canonical"], "remote: canonical bytes equal the test vector (sorted keys, no spaces, / and umlauts as they are, pin null)")
+    check(RemoteKey.verify(message: Data(cmds[0]["canonical"]!.utf8), signatureBase64: cmds[0]["signature"]!, key: key), "remote: a signature of openssl verifies")
+    check(!RemoteKey.verify(message: Data((cmds[0]["canonical"]! + " ").utf8), signatureBase64: cmds[0]["signature"]!, key: key), "remote: one byte more does not verify")
+    check(!RemoteKey.verify(message: Data(cmds[0]["canonical"]!.utf8), signatureBase64: "not base64!", key: key), "remote: a damaged signature does not verify")
+    let live = try! RemoteCommand.make(dev: "phone-a", seq: 13, now: 1797606000, verb: "deploy", args: ["project": "atlas", "sha": "abcdef1234"],
+                                       pin: RemotePin(project: "atlas", sha: "abcdef1234"), id: "aaaa1111-2222-4333-8444-555566667777")
+    check(String(data: try! live.canonicalBytes(), encoding: .utf8) == cmds[1]["canonical"], "remote: canonical bytes with a pin equal the test vector")
+    // a real round trip: sign with a key made here, verify as the Mac does
+    let priv = P256.Signing.PrivateKey()
+    let env = try! JSON(send.envelope { try priv.signature(for: $0).derRepresentation })
+    check(RemoteKey.verify(message: Data((env["c"] as! String).utf8), signatureBase64: env["s"] as! String, key: priv.publicKey), "remote: the envelope {c, s} verifies over the bytes of c")
+    check(send.itemName == "cmd.7b2f1c9e-1111-4222-8333-444455556666" && send.ackName.hasPrefix("ack."), "remote: item names cmd.<uuid> and ack.<uuid>")
+    let t = try! RemoteCommand.make(dev: "p", seq: 1, now: 100, ttl: 9999, verb: "status")
+    check(t.exp - t.iat == 300 && t.faceIDClass == nil && send.faceIDClass == .session && live.faceIDClass == .live, "remote: five minutes at most; Face ID from session on")
+    func bad(_ v: String, _ a: [String: String], _ p: RemotePin? = nil) -> Bool { (try? RemoteCommand.make(dev: "p", seq: 1, now: 100, verb: v, args: a, pin: p)) == nil }
+    check(bad("rm -rf", [:]) && bad("autoship.on", [:]) && bad("speed.set-deploy", [:]), "remote: an unknown verb, autoship and speed set deploy are no verbs")
+    check(bad("session.show", ["session": "--yes"]) && bad("session.show", ["session": "a;b"]) && bad("session.show", ["session": "a", "x": "y"]), "remote: no argument starts with a dash, none holds a shell character, no extra one")
+    check(bad("jobs.set", ["name": "autoship", "state": "on"]) && !bad("jobs.set", ["name": "autofix", "state": "off"]), "remote: jobs.set never takes an auto-deploy job")
+    check(bad("deploy", ["project": "atlas", "sha": "abcdef1"]) && bad("deploy", ["project": "atlas", "sha": "abcdef1"], RemotePin(project: "atlas", sha: "1111111")), "remote: live needs a pin that equals the arguments")
+    check(bad("session.send", ["session": "a", "text": ""]) && bad("session.send", ["session": "a", "text": String(repeating: "x", count: 2001)]), "remote: a message is 1 to 2000 characters")
+    let verbs = try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture("remote-verbs-v1.json"))) as! [[String: Any]]
+    check(verbs.map { $0["verb"] as! String } == RemoteVerb.all.map(\.name) && verbs.map { $0["class"] as! String } == RemoteVerb.all.map(\.cls.rawValue)
+          && verbs.map { $0["args"] as! [String] } == RemoteVerb.all.map(\.args), "remote: the verbs, classes and arguments are the Mac's (deploys remote verbs --json)")
+    check(RemoteClass.allCases.filter(\.onByDefault) == [.read, .session, .ops], "remote: live is off by default")
+    let ack = try! JSONDecoder().decode(RemoteAck.self, from: Data(#"{"id":"x","state":"rejected","reason":"the class live is switched off on this Mac","exit":null,"argv":null,"output":null}"#.utf8))
+    check(ack.remoteState == .rejected("the class live is switched off on this Mac") && ack.remoteState.finished && !RemoteState.sent.finished, "remote: an ack shows as rejected with its reason")
+    func JSON(_ d: Data) throws -> [String: Any] { try JSONSerialization.jsonObject(with: d) as! [String: Any] }
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")

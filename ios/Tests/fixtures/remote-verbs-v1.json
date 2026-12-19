@@ -1,0 +1,121 @@
+[
+  {
+    "verb": "status",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "list",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "changed",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "prs",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "speed.status",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "freeze.status",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "phone-feed",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "jobs",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "session.list",
+    "class": "session",
+    "args": []
+  },
+  {
+    "verb": "session.show",
+    "class": "session",
+    "args": [
+      "session"
+    ]
+  },
+  {
+    "verb": "session.send",
+    "class": "session",
+    "args": [
+      "session",
+      "text"
+    ]
+  },
+  {
+    "verb": "session.stop",
+    "class": "session",
+    "args": [
+      "session"
+    ]
+  },
+  {
+    "verb": "prs.run",
+    "class": "ops",
+    "args": []
+  },
+  {
+    "verb": "speed.on",
+    "class": "ops",
+    "args": []
+  },
+  {
+    "verb": "speed.off",
+    "class": "ops",
+    "args": []
+  },
+  {
+    "verb": "sim.test",
+    "class": "ops",
+    "args": []
+  },
+  {
+    "verb": "autofix.dismiss",
+    "class": "ops",
+    "args": [
+      "platform",
+      "project"
+    ]
+  },
+  {
+    "verb": "jobs.set",
+    "class": "ops",
+    "args": [
+      "name",
+      "state"
+    ]
+  },
+  {
+    "verb": "deploy",
+    "class": "live",
+    "args": [
+      "project",
+      "sha"
+    ]
+  },
+  {
+    "verb": "rollback",
+    "class": "live",
+    "args": [
+      "project",
+      "id"
+    ]
+  }
+]

@@ -72,3 +72,54 @@ The phone shows each command as sent, accepted, done or rejected (with the reaso
 
 The hand-over through iCloud between a real Mac and a real iPhone cannot be tested without both. The tests cover the Mac
 side with fake keys and a stand-in for `deploys`.
+
+## Status and hand-over (for the next session)
+
+Done: package 1 (`lib/x-remote.sh`, `tests/x/remote.sh`, this page) and package 2 (`shared/RemoteCommand.swift`, fixtures
+`ios/Tests/fixtures/remote-v1.json` and `remote-verbs-v1.json`, checks in `ios/Tests/main.swift`).
+
+Open, in this order, one pull request each:
+
+3. Mac app: look at the Keychain every 5 s for `cmd.<uuid>` (same access group and `kSecAttrSynchronizable` as `app/PhoneLinkMac.swift`),
+   run `deploys remote exec --json` with the item on stdin, write `ack.<uuid>`, remove `cmd`/`ack` items older than a day. Pairing dialog
+   (public key from the phone, fingerprint from `deploys remote fingerprint`, confirm, `deploys remote pair`), a switch per class
+   (`deploys remote classes set`), a list of paired devices with Remove (`deploys remote unpair`). Then `./build.sh --install`
+   (never force-quit the running app). `PhoneStore.swift` is at its size limit: put new code in new files.
+4. iPhone: Secure Enclave key (`SecureEnclave.P256.Signing`, `.biometryCurrentSet` for session and up), pairing screen, outbox
+   with the states sent / accepted / done / rejected (reason) from `RemoteAck.remoteState`, "Mac last seen". First `read` and `session`.
+5. `ops`, then `live` with the pin and Face ID. The Mac already rechecks window and secrets.
+6. A control screen for the verbs of the allowed classes (search, favourites, recent commands, result view). New verbs go into
+   `rm_verb_info`, `rm_argv` and `RemoteVerb.all` together; the verbs fixture and both test suites keep them in step.
+
+Rules that stay: no verb for `speed set deploy on`, `autoship on` or a free command; `live` off by default; the public key never
+leaves the Mac; no secret in a command or an answer.
+
+### Wanted by the user: an area "Troubleshooting" on the phone (packages 4–6)
+
+Fixed, harmless verbs, no free shell command. Output cut and masked (`err_mask`), searchable, copyable and shareable on the phone (masked).
+
+- Class `read`: `deploys doctor`, `perf status`, `failing`, `why <project>`, `why-not-live <project>`, `explain` / `error-kind`,
+  `logs <project>` (last N lines, N fixed to a few sizes), `status`, `sim status`, `local-sessions`, `control list`, the last lines of a
+  session log, and the state of the Mac app and of this channel itself (last poll, last error, the journal of the last commands).
+- Class `ops`: restart the Deploy Center app, end a hung test (`control abort`), `sim test`, write the phone feed now.
+- One emergency button, "diagnostic bundle": one verb that collects the read items above into one masked answer.
+
+Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verbs fixture together, with a test.
+
+### Later packages wanted by the user (after 6, one pull request each)
+
+7. **Mac screen on the iPhone.** The Mac app streams the screen (ScreenCaptureKit, H.264 or MJPEG, adaptive) through a small listener
+   (Network.framework). Security model: TLS 1.3 only, with a certificate the Mac makes itself; its fingerprint reaches the paired phone
+   through this channel (pinned, no CA, no plain text). Access only for the paired device: a one-time session token, valid 60 s, bound to
+   the phone's Secure Enclave key (challenge and response), plus Face ID before every open. The listener binds only to LAN or Tailscale
+   interfaces (100.64.0.0/10), never a public address, and only while a session is requested. Away from home: Tailscale (WireGuard),
+   explained in the app; no port forwarding, no relay of ours. Address, port and token come through the channel, not the network.
+   On the Mac: the switch "Share screen" is off by default, a menu bar notice "iPhone is watching" with Disconnect now, a time limit
+   (for example 30 minutes), a journal line per session. Control (tap = click, drag, keyboard, scroll through CGEvent) has its own switch.
+   The person grants Screen Recording and Accessibility on the Mac. iOS may need `NSLocalNetworkUsageDescription` and an exception for
+   private addresses in `ios/Tests/check-hosts.py`, with its reason.
+8. **Class `shell`** (free commands): off by default, switched on deliberately on the Mac, Face ID for every command, run as the user with
+   a time limit, output through LogMask, every command in the journal; a simple terminal with history on the phone. This is the one class
+   without a fixed argv: it needs its own review before it is built.
+
+Whatever is added: `speed set deploy on` and `autoship on` are never remote-controllable (a standing rule of the user).
