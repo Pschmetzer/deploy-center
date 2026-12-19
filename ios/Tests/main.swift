@@ -1160,6 +1160,7 @@ runApprovalShareTests(fixtures: fixture("").path)
 runAccountsTests()
 runRolesTests()
 runPolicyTests(fixtures: fixture("").path)
+runEnterpriseTests(fixtures: fixture("").path)
 do {
 
 do {

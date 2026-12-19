@@ -96,6 +96,15 @@ deploys audit list --days 1 --ecs >> /var/log/deploycenter/audit.ndjson
 CEF oder LEEF werden nicht geschrieben: moderne SIEM lesen JSON-Zeilen direkt. Audit-Logs vom iPhone kommen mit
 `deploys audit import <Datei>` dazu (die Kette muss stimmen).
 
+### Das Audit-Log des iPhones am Mac
+
+1. Die Log-Datei vom iPhone auf den Mac bringen: AirDrop, oder mit der Dateien-App in einen iCloud-Drive-Ordner wie
+   `Deploy Center/Audit`. Die App schreibt nichts von selbst in iCloud; die Kopie ist Ihr Schritt.
+2. `deploys audit import <Datei>` prüft die Kette und kopiert die Datei nach `~/.config/deploys/audit`. Dasselbe Log
+   noch einmal wird übersprungen; ein seitdem gewachsenes Log bringt nur seine neuen Einträge.
+3. `deploys audit imports` listet die importierten Logs und je Log die Geräte. Ein Gerät ist ein 12-stelliger Hash der
+   Installations-ID der App, nie ein Name oder eine Seriennummer; zwei iPhones einer Person erscheinen als zwei Geräte.
+
 ## Aufbewahrung und Uhrzeit
 
 Prüfer schauen bei SOC 2 meist auf einen Zeitraum von 12 Monaten; Journal und Team-Journal mindestens so lange behalten.
