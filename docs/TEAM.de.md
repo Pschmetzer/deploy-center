@@ -313,6 +313,29 @@ Dieselbe Prüfung läuft überall, wo Produktions-Deploys starten: `deploys depl
 `vercel deploy`, `render deploy` und die Buttons der App. Die App zeigt das Ende der Meldung;
 die ganze Meldung steht in ihrem Protokoll (Einstellungen → Hilfe → Fehlerprotokoll öffnen).
 
+### Von der Freigabe zum Deploy, Schritt für Schritt
+
+Was `deploys deploy <projekt>` vor einem Produktions-Deploy prüft, in dieser Reihenfolge (`team_gate` in
+`lib/team.sh`). Der erste Schritt, der nein sagt, hält es an; bis dahin wurde nichts gestartet.
+
+```text
+1. Beobachter?                  schauen, nicht deployen                          Halt
+2. breakGlassTeams, signierte Commits, requireTicket, cooldownMinutes            Halt (--force, wo es das sagt)
+3. Freeze oder Deploy-Fenster   jetzt zu                                         Halt, oder --force "Grund"
+4. requireRollbackPlan          kein früheres Produktions-Deploy als Rückweg     Halt, oder --force "Grund"
+5. Strengere Regeln (POLICY.md) können es aufhalten oder ändern, was es braucht
+6. Wie viele Freigaben          approvals, approvalsByDay                        0: Deploy, sonst nichts zu prüfen
+7. GitHub lesen                 Reviews und deploy-approved-by-Labels            nicht lesbar: Halt (nie „keine Freigaben“)
+8. Zählen                       nicht deine, kein Bot, mit Schreibrecht; approvalsValidHours,
+                                dismissStale, membersOnly, approvalComment
+9. Änderungen angefordert?      blockOnChangesRequested                          Halt, oder --force "Grund"
+10. Genug?                      ja: der freigegebene Commit geht live, im Journal
+                                nein: abgelehnt, „Waiting for approval: n of m“ im Journal, oder --force "Grund"
+```
+
+Der freigegebene Commit ist der Commit, der live geht: das Deploy ist auf ihn festgelegt. Ein Preview-Deploy folgt
+`previewPolicy`, ein Rollback `rollbackPolicy`.
+
 ### Freigaben, die ablaufen
 
 `"approvalsValidHours": 24` (oben oder pro Projekt) lässt eine Freigabe 24 Stunden nach ihrer Abgabe zählen: die Zeit
