@@ -100,6 +100,8 @@ final class PhoneStore: ObservableObject {
     @Published var linked: LinkedKeys?
     /// What the Mac's autopilot did last (speed mode, backlog, disk, Claude limit); nil without the iPhone link.
     @Published var autopilot: PhoneLink.AutopilotState?
+    /// What the Mac adds (costs, freeze window, on call, domains); nil without the link or an old Mac.
+    @Published var feed: PhoneFeed?
 
     var hasAccount: Bool { token(.vercel) != nil || token(.render) != nil }
     /// A key typed (or scanned) on this phone wins; otherwise the one from the Mac.
@@ -147,6 +149,8 @@ final class PhoneStore: ObservableObject {
         if l != linked { linked = l }
         let a = l == nil ? nil : await Task.detached { PhoneLink.readAutopilot() }.value
         if a != autopilot { autopilot = a }
+        let f = l == nil ? nil : await Task.detached { PhoneLink.readFeed() }.value
+        if f != feed { feed = f }
         booted = true
     }
     /// "Check again" in the connect sheet: the person wants the Mac link back.

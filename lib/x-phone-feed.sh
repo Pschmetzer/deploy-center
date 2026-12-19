@@ -138,10 +138,15 @@ pf_shape() {
          else error("no budget") end)
       + {lines: ($lines | map(select(.warning == "over" or .warning == "near")) | sort_by([(if .warning == "over" then 0 else 1 end), -(.percent // 0), .name]) | .[0:10]),
          linesTotal: ($lines | length)}' ;;
-    savings) jq -c 'if (.total | type) == "object" then {since: (.since // null), skipped: (.total.skipped // 0), usd: (.total.usd // null),
+    # 0 of an incomplete total means no saving had a price: unknown, not $0. A partial sum above 0 stays (complete false).
+    savings) jq -c 'if (.total | type) == "object" then {since: (.since // null), skipped: (.total.skipped // 0),
+        usd: (if .total.usd == 0 and .total.usdComplete == false then null else (.total.usd // null) end),
         complete: (.total.usdComplete // false)} else error("no ledger") end' ;;
+    # A certificate list with a host that could not be listed (complete false) is no reading: the missing host would drop
+    # its warning. The kept part stays until a whole list comes.
     domains) jq -cs '
-      ([.[] | select(type == "object" and (.domains | type) == "array")] | if length == 0 then error("no domains") else . end) as $docs
+      ([.[] | select(type == "object" and (.domains | type) == "array")]
+       | if length == 0 then error("no domains") elif any(.[]; .complete == false) then error("a partial list") else . end) as $docs
       | [ $docs[] | .domains[] | objects
           | if has("host") and (has("domain") | not) then select(.kind == "custom") | {host, kind: "tls", daysLeft, state}
             else {host: .domain, kind: "registration", daysLeft, state} end ]

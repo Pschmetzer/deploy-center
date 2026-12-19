@@ -15,6 +15,8 @@ struct RootView: View {
     /// Per window: with Stage Manager two windows can show two projects.
     @SceneStorage("selection") private var selection: String?
     @State private var settings = false
+    @State private var insightsPage = false
+    @State private var historyPage = false
     @State private var connect = false
     @State private var recent = false
     @State private var guide = false
@@ -85,6 +87,8 @@ struct RootView: View {
         .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
+        .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) } }
+        .sheet(isPresented: $historyPage) { NavigationStack { NoteInboxView(store: store) } }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
         .alert(L("Get notified when a deploy is done?", "Benachrichtigen, wenn ein Deploy fertig ist?"), isPresented: $store.askNotes) {
             Button(L("Continue", "Weiter")) { Task { await Notes.askOnce() } }
@@ -145,6 +149,8 @@ struct RootView: View {
             // deploycenter://settings and deploycenter://reload: harmless. deploycenter://deploy?key=…: only opens the question; a tap and Face ID still start it (IDEEN-12 C34).
             switch url.host {
             case "settings": if !store.locked { settings = true }; return
+            case "insights": if !store.locked { insightsPage = true }; return
+            case "history": if !store.locked { historyPage = true }; return
             case "reload": Task { await store.reload() }; return
             case "deploy":
                 // Selected only once it is found: an unknown key would open an empty page.
@@ -178,6 +184,8 @@ struct RootView: View {
             }
             #if DEBUG
             if args.contains("-settings") { try? await Task.sleep(for: .seconds(1)); settings = true }
+            if args.contains("-insights") { try? await Task.sleep(for: .seconds(1)); insightsPage = true }
+            if args.contains("-history") { try? await Task.sleep(for: .seconds(1)); historyPage = true }
             // -keepalive: runs the background-time helper once, without a deploy (a check that it does not crash).
             if args.contains("-keepalive") {
                 let k = KeepAlive.start(title: "Test", subtitle: "Deploy Center")

@@ -103,6 +103,12 @@ case "$o" in *"secret title"*|*"do not leak"*) fail "claude: no session title or
 expect "secrets: count and file names of the waiting changes, most found first; an unreadable scan is unknown" \
   "$(jq -c '.secrets | [.scanned, .found, [.projects[] | [.platform, .name, .id, .found, .files, .partial]]]' <<<"$o")" \
   '[2,2,[["vercel","atlas","prj_demo1",2,["config/app.env"],false],["render","api-demo","srv-demo2",0,[],true],["vercel","blog-demo","prj_demo3",null,[],false]]]'
+sh() { ( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e; pf_shape "$1" ) 2>/dev/null; }
+expect "savings: 0 of an incomplete total is unknown, not \$0" "$(echo '{"since":"2026-10-01","total":{"skipped":4,"usd":0,"usdComplete":false}}' | sh savings | jq -c '[.usd, .complete]')" '[null,false]'
+expect "savings: a partial sum stays, marked incomplete" "$(echo '{"since":"2026-10-01","total":{"skipped":4,"usd":12,"usdComplete":false}}' | sh savings | jq -c '[.usd, .complete]')" '[12,false]'
+expect "domains: a list with a host that could not be read is no reading (the kept part stays)" \
+  "$(echo '{"warnDays":30,"problems":0,"complete":false,"domains":[]}' | sh domains | wc -c | tr -d ' ')" "0"
+expect "domains: a whole list reads" "$(echo '{"warnDays":30,"problems":0,"complete":true,"domains":[]}' | sh domains | jq -c '.total')" "0"
 case "$o" in *PARTLYSHOWN*) fail "secrets: never the masked line" "$o" ;; *) ok "secrets: never the masked line" ;; esac
 expect "kept in the config folder, private" "$(ls "$DEPLOYS_CONFIG/phone-feed" | tr '\n' ' ')" "budget.json claude.json domains.json savings.json secrets.json "
 case "$(stat -c %a "$DEPLOYS_CONFIG/phone-feed" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/phone-feed")" in 700) ok "folder 700" ;; *) fail "folder 700" "$(ls -ld "$DEPLOYS_CONFIG/phone-feed")" ;; esac

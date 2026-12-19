@@ -59,9 +59,9 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 11. [Cloud·S] ✅ (ohne Optionen nur lokal; Netz nur mit `--refresh`) `--offline`: nur lokale Dateien lesen, keine Anbieter-Abrufe. Ort: phone-feed. Nutzen: schnell genug für jeden Takt der Mac-App.
 12. [Cloud·S] ✅ (`--mask`) `--mask`: Projekt- und Domainnamen wie im Demo-Modus ersetzen. Ort: phone-feed. Nutzen: Schutz, wenn „Namen verbergen“ an ist.
 13. [Cloud·S] ✅ (`scripts/check-phone-feed.py`) Prüfung, dass das Swift-Modell und das Schema dieselben Felder haben. Ort: `scripts/check-phone-feed.py`. Nutzen: kein stilles Auseinanderlaufen.
-14. [Cloud·S] ✅ (`shared/DeploySnapshotPhoneFeed.swift`, `PhoneLink.AutopilotState.feed` (nicht kompiliert: kein swiftc in der Cloud)) Swift-Modell `DeploySnapshot.PhoneFeed` (Foundation, alles optional) in `shared/`. Ort: `shared/DeploySnapshotPhoneFeed.swift`. Nutzen: Mac und iPhone teilen es.
-15. [Mac·M] Mac-App ruft phone-feed alle 10 min und legt es ins Keychain-Item `autopilot` (neues optionales Feld `feed`). Ort: `app/AutopilotSnapshot.swift`, `shared/PhoneLink.swift`.
-16. [Mac·M] iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights. Ort: `ios/App/ListExtras.swift`, `InsightsView.swift`.
+14. [Cloud·S] ✅ (`shared/DeploySnapshotPhoneFeed.swift`, `PhoneLink.AutopilotState.feed` (nicht kompiliert: kein swiftc in der Cloud)) Swift-Modell `DeploySnapshot.PhoneFeed` (Foundation, alles optional) in `shared/`. Ort: `shared/DeploySnapshotPhoneFeed.swift`. Nutzen: Mac und iPhone teilen es. — ✅ shared/PhoneFeed.swift
+15. [Mac·M] Mac-App ruft phone-feed alle 10 min und legt es ins Keychain-Item `autopilot` (neues optionales Feld `feed`). Ort: `app/AutopilotSnapshot.swift`, `shared/PhoneLink.swift`. — ✅ app/PhoneFeedPhone.swift, PhoneLink.writeFeed (Item „phonefeed“)
+16. [Mac·M] iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights. Ort: `ios/App/ListExtras.swift`, `InsightsView.swift`. — ✅ FeedCard auf der Liste (ios/App/FeedViews.swift); Insights noch offen
 17. [Mac·S] Deploy-Frage warnt im Freeze-Fenster (Text aus `freeze.reason`). Ort: `ios/App/Asks.swift`.
 18. [Mac·S] Mitteilung „Zertifikat läuft in 7 Tagen ab“ aus dem Feed, einmal je Domain und Woche. Ort: `PhoneStoreNotes.swift`.
 19. [Cloud·S] ✅ (Test in `tests/x/phone-feed.sh` und `check-phone-feed.py`) Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren schlecht, wenn sie groß sind). Ort: phone-feed, Test.
@@ -69,11 +69,11 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 
 ## B. Liste und Übersicht
 
-21. [Mac·S] Kopfzeile „N Deploys heute (M fehlgeschlagen)“ aus dem Feed. Ort: `ListExtras.swift` ListHeadline.
-22. [Mac·S] Sparkline „Deploys pro Tag“ im Kopf aus `deploys.week`. Ort: `ListExtras.swift`.
-23. [Mac·S] Ersparnis-Zeile „seit … gespart“ aus `cost`. Ort: `ListExtras.swift`.
-24. [Mac·S] Freeze-Banner über der Liste mit Grund und Ende. Ort: `ProjectList.swift`.
-25. [Mac·S] Chip „Bereitschaft: <Name>“ (maskiert bei Namen verbergen). Ort: `ListExtras.swift`.
+21. [Mac·S] Kopfzeile „N Deploys heute (M fehlgeschlagen)“ aus dem Feed. Ort: `ListExtras.swift` ListHeadline. — ✅ FeedWords: „N Deploys heute, M fehlgeschlagen“
+22. [Mac·S] Sparkline „Deploys pro Tag“ im Kopf aus `deploys.week`. Ort: `ListExtras.swift`. — ✅ Sparkline in der FeedCard
+23. [Mac·S] Ersparnis-Zeile „seit … gespart“ aus `cost`. Ort: `ListExtras.swift`. — ✅ FeedWords: Ersparnis-Zeile
+24. [Mac·S] Freeze-Banner über der Liste mit Grund und Ende. Ort: `ProjectList.swift`. — ✅ FeedWords: Sperrzeile mit Grund (nur Text, kein eigenes Banner)
+25. [Mac·S] Chip „Bereitschaft: <Name>“ (maskiert bei Namen verbergen). Ort: `ListExtras.swift`. — ✅ FeedWords: Bereitschaft, bei verborgenen Namen weggelassen
 26. [Cloud·S] Suchbegriff `is:frozen` in der Syntax (Logik). Ort: `ios/App/ListQuery.swift`. Nutzen: wie Mac.
 27. [Mac·M] Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen). Ort: `ProjectRow.swift`, Einstellung.
 28. [Mac·S] Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text. Ort: `ListExtras.swift`.

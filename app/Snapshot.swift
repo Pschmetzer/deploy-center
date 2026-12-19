@@ -34,6 +34,7 @@ extension Store {
         var snap = makeSnapshot()
         snap.validUntil = Date().addingTimeInterval(Self.validity)
         AutopilotPhone.push(snap.autopilot)
+        PhoneFeedPhone.pushIfDue()
         if Self.validTimer == nil {
             Self.validTimer = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.writeSnapshot() }

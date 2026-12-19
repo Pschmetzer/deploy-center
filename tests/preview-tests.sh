@@ -274,6 +274,9 @@ if command -v openssl >/dev/null 2>&1; then
   expect "domains cmd: one renewing soon, exit 1" "$(dm 5 | tail -n 1)" "rc=1"
   expect "domains cmd: --warn moves the line" "$(dm 5 --warn 3 | tail -n 1)" "rc=0"
   expect "domains cmd: --json" "$(json=1 dm 5 | sed '$d' | jq -c '[.problems, (.domains | length)]')" '[2,2]'
+  expect "domains cmd: complete when every host was read" "$(json=1 dm 90 | sed '$d' | jq -c .complete)" "true"
+  out="$( ( all_json() { echo '[{"platform":"vercel","name":"web","domain":"shop.example.test"}]'; return 1; }; cert_days_left() { echo 90; }; json=1 domains_main ) 2>&1; echo "rc=$?")"
+  expect "domains cmd: a host that could not be listed: complete false, exit 1" "$(sed '$d' <<<"$out" | jq -c .complete):$(tail -n 1 <<<"$out")" "false:rc=1"
   expect "domains cmd: an unknown option" "$(dm 5 --all | grep -c 'Unknown option --all')" "1"
 else
   ok "domains cmd: skipped (no openssl here)"
