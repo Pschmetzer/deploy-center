@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Example, switched OFF ("Disabled" is true): a look for sessions that wait for you, every minute.
+       1. Copy this file and the scheduled/*.sh files to a folder of yours and change the path in ProgramArguments.
+       2. Set Disabled to false.
+       3. cp app.deploycenter.example.approvals-watch.plist ~/Library/LaunchAgents/ && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/app.deploycenter.example.approvals-watch.plist
+     Off again: launchctl bootout gui/$(id -u)/app.deploycenter.example.approvals-watch   (and delete the file from LaunchAgents)
+     The script only looks and sends a notice; it approves, answers and ends nothing. See README.md. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>app.deploycenter.example.approvals-watch</string>
+  <key>Disabled</key><true/>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>ProgramArguments</key><array>
+    <string>/bin/bash</string><string>/path/to/deploy-center/examples/scheduled/approvals-watch.sh</string>
+  </array>
+  <key>StartInterval</key><integer>60</integer>
+  <key>StandardErrorPath</key><string>/tmp/app.deploycenter.example.approvals-watch.log</string>
+</dict></plist>

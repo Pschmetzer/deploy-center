@@ -1,0 +1,3 @@
+# Team admins guard the shared deploy rules.
+*.md @acme/writers
+/deploy-center.json @acme/admins

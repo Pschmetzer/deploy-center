@@ -197,10 +197,20 @@ def freeze($at): one_or_list | if type != "object" then "\($at): must be an obje
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
 # "iphone": what the iPhone app may do (ios/App/TeamRules.swift); deploys on a Mac do not read it.
 def iphone($at): if type != "object" then "\($at): must be an object" else
-    unknown(["allowDeploy","hours"]; "\($at)."),
-    (select(has("allowDeploy")) | select(.allowDeploy | type != "boolean") | "\($at).allowDeploy: true or false"),
+    unknown(["allowDeploy","hours","allowRollback","biometricsOnly","maxBulk","breakGlassPerDay"]; "\($at)."),
+    (("allowDeploy","allowRollback","biometricsOnly") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at).\($k): true or false"),
+    (select(has("maxBulk")) | .maxBulk | int(1; 100; "\($at).maxBulk")), (select(has("breakGlassPerDay")) | .breakGlassPerDay | int(0; 10; "\($at).breakGlassPerDay")),
     (select(has("hours")) | .hours | window("\($at).hours")) end;
+# The policy parts (ios/App/Policy.swift, lib/x-policy.sh, docs/POLICY.md): what previews, rollbacks and many projects at once need.
+def bool($at): if type == "boolean" then empty else "\($at): true or false" end;
+def policy($at; $ok): if type != "object" then "\($at): must be an object" else unknown($ok; "\($at).") ,
+    (select(has("approvals")) | .approvals | int(0; 10; "\($at).approvals")), (select(has("max")) | .max | int(1; 500; "\($at).max")),
+    (select(has("allow")) | .allow | bool("\($at).allow")), (select(has("window")) | .window | bool("\($at).window")) end;
 def common($at):
+    (select(has("previewPolicy")) | .previewPolicy | policy("\($at)previewPolicy"; ["approvals","window"])),
+    (select(has("rollbackPolicy")) | .rollbackPolicy | policy("\($at)rollbackPolicy"; ["allow","approvals"])),
+    (select(has("bulkPolicy")) | .bulkPolicy | policy("\($at)bulkPolicy"; ["max","approvals"])),
+    (select(has("requireTicket")) | .requireTicket | bool("\($at)requireTicket")),
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
     (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
     (select(has("blockOnChangesRequested")) | select(.blockOnChangesRequested | type != "boolean") | "\($at)blockOnChangesRequested: true or false"),
@@ -212,12 +222,18 @@ def common($at):
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate"]; ""),
+  (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
+     unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
+     (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
+     (select((.until | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?$")) | not) | "exceptions.until: needed, as YYYY-MM-DD"),
+     (select(((.reason // "") | type != "string") or ((.reason // "") | gsub("\\s"; "") == "")) | "exceptions.reason: needed (an exception without a reason does not count)") end)),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
+  (select(has("changeNoteTemplate")) | .changeNoteTemplate | if type == "string" and length > 0 and (utf8bytelength <= 4096) then empty else "changeNoteTemplate: a text of at most 4096 bytes" end),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket"]; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -236,6 +252,7 @@ if type != "object" then "the file must be a JSON object" else
   (select(has("observers")) | .observers | list("observers"; if type == "string" then empty
      elif type == "object" and (.login | type) == "string" then unknown(["login","until"]; "observers.")
      else "observers: a GitHub login, or {login, until}" end)),
+  # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)
   (select(has("releaseTrain")) | .releaseTrain | if type != "object" then "releaseTrain: must be an object" else
      unknown(["days","at","tz","projects"]; "releaseTrain."),
      (.days | if type == "array" and length > 0 then .[] | select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "releaseTrain.days: \(.) is not mon, tue, wed, thu, fri, sat or sun"
@@ -269,9 +286,12 @@ team_invite() {
   echo "  deploys team doctor                                     # checks your GitHub login and the shared file"
 }
 
+# With --json one object: {login, repos:[{repo, path, problems, defaultBranch, protected, codeowners …}]}. Each repo with a file is
+# also asked for its default branch (the file is read from there), its protection and CODEOWNERS (lib/x-policy.sh).
 team_doctor() {
-  local me src r out bad=0
+  local me src r out bad=0 extra
   me="$(team_me)"
+  if [ "${json:-0}" = 1 ]; then team_doctor_json "$me"; return; fi
   if [ -n "$me" ]; then echo "GitHub: signed in as $me"; else echo "GitHub: gh cannot tell who you are (gh auth login)"; bad=1; fi
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
@@ -280,11 +300,31 @@ team_doctor() {
       out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
       if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
       else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi
+      if declare -F policy_doctor_repo >/dev/null; then
+        extra="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")")"
+        jq -r '"\(.repo): read from the default branch \(.defaultBranch)\(if .protected then " (protected)" else "" end)\(if .codeowners then ", CODEOWNERS: " + (.codeowners | join(" ")) else "" end), \(.observers) observer(s)", (.repo as $r | .problems[] | "\($r): note: \(.)")' <<< "$extra"
+      fi
     # A name that is not read (a GitLab path) is no problem of the setup.
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
+}
+team_doctor_json() {
+  local src r rows='[]' o
+  src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
+      o="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null | jq -R -s -c 'split("\n") | map(select(. != ""))')" || o='["the file could not be checked"]'
+      if declare -F policy_doctor_repo >/dev/null; then
+        o="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")" | jq -c --argjson e "$o" '. + {errors:$e, ok:($e == [])}')"
+      else o="$(jq -c --argjson e "$o" '{repo, path, errors:$e, ok:($e == [])}' <<< "$r")"; fi
+    else o="$(jq -c '{repo, path:null, errors:(if .error and ((.error | startswith("not a GitHub owner/name")) | not) then [.error] else [] end), note:(.note // .error // "no deploy-center.json"), ok:true} | .ok = (.errors == [])' <<< "$r")"; fi
+    rows="$(jq -c --argjson o "$o" '. + [$o]' <<< "$rows")"
+  done < <(jq -c '.[]' <<< "$src")
+  jq -nc --arg me "$1" --argjson r "$rows" '{login:(if $me == "" then null else $me end), repos:$r, ok:($me != "" and all($r[]; .ok))}'
+  [ "$(jq -r --arg me "$1" --argjson r "$rows" -n '$me != "" and all($r[]; .ok)')" = true ]
 }
 
 # The merge itself. Every value comes with where it came from: {value, from}.
@@ -342,11 +382,11 @@ def resolve($n):
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)
       elif $e.key == "iphone" then
-        # As the iPhone app reads it (ios/App/TeamRules.swift): the allowDeploy and hours of a project replace the top ones one by
-        # one. This Mac can only turn phone deploys off, never on, and cannot change the hours.
+        # As the iPhone app reads it (ios/App/TeamRules.swift): each key of a project replaces the top one, one by one.
+        # This Mac can only tighten: turn phone deploys or rollbacks off, ask for biometrics, never the reverse or the hours.
         (if ($e.value | type) != "object" then .
-         elif ($l.from | userfile) then (if $e.value.allowDeploy == false then .iphone = {value:((.iphone.value // {}) + {allowDeploy:false}), from:$l.from} else . end)
-         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours} | with_entries(select(.value != null)))),
+         elif ($l.from | userfile) then ($e.value | {allowDeploy:(if .allowDeploy == false then false else null end), allowRollback:(if .allowRollback == false then false else null end), biometricsOnly:(if .biometricsOnly == true then true else null end)} | with_entries(select(.value != null))) as $t | (if ($t | length) > 0 then .iphone = {value:((.iphone.value // {}) + $t), from:$l.from} else . end)
+         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours, allowRollback, biometricsOnly, maxBulk, breakGlassPerDay} | with_entries(select(.value != null)))),
                          from:(if .iphone then "\(.iphone.from), \($l.from)" else $l.from end)} end)
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
@@ -595,7 +635,8 @@ team_ask() {
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
   # phone: whether the iPhone app may deploy it to production ("iphone" in deploy-center.json); the app checks it itself.
-  local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null)}
+  local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null), allowRollback:(.value.allowRollback != false),
+    biometricsOnly:(.value.biometricsOnly == true), maxBulk:(.value.maxBulk // null), breakGlassPerDay:(.value.breakGlassPerDay // null)}
     + (if . then {from} else {} end)' <<< "$eff")"
   if [ "$((10#$need))" -lt 1 ]; then
     if [ -n "$js" ]; then jq -nc --arg p "$p" --argjson ph "$phone" '{project:$p, need:0, ready:true, phone:$ph}'
@@ -635,10 +676,11 @@ team_ask() {
   team_phone_line "$phone"
 }
 
-# One line on the iPhone app when deploy-center.json limits it (nothing when it may deploy at any time).
+# The lines on the iPhone app when deploy-center.json limits it (nothing when it may do anything at any time).
 team_phone_line() {
-  jq -r 'if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))."
-    elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end' <<< "$1"
+  jq -r '. as $o | (if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))." elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end),
+    (if .allowRollback == false then "  From the iPhone app: no rollbacks (\(.from))." else empty end), ([if .biometricsOnly == true then "Face ID or Touch ID only" else empty end, if .maxBulk then "at most \(.maxBulk) at once" else empty end,
+      if .breakGlassPerDay != null then "break glass \(.breakGlassPerDay) a day" else empty end] | if length > 0 then "  On the iPhone app: \(join(", ")) (\($o.from))." else empty end)' <<< "$1"
 }
 
 # team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it
@@ -660,6 +702,7 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
+  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
   local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"

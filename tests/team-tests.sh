@@ -324,7 +324,20 @@ jq -c '. + {iphone:{allowDeploy:false}, projects:((.projects // {}) + {docs:(((.
 rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "team ask: this Mac can turn the phone off" "$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to, (.phone.from | test("overrides.json"))]')" '[false,"18:00",true]'
 expect "team ask: but not on again, nor the hours away" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to]')" '[false,"18:00"]'
+# The other "iphone" keys (ideas 74 B125-B127, B135): this Mac tightens rollback and biometrics, never the rest.
+jq -c '. + {iphone:{allowRollback:false, biometricsOnly:true, maxBulk:50, breakGlassPerDay:9}, projects:((.projects // {}) + {docs:(((.projects // {}).docs // {}) + {iphone:{allowRollback:true, biometricsOnly:false}})})}' "$tmp/overrides.phone" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask: this Mac turns phone rollbacks off and asks for biometrics, but sets no bulk or break glass" "$(jq -c '[.phone.allowRollback, .phone.biometricsOnly, .phone.maxBulk, .phone.breakGlassPerDay]' <<< "$j")" '[false,true,null,null]'
+expect "team ask: nor turns them back on for a project" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowRollback, .phone.biometricsOnly]')" '[false,true]'
+has "team ask: names the phone's rollbacks" "$("${D[@]}" team ask docs 2>&1)" "From the iPhone app: no rollbacks"
+has "team ask: names biometrics" "$("${D[@]}" team ask docs 2>&1)" "On the iPhone app: Face ID or Touch ID only"
 cp "$tmp/overrides.phone" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+printf '%s' '{"iphone": {"maxBulk": 3, "breakGlassPerDay": 1, "allowRollback": false, "biometricsOnly": true}}' > "$tmp/phone-ok.json"
+expect "team validate: the iphone keys" "$("${D[@]}" team validate "$tmp/phone-ok.json" >/dev/null 2>&1; echo $?)" "0"
+printf '%s' '{"iphone": {"maxBulk": 0, "breakGlassPerDay": "1", "allowRollback": 0, "faceId": true}}' > "$tmp/phone-bad.json"
+out="$("${D[@]}" team validate "$tmp/phone-bad.json" 2>&1)"
+expect "team validate: wrong iphone keys are named" "$(printf '%s\n' "$out" | grep -cE 'iphone\.(maxBulk|breakGlassPerDay|allowRollback|faceId)')" "4"
 out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
 expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
 
@@ -537,6 +550,21 @@ expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.
   "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
 out="$("${D[@]}" team doctor 2>&1)"
 has "doctor: says who you are" "$out" "signed in as dev-one"
+# 1167, 1179, 1180: the default branch the file is read from, its protection, CODEOWNERS (tests/fixtures/team/files/acme/shop/.github).
+has "doctor: the default branch and its protection" "$out" "acme/shop: read from the default branch main (protected), CODEOWNERS: @acme/admins"
+has "doctor: a repo without CODEOWNERS for its file is named" "$out" "no CODEOWNERS entry covers .deploy-center.json"
+dj="$("${D[@]}" team doctor --json 2>/dev/null)"
+expect "doctor --json: one object per repo" "$(jq -c '[.repos[] | select(.repo == "acme/shop") | .protected, .codeowners[0], .approvals, .observers]' <<< "$dj")" '[true,"@acme/admins",2,1]'
+expect "doctor --json: the login" "$(jq -r .login <<< "$dj")" "dev-one"
+expect "doctor --json: problems are listed" "$(jq '[.repos[] | select(.repo == "acme/tools") | .problems | length] | .[0] > 0' <<< "$dj")" "true"
+# deploys policy explain (lib/x-policy.sh): the reasons the iPhone app would give, with the same codes.
+expect "policy explain: no approval needed, inside the window" "$("${D[@]}" policy explain docs --offline --json | jq -c '[.allowed, .reasons]')" '[true,[]]'
+expect "policy explain: --phone reads allowDeploy false" "$("${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
+expect "policy explain: approvals not checked offline" "$("${D[@]}" policy explain api --offline --json | jq -c '[.reasons[].code]')" '["approval.unreadable"]'
+expect "policy explain: outside the window" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain docs --offline --json | jq -c '[.reasons[].code]')" '["window.closed"]'
+expect "policy explain: a cancel is never held" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain api --action cancel --offline --json | jq -c .allowed)" "true"
+has "policy explain: in words" "$("${D[@]}" policy explain api --offline)" "approval.unreadable"
+expect "policy export: values only" "$("${D[@]}" policy export | jq -c '[.projects.api.approvals, (.observers | index("dev-watcher") != null)]')" '[2,true]'
 
 # --- the cache folder, and names that are not read ---
 chmod 777 "$DEPLOYS_CONFIG/team-cache"
@@ -594,9 +622,9 @@ GH2
   out="$(DEPLOYS_FORCE_REASON="first deploy" gate site)"; rc=$?
   expect "requireRollbackPlan: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.name)"')" "0:forced site"
   expect "requireRollbackPlan: off for a project" "$(gate help; echo "rc=$?")" "rc=0"
-  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
+  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","changeNoteTemplate":"","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
   out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
-  expect "validate: requireRollbackPlan and freezeExempt are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false')" "1:2"
+  expect "validate: requireRollbackPlan, freezeExempt and changeNoteTemplate are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false\|changeNoteTemplate: a text')" "1:3"
   exit "$fails"
 ); fails=$?
 

@@ -22,7 +22,7 @@ MUTANTS = [
     ("faceid", "ios/App/PhoneStore.swift", 'guard await authenticate(L("Cancel the build of', 'guard await (true || false) /*authenticat*/ ; let _x = (L("Cancel the build of'),
     ("faceid", "ios/App/PhoneStore.swift", "func requireOnline() -> Bool {",
      "func quick(_ p: PhoneProject) async { await deploy(p, authenticated: true) }\n    func requireOnline() -> Bool {"),
-    ("links", "ios/App/Views.swift", "if let key = items.first(where: { $0.name == \"key\" })?.value { store.confirmDeployKey = key }",
+    ("links", "ios/App/Views.swift", "if let key { store.confirmDeployKey = key }",
      "if let p = store.projects.first { Task { await store.deploy(p) } }"),
     ("intents", "ios/Common/CancelBuildIntent.swift", "static let openAppWhenRun = true", "static let openAppWhenRun = false"),
     ("intents", "ios/Common/CancelBuildIntent.swift", "static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication",

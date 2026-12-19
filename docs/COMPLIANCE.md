@@ -24,12 +24,12 @@ and runs no identity management. Observer mode stops slips; it is not access con
 
 | Criterion | What Deploy Center contributes |
 |---|---|
-| CC6.1 logical access | keys per person and device, kept in the keychain (`…ThisDeviceOnly` on the iPhone); Face ID before every change on the phone; roles in the team config and by MDM (viewer, deployer, admin) |
+| CC6.1 logical access | keys per person and device, kept in the keychain (`…ThisDeviceOnly` on the iPhone); Face ID before every change on the phone; roles in the team config and by MDM (viewer, deployer, admin); key handling in [KEYS.md](KEYS.md#for-auditors-soc-2-cc61) |
 | CC6.2 granting and removing access | `deploys keys` (which key, where from, how old, last review); key age on the iPhone with a reminder after 90 days; observers in `deploy-center.json` |
 | CC6.3 least privilege | the role matrix of [TEAM.md](TEAM.md); keys made only for the phone; the phone cannot change env variables, domains, members or keys ([IPHONE-DATA.md](IPHONE-DATA.md#api-calls)) |
 | CC6.6 external threats | the app talks only to the listed API hosts (checked in CI); App Transport Security without exceptions; deep links start nothing |
 | CC6.7 data in transit | TLS only, to three hosts from the phone; keys only in the `Authorization` header |
-| CC6.8 unauthorized software | `deploys branch-protection` (required reviews and checks, no force push), `deploys org-hygiene`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
+| CC6.8 unauthorized software | `deploys branch-protection` (required reviews and checks, no force push), `deploys org-hygiene`, `deploys repo-access`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
 | CC7.1 detecting configuration changes | the [guard](GUARD.md) notices auto-deploy switched back on and turns it off again; `deploys env-check` and `deploys env-age` for env changes |
 | CC7.2 monitoring | notifications of failed builds, the journal, the audit log of the phone, `deploys error-watch` |
 | CC7.3, CC7.4 incidents | `deploys incident` (freeze, hold, note), rollback from the phone with Face ID, the journal as timeline |

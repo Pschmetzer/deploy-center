@@ -156,42 +156,6 @@ extension PhoneProject {
         building ? Color.activeText : failed ? Color.errorText : changed || neverDeployed ? .accentColor : paused ? .secondary
             : unknown ? Color.warningText : foreignRepo || noGitSource ? .secondary : Color.successText
     }
-    var stateText: String {
-        if building { return L("building", "baut") }
-        if failed { return latestState.map(Self.stateWord) ?? L("failed", "fehlgeschlagen") }
-        // Before `changed`: after a force push the compare fails and the count is unknown, not 0.
-        if rewritten && changed { return L("history rewritten (force push) · count unknown", "Verlauf neu geschrieben (Force-Push) · Anzahl unbekannt") }
-        if changed {
-            let prs = (pendingPRs ?? 0) > 0 ? plural(pendingPRs!, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast) + " · " : ""
-            guard let n = pendingCommits else { return prs + L("waiting · count unknown", "wartet · Anzahl unbekannt") }
-            return prs + (n == 1 ? L("1 commit waiting", "1 Commit wartet") : L("\(n) commits waiting", "\(n) Commits warten"))
-        }
-        if neverDeployed { return L("never deployed", "noch nie deployt") }
-        if paused { return L("paused", "pausiert") }
-        if rewritten { return L("history rewritten (force push)", "Verlauf neu geschrieben (Force-Push)") }
-        if let h = otherHost { return L("on \(h) · not checked here", "auf \(h) · hier nicht geprüft") }
-        if unknown { return L("state unknown · pull to reload", "Stand unbekannt · zum Neuladen ziehen") }
-        if noGitSource { return L("no Git source · can't deploy here", "keine Git-Quelle · hier nicht deploybar") }
-        if canceled { return L("up to date · last build canceled", "aktuell · letzter Build abgebrochen") }
-        return L("up to date", "aktuell")
-    }
-
-    /// What goes live, for the confirmation: the newest commit, how much waits, and what it costs.
-    var deploySummary: String {
-        let sha = headSha.map { " (\($0.prefix(7)))" } ?? ""
-        var s = headMsg.map { L("\"\($0)\"\(sha) ", "„\($0)“\(sha) ") } ?? ""
-        if let n = pendingCommits, n > 0 {
-            s += L("and \(plural(n, ("commit", "Commit"), ("commits", "Commits"))) in all", "und insgesamt \(plural(n, ("commit", "Commit"), ("commits", "Commits")))")
-            if let k = pendingPRs, k > 0 { s += L(" from \(plural(k, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast))", " aus \(plural(k, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast))") }
-            s += " "
-        }
-        let branch = branch ?? L("the connected branch", "dem verbundenen Branch")
-        let what = s.isEmpty ? L("The newest commit of \(branch) ", "Der neueste Commit von \(branch) ") : s
-        var out = what + L("goes live on \(provider.rawValue). This can cost build minutes.", "geht auf \(provider.rawValue) live. Das kann Build-Minuten kosten.")
-        if let t = latestAt { out += L(" Last deploy \(relative(t)).", " Letzter Deploy \(relative(t)).") }
-        if let u = DeployPlan.usualTime(HistoryCache.load(key)) { out += " " + u }
-        return ([out] + RiskHint.hints(titles: pendingTitles ?? [], pending: pendingCommits, info: pendingInfo).map(\.text) + [HistoryInsight.timeHint()].compactMap { $0 } + DeployWarnings.lines(self)).joined(separator: "\n")
-    }
 }
 
 struct Row: View {
@@ -209,6 +173,10 @@ struct Row: View {
     var showHost = false
     /// The row opens the project (not so in the selection sheet).
     var opens = true
+    /// Pinned to the top: a pin beside the name, also in search results (IDEEN-74 ui 231).
+    var pinned = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.textScale) private var scale
@@ -223,18 +191,35 @@ struct Row: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             if let r = running {
                 // No time here: the last deploy's time is from before this run started.
-                ProgressView().frame(width: iconWidth).accessibilityLabel(PhoneProject.stateWord(r))
+                VStack(spacing: 2) {
+                    ProgressView().frame(width: iconWidth).accessibilityLabel(PhoneProject.stateWord(r))
+                    // How long the build runs, when the host says when it began: a hang shows (ui 236).
+                    if p.building, let start = p.latestAt {
+                        TimelineView(.periodic(from: .now, by: reduceMotion ? 10 : 1)) { ctx in
+                            Text(RowWords.elapsed(ctx.date.timeIntervalSince(start))).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                    }
+                }
             } else {
                 Image(systemName: p.icon).foregroundStyle(p.tint).font(.title3).frame(width: iconWidth).accessibilityHidden(true)
             }
-            if density == .comfortable {
-                Text(Avatar.letter(p.shownName)).font(.caption.weight(.bold)).foregroundStyle(.white)
+            // No avatar at accessibility sizes: the room goes to the name (ui 228).
+            if density == .comfortable && !scale.isAccessibility {
+                // One line, shrunk if needed: a wide "W" stays inside the circle (ui 230).
+                Text(Avatar.letter(p.shownName)).font(.caption.weight(.bold)).foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.5)
                     .frame(width: iconWidth, height: iconWidth)
-                    .background(Self.palette[Avatar.colorIndex(p.key)], in: Circle()).accessibilityHidden(true)
+                    .background(Self.palette[Avatar.colorIndex(p.key)], in: Circle())
+                    // A thin ring keeps the dark circle visible on a black background (ui 229).
+                    .overlay { if colorScheme == .dark { Circle().strokeBorder(.white.opacity(0.2), lineWidth: 1) } }
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(p.shownName).font(.body.weight(.semibold))
+                    // One line at standard sizes, more where the text is large; cut in the middle so "-staging" stays (ui 220, 221).
+                    Text(p.shownName).font(.body.weight(.semibold)).lineLimit(AdaptiveLayout.titleLines(scale)).truncationMode(.middle)
+                    if pinned {
+                        Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.secondary).accessibilityLabel(L("pinned", "angeheftet"))
+                    }
                     if stale {
                         Image(systemName: "clock.badge.exclamationmark").font(.caption).foregroundStyle(Color.warningText)
                             .accessibilityLabel(L("last known state", "letzter bekannter Stand"))
@@ -245,15 +230,22 @@ struct Row: View {
                     }
                 }
                 if density == .comfortable {
-                    Text(line).font(.caption).foregroundStyle(.secondary)
+                    styledLine.font(.caption).foregroundStyle(.secondary)
+                    // The first words of the likely cause, from the log saved on this iPhone (ui 212).
+                    if let cause = RowWords.cause(p) { Text(cause).font(.caption2).foregroundStyle(Color.errorText).lineLimit(1) }
                 } else if p.building || p.failed {
                     // Compact stays compact: the longer line of a failed or building row in two lines at most.
-                    Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(line)
+                    styledLine.font(.caption).foregroundStyle(.secondary).lineLimit(2).help(line)
                 } else {
                     Text(p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(p.stateText)
                 }
                 if density == .comfortable, let d = DomainChip.text(p.shownDomain) {
-                    Label(d, systemImage: "link").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    // Readable grey, cut in the middle so the ending stays, and no "link" read out that cannot be tapped (ui 223–225).
+                    HStack(spacing: 3) {
+                        Image(systemName: "link").accessibilityHidden(true)
+                        Text(d).truncationMode(.middle)
+                    }
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if let other = sameAs {
                     Label(L("Same changes as \(other)", "Gleiche Änderungen wie \(other)"), systemImage: "equal.circle").font(.caption2).foregroundStyle(.secondary)
@@ -293,6 +285,21 @@ struct Row: View {
         guard running == nil, !ageColumn else { return "" }
         if p.building || p.failed { return p.latestAt.map { " · " + relative($0) } ?? "" }
         return p.changed ? p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" : ""
+    }
+    /// The line with its parts coloured: a failure in red (ui 222), a change waiting over a week in orange (ui 232);
+    /// at accessibility sizes the host and auto-deploy as symbols, not words (ui 235).
+    private var styledLine: Text {
+        let state = running.map(PhoneProject.runningText) ?? p.stateText
+        let stateText = p.failed && running == nil ? Text(state).foregroundStyle(Color.errorText) : Text(state)
+        let stale = p.changed && PendingAge.level(p.oldestPendingAt) == .stale
+        let ageText = stale ? Text(age).foregroundStyle(Color.warningText) : Text(age)
+        guard scale.isAccessibility else { return stateText + ageText + Text(hostWords) }
+        var out = stateText + ageText + Text(" ") + Text(Image(systemName: p.provider == .vercel ? "triangle.fill" : "r.circle"))
+        if p.autoDeploy { out = out + Text(" ") + Text(Image(systemName: "bolt.fill")) }
+        return out
+    }
+    private var hostWords: String {
+        " · " + p.provider.rawValue + (p.autoDeploy ? " · " + L("builds on push", "baut bei Push") : "")
     }
     private var line: String {
         let state = running.map(PhoneProject.runningText) ?? p.stateText

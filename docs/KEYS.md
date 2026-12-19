@@ -6,6 +6,13 @@ them, how to rotate and revoke them, and what a company sets up. German: [KEYS.d
 The short version: **one key per device**, **read-only where the host allows it**, **an end date**, and **revoke the
 old key once the new one works**.
 
+On the iPhone the screens are under *Settings → Limits and keys → Key care*: the keys with where they came from and a
+fingerprint, *Copy inventory*, *Share end dates*, the access review, a name for a new key, the guided rotation,
+*This key might be known* and the checklist to hand a device in. The sign-in with a code, the warnings at each end-date
+step, the SSO link, the audit-log entries for keys and the MDM keys below are in the app's logic and its tests
+(`KeyPolicy.swift`, `DeviceFlow.swift`, `GitHubSSO.swift`, `AuditLog.swift`, `ManagedConfig.swift`) and come to the
+screens in a later version.
+
 ## Where keys live
 
 - **Mac**: in the login keychain (`deploys <host> set-key` reads it from the clipboard or standard input, never from
@@ -59,8 +66,9 @@ Name a new token so you know later which device uses it. The iPhone app suggests
 
 ## End dates and warnings
 
-- GitHub tells the end of a fine-grained token in every answer; Vercel in `expiresAt`. The app warns 14, 7 and 1 day
-  before, once per step, and once when it has ended.
+- GitHub tells the end of a fine-grained token in every answer; Vercel in `expiresAt`. Under *Limits and keys* the app
+  shows when a GitHub token ends and can remind you 7 days before; warnings 14, 7 and 1 day before, once per step,
+  are prepared.
 - Render keys do not end. The app counts the days since you saved the key and recommends a new one after 90 days, or
   after `keyMaxAgeDays` when the company set it.
 - *Share end dates* makes a calendar file (`.ics`) with one all-day event per key that ends and an alarm a week
@@ -71,17 +79,17 @@ Name a new token so you know later which device uses it. The iPhone app suggests
 The app leads through it, step by step, and remembers where you are:
 
 1. Create the new key at the host (the app opens the token page).
-2. Paste it. The app asks the host who it belongs to; only a key that passes replaces the old one, so you never lock
-   yourself out.
+2. Paste it in Settings and tap *Test the keys*. The guide goes on only when a new key is saved and you confirm that
+   the test passed, so you never lock yourself out.
 3. Revoke the old key at the host.
 
-The audit log records the old fingerprint as replaced by the new one. A fingerprint is the first 12 characters of
+The guide keeps fingerprints only, never a key, and shows the old one replaced by the new one. A fingerprint is the first 12 characters of
 the key's SHA-256: enough to tell keys apart, not enough to find one.
 
 ## When a key may be known
 
-Tap *This key might be known*: the app deletes the key, opens the host's token page to revoke it, and writes an entry
-in the audit log. Then create a new one.
+Tap *This key might be known*: the app deletes the key on the device and opens the host's token page to
+revoke it. Then create a new one.
 
 GitHub scans public repositories for tokens. If it finds yours, it revokes it and sends you an email: create a new
 token and look for where the old one was written (a commit, a log, a screenshot). Vercel and Render do the same for
@@ -113,8 +121,8 @@ needs the app's secret: revoke it on GitHub under Settings → Applications.
 
 ## Access review
 
-Every 90 days the app reminds you to look at the list of keys (host, kind, age, end, where it came from, fingerprint)
-and confirm it; the confirmation goes into the audit log. On the Mac, `deploys keys review` follows the same rule and
+Every 90 days the app asks you to look at the list of keys (host, kind, age, end, where it came from, fingerprint)
+and confirm it; confirming sets a reminder for the next review. On the Mac, `deploys keys review` follows the same rule and
 `deploys keys confirm --yes` records it. *Copy inventory* gives the list as text for the IT. This is the evidence an
 auditor asks for under SOC 2 CC6.2 and CC6.3 and ISO 27001 A.5.18.
 
@@ -129,15 +137,15 @@ its own, so it adds no new identity: the hosts' own users, roles and SSO decide 
 | Least privilege | Read-only GitHub tokens; fine-grained only can be enforced; the app names a classic token with write scopes |
 | Ending and rotation | End dates read and warned; maximum age by MDM; guided rotation tested before it replaces |
 | Revocation | One key per device; borrowed keys can be forbidden; *This key might be known* |
-| Review | Access review every 90 days, confirmed in the audit log, inventory for the IT |
+| Review | Access review every 90 days, confirmed on the device, inventory for the IT |
 | Evidence | Audit log in the Mac journal's format, chained by SHA-256 (`deploys audit`) |
 
 ## When someone leaves
 
 1. Remove them from the Vercel team, the Render workspace and the GitHub organization. Their tokens stop working
    there at once, whatever device holds them.
-2. Have them hand in the company phone: *Settings → Hand in this device* deletes the keys and the data and shows a
-   checklist to tick.
+2. Have them hand in the company phone: *Key care → Hand in this device* is the checklist to tick, and *Remove all
+   keys from this device* in Settings deletes the keys.
 3. Revoke tokens that were made for shared machines (a CI, a Mac mini) and that they created.
 
 ## For the IT (MDM keys)

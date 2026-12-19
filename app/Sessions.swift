@@ -6,13 +6,19 @@ import SwiftUI
 import AppKit
 
 struct SessionsReport: Decodable, Equatable {
-    struct Settings: Decodable, Equatable { let prefix: String; let wait: Int; let idle: Int; let hours: Int }
-    struct Summary: Decodable, Equatable { let merged: Int; let mergedLastHour: Int; let open: Int; let waiting: Int; let stuck: Int; let closed: Int }
+    struct Settings: Decodable, Equatable { let prefix: String; let wait: Int; let idle: Int; let hours: Int; var orphan: Int? = nil }
+    struct Summary: Decodable, Equatable {
+        let merged: Int; let mergedLastHour: Int; let open: Int; let waiting: Int; let stuck: Int; let closed: Int
+        /// Branches without any pull request and without a commit for `orphan` hours; running sessions no Claude Code session on this Mac has checked out.
+        var orphaned: Int? = nil; var cloudOnly: Int? = nil
+    }
     struct RepoError: Decodable, Equatable { let repo: String; let error: String }
     struct Row: Decodable, Equatable, Identifiable {
         let repo: String; let branch: String; let state: String; let title: String?
         let pr: Int?; let url: String?; let session: String?
         let began: String?; let ended: String?; let minutes: Int?; let idleMinutes: Int?
+        /// A Claude Code session on this Mac has the branch checked out; the newest commit, change or end.
+        var local: Bool? = nil; var lastActivity: String? = nil
         var id: String { repo + "#" + branch }
     }
     let settings: Settings; let repos: [String]; let errors: [RepoError]; let summary: Summary; let sessions: [Row]
@@ -21,7 +27,7 @@ struct SessionsReport: Decodable, Equatable {
 /// Pure: which rows are news since the keys already seen. A key is "repo#branch:state", so every state is told once.
 enum SessionsNews {
     static func key(_ r: SessionsReport.Row) -> String { r.id + ":" + r.state }
-    static let told: Set<String> = ["merged", "closed", "waiting", "stuck"]
+    static let told: Set<String> = ["merged", "closed", "waiting", "stuck", "orphaned"]
     static func fresh(_ rows: [SessionsReport.Row], seen: Set<String>) -> [SessionsReport.Row] {
         rows.filter { told.contains($0.state) && !seen.contains(key($0)) }
     }
@@ -59,6 +65,10 @@ enum SessionsNews {
         }
         for r in news where r.state == "waiting" {
             out.append(("sessions-" + key(r), L("Pull request waits: #\(r.pr ?? 0)", "Pull Request wartet: #\(r.pr ?? 0)"), Demo.mask(r.title ?? r.branch)))
+        }
+        for r in news where r.state == "orphaned" {
+            out.append(("sessions-" + key(r), L("Branch without a pull request, no commit for a long time", "Branch ohne Pull Request, lange kein Commit"),
+                        Demo.mask(r.title ?? r.branch)))
         }
         for r in news where r.state == "stuck" {
             out.append(("sessions-" + key(r), L("Session seems stuck for \(r.idleMinutes ?? hold) min", "Session hängt seit \(r.idleMinutes ?? hold) Min."),
@@ -229,6 +239,11 @@ struct SessionsView: View {
                 badge("waiting", s.waiting, SessionsNews.waitingText(s.waiting), .orange)
                 badge("stuck", s.stuck, SessionsNews.stuckText(s.stuck), .red)
                 badge("open", s.open, L("\(s.open) open", "\(s.open) offen"), .blue)
+                if let o = s.orphaned, o > 0 { badge("orphaned", o, L("\(o) orphaned", "\(o) verwaist"), .purple) }
+                if let c = s.cloudOnly, c > 0 {
+                    Text(L("\(c) only in the cloud", "\(c) nur in der Cloud")).font(.caption).foregroundStyle(.secondary)
+                        .help(L("Running sessions whose branch no Claude Code session on this Mac has checked out", "Laufende Sitzungen, deren Branch keine Claude-Code-Sitzung auf diesem Mac ausgecheckt hat"))
+                }
             } else { Text(L("Cloud sessions", "Cloud-Sessions")).font(.headline) }
             Spacer()
             if let at = watch.checkedAt { Text(L("As of ", "Stand ") + uiTime(at)).foregroundStyle(.secondary).font(.caption) }
@@ -281,6 +296,11 @@ struct SessionsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(Self.windowNote(hours: r.settings.hours)).font(.caption).foregroundStyle(.secondary)
+            if let o = r.settings.orphan {
+                Text(L("Orphaned: a branch that never had a pull request and has no commit for \(o) h, also when older (deploys sessions set orphan <h>).",
+                       "Verwaist: ein Branch, der nie einen Pull Request hatte und seit \(o) Std. keinen Commit, auch wenn älter (deploys sessions set orphan <h>)."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -325,7 +345,7 @@ struct SessionRow: View {
                     .accessibilityLabel(L("Open the Claude session of \(Demo.mask(row.title ?? row.branch))", "Claude-Session von \(Demo.mask(row.title ?? row.branch)) öffnen"))
             }
             // Cloud sessions take no message from here: the follow-up is copied and pasted in the session.
-            if row.state == "stuck" || row.state == "waiting" {
+            if row.state == "stuck" || row.state == "waiting" || row.state == "orphaned" {
                 CopyButton(title: L("Copy follow-up", "Nachfrage kopieren")) { SessionRow.followUp(row) }.buttonStyle(.borderless).font(.caption)
             }
             if let s = row.url, let u = URL(string: s), let n = row.pr {
@@ -363,13 +383,17 @@ struct SessionRow: View {
         case "waiting": return L("pull request waits", "Pull Request wartet")
         case "stuck": return L("stuck", "hängt")
         case "pushed": return L("pushed, no pull request", "gepusht, kein Pull Request")
+        case "orphaned": return L("orphaned: no pull request, no commit for a long time", "verwaist: kein Pull Request, lange kein Commit")
         default: return L("open", "offen")
         }
     }
     private var detail: String {
         var s = ""
         if let m = row.minutes { s += L(" · \(m) min since the first commit", " · \(m) Min. seit dem ersten Commit") }
-        if let q = row.idleMinutes, row.state != "open" { s += L(" · quiet \(q) min", " · still seit \(q) Min.") }
+        if let q = row.idleMinutes, row.state != "open" {
+            s += q >= 2880 ? L(" · quiet \(q / 1440) days", " · still seit \(q / 1440) Tagen") : L(" · quiet \(q) min", " · still seit \(q) Min.")
+        }
+        if row.local == true { s += L(" · on this Mac", " · auf diesem Mac") }
         return s
     }
     private var icon: String {
@@ -378,6 +402,7 @@ struct SessionRow: View {
         case "closed": return "xmark.circle"
         case "waiting": return "hourglass"
         case "stuck": return "exclamationmark.triangle.fill"
+        case "orphaned": return "questionmark.circle"
         default: return "arrow.triangle.branch"
         }
     }
@@ -386,6 +411,7 @@ struct SessionRow: View {
         case "merged": return .green
         case "waiting": return .orange
         case "stuck": return .red
+        case "orphaned": return .purple
         case "closed": return .secondary
         default: return .blue
         }
