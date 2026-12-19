@@ -207,3 +207,14 @@ N14. ✅ Wartende Commits: wie viele Autoren, die ersten drei genannt.
 N15. ✅ Risiko-Hinweis „große Änderung“ (50 Dateien oder 2000 Zeilen).
 N16. ✅ Seite „Limits und Schlüssel“ (Alter der Schlüssel, Aufrufe übrig).
 N17. ✅ Rückgängig-Fenster und Vibrations-Schalter (Einstellungen).
+
+## Offen für Mac (Brücke)
+
+Die CLI-Seite steht: `deploys phone-feed [--refresh] --json` (lib/x-phone-feed.sh, Tests tests/x/phone-feed.sh, Golden-Dateien `ios/Tests/fixtures/phonefeed-v1.json` und `phonefeed-future.json`). Format `deploy-center-phone-feed`, Version 1; jeder Teil ist optional, unbekannt = null, nie 0. Offen ist die Swift-Seite (braucht Xcode/`swiftc`, lokale iOS-Session):
+
+- [ ] `shared/PhoneFeed.swift` (nur Foundation): `struct PhoneFeed: Codable, Equatable` mit `format`, `version`, `at` und den optionalen Teilen `deploys` (day, total, live, failed, perDay, failedPerDay), `costs` (days, builds, minutes, usd?, complete, priced), `freeze` (configured, closedNow?, reason?, rules[days?, dates?, from, to, reason?, projects?]), `oncall` (name, since?, swap), `budget` (configured, monthlyUsd?, spentUsd?, percent?, over?, asOf?), `savings` (since?, skipped, usd?, complete, asOf?), `domains` (problems, total, list[host, kind, daysLeft?, state], asOf?), `claude` (running, waiting, done, stopped, open, cloudOpen?, cloudDone?, asOf?). `kind` und `state` als String, nicht als Enum (neue Werte dürfen nicht brechen). `read(data:)` wie `DeploySnapshot.readOutcome`: falsches `format` → nicht unseres, höhere `version`, die nicht dekodiert → „Mac-App ist neuer“.
+- [ ] `PhoneLink`: drittes Schlüsselbund-Element `phonefeed` (wie `autopilot`: eigenes Element, `writePhoneFeed`/`readPhoneFeed`, in `remove()` mitlöschen).
+- [ ] Mac-App: alle 10 Minuten `deploys phone-feed --refresh --json` im Hintergrund (nur bei eingeschaltetem iPhone-Link, nicht im Demo-Modus), schreiben nur bei Änderung, unverändert spätestens nach einer Stunde (wie `AutopilotPhone.due`).
+- [ ] iOS-Tests (`ios/Tests/main.swift`): `phonefeed-v1.json` dekodiert vollständig, `phonefeed-future.json` (Version 2, unbekannte Felder, unbekannte `kind`/`state`) dekodiert ohne Fehler, fehlende Teile sind nil.
+- [ ] iOS-Anzeige: A1 Kopfzeile „N Deploys heute (M fehlgeschlagen)“ aus `deploys`; A28 Sparkline aus `perDay`/`failedPerDay`; A29 „Ersparnis seit …“ aus `savings`; A30 „Builds 7 Tage $X“ aus `costs` (bei `complete == false` mit „mind.“); B48/H116 Freeze: Banner „Deploy-Fenster zu: <reason>“ und Warnung in der Deploy-Bestätigung, wenn `closedNow`; D76/B42 Hinweis bei `domains.problems > 0`; D77 Hinweis bei `budget.over`; H120 „Bereitschaft: <name>“ in Insights; F100 Claude-Zahlen in Insights. Überall „Stand“ aus `asOf` bzw. `at` zeigen; älter als zwei Stunden: als veraltet markieren.
+- [ ] B49 Secrets-Scan der wartenden Commits: folgt in einem eigenen CLI-Paket als weiterer Teil `secrets` (nur Zahl und Art je Projekt, nie der Fund selbst).
