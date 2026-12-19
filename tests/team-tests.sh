@@ -211,6 +211,14 @@ fresh
   expect "dismissStale off: every approval counts" "$(s false)" "dev-five,dev-four,dev-three,dev-two"
   expect "dismissStale on: only what came after the head commit" "$(s true)" "dev-five,dev-four"
   expect "dismissStale on: a label on an issue naming the commit still counts" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one true | jq -r '[.have[].user] | join(",")')" "dev-two"
+  # approvalComment: on PR #15 dev-five's review has a text, dev-two's is blank; dev-four commented next to the label
+  # (as Dev-Four), dev-three's comment is blank. dev-one is the deployer and its comment counts for no one.
+  w() { team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one false "$1"; }
+  expect "approvalComment off: no word of it, every approval counts" "$(w false | jq -c '[[.have[].user], has("unexplained")]')" '[["dev-five","dev-four","dev-three","dev-two"],false]'
+  expect "approvalComment on: only approvals with a written reason count" "$(w true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],["dev-three","dev-two"]]'
+  expect "approvalComment on: no helper field leaks" "$(w true | jq -c '[.have[], .unexplained[] | has("nr")] | any')" "false"
+  expect "approvalComment and dismissStale together" "$(team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one true true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],[]]'
+  expect "approvalComment on: a label without any comments file does not count" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one false true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[[],["dev-two"]]'
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).
@@ -291,6 +299,16 @@ expect "team ask: dismissStale from overrides.json counts only fresh approvals" 
 expect "config: dismissStale and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale | "\(.value) \(.from)"')" "true overrides.json"
 jq -c '. + {dismissStale:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "config: overrides.json cannot turn dismissStale off again" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale.value')" "true"
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+# approvalComment from overrides.json: dev-two and dev-three approved without a reason.
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {approvalComment:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: approvalComment names who gave no reason" "$(jq -c '[.approvalComment, [.have[].user], [.unexplained[].user]]' <<< "$j")" '[true,["dev-five","dev-four"],["dev-three","dev-two"]]'
+has "team ask: says which approvals lack a reason" "$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web 2>&1)" "Without a reason (approvalComment): dev-three (label on #15), dev-two (review on PR #15)"
+expect "config: approvalComment and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.approvalComment | "\(.value) \(.from)"')" "true overrides.json"
+jq -c '. + {approvalComment:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "config: overrides.json cannot turn approvalComment off again" "$("${D[@]}" config --json | jq -r '.projects.web.approvalComment.value')" "true"
 cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1 | head -n 1)" "docs needs no approval."
 # phone: what the iPhone app may do, as it reads "iphone" (a project's keys replace the top's one by one).
@@ -508,6 +526,8 @@ out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
 expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
 has "validate: names the unknown key" "$out" "aprovals: unknown key"
 has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"approvalComment":"yes","projects":{"web":{"approvalComment":1}}}' > "$tmp/bad-why.json"
+expect "validate: approvalComment must be true or false" "$("${D[@]}" team validate "$tmp/bad-why.json" 2>&1 | grep -c 'approvalComment: true or false')" "2"
 printf '{"a":' > "$tmp/broken.json"
 has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
 # The keys the check knows are the schema's.
@@ -543,6 +563,40 @@ GH2
   export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
   : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
   expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"
+  exit "$fails"
+); fails=$?
+
+# --- freezeExempt and requireRollbackPlan (docs/CHANGE-MANAGEMENT.md) ---
+(
+  export DEPLOYS_CONFIG="$tmp/cm" DEPLOYS_JOURNAL="$tmp/cm/journal.jsonl"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/freeze > "$DEPLOYS_CONFIG/team-repos"
+  cfg="$("${D[@]}" config --json 2>/dev/null)"
+  expect "freezeExempt: the top freeze of the file is lifted for that project" "$(q '.projects.site.freeze.value // [] | length')" "0"
+  expect "freezeExempt: others keep it" "$(q '.projects.app.freeze.value | map(.reason) | join(",")')" "Year end"
+  expect "freezeExempt: a freeze in the entry of the project still holds" "$(q '.projects.help.freeze.value | map(.reason) | join(",")')" "Own"
+  expect "requireRollbackPlan: the default of the file, a project may lower it" "$(q '[.projects.app.requireRollbackPlan.value, .projects.help.requireRollbackPlan.value] | map(tostring) | join(",")')" "30,false"
+  echo '{"requireRollbackPlan":false,"projects":{"help":{"requireRollbackPlan":7,"freezeExempt":true}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  cfg="$("${D[@]}" config --json 2>/dev/null)"
+  expect "requireRollbackPlan: this Mac can tighten it, not turn it off" "$(q '[.projects.app.requireRollbackPlan.value, .projects.help.requireRollbackPlan.value] | map(tostring) | join(",")')" "30,7"
+  expect "freezeExempt: this Mac cannot lift a freeze" "$(q '.projects.app.freeze.value | length')" "1"
+  rm -f "$DEPLOYS_CONFIG/overrides.json"
+  # The gate itself, sourced: no deploy is started.
+  gate() { DEPLOYS_LIB=1 bash -c '. ./deploys; team_rollback_gate vercel "$1" "$(team_effective)"' _ "$1" 2>&1; }
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: no target in the history refuses" "$rc:$(echo "$out" | grep -c 'No rollback plan for app: no successful production deploy of app in the history to roll back to from the last 30 days')" "1:1"
+  printf '%s\n' '{"at":"2026-09-01T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' > "$DEPLOYS_JOURNAL"
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: a target older than the days refuses" "$rc" "1"
+  printf '%s\n' 'not json' '{"at":"2026-11-02T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' >> "$DEPLOYS_JOURNAL"
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: a young enough target lets it through (a broken line is skipped)" "$rc:$out" "0:"
+  out="$(gate site)"; rc=$?
+  expect "requireRollbackPlan: other projects still need their own" "$rc" "1"
+  out="$(DEPLOYS_FORCE_REASON="first deploy" gate site)"; rc=$?
+  expect "requireRollbackPlan: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.name)"')" "0:forced site"
+  expect "requireRollbackPlan: off for a project" "$(gate help; echo "rc=$?")" "rc=0"
+  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
+  out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
+  expect "validate: requireRollbackPlan and freezeExempt are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false')" "1:2"
   exit "$fails"
 ); fails=$?
 

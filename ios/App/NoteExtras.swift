@@ -41,6 +41,12 @@ struct NoteInbox: Codable, Equatable {
     mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }
     mutating func markRead(_ id: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].read = true } }
     mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }
+    /// A tapped notification: its entries are read; one posted without an id is found by its project, newest first (IDEEN-74 ui 1581).
+    mutating func markRead(noteIdentifier: String, project: String?) {
+        var hit = false
+        for i in entries.indices where entries[i].id.hasPrefix(noteIdentifier + "@") { entries[i].read = true; hit = true }
+        if !hit, let project, let i = entries.firstIndex(where: { $0.project == project && !$0.read }) { entries[i].read = true }
+    }
 
     static func load(_ d: UserDefaults = .standard) -> NoteInbox {
         // A damaged or foreign value is dropped instead of crashing.
@@ -48,6 +54,11 @@ struct NoteInbox: Codable, Equatable {
     }
     func save(_ d: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.defaultsKey) }
+    }
+    /// The unread count, or nil when a saved history cannot be read: Settings shows "–" then, not 0 (IDEEN-74 ui 1249).
+    static func unreadIfReadable(_ d: UserDefaults = .standard) -> Int? {
+        guard let data = d.data(forKey: defaultsKey) else { return 0 }
+        return (try? JSONDecoder().decode(NoteInbox.self, from: data))?.unread
     }
 }
 
@@ -144,7 +155,7 @@ extension Review.Stats {
     func text(year: Int, recovery: TimeInterval?) -> String {
         var lines = [L("Deploy review \(year)", "Deploy-Rückblick \(year)"),
                      L("Deploys: \(deploys), failed: \(failures)", "Deploys: \(deploys), fehlgeschlagen: \(failures)"),
-                     L("Longest streak without a failure: \(cleanStreak) days", "Längste Serie ohne Fehler: \(cleanStreak) Tage")]
+                     L("Longest streak without a failure: ", "Längste Serie ohne Fehler: ") + plural(cleanStreak, ("day", "Tag"), ("days", "Tage"))]
         if let r = recovery { lines.append(L("A failure usually lasts ", "Ein Fehler dauert meist ") + Recovery.words(r)) }
         return lines.joined(separator: "\n")
     }

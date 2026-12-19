@@ -503,6 +503,9 @@ the token of a Claude routine, instead of the keychain (for CI; never put it on 
 .B DEPLOYS_CLAUDE_PROJECTS
 where Claude Code keeps its project folders (default ~/.claude/projects)
 .TP
+.B DEPLOYS_CLAUDE_USAGE_NOW
+a fixed clock (epoch seconds) for deploys claude\-usage and the other Claude session checks; for tests
+.TP
 .B DEPLOYS_AUTOFIX_PER_DAY, DEPLOYS_AUTOFIX_PER_PROJECT
 autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/autofix\-limits.json with perDay and perProject, the variables win
 .TP

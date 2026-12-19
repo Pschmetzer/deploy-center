@@ -18,6 +18,9 @@ struct ListActions {
     var current: ListShortcut?
     /// Whether the selected project is pinned: the menu says "Unpin" then.
     var pinned = false
+    /// ⌘← and ⌘→: the repository group of the selected project (only while grouped by repository, IDEEN-74 ui 48).
+    var collapse: (() -> Void)?
+    var expand: (() -> Void)?
 }
 extension FocusedValues {
     @Entry var listActions: ListActions?
@@ -56,6 +59,10 @@ struct ListCommands: Commands {
                 .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(list == nil)
             Button(L("Group by repository", "Nach Repository gruppieren")) { list?.toggleGroups() }
                 .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(list == nil)
+            Button(L("Collapse the selected project's group", "Gruppe des gewählten Projekts zuklappen")) { list?.collapse?() }
+                .keyboardShortcut(.leftArrow, modifiers: .command).disabled(list?.collapse == nil)
+            Button(L("Expand the selected project's group", "Gruppe des gewählten Projekts aufklappen")) { list?.expand?() }
+                .keyboardShortcut(.rightArrow, modifiers: .command).disabled(list?.expand == nil)
             Divider()
             Button(L("Back to the list", "Zurück zur Liste")) { selected?.wrappedValue = nil }
                 .keyboardShortcut("[").disabled(selected?.wrappedValue == nil)
@@ -69,6 +76,10 @@ struct ListCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .shift]).disabled(list?.pin == nil)
             Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { list?.hide?() }
                 .keyboardShortcut("h", modifiers: [.command, .shift]).disabled(list?.hide == nil)
+            Divider()
+            // Names gone in a second before a screen is shared; showing them again asks for Face ID (IDEEN-74 ui 1227).
+            Button(L("Hide or show project names", "Projektnamen verbergen oder zeigen")) { NameMaskSwitch.toggle(store: PhoneStore.shared) }
+                .keyboardShortcut("h", modifiers: [.command, .option])
         }
     }
 }
@@ -85,13 +96,19 @@ struct ShortcutsView: View {
             Row(keys: "⌘[", text: L("Back to the list", "Zurück zur Liste")), Row(keys: "⌘,", text: L("Settings", "Einstellungen"))]),
          (L("Filter", "Filter"), ListShortcut.allCases.map { Row(keys: "⌘\($0.rawValue)", text: $0.title) } + [
             Row(keys: "⇧⌘C", text: L("Only changed projects", "Nur geänderte Projekte")),
-            Row(keys: "⇧⌘G", text: L("Group by repository", "Nach Repository gruppieren"))]),
+            Row(keys: "⇧⌘G", text: L("Group by repository", "Nach Repository gruppieren")),
+            Row(keys: "⌘←", text: L("Collapse the selected project's group", "Gruppe des gewählten Projekts zuklappen")),
+            Row(keys: "⌘→", text: L("Expand the selected project's group", "Gruppe des gewählten Projekts aufklappen"))]),
          (L("Actions", "Aktionen"), [
             Row(keys: "⌘R", text: L("Reload", "Neu laden")),
             Row(keys: "⌘C", text: L("Copy the selected project's domain", "Domain des gewählten Projekts kopieren")),
             Row(keys: "⇧⌘P", text: L("Pin or unpin", "Anheften oder lösen")),
             Row(keys: "⇧⌘H", text: L("Hide the selected project until tomorrow morning", "Ausgewähltes Projekt bis morgen früh ausblenden")),
-            Row(keys: "⌘D", text: L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)"))])]
+            Row(keys: "⌥⌘H", text: L("Hide or show project names", "Projektnamen verbergen oder zeigen")),
+            Row(keys: "⌘D", text: L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)")),
+            Row(keys: "⌘O", text: L("Open the selected project's domain", "Domain des gewählten Projekts öffnen")),
+            Row(keys: "⌘Y", text: L("Recent deploys", "Letzte Deploys")),
+            Row(keys: "⎋ / ⌘Z", text: L("Cancel a deploy that is about to start", "Einen gleich startenden Deploy abbrechen"))])]
     }
     var body: some View {
         List {
@@ -116,9 +133,12 @@ struct ShortcutsView: View {
             switch c {
             case "⌘": L("Command", "Befehl")
             case "⇧": L("Shift", "Umschalt")
+            case "⌥": L("Option", "Wahl")
             case "⎋": L("Escape", "Escape")
             case "[": L("left bracket", "eckige Klammer auf")
             case ",": L("comma", "Komma")
+            case "←": L("left arrow", "Pfeil nach links")
+            case "→": L("right arrow", "Pfeil nach rechts")
             default: String(c)
             }
         }.joined(separator: " ")
