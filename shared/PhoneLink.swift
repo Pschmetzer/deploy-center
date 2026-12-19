@@ -52,6 +52,8 @@ enum PhoneLink {
     struct AutopilotState: Codable, Equatable {
         var at: Date
         var autopilot: DeploySnapshot.Autopilot
+        /// The Mac's own name ("From Studio"), for more than one Mac. Last and optional: older Macs send none.
+        var mac: String? = nil
     }
 
     private static func base(_ group: String, account: String = PhoneLink.account) -> [String: Any] {

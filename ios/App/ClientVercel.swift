@@ -175,9 +175,9 @@ struct Vercel {
                                 sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
         }
     }
-    /// The newest ready preview of every branch, newest first (read only).
+    /// The newest preview of every branch, newest first, with its state: a broken or building one shows as such (read only).
     func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
-        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60&state=READY")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60")) as? JSON)?["deployments"] as? [JSON]) ?? []
         var seen = Set<String>()
         return list.compactMap { d in
             guard d.str("target") != "production", let id = d.str("uid"), let host = d.str("url"),
@@ -186,14 +186,16 @@ struct Vercel {
             guard seen.insert(branch.isEmpty ? id : branch).inserted else { return nil }
             return PreviewDeploy(id: id, url: url, branch: LogMask.mask(branch) ?? "",
                                  title: firstLine(d.str("meta.githubCommitMessage")).flatMap { LogMask.mask($0) },
-                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) })
+                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) },
+                                 state: d.str("state") ?? d.str("readyState"), sha: d.str("meta.githubCommitSha").map { String($0.prefix(7)) })
         }
     }
 
     /// Time spent building since `since`, per project: every deploy (production and preview), from the start of
     /// the build to "ready". An estimate of build minutes, not a bill. Reads at most 10 pages of 100.
-    func buildTime(since: Date) async throws -> BuildUsage {
-        var u = BuildUsage(), until: Int? = nil, pages = 0
+    /// With `before` only deploys before then (last month, for the comparison).
+    func buildTime(since: Date, before: Date? = nil) async throws -> BuildUsage {
+        var u = BuildUsage(), until: Int? = before.map { Int($0.timeIntervalSince1970 * 1000) }, pages = 0
         let from = Int(since.timeIntervalSince1970 * 1000)
         repeat {
             let r = try await http.get(t("/v6/deployments?limit=100&since=\(from)" + (until.map { "&until=\($0)" } ?? ""))) as? JSON
@@ -201,6 +203,7 @@ struct Vercel {
                 guard let name = d.str("name"), let a = d.int("buildingAt"), let b = d.int("ready"), b > a else { continue }
                 u.seconds[name, default: 0] += Double(b - a) / 1000
                 u.builds += 1
+                if let state = d.str("state") ?? d.str("readyState"), state == "ERROR" || state == "CANCELED" { u.failed += 1 }
             }
             until = r?.int("pagination.next")
             pages += 1

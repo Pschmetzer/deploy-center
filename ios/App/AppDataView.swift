@@ -12,7 +12,16 @@ struct SettingsDocument: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
+/// The diagnostics text, made only when it is shared or looked at: not at every redraw over 200 projects.
+struct DiagnosticsText: Transferable {
+    let make: @MainActor @Sendable () -> String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .plainText) { item in Data(await item.make().utf8) }
+    }
+}
+
 struct AppDataView: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var histories = 0
     @State private var projects = 0
     @State private var listAt: Date?
@@ -50,11 +59,13 @@ struct AppDataView: View {
             }
             Section {
                 Button(L("Export settings …", "Einstellungen exportieren …")) { Task { await startExport() } }
+                    .keyboardShortcut("e")
                     .fileExporter(isPresented: $exporting, document: export, contentType: .json, defaultFilename: "deploy-center-settings") { r in
                         if case .success = r { outcome = L("Settings saved.", "Einstellungen gesichert.") }
                         if case .failure = r { outcome = L("Could not save the file.", "Die Datei ließ sich nicht sichern.") }
                     }
                 Button(L("Import settings …", "Einstellungen importieren …")) { importing = true }
+                    .keyboardShortcut("o")
                     .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { r in
                         if case .success(let url) = r { load(url) }
                     }
@@ -64,10 +75,15 @@ struct AppDataView: View {
                        "Die Datei nennt deine Projekte. Sie enthält angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen, nie einen Schlüssel oder ein Token. Beim Import kann die Datei Spotlight ausschalten; Sperre und Schutz ändert sie nie."))
             }
             Section {
-                ShareLink(item: diagnostics) { Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope") }
+                NavigationLink {
+                    DiagnosticsPreview(item: DiagnosticsText { diagnostics })
+                } label: { Label(L("Show diagnostics", "Diagnose ansehen"), systemImage: "doc.text.magnifyingglass") }
+                ShareLink(item: DiagnosticsText { diagnostics }, preview: SharePreview(L("Deploy Center diagnostics", "Deploy-Center-Diagnose"))) {
+                    Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope")
+                }
             } footer: {
-                Text(L("Versions, counts and sizes only. No project names, domains, error texts or keys.",
-                       "Nur Versionen, Anzahlen und Größen. Keine Projektnamen, Domains, Fehlertexte oder Schlüssel."))
+                Text(L("Versions, counts and sizes only. No project names, domains, error texts or keys. You can read the text before sending it.",
+                       "Nur Versionen, Anzahlen und Größen. Keine Projektnamen, Domains, Fehlertexte oder Schlüssel. Du siehst den Text vor dem Senden."))
             }
             Section {
                 Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }
@@ -75,10 +91,18 @@ struct AppDataView: View {
             }
         }
         .navigationTitle(L("Data of this app", "Daten dieser App"))
+        // At the largest text sizes the big title would take two lines of the screen.
+        .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic)
+        // iPad: a settings file dropped from Files is read like one picked with "Import".
+        .dropDestination(for: URL.self) { urls, _ in
+            guard let url = urls.first(where: { $0.pathExtension.lowercased() == "json" }) else { return false }
+            load(url); return true
+        }
         .onAppear(perform: read)
         .alert(L("Import these settings?", "Diese Einstellungen importieren?"),
                isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { file in
-            Button(L("Import", "Importieren")) { apply(file) }
+            // It replaces what is there: shown with the weight of it.
+            Button(L("Import", "Importieren"), role: .destructive) { apply(file) }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { _ in
             Text(L("Pins, muted projects, notes and settings in the file replace the ones on this iPhone. What the file does not hold stays as it is.",
@@ -153,5 +177,23 @@ struct AppDataView: View {
         recent = RecentSearches.all().count
         pins = Pins.all().count
         hidden = Snooze.active().count
+    }
+}
+
+/// The diagnostics as they will be sent, to read before sharing.
+struct DiagnosticsPreview: View {
+    let item: DiagnosticsText
+    @State private var text = ""
+    var body: some View {
+        ScrollView {
+            Text(text).font(.footnote.monospaced()).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading).padding()
+        }
+        .navigationTitle(L("Diagnostics", "Diagnose"))
+        .onAppear { text = item.make() }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ShareLink(item: item, preview: SharePreview(L("Deploy Center diagnostics", "Deploy-Center-Diagnose")))
+        }
     }
 }

@@ -1,0 +1,373 @@
+// Deploy Center — Agents: give a task to a Claude agent and chat with it, and chat with the Claude Code sessions
+// that already run on this Mac.
+// Team agents: the agents of the person's mods (~/.claude/plugins/cache/my-mods/*/…/register.ts) plus the ones the
+// `claude` CLI knows. A task is a thread: agent + folder + messages; each message is one `claude -p --resume` in that
+// folder, so the agent keeps its context. Threads are kept in ~/.config/deploys/agent-chats.json.
+// Running sessions: the transcript (~/.claude/projects/…/<session>.jsonl) as a chat; a message goes out with
+// `deploys control send` and arrives at the session's next step. The label is the assignment (same as in the
+// sessions window).
+
+import AppKit
+import SwiftUI
+
+struct AgentDef: Identifiable, Hashable {
+    let name: String
+    let description: String
+    let model: String?
+    /// The `--agents` JSON, when the CLI does not know the agent by itself (mod agents).
+    let inline: String?
+    var id: String { name }
+}
+
+struct AgentMessage: Codable, Hashable {
+    let role: String  // "user" or "agent"
+    let text: String
+    let at: Date
+}
+
+struct AgentThread: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var agent: String
+    var folder: String
+    var title: String
+    var session: String?
+    var allowEdits = false
+    var messages: [AgentMessage] = []
+}
+
+enum AgentCatalog {
+    /// `name: '…'`-style fields of one `$.agent.register({…})` call.
+    static func field(_ key: String, in block: String) -> String? {
+        guard let r = block.range(of: "\(key):\\s*'((?:[^'\\\\]|\\\\.)*)'", options: .regularExpression) else { return nil }
+        let m = String(block[r])
+        guard let start = m.firstIndex(of: "'") else { return nil }
+        return String(m[m.index(after: start)..<m.index(before: m.endIndex)]).replacingOccurrences(of: "\\'", with: "'")
+    }
+
+    static func tools(in block: String) -> [String] {
+        guard let r = block.range(of: "\\btools:\\s*\\[[^\\]]*\\]", options: .regularExpression) else { return [] }
+        return block[r].split(separator: "'").enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) }
+    }
+
+    /// Agents a mod registers; the name gets the mod's name in front, as in Claude Code (team:recherche).
+    static func modAgents(_ source: String, mod: String) -> [AgentDef] {
+        source.components(separatedBy: "agent.register(").dropFirst().compactMap { part in
+            let block = String(part.prefix(while: { $0 != ")" }))
+            guard let name = field("name", in: block), let prompt = field("prompt", in: block) else { return nil }
+            let desc = field("description", in: block) ?? ""
+            let model = field("model", in: block)
+            var def: [String: Any] = ["description": desc, "prompt": prompt]
+            if let model { def["model"] = model }
+            let tools = tools(in: block)
+            if !tools.isEmpty { def["tools"] = tools }
+            let full = "\(mod):\(name)"
+            let json = (try? JSONSerialization.data(withJSONObject: [full: def])).map { String(decoding: $0, as: UTF8.self) }
+            return AgentDef(name: full, description: desc, model: model, inline: json)
+        }
+    }
+
+    /// The names after "Available agents:" in the CLI's answer to an unknown agent (no model call).
+    static func cliNames(_ text: String) -> [String] {
+        guard let r = text.range(of: "Available agents:") else { return [] }
+        return text[r.upperBound...].split(whereSeparator: { $0 == "," || $0 == "\n" })
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    static func load() async -> [AgentDef] {
+        var out: [AgentDef] = []
+        let mods = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/plugins/cache/my-mods")
+        for mod in (try? FileManager.default.contentsOfDirectory(atPath: mods.path)) ?? [] {
+            let dir = mods.appendingPathComponent(mod)
+            for v in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] {
+                if let s = try? String(contentsOf: dir.appendingPathComponent(v).appendingPathComponent("hooks/register.ts"), encoding: .utf8) {
+                    out += modAgents(s, mod: mod).filter { d in !out.contains { $0.name == d.name } }
+                }
+            }
+        }
+        let r = await AgentRunner.claude(["-p", "--agent", "deploy-center-list-agents", "x"], cwd: nil, timeout: 30)
+        for n in cliNames(String(decoding: r.out, as: UTF8.self)) where !out.contains(where: { $0.name == n }) {
+            out.append(AgentDef(name: n, description: "", model: nil, inline: nil))
+        }
+        return out
+    }
+}
+
+enum AgentRunner {
+    static func claude(_ args: [String], cwd: URL?, timeout: Double) async -> (status: Int32?, out: Data) {
+        await Tool.exec("/usr/bin/env", ["PATH=" + Tool.searchPath, "claude"] + args, cwd: cwd, mergeStderr: true, timeout: timeout)
+    }
+
+    /// One turn: the reply text and the session to resume next time.
+    static func ask(_ t: AgentThread, def: AgentDef?, text: String) async -> (reply: String, session: String?, failed: Bool) {
+        var args = ["-p", "--output-format", "json", "--agent", t.agent]
+        if let inline = def?.inline { args += ["--agents", inline] }
+        if let s = t.session { args += ["--resume", s] }
+        if t.allowEdits { args += ["--permission-mode", "acceptEdits"] }
+        args += ["--", text]
+        let r = await claude(args, cwd: URL(fileURLWithPath: t.folder), timeout: 1800)
+        guard let obj = try? JSONSerialization.jsonObject(with: r.out) as? [String: Any] else {
+            let raw = String(decoding: r.out, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            return (raw.isEmpty ? L("No answer (time limit or claude not found).", "Keine Antwort (Zeitlimit oder claude nicht gefunden).") : Tool.shorten(raw, max: 800), t.session, true)
+        }
+        let reply = (obj["result"] as? String) ?? ""
+        return (reply.isEmpty ? L("(empty answer)", "(leere Antwort)") : reply, (obj["session_id"] as? String) ?? t.session, (obj["is_error"] as? Bool) ?? false)
+    }
+}
+
+@MainActor
+final class AgentsStore: ObservableObject {
+    static let shared = AgentsStore()
+    @Published var agents: [AgentDef] = []
+    @Published var threads: [AgentThread] = []
+    @Published var busy: Set<UUID> = []
+    private var file: URL { QuitApps.configDir.appendingPathComponent("agent-chats.json") }
+
+    init() {
+        if let d = try? Data(contentsOf: file), let t = try? JSONDecoder().decode([AgentThread].self, from: d) { threads = t }
+    }
+
+    func loadAgents() async { if agents.isEmpty { agents = await AgentCatalog.load() } }
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: QuitApps.configDir, withIntermediateDirectories: true)
+        if let d = try? JSONEncoder().encode(threads) { try? d.write(to: file, options: [.atomic]) }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+
+    func create(agent: String, folder: String, task: String, allowEdits: Bool) -> UUID {
+        var t = AgentThread(agent: agent, folder: folder, title: String(task.prefix(80)))
+        t.allowEdits = allowEdits
+        threads.insert(t, at: 0); save()
+        Task { await send(t.id, task) }
+        return t.id
+    }
+
+    func delete(_ id: UUID) { threads.removeAll { $0.id == id }; save() }
+
+    func send(_ id: UUID, _ text: String) async {
+        guard let i = threads.firstIndex(where: { $0.id == id }), !busy.contains(id) else { return }
+        threads[i].messages.append(AgentMessage(role: "user", text: text, at: Date())); save()
+        busy.insert(id)
+        let t = threads[i]
+        let r = await AgentRunner.ask(t, def: agents.first { $0.name == t.agent }, text: text)
+        busy.remove(id)
+        guard let j = threads.firstIndex(where: { $0.id == id }) else { return }
+        threads[j].session = r.session
+        threads[j].messages.append(AgentMessage(role: "agent", text: (r.failed ? "⚠︎ " : "") + r.reply, at: Date())); save()
+    }
+}
+
+/// The readable part of a Claude Code transcript: what the person and the session wrote, no tool calls.
+enum Transcript {
+    static func file(session: String, cwd: String) -> URL? {
+        let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
+        let dir = String(cwd.map { $0.isLetter || $0.isNumber ? $0 : "-" })
+        let direct = root.appendingPathComponent(dir).appendingPathComponent("\(session).jsonl")
+        if FileManager.default.fileExists(atPath: direct.path) { return direct }
+        for d in (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? [] {
+            let f = root.appendingPathComponent(d).appendingPathComponent("\(session).jsonl")
+            if FileManager.default.fileExists(atPath: f.path) { return f }
+        }
+        return nil
+    }
+
+    static func text(_ content: Any?) -> String? {
+        if let s = content as? String { return s }
+        guard let parts = content as? [[String: Any]] else { return nil }
+        let texts = parts.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }
+        return texts.isEmpty ? nil : texts.joined(separator: "\n")
+    }
+
+    /// The last `limit` messages; only the end of a big file is read.
+    static func messages(_ url: URL, limit: Int = 40) -> [AgentMessage] {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return [] }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        try? h.seek(toOffset: size > 1_000_000 ? size - 1_000_000 : 0)
+        let data = (try? h.readToEnd()) ?? Data()
+        var out: [AgentMessage] = []
+        for line in data.split(separator: UInt8(ascii: "\n")) {
+            guard let o = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
+                  let type = o["type"] as? String, type == "user" || type == "assistant",
+                  o["isMeta"] as? Bool != true,
+                  let m = o["message"] as? [String: Any], let t = text(m["content"]),
+                  !t.hasPrefix("<"), !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            out.append(AgentMessage(role: type == "user" ? "user" : "agent", text: t, at: Date()))
+        }
+        return Array(out.suffix(limit))
+    }
+}
+
+struct AgentsView: View {
+    enum Pick: Hashable { case thread(UUID), session(String), new }
+    @ObservedObject private var store = AgentsStore.shared
+    @ObservedObject private var control = SessionControlStore.shared
+    @State private var pick: Pick? = .new
+
+    var body: some View {
+        NavigationSplitView {
+            List(selection: $pick) {
+                Label(L("New task", "Neue Aufgabe"), systemImage: "plus.bubble").tag(Pick.new)
+                Section(L("Team agents", "Team-Agents")) {
+                    ForEach(store.threads) { t in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.title).lineLimit(1)
+                            Text("\(t.agent) · \(URL(fileURLWithPath: t.folder).lastPathComponent)" + (store.busy.contains(t.id) ? " · …" : ""))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        .tag(Pick.thread(t.id))
+                        .contextMenu { Button(L("Delete", "Löschen"), role: .destructive) { store.delete(t.id) } }
+                    }
+                }
+                Section(L("Running sessions", "Laufende Sessions")) {
+                    ForEach(control.sessions) { s in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(control.labels[s.session] ?? s.folder).lineLimit(1)
+                            Text("\(s.folder) · \(s.state)").font(.caption).foregroundStyle(.secondary)
+                        }.tag(Pick.session(s.session))
+                    }
+                }
+            }
+            .frame(minWidth: 240)
+        } detail: {
+            switch pick {
+            case .thread(let id)?: AgentThreadView(id: id)
+            case .session(let id)?:
+                if let s = control.sessions.first(where: { $0.session == id }) { SessionChatView(s: s) }
+                else { Text(L("The session has ended.", "Die Session ist beendet.")).foregroundStyle(.secondary) }
+            default: NewAgentTaskView { pick = .thread($0) }
+            }
+        }
+        .frame(minWidth: 820, minHeight: 520)
+        .task { control.start(); await control.refresh(); await store.loadAgents() }
+    }
+}
+
+struct NewAgentTaskView: View {
+    var onCreate: (UUID) -> Void
+    @ObservedObject private var store = AgentsStore.shared
+    @AppStorage("agentsLastAgent") private var agent = ""
+    @AppStorage("agentsLastFolder") private var folder = ""
+    @State private var task = ""
+    @State private var allowEdits = false
+
+    var body: some View {
+        Form {
+            Picker(L("Agent", "Agent"), selection: $agent) {
+                ForEach(store.agents) { a in Text(a.name + (a.model.map { " (\($0))" } ?? "")).tag(a.name) }
+            }
+            if let d = store.agents.first(where: { $0.name == agent })?.description, !d.isEmpty {
+                Text(d).font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                TextField(L("Folder", "Ordner"), text: $folder)
+                Button(L("Choose …", "Wählen …")) {
+                    let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
+                    if p.runModal() == .OK, let u = p.url { folder = u.path }
+                }
+            }
+            Toggle(L("May change files", "Darf Dateien ändern"), isOn: $allowEdits)
+            TextField(L("Task", "Aufgabe"), text: $task, axis: .vertical).lineLimit(4...12)
+            Button(L("Assign", "Zuteilen")) { onCreate(store.create(agent: agent, folder: folder, task: task, allowEdits: allowEdits)); task = "" }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(agent.isEmpty || task.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                          || !FileManager.default.fileExists(atPath: folder))
+        }
+        .formStyle(.grouped)
+        .onAppear { if folder.isEmpty { folder = FileManager.default.homeDirectoryForCurrentUser.path } }
+        .onChange(of: store.agents) { _, a in if !a.contains(where: { $0.name == agent }) { agent = a.first?.name ?? "" } }
+    }
+}
+
+struct ChatList: View {
+    let messages: [AgentMessage]
+    let waiting: Bool
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
+                        HStack {
+                            if m.role == "user" { Spacer(minLength: 60) }
+                            Text((try? AttributedString(markdown: m.text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(m.text)).textSelection(.enabled).padding(8)
+                                .background(RoundedRectangle(cornerRadius: 8).fill(m.role == "user" ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1)))
+                            if m.role != "user" { Spacer(minLength: 60) }
+                        }.id(i)
+                    }
+                    if waiting { ProgressView().controlSize(.small).id(-1) }
+                }.padding()
+            }
+            .onChange(of: messages.count) { _, n in withAnimation { proxy.scrollTo(waiting ? -1 : n - 1, anchor: .bottom) } }
+            .onAppear { proxy.scrollTo(messages.count - 1, anchor: .bottom) }
+        }
+    }
+}
+
+struct ChatInput: View {
+    let disabled: Bool
+    let send: (String) -> Void
+    @State private var text = ""
+    var body: some View {
+        HStack(alignment: .bottom) {
+            TextField(L("Message", "Nachricht"), text: $text, axis: .vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
+            Button(L("Send", "Senden")) { send(text); text = "" }
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(disabled || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }.padding(10)
+    }
+}
+
+struct AgentThreadView: View {
+    let id: UUID
+    @ObservedObject private var store = AgentsStore.shared
+    var body: some View {
+        if let t = store.threads.first(where: { $0.id == id }) {
+            VStack(spacing: 0) {
+                HStack {
+                    Text(t.agent).font(.headline)
+                    Text(t.folder).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                    Spacer()
+                    if t.allowEdits { Text(L("may change files", "darf Dateien ändern")).font(.caption).foregroundStyle(.orange) }
+                }.padding(10)
+                Divider()
+                ChatList(messages: t.messages, waiting: store.busy.contains(id))
+                Divider()
+                ChatInput(disabled: store.busy.contains(id)) { text in Task { await store.send(id, text) } }
+            }
+        }
+    }
+}
+
+struct SessionChatView: View {
+    let s: ControlSession
+    @ObservedObject private var control = SessionControlStore.shared
+    @State private var messages: [AgentMessage] = []
+    @State private var label = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                TextField(L("Assignment (label)", "Zuteilung (Label)"), text: $label).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
+                    .onSubmit { control.setLabel(s, label) }
+                Text("\(s.folder) · \(s.state)").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(L("Reload", "Neu laden")) { reload() }
+            }.padding(10)
+            Divider()
+            ChatList(messages: messages, waiting: false)
+            if let m = control.message { Text(m).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10) }
+            Divider()
+            ChatInput(disabled: false) { text in Task { await control.send(s, text: text); reload() } }
+        }
+        .onAppear { label = control.labels[s.session] ?? ""; reload() }
+        .onChange(of: s.session) { _, _ in label = control.labels[s.session] ?? ""; reload() }
+        .task(id: s.session) {
+            while !Task.isCancelled { try? await Task.sleep(nanoseconds: 5_000_000_000); reload() }
+        }
+    }
+
+    private func reload() {
+        let f = Transcript.file(session: s.session, cwd: s.cwd)
+        messages = f.map { Transcript.messages($0) } ?? []
+    }
+}

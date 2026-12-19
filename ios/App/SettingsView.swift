@@ -1,6 +1,7 @@
 // Settings: keys, the Mac link, alerts and privacy.
 
 import CoreSpotlight
+import GameController
 import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
@@ -12,6 +13,7 @@ struct SettingsView: View {
     typealias Key = PhoneStore.TokenKey
     @State private var fields: [Key: String] = [:]
     @State private var saved: [Key: String] = [:]
+    @AppStorage("showHealthCard") private var showHealthCard = true
     @AppStorage("notify") private var notify = false
     @AppStorage("lockOnOpen") private var lockOnOpen = false
     @AppStorage("maskNames") private var maskNames = false
@@ -357,8 +359,12 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips)
+                        // On again: the demo tour starts over too (GuideCards).
+                        .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
+                    Toggle(L("Show health card", "Zustandskarte zeigen"), isOn: $showHealthCard)
                     Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
-                    if UIDevice.current.userInterfaceIdiom == .pad {
+                    // Also on an iPhone with a hardware keyboard: the shortcuts work there too.
+                    if UIDevice.current.userInterfaceIdiom == .pad || GCKeyboard.coalesced != nil {
                         NavigationLink { ShortcutsView() } label: { Label(L("Keyboard shortcuts", "Tastaturkürzel"), systemImage: "keyboard") }
                     }
                     NavigationLink(L("Limits and keys", "Limits und Schlüssel")) { KeyHealthView(store: store) }
@@ -416,7 +422,16 @@ struct SettingsView: View {
                 Text(L("The device's keychain refused it. The keys that were there before are kept.",
                        "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
             }
-            .onAppear { loadFields(); unreadNotes = NoteInbox.load().unread }
+            .onAppear {
+                loadFields(); unreadNotes = NoteInbox.load().unread
+                // From the list's empty state: straight to the Vercel team ID (IDEEN-74 ui 159).
+                if SettingsJump.vercelTeam {
+                    SettingsJump.vercelTeam = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { focus = .vercelTeam }
+                }
+            }
+            // Back from the history after "Mark all as read", or a new note: the number is right at once.
+            .onReceive(NotificationCenter.default.publisher(for: .noteInboxChanged)) { _ in unreadNotes = NoteInbox.load().unread }
             .task { await checkNotes() }
             // Back from the iOS Settings, where Live Activities are switched.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in activitiesOn = LiveDeploy.enabled }

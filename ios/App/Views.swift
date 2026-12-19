@@ -20,7 +20,8 @@ struct RootView: View {
     @State private var historyPage = false
     @State private var connect = false
     @State private var recent = false
-    @State private var guide = false
+    /// Kept by the scene: if iOS ends the app while someone adds a widget, the guide opens again (IDEEN-74 ui 1431).
+    @SceneStorage("setupGuideOpen") private var guide = false
     @AppStorage(SetupStep.pendingKey) private var setupPending = false
     @State private var captured = UIScreen.main.isCaptured
     /// A widget link that came before the list was read: name and platform.
@@ -72,6 +73,9 @@ struct RootView: View {
             if let p = selected {
                 // A stack of its own: the log and the history push inside the detail column on iPad too.
                 NavigationStack { ProjectDetail(store: store, asks: asks, project: p) }.id(p.key)
+            } else if store.projects.isEmpty && (store.loadedAt != nil || store.offline) && (store.demo || store.hasAccount) {
+                // iPad: why the list is empty, where there is room for it (IDEEN-74 ui 167).
+                EmptyState(store: store, settings: $settings)
             } else {
                 ContentUnavailableView(L("No project selected", "Kein Projekt ausgewählt"), systemImage: "square.stack.3d.up")
             }
@@ -80,14 +84,28 @@ struct RootView: View {
             reload: { Task { await store.reload() } },
             // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.
             settings: { if !store.locked { settings = true } },
-            deploy: store.locked ? nil : selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
+            // No second question over an open one.
+            deploy: store.locked || asks.busy ? nil : selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil },
+            deployAll: { () -> (() -> Void)? in
+                let ready = store.projects.filter { $0.group == .waiting && asks.canDeploy($0, store) }
+                return store.locked || asks.busy || ready.isEmpty ? nil : { asks.deployAll = ready }
+            }(),
+            loading: store.loading))
         .focusedSceneValue(\.selectedKey, $selection)
         // Once, after the first connection: test, widgets, notifications.
         .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
         .sheet(isPresented: $guide) { SetupGuideView(store: store) }
         .deployQuestions(store: store, asks: asks)
-        // For Siri's suggestions (no donation where names must stay inside the app).
-        .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
+        // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
+        .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
+        .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
+        // "View log" from a note: a sheet already open would swallow it, so it closes first and the log follows.
+        .onChange(of: store.logKey) { _, k in
+            guard let k, settings || recent || insightsPage || historyPage || connect else { return }
+            settings = false; recent = false; insightsPage = false; historyPage = false; connect = false
+            store.logKey = nil
+            Task { try? await Task.sleep(for: .milliseconds(600)); store.logKey = k }
+        }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) } }
@@ -171,6 +189,8 @@ struct RootView: View {
         }
         .task {
             try? Tips.configure()
+            // The swipe tip waits for the second launch (GuideCards).
+            await SwipeTip.opened.donate()
             Background.schedule()
             await store.reload()
             Task { await store.resumeFollowed() }

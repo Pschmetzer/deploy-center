@@ -1,0 +1,22 @@
+[
+  {
+    "event": "labeled",
+    "label": {
+      "name": "deploy-approved-by:dev-three"
+    },
+    "actor": {
+      "login": "dev-three"
+    },
+    "created_at": "2026-11-09T08:00:00Z"
+  },
+  {
+    "event": "labeled",
+    "label": {
+      "name": "deploy-approved-by:dev-four"
+    },
+    "actor": {
+      "login": "dev-four"
+    },
+    "created_at": "2026-11-09T13:00:00Z"
+  }
+]

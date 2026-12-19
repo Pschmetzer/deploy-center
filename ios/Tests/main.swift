@@ -181,6 +181,7 @@ dp.headSha = nil
 check((try? Vercel.deployBody(dp))?["gitSource"].flatMap { $0 as? JSON }?["sha"] == nil, "Vercel deploy: no known head, no sha")
 var rp = PhoneProject(provider: .render, id: "srv-9", name: "eta"); rp.headSha = "def456"
 check(Render.deployBody(rp)["commitId"] as? String == "def456", "Render deploy: the seen commit is pinned by commitId")
+check(Render.deployBody(rp, clearCache: true)["clearCache"] as? String == "clear" && Render.deployBody(rp)["clearCache"] == nil, "Render deploy: without the build cache only when asked (IDEEN-74 ui 1693)")
 rp.otherHost = "GitLab"
 check(Render.deployBody(rp).isEmpty, "Render deploy: a repo outside GitHub has no pinned commit")
 
@@ -858,16 +859,22 @@ check(TodaySummary([day], now: at(16, 12), calendar: cal).liveToday == 1 && Toda
 Stub.reset()
 Stub.routes["/repos/o/r/pulls?state=open&per_page=50&base=main"] = (200, [:], #"[{"number":7,"title":"Header","user":{"login":"sam"},"html_url":"https://github.com/o/r/pull/7","head":{"sha":"abc"}},{"number":8,"title":"Odd link","html_url":"https://evil.example.com/x"}]"#)
 Stub.routes["/repos/o/r/commits/abc/check-runs?per_page=100"] = (200, [:], #"{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}"#)
-Stub.routes["/v6/deployments?projectId=prj_1&limit=60&state=READY"] = (200, [:], #"{"deployments":[{"uid":"a","url":"x-1.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"b","url":"x-2.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"c","url":"x-3.example.app","target":"production"}]}"#)
-Stub.routes["/v6/deployments?limit=100&since=0"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"atlas"}]}"#)
+Stub.routes["/v6/deployments?projectId=prj_1&limit=60"] = (200, [:], #"{"deployments":[{"uid":"a","url":"x-1.example.app","state":"ERROR","meta":{"githubCommitRef":"feat","githubCommitSha":"0123456789abcdef"}},{"uid":"b","url":"x-2.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"c","url":"x-3.example.app","target":"production"}]}"#)
+Stub.routes["/v6/deployments?limit=100&since=0"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"harbor","buildingAt":1000,"ready":61000,"state":"ERROR"},{"name":"atlas"}]}"#)
+Stub.routes["/v6/deployments?limit=100&since=0&until=5000"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":121000}]}"#)
 do {
 let pulls = (try? await GitHub(token: "t", session: Stub.session).openPulls(repo: "o/r", branch: "main")) ?? []
 check(pulls.map(\.number) == [7, 8] && pulls.first?.checks == .failed && pulls.first?.url != nil && pulls.last?.url == nil, "pull requests: checks, only GitHub links")
 let pv = Vercel(token: "t", team: nil, session: Stub.session)
 var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
-check((try? await pv.previews(px))?.map(\.id) == ["a"], "previews: newest per branch, never production")
+let pre = try? await pv.previews(px)
+check(pre?.map(\.id) == ["a"], "previews: newest per branch, never production")
+check(pre?.first?.broken == true && pre?.first?.ready == false && pre?.first?.sha == "0123456", "previews: state and short commit")
 let used = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0))
-check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false, "build time from the deploys")
+check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false && used?.failed == 1, "build time from the deploys, failed ones counted apart")
+let before = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0), before: Date(timeIntervalSince1970: 5))
+check(before?.totalMinutes == 2 && before?.builds == 1 && before?.failed == 0, "build time of last month ends before this one")
+check(isCancellation(CancellationError()) && isCancellation(URLError(.cancelled)) && !isCancellation(URLError(.timedOut)), "a cancelled read is no error")
 }
 
 
@@ -1389,7 +1396,9 @@ do {
 }
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
-runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
+runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks()
+runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74BuildLogChecks()
+runUI74ListPartAChecks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
