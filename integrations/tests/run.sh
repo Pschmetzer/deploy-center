@@ -151,6 +151,7 @@ case "\$*" in
   "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"actions-audit"*|"branch-protection"*|"link-check "*|"mixed-content "*|"cookie-check "*|"compress-check "*|"meta-check "*|"tls-check "*|"access-check "*|"sitemap-check "*|"image-check "*|"repo-hygiene"*|"scan-alerts "*|"repo-check "*|"pr-size "*|"bot-prs "*|"notfound-check "*|"security-txt "*|"why "*|"changelog "*|"now "*|"jobs "*|"evening "*|"whatsnew "*|"prs-usage "*|"repo-match "*|"checklist "*|"cache-check "*|"page-weight "*|"runtimes "*|"vulns "*|"deps-drift"*|"eta "*|"wrapped"*|"since "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*|"sys-watch "*|"stuck-checks "*|"best-account "*|"waiting-sessions "*|"start-day "*) printf '{"args":"%s"}\n' "\$*" ;;
   "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
   "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
+  "agents --json") printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
