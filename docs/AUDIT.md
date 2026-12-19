@@ -77,4 +77,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `incident.ended` | `incident` | yes | An incident was ended. |
 | `audit.exported` | `export` | not yet | This audit log was exported (JSON Lines or CSV). |
 | `data.deleted` | `delete` | not yet | Data the app deleted by its retention periods or on request: what and how many. |
+| `deploy.unclear` | `deploy` | not yet | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
+| `deploy.clarified` | `deploy` | not yet | What became of an unclear start, with the same attempt id. |
+| `account.relabeled` | `settings` | not yet | An account's label changed: old and new label. |
 | `note` | `note` | not yet | Any other note. |

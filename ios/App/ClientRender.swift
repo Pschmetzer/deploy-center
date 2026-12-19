@@ -30,7 +30,7 @@ struct Render {
     }
 
     func whoami() async throws -> String {
-        let owners = ((try await http.get("/owners?limit=20")) as? [JSON] ?? []).compactMap { $0.str("owner.name") ?? $0.str("owner.email") }
+        let owners = ((try await http.get("/owners?limit=20")) as? [JSON] ?? []).compactMap { $0.str("owner.name") }   // never the e-mail (1492)
         // The number of services too: a wrong account shows at once (IDEEN-74 ui 1245).
         let n = ((try? await http.get("/services?limit=100")) as? [JSON])?.count
         return L("Workspaces: ", "Workspaces: ") + (owners.isEmpty ? "–" : owners.joined(separator: ", "))
@@ -42,7 +42,7 @@ struct Render {
     static func ownerList(_ list: [JSON]?) -> [Owner] {
         (list ?? []).compactMap { o in
             guard let id = o.str("owner.id") else { return nil }
-            return Owner(id: id, name: o.str("owner.name") ?? o.str("owner.email") ?? id, type: o.str("owner.type"))
+            return Owner(id: id, name: o.str("owner.name") ?? id, type: o.str("owner.type"))
         }
     }
     func owners() async throws -> [Owner] { Self.ownerList(try await http.get("/owners?limit=100") as? [JSON]) }

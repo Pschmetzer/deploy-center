@@ -81,6 +81,22 @@ Wogegen die iPhone-App schützt, und was sie jeweils tut:
 
 Vieles davon kann ein Unternehmen zentral festlegen: [MDM.de.md](MDM.de.md).
 
+## Voreinstellungen auf dem iPhone
+
+Was eine neue Installation an- oder ausgeschaltet hat. `scripts/check-defaults.py` vergleicht diese Tabelle mit dem
+Code der App.
+
+| Einstellung | Schlüssel | Ab Werk |
+| --- | --- | --- |
+| Beim Öffnen sperren | `lockOnOpen` | aus |
+| Nur Face ID, kein Gerätecode | `biometricsOnly` | aus |
+| Projektnamen verbergen | `maskNames` | aus |
+| Projekte nicht in Spotlight | `noSpotlight` | aus |
+| Mitteilungen | `notify` | aus |
+
+Die Geräteverwaltung kann die strengen davon für eine ganze Firma einschalten ([ENTERPRISE.de.md](ENTERPRISE.de.md)).
+Deploys, Rollbacks und Abbrüche fragen immer vorher, egal was hier steht.
+
 ## So bleibt es dicht
 
 - Lege Keys nur für diese App an und widerrufe sie, wenn du sie deinstallierst ([UNINSTALL.de.md](UNINSTALL.de.md)).
