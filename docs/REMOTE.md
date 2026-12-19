@@ -72,3 +72,24 @@ The phone shows each command as sent, accepted, done or rejected (with the reaso
 
 The hand-over through iCloud between a real Mac and a real iPhone cannot be tested without both. The tests cover the Mac
 side with fake keys and a stand-in for `deploys`.
+
+## Status and hand-over (for the next session)
+
+Done: package 1 (`lib/x-remote.sh`, `tests/x/remote.sh`, this page) and package 2 (`shared/RemoteCommand.swift`, fixtures
+`ios/Tests/fixtures/remote-v1.json` and `remote-verbs-v1.json`, checks in `ios/Tests/main.swift`).
+
+Open, in this order, one pull request each:
+
+3. Mac app: look at the Keychain every 5 s for `cmd.<uuid>` (same access group and `kSecAttrSynchronizable` as `app/PhoneLinkMac.swift`),
+   run `deploys remote exec --json` with the item on stdin, write `ack.<uuid>`, remove `cmd`/`ack` items older than a day. Pairing dialog
+   (public key from the phone, fingerprint from `deploys remote fingerprint`, confirm, `deploys remote pair`), a switch per class
+   (`deploys remote classes set`), a list of paired devices with Remove (`deploys remote unpair`). Then `./build.sh --install`
+   (never force-quit the running app). `PhoneStore.swift` is at its size limit: put new code in new files.
+4. iPhone: Secure Enclave key (`SecureEnclave.P256.Signing`, `.biometryCurrentSet` for session and up), pairing screen, outbox
+   with the states sent / accepted / done / rejected (reason) from `RemoteAck.remoteState`, "Mac last seen". First `read` and `session`.
+5. `ops`, then `live` with the pin and Face ID. The Mac already rechecks window and secrets.
+6. A control screen for the verbs of the allowed classes (search, favourites, recent commands, result view). New verbs go into
+   `rm_verb_info`, `rm_argv` and `RemoteVerb.all` together; the verbs fixture and both test suites keep them in step.
+
+Rules that stay: no verb for `speed set deploy on`, `autoship on` or a free command; `live` off by default; the public key never
+leaves the Mac; no secret in a command or an answer.
