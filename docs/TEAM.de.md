@@ -242,6 +242,31 @@ eigenes Skript kann ein eigenes setzen (`DEPLOYS_SOURCE=nightly deploys deploy-c
 `deploys history <projekt>` hat eine Spalte BY, wo die Plattform sagt, wer einen Deploy gestartet hat: Vercel (der
 Nutzer, bei einem Push der Commit-Autor laut GitHub) und Netlify (der Committer).
 
+## Die Kontrollen für ein Audit prüfen
+
+`deploys compliance` sagt, wie die Deploy-Kontrollen in den letzten 90 Tagen (`--days`) stehen, eine Zeile je Kontrolle,
+mit den SOC-2- und ISO-27001:2022-Kontrollen, bei denen sie hilft. Eine Hilfe fürs Audit, keine Zertifizierung.
+
+| Kontrolle | ok, wenn |
+|---|---|
+| Produktions-Deploys brauchen eine Freigabe | jedes Projekt hat `"approvals": 1` oder mehr |
+| Freigaben laufen ab | jedes Projekt mit Freigaben hat `approvalsValidHours` |
+| Ein Freeze oder ein Deploy-Fenster ist gesetzt | mindestens ein Projekt hat eins (sonst nur ein Hinweis) |
+| Die Hash-Kette des Journals hält | `deploys journal verify` findet keine gebrochene Stelle und kein abgeschnittenes Ende |
+| Eine aktuelle Kopie des Journals | die neueste `deploys journal backup` ist höchstens 14 Tage alt |
+| Jede Journal-Zeile nennt, wer sie auslöste | jede Zeile des Zeitraums hat `by` (die Zeilen der App haben keins) |
+| Deploys trotz fehlender Freigabe | kein `--force` im Zeitraum (jedes steht mit Grund in der Liste) |
+| Produktions-Deploys mit Freigabe-Nachweis | jeder Produktions-Deploy eines Projekts mit Freigabepflicht hat eine Freigabe oder ein `--force` im Team-Journal in seiner Nähe (15 Minuten davor bis 5 danach) |
+
+Die letzte findet Deploys an der Regel vorbei: von einem Mac ohne Team-Konfiguration, aus dem Dashboard des Anbieters
+oder aus der iPhone-App (die Freigaben noch nicht prüft). Exit `1`, wenn eine Kontrolle fehlschlägt, damit ein CI-Job
+darauf halten kann; `--exit-zero` meldet nur. GitHub wird nicht gefragt: die Team-Konfiguration kommt aus dem Cache.
+
+`deploys compliance evidence --dir <neuer Ordner>` schreibt, was Prüfer fragen, in einen neuen Ordner (0700, Dateien
+0600): das Journal des Zeitraums als CSV, die Kettenprüfung, das Team-Journal (Gründe maskiert), die geltenden Regeln mit
+Datei und Commit, die Prüfung als JSON und eine Stichprobe von Produktions-Deploys mit ihren Freigaben. `--seed` zieht
+dieselbe Stichprobe noch einmal; `README.txt` nennt jede Datei mit SHA-256.
+
 ## Dateien
 
 | Datei | Wo | Was |

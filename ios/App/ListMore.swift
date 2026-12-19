@@ -318,3 +318,21 @@ enum SlowLoad: Int, Comparable {
     static func < (a: SlowLoad, b: SlowLoad) -> Bool { a.rawValue < b.rawValue }
     static func stage(seconds: TimeInterval) -> SlowLoad { seconds >= 30 ? .stuck : seconds >= 10 ? .slow : .normal }
 }
+
+
+/// Words for "deploy all" and the selection toasts (IDEEN-74 ui 19, 101).
+extension ListToast {
+    static func pinned(_ n: Int) -> String { L("\(n) pinned", "\(n) angeheftet") }
+    static func hiddenCount(_ n: Int) -> String { L("\(n) hidden until tomorrow", "\(n) bis morgen ausgeblendet") }
+}
+extension Pins {
+    /// Writes the whole set again: the undo of "pin".
+    static func restore(_ keys: Set<String>, _ d: UserDefaults = .standard) { d.set(keys.sorted(), forKey: defaultsKey) }
+}
+enum DeployAllLabel {
+    /// "Deploy all 2 waiting on Render …": names the host when a host filter is on.
+    static func text(_ n: Int, host: String?) -> String {
+        if let h = host { return L("Deploy all \(n) waiting on \(h) …", "Alle \(n) wartenden auf \(h) deployen …") }
+        return L("Deploy all \(n) waiting …", "Alle \(n) wartenden deployen …")
+    }
+}

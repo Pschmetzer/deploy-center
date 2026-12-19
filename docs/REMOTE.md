@@ -1,0 +1,125 @@
+# Control the Mac from the iPhone
+
+The iPhone app can ask this Mac to do what `deploys` does: look at Claude sessions and send them a message, merge pull
+requests, and, if you switch it on, deploy and roll back. The phone never gets a shell. It signs a command from a fixed
+list; the Mac checks it again and runs a fixed `deploys` command. This page is the specification; `deploys remote` is the
+Mac side (`lib/x-remote.sh`).
+
+## Transport
+
+The iCloud Keychain, in the direction opposite to the [phone feed](IPHONE.md): the same access group as the keys and the
+feed, so there is no new entitlement and no new host. The phone writes one item per command, `cmd.<uuid>`; the Mac app
+looks every 5 seconds, hands the item to `deploys remote exec` on stdin and writes the answer as `ack.<uuid>` (cut,
+masked). Old `cmd` and `ack` items are removed after a day. If the median delay ever passes 30 seconds, CloudKit is the
+next step; nothing else changes.
+
+## Pairing
+
+1. The iPhone makes a P-256 key in the Secure Enclave (it never leaves) and shows its public key.
+2. The Mac app shows the fingerprint of that key (`deploys remote fingerprint`): the SHA-256 of the DER form, in groups
+   of four hex digits. You compare it with the phone and confirm on the Mac.
+3. `deploys remote pair <device> --name <name> --fingerprint <fp>` keeps the public key in
+   `<config>/remote/devices/` on this Mac only. It is not synchronised. Without the confirmed fingerprint nothing is paired.
+4. `deploys remote unpair <device>` removes it. The phone is unknown from then on.
+
+## A command
+
+One JSON object, never a secret in it:
+
+```
+{"args":{},"dev":"phone-a","exp":1797606240,"iat":1797606000,"id":"7b2f...","pin":null,"seq":12,"v":1,"verb":"status"}
+```
+
+Canonical form: keys sorted, no spaces, UTF-8, `/` not escaped. The phone signs the SHA-256 of exactly these bytes
+(ECDSA P-256, DER). The envelope that goes to the Mac is `{"c":"<the canonical text>","s":"<base64 signature>"}`; the Mac
+verifies the bytes of `c` as they are, so there is nothing to normalise.
+
+The Mac checks, in this order: signature, device, `v` is 1, `exp` in the future and at most 5 minutes after `iat`, `iat`
+not more than a minute ahead, `seq` above the last of that device, an `id` it has not journalled, the class switched on,
+the verb, its arguments (each of a fixed shape: no free argument, none starts with `-`), and for `live` the pin.
+A command that passed the signature and the time uses its `seq` up, whatever happens next.
+
+## Classes
+
+Each is switched on or off on the Mac (`deploys remote classes set <class> on|off`, and in the Mac app's settings).
+
+| Class | Default | What |
+| --- | --- | --- |
+| `read` | on | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs` |
+| `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`. The phone asks for Face ID from here on. |
+| `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
+| `live` | **off** | `deploy <project> <sha>`, `rollback <project> <id>` |
+
+A `live` command carries `pin: {project, sha}` (for a rollback the sha is the deploy id) that must equal its arguments. The Mac asks
+again, never trusting the phone: is the deploy window open (`deploys freeze status`), and do the waiting lines look like a
+secret (`deploys secrets`). A difference means the command is rejected.
+
+Never over the channel, whatever is sent: `speed set deploy on`, `autoship on`, `readonly off`, a free `deploys` command. They
+are not verbs. `deploys remote verbs` lists every verb with its class and arguments.
+
+## What runs
+
+A fixed argv for `deploys`, no shell (`status` is `deploys status --json --no-github`). The text of a message goes over stdin.
+Every command leaves a line in `<config>/remote/journal.jsonl` (time, id, device, verb, state, reason; no text). Observer
+mode (`deploys readonly on`) still applies: the child command refuses.
+
+`deploys remote exec --json` answers `{id, state, reason, exit, argv, output}` with `state` one of `done`, `failed`,
+`rejected`, `dry-run` (`--dry-run` checks and runs nothing, and does not use the `seq` up). The output is masked and cut at 4000 characters.
+
+The phone shows each command as sent, accepted, done or rejected (with the reason), and when the Mac was last seen.
+
+## What is not tested here
+
+The hand-over through iCloud between a real Mac and a real iPhone cannot be tested without both. The tests cover the Mac
+side with fake keys and a stand-in for `deploys`.
+
+## Status and hand-over (for the next session)
+
+Done: package 1 (`lib/x-remote.sh`, `tests/x/remote.sh`, this page) and package 2 (`shared/RemoteCommand.swift`, fixtures
+`ios/Tests/fixtures/remote-v1.json` and `remote-verbs-v1.json`, checks in `ios/Tests/main.swift`).
+
+Open, in this order, one pull request each:
+
+3. Mac app: look at the Keychain every 5 s for `cmd.<uuid>` (same access group and `kSecAttrSynchronizable` as `app/PhoneLinkMac.swift`),
+   run `deploys remote exec --json` with the item on stdin, write `ack.<uuid>`, remove `cmd`/`ack` items older than a day. Pairing dialog
+   (public key from the phone, fingerprint from `deploys remote fingerprint`, confirm, `deploys remote pair`), a switch per class
+   (`deploys remote classes set`), a list of paired devices with Remove (`deploys remote unpair`). Then `./build.sh --install`
+   (never force-quit the running app). `PhoneStore.swift` is at its size limit: put new code in new files.
+4. iPhone: Secure Enclave key (`SecureEnclave.P256.Signing`, `.biometryCurrentSet` for session and up), pairing screen, outbox
+   with the states sent / accepted / done / rejected (reason) from `RemoteAck.remoteState`, "Mac last seen". First `read` and `session`.
+5. `ops`, then `live` with the pin and Face ID. The Mac already rechecks window and secrets.
+6. A control screen for the verbs of the allowed classes (search, favourites, recent commands, result view). New verbs go into
+   `rm_verb_info`, `rm_argv` and `RemoteVerb.all` together; the verbs fixture and both test suites keep them in step.
+
+Rules that stay: no verb for `speed set deploy on`, `autoship on` or a free command; `live` off by default; the public key never
+leaves the Mac; no secret in a command or an answer.
+
+### Wanted by the user: an area "Troubleshooting" on the phone (packages 4–6)
+
+Fixed, harmless verbs, no free shell command. Output cut and masked (`err_mask`), searchable, copyable and shareable on the phone (masked).
+
+- Class `read`: `deploys doctor`, `perf status`, `failing`, `why <project>`, `why-not-live <project>`, `explain` / `error-kind`,
+  `logs <project>` (last N lines, N fixed to a few sizes), `status`, `sim status`, `local-sessions`, `control list`, the last lines of a
+  session log, and the state of the Mac app and of this channel itself (last poll, last error, the journal of the last commands).
+- Class `ops`: restart the Deploy Center app, end a hung test (`control abort`), `sim test`, write the phone feed now.
+- One emergency button, "diagnostic bundle": one verb that collects the read items above into one masked answer.
+
+Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verbs fixture together, with a test.
+
+### Later packages wanted by the user (after 6, one pull request each)
+
+7. **Mac screen on the iPhone.** The Mac app streams the screen (ScreenCaptureKit, H.264 or MJPEG, adaptive) through a small listener
+   (Network.framework). Security model: TLS 1.3 only, with a certificate the Mac makes itself; its fingerprint reaches the paired phone
+   through this channel (pinned, no CA, no plain text). Access only for the paired device: a one-time session token, valid 60 s, bound to
+   the phone's Secure Enclave key (challenge and response), plus Face ID before every open. The listener binds only to LAN or Tailscale
+   interfaces (100.64.0.0/10), never a public address, and only while a session is requested. Away from home: Tailscale (WireGuard),
+   explained in the app; no port forwarding, no relay of ours. Address, port and token come through the channel, not the network.
+   On the Mac: the switch "Share screen" is off by default, a menu bar notice "iPhone is watching" with Disconnect now, a time limit
+   (for example 30 minutes), a journal line per session. Control (tap = click, drag, keyboard, scroll through CGEvent) has its own switch.
+   The person grants Screen Recording and Accessibility on the Mac. iOS may need `NSLocalNetworkUsageDescription` and an exception for
+   private addresses in `ios/Tests/check-hosts.py`, with its reason.
+8. **Class `shell`** (free commands): off by default, switched on deliberately on the Mac, Face ID for every command, run as the user with
+   a time limit, output through LogMask, every command in the journal; a simple terminal with history on the phone. This is the one class
+   without a fixed argv: it needs its own review before it is built.
+
+Whatever is added: `speed set deploy on` and `autoship on` are never remote-controllable (a standing rule of the user).
