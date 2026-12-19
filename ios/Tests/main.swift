@@ -1134,6 +1134,7 @@ runOrgHygieneTests(fixtures: fixture("").path)
 runBranchProtectionTests(fixtures: fixture("").path)
 runReleaseTrainTests(fixtures: fixture("").path)
 runSetupLinkTests(fixtures: fixture("").path)
+runFreezeBreachTests(fixtures: fixture("").path)
 do {
 
 do {
