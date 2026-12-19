@@ -20,6 +20,10 @@
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
+    "approvalComment": {
+      "type": "boolean",
+      "description": "true: an approval counts only with a written reason. A review needs a text; a deploy-approved-by label needs a comment by the same person on that issue or pull request. Approvals without one are named, not counted. overrides.json can only turn it on."
+    },
     "dismissStale": {
       "type": "boolean",
       "description": "true: an approval counts only for the newest commit of its pull request. A review counts only when GitHub names the head commit it saw, and a deploy-approved-by label on a pull request only when it was added after that commit. A label on an issue naming the commit stays. overrides.json can only turn it on."
@@ -248,6 +252,10 @@
           "description": "As at the top, for this project."
         },
         "dismissStale": {
+          "type": "boolean",
+          "description": "As at the top, for this project."
+        },
+        "approvalComment": {
           "type": "boolean",
           "description": "As at the top, for this project."
         },

@@ -43,14 +43,23 @@ struct Vercel {
         }
     }
 
-    /// Every team of the token, so a company's projects in several teams can all be read.
-    static func teams(token: String, session: URLSession = HTTP.defaultSession) async throws -> [TeamInfo] {
+    /// Every team of the token with role and plan, so a company's projects in several teams can all be read.
+    static func teamDetails(token: String, session: URLSession = HTTP.defaultSession) async throws -> [TeamInfo] {
         teamInfos(try await HTTP(base: "https://api.vercel.com", token: token, session: session).get("/v2/teams?limit=100") as? JSON)
     }
 
     static func hobbyNote(_ plan: String?) -> String? {
         plan?.lowercased() == "hobby" ? L("A Hobby account: team features (roles, approvals, audit log) are not there.",
                                           "Ein Hobby-Konto: Teamfunktionen (Rollen, Freigaben, Audit-Log) gibt es dort nicht.") : nil
+    }
+
+    /// The token's teams by name, for the team picker in Settings (IDEEN-74 ui 1092).
+    static func teams(token: String, session: URLSession = HTTP.defaultSession) async throws -> [(id: String, name: String)] {
+        teamList(try await HTTP(base: "https://api.vercel.com", token: token, session: session).get("/v2/teams?limit=100") as? JSON)
+    }
+    static func teamList(_ r: JSON?) -> [(id: String, name: String)] {
+        ((r?["teams"] as? [JSON]) ?? []).compactMap { t in t.str("id").map { ($0, t.str("name") ?? t.str("slug") ?? $0) } }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
     /// The name of the team this client was made for; throws when the id is no team of the token.

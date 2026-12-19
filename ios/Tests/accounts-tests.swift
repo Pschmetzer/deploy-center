@@ -126,9 +126,10 @@ func runAccountsTests() {
           && host("https://git.example.com/evil") == .path && host("https://git.example.com/?x=1") == .path && host("nope") == .notURL, "host: what is refused")
 
     // A61
-    let plan = Wipe.plan(accounts: demo, present: ["keySavedAt.vercel.demoa001", "accountCache.demob002", "listSort"])
-    check(plan.keychain.contains("vercel.demob002") && plan.keychain.contains("github") && plan.defaults.contains("accountCache.demob002") && plan.defaults.contains("pinnedProjects"), "wipe: keys, settings and per-account entries")
-    check(!plan.defaults.contains("com.apple.configuration.managed") && Wipe.summary(plan).contains("\(plan.keychain.count)"), "wipe: the MDM's settings stay")
+    let plan = Wipe.plan(accounts: demo, present: ["keySavedAt.vercel.demoa001", "accountCache.demob002", "listSort", "com.apple.configuration.managed"])
+    check(plan.keychain.contains("vercel.demob002") && plan.keychain.contains("github") && plan.defaults == ["accountCache.demob002", "keySavedAt.vercel.demoa001", "listSort"],
+          "wipe: every key, and the settings that are there")
+    check(plan.files.contains(DeploySnapshot.fileName) && Wipe.summary(plan).contains("\(plan.keychain.count)"), "wipe: the MDM's settings stay, the snapshot goes")
 
     // A58, B116
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
