@@ -212,7 +212,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 143. [Mac·S] Kurzbefehl-Automation „wenn ich ins Büro komme: Was wartet?“ als Vorlage in der Doku. Ort: `docs/IPHONE.md` (Text Cloud).
 144. [Cloud·S] ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag). Ort: `docs/IPHONE.md`.
 145. [Mac·S] Siri-Antworten mit maskierten Namen bei „Namen verbergen“. Ort: `Spoken.swift`.
-146. [Cloud·S] Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein, beide Sprachen). Ort: `ios/App/Spoken.swift`.
+146. [Cloud·S] ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein, beide Sprachen). Ort: `ios/App/Spoken.swift`.
 147. [Mac·S] Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`. Ort: `ios/App/AppShortcuts.xcstrings`.
 148. [Mac·M] Visual Intelligence: Screenshot eines Build-Logs → passende Erklärung (App Intent). ⏭ noch keine stabile API für Drittanbieter-Text.
 149. [Mac·S] Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.

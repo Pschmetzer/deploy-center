@@ -760,6 +760,22 @@ check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !Activi
 check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
       && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
 check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")
+// Siri: the freeze and who is on call, from the Mac's feed (IDEEN-73 146).
+do {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var f = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    check(Spoken.feedNotes(f, now: now).isEmpty && Spoken.feedNotes(nil, now: now).isEmpty, "spoken feed: nothing to say")
+    f.freeze = PhoneFeed.Freeze(closedNow: true, reason: "Release week"); f.oncall = PhoneFeed.OnCall(name: "Ada")
+    let said = Spoken.feedNotes(f, now: now)
+    check(said.hasPrefix(" ") && said.contains("Release week") && said.hasSuffix("Ada."), "spoken feed: the freeze with its reason, then who is on call")
+    check(!Spoken.feedNotes(f, now: now, hideNames: true).contains("Ada") && Spoken.feedNotes(f, now: now, hideNames: true).contains("Release week"), "spoken feed: no name when names are hidden")
+    f.freeze = PhoneFeed.Freeze(closedNow: true, reason: ""); f.oncall = nil
+    check(!Spoken.feedNotes(f, now: now).contains(":"), "spoken feed: an empty reason is left out")
+    f.freeze = PhoneFeed.Freeze(closedNow: false, reason: "Release week")
+    check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
+    f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
+    check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+}
 // Siri: "is it live?" and the rows of the card under an answer.
 var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
 up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
