@@ -264,6 +264,19 @@ expect "team ask: nothing was deployed" "$(grep -c 'vercel POST' "$CALLS")" "0"
 expect "team ask: journaled as asked" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.project) \(.by) \(.sha[0:7])"')" "asked web dev-one bbbb222"
 j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
 expect "team ask --json: approved, with who and the button's link" "$(jq -c '[.ready, .need, [.have[].user], (.approveUrl | test("/pull/12$"))]' <<< "$j")" '[true,1,["dev-two"],true]'
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.ask"
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {blockOnChangesRequested:true})})}' "$tmp/overrides.ask" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: changes requested are named and hold it back" "$(jq -c '[.ready, .blockOnChangesRequested, [.changesRequested[].user]]' <<< "$j")" '[false,true,["dev-two"]]'
+out="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web 2>&1)"
+has "team ask: says who asked for changes" "$out" "Changes requested by: dev-two (changes requested on PR #13)"
+expect "team ask: the ask journals who asked for changes" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '[.changesRequested[].user] | join(",")')" "dev-two"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: no request for changes, still ready" "$(jq -c '[.ready, .changesRequested]' <<< "$j")" '[true,[]]'
+cp "$tmp/overrides.ask" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: switched off, no word of it" "$(jq -c '[has("changesRequested"), has("blockOnChangesRequested")]' <<< "$j")" '[false,false]'
 expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1)" "docs needs no approval."
 out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
 expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"

@@ -549,15 +549,21 @@ team_ask() {
   a="$(team_approvals "$repo" "$sha" "$me")"
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
-  a="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg b "$ref" --arg sha "$sha" --arg me "$me" --argjson need "$((10#$need))" '
-    {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
-     approveUrl:(.prs[0].url // null), ready:((.have | length) >= $need)} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
-  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have}' <<< "$a")"
+  # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
+  local blk=false
+  [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
+  a="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg b "$ref" --arg sha "$sha" --arg me "$me" --argjson need "$((10#$need))" --argjson blk "$blk" '
+    (if $blk then (.blocked // []) else [] end) as $cr
+    | {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
+     approveUrl:(.prs[0].url // null), ready:(((.have | length) >= $need) and ($cr | length) == 0)} + (if .validHours then {validHours, expired} else {} end)
+     + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
+  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
   jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
     (if ((.expired // []) | length) > 0 then "  Expired: " + ([.expired[] | .user] | join(", ")) + " (approvals count for \(.validHours) h)" else empty end),
-    (if .ready then empty else
+    (if ((.changesRequested // []) | length) > 0 then "  Changes requested by: " + ([.changesRequested[] | "\(.user) (\(.via))"] | join(", ")) + ". It does not go live until that is resolved." else empty end),
+    (if .ready or (.have | length) >= .need then empty else
       (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
       "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"

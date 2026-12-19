@@ -234,7 +234,9 @@ Team-Journal nennt, wer Änderungen angefordert hat. Die iPhone-App verweigert g
 
 `deploys team ask shop-web` sagt, was ein Produktions-Deploy von `shop-web` noch braucht: den Commit an der Spitze
 seines Branches, wie viele Freigaben er hat und braucht (abgelaufene mit Namen) und den Pull Request zum Freigeben.
-Es startet nichts; die Anfrage steht im Team-Journal (`asked`). `--json` gibt dasselbe als JSON.
+Es startet nichts; die Anfrage steht im Team-Journal (`asked`). `--json` gibt dasselbe als JSON. Mit `blockOnChangesRequested`
+nennt es auch, wer Änderungen angefordert hat (`changesRequested` im JSON), und der Commit ist erst `ready`, wenn das
+geklärt ist; `integrations/notify/notify.sh --ask` schreibt diese Zeile mit in die Chat-Nachricht.
 
 `integrations/notify/notify.sh --ask shop-web` schickt das in den Team-Chat (Slack, Teams, Discord, Telegram, ntfy
 oder E-Mail), mit dem Pull Request als Knopf. Wer ihn öffnet, gibt dort mit einem Review frei, wie GitHub ihn kennt;
