@@ -44,6 +44,7 @@ enum TeamRules {
         var iphone: Phone?
         var blockOnChangesRequested: Bool?
         var dismissStale: Bool?
+        var membersOnly: Bool?
         /// freezeExempt (only in a project's entry): the freeze at the top of the same file does not hold for it.
         var freezeExempt: Bool?
         /// requireRollbackPlan: -1 for false (a project may lower its file's default), 0 for true (any age), else days.
@@ -80,6 +81,8 @@ enum TeamRules {
         var blockOnChangesRequested = false
         /// dismissStale: an approval counts only for the newest commit of its pull request.
         var dismissStale = false
+        /// membersOnly: only members of the repository's organization approve (OWNER or MEMBER).
+        var membersOnly = false
         /// From "iphone": false refuses a production deploy from this phone; hours limit when it may happen.
         var phoneDeploy = true
         var phoneHours: [Window]?
@@ -169,6 +172,11 @@ enum TeamRules {
             else if let v = b as? Bool { e.dismissStale = v }
             else { problems.append(at + "dismissStale: true or false") }
         }
+        if let b = o["membersOnly"] {
+            if let n = b as? NSNumber, String(cString: n.objCType) == "c" { e.membersOnly = n.boolValue }
+            else if let v = b as? Bool { e.membersOnly = v }
+            else { problems.append(at + "membersOnly: true or false") }
+        }
         if let r = o["requireRollbackPlan"] {
             if let n = r as? NSNumber, String(cString: n.objCType) == "c" { e.requireRollbackPlan = n.boolValue ? 0 : -1 }
             else if let b = r as? Bool { e.requireRollbackPlan = b ? 0 : -1 }
@@ -239,6 +247,7 @@ enum TeamRules {
         r.problems = f.problems
         r.blockOnChangesRequested = p?.blockOnChangesRequested ?? f.defaults.blockOnChangesRequested ?? false
         r.dismissStale = p?.dismissStale ?? f.defaults.dismissStale ?? false
+        r.membersOnly = p?.membersOnly ?? f.defaults.membersOnly ?? false
         r.phoneDeploy = p?.iphone?.allowDeploy ?? f.defaults.iphone?.allowDeploy ?? true
         r.phoneHours = p?.iphone?.hours ?? f.defaults.iphone?.hours
         let need = p?.requireRollbackPlan ?? f.defaults.requireRollbackPlan ?? -1
@@ -332,7 +341,12 @@ enum TeamRules {
         var commitID: String?
         var submittedAt: String?
         var url: String?
+        /// GitHub's author_association of the review (OWNER, MEMBER, COLLABORATOR, CONTRIBUTOR …), for membersOnly.
+        var association: String? = nil
     }
+
+    /// An account GitHub runs for an app ("ci-helper[bot]"): it never approves a deploy, a person does.
+    static func isBot(_ login: String) -> Bool { login.lowercased().hasSuffix("[bot]") }
 
     struct Pull: Equatable {
         var number: Int
@@ -369,8 +383,9 @@ enum TeamRules {
 
     /// Reviews that approve: the newest review of each person who is not <me> (comments do not count), approved, and
     /// of the PR's head when GitHub names both commits (a review of an older head did not see the final content).
-    /// dismissStale: only a review that names the head commit counts (as lib/team.sh).
-    static func fromReviews(_ pulls: [Pull], me: String, dismissStale: Bool = false) -> [Approval] {
+    /// dismissStale: only a review that names the head commit counts (as lib/team.sh). A bot never approves; membersOnly:
+    /// only a review whose author_association is OWNER or MEMBER counts.
+    static func fromReviews(_ pulls: [Pull], me: String, dismissStale: Bool = false, membersOnly: Bool = false) -> [Approval] {
         pulls.flatMap { pr -> [Approval] in
             let byUser = Dictionary(grouping: pr.reviews.filter { !$0.login.isEmpty && $0.login.lowercased() != me.lowercased() && $0.state != "COMMENTED" }) { $0.login }
             return byUser.keys.sorted().compactMap { login in
@@ -378,7 +393,8 @@ enum TeamRules {
                 let list = byUser[login]!
                 var newest = list[0]
                 for r in list.dropFirst() where (r.submittedAt ?? "") >= (newest.submittedAt ?? "") { newest = r }
-                guard newest.state == "APPROVED" else { return nil }
+                guard newest.state == "APPROVED", !isBot(login) else { return nil }
+                if membersOnly && !["OWNER", "MEMBER"].contains(newest.association ?? "") { return nil }
                 if dismissStale {
                     guard let h = pr.head, !h.isEmpty, newest.commitID == h else { return nil }
                 } else if let h = pr.head, !h.isEmpty, let c = newest.commitID, c != h { return nil }
@@ -412,7 +428,10 @@ enum TeamRules {
     /// A label deploy-approved-by:<login> counts only when <login> added it themself (its newest "labeled" event), and
     /// never for <me>. <events> are each item's events by its number. dismissStale: a label on a pull request counts only
     /// when it was added after the head commit and both times are known; a label on an issue naming the commit stays.
-    static func fromLabels(pulls: [Pull], issues: [Issue], events: [Int: [LabelEvent]], me: String, dismissStale: Bool = false) -> [Approval] {
+    /// A bot never approves. membersOnly: only a login in <members> (the organization's members, as GitHub answered;
+    /// nil: not known) counts, so nothing counts while they are not known.
+    static func fromLabels(pulls: [Pull], issues: [Issue], events: [Int: [LabelEvent]], me: String, dismissStale: Bool = false,
+                           membersOnly: Bool = false, members: Set<String>? = nil) -> [Approval] {
         var seen = Set<Int>(), items: [(Int, String?, [String])] = [], heads: [Int: String?] = [:]
         for p in pulls where seen.insert(p.number).inserted { items.append((p.number, p.url, p.labels)); heads[p.number] = .some(p.headDate) }
         for i in issues where seen.insert(i.number).inserted { items.append((i.number, i.url, i.labels)) }
@@ -422,7 +441,8 @@ enum TeamRules {
         return items.sorted { $0.0 < $1.0 }.flatMap { (num, url, labels) -> [Approval] in
             labels.filter { $0.hasPrefix(labelPrefix) }.compactMap { label in
                 let who = String(label.dropFirst(labelPrefix.count))
-                guard !who.isEmpty, who.lowercased() != me.lowercased() else { return nil }
+                guard !who.isEmpty, who.lowercased() != me.lowercased(), !isBot(who) else { return nil }
+                if membersOnly && !(members ?? []).contains(where: { $0.lowercased() == who.lowercased() }) { return nil }
                 guard let e = events[num]?.last(where: { $0.label == label }), e.actor.lowercased() == who.lowercased() else { return nil }
                 if dismissStale, let head = heads[num] {
                     guard let h = date(head), let a = date(e.createdAt), a >= h else { return nil }
