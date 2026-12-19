@@ -75,6 +75,15 @@ Wo der Host sie hat: `deploys deploy <projekt> --preview` (Vercel, Cloudflare Pa
 ## Kann ich zurückrollen?
 Ja, bei jedem Host außer einem reinen Deploy-Hook: der Rollback-Knopf in der App oder `deploys <host> rollback <projekt>`. `deploys verify` rollt von allein zurück, wenn die Seite nach einem Deploy mit 5xx antwortet, außer du gibst `--no-rollback` an. Siehe [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md).
 
+## Was zeigt die iPhone-App auf dem Sperrbildschirm?
+Mitteilungen nennen das Projekt und was passiert ist, außer „Beim Öffnen entsperren“ ist an (oder Namen sind maskiert): dann sagen sie nur, dass ein Projekt Neuigkeiten hat, und die Live-Aktivität eines Deploys sagt „Ein Deploy“. Morgen- und Abendbericht enthalten nur Zahlen. Widgets markieren Projektnamen als privat, damit iOS sie bei gesperrtem Gerät ausblenden kann. Kein Schlüssel und keine Logzeile erreicht je den Sperrbildschirm. Mehr: [SECURITY.md](../SECURITY.md#on-the-iphone-itself).
+
+## Warum aktualisiert sich die Live-Aktivität nicht, wenn die App geschlossen ist?
+Aktualisierungen bei geschlossener App brauchen Push-Mitteilungen von einem Server, und Deploy Center hat keinen: Die App spricht mit deinen Schlüsseln direkt mit den Anbietern. Die Live-Aktivität wird aktualisiert, solange die App läuft; nach 90 Sekunden ohne Aktualisierung sagt sie, wie alt sie ist.
+
+## Gibt es eine Apple-Watch-App?
+Nein. Eine Watch-App ist ein eigenes Ziel mit eigener Signierung; Mitteilungen der iPhone-App kommen wie gewohnt auf der Uhr an. Sie steht auf der Liste in [IDEEN-73-ios.md](IDEEN-73-ios.md).
+
 ## Gibt es eine iPhone-App?
 Sie ist für den App Store gebaut: was wartet, Deploy und Rollback mit Face ID und Widgets, nur für Vercel und Render. Wie sie funktioniert: [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
 

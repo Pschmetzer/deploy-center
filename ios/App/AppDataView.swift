@@ -30,23 +30,23 @@ struct AppDataView: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent(L("Last project list", "Letzte Projektliste"), value: listAt == nil ? L("none", "keine") : "\(projects)")
+                LabeledContent(L("Cached projects", "Projekte im Zwischenspeicher"), value: listAt == nil ? L("none", "keine") : "\(projects)")
                 if let at = listAt {
-                    LabeledContent(L("Read", "Gelesen"), value: at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
+                    LabeledContent(L("As of", "Stand"), value: at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
                 }
-                LabeledContent(L("Deploy histories", "Deploy-Verläufe"), value: "\(histories)")
+                LabeledContent(L("Saved deploy histories", "Gespeicherte Deploy-Verläufe"), value: "\(histories)")
                 LabeledContent(L("Size", "Größe"), value: Diagnostics.size(cacheBytes))
                 LabeledContent(L("Recent searches", "Letzte Suchen"), value: "\(recent)")
             } header: { Text(L("Cache", "Zwischenspeicher")) } footer: {
-                Text(L("Names, domains, states and commit titles, so the list reads offline. No log text and no key.",
-                       "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist. Kein Log-Text und kein Schlüssel."))
+                Text(L("Names, domains, states and commit titles, so the list reads offline, and the masked logs of the last failed builds. No key. Clearing deletes nothing at Vercel, Render or GitHub.",
+                       "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist, und die maskierten Logs der letzten fehlgeschlagenen Builds. Kein Schlüssel. Leeren löscht nichts bei Vercel, Render oder GitHub."))
             }
             Section {
                 LabeledContent(L("Pinned projects", "Angeheftete Projekte"), value: "\(pins)")
-                LabeledContent(L("Hidden until tomorrow", "Bis morgen ausgeblendet"), value: "\(hidden)")
-            } header: { Text(L("Your choices", "Deine Auswahl")) } footer: {
-                Text(L("Widgets keep a small copy of the state of their own. Keys lie in the keychain: remove them in Settings.",
-                       "Widgets haben eine eigene kleine Kopie des Stands. Schlüssel liegen im Schlüsselbund: entfernen in den Einstellungen."))
+                LabeledContent(L("Hidden for now", "Zurzeit ausgeblendet"), value: "\(hidden)")
+            } header: { Text(L("Pinned and hidden", "Angeheftet und ausgeblendet")) } footer: {
+                Text(L("Widgets keep their own small copy of the state. Keys lie in the keychain: remove them with “Remove all keys from this iPhone …” one page back.",
+                       "Widgets haben eine eigene kleine Kopie des Stands. Schlüssel liegen im Schlüsselbund: entfernen mit „Alle Schlüssel von diesem iPhone entfernen …“ eine Seite zurück."))
             }
             Section {
                 Button(L("Export settings …", "Einstellungen exportieren …")) { Task { await startExport() } }
@@ -59,9 +59,9 @@ struct AppDataView: View {
                         if case .success(let url) = r { load(url) }
                     }
                 if let outcome { Text(outcome).font(.footnote) }
-            } header: { Text(L("Settings file", "Einstellungsdatei")) } footer: {
-                Text(L("Pins, muted projects, your notes, sorting and alert settings. Never a key or token; a file can switch Spotlight off, never a lock or a protection. The file names your projects.",
-                       "Angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen. Nie ein Schlüssel oder Token; eine Datei kann Spotlight ausschalten, aber nie eine Sperre oder einen Schutz. Die Datei nennt deine Projekte."))
+            } header: { Text(L("Back up and move", "Sichern und umziehen")) } footer: {
+                Text(L("The file names your projects. It holds pins, muted projects, your notes, sorting and alert settings, never a key or token. On import a file can switch Spotlight off; it never changes the lock or protection.",
+                       "Die Datei nennt deine Projekte. Sie enthält angeheftete und stumme Projekte, deine Notizen, Sortierung und Mitteilungs-Einstellungen, nie einen Schlüssel oder ein Token. Beim Import kann die Datei Spotlight ausschalten; Sperre und Schutz ändert sie nie."))
             }
             Section {
                 ShareLink(item: diagnostics) { Label(L("Share diagnostics", "Diagnose teilen"), systemImage: "stethoscope") }
@@ -71,7 +71,7 @@ struct AppDataView: View {
             }
             Section {
                 Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }
-                    .disabled(histories == 0 && listAt == nil && recent == 0)
+                    .disabled(histories == 0 && listAt == nil && recent == 0 && cacheBytes == 0)
             }
         }
         .navigationTitle(L("Data of this app", "Daten dieser App"))
@@ -81,12 +81,12 @@ struct AppDataView: View {
             Button(L("Import", "Importieren")) { apply(file) }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { _ in
-            Text(L("Pins, muted projects, notes and settings in the file replace the ones on this iPhone.",
-                   "Angeheftete und stumme Projekte, Notizen und Einstellungen aus der Datei ersetzen die auf diesem iPhone."))
+            Text(L("Pins, muted projects, notes and settings in the file replace the ones on this iPhone. What the file does not hold stays as it is.",
+                   "Angeheftete und stumme Projekte, Notizen und Einstellungen aus der Datei ersetzen die auf diesem iPhone. Was die Datei nicht enthält, bleibt."))
         }
         .confirmationDialog(L("Clear the cache?", "Zwischenspeicher leeren?"), isPresented: $confirm, titleVisibility: .visible) {
             Button(L("Clear", "Leeren"), role: .destructive) {
-                HistoryCache.clear(); RecentSearches.clear()
+                HistoryCache.clear(); RecentSearches.clear(); LogCache.clear()
                 try? FileManager.default.removeItem(at: Background.lastURL)
                 read()
             }
@@ -112,11 +112,11 @@ struct AppDataView: View {
             defer { try? handle.close() }
             pending = try SettingsFile.read(try handle.read(upToCount: SettingsFile.maxBytes + 1) ?? Data())
         } catch SettingsFile.Problem.tooBig {
-            outcome = L("The file is too big to be a settings file.", "Die Datei ist zu groß für eine Einstellungsdatei.")
+            outcome = L("The file is too big to be a settings file (at most 1 MB).", "Die Datei ist zu groß für eine Einstellungsdatei (höchstens 1 MB).")
         } catch SettingsFile.Problem.notOurs {
-            outcome = L("This is not a Deploy Center settings file.", "Das ist keine Einstellungsdatei von Deploy Center.")
+            outcome = L("This is not a Deploy Center settings file. Pick “deploy-center-settings.json”.", "Das ist keine Einstellungsdatei von Deploy Center. Wähle „deploy-center-settings.json“.")
         } catch SettingsFile.Problem.newer {
-            outcome = L("This file comes from a newer version of the app.", "Die Datei stammt aus einer neueren Version der App.")
+            outcome = L("This file comes from a newer version of the app. Update Deploy Center, then import again.", "Die Datei stammt aus einer neueren Version der App. Aktualisiere Deploy Center und importiere dann noch einmal.")
         } catch {
             outcome = L("The file could not be read or has invalid values. Nothing was changed.",
                         "Die Datei ist nicht lesbar oder enthält ungültige Werte. Nichts wurde geändert.")
@@ -128,7 +128,7 @@ struct AppDataView: View {
         NotificationCenter.default.post(name: SettingsFile.imported, object: nil)
         let store = PhoneStore.shared
         Spotlight.index(store.projects, demo: store.demo)
-        Task { await store.updateBadge(); await MorningSummaryNote.schedule(store.projects, demo: store.demo) }
+        Task { await store.updateBadge(); await MorningSummaryNote.schedule(store.projects, demo: store.demo); await EveningSummaryNote.schedule(store.projects, demo: store.demo) }
         read()
         outcome = L("Settings imported.", "Einstellungen importiert.")
     }

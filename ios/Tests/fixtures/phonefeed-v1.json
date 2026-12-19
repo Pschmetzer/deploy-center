@@ -1,0 +1,170 @@
+{
+  "at": "2026-12-18T15:00:00Z",
+  "budget": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "configured": true,
+    "monthlyUsd": 50,
+    "over": false,
+    "percent": 85,
+    "spentUsd": 42.5
+  },
+  "claude": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "cloudDone": 4,
+    "cloudOpen": 5,
+    "done": 3,
+    "open": 7,
+    "running": 2,
+    "stopped": 1,
+    "waiting": 1
+  },
+  "costs": {
+    "builds": 5,
+    "complete": false,
+    "days": 7,
+    "minutes": 7.5,
+    "priced": false,
+    "usd": null
+  },
+  "deploys": {
+    "day": "2026-12-18",
+    "failed": 1,
+    "failedPerDay": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1
+    ],
+    "live": 2,
+    "perDay": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      3
+    ],
+    "total": 3
+  },
+  "domains": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "list": [
+      {
+        "daysLeft": 12,
+        "host": "shop.example.com",
+        "kind": "tls",
+        "state": "warn"
+      },
+      {
+        "daysLeft": 164,
+        "host": "example.com",
+        "kind": "registration",
+        "state": "ok"
+      },
+      {
+        "daysLeft": null,
+        "host": "example.org",
+        "kind": "registration",
+        "state": "unknown"
+      }
+    ],
+    "problems": 1,
+    "total": 3
+  },
+  "format": "deploy-center-phone-feed",
+  "freeze": {
+    "changesAt": "2026-12-18T18:00:00Z",
+    "closedNow": true,
+    "configured": true,
+    "nextReason": null,
+    "reason": "Friday afternoon",
+    "rules": [
+      {
+        "dates": null,
+        "days": [
+          "fri"
+        ],
+        "from": "14:00",
+        "projects": null,
+        "reason": "Friday afternoon",
+        "to": "18:00"
+      },
+      {
+        "dates": [
+          "2026-12-24"
+        ],
+        "days": null,
+        "from": "00:00",
+        "projects": [
+          "atlas"
+        ],
+        "reason": null,
+        "to": "24:00"
+      }
+    ]
+  },
+  "oncall": {
+    "name": "team-web",
+    "since": "2026-12-01",
+    "swap": false
+  },
+  "savings": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "complete": true,
+    "since": "2026-10-01",
+    "skipped": 120,
+    "usd": 36.4
+  },
+  "secrets": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "found": 2,
+    "projects": [
+      {
+        "files": [
+          "config/app.env"
+        ],
+        "found": 2,
+        "id": "prj_demo1",
+        "name": "atlas",
+        "partial": false,
+        "platform": "vercel"
+      },
+      {
+        "files": [],
+        "found": 0,
+        "id": "srv-demo2",
+        "name": "api-demo",
+        "partial": true,
+        "platform": "render"
+      },
+      {
+        "files": [],
+        "found": null,
+        "id": "prj_demo3",
+        "name": "blog-demo",
+        "partial": false,
+        "platform": "vercel"
+      }
+    ],
+    "scanned": 2
+  },
+  "version": 1
+}

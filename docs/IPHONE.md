@@ -26,7 +26,7 @@ opens its detail: the live commit, what waits, the last 15 production deploys, a
 from shortly before the first error, with keys masked. "Jump to the error" scrolls to the first error line; "Share the
 error" shares the project, the likely cause and the lines around the error (the masked log, never a key). "Open the
 troubleshooting guide" opens the matching section of [TROUBLESHOOTING.md](TROUBLESHOOTING.md). The links open the site,
-the host's dashboard, the repository and "Note an idea as a GitHub issue", which is GitHub's own form: the app sends
+the host's dashboard, the repository and "New GitHub issue", which is GitHub's own form: the app sends
 nothing itself.
 
 To pin a project to the top, swipe it to the right (or long-press it, or use VoiceOver's actions) and choose "Pin to top"; pinned projects sit in a "Pinned" section above the groups.
@@ -50,14 +50,14 @@ Nothing starts without Face ID (or the device code):
 
 - **Deploy …** on a waiting project deploys its newest commit; "Deploy all … waiting …" names every waiting project
   and deploys them all after one confirmation and one Face ID question.
-- **Make live again …** on a built deploy in the history is a rollback to it; **Roll back …** goes back to the
+- **Live again …** on a built deploy in the history is a rollback to it; **Roll back …** goes back to the
   deploy before.
 - **Render:** "Pause the service …", "Resume the service …" and "Restart the service …", each with Face ID.
 
 A deploy or rollback started here shows on the lock screen and in the Dynamic Island while the app runs. "Cancel the
 build …" on a running deploy opens the app, which asks for Face ID exactly as its own Cancel button does.
 
-Face ID falls back to the device code. "Face ID or Touch ID only (no passcode) to deploy" in Settings drops that
+Face ID falls back to the device code. "Face ID or Touch ID only (no passcode) to deploy and unlock" in Settings drops that
 fallback, so someone who watched you type the code cannot deploy; allowing the code again asks for Face ID. Without
 Face ID or Touch ID set up, the code stays the way in.
 
@@ -67,8 +67,8 @@ task whose progress the system shows); neither is promised, so the end also come
 
 ## Notifications, widgets and Siri
 
-- **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications
-  for this project"). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
+- **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications"
+  in the project). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
   app and asks for Face ID there. "Tell me about" in Settings is "Everything" or "Failures only". A failure arrives with
   sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
   shows when iOS last let the background check run, since iOS decides how often it does.

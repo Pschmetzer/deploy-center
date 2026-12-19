@@ -73,6 +73,15 @@ Where the host has them: `deploys deploy <project> --preview` (Vercel, Cloudflar
 ## Can I roll back?
 Yes, on every host except a plain deploy hook: the Rollback button in the app, or `deploys <host> rollback <project>`. `deploys verify` rolls back by itself when the site answers 5xx after a deploy, unless you pass `--no-rollback`. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
 
+## What does the iPhone app show on the lock screen?
+Notifications name the project and what happened, unless "Unlock on open" is on (or names are masked): then they only say that a project has news, and the Live Activity of a deploy says "A deploy". The morning and evening summaries hold numbers only. Widgets mark project names as private, so iOS can hide them while the device is locked. No key and no log line ever reaches the lock screen. Details: [SECURITY.md](../SECURITY.md#on-the-iphone-itself).
+
+## Why does the Live Activity stop updating when the app is closed?
+Updates while the app is closed need push notifications from a server, and Deploy Center has none: the app talks to the hosts directly with your keys. The Live Activity is updated while the app runs; after 90 seconds without an update it says how old it is.
+
+## Is there an Apple Watch app?
+No. A watch app is a separate target that needs its own signing; notifications of the iPhone app reach the watch as usual. It is on the list in [IDEEN-73-ios.md](IDEEN-73-ios.md).
+
 ## Is there an iPhone app?
 It is built for the App Store: what waits, deploy and rollback with Face ID, and widgets. It shows Vercel and Render projects only (the other hosts are not in the iPhone app or the widgets). The guide: [IPHONE.md](IPHONE.md); how it is built: [WIDGETS-IOS.md](WIDGETS-IOS.md).
 

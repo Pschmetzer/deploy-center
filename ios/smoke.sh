@@ -63,7 +63,9 @@ launch_check() {
 }
 # A crashed app has no pid any more.
 alive() {
-  if within 60 xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bundle"; then
+  # Read the list first: grep -q closes the pipe at the first hit, and with pipefail that SIGPIPE looked like "not running".
+  local procs; procs="$(within 60 xcrun simctl spawn "$udid" launchctl list || true)"
+  if grep -q "UIKitApplication:$bundle" <<<"$procs"; then
     echo "ok   $kind, $1: running"
   else
     echo "FAIL $kind, $1: the app is not running"; fail=1
@@ -112,7 +114,9 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
   within 60 xcrun simctl ui "$udid" appearance light || true
   # The app's links (Views.swift): each only shows or reads something. deploy?key= opens the question and stops
   # there: a tap and Face ID would still be needed, and the demo has no account.
-  for link in "deploycenter://select?project=${name:-demo}&platform=Vercel" deploycenter://settings deploycenter://reload "deploycenter://deploy?key=${name:-demo}"; do
+  # The pages themselves: the system asks "Open in Deploy Center?" for every link, so they start with their own argument.
+  for page in settings insights history; do launch_check "page-$page" "-$page"; done
+  for link in "deploycenter://select?project=${name:-demo}&platform=Vercel" deploycenter://settings deploycenter://insights deploycenter://history deploycenter://reload "deploycenter://deploy?key=${name:-demo}"; do
     within 60 xcrun simctl openurl "$udid" "$link" || echo "     $kind: could not open $link"
     sleep 3
     alive "${link%%\?*}"

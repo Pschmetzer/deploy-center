@@ -1,0 +1,1 @@
+- `deploys phone-feed --refresh` also says, for each waiting project, how many added lines look like a secret (`deploys secrets`, hourly): the count and the file names, never the line itself, so the iPhone app can warn before a deploy.

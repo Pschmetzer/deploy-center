@@ -40,8 +40,8 @@ struct RecentDeploysView: View {
                     }
                 }
                 if unread > 0 {
-                    Text(unread == 1 ? L("1 project could not be read: the list may be incomplete.", "1 Projekt nicht gelesen: die Liste kann unvollständig sein.")
-                                     : L("\(unread) projects could not be read: the list may be incomplete.", "\(unread) Projekte nicht gelesen: die Liste kann unvollständig sein."))
+                    Text(unread == 1 ? L("1 project could not be read: the list may be incomplete.", "1 Projekt konnte nicht gelesen werden: die Liste kann unvollständig sein.")
+                                     : L("\(unread) projects could not be read: the list may be incomplete.", "\(unread) Projekte konnten nicht gelesen werden: die Liste kann unvollständig sein."))
                         .font(.footnote).foregroundStyle(Color.warningText)
                 }
             }
@@ -64,7 +64,7 @@ struct RecentDeploysView: View {
         return Section {
             LabeledContent(L("Went live", "Live gegangen"), value: "\(t.live)")
             LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(t.failed)")
-            LabeledContent(L("Waiting", "Wartet"), value: plural(waiting.count, ("project", "Projekt"), ("projects", "Projekte")))
+            LabeledContent(L("Waiting", "Warten"), value: plural(waiting.count, ("project", "Projekt"), ("projects", "Projekte")))
             if !waiting.isEmpty {
                 Text(waiting.map(\.shownName).joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary)
             }

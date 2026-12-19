@@ -34,8 +34,8 @@ struct ConnectMacView: View {
                         }
                         Toggle(L("Do not use them on this iPhone", "Auf diesem iPhone nicht nutzen"), isOn: $store.ignoreLink)
                     } footer: {
-                        Text(L("To disconnect every device, turn off \"Connect the iPhone app\" in the Mac app's Settings → iPhone.",
-                               "Zum Trennen aller Geräte in der Mac-App unter Einstellungen → iPhone \"Mit der iPhone-App verbinden\" ausschalten."))
+                        Text(L("To disconnect every device, turn off “Connect the iPhone app” in the Mac app's Settings → iPhone. On this iPhone only: use the switch above.",
+                               "Zum Trennen aller Geräte in der Mac-App unter Einstellungen → iPhone „Mit der iPhone-App verbinden“ ausschalten. Nur auf diesem iPhone: Schalter oben."))
                     }
                 }
                 if let k = found {
@@ -54,32 +54,32 @@ struct ConnectMacView: View {
                             if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
                             found = nil
                         }
-                    } header: { Text(L("Code read", "Code gelesen")) } footer: {
-                        Text(L("The keys replace the ones typed on this iPhone. Fields the code leaves empty stay as they are.",
-                               "Die Schlüssel ersetzen die auf diesem iPhone eingetragenen. Felder, die der Code leer lässt, bleiben, wie sie sind."))
+                    } header: { Text(L("Code recognized", "Code erkannt")) } footer: {
+                        Text(L("The keys replace the ones typed on this iPhone. Fields the code leaves empty stay as they are. Keys from the Mac via iCloud are not touched.",
+                               "Die Schlüssel ersetzen die auf diesem iPhone eingetragenen. Felder, die der Code leer lässt, bleiben, wie sie sind. Schlüssel vom Mac über iCloud bleiben unberührt."))
                     }
                 }
                 Section {
                     if store.linkAvailable {
-                        Text(L("1. On the Mac, open Deploy Center → Settings → iPhone.\n2. Turn on \"Connect the iPhone app (iCloud Keychain)\".\n3. This iPhone needs the same Apple ID, with iCloud Keychain (Passwords) on.",
-                               "1. Auf dem Mac Deploy Center → Einstellungen → iPhone öffnen.\n2. \"Mit der iPhone-App verbinden (iCloud-Schlüsselbund)\" einschalten.\n3. Dieses iPhone braucht dieselbe Apple-ID, mit eingeschaltetem iCloud-Schlüsselbund (Passwörter)."))
+                        Text(L("1. On the Mac, open Deploy Center → Settings → iPhone.\n2. Turn on “Connect the iPhone app (iCloud Keychain)”.\n3. This iPhone needs the same Apple ID, with iCloud Keychain (Passwords) on. Check: Settings → [your name] → iCloud → Passwords.",
+                               "1. Auf dem Mac Deploy Center → Einstellungen → iPhone öffnen.\n2. „Mit der iPhone-App verbinden (iCloud-Schlüsselbund)“ einschalten.\n3. Dieses iPhone braucht dieselbe Apple-ID, mit eingeschaltetem iCloud-Schlüsselbund (Passwörter). Prüfen: Einstellungen → [dein Name] → iCloud → Passwörter."))
                         Button { Task { await check() } } label: {
                             HStack { Text(L("Check again", "Erneut prüfen")); if checking { Spacer(); ProgressView() } }
                         }
                         if nothingYet && store.linked == nil {
-                            Text(L("Nothing arrived yet. This view keeps checking every few seconds.",
-                                   "Noch nichts angekommen. Diese Ansicht prüft alle paar Sekunden weiter."))
+                            Text(L("Nothing arrived yet. This view keeps checking every 5 seconds.",
+                                   "Noch nichts angekommen. Diese Ansicht prüft alle 5 Sekunden weiter."))
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
                     } else {
-                        Text(L("Not available in this build of the app: use the code below.",
-                               "In diesem Build der App nicht verfügbar: nimm den Code unten."))
+                        Text(L("This version of the app cannot do this: use the QR code below.",
+                               "Diese Version der App kann das nicht: nimm den QR-Code unten."))
                             .foregroundStyle(.secondary)
                     }
-                } header: { Text(L("With your Apple ID", "Mit deiner Apple-ID")) } footer: {
+                } header: { Text(L("Via iCloud Keychain", "Über den iCloud-Schlüsselbund")) } footer: {
                     if store.linkAvailable {
                         Text(L("iCloud Keychain can take a minute to bring the keys over. End-to-end encrypted, no server of ours.",
-                               "Der iCloud-Schlüsselbund braucht manchmal eine Minute. Ende-zu-Ende-verschlüsselt, ohne Server von uns."))
+                               "Der iCloud-Schlüsselbund braucht manchmal eine Minute, bis die Schlüssel da sind. Ende-zu-Ende-verschlüsselt, ohne Server von uns."))
                     }
                 }
                 Section {
@@ -89,13 +89,13 @@ struct ConnectMacView: View {
                         Task { @MainActor in handle(texts.first ?? "", pasted: true) }
                     }
                     if let e = scanError { Text(e).foregroundStyle(Color.errorText) }
-                    if cameraDenied { Button(L("Open Settings …", "Einstellungen öffnen …")) { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } }
-                } header: { Text(L("With a QR code", "Mit einem QR-Code")) } footer: {
-                    Text(L("On the Mac: Settings → iPhone → Show a QR code for the iPhone. The code holds your keys and works for \(Int(PhoneLink.qrMaxAge)) seconds; the keys are then kept on this iPhone only.",
-                           "Auf dem Mac: Einstellungen → iPhone → QR-Code fürs iPhone zeigen. Der Code enthält deine Schlüssel und gilt \(Int(PhoneLink.qrMaxAge)) Sekunden; die Schlüssel bleiben dann nur auf diesem iPhone."))
+                    if cameraDenied { Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } }
+                } header: { Text(L("QR code or paste", "QR-Code oder Einfügen")) } footer: {
+                    Text(L("On the Mac: Settings → iPhone → Show a QR code for the iPhone. The code holds your keys and works once, for \(Int(PhoneLink.qrMaxAge)) seconds; the keys are then kept on this iPhone only. Scan it only from your own screen; never share a photo of it.",
+                           "Auf dem Mac: Einstellungen → iPhone → QR-Code fürs iPhone zeigen. Der Code enthält deine Schlüssel und gilt \(Int(PhoneLink.qrMaxAge)) Sekunden und nur einmal; die Schlüssel bleiben dann nur auf diesem iPhone. Scanne ihn nur vom eigenen Bildschirm; teile kein Foto davon."))
                 }
                 Section {
-                    Button(L("Delete the keys on this iPhone …", "Schlüssel auf diesem iPhone löschen …"), role: .destructive) { confirmForget = true }
+                    Button(L("Delete keys typed or scanned here …", "Eingetippte und gescannte Schlüssel löschen …"), role: .destructive) { confirmForget = true }
                 } footer: {
                     Text(L("Removes every key typed or scanned here. To make a key useless everywhere, delete it at Vercel, Render or GitHub.",
                            "Entfernt jeden hier eingetragenen oder gescannten Schlüssel. Um einen Schlüssel überall unbrauchbar zu machen, lösche ihn bei Vercel, Render oder GitHub."))
@@ -159,17 +159,17 @@ struct ConnectMacView: View {
         case .keys(let k):
             // A code carries a fresh id: one that was used here is refused (a photo of the screen, a second scan).
             if UsedCodes.isUsed(k.once) {
-                return L("This code was already used. Show a new one on the Mac.", "Dieser Code wurde schon benutzt. Zeig auf dem Mac einen neuen.")
+                return L("This code was already used. Show a new one on the Mac (Settings → iPhone).", "Dieser Code wurde schon benutzt. Zeig auf dem Mac einen neuen (Einstellungen → iPhone).")
             }
             found = k; scanError = nil
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             return nil
-        case .notOurs: return L("That is not a Deploy Center code.", "Das ist kein Deploy-Center-Code.")
+        case .notOurs: return L("That is not a Deploy Center code. Scan the code in the Mac app under Settings → iPhone.", "Das ist kein Deploy-Center-Code. Scanne den Code aus der Mac-App unter Einstellungen → iPhone.")
         case .newerVersion: return L("This code comes from a newer Mac app. Update Deploy Center on this iPhone.",
                                      "Dieser Code kommt von einer neueren Mac-App. Aktualisiere Deploy Center auf diesem iPhone.")
-        case .expired: return L("This code is too old. Show a new one on the Mac (and check that both clocks are right).",
-                                "Dieser Code ist zu alt. Zeig auf dem Mac einen neuen (und prüfe, dass beide Uhren stimmen).")
-        case .empty: return L("The code holds no Vercel or Render key.", "Der Code enthält keinen Vercel- oder Render-Schlüssel.")
+        case .expired: return L("This code has expired. Show a new one on the Mac (and check that both clocks are right).",
+                                "Dieser Code ist abgelaufen. Zeig auf dem Mac einen neuen (und prüfe, dass beide Uhren stimmen).")
+        case .empty: return L("The code holds no Vercel or Render key. Add one in the Mac app first.", "Der Code enthält keinen Vercel- oder Render-Schlüssel. Trag in der Mac-App erst einen ein.")
         }
     }
 

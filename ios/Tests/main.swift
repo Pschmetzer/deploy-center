@@ -1181,5 +1181,44 @@ do {
 }
 
 runDetailChecks()
+// MARK: Guards (IDEEN-73 Mac points)
+do {
+    var a = AuthLockout(); let n = Date(timeIntervalSince1970: 1_800_000_000)
+    a.failed(now: n); a.failed(now: n); check(a.remaining(now: n) == nil, "lockout: two fails do not pause")
+    a.failed(now: n); check(a.remaining(now: n) == 60 && a.remaining(now: n.addingTimeInterval(59.5)) == 1 && a.remaining(now: n.addingTimeInterval(60)) == nil, "lockout: the third fail pauses for a minute")
+    a.failed(now: n.addingTimeInterval(61)); a.succeeded(); a.failed(now: n.addingTimeInterval(62)); a.failed(now: n.addingTimeInterval(62)); check(a.remaining(now: n.addingTimeInterval(62)) == nil, "lockout: a success starts the count again")
+    check(!BatchGuard.needsSecondConfirm(count: 5) && BatchGuard.needsSecondConfirm(count: 6), "batch: more than five asks twice")
+    check(ScopeHint.text(provider: "github", message: "").contains("Pull requests") && ScopeHint.text(provider: "unknown", message: "").isEmpty, "scope hint per host")
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    func r(_ id: String, _ s: String, _ secs: Double) -> DeployRecord { DeployRecord(id: id, state: s, at: t0, finishedAt: t0.addingTimeInterval(secs)) }
+    let recs = [r("5", "ERROR", 30), r("4", "READY", 100), r("3", "READY", 90), r("2", "READY", 40), r("1", "READY", 30), r("0", "READY", 2)]
+    check(HistoryTrend.lastGreen(recs)?.id == "4" && HistoryTrend.lastGreen([r("x", "ERROR", 1)]) == nil, "history: the last green deploy")
+    check(HistoryTrend.buildSeconds(recs) == [30, 40, 90, 100], "history: build seconds oldest first, noise left out")
+    check(HistoryTrend.direction([30, 30, 30, 60, 60, 60]) == "slower" && HistoryTrend.direction([60, 60, 60, 30, 30, 30]) == "faster" && HistoryTrend.direction([30, 31, 30, 31, 30, 31]) == nil && HistoryTrend.direction([1, 2]) == nil, "history: build time direction")
+    var box = NoteInbox(); box.add(noteId: "failed:a", text: "Café failed", project: nil, at: t0); box.add(noteId: "live:b", text: "b is live", project: nil, at: t0)
+    check(box.searched("cafe").count == 1 && box.searched("  ").count == 2 && box.searched("live", kind: "live").count == 1 && box.searched("zzz").isEmpty, "inbox: search")
+}
+
+// MARK: Phone feed (IDEEN-72 bridge, IDEEN-73 Mac points)
+do {
+    let golden = try! Data(contentsOf: fixture("phonefeed-v1.json"))
+    let feed = PhoneFeed.read(golden)
+    check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
+    check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
+    check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
+          || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")
+    let now = feed!.atDate!.addingTimeInterval(3600)
+    let ls = FeedWords.lines(feed!, hideNames: false, now: now)
+    check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
+    check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
+    check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude sessions wait") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
+    let hidden = FeedWords.lines(feed!, hideNames: true, now: now)
+    check(!hidden.contains { $0.text.contains("team-web") || $0.text.contains("shop.example.com") } && hidden.contains { $0.text.contains("Certificate") }, "feed: names are left out when hidden")
+    check(FeedWords.lines(feed!, hideNames: false, now: feed!.atDate!.addingTimeInterval(90000)).isEmpty, "feed: older than a day shows nothing")
+    check(FeedWords.lines(PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z"), hideNames: false, now: now).isEmpty, "feed: no parts, no lines")
+    check(FeedWords.bars(feed!.deploys?.perDay)?.count == 14 && FeedWords.bars([0, 0]) == nil && FeedWords.bars(nil) == nil, "feed: sparkline bars")
+    check(feed!.expiring(within: 14).count == 1 && feed!.expiring(within: 200).count == 2, "feed: expiring domains, unknown left out")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

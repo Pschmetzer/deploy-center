@@ -32,8 +32,8 @@ struct NoteInbox: Codable, Equatable {
     /// "failed" shows failures only; nil shows all.
     func filtered(kind: String?) -> [Entry] { kind == nil ? entries : entries.filter { $0.kind == kind } }
     /// Entries grouped by calendar day, newest day first.
-    func byDay(kind: String? = nil, calendar: Calendar = .current) -> [(day: Date, entries: [Entry])] {
-        let g = Dictionary(grouping: filtered(kind: kind)) { calendar.startOfDay(for: $0.at) }
+    func byDay(kind: String? = nil, matching text: String = "", calendar: Calendar = .current) -> [(day: Date, entries: [Entry])] {
+        let g = Dictionary(grouping: searched(text, kind: kind)) { calendar.startOfDay(for: $0.at) }
         return g.keys.sorted(by: >).map { ($0, g[$0]!) }
     }
     mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }

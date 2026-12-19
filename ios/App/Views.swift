@@ -15,6 +15,8 @@ struct RootView: View {
     /// Per window: with Stage Manager two windows can show two projects.
     @SceneStorage("selection") private var selection: String?
     @State private var settings = false
+    @State private var insightsPage = false
+    @State private var historyPage = false
     @State private var connect = false
     @State private var recent = false
     @State private var guide = false
@@ -68,13 +70,14 @@ struct RootView: View {
                 // A stack of its own: the log and the history push inside the detail column on iPad too.
                 NavigationStack { ProjectDetail(store: store, asks: asks, project: p) }.id(p.key)
             } else {
-                ContentUnavailableView(L("Choose a project", "Wähle ein Projekt"), systemImage: "square.stack.3d.up")
+                ContentUnavailableView(L("No project selected", "Kein Projekt ausgewählt"), systemImage: "square.stack.3d.up")
             }
         }
         .focusedSceneValue(\.deployActions, DeployActions(
             reload: { Task { await store.reload() } },
-            settings: { settings = true },
-            deploy: selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
+            // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.
+            settings: { if !store.locked { settings = true } },
+            deploy: store.locked ? nil : selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
         .focusedSceneValue(\.selectedKey, $selection)
         // Once, after the first connection: test, widgets, notifications.
         .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
@@ -84,14 +87,16 @@ struct RootView: View {
         .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
+        .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) } }
+        .sheet(isPresented: $historyPage) { NavigationStack { NoteInboxView(store: store) } }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
-        .alert(L("Report the end of deploys?", "Das Ende von Deploys melden?"), isPresented: $store.askNotes) {
-            Button(L("Allow", "Erlauben")) { Task { await Notes.askOnce() } }
+        .alert(L("Get notified when a deploy is done?", "Benachrichtigen, wenn ein Deploy fertig ist?"), isPresented: $store.askNotes) {
+            Button(L("Continue", "Weiter")) { Task { await Notes.askOnce() } }
             // "Not now" is remembered: the question is not asked at every deploy.
             Button(L("Not now", "Nicht jetzt"), role: .cancel) { UserDefaults.standard.set(true, forKey: "notesAskDeclined") }
         } message: {
-            Text(L("Deploy Center can tell you when a deploy you started is live or has failed, even when the app is in the background. The next question is the system's.",
-                   "Deploy Center kann dir sagen, wann ein gestarteter Deploy live ist oder fehlgeschlagen ist, auch wenn die App im Hintergrund ist. Die nächste Frage kommt vom System."))
+            Text(L("Deploy Center can tell you when a deploy you started is live or has failed, even when the app is in the background. Next, iOS asks for permission. You can change this later in Settings.",
+                   "Deploy Center kann dir sagen, wann ein gestarteter Deploy live ist oder fehlgeschlagen ist, auch wenn die App im Hintergrund ist. Danach fragt iOS um Erlaubnis. Das lässt sich später in den Einstellungen ändern."))
         }
         .sheet(isPresented: $connect) { ConnectMacView(store: store) }
         .onChange(of: phase) { _, p in
@@ -115,7 +120,7 @@ struct RootView: View {
                 await store.reload()
                 guard store.confirmDeployKey == k, !openDeploy(k) else { return }
                 store.confirmDeployKey = nil
-                store.say(L("Project not found. Nothing was started.", "Projekt nicht gefunden. Es wurde nichts gestartet."), error: true)
+                store.say(L("Project not found. Nothing was started. It may be hidden or belong to another account.", "Projekt nicht gefunden. Es wurde nichts gestartet. Es ist vielleicht ausgeblendet oder gehört zu einem anderen Konto."), error: true)
             }
         }
         .onChange(of: store.projects) { _, _ in
@@ -143,7 +148,9 @@ struct RootView: View {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             // deploycenter://settings and deploycenter://reload: harmless. deploycenter://deploy?key=…: only opens the question; a tap and Face ID still start it (IDEEN-12 C34).
             switch url.host {
-            case "settings": settings = true; return
+            case "settings": if !store.locked { settings = true }; return
+            case "insights": if !store.locked { insightsPage = true }; return
+            case "history": if !store.locked { historyPage = true }; return
             case "reload": Task { await store.reload() }; return
             case "deploy":
                 // Selected only once it is found: an unknown key would open an empty page.
@@ -177,6 +184,8 @@ struct RootView: View {
             }
             #if DEBUG
             if args.contains("-settings") { try? await Task.sleep(for: .seconds(1)); settings = true }
+            if args.contains("-insights") { try? await Task.sleep(for: .seconds(1)); insightsPage = true }
+            if args.contains("-history") { try? await Task.sleep(for: .seconds(1)); historyPage = true }
             // -keepalive: runs the background-time helper once, without a deploy (a check that it does not crash).
             if args.contains("-keepalive") {
                 let k = KeepAlive.start(title: "Test", subtitle: "Deploy Center")
@@ -188,17 +197,17 @@ struct RootView: View {
         }
         // Under the list, not over its last row (IDEEN-12 C10).
         .safeAreaInset(edge: .bottom) {
-            if let k = store.undoKey, let name = store.projects.first(where: { $0.key == k })?.shownName {
+            if let names = store.undoNames {
                 HStack {
-                    Text(L("Deploying \(name) …", "\(name) wird deployt …")).font(.callout)
+                    Text(names.count == 1 ? L("\(names[0]) starts in a moment …", "\(names[0]) startet gleich …") : L("\(PhoneProject.nameList(names)) start in a moment …", "\(PhoneProject.nameList(names)) starten gleich …")).font(.callout)
                     Spacer()
-                    Button(L("Undo", "Zurücknehmen")) { store.undoKey = nil }.buttonStyle(.borderedProminent)
+                    Button(L("Cancel deploy", "Deploy abbrechen")) { store.undoKeys = [] }.buttonStyle(.borderedProminent)
                 }
                 .padding().background(.bar)
             } else if let m = store.message { Toast(store: store, text: m) }
         }
         .sensoryFeedback(trigger: store.messageSerial) { _, _ in
-            guard store.message != nil else { return nil }
+            guard store.message != nil, Haptics.on else { return nil }
             return store.messageIsError ? .error : .success
         }
         // App lock (optional) and the cover in the app switcher: nothing of the list shows.

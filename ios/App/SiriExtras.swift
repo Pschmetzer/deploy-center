@@ -38,14 +38,14 @@ struct RefreshAndAskIntent: AppIntent {
         if !store.demo {
             store.forgetKeptTokens()
             await store.refreshLink()   // started in the background, the Mac's keys are not read yet
-            guard store.hasAccount else { throw IntentRejected(text: L("Nothing is connected: open Deploy Center once.", "Nichts ist verbunden: öffne Deploy Center einmal.")) }
+            guard store.hasAccount else { throw IntentRejected(text: L("Nothing is connected yet: open Deploy Center and connect an account.", "Noch nichts verbunden: öffne Deploy Center und verbinde ein Konto.")) }
             let before = Background.readLast()
             fresh = await Self.read(store)
             // The read replaces the saved list, so what is new since then is noted here, as in the background check.
             if fresh, let before { await store.notifyChanges(from: before) }
         }
         let state = fresh ? (projects: store.projects, at: Date()) : Spoken.last()
-        guard let state else { throw IntentRejected(text: L("Could not read your projects just now.", "Die Projekte ließen sich gerade nicht lesen.")) }
+        guard let state else { throw IntentRejected(text: L("Could not read your projects just now. Check the connection and try again.", "Die Projekte ließen sich gerade nicht lesen. Prüfe die Verbindung und versuch es noch einmal.")) }
         let hide = PhoneStore.hideNames
         var text = Spoken.waiting(state.projects, at: state.at, hideNames: hide)
         if !fresh && !store.demo { text += L(" Could not read everything just now.", " Gerade ließ sich nicht alles lesen.") }
@@ -74,7 +74,7 @@ struct IsLiveIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Bool> {
         guard let l = Spoken.last(), let p = l.projects.first(where: { $0.key == project.id }) else {
-            throw IntentRejected(text: L("This project is not in the state read last.", "Dieses Projekt ist nicht im zuletzt gelesenen Stand."))
+            throw IntentRejected(text: L("Deploy Center doesn't know this project yet. Open the app to read it.", "Deploy Center kennt dieses Projekt noch nicht. Öffne die App, damit es gelesen wird."))
         }
         let answer = Spoken.isLive(p, hideNames: PhoneStore.hideNames)
         let text = answer.text + Spoken.age(l.at)

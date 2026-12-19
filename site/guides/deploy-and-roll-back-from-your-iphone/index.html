@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-19">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Deploy and roll back from your iPhone with Face ID · Deploy Center">
 <meta property="og:description" content="See what waits, builds and failed on Vercel and Render on your iPhone, deploy or roll back one project after Face ID, and follow it on the lock screen.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/deploy-and-roll-back-from-your-iphone/",
   "mainEntityOfPage": "https://deploycenter.app/guides/deploy-and-roll-back-from-your-iphone/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-19",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -107,7 +107,7 @@
     "name": "Can someone who saw my passcode deploy?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Face ID falls back to the device code by default. Turn on \"Face ID or Touch ID only (no passcode) to deploy\" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID."
+     "text": "Face ID falls back to the device code by default. Turn on \"Face ID or Touch ID only (no passcode) to deploy and unlock\" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID."
     }
    }
   ]
@@ -194,7 +194,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Deploy and roll back from your iPhone, with Face ID</h1>
 <p class="answer">The Deploy Center iPhone app shows what waits, builds and failed on Vercel and Render, and deploys or rolls back one project after Face ID. The Mac app hands it its keys over iCloud Keychain or a QR code; the phone then talks to the hosts and GitHub directly, with no account and no server in between. Widgets and Siri only show; nothing starts without Face ID.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-19">19 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vom-iphone-deployen-und-zurueckrollen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="connect">1. Connect it to the Mac</h2>
@@ -204,7 +204,7 @@
 <h2 id="deploy">3. Deploy or roll back</h2>
 <ul>
   <li><b>Deploy …</b> on a waiting project deploys its newest commit; <b>Deploy all … waiting …</b> names every one and asks once.</li>
-  <li><b>Make live again …</b> on a built deploy in the history rolls back to it; <b>Roll back …</b> goes to the deploy before.</li>
+  <li><b>Live again …</b> on a built deploy in the history rolls back to it; <b>Roll back …</b> goes to the deploy before.</li>
   <li>On Render: pause, resume and restart a service.</li>
 </ul>
 <p>Each asks for Face ID or the device code first.</p>
@@ -214,12 +214,13 @@
 <p>Home screen widgets show what waits, failed deploys and open outages; on iOS 18 there are controls for Control Center, the lock screen and the Action button. Siri answers "What waits in Deploy Center" from the last saved state. Widgets hold no keys, and their deploy button only opens the app's question. There is no deploy by voice.</p>
 <h2 id="privacy">6. Lock it and hide names</h2>
 <p><b>Unlock on open</b> asks for Face ID when the app comes back, after the time set in <b>Lock after</b>. <b>Hide project names</b> puts stand-ins in place of the names everywhere, widgets and notifications included, for showing the phone to others. The whole manual is in the <a href="/docs/iphone/">iPhone docs</a>.</p>
+<p>With <b>Unlock on open</b> on, notifications, Siri and the Live Activity name no project ("A deploy"). <b>Face ID or Touch ID only (no passcode) to deploy</b> keeps someone who watched your code from deploying. Keys stay in this phone's keychain, in no backup. A copied build log is masked, stays on this phone and is gone after ten minutes. A static check in the repository keeps these rules on every change.</p>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does it need an account or a server?</summary><p>No. The keys stay in the iPhone's keychain, and the app talks to Vercel, Render and GitHub directly. It collects no data.</p></details>
   <details><summary>Which hosts does it cover?</summary><p>Vercel and Render. Other hosts are in the Mac app and the CLI.</p></details>
   <details><summary>Can a widget or Siri start a deploy?</summary><p>No. A widget's deploy button only opens the app's question; the deploy starts after a tap there and Face ID. Siri only answers.</p></details>
-  <details><summary>Can someone who saw my passcode deploy?</summary><p>Face ID falls back to the device code by default. Turn on "Face ID or Touch ID only (no passcode) to deploy" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID.</p></details>
+  <details><summary>Can someone who saw my passcode deploy?</summary><p>Face ID falls back to the device code by default. Turn on "Face ID or Touch ID only (no passcode) to deploy and unlock" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>

@@ -276,7 +276,9 @@ struct ContentView: View {
         Self.listed(scopes.flatMap { store.items[$0] ?? [] }, onlyChanged: onlyChanged, hidden: { store.isHidden($0) })
     }
 
-    private var visible: [Item] {
+    /// The sorted list with the favourite repos lifted to the top (RepoFavorites.swift).
+    private var visible: [Item] { RepoFavorites.lift(visibleSorted, favorites: favoriteRepos) }
+    private var visibleSorted: [Item] {
         var all = listable
         if let key = exactKey {
             all = all.filter { Store.key($0) == key }
@@ -2095,17 +2097,25 @@ struct ContentView: View {
         let tickable = items.filter { $0.deployable && $0.hasNewCommits && !$0.state.isActive && !$0.selected }
         let failedTickable = tickable.filter { Row.keyFigure($0) == .failed }
         let collapsed = collapsedRepos.contains(repo)
+        let favorite = RepoFavorites.isFavorite(repo, favoriteRepos)
+        let alias = RepoFavorites.alias(repo, repoAliases)
+        let summary: String = " · " + Self.repoSummary(items) + GroupAge.text(items)
+        let shownName: String = Demo.mask(alias ?? repo)
+        let fullName: String = alias == nil ? Demo.mask(repo) : shownName + " (" + Demo.mask(repo) + ")"
+        let icon: String = favorite ? "star.fill" : (collapsed ? "chevron.right" : "chevron.down")
+        let iconColor: Color = favorite ? .yellow : .secondary
+        let hint: String = favorite ? L("Favourite: always open, on top", "Favorit: immer offen, ganz oben")
+            : (collapsed ? L("Show the projects of this repo", "Projekte dieses Repos zeigen") : L("Hide the projects of this repo", "Projekte dieses Repos ausblenden"))
         return HStack {
-            Button { toggleCollapsed(repo) } label: {
+            Button { if !favorite { toggleCollapsed(repo) } } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: collapsed ? "chevron.right" : "chevron.down").font(.caption2).frame(width: 10)
-                    Text(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items)).font(.caption.weight(.semibold)).lineLimit(1)
+                    Image(systemName: icon).font(.caption2).frame(width: 10).foregroundStyle(iconColor)
+                    Text(shownName + summary).font(.caption.weight(.semibold)).lineLimit(1)
                 }
                 .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help(Demo.mask(repo) + " · " + Self.repoSummary(items) + GroupAge.text(items) + "\n"
-                  + (collapsed ? L("Show the projects of this repo", "Projekte dieses Repos zeigen") : L("Hide the projects of this repo", "Projekte dieses Repos ausblenden")))
+            .help(fullName + summary + "\n" + hint)
             .accessibilityLabel(collapsed ? L("Expand repository \(Demo.mask(repo))", "Repository \(Demo.mask(repo)) aufklappen")
                                           : L("Collapse repository \(Demo.mask(repo))", "Repository \(Demo.mask(repo)) zuklappen"))
             Spacer()
@@ -2143,7 +2153,15 @@ struct ContentView: View {
             if let first = items.first, let r = first.repo, !Demo.on, let u = URL(string: GitHost.web(r)) {
                 Button(L("Open the repo on \(GitHost(first).name)", "Repo auf \(GitHost(first).name) öffnen")) { SafeLink.open(u) }
             }
-            Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) }
+            if !favorite { Button(collapsed ? L("Expand", "Aufklappen") : L("Collapse", "Zuklappen")) { toggleCollapsed(repo) } }
+            Divider()
+            Button(favorite ? L("Remove from favourites", "Aus Favoriten entfernen") : L("Mark as favourite (always open, on top)", "Als Favorit markieren (immer offen, oben)")) { toggleFavorite(repo) }
+            Button(L("Rename …", "Umbenennen …")) { askAlias(repo) }
+            if alias != nil {
+                Button(L("Show the repo name again", "Wieder Repo-Namen zeigen")) {
+                    repoAliasesRaw = RepoFavorites.encodeAliases(RepoFavorites.setAlias("", for: repo, in: repoAliases))
+                }
+            }
             if !store.observer {
                 Button(L("Save as deploy group …", "Als Deploy-Gruppe speichern …")) { DeployGroupSave.ask(repo: repo, items: items, store: store) }
             }
@@ -2152,7 +2170,35 @@ struct ContentView: View {
 
     /// Repo headers the user folded, remembered across launches (one repo per line).
     @AppStorage("collapsedRepos") private var collapsedReposRaw = ""
-    private var collapsedRepos: Set<String> { Set(collapsedReposRaw.split(separator: "\n").map(String.init)) }
+    /// A favourite repo is never folded.
+    private var collapsedRepos: Set<String> {
+        RepoFavorites.unfavoritedCollapsed(Set(collapsedReposRaw.split(separator: "\n").map(String.init)), favorites: favoriteRepos)
+    }
+    /// Favourite repos (RepoGroup.key, one per line): always open, on top.
+    @AppStorage("favoriteRepos") private var favoriteReposRaw = ""
+    private var favoriteRepos: Set<String> { RepoFavorites.parse(favoriteReposRaw) }
+    private func toggleFavorite(_ repo: String) {
+        var f = favoriteRepos, k = RepoGroup.key(repo)
+        if f.contains(k) { f.remove(k) } else { f.insert(k) }
+        favoriteReposRaw = RepoFavorites.encode(f)
+    }
+    /// Alias names for repo headers, as JSON {repo key: name}.
+    @AppStorage("repoAliases") private var repoAliasesRaw = "{}"
+    private var repoAliases: [String: String] { RepoFavorites.parseAliases(repoAliasesRaw) }
+    private func askAlias(_ repo: String) {
+        let a = NSAlert()
+        a.messageText = L("Rename repository", "Repository umbenennen")
+        a.informativeText = L("A name shown instead of \(Demo.mask(repo)). Empty shows the repo name again.",
+                              "Ein Name, der statt \(Demo.mask(repo)) erscheint. Leer zeigt wieder den Repo-Namen.")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = RepoFavorites.alias(repo, repoAliases) ?? ""
+        field.placeholderString = Demo.mask(repo)
+        a.accessoryView = field
+        a.addButton(withTitle: L("Save", "Speichern")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+        a.window.initialFirstResponder = field
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        repoAliasesRaw = RepoFavorites.encodeAliases(RepoFavorites.setAlias(field.stringValue, for: repo, in: repoAliases))
+    }
     private func toggleCollapsed(_ repo: String) {
         var s = collapsedRepos
         if s.contains(repo) { s.remove(repo) } else {

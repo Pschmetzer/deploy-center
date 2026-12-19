@@ -17,7 +17,7 @@ struct Summary: View {
         let prWords = n == 1 ? L("PR waiting", "PR wartet") : L("PRs waiting", "PRs warten")
         let prs = pick(.waiting, Stat(value: n, label: prWords, tint: .accentColor), said: "\(n) \(prWords)", marked: false)
         // "3 projects" alone does not say what they do: VoiceOver hears that they wait.
-        let projects = pick(.waiting, Stat(value: w, label: w == 1 ? L("project", "Projekt") : L("projects", "Projekte"), tint: .primary),
+        let projects = pick(.waiting, Stat(value: w, label: w == 1 ? L("project waiting", "Projekt wartet") : L("projects waiting", "Projekte warten"), tint: .primary),
                             said: w == 1 ? L("1 project waiting", "1 Projekt wartet") : L("\(w) projects waiting", "\(w) Projekte warten"), marked: active == .waiting)
         let nb = store.projects.filter(\.building).count, nf = store.projects.filter(\.failed).count
         let buildWord = L("building", nb == 1 ? "baut" : "bauen")
@@ -48,7 +48,7 @@ struct Summary: View {
         .buttonStyle(.plain)
         .accessibilityLabel(said)
         .accessibilityAddTraits(marked ? .isSelected : [])
-        .accessibilityHint(marked ? L("Shows all projects", "Zeigt alle Projekte") : L("Filters the list", "Filtert die Liste"))
+        .accessibilityHint(marked ? L("Removes the filter", "Hebt den Filter auf") : L("Shows only these projects", "Zeigt nur diese Projekte"))
     }
 }
 
@@ -74,18 +74,18 @@ extension PhoneProject {
         if building { return L("building", "baut") }
         if failed { return latestState.map(Self.stateWord) ?? L("failed", "fehlgeschlagen") }
         // Before `changed`: after a force push the compare fails and the count is unknown, not 0.
-        if rewritten && changed { return L("history rewritten · count unknown", "Verlauf neu geschrieben · Anzahl unbekannt") }
+        if rewritten && changed { return L("history rewritten (force push) · count unknown", "Verlauf neu geschrieben (Force-Push) · Anzahl unbekannt") }
         if changed {
             let prs = (pendingPRs ?? 0) > 0 ? plural(pendingPRs!, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast) + " · " : ""
-            guard let n = pendingCommits else { return prs + L("waiting, count unknown", "wartet, Anzahl unbekannt") }
+            guard let n = pendingCommits else { return prs + L("waiting · count unknown", "wartet · Anzahl unbekannt") }
             return prs + (n == 1 ? L("1 commit waiting", "1 Commit wartet") : L("\(n) commits waiting", "\(n) Commits warten"))
         }
         if neverDeployed { return L("never deployed", "noch nie deployt") }
         if paused { return L("paused", "pausiert") }
-        if rewritten { return L("history rewritten", "Verlauf neu geschrieben") }
-        if let h = otherHost { return L("on \(h): not checked", "auf \(h): nicht geprüft") }
+        if rewritten { return L("history rewritten (force push)", "Verlauf neu geschrieben (Force-Push)") }
+        if let h = otherHost { return L("on \(h) · not checked here", "auf \(h) · hier nicht geprüft") }
         if unknown { return L("state unknown", "Stand unbekannt") }
-        if noGitSource { return L("cannot be deployed here (no Git source)", "hier nicht deploybar (keine Git-Quelle)") }
+        if noGitSource { return L("no Git source · can't deploy here", "keine Git-Quelle · hier nicht deploybar") }
         if canceled { return L("up to date · last build canceled", "aktuell · letzter Build abgebrochen") }
         return L("up to date", "aktuell")
     }
@@ -99,7 +99,7 @@ extension PhoneProject {
             if let k = pendingPRs, k > 0 { s += L(" from \(plural(k, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast))", " aus \(plural(k, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast))") }
             s += " "
         }
-        let branch = branch ?? L("the branch", "dem Branch")
+        let branch = branch ?? L("the connected branch", "dem verbundenen Branch")
         let what = s.isEmpty ? L("The newest commit of \(branch) ", "Der neueste Commit von \(branch) ") : s
         var out = what + L("goes live on \(provider.rawValue). This can cost build minutes.", "geht auf \(provider.rawValue) live. Das kann Build-Minuten kosten.")
         if let t = latestAt { out += L(" Last deploy \(relative(t)).", " Letzter Deploy \(relative(t)).") }
@@ -154,11 +154,11 @@ struct Row: View {
     private var age: String {
         guard running == nil else { return "" }
         if p.building || p.failed { return p.latestAt.map { " · " + relative($0) } ?? "" }
-        return p.changed ? p.oldestPendingAt.map { " · " + L("oldest ", "ältester ") + relative($0) } ?? "" : ""
+        return p.changed ? p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" : ""
     }
     private var line: String {
         let state = running.map(PhoneProject.runningText) ?? p.stateText
         // Auto-deploy on means every push builds: the cost this app is about.
-        return state + age + " · " + p.provider.rawValue + (p.autoDeploy ? " · " + (p.provider == .vercel ? L("Git connected", "Git verbunden") : L("auto-deploy", "Auto-Deploy")) : "")
+        return state + age + " · " + p.provider.rawValue + (p.autoDeploy ? " · " + (p.provider == .vercel ? L("builds on push", "baut bei Push") : L("builds on push", "baut bei Push")) : "")
     }
 }

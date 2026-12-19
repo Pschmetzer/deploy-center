@@ -34,3 +34,6 @@ site/schema/
 .swiftpm/
 Package.resolved
 site/de/docs/
+
+# Python wheels downloaded into the checkout (a tool install, never part of the repo)
+*.whl

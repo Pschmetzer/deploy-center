@@ -98,6 +98,37 @@ enum PhoneLink {
         return SecItemAdd(add as CFDictionary, nil)
     }
 
+    /// The Mac's phone feed (`deploys phone-feed`): costs, freeze window, on call, budget, domains. Its own item, like the autopilot state.
+    static let feedAccount = "phonefeed"
+
+    static func readFeed() -> PhoneFeed? {
+        guard let g = group else { return nil }
+        var q = base(g, account: feedAccount)
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        return PhoneFeed.read(d)
+    }
+
+    /// Writes the feed (Mac): updated in place, added once; the item never vanishes in between.
+    @discardableResult
+    static func writeFeed(_ feed: PhoneFeed) -> OSStatus {
+        guard let g = group else { return errSecMissingEntitlement }
+        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys]
+        guard let d = try? enc.encode(feed) else { return errSecParam }
+        var find = base(g, account: feedAccount); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: d] as CFDictionary)
+        guard s == errSecItemNotFound else { return s }
+        var add = base(g, account: feedAccount)
+        add[kSecAttrSynchronizable as String] = kCFBooleanTrue
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        add[kSecAttrLabel as String] = "Deploy Center: phone feed for the iPhone"
+        add[kSecValueData as String] = d
+        return SecItemAdd(add as CFDictionary, nil)
+    }
+
     static func readAutopilot() -> AutopilotState? {
         guard let g = group else { return nil }
         var q = base(g, account: autopilotAccount)
@@ -130,6 +161,8 @@ enum PhoneLink {
         guard let g = group else { return errSecMissingEntitlement }
         var state = base(g, account: autopilotAccount); state[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
         SecItemDelete(state as CFDictionary)
+        var feed = base(g, account: feedAccount); feed[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        SecItemDelete(feed as CFDictionary)
         var del = base(g); del[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
         return SecItemDelete(del as CFDictionary)
     }

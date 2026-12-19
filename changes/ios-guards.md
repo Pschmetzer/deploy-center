@@ -1,0 +1,1 @@
+- iPhone: three wrong Face ID tries pause deploying for a minute; deploying more than five projects at once asks a second time; the notification history can be searched; the deploy history shows the last green deploy and whether builds get slower or faster.

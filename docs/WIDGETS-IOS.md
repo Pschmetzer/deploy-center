@@ -208,7 +208,7 @@ of "Data Not Collected".
   scanning and for clocks that differ a little). A photo of the screen is useless after that, to this app. The keys
   in it stay valid as long as the provider keeps them.
 - **How to revoke:** delete the token at Vercel (Account → Tokens), the key at Render (Account
-  Settings → API Keys), or the GitHub token. On the phone, "Delete the keys on this iPhone" removes
+  Settings → API Keys), or the GitHub token. On the phone, "Delete keys typed or scanned here" removes
   the copies there.
 - **Not done:** encrypting the code with a short number typed on the phone. It would cost a step for
   everyone; the 90-second limit only stops an old code from being imported into this app: a photo of the code still holds the keys, unencrypted, and they work until you revoke them.
