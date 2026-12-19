@@ -668,7 +668,7 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 584. `ios/App/ProjectDetail.swift:219` — iPad mit Tastatur: ⌘R lädt nur das offene Projekt (Asks hat ⌘R für alle). Nutzen: Shortcut im Kontext. · S · Mac
 585. ⏭ `ios/App/ProjectDetail.swift:219` — Tastaturkürzel im Detail ergänzen: ⌘L Log öffnen, ⌘Y Verlauf, ⌘⇧C Live-SHA kopieren, ⌘O Domain öffnen. Nutzen: iPad mit Tastatur bedienbar. · M · Mac — doppelt zu IDEEN-73 161
 586. `ios/App/ProjectDetail.swift:221` — Handoff-Titel `p.shownName` ohne Zustand; `a.title = p.shownName + " – " + p.stateText`. Nutzen: Mac zeigt, was los ist. · S · Mac
-587. `ios/App/ProjectDetail.swift:234` — `StatusCard.image` wird bei jeder Zustandsänderung neu gerendert (ImageRenderer, Scale 3) auch wenn niemand teilt; erst beim Tippen auf Teilen erzeugen (`ShareLink(item:)` mit `Transferable`-Proxy). Nutzen: weniger Arbeit, Akku. · M · Mac
+587. ✅ `ios/App/ProjectDetail.swift:234` — `StatusCard.image` wird bei jeder Zustandsänderung neu gerendert (ImageRenderer, Scale 3) auch wenn niemand teilt; erst beim Tippen auf Teilen erzeugen (`ShareLink(item:)` mit `Transferable`-Proxy). Nutzen: weniger Arbeit, Akku. · M · Mac — erledigt: Bild erst beim Tippen (StatusCardShare)
 588. `ios/App/ProjectDetail.swift:234` — `task(id:)` aktualisiert das Bild nicht bei Änderung von `liveAt`; ID um `p.liveAt` ergänzen. Nutzen: Bild zeigt aktuelle Zeit. · S · Mac
 589. `ios/App/ProjectDetail.swift:235` — Bestätigung „Restart the service?“ nennt das Projekt nicht; „Restart shop-web?“ / „shop-web neu starten?“. Nutzen: kein Irrtum bei mehreren Diensten. · S · Mac
 590. ⏭ `ios/App/ProjectDetail.swift:235` — Titel wird per `replacingOccurrences(" …", "?")` gebaut: Sprachabhängige Zeichenkette-Bastelei; eigene `confirmTitle`-Eigenschaft in `RenderAction` (ClientRender.swift, kompiliert) mit `L`. Nutzen: sauberer Text, testbar. · S · Cloud — übersprungen: Braucht View-Code (ProjectDetail baut den Titel mit replacingOccurrences); eine ungenutzte confirmTitle-Eigenschaft wäre eine zweite Quelle.
@@ -1118,51 +1118,51 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### AutopilotCard (ios/App/AutopilotCard.swift)
 
-1010. `ios/App/AutopilotCard.swift:12` — Stand bis 24 h wird ohne Warnung gezeigt; ab 1 h Zeitangabe in Warnfarbe und „(old)“ / „(alt)“. Nutzen: kein veralteter Eindruck. · S · Mac
-1011. `ios/App/AutopilotCard.swift:14` — `live`-Zähler filtert alle Projekte bei jedem Neuzeichnen; in Logik (`DeployTimeline` oder `PhoneHealth`) als `liveToday(projects:now:)` mit Test. Nutzen: testbar. · S · Mac
-1012. `ios/App/AutopilotCard.swift:16` — Icon `bolt.slash` für „Speed aus“ sieht wie Fehler aus; `bolt` grau. Nutzen: kein Fehlalarm. · S · Mac
-1013. `ios/App/AutopilotCard.swift:16` — Überschrift ohne `.isHeader`; ergänzen. Nutzen: Rotor. · S · Mac
+1010. ✅ `ios/App/AutopilotCard.swift:12` — Stand bis 24 h wird ohne Warnung gezeigt; ab 1 h Zeitangabe in Warnfarbe und „(old)“ / „(alt)“. Nutzen: kein veralteter Eindruck. · S · Mac — erledigt: ab 1 h Warnfarbe und „(alt)“ (AutopilotAge)
+1011. ✅ `ios/App/AutopilotCard.swift:14` — `live`-Zähler filtert alle Projekte bei jedem Neuzeichnen; in Logik (`DeployTimeline` oder `PhoneHealth`) als `liveToday(projects:now:)` mit Test. Nutzen: testbar. · S · Mac — erledigt: AutopilotFacts.liveToday mit Test
+1012. ✅ `ios/App/AutopilotCard.swift:16` — Icon `bolt.slash` für „Speed aus“ sieht wie Fehler aus; `bolt` grau. Nutzen: kein Fehlalarm. · S · Mac — erledigt: graues bolt.fill statt bolt.slash
+1013. ✅ `ios/App/AutopilotCard.swift:16` — Überschrift ohne `.isHeader`; ergänzen. Nutzen: Rotor. · S · Mac — erledigt: Überschrift .isHeader
 1014. ✅ `ios/App/AutopilotCard.swift:17` — „3 open“ / „3 offen“ sagt nicht, was offen ist; „open PRs: 3“ / „offene PRs: 3“. Nutzen: verständlich. · S · Cloud — erledigt: offene PRs benannt
-1015. `ios/App/AutopilotCard.swift:18` — „2 merged today“ / „2 heute gemergt“ ok; bei 0 weglassen. Nutzen: weniger Rauschen. · S · Mac
-1016. `ios/App/AutopilotCard.swift:19` — „0 live today“ wird immer gezeigt; bei 0 weglassen. Nutzen: kürzere Zeile. · S · Mac
-1017. `ios/App/AutopilotCard.swift:17` — Zahlen-Zeile mit „·“ bricht bei AX5 unschön; als drei kleine Kacheln (Zahl groß, Wort klein) in `ViewThatFits`. Nutzen: lesbar. · M · Mac
-1018. `ios/App/AutopilotCard.swift:20` — „Speed mode on“ ohne Erklärung; `help`/Fußnote „Merges and deploys without waiting“ / „Merged und deployt ohne zu warten“ (Wortlaut wie auf dem Mac). Nutzen: Begriff erklärt. · S · Mac
+1015. ✅ `ios/App/AutopilotCard.swift:18` — „2 merged today“ / „2 heute gemergt“ ok; bei 0 weglassen. Nutzen: weniger Rauschen. · S · Mac — erledigt: 0 gemergt weggelassen
+1016. ✅ `ios/App/AutopilotCard.swift:19` — „0 live today“ wird immer gezeigt; bei 0 weglassen. Nutzen: kürzere Zeile. · S · Mac — erledigt: 0 live weggelassen
+1017. ✅ `ios/App/AutopilotCard.swift:17` — Zahlen-Zeile mit „·“ bricht bei AX5 unschön; als drei kleine Kacheln (Zahl groß, Wort klein) in `ViewThatFits`. Nutzen: lesbar. · M · Mac — erledigt: Kacheln in ViewThatFits
+1018. ✅ `ios/App/AutopilotCard.swift:20` — „Speed mode on“ ohne Erklärung; `help`/Fußnote „Merges and deploys without waiting“ / „Merged und deployt ohne zu warten“ (Wortlaut wie auf dem Mac). Nutzen: Begriff erklärt. · S · Mac — erledigt: Fußnote mit dem Wortlaut des Macs
 1019. ✅ `ios/App/AutopilotCard.swift:21` — „Conflicts: 2“ / „Konflikte: 2“ → „Merge conflicts: 2“ / „Merge-Konflikte: 2“. Nutzen: eindeutig. · S · Cloud — erledigt: Merge-Konflikte
 1020. ✅ `ios/App/AutopilotCard.swift:22` — „Mac disk full in 3 days“ / „Mac-Platte voll in 3 Tagen“ → „Mac storage full in 3 days“ / „Mac-Speicher voll in 3 Tagen“. Nutzen: zeitgemäßes Wort. · S · Cloud — erledigt: Mac-Speicher statt Platte
-1021. `ios/App/AutopilotCard.swift:22` — Warnungen (Konflikte, Platte, Claude-Limit) stehen unter den Zahlen; nach oben, wenn vorhanden. Nutzen: Probleme zuerst. · S · Mac
-1022. `ios/App/AutopilotCard.swift:22` — Platte voll in ≤ 1 Tag in `Color.errorText`. Nutzen: Dringlichkeit abgestuft. · S · Mac
-1023. `ios/App/AutopilotCard.swift:24` — „Claude am Limit bis 16. Dez. 2026, 18:00“ – Datum heute unnötig; nur Uhrzeit, wenn heute. Nutzen: kürzer. · S · Mac
+1021. ✅ `ios/App/AutopilotCard.swift:22` — Warnungen (Konflikte, Platte, Claude-Limit) stehen unter den Zahlen; nach oben, wenn vorhanden. Nutzen: Probleme zuerst. · S · Mac — erledigt: Warnungen zuerst
+1022. ✅ `ios/App/AutopilotCard.swift:22` — Platte voll in ≤ 1 Tag in `Color.errorText`. Nutzen: Dringlichkeit abgestuft. · S · Mac — erledigt: ≤ 1 Tag in errorText
+1023. ✅ `ios/App/AutopilotCard.swift:24` — „Claude am Limit bis 16. Dez. 2026, 18:00“ – Datum heute unnötig; nur Uhrzeit, wenn heute. Nutzen: kürzer. · S · Mac — erledigt: heute nur Uhrzeit
 1024. ✅ `ios/App/AutopilotCard.swift:25` — „Claude at its limit“ / „Claude am Limit“ → „Claude limit reached“ / „Claude-Limit erreicht“. Nutzen: klarer. · S · Cloud — erledigt: Claude-Limit erreicht
-1025. `ios/App/AutopilotCard.swift:27` — „Von deinem Mac, vor 5 Minuten“ aktualisiert sich nicht; `TimelineView(.periodic(by: 60))`. Nutzen: richtige Zeitangabe. · S · Mac
-1026. `ios/App/AutopilotCard.swift:27` — Mac-Name fehlt bei mehreren Macs; Namen aus dem Link nennen „From Studio-Mac“ / „Von Studio-Mac“ (ohne echte Gerätenamen in Tests). Nutzen: Quelle klar. · S · Mac
-1027. `ios/App/AutopilotCard.swift:29` — `.combine` liest die ganze Karte als einen langen Satz; Überschrift separat, Zahlen als `accessibilityLabel` in Satzform. Nutzen: verständlich vorgelesen. · S · Mac
-1028. `ios/App/AutopilotCard.swift:15` — Karte nicht tippbar; Tipp öffnet eine Detailseite mit allen Werten und Zeitpunkt. Nutzen: mehr Info ohne Platz in der Liste. · M · Mac
-1029. `ios/App/AutopilotCard.swift:17` — „open PRs“ tippbar → Liste mit Filter „PRs waiting“. Nutzen: Drill-down. · S · Mac
-1030. `ios/App/AutopilotCard.swift:12` — Abgelaufener Stand (> 24 h) blendet die Karte kommentarlos aus; stattdessen Zeile „Mac not seen for 2 days“ / „Mac seit 2 Tagen nicht gesehen“. Nutzen: Nutzer merkt, dass der Link schweigt. · S · Mac
-1031. `ios/App/AutopilotCard.swift:12` — `staleAfter` und Alters-Stufen als Logik (`AutopilotAge.level(at:now:)`) in eine kompilierte Datei mit Test. Nutzen: testbar. · S · Mac
-1032. `ios/App/AutopilotCard.swift:15` — Karte einklappbar (nur Kopfzeile), Zustand gemerkt. Nutzen: Platz. · S · Mac
-1033. `ios/App/AutopilotCard.swift:24` — Claude-Limit-Zeile ohne Icon; `hourglass` voranstellen. Nutzen: erkennbar. · S · Mac
+1025. ✅ `ios/App/AutopilotCard.swift:27` — „Von deinem Mac, vor 5 Minuten“ aktualisiert sich nicht; `TimelineView(.periodic(by: 60))`. Nutzen: richtige Zeitangabe. · S · Mac — erledigt: TimelineView 60 s
+1026. ✅ `ios/App/AutopilotCard.swift:27` — Mac-Name fehlt bei mehreren Macs; Namen aus dem Link nennen „From Studio-Mac“ / „Von Studio-Mac“ (ohne echte Gerätenamen in Tests). Nutzen: Quelle klar. · S · Mac — erledigt: Mac-Name im Link (AutopilotState.mac)
+1027. ✅ `ios/App/AutopilotCard.swift:29` — `.combine` liest die ganze Karte als einen langen Satz; Überschrift separat, Zahlen als `accessibilityLabel` in Satzform. Nutzen: verständlich vorgelesen. · S · Mac — erledigt: Überschrift separat, Zahlen als Satz
+1028. ✅ `ios/App/AutopilotCard.swift:15` — Karte nicht tippbar; Tipp öffnet eine Detailseite mit allen Werten und Zeitpunkt. Nutzen: mehr Info ohne Platz in der Liste. · M · Mac — erledigt: Detailseite (AutopilotDetail) über Info-Knopf
+1029. ✅ `ios/App/AutopilotCard.swift:17` — „open PRs“ tippbar → Liste mit Filter „PRs waiting“. Nutzen: Drill-down. · S · Mac — erledigt: „offene PRs“ setzt Filter is:pr
+1030. ✅ `ios/App/AutopilotCard.swift:12` — Abgelaufener Stand (> 24 h) blendet die Karte kommentarlos aus; stattdessen Zeile „Mac not seen for 2 days“ / „Mac seit 2 Tagen nicht gesehen“. Nutzen: Nutzer merkt, dass der Link schweigt. · S · Mac — erledigt: „Mac seit 2 Tagen nicht gesehen“
+1031. ✅ `ios/App/AutopilotCard.swift:12` — `staleAfter` und Alters-Stufen als Logik (`AutopilotAge.level(at:now:)`) in eine kompilierte Datei mit Test. Nutzen: testbar. · S · Mac — erledigt: AutopilotAge.level mit Test
+1032. ✅ `ios/App/AutopilotCard.swift:15` — Karte einklappbar (nur Kopfzeile), Zustand gemerkt. Nutzen: Platz. · S · Mac — erledigt: einklappbar, gemerkt
+1033. ✅ `ios/App/AutopilotCard.swift:24` — Claude-Limit-Zeile ohne Icon; `hourglass` voranstellen. Nutzen: erkennbar. · S · Mac — erledigt: hourglass
 
 ### StatusCard (ios/App/StatusCard.swift)
 
 1034. ✅ `ios/App/StatusCard.swift:12` — „1 commits waiting“ / „1 Commits warten“ falscher Plural; `plural(n, ("commit waiting", "Commit wartet"), ("commits waiting", "Commits warten"))`. Nutzen: korrekte Grammatik auf geteilten Bildern. · S · Mac — erledigt: plural()
 1035. ✅ `ios/App/StatusCard.swift:13` — „Live seit vor 3 Stunden“ / „Live since 3 hours ago“ grammatisch falsch; „Live for 3 h“ / „Seit 3 Std. live“ (PhoneHealth.sinceText). Nutzen: korrekter Satz. · S · Mac — erledigt: „Live gegangen vor …“
-1036. `ios/App/StatusCard.swift:13` — Relative Zeit im Bild veraltet beim Empfänger; absolute Zeit „Live since 16 Dec, 14:05“ / „Live seit 16. Dez., 14:05“. Nutzen: Bild bleibt wahr. · S · Mac
-1037. `ios/App/StatusCard.swift:14` — Kein „Stand“-Zeitpunkt; Fußzeile „As of 14:05“ / „Stand 14:05“. Nutzen: Empfänger weiß, wie alt. · S · Mac
-1038. `ios/App/StatusCard.swift:11` — Zustandsfarbe `project.tint` auf Weiß (Orange/Gelb) unter 4,5:1; die Kontrastfarben `Color.*Text` für hellen Grund nehmen. Nutzen: lesbar. · S · Mac
-1039. `ios/App/StatusCard.swift:16` — Feste Breite 320 und weißer Grund ohne Rundung; `clipShape(RoundedRectangle(cornerRadius: 16))` und dünner Rand. Nutzen: ansprechender in Chats. · S · Mac
-1040. `ios/App/StatusCard.swift:16` — `environment(\.colorScheme, .light)` setzt hell, aber Dynamic Type folgt dem Gerät (AX5 sprengt 320 pt); `.dynamicTypeSize(.large)` fest. Nutzen: Bild immer gleich. · S · Mac
-1041. `ios/App/StatusCard.swift:10` — Lange Namen (60 Zeichen) brechen dreizeilig; `lineLimit(2)` und `minimumScaleFactor(0.7)`. Nutzen: Karte bleibt kompakt. · S · Mac
-1042. `ios/App/StatusCard.swift:11` — Bei laufendem Build steht nur „baut“; Restzeit („noch etwa 2 min“) ergänzen. Nutzen: aussagekräftiger. · S · Mac
-1043. `ios/App/StatusCard.swift:11` — Bei Fehlschlag die wahrscheinliche Ursache (ein Satz, ohne Log-Zeilen) ergänzen, wenn `CauseMemo` sie kennt. Nutzen: Empfänger versteht den Fehler. · M · Mac
-1044. `ios/App/StatusCard.swift:14` — „Vercel · Deploy Center“ klein grau, mit App-Icon-Marke links. Nutzen: Absender erkennbar. · S · Mac
-1045. `ios/App/StatusCard.swift:22` — `r.scale = 3` fest; `@Environment(\.displayScale)` übergeben. Nutzen: richtige Auflösung auf iPad/iPhone SE. · S · Mac
-1046. `ios/App/StatusCard.swift:20` — Bild ohne Beschreibung; zusätzlich `accessibilityLabel` am Teilen-Knopf „Share a picture of the status: shop-web, live“ / „Bild des Status teilen: shop-web, live“. Nutzen: VoiceOver weiß, was geteilt wird. · S · Mac
-1047. `ios/App/StatusCard.swift:9` — Vorschau-Möglichkeit fehlt; vor dem Teilen das Bild im Sheet zeigen (`SharePreview` zeigt es klein). Nutzen: man sieht, was man teilt. · S · Mac
+1036. ✅ `ios/App/StatusCard.swift:13` — Relative Zeit im Bild veraltet beim Empfänger; absolute Zeit „Live since 16 Dec, 14:05“ / „Live seit 16. Dez., 14:05“. Nutzen: Bild bleibt wahr. · S · Mac — erledigt: absolute Zeit (StatusCardText.liveSince)
+1037. ✅ `ios/App/StatusCard.swift:14` — Kein „Stand“-Zeitpunkt; Fußzeile „As of 14:05“ / „Stand 14:05“. Nutzen: Empfänger weiß, wie alt. · S · Mac — erledigt: „Stand 14:05“
+1038. ✅ `ios/App/StatusCard.swift:11` — Zustandsfarbe `project.tint` auf Weiß (Orange/Gelb) unter 4,5:1; die Kontrastfarben `Color.*Text` für hellen Grund nehmen. Nutzen: lesbar. · S · Mac — erledigt: Kontrastfarben *Text
+1039. ✅ `ios/App/StatusCard.swift:16` — Feste Breite 320 und weißer Grund ohne Rundung; `clipShape(RoundedRectangle(cornerRadius: 16))` und dünner Rand. Nutzen: ansprechender in Chats. · S · Mac — erledigt: Rundung und Rand
+1040. ✅ `ios/App/StatusCard.swift:16` — `environment(\.colorScheme, .light)` setzt hell, aber Dynamic Type folgt dem Gerät (AX5 sprengt 320 pt); `.dynamicTypeSize(.large)` fest. Nutzen: Bild immer gleich. · S · Mac — erledigt: dynamicTypeSize(.large) fest
+1041. ✅ `ios/App/StatusCard.swift:10` — Lange Namen (60 Zeichen) brechen dreizeilig; `lineLimit(2)` und `minimumScaleFactor(0.7)`. Nutzen: Karte bleibt kompakt. · S · Mac — erledigt: lineLimit(2), minimumScaleFactor 0.7
+1042. ✅ `ios/App/StatusCard.swift:11` — Bei laufendem Build steht nur „baut“; Restzeit („noch etwa 2 min“) ergänzen. Nutzen: aussagekräftiger. · S · Mac — erledigt: Restzeit beim Bauen
+1043. ✅ `ios/App/StatusCard.swift:11` — Bei Fehlschlag die wahrscheinliche Ursache (ein Satz, ohne Log-Zeilen) ergänzen, wenn `CauseMemo` sie kennt. Nutzen: Empfänger versteht den Fehler. · M · Mac — erledigt: Ursache aus CauseMemo, ein Satz
+1044. ✅ `ios/App/StatusCard.swift:14` — „Vercel · Deploy Center“ klein grau, mit App-Icon-Marke links. Nutzen: Absender erkennbar. · S · Mac — erledigt: Marke links in der Fußzeile
+1045. ✅ `ios/App/StatusCard.swift:22` — `r.scale = 3` fest; `@Environment(\.displayScale)` übergeben. Nutzen: richtige Auflösung auf iPad/iPhone SE. · S · Mac — erledigt: displayScale übergeben
+1046. ✅ `ios/App/StatusCard.swift:20` — Bild ohne Beschreibung; zusätzlich `accessibilityLabel` am Teilen-Knopf „Share a picture of the status: shop-web, live“ / „Bild des Status teilen: shop-web, live“. Nutzen: VoiceOver weiß, was geteilt wird. · S · Mac — erledigt: VoiceOver-Label am Teilen-Knopf
+1047. ✅ `ios/App/StatusCard.swift:9` — Vorschau-Möglichkeit fehlt; vor dem Teilen das Bild im Sheet zeigen (`SharePreview` zeigt es klein). Nutzen: man sieht, was man teilt. · S · Mac — erledigt: Vorschau-Sheet vor dem Teilen
 1048. ⏭ `ios/App/StatusCard.swift:9` — Option „Dark card“ / „Dunkle Karte“ für dunkle Chats. Nutzen: passt zum Empfänger. · S · Mac — doppelt zu IDEEN-73 56
-1049. `ios/App/StatusCard.swift:12` — Bei 0 wartenden Commits Zeile „Up to date“ / „Aktuell“ statt nichts. Nutzen: positive Aussage. · S · Mac
-1050. `ios/App/StatusCard.swift:9` — Bei „Namen verbergen“ ist `shownName` maskiert; im Bild zusätzlich Hinweis „name hidden“ / „Name verborgen“ – sonst wirkt der Ersatzname echt. Nutzen: keine Verwirrung. · S · Mac
-1051. `ios/App/StatusCard.swift:11` — `Label` mit SF-Symbol in ImageRenderer: Symbol in Farbe prüfen (Snapshot-Test in smoke.sh für alle Zustände). Nutzen: keine leeren Icons im Bild. · S · Mac
+1049. ✅ `ios/App/StatusCard.swift:12` — Bei 0 wartenden Commits Zeile „Up to date“ / „Aktuell“ statt nichts. Nutzen: positive Aussage. · S · Mac — erledigt: „Aktuell“ bei 0
+1050. ✅ `ios/App/StatusCard.swift:9` — Bei „Namen verbergen“ ist `shownName` maskiert; im Bild zusätzlich Hinweis „name hidden“ / „Name verborgen“ – sonst wirkt der Ersatzname echt. Nutzen: keine Verwirrung. · S · Mac — erledigt: Hinweis „Name verborgen“
+1051. ✅ `ios/App/StatusCard.swift:11` — `Label` mit SF-Symbol in ImageRenderer: Symbol in Farbe prüfen (Snapshot-Test in smoke.sh für alle Zustände). Nutzen: keine leeren Icons im Bild. · S · Mac — erledigt: Symbole einfarbig (monochrome) mit fester Farbe; Schnappschuss je Zustand braucht den Simulator (Hand-Check)
 
 ## C. Einstellungen, Daten, Mac-Verbindung, Einrichtung, Tipps (SettingsView, AppDataView, ConnectMac, SetupGuideView, GuideCards)
 
