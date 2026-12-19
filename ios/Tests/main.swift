@@ -1130,6 +1130,7 @@ runAccessReviewTests()
 runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
+runOrgHygieneTests(fixtures: fixture("").path)
 do {
 
 do {

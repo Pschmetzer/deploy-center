@@ -1,0 +1,18 @@
+[
+ {"case": "all good", "org": {"org": "acme-web", "twoFactorRequired": true, "basePermission": "read", "publicReposByMembers": false, "owners": 2, "members": 14, "without2FA": 0, "outside": 0},
+  "score": 100, "failing": []},
+ {"case": "no 2FA rule, two members without it", "org": {"org": "acme-api", "twoFactorRequired": false, "basePermission": "read", "publicReposByMembers": false, "owners": 2, "members": 9, "without2FA": 2, "outside": 0},
+  "score": 50, "failing": ["2fa-required", "2fa-members"]},
+ {"case": "members may write everywhere, too many owners", "org": {"org": "acme-shop", "twoFactorRequired": true, "basePermission": "write", "publicReposByMembers": true, "owners": 6, "members": 20, "without2FA": 0, "outside": 3},
+  "score": 50, "failing": ["base-permission", "owners", "public-repos", "outside"]},
+ {"case": "no base permission is fine", "org": {"org": "acme-ops", "twoFactorRequired": true, "basePermission": "none", "publicReposByMembers": false, "owners": 1, "members": 3, "without2FA": 0, "outside": 0},
+  "score": 100, "failing": []},
+ {"case": "not an owner: only what members can see", "org": {"org": "acme-docs", "twoFactorRequired": null, "basePermission": null, "publicReposByMembers": null, "owners": 3, "members": 8, "without2FA": null, "outside": null},
+  "score": 100, "failing": [], "unknown": ["2fa-required", "2fa-members", "base-permission", "public-repos", "outside"]},
+ {"case": "nothing readable", "org": {"org": "acme-x", "twoFactorRequired": null, "basePermission": null, "publicReposByMembers": null, "owners": null, "members": null, "without2FA": null, "outside": null},
+  "score": null, "failing": [], "unknown": ["2fa-required", "2fa-members", "base-permission", "owners", "public-repos", "outside"]},
+ {"case": "admin base permission", "org": {"org": "acme-y", "twoFactorRequired": true, "basePermission": "admin", "publicReposByMembers": false, "owners": 1, "members": 2, "without2FA": 0, "outside": 0},
+  "score": 80, "failing": ["base-permission"]},
+ {"case": "everything wrong", "org": {"org": "acme-z", "twoFactorRequired": false, "basePermission": "admin", "publicReposByMembers": true, "owners": 4, "members": 4, "without2FA": 4, "outside": 12},
+  "score": 0, "failing": ["2fa-required", "2fa-members", "base-permission", "owners", "public-repos", "outside"]}
+]
