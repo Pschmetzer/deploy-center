@@ -227,8 +227,31 @@ Each other kind has a short checklist of 5 to 8 points, a Markdown file in `lib/
 switches that list off.
 
 The list goes at the end of the briefs Deploy Center writes: the autofix prompt (`deploys autofix prompt`, always the
-build-fix list) and the briefs of [`deploys dispatch`](CLI.md). It is help for the session, never a gate: nothing checks
+build-fix list) and the briefs of `deploys dispatch` (below). It is help for the session, never a gate: nothing checks
 that a point was ticked, and nothing waits for it.
+
+### dispatch plan: a list of tasks as session briefs
+
+```bash
+deploys dispatch plan tasks.md --repo acme/shop               # the bundles and their briefs
+deploys dispatch plan tasks.md --out briefs                   # briefs/brief-1.md … one file per bundle
+deploys dispatch plan --task "Add a column for the invoice number" --task "Fix a typo in the footer" --json
+cat tasks.md | deploys dispatch plan - --bundles 2
+```
+
+A task is a `## ` section of the file, else a list item (`- `, `1. `, `- [ ] `; indented lines belong to it), else a
+paragraph, else a line; done items (`- [x]`, ~~struck~~) are left out, 30 at most. Each task gets its kind (as
+`checklist kind` names it) and an id, `[dc-task:<id>]`. Related kinds go into one bundle (migration, api and auth;
+ui and docs; build fixes; small tasks), 1 to 3 bundles (`--bundles`, default 3): with more groups, the small tasks join the
+smallest bundle, then the two smallest bundles merge. The model is a suggestion: `opus` when a task names architecture or a hard
+bug (a race, a deadlock, a leak, data loss, an unclear cause), `haiku` when every task is small, else `sonnet`.
+
+Each brief has the tasks with their markers; the rules "start from the newest origin/main", "merge it again and run the full type
+check before each push, push only when green", "push the branch and open a pull request with the markers", "never merge, deploy
+or force-push"; and the checklist of each kind in the bundle. `dispatch plan` only writes text: nothing is started, sent or
+saved. Give a brief to a session yourself (or a Claude session does it with the MCP tool `deploys_dispatch`). The pull requests
+that come of it carry the markers: `deploys prs` and `deploys sessions` show them. Backlog files of your repos go out by
+themselves with `dispatch tick --yes` instead.
 ## whatsnew: what an update brought
 
 ```bash

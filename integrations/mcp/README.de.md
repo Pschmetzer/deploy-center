@@ -201,6 +201,8 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_jobs()` | `deploys jobs --json` | Jeder Hintergrund-Job, an oder aus, und ob er deployen oder mergen kann. |
 | `deploys_evening()` | `deploys evening last --json` | Der neueste gespeicherte Abendbericht: die Zahlen des Tages. |
 | `deploys_checklist(project?)` | `deploys checklist --json` | Deine eigenen Punkte, die du vor dem Deploy ansehen willst. |
+| `deploys_checklist_kind(task?, files?)` | `deploys checklist kind --json` | Die Art einer Aufgabe (migration, auth, build-fix, api, ui, docs oder small) aus Text und Dateien, und die kurze Checkliste dazu. Hilfe, nie eine Sperre. Nur lesend. |
+| `deploys_dispatch(tasks, repo?, bundles?)` | `deploys dispatch plan --task … --json` | Eine Liste von Aufgaben als 1 bis 3 Bündel, je mit vorgeschlagenem Modell und fertigem Session-Brief (Marker, auf origin/main aufsetzen, volle Typprüfung vor jedem Push, ein Pull Request, die Checklisten). Startet nichts. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly und SameSite der Cookies, die die Produktionsseiten setzen. Nur Namen, nie ein Wert. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http://-Skripte, -Styles, -Bilder und -Frames auf den https-Produktionsseiten. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | Wie viele Bytes jede Produktions-Startseite ausliefert (HTML, JS, CSS) und wie viel sie gewachsen ist. Speichert nie. |
