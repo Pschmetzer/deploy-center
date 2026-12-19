@@ -217,6 +217,15 @@ count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not
 can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
 counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
 
+### Changes requested hold a deploy back
+
+`"blockOnChangesRequested": true` (at the top or per project) refuses a production deploy while someone who may push
+has asked for changes on one of the commit's pull requests, however many approvals there are: "Changes were requested
+on shop-web by dev-two (changes requested on PR #13)". Their newest review counts: an approval or a dismissal later
+lifts it, a comment does not. Your own request does not hold you back. `overrides.json` on your Mac can turn it on,
+never off. `--force "reason"` goes past it; the team journal names who asked for changes. The iPhone app refuses the
+same way.
+
 ### Asking for an approval from the chat
 
 `deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,

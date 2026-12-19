@@ -221,6 +221,18 @@ fresh
   out="$(forced=1 force_reason="hotfix" team_gate render docs acme/shop main 2>&1)"; rc=$?
   expect "freeze: team_gate lets a forced start through and journals it" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.name)"')" "0:forced docs"
   cp "$tmp/overrides.gate" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+  # blockOnChangesRequested: dev-two asked for changes on PR #13; only with the switch on does that hold a deploy back.
+  expect "changes requested are listed apart" "$(team_approvals acme/shop bbbb222bbbb222bbbb222bbbb222bbbb222bbbb dev-one | jq -r '[.blocked[] | "\(.user) \(.via)"] | join(",")')" "dev-two changes requested on PR #13"
+  out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"
+  hasnt "blockOnChangesRequested off: no word of it" "$out" "changes were requested"
+  jq -c '. + {projects:((.projects // {}) + {api:{blockOnChangesRequested:true}})}' "$tmp/overrides.gate" > "$DEPLOYS_CONFIG/overrides.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+  out="$(team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"; rc=$?
+  expect "blockOnChangesRequested on: refused, and says who asked" "$rc:$(echo "$out" | grep -c 'changes were requested on')" "1:1"
+  expect "blockOnChangesRequested on: the refusal is journaled as such" "$(tail -n 1 "$DEPLOYS_CONFIG/journal.jsonl" | jq -r '"\(.result) \(.detail)"')" "skipped Changes requested by dev-two for bbbb222bbbb222bbbb222bbbb222bbbb222bbbb"
+  out="$(forced=1 force_reason="hotfix" DEPLOYS_FORCE_REASON="hotfix" team_gate render api acme/shop main bbbb222bbbb222bbbb222bbbb222bbbb222bbbb 2>&1)"; rc=$?
+  expect "blockOnChangesRequested: --force goes past it and journals who asked" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \([.changesRequested[].user] | join(","))"')" "0:forced dev-two"
+  cp "$tmp/overrides.gate" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
   [ "$fails" = 0 ] || exit 1
 ) || fails=$((fails + 1))
 

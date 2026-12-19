@@ -1,0 +1,1 @@
+- `deploy-center.json` can hold a production deploy back while someone who may push has asked for changes on the commit's pull request (`"blockOnChangesRequested": true`, at the top or per project). The Mac and the iPhone app refuse alike; `--force` goes past it and the team journal names who asked.

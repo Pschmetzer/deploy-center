@@ -68,15 +68,15 @@ aout="$(PATH="$abin:$PATH" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 DEPLOYS_NOW="fri 10:0
     a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")")"
     eff="$(jq -c "if .validHours then {projects:{shop:{approvalsValidHours:{value:.validHours}}}} else {} end" "$APC")"
     a="$(team_expire "$eff" shop "$a")"
-    jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort)}" <<<"$a"
+    jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort), blocked:([(.blocked // [])[].user] | sort), wantBlocked:((\$c[0].changesRequested // []) | sort)}" <<<"$a"
     rm -f "$APC"; i=$((i + 1))
   done')"
 rm -rf "$abin"
 [ "$(wc -l <<<"$aout" | tr -d ' ')" = "$(jq length "$acases")" ] || { echo "FAIL the approval cases did not all run through lib/team.sh"; fails=$((fails+1)); }
 while IFS= read -r r; do
   name="$(jq -r '.case' <<<"$r")"
-  if [ "$(jq -c '[.have, .expired]' <<<"$r")" = "$(jq -c '[.want, .wantExpired]' <<<"$r")" ]; then echo "ok   team approvals: $name"
-  else echo "FAIL team approvals: $name: expected $(jq -c '[.want, .wantExpired]' <<<"$r"), got $(jq -c '[.have, .expired]' <<<"$r")"; fails=$((fails+1)); fi
+  if [ "$(jq -c '[.have, .expired, .blocked]' <<<"$r")" = "$(jq -c '[.want, .wantExpired, .wantBlocked]' <<<"$r")" ]; then echo "ok   team approvals: $name"
+  else echo "FAIL team approvals: $name: expected $(jq -c '[.want, .wantExpired, .wantBlocked]' <<<"$r"), got $(jq -c '[.have, .expired, .blocked]' <<<"$r")"; fails=$((fails+1)); fi
 done <<<"$aout"
 
 echo "--- the shared window and freeze: lib/team.sh and ios/App/TeamRules.swift read ios/Tests/fixtures/team/time-cases.json alike"

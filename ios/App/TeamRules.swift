@@ -42,6 +42,7 @@ enum TeamRules {
         var window: [Window]?
         var ignored = false
         var iphone: Phone?
+        var blockOnChangesRequested: Bool?
     }
 
     /// "iphone" in deploy-center.json: what this app may do. allowDeploy false: no production deploy from the phone;
@@ -68,6 +69,8 @@ enum TeamRules {
         var ignored = false
         var observers: [Observer] = []
         var problems: [String] = []
+        /// blockOnChangesRequested: a person who may push and asks for changes holds the deploy back.
+        var blockOnChangesRequested = false
         /// From "iphone": false refuses a production deploy from this phone; hours limit when it may happen.
         var phoneDeploy = true
         var phoneHours: [Window]?
@@ -139,6 +142,11 @@ enum TeamRules {
                 }
             } else { problems.append("\(at)freeze: must be an object or a list of objects") }
         }
+        if let b = o["blockOnChangesRequested"] {
+            if let n = b as? NSNumber, String(cString: n.objCType) == "c" { e.blockOnChangesRequested = n.boolValue }
+            else if let v = b as? Bool { e.blockOnChangesRequested = v }
+            else { problems.append(at + "blockOnChangesRequested: true or false") }
+        }
         if let w = o["window"] { e.window = windows(w, at: at + "window", problems: &problems) }
         if let i = o["iphone"] {
             if let d = i as? [String: Any] {
@@ -196,6 +204,7 @@ enum TeamRules {
         r.ignored = p?.ignored ?? false
         r.observers = f.observers
         r.problems = f.problems
+        r.blockOnChangesRequested = p?.blockOnChangesRequested ?? f.defaults.blockOnChangesRequested ?? false
         r.phoneDeploy = p?.iphone?.allowDeploy ?? f.defaults.iphone?.allowDeploy ?? true
         r.phoneHours = p?.iphone?.hours ?? f.defaults.iphone?.hours
         return r
@@ -328,6 +337,21 @@ enum TeamRules {
         }
     }
 
+    /// Reviews that ask for changes: the newest review of each person who is not <me> asks for changes, on whatever
+    /// commit (a dismissed one reads DISMISSED). Counted by `counted` like approvals: only people who may push.
+    static func changesRequested(_ pulls: [Pull], me: String) -> [Approval] {
+        pulls.flatMap { pr -> [Approval] in
+            let byUser = Dictionary(grouping: pr.reviews.filter { !$0.login.isEmpty && $0.login.lowercased() != me.lowercased() && $0.state != "COMMENTED" }) { $0.login }
+            return byUser.keys.sorted().compactMap { login in
+                let list = byUser[login]!
+                var newest = list[0]
+                for r in list.dropFirst() where (r.submittedAt ?? "") >= (newest.submittedAt ?? "") { newest = r }
+                guard newest.state == "CHANGES_REQUESTED" else { return nil }
+                return Approval(user: login, via: "changes requested on PR #\(pr.number)", url: newest.url, at: newest.submittedAt)
+            }
+        }
+    }
+
     /// Open issues that name the commit by its first 12 characters (7 collide too easily).
     static func naming(_ issues: [Issue], sha: String) -> [Issue] {
         let short = String(sha.prefix(12))
@@ -387,7 +411,7 @@ enum TeamRules {
     struct Decision: Equatable {
         var allowed: Bool
         /// Stable codes for the audit log and support: observer, file, phone, phone.hours, freeze, window, approvals.unreadable,
-        /// approvals.missing, login.unknown.
+        /// approvals.blocked, approvals.missing, login.unknown.
         var codes: [String]
         var reasons: [String]
         var need = 0
@@ -399,7 +423,7 @@ enum TeamRules {
     /// not known). Order as on the Mac: observer, then (production deploys only) the file's problems, the "iphone" rules
     /// (which only this app reads), freeze, window and approvals. A rollback and a cancel are refused only for observers: they are how a bad deploy is undone.
     static func decide(_ action: Action, project: String, rules: Rules, login: String?, approvals: ApprovalAnswer?, now: Date,
-                       local: TimeZone = .current) -> Decision {
+                       local: TimeZone = .current, changesRequested: [Approval] = []) -> Decision {
         var d = Decision(allowed: true, codes: [], reasons: [])
         func refuse(_ code: String, _ why: String) { d.allowed = false; d.codes.append(code); d.reasons.append(why) }
         if let login, isObserver(login, rules.observers, now: now) {
@@ -452,6 +476,12 @@ enum TeamRules {
         case .found(let all):
             let e = expire(all, validHours: rules.approvalsValidHours, now: now)
             d.have = e.have
+            if rules.blockOnChangesRequested, !changesRequested.isEmpty {
+                let who = changesRequested.map { "\($0.user) (\($0.via))" }.joined(separator: ", ")
+                refuse("approvals.blocked", L("Changes were requested on \(project) by \(who); it does not go live until that is resolved.",
+                                              "Für \(project) wurden Änderungen angefordert von \(who); es geht nicht live, bis das geklärt ist."))
+                return d
+            }
             d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \($0.1) h)" }
             if e.have.count < rules.approvals {
                 var why = L("\(project) needs \(rules.approvals) approval(s) from someone other than you; found \(e.have.count).",
