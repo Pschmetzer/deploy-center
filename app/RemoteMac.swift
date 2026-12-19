@@ -1,0 +1,172 @@
+// Deploy Center — the Mac side of the iPhone's remote channel (docs/REMOTE.md): looks every 5 seconds for `cmd.<id>` items in
+// iCloud Keychain, hands each to `deploys remote exec --json` (which checks it and runs a fixed command) and writes `ack.<id>`.
+// Pairing requests (`pair.<device>`) wait here for a click on the fingerprint. Nothing runs without a paired phone's signature.
+
+import SwiftUI
+import AppKit
+
+@MainActor
+final class RemoteModel: ObservableObject {
+    static let shared = RemoteModel()
+
+    struct Pair: Identifiable, Equatable { let dev: String; let name: String; let pem: String; let fingerprint: String; var id: String { dev } }
+    struct Device: Identifiable, Equatable, Decodable { let id: String; let name: String; let fingerprint: String; let seq: Int }
+
+    @Published var pending: [Pair] = []
+    @Published var devices: [Device] = []
+    @Published var classes: [String: Bool] = [:]
+    @Published var lastPoll: Date?
+    @Published var problem: String?
+
+    /// The channel runs with the iPhone link on (Settings → iPhone): the same iCloud Keychain group.
+    var on: Bool { UserDefaults.standard.bool(forKey: "phoneLink") && PhoneLink.group != nil }
+    private var task: Task<Void, Never>?
+    private var handled = Set<String>()
+    private var stateWritten = Date.distantPast
+
+    func start() {
+        guard task == nil else { return }
+        task = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.poll()
+                try? await Task.sleep(for: .seconds(5), tolerance: .seconds(1))
+            }
+        }
+    }
+
+    /// One round: answer new commands (oldest first, one after the other so their numbers stay in order), list pairing requests,
+    /// clean what is a day old, and say now and then that this Mac is there.
+    func poll() async {
+        guard on else { return }
+        lastPoll = Date()
+        for item in PhoneLink.channelItems(prefix: "cmd.") {
+            let id = String(item.account.dropFirst(4))
+            guard !handled.contains(id) else { continue }
+            handled.insert(id)
+            guard PhoneLink.readItem("ack." + id) == nil, let data = PhoneLink.readItem(item.account) else { continue }
+            await run(id: id, item: data)
+        }
+        pending = Self.pairs(PhoneLink.channelItems(prefix: "pair.").compactMap { PhoneLink.readItem($0.account) }, known: Set(devices.map(\.id)))
+        clean()
+        if Date().timeIntervalSince(stateWritten) >= 120 { await refresh(); writeState() }
+    }
+
+    private func run(id: String, item: Data) async {
+        writeAck(id, ["id": id, "state": "accepted"])
+        guard let text = String(data: item, encoding: .utf8), item.count < 16_000 else {
+            writeAck(id, ["id": id, "state": "rejected", "reason": "not an envelope"]); return
+        }
+        do {
+            let out = try await Tool.run(["remote", "exec", "--json"], stdin: text, timeout: 300)
+            if let o = try? JSONSerialization.jsonObject(with: out) as? [String: Any] { writeAck(id, o) }
+            else { writeAck(id, ["id": id, "state": "failed", "reason": "no answer"]) }
+        } catch {
+            writeAck(id, ["id": id, "state": "failed", "reason": String((error as? ToolError)?.message ?? "error").prefix(300)])
+        }
+    }
+
+    private func writeAck(_ id: String, _ o: [String: Any]) {
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) else { return }
+        let s = PhoneLink.writeItem("ack." + id, d, label: "Deploy Center: answer for the iPhone")
+        if s != errSecSuccess { Log.write("remote: ack write \(s)") }
+    }
+
+    /// Items older than a day go: commands, answers and pairing requests nobody answered.
+    private func clean() {
+        let old = Date().addingTimeInterval(-86400)
+        for p in ["cmd.", "ack.", "pair."] { for i in PhoneLink.channelItems(prefix: p) where i.modified < old { PhoneLink.deleteItem(i.account) } }
+        if handled.count > 2000 { handled.removeAll() }
+    }
+
+    /// The phone shows "Mac last seen" from this item; it also says which classes are on.
+    private func writeState() {
+        stateWritten = Date()
+        let o: [String: Any] = ["v": 1, "at": Int(Date().timeIntervalSince1970), "classes": classes]
+        if let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys]) { PhoneLink.writeItem("remote.state", d, label: "Deploy Center: Mac state for the iPhone") }
+    }
+
+    func refresh() async {
+        if let d = try? await Tool.run(["remote", "devices", "--json"], timeout: 20), let r = try? JSONDecoder().decode([Device].self, from: d) { devices = r }
+        if let d = try? await Tool.run(["remote", "classes", "--json"], timeout: 20), let r = try? JSONDecoder().decode([String: Bool].self, from: d) { classes = r }
+    }
+
+    /// The pairing requests of phones this Mac does not know: {"dev","name","pem"} with the fingerprint worked out here, not taken from the phone.
+    nonisolated static func pairs(_ items: [Data], known: Set<String>) -> [Pair] {
+        items.compactMap { d in
+            guard let o = try? JSONSerialization.jsonObject(with: d) as? [String: String], let dev = o["dev"], let pem = o["pem"],
+                  dev.range(of: "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$", options: .regularExpression) != nil, !known.contains(dev),
+                  let fp = try? RemoteKey.fingerprint(pem: pem) else { return nil }
+            return Pair(dev: dev, name: cleanName(o["name"] ?? dev), pem: pem, fingerprint: fp)
+        }
+    }
+    nonisolated static func cleanName(_ s: String) -> String {
+        let t = String(s.unicodeScalars.filter { $0.value >= 32 && $0.value != 127 }.prefix(60).map(Character.init)).trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? "iPhone" : t
+    }
+
+    /// The person compared the fingerprint with the phone and clicked Pair.
+    func confirm(_ p: Pair) async {
+        do {
+            _ = try await Tool.run(["remote", "pair", p.dev, "--name", p.name, "--fingerprint", p.fingerprint], stdin: p.pem, timeout: 30)
+            PhoneLink.deleteItem("pair." + p.dev); problem = nil
+        } catch { problem = (error as? ToolError)?.message ?? "error" }
+        await refresh(); pending.removeAll { $0.dev == p.dev }
+    }
+    func reject(_ p: Pair) { PhoneLink.deleteItem("pair." + p.dev); pending.removeAll { $0.dev == p.dev } }
+    func unpair(_ d: Device) async { _ = try? await Tool.run(["remote", "unpair", d.id], timeout: 20); await refresh() }
+    func setClass(_ c: String, on v: Bool) async { _ = try? await Tool.run(["remote", "classes", "set", c, v ? "on" : "off"], timeout: 20); await refresh() }
+}
+
+struct RemoteSettings: View {
+    @ObservedObject private var m = RemoteModel.shared
+    private let order = ["read", "session", "ops", "live"]
+
+    var body: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(L("The iPhone app can ask this Mac to run fixed Deploy Center commands. Every command is signed by the phone and checked here again. Needs the iPhone link above.",
+                       "Die iPhone-App kann diesen Mac bitten, feste Deploy-Center-Befehle auszuführen. Jeder Befehl ist vom iPhone signiert und wird hier noch einmal geprüft. Braucht die iPhone-Verbindung oben.")).font(.callout).foregroundStyle(.secondary)
+                ForEach(m.pending) { p in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("\(p.name) wants to pair", "\(p.name) möchte sich koppeln")).font(.headline)
+                        Text(L("Compare this fingerprint with the one on the iPhone. Pair only if they are the same.",
+                               "Vergleiche diesen Fingerabdruck mit dem auf dem iPhone. Koppeln nur, wenn beide gleich sind.")).font(.caption)
+                        Text(p.fingerprint).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                        HStack {
+                            Button(L("Pair", "Koppeln")) { Task { await m.confirm(p) } }.buttonStyle(.borderedProminent)
+                            Button(L("Decline", "Ablehnen")) { m.reject(p) }
+                        }
+                    }.padding(8).background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                }
+                if let e = m.problem { Text(e).foregroundStyle(.red).font(.caption) }
+                Text(L("Paired iPhones", "Gekoppelte iPhones")).font(.subheadline.bold())
+                if m.devices.isEmpty { Text(L("None yet. Start pairing in the iPhone app.", "Noch keins. Starte die Kopplung in der iPhone-App.")).font(.caption).foregroundStyle(.secondary) }
+                ForEach(m.devices) { d in
+                    HStack { VStack(alignment: .leading) { Text(d.name); Text(d.fingerprint).font(.caption2.monospaced()).foregroundStyle(.secondary) }
+                        Spacer(); Button(L("Remove", "Entfernen"), role: .destructive) { Task { await m.unpair(d) } } }
+                }
+                Text(L("What the iPhone may do", "Was das iPhone darf")).font(.subheadline.bold())
+                ForEach(order, id: \.self) { c in
+                    Toggle(isOn: Binding(get: { m.classes[c] ?? (c != "live") }, set: { v in Task { await m.setClass(c, on: v) } })) {
+                        VStack(alignment: .leading) { Text(Self.title(c)); Text(Self.detail(c)).font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+            }.padding(6)
+        } label: { Text(L("Remote control from the iPhone", "Fernsteuerung vom iPhone")).font(.headline) }
+        .task { await m.refresh() }
+    }
+
+    static func title(_ c: String) -> String {
+        switch c {
+        case "read": return L("Look (status, lists)", "Ansehen (Status, Listen)")
+        case "session": return L("Claude sessions (read, message, stop)", "Claude-Sessions (ansehen, Nachricht, stoppen)")
+        case "ops": return L("Operations (merge PRs, speed mode, autofix)", "Betrieb (PRs mergen, Speed-Modus, Autofix)")
+        default: return L("Live (deploy and roll back)", "Live (deployen und zurückrollen)")
+        }
+    }
+    static func detail(_ c: String) -> String {
+        c == "live" ? L("Off unless you switch it on. Needs a pin, an open deploy window and no secret in the waiting lines.",
+                        "Aus, bis du es einschaltest. Braucht eine Pin, ein offenes Deploy-Fenster und kein Geheimnis in den wartenden Zeilen.")
+                    : L("The iPhone asks for Face ID from sessions on.", "Das iPhone verlangt ab Sessions Face ID.")
+    }
+}

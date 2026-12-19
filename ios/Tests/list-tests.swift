@@ -37,6 +37,11 @@ func runListTests() {
     check(Snooze.active(now: noon, ud) == before, "snooze: undo restores the set before")
     check(ListToast.hidden("Atlas") == L("Atlas hidden until tomorrow", "Atlas bis morgen ausgeblendet"), "toast: hidden text")
     check(SlowLoad.stage(seconds: 3) == .normal && SlowLoad.stage(seconds: 10) == .slow && SlowLoad.stage(seconds: 31) == .stuck, "slow load: 10 s and 30 s")
+    check(DeployAllLabel.text(2, host: "Render") == L("Deploy all 2 waiting on Render …", "Alle 2 wartenden auf Render deployen …"), "deploy all: names the host")
+    check(DeployAllLabel.text(3, host: nil) == L("Deploy all 3 waiting …", "Alle 3 wartenden deployen …"), "deploy all: no host")
+    check(ListToast.pinned(3) == L("3 pinned", "3 angeheftet"), "toast: pinned")
+    let pinsBefore = Pins.all(ud); Pins.toggle("Vercel/z", ud); Pins.restore(pinsBefore, ud)
+    check(Pins.all(ud) == pinsBefore, "pins: undo restores the set")
     // Avatar
     check(Avatar.letter("  -atlas") == "A" && Avatar.letter("") == "?" && Avatar.letter("9lives") == "9", "avatar: letter")
     check(Avatar.colorIndex("Vercel/a") == Avatar.colorIndex("Vercel/a") && (0..<8).contains(Avatar.colorIndex("Render/xyz")), "avatar: stable colour")

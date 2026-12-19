@@ -1,0 +1,1 @@
+- Settings → iPhone has a new section "Remote control from the iPhone": pairing requests with a fingerprint to compare, the paired iPhones with Remove, and a switch per class (look, sessions, operations, live; live is off). The Mac looks every 5 seconds for signed commands in iCloud Keychain and answers each. Needs a paired iPhone app; none is released yet.

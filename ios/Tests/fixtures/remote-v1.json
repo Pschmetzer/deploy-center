@@ -1,0 +1,15 @@
+{
+  "note": "Made-up key and commands for the signature contract (docs/REMOTE.md). Both sides verify these bytes.",
+  "publicKeyPEM": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAED6wewLHn2gCTav4lDRflUYC1C6Zz\ng2fBbfxCvgCfDHZJHx4sFZdDwGf/agZtT9YvuyCLhBq6Lx6EJh8gTecqyw==\n-----END PUBLIC KEY-----\n",
+  "fingerprint": "453f be17 6c5c acde 9096 f82c 52d1 cbd7 8fa1 15ad 33d6 cf46 2c8f bf8e 223b 3bb7",
+  "commands": [
+    {
+      "canonical": "{\"args\":{\"session\":\"abc123\",\"text\":\"Bitte weiter, schöne Grüße / ok\"},\"dev\":\"phone-a\",\"exp\":1797606240,\"iat\":1797606000,\"id\":\"7b2f1c9e-1111-4222-8333-444455556666\",\"pin\":null,\"seq\":12,\"v\":1,\"verb\":\"session.send\"}",
+      "signature": "MEUCIQCXpRLLv79FDhcy2ZYPANgCAnktS6lg/I3yhOvwFJLmwQIgImHJQ9dyCvSopRUwJirwCLIPtGguo96xrtttCerZonw="
+    },
+    {
+      "canonical": "{\"args\":{\"project\":\"atlas\",\"sha\":\"abcdef1234\"},\"dev\":\"phone-a\",\"exp\":1797606240,\"iat\":1797606000,\"id\":\"aaaa1111-2222-4333-8444-555566667777\",\"pin\":{\"project\":\"atlas\",\"sha\":\"abcdef1234\"},\"seq\":13,\"v\":1,\"verb\":\"deploy\"}",
+      "signature": "MEUCIQCOVdcObQSXuggnTkHIR7EYKfG6NICbWn1r4SftlwF6ggIgXyeiXxTzYXv3Lr6f4fYQFMA7NbuOE0unHx/GTyGffyU="
+    }
+  ]
+}

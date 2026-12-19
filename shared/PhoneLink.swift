@@ -200,4 +200,55 @@ enum PhoneLink {
         if case .keys(let k) = read(qr: qr, now: now) { return k }
         return nil
     }
+    // MARK: Remote channel (docs/REMOTE.md): one item each, `cmd.<id>` from the phone, `ack.<id>`, `remote.state` and the cleaning by the Mac
+
+    /// An item of the remote channel and when it was last changed.
+    struct ChannelItem: Equatable { let account: String; let modified: Date }
+
+    /// Every item whose account starts with `prefix`, oldest first.
+    static func channelItems(prefix: String) -> [ChannelItem] {
+        guard let g = group else { return [] }
+        var q = base(g); q.removeValue(forKey: kSecAttrAccount as String)
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        q[kSecReturnAttributes as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitAll
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let rows = out as? [[String: Any]] else { return [] }
+        return rows.compactMap { r -> ChannelItem? in
+            guard let a = r[kSecAttrAccount as String] as? String, a.hasPrefix(prefix) else { return nil }
+            return ChannelItem(account: a, modified: (r[kSecAttrModificationDate as String] as? Date) ?? .distantPast)
+        }.sorted { $0.modified < $1.modified }
+    }
+
+    static func readItem(_ account: String) -> Data? {
+        guard let g = group else { return nil }
+        var q = base(g, account: account)
+        q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
+        return out as? Data
+    }
+
+    /// Updated in place, added once (a delete syncs too, so the item never vanishes in between).
+    @discardableResult
+    static func writeItem(_ account: String, _ data: Data, label: String = "Deploy Center: remote channel") -> OSStatus {
+        guard let g = group else { return errSecMissingEntitlement }
+        var find = base(g, account: account); find[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        let s = SecItemUpdate(find as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard s == errSecItemNotFound else { return s }
+        var add = base(g, account: account)
+        add[kSecAttrSynchronizable as String] = kCFBooleanTrue
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        add[kSecAttrLabel as String] = label
+        add[kSecValueData as String] = data
+        return SecItemAdd(add as CFDictionary, nil)
+    }
+
+    static func deleteItem(_ account: String) {
+        guard let g = group else { return }
+        var q = base(g, account: account); q[kSecAttrSynchronizable as String] = kSecAttrSynchronizableAny
+        SecItemDelete(q as CFDictionary)
+    }
 }

@@ -1,0 +1,272 @@
+# shellcheck shell=bash
+# lib/x-remote.sh — `deploys remote`: what the iPhone app may ask this Mac to do, checked here before anything runs
+# (docs/REMOTE.md). The phone signs a command with a key of its Secure Enclave and hands it over through the iCloud
+# Keychain; the Mac app passes the item on to `deploys remote exec` on stdin. Nothing here trusts the transport.
+#
+#   deploys remote verbs [--json]                      every verb a phone may send: class, arguments, the command it becomes
+#   deploys remote exec [--json] [--dry-run]           one envelope on stdin: {"c":"<canonical command>","s":"<base64 DER signature>"}
+#   deploys remote fingerprint                         a public key (PEM) on stdin → its fingerprint (SHA-256 of the DER, hex, groups of 4)
+#   deploys remote pair <device> --name <name> --fingerprint <fp>   the public key (PEM) on stdin; only with the fingerprint the user confirmed
+#   deploys remote devices [--json] | unpair <device>  the paired phones (key kept on this Mac only), remove one
+#   deploys remote classes [--json] | set <class> on|off   read, session, ops (default on) and live (default off)
+#   deploys remote journal [--last N] [--json]         what was asked and what happened
+#
+# The command (one JSON object, keys sorted, no spaces, never a secret): {v:1, id, dev, seq, iat, exp, verb, args, pin}.
+# Checked in this order: the signature over the exact bytes of "c", the device, version, time (exp at most 5 minutes
+# after iat, not past, iat not in the future), seq above the last of that device, an id not seen, the class switched on,
+# the verb, its arguments (fixed shapes, no free argument), and for `live` a pin {project, sha} that matches the arguments,
+# an open deploy window and no secret in the waiting lines. Then a fixed argv for `deploys` runs (no shell). Never over the
+# channel, whatever is sent: `speed set deploy on`, `autoship on`, `readonly off`, anything not in `verbs`.
+# The exit code is 0 whenever a result was printed (the state says the rest), so a caller reads the JSON, not the code.
+# Result (JSON): {id, state: done|failed|rejected|dry-run, reason, exit, argv, output} — output masked and cut at 4000 characters.
+# Tests (DEPLOYS_TESTING=1 only): DEPLOYS_REMOTE_NOW (epoch), DEPLOYS_REMOTE_SELF (a stand-in for deploys).
+# Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
+# x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
+
+RM_CLASSES="read session ops live"
+RM_MAX_AGE=300
+RM_SKEW=60
+RM_JOBS="prs prs-cloud autofix autofix-persist guard loadguard tasks nightly morning evening"
+
+rm_dir() { echo "$CONFIG_DIR/remote"; }
+rm_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
+rm_now() { if rm_testing && [ -n "${DEPLOYS_REMOTE_NOW:-}" ]; then echo "$DEPLOYS_REMOTE_NOW"; else date +%s; fi; }
+rm_self() { if rm_testing && [ -n "${DEPLOYS_REMOTE_SELF:-}" ]; then echo "$DEPLOYS_REMOTE_SELF"; else echo "$SELF"; fi; }
+
+# --- the verbs ---------------------------------------------------------------------------------------------------------
+# rm_verb_info <verb>: "<class> <argument names, comma separated or ->" or nothing for an unknown verb.
+rm_verb_info() {
+  case "$1" in
+    status|list|changed|prs|speed.status|freeze.status|phone-feed|jobs) echo "read -" ;;
+    session.list) echo "session -" ;;
+    session.show|session.stop) echo "session session" ;;
+    session.send) echo "session session,text" ;;
+    prs.run|speed.on|speed.off|sim.test) echo "ops -" ;;
+    autofix.dismiss) echo "ops platform,project" ;;
+    jobs.set) echo "ops name,state" ;;
+    deploy) echo "live project,sha" ;;
+    rollback) echo "live project,id" ;;
+    *) return 1 ;;
+  esac
+}
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test autofix.dismiss jobs.set deploy rollback"
+
+# rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
+rm_argv() {
+  local a="$2" s p x
+  s="$(jq -r '.session // empty' <<<"$a")"; p="$(jq -r '.project // empty' <<<"$a")"
+  case "$1" in
+    status) printf '%s\n' status --json --no-github ;;
+    list) printf '%s\n' list --json ;;
+    changed) printf '%s\n' changed --json ;;
+    prs) printf '%s\n' prs --json ;;
+    speed.status) printf '%s\n' speed status --json ;;
+    freeze.status) printf '%s\n' freeze status --json ;;
+    phone-feed) printf '%s\n' phone-feed --json ;;
+    jobs) printf '%s\n' jobs --json ;;
+    session.list) printf '%s\n' control list --json ;;
+    session.show) printf '%s\n' control show "$s" --json ;;
+    session.send) printf '%s\n' control send "$s" --stdin ;;
+    session.stop) printf '%s\n' control send "$s" --stop --stdin ;;
+    prs.run) printf '%s\n' prs run --yes ;;
+    speed.on) printf '%s\n' speed on ;;
+    speed.off) printf '%s\n' speed off ;;
+    sim.test) printf '%s\n' sim test --yes ;;
+    autofix.dismiss) printf '%s\n' autofix dismiss "$(jq -r '.platform' <<<"$a")" "$p" ;;
+    jobs.set) printf '%s\n' jobs "$(jq -r '.name' <<<"$a")" "$(jq -r '.state' <<<"$a")" ;;
+    deploy) printf '%s\n' deploy "$p" --sha "$(jq -r '.sha' <<<"$a")" --yes ;;
+    rollback) x="$(jq -r '.id' <<<"$a")"; printf '%s\n' rollback "$p" "$x" --yes ;;
+  esac
+}
+
+# rm_arg_ok <name> <value>: the shape of each argument; none starts with "-" or holds a space, a quote or a shell character.
+rm_arg_ok() {
+  case "$1" in
+    session) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] ;;
+    project|platform) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$ ]] ;;
+    sha) [[ "$2" =~ ^[0-9a-f]{7,40}$ ]] ;;
+    id) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] ;;
+    name) case " $RM_JOBS " in *" $2 "*) true ;; *) false ;; esac ;;
+    state) [ "$2" = on ] || [ "$2" = off ] ;;
+    text) [ -n "$2" ] && [ "$(jq -rn --arg t "$2" '$t | length')" -le 2000 ] ;;
+    *) false ;;
+  esac
+}
+
+# --- classes, devices, journal -------------------------------------------------------------------------------------
+rm_class_on() {  # rm_class_on <class>
+  local v; v="$(jq -r --arg c "$1" '.[$c] | if . == null then empty else tostring end' "$(rm_dir)/classes.json" 2>/dev/null)"
+  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ]; fi
+}
+rm_classes_json() {
+  local c o="{}"
+  for c in $RM_CLASSES; do if rm_class_on "$c"; then o="$(jq -c --arg c "$c" '. + {($c): true}' <<<"$o")"; else o="$(jq -c --arg c "$c" '. + {($c): false}' <<<"$o")"; fi; done
+  echo "$o"
+}
+rm_fp() {  # the fingerprint of a public key on stdin
+  local der h
+  der="$(mktemp)" || return 1
+  if openssl pkey -pubin -outform DER > "$der" 2>/dev/null && [ -s "$der" ]; then
+    h="$(openssl dgst -sha256 "$der" | sed 's/^.*= *//')"; rm -f "$der"
+    printf '%s\n' "$h" | sed 's/\(....\)/\1 /g; s/ $//'
+  else rm -f "$der"; return 1; fi
+}
+rm_dev_ok() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9-]{0,63}$ ]]; }
+rm_dev_file() { echo "$(rm_dir)/devices/$1.json"; }
+rm_seq_set() {  # rm_seq_set <device> <seq>
+  local f t; f="$(rm_dev_file "$1")"
+  t="$(jq -c --argjson s "$2" '.seq = $s' "$f")" && printf '%s\n' "$t" | atomic_write "$f"
+}
+rm_journal() {  # rm_journal <id> <dev> <verb> <state> <reason>
+  local f; f="$(rm_dir)/journal.jsonl"
+  ( umask 077; mkdir -p "$(rm_dir)"; jq -cn --argjson at "$(rm_now)" --arg id "$1" --arg dev "$2" --arg verb "$3" --arg st "$4" --arg why "$5" \
+      '{at: $at, id: $id, dev: $dev, verb: $verb, state: $st, reason: $why}' >> "$f"
+    if [ "$(wc -l < "$f")" -gt 1200 ]; then tail -n 1000 "$f" | atomic_write "$f"; fi ) 2>/dev/null || true
+}
+rm_seen() { [ -f "$(rm_dir)/journal.jsonl" ] && jq -e --arg id "$1" 'select(.id == $id)' "$(rm_dir)/journal.jsonl" >/dev/null 2>&1; }
+
+# --- exec ------------------------------------------------------------------------------------------------------------------
+# rm_result <id> <state> <reason> [<exit>] [<argv JSON>] [<output>]: prints the result JSON.
+rm_result() {
+  local out="${6:-}"
+  [ -z "$out" ] || { out="${out:0:4000}"; out="$(err_mask "$out" 2>/dev/null)" || out="(output withheld: it could not be masked)"; }
+  jq -cn --arg id "$1" --arg st "$2" --arg why "$3" --argjson ex "${4:-null}" --argjson argv "${5:-null}" --arg out "$out" \
+    '{id: $id, state: $st, reason: (if $why == "" then null else $why end), exit: $ex, argv: $argv, output: (if $out == "" then null else $out end)}'
+}
+
+# rm_live_checks <verb> <args JSON>: the window and the secrets are asked again here, never taken from the phone.
+rm_live_checks() {
+  local self o p; self="$(rm_self)"; p="$(jq -r '.project' <<<"$2")"
+  o="$("$self" freeze status --json </dev/null 2>/dev/null)" || { echo "the deploy window could not be read"; return 1; }
+  if [ "$(jq -r '.closedNow // false' <<<"$o" 2>/dev/null)" = true ]; then echo "the deploy window is closed now"; return 1; fi
+  if [ "$1" = deploy ]; then "$self" secrets "$p" --json </dev/null >/dev/null 2>&1 || { echo "the waiting lines of $p look like a secret"; return 1; }; fi
+  return 0
+}
+
+x_remote_exec() {
+  local dry="$1" env c s id dev seq iat exp ver verb args pin cls info names n now sig canon ok="" argv text="" rc=0 out why dfile last want x v
+  env="$(cat)"
+  c="$(jq -r 'if type == "object" and (.c | type) == "string" then .c else empty end' <<<"$env" 2>/dev/null)"
+  s="$(jq -r 'if type == "object" and (.s | type) == "string" then .s else empty end' <<<"$env" 2>/dev/null)"
+  [ -n "$c" ] && [ -n "$s" ] || { rm_result "" rejected "not an envelope {c, s}"; return 0; }
+  id="$(jq -r '.id // empty' <<<"$c" 2>/dev/null)"; dev="$(jq -r '.dev // empty' <<<"$c" 2>/dev/null)"
+  [[ "$id" =~ ^[A-Za-z0-9-]{8,64}$ ]] || { rm_result "" rejected "no valid id"; return 0; }
+  rm_dev_ok "$dev" && [ -f "$(rm_dev_file "$dev")" ] || { rm_result "$id" rejected "unknown device"; return 0; }
+  dfile="$(rm_dir)/devices/$dev.pem"
+  canon="$(mktemp)"; sig="$(mktemp)"; [ -n "$canon" ] && [ -n "$sig" ] || { rm_result "$id" rejected "no temp file"; return 0; }
+  printf '%s' "$c" > "$canon"
+  if printf '%s' "$s" | openssl base64 -d -A > "$sig" 2>/dev/null && [ -s "$sig" ] \
+     && openssl dgst -sha256 -verify "$dfile" -signature "$sig" "$canon" >/dev/null 2>&1; then ok=1; fi
+  rm -f "$canon" "$sig"
+  [ -n "$ok" ] || { [ "$dry" = 1 ] || rm_journal "$id" "$dev" "-" rejected "bad signature"; rm_result "$id" rejected "the signature does not fit"; return 0; }
+  now="$(rm_now)"
+  ver="$(jq -r '.v // empty' <<<"$c")"; seq="$(jq -r '.seq // empty' <<<"$c")"; iat="$(jq -r '.iat // empty' <<<"$c")"; exp="$(jq -r '.exp // empty' <<<"$c")"
+  verb="$(jq -r '.verb // empty' <<<"$c")"; args="$(jq -c '.args // {}' <<<"$c")"; pin="$(jq -c '.pin // null' <<<"$c")"
+  # one reject helper: the reason is journalled (a replay or a bad time leaves a line) unless this is a dry run
+  rm_rej() { [ "$dry" = 1 ] || rm_journal "$id" "$dev" "${verb:-"-"}" rejected "$1"; rm_result "$id" rejected "$1"; return 0; }
+  [ "$ver" = 1 ] || { rm_rej "unknown version"; return 0; }
+  [[ "$seq" =~ ^[0-9]+$ ]] && [[ "$iat" =~ ^[0-9]+$ ]] && [[ "$exp" =~ ^[0-9]+$ ]] || { rm_rej "seq, iat or exp is not a number"; return 0; }
+  [ "$exp" -gt "$now" ] || { rm_rej "the command has expired"; return 0; }
+  [ $((exp - iat)) -le "$RM_MAX_AGE" ] && [ "$exp" -gt "$iat" ] || { rm_rej "exp is more than 5 minutes after iat"; return 0; }
+  [ "$iat" -le $((now + RM_SKEW)) ] || { rm_rej "iat is in the future"; return 0; }
+  last="$(jq -r '.seq // 0' "$(rm_dev_file "$dev")" 2>/dev/null)"; [[ "$last" =~ ^[0-9]+$ ]] || last=0
+  [ "$seq" -gt "$last" ] || { rm_rej "seq is not above the last one of this device (replay)"; return 0; }
+  ! rm_seen "$id" || { rm_rej "this id was seen before (replay)"; return 0; }
+  info="$(rm_verb_info "$verb")" || { rm_rej "unknown verb"; return 0; }
+  cls="${info%% *}"; names="${info#* }"
+  # the command is fresh and genuine: from here on its seq and id are used up, whatever happens
+  [ "$dry" = 1 ] || { rm_seq_set "$dev" "$seq" || { rm_rej "cannot keep the sequence number"; return 0; }; }
+  rm_class_on "$cls" || { rm_rej "the class $cls is switched off on this Mac"; return 0; }
+  # arguments: exactly the named ones, each of a fixed shape
+  n="$(jq -r 'if type == "object" then keys | join(",") else "?" end' <<<"$args")"
+  if [ "$names" = - ]; then want=""; else want="$(printf '%s' "$names" | tr ',' '\n' | LC_ALL=C sort | paste -sd, -)"; fi
+  [ "$n" = "$want" ] || { rm_rej "the arguments do not fit the verb"; return 0; }
+  if [ "$names" != - ]; then
+    for x in $(printf '%s' "$names" | tr ',' ' '); do
+      v="$(jq -r --arg k "$x" '.[$k] | if type == "string" then . else empty end' <<<"$args")"
+      rm_arg_ok "$x" "$v" || { rm_rej "argument $x has no valid value"; return 0; }
+    done
+  fi
+  if [ "$cls" = live ]; then
+    [ "$(jq -c --argjson a "$args" '(.project == $a.project) and (.sha == ($a.sha // $a.id))' <<<"$pin" 2>/dev/null)" = true ] \
+      || { rm_rej "the pin (project and sha) does not match the command"; return 0; }
+    why="$(rm_live_checks "$verb" "$args")" || { rm_rej "$why"; return 0; }
+  fi
+  argv="$(rm_argv "$verb" "$args" | jq -R . | jq -sc .)"
+  if [ "$dry" = 1 ]; then rm_result "$id" dry-run "" null "$argv"; return 0; fi
+  case "$verb" in session.send) text="$(jq -r '.text' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
+  local -a av=(); while IFS= read -r x; do av+=("$x"); done < <(rm_argv "$verb" "$args")
+  out="$(printf '%s' "$text" | DEPLOYS_CALLER=remote "$(rm_self)" "${av[@]}" 2>&1)" || rc=$?
+  if [ "$rc" = 0 ]; then rm_journal "$id" "$dev" "$verb" "done" ""; rm_result "$id" "done" "" 0 "$argv" "$out"
+  else rm_journal "$id" "$dev" "$verb" failed "exit $rc"; rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; return 0; fi
+}
+
+# --- the rest -------------------------------------------------------------------------------------------------------------
+x_remote_verbs() {
+  local v i rows="[]"
+  for v in $RM_VERBS; do i="$(rm_verb_info "$v")"
+    rows="$(jq -c --arg v "$v" --arg c "${i%% *}" --arg a "${i#* }" '. + [{verb: $v, class: $c, args: (if $a == "-" then [] else ($a | split(",")) end)}]' <<<"$rows")"
+  done
+  if [ "${json:-0}" = 1 ]; then echo "$rows"; else jq -r '.[] | "\(.class | (. + "        ")[0:9])\(.verb | (. + "                ")[0:18])\(.args | join(", "))"' <<<"$rows"; fi
+}
+
+x_remote_devices() {
+  local f rows="[]"
+  for f in "$(rm_dir)"/devices/*.json; do [ -f "$f" ] || continue
+    rows="$(jq -c --slurpfile d "$f" '. + [$d[0] | {id, name, seq, fingerprint, pairedAt}]' <<<"$rows")"
+  done
+  if [ "${json:-0}" = 1 ]; then echo "$rows"; else jq -r 'if length == 0 then "No phone is paired." else .[] | "\(.id)  \(.name)  \(.fingerprint)  last seq \(.seq)" end' <<<"$rows"; fi
+}
+
+x_remote_main() {
+  local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|journal [--last N] [--json]"
+  [ "$#" = 0 ] || shift
+  local dry=0 name="" fp="" want="" a="" pem last=20 w
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --json) json=1 ;;
+      --dry-run) dry=1 ;;
+      --name) name="${2:-}"; shift ;;
+      --fingerprint) want="${2:-}"; shift ;;
+      --last) last="${2:-20}"; shift ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      *) a="$a $1" ;;
+    esac
+    shift
+  done
+  a="${a# }"
+  case "$sub" in
+    verbs) x_remote_verbs ;;
+    exec) x_remote_exec "$dry" ;;
+    fingerprint) rm_fp || die "That is not a public key (PEM)." ;;
+    pair)
+      rm_dev_ok "$a" || die_usage "The device id takes letters, digits and dashes. $usage"
+      [ -n "$name" ] && [ "${#name}" -le 60 ] || die_usage "--name takes a name up to 60 characters. $usage"
+      pem="$(cat)"; fp="$(printf '%s\n' "$pem" | rm_fp)" || die "That is not a public key (PEM)."
+      [ -n "$want" ] || die_usage "--fingerprint takes the fingerprint the Mac showed and you confirmed."
+      [ "$(printf '%s' "$want" | tr -d ' ' | tr A-F a-f)" = "$(printf '%s' "$fp" | tr -d ' ')" ] || die "The fingerprint does not match this key; not paired."
+      ( umask 077; mkdir -p "$(rm_dir)/devices" ) || die "Cannot write $(rm_dir)"
+      printf '%s\n' "$pem" | atomic_write "$(rm_dir)/devices/$a.pem" || die "Cannot write the key."
+      jq -cn --arg id "$a" --arg n "$name" --arg fp "$fp" --argjson at "$(rm_now)" '{id: $id, name: $n, fingerprint: $fp, seq: 0, pairedAt: $at}' | atomic_write "$(rm_dir)/devices/$a.json" || die "Cannot write the device."
+      chmod 600 "$(rm_dir)/devices/$a.pem" "$(rm_dir)/devices/$a.json" 2>/dev/null || true
+      echo "Paired $a ($name)." ;;
+    devices) x_remote_devices ;;
+    unpair)
+      rm_dev_ok "$a" && [ -f "$(rm_dev_file "$a")" ] || die "No such device: $a"
+      rm -f "$(rm_dev_file "$a")" "$(rm_dir)/devices/$a.pem"; echo "Removed $a." ;;
+    classes)
+      if [ "${a%% *}" = set ]; then
+        read -r -a w <<<"$a"; [ "${#w[@]}" = 3 ] || die_usage "$usage"
+        case " $RM_CLASSES " in *" ${w[1]} "*) ;; *) die_usage "The class is one of: $RM_CLASSES" ;; esac
+        [ "${w[2]}" = on ] || [ "${w[2]}" = off ] || die_usage "$usage"
+        ( umask 077; mkdir -p "$(rm_dir)" )
+        rm_classes_json | jq -c --arg c "${w[1]}" --argjson v "$([ "${w[2]}" = on ] && echo true || echo false)" '.[$c] = $v' | atomic_write "$(rm_dir)/classes.json" || die "Cannot write the classes."
+      fi
+      if [ "${json:-0}" = 1 ]; then rm_classes_json; else rm_classes_json | jq -r 'to_entries[] | "\(.key)  \(if .value then "on" else "off" end)"'; fi ;;
+    journal)
+      [[ "$last" =~ ^[0-9]+$ ]] || die_usage "--last takes a number."
+      if [ ! -f "$(rm_dir)/journal.jsonl" ]; then if [ "${json:-0}" = 1 ]; then echo "[]"; else echo "Nothing was asked yet."; fi; return 0; fi
+      if [ "${json:-0}" = 1 ]; then tail -n "$last" "$(rm_dir)/journal.jsonl" | jq -sc .; else tail -n "$last" "$(rm_dir)/journal.jsonl" | jq -r '"\(.at | todate)  \(.dev)  \(.verb)  \(.state)  \(.reason)"'; fi ;;
+    *) die_usage "$usage" ;;
+  esac
+}
