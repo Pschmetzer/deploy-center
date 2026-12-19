@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schemas/phone-feed.schema.json",
+  "title": "Deploy Center phone feed",
+  "description": "`deploys phone-feed --json`: what the Mac hands to the iPhone app (shared/DeploySnapshotPhoneFeed.swift). Every field may be null: unknown, never 0. A reader takes any version whose minReader it knows; a new field is always optional.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "minReader",
+    "at"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "minReader": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "deploys": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "day": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "live": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "failed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "week": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "day"
+            ],
+            "properties": {
+              "day": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+              },
+              "live": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "failed": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "day"
+      ]
+    },
+    "freeze": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 80
+        },
+        "until": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rules": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "oncall": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "now": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "nextFrom": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "claude": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "live": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stuck": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "asking": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "waiting": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "cost": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "savedUsd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "skipped": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "since": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "days": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "complete": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "asOf": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "tls": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "warnDays": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "problems": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "soonest": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "host": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "project": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "daysLeft": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "asOf": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "readonly": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    }
+  }
+}

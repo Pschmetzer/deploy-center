@@ -1,0 +1,1 @@
+- `deploys phone-feed [--json] [--mask] [--refresh]`: deploys of today and the week, freeze window, on call, Claude sessions, savings and the certificates that end first, as one small versioned JSON for the iPhone app (unknown is null, never 0). The Swift model `DeploySnapshot.PhoneFeed` decodes it; `scripts/check-phone-feed.py` keeps CLI, schema and model in step.

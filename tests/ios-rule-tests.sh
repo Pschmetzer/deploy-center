@@ -13,6 +13,8 @@ echo "--- the Siri phrases"
 python3 -I scripts/check-shortcuts.py || fails=$((fails+1))
 echo "--- the iPhone app's files without UIKit are all tested"
 python3 -I scripts/check-ios-pure.py || fails=$((fails+1))
+echo "--- the phone feed: Swift model, schema and deploys phone-feed agree"
+python3 -I scripts/check-phone-feed.py || fails=$((fails+1))
 echo "--- the iPhone app's security and privacy rules (writes, Face ID, links, keychain, lock screen, logs, sharing)"
 python3 -I ios/Tests/check-security.py || fails=$((fails+1))
 echo "--- each of those rules catches a broken copy"

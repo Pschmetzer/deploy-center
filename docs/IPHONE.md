@@ -108,6 +108,13 @@ before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, 
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
 "Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
+## What the Mac adds
+
+Some numbers live only on the Mac: deploys of the day and the week, the freeze window, who is on call, Claude Code
+sessions, the savings and the certificates that end first. `deploys phone-feed` shows them in the terminal; the Mac
+app is to hand them to the phone with its autopilot state through iCloud Keychain, where the phone only shows them.
+Nothing in it is a key, and "hide names" on the Mac leaves names out. How it works: [WIDGETS-IOS.md](WIDGETS-IOS.md).
+
 ## What the iPhone app does not do
 
 | Not there | Why |

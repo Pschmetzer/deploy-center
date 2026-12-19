@@ -112,6 +112,14 @@ in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellakt
 enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
 zeigen fragt nach Face ID.
 
+## Was der Mac beisteuert
+
+Manche Zahlen gibt es nur auf dem Mac: Deploys des Tages und der Woche, das Freeze-Fenster, wer Bereitschaft hat,
+Claude-Code-Sessions, die Ersparnis und die Zertifikate, die zuerst ablaufen. `deploys phone-feed` zeigt sie im
+Terminal; die Mac-App soll sie mit ihrem Autopilot-Stand über den iCloud-Schlüsselbund ans iPhone geben, das sie nur
+anzeigt. Darin steht kein Schlüssel, und „Namen verbergen“ auf dem Mac lässt Namen weg. Wie es geht:
+[WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

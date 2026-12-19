@@ -258,6 +258,30 @@ of "Data Not Collected".
   On iOS 18 a control for Control Center, the lock screen and the Action button shows the waiting PRs
   and opens the app; it reads the snapshot only, the extension holds no keys.
 
+### The phone feed: what only the Mac knows
+
+The iPhone app reads Vercel, Render and GitHub itself, but some numbers live only on the Mac: the deploys of the day
+(the journal), the freeze window, who is on call, the Claude Code sessions, the savings ledger and the certificates
+of the custom domains. `deploys phone-feed --json` puts them into one small JSON object; the Mac app is to hand it to
+the phone inside the autopilot item it already writes to iCloud Keychain (`PhoneLink.AutopilotState.feed`). There
+is no new channel and no server.
+
+- **Versioned, backward compatible.** `version` is the format, `minReader` the oldest reader that reads it right.
+  Every field is optional: an older iPhone app decodes a newer feed and shows what it knows; a newer app reads an
+  older Mac's autopilot item without the feed. A change an old reader would misread gets a new field name, and
+  only then does `minReader` go up (the phone then says to update instead of showing wrong numbers).
+- **Unknown is null, never 0.** No deploy window set, no rota, no reading of the savings or the certificates: null.
+  A day without deploys is 0.
+- **Network only on request.** Without options the feed reads local files only, so the Mac app can call it on every
+  round. `--refresh` reads the savings ledger and the certificates (network) into `phone-feed-cache.json`; a copy
+  older than two days counts as unknown.
+- **Small and masked.** Under 4 KB (iCloud Keychain); the week is seven days, the certificates the three that end
+  first. `--mask` (the Mac's "hide names") puts "someone", "domain 1", "project 1" in place of people, hosts and
+  projects and leaves the freeze reason out.
+- **One format in three places.** `lib/x-phone-feed.sh` writes it, `docs/phone-feed.schema.json` describes it,
+  `shared/DeploySnapshotPhoneFeed.swift` decodes it. `scripts/check-phone-feed.py` checks that the three agree and
+  that the CLI's answer fits the schema; `tests/x/phone-feed.sh` tests the numbers.
+
 ### Privacy manifest (IOS-114)
 
 `ios/App/PrivacyInfo.xcprivacy` declares the required-reason APIs the app uses: `UserDefaults`
