@@ -73,8 +73,9 @@ struct RootView: View {
         }
         .focusedSceneValue(\.deployActions, DeployActions(
             reload: { Task { await store.reload() } },
-            settings: { settings = true },
-            deploy: selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
+            // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.
+            settings: { if !store.locked { settings = true } },
+            deploy: store.locked ? nil : selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
         .focusedSceneValue(\.selectedKey, $selection)
         // Once, after the first connection: test, widgets, notifications.
         .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
@@ -143,7 +144,7 @@ struct RootView: View {
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             // deploycenter://settings and deploycenter://reload: harmless. deploycenter://deploy?key=…: only opens the question; a tap and Face ID still start it (IDEEN-12 C34).
             switch url.host {
-            case "settings": settings = true; return
+            case "settings": if !store.locked { settings = true }; return
             case "reload": Task { await store.reload() }; return
             case "deploy":
                 // Selected only once it is found: an unknown key would open an empty page.
@@ -188,17 +189,17 @@ struct RootView: View {
         }
         // Under the list, not over its last row (IDEEN-12 C10).
         .safeAreaInset(edge: .bottom) {
-            if let k = store.undoKey, let name = store.projects.first(where: { $0.key == k })?.shownName {
+            if let names = store.undoNames {
                 HStack {
-                    Text(L("Deploying \(name) …", "\(name) wird deployt …")).font(.callout)
+                    Text(names.count == 1 ? L("Deploying \(names[0]) …", "\(names[0]) wird deployt …") : L("Deploying \(PhoneProject.nameList(names)) …", "\(PhoneProject.nameList(names)) werden deployt …")).font(.callout)
                     Spacer()
-                    Button(L("Undo", "Zurücknehmen")) { store.undoKey = nil }.buttonStyle(.borderedProminent)
+                    Button(L("Undo", "Zurücknehmen")) { store.undoKeys = [] }.buttonStyle(.borderedProminent)
                 }
                 .padding().background(.bar)
             } else if let m = store.message { Toast(store: store, text: m) }
         }
         .sensoryFeedback(trigger: store.messageSerial) { _, _ in
-            guard store.message != nil else { return nil }
+            guard store.message != nil, Haptics.on else { return nil }
             return store.messageIsError ? .error : .success
         }
         // App lock (optional) and the cover in the app switcher: nothing of the list shows.

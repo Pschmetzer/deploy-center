@@ -50,7 +50,7 @@ struct ProjectDetail: View {
                 }
                 if let d = p.liveAt {
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        LabeledContent(L("Live since", "Live seit"), value: relative(d))
+                        LabeledContent(L("Went live", "Live gegangen"), value: relative(d))
                     }
                 }
                 if p.building || p.failed, let d = p.latestAt {

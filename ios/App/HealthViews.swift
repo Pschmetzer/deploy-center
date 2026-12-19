@@ -25,12 +25,12 @@ struct PhoneHealthCard: View {
                             Image(systemName: "exclamationmark.octagon.fill").foregroundStyle(.red).accessibilityHidden(true)
                             Text(o.name).lineLimit(1)
                             Spacer()
-                            if let s = o.since { Text(L("since ", "seit ") + relative(s)).font(.footnote).foregroundStyle(.secondary) }
+                            if let s = o.since { Text(L("began ", "begann ") + relative(s)).font(.footnote).foregroundStyle(.secondary) }
                             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
                         }
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(L("Outage: ", "Ausfall: ") + o.name + (o.since.map { L(", since ", ", seit ") + relative($0) } ?? ""))
+                    .accessibilityLabel(L("Outage: ", "Ausfall: ") + o.name + (o.since.map { L(", began ", ", begann ") + relative($0) } ?? ""))
                 }
                 // Is it the host? Its status page, once per host with an outage.
                 ForEach(PhoneHealth.statusPages(outages), id: \.0) { kind, url in

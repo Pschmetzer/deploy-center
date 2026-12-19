@@ -9,8 +9,8 @@ struct StatusCard: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(project.shownName).font(.title2.bold())
             Label(project.stateText, systemImage: project.icon).font(.headline).foregroundStyle(project.tint)
-            if let n = project.pendingCommits, n > 0 { Text(L("\(n) commits waiting", "\(n) Commits warten")).font(.subheadline) }
-            if let t = project.liveAt { Text(L("Live since ", "Live seit ") + relative(t)).font(.subheadline).foregroundStyle(.secondary) }
+            if let n = project.pendingCommits, n > 0 { Text(plural(n, ("commit waiting", "Commit wartet"), ("commits waiting", "Commits warten"))).font(.subheadline) }
+            if let t = project.liveAt { Text(L("Went live ", "Live gegangen ") + relative(t)).font(.subheadline).foregroundStyle(.secondary) }
             Text(project.provider.rawValue + " · Deploy Center").font(.caption).foregroundStyle(.secondary)
         }
         .padding(20).frame(width: 320, alignment: .leading).background(Color.white).environment(\.colorScheme, .light)

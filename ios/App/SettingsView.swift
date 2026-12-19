@@ -172,6 +172,7 @@ struct SettingsView: View {
                                 }
                                 await checkNotes(); await store.updateBadge(); Background.schedule()
                                 await MorningSummaryNote.schedule(store.projects, demo: store.demo)
+                                await EveningSummaryNote.schedule(store.projects, demo: store.demo)
                             }
                         }
                     if notify {
