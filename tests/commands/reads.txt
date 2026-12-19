@@ -29,6 +29,7 @@ ci
 ci-health
 ci-minutes
 claim
+claude-usage
 clean
 cloud-fit
 cloud-move
