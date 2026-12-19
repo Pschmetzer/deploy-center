@@ -42,6 +42,20 @@ hielt. Die Zeilen selbst bleiben genau so, wie sie geschrieben wurden, damit ihr
 Journal und dem Team-Journal (`--csv` für eine Tabelle; eine Zelle, die mit `=`, `+`, `-` oder `@` beginnt, wird
 markiert, damit keine Formel läuft).
 
+## Deploys außerhalb der Regel
+
+`deploys audit gaps` listet die Produktions-Deploys von Projekten, die Freigaben brauchen (`"approvals"` in
+deploy-center.json), ohne eine Freigabe in ihrer Nähe im Team-Journal: von 15 Minuten vor dem Deploy bis 5 Minuten danach,
+dieselbe Regel wie bei `deploys compliance`. Ein solcher Deploy wurde an Deploy Center vorbei gestartet: im Dashboard des
+Hosts, auf einem anderen Mac oder von einem iPhone, dessen Log nicht importiert ist. Ein Deploy mit `--force` steht
+getrennt da, mit seiner Begründung. Importierte iPhone-Logs zählen wie das Journal. Der Befehl endet mit Exit 1, wenn es
+eine Lücke gibt (`--exit-zero` nur für einen Bericht), sodass ein geplanter Job daran anhalten kann. Die App hat dieselbe
+Regel (`ApprovalGaps`); ihr Bildschirm fehlt noch.
+
+```bash
+deploys audit gaps --days 90
+```
+
 ## Ereignisse
 
 Die Namen bleiben gleich: Filter, Exporte und Berichte verwenden sie. `scripts/check-audit-events.py` prüft, dass diese
