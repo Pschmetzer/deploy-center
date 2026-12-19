@@ -44,6 +44,7 @@ struct SettingsView: View {
     @State private var confirmDemo = false
     @State private var githubScopes: [String]?
     @State private var testing = false
+    @State private var unreadNotes = NoteInbox.load().unread
     @FocusState private var focus: Key?
 
     /// Typed but not saved: swiping the sheet away must not throw it away silently.
@@ -279,14 +280,17 @@ struct SettingsView: View {
                         .onChange(of: badgeFailed) { _, _ in Task { await store.updateBadge() } }
                     }
                     // "Mute for today" from a note: visible here, and undone here.
-                    if let until = mutedUntil {
+                    if let until = mutedUntil, until > Date() {
                         LabeledContent(L("Muted until", "Stumm bis"), value: until.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
-                        Button(L("Unmute now", "Stummschaltung aufheben")) { UserDefaults.standard.removeObject(forKey: Notes.mutedKey); mutedUntil = nil }
+                        Button(L("Unmute now", "Stummschaltung aufheben")) {
+                            UserDefaults.standard.removeObject(forKey: Notes.mutedKey); mutedUntil = nil
+                            Haptics.success()
+                            AccessibilityNotification.Announcement(L("Notifications on again", "Mitteilungen wieder an")).post()
+                        }
                     }
                     if notesDenied {
-                        Button(L("Notifications are off for Deploy Center. Open Settings …", "Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …")) {
-                            openSettings()
-                        }
+                        Label(L("Notifications are off for Deploy Center.", "Mitteilungen sind für Deploy Center aus."), systemImage: "bell.slash").foregroundStyle(Color.warningText)
+                        Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -323,18 +327,18 @@ struct SettingsView: View {
                                 .onChange(of: eveningTime) { _, _ in Task { await EveningSummaryNote.schedule(store.projects, demo: store.demo) } }
                         }
                         NavigationLink { NoteInboxView(store: store) } label: {
-                            let unread = NoteInbox.load().unread
-                            Text(L("Notification history", "Mitteilungsverlauf") + (unread > 0 ? " (\(unread))" : ""))
+                            Text(L("Notification history", "Mitteilungsverlauf"))
                         }
+                        .badge(unreadNotes)
                         if FocusNotes.failuresOnly() {
                             Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
                         }
-                    } footer: {
+                    } header: { Text(L("Quiet hours and summaries", "Ruhezeiten und Berichte")) } footer: {
                         Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check.",
                                "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug."))
                     }
                 }
-                Section { NavigationLink(L("Insights", "Rückblick")) { InsightsView(store: store) } }
+                Section { NavigationLink { InsightsView(store: store) } label: { Label(L("Insights", "Rückblick"), systemImage: "chart.bar") } }
                 Section {
                     if activitiesOn {
                         Toggle(L("Also show builds started by a push", "Auch Builds zeigen, die ein Push gestartet hat"), isOn: $liveForForeign)
@@ -355,13 +359,15 @@ struct SettingsView: View {
                     Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips)
                     Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
                     if UIDevice.current.userInterfaceIdiom == .pad {
-                        NavigationLink(L("Keyboard shortcuts", "Tastaturkürzel")) { ShortcutsView() }
+                        NavigationLink { ShortcutsView() } label: { Label(L("Keyboard shortcuts", "Tastaturkürzel"), systemImage: "keyboard") }
                     }
-                    NavigationLink(L("Limits and keys", "Limits und Schlüssel")) { KeyHealthView(store: store) }
-                    NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
-                }
+                    NavigationLink { KeyHealthView(store: store) } label: { Label(L("Limits and keys", "Limits und Schlüssel"), systemImage: "gauge.with.dots.needle.50percent") }
+                    NavigationLink { AppDataView() } label: { Label(L("Data of this app", "Daten dieser App"), systemImage: "internaldrive") }
+                } header: { Text(L("Help and data", "Hilfe und Daten")) }
                 Section {
-                    Button(L("Language …", "Sprache …")) { openSettings() }
+                    Button { openSettings() } label: {
+                        LabeledContent(L("Language …", "Sprache …"), value: appIsGerman ? "Deutsch" : "English")
+                    }.foregroundStyle(.primary)
                 } footer: {
                     Text(L("The app follows your iPhone's language. To pick another one for this app only: Settings → Deploy Center → Language.",
                            "Die App folgt der Sprache deines iPhones. Eine andere nur für diese App: Einstellungen → Deploy Center → Sprache."))
@@ -370,18 +376,19 @@ struct SettingsView: View {
                     Button(L("Remove all keys from this iPhone …", "Alle Schlüssel von diesem iPhone entfernen …"), role: .destructive) {
                         confirmRemove = true
                     }
+                    .disabled(!Key.allCases.contains { store.ownToken($0) != nil } && store.linked == nil)
                 } footer: {
                     Text(L("Deletes the keys typed or scanned here and stops using the Mac's keys on this iPhone. The saved list, widgets and delivered notifications are cleared too. The Mac keeps its keys.",
                            "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem iPhone nicht mehr. Auch die gespeicherte Liste, Widgets und zugestellte Mitteilungen werden geleert. Der Mac behält seine."))
                 }
                 Section {
                     // English users get the English translation; the German page is the binding text (IDEAS 135).
-                    Link(L("Privacy policy", "Datenschutz"), destination: URL(string: appIsGerman ? "https://deploycenter.app/datenschutz.html" : "https://deploycenter.app/privacy.html")!)
-                    Link(L("Help for the iPhone app", "Hilfe zur iPhone-App"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
-                    Link(L("Website", "Website"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
-                    LabeledContent(L("Version", "Version"), value: store.versionText)
+                    external(L("Privacy policy", "Datenschutz"), URL(string: appIsGerman ? "https://deploycenter.app/datenschutz.html" : "https://deploycenter.app/privacy.html")!)
+                    external(L("Help for the iPhone app", "Hilfe zur iPhone-App"), URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
+                    external(L("Website", "Website"), URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
+                    LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
                     // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
-                    if let u = store.reportURL { Link(L("Report a problem …", "Fehler melden …"), destination: u) }
+                    if let u = store.reportURL { external(L("Report a problem …", "Fehler melden …"), u) }
                 } footer: {
                     Text(L("Deploy Center is not affiliated with Vercel, Render or GitHub.",
                            "Deploy Center steht in keiner Verbindung zu Vercel, Render oder GitHub."))
@@ -390,10 +397,11 @@ struct SettingsView: View {
             .navigationTitle(L("Settings", "Einstellungen"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Done", "Fertig")) { if save() { dismiss() } }
+                    Button(dirty ? L("Save", "Sichern") : L("Done", "Fertig")) { if save() { dismiss() } }
+                        .keyboardShortcut("s", modifiers: .command)
                 }
                 if dirty {
-                    ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(.cancelAction) }
                 }
             }
             // Swiping the sheet down would drop typed keys without a word.
@@ -407,7 +415,7 @@ struct SettingsView: View {
                 Text(L("The device's keychain refused it. The keys that were there before are kept.",
                        "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
             }
-            .onAppear(perform: loadFields)
+            .onAppear { loadFields(); unreadNotes = NoteInbox.load().unread }
             .task { await checkNotes() }
             // Back from the iOS Settings, where Live Activities are switched.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in activitiesOn = LiveDeploy.enabled }
@@ -429,11 +437,24 @@ struct SettingsView: View {
                     Task {
                         var allowed = !(lockOnOpen || biometricsOnly)
                         if !allowed { allowed = await store.authenticate(L("Remove all keys from this iPhone", "Alle Schlüssel von diesem iPhone entfernen")) }
-                        if allowed { store.removeAllKeys(); loadFields() }
+                        if allowed {
+                            store.removeAllKeys(); loadFields(); testResults = []
+                            Haptics.success()
+                            AccessibilityNotification.Announcement(L("All keys removed", "Alle Schlüssel entfernt")).post()
+                        } else {
+                            AccessibilityNotification.Announcement(L("Nothing removed", "Nichts entfernt")).post()
+                        }
                     }
                 }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
+        }
+    }
+
+    /// A link that leaves the app: the arrow says Safari opens.
+    private func external(_ title: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            HStack { Text(title); Spacer(); Image(systemName: "arrow.up.right").imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true) }
         }
     }
 

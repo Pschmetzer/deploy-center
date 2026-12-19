@@ -1,0 +1,1 @@
+- `scripts/check-phone-feed.py` (in precheck): the iPhone's phone-feed model reads only fields `deploys phone-feed` sends, and `--unread` lists what it does not read yet. check-docs no longer crashes on a folder without shared/PhoneLink.swift.
