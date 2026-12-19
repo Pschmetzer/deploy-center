@@ -566,5 +566,39 @@ GH2
   exit "$fails"
 ); fails=$?
 
+# --- freezeExempt and requireRollbackPlan (docs/CHANGE-MANAGEMENT.md) ---
+(
+  export DEPLOYS_CONFIG="$tmp/cm" DEPLOYS_JOURNAL="$tmp/cm/journal.jsonl"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/freeze > "$DEPLOYS_CONFIG/team-repos"
+  cfg="$("${D[@]}" config --json 2>/dev/null)"
+  expect "freezeExempt: the top freeze of the file is lifted for that project" "$(q '.projects.site.freeze.value // [] | length')" "0"
+  expect "freezeExempt: others keep it" "$(q '.projects.app.freeze.value | map(.reason) | join(",")')" "Year end"
+  expect "freezeExempt: a freeze in the entry of the project still holds" "$(q '.projects.help.freeze.value | map(.reason) | join(",")')" "Own"
+  expect "requireRollbackPlan: the default of the file, a project may lower it" "$(q '[.projects.app.requireRollbackPlan.value, .projects.help.requireRollbackPlan.value] | map(tostring) | join(",")')" "30,false"
+  echo '{"requireRollbackPlan":false,"projects":{"help":{"requireRollbackPlan":7,"freezeExempt":true}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  cfg="$("${D[@]}" config --json 2>/dev/null)"
+  expect "requireRollbackPlan: this Mac can tighten it, not turn it off" "$(q '[.projects.app.requireRollbackPlan.value, .projects.help.requireRollbackPlan.value] | map(tostring) | join(",")')" "30,7"
+  expect "freezeExempt: this Mac cannot lift a freeze" "$(q '.projects.app.freeze.value | length')" "1"
+  rm -f "$DEPLOYS_CONFIG/overrides.json"
+  # The gate itself, sourced: no deploy is started.
+  gate() { DEPLOYS_LIB=1 bash -c '. ./deploys; team_rollback_gate vercel "$1" "$(team_effective)"' _ "$1" 2>&1; }
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: no target in the history refuses" "$rc:$(echo "$out" | grep -c 'No rollback plan for app: no successful production deploy of app in the history to roll back to from the last 30 days')" "1:1"
+  printf '%s\n' '{"at":"2026-09-01T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' > "$DEPLOYS_JOURNAL"
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: a target older than the days refuses" "$rc" "1"
+  printf '%s\n' 'not json' '{"at":"2026-11-02T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' >> "$DEPLOYS_JOURNAL"
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: a young enough target lets it through (a broken line is skipped)" "$rc:$out" "0:"
+  out="$(gate site)"; rc=$?
+  expect "requireRollbackPlan: other projects still need their own" "$rc" "1"
+  out="$(DEPLOYS_FORCE_REASON="first deploy" gate site)"; rc=$?
+  expect "requireRollbackPlan: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.name)"')" "0:forced site"
+  expect "requireRollbackPlan: off for a project" "$(gate help; echo "rc=$?")" "rc=0"
+  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
+  out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
+  expect "validate: requireRollbackPlan and freezeExempt are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false')" "1:2"
+  exit "$fails"
+); fails=$?
+
 echo
 [ "$fails" = 0 ] && echo "All passed." || { echo "$fails failed."; exit 1; }
