@@ -93,3 +93,15 @@ Open, in this order, one pull request each:
 
 Rules that stay: no verb for `speed set deploy on`, `autoship on` or a free command; `live` off by default; the public key never
 leaves the Mac; no secret in a command or an answer.
+
+### Wanted by the user: an area "Troubleshooting" on the phone (packages 4–6)
+
+Fixed, harmless verbs, no free shell command. Output cut and masked (`err_mask`), searchable, copyable and shareable on the phone (masked).
+
+- Class `read`: `deploys doctor`, `perf status`, `failing`, `why <project>`, `why-not-live <project>`, `explain` / `error-kind`,
+  `logs <project>` (last N lines, N fixed to a few sizes), `status`, `sim status`, `local-sessions`, `control list`, the last lines of a
+  session log, and the state of the Mac app and of this channel itself (last poll, last error, the journal of the last commands).
+- Class `ops`: restart the Deploy Center app, end a hung test (`control abort`), `sim test`, write the phone feed now.
+- One emergency button, "diagnostic bundle": one verb that collects the read items above into one masked answer.
+
+Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verbs fixture together, with a test.
