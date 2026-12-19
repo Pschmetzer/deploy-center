@@ -1,0 +1,187 @@
+# shellcheck shell=bash
+# lib/x-audit.sh — `deploys audit`: one view of who did what, from this Mac's journal, the team journal and the audit logs
+# of iPhones (ios/App/AuditLog.swift writes them in the journal's format, with the same hash chain).
+#
+#   deploys audit verify <file> [--json]       the hash chain of a journal or an iPhone audit log (as `journal verify`)
+#   deploys audit import <file>                 keep an iPhone audit log here (its chain must hold; a file seen before is
+#                                               not added twice, a longer copy of it replaces the shorter one)
+#   deploys audit imports [--json]              the imported logs
+#   deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action a,b]
+#                      [--source mac|iphone|team|ci|...] [--json|--csv|--ecs]
+#   deploys audit summary [--month YYYY-MM] [--json]   counts per action and source, refusals and --force deploys
+#
+# An entry: {at, source, by, project, platform, action, outcome, detail, origin}. action: deploy, rollback, cancel,
+# refused, approval, force, key, settings, note … (the iPhone's event code says more: `event`). --csv puts a ' before a
+# field that would start a formula; --ecs writes one JSON line per entry with Elastic Common Schema names, for a SIEM.
+# Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
+# Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
+# die_usage, json.
+# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM]
+
+audit_dir() { echo "$CONFIG_DIR/audit"; }
+audit_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+
+# The jq that turns one source's lines into entries. $src: mac (the journal), iphone (an imported log), team.
+AUDIT_NORM_JQ='
+  def ts: (.at // "" | if type == "number" then . else tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null end);
+  def jaction: (.event // "") as $e
+    | if $e != "" then ({"deploy.started":"deploy","rollback.started":"rollback","deploy.cancelled":"cancel","policy.refused":"refused",
+                        "key.added":"key","key.removed":"key","key.checked":"key","settings.imported":"settings","settings.exported":"settings",
+                        "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export"}[$e] // "note")
+      else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
+             "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
+            // (if (.result // "") == "other" and ((.detail // "") | tostring | test("^Started")) then "deploy" else "other" end)) end;
+  def entry($origin):
+    if $origin == "team" then
+      {t: ts, source:"team", by:(.by // ""), project:(.project // ""), platform:(.platform // ""),
+       action:(if .kind == "forced" then "force" elif .kind == "approved" then "approval" else (.kind // "other") end),
+       outcome:(.kind // ""), detail:(.reason // (if .approvals then "approvals: \([.approvals[]? | .user // empty] | join(", "))" else "" end)),
+       event:"", origin:"team-journal"}
+    else
+      {t: ts, source:(.source // (if $origin == "mac" then "mac" else "iphone" end)), by:(.by // ""), project:(.name // ""),
+       platform:(.platform // ""), action:jaction, outcome:(.result // ""), detail:(.detail // ""), event:(.event // ""), origin:$origin}
+    end;
+  [ split("\n")[] | fromjson? | select(type == "object") | entry($origin) | select(.t != null) ]'
+
+audit_entries() {   # all entries as one JSON array, oldest first
+  local jf f tmp; jf="$(journal_file)"; tmp="$(mktemp)"
+  { if [ -s "$jf" ]; then jq -cRs --arg origin mac "$AUDIT_NORM_JQ" "$jf"; else echo '[]'; fi
+    if [ -s "$TEAM_JOURNAL" ]; then jq -cRs --arg origin team "$AUDIT_NORM_JQ" "$TEAM_JOURNAL"; else echo '[]'; fi
+    for f in "$(audit_dir)"/*.jsonl; do [ -s "$f" ] || continue; jq -cRs --arg origin "audit/${f##*/}" "$AUDIT_NORM_JQ" "$f"; done
+  } > "$tmp" 2>/dev/null
+  jq -cs 'add // [] | sort_by(.t) | map(. + {at:(.t | todate)})' "$tmp"; rm -f "$tmp"
+}
+
+audit_verify() {
+  local f="${1:-}"; [ -n "$f" ] || die_usage "Usage: deploys audit verify <file> [--json]"
+  [ -f "$f" ] || die "No file $f"
+  journal_verify_main "$f"
+}
+
+audit_import() {
+  local f="${1:-}" d first id dest n bad have
+  [ -n "$f" ] || die_usage "Usage: deploys audit import <file>"
+  [ -s "$f" ] || die "No audit log at $f (or it is empty)"
+  n="$(jq -Rs '[split("\n")[] | select(length > 0)] | length' "$f")" || die "$f could not be read"
+  bad="$(jq -Rr 'split("\n") | to_entries[] | select(.value | length > 0) | (try (.value | fromjson) catch null) as $o
+    | select(($o | type) != "object" or (($o.at // "") == "")) | .key + 1' "$f" | head -n 1)"
+  [ -z "$bad" ] || die "$f is no journal or audit log: line $bad is no entry. Nothing was imported."
+  json=1 journal_verify_main "$f" >/dev/null || die "The chain of $f does not hold (deploys audit verify $f). Nothing was imported."
+  # The phone masks what it writes; a line that still looks like a key is not kept here.
+  # Its texts (detail, name, by) one a line, as the masking reads them: the hashes and codes around them are no secret.
+  local texts; texts="$(jq -r '[.detail, .name, .by, .reason] | map(select(type == "string" and length > 0) | gsub("[\r\n]+"; " ")) | .[]' "$f")"
+  have="$(printf '%s\n' "$texts" | af_mask 2>/dev/null)" || die "Masking is not available here (perl), so the log was not checked for keys. Nothing was imported."
+  [ "$have" = "$texts" ] || die "A line of $f looks like it holds a key or a password. Nothing was imported."
+  first="$(head -n 1 "$f")"; id="$(printf '%s\n' "$first" | audit_sha | cut -c1-16)"
+  d="$(audit_dir)"; ( umask 077; mkdir -p "$d" ) || die "Could not make $d"; chmod 700 "$d" 2>/dev/null || true
+  dest="$d/$id.jsonl"
+  if [ -f "$dest" ]; then
+    local old new; old="$(wc -l < "$dest" | tr -d ' ')"; new="$(wc -l < "$f" | tr -d ' ')"
+    if cmp -s "$f" "$dest"; then echo "Already imported ($n entries): $dest"; return 0; fi
+    # The same log, grown: the kept copy must be its beginning, or it is another log that starts the same way.
+    if [ "$new" -gt "$old" ] && [ "$(head -n "$old" "$f")" = "$(cat "$dest")" ]; then
+      ( umask 077; atomic_write "$dest" < "$f" ) || die "Could not write $dest"
+      echo "Updated: $((new - old)) new entries, $new in all: $dest"; return 0
+    fi
+    if [ "$new" -le "$old" ] && [ "$(head -n "$new" "$dest")" = "$(cat "$f")" ]; then echo "Already imported (the copy here is longer): $dest"; return 0; fi
+    die "A different log with the same first line is already imported ($dest). Nothing was imported."
+  fi
+  ( umask 077; atomic_write "$dest" < "$f" ) || die "Could not write $dest"
+  chmod 600 "$dest" 2>/dev/null || true
+  echo "Imported $n entries: $dest"
+}
+
+audit_imports() {
+  local d f rows="" n first last
+  d="$(audit_dir)"
+  for f in "$d"/*.jsonl; do
+    [ -s "$f" ] || continue
+    n="$(wc -l < "$f" | tr -d ' ')"; first="$(head -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"; last="$(tail -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"
+    rows="$rows$(jq -nc --arg f "${f##*/}" --argjson n "$n" --arg a "$first" --arg b "$last" '{file:$f, entries:$n, from:$a, to:$b}')"$'\n'
+  done
+  if [ "${json:-0}" = 1 ]; then printf '%s' "$rows" | jq -cs '.'
+  elif [ -z "$rows" ]; then echo "No audit log imported yet (deploys audit import <file>)."
+  else printf '%s' "$rows" | jq -r '"\(.file)  \(.entries) entries  \(.from) … \(.to)"'; fi
+}
+
+audit_list() {
+  local days=30 since="" until_="" by="" project="" action="" source="" fmt=text now from to
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) days="${2:-}"; shift ;;
+      --since) since="${2:-}"; shift ;;
+      --until) until_="${2:-}"; shift ;;
+      --by) by="${2:-}"; shift ;;
+      --project) project="${2:-}"; shift ;;
+      --action) action="${2:-}"; shift ;;
+      --source) source="${2:-}"; shift ;;
+      --csv) fmt=csv ;;
+      --ecs) fmt=ecs ;;
+      *) die_usage "Usage: deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs]" ;;
+    esac
+    shift
+  done
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a whole number of days" ;; esac
+  now="$(date +%s)"; from=$((now - days * 86400)); to="$now"
+  if [ -n "$since" ]; then from="$(jq -nr --arg d "$since" '($d + "T00:00:00Z") | try fromdateiso8601 catch "bad"')"; [ "$from" != bad ] || die_usage "--since takes a date (YYYY-MM-DD)"; to=4102444800; fi
+  if [ -n "$until_" ]; then to="$(jq -nr --arg d "$until_" '($d + "T23:59:59Z") | try fromdateiso8601 catch "bad"')"; [ "$to" != bad ] || die_usage "--until takes a date (YYYY-MM-DD)"; fi
+  [ "${json:-0}" != 1 ] || fmt=json
+  audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg by "$by" --arg p "$project" --arg a "$action" --arg s "$source" '
+    map(select(.t >= $from and .t <= $to)
+        | select($by == "" or .by == $by) | select($p == "" or .project == $p)
+        | select($a == "" or (.action as $x | $a | split(",") | index($x)))
+        | select($s == "" or .source == $s) | del(.t))' \
+  | case "$fmt" in
+      json) cat ;;
+      csv) jq -r 'def f: tostring | gsub("[\r\n]+"; " ") | (if test("^[=+@\t\r-]") then "\u0027" + . else . end) | "\"" + gsub("\""; "\"\"") + "\"";
+                  "at,source,by,project,platform,action,outcome,event,detail,origin",
+                  (.[] | [.at, .source, .by, .project, .platform, .action, .outcome, .event, .detail, .origin] | map(f) | join(","))' ;;
+      ecs) jq -c '.[] | {"@timestamp":.at, event:{action:.action, outcome:.outcome, dataset:"deploycenter.audit", code:(if .event == "" then null else .event end)},
+                        user:{name:(if .by == "" then null else .by end)}, service:{name:(if .project == "" then null else .project end)},
+                        labels:{platform:.platform, source:.source, origin:.origin}, message:.detail} | del(..|nulls)' ;;
+      *) jq -r 'if length == 0 then "Nothing in that time." else
+                (.[] | "\(.at)  \(.source | . + (" " * ([6 - length, 1] | max)))\(.action | . + (" " * ([9 - length, 1] | max)))\(if .project != "" then .project + "  " else "" end)\(if .by != "" then "by " + .by + "  " else "" end)\(.detail | gsub("[\r\n]+"; " ") | .[0:120])"),
+                "\(length) entr\(if length == 1 then "y" else "ies" end)." end' ;;
+    esac
+}
+
+audit_summary() {
+  local month="" from to
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --month) month="${2:-}"; shift ;;
+      *) die_usage "Usage: deploys audit summary [--month YYYY-MM] [--json]" ;;
+    esac
+    shift
+  done
+  [ -n "$month" ] || month="$(date -u +%Y-%m)"
+  from="$(jq -nr --arg m "$month" '($m + "-01T00:00:00Z") | try fromdateiso8601 catch "bad"')"
+  [ "$from" != bad ] && [[ "$month" =~ ^[0-9]{4}-[0-9]{2}$ ]] || die_usage "--month takes YYYY-MM"
+  to="$(jq -nr --argjson f "$from" '$f + 32 * 86400 | strftime("%Y-%m") + "-01T00:00:00Z" | fromdateiso8601')"
+  audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg m "$month" '
+    map(select(.t >= $from and .t < $to)) as $e
+    | {month:$m, entries:($e | length),
+       byAction:($e | group_by(.action) | map({key:.[0].action, value:length}) | from_entries),
+       bySource:($e | group_by(.source) | map({key:.[0].source, value:length}) | from_entries),
+       refused:($e | map(select(.action == "refused")) | length),
+       forced:($e | map(select(.action == "force" or .outcome == "forced")) | length),
+       people:($e | map(.by) | map(select(. != "")) | unique)}' \
+  | if [ "${json:-0}" = 1 ]; then cat; else jq -r '
+      "Audit \(.month): \(.entries) entr\(if .entries == 1 then "y" else "ies" end)",
+      "  by action: \(.byAction | to_entries | map("\(.key) \(.value)") | join(", ") | if . == "" then "none" else . end)",
+      "  by source: \(.bySource | to_entries | map("\(.key) \(.value)") | join(", ") | if . == "" then "none" else . end)",
+      "  refused: \(.refused), forced: \(.forced), people: \(.people | length)"'; fi
+}
+
+x_audit_main() {
+  local sub="${1:-list}"; [ "$#" = 0 ] || shift
+  case "$sub" in
+    verify) audit_verify "$@" ;;
+    import) audit_import "$@" ;;
+    imports) audit_imports ;;
+    list) audit_list "$@" ;;
+    summary) audit_summary "$@" ;;
+    -*) audit_list "$sub" "$@" ;;
+    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM]" ;;
+  esac
+}

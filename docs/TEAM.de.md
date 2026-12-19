@@ -50,6 +50,7 @@ prüft dein Editor die Datei beim Tippen.
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
 | `groups.<name>` | Projekte, die zusammen deployt werden, in Reihenfolge. `deploys deploy shop` startet `shop-web`, sobald `shop-api` live ist |
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
+| `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
@@ -69,7 +70,22 @@ nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
 UTC). Auf oberster Ebene gilt er für jedes Projekt des Repos, unter `projects.<name>` für eines. Freezes addieren sich:
 einer in `overrides.json` auf deinem Mac sperrt mehr, und nichts hebt einen aus der gemeinsamen Datei auf. Während eines
 Freezes lehnen `deploys deploy`, `deploy-changed`, geplante Deploys und die App mit Grund und Ende ab; `--force "warum"`
-geht durch und landet im Journal, wie bei einem geschlossenen Fenster.
+geht durch und landet im Journal, wie bei einem geschlossenen Fenster. `deploys freeze-breaches` zeigt Produktions-Deploys,
+die das Journal während eines Freezes ohne ein solches `--force` zeigt (aus dem Dashboard des Anbieters, per git push oder
+von einem Mac, der die Datei nicht gelesen hat).
+
+### Ein Release-Zug
+
+`releaseTrain` legt feste Tage und eine Uhrzeit fest, zu denen das Team gemeinsam ausliefert:
+
+```json
+"releaseTrain": { "days": ["wed"], "at": "14:00", "tz": "Europe/Berlin", "projects": ["shop-web", "shop-api"] }
+```
+
+`deploys release-train` (im Repo, oder mit `--file`) zeigt die nächsten Abfahrten; eine in einem `freeze` auf oberster
+Ebene derselben Datei steht als ausgelassen da, mit Grund. Ohne `projects` fährt jedes nicht ignorierte Projekt der Datei
+mit. Es zeigt nur: nichts deployt von selbst, ein Zug fährt, wenn jemand `deploys deploy` ausführt. Die iPhone-App liest
+denselben Schlüssel mit denselben Regeln (`ios/App/ReleaseTrain.swift`, gegen dieselben Fälle getestet).
 
 ### Welche Repos gelesen werden
 

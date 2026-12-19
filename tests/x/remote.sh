@@ -28,7 +28,7 @@ expect "nothing paired yet" "$(cli remote devices --json)" "[]"
 cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
 expect "paired" "$(cli remote devices --json | jq -c '[.[] | [.id, .name, .seq]]')" '[["phone-a","Test phone",0]]'
 # --- classes: read, session, ops on; live off ---
-expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false}'
+expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false}'
 # mk <id> <seq> <verb> <args> [pin] [iat] [exp] [dev]: the envelope, signed with the phone's key
 mk() {
   local c sg key="$k/priv.pem"
@@ -123,6 +123,25 @@ case "$o" in *ghp_abcdef*) fail "diagnose is masked" "$o" ;; *) ok "diagnose is 
 cli remote classes set read off >/dev/null
 expect "read off: the diagnostic bundle is refused too" "$(mk id-000107 $((now+7)) diagnose '{}' | run | st)" "rejected:the class read is switched off on this Mac"
 cli remote classes set read on >/dev/null
+cli remote unpair phone-a >/dev/null
+# --- class shell (package 8): off, switched on on purpose, a time limit, a journal that names the command ---
+cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
+sh_cmd() { jq -c -n --arg c "$1" '{command: $c}'; }
+expect "shell is off by default" "$(mk id-000201 $((now+11)) shell.run "$(sh_cmd 'echo hi')" | run | st)" "rejected:the class shell is switched off on this Mac"
+o="$(cli remote classes set shell on 2>&1)"; has "shell on needs --yes" "$o" "--yes"
+cli remote classes set shell on --yes >/dev/null
+expect "shell runs the command" "$(mk id-000202 $((now+12)) shell.run "$(sh_cmd 'echo hello; echo "$HOME" >/dev/null')" | run | jq -r '.state + ":" + .output')" "done:hello"
+expect "a failing command says its exit code" "$(mk id-000203 $((now+13)) shell.run "$(sh_cmd 'echo bad; exit 3')" | run | st)" "failed:exit 3"
+expect "a command that turns on autoship is refused" "$(mk id-000204 $((now+14)) shell.run "$(sh_cmd 'deploys autoship on')" | run | st)" "rejected:a command that turns on automatic deploys is never sent over this channel"
+expect "speed set deploy on is refused too" "$(mk id-000205 $((now+15)) shell.run "$(sh_cmd 'deploys speed set deploy on')" | run | st)" "rejected:a command that turns on automatic deploys is never sent over this channel"
+expect "an empty command is refused" "$(mk id-000206 $((now+16)) shell.run "$(sh_cmd '')" | run | st)" "rejected:argument command has no valid value"
+o="$(mk id-000207 $((now+17)) shell.run "$(sh_cmd 'echo token ghp_abcdefghijklmnopqrstuvwxyz0123456789')" | run)"
+case "$o" in *ghp_abcdef*) fail "shell output is masked" "$o" ;; *) ok "shell output is masked" ;; esac
+start=$SECONDS; o="$(DEPLOYS_REMOTE_SHELL_TIMEOUT=1 mk id-000208 $((now+18)) shell.run "$(sh_cmd 'sleep 20; echo late')" | DEPLOYS_REMOTE_SHELL_TIMEOUT=1 run)"
+expect "a command over the time limit is ended" "$([ $((SECONDS - start)) -lt 12 ] && echo quick)" "quick"
+has "the journal names a shell command" "$(cli remote journal --last 50)" "shell.run: echo hello"
+cli remote classes set shell off >/dev/null
+expect "shell off again: refused" "$(mk id-000209 $((now+19)) shell.run "$(sh_cmd 'echo hi')" | run | st)" "rejected:the class shell is switched off on this Mac"
 cli remote unpair phone-a >/dev/null
 # --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
 expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"

@@ -179,6 +179,13 @@
     ]
   },
   {
+    "verb": "shell.run",
+    "class": "shell",
+    "args": [
+      "command"
+    ]
+  },
+  {
     "verb": "deploy",
     "class": "live",
     "args": [

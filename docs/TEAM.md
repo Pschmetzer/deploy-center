@@ -48,6 +48,7 @@ your editor checks the file as you type.
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
+| `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
@@ -67,7 +68,21 @@ after a deploy, deploy windows). This file only says what they are.
 At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
 `overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys
 deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
-through and is journaled, like a closed window.
+through and is journaled, like a closed window. `deploys freeze-breaches` lists production deploys the journal shows
+inside a freeze without such a `--force` (from the host's dashboard, a git push or a Mac that did not read the file).
+
+### A release train
+
+`releaseTrain` names fixed days and one time when the team ships together:
+
+```json
+"releaseTrain": { "days": ["wed"], "at": "14:00", "tz": "Europe/Berlin", "projects": ["shop-web", "shop-api"] }
+```
+
+`deploys release-train` (in the repo, or with `--file`) lists the next departures; one inside a top-level `freeze` of
+the same file is shown as skipped, with the reason. Without `projects` every project of the file that is not ignored
+rides along. It only shows: nothing deploys on its own, a train leaves when someone runs `deploys deploy`. The iPhone
+app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested against the same cases).
 
 ### Which repos are read
 

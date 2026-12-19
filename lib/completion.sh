@@ -114,7 +114,7 @@ hooks:install uninstall status
 team:add remove list refresh journal init ask
 scan:start status list log
 check:start show
-autofix:set-token routine list forget-token prompt status sync schedule engine
+autofix:set-token routine list forget-token prompt status sync schedule engine stats
 rules:check
 price:set unset
 nightly:on off review status
@@ -179,7 +179,7 @@ risk:--json
 autodeploy-off:--yes --dry-run
 autodeploy-on:--yes --dry-run
 ai:--question --lang --json
-autofix:--dry-run --only --again --preview --json
+autofix:--dry-run --only --again --preview --json --days
 ci:--wait --exit-code --json
 changed:--why --platform --min-age --sort --json
 notes:--format --json

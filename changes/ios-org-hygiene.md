@@ -1,0 +1,1 @@
+- `deploys org-hygiene`: a score for how each GitHub organization of your projects is set up — two-factor sign-in, members' base permission, owners, public repositories, outside collaborators — counts only, never a name; what only owners may read is "not known" for others. The iPhone app gets the same scoring as tested logic.

@@ -169,7 +169,7 @@
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #
-#   deploys autodeploy allow <platform|all> <p>|--all <hours>   auto-deploy on for a while (1-168 h)
+#   deploys autodeploy allow <platform|all> <p>|--all <hours|forever>   auto-deploy on for a while (1-168 h) or until revoked
 #   deploys autodeploy allowed [--json] | revoke <platform|all> <p>|--all
 #   deploys guard [--dry-run]                 auto-deploy off wherever it is on without an allowance
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
@@ -185,6 +185,7 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
 #   deploys autofix dismiss <platform> <project>   no more automatic hand-overs until it is green
+#   deploys autofix stats [--days N] [--json]   the balance: hand-overs per project, how many ended in a merged fix, how long, which kinds of error Claude solves
 #   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
@@ -585,7 +586,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2625,6 +2626,7 @@ ck_findings_prompt() {
 # vercel_on_one and render_on_one (auto-deploy back on) are in providers/vercel.sh and render.sh.
 
 ALLOW_FILE="$CONFIG_DIR/autodeploy-allow.json"
+ALLOW_FOREVER=9999999999   # the expiry of an allowance that never ends (shown as "until revoked")
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 
@@ -2816,14 +2818,18 @@ ad_scope() {
 # allow_main <vercel|render|all> <project>|--all <hours>
 allow_main() {
   local scope key plat name hours until bad=0 skipped=0 list p id
-  hours="${3:-}"; case "$hours" in ''|*[!0-9]*) die "Hours must be a whole number (1 to 168)";; esac
-  hours="$((10#$hours))"
-  [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168"
+  hours="${3:-}"
+  # "forever": a standing exception for a project that is cheap enough to build on every push; revoke ends it.
+  if [ "$hours" = forever ]; then hours=0; else
+    case "$hours" in ''|*[!0-9]*) die "Hours must be a whole number (1 to 168) or forever";; esac
+    hours="$((10#$hours))"
+    [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168 (or forever)"
+  fi
   scope="$(ad_scope "$1" "${2:-}")" || exit 1
   IFS=$'\t' read -r key plat name <<< "$scope"
   # Netlify cannot switch auto-deploy on again from here: no allowance that would do nothing.
   [ "$plat" = all ] || ad_can_on "$plat" || die "$(meta_str "$plat" label) cannot turn auto-deploy on again from here (do it in its dashboard); nothing changed"
-  until=$(( $(date +%s) + hours * 3600 ))
+  if [ "$hours" = 0 ]; then until="$ALLOW_FOREVER"; else until=$(( $(date +%s) + hours * 3600 )); fi
   # Written before switching on: a guard run in between must already see it.
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
   local before; before="$(allow_read | jq -c --arg k "$key" '.[$k] // null')"
@@ -2855,7 +2861,11 @@ allow_main() {
     done
     [ "$skipped" = 0 ] || echo "$skipped Vercel project$([ "$skipped" = 1 ] || echo s) left manual: their repo is not known (deploys vercel map)."
   fi
-  echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
+  if [ "$until" = "$ALLOW_FOREVER" ]; then
+    echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until revoked."
+  else
+    echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
+  fi
   echo "Every push (and every merged fix PR) now builds and costs money. Undo: deploys autodeploy revoke $1 ${2}"
   [ "$bad" = 0 ] || die "$bad could not be turned on (see above)"
 }
@@ -4607,18 +4617,18 @@ case "${1:-} ${2:-}" in
     [ -z "$strict" ] || [ "$skip" = 0 ] || exit 2 ;;
 
   "autodeploy allow")
-    # autodeploy allow <vercel|render|all> <project>|--all <hours>
+    # autodeploy allow <vercel|render|all> <project>|--all <hours|forever>
     allow_main "${3:-}" "${4:-}" "${5:-}" ;;
   "autodeploy revoke")
     revoke_main "${3:-}" "${4:-}" ;;
   "autodeploy allowed")
     if [ "$json" = 1 ]; then allow_list
     else
-      allow_list | jq -r '.[] | [.platform, .project, (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")), "\(((.expiresAt - now) / 60) | floor) min left"] | @tsv' \
+      allow_list | jq -r '.[] | [.platform, .project, (if .expiresAt >= 9999999999 then "until revoked" else (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")) end), (if .expiresAt >= 9999999999 then "-" else "\(((.expiresAt - now) / 60) | floor) min left" end)] | @tsv' \
         | (printf 'PLATFORM\tPROJECT\tUNTIL\tLEFT\n'; cat) | table
     fi ;;
   "autodeploy "*)
-    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
+    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours|forever> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
 
   "guard schedule")
     case "${3:-}" in
@@ -4638,7 +4648,7 @@ case "${1:-} ${2:-}" in
         "last run     \(if .lastRun then (.lastRun | strftime("%Y-%m-%d %H:%M UTC")) + (if .lastDry then " (dry run)" else "" end) else "never" end)",
         (.lastActions[] | "  \(.action)  \(.platform) \(.project // "")\(if .error then ": " + .error else "" end)"),
         "allowances   \(.allowances | length)",
-        (.allowances[] | "  \(.platform) \(.project) until \(.expiresAt | strftime("%Y-%m-%d %H:%M UTC"))"),
+        (.allowances[] | "  \(.platform) \(.project) until \(if .expiresAt >= 9999999999 then "revoked" else (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")) end)"),
         (if (.pathMissing | length) > 0 then "warning      the job no longer finds \(.pathMissing | join(", ")) on its PATH; run: deploys guard schedule on" else empty end)'
     fi ;;
   "guard "*)
@@ -4722,6 +4732,7 @@ case "${1:-} ${2:-}" in
   "autofix prompt")
     af_prompt ;;
   "autofix persist"|"autofix dismiss"|"autofix main") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
+  "autofix stats") declare -F af_cfg_stats >/dev/null || die "lib/autofixstats.sh is not next to deploys."; af_cfg_stats "${@:3}" ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
     # For the app: bring the fires up to date with their PRs (merged, closed, open) without firing,

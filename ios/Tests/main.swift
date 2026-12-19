@@ -1125,6 +1125,16 @@ runListTests()
 runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
 runAuditLogTests()
+runChangeClassTests(fixtures: fixture("").path)
+runAccessReviewTests()
+runHolidayTests(fixtures: fixture("").path)
+runTeamTimeTests(fixtures: fixture("").path)
+runTeamApprovalTests(fixtures: fixture("").path)
+runOrgHygieneTests(fixtures: fixture("").path)
+runBranchProtectionTests(fixtures: fixture("").path)
+runReleaseTrainTests(fixtures: fixture("").path)
+runSetupLinkTests(fixtures: fixture("").path)
+runFreezeBreachTests(fixtures: fixture("").path)
 do {
 
 do {
@@ -1312,7 +1322,7 @@ do {
     let verbs = try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture("remote-verbs-v1.json"))) as! [[String: Any]]
     check(verbs.map { $0["verb"] as! String } == RemoteVerb.all.map(\.name) && verbs.map { $0["class"] as! String } == RemoteVerb.all.map(\.cls.rawValue)
           && verbs.map { $0["args"] as! [String] } == RemoteVerb.all.map(\.args), "remote: the verbs, classes and arguments are the Mac's (deploys remote verbs --json)")
-    check(RemoteClass.allCases.filter(\.onByDefault) == [.read, .session, .ops], "remote: live is off by default")
+    check(RemoteClass.allCases.filter(\.onByDefault) == [.read, .session, .ops] && RemoteClass.shell.needsFaceID, "remote: live and shell are off by default, shell asks for Face ID")
     let ack = try! JSONDecoder().decode(RemoteAck.self, from: Data(#"{"id":"x","state":"rejected","reason":"the class live is switched off on this Mac","exit":null,"argv":null,"output":null}"#.utf8))
     check(ack.remoteState == .rejected("the class live is switched off on this Mac") && ack.remoteState.finished && !RemoteState.sent.finished, "remote: an ack shows as rejected with its reason")
     func JSON(_ d: Data) throws -> [String: Any] { try JSONSerialization.jsonObject(with: d) as! [String: Any] }

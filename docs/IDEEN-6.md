@@ -1255,8 +1255,8 @@ Gegen IDEEN 1–5, CHANGELOG und git log abgeglichen; nur Neues. ★ = die 15 st
 867. [Feature] **Smoke-Tests aus dem Code ableiten.** Claude liest die Routen des Repos und schlägt passende Prüfpfade und erwartete Texte für die Prüfung nach dem Deploy vor.
 868. ◐ (teilweise: deploys ai slow explains slow builds; no PR with build optimisations) [Feature] **Build-Optimierung als PR.** Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die Minuten pro Build sparen.
 869. ◐ (teilweise: deploys deploy <p> --preview --ref <branch> works for any branch; no one-click on autofix PR) [Feature] **Fix-PR als Vorschau bauen.** Ein Klick am Autofix-PR baut eine Vorschau dieses Branches, damit man den Fix vor dem Mergen sieht, ohne dass Autofix je selbst deployt.
-870. [Feature] **Autofix für Laufzeitfehler.** Für Render `update_failed` und `pre_deploy_failed` nimmt Autofix auf Wunsch die Laufzeit-Logs der ersten Minuten mit, statt nur zu melden.
-871. [Feature] **Autofix-Bilanz.** Zeigt pro Projekt, wie viele Übergaben zu einem gemergten Fix führten, wie lange das dauerte und welche Fehlerarten Claude zuverlässig löst.
+870. ✅ [Feature] **Autofix für Laufzeitfehler.** Für Render `update_failed` und `pre_deploy_failed` nimmt Autofix auf Wunsch die Laufzeit-Logs der ersten Minuten mit, statt nur zu melden. (Schon so: `af_payload` hängt das Pre-Deploy- bzw. Deploy-Log der Render-Zustände samt Laufzeit-Fehlerzeile an.)
+871. ✅ [Feature] **Autofix-Bilanz.** Zeigt pro Projekt, wie viele Übergaben zu einem gemergten Fix führten, wie lange das dauerte und welche Fehlerarten Claude zuverlässig löst. (`deploys autofix stats [--days N] [--json]`.)
 872. ✅ [Feature] **Veraltete Fix-PRs aufräumen.** Ist ein Build inzwischen durch einen anderen Commit grün, schlägt die App vor, den offenen Autofix-PR mit Hinweis zu schließen.
 873. [Fun] **Release-Titel von Claude.** Claude gibt jedem Sammel-Deploy einen kurzen Namen aus den PR-Titeln („Neue Suche und schnellerer Checkout“), der in Journal und Release-Notes erscheint.
 
