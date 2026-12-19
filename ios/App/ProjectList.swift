@@ -55,6 +55,8 @@ struct ProjectList: View {
     @AppStorage("liveSectionCollapsed") private var liveCollapsed = false
     /// The number of auto-deploy projects when the hint was put away (ui 26).
     @AppStorage(AutoHint.defaultsKey) private var autoDismissed = -1
+    /// The iPad's first pick was made (ui 131).
+    @State private var preselected = false
     /// Reordering the pins (ui 38).
     @State private var editMode = EditMode.inactive
     /// When the list was seen before this visit; nil at the very first one.
@@ -63,7 +65,19 @@ struct ProjectList: View {
     /// Picked in the selection sheet: the deploy question opens once the sheet is gone.
     @State private var picked: [PhoneProject]?
     @Environment(\.scenePhase) private var scenePhase
-    private enum ListSheet: String, Identifiable { case select, today, buildTime, hidden; var id: String { rawValue } }
+    private enum ListSheet: Identifiable {
+        case select, today, buildTime, hidden, pulls(String), previews(String)
+        var id: String {
+            switch self {
+            case .select: "select"
+            case .today: "today"
+            case .buildTime: "buildTime"
+            case .hidden: "hidden"
+            case .pulls(let k): "pulls/" + k
+            case .previews(let k): "previews/" + k
+            }
+        }
+    }
     /// "Hidden until tomorrow · Undo": the text and the hidden set before.
     @State private var toast: (text: String, undo: () -> Void)?
     @State private var loadStart = Date()
@@ -83,14 +97,15 @@ struct ProjectList: View {
         // One pass over the projects for everything below (ui 17).
         let shown = store.projects.filter(matches)
         // A search shows hidden ones too.
-        let visible = shown.filter { !($0.group == .waiting && query.isEmpty && hidden[$0.key] != nil) }
+        let visible = shown.filter { !(query.isEmpty && away($0)) }
         let pinned = Pins.inOrder(visible)
         let rest = visible.filter { !pins.contains($0.key) }
         var byGroup: [PhoneProject.Group: [PhoneProject]] = [:]
         if !byRepo { for g in PhoneProject.Group.allCases { byGroup[g] = sort.sorted(rest.filter { $0.group == g }) } }
-        let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(rest)) : []
+        // Pinned ones stay in their group as a line pointing up, so the group counts all its projects (ui 133).
+        let repos: [RepoGroups.Group] = byRepo ? RepoGroups.groups(sort.sorted(visible)) : []
         // "Same changes as …" on the order the screen shows, section by section (ui 103, 104).
-        let sections: [[PhoneProject]] = [pinned] + PhoneProject.Group.allCases.compactMap { byGroup[$0] } + repos.map(\.projects)
+        let sections: [[PhoneProject]] = [pinned] + PhoneProject.Group.allCases.compactMap { byGroup[$0] } + repos.map { $0.projects.filter { !pins.contains($0.key) } }
         let same = SameChanges.firstOf(sections: sections)
         let names = Dictionary(store.projects.map { ($0.key, $0.shownName) }, uniquingKeysWith: { a, _ in a })
         let sameNames = same.compactMapValues { names[$0] }
@@ -111,6 +126,25 @@ struct ProjectList: View {
             Section { GuideCards(store: store, selection: $selection) }
         }
         .environment(\.editMode, $editMode)
+        // iPhone landscape: no inset beside the notch, more text per row (ui 136).
+        .modifier(PlainWhenShort(short: vSize == .compact))
+        // The iPad opens the first failed, else the first waiting project beside the list, once (ui 131).
+        .onChange(of: store.loadedAt, initial: true) { _, at in
+            guard at != nil, !preselected, hSize == .regular, selection == nil else { return }
+            preselected = true
+            selection = ListPick.first(sort.sorted(store.projects.filter { !away($0) }))
+        }
+        // The window's name in the app switcher and Stage Manager says what waits (ui 135).
+        .onChange(of: ListHeadline.line(store.projects), initial: true) { _, _ in
+            let title = ListPick.windowTitle(waiting: store.projects.filter { $0.group == .waiting }.count, failed: store.projects.filter(\.failed).count)
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.title = title }
+        }
+        // VoiceOver hears when the first read is done (ui 146).
+        .onChange(of: firstRead) { was, now in
+            if was && !now && !store.projects.isEmpty {
+                AccessibilityNotification.Announcement(L("\(store.projects.count) projects loaded", "\(store.projects.count) Projekte geladen")).post()
+            }
+        }
         .onChange(of: store.offline) { _, off in
             AccessibilityNotification.Announcement(off ? L("Offline. Deploying is off.", "Offline. Deployen ist aus.") : L("Back online.", "Wieder online.")).post()
         }
@@ -164,7 +198,7 @@ struct ProjectList: View {
         .focusedSceneValue(\.listActions, ListActions(
             filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } },
             search: { searchFocus = true }, toggleChanged: { onlyChanged.toggle() }, toggleGroups: { byRepo.toggle() },
-            hide: selected.flatMap { p in p.group == .waiting ? { hide(p) } : nil },
+            hide: selected.flatMap { p in hideable(p) ? { hide(p) } : nil },
             copy: selected.flatMap { p in p.shownDomain.map { d in { UIPasteboard.general.string = d } } },
             twoHosts: Set(store.projects.map(\.provider)).count > 1,
             current: ListShortcut.allCases.first { Self.scope(for: $0) == scope },
@@ -185,7 +219,8 @@ struct ProjectList: View {
             await store.refreshByHand()
             // A pull with nothing new still says it worked.
             if Haptics.on { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-            AccessibilityNotification.Announcement(L("Updated", "Aktualisiert")).post()
+            // Demo data is the same after a pull: said, so nobody waits for news (ui 137).
+            AccessibilityNotification.Announcement(store.demo ? L("Demo data does not reload.", "Demodaten laden nicht neu.") : L("Updated", "Aktualisiert")).post()
         }
         .overlay(alignment: .top) { if firstRead { SkeletonRows(density: density, slow: SlowLoad.stage(seconds: loadSeconds), settings: { settings = true }) } }
         .overlay(alignment: .bottom) {
@@ -226,6 +261,11 @@ struct ProjectList: View {
             case .today: TodayCardView(store: store).presentationDetents([.medium, .large]).presentationSizing(.form)
             case .buildTime: BuildTimeView(store: store) { selection = $0 }.presentationSizing(.form)
             case .hidden: HiddenProjectsView(store: store).presentationSizing(.form)
+            // Straight from the row's menu, without opening the project first (ui 124).
+            case .pulls(let k):
+                if let p = store.projects.first(where: { $0.key == k }) { subpage { PullListView(store: store, project: p) } }
+            case .previews(let k):
+                if let p = store.projects.first(where: { $0.key == k }) { subpage { PreviewListView(store: store, project: p) } }
             }
         }
         .onChange(of: scenePhase) { old, phase in
@@ -285,7 +325,8 @@ struct ProjectList: View {
         }
         // In iPhone landscape the numbers in one row say the same as the headline: the room goes to the list (ui 12).
         if !(vSize == .compact && AdaptiveLayout.summary(AdaptiveLayout.TextScale(typeSize)) == .row) {
-            Text(ListHeadline.line(store.projects)).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            // The first heading of the screen looks like one (ui 134).
+            Text(ListHeadline.line(store.projects)).font(.headline).accessibilityAddTraits(.isHeader)
         }
         Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
             .accessibilityElement(children: .contain).accessibilityLabel(L("Summary", "Übersicht"))
@@ -418,7 +459,14 @@ struct ProjectList: View {
         let rows = cut.map { Array(g.projects.prefix($0)) } ?? g.projects
         return Section {
             if open {
-                ForEach(rows) { row($0, same: same) }
+                ForEach(rows) { p in
+                    if pins.contains(p.key) {
+                        Label(L("\(p.shownName) (pinned above)", "\(p.shownName) (oben angeheftet)"), systemImage: "pin")
+                            .font(.footnote).foregroundStyle(.secondary).selectionDisabled()
+                    } else {
+                        row(p, same: same)
+                    }
+                }
                 // As long as the "Up to date" section: cut to its first rows until asked for (ui 51).
                 if cut != nil {
                     Button(L("Show \(g.projects.count - rows.count) more", "\(g.projects.count - rows.count) weitere zeigen")) { openRepos.insert(g.repo) }
@@ -430,7 +478,7 @@ struct ProjectList: View {
             Button { setGroup(g.repo, open: !open) } label: {
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(g.repo == RepoGroups.noRepo ? L("No repository", "Kein Repository") : (NameMask.on ? NameMask.alias(g.repo) : g.repo)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                        Text(g.repo == RepoGroups.noRepo ? L("No repository", "Kein Repository") : (NameMask.on ? NameMask.repoAlias(g.repo) : g.repo)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                         Text(g.line).font(.caption)
                     }
                     Spacer()
@@ -527,13 +575,13 @@ struct ProjectList: View {
     }
 
     @ViewBuilder private var hiddenLine: some View {
-        let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }
-        if !away.isEmpty {
+        let awayRows = store.projects.filter(away)
+        if !awayRows.isEmpty {
             Section {
-                Button(away.count == 1 ? L("Show 1 hidden project", "1 ausgeblendetes Projekt zeigen") : L("Show \(away.count) hidden projects", "\(away.count) ausgeblendete Projekte zeigen")) { sheet = .hidden }
+                Button(awayRows.count == 1 ? L("Show 1 hidden project", "1 ausgeblendetes Projekt zeigen") : L("Show \(awayRows.count) hidden projects", "\(awayRows.count) ausgeblendete Projekte zeigen")) { sheet = .hidden }
                     .font(.footnote)
                 // The same projects as the button counts (ui 63).
-                if let sum = Snooze.summary(hidden, only: Set(away.map(\.key))) { Text(sum).font(.caption2).foregroundStyle(.secondary) }
+                if let sum = Snooze.summary(hidden, only: Set(awayRows.map(\.key))) { Text(sum).font(.caption2).foregroundStyle(.secondary) }
             }
         }
     }
@@ -646,7 +694,7 @@ struct ProjectList: View {
             .swipeActions(edge: .leading) {
                 Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
                     .tint(Color.warningText)
-                if p.group == .waiting {
+                if hideable(p) {
                     Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
                         .tint(.gray)
                 }
@@ -669,10 +717,30 @@ struct ProjectList: View {
                 if let d = p.shownDomain, let url = URL(string: "https://" + d) {
                     Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                 }
-                if p.group == .waiting { Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { hide(p) } }
-                if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { UIPasteboard.general.string = s } }
+                if hideable(p) { Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { hide(p) } }
+                if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { copy(s) } }
                 if let url = p.dashboardURL { Button(L("Open in dashboard", "Im Dashboard öffnen")) { openURL(url) } }
             }
+    }
+
+    /// Waiting and failed projects can be hidden for a while; a failed old test branch need not shout all day (ui 125).
+    private func hideable(_ p: PhoneProject) -> Bool { p.group == .waiting || p.failed }
+    /// Hidden on this iPhone and not shown unless a search finds it.
+    private func away(_ p: PhoneProject) -> Bool { hideable(p) && hidden[p.key] != nil }
+
+    /// Copied, and said so: a tick to feel and to hear (ui 127).
+    private func copy(_ text: String) {
+        UIPasteboard.general.string = text
+        if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        AccessibilityNotification.Announcement(L("Copied", "Kopiert")).post()
+    }
+
+    /// A page of the detail in a sheet of its own, with a way out.
+    private func subpage<Page: View>(@ViewBuilder _ page: () -> Page) -> some View {
+        NavigationStack {
+            page().toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { sheet = nil } } }
+        }
+        .presentationSizing(.form)
     }
 
     private func pinTitle(_ p: PhoneProject) -> String { pins.contains(p.key) ? L("Unpin", "Nicht mehr anheften") : L("Pin to top", "Oben anheften") }
@@ -705,7 +773,7 @@ struct ProjectList: View {
             Button { menuUsed(); UIPasteboard.general.string = d } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
         Button { menuUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
-        if p.group == .waiting {
+        if hideable(p) {
             Menu {
                 ForEach(SnoozeLength.allCases, id: \.self) { l in
                     Button(l.title) { menuUsed(); hide(p, for: l) }
@@ -713,7 +781,16 @@ struct ProjectList: View {
             } label: { Label(L("Hide …", "Ausblenden …"), systemImage: "moon.zzz") }
         }
         if let s = p.liveSha {
-            Button { menuUsed(); UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
+            Button { menuUsed(); copy(s) } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
+            // Seven letters, as people paste them into a chat (ui 129).
+            Button { menuUsed(); copy(ListPick.shortSha(s)) } label: { Label(L("Copy short SHA", "Kurze SHA kopieren"), systemImage: "number") }
+        }
+        // The project's pages that are a level down in its detail, straight from here (ui 124).
+        if p.repo != nil && p.branch != nil {
+            Button { menuUsed(); sheet = .pulls(p.key) } label: { Label(L("Pull requests …", "Pull Requests …"), systemImage: "arrow.triangle.pull") }
+        }
+        if p.provider == .vercel {
+            Button { menuUsed(); sheet = .previews(p.key) } label: { Label(L("Previews …", "Vorschauen …"), systemImage: "eye.square") }
         }
         if let url = p.dashboardURL {
             Button { menuUsed(); openURL(url) } label: { Label(p.provider == .vercel ? L("Open in Vercel", "In Vercel öffnen") : L("Open in Render", "In Render öffnen"), systemImage: "arrow.up.forward.app") }
@@ -734,80 +811,6 @@ struct ProjectList: View {
     }
 }
 
-/// Grey placeholder rows while the first read is under way (instead of a lone spinner).
-struct SkeletonRows: View {
-    var density = RowDensity.comfortable
-    var slow = SlowLoad.normal
-    var settings: () -> Void = {}
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 18) {
-                ForEach(0..<6, id: \.self) { _ in
-                    HStack(spacing: 12) {
-                        Image(systemName: "circle.fill").font(.title3)
-                        // The detailed row has a second mark (status and avatar).
-                        if density == .comfortable { Image(systemName: "circle.fill").font(.title3) }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(L("Project name placeholder", "Platzhalter für den Projektnamen")).font(.body.weight(.semibold))
-                            Text(L("waiting · Vercel", "wartet · Vercel")).font(.caption)
-                        }
-                    }
-                }
-            }
-            .redacted(reason: .placeholder)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(L("Loading projects", "Projekte werden geladen"))
-            if slow >= .slow {
-                Text(L("Still loading – the connection seems slow.", "Lädt noch – die Verbindung scheint langsam.")).font(.footnote).foregroundStyle(.secondary)
-            }
-            if slow == .stuck { Button(L("Open settings", "Einstellungen öffnen"), action: settings).buttonStyle(.bordered) }
-        }
-        .padding(.horizontal)
-        .padding(.top, 24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Keys are set, but nothing came back: why, and what to do.
-struct EmptyState: View {
-    @ObservedObject var store: PhoneStore
-    @Binding var settings: Bool
-    var body: some View {
-        // In a scroll view, so the pull to reload works here too.
-        ScrollView {
-            content.containerRelativeFrame(.vertical)
-        }
-        .refreshable { await store.refreshByHand() }
-    }
-    private var content: some View {
-        ContentUnavailableView {
-            if store.offline && store.loadedAt == nil {
-                Label(L("You are offline", "Du bist offline"), systemImage: "wifi.slash")
-            } else if store.errors.isEmpty {
-                Label(L("No projects found", "Keine Projekte gefunden"), systemImage: "tray")
-            } else {
-                Label(L("Could not read your projects", "Deine Projekte konnten nicht gelesen werden"), systemImage: "exclamationmark.triangle")
-            }
-        } description: {
-            if store.offline && store.loadedAt == nil {
-                Text(L("Deploy Center needs a connection to read your projects. They load when you are back online.",
-                       "Deploy Center braucht Internet, um deine Projekte zu lesen. Sie laden, sobald du wieder online bist."))
-            } else if store.errors.isEmpty {
-                Text(L("The keys work, but these accounts show no projects or services. For a Vercel team, enter its team ID in Settings. For Render, check that the key comes from the account that owns the services.",
-                       "Die Schlüssel funktionieren, aber diese Konten zeigen keine Projekte oder Dienste. Für ein Vercel-Team trage seine Team-ID in den Einstellungen ein. Bei Render prüfe, ob der Schlüssel von dem Konto stammt, dem die Dienste gehören."))
-            } else {
-                Text(store.errors.joined(separator: "\n"))
-            }
-        } actions: {
-            Button { Task { await store.reload() } } label: {
-                if store.loading { ProgressView() } else { Text(L("Try again", "Erneut versuchen")) }
-            }
-            .buttonStyle(.borderedProminent).disabled(store.loading)
-            Button(L("Settings", "Einstellungen")) { settings = true }
-        }
-    }
-}
-
 /// "5 minutes ago" in the app's language.
 func relative(_ d: Date) -> String {
     d.formatted(Date.RelativeFormatStyle(presentation: .named, locale: appLocale))
@@ -818,5 +821,13 @@ private struct DomainDrag: ViewModifier {
     let domain: String?
     func body(content: Content) -> some View {
         if let d = domain, let url = URL(string: "https://" + d) { content.draggable(url) } else { content }
+    }
+}
+
+/// A plain list where the height is short (iPhone landscape); the system's style everywhere else (ui 136).
+private struct PlainWhenShort: ViewModifier {
+    let short: Bool
+    func body(content: Content) -> some View {
+        if short { content.listStyle(.plain) } else { content }
     }
 }

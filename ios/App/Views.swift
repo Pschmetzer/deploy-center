@@ -73,6 +73,9 @@ struct RootView: View {
             if let p = selected {
                 // A stack of its own: the log and the history push inside the detail column on iPad too.
                 NavigationStack { ProjectDetail(store: store, asks: asks, project: p) }.id(p.key)
+            } else if store.projects.isEmpty && (store.loadedAt != nil || store.offline) && (store.demo || store.hasAccount) {
+                // iPad: why the list is empty, where there is room for it (IDEEN-74 ui 167).
+                EmptyState(store: store, settings: $settings)
             } else {
                 ContentUnavailableView(L("No project selected", "Kein Projekt ausgewählt"), systemImage: "square.stack.3d.up")
             }

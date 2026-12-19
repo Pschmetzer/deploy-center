@@ -5,6 +5,7 @@ import Foundation
 func runUI74ListPartAChecks() {
     let ud = UserDefaults(suiteName: "ios-tests-ui74-list-a-\(UUID().uuidString)")!
     runUI74ListPartA1(ud)
+    runUI74ListPartA2()
 }
 
 /// IDEEN-74 ui part A, 12–105: the first deploys named apart, pin order, the next snooze end, same changes as shown.
@@ -44,3 +45,28 @@ private func runUI74ListPartA1(_ ud: UserDefaults) {
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }
+
+/// IDEEN-74 ui part A, 124–168: stand-ins, the iPad's first pick, window title, placeholders, the empty state.
+func runUI74ListPartA2() {
+    let alias = NameMask.alias("acme/mono")
+    check(NameMask.repoAlias("acme/mono") == L("Repository ", "Repository ") + String(alias.suffix(3)), "ui74 a2: repository stand-in keeps the code")
+    func p(_ id: String, failed: Bool = false, waiting: Bool = false) -> PhoneProject {
+        var x = PhoneProject(provider: .vercel, id: id, name: id)
+        x.repo = "x/y"; x.branch = "main"; x.deployable = true; x.liveSha = "a"; x.headSha = waiting ? "b" : "a"
+        x.pendingCommits = waiting ? 1 : nil; x.liveState = "READY"; x.latestState = failed ? "ERROR" : "READY"
+        return x
+    }
+    let calm = p("calm"), wait = p("wait", waiting: true), bad = p("bad", failed: true)
+    check(ListPick.first([calm, wait, bad]) == bad.key, "ui74 a2: the iPad opens the failed one first")
+    check(ListPick.first([calm, wait]) == wait.key && ListPick.first([calm]) == nil, "ui74 a2: else the first waiting, else none")
+    check(ListPick.windowTitle(waiting: 3, failed: 0) == L("Deploy Center – 3 waiting", "Deploy Center – 3 warten")
+          && ListPick.windowTitle(waiting: 0, failed: 0) == "Deploy Center" && ListPick.windowTitle(waiting: 2, failed: 1).contains("1"), "ui74 a2: window title")
+    check(ListPick.shortSha("0123456789abcdef") == "0123456" && ListPick.shortSha("abc") == "abc", "ui74 a2: short SHA")
+    check(ListPick.placeholderRows(height: 640, density: .comfortable) == 10 && ListPick.placeholderRows(height: 100, density: .compact) == 3
+          && ListPick.placeholderRows(height: 5000, density: .compact) == 20, "ui74 a2: placeholder rows fill the height")
+    check(EmptyHint.keyProblem(["Vercel: HTTP 401 Unauthorized"], refused: false) && EmptyHint.keyProblem([], refused: true)
+          && !EmptyHint.keyProblem(["Render: HTTP 500"], refused: false) && !EmptyHint.keyProblem(["4010 items"], refused: false), "ui74 a2: key problems")
+    check(EmptyHint.checked(vercel: true, team: "acme-labs", render: true, masked: false) == L("Checked: Vercel (team acme-labs), Render", "Geprüft: Vercel (Team acme-labs), Render")
+          && EmptyHint.checked(vercel: false, team: nil, render: false, masked: false) == nil
+          && EmptyHint.checked(vercel: true, team: "acme-labs", render: false, masked: true)?.contains("acme") == false, "ui74 a2: checked accounts")
+}
