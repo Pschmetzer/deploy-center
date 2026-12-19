@@ -95,6 +95,13 @@ user says so".
 - After a push, the line names a project whose newest build failed (`/deploy-center:deploys-fix <project>`), and
   says so when auto-deploy is still on for one of the projects instead of claiming the push did not go live.
 
+## The worklog of a pull request
+
+The skill [`deploys-worklog`](skills/deploys-worklog/SKILL.md) tells a session to note what it checked on a pull request
+([deploys worklog](../../docs/WORKLOG.md)): rebased on `origin/main` (measured in the checkout), the type check, the tests,
+with its model. Deploy Center shows it next to the pull request; when no "type check green" entry is there, only a quiet
+line says so. No merge waits for it.
+
 ## The project memory at session start
 
 [`scripts/session-state.sh`](scripts/session-state.sh) (SessionStart) hands Claude the memory of the project in the
@@ -209,7 +216,7 @@ integrations/claude-code/
 ├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      the skill Claude loads by itself
-├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos)
+├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
 ├── agents/ship-reviewer.md            the read-only review subagent
 ├── agents/session-watch.md            the subagent that looks for stuck sessions
 ├── agents/build-doctor.md             the subagent that diagnoses failing builds

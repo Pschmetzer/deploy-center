@@ -93,6 +93,13 @@ an dich als Hinweis (`systemMessage`) und an Claude als Kontext, mit „do not d
 - Nach einem Push nennt die Zeile ein Projekt, dessen neuester Build fehlschlug (`/deploy-center:deploys-fix <projekt>`),
   und sagt es, wenn bei einem der Projekte Auto-Deploy noch an ist, statt zu behaupten, der Push sei nicht live gegangen.
 
+## Das Arbeitsprotokoll eines Pull Requests
+
+Der Skill [`deploys-worklog`](skills/deploys-worklog/SKILL.md) sagt einer Sitzung, was sie an einem Pull Request
+eintragen soll ([deploys worklog](../../docs/WORKLOG.de.md)): auf `origin/main` aufgesetzt (im Checkout gemessen), die
+Typprüfung, die Tests, mit ihrem Modell. Deploy Center zeigt es neben dem Pull Request; fehlt der Eintrag „Typprüfung
+grün“, sagt das nur eine dezente Zeile. Kein Merge wartet darauf.
+
 ## Das Projekt-Gedächtnis beim Sitzungsstart
 
 [`scripts/session-state.sh`](scripts/session-state.sh) (SessionStart) gibt Claude das Gedächtnis des Projekts im
@@ -214,7 +221,7 @@ integrations/claude-code/
 ├── .claude-plugin/plugin.json         das Manifest (Name, Version, die Optionen push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      der Skill, den Claude von selbst lädt
-├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos)
+├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
 ├── agents/ship-reviewer.md            der nur lesende Prüf-Subagent
 ├── agents/session-watch.md            der Subagent, der nach hängenden Sitzungen sucht
 ├── agents/build-doctor.md             der Subagent, der fehlschlagende Builds untersucht

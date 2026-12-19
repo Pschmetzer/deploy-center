@@ -55,6 +55,8 @@ struct DeviceFlow: Equatable {
     }
 
     mutating func cancel() { finish(.idle) }
+    /// A request failed (timeout, unreadable answer): the reason stays, the device code goes.
+    mutating func fail(_ reason: String) { finish(.failed(reason)) }
 
     /// Seconds to wait before the next poll; nil when not waiting.
     var nextPoll: Int? { if case .waiting(_, _, let i, _) = state { return i }; return nil }

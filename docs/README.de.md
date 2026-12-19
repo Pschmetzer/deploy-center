@@ -37,6 +37,7 @@ sind mit *(englisch)* markiert.
 | [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md) | Claude in der App mit deinem eigenen Schlüssel: Fehler erklären, Release Notes, Ship-Check |
 | [SCAN.de.md](SCAN.de.md) | Bug-Scan: Claude Code sieht ein Repo durch und öffnet einen Fix-PR; die Sicherheitsprüfung |
 | [AUTOFIX.de.md](AUTOFIX.de.md) | Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, der Fix wird nach deinem Merge deployt |
+| [WORKLOG.de.md](WORKLOG.de.md) | Was Sitzungen an einem Pull Request geprüft haben: aufgesetzt, Typprüfung, Tests, Modell; neben dem Pull Request, nie eine Sperre |
 | [STATE.de.md](STATE.de.md) | Das Gedächtnis eines Projekts auf diesem Mac: Entscheidungen, bekannte Fehler mit Fix, Regeln; Claude-Code-Sitzungen bekommen es zum Start |
 | [TASKS.de.md](TASKS.de.md) | Aufgaben: eigene Prompts an eine Claude-Code-Routine, einmal, stündlich, täglich oder wöchentlich |
 | [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md) | Deploy Center mit Claude Code: das Plugin, ein CLAUDE.md-Block, das Sicherheitsmodell |

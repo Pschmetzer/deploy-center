@@ -435,6 +435,12 @@ tests/cli-r53-tests.sh lib/*
 tests/state-tests.sh deploys
 tests/state-tests.sh lib/x-state.sh
 tests/state-tests.sh integrations/claude-code/*
+tests/worklog-tests.sh deploys
+tests/worklog-tests.sh lib/x-worklog.sh
+tests/recurring-tests.sh deploys
+tests/recurring-tests.sh lib/x-recurring.sh
+tests/recurring-tests.sh lib/x-why.sh
+tests/recurring-tests.sh lib/x-state.sh
 tests/cli-r44-tests.sh deploys
 tests/cli-r44-tests.sh lib/*
 tests/cli-r44-tests.sh providers/*

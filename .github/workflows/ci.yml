@@ -186,6 +186,10 @@ jobs:
         run: /bin/bash tests/cli-r53-tests.sh
       - name: Project memory tests
         run: /bin/bash tests/state-tests.sh
+      - name: Worklog tests
+        run: /bin/bash tests/worklog-tests.sh
+      - name: Recurring error tests
+        run: /bin/bash tests/recurring-tests.sh
       - name: CLI round 44 tests
         run: /bin/bash tests/cli-r44-tests.sh
       - name: CLI round 52 tests
@@ -563,6 +567,10 @@ jobs:
         run: bash tests/cli-r53-tests.sh
       - name: Project memory tests
         run: bash tests/state-tests.sh
+      - name: Worklog tests
+        run: bash tests/worklog-tests.sh
+      - name: Recurring error tests
+        run: bash tests/recurring-tests.sh
       - name: CLI round 44 tests
         run: bash tests/cli-r44-tests.sh
       - name: CLI round 52 tests
