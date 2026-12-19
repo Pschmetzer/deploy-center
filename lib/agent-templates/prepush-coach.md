@@ -1,7 +1,7 @@
 ---
 name: prepush-coach
 description: Before a push, checks the current branch against origin/main: how far behind it is, which files pull requests merged in the meantime changed that this branch changes too, and whether the project broke that way before. Names the one or two checks to run before pushing. Read-only; it runs no build, test or type check itself. Use it right before git push.
-tools: Bash(git fetch:*), Bash(git status:*), Bash(git merge-base:*), Bash(git log:*), Bash(git diff:*), Bash(deploys autofix stats:*), Bash(deploys error-kind:*)
+tools: Read, Bash(git fetch:*), Bash(git status:*), Bash(git merge-base:*), Bash(git log:*), Bash(git diff:*), Bash(deploys autofix stats:*), Bash(deploys error-kind:*)
 model: haiku
 ---
 
