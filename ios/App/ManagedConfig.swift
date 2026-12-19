@@ -47,6 +47,8 @@ struct ManagedConfig: Equatable {
     var allowKeyEdit: Bool?
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
+    /// false: build costs, budgets and savings are not shown on this device (IDEEN-74 M 959).
+    var showCosts: Bool?
     var allowShareSheet: Bool?
     var allowWidgetsDetails: Bool?
     var allowLiveActivities: Bool?
@@ -93,7 +95,7 @@ struct ManagedConfig: Equatable {
         ("supportEmail", "string"), ("workHours", "string"), ("timeZone", "string"),
         ("jailbreakPolicy", "string"), ("minimumOSVersion", "string"), ("screenshotProtection", "boolean"), ("managedPasteboard", "boolean"),
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
-        ("freezeCalendar", "string[]"),
+        ("freezeCalendar", "string[]"), ("showCosts", "boolean"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -235,6 +237,7 @@ struct ManagedConfig: Equatable {
             }
             c.freezeCalendar = spans
         }
+        c.showCosts = bool("showCosts")
         c.problems.sort()
         return c
     }
@@ -286,6 +289,8 @@ struct ManagedConfig: Equatable {
     func biometrics(user: Bool) -> Bool { user || biometricsOnly == true }
     func strictKeys(user: Bool) -> Bool { user || strictKeyProtection == true }
     func hideNames(user: Bool) -> Bool { user || hideProjectNames == true }
+    /// Costs are shown when the person wants them and the MDM does not hide them.
+    func costs(user: Bool) -> Bool { user && showCosts != false }
     func spotlight(user: Bool) -> Bool { user && allowSpotlight != false }
     func undoSeconds(user: Int) -> Int { max(user, undoWindowMinSeconds ?? 0) }
     /// The notification preview: the stricter of the person's choice and the MDM's.

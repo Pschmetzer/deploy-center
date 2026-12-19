@@ -39,10 +39,55 @@
   },
   "costs": {
     "builds": 5,
+    "centers": {},
     "complete": false,
+    "currency": "USD",
     "days": 7,
+    "days30": {
+      "builds": 7,
+      "minutes": 18.5,
+      "usd": null
+    },
+    "failedMinutes": 1,
+    "failedUsd": null,
     "minutes": 7.5,
+    "perDayUsd": [
+      null,
+      0,
+      0,
+      0,
+      0,
+      null,
+      0,
+      0,
+      0,
+      null,
+      0,
+      0,
+      null,
+      null
+    ],
     "priced": false,
+    "top": [
+      {
+        "builds": 3,
+        "center": null,
+        "failed": 0,
+        "failedUsd": 0,
+        "minutes": 6,
+        "name": "atlas",
+        "usd": null
+      },
+      {
+        "builds": 2,
+        "center": null,
+        "failed": 1,
+        "failedUsd": null,
+        "minutes": 1.5,
+        "name": "api-demo",
+        "usd": null
+      }
+    ],
     "usd": null
   },
   "deploys": {
