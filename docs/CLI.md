@@ -800,6 +800,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_CONFIRM_TIMEOUT` | seconds the question before a live change waits for an answer on the terminal (default: no limit); after that the answer is "no" and nothing is changed |
 | `DEPLOYS_JOURNAL_STRICT` | `1`: when a line cannot be written to the history (full disk, read-only file), the command stops with an error instead of a warning, for setups that must keep a complete record |
 | `DEPLOYS_VERCEL_TIMEOUT` | seconds one `vercel` call may take (default 60; falls back to `DEPLOYS_CLI_TIMEOUT` when that is set) |
+| `DEPLOYS_VERCEL_REST` | `1` sends Vercel calls straight to `api.vercel.com` with the token (keychain or `VERCEL_TOKEN`) instead of through the `vercel` CLI: no Node start per call. Needs `curl` and a token; without them the CLI is used. Default off |
 | `DEPLOYS_VERCEL_TEAM` | the Vercel team id, if the token sees several teams |
 | `DEPLOYS_AMPLIFY_PROFILE` | the aws CLI profile for Amplify |
 | `DEPLOYS_CLOUDFLARE_TOGGLE` | `1`: Cloudflare deploys switch push-builds on for the start ([providers/cloudflare.md](providers/cloudflare.md)) |

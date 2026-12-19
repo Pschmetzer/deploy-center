@@ -175,7 +175,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 144. **Vercel-Teams: Team-Auswahl als Menü** in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles).
 145. **Rechteprüfung beim Verbinden:** nach Eingabe des Render-Keys prüfen, ob er nur lesen oder auch deployen kann, und das sagen („Dieser Key kann nicht deployen“).
 146. **Token-Rotation-Erinnerung:** Render-Keys und gh-Tokens laufen nicht ab, aber man will sie rotieren; Erinnerung nach 90 Tagen (Datum beim Speichern merken).
-147. **Anmeldung per OAuth statt CLI:** langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die REST-API direkt mit Token aufrufen. Schneller (kein Node-Start pro Aufruf, siehe 21) und weniger anfällig.
+147. **Anmeldung per OAuth statt CLI:** langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die REST-API direkt mit Token aufrufen. Schneller (kein Node-Start pro Aufruf, siehe 21) und weniger anfällig. Status: PR (teilweise: Schalter `DEPLOYS_VERCEL_REST=1` ruft die REST-API direkt mit Token auf, `vercel_rest` in `providers/vercel.sh`; die CLI bleibt Standard und Rückfall, OAuth-Anmeldung steht noch aus). [dc-task:2012463120]
 
 ## H. Qualität, Tests, Veröffentlichung
 
