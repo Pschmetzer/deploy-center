@@ -13,15 +13,21 @@ struct InsightsView: View {
     @AppStorage("insightsTipHidden") private var tipHidden = false
     /// News not seen yet go to the top; read once when the page opens, so they stay there until it closes.
     @State private var newsFirst: Bool
-    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dismiss) private var dismiss
+    /// Every project's history, read from the disk once (and on pull to refresh), not on every redraw.
+    @State private var histories: [String: [DeployRecord]] = [:]
+    @State private var gradeInfo = false
 
     init(store: PhoneStore) {
         self.store = store
         _newsFirst = State(initialValue: WhatsNew.unseen(current: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
     }
 
-    private func history(_ p: PhoneProject) -> [DeployRecord] { store.demo ? DemoData.history(p) : (HistoryCache.load(p.key) ?? []) }
-    private var records: [DeployRecord] { store.projects.flatMap(history) }
+    private func history(_ p: PhoneProject) -> [DeployRecord] { histories[p.key] ?? [] }
+    private var records: [DeployRecord] { histories.values.flatMap { $0 } }
+    private func readHistories() {
+        histories = Dictionary(store.projects.map { p in (p.key, store.demo ? DemoData.history(p) : (HistoryCache.load(p.key) ?? [])) }, uniquingKeysWith: { a, _ in a })
+    }
     private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
     private static let tips: [(String, String)] = [
         ("Swipe a row to pin it or to deploy.", "Wische eine Zeile, um sie anzuheften oder zu deployen."),
@@ -40,23 +46,57 @@ struct InsightsView: View {
         let waiting = store.projects.filter { $0.group == .waiting }
         let verdict = DayLight.verdict(failed: failed.count, building: building.count)
         let cal = Calendar.current
-        let m = DeployCalendar.month(of: month, records: records)
         let review = Review.stats(records, year: year)
-        let yearRecords = Review.inYear(records, year: year)
         let thisYear = year == cal.component(.year, from: Date())
         let news = WhatsNew.items(for: version)
         List {
             if newsFirst && !news.isEmpty { whatsNew(news) }
-            Section(L("Can I deploy today?", "Kann ich heute deployen?")) {
-                Label(verdict.light == .green ? L("Yes, it looks quiet.", "Ja, es sieht ruhig aus.")
-                      : verdict.light == .yellow ? L("Yes, but with care.", "Ja, aber mit Vorsicht.") : L("Better not: something failed.", "Besser nicht: etwas ist fehlgeschlagen."),
-                      systemImage: verdict.light == .green ? "checkmark.circle.fill" : verdict.light == .yellow ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
-                    .foregroundStyle(verdict.light == .green ? Color.successText : verdict.light == .yellow ? Color.warningText : Color.errorText)
-                ForEach(Array(verdict.reasons.enumerated()), id: \.offset) { _, r in
-                    Text(reason(r)).font(.footnote).foregroundStyle(.secondary)
+            Section {
+                // The verdict and its reasons are one answer: one element for VoiceOver.
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(verdict.light == .green ? L("Yes, it looks quiet.", "Ja, es sieht ruhig aus.")
+                          : verdict.light == .yellow ? L("Yes, but with care.", "Ja, aber mit Vorsicht.") : L("Better not: something failed.", "Besser nicht: etwas ist fehlgeschlagen."),
+                          systemImage: verdict.light == .green ? "checkmark.circle.fill" : verdict.light == .yellow ? "exclamationmark.triangle.fill" : "xmark.octagon.fill")
+                        .foregroundStyle(verdict.light == .green ? Color.successText : verdict.light == .yellow ? Color.warningText : Color.errorText)
+                    ForEach(Array(verdict.reasons.filter { !Self.counted($0) }.enumerated()), id: \.offset) { _, r in
+                        Text(reason(r)).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
-                if let avg = PhoneHealth.average(store.projects, history: { k in store.projects.first { $0.key == k }.map(history) }) {
-                    Text(L("Health grade ", "Zustandsnote ") + HealthGrade.letter(avg.score) + " (\(avg.score)/100)")
+                .accessibilityElement(children: .combine)
+                // Failed and running projects fold open; a tap opens the project.
+                ForEach(Array(verdict.reasons.enumerated()), id: \.offset) { _, r in
+                    switch r {
+                    case .failed: projects(reason(r), failed)
+                    case .building: projects(reason(r), building)
+                    default: EmptyView()
+                    }
+                }
+                if let avg = PhoneHealth.average(store.projects, history: { k in histories[k] }) {
+                    HStack {
+                        Text(L("Health grade ", "Zustandsnote ") + HealthGrade.letter(avg.score) + " (\(avg.score)/100)")
+                            .accessibilityLabel(L("Health grade \(HealthGrade.letter(avg.score)), \(avg.score) of 100", "Zustandsnote \(HealthGrade.letter(avg.score)), \(avg.score) von 100"))
+                        Spacer()
+                        Button { gradeInfo.toggle() } label: { Image(systemName: "info.circle").frame(minWidth: 44, minHeight: 44) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(L("How the grade is made", "Wie die Note entsteht"))
+                    }
+                    if gradeInfo {
+                        Text(L("Each project's grade comes from its share of failed deploys, how long builds take and how long a failure stays open, from the histories this device has read. ",
+                               "Die Note jedes Projekts entsteht aus dem Anteil fehlgeschlagener Deploys, der Build-Dauer und wie lange ein Fehler offen bleibt, aus den Verläufen, die dieses Gerät gelesen hat. ")
+                             + HealthGrade.scale).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    // The average alone does not say where to start: the weakest project, with a link.
+                    if !PhoneStore.hideNames, let w = weakest, w.score < avg.score {
+                        Button { open(w.project.key) } label: {
+                            Text(L("Weakest: \(w.project.shownName), \(HealthGrade.letter(w.score))", "Am schwächsten: \(w.project.shownName), \(HealthGrade.letter(w.score))"))
+                        }
+                    }
+                }
+            } header: { Text(L("Can I deploy today?", "Kann ich heute deployen?")) } footer: {
+                if let at = store.loadedAt {
+                    Text(L("As of \(at.formatted(.dateTime.hour().minute().locale(appLocale)))", "Stand \(at.formatted(.dateTime.hour().minute().locale(appLocale)))")
+                         + (store.offline ? L(", offline", ", offline") : ""))
+                        .foregroundStyle(store.offline ? Color.warningText : Color.secondary)
                 }
             }
             if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
@@ -70,84 +110,70 @@ struct InsightsView: View {
                     } header: { Text(L("From your Mac", "Von deinem Mac")) }
                 }
             }
-            Section(month.formatted(.dateTime.month(.wide).year().locale(appLocale))) {
-                HStack {
-                    Button { month = cal.date(byAdding: .month, value: -1, to: month) ?? month } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel(L("Previous month", "Voriger Monat"))
-                    Spacer()
-                    Text(m.total == 1 ? L("1 deploy", "1 Deploy") : L("\(m.total) deploys", "\(m.total) Deploys")).font(.footnote).foregroundStyle(.secondary)
-                    Spacer()
-                    Button { month = cal.date(byAdding: .month, value: 1, to: month) ?? month } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel(L("Next month", "Nächster Monat"))
-                }
-                .buttonStyle(.borderless)
-                .accessibilityElement(children: .contain)
-                let cols = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
-                LazyVGrid(columns: cols, spacing: 4) {
-                    ForEach(0..<m.leading, id: \.self) { _ in Color.clear.frame(height: 30) }
-                    ForEach(m.cells, id: \.day) { c in
-                        Text("\(c.day)").font(.caption2).frame(maxWidth: .infinity, minHeight: 30)
-                            // Stronger with "Increase Contrast": failure days stay visible.
-                            .background(c.failed > 0 ? Color.red.opacity(fill) : c.good > 0 ? Color.green.opacity(fill) : Color.clear, in: RoundedRectangle(cornerRadius: 6))
-                            .accessibilityLabel(L("Day \(c.day): \(c.good) live, \(c.failed) failed", "Tag \(c.day): \(c.good) live, \(c.failed) fehlgeschlagen"))
-                    }
-                }
-            }
-            Section {
-                let total = review.deploys + review.failures
-                Text(L("Live: \(review.deploys), failed: \(review.failures)", "Live: \(review.deploys), fehlgeschlagen: \(review.failures)")
-                     + (total > 0 ? " (\(Int((review.failureRate * 100).rounded())) %)" : ""))
-                if total > 0 && review.failures == 0 {
-                    Label(thisYear ? L("No failure this year", "Kein Fehler dieses Jahr") : L("No failure in \(String(year))", "Kein Fehler in \(String(year))"),
-                          systemImage: "checkmark.seal").foregroundStyle(Color.successText)
-                }
-                if review.cleanStreak > 0 {
-                    Text(L("Longest run of deploy days without a failure: ", "Längste Folge von Deploy-Tagen ohne Fehler: ")
-                         + plural(review.cleanStreak, ("day", "Tag"), ("days", "Tage")))
-                }
-                if let w = review.busiestWeekday { Text(L("Busiest weekday: ", "Häufigster Wochentag: ") + Self.weekday(w)) }
-                if let r = Recovery.typical(store.projects.map { Review.inYear(history($0), year: year) }) {
-                    Text(L("Until the next good deploy, a failure usually takes ", "Bis zum nächsten guten Deploy dauert ein Fehler meist ") + Recovery.words(r))
-                }
-                // Per host only with two hosts: with one it repeats the line above.
-                let byHost = Dictionary(grouping: store.projects, by: { $0.provider.rawValue }).mapValues { $0.flatMap { Review.inYear(history($0), year: year) } }
-                if byHost.count > 1 {
-                    ForEach(Recovery.rates(byHost), id: \.host) { h in
-                        let c = Recovery.counts(byHost[h.host] ?? [])
-                        Text(h.host + ": " + L("\(Int((h.rate * 100).rounded()))% failed (\(c.failed) of \(c.all))",
-                                               "\(Int((h.rate * 100).rounded())) % fehlgeschlagen (\(c.failed) von \(c.all))"))
-                    }
-                }
-                if let b = review.busiest {
-                    Text(L("Busiest day: ", "Stärkster Tag: ") + b.formatted(.dateTime.day().month(.wide).locale(appLocale)) + ", "
-                         + plural(review.busiestCount, ("deploy", "Deploy"), ("deploys", "Deploys")))
-                }
-            } header: {
-                let years = Recovery.years(records, current: cal.component(.year, from: Date()))
-                HStack {
-                    Text(thisYear ? L("This year (\(String(year)))", "Dieses Jahr (\(String(year)))") : String(year))
-                    Spacer()
-                    // An earlier year too, so the review still says something in early January.
-                    if years.count > 1 {
-                        Picker(L("Year", "Jahr"), selection: $year) { ForEach(years, id: \.self) { Text(String($0)).tag($0) } }
-                            .pickerStyle(.menu).textCase(nil)
-                    }
-                }
-            } footer: {
-                Text(L("From the histories this device has read; providers keep only the latest deploys, so these are at least the numbers.",
-                       "Aus den Verläufen, die dieses Gerät gelesen hat; die Anbieter behalten nur die letzten Deploys, die Zahlen gelten also mindestens."))
-            }
-            // Nothing to share while the year has no deploy.
-            if review.deploys + review.failures > 0 {
+            if records.isEmpty {
+                // Nothing read yet: say how the page fills instead of zeros and an empty calendar.
                 Section {
-                    let title = L("Deploy review \(String(year))", "Deploy-Rückblick \(String(year))")
-                    ShareLink(item: review.text(year: year, recovery: Recovery.typical(store.projects.map { Review.inYear(history($0), year: year) })),
-                              preview: SharePreview(title)) {
-                        Label(L("Share the review as text", "Rückblick als Text teilen"), systemImage: "square.and.arrow.up")
+                    ContentUnavailableView(L("No history yet", "Noch kein Verlauf"), systemImage: "calendar",
+                                           description: Text(L("Open a project's history to fill this page.", "Öffne den Verlauf eines Projekts, um diese Seite zu füllen.")))
+                }
+            } else {
+                InsightsCalendar(store: store, histories: histories, month: $month)
+                Section {
+                    let total = review.deploys + review.failures
+                    Text(L("Live: \(review.deploys), failed: \(review.failures)", "Live: \(review.deploys), fehlgeschlagen: \(review.failures)")
+                         + (total > 0 ? " (\(Int((review.failureRate * 100).rounded())) %)" : ""))
+                    if total > 0 && review.failures == 0 {
+                        Label(thisYear ? L("No failure this year", "Kein Fehler dieses Jahr") : L("No failure in \(String(year))", "Kein Fehler in \(String(year))"),
+                              systemImage: "checkmark.seal").foregroundStyle(Color.successText)
                     }
-                    if let image = reviewImage(review, title: title) {
-                        ShareLink(item: image, preview: SharePreview(title, image: image)) {
-                            Label(L("Share the review as a picture", "Rückblick als Bild teilen"), systemImage: "photo")
+                    if review.cleanStreak > 0 {
+                        Text(L("Longest run of deploy days without a failure: ", "Längste Folge von Deploy-Tagen ohne Fehler: ")
+                             + plural(review.cleanStreak, ("day", "Tag"), ("days", "Tage")))
+                    }
+                    if let w = review.busiestWeekday { Text(L("Busiest weekday: ", "Häufigster Wochentag: ") + Self.weekday(w)) }
+                    if let r = Recovery.typical(store.projects.map { Review.inYear(history($0), year: year) }) {
+                        Text(L("Until the next good deploy, a failure usually takes ", "Bis zum nächsten guten Deploy dauert ein Fehler meist ") + Recovery.words(r))
+                    }
+                    // Per host only with two hosts: with one it repeats the line above.
+                    let byHost = Dictionary(grouping: store.projects, by: { $0.provider.rawValue }).mapValues { $0.flatMap { Review.inYear(history($0), year: year) } }
+                    if byHost.count > 1 {
+                        ForEach(Recovery.rates(byHost), id: \.host) { h in
+                            let c = Recovery.counts(byHost[h.host] ?? [])
+                            Text(h.host + ": " + L("\(Int((h.rate * 100).rounded()))% failed (\(c.failed) of \(c.all))",
+                                                   "\(Int((h.rate * 100).rounded())) % fehlgeschlagen (\(c.failed) von \(c.all))"))
+                        }
+                    }
+                    if let b = review.busiest {
+                        Text(L("Busiest day: ", "Stärkster Tag: ") + b.formatted(.dateTime.day().month(.wide).locale(appLocale)) + ", "
+                             + plural(review.busiestCount, ("deploy", "Deploy"), ("deploys", "Deploys")))
+                    }
+                } header: {
+                    let years = Recovery.years(records, current: cal.component(.year, from: Date()))
+                    HStack {
+                        Text(thisYear ? L("This year (\(String(year)))", "Dieses Jahr (\(String(year)))") : String(year))
+                        Spacer()
+                        // An earlier year too, so the review still says something in early January.
+                        if years.count > 1 {
+                            Picker(L("Year", "Jahr"), selection: $year) { ForEach(years, id: \.self) { Text(String($0)).tag($0) } }
+                                .pickerStyle(.menu).textCase(nil)
+                        }
+                    }
+                } footer: {
+                    Text(L("From the histories this device has read; providers keep only the latest deploys, so these are at least the numbers.",
+                           "Aus den Verläufen, die dieses Gerät gelesen hat; die Anbieter behalten nur die letzten Deploys, die Zahlen gelten also mindestens."))
+                }
+                // Nothing to share while the year has no deploy.
+                if review.deploys + review.failures > 0 {
+                    Section {
+                        let title = L("Deploy review \(String(year))", "Deploy-Rückblick \(String(year))")
+                        ShareLink(item: review.text(year: year, recovery: Recovery.typical(store.projects.map { Review.inYear(history($0), year: year) })),
+                                  preview: SharePreview(title)) {
+                            Label(L("Share the review as text", "Rückblick als Text teilen"), systemImage: "square.and.arrow.up")
+                        }
+                        if let image = reviewImage(review, title: title) {
+                            ShareLink(item: image, preview: SharePreview(title, image: image)) {
+                                Label(L("Share the review as a picture", "Rückblick als Bild teilen"), systemImage: "photo")
+                            }
                         }
                     }
                 }
@@ -170,6 +196,9 @@ struct InsightsView: View {
             if !newsFirst && !news.isEmpty { whatsNew(news) }
         }
         .navigationTitle(L("Insights", "Einblicke"))
+        .onAppear { if histories.isEmpty { readHistories() } }
+        // The list and the histories this device holds, read again.
+        .refreshable { await store.reload(); readHistories() }
         .toolbar {
             if tipHidden {
                 Menu {
@@ -180,7 +209,31 @@ struct InsightsView: View {
         }
     }
 
-    private var fill: Double { contrast == .increased ? 0.6 : 0.35 }
+    /// The project with the lowest grade, from the histories read.
+    private var weakest: (project: PhoneProject, score: Int)? {
+        store.projects.compactMap { p in histories[p.key].flatMap { PhoneHealth.score($0).score }.map { (project: p, score: $0) } }.min { $0.score < $1.score }
+    }
+
+    /// Failed and running projects are counted reasons: they fold open to the projects instead of a plain line.
+    private static func counted(_ r: DayLight.Reason) -> Bool {
+        switch r {
+        case .failed, .building: true
+        default: false
+        }
+    }
+
+    /// Opens a project in the list and closes this page.
+    private func open(_ key: String) { store.openKey = key; dismiss() }
+
+    /// "2 projects failed", folding open to the projects, each a tap away.
+    private func projects(_ title: String, _ list: [PhoneProject]) -> some View {
+        DisclosureGroup(title) {
+            ForEach(list) { p in
+                Button(PhoneStore.hideNames ? L("A project", "Ein Projekt") : p.shownName) { open(p.key) }
+            }
+        }
+        .font(.footnote)
+    }
 
     /// The weekday in the app's language, not the system's (1 = Sunday, as Calendar counts).
     static func weekday(_ w: Int) -> String {
