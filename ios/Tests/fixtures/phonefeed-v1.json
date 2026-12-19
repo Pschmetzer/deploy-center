@@ -91,9 +91,11 @@
   },
   "format": "deploy-center-phone-feed",
   "freeze": {
-    "closedNow": false,
+    "changesAt": "2026-12-18T18:00:00Z",
+    "closedNow": true,
     "configured": true,
-    "reason": null,
+    "nextReason": null,
+    "reason": "Friday afternoon",
     "rules": [
       {
         "dates": null,

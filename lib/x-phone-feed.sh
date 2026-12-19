@@ -30,10 +30,12 @@ pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
 pf_now() { if pf_testing && [ -n "${DEPLOYS_PHONE_FEED_NOW:-}" ]; then echo "$DEPLOYS_PHONE_FEED_NOW"; else date +%s; fi; }
 pf_self() { if pf_testing && [ -n "${DEPLOYS_PHONE_FEED_SELF:-}" ]; then echo "$DEPLOYS_PHONE_FEED_SELF"; else echo "$SELF"; fi; }
 
-# pf_offset <epoch>: the local time zone's offset from UTC at that moment, in seconds (+0100 → 3600). GNU and BSD date.
+# pf_offset <epoch> [<time zone>]: the offset from UTC at that moment, in seconds (+0100 → 3600), of the local or the named
+# time zone. GNU and BSD date.
 pf_offset() {
   local z s h m
-  case "$(uname)" in Darwin|*BSD) z="$(date -r "$1" +%z 2>/dev/null)" ;; *) z="$(date -d "@$1" +%z 2>/dev/null)" ;; esac || z=""
+  z="$( [ -z "${2:-}" ] || export TZ="$2"
+    case "$(uname)" in Darwin|*BSD) date -r "$1" +%z ;; *) date -d "@$1" +%z ;; esac 2>/dev/null)" || z=""
   [[ "$z" =~ ^[+-][0-9]{4}$ ]] || { echo 0; return 0; }
   s="${z:0:1}"; h=$((10#${z:1:2})); m=$((10#${z:3:2}))
   if [ "$s" = - ]; then echo $(( -(h * 3600 + m * 60) )); else echo $(( h * 3600 + m * 60 )); fi
@@ -69,18 +71,44 @@ pf_local_from() {
                complete: all($byp[]; $rate[.p] != null), priced: (($rate | length) > 0)}}'
 }
 
-# pf_freeze: {configured, closedNow, reason, rules:[{days, dates, from, to, reason, projects}]} of window.json (at most 30 rules,
-# 20 dates and 20 projects each), or {configured:false}. Reads only.
+# pf_freeze <now>: {configured, closedNow, reason, changesAt, nextReason, rules:[{days, dates, from, to, reason, projects}]} of
+# window.json (at most 30 rules, 20 dates and 20 projects each), or {configured:false}. changesAt: when the window for all
+# projects next opens (closed now) or closes (open now), within 8 days, else null; nextReason: why it closes then. Reads only.
 pf_freeze() {
-  [ -n "${WINDOW:-}" ] && [ -f "$WINDOW" ] || { echo '{"configured":false,"closedNow":false,"reason":null,"rules":[]}'; return 0; }
-  local w; w="$( (window_json) 2>/dev/null)" || w=""
-  jq -c --argjson w "${w:-null}" '
+  [ -n "${WINDOW:-}" ] && [ -f "$WINDOW" ] || { echo '{"configured":false,"closedNow":false,"reason":null,"changesAt":null,"nextReason":null,"rules":[]}'; return 0; }
+  local w tz next; w="$( (window_json) 2>/dev/null)" || w=""
+  tz="$(jq -r '.tz // empty | strings' "$WINDOW" 2>/dev/null)" || tz=""
+  [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+/-]+$ ]] && case "$tz" in /*|*..*) false ;; esac || tz=""
+  next="$(pf_freeze_next "$1" "$(pf_offset "$1" "$tz")" < "$WINDOW" 2>/dev/null)" || next=""
+  jq -c --argjson w "${w:-null}" --argjson n "${next:-null}" '
     def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120];
     def list($n): if type == "array" then map(clean) | .[0:$n] else null end;
     {configured: true, closedNow: (if ($w | type) == "object" then $w.denied else null end), reason: (if $w.denied == true then ($w.reason | clean) else null end),
+     changesAt: ($n.at // null), nextReason: (if $n.reason == null then null else ($n.reason | clean) end),
      rules: [(.deny // [])[] | objects | {days: (.days | list(7)), dates: (.dates | list(20)), from: (.from // "00:00" | clean),
              to: (.to // "24:00" | clean), reason: (if .reason == null then null else (.reason | clean) end), projects: (.projects | list(20))}] | .[0:30]}' \
-    "$WINDOW" 2>/dev/null || echo '{"configured":true,"closedNow":null,"reason":null,"rules":[]}'
+    "$WINDOW" 2>/dev/null || echo '{"configured":true,"closedNow":null,"reason":null,"changesAt":null,"nextReason":null,"rules":[]}'
+}
+
+# pf_freeze_next <now> <offset of the window's time zone>: stdin is window.json. {at, reason} of the first moment within 8 days
+# at which the deploy window (all projects, as `deploys freeze` reads it: WINDOW_RULE) is not as it is now, or null. Only the
+# rules' own times are looked at (and midnight): the window can change at no other minute. A daylight saving change inside
+# the 8 days is not followed (the times may then be an hour off).
+pf_freeze_next() {
+  jq -c --argjson now "$1" --argjson off "$2" --arg proj "" '
+    def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") | tonumber);
+    def ok: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
+    . as $doc | (($now + $off) / 86400 | floor) as $lday
+    | ((["00:00"] + [(.deny // [])[] | objects | .from, .to | select(ok)]) | unique) as $times
+    | ($now + $off | strftime("%H:%M")) as $nowtime
+    | [ {t: $now, local: ($now + $off), time: $nowtime},
+        (range(0; 9) as $d | (($lday + $d) * 86400) as $b | $times[] | ($b + hm * 60) as $l
+          | select($l - $off > $now) | {t: ($l - $off), local: $l, time: .}) ]
+    | sort_by(.t)
+    | map(. as $c | ($c.local | strftime("%Y-%m-%d")) as $date | ($c.local | strftime("%a") | ascii_downcase) as $day | $c.time as $time
+          | $doc | ('"$WINDOW_RULE"') | {t: $c.t, denied, reason})
+    | .[0] as $first | (.[1:] | map(select(.denied != $first.denied)) | .[0]) as $x
+    | if $x == null then null else {at: ($x.t | todate), reason: (if $x.denied then $x.reason else null end)} end'
 }
 
 # pf_oncall: {name, since, swap} of today, or null (nobody, or no lib/x-oncall.sh).
@@ -192,7 +220,7 @@ pf_build() {
   local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_offset "$now")" "$(pf_rates)")" || local_=""
   [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
-  jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze)" --argjson oc "$(pf_oncall)" \
+  jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \
     --argjson parts "$parts" '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc} + $parts' <<<"$local_"
 }
 
