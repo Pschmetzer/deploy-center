@@ -1,0 +1,1 @@
+- Security: `deploys hook add` now spots credential headers in any letter case (`X-API-KEY`, `AUTHORIZATION`, `X-Auth-TOKEN`) and token shapes in any header value, and refuses a `--body` or `--status-url` that carries a token, so none of them land in the clear in `hooks.json`.

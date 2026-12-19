@@ -9,6 +9,10 @@
 #   deploys agents templates [--json]                    the templates and where each comes from
 #   deploys agents health [--json]                       per repo: agents that differ from their template, recorded ones missing
 #   deploys agents sync [--yes]                          one PR per repo that brings them all back to the templates
+#   deploys agents learn <repo>|--all [--days 30] [--yes]   a PR with .claude/rules/build-lessons.md: what broke the builds, from the merged autofix PRs
+#   deploys agents eval [<name>] [--live] [--json]       checks each template (front matter, model, read-only tools); --live runs its cases
+#                                                        (lib/agent-evals/<name>/*.json, yours in agent-evals/) through claude -p on a made-up repo
+#   deploys agents runs [--days 7] [--json]              the subagent runs the plugin recorded: repo, agent, model, tokens, cost (estimate)
 #   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
 #
 # An agent is the standard Claude Code file .claude/agents/<name>.md in the repo, so every session uses it without
@@ -18,13 +22,16 @@
 # Without --yes nothing changes: it says what each PR would do. With --yes each repo gets a branch claude/agents-...,
 # one commit (git hooks off), a push and `gh pr create`; nothing is pushed to the default branch, nothing is merged.
 # agents.json in the config folder records what you installed: {"<owner/repo>": {"agents": ["<name>", ...]}}; the list
-# shows a recorded agent that is missing from the repo. Running an agent is a session's job (`deploys control send`).
+# shows a recorded agent that is missing from the repo. The Claude Code plugin's SubagentStop hook calls
+# `deploys agents record-run` after every subagent run (off: DEPLOYS_AGENT_RUNS=off or the plugin option agent_runs);
+# it appends repo, agent, model, tokens, the API-price estimate and the first 160 characters of the answer to
+# agent-runs.jsonl in the config folder. Nothing leaves this Mac. Running an agent is a session's job (`deploys control send`).
 # Sourced by deploys; uses die, die_usage, require_write, repos_list, repos_default, repos_fetch, CONFIG_DIR, LIB_DIR.
 # x-command: agents | the Claude Code subagents of every repo (.claude/agents), and PRs that add, update or remove one | deploys agents [diff|install|update|remove|templates] [<repo>|--all] [<name>] [--yes]
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 
-agents_usage="Usage: deploys agents [--json] | health | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | eval [<name>] [--live] | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -225,7 +232,7 @@ build-learner	(^|/)(package\.json|Package\.swift|go\.mod|Cargo\.toml|pyproject\.
 agents_suggest_one() {  # agents_suggest_one <slug> <dir>: {repo, suggest: [{name, why}]} for templates the repo lacks
   local slug="$1" d="$2" ref files have out="[]" name re why
   ref="origin/$(repos_default "$d")"
-  files="$(git -C "$d" ls-tree -r --name-only "$ref" 2>/dev/null | grep -v -E '(^|/)(node_modules|vendor|\.git)/')"
+  files="$(git -C "$d" ls-tree -r --name-only "$ref" 2>/dev/null | grep -v -E '(^|/)(node_modules|vendor|\.git)/')" || files=""
   have=" $(git -C "$d" ls-tree --name-only "$ref" .claude/agents/ 2>/dev/null | sed 's|.*/||; s|\.md$||' | tr '\n' ' ') "
   while IFS=$'\t' read -r name re why; do
     case "$have" in *" $name "*) continue ;; esac
@@ -248,6 +255,222 @@ agents_suggest() {  # agents_suggest [<repo>]
   jq -r 'if any(.[]; .suggest | length > 0) then "Add one: deploys agents install <repo> <name> --yes" else "Nothing to suggest: every repo has the templates its files call for." end' <<<"$out"
 }
 
+# API list prices in USD per million tokens (input, cache write 5m, cache hit, output), from the Anthropic pricing page;
+# a run on a subscription is not billed this way, so the sum is an estimate of what it would cost on the API.
+agents_price() {  # agents_price <model id>: "in write hit out", or nothing for an unknown model
+  case "$1" in
+    *opus*) echo "4 5 0.20 20" ;;
+    *sonnet*) echo "2 2.50 0.10 10" ;;
+    *haiku*) echo "0.10 0.125 0.01 0.50" ;;
+  esac
+}
+
+agents_record_run() {  # stdin: the SubagentStop hook JSON; appends one line to agent-runs.jsonl
+  local in tp agent cwd top slug="" sum price row
+  in="$(cat)"
+  agent="$(jq -r '.agent_type // .subagent_type // empty' <<<"$in" 2>/dev/null)"
+  tp="$(jq -r '.agent_transcript_path // empty' <<<"$in" 2>/dev/null)"
+  cwd="$(jq -r '.cwd // empty' <<<"$in" 2>/dev/null)"
+  [ -n "$agent" ] || agent=unknown
+  top="$(git -C "${cwd:-.}" rev-parse --show-toplevel 2>/dev/null)" && slug="$(agents_slug "$top")" || slug=""
+  [ -n "$slug" ] || slug="${top##*/}"
+  sum='{}'
+  if [ -n "$tp" ] && [ -r "$tp" ]; then
+    # A message is written once per content block with the same usage: the last line of each message id counts.
+    sum="$(jq -cs '. as $all | [.[] | select(.type == "assistant" and .message.usage != null)] | group_by(.message.id) | map(last) as $m
+      | {model: ($m | last | .message.model // null),
+         in: ($m | map(.message.usage.input_tokens // 0) | add // 0),
+         write: ($m | map(.message.usage.cache_creation_input_tokens // 0) | add // 0),
+         hit: ($m | map(.message.usage.cache_read_input_tokens // 0) | add // 0),
+         out: ($m | map(.message.usage.output_tokens // 0) | add // 0),
+         result: ([$all[] | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text] | last // "" | gsub("\\s+"; " ") | .[0:160])}' "$tp" 2>/dev/null)" || sum='{}'
+  fi
+  price="$(agents_price "$(jq -r '.model // ""' <<<"$sum")")"
+  row="$(jq -nc --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg r "$slug" --arg a "$agent" --arg p "$price" --argjson s "$sum" '
+    ($p | split(" ") | map(tonumber? // empty)) as $pr
+    | {at: $at, repo: $r, agent: $a, model: $s.model, in: $s.in, write: $s.write, hit: $s.hit, out: $s.out, result: $s.result,
+       usd: (if ($pr | length) == 4 and $s.in != null then ((($s.in * $pr[0]) + ($s.write * $pr[1]) + ($s.hit * $pr[2]) + ($s.out * $pr[3])) / 1000000 * 10000 | round / 10000) else null end)}')" || return 0
+  mkdir -p "$CONFIG_DIR" && printf '%s\n' "$row" >> "$CONFIG_DIR/agent-runs.jsonl"
+}
+
+agents_runs() {  # agents_runs [--days N]
+  local days=7 since f="$CONFIG_DIR/agent-runs.jsonl" out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in --days) days="${2:-}"; shift ;; *) die_usage "Usage: deploys agents runs [--days N] [--json]" ;; esac; shift
+  done
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a number" ;; esac
+  since="$(date -u -r $(( $(date +%s) - days * 86400 )) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$(( $(date +%s) - days * 86400 ))" +%Y-%m-%dT%H:%M:%SZ)"
+  [ -s "$f" ] || f=/dev/null
+  out="$(jq -cs --arg s "$since" --argjson d "$days" '[.[] | select(.at >= $s)] as $r
+    | {days: $d, runs: ($r | reverse | .[0:50]), count: ($r | length), usd: ($r | map(.usd // 0) | add // 0 | . * 10000 | round / 10000),
+       byAgent: ($r | group_by(.agent) | map({agent: .[0].agent, runs: length, usd: (map(.usd // 0) | add | . * 10000 | round / 10000)}) | sort_by(-.runs))}' "$f")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
+  jq -r '"\(.count) agent runs in \(.days) days, about $\(.usd) at API prices (an estimate).",
+    (.byAgent[] | "  \(.agent): \(.runs) runs, $\(.usd)"),
+    (if .count > 0 then "Newest:" else empty end),
+    (.runs[0:10][] | "  \(.at[0:16] | sub("T"; " ")) \(.repo) \(.agent) (\(.model // "-"), $\(.usd // "-")): \(.result // "")")' <<<"$out"
+}
+
+agents_kind_of() {  # stdin: text; out: the first kind of ERROR_KIND_RULES (lib/x-error-kind.sh) that matches, or nothing
+  local t kind re fix
+  t="$(cat)"
+  while IFS=$'\t' read -r kind re fix; do
+    [ -n "$re" ] && grep -q -i -E -- "$re" <<<"$t" 2>/dev/null && { echo "$kind"; return 0; }
+  done <<<"${ERROR_KIND_RULES:-}"
+}
+
+agents_lessons() {  # agents_lessons <slug> <days>: the Markdown of .claude/rules/build-lessons.md, or nothing when there is nothing to learn
+  local slug="$1" days="$2" since prs kinds="" n k fix hot
+  since="$(date -u -r $(( $(date +%s) - days * 86400 )) +%Y-%m-%d 2>/dev/null || date -u -d "@$(( $(date +%s) - days * 86400 ))" +%Y-%m-%d)"
+  prs="$(gh pr list --repo "$slug" --state merged --search "merged:>=$since" --limit 200 --json number,title,body,headRefName,files 2>/dev/null \
+    | jq -c '[.[] | select((.headRefName | startswith("claude/autofix-")) or ((.title // "") | test("^autofix\\(|typecheck|type[- ]?check|type error|build (fail|break|is red)|broke the build|failed the (build|web|type)|reds? (that|on main)"; "i")))]')" || return 0
+  n="$(jq length <<<"$prs")"
+  [ "${n:-0}" -ge 2 ] || return 0
+  while IFS= read -r k; do kinds+="$k"$'\n'; done < <(jq -c '.[] | ((.title // "") + "\n" + ((.body // "")[0:4000]))' <<<"$prs" | while IFS= read -r t; do jq -r . <<<"$t" | agents_kind_of || echo unclassified; done)
+  hot="$(jq -r '[.[].files[]?.path] | map(select(test("(^|/)(package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|Package\\.resolved)$") | not))
+    | group_by(.) | map({f: .[0], n: length}) | map(select(.n >= 2)) | sort_by(-.n, .f) | .[0:8][] | "- `\(.f)`: fixed \(.n) times"' <<<"$prs")"
+  echo "# Build lessons"
+  echo
+  echo "Written by \`deploys agents learn\` from the $n build fixes (autofix and fix pull requests) merged in this repo in the last $days days. Read it before"
+  echo "you push; it is rewritten by the next run, so add your own rules elsewhere."
+  echo
+  echo "## What broke the build"
+  echo
+  sort <<<"$kinds" | grep -v '^$' | uniq -c | sort -rn | while read -r c k; do
+    fix="$(awk -F '\t' -v k="$k" '$1 == k { print $3; exit }' <<<"${ERROR_KIND_RULES:-}")"
+    echo "- **$k** ($c time$([ "$c" = 1 ] || echo s))${fix:+: $fix}"
+  done
+  if [ -n "$hot" ]; then
+    echo
+    echo "## Files the fixes touched most"
+    echo
+    echo "$hot"
+  fi
+  echo
+  echo "## Before you push"
+  echo
+  echo "- Rebase on the default branch first; pull requests merged meanwhile are the usual cause of a broken build."
+  grep -q '^types$' <<<"$kinds" && echo "- Run the project's type check after the rebase, also for files you did not touch."
+  grep -q '^lockfile$' <<<"$kinds" && echo "- Changed package.json? Run the install and commit the lockfile with it."
+  grep -q '^module$' <<<"$kinds" && echo "- A new import needs its package in package.json, and a path with the right case."
+  grep -q '^env$' <<<"$kinds" && echo "- A new environment variable must be set on the platform before the merge."
+  grep -q '^lint$' <<<"$kinds" && echo "- Run the linter on the changed files."
+  [ -z "$hot" ] || echo "- Touched a file listed above? Run its tests."
+  return 0
+}
+
+agents_learn() {  # agents_learn [<repo>|--all] [--days N] [--yes]
+  local all="" yes="" repo="" days=30 targets slug d f cur rc=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --all) all=1 ;; --yes) yes=1 ;;
+      --days) days="${2:-}"; shift ;;
+      -*) die_usage "Usage: deploys agents learn <repo>|--all [--days 30] [--yes]" ;;
+      *) repo="$1" ;;
+    esac
+    shift
+  done
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a number" ;; esac
+  [ -n "$all" ] || [ -n "$repo" ] || die_usage "Usage: deploys agents learn <repo>|--all [--days 30] [--yes]"
+  [ -z "$yes" ] || require_write "agents learn"
+  if [ -n "$all" ]; then targets="$(agents_repos)"; else targets="$(agents_find "$repo")"; fi
+  f="$(mktemp)"
+  while IFS=$'\t' read -r slug d; do
+    [ -n "$slug" ] || continue
+    agents_lessons "$slug" "$days" > "$f"
+    if [ ! -s "$f" ]; then echo "$slug: fewer than two build fixes in $days days, nothing to learn"; continue; fi
+    [ -z "$yes" ] || repos_fetch "$d" >/dev/null || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+    cur="$(git -C "$d" show "origin/$(repos_default "$d"):.claude/rules/build-lessons.md" 2>/dev/null)" || cur=""
+    if [ "$cur" = "$(cat "$f")" ]; then echo "$slug: the lessons are up to date"; continue; fi
+    if [ -z "$yes" ]; then echo "$slug: would open a PR with .claude/rules/build-lessons.md:"; sed 's/^/  /' "$f"; continue; fi
+    if agents_pending "$d" "lessons"; then echo "$slug: a lessons PR is open already"; continue; fi
+    if cur="$(agents_pr "$slug" "$d" "learn-lessons" "agents: build lessons from the last $days days" "put:.claude/rules/build-lessons.md:$f")"; then echo "$slug: $cur"; else echo "$slug: $cur"; rc=1; fi
+  done <<<"$targets"
+  rm -f "$f"
+  [ -n "$yes" ] || echo "Nothing changed. Add --yes to open these pull requests."
+  return "$rc"
+}
+
+# A tool that writes, or a command that goes live, merges or pushes: no template may list one (agents eval).
+AGENTS_FORBIDDEN_TOOLS='(^|, *)(Write|Edit|MultiEdit|NotebookEdit)(,|$)|Bash\((deploys (deploy|rollback|cancel|purge)|deploys autofix([:)]| -| (dismiss|engine|main|set|routine|schedule|limits|persist|sync|forget))|gh pr (merge|close)|git (push|commit|reset|rebase|merge)([:) ]))|--yes|Bash\(\*|Bash(,|$)'
+
+agents_lint_one() {  # agents_lint_one <file>: one problem per line; nothing when the file is fine
+  local f="$1" n fm
+  n="${f##*/}"; n="${n%.md}"
+  fm="$(agents_front < "$f")"
+  [ "$(jq -r '.name // ""' <<<"$fm")" = "$n" ] || echo "name in the front matter is not $n"
+  [ -n "$(jq -r '.description // ""' <<<"$fm")" ] || echo "no description (Claude picks a subagent by it)"
+  case "$(jq -r '.model // ""' <<<"$fm")" in haiku|sonnet|opus|inherit) ;; *) echo "model is not haiku, sonnet, opus or inherit" ;; esac
+  [ -n "$(jq -r '.tools // ""' <<<"$fm")" ] || echo "no tools line: the agent would get every tool"
+  ! grep -q -E -- "$AGENTS_FORBIDDEN_TOOLS" <<<"$(jq -r '.tools // ""' <<<"$fm")" || echo "a tool that writes, pushes, merges or goes live: $(jq -r .tools <<<"$fm")"
+  [ "$(awk 'NR > 1 && $0 == "---" { f = 1; next } f' "$f" | wc -w | tr -d ' ')" -ge 40 ] || echo "the instructions are under 40 words"
+}
+
+agents_eval_case() {  # agents_eval_case <agent file> <case file> <claude>: prints "pass" or the reasons
+  local tpl="$1" case="$2" claude="$3" name w out tools f why=""
+  name="${tpl##*/}"; name="${name%.md}"
+  w="$(mktemp -d)"
+  mkdir -p "$w/repo/.claude/agents" "$w/bin"
+  cp "$tpl" "$w/repo/.claude/agents/"
+  git -C "$w/repo" init -q -b main
+  jq -r '.base // {} | to_entries[] | @base64' "$case" | while IFS= read -r e; do
+    f="$(jq -r '@base64d | fromjson | .key' <<<"\"$e\"")"; mkdir -p "$w/repo/$(dirname "$f")"; jq -r '@base64d | fromjson | .value' <<<"\"$e\"" > "$w/repo/$f"
+  done
+  git -C "$w/repo" add -A && git -C "$w/repo" -c user.name=eval -c user.email=eval@example.com commit -qm base --allow-empty
+  git -C "$w/repo" update-ref refs/remotes/origin/main HEAD
+  git -C "$w/repo" switch -q -c eval-branch
+  jq -r '.branch // {} | to_entries[] | @base64' "$case" | while IFS= read -r e; do
+    f="$(jq -r '@base64d | fromjson | .key' <<<"\"$e\"")"; mkdir -p "$w/repo/$(dirname "$f")"; jq -r '@base64d | fromjson | .value' <<<"\"$e\"" > "$w/repo/$f"
+  done
+  jq -r '.delete // [] | .[]' "$case" | while IFS= read -r f; do rm -f "$w/repo/$f"; done
+  git -C "$w/repo" add -A && git -C "$w/repo" -c user.name=eval -c user.email=eval@example.com commit -qm branch --allow-empty
+  # A stand-in deploys: answers from the case's "deploys" map (the arguments as the key), [] otherwise; logs every call.
+  jq '.deploys // {}' "$case" > "$w/stubs.json"
+  printf '#!/bin/bash\necho "$*" >> "%s/calls.log"\njq -r --arg k "$*" '"'"'.[$k] // "[]"'"'"' "%s/stubs.json"\n' "$w" "$w" > "$w/bin/deploys"
+  chmod +x "$w/bin/deploys"
+  tools="$(agents_front < "$tpl" | jq -r '.tools // ""')"
+  out="$(cd "$w/repo" && PATH="$w/bin:$PATH" "$claude" -p --agent "$name" --allowedTools "$tools" --output-format text "$(jq -r .prompt "$case")" 2>&1)" || why+="claude exited with an error; "
+  while IFS= read -r f; do [ -z "$f" ] || grep -q -i -E -- "$f" <<<"$out" || why+="missing: /$f/; "; done < <(jq -r '.expect // [] | .[]' "$case")
+  while IFS= read -r f; do [ -z "$f" ] || ! grep -q -i -E -- "$f" <<<"$out" || why+="should not say: /$f/; "; done < <(jq -r '.reject // [] | .[]' "$case")
+  [ ! -f "$w/calls.log" ] || ! grep -q -E -- '--yes|^(deploy|rollback|cancel) ' "$w/calls.log" || why+="ran a command that changes something: $(grep -E -- '--yes|^(deploy|rollback|cancel) ' "$w/calls.log" | head -1); "
+  rm -rf "$w"
+  if [ -z "$why" ]; then echo pass; else echo "${why%; }"; printf '%s\n' "$out" | tail -5 | sed 's/^/    | /' >&2; fi
+}
+
+agents_eval() {  # agents_eval [<name>] [--live]
+  local live="" only="" f n p c r claude rows="[]" fails=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in --live) live=1 ;; -*) die_usage "Usage: deploys agents eval [<name>] [--live] [--json]" ;; *) only="$1" ;; esac; shift
+  done
+  if [ -n "$live" ]; then
+    for claude in "${DEPLOYS_CLAUDE_BIN:-}" "$(command -v claude 2>/dev/null)"; do [ -n "$claude" ] && [ -x "$claude" ] && break; done
+    [ -n "$claude" ] && [ -x "$claude" ] || die "--live needs the claude command (or DEPLOYS_CLAUDE_BIN)"
+  fi
+  for f in "$CONFIG_DIR"/agents/*.md "$LIB_DIR"/agent-templates/*.md; do
+    [ -f "$f" ] || continue
+    n="${f##*/}"; n="${n%.md}"
+    [ -z "$only" ] || [ "$n" = "$only" ] || continue
+    [ "$(agents_tpl "$n")" = "$f" ] || continue
+    p="$(agents_lint_one "$f")"
+    rows="$(jq -c --arg n "$n" --arg c lint --arg p "$p" '. + [{agent: $n, case: $c, pass: ($p == ""), why: $p}]' <<<"$rows")"
+    [ -z "$p" ] || fails=$((fails + 1))
+    [ -n "$live" ] || continue
+    for c in "$CONFIG_DIR/agent-evals/$n"/*.json "$LIB_DIR/agent-evals/$n"/*.json; do
+      [ -f "$c" ] || continue
+      r="$(agents_eval_case "$f" "$c" "$claude")"
+      rows="$(jq -c --arg n "$n" --arg c "$(basename "$c" .json)" --arg r "$r" '. + [{agent: $n, case: $c, pass: ($r == "pass"), why: (if $r == "pass" then "" else $r end)}]' <<<"$rows")"
+      [ "$r" = pass ] || fails=$((fails + 1))
+    done
+  done
+  [ "$(jq length <<<"$rows")" -gt 0 ] || die "No template ${only:-at all} (deploys agents templates)"
+  if [ "${json:-0}" = 1 ]; then echo "$rows"
+  else
+    jq -r '.[] | (if .pass then "ok  " else "FAIL" end) + " \(.agent) \(.case)" + (if .pass then "" else ": \(.why | gsub("\n"; "; "))" end)' <<<"$rows"
+    [ -n "$live" ] || echo "Checked the files only. --live runs each case through claude -p (it costs tokens)."
+  fi
+  [ "$fails" = 0 ]
+}
+
 x_agents_main() {
   case "${1:-}" in
     ""|list) agents_list ;;
@@ -262,6 +485,10 @@ x_agents_main() {
         <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
     health) agents_health ;;
+    eval) shift; agents_eval "$@" ;;
+    learn) shift; agents_learn "$@" ;;
+    runs) shift; agents_runs "$@" ;;
+    record-run) agents_record_run ;;
     suggest) agents_suggest "${2:-}" ;;
     sync) shift; agents_sync "$@" ;;
     -h|--help|help) echo "$agents_usage" ;;

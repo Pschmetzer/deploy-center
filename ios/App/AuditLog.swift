@@ -12,6 +12,7 @@ enum AuditLog {
         case deployStarted = "deploy.started"
         case rollbackStarted = "rollback.started"
         case cancelled = "deploy.cancelled"
+        case verified = "deploy.verified"         // the check after going live was confirmed (requireVerify, IDEEN-74 914)
         case refused = "policy.refused"
         case keyAdded = "key.added"
         case keyRemoved = "key.removed"
@@ -57,6 +58,7 @@ enum AuditLog {
         var name: String       // the project, or "" for the app
         var detail: String
         var by: String = ""    // the host login that acted, when known
+        var changeClass: ChangeClass? = nil   // of a deploy: emergency, normal or standard (IDEEN-74 906)
     }
 
     static let source = "iphone"
@@ -90,6 +92,7 @@ enum AuditLog {
             "prevHash": prevLine.map { hash(ofLine: $0) as Any } ?? NSNull(),
         ]
         if !e.by.isEmpty { o["by"] = clean(e.by) ?? "" }
+        if let c = e.changeClass { o["changeClass"] = c.rawValue }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
     }

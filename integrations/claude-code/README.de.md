@@ -59,6 +59,7 @@ zeigt, was es geladen hat. Mehr in [docs/CLAUDE-CODE.de.md](../../docs/CLAUDE-CO
 | Subagent | `build-doctor` | Nur lesend, Haiku: jedes Projekt, dessen Build gerade fehlschlägt, mit dem ersten Fehler, seiner Art und dem Fix. Verweist auf `/deploy-center:deploys-fix`. |
 | Subagent | `cost-watch` | Nur lesend, Haiku: Build-Kosten des Monats und Hochrechnung, Team-Budgets, Actions-Minuten, die teuersten Projekte. Setzt kein Limit. |
 | Subagent | `pr-queue` | Nur lesend, Haiku: offene Pull Requests und was jeden blockiert, grüne Bot-Pull-Requests, Previews zum Prüfen, was auf Live wartet. Merged nichts. |
+| Hook | SubagentStop (Option `agent_runs`) | Schreibt nach jedem Subagenten-Lauf Repo, Agent, Modell, Tokens, eine Schätzung zu API-Preisen und den Anfang der Antwort nach `agent-runs.jsonl` im Konfigurationsordner von Deploy Center, im Hintergrund; `deploys agents runs` und die Karte „Agenten“ in der App zeigen sie. Nur lokal. Aus: `agent_runs` auf false oder `DEPLOYS_AGENT_RUNS=off`. |
 | Hook | Sitzungs-Heartbeat (Option `session_control`) | Schreibt je Sitzung eine kleine Datei nach `~/.config/deploys/control` und gibt eine Nachricht von `deploys control send` beim nächsten Schritt an die Sitzung weiter. Standardmäßig aus. [Details](#sitzungssteuerung) |
 | MCP | optional, nicht geladen | Siehe [MCP-Server](#mcp-server). |
 
@@ -92,6 +93,23 @@ an dich als Hinweis (`systemMessage`) und an Claude als Kontext, mit „do not d
   braucht also keinen PATH-Eintrag. Ein selbst installiertes `deploys` wird genommen, wenn die App fehlt.
 - Nach einem Push nennt die Zeile ein Projekt, dessen neuester Build fehlschlug (`/deploy-center:deploys-fix <projekt>`),
   und sagt es, wenn bei einem der Projekte Auto-Deploy noch an ist, statt zu behaupten, der Push sei nicht live gegangen.
+
+## Das Arbeitsprotokoll eines Pull Requests
+
+Der Skill [`deploys-worklog`](skills/deploys-worklog/SKILL.md) sagt einer Sitzung, was sie an einem Pull Request
+eintragen soll ([deploys worklog](../../docs/WORKLOG.de.md)): auf `origin/main` aufgesetzt (im Checkout gemessen), die
+Typprüfung, die Tests, mit ihrem Modell. Deploy Center zeigt es neben dem Pull Request; fehlt der Eintrag „Typprüfung
+grün“, sagt das nur eine dezente Zeile. Kein Merge wartet darauf.
+
+## Das Projekt-Gedächtnis beim Sitzungsstart
+
+[`scripts/session-state.sh`](scripts/session-state.sh) (SessionStart) gibt Claude das Gedächtnis des Projekts im
+Repository der Sitzung mit ([deploys state](../../docs/STATE.de.md)): Entscheidungen, bekannte Fehler und was sie behoben
+hat, deine Regeln und die letzten Verlaufszeilen, höchstens etwa 40 Zeilen (`DEPLOYS_STATE_LINES`). Es liest eine Datei
+auf diesem Mac (das Repository kommt aus `git remote get-url origin`) und fragt nichts online. Nur Information: Es erlaubt
+und verbietet nichts. Still, wenn die Projekte des Repositorys kein Gedächtnis haben. Abschalten mit der Plugin-Option
+`state_hint` oder `DEPLOYS_STATE_HINT=off`. Eine Sitzung trägt mit `deploys state <projekt> add decision|error|rule "…"`
+ein (oder mit dem MCP-Werkzeug `deploys_state_add`).
 
 ## Vor einem Deploy und nach einem Fehlschlag
 
@@ -201,10 +219,10 @@ nach `npm ci` dort. Skill und Befehle funktionieren auch ohne ihn: Sie rufen die
 ```text
 .claude-plugin/marketplace.json        (Repo-Wurzel) der Marketplace: deploy-center
 integrations/claude-code/
-├── .claude-plugin/plugin.json         das Manifest (Name, Version, die Optionen push_reminder, session_hint, deploy_gate, failure_hint, session_control)
+├── .claude-plugin/plugin.json         das Manifest (Name, Version, die Optionen push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      der Skill, den Claude von selbst lädt
-├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos)
+├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
 ├── agents/ship-reviewer.md            der nur lesende Prüf-Subagent
 ├── agents/session-watch.md            der Subagent, der nach hängenden Sitzungen sucht
 ├── agents/build-doctor.md             der Subagent, der fehlschlagende Builds untersucht
@@ -216,6 +234,7 @@ integrations/claude-code/
 ├── scripts/after-failure.sh           weist nach einem fehlgeschlagenen Deploy auf die nur lesende Diagnose hin
 ├── scripts/deploys-call.sh            findet einen Deploy in einem Bash-Befehl (von den beiden oben eingebunden)
 ├── scripts/session-beacon.sh          Heartbeat und Posteingang der Sitzung (Option session_control)
+├── scripts/session-state.sh           das Projekt-Gedächtnis beim Sitzungsstart (Option state_hint)
 └── mcp/deploys.mcp.json               optionale MCP-Konfiguration (der Server aus der App), vom Plugin nicht geladen
 ```
 

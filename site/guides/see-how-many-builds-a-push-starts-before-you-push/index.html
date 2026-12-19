@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="See how many builds a git push starts, before it does · Deploy Center">
 <meta property="og:description" content="A pre-push hook that names every Vercel and Render project a push would build, because auto-deploy is still on for it. Warn, or stop the push, and keep your other hooks.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/",
   "mainEntityOfPage": "https://deploycenter.app/guides/see-how-many-builds-a-push-starts-before-you-push/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>See how many builds a git push starts, before it does</h1>
 <p class="answer">The pre-push hook in <code>integrations/hooks</code> checks, before each push, which projects on that repo still deploy on push, and says how many builds the push would start: Vercel builds every branch you push (the production branch as production, any other as a preview), Render only the branch it is set to. By default it warns and pushes. With one <code>git config</code> line it stops the push instead.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/vor-dem-push-sehen-wie-viele-builds-er-startet/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="install">1. Install the hook</h2>

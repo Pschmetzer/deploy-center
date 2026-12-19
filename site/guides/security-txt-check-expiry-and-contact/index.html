@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="security.txt: check expiry and contact on every site · Deploy Center">
 <meta property="og:description" content="Check that every site serves a valid /.well-known/security.txt: a Contact field, an Expires date not passed or about to pass, with deploys security-txt.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/security-txt-check-expiry-and-contact/",
   "mainEntityOfPage": "https://deploycenter.app/guides/security-txt-check-expiry-and-contact/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>security.txt: check expiry and contact on every site</h1>
 <p class="answer">A <code>security.txt</code> (RFC 9116) at <code>/.well-known/security.txt</code> tells someone who finds a security hole where to report it. It needs a <code>Contact</code> and an <code>Expires</code> field, and an expired file counts as none. <code>deploys security-txt</code> fetches it from every production site and flags a missing Contact, a missing or past Expires, and one that runs out within 30 days. It only reads.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/security-txt-ablauf-und-kontakt-pruefen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>

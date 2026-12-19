@@ -1,0 +1,1 @@
+- Agent runs: the Claude Code plugin records every subagent run (SubagentStop hook, option `agent_runs`, local file `agent-runs.jsonl`): repo, agent, model, tokens, an estimate at API prices and the start of the answer. `deploys agents runs [--days N]`, MCP `deploys_agent_runs`, and the last runs with their cost in the app's Agents card.

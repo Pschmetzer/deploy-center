@@ -367,6 +367,11 @@ ws.failed = 0
 check(ws.failures(stale: true) == .unknown && ws.failures(stale: false) == .none, "widgets: an old snapshot cannot say nothing failed")
 ws.nextScheduled = .init(name: "web", platform: "Vercel", at: sNow)
 check(ws.upcomingRun(at: sNow.addingTimeInterval(-1))?.name == "web" && ws.upcomingRun(at: sNow) == nil, "widgets: a past run is not the next one")
+check(ws.upcomingRuns(at: sNow.addingTimeInterval(-1)).map(\.name) == ["web"], "change calendar: an older snapshot gives its one next run")
+ws.scheduled = [.init(name: "b", platform: "", at: sNow.addingTimeInterval(7200)), .init(name: "a", platform: "Vercel", at: sNow.addingTimeInterval(3600)),
+                .init(name: "a", platform: "Vercel", at: sNow.addingTimeInterval(3600)), .init(name: "old", platform: "", at: sNow.addingTimeInterval(-60))]
+check(ws.upcomingRuns(at: sNow).map(\.name) == ["a", "b"] && ws.upcomingRuns(at: sNow, limit: 1).count == 1, "change calendar: planned runs ahead, soonest first, once")
+check((try? JSONDecoder().decode(DeploySnapshot.self, from: JSONEncoder().encode(ws)))?.scheduled?.count == 4, "change calendar: the list survives the snapshot file")
 // Runs saved before rollbacks were kept still read.
 UserDefaults.standard.set(Data(#"[{"key":"Vercel/a","id":"d1","started":\#(sNow.timeIntervalSinceReferenceDate)}]"#.utf8), forKey: FollowedRuns.defaultsKey)
 check(FollowedRuns.fresh(now: sNow).first?.rollback == nil && FollowedRuns.fresh(now: sNow).first?.id == "d1", "followed runs: an older record still reads")
@@ -1145,6 +1150,7 @@ runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
 runKeyPolicyTests()
 runChangeWindowTests()
+runChangeLogTests()
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)

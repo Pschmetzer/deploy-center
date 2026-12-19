@@ -1,0 +1,1 @@
+- History: a lock left behind by a crash (`journal.jsonl.lock`) is taken away after 30 seconds, as the command line does, so new entries no longer pile up in the waiting file for good. A comment on an entry is written only while the history is locked (tried again for a few seconds), never beside another writer.

@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Use deploys in scripts: exit codes and JSON · Deploy Center">
 <meta property="og:description" content="Which exit code each deploys command returns, how to branch on a deploy that went live, failed or could not be followed, and how --json and jq fit into cron jobs.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/use-deploys-in-scripts-exit-codes-and-json/",
   "mainEntityOfPage": "https://deploycenter.app/guides/use-deploys-in-scripts-exit-codes-and-json/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Use deploys in scripts: exit codes and --json</h1>
 <p class="answer">Every deploys command ends with <code>0</code> when it is done, <code>2</code> on a wrong call and <code>1</code> on an error. A few say more: <code>watch</code> and <code>deploy --wait</code> give <code>1</code> for failed, <code>3</code> when the deploy could not be followed and <code>4</code> when <code>--timeout</code> passed. <code>ci</code> gives <code>2</code> while checks are pending, and <code>window</code> <code>1</code> while it is closed. <code>--json</code> is on every command that lists something.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/deploys-in-skripten-exit-codes-und-json/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="branch">1. Branch on the result</h2>

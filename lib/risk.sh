@@ -83,6 +83,8 @@ export RISK_DEF
 # is stopped and counts as failed. Their output goes to stderr.
 hook_run() {  # hook_run <pre-deploy|post-deploy|on-failure> <platform> <name> [<sha>] [<state>] [<deploy id>]
   local d="$CONFIG_DIR/hooks.d" h perm rc owner me hto="${DEPLOYS_HOOK_TIMEOUT:-300}"
+  # A production start from the terminal: one line in the project's memory (lib/x-state.sh); not for `deploys hooks test`.
+  [ "$1" != post-deploy ] || [ -n "${HOOK_ONLY:-}" ] || [ "${DEPLOY_TARGET:-production}" = preview ] || ! declare -F state_note_deploy >/dev/null || state_note_deploy "$2" "$3" "${4:-}" "${6:-}"
   [ -d "$d" ] || return 0
   me="$(id -un 2>/dev/null)"
   local dperm; dperm="$(ls -ldH "$d" | cut -c1-10)"

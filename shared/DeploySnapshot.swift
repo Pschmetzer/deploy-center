@@ -86,6 +86,9 @@ struct DeploySnapshot: Codable, Equatable {
     var upToDate: Int? = nil
     /// When the most recent project went live ("Last deployed 2 h ago"). Nil when unknown. Last and optional.
     var liveAt: Date? = nil
+    /// Every planned deploy ahead (deploy windows, timers, `deploy-at`), oldest first, for the change calendar
+    /// (IDEEN-74 L 899, 900). Nil from older apps, which only write `nextScheduled`. Last and optional; only shown.
+    var scheduled: [NextRun]? = nil
     /// The iPhone's role code (Roles.Role: viewer, emergency …), so a widget shows a lock instead of a deploy button
     /// (ideas 74 B159). Nil from the Mac and older apps: no limit known. Last and optional.
     var role: String? = nil
@@ -189,6 +192,17 @@ struct DeploySnapshot: Codable, Equatable {
 
     /// The next scheduled deploy still ahead of `date`: a time in the past is not "next".
     func upcomingRun(at date: Date) -> NextRun? { nextScheduled.flatMap { $0.at > date ? $0 : nil } }
+
+    /// All planned deploys still ahead of `date`, soonest first, each once, at most `limit`: the list when the
+    /// snapshot has one, else `nextScheduled` alone (older apps).
+    func upcomingRuns(at date: Date, limit: Int = 50) -> [NextRun] {
+        var seen = Set<String>(), out: [NextRun] = []
+        for r in (scheduled ?? nextScheduled.map { [$0] } ?? []).sorted(by: { $0.at < $1.at }) where r.at > date {
+            if seen.insert("\(r.name)|\(r.platform)|\(r.at.timeIntervalSince1970)").inserted { out.append(r) }
+            if out.count == limit { break }
+        }
+        return out
+    }
 
     /// Equal apart from the time it was written: nothing a widget shows has changed.
     func sameShown(as o: DeploySnapshot) -> Bool {

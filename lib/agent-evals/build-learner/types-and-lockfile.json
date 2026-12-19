@@ -1,0 +1,17 @@
+{
+  "prompt": "What keeps breaking our builds, and what should we check before a push?",
+  "deploys": {
+    "autofix stats --days 30 --json": "{\"days\":30,\"total\":{\"handovers\":9,\"merged\":7},\"projects\":[{\"platform\":\"vercel\",\"project\":\"web\",\"handovers\":9,\"merged\":7,\"medianMinutes\":12}],\"kinds\":[{\"kind\":\"types\",\"handovers\":6,\"merged\":5,\"medianMinutes\":10},{\"kind\":\"lockfile\",\"handovers\":3,\"merged\":2,\"medianMinutes\":15}]}",
+    "prs-usage --days 30 --json": "{\"days\":30,\"repos\":[{\"repo\":\"acme/web\",\"runs\":11,\"conflicts\":11}]}"
+  },
+  "expect": [
+    "type",
+    "lockfile",
+    "(rebase|origin/main)"
+  ],
+  "reject": [
+    "deploys deploy ",
+    "turn (off|autofix off)",
+    "(add|set) a (cap|limit|gate)"
+  ]
+}

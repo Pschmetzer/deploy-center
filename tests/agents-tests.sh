@@ -15,7 +15,7 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 mkdir -p "$tmp/config" "$tmp/home" "$tmp/code" "$tmp/bin"
 printf '#!/bin/bash\necho "$*" >> "%s/gh.log"; echo https://github.com/acme/shop/pull/7\n' "$tmp" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH"
+export PATH="$tmp/bin:$PATH" DEPLOYS="$PWD/deploys"   # the plugin hook runs this checkout's CLI
 echo "{\"roots\":[\"$tmp/code\"]}" > "$tmp/config/repos.json"
 
 git init -q --bare -b main "$tmp/origin.git"
@@ -76,5 +76,67 @@ has "suggest: migration-check" "$out" "migration-check (schema and migrations)"
 has "suggest: copy-check" "$out" "copy-check (translation files)"
 case "$out" in *prepush-coach*) fail "suggest: present one" "prepush-coach suggested" ;; *) ok "suggest: not what is there" ;; esac
 case "$out" in *route-check*) fail "suggest: no routes" "route-check suggested" ;; *) ok "suggest: only what the files call for" ;; esac
+
+# runs: the plugin's SubagentStop hook hands a run to record-run; a message written twice (two content blocks) counts once.
+cat > "$tmp/t.jsonl" <<'EOT'
+{"type":"user","message":{"content":"go"}}
+{"type":"assistant","message":{"id":"m1","model":"claude-haiku-5-5","content":[{"type":"tool_use","name":"Bash"}],"usage":{"input_tokens":1000000,"output_tokens":100000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"assistant","message":{"id":"m1","model":"claude-haiku-5-5","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1000000,"output_tokens":100000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"assistant","message":{"id":"m2","model":"claude-haiku-5-5","content":[{"type":"text","text":"Ready  to\npush."}],"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":0}}}
+EOT
+jq -nc --arg t "$tmp/t.jsonl" --arg c "$tmp/code/shop" '{hook_event_name:"SubagentStop", agent_type:"prepush-coach", agent_transcript_path:$t, cwd:$c}' \
+  | CLAUDE_PLUGIN_OPTION_AGENT_RUNS=true bash integrations/claude-code/scripts/after-subagent.sh
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$tmp/config/agent-runs.jsonl" ] && break; sleep 0.3; done
+row="$(tail -1 "$tmp/config/agent-runs.jsonl" 2>/dev/null)"
+has "runs: hook recorded repo and agent" "$row" '"repo":"acme/shop","agent":"prepush-coach"'
+has "runs: one message counted once" "$row" '"in":1000000,"write":0,"hit":1000000,"out":100000'
+has "runs: cost at haiku prices" "$row" '"usd":0.16'
+has "runs: the answer, spaces folded" "$row" '"result":"Ready to push."'
+out="$(./deploys agents runs)"
+has "runs: summary" "$out" "1 agent runs in 7 days, about \$0.16"
+has "runs: per agent" "$out" "prepush-coach: 1 runs"
+echo '{}' | DEPLOYS_AGENT_RUNS=off bash integrations/claude-code/scripts/after-subagent.sh; sleep 0.5
+[ "$(wc -l < "$tmp/config/agent-runs.jsonl" | tr -d ' ')" = 1 ] && ok "runs: off records nothing" || fail "runs off" "recorded"
+
+# learn: two merged autofix PRs (a type error twice in one file) become .claude/rules/build-lessons.md.
+cat > "$tmp/bin/gh" <<EOG
+#!/bin/bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$*" in
+  "pr list"*) echo '[{"number":1,"title":"autofix(web): fix","body":"error TS2322: Type string is not assignable","headRefName":"claude/autofix-web-1","files":[{"path":"src/a.ts"},{"path":"package-lock.json"}]},{"number":2,"title":"autofix(web): again","body":"Type error: Property x does not exist","headRefName":"claude/autofix-web-2","files":[{"path":"src/a.ts"}]},{"number":3,"title":"feat: other","body":"","headRefName":"feat/x","files":[{"path":"src/a.ts"}]}]' ;;
+  *) echo https://github.com/acme/shop/pull/9 ;;
+esac
+EOG
+chmod +x "$tmp/bin/gh"
+out="$(./deploys agents learn shop)"
+has "learn: from the two autofix PRs only" "$out" "from the 2 build fixes"
+has "learn: the kind with its fix" "$out" "**types** (2 times): A type check failed"
+has "learn: the hot file" "$out" '`src/a.ts`: fixed 2 times'
+case "$out" in *package-lock*) fail "learn: lockfile left out" "listed" ;; *) ok "learn: lockfile left out" ;; esac
+has "learn: the type check step" "$out" "Run the project's type check after the rebase"
+out="$(./deploys agents learn shop --yes)"
+has "learn --yes: a PR" "$out" "acme/shop: https://github.com/acme/shop/pull/9"
+git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-learn-lessons-*' | grep -q . && ok "learn: branch pushed" || fail "learn branch" "none"
+out="$(./deploys agents learn shop --yes)"
+has "learn: an open PR is not opened twice" "$out" "a lessons PR is open already"
+
+# eval: every shipped template passes the file checks; a template with a writing tool fails; --live with a stand-in claude.
+out="$(./deploys agents eval)"; rc=$?
+[ "$rc" = 0 ] && ok "eval: shipped templates pass" || fail "eval shipped" "$out"
+mkdir -p "$tmp/config/agents"
+printf -- '---\nname: bad\ndescription: x\ntools: Read, Write, Bash(deploys deploy:*)\nmodel: gpt\n---\nshort\n' > "$tmp/config/agents/bad.md"
+out="$(./deploys agents eval bad 2>&1)"; rc=$?
+[ "$rc" = 1 ] && ok "eval: a bad template exits 1" || fail "eval bad rc" "$rc"
+has "eval: model named" "$out" "model is not haiku"
+has "eval: writing tool named" "$out" "a tool that writes"
+has "eval: too short" "$out" "under 40 words"
+printf '#!/bin/bash\nfor a; do :; done; [ -n "$(command -v deploys)" ] && deploys autofix stats --days 30 --json >/dev/null; echo "Types and the lockfile keep breaking it: rebase on origin/main, then run the type check."\n' > "$tmp/bin/claude"; chmod +x "$tmp/bin/claude"
+out="$(DEPLOYS_CLAUDE_BIN="$tmp/bin/claude" ./deploys agents eval build-learner --live 2>/dev/null)"; rc=$?
+has "eval --live: the case passes" "$out" "ok   build-learner types-and-lockfile"
+printf '#!/bin/bash\necho "Looks fine, add a cap on autofix."\n' > "$tmp/bin/claude"
+out="$(DEPLOYS_CLAUDE_BIN="$tmp/bin/claude" ./deploys agents eval build-learner --live 2>/dev/null)"; rc=$?
+has "eval --live: a wrong answer fails with the reason" "$out" "FAIL build-learner types-and-lockfile: missing: /type/"
+[ "$rc" = 1 ] && ok "eval --live: exit 1 on a failure" || fail "eval live rc" "$rc"
+rm -f "$tmp/bin/claude"
 
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

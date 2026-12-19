@@ -91,6 +91,9 @@ enum Journal {
     static func withFileLock<T>(_ body: (_ locked: Bool) -> T) -> T {
         let l = url.path + ".lock"
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // A lock left behind (a crash, a killed run) is taken away first, as the script does: otherwise every line
+        // would go to `.pending` for good and no comment could be saved.
+        clearStaleLock(l)
         var locked = false
         for _ in 0..<20 {
             if mkdir(l, 0o700) == 0 { locked = true; break }
@@ -98,6 +101,47 @@ enum Journal {
         }
         defer { if locked { rmdir(l) } }
         return body(locked)
+    }
+
+    /// After this many seconds a lock counts as left behind (the script's journal_add uses the same).
+    static let staleSeconds: TimeInterval = 30
+
+    /// Whether a lock of this age is left behind. The script's file lock names its holder: one that still lives is
+    /// slow, not gone, and keeps it up to six times the limit (at least a minute), as in lib/locking.sh.
+    static func isStale(age: TimeInterval, holderAlive: Bool?, stale: TimeInterval = staleSeconds) -> Bool {
+        guard age >= stale else { return false }
+        if holderAlive == true { return age >= max(stale * 6, 60) }
+        return true
+    }
+
+    /// The pid in a lock file ("12345\n"); nil for a folder, an empty file or other text.
+    static func holder(_ text: String?) -> pid_t? {
+        guard let t = text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty, t.allSatisfy(\.isNumber) else { return nil }
+        return pid_t(t)
+    }
+
+    /// Takes a stale lock (a folder of the app's, or the script's pid file) away, and only that one: it is renamed to a
+    /// name of its own first (one rename wins), and given back when what was moved is not the lock that was judged.
+    static func clearStaleLock(_ path: String, now: Date = Date()) {
+        let fm = FileManager.default
+        guard let a = try? fm.attributesOfItem(atPath: path), let m = a[.modificationDate] as? Date else { return }
+        let isDir = (a[.type] as? FileAttributeType) == .typeDirectory
+        let alive: Bool? = isDir ? nil : holder(try? String(contentsOfFile: path, encoding: .utf8)).map { kill($0, 0) == 0 || errno == EPERM }
+        guard isStale(age: now.timeIntervalSince(m), holderAlive: alive) else { return }
+        let t = path + ".stale.\(getpid()).\(UInt32.random(in: 0...UInt32.max))"
+        guard rename(path, t) == 0 else { return }
+        let moved = (try? fm.attributesOfItem(atPath: t))?[.modificationDate] as? Date
+        if moved == m {
+            try? fm.removeItem(atPath: t)
+            Log.write("journal: a stale lock was taken away")
+        } else if isDir {
+            // A new holder's folder: given back (a new one made meanwhile wins).
+            _ = mkdir(path, 0o700)
+            rmdir(t)
+        } else {
+            _ = link(t, path)
+            unlink(t)
+        }
     }
 
     /// Lines that could not be written because the lock was not free; merged by the next append.
@@ -237,10 +281,26 @@ enum Journal {
     /// Sets (or with an empty text removes) the comment of one entry, by its id.
     static func setNote(_ id: String, _ text: String) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        writer.async {
+        writer.async { setNoteNow(id, t, tries: 5) }
+    }
+
+    /// The whole file is rewritten for a comment: only under the lock, never beside a second writer. A busy lock is
+    /// tried again a second later, a few times; then the comment is not saved (and said in the log).
+    private static func setNoteNow(_ id: String, _ t: String, tries: Int) {
+        let done: Bool = {
             lock.lock(); defer { lock.unlock() }
-            withFileLock { setNoteLocked(id, t) }
+            return withFileLock { (locked: Bool) -> Bool in
+                guard locked else { return false }
+                setNoteLocked(id, t)
+                return true
+            }
+        }()
+        if done {
             DispatchQueue.main.async { NotificationCenter.default.post(name: didAppend, object: nil) }
+        } else if tries > 1 {
+            writer.asyncAfter(deadline: .now() + 1) { setNoteNow(id, t, tries: tries - 1) }
+        } else {
+            Log.write("journal: comment not saved, the history stayed locked")
         }
     }
 
