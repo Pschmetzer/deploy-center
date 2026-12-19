@@ -85,5 +85,7 @@ enum Notes {
         try? await UNUserNotificationCenter.current().add(r)
         // The history of this iPhone: the text without the cause line, and never the masked body.
         var box = NoteInbox.load(); box.add(noteId: id, text: hide ? c.body : body, project: project); box.save()
+        // On the main thread: the open history and the settings' number read it again.
+        await MainActor.run { NotificationCenter.default.post(name: .noteInboxChanged, object: nil) }
     }
 }

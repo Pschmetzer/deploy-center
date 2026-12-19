@@ -51,6 +51,8 @@ while [ $# -gt 0 ]; do case "$1" in --jq) jqx="$2"; shift ;; -*) ;; *) path="$1"
 answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
 case "$path" in
   repos/acme/shop/commits/*/pulls) jq -c '.prs | map(del(.reviews))' "$APC" | answer ;;
+  repos/acme/shop/commits/*) c="${path#repos/acme/shop/commits/}"
+    jq -c --arg c "$c" '[.prs[] | select(.head.sha == $c) | .headDate // empty][0] // null | {commit:{committer:{date:.}}}' "$APC" | answer ;;
   repos/acme/shop/pulls/*/reviews) n="${path#repos/acme/shop/pulls/}"; n="${n%/reviews}"; jq -c --argjson n "$n" '[.prs[] | select(.number == $n) | .reviews[]]' "$APC" | answer ;;
   "repos/acme/shop/issues?state=open&per_page=100") jq -c '.issues' "$APC" | answer ;;
   repos/acme/shop/issues/*/events) n="${path#repos/acme/shop/issues/}"; n="${n%/events}"; jq -c --arg n "$n" '.events[$n] // []' "$APC" | answer ;;
@@ -65,7 +67,7 @@ aout="$(PATH="$abin:$PATH" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 DEPLOYS_NOW="fri 10:0
   n="$(jq length "$ACASES")"; i=0
   while [ "$i" -lt "$n" ]; do
     APC="$(mktemp)"; export APC; jq -c ".[$i]" "$ACASES" > "$APC"
-    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")")"
+    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")")"
     eff="$(jq -c "if .validHours then {projects:{shop:{approvalsValidHours:{value:.validHours}}}} else {} end" "$APC")"
     a="$(team_expire "$eff" shop "$a")"
     jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort), blocked:([(.blocked // [])[].user] | sort), wantBlocked:((\$c[0].changesRequested // []) | sort)}" <<<"$a"
