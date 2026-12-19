@@ -267,13 +267,15 @@ struct ProjectList: View {
             }
         }
         .onSubmit(of: .search) { if store.projects.contains(where: matches) { RecentSearches.add(query) } }
-        // ⌘1–4 and ⌘P (Shortcuts.swift).
+        // ⌘1–6 and ⇧⌘P (Shortcuts.swift).
         .focusedSceneValue(\.listActions, ListActions(
             filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } },
             search: { searchFocus = true }, toggleChanged: { onlyChanged.toggle() }, toggleGroups: { byRepo.toggle() },
             hide: selected.flatMap { p in p.group == .waiting ? { hide(p) } : nil },
             copy: selected.flatMap { p in p.shownDomain.map { d in { UIPasteboard.general.string = d } } },
-            twoHosts: Set(store.projects.map(\.provider)).count > 1))
+            twoHosts: Set(store.projects.map(\.provider)).count > 1,
+            current: ListShortcut.allCases.first { Self.scope(for: $0) == scope },
+            pinned: selected.map { pins.contains($0.key) } ?? false))
         // Escape in the search: clear it and go back to the list.
         .onKeyPress(.escape) {
             guard searchFocus || !query.isEmpty else { return .ignored }
@@ -373,15 +375,18 @@ struct ProjectList: View {
 
     private var sameAsAbove: Set<String> { SameChanges.repeated(store.projects.filter { $0.group == .waiting }) }
     private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
-    private func pick(_ s: ListShortcut) {
+    private static func scope(for s: ListShortcut) -> Scope {
         switch s {
-        case .all: scope = .all
-        case .waiting: scope = .waiting
-        case .building: scope = .building
-        case .failed: scope = .failed
-        case .vercel: scope = .vercel
-        case .render: scope = .render
+        case .all: .all
+        case .waiting: .waiting
+        case .building: .building
+        case .failed: .failed
+        case .vercel: .vercel
+        case .render: .render
         }
+    }
+    private func pick(_ s: ListShortcut) {
+        scope = Self.scope(for: s)
         // The scope bar is hidden without a search: say what the key did.
         let n = store.projects.filter(matches).count
         AccessibilityNotification.Announcement(L("Filter: \(scope.title), \(n) projects", "Filter: \(scope.title), \(n) Projekte")).post()

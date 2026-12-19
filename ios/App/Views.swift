@@ -86,8 +86,9 @@ struct RootView: View {
         .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
         .sheet(isPresented: $guide) { SetupGuideView(store: store) }
         .deployQuestions(store: store, asks: asks)
-        // For Siri's suggestions (no donation where names must stay inside the app).
-        .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
+        // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
+        .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
+        .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) } }
