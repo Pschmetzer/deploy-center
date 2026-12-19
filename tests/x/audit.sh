@@ -1,0 +1,78 @@
+#!/bin/bash
+# deploys audit (lib/x-audit.sh): verify and import an iPhone audit log (ios/Tests/fixtures/audit/iphone.jsonl, written by
+# ios/App/AuditLog.swift), list it with this Mac's journal and the team journal, filters, CSV, ECS, summary. Made-up names.
+. "$(dirname "$0")/lib.sh"
+fx=ios/Tests/fixtures/audit/iphone.jsonl
+sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+jline() {  # jline <at> <name> <result> [by] [detail]: a journal line with its hash chain
+  local prev=""; [ ! -s "$DEPLOYS_JOURNAL" ] || prev="$(tail -n 1 "$DEPLOYS_JOURNAL" | sha)"
+  jq -nc --arg at "$1" --arg n "$2" --arg r "$3" --arg by "${4:-}" --arg d "${5:-}" --arg h "$prev" \
+    '{at:$at, platform:"Vercel", name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + {prevHash:(if $h == "" then null else $h end)}' >> "$DEPLOYS_JOURNAL"
+}
+
+expect "nothing yet" "$(cli audit list --since 2026-01-01)" "Nothing in that time."
+has "no imports yet" "$(cli audit imports)" "No audit log imported yet"
+
+# verify: the phone's file holds; a changed line is found.
+has "verify: the phone's chain" "$(cli audit verify "$fx")" "No broken link"
+sed '3s/shop-api/shop-apx/' "$fx" > "$tmp/changed.jsonl"
+cli audit verify "$tmp/changed.jsonl" >/dev/null; expect "verify: a changed line, exit 1" "$?" "1"
+expect "verify --json" "$(cli audit verify "$fx" --json | jq -c '[.lines, .linked, .broken]')" '[5,4,[]]'
+
+# import: refused when broken, not JSON, or a key in it; then once, again (no copy), grown (replaced).
+cli audit import "$tmp/changed.jsonl" >/dev/null 2>&1; expect "import: a broken chain is refused" "$?" "1"
+printf 'hello\n' > "$tmp/text.txt"; cli audit import "$tmp/text.txt" >/dev/null 2>&1; expect "import: no log is refused" "$?" "1"
+jq -c '.detail = "deploy with VERCEL_TOKEN=abcd1234efgh5678ijkl"' "$fx" | head -n 1 > "$tmp/key.jsonl"
+cli audit import "$tmp/key.jsonl" >/dev/null 2>&1; expect "import: a key in a line is refused" "$?" "1"
+expect "import: nothing kept after refusals" "$(ls "$DEPLOYS_CONFIG/audit" 2>/dev/null | wc -l | tr -d ' ')" "0"
+head -n 3 "$fx" > "$tmp/part.jsonl"
+has "import: the first part" "$(cli audit import "$tmp/part.jsonl")" "Imported 3 entries"
+has "import: the same again" "$(cli audit import "$tmp/part.jsonl")" "Already imported"
+has "import: the grown log replaces it" "$(cli audit import "$fx")" "Updated: 2 new entries, 5 in all"
+has "import: a shorter copy later" "$(cli audit import "$tmp/part.jsonl")" "the copy here is longer"
+expect "import: one file" "$(ls "$DEPLOYS_CONFIG/audit" | wc -l | tr -d ' ')" "1"
+f="$(ls "$DEPLOYS_CONFIG/audit"/*.jsonl)"
+expect "import: the folder is private" "$(ls -ld "$DEPLOYS_CONFIG/audit" | cut -c1-10)" "drwx------"
+expect "import: the file is private" "$(ls -l "$f" | cut -c1-10)" "-rw-------"
+expect "import: the bytes are kept (chain)" "$(cmp -s "$f" "$fx"; echo $?)" "0"
+{ head -n 3 "$fx"; jq -c '.detail = "another phone"' <<<"$(sed -n 4p "$fx")"; } > "$tmp/other.jsonl"
+cli audit import "$tmp/other.jsonl" >/dev/null 2>&1; expect "import: another log with the same start is refused" "$?" "1"
+has "imports: listed" "$(cli audit imports)" "5 entries  2026-12-23T04:26:40Z"
+
+# The Mac's journal and the team journal next to it.
+jline 2026-12-22T10:00:00Z shop-web live dev-two
+jline 2026-12-22T11:00:00Z shop-api skipped "" "outside the window"
+printf '{"at":%s,"kind":"forced","project":"shop-api","platform":"render","sha":"9b1d2e4","by":"dev-two","need":1,"approvals":[],"reason":"hotfix for the checkout"}\n' "$(jq -nr '"2026-12-22T12:00:00Z" | fromdateiso8601')" > "$DEPLOYS_CONFIG/team-journal.jsonl"
+j="$(cli audit list --since 2026-12-01 --json)"
+expect "list: every source" "$(jq -c 'map(.source) | unique' <<<"$j")" '["iphone","mac","team"]'
+expect "list: oldest first" "$(jq -r '.[0].at' <<<"$j")" "2026-12-22T10:00:00Z"
+expect "list: actions" "$(jq -c 'map(.action)' <<<"$j")" '["deploy","refused","force","key","deploy","refused","rollback","cancel"]'
+expect "list: the iPhone's event code" "$(jq -r '.[4].event' <<<"$j")" "deploy.started"
+expect "list --by" "$(cli audit list --since 2026-12-01 --by dev-one --json | jq -c 'map(.action)')" '["deploy","rollback"]'
+expect "list --project and --action" "$(cli audit list --since 2026-12-01 --project shop-api --action refused,force --json | jq -c 'map(.source)')" '["mac","team","iphone"]'
+expect "list --source" "$(cli audit list --since 2026-12-01 --source iphone --json | jq length)" "5"
+expect "list --until" "$(cli audit list --since 2026-12-01 --until 2026-12-22 --json | jq length)" "3"
+expect "list --days: the fixture is not in the last 30 days of a run before it" "$(cli audit list --days 0 --json | jq 'map(select(.at < "2026-12-01")) | length')" "0"
+t="$(cli audit list --since 2026-12-01)"
+has "text: a line" "$t" "2026-12-22T12:00:00Z  team  force    shop-api  by dev-two  hotfix for the checkout"
+has "text: the count" "$t" "8 entries."
+c="$(cli audit list --since 2026-12-01 --csv)"
+expect "csv: a header and a line each" "$(wc -l <<<"$c" | tr -d ' ')" "9"
+has "csv: header" "$c" "at,source,by,project,platform,action,outcome,event,detail,origin"
+printf '{"at":%s,"kind":"forced","project":"shop-web","by":"dev-two","reason":"=HYPERLINK(\\"x\\")"}\n' "$(jq -nr '"2026-12-22T13:00:00Z" | fromdateiso8601')" >> "$DEPLOYS_CONFIG/team-journal.jsonl"
+has "csv: a formula is defused" "$(cli audit list --since 2026-12-01 --csv)" "\"'=HYPERLINK(\"\"x\"\")\""
+e="$(cli audit list --since 2026-12-01 --ecs | head -n 1)"
+expect "ecs: field names" "$(jq -c '[."@timestamp", .event.action, .event.dataset, .user.name, .service.name, .labels.source]' <<<"$e")" '["2026-12-22T10:00:00Z","deploy","deploycenter.audit","dev-two","shop-web","mac"]'
+expect "ecs: no null fields" "$(cli audit list --since 2026-12-01 --ecs | grep -c null)" "0"
+
+s="$(cli audit summary --month 2026-12 --json)"
+expect "summary: counts" "$(jq -c '[.entries, .refused, .forced, (.people | length)]' <<<"$s")" '[9,2,2,2]'
+expect "summary: by source" "$(jq -c '.bySource' <<<"$s")" '{"iphone":5,"mac":2,"team":2}'
+has "summary: text" "$(cli audit summary --month 2026-12)" "Audit 2026-12: 9 entries"
+expect "summary: another month" "$(cli audit summary --month 2026-11 --json | jq .entries)" "0"
+cli audit summary --month 12-2026 >/dev/null 2>&1; expect "summary: bad month, usage error" "$?" "2"
+cli audit list --since yesterday >/dev/null 2>&1; expect "list: bad date, usage error" "$?" "2"
+cli audit nonsense >/dev/null 2>&1; expect "unknown subcommand: usage error" "$?" "2"
+expect "the journal was not changed" "$(wc -l < "$DEPLOYS_JOURNAL" | tr -d ' ')" "2"
+has "listed in more" "$(cli more)" "audit"
+exit "$fails"
