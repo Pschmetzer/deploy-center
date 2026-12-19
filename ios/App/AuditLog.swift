@@ -101,6 +101,8 @@ enum AuditLog {
             "result": e.event.result, "seconds": NSNull(), "detail": e.detail.isEmpty ? "" : (clean(e.detail) ?? notStored),
             "source": source, "event": e.event.rawValue,
             "prevHash": prevLine.map { hash(ofLine: $0) as Any } ?? NSNull(),
+            // IDEEN-74 281: a count that only goes up, next to the time (which the phone's clock can move).
+            "seq": seq(of: prevLine).map { $0 + 1 } ?? 1,
         ]
         if !e.by.isEmpty { o["by"] = clean(e.by) ?? "" }
         if let c = e.changeClass { o["changeClass"] = c.rawValue }
@@ -108,6 +110,13 @@ enum AuditLog {
         if !e.device.isEmpty { o["device"] = String(e.device.prefix(32)) }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
+    }
+
+    /// The `seq` of a line; nil for no line, a line without one (written before 281) or one that cannot be read.
+    static func seq(of line: String?) -> Int? {
+        guard let l = line, let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any],
+              let n = o["seq"] as? NSNumber, String(cString: n.objCType) != "c" else { return nil }
+        return n.intValue
     }
 
     /// The last complete line of a file's text (a cut last line without its newline is still a line: the Mac ends it first).
@@ -138,12 +147,15 @@ enum AuditLog {
         /// Lines whose time is earlier than the line before (IDEEN-74 282): the phone's clock went back. The chain still
         /// holds, so ok stays true; the times of those lines are not to be trusted.
         var backwards: [Int] = []
+        /// Lines whose seq is not the one before plus 1 (281): a line in between is missing, or two were swapped.
+        /// Lines without a seq (older ones) are not counted either way.
+        var seqGaps: [Int] = []
         var ok: Bool { broken.isEmpty }
     }
 
     /// The same check as `deploys journal verify`: the first line is not checked.
     static func verify(_ text: String) -> Check {
-        var c = Check(), prev: String?, prevAt: Date?
+        var c = Check(), prev: String?, prevAt: Date?, prevSeq: Int?
         if text.isEmpty { return c }
         for (i, sub) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let l = String(sub)
@@ -156,6 +168,9 @@ enum AuditLog {
                     if ph == hash(ofLine: p) { c.linked += 1 } else { c.broken.append(c.lines) }
                 } else { c.unlinked += 1 }
             }
+            let sq = (obj?["seq"] as? NSNumber).flatMap { String(cString: $0.objCType) == "c" ? nil : $0.intValue }
+            if let p = prevSeq, let n = sq, n != p + 1 { c.seqGaps.append(c.lines) }
+            prevSeq = sq
             prev = l
             // Whole seconds in UTC as stamp writes them; a line without a readable time leaves the last one as it was.
             if let s = obj?["at"] as? String, let at = ISO8601DateFormatter().date(from: s) {
@@ -191,15 +206,49 @@ enum AuditLog {
         return out
     }
 
+    /// What travels with an export (IDEEN-74 266): which phone (its hash, never its name), which app version, which span,
+    /// where the chain starts and ends and whether it held. A separate JSON document, so the exported lines stay exactly
+    /// as written and their chain still verifies.
+    struct Manifest: Equatable {
+        var device: String
+        var appVersion: String
+        var from: String?, to: String?
+        var lines: Int
+        var firstHash: String?, lastHash: String?
+        var firstSeq: Int?, lastSeq: Int?
+        var chainOK: Bool
+    }
+
+    static func manifest(_ text: String, device: String, appVersion: String) -> Manifest {
+        let ls = text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+        let at = rows(text).map(\.at).filter { !$0.isEmpty }
+        return Manifest(device: String(device.prefix(32)), appVersion: String(appVersion.prefix(32)), from: at.min(), to: at.max(),
+                        lines: ls.count, firstHash: ls.first.map(hash(ofLine:)), lastHash: ls.last.map(hash(ofLine:)),
+                        firstSeq: seq(of: ls.first), lastSeq: seq(of: ls.last), chainOK: verify(text).ok)
+    }
+
+    static func manifestJSON(_ m: Manifest, exportedAt: Date) -> String {
+        func v(_ x: Any?) -> Any { x ?? NSNull() }
+        let o: [String: Any] = ["kind": "deploy-center-audit-export", "version": 1, "exportedAt": stamp(exportedAt), "source": source,
+                                "device": m.device, "appVersion": m.appVersion, "from": v(m.from), "to": v(m.to), "lines": m.lines,
+                                "firstHash": v(m.firstHash), "lastHash": v(m.lastHash), "firstSeq": v(m.firstSeq), "lastSeq": v(m.lastSeq),
+                                "chainOK": m.chainOK]
+        let d = (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        return String(data: d, encoding: .utf8) ?? "{}"
+    }
+
     /// The sentence for the screen: how the chain stands.
     static func summary(_ c: Check) -> String {
         if c.lines == 0 { return L("No entries yet.", "Noch keine Einträge.") }
         let back = c.backwards.map(String.init).joined(separator: ", ")
+        let gaps = c.seqGaps.map(String.init).joined(separator: ", ")
+        let count = c.seqGaps.isEmpty ? "" : " " + L("The count jumps at line \(gaps): a line before it is missing or out of order.",
+                                                     "In Zeile \(gaps) springt die Zählung: Eine Zeile davor fehlt oder steht an falscher Stelle.")
         let clock = c.backwards.isEmpty ? "" : " " + L("The time goes back at line \(back): the phone's clock was set back, so those times are not certain.",
                                                        "In Zeile \(back) geht die Zeit zurück: Die Uhr des Handys wurde zurückgestellt, diese Zeiten sind nicht sicher.")
         if c.ok {
             return L("\(c.lines) entries, \(c.linked) linked to the one before. No broken link.",
-                     "\(c.lines) Einträge, \(c.linked) mit dem vorigen verkettet. Keine Lücke.") + clock
+                     "\(c.lines) Einträge, \(c.linked) mit dem vorigen verkettet. Keine Lücke.") + count + clock
         }
         let at = c.broken.map(String.init).joined(separator: ", ")
         return L("The link before line \(at) does not match: an entry there was changed or removed.",
