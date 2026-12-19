@@ -404,6 +404,7 @@ deploys explain my-project              # why a project is (not) counted as chan
 deploys diff my-project                 # commits and files between what is live and the branch, and the GitHub compare link
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys waiting [--out waiting.md]      # everything merged but not live as one Markdown report to paste: commits, risk and pull requests per project
+deploys cab [--markdown] [--json]       # what waits to go live, sorted as a Change Advisory Board reads it (ITIL): emergency (a title says hotfix, emergency, urgent, incident, SEV-1/2, P0), normal (risk not known, migrations, config, environment files, runtime, workflows, a revert, a large diff or more than 50 files), standard (the rest: low risk or dependencies only); each with the approvals the team config asks for. --markdown: to paste (titles of others defused). The iPhone app uses the same rules. Reads only
 deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)
 deploys control list --json            # per session also waitingS: how long one that ended its turn waits for you (the list says "waits for you 12 min")
 deploys control list                   # a session that waits for your answer to a permission question is marked ? (asking in --json); Deploy Center never answers it
