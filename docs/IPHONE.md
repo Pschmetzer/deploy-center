@@ -81,12 +81,16 @@ task whose progress the system shows); neither is promised, so the end also come
 - **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",
   "Live today", "Read now and say what waits" and "Prepare a deploy". The first three and "Read now and say what waits" also return a number (waiting pull requests,
   failed projects, projects live today) that an "If" can test. They need the phone unlocked and answer from the last
-  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Three to try:
+  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Five to try:
   1. *Read the failures when I get home:* Personal Automation "Arrive" at home, then "Failed deploys"; add "If the
      number is greater than 0" before it so the phone stays quiet when nothing failed.
   2. *Morning list:* Personal Automation "Time of day" 8:00, then "Read now and say what waits".
   3. *Deploy one project from the Action button:* "Prepare a deploy" with a project chosen. It only opens the question;
      nothing starts until you confirm with Face ID.
+  4. *Only failures while I work:* Settings → Focus → a Focus (Work, Sleep …) → Focus filters → "Deploy Center
+     notifications" → "Only failures". While that Focus is on, the background check reports failed builds only.
+  5. *An NFC tag at the desk:* Personal Automation "NFC" with the tag, then "Is a project live?" for one project; it
+     returns yes or no, so "If … is false" can follow with "Open a project". It needs the phone unlocked.
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added.
 

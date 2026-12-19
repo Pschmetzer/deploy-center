@@ -83,12 +83,18 @@ Mitteilung.
   „Fehlgeschlagene Deploys“, „Heute live“, „Jetzt neu lesen und sagen, was wartet“ und „Einen Deploy vorbereiten“. Die ersten drei und „Jetzt neu lesen und sagen, was wartet“ geben auch eine
   Zahl zurück (wartende Pull Requests, fehlgeschlagene Projekte, heute live gegangene Projekte), die ein „Wenn“ prüfen
   kann. Sie brauchen das entsperrte iPhone und antworten aus dem zuletzt gespeicherten Stand; „Jetzt neu lesen und sagen, was wartet“ liest
-  vorher deine Projekte (höchstens 10 Sekunden). Drei zum Ausprobieren:
+  vorher deine Projekte (höchstens 10 Sekunden). Fünf zum Ausprobieren:
   1. *Fehler vorlesen, wenn ich nach Hause komme:* Persönliche Automation „Ankommen“ zu Hause, dann „Fehlgeschlagene
      Deploys“; davor „Wenn die Zahl größer als 0 ist“, damit das iPhone still bleibt, wenn nichts fehlschlug.
   2. *Morgenliste:* Persönliche Automation „Tageszeit“ 8:00, dann „Jetzt neu lesen und sagen, was wartet“.
   3. *Ein Projekt per Action-Taste deployen:* „Einen Deploy vorbereiten“ mit gewähltem Projekt. Das öffnet nur die Frage;
      nichts startet, bis du mit Face ID bestätigst.
+  4. *Nur Fehler, während ich arbeite:* Einstellungen → Fokus → ein Fokus (Arbeit, Schlafen …) → Fokusfilter →
+     „Mitteilungen von Deploy Center“ → „Nur Fehler“. Solange dieser Fokus an ist, meldet die Hintergrundprüfung nur
+     fehlgeschlagene Builds.
+  5. *Ein NFC-Tag am Schreibtisch:* Persönliche Automation „NFC“ mit dem Tag, dann „Ist ein Projekt live?“ für ein
+     Projekt; es gibt Ja oder Nein zurück, also kann „Wenn … falsch ist“ mit „Ein Projekt öffnen“ folgen. Es braucht
+     das entsperrte iPhone.
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
   Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
 
