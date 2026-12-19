@@ -50,6 +50,14 @@ A command that passed the signature and the time uses its `seq` up, whatever hap
 
 `deploys remote exec` exits 0 whenever it printed a result; the state in the JSON says the rest. Items older than a day are removed.
 
+### On the iPhone
+
+Settings → Mac remote: "Pair with the Mac" writes `pair.<device>` and shows the fingerprint; the Mac shows the same one. "Test the
+connection" sends `status`. The signing key is made in the Secure Enclave (a software key in the simulator, which has none) and never leaves
+the device; Face ID is asked in the app before a command of the class session, ops or live is signed. Every command shows as sent, accepted,
+done, failed or rejected (with the reason); an answer is masked again on the phone, searchable, copyable and shareable. "Mac last seen" comes
+from `remote.state`. Sessions: load the list, swipe a row to message or stop it.
+
 ## Classes
 
 Each is switched on or off on the Mac (`deploys remote classes set <class> on|off`, and in the Mac app's settings).
