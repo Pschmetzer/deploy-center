@@ -9,6 +9,9 @@
 #   deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action a,b]
 #                      [--source mac|iphone|team|ci|...] [--json|--csv|--ecs]
 #   deploys audit summary [--month YYYY-MM] [--json]   counts per action and source, refusals and --force deploys
+#   deploys audit retention [--days 365] [--json] [--prune --yes]
+#                                               the imported logs by the age of their newest entry; --prune --yes deletes
+#                                               the ones older than --days (the same period as the team's journal policy)
 #
 # An entry: {at, source, by, project, platform, action, outcome, detail, origin}. action: deploy, rollback, cancel,
 # refused, approval, force, key, settings, note … (the iPhone's event code says more: `event`). --csv puts a ' before a
@@ -16,7 +19,7 @@
 # Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
 # Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
 # die_usage, json, file_lock, file_unlock.
-# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM]
+# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | retention [--days 365] [--prune --yes]
 
 audit_dir() { echo "$CONFIG_DIR/audit"; }
 audit_lines() { grep -c '' "$1" 2>/dev/null || echo 0; }   # also counts a last line without a newline
@@ -117,6 +120,39 @@ audit_imports() {
   else printf '%s' "$rows" | jq -r '"\(.file)  \(.entries) entries  \(.from) … \(.to)"'; fi
 }
 
+# audit_retention_from <imports JSON> <now> <days>: each import with ageDays (from its newest entry) and old. Pure.
+audit_retention_from() {
+  jq -c --argjson now "$2" --argjson d "$3" 'map(. + {ageDays:((.to | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null) as $t
+    | if $t == null then null else (($now - $t) / 86400 | floor) end)} | . + {old:(.ageDays != null and .ageDays > $d)})' <<<"$1"
+}
+
+audit_retention() {
+  local days=365 prune="" yes="" out f n=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
+      --prune) prune=1 ;;
+      --yes) yes=1 ;;
+      *) die_usage "Usage: deploys audit retention [--days 365] [--json] [--prune --yes]" ;;
+    esac
+    shift
+  done
+  out="$(audit_retention_from "$(json=1 audit_imports)" "$(date +%s)" "$days")"
+  if [ -n "$prune" ]; then
+    [ -n "$yes" ] || die_usage "--prune deletes imported logs: add --yes (deploys audit retention lists them first)"
+    for f in $(jq -r '.[] | select(.old) | .file' <<<"$out"); do
+      case "$f" in */*|..*) continue ;; esac
+      rm -f "$(audit_dir)/$f" && n=$((n + 1))
+    done
+    echo "Deleted $n imported log(s) older than $days day(s) from $(audit_dir)."
+    return 0
+  fi
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  jq -r --argjson d "$days" 'if length == 0 then "No audit log imported yet (deploys audit import <file>)." else
+    (.[] | "\(.file)  \(.entries) entries  newest \(.to)  \(if .ageDays == null then "age unknown" else "\(.ageDays) day(s)" end)\(if .old then "  OLDER THAN \($d) DAYS" else "" end)"),
+    (if any(.old) then "Delete the old ones: deploys audit retention --days \($d) --prune --yes" else empty end) end' <<<"$out"
+}
+
 # The texts of the journals as they leave in a list or an export: a key someone typed into a --force reason is masked.
 # Only the decoded detail goes through af_mask, one line per entry (so who did it stays as it is and the JSON stays whole);
 # a private key block is replaced here first, as af_mask would drop the lines after its start.
@@ -213,7 +249,8 @@ x_audit_main() {
     imports) audit_imports ;;
     list) audit_list "$@" ;;
     summary) audit_summary "$@" ;;
+    retention) audit_retention "$@" ;;
     -*) audit_list "$sub" "$@" ;;
-    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM]" ;;
+    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | retention [--days 365] [--prune --yes]" ;;
   esac
 }

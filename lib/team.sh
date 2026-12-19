@@ -227,7 +227,7 @@ def common($at):
     (select(has("freeze")) | .freeze | freeze("\($at)freeze")),
     links($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"]; ""), severities,
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"]; ""), severities,
   (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
      unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
      (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
@@ -238,7 +238,7 @@ if type != "object" then "the file must be a JSON object" else
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"]; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -449,7 +449,7 @@ team_group() { team_effective | jq -r --arg g "$1" '.groups[$g].value // empty |
 
 team_journal() {  # team_journal <json object>
   mkdir -p "$CONFIG_DIR"
-  jq -c --argjson at "$(date +%s)" '{at:$at} + .' <<< "$1" >> "$TEAM_JOURNAL"
+  if declare -F change_seal >/dev/null; then change_seal "$1"; else jq -c --argjson at "$(date +%s)" '{at:$at} + .' <<< "$1" >> "$TEAM_JOURNAL"; fi   # lib/x-change.sh: prevHash, ticket
 }
 
 # ---------- the two-person rule ----------
@@ -652,7 +652,7 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
-  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits
+  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"; ! declare -F change_gate >/dev/null || change_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits; lib/x-change.sh: requireTicket, cooldownMinutes
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
   local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"

@@ -1,0 +1,8 @@
+build by [email] from [ip] failed
+request from [ip]:443 and [ip]
+ipv6 client [ip] and [ip] refused
+mixed case [ip] seen
+version 1.2.3 and 10.0.0 stay, a time 10:00:00 stays
+not an address 999.1.2.3 or v1.2.3.4.5
+commit by 1234+dev@users.noreply.github.com stays, git@github.com:acme/shop.git stays
+contact [email] at [ip].

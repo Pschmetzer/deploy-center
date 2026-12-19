@@ -19,6 +19,12 @@ enum Diagnostics {
         var backgroundMinutesAgo: Int? = nil
         var lowPower = false
         var device = ""
+        /// The managed configuration (MDM): whether there is one, how many values were wrong, the names of keys this
+        /// version does not know (a typo of the IT), and the policy codes that apply. Never the values.
+        var managed = false
+        var managedProblems = 0
+        var managedUnknown: [String] = []
+        var policyCodes: [String] = []
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -42,7 +48,19 @@ enum Diagnostics {
             let hosts = errorsByHost(f.errors).map { "\($0.host) \($0.count)" }
             lines.append("Errors: \(f.errors.count)" + (hosts.isEmpty ? "" : " (" + hosts.joined(separator: ", ") + ")"))
         }
+        if f.managed {
+            var m = "Managed: yes · \(f.managedProblems) wrong values"
+            let names = unknownNames(f.managedUnknown)
+            if !names.isEmpty { m += " · unknown keys: " + names.joined(separator: ", ") }
+            if !f.policyCodes.isEmpty { m += " · policy: " + f.policyCodes.joined(separator: ", ") }
+            lines.append(m)
+        }
         return lines.joined(separator: "\n")
+    }
+
+    /// Unknown MDM key names as they can be shown: letters, digits, _ . - only, at most 40 characters, at most 10.
+    static func unknownNames(_ keys: [String]) -> [String] {
+        keys.filter { $0.range(of: #"^[A-Za-z0-9_.-]{1,40}$"#, options: .regularExpression) != nil }.sorted().prefix(10).map { $0 }
     }
 
     static let hosts = ["Vercel", "Render", "GitHub"]

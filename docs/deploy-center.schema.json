@@ -270,6 +270,9 @@
     "requireTicket": {
       "$ref": "#/$defs/requireTicket"
     },
+    "cooldownMinutes": {
+      "$ref": "#/$defs/cooldownMinutes"
+    },
     "exceptions": {
       "type": "array",
       "description": "Exceptions with an end: lift the window, the iPhone hours or the ticket rule for one project (or \"*\") until a day. A freeze and approvals cannot be lifted. Without a reason an exception does not count.",
@@ -534,6 +537,9 @@
         },
         "requireTicket": {
           "$ref": "#/$defs/requireTicket"
+        },
+        "cooldownMinutes": {
+          "$ref": "#/$defs/cooldownMinutes"
         }
       }
     },
@@ -747,6 +753,11 @@
     "requireTicket": {
       "type": "boolean",
       "description": "true: a production deploy needs a ticket (like OPS-123 or #42) in the commit or pull request."
+    },
+    "cooldownMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A production deploy waits until the newest commit is this many minutes old (time to look once more, for a team of one); --force goes past it with a reason."
     }
   }
 }

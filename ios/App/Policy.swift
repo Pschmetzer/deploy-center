@@ -300,6 +300,8 @@ enum Policy {
         var now = Date()
         var local = TimeZone.current
         var failed: [String] = []
+        /// The Mac's freeze from the snapshot (`deploys freeze`), so the phone keeps it too (IDEEN-74 E 421).
+        var macFreezeUntil: Date?
     }
 
     static func facts(_ kind: Kind, project: String, _ c: Context) -> Facts {
@@ -309,17 +311,22 @@ enum Policy {
         f.mdmViewer = m.role == .viewer
         f.mdmDeployOff = m.allowDeployFromPhone == false
         f.mdmRollbackOff = m.allowRollbackFromPhone == false
-        f.mdmBlocked = m.blocked(project)
+        f.mdmBlocked = m.blocked(project) || m.readOnly(project)
         f.mdmBulkMax = m.maxBulkDeploy
+        // IDEEN-74 E: deploy targets, the MDM's work hours and freeze calendar and the Mac's freeze, as the existing codes.
+        if kind == .preview ? !m.targetAllowed("preview") : (kind == .deploy || kind == .bulk) && !m.targetAllowed("production") { f.mdmDeployOff = true }
+        if let w = m.workHours, !TeamRules.windowOpen([w], now: c.now, local: c.local) { f.hoursOpen = false }
+        let frozen = Freeze.timeline(mdm: m.freezeCalendar ?? [], team: [], macUntil: c.macFreezeUntil, now: c.now)
+        if Freeze.active(frozen.spans, now: c.now) != nil { f.freeze = true }
         if let r = c.rules {
             if let login = c.login { f.observer = TeamRules.isObserver(login, r.observers, now: c.now) }
             else { f.loginUnknown = !r.observers.isEmpty }
             f.fileProblems = !r.problems.isEmpty || !c.extras.problems.isEmpty
             f.phoneOff = !r.phoneDeploy
-            f.freeze = TeamRules.activeFreeze(r.freeze, now: c.now) != nil
+            if TeamRules.activeFreeze(r.freeze, now: c.now) != nil { f.freeze = true }
             if let w = r.window, !w.isEmpty { f.windowOpen = TeamRules.windowOpen(w, now: c.now, local: c.local) }
-            if let h = r.phoneHours, !h.isEmpty { f.hoursOpen = TeamRules.windowOpen(h, now: c.now, local: c.local) }
-            f.need = r.approvals
+            if let h = r.phoneHours, !h.isEmpty, !TeamRules.windowOpen(h, now: c.now, local: c.local) { f.hoursOpen = false }
+            f.need = m.approvals(team: r.approvals)
             switch c.approvals {
             case nil, .unreadable?: f.approvalsUnreadable = true
             case .found(let all)?:

@@ -56,6 +56,7 @@ your editor checks the file as you type.
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 | `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `cooldownMinutes` | A production deploy waits until the newest commit is that many minutes old; `--force` with a reason goes past it (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
@@ -141,7 +142,7 @@ reverse, and it cannot change the hours, `maxBulk` or `breakGlassPerDay`.
 
 ### Links: runbook, monitoring, incident tool, contact
 
-Five optional addresses, at the top (for every project of the repo) or under `projects.<name>` (that project's own win):
+Five optional addresses (`runbookUrl`, `monitoringUrl`, `dashboardUrl`, `incidentUrl`, `contactUrl`), at the top (for every project of the repo) or under `projects.<name>` (that project's own win):
 
 ```json
 "runbookUrl": "https://wiki.example.com/runbooks/shop",
@@ -240,7 +241,8 @@ shows what the change does for which project.
 | `freeze`, `window` | yes | yes |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
-| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
 | The company's MDM settings | no | yes, and they only tighten |

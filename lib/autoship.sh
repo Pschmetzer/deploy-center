@@ -156,6 +156,8 @@ autoship_one() {
     d='{"deploy":false,"code":"error","detail":"","reason":"the project could not be read"}'
   else
     today="$(jq -r --arg k "$key" '.counts[$k] // 0' <<<"$st")"; tried="$(jq -r --arg k "$key" '.tried[$k] // ""' <<<"$st")"
+    # A head that failed to build before, started by anyone (lib/shafail.sh), counts as tried too.
+    ! declare -F shafail_hit >/dev/null || ! shafail_hit "$plat" "$name" "$(jq -r '.headSha // ""' <<<"$facts")" >/dev/null || tried="$(jq -r '.headSha // ""' <<<"$facts")"
     d="$(autoship_decide "$facts" "$cfg" "$today" "$tried" "$(date +%s)")" || d='{"deploy":false,"code":"error","detail":"","reason":"the check failed"}'
   fi
   code="$(jq -r .code <<<"$d")"; detail="$(jq -r .detail <<<"$d")"; reason="$(jq -r .reason <<<"$d")"

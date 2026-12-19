@@ -49,6 +49,30 @@ struct ManagedConfig: Equatable {
     var allowedLinkHosts: [String]?
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
+    var allowShareSheet: Bool?
+    var allowWidgetsDetails: Bool?
+    var allowLiveActivities: Bool?
+    var allowQRLink: Bool?
+    var renderOwnerIds: [String]?
+    /// "owner/name": the one repo whose deploy-center.json holds the team rules for every project.
+    var teamFileRepo: String?
+    var auditRetentionDays: Int?
+    var auditLogLocked: Bool?
+    var supportEmail: String?
+    /// "mon-fri 08:00-18:00": production deploys from the phone only then (in timeZone).
+    var workHours: TeamRules.Window?
+    var timeZone: String?
+    var jailbreakPolicy: String?
+    var minimumOSVersion: String?
+    var screenshotProtection: Bool?
+    var managedPasteboard: Bool?
+    var feedbackDisabled: Bool?
+    /// "preview", "production": what the phone may deploy to.
+    var allowedDeployTargets: [String]?
+    var readOnlyProjects: [String]?
+    var requireApprovals: Int?
+    /// Fixed freezes: "2026-12-20/2027-01-02" (whole days) or "2026-12-20T18:00/2027-01-02T08:00", in timeZone (UTC without).
+    var freezeCalendar: [TeamRules.Freeze]?
     /// Keys that were set but could not be used, with why (for the settings page and the MDM feedback).
     var problems: [String] = []
     /// Keys this version does not know (a newer profile, or a typo).
@@ -67,15 +91,29 @@ struct ManagedConfig: Equatable {
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
         ("allowedLinkHosts", "string[]"),
         ("allowedEmailDomains", "string[]"),
+        ("allowShareSheet", "boolean"), ("allowWidgetsDetails", "boolean"), ("allowLiveActivities", "boolean"), ("allowQRLink", "boolean"),
+        ("renderOwnerIds", "string[]"), ("teamFileRepo", "string"), ("auditRetentionDays", "integer"), ("auditLogLocked", "boolean"),
+        ("supportEmail", "string"), ("workHours", "string"), ("timeZone", "string"),
+        ("jailbreakPolicy", "string"), ("minimumOSVersion", "string"), ("screenshotProtection", "boolean"), ("managedPasteboard", "boolean"),
+        ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
+        ("freezeCalendar", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
+    static let targets = ["preview", "production"]
+    static let jailbreakPolicies = ["warn", "block"]
 
     var isManaged: Bool { self != ManagedConfig() }
     /// What the MDM set for this app now (an empty configuration when none).
     static var current: ManagedConfig { read(UserDefaults.standard.dictionary(forKey: defaultsKey)) }
 
     // MARK: Reading
+
+    /// Writes the feedback for the MDM (only when managed: an unmanaged phone has nobody to report to).
+    static func report(_ feedback: [String: Any], config: ManagedConfig, to defaults: UserDefaults = .standard) {
+        guard config.isManaged else { return }
+        defaults.set(feedback, forKey: feedbackKey)
+    }
 
     static func read(_ d: [String: Any]?) -> ManagedConfig {
         var c = ManagedConfig()
@@ -161,8 +199,90 @@ struct ManagedConfig: Equatable {
             let bad = l.filter { AccountIdentity.domain(ofEmail: "x@" + $0) == nil }
             if bad.isEmpty { c.allowedEmailDomains = l.map { $0.lowercased() } } else { c.problems.append("allowedEmailDomains: \(bad.joined(separator: ", ")) is not a domain") }
         }
+        c.allowShareSheet = bool("allowShareSheet")
+        c.allowWidgetsDetails = bool("allowWidgetsDetails")
+        c.allowLiveActivities = bool("allowLiveActivities")
+        c.allowQRLink = bool("allowQRLink")
+        c.renderOwnerIds = list("renderOwnerIds")
+        if let r = text("teamFileRepo", max: 140) {
+            if r.range(of: #"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"#, options: .regularExpression) != nil { c.teamFileRepo = r }
+            else { c.problems.append("teamFileRepo: must be owner/name") }
+        }
+        c.auditRetentionDays = int("auditRetentionDays", 1...3650)
+        c.auditLogLocked = bool("auditLogLocked")
+        if let m = text("supportEmail", max: 200) {
+            if m.range(of: #"^[^@\s/:]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$"#, options: .regularExpression) != nil { c.supportEmail = m }
+            else { c.problems.append("supportEmail: must be an e-mail address") }
+        }
+        if let z = text("timeZone", max: 60) {
+            if TimeZone(identifier: z) != nil { c.timeZone = z } else { c.problems.append("timeZone: \(z) is not a known time zone (like Europe/Berlin)") }
+        }
+        if let w = text("workHours", max: 60) {
+            if var win = Self.workHours(w) { win.tz = c.timeZone; c.workHours = win }
+            else { c.problems.append("workHours: must look like mon-fri 08:00-18:00") }
+        }
+        if let j = text("jailbreakPolicy", max: 10) {
+            if jailbreakPolicies.contains(j.lowercased()) { c.jailbreakPolicy = j.lowercased() } else { c.problems.append("jailbreakPolicy: must be warn or block") }
+        }
+        if let v = text("minimumOSVersion", max: 20) {
+            if osVersion(v) != nil { c.minimumOSVersion = v } else { c.problems.append("minimumOSVersion: must look like 17, 17.4 or 17.4.1") }
+        }
+        c.screenshotProtection = bool("screenshotProtection")
+        c.managedPasteboard = bool("managedPasteboard")
+        c.feedbackDisabled = bool("feedbackDisabled")
+        c.allowedDeployTargets = list("allowedDeployTargets", allowed: targets)
+        c.readOnlyProjects = list("readOnlyProjects")
+        c.requireApprovals = int("requireApprovals", 0...5)
+        if let raw = list("freezeCalendar") {
+            var spans: [TeamRules.Freeze] = []
+            for f in raw {
+                let p = f.split(separator: "/", omittingEmptySubsequences: false).map { String($0) }
+                if p.count == 2, TeamRules.isStamp(p[0]), TeamRules.isStamp(p[1]), p[0].count == p[1].count, p[0] <= p[1] {
+                    spans.append(TeamRules.Freeze(from: p[0], to: p[1], reason: nil, tz: c.timeZone ?? "UTC"))
+                } else { c.problems.append("freezeCalendar: \(f) must look like 2026-12-20/2027-01-02 or 2026-12-20T18:00/2027-01-02T08:00") }
+            }
+            c.freezeCalendar = spans
+        }
         c.problems.sort()
         return c
+    }
+
+    /// "mon-fri 08:00-18:00", "mon,wed,fri 09:00-17:00", "08:00-18:00" (every day), "sat-sun 22:00-02:00" (over midnight).
+    static func workHours(_ s: String) -> TeamRules.Window? {
+        let days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        let parts = s.lowercased().split(separator: " ").map { String($0) }
+        guard (1...2).contains(parts.count) else { return nil }
+        let span = parts.last!.split(separator: "-").map { String($0) }
+        guard span.count == 2, TeamRules.minutes(span[0]) != nil, TeamRules.minutes(span[1]) != nil, span[0].count == 5, span[1].count == 5 else { return nil }
+        var on: [String]? = nil
+        if parts.count == 2 {
+            var picked: [String] = []
+            for item in parts[0].split(separator: ",") {
+                let r = item.split(separator: "-").map { String($0) }
+                guard let a = r.first.flatMap({ days.firstIndex(of: $0) }), r.count <= 2 else { return nil }
+                guard let b = r.count == 2 ? days.firstIndex(of: r[1]) : a else { return nil }
+                var i = a
+                while true { picked.append(days[i]); if i == b { break }; i = (i + 1) % 7 }   // "fri-mon" wraps over the weekend
+            }
+            on = days.filter { picked.contains($0) }
+        }
+        return TeamRules.Window(days: on, from: span[0], to: span[1], tz: nil, dates: nil)
+    }
+
+    /// "17", "17.4", "17.4.1" as three numbers (iOS versions have one to three parts).
+    static func osVersion(_ s: String) -> [Int]? {
+        let p = s.split(separator: ".", omittingEmptySubsequences: false)
+        guard (1...3).contains(p.count) else { return nil }
+        let n = p.compactMap { Int($0) }
+        guard n.count == p.count, n.allSatisfy({ $0 >= 0 }) else { return nil }
+        return n + Array(repeating: 0, count: 3 - n.count)
+    }
+
+    /// Whether <current> (like "17.4.1") is at least <minimumOSVersion>; "17.4.1" is below "17.5", "17.5" is "17.5.0".
+    func osOK(_ current: String) -> Bool {
+        guard let m = minimumOSVersion.flatMap(Self.osVersion) else { return true }
+        guard let c = Self.osVersion(current) else { return false }
+        return c.lexicographicallyPrecedes(m) == false
     }
 
     // MARK: The effective values (managed only tightens)
@@ -183,6 +303,38 @@ struct ManagedConfig: Equatable {
         return (order[m] ?? 2) < (order[user] ?? 2) ? m : user
     }
 
+    func shareSheet(user: Bool) -> Bool { user && allowShareSheet != false }
+    func widgetDetails(user: Bool) -> Bool { user && allowWidgetsDetails != false }
+    func liveActivities(user: Bool) -> Bool { user && allowLiveActivities != false }
+    func screenshotGuard(user: Bool) -> Bool { user || screenshotProtection == true }
+    /// Approvals needed for a production deploy: the larger of deploy-center.json's and the MDM's.
+    func approvals(team: Int) -> Int { max(team, requireApprovals ?? 0) }
+    /// Days the audit log keeps entries: the person's choice, but never shorter than the MDM's.
+    func auditDays(user: Int) -> Int { max(user, auditRetentionDays ?? 0) }
+    /// Where help goes: the IT's address when set (supportURL, else supportEmail), else nil (the project's issues).
+    var supportLink: URL? { supportURL ?? supportEmail.flatMap { URL(string: "mailto:" + $0) } }
+
+    /// Where a value comes from, for the settings ("Set by your organization").
+    enum Source: String, Equatable { case managed, user, standard }
+    struct Effective<T: Equatable>: Equatable { var value: T; var source: Source; var locked: Bool { source == .managed } }
+
+    /// The effective value with its source: the MDM's when it holds the person back (it is as strict as or stricter than
+    /// their choice, and not the loosest value anyway), else the person's, else the standard. <tighter>(a, b): a is stricter.
+    /// The MDM never loosens: a managed value looser than the person's choice leaves their choice.
+    static func effective<T: Equatable>(managed: T?, user: T?, standard: T, loosest: T, tighter: (T, T) -> Bool) -> Effective<T> {
+        let mine = user ?? standard
+        if let m = managed, m != loosest, m == mine || tighter(m, mine) { return Effective(value: m, source: .managed) }
+        return Effective(value: mine, source: user == nil ? .standard : .user)
+    }
+    /// For a switch where on is the stricter value (the app lock, Face ID only, hidden names).
+    static func effective(managedOn m: Bool?, user: Bool?, standard: Bool) -> Effective<Bool> {
+        effective(managed: m, user: user, standard: standard, loosest: false) { a, b in a && !b }
+    }
+    /// For a switch where off is the stricter value (Spotlight, widget details, the share sheet).
+    static func effective(managedOff m: Bool?, user: Bool?, standard: Bool) -> Effective<Bool> {
+        effective(managed: m, user: user, standard: standard, loosest: true) { a, b in !a && b }
+    }
+
     /// Whether this version is at least <minimumAppVersion> (nil: no minimum).
     func versionOK(_ current: String) -> Bool {
         guard let m = minimumAppVersion.flatMap(Self.version) else { return true }
@@ -199,14 +351,27 @@ struct ManagedConfig: Equatable {
     }
 
     /// A project name matched against blockedProjects: the exact name (any case), or a prefix ending in "*".
-    func blocked(_ project: String) -> Bool {
-        (blockedProjects ?? []).contains { p in
-            p.hasSuffix("*") ? project.lowercased().hasPrefix(p.dropLast().lowercased()) : project.lowercased() == p.lowercased()
+    func blocked(_ project: String) -> Bool { Self.matches(project, blockedProjects ?? []) }
+
+    /// A name against patterns as the roles in deploy-center.json read them: exact (any case), "shop-*" (prefix),
+    /// "*-prod" (suffix), "*" (all).
+    static func matches(_ name: String, _ patterns: [String]) -> Bool {
+        let n = name.lowercased()
+        return patterns.contains { raw in
+            let p = raw.lowercased()
+            if p == "*" { return true }
+            if p.hasSuffix("*") { return n.hasPrefix(p.dropLast()) }
+            if p.hasPrefix("*") { return n.hasSuffix(p.dropFirst()) }
+            return n == p
         }
     }
 
     func providerAllowed(_ provider: String) -> Bool { allowedProviders.map { $0.contains(provider.lowercased()) } ?? true }
     func teamAllowed(_ vercelTeam: String) -> Bool { vercelTeamIds.map { $0.contains(vercelTeam) } ?? true }
+    func ownerAllowed(_ renderOwner: String) -> Bool { renderOwnerIds.map { $0.contains(renderOwner) } ?? true }
+    /// A project in readOnlyProjects: looked at, never deployed or rolled back from the phone.
+    func readOnly(_ project: String) -> Bool { Self.matches(project, readOnlyProjects ?? []) }
+    func targetAllowed(_ target: String) -> Bool { allowedDeployTargets.map { $0.contains(target.lowercased()) } ?? true }
     /// "acme/shop" against githubOrgs (any case).
     func repoAllowed(_ repo: String) -> Bool {
         guard let orgs = githubOrgs else { return true }
@@ -214,7 +379,7 @@ struct ManagedConfig: Equatable {
     }
 
     enum Action: Equatable {
-        case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac
+        case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac, linkQR, share, feedback
         /// Saving or replacing a key, using keys that came with the Mac link. Deleting a key is never refused (an emergency).
         case saveKey, linkedKeys, deleteKey
         /// Starts, stops or switches something on a host.
@@ -222,8 +387,10 @@ struct ManagedConfig: Equatable {
     }
 
     /// Why the MDM does not allow <action> (on <project>), or nil when it does. Rollback is a deploy's way back: allowed
-    /// unless turned off on its own, even when deploys from the phone are off.
-    func refusal(_ action: Action, project: String? = nil) -> String? {
+    /// unless turned off on its own, even when deploys from the phone are off. With <now>, a production deploy also keeps
+    /// to workHours and the freezes (<freezes>: Freeze.timeline of all sources; a break glass passes a freeze, not the rest).
+    func refusal(_ action: Action, project: String? = nil, target: String = "production", now: Date? = nil,
+                 freezes: (spans: [Freeze.Span], unreadable: Int)? = nil, breakGlassReason: String? = nil, zone: TimeZone = .current) -> String? {
         let org = organizationName ?? L("your organization", "deine Organisation")
         if role == .viewer, action.changesAHost {
             return L("\(org) set this iPhone to look only.", "\(org) hat dieses iPhone auf „nur ansehen“ gestellt.")
@@ -232,12 +399,27 @@ struct ManagedConfig: Equatable {
         case .deploy, .bulkDeploy:
             if allowDeployFromPhone == false { return L("\(org) does not allow deploys from this iPhone.", "\(org) erlaubt keine Deploys von diesem iPhone.") }
             if let p = project, blocked(p) { return L("\(org) does not allow deploying \(p) from an iPhone.", "\(org) erlaubt nicht, \(p) vom iPhone zu deployen.") }
+            if let p = project, readOnly(p) { return L("\(org) set \(p) to look only on an iPhone.", "\(org) hat \(p) auf dem iPhone auf „nur ansehen“ gestellt.") }
             if case .bulkDeploy(let n) = action, let m = maxBulkDeploy, n > m {
                 return L("\(org) allows at most \(m) projects at once.", "\(org) erlaubt höchstens \(m) Projekte auf einmal.")
             }
+            if !targetAllowed(target) {
+                return target.lowercased() == "production"
+                    ? L("\(org) allows only preview deploys from this iPhone.", "\(org) erlaubt von diesem iPhone nur Preview-Deploys.")
+                    : L("\(org) does not allow \(target) deploys from this iPhone.", "\(org) erlaubt keine \(target)-Deploys von diesem iPhone.")
+            }
+            if let now, target.lowercased() == "production" {
+                if let w = workHours, !TeamRules.windowOpen([w], now: now, local: zone) {
+                    return L("\(org) allows production deploys from the iPhone only \(TeamRules.says(w)).",
+                             "\(org) erlaubt Produktions-Deploys vom iPhone nur \(TeamRules.says(w)).")
+                }
+                let f = freezes ?? Freeze.timeline(mdm: freezeCalendar ?? [], team: [], macUntil: nil, now: now)
+                if case .refused(let why) = Freeze.check(target: target, spans: f.spans, unreadable: f.unreadable, now: now,
+                                                         breakGlassReason: breakGlassReason, zone: zone) { return why }
+            }
         case .rollback:
             if allowRollbackFromPhone == false { return L("\(org) does not allow rollbacks from this iPhone.", "\(org) erlaubt keine Rollbacks von diesem iPhone.") }
-            if let p = project, blocked(p) { return L("\(org) does not allow rolling back \(p) from an iPhone.", "\(org) erlaubt nicht, \(p) vom iPhone zurückzurollen.") }
+            if let p = project, blocked(p) || readOnly(p) { return L("\(org) does not allow rolling back \(p) from an iPhone.", "\(org) erlaubt nicht, \(p) vom iPhone zurückzurollen.") }
         case .exportSettings:
             if allowSettingsExport == false { return L("\(org) does not allow exporting the settings.", "\(org) erlaubt keinen Export der Einstellungen.") }
         case .shareDiagnostics:
@@ -252,6 +434,12 @@ struct ManagedConfig: Equatable {
             if allowLinkedKeys == false { return L("\(org) wants a key of this iPhone's own, not the Mac's.", "\(org) möchte einen eigenen Schlüssel für dieses iPhone, nicht den des Macs.") }
         case .deleteKey:
             return nil
+        case .linkQR:
+            if allowQRLink == false { return L("\(org) does not allow taking keys from a QR code.", "\(org) erlaubt nicht, Schlüssel per QR-Code zu übernehmen.") }
+        case .share:
+            if allowShareSheet == false { return L("\(org) does not allow sharing from this app.", "\(org) erlaubt kein Teilen aus dieser App.") }
+        case .feedback:
+            if feedbackDisabled == true { return L("\(org) turned the feedback link off.", "\(org) hat den Feedback-Link ausgeschaltet.") }
         }
         return nil
     }
@@ -259,8 +447,9 @@ struct ManagedConfig: Equatable {
     // MARK: Feedback to the MDM
 
     /// What the app reports back (com.apple.feedback.managed): state, never names, logins or keys.
+    /// keyAgeDaysMax: the oldest key's age; auditChainOK: whether the audit log's chain holds; policyViolations: PolicyCheck codes.
     static func feedback(config: ManagedConfig, appVersion: String, keysSet: [String], oldestKeyDays: Int?, now: Date,
-                         soonestKeyEnd: Date? = nil) -> [String: Any] {
+                         soonestKeyEnd: Date? = nil, auditChainOK: Bool? = nil, violations: [String] = []) -> [String: Any] {
         var f: [String: Any] = [
             "appVersion": String(appVersion.prefix(20)),
             "versionOK": config.versionOK(appVersion),
@@ -268,9 +457,11 @@ struct ManagedConfig: Equatable {
             "configProblems": config.problems.count,
             "unknownKeys": config.unknown.prefix(20).map { String($0.prefix(60)) },
             "reportedAt": ISO8601DateFormatter().string(from: now),
+            "policyViolations": Array(Set(violations.filter { $0.range(of: #"^DC-P[0-9]{3}$"#, options: .regularExpression) != nil })).sorted(),
         ]
+        if let a = auditChainOK { f["auditChainOK"] = a }
         if let d = oldestKeyDays {
-            f["oldestKeyDays"] = d
+            f["keyAgeDaysMax"] = d
             if let m = config.keyMaxAgeDays { f["keyTooOld"] = d > m }
         }
         // The soonest end of a key (GitHub fine-grained, Vercel), in whole days: the IT sees a key about to stop working.
