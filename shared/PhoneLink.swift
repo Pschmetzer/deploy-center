@@ -20,6 +20,15 @@ struct LinkedKeys: Codable, Equatable {
     var savingPerMonth: Double? = nil
     /// QR code only: a fresh id per code, so a phone can refuse a code it has used before.
     var once: String? = nil
+    /// Every Vercel team the Mac reads (team_…), when there is more than the one in `vercelTeam` (ideas 74 A21).
+    /// Last and optional: older apps on either side leave it out and still decode.
+    var vercelTeams: [String]? = nil
+
+    /// The teams to read: `vercelTeams`, else the one `vercelTeam`; each once, in order.
+    var allVercelTeams: [String] {
+        var seen = Set<String>()
+        return ((vercelTeams ?? []) + [vercelTeam]).filter { !$0.isEmpty && seen.insert($0).inserted }
+    }
 
     var isEmpty: Bool { vercel.isEmpty && render.isEmpty }
     /// The same keys and figures; when they were written (and a QR code's id) do not count.

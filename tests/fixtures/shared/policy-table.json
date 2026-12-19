@@ -1,0 +1,626 @@
+{
+ "about": "The policy decision table (ios/App/Policy.swift combine, lib/x-policy.sh decide). facts: only what differs from the default; want: the reason codes in order, [] = allowed.",
+ "cases": [
+  {
+   "case": "deploy with nothing set",
+   "facts": {
+    "kind": "deploy"
+   },
+   "want": []
+  },
+  {
+   "case": "preview with nothing set",
+   "facts": {
+    "kind": "preview"
+   },
+   "want": []
+  },
+  {
+   "case": "rollback with nothing set",
+   "facts": {
+    "kind": "rollback"
+   },
+   "want": []
+  },
+  {
+   "case": "cancel with nothing set",
+   "facts": {
+    "kind": "cancel"
+   },
+   "want": []
+  },
+  {
+   "case": "bulk with nothing set",
+   "facts": {
+    "kind": "bulk",
+    "count": 5
+   },
+   "want": []
+  },
+  {
+   "case": "no passcode refuses a deploy",
+   "facts": {
+    "kind": "deploy",
+    "passcode": false
+   },
+   "want": [
+    "device.passcode"
+   ]
+  },
+  {
+   "case": "no passcode refuses a cancel too",
+   "facts": {
+    "kind": "cancel",
+    "passcode": false
+   },
+   "want": [
+    "device.passcode"
+   ]
+  },
+  {
+   "case": "passcode set",
+   "facts": {
+    "kind": "deploy",
+    "passcode": true
+   },
+   "want": []
+  },
+  {
+   "case": "mdm deploy off",
+   "facts": {
+    "kind": "deploy",
+    "mdmDeployOff": true
+   },
+   "want": [
+    "mdm.deploy.off"
+   ]
+  },
+  {
+   "case": "mdm deploy off holds previews",
+   "facts": {
+    "kind": "preview",
+    "mdmDeployOff": true
+   },
+   "want": [
+    "mdm.deploy.off"
+   ]
+  },
+  {
+   "case": "mdm deploy off leaves rollback",
+   "facts": {
+    "kind": "rollback",
+    "mdmDeployOff": true
+   },
+   "want": []
+  },
+  {
+   "case": "mdm deploy off leaves cancel",
+   "facts": {
+    "kind": "cancel",
+    "mdmDeployOff": true
+   },
+   "want": []
+  },
+  {
+   "case": "mdm rollback off",
+   "facts": {
+    "kind": "rollback",
+    "mdmRollbackOff": true
+   },
+   "want": [
+    "mdm.rollback.off"
+   ]
+  },
+  {
+   "case": "mdm rollback off leaves deploy",
+   "facts": {
+    "kind": "deploy",
+    "mdmRollbackOff": true
+   },
+   "want": []
+  },
+  {
+   "case": "mdm blocks the project",
+   "facts": {
+    "kind": "deploy",
+    "mdmBlocked": true
+   },
+   "want": [
+    "mdm.project.blocked"
+   ]
+  },
+  {
+   "case": "mdm block leaves cancel",
+   "facts": {
+    "kind": "cancel",
+    "mdmBlocked": true
+   },
+   "want": []
+  },
+  {
+   "case": "mdm bulk max exceeded",
+   "facts": {
+    "kind": "bulk",
+    "count": 6,
+    "mdmBulkMax": 5
+   },
+   "want": [
+    "mdm.bulk.max"
+   ]
+  },
+  {
+   "case": "mdm bulk max met",
+   "facts": {
+    "kind": "bulk",
+    "count": 5,
+    "mdmBulkMax": 5
+   },
+   "want": []
+  },
+  {
+   "case": "viewer role",
+   "facts": {
+    "kind": "deploy",
+    "mdmViewer": true
+   },
+   "want": [
+    "role.viewer"
+   ]
+  },
+  {
+   "case": "viewer cannot cancel",
+   "facts": {
+    "kind": "cancel",
+    "mdmViewer": true
+   },
+   "want": [
+    "role.viewer"
+   ]
+  },
+  {
+   "case": "observer",
+   "facts": {
+    "kind": "deploy",
+    "observer": true
+   },
+   "want": [
+    "role.observer"
+   ]
+  },
+  {
+   "case": "observer cannot roll back",
+   "facts": {
+    "kind": "rollback",
+    "observer": true
+   },
+   "want": [
+    "role.observer"
+   ]
+  },
+  {
+   "case": "login unknown",
+   "facts": {
+    "kind": "deploy",
+    "loginUnknown": true
+   },
+   "want": [
+    "login.unknown"
+   ]
+  },
+  {
+   "case": "observer wins over login unknown",
+   "facts": {
+    "kind": "deploy",
+    "observer": true,
+    "loginUnknown": true
+   },
+   "want": [
+    "role.observer"
+   ]
+  },
+  {
+   "case": "broken team file",
+   "facts": {
+    "kind": "deploy",
+    "fileProblems": true
+   },
+   "want": [
+    "team.file"
+   ]
+  },
+  {
+   "case": "broken team file leaves previews",
+   "facts": {
+    "kind": "preview",
+    "fileProblems": true
+   },
+   "want": []
+  },
+  {
+   "case": "broken team file holds rollbacks",
+   "facts": {
+    "kind": "rollback",
+    "fileProblems": true
+   },
+   "want": [
+    "team.file"
+   ]
+  },
+  {
+   "case": "stale team rules",
+   "facts": {
+    "kind": "deploy",
+    "teamStale": true
+   },
+   "want": [
+    "team.stale"
+   ]
+  },
+  {
+   "case": "stale team rules leave cancel",
+   "facts": {
+    "kind": "cancel",
+    "teamStale": true
+   },
+   "want": []
+  },
+  {
+   "case": "phone off",
+   "facts": {
+    "kind": "deploy",
+    "phoneOff": true
+   },
+   "want": [
+    "phone.off"
+   ]
+  },
+  {
+   "case": "phone off leaves previews",
+   "facts": {
+    "kind": "preview",
+    "phoneOff": true
+   },
+   "want": []
+  },
+  {
+   "case": "rollback policy off",
+   "facts": {
+    "kind": "rollback",
+    "rollbackAllowed": false
+   },
+   "want": [
+    "rollback.off"
+   ]
+  },
+  {
+   "case": "team bulk max",
+   "facts": {
+    "kind": "bulk",
+    "count": 11,
+    "bulkMax": 10
+   },
+   "want": [
+    "bulk.max"
+   ]
+  },
+  {
+   "case": "freeze",
+   "facts": {
+    "kind": "deploy",
+    "freeze": true
+   },
+   "want": [
+    "freeze.active"
+   ]
+  },
+  {
+   "case": "freeze leaves rollback",
+   "facts": {
+    "kind": "rollback",
+    "freeze": true
+   },
+   "want": []
+  },
+  {
+   "case": "freeze leaves previews",
+   "facts": {
+    "kind": "preview",
+    "freeze": true
+   },
+   "want": []
+  },
+  {
+   "case": "freeze holds bulk",
+   "facts": {
+    "kind": "bulk",
+    "count": 2,
+    "freeze": true
+   },
+   "want": [
+    "freeze.active"
+   ]
+  },
+  {
+   "case": "window closed",
+   "facts": {
+    "kind": "deploy",
+    "windowOpen": false
+   },
+   "want": [
+    "window.closed"
+   ]
+  },
+  {
+   "case": "window closed leaves previews",
+   "facts": {
+    "kind": "preview",
+    "windowOpen": false
+   },
+   "want": []
+  },
+  {
+   "case": "window closed holds previews with previewPolicy.window",
+   "facts": {
+    "kind": "preview",
+    "windowOpen": false,
+    "previewWindow": true
+   },
+   "want": [
+    "window.closed"
+   ]
+  },
+  {
+   "case": "window exception",
+   "facts": {
+    "kind": "deploy",
+    "windowOpen": false,
+    "excepted": [
+     "window"
+    ]
+   },
+   "want": []
+  },
+  {
+   "case": "iphone hours",
+   "facts": {
+    "kind": "deploy",
+    "hoursOpen": false
+   },
+   "want": [
+    "hours.outside"
+   ]
+  },
+  {
+   "case": "iphone hours exception",
+   "facts": {
+    "kind": "deploy",
+    "hoursOpen": false,
+    "excepted": [
+     "hours"
+    ]
+   },
+   "want": []
+  },
+  {
+   "case": "approvals missing",
+   "facts": {
+    "kind": "deploy",
+    "need": 1,
+    "have": 0
+   },
+   "want": [
+    "approval.missing"
+   ]
+  },
+  {
+   "case": "approvals met",
+   "facts": {
+    "kind": "deploy",
+    "need": 2,
+    "have": 2
+   },
+   "want": []
+  },
+  {
+   "case": "approvals unreadable",
+   "facts": {
+    "kind": "deploy",
+    "need": 1,
+    "approvalsUnreadable": true
+   },
+   "want": [
+    "approval.unreadable"
+   ]
+  },
+  {
+   "case": "approvals blocked",
+   "facts": {
+    "kind": "deploy",
+    "need": 1,
+    "have": 1,
+    "approvalsBlocked": true
+   },
+   "want": [
+    "approval.blocked"
+   ]
+  },
+  {
+   "case": "approvals not needed, unreadable does not matter",
+   "facts": {
+    "kind": "deploy",
+    "approvalsUnreadable": true
+   },
+   "want": []
+  },
+  {
+   "case": "preview approvals",
+   "facts": {
+    "kind": "preview",
+    "previewNeed": 1
+   },
+   "want": [
+    "approval.missing"
+   ]
+  },
+  {
+   "case": "preview needs none by default",
+   "facts": {
+    "kind": "preview",
+    "need": 2
+   },
+   "want": []
+  },
+  {
+   "case": "rollback approvals",
+   "facts": {
+    "kind": "rollback",
+    "rollbackNeed": 1,
+    "have": 1
+   },
+   "want": []
+  },
+  {
+   "case": "rollback approvals missing",
+   "facts": {
+    "kind": "rollback",
+    "rollbackNeed": 1
+   },
+   "want": [
+    "approval.missing"
+   ]
+  },
+  {
+   "case": "bulk takes the higher need",
+   "facts": {
+    "kind": "bulk",
+    "count": 2,
+    "need": 1,
+    "bulkNeed": 2,
+    "have": 1
+   },
+   "want": [
+    "approval.missing"
+   ]
+  },
+  {
+   "case": "cancel needs no approvals",
+   "facts": {
+    "kind": "cancel",
+    "need": 3
+   },
+   "want": []
+  },
+  {
+   "case": "ticket missing",
+   "facts": {
+    "kind": "deploy",
+    "ticketRequired": true
+   },
+   "want": [
+    "ticket.missing"
+   ]
+  },
+  {
+   "case": "ticket present",
+   "facts": {
+    "kind": "deploy",
+    "ticketRequired": true,
+    "ticketPresent": true
+   },
+   "want": []
+  },
+  {
+   "case": "ticket exception",
+   "facts": {
+    "kind": "deploy",
+    "ticketRequired": true,
+    "excepted": [
+     "ticket"
+    ]
+   },
+   "want": []
+  },
+  {
+   "case": "ticket not asked of previews",
+   "facts": {
+    "kind": "preview",
+    "ticketRequired": true
+   },
+   "want": []
+  },
+  {
+   "case": "a freeze cannot be excepted",
+   "facts": {
+    "kind": "deploy",
+    "freeze": true,
+    "excepted": [
+     "freeze"
+    ]
+   },
+   "want": [
+    "freeze.active"
+   ]
+  },
+  {
+   "case": "every reason, in order",
+   "facts": {
+    "kind": "deploy",
+    "passcode": false,
+    "mdmDeployOff": true,
+    "mdmViewer": true,
+    "phoneOff": true,
+    "freeze": true,
+    "windowOpen": false,
+    "need": 1,
+    "ticketRequired": true
+   },
+   "want": [
+    "device.passcode",
+    "mdm.deploy.off",
+    "role.viewer",
+    "phone.off",
+    "freeze.active",
+    "window.closed",
+    "approval.missing",
+    "ticket.missing"
+   ]
+  },
+  {
+   "case": "a failed check refuses",
+   "facts": {
+    "kind": "deploy",
+    "failed": [
+     "freeze"
+    ]
+   },
+   "want": [
+    "check.failed"
+   ]
+  },
+  {
+   "case": "a failed check refuses even a cancel",
+   "facts": {
+    "kind": "cancel",
+    "failed": [
+     "device"
+    ]
+   },
+   "want": [
+    "check.failed"
+   ]
+  },
+  {
+   "case": "failed checks count once",
+   "facts": {
+    "kind": "deploy",
+    "failed": [
+     "window",
+     "approval"
+    ]
+   },
+   "want": [
+    "check.failed"
+   ]
+  }
+ ]
+}

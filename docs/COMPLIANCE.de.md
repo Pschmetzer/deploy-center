@@ -25,12 +25,12 @@ keine Zugriffskontrolle.
 
 | Kriterium | Was Deploy Center beiträgt |
 |---|---|
-| CC6.1 logischer Zugriff | Schlüssel je Person und Gerät im Schlüsselbund (`…ThisDeviceOnly` auf dem iPhone); Face ID vor jeder Änderung auf dem iPhone; Rollen in der Team-Datei und per MDM (Betrachter, Deployer, Admin) |
+| CC6.1 logischer Zugriff | Schlüssel je Person und Gerät im Schlüsselbund (`…ThisDeviceOnly` auf dem iPhone); Face ID vor jeder Änderung auf dem iPhone; Rollen in der Team-Datei und per MDM (Betrachter, Deployer, Admin); Schlüsselverwaltung in [KEYS.de.md](KEYS.de.md#für-prüfer-soc-2-cc61) |
 | CC6.2 Zugänge anlegen und entfernen | `deploys keys` (welcher Schlüssel, woher, wie alt, letzte Prüfung); Schlüsselalter auf dem iPhone mit Erinnerung nach 90 Tagen; Beobachter in `deploy-center.json` |
 | CC6.3 geringste Rechte | die Rollenmatrix in [TEAM.de.md](TEAM.de.md); Schlüssel nur fürs iPhone; das iPhone kann keine Umgebungsvariablen, Domains, Mitglieder oder Schlüssel ändern ([IPHONE-DATA.de.md](IPHONE-DATA.de.md#api-aufrufe)) |
 | CC6.6 Schutz vor externen Bedrohungen | die App spricht nur mit den gelisteten API-Hosts (in CI geprüft); App Transport Security ohne Ausnahmen; Deep Links starten nichts |
 | CC6.7 Datenübertragung | nur TLS, vom iPhone an drei Hosts; Schlüssel nur im `Authorization`-Header |
-| CC6.8 nicht autorisierte Software | `deploys branch-protection` (Reviews und Checks Pflicht, kein Force-Push), `deploys org-hygiene`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
+| CC6.8 nicht autorisierte Software | `deploys branch-protection` (Reviews und Checks Pflicht, kein Force-Push), `deploys org-hygiene`, `deploys repo-access`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
 | CC7.1 Konfigurationsänderungen erkennen | der [Guard](GUARD.de.md) bemerkt wieder eingeschaltetes Auto-Deploy und schaltet es aus; `deploys env-check` und `deploys env-age` für Änderungen an Umgebungsvariablen |
 | CC7.2 Überwachung | Mitteilungen bei fehlgeschlagenen Builds, das Journal, das Audit-Log des iPhones, `deploys error-watch` |
 | CC7.3, CC7.4 Vorfälle | `deploys incident` (Freeze, Anhalten, Notiz), Rollback vom iPhone mit Face ID, das Journal als Zeitleiste |

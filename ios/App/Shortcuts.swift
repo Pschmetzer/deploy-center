@@ -105,7 +105,10 @@ struct ShortcutsView: View {
             Row(keys: "⇧⌘P", text: L("Pin or unpin", "Anheften oder lösen")),
             Row(keys: "⇧⌘H", text: L("Hide the selected project until tomorrow morning", "Ausgewähltes Projekt bis morgen früh ausblenden")),
             Row(keys: "⌥⌘H", text: L("Hide or show project names", "Projektnamen verbergen oder zeigen")),
-            Row(keys: "⌘D", text: L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)"))])]
+            Row(keys: "⌘D", text: L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)")),
+            Row(keys: "⌘O", text: L("Open the selected project's domain", "Domain des gewählten Projekts öffnen")),
+            Row(keys: "⌘Y", text: L("Recent deploys", "Letzte Deploys")),
+            Row(keys: "⎋ / ⌘Z", text: L("Cancel a deploy that is about to start", "Einen gleich startenden Deploy abbrechen"))])]
     }
     var body: some View {
         List {

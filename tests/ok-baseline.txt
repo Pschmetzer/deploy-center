@@ -33,7 +33,7 @@ tests/disk-safety-tests.sh 14
 tests/disk-tests.sh 290
 tests/disk-trash-tests.sh 8
 tests/disk-worktree-tests.sh 10
-tests/dispatch-tests.sh 25
+tests/dispatch-tests.sh 61
 tests/evening-tests.sh 26
 tests/examples-tests.sh 56
 tests/gittune-tests.sh 3
