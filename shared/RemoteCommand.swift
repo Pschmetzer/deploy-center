@@ -126,7 +126,7 @@ public struct RemoteCommand: Equatable, Sendable {
 public enum RemoteKey {
     /// Hex in groups of four, as `deploys remote fingerprint` prints it.
     public static func fingerprint(spkiDER: Data) -> String {
-        let hex = SHA256.hash(data: spkiDER).map { String(format: "%02x", $0) }.joined()
+        let hex = CryptoKit.SHA256.hash(data: spkiDER).map { String(format: "%02x", $0) }.joined()
         return stride(from: 0, to: hex.count, by: 4).map { i -> String in
             let a = hex.index(hex.startIndex, offsetBy: i); return String(hex[a..<hex.index(a, offsetBy: 4)])
         }.joined(separator: " ")
