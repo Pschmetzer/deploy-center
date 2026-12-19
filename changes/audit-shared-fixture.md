@@ -1,0 +1,1 @@
+- iPhone audit log: each line carries its format version (`v: 1`), and shared chain files (intact, changed, removed, unlinked, cut, empty) prove that `deploys audit verify` and the app read a log the same way.

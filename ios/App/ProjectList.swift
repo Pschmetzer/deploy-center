@@ -352,6 +352,7 @@ struct ProjectList: View {
             FeedCard(store: store)
             OpenIncidentsRow(store: store)
             ClientOverview(store: store, query: $query)
+            WallModeOffer()
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)

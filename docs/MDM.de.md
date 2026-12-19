@@ -49,7 +49,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `keyMaxAgeDays` | Zahl | 1 bis 3650. Ein älterer Schlüssel wird gemeldet und in der App genannt. |
 | `maxBulkDeploy` | Zahl | 1 bis 500, für „Live stellen“ mit mehreren Projekten. |
 | `undoWindowMinSeconds` | Zahl | 0 bis 30, bevor ein Deploy wirklich startet. Die Person kann länger wählen. |
-| `minimumAppVersion` | Text | Wie 1.2 oder 1.2.3. Eine ältere App deployt nicht und sagt, dass ein Update nötig ist. |
+| `minimumAppVersion` | Text | Wie 1.2, 1.2.3 oder 1.2.3 (45) mit Build. Eine ältere App deployt und rollt nicht zurück und sagt, dass ein Update nötig ist (Code `DC-P001`). |
 | `notificationPreview` | Text | none, counts oder full. Das Strengere aus dieser und der Wahl der Person gilt. |
 | `githubFineGrainedOnly` | true/false | true: ein klassisches GitHub-Token (ghp_) wird abgelehnt; fein granulare Tokens laufen ab und lassen sich auf Lesen begrenzen. |
 | `allowLinkedKeys` | true/false | false: Schlüssel aus der Mac-Kopplung werden nicht benutzt; jedes Gerät braucht einen eigenen. |
@@ -129,7 +129,7 @@ Die App schreibt ihren Zustand nach `com.apple.feedback.managed`, jedes Mal, wen
 
 | Feld | Bedeutung |
 | --- | --- |
-| `appVersion`, `versionOK` | Die Version und ob sie `minimumAppVersion` erfüllt |
+| `appVersion`, `appBuild`, `versionOK` | Die Version, ihr Build und ob sie `minimumAppVersion` erfüllen |
 | `providersWithKey` | Welche Anbieter einen Schlüssel haben (vercel, render, github), nicht der Schlüssel |
 | `keyAgeDaysMax`, `keyTooOld` | Alter des ältesten Schlüssels und ob er älter als `keyMaxAgeDays` ist |
 | `keyEndsInDays` | Tage, bis der am frühesten endende Schlüssel nicht mehr gilt (GitHub fein granular, Vercel) |
@@ -155,6 +155,13 @@ Mit `allowShareSheet` aus wird nichts aus der App geteilt. Wenn Teilen an ist, i
 ## Verteilung
 
 Über Apple Business Manager: die kostenlose App unter Apps und Bücher beziehen und nach Gerät oder Person zuweisen, oder sie als Custom App für eure Organisation anfragen. Mit verwalteter Verteilung kann das MDM die App installieren, aktualisieren und entfernen und die Konfiguration oben senden.
+
+- **App-Store-App mit Volumenkauf (VPP).** Der übliche Weg: unter Apps und Bücher die kostenlose App für die nötige Zahl an Lizenzen „kaufen“, das Standort-Token mit dem MDM verbinden und die App Geräten (ohne Apple Account auf dem Gerät) oder verwalteten Apple Accounts zuweisen. Updates kommen über den App Store; `minimumAppVersion` hält eine zu alte App zurück.
+- **Custom App.** Nur sinnvoll, wenn eure Organisation einen eigenen Build braucht (eigener Name, eigenes Icon, beim Bauen festgelegte Einstellungen). Sie ist privat für eure Apple-Business-Manager-Organisation, aus diesem Repository gebaut (MIT), mit eurem Team signiert und von euch hochgeladen; die Updates liefert ihr dann auch selbst. Die meisten Firmen brauchen sie nicht: Die verwaltete Konfiguration oben deckt die Einstellungen ab.
+- **TestFlight für eine Pilotgruppe.** Für eine neue Version vor allen anderen: Ein selbst hochgeladener Build (Custom App) geht per E-Mail oder öffentlichem Link an TestFlight-Tester; sie brauchen die TestFlight-App und einen eigenen Apple Account, und ein TestFlight-Build endet nach 90 Tagen. Verwaltete Konfiguration erreicht TestFlight-Builds nicht in jedem MDM; testet die Richtlinien-Schlüssel mit der App-Store-App auf einem Testgerät.
+- **Unterstützte Versionen.** Die App läuft auf iOS und iPadOS 18 und neuer (das Deployment-Ziel des Xcode-Projekts). Ein neues großes iOS hebt das Minimum frühestens ein Jahr nach seinem Erscheinen; die Release-Notes sagen es vorher. Mit `minimumOSVersion` verlangt ihr mehr.
+- **Sicherheits-Updates.** Releases, die etwas Sicherheitsrelevantes beheben, stehen in einem eigenen Feed: [deploycenter.app/security.xml](https://deploycenter.app/security.xml) (Atom). Die App selbst ruft dafür nichts ab; abonniert ihn im Feed-Reader oder Ticketsystem und hebt dann `minimumAppVersion`.
+- **Team-iPads an der Wand (Kiosk).** Das iPad betreuen (supervised), die App zuweisen und den Einzel-App-Modus dafür einschalten (oder eine Person startet den geführten Zugriff). Die App bietet dann einmal an, den Bildschirm anzulassen („Wandanzeige“, auch in den Einstellungen neben „Ich habe Bereitschaft“), nur solange sie vorn und entsperrt ist. `requireAppLock` nur in einem geschlossenen Raum aus, `hideProjectNames` an, wenn Besuch vorbeikommt.
 
 ## Wenn ein iPhone geht
 

@@ -102,6 +102,7 @@ Wie die App mit ihnen spricht:
 | „Ich habe Bereitschaft“ bis | `onCallUntil` | App-Einstellungen | endet von selbst |
 | Kunden-Etikett je Projekt (nur auf diesem iPhone) | `clientLabels` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Kunden, die erst nach Face ID erscheinen | `clientsFaceID` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
+| Wandanzeige: Bildschirm bleibt an, und ob das Angebot beantwortet ist | `wallMode`, `wallModeOffered` | App-Einstellungen | bis geändert |
 | Audit-Log dieses iPhones (Vorfälle gestartet und beendet), mit Hash-Kette, maskiert | `audit.jsonl` | Application Support, nicht im Backup | letzte 5.000 Zeilen |
 | Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |

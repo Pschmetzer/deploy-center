@@ -262,6 +262,7 @@ struct RootView: View {
 
     private var withLinks: some View {
         withEvents
+        .modifier(WallModeKeeper(locked: store.locked))
         // A link to a project the first full list does not hold is dropped: a later list must not open it by surprise.
         .onChange(of: store.loadedAt) { _, t in
             guard t != nil else { return }

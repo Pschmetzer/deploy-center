@@ -153,6 +153,12 @@ enum WhatsNew {
         guard let last = upTo.map(\.version).max(by: { newer($1, than: $0) }) else { return [] }
         return upTo.filter { $0.version == last }.map(\.text)
     }
+    /// A line about security (keys, Face ID, the keychain, masking ...): marked with a shield, so admins see it at once
+    /// (IDEEN-74 1115). The same words as the security feed on the website (scripts/build-docs.py, SECURITY_RE), in both languages.
+    static func isSecurity(_ text: String) -> Bool {
+        text.range(of: #"(?i)\b(security|secur\w*|sicherheit\w*|keychain|schlüsselbund|secret\w*|geheim\w*|token\w*|vulnerab\w*|schwachstelle\w*|CVE-\d+|leak\w*|mask\w*|maskiert\w*|passcode|code-sperre|Face ID|jailbr\w*|signature|signatur\w*|signed|signiert\w*)\b"#,
+                   options: .regularExpression) != nil
+    }
     /// "0.17.10" is newer than "0.17.9": numbers compared part by part.
     static func newer(_ a: String, than b: String) -> Bool {
         let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }

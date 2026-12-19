@@ -40,6 +40,10 @@ PRIVAT VON ANFANG AN
 • Die Kamera liest nur den QR-Code der Mac-App, ihr Bild verlässt das Gerät nicht
 • Keine Analyse, kein Tracking, keine Werbung
 
+FÜR FIRMEN
+• Unterstützt Managed App Configuration: ein MDM legt erlaubte Hosts, eine Mindestversion der App, keine Deploys vom iPhone und mehr fest, ohne einen Schlüssel
+• Volumenkauf (Apple Business Manager) geht; Einzelheiten in der MDM-Anleitung auf deploycenter.app
+
 OHNE KONTO AUSPROBIEREN
 Der Demo-Modus zeigt erfundene Projekte, so siehst du jeden Bildschirm, bevor du ein Token einträgst.
 
