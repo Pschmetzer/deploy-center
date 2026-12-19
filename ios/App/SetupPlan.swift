@@ -8,6 +8,17 @@ import Foundation
 enum SetupStep: Int, CaseIterable {
     case connect = 1, test, widgets, notifications
     var next: SetupStep? { SetupStep(rawValue: rawValue + 1) }
+    /// The step before, for "Back"; nil on the first.
+    var previous: SetupStep? { SetupStep(rawValue: rawValue - 1) }
+    /// The step's name, for the heading and the step list.
+    var title: String {
+        switch self {
+        case .connect: return L("Connect an account", "Konto verbinden")
+        case .test: return L("Test the connection", "Verbindung testen")
+        case .widgets: return L("Add widgets", "Widgets hinzufügen")
+        case .notifications: return L("Turn on notifications", "Mitteilungen einschalten")
+        }
+    }
     static var count: Int { allCases.count }
     /// Set by connecting from the welcome page, cleared when the guide opens: an update never starts the guide
     /// for someone who was connected before.

@@ -155,7 +155,7 @@ struct PhoneProject: Identifiable, Equatable, Codable {
     enum Group: Int, CaseIterable { case attention, waiting, live
         var title: String {
             switch self {
-            case .attention: L("Building or failed", "Baut oder fehlgeschlagen")
+            case .attention: L("Needs attention", "Braucht Aufmerksamkeit")
             case .waiting: L("Waiting", "Wartet")
             case .live: L("Up to date", "Aktuell")
             }
