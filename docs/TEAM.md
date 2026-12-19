@@ -307,6 +307,15 @@ no commit still counts). A `deploy-approved-by:` label on a pull request counts 
 commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
 names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
 
+### Approvals from people, and only from your organization
+
+A bot never approves: a review or a `deploy-approved-by:` label from an account whose login ends in `[bot]` does not count,
+whatever it may push. `"membersOnly": true` (at the top or per project) counts only members of the repository's
+organization: a review when GitHub names its author `OWNER` or `MEMBER`, a label when its person is a member (Deploy Center
+asks `orgs/<owner>/members/<login>`; an answer it cannot read counts as no). An outside collaborator with write access then
+no longer approves. In a repository of a person, not an organization, no label counts with it. `overrides.json` on your Mac
+can turn it on, never off. The iPhone app counts it the same way (`ios/App/TeamRules.swift`).
+
 ### Approvals with a reason
 
 `"approvalComment": true` (at the top or per project) counts an approval only with a written reason, for the audit. A

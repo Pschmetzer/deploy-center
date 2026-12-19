@@ -1,7 +1,7 @@
 #!/bin/bash
 # The team rules, the managed configuration, the audit log and the change class of the iPhone app (ios/App/TeamRules.swift, ManagedConfig.swift,
 # AuditLog.swift, SHA256.swift) on their own: compiles them with ios/Tests/team-tests.swift, managed-tests.swift, audit-tests.swift and a small entry point, and runs them against ios/Tests/fixtures. Needs only Foundation, so it runs on Linux as well
-# (ios/test.sh runs the same checks on a Mac together with the rest). AUDIT_OUT=<file>: a sample audit log is written there. Without swiftc it says so and passes.
+# (ios/test.sh runs the same checks on a Mac together with the rest; roles-tests.swift only there, it needs the app's project and snapshot types). AUDIT_OUT=<file>: a sample audit log is written there. Without swiftc it says so and passes.
 #   ios/Tests/team-rules.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -18,6 +18,7 @@ runTeamRuleTests(fixtures: CommandLine.arguments[1])
 runManagedConfigTests()
 runManagedMoreTests(fixtures: CommandLine.arguments[1])
 runManagedPolicyEngineTests()
+runHardeningTests()
 runAuditLogTests(writeTo: ProcessInfo.processInfo.environment["AUDIT_OUT"])
 runChangeClassTests(fixtures: CommandLine.arguments[1])
 runAccessReviewTests()
@@ -35,7 +36,6 @@ runApprovalsTests()
 runApprovalShareTests(fixtures: CommandLine.arguments[1])
 runKeyPolicyTests()
 runPolicyTests(fixtures: CommandLine.arguments[1])
-runRolesTests(fixtures: CommandLine.arguments[1])
 runChangeWindowTests()
 runChangeLogTests()
 runReportTests(fixtures: CommandLine.arguments[1])
@@ -44,6 +44,6 @@ runCostTests(fixtures: CommandLine.arguments[1])
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 SWIFT
-swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/Freeze.swift ios/App/PolicyCheck.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/AccessReview.swift ios/App/Holidays.swift ios/App/OrgHygiene.swift ios/App/ReleaseTrain.swift ios/App/BranchProtection.swift ios/App/SetupLink.swift ios/App/FreezeBreach.swift ios/App/Owners.swift ios/App/Policy.swift ios/App/AdminChecklist.swift ios/App/TeamSync.swift ios/App/NoteEnterprise.swift shared/DeploySnapshot.swift shared/DeploySnapshotTeam.swift shared/DeploySnapshotToday.swift ios/App/KeyPolicy.swift ios/App/GitHubSSO.swift ios/App/DeviceFlow.swift ios/App/KeyCalendar.swift ios/App/ChangeWindow.swift ios/App/ChangeNote.swift ios/App/ChangeLog.swift ios/App/WeeklyReport.swift ios/App/ReportExtras.swift ios/App/CostLogic.swift shared/PhoneFeed.swift ios/App/Roles.swift ios/App/AccountIdentity.swift ios/App/ProviderAccess.swift ios/App/Approvals.swift ios/App/ChangeRecord.swift \
-  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/managed-more-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/access-review-tests.swift ios/Tests/holidays-tests.swift ios/Tests/team-time-tests.swift ios/Tests/team-approval-tests.swift ios/Tests/org-hygiene-tests.swift ios/Tests/release-train-tests.swift ios/Tests/branch-protection-tests.swift ios/Tests/setup-link-tests.swift ios/Tests/freeze-breach-tests.swift ios/Tests/owners-tests.swift ios/Tests/team-iphone-tests.swift ios/Tests/approvals-tests.swift ios/Tests/key-policy-tests.swift ios/Tests/policy-tests.swift ios/Tests/enterprise-tests.swift ios/Tests/roles-tests.swift ios/Tests/change-window-tests.swift ios/Tests/change-log-tests.swift ios/Tests/report-tests.swift ios/Tests/cost-tests.swift "$out/main.swift"
+swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/Freeze.swift ios/App/PolicyCheck.swift ios/App/DeviceIntegrity.swift ios/App/SessionGuard.swift ios/App/BiometryState.swift ios/App/TextSafety.swift ios/App/SafeLink.swift ios/App/SecurityCheck.swift shared/CheckWords.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/AccessReview.swift ios/App/Holidays.swift ios/App/OrgHygiene.swift ios/App/ReleaseTrain.swift ios/App/BranchProtection.swift ios/App/SetupLink.swift ios/App/FreezeBreach.swift ios/App/Owners.swift ios/App/Policy.swift ios/App/AdminChecklist.swift ios/App/TeamSync.swift ios/App/NoteEnterprise.swift shared/DeploySnapshot.swift shared/DeploySnapshotTeam.swift shared/DeploySnapshotToday.swift ios/App/KeyPolicy.swift ios/App/GitHubSSO.swift ios/App/DeviceFlow.swift ios/App/KeyCalendar.swift ios/App/ChangeWindow.swift ios/App/ChangeNote.swift ios/App/ChangeLog.swift ios/App/WeeklyReport.swift ios/App/ReportExtras.swift ios/App/CostLogic.swift shared/PhoneFeed.swift ios/App/Roles.swift ios/App/AccountIdentity.swift ios/App/ProviderAccess.swift ios/App/Approvals.swift ios/App/ChangeRecord.swift \
+  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/managed-more-tests.swift ios/Tests/hardening-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/access-review-tests.swift ios/Tests/holidays-tests.swift ios/Tests/team-time-tests.swift ios/Tests/team-approval-tests.swift ios/Tests/org-hygiene-tests.swift ios/Tests/release-train-tests.swift ios/Tests/branch-protection-tests.swift ios/Tests/setup-link-tests.swift ios/Tests/freeze-breach-tests.swift ios/Tests/owners-tests.swift ios/Tests/team-iphone-tests.swift ios/Tests/approvals-tests.swift ios/Tests/key-policy-tests.swift ios/Tests/policy-tests.swift ios/Tests/enterprise-tests.swift ios/Tests/roles-tests.swift ios/Tests/change-window-tests.swift ios/Tests/change-log-tests.swift ios/Tests/report-tests.swift ios/Tests/cost-tests.swift "$out/main.swift"
 "$out/team-tests" ios/Tests/fixtures

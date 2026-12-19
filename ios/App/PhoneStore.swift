@@ -253,6 +253,8 @@ final class PhoneStore: ObservableObject {
     }
     /// Since when the app is in the background with a grace period running.
     var awaySince: Date?
+    /// The last touch on a window of the app; not published, a touch must not redraw anything (RootParts, TouchSeen).
+    var lastTouch = Date()
     /// True once that period is over: the cover stays up until `lockIfAway` has locked.
     var graceExpired: Bool { awaySince.map { LockGrace.expired(since: $0, now: Date(), minutes: LockGrace.minutes) } ?? false }
     /// Back in the foreground: locks when the app was away longer than the grace period.
@@ -565,7 +567,17 @@ final class PhoneStore: ObservableObject {
             fail(L("Set a passcode on this device to deploy from it.", "Lege einen Code für dieses Gerät fest, um von hier zu deployen."))
             return false
         }
-        do { let ok = try await ctx.evaluatePolicy(policy, localizedReason: reason); if ok { lockout.succeeded() }; return ok }
+        do {
+            let ok = try await ctx.evaluatePolicy(policy, localizedReason: reason)
+            guard ok else { return false }
+            lockout.succeeded()
+            // A new face or finger since the last deploy: stop once and say so (IDEEN-74 F437). Only a hash is kept.
+            let d = UserDefaults.standard, now = BiometryState.fingerprint(ctx.evaluatedPolicyDomainState)
+            let verdict = BiometryState.compare(stored: d.string(forKey: BiometryState.key), current: now)
+            if let now { d.set(now, forKey: BiometryState.key) }
+            if let t = BiometryState.text(verdict) { say(t, error: true); return false }
+            return true
+        }
         catch let e as LAError {
             switch e.code {
             case .userCancel, .systemCancel, .appCancel, .userFallback:

@@ -62,6 +62,20 @@ value of the wrong type, refuses a production deploy (fail closed). None of this
 its role at the host allows, so give a phone that only looks a key with a Viewer role there
 ([IPHONE.md](IPHONE.md#which-role-each-host-needs)).
 
+## Threats on the iPhone
+
+What the iPhone app guards against, and what it does about each:
+
+- **A lost or stolen phone.** Every deploy, rollback and cancel asks for Face ID or the passcode; with "Lock the app" the projects are hidden until Face ID. Keys sit in the keychain of this device only (never in a backup or iCloud). Act at once: lock or erase the phone with Find My or your MDM, then revoke the keys at the hosts (Vercel › Account Settings › Tokens, Render › Account Settings › API Keys, GitHub › Settings › Developer settings › Personal access tokens). Settings › Connect to the Mac in the app links the same pages.
+- **Someone looking over your shoulder or recording the screen.** "Hide names" masks project names; while the screen is recorded or mirrored the app covers names and logs; the app switcher shows a cover. With "Lock the app" on, the lock also comes back after 5 minutes without a touch (Settings › Lock without a touch).
+- **A new face in Face ID.** When the enrolled faces or fingers change, the next Face ID question stops once and says so; nothing starts until you try again (the app keeps only a hash of the state). Three failed Face ID tries pause deploys for five minutes.
+- **The QR code from the Mac.** The code is valid for 90 seconds and once; the Mac and the iPhone show the same four check words after the scan, so a code someone else holds up does not pass unnoticed. Keys from the Mac never replace your own without asking: the iPhone lists what the code replaces and waits for "Connect".
+- **A phishing link.** `deploycenter://` links only open pages or the deploy question, never a deploy; a link with unknown parts or hidden characters is refused. Links in commit messages and logs to a host the app does not know ask before they open; `http:` and `javascript:` links never open. Bidirectional and invisible characters are removed from project names and commit titles.
+- **The network.** HTTPS only, TLS 1.2 or newer, no App Transport Security exceptions, keys only in the Authorization header, never in a URL. No certificate pinning: the hosts change certificates without notice, and a pinned app would stop working; a company TLS proxy works when the device trusts its certificate.
+- **Copies.** Copies from the app stay on this phone (no Universal Clipboard) and expire after 2 to 10 minutes.
+
+A company can set much of this centrally: [MDM.md](MDM.md).
+
 ## What to do to keep it tight
 
 - Make keys just for this app and revoke them when you uninstall ([UNINSTALL.md](UNINSTALL.md)).

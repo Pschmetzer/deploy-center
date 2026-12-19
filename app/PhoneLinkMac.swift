@@ -6,6 +6,7 @@
 import SwiftUI
 import AppKit
 import CoreImage.CIFilterBuiltins
+import CryptoKit
 
 @MainActor
 final class PhoneLinkModel: ObservableObject {
@@ -341,6 +342,12 @@ struct PhoneQRSheet: View {
                 Text(L("Deploy Center on the iPhone → Connect to the Mac → Scan the code. This code holds your keys: show it to no one. It closes in \(left) s.",
                        "Deploy Center auf dem iPhone → Mit dem Mac verbinden → Code scannen. Dieser Code enthält deine Schlüssel: zeig ihn niemandem. Er schließt in \(left) s."))
                     .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: 300)
+                // The same four words show on the iPhone after the scan: equal words, the phone read this code (IDEEN-74 F478, F480).
+                if !code.isEmpty {
+                    Text(L("Check words: ", "Prüfwörter: ") + CheckWords.text(digest: Array(CryptoKit.SHA256.hash(data: Data(code.utf8)))))
+                        .font(.callout.monospaced()).textSelection(.enabled)
+                        .help(L("The iPhone shows the same words after the scan.", "Das iPhone zeigt nach dem Scan dieselben Wörter."))
+                }
                 if left <= 10 {
                     // The last seconds: a bar you can see, and a way to keep the code.
                     ProgressView(value: Double(left), total: 10).frame(width: 260)

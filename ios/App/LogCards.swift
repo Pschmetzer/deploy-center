@@ -19,7 +19,7 @@ struct ShaRow: View {
     private var commitURL: URL? { DetailCommits.commitURL(repo: repo, sha: sha) }
 
     private func copy(_ text: String) {
-        UIPasteboard.general.string = text
+        Clip.copy(text, log: true)
         Haptics.success()
         AccessibilityNotification.Announcement(L("Copied", "Kopiert")).post()
         copied = true
@@ -114,7 +114,7 @@ struct HintCard: View {
         .frame(maxWidth: .infinity)
         .padding([.horizontal, .top])
         .contextMenu {
-            Button { UIPasteboard.general.string = text } label: { Label(L("Copy hint", "Hinweis kopieren"), systemImage: "doc.on.doc") }
+            Button { Clip.copy(text, log: true) } label: { Label(L("Copy hint", "Hinweis kopieren"), systemImage: "doc.on.doc") }
         }
         .sheet(item: Binding(get: { guide.map { GuideLink(url: $0) } }, set: { guide = $0?.url })) { HintSafari(url: $0.url).ignoresSafeArea() }
     }

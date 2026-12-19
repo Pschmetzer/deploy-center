@@ -1,0 +1,1 @@
+- Team rules: a bot (`…[bot]`) never approves a deploy. `"membersOnly": true` in `deploy-center.json` counts only approvals from members of the repository's organization. The CLI and the iPhone rules count both the same way.

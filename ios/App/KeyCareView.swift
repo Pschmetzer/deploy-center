@@ -92,7 +92,7 @@ struct KeyCareView: View {
                 .accessibilityElement(children: .combine)
             }
             Button {
-                UIPasteboard.general.string = KeyPolicy.inventory(list, now: Date())
+                Clip.copy(KeyPolicy.inventory(list, now: Date()), log: true)
                 copied = true
             } label: {
                 Label(copied ? L("Inventory copied", "Inventar kopiert") : L("Copy inventory", "Inventar kopieren"),
@@ -162,7 +162,7 @@ struct KeyCareView: View {
     @ViewBuilder private var nameSection: some View {
         Section {
             Text(verbatim: suggested).font(.body.monospaced()).textSelection(.enabled)
-            Button { UIPasteboard.general.string = suggested } label: {
+            Button { Clip.copy(suggested) } label: {
                 Label(L("Copy the name", "Namen kopieren"), systemImage: "doc.on.doc")
             }
         } header: {

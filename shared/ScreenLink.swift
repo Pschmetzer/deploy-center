@@ -39,6 +39,27 @@ public enum ScreenMsg: UInt8, Sendable {
     }
 }
 
+/// What the Mac does with a connection that has not signed in yet. Before the sign-in only one thing counts: a single `auth`
+/// message, small. Anything else (another type, a second message, bytes that are no message, more than `maxBytes`) closes this
+/// connection, never the session: a stranger on the same network cannot end it or hold its place.
+public enum ScreenGate: Equatable {
+    case wait            // not a whole message yet
+    case auth(Data)      // the sign-in to check
+    case close           // close this connection only
+
+    public static let maxBytes = 16_384
+    public static let maxPending = 4       // connections waiting for their sign-in at the same time
+    public static let answerSeconds = 15.0 // for each connection, from its challenge
+
+    public static func beforeSignIn(_ buffer: inout Data) -> ScreenGate {
+        if buffer.count > maxBytes { return .close }
+        guard let msgs = ScreenMsg.decode(&buffer) else { return .close }
+        if msgs.isEmpty { return .wait }
+        guard msgs.count == 1, msgs[0].0 == .auth, buffer.isEmpty else { return .close }
+        return .auth(msgs[0].1)
+    }
+}
+
 public enum ScreenAuth {
     /// What the phone signs with its Secure Enclave key: bound to the token, this connection's challenge and the certificate it expects.
     public static func message(token: String, nonce: Data, certFingerprint: String) -> Data {

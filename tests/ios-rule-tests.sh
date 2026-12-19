@@ -19,6 +19,8 @@ echo "--- each of those rules catches a broken copy"
 python3 -I ios/Tests/check-security-mutants.py || fails=$((fails+1))
 echo "--- the QR code from the Mac: which codes the iPhone takes, and for how long"
 python3 -I ios/Tests/check-qr-rules.py || fails=$((fails+1))
+echo "--- hardening: pasteboard, logging, keychain sync, keys in headers, Face ID reasons, key fields, file protection, links"
+python3 -I ios/Tests/check-hardening.py || fails=$((fails+1))
 echo "--- the managed app configuration: the MDM form and the app read the same keys"
 python3 -I ios/Tests/check-managed-config.py || fails=$((fails+1))
 echo "--- the team rules of the iPhone app (ios/App/TeamRules.swift): its fixture is a file deploys accepts, and its checks"
@@ -63,6 +65,7 @@ case "$path" in
   repos/acme/shop/issues/*/events) n="${path#repos/acme/shop/issues/}"; n="${n%/events}"; jq -c --arg n "$n" '.events[$n] // []' "$APC" | answer ;;
   repos/acme/shop/collaborators/*/permission) u="${path#*/collaborators/}"; u="${u%/permission}"
     jq -c --arg u "$u" 'if (.writers | index($u)) then {role_name:"write"} else {role_name:"read"} end' "$APC" | answer ;;
+  orgs/acme/members/*) u="${path#orgs/acme/members/}"; jq -e --arg u "$u" '(.orgMembers // []) | index($u)' "$APC" >/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
 esac
 GH
@@ -72,7 +75,7 @@ aout="$(PATH="$abin:$PATH" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 DEPLOYS_NOW="fri 10:0
   n="$(jq length "$ACASES")"; i=0
   while [ "$i" -lt "$n" ]; do
     APC="$(mktemp)"; export APC; jq -c ".[$i]" "$ACASES" > "$APC"
-    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")")"
+    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")" false "$(jq -r ".membersOnly // false" "$APC")")"
     eff="$(jq -c "if .validHours then {projects:{shop:{approvalsValidHours:{value:.validHours}}}} else {} end" "$APC")"
     a="$(team_expire "$eff" shop "$a")"
     jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort), blocked:([(.blocked // [])[].user] | sort), wantBlocked:((\$c[0].changesRequested // []) | sort)}" <<<"$a"
@@ -181,7 +184,7 @@ if [ "$(uname -s)" = Darwin ] && command -v swiftc >/dev/null; then
   echo "--- the iPhone app's rule"
   out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
   cp tests/ios-rule-tests.swift "$out/main.swift"
-  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/NetGuard.swift ios/App/NetLog.swift ios/App/Diagnostics.swift shared/*.swift "$out/main.swift"
+  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/TextSafety.swift ios/App/NetGuard.swift ios/App/NetLog.swift ios/App/Diagnostics.swift shared/*.swift "$out/main.swift"
   "$out/rule" "$cases" || fails=$((fails+1))
 else
   echo "skip the iPhone app's rule (needs macOS and swiftc)"

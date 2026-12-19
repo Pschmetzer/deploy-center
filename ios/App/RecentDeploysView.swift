@@ -145,7 +145,7 @@ struct RecentDeploysView: View {
                     Button(L("Open the project", "Projekt öffnen"), systemImage: "arrow.up.forward.app") { open(p) }
                     Button(L("Build log", "Build-Log"), systemImage: "doc.text") { show(.log(item.id)) }
                     Button(L("History", "Verlauf"), systemImage: "clock.arrow.circlepath") { show(.history(p.key)) }
-                    if let sha = item.record.sha { Button(L("Copy commit", "Commit kopieren"), systemImage: "doc.on.doc") { UIPasteboard.general.string = sha } }
+                    if let sha = item.record.sha { Button(L("Copy commit", "Commit kopieren"), systemImage: "doc.on.doc") { Clip.copy(sha) } }
                     if !store.demo, let url = p.dashboardURL { Link(destination: url) { Label(L("Open dashboard", "Dashboard öffnen"), systemImage: "safari") } }
                 }
                 .accessibilityAction(named: L("Open the project", "Projekt öffnen")) { open(p) }

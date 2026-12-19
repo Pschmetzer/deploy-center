@@ -21,6 +21,10 @@
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
+    "membersOnly": {
+      "type": "boolean",
+      "description": "true: only members of the repository's organization approve. A review counts when GitHub names its author OWNER or MEMBER, a deploy-approved-by label when its person is a member. Bots never approve, with or without it. overrides.json can only turn it on."
+    },
     "approvalComment": {
       "type": "boolean",
       "description": "true: an approval counts only with a written reason. A review needs a text; a deploy-approved-by label needs a comment by the same person on that issue or pull request. Approvals without one are named, not counted. overrides.json can only turn it on."
@@ -423,6 +427,10 @@
           "description": "true: the freeze at the top of this file does not hold for this project (a docs page that may go live in a freeze). A freeze in its own entry, in another file or on a Mac still holds."
         },
         "approvalComment": {
+          "type": "boolean",
+          "description": "As at the top, for this project."
+        },
+        "membersOnly": {
           "type": "boolean",
           "description": "As at the top, for this project."
         },

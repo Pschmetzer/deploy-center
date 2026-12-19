@@ -4,10 +4,10 @@
 
 import Foundation
 
-/// Three failed Face ID tries in a row pause deploying from this app for a minute (an iPhone in a pocket or a
+/// Three failed Face ID tries in a row pause deploying from this app for five minutes (an iPhone in a pocket or a
 /// stranger's face must not get unlimited tries at a production deploy). Held in memory: a restart is a pause too long to matter.
 struct AuthLockout: Equatable {
-    static let maxFails = 3, pause: TimeInterval = 60
+    static let maxFails = 3, pause: TimeInterval = 300   // five minutes (IDEEN-74 F457)
     private(set) var fails = 0
     private(set) var lockedUntil: Date?
 

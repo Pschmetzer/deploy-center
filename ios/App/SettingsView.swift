@@ -30,6 +30,7 @@ struct SettingsView: View {
     @AppStorage("lockOnOpen") var lockOnOpen = false
     @AppStorage("maskNames") var maskNames = false
     @AppStorage(LockGrace.key) var lockGrace = 0
+    @AppStorage(SessionGuard.idleKey) var idleLock = SessionGuard.idleStandard
     @AppStorage(UndoWindow.key) var undoSeconds = 0
     @AppStorage(Haptics.offKey) var hapticsOff = false
     @AppStorage("biometricsOnly") var biometricsOnly = false
