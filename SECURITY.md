@@ -186,6 +186,20 @@ Use a Vercel token made only for the phone, and a Render key you can revoke. If 
 been seen, or a device is lost, revoke the keys at Vercel, Render and GitHub; removing the link
 does not make a copied key useless.
 
+### On the iPhone itself
+
+- Keys are stored `…ThisDeviceOnly` (after first unlock, or only while unlocked with *Strict protection*): they
+  are in no backup and never leave the phone; the app's own keychain group, not the team group the Mac link uses.
+- Every request that changes something (deploy, rollback, cancel, a Render service action, the auto-deploy switch)
+  comes after Face ID, Touch ID or the device code; *Face ID or Touch ID only* drops the code. A widget, Siri, a note or a
+  `deploycenter://deploy` link only opens the question.
+- With *Unlock on open* (or masked names) notifications, Siri, Spotlight and the Live Activity name no project; the
+  morning and evening summaries hold numbers only; widgets mark names `.privacySensitive()`.
+- Build logs, pull request titles and commit texts pass through `LogMask` before they are shown; a copied log stays
+  on the device (no Universal Clipboard) and expires after ten minutes. Keys go only to the three API hosts.
+- `ios/Tests/check-security.py` keeps these rules on every change (it runs in `tests/ios-rule-tests.sh`, also on
+  Linux), and `ios/Tests/check-security-mutants.py` proves that each rule fails on a broken copy.
+
 ## What starts a build, and what runs on its own
 
 - Every start, rollback and cancel is a click in the app or a command (`deploy-changed` only with

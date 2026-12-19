@@ -46,26 +46,26 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 
 ## A. Was der Mac dem iPhone mitgibt (Phone-Feed, baut auf 72: A1, A29, A30, B42, B48, D76, D77, H120, F100)
 
-1. [Cloud·M] `deploys phone-feed --json`: ein versioniertes JSON mit allem, was das iPhone bisher nicht hat. Ort: `lib/x-phone-feed.sh`. Nutzen: eine Quelle für die Mac-App.
-2. [Cloud·S] Feld `deploys.today` (live, failed, total) aus dem Journal. Ort: phone-feed. Nutzen: 72-A1 „324 Deploys heute“.
-3. [Cloud·S] Feld `deploys.week`: sieben Tageszahlen für eine Sparkline. Ort: phone-feed. Nutzen: 72-A28.
-4. [Cloud·S] Feld `cost`: Ersparnis je Monat und Builds seit dem Abschalten (Ledger). Ort: phone-feed. Nutzen: 72-A29/A30.
-5. [Cloud·S] Feld `freeze`: aktiv ja/nein, Grund, bis wann, nächstes Fenster. Ort: phone-feed aus `lib/freeze.sh`. Nutzen: 72-B48.
-6. [Cloud·S] Feld `tls`: Domains mit den wenigsten Tagen bis zum Ablauf (Name maskierbar). Ort: phone-feed aus `x-domains-expiry.sh`-Cache. Nutzen: 72-D76.
-7. [Cloud·S] Feld `oncall`: wer heute dran ist und ab wann der Nächste. Ort: phone-feed aus `x-oncall.sh`. Nutzen: 72-H120.
-8. [Cloud·S] Feld `claude`: laufend, wartet, fertig, gestoppt (`deploys control count --json`). Ort: phone-feed. Nutzen: 72-F100.
-9. [Cloud·S] `version` und `minReader`: ein älteres iPhone liest, was es kennt; ein neues Feld ist immer optional. Ort: phone-feed, `docs/phone-feed.schema.json`.
-10. [Cloud·S] Unbekannt ist `null`, nie 0 (wie `Today`). Ort: phone-feed. Nutzen: kein falsches „0 Kosten“.
-11. [Cloud·S] `--offline`: nur lokale Dateien lesen, keine Anbieter-Abrufe. Ort: phone-feed. Nutzen: schnell genug für jeden Takt der Mac-App.
-12. [Cloud·S] `--mask`: Projekt- und Domainnamen wie im Demo-Modus ersetzen. Ort: phone-feed. Nutzen: Schutz, wenn „Namen verbergen“ an ist.
-13. [Cloud·S] Prüfung, dass das Swift-Modell und das Schema dieselben Felder haben. Ort: `scripts/check-phone-feed.py`. Nutzen: kein stilles Auseinanderlaufen.
-14. [Cloud·S] Swift-Modell `DeploySnapshot.PhoneFeed` (Foundation, alles optional) in `shared/`. Ort: `shared/DeploySnapshotPhoneFeed.swift`. Nutzen: Mac und iPhone teilen es.
+1. [Cloud·M] ✅ (`lib/x-phone-feed.sh` (#2146)) `deploys phone-feed --json`: ein versioniertes JSON mit allem, was das iPhone bisher nicht hat. Ort: `lib/x-phone-feed.sh`. Nutzen: eine Quelle für die Mac-App.
+2. [Cloud·S] ✅ (phone-feed `deploys.live/failed`) Feld `deploys.today` (live, failed, total) aus dem Journal. Ort: phone-feed. Nutzen: 72-A1 „324 Deploys heute“.
+3. [Cloud·S] ✅ (phone-feed `deploys.week`) Feld `deploys.week`: sieben Tageszahlen für eine Sparkline. Ort: phone-feed. Nutzen: 72-A28.
+4. [Cloud·S] ✅ (phone-feed `cost` (aus `deploys ledger`, mit `--refresh`)) Feld `cost`: Ersparnis je Monat und Builds seit dem Abschalten (Ledger). Ort: phone-feed. Nutzen: 72-A29/A30.
+5. [Cloud·S] ✅ (phone-feed `freeze`) Feld `freeze`: aktiv ja/nein, Grund, bis wann, nächstes Fenster. Ort: phone-feed aus `lib/freeze.sh`. Nutzen: 72-B48.
+6. [Cloud·S] ✅ (phone-feed `tls` (aus `deploys domains`, mit `--refresh`)) Feld `tls`: Domains mit den wenigsten Tagen bis zum Ablauf (Name maskierbar). Ort: phone-feed aus `x-domains-expiry.sh`-Cache. Nutzen: 72-D76.
+7. [Cloud·S] ✅ (phone-feed `oncall`) Feld `oncall`: wer heute dran ist und ab wann der Nächste. Ort: phone-feed aus `x-oncall.sh`. Nutzen: 72-H120.
+8. [Cloud·S] ✅ (phone-feed `claude`) Feld `claude`: laufend, wartet, fertig, gestoppt (`deploys control count --json`). Ort: phone-feed. Nutzen: 72-F100.
+9. [Cloud·S] ✅ (`version`/`minReader`, `docs/phone-feed.schema.json`) `version` und `minReader`: ein älteres iPhone liest, was es kennt; ein neues Feld ist immer optional. Ort: phone-feed, `docs/phone-feed.schema.json`.
+10. [Cloud·S] ✅ (null-Regel, Test in `tests/x/phone-feed.sh`) Unbekannt ist `null`, nie 0 (wie `Today`). Ort: phone-feed. Nutzen: kein falsches „0 Kosten“.
+11. [Cloud·S] ✅ (ohne Optionen nur lokal; Netz nur mit `--refresh`) `--offline`: nur lokale Dateien lesen, keine Anbieter-Abrufe. Ort: phone-feed. Nutzen: schnell genug für jeden Takt der Mac-App.
+12. [Cloud·S] ✅ (`--mask`) `--mask`: Projekt- und Domainnamen wie im Demo-Modus ersetzen. Ort: phone-feed. Nutzen: Schutz, wenn „Namen verbergen“ an ist.
+13. [Cloud·S] ✅ (`scripts/check-phone-feed.py`) Prüfung, dass das Swift-Modell und das Schema dieselben Felder haben. Ort: `scripts/check-phone-feed.py`. Nutzen: kein stilles Auseinanderlaufen.
+14. [Cloud·S] ✅ (`shared/DeploySnapshotPhoneFeed.swift`, `PhoneLink.AutopilotState.feed` (nicht kompiliert: kein swiftc in der Cloud)) Swift-Modell `DeploySnapshot.PhoneFeed` (Foundation, alles optional) in `shared/`. Ort: `shared/DeploySnapshotPhoneFeed.swift`. Nutzen: Mac und iPhone teilen es.
 15. [Mac·M] Mac-App ruft phone-feed alle 10 min und legt es ins Keychain-Item `autopilot` (neues optionales Feld `feed`). Ort: `app/AutopilotSnapshot.swift`, `shared/PhoneLink.swift`.
 16. [Mac·M] iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights. Ort: `ios/App/ListExtras.swift`, `InsightsView.swift`.
 17. [Mac·S] Deploy-Frage warnt im Freeze-Fenster (Text aus `freeze.reason`). Ort: `ios/App/Asks.swift`.
 18. [Mac·S] Mitteilung „Zertifikat läuft in 7 Tagen ab“ aus dem Feed, einmal je Domain und Woche. Ort: `PhoneStoreNotes.swift`.
-19. [Cloud·S] Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren schlecht, wenn sie groß sind). Ort: phone-feed, Test.
-20. [Cloud·S] Doku des Formats mit Beispiel und Versionsregel. Ort: `docs/WIDGETS-IOS.md` (+ .de).
+19. [Cloud·S] ✅ (Test in `tests/x/phone-feed.sh` und `check-phone-feed.py`) Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren schlecht, wenn sie groß sind). Ort: phone-feed, Test.
+20. [Cloud·S] ✅ (`docs/WIDGETS-IOS*.md` „Der Phone-Feed“) Doku des Formats mit Beispiel und Versionsregel. Ort: `docs/WIDGETS-IOS.md` (+ .de).
 
 ## B. Liste und Übersicht
 
@@ -225,7 +225,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 153. [Mac·S] Mitteilungs-Aktionen funktionieren auf der Watch (Kategorien ohne Foreground für „Gesehen“). Ort: `Notes.swift`.
 154. [Mac·M] iOS-App auf Apple-Silicon-Macs freigeben oder bewusst sperren. Ort: Projekt-Einstellungen.
 155. [Mac·M] visionOS-Kompatibilität (iPad-App im Fenster) prüfen. Ort: Projekt-Einstellungen.
-156. [Cloud·S] Doku: welche Geräte unterstützt werden und warum keine Watch-App. Ort: `docs/IPHONE.md`, FAQ.
+156. [Cloud·S] ✅ (`docs/FAQ*.md` „Gibt es eine Apple-Watch-App?“) Doku: welche Geräte unterstützt werden und warum keine Watch-App. Ort: `docs/IPHONE.md`, FAQ.
 157. [Mac·S] CarPlay: bewusst keine Funktion (Doku). Ort: `docs/IPHONE.md`.
 158. [Mac·S] Handoff vom iPhone zum iPad mit Scroll-Position. Ort: `Views.swift`.
 
@@ -269,33 +269,33 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 
 ## L. Qualität und Prüfungen
 
-191. [Cloud·S] `tests/phone-feed.sh`: Fixture-Tests für `deploys phone-feed` (Felder, null statt 0, Größe, Maske). Ort: tests/.
-192. [Cloud·S] `scripts/check-phone-feed.py`: Swift-Modell ↔ JSON-Schema ↔ CLI-Ausgabe. Ort: scripts/.
-193. [Cloud·S] Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac. Ort: ios/Tests/fixtures.
+191. [Cloud·S] ✅ (`tests/x/phone-feed.sh`) `tests/phone-feed.sh`: Fixture-Tests für `deploys phone-feed` (Felder, null statt 0, Größe, Maske). Ort: tests/.
+192. [Cloud·S] ✅ (`scripts/check-phone-feed.py`) `scripts/check-phone-feed.py`: Swift-Modell ↔ JSON-Schema ↔ CLI-Ausgabe. Ort: scripts/.
+193. [Cloud·S] ✅ (`ios/Tests/fixtures/phone-feed-v1.json`) Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac. Ort: ios/Tests/fixtures.
 194. [Mac·S] Swift-Test: ein Feed mit unbekannten Feldern und `version: 9` decodiert. Ort: `ios/Tests/main.swift`.
-195. [Cloud·S] `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests). Ort: ci-local.
+195. [Cloud·S] ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests). Ort: ci-local.
 196. [Mac·M] Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments). Ort: Demo.
 197. [Mac·S] Snapshot-Tests der neuen Feed-Ansichten (smoke.sh). Ort: `ios/smoke.sh`.
 198. [Cloud·S] `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe). Ort: scripts.
 199. [Mac·S] Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit. Ort: widgets.
-200. [Cloud·S] Doku-Abschnitt „Sicherheitsregeln des iPhone-Codes“ für Beitragende. Ort: `ios/README.md` (+ .de).
+200. [Cloud·S] ✅ (`ios/README*.md` (#2142)) Doku-Abschnitt „Sicherheitsregeln des iPhone-Codes“ für Beitragende. Ort: `ios/README.md` (+ .de).
 
 ## M. Doku, Website, App Store
 
-201. [Cloud·S] `ios/README.md`/`.de.md`: neue Prüfungen und wie man sie lokal laufen lässt. Ort: ios/README*.
-202. [Cloud·S] `docs/WIDGETS-IOS.md`/`.de.md`: Abschnitt „Der Phone-Feed“ (Format, Version, null-Regel, Größe). Ort: docs.
-203. [Cloud·S] `docs/IPHONE.md`/`.de.md`: Abschnitt „Was der Mac mitgibt“. Ort: docs.
-204. [Cloud·S] `docs/CLI.md`/`.de.md`: `deploys phone-feed`. Ort: docs.
-205. [Cloud·S] Website-Leitfaden „Deploy from iPhone“: Abschnitt Sicherheit (Face ID, Sperrbildschirm, keine Server). Ort: `site/guides/`.
+201. [Cloud·S] ✅ (`ios/README*.md` (#2142)) `ios/README.md`/`.de.md`: neue Prüfungen und wie man sie lokal laufen lässt. Ort: ios/README*.
+202. [Cloud·S] ✅ (`docs/WIDGETS-IOS*.md`) `docs/WIDGETS-IOS.md`/`.de.md`: Abschnitt „Der Phone-Feed“ (Format, Version, null-Regel, Größe). Ort: docs.
+203. [Cloud·S] ✅ (`docs/IPHONE*.md` „Was der Mac beisteuert“) `docs/IPHONE.md`/`.de.md`: Abschnitt „Was der Mac mitgibt“. Ort: docs.
+204. [Cloud·S] ✅ (`docs/CLI*.md`) `docs/CLI.md`/`.de.md`: `deploys phone-feed`. Ort: docs.
+205. [Cloud·S] ✅ (Leitfaden EN/DE, Abschnitt 6) Website-Leitfaden „Deploy from iPhone“: Abschnitt Sicherheit (Face ID, Sperrbildschirm, keine Server). Ort: `site/guides/`.
 206. [Cloud·S] App-Store-Text: Satz zu Freeze, TLS, Bereitschaft vom Mac (erst wenn die iOS-Seite gebaut ist). Ort: `ios/AppStore/en.md`, `de.md`.
-207. [Cloud·S] App-Store-Text: „Keys stay on this device, Face ID before every change“ deutlicher. Ort: `ios/AppStore/*.md`.
+207. [Cloud·S] ✅ (`ios/AppStore/*.md`; dabei korrigiert: die Live-Aktivität nennt mit „Beim Öffnen entsperren“ kein Projekt) App-Store-Text: „Keys stay on this device, Face ID before every change“ deutlicher. Ort: `ios/AppStore/*.md`.
 208. [Cloud·S] Vergleichsseite iPhone-Apps (Rev, Vercelios, Netli.fyi, RenDeploy) sachlich, ohne fremde Marken als eigene. Ort: `site/compare/`.
-209. [Cloud·S] FAQ: „Warum keine Push-Live-Activity?“ (kein Server). Ort: `docs/FAQ.md`.
-210. [Cloud·S] FAQ: „Was sieht man auf dem Sperrbildschirm?“. Ort: `docs/FAQ.md`.
-211. [Cloud·S] `SECURITY.md`: Abschnitt iPhone-App (Schlüssel, Face ID, Mitteilungen). Ort: SECURITY*.md.
-212. [Cloud·S] Datenschutzseite: Phone-Feed bleibt in iCloud Keychain, kein Server. Ort: `site/privacy.html`, `site/datenschutz.html`.
+209. [Cloud·S] ✅ (`docs/FAQ*.md`) FAQ: „Warum keine Push-Live-Activity?“ (kein Server). Ort: `docs/FAQ.md`.
+210. [Cloud·S] ✅ (`docs/FAQ*.md`) FAQ: „Was sieht man auf dem Sperrbildschirm?“. Ort: `docs/FAQ.md`.
+211. [Cloud·S] ✅ (`SECURITY.md` „On the iPhone itself“) `SECURITY.md`: Abschnitt iPhone-App (Schlüssel, Face ID, Mitteilungen). Ort: SECURITY*.md.
+212. [Cloud·S] ✅ (`site/privacy.html`, `site/datenschutz.html` (Sperrbildschirm genauer; Feed folgt mit der Mac-Seite)) Datenschutzseite: Phone-Feed bleibt in iCloud Keychain, kein Server. Ort: `site/privacy.html`, `site/datenschutz.html`.
 213. [Cloud·S] `llms.txt`: iPhone-Seite verlinken. Ort: `site/llms.txt`.
-214. [Cloud·S] Glossar: Freeze-Fenster, Phone-Feed, Bereitschaft. Ort: `docs/GLOSSARY*.md`.
+214. [Cloud·S] ✅ (`docs/GLOSSARY*.md`: „Beim Öffnen entsperren“, „Nur Face ID oder Touch ID“) Glossar: Freeze-Fenster, Phone-Feed, Bereitschaft. Ort: `docs/GLOSSARY*.md`.
 
 ## N. Barrierefreiheit und Sprache
 
