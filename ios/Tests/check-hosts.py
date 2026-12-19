@@ -3,7 +3,9 @@
 
 Keys go only to the three API hosts: every `HTTP(base: ...)` must name one of them. Every other "https://host"
 in the app's sources is a page that opens in the browser and must be on the list below. A new host fails here
-until it is added on purpose (and the privacy policy says so). The privacy manifest must still declare no
+until it is added on purpose (and the privacy policy says so). The GitHub sign-in with a code (device flow) is the one
+exception that talks to github.com: only ios/App/ClientDeviceFlow.swift, and only /login/device/code and
+/login/oauth/access_token. The privacy manifest must still declare no
 tracking and no collected data.
 
     python3 -I ios/Tests/check-hosts.py [repo root]
@@ -16,6 +18,7 @@ import sys
 API = {"api.vercel.com", "api.render.com", "api.github.com"}
 PAGES = {"deploycenter.app", "vercel.com", "dashboard.render.com", "github.com", "status.render.com", "www.vercel-status.com"}
 FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
+DEVICE_FLOW = ("ios/App/ClientDeviceFlow.swift", {"/login/device/code", "/login/oauth/access_token"})
 
 
 def main():
@@ -34,6 +37,9 @@ def main():
                 for base in re.findall(r'\bHTTP\(base:\s*"([^"]*)"', line):
                     if not any(base == f"https://{host}" or base.startswith(f"https://{host}/") for host in API):
                         bad.append(f"{where}: keys would go to {base}")
+                for path_ in re.findall(r'"https://github\.com(/login/[^"]*)"', line):
+                    if str(path.relative_to(root)) != DEVICE_FLOW[0] or path_ not in DEVICE_FLOW[1]:
+                        bad.append(f"{where}: github.com{path_} is not one of the device flow's two requests")
                 # Only a host written out: "https://" + domain opens a project's own page.
                 for scheme, host in re.findall(r'"(https?)://([A-Za-z0-9.-]+\.[A-Za-z]{2,})', line):
                     seen.add(host)

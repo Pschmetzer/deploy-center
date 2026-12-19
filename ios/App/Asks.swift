@@ -16,6 +16,9 @@ final class Asks: ObservableObject {
     /// The project whose rollback target is being looked up.
     @Published var finding: String?
 
+    /// The project the window shows; a rollback target found after it changed is not asked about any more (IDEEN-74 ui 1659).
+    /// Set by the window whenever its selection changes; not published, nothing redraws for it.
+    var shownKey: String?
     /// A question is open: no second one on top of it (⌘D while the rollback question shows).
     var busy: Bool { deploy != nil || deployAll != nil || rollback != nil }
 
@@ -25,15 +28,18 @@ final class Asks: ObservableObject {
         }
         guard !busy, !store.locked else { return }
         finding = p.key
+        let before = shownKey
         Task {
             defer { finding = nil }
-            // Only a message of this project goes: a failure of another one stays.
-            if store.messageProject == p.key { store.message = nil }
-            store.say(L("Looking for the previous deploy of \(p.shownName) …", "Suche den vorigen Deploy von \(p.shownName) …"), project: p.key)
+            // Only this project's note goes: another project's error stays (IDEEN-74 ui 1657).
+            store.clearMessage(about: p.key)
+            // From the list's menu or a VoiceOver action there is nothing else to see while it looks (IDEEN-74 ui 1658).
+            let looking = L("Looking for the previous deploy of \(p.shownName) …", "Suche den vorigen Deploy von \(p.shownName) …")
+            if store.message == nil { store.say(looking, project: p.key) }
             let t = await store.rollbackTarget(p)
-            if store.message?.hasPrefix(L("Looking for the previous deploy", "Suche den vorigen Deploy")) == true { store.message = nil }
-            // Locked meanwhile, or another question open: no late question out of context.
-            guard !store.locked, !busy else { return }
+            if store.message == looking { store.clearMessage() }
+            // Locked meanwhile, another question open or another project opened: no late question out of context.
+            guard !store.locked, !busy, shownKey == before else { return }
             if let t { rollback = (p, t) }
             else if store.message == nil { store.say(L("No earlier successful deploy found to roll back to.", "Kein früherer erfolgreicher Deploy zum Zurückrollen gefunden.")) }
         }
@@ -50,11 +56,21 @@ final class Asks: ObservableObject {
 struct DeployActions {
     let reload: () -> Void
     let settings: () -> Void
+    /// With a selected project: opens the question, or says why it cannot start now (IDEEN-74 ui 1509).
     let deploy: (() -> Void)?
     /// Opens the question for every waiting project; nil when none can be deployed.
     var deployAll: (() -> Void)? = nil
     /// A load runs: ⌘R waits.
     var loading = false
+    /// Why ⌘D does not deploy now; nil when it does.
+    var deployBlocked: String? = nil
+    /// Opens the rollback question; Face ID stays (IDEEN-74 ui 1506).
+    var rollback: (() -> Void)? = nil
+    var openDomain: (() -> Void)? = nil
+    var recent: (() -> Void)? = nil
+    /// "Lock now", with the app lock on (IDEEN-74 ui 1566).
+    var lock: (() -> Void)? = nil
+    var shortcuts: (() -> Void)? = nil
 }
 extension FocusedValues {
     @Entry var deployActions: DeployActions?
@@ -66,18 +82,32 @@ struct DeployCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button(actions?.loading == true ? L("Loading …", "Lädt …") : L("Reload", "Neu laden")) { actions?.reload() }
                 .keyboardShortcut("r").disabled(actions == nil || actions?.loading == true)
+            Button(L("Recent deploys", "Letzte Deploys")) { actions?.recent?() }
+                .keyboardShortcut("y").disabled(actions?.recent == nil)
+            if actions?.lock != nil { Button(L("Lock now", "Jetzt sperren")) { actions?.lock?() } }
         }
-        // A menu of its own: deploying is no "File" command.
-        CommandMenu(L("Deploy", "Deploy")) {
-            Button(L("Deploy …", "Deployen …")) { actions?.deploy?() }
+        // A menu of its own: deploying is no "File" command; found in the ⌘-hold overview (IDEEN-74 ui 1578).
+        CommandMenu(L("Project", "Projekt")) {
+            Button(actions?.deployBlocked == nil ? L("Deploy …", "Deployen …") : L("Deploy … (not now)", "Deployen … (gerade nicht)")) { actions?.deploy?() }
                 .keyboardShortcut("d").disabled(actions?.deploy == nil)
             // Opens only the question for all of them; Face ID still starts them.
             Button(L("Deploy all waiting …", "Alle wartenden deployen …")) { actions?.deployAll?() }
                 .keyboardShortcut("d", modifiers: [.command, .option]).disabled(actions?.deployAll == nil)
+            Button(L("Roll back …", "Zurückrollen …")) { actions?.rollback?() }
+                .disabled(actions?.rollback == nil)
+            Button(L("Open the domain", "Domain öffnen")) { actions?.openDomain?() }
+                .keyboardShortcut("o").disabled(actions?.openDomain == nil)
         }
         CommandGroup(replacing: .appSettings) {
             Button(L("Settings …", "Einstellungen …")) { actions?.settings() }
                 .keyboardShortcut(",").disabled(actions == nil)
+        }
+        // Help: the shortcuts and the documentation (IDEEN-74 ui 1579).
+        CommandGroup(replacing: .help) {
+            Button(L("Keyboard shortcuts", "Tastaturkürzel")) { actions?.shortcuts?() }.disabled(actions?.shortcuts == nil)
+            Button(L("Documentation", "Dokumentation")) {
+                UIApplication.shared.open(URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
+            }
         }
     }
 }
