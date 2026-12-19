@@ -57,6 +57,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `PATCH` | api.render.com | `/services/{}` | Auto-Deploy aus- oder einschalten | Tipp und Face ID |
 | `GET` | api.github.com | `/user` | wem das Token gehört | - |
 | `GET` | api.github.com | `/rate_limit` | wie viel vom Stundenlimit übrig ist | - |
+| `GET` | api.github.com | `/user/orgs` | die Organisationen, die das Token sieht, um die zu nennen, die ein Repository braucht | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}` | der neueste Commit des Branches | - |
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |

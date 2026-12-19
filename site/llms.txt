@@ -220,6 +220,7 @@
 - [Control the Mac from the iPhone](https://deploycenter.app/docs/remote/): signed commands from the iPhone to the Mac, classes you switch on or off, live off by default.
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
+- [Change management](https://deploycenter.app/docs/change-management/): Class, approve, schedule, roll back and record changes to production with Deploy Center, as ITIL and SOC 2 read it.
 - [Savings](https://deploycenter.app/docs/savings/)
 - [Auto-deploy guard](https://deploycenter.app/docs/guard/)
 - [Pull request upkeep](https://deploycenter.app/docs/prs/)

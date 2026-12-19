@@ -28,6 +28,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-phone-feed.py` | The phone feed's Swift model (shared/PhoneFeed.swift) reads only fields `deploys phone-feed --json` sends. |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
+| `check-roles.py` | The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift (IDEEN-74 H 645). |
 | `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |
 | `check-script-flags.py` | Every scripts/*.sh sets `set -e` or `set -u` (any flag group containing e or u, or -o errexit/nounset), so a typo or a failed step cannot slip through silently. |
 | `check-secrets.py` | Secrets stay off command lines and out of traces. |
@@ -35,6 +36,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-site.py` | Checks the static website in site/ without a network: - every internal link (href/src) resolves to a file, and #anchors exist on the target page - every JSON-LD block is valid JSON with @context and @type - every indexable... |
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
+| `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518). |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
 | `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |
 | `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |

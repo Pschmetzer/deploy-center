@@ -52,6 +52,9 @@ prüft dein Editor die Datei beim Tippen.
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
 | `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
+| `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
+| `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
+| `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
@@ -74,6 +77,19 @@ Freezes lehnen `deploys deploy`, `deploy-changed`, geplante Deploys und die App 
 geht durch und landet im Journal, wie bei einem geschlossenen Fenster. `deploys freeze-breaches` zeigt Produktions-Deploys,
 die das Journal während eines Freezes ohne ein solches `--force` zeigt (aus dem Dashboard des Anbieters, per git push oder
 von einem Mac, der die Datei nicht gelesen hat).
+
+`"freezeExempt": true` unter `projects.<name>` hebt den Freeze auf oberster Ebene derselben Datei für dieses Projekt auf,
+etwa für eine Doku-Seite, die auch im Freeze live gehen darf. Ein Freeze im eigenen Eintrag, in einer anderen Datei oder in
+`overrides.json` gilt weiter; auf deinem Mac wird `freezeExempt` nicht beachtet, er kann also keinen Freeze aufheben.
+
+### Ein Weg zurück vor jedem Produktions-Deploy
+
+`"requireRollbackPlan": true` (auf oberster Ebene oder unter `projects.<name>`) lehnt einen Produktions-Deploy ab, wenn
+das Journal keinen erfolgreichen Produktions-Deploy dieses Projekts zeigt, zu dem man zurückrollen kann; eine Zahl (`30`)
+verlangt zusätzlich, dass er höchstens so viele Tage alt ist. Der erste Deploy eines Projekts geht mit `--force "erster
+Deploy"` durch und landet im Journal. Ein Projekt kann mit `false` den Standard seiner Datei senken; `overrides.json` auf
+deinem Mac kann ihn nur einschalten oder weniger Tage verlangen. Den ganzen Ablauf beschreibt
+[Change-Management](CHANGE-MANAGEMENT.de.md).
 
 ### Ein Release-Zug
 
@@ -278,6 +294,75 @@ Der Grund ist Pflicht. Er landet zusammen mit dem Commit, wer deployt hat und we
 `~/.config/deploys/team-journal.jsonl`. Freigegebene Deploys werden ebenfalls ins Journal geschrieben. Das Journal
 siehst du mit `deploys team journal` (`--json` für die rohen Zeilen). Das Journal liegt auf diesem
 Mac. Um das Team zu informieren, füge die Zeile in den PR oder deinen Kanal ein.
+
+### Wer erzwingen darf: `breakGlassTeams`
+
+```json
+{ "breakGlassTeams": ["@acme/oncall"] }
+```
+
+Mit dieser Liste wirkt `--force` (und der Notfall-Zugang des iPhones) nur für einen Admin (siehe Rollen unten) oder
+ein Mitglied eines dieser GitHub-Teams. Alle anderen bekommen eine Ablehnung, und nichts startet. Ohne die Liste bleibt
+es wie bisher.
+
+## Personen, Rollen und das Verzeichnis
+
+Deploy Center hat keine eigenen Konten. Wer jemand ist, kommt von den Hosts: der GitHub-Login von `gh` (am Mac) oder
+des GitHub-Tokens (am iPhone). In welchen Teams jemand ist, kommt von GitHub, und die Verzeichnis-Synchronisierung einer
+Firma (SCIM, aus Entra ID, Okta oder Google) hält diese Teams aktuell. Deploy Center liest sie nur; um jemandem Rechte
+zu nehmen, die Person im Verzeichnis aus dem Team entfernen.
+
+```json
+{
+  "identities": { "dev-one": { "vercel": "devone", "renderDomain": "example.com", "displayName": "Dev One" } },
+  "roles": { "@acme/release": "deployer", "@acme/all": "viewer", "dev-two": "admin" },
+  "phoneUsers": ["dev-one", "dev-two"],
+  "requireSignedCommits": true,
+  "allowedWebhookHosts": ["hooks.example.com"]
+}
+```
+
+- `identities`: wer wer ist über die Hosts hinweg, nach GitHub-Login: der Vercel-Benutzername (ein Deploy, den Vercel
+  als von `devone` gestartet zeigt, ist also von dev-one), die E-Mail-Domain bei Render und ein Anzeigename.
+  `deploys identity of devone` antwortet `dev-one`; `deploys identity map` ergänzt Journal-Zeilen um `byGithub`.
+- `roles`: eine Rolle je GitHub-Team (`@org/team`) oder Login: `viewer`, `deployer` oder `admin`. Die höchste passende
+  gilt. Mit einer `roles`-Liste ist, wer zu nichts passt, Beobachter; ohne sie ist jede Person Deployer, wie bisher.
+  Sind die Teams nicht lesbar (ein Token ohne `read:org`), gilt nur die Rolle des Logins selbst: im Zweifel zu. Die
+  Geräteverwaltung der iPhone-App (`role`) kann die Rolle senken, nie anheben.
+- `phoneUsers`: nur diese Logins deployen aus der iPhone-App; alle anderen können schauen.
+- `requireSignedCommits`: ein Produktions-Deploy wartet, solange Commits auf den Livegang warten, die GitHub nicht als
+  verifiziert zeigt.
+- `allowedWebhookHosts`: die Hosts, an die die Webhooks der Repos senden dürfen; `deploys repo-access` nennt die anderen.
+
+`deploys team whoami` (oder `deploys identity`) zeigt deinen Login, deine Teams, die Rolle daraus und ob du vom
+iPhone deployen oder eine Regel übergehen darfst. Teams werden eine Stunde behalten.
+
+### Wer was darf
+
+| Aktion | Beobachter | Deployer | Admin |
+| --- | --- | --- | --- |
+| Projekte, Builds und Logs sehen | ja | ja | ja |
+| Eine Preview deployen | nein | ja | ja |
+| In Produktion deployen | nein | ja | ja |
+| Zurückrollen | nein | ja | ja |
+| Einen Build abbrechen | nein | ja | ja |
+| Im Freeze oder ohne Freigaben deployen (Notfall-Zugang) | nein | nein | ja |
+| Die Teamdatei ändern | nein | nein | ja |
+
+Ein Mitglied eines `breakGlassTeams`-Teams darf den
+Notfall-Zugang ebenfalls nutzen. Beobachter sind unabhängig von ihrer Rolle Beobachter.
+`scripts/check-roles.py` prüft, dass diese Tabelle (Zeile für Zeile) und die der iPhone-App (`ios/App/Roles.swift`) übereinstimmen.
+
+### Warum jeder Punkt von `deploys org-hygiene`
+
+| Punkt | Warum |
+| --- | --- |
+| Zwei-Faktor-Anmeldung Pflicht | Ein gestohlenes Passwort allein öffnet dann nichts; ohne Pflicht reicht ein Mitglied ohne 2FA. |
+| Jedes Mitglied nutzt 2FA | Zählt die Mitglieder, die die Pflicht noch nicht erfasst (ein Owner sieht sie). |
+| Basisrechte lesen oder keine | Sonst kann jedes Mitglied in jedes Repository pushen, auch in die, die deployen. |
+| Höchstens drei Owner | Owner können die Organisation löschen, ihre Einstellungen ändern und Schutz entfernen. |
+| Keine öffentlichen Repos durch Mitglieder | Ein versehentlich öffentliches Repository veröffentlicht Code und manchmal Geheimnisse. |
+| Keine externen Mitarbeiter | Personen außerhalb der Organisation erfasst weder ihr Verzeichnis noch SSO noch das Offboarding. |
 
 ## Gruppen
 

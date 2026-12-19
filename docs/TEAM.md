@@ -50,6 +50,9 @@ your editor checks the file as you type.
 | `observers` | GitHub logins that may look but not deploy |
 | `iphone` | What the iPhone app may do: `allowDeploy`, `hours` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
+| `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
+| `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
+| `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
@@ -71,6 +74,18 @@ At the top it holds for every project of the repo, under `projects.<name>` for o
 deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
 through and is journaled, like a closed window. `deploys freeze-breaches` lists production deploys the journal shows
 inside a freeze without such a `--force` (from the host's dashboard, a git push or a Mac that did not read the file).
+
+`"freezeExempt": true` under `projects.<name>` lifts the freeze at the top of the same file for that project, for a page
+of docs that may go live in a freeze. A freeze in its own entry, in another file or in `overrides.json` still holds; on
+your Mac `freezeExempt` is ignored, so it cannot lift a freeze.
+
+### A way back before every production deploy
+
+`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when the history
+(journal) has no successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
+most that many days old. The first deploy of a project goes through with `--force "first deploy"`, journaled. A project
+may set `false` to lower the default of its file; `overrides.json` on your Mac can only turn it on or ask for fewer days.
+See [Change management](CHANGE-MANAGEMENT.md) for the whole process.
 
 ### A release train
 
@@ -271,6 +286,73 @@ The reason is required. It goes into `~/.config/deploys/team-journal.jsonl` toge
 commit, who deployed and which approvals there were. Approved deploys are journaled too. See
 the journal with `deploys team journal` (`--json` for the raw lines). The journal is on this
 Mac. To tell the team, paste the line into the PR or your channel.
+
+### Who may force: `breakGlassTeams`
+
+```json
+{ "breakGlassTeams": ["@acme/oncall"] }
+```
+
+With this list, `--force` (and the iPhone's break glass) works only for an admin (see roles below) or a member of
+one of these GitHub teams. Anyone else gets a refusal and nothing starts. Without the list it is as before.
+
+## People, roles and the directory
+
+Deploy Center has no accounts of its own. Who someone is comes from the hosts: the GitHub login of `gh` (on a Mac)
+or of the GitHub token (on the iPhone). Which teams they are in comes from GitHub, and a company's directory sync
+(SCIM, from Entra ID, Okta or Google) keeps those teams up to date. Deploy Center only reads them; to take someone's
+rights away, remove them from the team in your directory.
+
+```json
+{
+  "identities": { "dev-one": { "vercel": "devone", "renderDomain": "example.com", "displayName": "Dev One" } },
+  "roles": { "@acme/release": "deployer", "@acme/all": "viewer", "dev-two": "admin" },
+  "phoneUsers": ["dev-one", "dev-two"],
+  "requireSignedCommits": true,
+  "allowedWebhookHosts": ["hooks.example.com"]
+}
+```
+
+- `identities`: who is who across the hosts, by GitHub login: the Vercel user name (so a deploy Vercel shows as
+  started by `devone` is dev-one's), the e-mail domain at Render, and a name to show. `deploys identity of devone`
+  answers `dev-one`; `deploys identity map` adds `byGithub` to journal lines.
+- `roles`: a role per GitHub team (`@org/team`) or login: `viewer`, `deployer` or `admin`. The highest that matches
+  counts. With a `roles` map, whoever matches nothing is a viewer; without one, everyone is a deployer, as before.
+  When the teams cannot be read (a token without `read:org`), only the login's own role counts: fail closed. The
+  iPhone app's device management (`role`) can lower the role, never raise it.
+- `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look.
+- `requireSignedCommits`: a production deploy waits while commits that GitHub does not show as verified wait to go
+  live.
+- `allowedWebhookHosts`: the hosts the repos' webhooks may send to; `deploys repo-access` names the others.
+
+`deploys team whoami` (or `deploys identity`) shows your login, your teams, the role they give, and whether you may
+deploy from a phone or force past a rule. Teams are kept an hour.
+
+### Who may do what
+
+| Action | Viewer | Deployer | Admin |
+| --- | --- | --- | --- |
+| See projects, builds and logs | yes | yes | yes |
+| Deploy a preview | no | yes | yes |
+| Deploy to production | no | yes | yes |
+| Roll back | no | yes | yes |
+| Cancel a build | no | yes | yes |
+| Deploy in a freeze or without approvals (break glass) | no | no | yes |
+| Change the team file | no | no | yes |
+
+A member of a `breakGlassTeams` team may break glass too. Observers are viewers whatever their role.
+`scripts/check-roles.py` checks that this table and the iPhone app's (`ios/App/Roles.swift`) agree.
+
+### Why each point of `deploys org-hygiene`
+
+| Point | Why |
+| --- | --- |
+| Two-factor sign-in required | A stolen password alone then opens nothing; without the requirement one member without 2FA is enough. |
+| Every member uses 2FA | Counts the members the requirement does not cover yet (an owner can see them). |
+| Base permission read or none | Otherwise every member can push to every repository, including the ones that deploy. |
+| At most three owners | Owners can delete the organization, change its settings and remove protection. |
+| No public repositories by members | A repository made public by mistake publishes code and sometimes secrets. |
+| No outside collaborators | People outside the organization are not covered by its directory, SSO or offboarding. |
 
 ## Groups
 

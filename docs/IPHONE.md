@@ -142,6 +142,51 @@ code first.
   failing check run can be missed. The settings warn when a classic token has a scope that writes (`repo`,
   `public_repo`, `workflow` and the like).
 
+## Company phones (MDM, Managed Apple Accounts, BYOD)
+
+A company sets the app up with its device management (Intune, Jamf, Kandji …) through managed app configuration; the
+keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-config.xml`.
+
+- **Managed Apple Accounts** often have no iCloud Keychain, so the Mac link over iCloud brings nothing. Use the QR code
+  of the Mac instead (it works without iCloud), or a key of the phone's own, which is better anyway: one key per
+  device.
+- **User Enrollment (BYOD)**: a personal phone keeps company apps and their data in a separate volume that the company
+  can erase without touching the person's data. The app's keys are in its keychain, "this device only", so they stay
+  with the managed app and go when the company removes it. They are never in a backup.
+- On a personal phone, a link to a personal Mac mixes private and company keys. Turn it off for managed devices:
+  `allowMacLink = false` (and `allowLinkedKeys = false` so a key from an earlier link is not used).
+- `allowedEmailDomains` lets only accounts with a company address in; a private Vercel or Render account is named in
+  Settings and not used.
+
+## Accounts and teams
+
+The app reads one key per host. A Vercel key reads the team set next to it (or the only team of the key); the Mac
+hands over its team, and a Mac that reads several teams can hand over the list. A project is told apart by the host's
+own id (`Vercel/prj_…`), so two projects called `shop` in two teams never share a pin, a mute or a note.
+
+Several accounts per host (a label such as "Client North", a colour, pause, remove) are prepared in the app's logic and
+come to the settings in a later version. What is already fixed for them:
+
+- at most 20 accounts, each with its own label; two accounts with one label are named;
+- each account's key has its own keychain entry, and the key of an older version moves there without being lost;
+- removing an account deletes its key and cache only; "Hand the device back" deletes every key, setting and file;
+- an exported settings file carries labels, never keys, and no label of an account marked as the company's; an import
+  adds accounts paused, so nothing is read before you type a key;
+- an account unused for 60 days is offered for removal, and the diagnosis counts accounts per host, never names them.
+
+Pins, mutes and notes stay on the device: a second iPhone with the same keys has its own.
+
+### Which role each host needs
+
+| Host | To look | To deploy and roll back |
+|---|---|---|
+| Vercel | any team role, Viewer included | Member, Developer (previews only) or Owner; Viewer and Billing cannot |
+| Render | Viewer | Developer or Admin |
+| GitHub | read access to Contents, Pull requests, Commit statuses and Checks | the same (the phone never pushes) |
+
+The host's role is the real limit: the phone hides a deploy button that would only get a 403. A GitHub token that does
+not see an organization leaves its pull requests empty; the app names the organization.
+
 ## What the iPhone app does not do
 
 | Not there | Why |
