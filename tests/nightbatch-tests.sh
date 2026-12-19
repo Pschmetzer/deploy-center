@@ -37,11 +37,53 @@ list='[
  {"platform":"render","name":"api","lastState":"build_failed","latestSha":null,"headSha":"ddddddd2"},
  {"platform":"render","name":"jobs","lastState":"update_failed","latestSha":"eeeeeee1","headSha":"eeeeeee1"},
  {"platform":"render","name":"mail","lastState":"live","latestSha":"fffffff1","headSha":"fffffff2"}]'
-failskip="[]"; skip_failed
+failskip="[]"; skip_failed all
 expect "skip_failed: what still goes" "$(echo "$list" | jq -c '[.[].name]')" '["blog","docs","mail"]'
 expect "skip_failed: what waits" "$(echo "$failskip" | jq -c '[.[].name]')" '["shop","api","jobs"]'
 expect "skip_failed: the rows say would-skip and why" "$(echo "$failskip" | jq -r '.[0] | .action + "|" + .reason')" "would-skip|its last build failed at aaaaaaa and nothing is new since"
 expect "skip_failed: an unknown commit is named so" "$(echo "$failskip" | jq -r '.[1].reason')" "its last build failed and its commit is not known"
+
+# --- lib/shafail.sh: the same failed commit is never built again by itself (deploy, deploy-changed, autofix, autoship) ---
+rm -f "$DEPLOYS_CONFIG/failed-shas.json"
+broke=1111111aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; fix=2222222bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+shafail_learn "[{\"platform\":\"vercel\",\"name\":\"shop\",\"latestState\":\"ERROR\",\"latestSha\":\"$broke\",\"lastSha\":\"0000000\",\"headSha\":\"$broke\"},
+  {\"platform\":\"vercel\",\"name\":\"docs\",\"latestState\":\"READY\",\"latestSha\":\"$fix\",\"headSha\":\"$fix\"}]"
+expect "shafail: a failed commit is remembered" "$(shafail_hit vercel shop "$broke")" "$broke"
+expect "shafail: a short sha matches too" "$(shafail_hit vercel shop 1111111 >/dev/null && echo hit)" "hit"
+expect "shafail: another commit of the project is not held" "$(shafail_hit vercel shop "$fix" >/dev/null && echo hit || echo free)" "free"
+expect "shafail: another project is not held" "$(shafail_hit vercel docs "$broke" >/dev/null && echo hit || echo free)" "free"
+expect "shafail: a green build learns nothing" "$(jq -c 'keys' "$DEPLOYS_CONFIG/failed-shas.json")" '["vercel/shop"]'
+# deploy-changed (skip_failed by default): the head that failed waits, even after a later build of another commit.
+list="[{\"platform\":\"vercel\",\"name\":\"shop\",\"latestState\":\"READY\",\"latestSha\":\"3333333\",\"headSha\":\"$broke\"},
+  {\"platform\":\"vercel\",\"name\":\"docs\",\"latestState\":\"READY\",\"latestSha\":\"$fix\",\"headSha\":\"4444444\"}]"
+failskip="[]"; skip_failed
+expect "deploy-changed: a remembered failed head is skipped" "$(echo "$failskip" | jq -c '[.[].name]')" '["shop"]'
+expect "deploy-changed: and says why" "$(echo "$failskip" | jq -r '.[0].reason')" 'its build of 1111111 failed before; a new commit or --force "why" builds it'
+expect "deploy-changed: the rest still goes" "$(echo "$list" | jq -c '[.[].name]')" '["docs"]'
+# Without --skip-failed a failed build of an unknown commit is not held back (a fix may be the head); with it, it is.
+list='[{"platform":"render","name":"api","lastState":"build_failed","latestSha":null,"headSha":"ddddddd2"}]'
+failskip="[]"; skip_failed
+expect "deploy-changed: an unknown failed commit goes by default" "$(echo "$list" | jq -c '[.[].name]')" '["api"]'
+failskip="[]"; skip_failed all
+expect "deploy-changed --skip-failed: an unknown failed commit waits" "$(echo "$failskip" | jq -c '[.[].name]')" '["api"]'
+# deploy and autofix's redeploy: refused before anything is asked or started; --force "why" lets it through.
+mkdir -p "$tmp/fake"; printf '#!/bin/bash\necho "$*" >> "%s"\necho "[{\\"name\\":\\"shop\\",\\"headSha\\":\\"%s\\"}]"\n' "$tmp/fake/calls" "$broke" > "$tmp/fake/deploys"; chmod +x "$tmp/fake/deploys"
+SELF_WAS="$SELF"; SELF="$tmp/fake/deploys"; : > "$tmp/fake/calls"
+forced=0; err="$(shafail_gate vercel shop "$broke" 2>&1)"; rc=$?
+expect "deploy --sha <failed>: refused" "$rc:$(grep -c 'failed to build at 1111111 before' <<<"$err")" "1:1"
+expect "deploy --preview <failed>: a preview is not held" "$(shafail_gate vercel shop "$broke" 1 2>/dev/null && echo go)" "go"
+expect "deploy without --sha: the head is read and refused" "$(shafail_gate vercel shop "" 2>/dev/null && echo go || echo held):$(grep -c 'vercel json' "$tmp/fake/calls")" "held:1"
+: > "$tmp/fake/calls"
+expect "deploy without --sha: nothing remembered, nothing read" "$(shafail_gate vercel docs "" 2>/dev/null && echo go):$(wc -l < "$tmp/fake/calls" | tr -d ' ')" "go:0"
+expect "autofix redeploy of a failed commit: not started" "$(af_deploy vercel shop "$broke" >/dev/null 2>&1 && echo started || echo held):$(grep -c deploy-json "$tmp/fake/calls")" "held:0"
+expect "autofix redeploy of a new commit: started" "$(af_deploy vercel shop "$fix" >/dev/null 2>&1 && echo started):$(grep -c deploy-json "$tmp/fake/calls")" "started:1"
+forced=1; expect "--force \"why\": the failed commit is built again" "$(shafail_gate vercel shop "$broke" 2>/dev/null && echo go)" "go"; forced=0
+SELF="$SELF_WAS"
+# autoship counts a head that failed before as tried.
+expect "autoship: a failed head is already-tried" "$(autoship_decide "{\"changed\":true,\"building\":false,\"problem\":null,\"headSha\":\"$broke\",\"compare\":{\"status\":\"ahead\",\"total\":1,\"commits\":[{\"sha\":\"$broke\",\"message\":\"docs: a\",\"at\":\"2020-01-01T00:00:00Z\"}]},\"preview\":{\"verdict\":\"ok\",\"blockers\":[],\"commits\":{\"count\":1}}}" '{"patterns":["^docs:"],"quietMinutes":0,"maxPerDay":3}' 0 "$(shafail_hit vercel shop "$broke")" "$(date +%s)" | jq -r .code)" "already-tried"
+# Live after all (a forced build that worked): forgotten.
+shafail_learn "[{\"platform\":\"vercel\",\"name\":\"shop\",\"latestState\":\"READY\",\"latestSha\":\"$broke\",\"lastSha\":\"$broke\",\"headSha\":\"$broke\"}]"
+expect "shafail: a commit that went live is forgotten" "$(shafail_hit vercel shop "$broke" >/dev/null && echo hit || echo free)" "free"
 
 # --- deploy-changed: --between outside starts nothing (checked before any platform is asked) ---
 if [ "$(date +%H%M)" != 0000 ]; then

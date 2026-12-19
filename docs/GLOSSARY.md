@@ -163,3 +163,18 @@ An iPhone app setting: the app asks for Face ID, Touch ID or the device code eve
 
 ## Face ID or Touch ID only
 An iPhone app setting ("Face ID or Touch ID only (no passcode) to deploy"): a deploy, rollback or cancel accepts Face ID or Touch ID only, not the device code, so someone who watched the code cannot deploy. Without Face ID set up, the code stays the way in.
+
+## MDM
+Mobile device management: the system a company uses to install apps on its iPhones and set them up (Jamf, Intune, Kandji and others). Deploy Center's iPhone app reads its settings from it. See [MDM.md](MDM.md).
+
+## AppConfig
+The standard way an MDM hands an app its settings: a list of keys the app reads at start (`role`, `allowDeployFromPhone`, `blockedProjects` …). A managed value only tightens what the person set, never loosens it. See [MDM.md](MDM.md).
+
+## Break glass
+A deploy past a freeze or missing approvals in an emergency, allowed only to admins or a `breakGlassTeams` team, with a reason that goes into the journal and the audit log. See [TEAM.md](TEAM.md).
+
+## CAB
+Change advisory board: the group that approves changes in a formal change process. Deploy Center does not hold meetings; approvals on the pull request and change classes stand in for it. See [CHANGE-MANAGEMENT.md](CHANGE-MANAGEMENT.md).
+
+## SoD
+Separation of duties: the person who writes a change is not the one who approves it. The two-person rule (`approvals`) and roles enforce it. See [TEAM.md](TEAM.md) and [COMPLIANCE.md](COMPLIANCE.md).

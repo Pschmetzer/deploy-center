@@ -1,0 +1,8 @@
+build by dev-one@example.com from 192.0.2.10 failed
+request from 198.51.100.255:443 and 203.0.113.7
+ipv6 client 2001:db8::1 and 2001:db8:0:0:0:0:0:42 refused
+mixed case 2001:DB8::ff seen
+version 1.2.3 and 10.0.0 stay, a time 10:00:00 stays
+not an address 999.1.2.3 or v1.2.3.4.5
+commit by 1234+dev@users.noreply.github.com stays, git@github.com:acme/shop.git stays
+contact ops@example.org at 192.0.2.1.

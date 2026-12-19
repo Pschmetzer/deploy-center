@@ -122,6 +122,14 @@ func plural(_ n: Int, _ one: String, _ other: String) -> String { uiInt(n) + " "
 /// A whole number with the thousands mark of the app's language ("1.234" in German, "1,234" in English).
 func uiInt(_ n: Int) -> String { abs(n) < 1000 ? "\(n)" : n.formatted(.number.locale(uiLocale)) }
 
+/// A number with `digits` decimals in the app's language ("2,5" in German, "2.5" in English), thousands marked.
+func uiNumber(_ v: Double, digits: ClosedRange<Int>) -> String {
+    v.formatted(.number.precision(.fractionLength(digits)).locale(uiLocale))
+}
+
+/// "5 minutes ago" / "vor 5 Minuten": a relative time in the app's language, not the Mac's.
+func uiRelative(_ d: Date) -> String { d.formatted(.relative(presentation: .named).locale(uiLocale)) }
+
 /// An error under a setting: a symbol as well as the colour, so it does not rely on red alone.
 struct ErrorText: View {
     let text: String

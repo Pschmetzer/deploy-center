@@ -344,15 +344,15 @@ enum SavingsFormat {
     }
     static func minutes(_ v: Double?) -> String {
         guard let v else { return "–" }
-        return "≈ " + Int(v.rounded()).formatted()
+        return "≈ " + uiInt(Int(v.rounded()))
     }
     /// "≈ 2.5" (one decimal at most), with a suffix such as " min".
     static func approx(_ v: Double?, suffix: String = "") -> String {
         guard let v else { return "–" }
-        return "≈ " + v.formatted(.number.precision(.fractionLength(0...1))) + suffix
+        return "≈ " + uiNumber(v, digits: 0...1) + suffix
     }
     static func count(_ v: Double) -> String {
-        v == v.rounded() ? Int(v).formatted() : v.formatted(.number.precision(.fractionLength(1)))
+        v == v.rounded() ? uiInt(Int(v)) : uiNumber(v, digits: 1...1)
     }
     /// "build minutes" / "pipeline minutes" in the reader's language.
     static func unit(_ u: String) -> String {

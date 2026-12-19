@@ -84,5 +84,12 @@ cli compliance nonsense >/dev/null 2>&1; expect "an unknown word: exit 2" "$?" "
 printf '{"at":%s,"kind":"forced","project":"shop","by":"dev-one","need":1,"approvals":[],"reason":"key ghp_abcdefghijklmnopqrstuvwxyz0123456789 leaked"}\n' "$now" >> "$DEPLOYS_CONFIG/team-journal.jsonl"
 cli compliance evidence --dir "$tmp/ev3" >/dev/null
 case "$(cat "$tmp/ev3/team-journal.jsonl")" in *ghp_abcdefghijklmnop*) fail "evidence: reasons masked" "the token is in team-journal.jsonl" ;; *) ok "evidence: reasons masked" ;; esac
+case "$(cat "$tmp/ev3/breakglass.json")" in *ghp_abcdefghijklmnop*) fail "evidence: break-glass masked" "the token is in breakglass.json" ;; *) ok "evidence: break-glass masked" ;; esac
+for f in team-journal-verify.json breakglass.json tickets.json; do
+  [ -s "$tmp/ev3/$f" ] && ok "evidence: $f" || fail "evidence: $f" "missing or empty"
+done
+has "evidence: the extra files are in README.txt" "$(cat "$tmp/ev3/README.txt")" "breakglass.json"
+expect "evidence: README hashes match with the extra files" "$(cd "$tmp/ev3" && sed -n 's/^\([0-9a-f]\{64\}\)  \(.*\)$/\1  \2/p' README.txt | { if command -v sha256sum >/dev/null 2>&1; then sha256sum -c --quiet; else shasum -a 256 -c --quiet; fi; } >/dev/null 2>&1; echo $?)" "0"
+cli compliance evidence --dir "$tmp/ev4" --tar >/dev/null; expect "evidence --tar: one file" "$(tar -tzf "$tmp/ev4.tar.gz" | grep -c 'ev4/README.txt')" "1"
 has "listed in more" "$(cli more)" "compliance"
 exit "$fails"

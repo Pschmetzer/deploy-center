@@ -154,7 +154,10 @@ rm_seen() { [ -f "$(rm_dir)/journal.jsonl" ] && jq -e --arg id "$1" 'select(.id 
 # rm_result <id> <state> <reason> [<exit>] [<argv JSON>] [<output>]: prints the result JSON.
 rm_result() {
   local out="${6:-}"
-  [ -z "$out" ] || { out="${out:0:${RM_OUT_MAX:-4000}}"; out="$(err_mask "$out" 2>/dev/null)" || out="(output withheld: it could not be masked)"; }
+  # af_mask over the whole output: err_mask stops at 2000 characters, shorter than what a verb may show
+  [ -z "$out" ] || { out="${out:0:${RM_OUT_MAX:-4000}}"
+    if declare -F af_mask >/dev/null; then out="$(AF_MASK_SCAN=1 af_mask 2>/dev/null <<<"$out")" || out="(output withheld: it could not be masked)"
+    else out="$(err_mask "$out" 2>/dev/null)" || out="(output withheld: it could not be masked)"; fi; }
   jq -cn --arg id "$1" --arg st "$2" --arg why "$3" --argjson ex "${4:-null}" --argjson argv "${5:-null}" --arg out "$out" \
     '{id: $id, state: $st, reason: (if $why == "" then null else $why end), exit: $ex, argv: $argv, output: (if $out == "" then null else $out end)}'
 }
@@ -190,26 +193,82 @@ EOF_B
 
 # The class shell: a free command of the person, as the person, in the home folder, with a time limit (60 s), no input.
 # The rule of this repository that deploy and autoship are never remote-controllable is kept as far as a text can keep it:
-# a command that names them is refused. This is a best effort, not a wall: a person who switches the class on trusts the phone.
+# the line is first resolved the way the shell reads it (quotes and backslashes gone, $'…' and $"…" opened, $IFS as a blank,
+# lower case), so auto''ship, "auto"ship and auto\ship are all autoship. Then a line is refused when it names those
+# settings, or when it builds words at run time in a way the check cannot see: eval, source, a shell reading a pipe or -c,
+# xargs, base64/xxd decoding, rev, escapes in $'…' or printf/echo -e, brace lists, ${…} operations, and an expansion glued
+# to letters (${a}ship, auto$(…)). This is a best effort, not a wall: a person who switches the class on trusts the phone.
 RM_SHELL_TIMEOUT=60
+RM_SHELL_MAX=8000
 if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_REMOTE_SHELL_TIMEOUT:-}" ]; then RM_SHELL_TIMEOUT="$DEPLOYS_REMOTE_SHELL_TIMEOUT"; fi
+rm_shell_norm() {  # rm_shell_norm <command>: the words as the shell would see them, lower case, one blank between them
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]' \
+    | sed -e "s/\\\$'/'/g" -e 's/\$"/"/g' -e 's/\${ifs}/ /g' -e 's/\$ifs\([^a-z0-9_]\)/ \1/g' -e 's/\$ifs$/ /' \
+    | tr -d "'\"\\\\" | tr -s '[:space:]' ' '
+}
 rm_shell_check() {  # rm_shell_check <command>: prints why and fails when it is refused
-  local lc; lc="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
-  case "$lc" in
-    *autoship*|*"speed set deploy"*|*"speed  set"*|*deploy-every*|*deploy-daily*|*"schedule every"*|*"schedule daily"*) echo "a command that turns on automatic deploys is never sent over this channel"; return 1 ;;
+  local lc n r cmd='(^|[;&|({] *|(then|do|else|env|nohup|command|builtin|exec|time|nice|sudo|doas) +)'
+  lc="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"; n="$(rm_shell_norm "$1")"
+  case "$n" in
+    *autoship*|*"speed set deploy"*|*deploy-every*|*deploy-daily*|*"schedule every"*|*"schedule daily"*) echo "a command that turns on automatic deploys is never sent over this channel"; return 1 ;;
   esac
+  # A command for deploys itself is written out plainly: no $ expansion, no backtick, no wildcard in it.
+  case "$n" in *deploys*|*deploy-center*|*"deploy center"*)
+    case "$n" in *'$'*|*'`'*|*'*'*|*'?'*|*'['*) echo "a command for deploys is written out plainly here (no \$, backtick or wildcard)"; return 1 ;; esac ;;
+  esac
+  # Words built while the line runs, which the check above cannot see. Each rule is one pattern on the resolved line.
+  for r in \
+    '(^|[^a-z0-9_.-])(eval|source|xargs|rev|base64|base32|xxd|uudecode)([^a-z0-9_-]|$)' \
+    '(^|[^a-z0-9_.-])openssl +(base64|enc)' \
+    '\| *(ba|z|k|da|c|tc|fi)?sh( |$|[;&|)])' \
+    '(^|[^a-z0-9_.-])(ba|z|k|da|c|tc|fi)?sh +(-[a-z]*c|-s|<)' \
+    "${cmd}(\\\$|\`)" \
+    "${cmd}[^ ;&|]*[*?[]" \
+    '(^|[;&|(] *)\. ' \
+    '`' \
+    '[a-z0-9_]\$' '\$[a-z_][a-z0-9_]*\$' '[})]\$' '[})][a-z0-9_]' \
+    '\$\{[^}]*[^a-z0-9_}][^}]*\}' \
+    '\{[^ }$][^}]*(,|\.\.)[^}]*\}'; do
+    [[ "$n" =~ $r ]] || continue
+    echo "the command builds words while it runs (eval, a decoder, a shell reading a pipe, glued expansions ...): write it out plainly"; return 1
+  done
+  # escapes that become letters: $'\x61', printf '\141', echo -e '\u0061'
+  local ansi="[\$]'[^']*[\\]" pf='(printf|echo +-[a-z]*e)[^;&|]*[\\](x[0-9a-f]|[0-7]|u[0-9a-f])'
+  if [[ "$lc" =~ $ansi ]] || [[ "$lc" =~ $pf ]]; then
+    echo "the command builds words while it runs (eval, a decoder, a shell reading a pipe, glued expansions ...): write it out plainly"; return 1
+  fi
   return 0
 }
-rm_shell_run() {  # rm_shell_run <command>
-  local f pid wd rc=0; f="$(mktemp)" || return 1
-  ( cd "$HOME" 2>/dev/null || cd /; exec env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LANG="${LANG:-C}" TERM=dumb /bin/bash -c "$1" ) </dev/null >"$f" 2>&1 &
+rm_shell_run() {  # rm_shell_run <command>: output cut at RM_SHELL_MAX while it is read; the time limit ends the whole process group
+  local d f rcf tf pid hp wd rc=0 m="" cut=""; d="$(mktemp -d)" || return 1
+  f="$d/out"; rcf="$d/rc"; tf="$d/timeout"; mkfifo "$d/pipe" || { rm -rf "$d"; return 1; }
+  # set -m: each job below gets a process group of its own. The command's group is ended as a whole at the time limit
+  # (a `sleep` behind `bash -c`, a pipeline, a child it left behind); the reader is in another group and keeps what it
+  # read. Background jobs only, so no job takes a terminal. This runs inside $( ), so the setting does not leak.
+  case "$-" in *m*) m=1 ;; esac; set -m
+  ( cd "$HOME" 2>/dev/null || cd /
+    env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LANG="${LANG:-C}" TERM=dumb /bin/bash -c "$1" </dev/null >"$d/pipe" 2>&1
+    echo "$?" > "$rcf" ) >/dev/null 2>&1 &
   pid=$!
-  ( sleep "$RM_SHELL_TIMEOUT"; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  # The reader stops at RM_SHELL_MAX + 1 characters: `yes` fills nothing but this much.
+  head -c "$((RM_SHELL_MAX + 1))" < "$d/pipe" > "$f" 2>/dev/null &
+  hp=$!
+  ( sleep "$RM_SHELL_TIMEOUT"; : > "$tf"; kill -TERM -- "-$pid" 2>/dev/null; sleep 2; kill -KILL -- "-$pid" 2>/dev/null ) >/dev/null 2>&1 &
   wd=$!
-  wait "$pid" 2>/dev/null || rc=$?
-  kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
-  [ "$rc" -lt 128 ] || printf '(ended after %s seconds or by a signal)\n' "$RM_SHELL_TIMEOUT" >> "$f"
-  head -c 8000 "$f"; rm -f "$f"
+  wait "$hp" 2>/dev/null
+  # Enough output: the rest of the command is not waited for. Otherwise it may still run without output, up to the limit.
+  if [ "$(wc -c < "$f" | tr -d ' ')" -gt "$RM_SHELL_MAX" ]; then cut=1; kill -TERM -- "-$pid" 2>/dev/null; fi
+  wait "$pid" 2>/dev/null
+  kill -TERM -- "-$pid" 2>/dev/null; kill -TERM -- "-$wd" 2>/dev/null; wait "$wd" 2>/dev/null
+  [ -n "$m" ] || set +m
+  rc="$(cat "$rcf" 2>/dev/null)"; [[ "$rc" =~ ^[0-9]+$ ]] || rc=143
+  if [ -n "$cut" ]; then
+    head -c "$RM_SHELL_MAX" "$f"; printf '\n(output cut at %s characters)\n' "$RM_SHELL_MAX"
+    # ended by SIGPIPE or our TERM because the reader had enough: not a failure of the command
+    [ ! -e "$tf" ] && { [ "$rc" = 141 ] || [ "$rc" = 143 ]; } && rc=0
+  else cat "$f"; fi
+  [ ! -e "$tf" ] || { printf '(ended after %s seconds)\n' "$RM_SHELL_TIMEOUT"; [ "$rc" -ge 128 ] || rc=124; }
+  rm -rf "$d"
   return "$rc"
 }
 
@@ -273,7 +332,8 @@ x_remote_exec() {
     out="$(rm_shell_run "$(jq -r '.command' <<<"$args")")" || rc=$?
     # the journal of this class names the command (masked): that is the point of a journal here
     rm_journal "$id" "$dev" "shell.run: $(err_mask "$(jq -r '.command' <<<"$args")" 2>/dev/null | head -c 300)" "$([ "$rc" = 0 ] && echo "done" || echo failed)" "$([ "$rc" = 0 ] || echo "exit $rc")"
-    if [ "$rc" = 0 ]; then rm_result "$id" "done" "" 0 "$argv" "$out"; else rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; fi
+    # cut at RM_SHELL_MAX while read; room here for the note that says so
+    if [ "$rc" = 0 ]; then RM_OUT_MAX=$((RM_SHELL_MAX + 100)) rm_result "$id" "done" "" 0 "$argv" "$out"; else RM_OUT_MAX=$((RM_SHELL_MAX + 100)) rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; fi
     return 0
   fi
   local -a av=(); while IFS= read -r x; do av+=("$x"); done < <(rm_argv "$verb" "$args")

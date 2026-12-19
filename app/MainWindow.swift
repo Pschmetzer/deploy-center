@@ -248,9 +248,11 @@ struct ContentView: View {
     @State private var subtitleTask: Task<Void, Never>?
 
     private var waitingSubtitle: String {
-        let n = store.waiting.projects
+        // The list's own scope (the tab, or every platform under "All"): the same count as the summary bar and the
+        // "Waiting" chip (Store.isWaiting), in the same words.
+        let n = store.waiting(for: scopes).projects
         let failed = store.failedCount()
-        let waits = n == 0 ? "" : L("\(n) \(n == 1 ? "project waits" : "projects wait")", "\(n) \(n == 1 ? "Projekt wartet" : "Projekte warten")")
+        let waits = n == 0 ? "" : waitingProjectsText(n)
         let bad = failed == 0 ? "" : L("\(failed) with a failed build", "\(failed) mit fehlgeschlagenem Build")
         let did = HeaderRules.todayText(JournalStats.todaySummary(SearchJournal.recent()))
         return [waits, bad, did].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -1330,11 +1332,10 @@ struct ContentView: View {
         // On a tab: what waits on the other platforms, so "everything is live" is never said wrongly.
         let elsewhere = showsAll ? 0 : store.waiting.projects - w.projects
         let costs = scopes.contains(.vercel) && !nothingConnected ? store.costs : nil
-        // One definition of "saved": the ledger's "saved since <date>" in the Savings line (IDEEN-NACHTRAG 13), not a second figure here.
-        let saved: Double? = nil
         // A list that failed or still loads says nothing about what waits there.
+        // ("Saved" has one place: the ledger's "saved since <date>" in the Savings line, IDEEN-NACHTRAG 13.)
         let line = w.projects == 0 && elsewhere == 0 && listsIncomplete ? MainTexts.incomplete
-            : waitingSummary(w, saved: saved, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
+            : waitingSummary(w, elsewhere: elsewhere, here: platform?.rawValue, total: scopes.flatMap { store.items[$0] ?? [] }.filter { !store.isHidden($0) }.count)
         // With a platform connected the line stays: the disk and load pills live in it.
         if !nothingConnected || w.projects > 0 || elsewhere > 0 || w.openPRs > 0 || costs != nil || (sessionsOn && (sessionsMon.snapshot?.totals.done ?? 0) > 0) {
             HStack(spacing: 8) {

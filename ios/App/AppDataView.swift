@@ -341,7 +341,7 @@ struct AppDataView: View {
     }
 
     private var diagnostics: String {
-        let s = PhoneStore.shared, info = Bundle.main.infoDictionary, d = UserDefaults.standard
+        let s = PhoneStore.shared, info = Bundle.main.infoDictionary, d = UserDefaults.standard, m = ManagedConfig.current
         let lockOn = d.bool(forKey: "lockOnOpen")
         return Diagnostics.report(.init(
             version: info?["CFBundleShortVersionString"] as? String ?? "?", build: info?["CFBundleVersion"] as? String ?? "?",
@@ -353,7 +353,8 @@ struct AppDataView: View {
             // The switches support asks about first: yes/no and numbers only (IDEEN-74 ui 1297).
             lockOn: lockOn, lockGraceMinutes: d.integer(forKey: LockGrace.key), strictKeys: d.bool(forKey: Keychain.strictKey),
             notify: d.bool(forKey: "notify"), backgroundMinutesAgo: Background.lastRun.map { max(0, Int(Date().timeIntervalSince($0) / 60)) },
-            lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, device: isPad ? "iPad" : "iPhone"))
+            lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, device: isPad ? "iPad" : "iPhone",
+            managed: m.isManaged, managedProblems: m.problems.count, managedUnknown: m.unknown))
     }
 
     private func read() {

@@ -1,0 +1,1 @@
+- One waiting count in the main window: the window subtitle, the summary bar and the "Waiting" chip now count the same rows (changes on GitHub, nothing under way, deployable, not hidden) for the list shown, in the same words ("3 projects waiting"). Before, the subtitle counted every platform, and the chip also counted running rows.

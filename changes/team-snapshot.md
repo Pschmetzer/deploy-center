@@ -1,0 +1,1 @@
+- iPhone app: widgets and notifications follow the company policy (hide names, commits or costs; counts only on the lock screen; admin notes by category, once a day if wanted), the Mac snapshot can carry team data (version 2, older readers skip it), and `deploys policy rules` plus `deploys audit imports` with devices help compare the iPhone with the Mac.

@@ -1,0 +1,150 @@
+# Verwaltete iPhones (MDM)
+
+Die deutsche Fassung von [MDM.md](MDM.md).
+
+Deploy Center für iPhone liest eine verwaltete App-Konfiguration aus deiner Geräteverwaltung (Jamf, Intune, Kandji, Mosyle oder jedes MDM mit AppConfig). Die IT legt die Regeln einmal fest; jedes verwaltete iPhone hält sich daran. Ein verwalteter Wert macht nur strenger: Er kann die App-Sperre einschalten, nie ausschalten, und er verkürzt die Kulanzzeit, verlängert sie nie. Ein Wert vom falschen Typ wird ignoriert und in der Diagnose der App genannt, damit ein Tippfehler kein iPhone still lockerer macht.
+
+## Einrichten
+
+1. Die App als Custom App oder aus dem App Store über Apple Business Manager verteilen (siehe [Verteilung](#verteilung)).
+2. [ios/Config/managed-app-config.xml](../ios/Config/managed-app-config.xml) in die MDM-Konsole importieren. Das ist das AppConfig-Specfile-Format (appconfig.org) und ergibt ein Formular für jeden Schlüssel unten, auf Englisch und Deutsch.
+3. Oder die Werte als plist hochladen: [docs/examples/managed-app-config.plist](examples/managed-app-config.plist) ist ein strenger Ausgangspunkt; was ihr nicht braucht, löschen. Bundle-ID: `app.deploycenter.ios`.
+4. Jede Person trägt ihre eigenen API-Schlüssel auf dem iPhone ein. Ein Einrichtungs-Link (unten) füllt Anbieter, Teams und Organisationen ohne Schlüssel aus.
+
+In den Konsolen heißt die Konfiguration:
+
+| MDM | Wo |
+| --- | --- |
+| Jamf Pro | Mobile Device Apps › Deploy Center › App Configuration (plist-dict einfügen) |
+| Microsoft Intune | Apps › App-Konfigurationsrichtlinien › Verwaltete Geräte (Konfigurations-Designer oder XML aus der plist) |
+| Kandji | Library › App Store App › Deploy Center › Managed App Configuration |
+| Mosyle | Management › App Configuration › Deploy Center |
+| Andere | Jedes MDM, das `com.apple.configuration.managed` (AppConfig) sendet |
+
+Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die verwaltete App-Konfiguration der Bundle-ID oben.
+
+## Schlüssel
+
+| Schlüssel | Typ | Wirkung |
+| --- | --- | --- |
+| `organizationName` | Text | Erscheint als „Verwaltet von …“ in den Einstellungen und in Ablehnungen. |
+| `supportURL` | Text | Eine https://- oder mailto:-Adresse eurer IT, statt des Issue-Trackers des Projekts. |
+| `role` | Text | viewer (nur ansehen), deployer oder admin. Viewer blendet Deploy, Rollback und Abbruch aus. |
+| `requireAppLock` | true/false | Face ID oder Code beim Öffnen; die Person kann es nicht ausschalten. |
+| `maxLockGraceMinutes` | Zahl | 0 bis 60. Die Person kann kürzer wählen, nicht länger. |
+| `biometricsOnly` | true/false | Der Gerätecode bestätigt keinen Deploy. |
+| `strictKeyProtection` | true/false | Schlüssel nur lesbar, solange das Gerät entsperrt ist (keine Prüfung im Hintergrund). |
+| `allowDeployFromPhone` | true/false | false: die App zeigt nur; Rollbacks folgen allowRollbackFromPhone. |
+| `allowRollbackFromPhone` | true/false | false: kein Rollback von diesem Gerät. |
+| `allowSettingsExport` | true/false | false: die Einstellungsdatei kann nicht geteilt werden (sie enthält nie Schlüssel). |
+| `allowDiagnosticsShare` | true/false | false: der maskierte Diagnosetext kann nicht geteilt werden. |
+| `hideProjectNames` | true/false | Namen werden in App, Widgets und Mitteilungen maskiert. |
+| `allowSpotlight` | true/false | false: Projekte bleiben aus Spotlight heraus. |
+| `allowMacLink` | true/false | false: Schlüssel werden nicht über den iCloud-Schlüsselbund vom Mac übernommen. |
+| `allowDemoMode` | true/false | false: der Demo-Modus mit erfundenen Projekten ist aus. |
+| `allowedProviders` | Liste | Beliebige aus vercel, render, github. Schlüssel für andere werden nicht genutzt. |
+| `vercelTeamIds` | Liste | Nur diese Team-IDs werden gelesen (keine privaten Projekte). |
+| `githubOrgs` | Liste | Nur Repositories dieser Besitzer werden gelesen. |
+| `blockedProjects` | Liste | Namen oder ein Präfix mit * am Ende (shop-*). |
+| `keyMaxAgeDays` | Zahl | 1 bis 3650. Ein älterer Schlüssel wird gemeldet und in der App genannt. |
+| `maxBulkDeploy` | Zahl | 1 bis 500, für „Live stellen“ mit mehreren Projekten. |
+| `undoWindowMinSeconds` | Zahl | 0 bis 30, bevor ein Deploy wirklich startet. Die Person kann länger wählen. |
+| `minimumAppVersion` | Text | Wie 1.2 oder 1.2.3. Eine ältere App deployt nicht und sagt, dass ein Update nötig ist. |
+| `notificationPreview` | Text | none, counts oder full. Das Strengere aus dieser und der Wahl der Person gilt. |
+| `githubFineGrainedOnly` | true/false | true: ein klassisches GitHub-Token (ghp_) wird abgelehnt; fein granulare Tokens laufen ab und lassen sich auf Lesen begrenzen. |
+| `allowLinkedKeys` | true/false | false: Schlüssel aus der Mac-Kopplung werden nicht benutzt; jedes Gerät braucht einen eigenen. |
+| `githubOAuthClientId` | Text | Die Client-ID der GitHub-App oder OAuth-App deiner Organisation (öffentlich, kein Geheimnis). Schaltet die Anmeldung mit Code ein. |
+| `allowKeyEdit` | true/false | false: nach der Einrichtung lassen sich die Schlüssel am Gerät nicht ersetzen; Löschen bleibt möglich. |
+| `allowedEmailDomains` | Liste | Konten bei den Hosts müssen eine Adresse in einer dieser Domains haben (example.com erlaubt auch eu.example.com). |
+| `allowShareSheet` | true/false | Aus: kein Teilen-Blatt für Listen, Logs oder den Rückblick. |
+| `allowWidgetsDetails` | true/false | Aus: Widgets zeigen nur Zahlen, keine Projektnamen oder Commit-Texte. |
+| `allowLiveActivities` | true/false | Aus: kein Build auf dem Sperrbildschirm oder in der Dynamic Island. |
+| `allowQRLink` | true/false | Aus: Schlüssel werden nicht vom QR-Code eines Macs übernommen. |
+| `renderOwnerIds` | Liste | Nur diese Render-Workspaces (tea-…), mit Komma getrennt. Leer: alle. |
+| `teamFileRepo` | Text | owner/name des einen Repos, dessen deploy-center.json die Teamregeln für alle Projekte enthält. |
+| `auditRetentionDays` | Zahl | 1 bis 3650. Die Person kann länger aufbewahren, nicht kürzer. |
+| `auditLogLocked` | true/false | An: das Audit-Log auf dem iPhone lässt sich nicht leeren. |
+| `supportEmail` | Text | E-Mail-Adresse eurer IT, wenn keine Support-Adresse gesetzt ist. |
+| `workHours` | Text | Wie mon-fri 08:00-18:00: Produktions-Deploys vom iPhone nur dann. |
+| `timeZone` | Text | Wie Europe/Berlin, für Arbeitszeit und Freeze-Kalender. Leer: UTC für Freezes, die des iPhones für die Arbeitszeit. |
+| `jailbreakPolicy` | Text | warn (Hinweis) oder block (keine Deploys), wenn das iPhone Anzeichen eines Jailbreaks zeigt. |
+| `minimumOSVersion` | Text | Wie 17.5. Ein älteres iOS deployt nicht und sagt, dass ein Update nötig ist. |
+| `screenshotProtection` | true/false | An: Namen und Logs werden verdeckt, solange der Bildschirm aufgenommen oder gespiegelt wird. |
+| `managedPasteboard` | true/false | An: Kopien bleiben auf diesem iPhone und laufen nach 2 Minuten ab; zusätzlich die iOS-Einschränkung für verwaltetes Einfügen setzen. |
+| `feedbackDisabled` | true/false | An: die App zeigt keinen Link für Feedback an das Projekt. |
+| `allowedDeployTargets` | Liste | preview, production. Nur preview: Produktions-Deploys bleiben auf dem Mac. |
+| `readOnlyProjects` | Liste | Namen oder Muster (shop-*, *-prod): sichtbar, nie vom iPhone deployt oder zurückgerollt. |
+| `requireApprovals` | Zahl | 0 bis 5 Freigaben für einen Produktions-Deploy, mindestens; deploy-center.json kann mehr verlangen. |
+| `freezeCalendar` | Liste | Zeiträume wie 2026-12-20/2027-01-02 oder 2026-12-20T18:00/2027-01-02T08:00: dann keine Produktions-Deploys. |
+| `showCosts` | true/false | false: Build-Kosten, Budgets und Ersparnis werden am Gerät nicht gezeigt. |
+| `reportRecipients` | Liste | E-Mail-Adressen, an die der geteilte Deploy-Bericht geht (höchstens 20). |
+
+Listen können echte Listen sein oder ein Text mit Kommas (manche Konsolen kennen keine Listen). Muster in `blockedProjects` und `readOnlyProjects` wirken wie die Rollen in deploy-center.json: der genaue Name in beliebiger Schreibung, `shop-*` (beginnt mit), `*-prod` (endet mit) oder `*` (alle).
+
+Es gibt mit Absicht keinen Schlüssel für einen API-Schlüssel oder Token (`githubOAuthClientId` ist eine öffentliche Client-ID, kein Geheimnis): Jede MDM-Administratorin kann jeden Wert lesen, und viele Konsolen speichern sie unverschlüsselt. Schlüssel werden auf dem iPhone eingetippt und bleiben in dessen Schlüsselbund (nur dieses Gerät). Auch `analyticsDisabled` gibt es nicht: Die App hat keine Analyse, Telemetrie oder Absturz-Übertragung, die man abschalten müsste.
+
+Was eine Person gewählt hat, bleibt, wenn es strenger ist als der verwaltete Wert. Die Einstellungen zeigen einen verwalteten Schalter ausgegraut mit „Von deiner Organisation festgelegt“; die Seite „Verwaltete Einstellungen“ listet jeden gesetzten Schlüssel.
+
+## Der Einrichtungs-Link
+
+Statt eines Schlüssels in AppConfig einen Link wie `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme` schicken. Er füllt Anbieter, Vercel-Team, GitHub-Organisationen und das Repo der Teamdatei aus. Ein Link, der etwas enthält, das wie ein Schlüssel aussieht (`token=`, ein bekanntes Schlüssel-Präfix, ein langer Zufallswert), wird ganz abgelehnt. Auf einem verwalteten iPhone kann ein Link nicht mehr verlangen, als die verwaltete Konfiguration erlaubt. `deploys phone-setup-link` schreibt solche Links.
+
+## Policy-Codes
+
+Die App prüft die verwalteten Regeln gegen das iPhone und zeigt den dringendsten Befund als Banner mit Handlungsanweisung. „block“ schaltet Deploy- und Rollback-Knöpfe ab, bis es behoben ist; „warn“ zeigt nur das Banner. Die Codes gehen an das MDM zurück (unten) und bleiben gleich, damit euer Support danach suchen kann.
+
+| Code | Schwere | Bedeutung |
+| --- | --- | --- |
+| `DC-P001` | block | App-Version unter minimumAppVersion |
+| `DC-P002` | block | iOS-Version unter minimumOSVersion |
+| `DC-P003` | warn | ein Schlüssel älter als keyMaxAgeDays |
+| `DC-P004` | block | kein Gerätecode |
+| `DC-P005` | warn oder block (jailbreakPolicy) | Anzeichen eines Jailbreaks |
+| `DC-P006` | block | klassischer GitHub-Token, obwohl githubFineGrainedOnly an ist |
+| `DC-P007` | warn | ein Schlüssel für einen Anbieter, den allowedProviders auslässt |
+| `DC-P008` | warn | die Kette des Audit-Logs ist gebrochen |
+| `DC-P009` | warn | verwaltete Einstellungen mit falschen Werten |
+| `DC-P010` | block | biometricsOnly ohne eingerichtetes Face ID oder Touch ID |
+| `DC-P011` | warn | ein Schlüssel erreicht ein Vercel-Team oder einen Render-Owner außerhalb der erlaubten |
+| `DC-P012` | warn | requireAppLock ist an, die Sperre gilt noch nicht |
+
+## Rückmeldung an das MDM
+
+Die App schreibt ihren Zustand nach `com.apple.feedback.managed`, was die meisten MDMs je Gerät anzeigen. Nur Zustand, nie Namen, Logins oder Schlüssel:
+
+| Feld | Bedeutung |
+| --- | --- |
+| `appVersion`, `versionOK` | Die Version und ob sie `minimumAppVersion` erfüllt |
+| `providersWithKey` | Welche Anbieter einen Schlüssel haben (vercel, render, github), nicht der Schlüssel |
+| `keyAgeDaysMax`, `keyTooOld` | Alter des ältesten Schlüssels und ob er älter als `keyMaxAgeDays` ist |
+| `keyEndsInDays` | Tage, bis der am frühesten endende Schlüssel nicht mehr gilt (GitHub fein granular, Vercel) |
+| `auditChainOK` | Ob die Hash-Kette des Audit-Logs hält |
+| `policyViolations` | Die Policy-Codes, die gerade gelten |
+| `configProblems`, `unknownKeys` | Wie viele Werte falsch waren, und Schlüssel, die diese Version nicht kennt (nur Namen) |
+| `reportedAt` | Wann die App es geschrieben hat |
+
+## Netzwerk
+
+Die App spricht nur mit drei Hosts, alle über HTTPS (TLS 1.2 oder neuer, keine Ausnahmen in App Transport Security):
+
+- `api.vercel.com`
+- `api.render.com`
+- `api.github.com`
+
+Diese in Firewall oder Proxy freigeben. Die iCloud-Verbindung zum Mac nutzt den iCloud-Schlüsselbund, den eure Apple-Einstellungen regeln; mit `allowMacLink` schaltet ihr sie ab. Ein Per-App-VPN ist nicht nötig (die APIs sind öffentlich), funktioniert aber, wenn eure Richtlinie alle verwalteten Apps hindurchleitet. Ein TLS-Inspektions-Proxy mit eigenem Zertifikat funktioniert, wenn das Gerät diesem Zertifikat vertraut; die App pinnt keine Zertifikate, weil die Anbieter ihre ohne Ankündigung wechseln.
+
+## Teilen und Kopieren
+
+Mit `allowShareSheet` aus wird nichts aus der App geteilt. Wenn Teilen an ist, im MDM „Managed Open In“ setzen, damit Logs und Listen nur in verwalteten Apps geöffnet werden. Kopien aus der App bleiben auf diesem iPhone (kein Universal Clipboard) und laufen nach zwei Minuten ab; `managedPasteboard` macht das zur Regel für jede Kopie, und die iOS-Einschränkung `requireManagedPasteboard` (mit „Dokumente aus verwalteten Quellen in nicht verwalteten Zielen erlauben“ aus) hält Eingefügtes in verwalteten Apps.
+
+## Verteilung
+
+Über Apple Business Manager: die kostenlose App unter Apps und Bücher beziehen und nach Gerät oder Person zuweisen, oder sie als Custom App für eure Organisation anfragen. Mit verwalteter Verteilung kann das MDM die App installieren, aktualisieren und entfernen und die Konfiguration oben senden.
+
+## Wenn ein iPhone geht
+
+- Entfernt das MDM die App, sind App und Dateien weg. Einträge im Schlüsselbund (die API-Schlüssel) können bis zum Löschen des Geräts bleiben. Wird ein iPhone weitergegeben: Gerät löschen oder vorher die Schlüssel in den Einstellungen der App entfernen.
+- Die Schlüssel der Person in jedem Fall beim Anbieter widerrufen: Vercel › Account Settings › Tokens, Render › Account Settings › API Keys, GitHub › Settings › Developer settings › Personal access tokens.
+- Ein verlorenes iPhone: mit dem MDM oder „Wo ist?“ sperren oder löschen, dann die Schlüssel wie oben widerrufen. Die App verlangt Face ID oder den Code für jeden Deploy, ein gesperrtes iPhone deployt also nicht.
+
+Mehr dazu, was die App speichert: [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md); jeder API-Aufruf: [IPHONE-DATA.de.md](IPHONE-DATA.de.md); die Reihenfolge der Prüfungen vor einem Deploy: [POLICY.de.md](POLICY.de.md); Schlüssel im Unternehmen: [KEYS.de.md](KEYS.de.md).

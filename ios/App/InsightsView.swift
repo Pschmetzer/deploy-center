@@ -100,7 +100,7 @@ struct InsightsView: View {
                 }
             }
             if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
-                let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames)
+                let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true))
                 if !lines.isEmpty {
                     Section {
                         ForEach(Array(lines.enumerated()), id: \.offset) { _, l in Label(l.text, systemImage: l.symbol) }

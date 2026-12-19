@@ -1132,18 +1132,26 @@ do {
     check(r.contains("12 (waiting 3, failed 2)") && r.contains("10 min ago") && r.contains("offline") && r.contains("1.4 MB"), "diagnostics: facts")
     check(!r.contains("secret-project") && r.contains("Errors: 1"), "diagnostics: no error text")
     check(Diagnostics.size(500) == "500 B" && Diagnostics.size(2048) == "2 KB", "diagnostics: sizes")
+    check(Diagnostics.unknownNames(["requireAppLok", "bad key!", String(repeating: "a", count: 41)]) == ["requireAppLok"], "diagnostics: unknown MDM key names, cleaned")
+    var fm = f; fm.managed = true; fm.managedProblems = 2; fm.managedUnknown = ["requireAppLok"]; fm.policyCodes = ["DC-P003"]
+    check(Diagnostics.report(fm).contains("Managed: yes · 2 wrong values · unknown keys: requireAppLok · policy: DC-P003") && !r.contains("Managed:"),
+          "diagnostics: the managed line, only when managed")
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
 runListTests()
 runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
+runManagedMoreTests(fixtures: fixture("").path)
+runManagedPolicyEngineTests()
 runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
 runKeyPolicyTests()
 runChangeWindowTests()
 runChangeLogTests()
+runReportTests(fixtures: fixture("").path)
+runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
@@ -1160,6 +1168,7 @@ runApprovalShareTests(fixtures: fixture("").path)
 runAccountsTests()
 runRolesTests()
 runPolicyTests(fixtures: fixture("").path)
+runEnterpriseTests(fixtures: fixture("").path)
 do {
 
 do {
@@ -1305,7 +1314,18 @@ do {
     let now = f.atDate!.addingTimeInterval(60)
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
     let it = FeedNotes.items(f, hideNames: false, now: now, calendar: cal)
-    check(it.map(\.id) == ["cert:shop.example.com:14"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step")
+    check(it.map(\.id) == ["cert:shop.example.com:14", "budget:2026-12:80"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step, the budget at 80 %")
+    check(FeedNotes.items(f, hideNames: false, now: now, calendar: cal, showCosts: false).map(\.id) == ["cert:shop.example.com:14"], "feed notes: no budget when costs are hidden")
+    check(FeedNotes.items(f, hideNames: false, now: f.atDate!.addingTimeInterval(13 * 86400), calendar: cal, admin: true).isEmpty
+          && FeedNotes.items(f, hideNames: false, now: f.atDate!.addingTimeInterval(13 * 3600), calendar: cal, admin: true).map(\.id).contains("budget:2026-12:80"), "feed notes: a stale feed tells nothing")
+    var me = f; me.at = "2026-12-31T08:00:00Z"
+    check(FeedNotes.items(me, hideNames: false, now: me.atDate!, calendar: cal, admin: true).map(\.id).contains("month-end:2026-12")
+          && !FeedNotes.items(me, hideNames: false, now: me.atDate!, calendar: cal).map(\.id).contains("month-end:2026-12"), "feed notes: month end only for admins")
+    check(!FeedWords.lines(f, hideNames: false, now: now, showCosts: false).contains { $0.text.contains("$") || $0.text.contains("budget") }, "feed: costs hidden by the MDM")
+    check(ListSearch("center:Marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false, center: "marketing")
+          && !ListSearch("center:marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false)
+          && !ListSearch("-kostenstelle:marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false, center: "marketing")
+          && ListSearch.suggestions(for: "cen") == ["center:"], "search: center: filters by cost center")
     check(FeedNotes.items(f, hideNames: true, now: now, calendar: cal)[0].text.contains("shop") == false, "feed notes: no host when names are hidden")
     var g = f; g.domains?.list = [.init(host: "a.example", kind: "tls", daysLeft: 1, state: "warn"), .init(host: "b.example", kind: "registration", daysLeft: 40, state: "ok")]; g.budget?.over = true
     check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")

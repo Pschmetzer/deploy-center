@@ -2,7 +2,9 @@
 # lib/x-cost-centers.sh — `deploys cost-centers`: Vercel's build charges per cost center (IDEEN-12 E #42), for the
 # person who splits the bill. A cost center is free text (a team, a client, a budget line) set per project.
 #
-#   deploys cost-centers [--days 30] [--json | --csv]          the build cost of each center (from `deploys costs`)
+#   deploys cost-centers [--days 30] [--json | --csv]          the build cost of each center (from `deploys costs`), with its share
+#   deploys cost-centers --by deploys [--days 30] [--json | --csv]   shares by the deploys in the journal instead (Render, no
+#                                                              price needed; IDEEN-74 M 966)
 #   deploys cost-centers set <project> <center>                <project> is a name or a prefix with * (shop-*)
 #   deploys cost-centers remove <project>
 #   deploys cost-centers list [--json]
@@ -11,7 +13,7 @@
 # the longest prefix. A project in no center is "(none)". Only Vercel has charges to read (as `deploys costs`); the
 # share of each project is what Vercel bills for its builds in the period. Nothing is deployed. Sourced by deploys; uses
 # SELF, CONFIG_DIR, atomic_write, die, die_usage, json.
-# x-command: cost-centers | Vercel build charges per cost center (a team, a client) from cost-centers.json | deploys cost-centers [--days 30] [--json|--csv] | set <project> <center> | remove <project> | list
+# x-command: cost-centers | Vercel build charges per cost center (a team, a client) from cost-centers.json, with each share; or shares by deploys | deploys cost-centers [--by cost|deploys] [--days 30] [--json|--csv] | set <project> <center> | remove <project> | list
 
 costc_file() { echo "$CONFIG_DIR/cost-centers.json"; }
 costc_map() { jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string")) else {} end' "$(costc_file)" 2>/dev/null || echo '{}'; }
@@ -25,24 +27,47 @@ costc_from() {
     {days:$days, currency:(.currency // "USD"),
      centers:([(.projects // [])[] | {name, usd:(.build // 0), center:center(.name)}] | group_by(.center)
        | map({center:.[0].center, usd:(map(.usd) | add | r2), projects:(map(.name) | sort)}) | sort_by(-.usd, .center))}
-    | .totalUsd = ([.centers[].usd] | add // 0 | r2)'
+    | .totalUsd = ([.centers[].usd] | add // 0 | r2)
+    | .totalUsd as $t | .centers |= map(.share = (if $t > 0 then (.usd * 1000 / $t | round) / 10 else null end))'
 }
 
-costc_print() {  # stdin: costc_from JSON
-  jq -r '"Vercel build charges per cost center, last \(.days) days (projects share by their builds):",
-    (if (.centers | length) == 0 then "  No charges in this time." else (.centers[] | "  \(.center): $\(.usd) (\(.projects | join(", ")))") end),
-    "  Together: $\(.totalUsd)"'
+# costc_deploys_from <map JSON> <days> <now epoch>: stdin is the journal; {days, by:"deploys", centers:[{center, deploys,
+# share, projects}], total}: the deploys (live, failed, forced) of each center, for a split without prices (Render).
+costc_deploys_from() {
+  jq -cRs --argjson m "$1" --argjson days "$2" --argjson now "$3" '
+    def center($n): $m[$n] // ([$m | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
+      | max_by(.key | length) | .value?) // "(none)";
+    def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
+    [split("\n")[] | fromjson? | objects | select(.result == "live" or .result == "failed" or .result == "forced")
+      | select((.name | type) == "string") | ts as $t | select($t != null and $t <= $now and $t > $now - $days * 86400) | .name] as $d
+    | ($d | length) as $total
+    | {days: $days, by: "deploys", total: $total,
+       centers: ($d | group_by(center(.)) | map({center: center(.[0]), deploys: length, projects: (unique)})
+         | map(.share = (if $total > 0 then (.deploys * 1000 / $total | round) / 10 else null end)) | sort_by(-.deploys, .center))}'
+}
+
+costc_print() {  # stdin: costc_from or costc_deploys_from JSON
+  jq -r 'if .by == "deploys" then
+      "Deploys per cost center, last \(.days) days (a split by deploys, without prices):",
+      (if (.centers | length) == 0 then "  No deploys in this time." else (.centers[] | "  \(.center): \(.deploys) deploy(s), \(.share) % (\(.projects | join(", ")))") end),
+      "  Together: \(.total) deploy(s)"
+    else
+      "Vercel build charges per cost center, last \(.days) days (projects share by their builds):",
+      (if (.centers | length) == 0 then "  No charges in this time." else (.centers[] | "  \(.center): $\(.usd), \(.share) % (\(.projects | join(", ")))") end),
+      "  Together: $\(.totalUsd)"
+    end'
 }
 
 costc_csv() {  # stdin: costc_from JSON; a leading = + - @ is defused for spreadsheets
   jq -r 'def cell: tostring | (if test("^[=+@-]") then "'"'"'" + . else . end) | "\"" + gsub("\""; "\"\"") + "\"";
-    "center,usd,projects", (.centers[] | [(.center | cell), .usd, (.projects | join(" ") | cell)] | join(","))'
+    if .by == "deploys" then "center,deploys,share,projects", (.centers[] | [(.center | cell), .deploys, .share, (.projects | join(" ") | cell)] | join(","))
+    else "center,usd,share,projects", (.centers[] | [(.center | cell), .usd, (.share // ""), (.projects | join(" ") | cell)] | join(",")) end'
 }
 
 cc_check_name() { [ -n "$1" ] && [ "${#1}" -le 60 ] && [[ "$1" =~ ^[^[:cntrl:]]+$ ]] || die_usage "$2 must be 1 to 60 characters without control characters"; }
 
 x_cost_centers_main() {
-  local days=30 fmt=text m
+  local days=30 fmt=text m by=cost
   case "${1:-}" in
     set)
       [ $# = 3 ] || die_usage "Usage: deploys cost-centers set <project> <center>"
@@ -64,14 +89,21 @@ x_cost_centers_main() {
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*) die_usage "--days takes 1 to 90" ;; esac; days="$((10#$2))"; shift
               [ "$days" -ge 1 ] && [ "$days" -le 90 ] || die_usage "--days takes 1 to 90" ;;
+      --by) case "${2:-}" in cost|deploys) by="$2" ;; *) die_usage "--by takes cost or deploys" ;; esac; shift ;;
       --csv) fmt=csv ;;
       --json) fmt=json ;;
-      *) die_usage "Unknown option $1. Usage: deploys cost-centers [--days 30] [--json|--csv] | set <project> <center> | remove <project> | list" ;;
+      *) die_usage "Unknown option $1. Usage: deploys cost-centers [--by cost|deploys] [--days 30] [--json|--csv] | set <project> <center> | remove <project> | list" ;;
     esac
     shift
   done
   [ "${json:-0}" != 1 ] || fmt=json
-  local costs out
+  local costs out jf
+  if [ "$by" = deploys ]; then
+    jf="$(journal_file)"
+    out="$( { [ ! -s "$jf" ] || cat "$jf"; } | costc_deploys_from "$(costc_map)" "$days" "$(date +%s)")" || die "The journal could not be read."
+    case "$fmt" in json) jq . <<<"$out" ;; csv) costc_csv <<<"$out" ;; *) costc_print <<<"$out" ;; esac
+    return 0
+  fi
   costs="$("$SELF" --json costs "$days" 2>/dev/null)" && jq -e '.projects | type == "array"' >/dev/null 2>&1 <<<"$costs" \
     || die "Could not read Vercel's charges (deploys costs $days)."
   out="$(costc_from "$(costc_map)" "$days" <<<"$costs")"

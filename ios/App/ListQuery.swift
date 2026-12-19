@@ -16,6 +16,8 @@ struct ListSearch: Equatable {
     var owners: [String] = []        // owner:team-web (ideas 74 B108); owner:me is `mine`
     var notOwners: [String] = []     // -owner:team-web
     var mine = false                 // owner:me / owner:ich: the owner is this login or one of its teams (B109)
+    var centers: [String] = []       // center:marketing / kostenstelle:marketing, the cost center (IDEEN-74 M 946)
+    var notCenters: [String] = []    // -center:marketing
     /// Terms with a known key and an unknown value (`is:faild`): they stay words too, so the empty state can name them.
     var unknownTerms: [String] = []
 
@@ -63,6 +65,10 @@ struct ListSearch: Equatable {
                 if !negated && ["me", "ich", "mine", "meine"].contains(v.lowercased()) { mine = true; continue }
                 if negated { notOwners.append(v) } else { owners.append(v) }
                 continue
+            } else if let v = Self.value(t, "center:") ?? Self.value(t, "kostenstelle:") {
+                if v.isEmpty { continue }
+                if negated { notCenters.append(v) } else { centers.append(v) }
+                continue
             } else if let v = Self.value(t, "repo:") {
                 if v.isEmpty { continue }    // "repo:" while typing: the list stays as it is
                 if negated { notRepos.append(v) } else { repos.append(v) }
@@ -77,7 +83,7 @@ struct ListSearch: Equatable {
 
     var isEmpty: Bool {
         words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty && notStates.isEmpty && notPlatforms.isEmpty && notRepos.isEmpty
-            && owners.isEmpty && notOwners.isEmpty && !mine
+            && owners.isEmpty && notOwners.isEmpty && !mine && centers.isEmpty && notCenters.isEmpty
     }
     /// The words that remain for the plain text search.
     var text: String { words.joined(separator: " ") }
@@ -107,7 +113,12 @@ struct ListSearch: Equatable {
 
     /// <owner>: the project's owner (Owners.swift, from the Mac); <me>: this login and its teams, for owner:me.
     /// <approval>: where the project's approvals stand (Approvals.Status), nil when not known.
-    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil) -> Bool {
+    /// <center>: the project's cost center (CostLogic.center, from the Mac's cost-centers.json), nil when it has none.
+    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil,
+                 center: String? = nil) -> Bool {
+        let c = center?.lowercased()
+        if !centers.isEmpty && !centers.contains(where: { $0.lowercased() == c }) { return false }
+        if let c, notCenters.contains(where: { $0.lowercased() == c }) { return false }
         let o = owner?.lowercased()
         if !owners.isEmpty && !owners.contains(where: { $0.lowercased() == o }) { return false }
         if let o, notOwners.contains(where: { $0.lowercased() == o }) { return false }
@@ -135,7 +146,7 @@ struct ListSearch: Equatable {
         guard let last = parts.last, !last.isEmpty else { return [] }
         let low = last.lowercased()
         let used = Set(parts.dropLast().map { $0.lowercased() })
-        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me"]
+        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me", "center:"]
         if low.hasPrefix("repo:") && !masked {
             var seen = Set<String>()
             all = repos.filter { seen.insert($0.lowercased()).inserted }
@@ -157,6 +168,7 @@ struct ListSearch: Equatable {
     static func explain(_ term: String) -> String? {
         let low = term.lowercased()
         if low == "repo:" { return L("part of the repository name", "Teil des Repository-Namens") }
+        if low == "center:" { return L("cost center", "Kostenstelle") }
         if low.hasPrefix("repo:") { return L("repository ", "Repository ") + term.dropFirst(5) }
         if let v = value(low, "platform:") {
             switch v { case "vercel": return L("Vercel projects", "Vercel-Projekte"); case "render": return L("Render services", "Render-Dienste"); default: return nil }

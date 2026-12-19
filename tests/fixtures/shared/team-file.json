@@ -1,0 +1,22 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/docs/deploy-center.schema.json",
+  "version": 1,
+  "approvals": 1,
+  "approvalsValidHours": 24,
+  "blockOnChangesRequested": true,
+  "window": { "days": ["mon", "tue", "wed", "thu"], "from": "09:00", "to": "16:00", "tz": "Europe/Berlin" },
+  "freeze": [{ "from": "2026-12-22", "to": "2027-01-02", "reason": "Year end" }],
+  "iphone": { "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "08:00", "to": "18:00" } },
+  "requireTicket": true,
+  "previewPolicy": { "approvals": 0, "window": true },
+  "rollbackPolicy": { "allow": true },
+  "bulkPolicy": { "max": 5, "approvals": 2 },
+  "projects": {
+    "shop-web": { "platform": "vercel" },
+    "shop-api": { "platform": "render", "approvals": 2, "approvalsValidHours": 8, "freeze": { "from": "2026-12-18", "to": "2026-12-19" } },
+    "shop-docs": { "platform": "vercel", "approvals": 0, "iphone": { "allowDeploy": false }, "requireTicket": false,
+                   "rollbackPolicy": { "allow": false }, "window": [{ "days": ["sat"] }, { "days": ["sun"] }] }
+  },
+  "ignored": ["shop-playground"],
+  "exceptions": [{ "project": "shop-web", "rule": "window", "until": "2099-01-01", "reason": "Launch" }]
+}

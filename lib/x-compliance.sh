@@ -4,7 +4,7 @@
 # team config is read from its cache, as `deploys team` left it).
 #
 #   deploys compliance [check] [--days 90] [--json] [--exit-zero]
-#   deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]
+#   deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]
 #
 # check: one line per control, each with its status (ok, warn, fail, info) and the controls it helps with (SOC 2,
 # ISO 27001:2022). The controls: production projects need approvals (deploy-center.json "approvals"), approvals expire
@@ -17,9 +17,11 @@
 # evidence: writes into a folder that does not exist yet (or is empty): the journal of the period as CSV, the result of
 # `journal verify`, the team journal of the period (reasons masked), the effective team config (which rules applied, from
 # which file and commit), this check as JSON, a reproducible sample of production deploys with their approvals, and
-# README.txt with the SHA-256 of every file. Files are 0600, the folder 0700.
+# README.txt with the SHA-256 of every file. Files are 0600, the folder 0700. With lib/x-change.sh also: the team journal's
+# chain, --force deploys and their follow-up notes, deploys by ticket, freeze breaches, the key access review and the audit
+# log with imported iPhone logs. --tar: also <folder>.tar.gz, one file to hand over.
 # Sourced by deploys; uses SELF, CONFIG_DIR, TEAM_JOURNAL, journal_file, team_effective, af_mask, mtime, die, die_usage, json.
-# x-command: compliance | how the deploy controls stand (approvals, freeze, journal chain, backups, who, --force) and an evidence folder for an audit | deploys compliance [check] [--days 90] [--json] [--exit-zero] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]
+# x-command: compliance | how the deploy controls stand (approvals, freeze, journal chain, backups, who, --force) and an evidence folder for an audit | deploys compliance [check] [--days 90] [--json] [--exit-zero] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]
 
 # compliance_controls_from <now> <days> <effective team config> <team journal JSON array> <verify JSON> <backup age days or ""> :
 # stdin is the journal. Prints {days, since, controls:[{id, title, status, detail, controls:[..], items?:[..]}], counts}.
@@ -165,18 +167,19 @@ compliance_write() {   # compliance_write <file>: stdin into a 0600 file
 compliance_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 
 compliance_evidence() {
-  local dir="" days=90 size=10 seed="" since eff tj g jf f out
+  local dir="" days=90 size=10 seed="" since eff tj g jf f out extra="" tar=""
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --dir) [ -n "${2:-}" ] || die_usage "--dir takes a folder"; dir="$2"; shift ;;
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --sample) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--sample takes a number, 1 or more" ;; esac; size="$2"; shift ;;
       --seed) case "${2:-}" in ''|*[!0-9]*) die_usage "--seed takes a number" ;; esac; seed="$2"; shift ;;
-      *) die_usage "Usage: deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]" ;;
+      --tar) tar=1 ;;
+      *) die_usage "Usage: deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]" ;;
     esac
     shift
   done
-  [ -n "$dir" ] || die_usage "Usage: deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]"
+  [ -n "$dir" ] || die_usage "Usage: deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]"
   if [ -e "$dir" ]; then
     [ -d "$dir" ] || die "$dir is a file, not a folder"
     [ -z "$(ls -A "$dir" 2>/dev/null)" ] || die "$dir is not empty: evidence goes into a new folder, so nothing of yours is overwritten"
@@ -201,6 +204,7 @@ compliance_evidence() {
       def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
       split("\n")[] | fromjson? | select(type == "object") | select((ts // 0) >= $since)' < "$jf" \
     | compliance_sample_from "$seed" "$size" "$tj" "$g" | compliance_write "$dir/sample.csv"
+  ! declare -F change_evidence >/dev/null || extra="$(change_evidence "$dir" "$days")"
   {
     echo "Deploy Center evidence, written $(date -u +%Y-%m-%dT%H:%M:%SZ) for the $days day(s) since $since."
     echo "A help for an audit, not a certification. Nothing here holds a key; reasons and details are masked."
@@ -211,14 +215,19 @@ compliance_evidence() {
     echo "team-config.json     the rules that applied: approvals, approvalsValidHours, freeze, window, and the files they came from"
     echo "controls.json        deploys compliance check --json"
     echo "sample.csv           $size production deploy(s) picked with seed $seed, with their approval (deploys compliance evidence --seed $seed picks the same)"
+    for f in $extra; do printf '%-20s %s\n' "$f" "deploys change, freeze-breaches, keys review, audit (see docs/COMPLIANCE.md)"; done
     echo
     echo "SHA-256:"
-    for f in journal.csv journal-verify.json team-journal.jsonl team-config.json controls.json sample.csv; do
+    for f in journal.csv journal-verify.json team-journal.jsonl team-config.json controls.json sample.csv $extra; do
       printf '%s  %s\n' "$(compliance_sha "$dir/$f")" "$f"
     done
   } | compliance_write "$dir/README.txt"
   echo "Wrote the evidence for the last $days day(s) to $dir ($(jq -r '[.counts | to_entries[] | "\(.value) \(.key)"] | join(", ")' <<<"$out"))."
   echo "README.txt lists the files and their SHA-256."
+  if [ -n "$tar" ]; then
+    ( umask 077; tar -czf "${dir%/}.tar.gz" -C "$(dirname "$dir")" "$(basename "$dir")" ) || die "Could not write ${dir%/}.tar.gz"
+    echo "And as one file: ${dir%/}.tar.gz"
+  fi
 }
 
 x_compliance_main() {
@@ -227,6 +236,6 @@ x_compliance_main() {
     check) [ "$#" = 0 ] || shift; compliance_check "$@" ;;
     evidence) shift; compliance_evidence "$@" ;;
     -*) compliance_check "$@" ;;
-    *) die_usage "Usage: deploys compliance [check] [--days 90] [--json] [--exit-zero] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]" ;;
+    *) die_usage "Usage: deploys compliance [check] [--days 90] [--json] [--exit-zero] | evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>] [--tar]" ;;
   esac
 }
