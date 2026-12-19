@@ -43,7 +43,7 @@ keine Zugriffskontrolle.
 |---|---|
 | A.5.15 Zugriffssteuerung, A.5.18 Zugriffsrechte | Team-Datei mit Beobachtern und Rollen, Prüfung mit `deploys keys`, MDM-Rolle auf dem iPhone |
 | A.8.2 privilegierte Zugriffsrechte | Deploy, Rollback und Auto-Deploy-Schalter nur nach Face ID; `--force` mit Begründung protokolliert |
-| A.8.15 Protokollierung | das Journal (Hash-Kette, `deploys journal verify`), das Team-Journal, das Audit-Log des iPhones (dieselbe Kette, `deploys audit verify`) |
+| A.8.15 Protokollierung | das Journal (Hash-Kette, `deploys journal verify`), das Team-Journal, das Audit-Log des iPhones (dieselbe Kette, `deploys audit verify`, seine Ereignisse in [AUDIT.de.md](AUDIT.de.md)) |
 | A.8.16 Überwachung | `deploys compliance` (Deploys an den Regeln vorbei), Mitteilungen, `deploys audit summary` |
 | A.8.25–A.8.28 sichere Entwicklung | Branch-Schutz und Pflicht-Reviews (`deploys branch-protection`, `deploys org-hygiene`), Warnungen zu Abhängigkeiten und Code-Scans |
 | A.8.32 Änderungssteuerung | Freigaben, Freezes, Deploy-Fenster, das Journal, `deploys compliance evidence` |

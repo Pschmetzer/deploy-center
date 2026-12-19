@@ -70,6 +70,15 @@ func runAuditLogTests(writeTo out: String? = nil) {
           "audit: CSV fields cannot start a formula")
     check(AuditLog.rows("not json\n").isEmpty, "audit: an unreadable line is skipped in the export")
     check(AuditLog.verify("x\n{}\n").unreadable == [1], "audit: an unreadable line is named")
+    // 282: a clock set back shows, the chain still holds.
+    check(ok.backwards.isEmpty && !AuditLog.summary(ok).contains("goes back"), "audit 282: times in order, nothing said")
+    var log = ""
+    for (i, sec) in [0, 120, 60, 180].enumerated() {
+        log = AuditLog.appending(.init(at: t0.addingTimeInterval(Double(sec)), event: .note, platform: "iPhone", name: "", detail: "n\(i)"), to: log) ?? log
+    }
+    let back = AuditLog.verify(log)
+    check(back.ok && back.backwards == [3], "audit 282: the line whose time is before the one above is named, the chain still holds")
+    check(AuditLog.summary(back).contains("The time goes back at line 3"), "audit 282: the summary says the clock went back")
 
     let long = AuditLog.line(.init(at: t0, event: .note, platform: "iPhone", name: "", detail: String(repeating: "w", count: 2000)), prevLine: nil) ?? ""
     check(long.count < 800, "audit: a long detail is cut")
