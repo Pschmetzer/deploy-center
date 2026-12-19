@@ -36,6 +36,9 @@ tests/cli-r43-tests.sh tag:cli
 tests/cli-r44-tests.sh tag:cli
 tests/cli-r52-tests.sh tag:cli
 tests/cli-r53-tests.sh tag:cli
+tests/state-tests.sh tag:cli
+tests/worklog-tests.sh tag:cli
+tests/recurring-tests.sh tag:cli
 tests/cli-r45-tests.sh tag:cli
 tests/cli-r46-tests.sh tag:cli
 tests/cli-r47-tests.sh tag:cli

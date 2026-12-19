@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="deploys in Skripten: Exit-Codes und JSON · Deploy Center">
 <meta property="og:description" content="Welchen Exit-Code jeder deploys-Befehl liefert, wie du auf live, fehlgeschlagen oder nicht verfolgbar verzweigst, und wie --json und jq in Cron-Jobs passen.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/deploys-in-skripten-exit-codes-und-json/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/deploys-in-skripten-exit-codes-und-json/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>deploys in Skripten: Exit-Codes und --json</h1>
 <p class="answer">Jeder deploys-Befehl endet mit <code>0</code>, wenn er fertig ist, mit <code>2</code> bei einem falschen Aufruf und mit <code>1</code> bei einem Fehler. Einige sagen mehr: <code>watch</code> und <code>deploy --wait</code> liefern <code>1</code> für fehlgeschlagen, <code>3</code>, wenn sich das Deploy nicht verfolgen ließ, und <code>4</code>, wenn <code>--timeout</code> abgelaufen ist. <code>ci</code> liefert <code>2</code>, solange Checks laufen, und <code>window</code> <code>1</code>, solange es zu ist. <code>--json</code> gibt es bei jedem Befehl, der etwas auflistet.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/use-deploys-in-scripts-exit-codes-and-json/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="branch">1. Auf das Ergebnis verzweigen</h2>

@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Approve agent deploys once a day from a digest · Deploy Center">
 <meta property="og:description" content="A daily digest says what waits per project, which commits came from agents and what to check. A person approves with a label or a button; only then does it deploy.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/",
   "mainEntityOfPage": "https://deploycenter.app/guides/approve-agent-deploys-once-a-day-from-a-digest/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Approve agent deploys once a day from a digest in Slack or a GitHub issue</h1>
 <p class="answer"><code>integrations/digest</code> posts one digest a day: what waits per project, how many commits came from agents and how many from people, the pull requests and what to check first (a red CI run, a changed <code>package.json</code>). It opens a GitHub issue and can post to Slack with an Approve button. A person approves with the label <code>deploy-approved</code> or the button; a workflow in your own repo checks that person against <code>DEPLOYS_APPROVERS</code> and only then deploys. No server of ours is involved.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="setup">1. Two workflows in an ops repo</h2>

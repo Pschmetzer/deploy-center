@@ -5,11 +5,11 @@
 #
 # Asks everything this Mac already knows, one check each, and says for each that holds the project back how to clear it:
 # observer mode, `ignore`, `snooze`, `lock` and `limit`, the deploy window (window.json and the shared window), the newest
-# deploy failing (the journal), a deploy planned with `deploy-at`, a claim on it. Without --offline it also asks the
-# platform and GitHub (as `explain` does) whether there is anything new to deploy at all. Reads only: nothing starts,
-# nothing is written. Exit 0 whatever the answer. Sourced by deploys; uses the helpers of locks.sh, insights.sh, freeze,
-# x-snooze.sh, x-failing.sh, x-deploy-at.sh and x-claim.sh where they are there (each check is skipped without its file),
-# SELF, json, die_usage.
+# deploy failing (the journal; with the earlier fix when the same error came before, lib/x-recurring.sh), a deploy planned
+# with `deploy-at`, a claim on it. Without --offline it also asks the platform and GitHub (as `explain` does) whether
+# there is anything new to deploy at all. Reads only: nothing starts, nothing is written. Exit 0 whatever the answer.
+# Sourced by deploys; uses the helpers of locks.sh, insights.sh, freeze, x-snooze.sh, x-failing.sh, x-deploy-at.sh,
+# x-claim.sh and x-recurring.sh where they are there (each check is skipped without its file), SELF, json, die_usage.
 # x-command: why | why a project is not live: ignore, snooze, lock, window, failure, rules, nothing new; with the command that clears each | deploys why <project> [--offline] [--json]
 
 why_now() { if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi; }
@@ -54,6 +54,8 @@ why_checks() {
     r="$(failing_from "$now" < "$jf" 2>/dev/null | jq -c --arg p "$p" --arg b "$bare" '[.projects[] | select(.name == $b or .project == $p or ((.platform | ascii_downcase) + ":" + .name) == $p)][0] // empty')" || r=""
     if [ -n "$r" ]; then
       why_row failed true "$(jq -r '"the newest deploy failed \(.sinceHours) h ago\(if .detail != "" then " (\(.detail))" else "" end)\(if .ack then "; acknowledged: \(.ack.text)" else "" end)"' <<<"$r")" "deploys logs $bare"
+      # Has this error come before, and what fixed it then (lib/x-recurring.sh)? A note, it holds nothing back.
+      ! declare -F recur_why >/dev/null || recur_why "$p" 2>/dev/null || true
     else why_row failed false "its newest deploy did not fail"; fi
   fi
   if declare -F deployat_load >/dev/null; then
@@ -109,7 +111,7 @@ x_why_main() {
     return 0
   fi
   echo "Why $p is not live:"
-  jq -r '.[] | (if .holds then "  ✗ " else "  ✓ " end) + .says + (if .holds and .clear then "  → \(.clear)" else "" end)' <<<"$rows"
+  jq -r '.[] | if .check == "recurring" then "  ↺ \(.says)  → \(.clear)" else (if .holds then "  ✗ " else "  ✓ " end) + .says + (if .holds and .clear then "  → \(.clear)" else "" end) end' <<<"$rows"
   if [ "$held" = 0 ]; then
     if [ "$offline" = 1 ]; then echo "Nothing on this Mac holds it back. Is there anything new? deploys why $p (without --offline)"
     else echo "Nothing holds it back: deploy it with deploys deploy $p (or tick it in the app)."; fi

@@ -47,6 +47,15 @@ func suite_disk_lists() {
     var now = g; now[0].paths = ["/a", "/c"]
     expect("undo: copy back in its group", DupeRules.restoring(["/b"], from: g, into: now)[0].paths, ["/a", "/b", "/c"])
     expect("undo: group back", DupeRules.restoring(["/b"], from: g, into: [])[0].paths, ["/a", "/b", "/c"])
+    // A cached list: the copy the rule would keep may be gone; never all copies to the Trash.
+    let ms: [String: Date] = ["/a": Date(timeIntervalSince1970: 1), "/b": Date(timeIntervalSince1970: 2), "/c": Date(timeIntervalSince1970: 3)]
+    expect("dupes: kept copy gone, the rule picks among the rest", DupeRules.toTrash(["/a", "/b", "/c"], rule: .newest, mtimes: ms, exists: { $0 != "/c" }), ["/a"])
+    expect("dupes: one copy left, nothing to the Trash", DupeRules.toTrash(["/a", "/b", "/c"], rule: .newest, mtimes: ms, exists: { $0 == "/a" }), [String]())
+    expect("dupes: all there, as before", DupeRules.toTrash(["/a", "/b", "/c"], rule: .newest, mtimes: ms, exists: { _ in true }), ["/a", "/b"])
+    expect("dupes: one by hand while another is there", DupeRules.mayTrash("/a", in: g, exists: { $0 != "/b" }), true)
+    expect("dupes: not the last copy that is there", DupeRules.mayTrash("/a", in: g, exists: { $0 == "/a" }), false)
+    expect("dupes: a file in no group", DupeRules.mayTrash("/z", in: g, exists: { _ in false }), true)
+    expect("dupes: a folder is no copy", DupeRules.fileExists(NSTemporaryDirectory()), false)
     let f = try! JSONDecoder().decode(DiskLarge.self, from: Data(#"{"minMB":1,"files":[{"path":"/x/new.mov","name":"new.mov","kb":9,"kind":"video","group":"other","modified":200},{"path":"/x/unknown","name":"unknown","kb":8,"kind":"other","group":"other"},{"path":"/x/old.zip","name":"old.zip","kb":7,"kind":"archive","group":"other","modified":100}]}"#.utf8)).files
     expect("large: longest untouched first, unknown last", DiskLargeText.arrange(f, search: "", oldestFirst: true).map(\.name), ["old.zip", "new.mov", "unknown"])
     expect("large: search", DiskLargeText.arrange(f, search: "OLD", oldestFirst: false).map(\.name), ["old.zip"])

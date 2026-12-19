@@ -301,6 +301,7 @@ suite_ideen33_autopilot()
     suite_branch_protection()
     suite_actions_audit()
     suite_a11y_check()
+    suite_worklog()
     suite_repo_favorites()
     suite_pseudo_locale()
     suite_crash_log()
@@ -332,6 +333,7 @@ suite_ideen33_autopilot()
     suite_ideen44_d()
     suite_header_rules()
     suite_row_hints()
+    suite_keep_awake_lid()
 }
 
 if fails == 0 { print("All app tests passed.") } else { print("\(fails) failed."); exit(1) }

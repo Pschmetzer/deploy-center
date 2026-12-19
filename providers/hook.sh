@@ -240,6 +240,37 @@ hook_expand() {
   done
   printf '%s' "$out$s"
 }
+# Known token shapes (GitHub, GitLab, npm, OpenAI/Anthropic sk-, Stripe, Slack, AWS, Google, JWT ...).
+HOOK_TOKEN_RE='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|npm_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{20,}'
+HOOK_TOKEN_RE="$HOOK_TOKEN_RE"'|(sk|rk)_(live|test)_[A-Za-z0-9]{16,}|whsec_[A-Za-z0-9]{24,}|AIza[0-9A-Za-z_-]{30,}|(AKIA|ASIA)[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}'
+HOOK_TOKEN_RE="$HOOK_TOKEN_RE"'|(vercel|vcp|vck|rnd|nfp|dop_v1|sbp|cfut|cfat|dckr_pat)_[A-Za-z0-9_-]{16,}|eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
+# A name that says "credential", in any letter case: X-API-KEY, AUTHORIZATION, X-Auth-TOKEN ...
+HOOK_SECRET_NAME_RE='auth|token|key|secret|passw|pwd|cookie|credential|signature|session'
+hook_lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+hook_secret_name() { [[ "$(hook_lc "$1")" =~ $HOOK_SECRET_NAME_RE ]]; }
+hook_has_token() { [[ "$1" =~ $HOOK_TOKEN_RE ]]; }
+# A --body is stored as written and sent as is (no $VAR expansion), so it may hold no secret:
+# no known token shape and no literal value under a credential-looking key.
+hook_body_secret() {
+  hook_has_token "$1" && return 0
+  printf '%s' "$1" | jq -e --arg re "$HOOK_SECRET_NAME_RE" '
+    [paths(scalars) as $p | select(($p | map(strings) | join(".") | ascii_downcase | test($re)))
+     | getpath($p) | select(type == "string" and . != "")] | length > 0' >/dev/null 2>&1
+}
+# A --status-url is kept in hooks.json in the clear: no token shape and no credential-named
+# query parameter (?token=, &api_key=, ?sig= ...).
+hook_url_secret() {
+  local q="${1#*\?}" kv k
+  hook_has_token "$1" && return 0
+  [ "$q" != "$1" ] || return 1
+  q="${q%%#*}"
+  while [ -n "$q" ]; do
+    kv="${q%%&*}"; k="${kv%%=*}"
+    [ "$k" = "$kv" ] || [ -z "${kv#*=}" ] || ! hook_secret_name "$k" || return 0
+    [ "$kv" = "$q" ] && break; q="${q#*&}"
+  done
+  return 1
+}
 # The environment variables a hook's headers send (names only, never values): [names].
 hook_env_names() { jq -c '[(.headers // {})[] | scan("\\$\\{?([A-Za-z_][A-Za-z0-9_]*)") | .[0]] | unique'; }
 # A value for curl's config file: backslashes and quotes escaped.
@@ -501,7 +532,7 @@ hook_add() {
         # Secrets stay out of the file: a credential-looking header must name a variable.
         # A reference is the whole secret part: "$TOKEN", "${TOKEN}" or "<scheme> $TOKEN".
         local ref_re='^([A-Za-z]+ )?\$(\{[A-Za-z_][A-Za-z0-9_]*\}|[A-Za-z_][A-Za-z0-9_]*)$'
-        if [[ "$k" =~ [Aa]uthorization|[Tt]oken|[Kk]ey|[Ss]ecret|[Pp]assword|[Cc]ookie ]] && ! [[ "$v" =~ $ref_re ]]; then
+        if { hook_secret_name "$k" || hook_has_token "$v"; } && ! [[ "$v" =~ $ref_re ]]; then
           die "The $k header looks like a secret. Put it in the environment and write a reference: --header '$k: Bearer \$TOKEN'"
         fi
         case "$v" in *'$DEPLOYS_'*|*'${DEPLOYS_'*) die "The $k header names a Deploy Center setting (\$DEPLOYS_…): those are never sent to a hook";; esac
@@ -514,7 +545,9 @@ hook_add() {
   [ -z "$site" ] || [[ "$site" =~ ^https?://[^[:space:]]+$ ]] || die "--site is an http(s) address"
   # statusUrl: an address that answers JSON with the state of the last build (see hook_remote_phase).
   [ -z "$status_url" ] || hook_check_url "$status_url"
+  [ -z "$status_url" ] || ! hook_url_secret "$status_url" || die "The --status-url carries a token or key: it would be stored in the clear in hooks.json. Use an address without one"
   [ -z "$body" ] || echo "$body" | jq -e . >/dev/null 2>&1 || die "--body is JSON"
+  [ -z "$body" ] || ! hook_body_secret "$body" || die "The --body looks like it holds a secret: it is stored and sent as written. Put the secret in a header that names a variable: --header 'Authorization: Bearer \$TOKEN'"
   # "-" reads the URL from stdin: it then stays out of the shell history.
   if [ "$u" = - ]; then IFS= read -r u || true; [ -n "$u" ] || die "No URL on stdin"; fi
   hook_check_url "$u"

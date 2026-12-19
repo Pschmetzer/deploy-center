@@ -46,6 +46,24 @@ enum DupeRules {
         return paths.filter { $0 != keep }
     }
 
+    /// What may go to the Trash: the rule picks among the copies that are still there, and with fewer than two of
+    /// them nothing goes. The list can come from a cache: a copy deleted since must not be the one that stays.
+    static func toTrash(_ paths: [String], rule: Keep, mtimes: [String: Date], exists: (String) -> Bool) -> [String] {
+        toTrash(paths.filter(exists), rule: rule, mtimes: mtimes)
+    }
+
+    /// One copy by hand: only while another copy of its group is still there.
+    static func mayTrash(_ path: String, in groups: [DiskDupes.Group], exists: (String) -> Bool) -> Bool {
+        guard let g = groups.first(where: { $0.paths.contains(path) }) else { return true }   // not a duplicate (any more): one file, the person's choice
+        return g.paths.contains { $0 != path && exists($0) }
+    }
+
+    /// A regular file at the path (not a folder, not a broken link).
+    nonisolated static func fileExists(_ path: String) -> Bool {
+        var dir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: path, isDirectory: &dir) && !dir.boolValue
+    }
+
     /// "Undo": the copies are back in their groups; a group that had left the list comes back.
     static func restoring(_ paths: Set<String>, from before: [DiskDupes.Group], into now: [DiskDupes.Group]) -> [DiskDupes.Group] {
         var out = now
@@ -131,14 +149,42 @@ final class DiskDupesModel: ObservableObject {
         var m: [String: Date] = [:]
         for p in g.paths { m[p] = (try? URL(fileURLWithPath: p).resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
         error = nil
+        // Only copies that are still there count: from a cached list the kept one may be gone already.
+        let here = g.paths.filter(DupeRules.fileExists)
+        let gone = g.paths.filter { !here.contains($0) }
+        if !gone.isEmpty { dropFromList(gone) }
+        let out = DupeRules.toTrash(here, rule: rule, mtimes: m)
+        guard !out.isEmpty else {
+            error = L("Nothing moved: fewer than two copies are still there. Search again for a fresh list.",
+                      "Nichts verschoben: Es sind keine zwei Kopien mehr da. Neu suchen für eine frische Liste.")
+            return
+        }
+        guard let keep = here.first(where: { !out.contains($0) }) else { return }
         var problems: [String] = []
-        // One Undo for the moves of several groups: the first snapshot stays, later moves are added to it.
-        if undo == nil { undo = Undo(items: [], groups: dupes?.groups ?? []) }
-        for p in DupeRules.toTrash(g.paths, rule: rule, mtimes: m) {
+        beginUndo()
+        for p in out {
+            // The kept copy is checked before every move: it must still be there when the last other one goes.
+            guard DupeRules.fileExists(keep) else {
+                problems.append(L("Stopped: the copy to keep is gone (", "Abgebrochen: Die zu behaltende Kopie ist weg (") + DiskMapText.short(keep) + ")")
+                break
+            }
             if let e = await move(p) { problems.append(DiskMapText.short(p) + ": " + e) }
         }
         if undo?.items.isEmpty == true { undo = nil }
         if !problems.isEmpty { error = L("Could not move to the Trash:", "Ließ sich nicht in den Papierkorb legen:") + "\n" + problems.joined(separator: "\n") }
+    }
+
+    /// One Undo for several moves (groups or single copies): the first snapshot stays, later moves are added to it,
+    /// so a later move does not take away the Undo of an earlier one.
+    private func beginUndo() {
+        if undo == nil { undo = Undo(items: [], groups: dupes?.groups ?? []) }
+    }
+
+    /// Copies that are gone from disk leave the list; a group with one copy left goes.
+    private func dropFromList(_ paths: [String]) {
+        guard var d = dupes else { return }
+        d.groups = d.groups.map { g in var g = g; g.paths.removeAll(where: paths.contains); return g }.filter { $0.paths.count > 1 }
+        dupes = d
     }
 
     func load(refresh: Bool) async {
@@ -162,7 +208,13 @@ final class DiskDupesModel: ObservableObject {
     /// Moves one copy to the Trash (never deletes it), and drops it from the list; a group with one file left goes.
     func trash(_ path: String) async {
         error = nil
-        undo = Undo(items: [], groups: dupes?.groups ?? [])
+        // The last copy that is still there stays: the others may be gone since the (cached) search.
+        guard DupeRules.mayTrash(path, in: dupes?.groups ?? [], exists: DupeRules.fileExists) else {
+            if let g = dupes?.groups.first(where: { $0.paths.contains(path) }) { dropFromList(g.paths.filter { !DupeRules.fileExists($0) }) }
+            error = L("Not moved: it is the last copy that is still there.", "Nicht verschoben: Das ist die letzte Kopie, die noch da ist.")
+            return
+        }
+        beginUndo()
         if let e = await move(path) { error = L("Could not move it to the Trash: ", "Ließ sich nicht in den Papierkorb legen: ") + e }
         if undo?.items.isEmpty == true { undo = nil }
     }

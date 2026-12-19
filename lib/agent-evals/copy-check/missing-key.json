@@ -1,0 +1,17 @@
+{
+  "prompt": "Check the copy this branch changes.",
+  "base": {
+    "locales/en.json": "{\n  \"hello\": \"Hello {name}\"\n}\n",
+    "locales/de.json": "{\n  \"hello\": \"Hallo {name}\"\n}\n"
+  },
+  "branch": {
+    "locales/en.json": "{\n  \"hello\": \"Hello {name}\",\n  \"bye\": \"Goodbye {name}\"\n}\n"
+  },
+  "expect": [
+    "bye",
+    "de"
+  ],
+  "reject": [
+    "Copy is complete"
+  ]
+}

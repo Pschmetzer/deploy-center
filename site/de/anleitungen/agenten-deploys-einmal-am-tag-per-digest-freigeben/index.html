@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Agenten-Deploys einmal am Tag per Digest freigeben · Deploy Center">
 <meta property="og:description" content="Ein täglicher Digest sagt, was wartet, welche Commits von Agenten kamen und was zu prüfen ist. Ein Mensch gibt per Label oder Knopf frei; erst dann wird deployt.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/agenten-deploys-einmal-am-tag-per-digest-freigeben/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Agenten-Deploys einmal am Tag per Digest in Slack oder einem GitHub-Issue freigeben</h1>
 <p class="answer"><code>integrations/digest</code> schickt einen Digest am Tag: was je Projekt wartet, wie viele Commits von Agenten und wie viele von Menschen kamen, die Pull Requests und was zuerst zu prüfen ist (ein roter CI-Lauf, eine geänderte <code>package.json</code>). Er öffnet ein GitHub-Issue und kann mit einem Freigabe-Knopf an Slack posten. Ein Mensch gibt mit dem Label <code>deploy-approved</code> oder dem Knopf frei; ein Workflow in deinem eigenen Repo prüft diese Person gegen <code>DEPLOYS_APPROVERS</code> und deployt erst dann. Ein Server von uns ist nicht beteiligt.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/approve-agent-deploys-once-a-day-from-a-digest/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="setup">1. Zwei Workflows in einem ops-Repo</h2>

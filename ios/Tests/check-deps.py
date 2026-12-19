@@ -11,8 +11,8 @@ import sys
 
 FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
 APPLE = {
-    "ActivityKit", "AppIntents", "AVFoundation", "BackgroundTasks", "CoreImage", "CoreSpotlight", "CryptoKit", "Foundation",
-    "Charts", "CoreTransferable", "GameController", "LocalAuthentication", "Network", "os", "SafariServices", "Security", "SwiftUI", "TipKit", "UIKit",
+    "ActivityKit", "AppIntents", "AVFoundation", "BackgroundTasks", "Charts", "CoreImage", "CoreSpotlight", "CryptoKit", "Foundation",
+    "CoreTransferable", "GameController", "LocalAuthentication", "Network", "os", "SafariServices", "Security", "SwiftUI", "TipKit", "UIKit",
     "UniformTypeIdentifiers", "UserNotifications", "WidgetKit",
 }
 

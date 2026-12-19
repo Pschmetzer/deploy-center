@@ -1,0 +1,11 @@
+// Sleep with the lid closed (KeepAwake.swift): turned back on only when the app turned it off, else a warning.
+import Foundation
+
+func suite_keep_awake_lid() {
+    expect("lid: pmset says off", KeepAwake.lidOff(pmset: " standby  1\n SleepDisabled\t\t1\n hibernatemode 3"), true)
+    expect("lid: pmset says on", KeepAwake.lidOff(pmset: " SleepDisabled  0\n"), false)
+    expect("lid: no line, on", KeepAwake.lidOff(pmset: "System-wide power settings:\n"), false)
+    expect("lid: sleep on, nothing to do", KeepAwake.lidEnd(lidOff: false, setByApp: true) == .none, true)
+    expect("lid: the app turned it off, back on", KeepAwake.lidEnd(lidOff: true, setByApp: true) == .restore, true)
+    expect("lid: turned off elsewhere, a warning", KeepAwake.lidEnd(lidOff: true, setByApp: false) == .warn, true)
+}
