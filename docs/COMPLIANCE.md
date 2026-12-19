@@ -43,7 +43,7 @@ and runs no identity management. Observer mode stops slips; it is not access con
 | A.5.15 access control, A.5.18 access rights | team config with observers and roles, `deploys keys` review, MDM role on the phone |
 | A.8.2 privileged access | deploy, rollback and auto-deploy switches only after Face ID; `--force` written with a reason |
 | A.8.15 logging | the journal (hash-chained, `deploys journal verify`), the team journal, the iPhone audit log (same chain, `deploys audit verify`, its events in [AUDIT.md](AUDIT.md)) |
-| A.8.16 monitoring | `deploys compliance` (deploys past the rules), notifications, `deploys audit summary` |
+| A.8.16 monitoring | `deploys compliance` (deploys past the rules), notifications, `deploys audit summary`, `deploys audit gaps` |
 | A.8.25–A.8.28 secure development | branch protection and required reviews (`deploys branch-protection`, `deploys org-hygiene`), dependency and code scanning alerts |
 | A.8.32 change management | approvals, freezes, deploy windows, the journal, `deploys compliance evidence` |
 
