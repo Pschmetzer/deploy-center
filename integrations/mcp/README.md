@@ -195,8 +195,10 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_now()` | `deploys now --json` | What waits, what fails, speed mode and the disk in one look. |
 | `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | What changed in the installed version (or since an older one), from the CHANGELOG. |
 | `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude runs and tokens of the conflict fixes per repo. |
+| `deploys_claude_report(yesterday?, offline?)` | `deploys claude-report --json` | One day of Claude Code: tokens and estimated cost, linked and merged pull requests, failed builds, time waiting for you, the top 3 wasters with their hints. Read-only. |
 | `deploys_claude_usage(days?, today?, project?, top?)` | `deploys claude-usage --json` | Tokens and estimated cost of the Claude Code sessions on this Mac per model, project, day and session, from the local transcripts. |
 | `deploys_model_check(days?, all?)` | `deploys model-check --json` | Claude Code sessions whose model does not fit the task by the rule in model-rule.json, with a suggested model. A hint only. |
+| `deploys_long_sessions(days?, all?)` | `deploys long-sessions --json` | Claude Code sessions that grew too long or took on several tasks, with the reasons and the hint to archive and start anew. A hint only. |
 | `deploys_repo_match(project?)` | `deploys repo-match --all --json` | The GitHub repo a project without a Git source most likely deploys from. |
 | `deploys_jobs()` | `deploys jobs --json` | Every background job, on or off, and whether it can deploy or merge. |
 | `deploys_evening()` | `deploys evening last --json` | The newest saved evening report: the figures of the day. |

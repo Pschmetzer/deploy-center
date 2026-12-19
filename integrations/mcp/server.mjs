@@ -1417,6 +1417,42 @@ const tools = [
       ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 999)), "--json"])),
   },
   {
+    name: "deploys_claude_report",
+    description:
+      "One day of Claude Code on this Mac (deploys claude-report --json): tokens and the estimated cost (API list prices) by model, the pull requests the sessions linked " +
+      "and how many are merged (asked with gh unless offline), the builds that failed (the journal), `waitedMin` (how long sessions waited for the user, each pause up to 4 hours) " +
+      "and the top 3 `wasters` with their hints (model does not fit the task, too long, no edit and no pull request). From the local transcripts; no message text. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        yesterday: { type: "boolean", description: "Yesterday instead of today." },
+        offline: { type: "boolean", description: "Do not ask GitHub whether the pull requests are merged." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Claude daily report", ...READ, openWorldHint: true },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["claude-report", ...(a.yesterday === true ? ["--yesterday"] : []), ...(a.offline === true ? ["--offline"] : []), "--json"])),
+  },
+  {
+    name: "deploys_long_sessions",
+    description:
+      "Claude Code sessions on this Mac that grew too long or took on several tasks (deploys long-sessions --json): the context of the last answer, all tokens, answers, prompts, " +
+      "compactions, and signs of more than one task (git branches, linked pull requests, a long prompt after a pause). Each with `reasons`, `tasks` and `long`; the advice is to archive it " +
+      "and start a new session (one task = one session). From the local transcripts; no message text. Read-only: nothing is archived or ended.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 999, description: "How many days back, today included (default 2)." },
+        all: { type: "boolean", description: "Also the sessions within the limits." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Long sessions", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["long-sessions", "--days", String(checkRange(a.days, "days", 2, 999)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
     name: "deploys_model_check",
     description:
       "Claude Code sessions on this Mac whose model does not fit their task by the human's rule (deploys model-check --json): Opus for small things, Haiku for large implementation. " +
