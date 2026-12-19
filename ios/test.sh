@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the iOS app's code without UIKit (the rule, the API clients, the snapshot) on this Mac:
-# compiles ios/App/RemoteLog.swift, ios/App/Project.swift, Clients.swift, LogMask.swift, Spoken.swift, HistoryCache.swift, FollowedRuns.swift, FailureHint.swift, NotePlan.swift, NoteRules.swift, DeployTimeline.swift, DeployInsight.swift, AdaptiveLayout.swift, SettingsFile.swift and shared/ with ios/Tests/main.swift ios/Tests/list-tests.swift for macOS
+# compiles ios/App/RemoteLog.swift, ios/App/Project.swift, Clients.swift, LogMask.swift, Spoken.swift, HistoryCache.swift, FollowedRuns.swift, FailureHint.swift, NotePlan.swift, NoteRules.swift, DeployTimeline.swift, DeployInsight.swift, AdaptiveLayout.swift, SettingsFile.swift and shared/ with ios/Tests/main.swift ios/Tests/list-tests.swift ios/Tests/team-time-tests.swift for macOS
 # and runs it. Answers come from made-up JSON (ios/Tests), never the network. Needs swiftc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
