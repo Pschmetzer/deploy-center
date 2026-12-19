@@ -6,7 +6,7 @@
 #
 # From what this Mac already has: the journal (deployed, failed), prs-state.json of `deploys prs` (merged),
 # autofix.json (handed to the routine), the newest bug scan of `deploys codex` (codex/<date>.json, lib/x-codex.sh) and
-# `deploys changed` (still waiting; --offline leaves it out). Reads
+# `deploys changed` (still waiting; --offline leaves it out) and yesterday's `deploys claude-report` (lib/x-claude-report.sh). Reads
 # only; starts nothing. The text goes to $CONFIG_DIR/morning/<date>.txt (the newest 30 are kept) and one line to
 # af_notify (the Mac notification, and DEPLOYS_NOTIFY_CMD when you set one). Sourced by deploys; uses
 # journal_file, af_notify, af_state, job_on, job_off, job_plist, atomic_write, SELF, die and json from there.
@@ -93,6 +93,20 @@ morning_codex() {
   jq -c --argjson c "${c:-null}" '. + {codex: $c}'
 }
 
+# morning_claude <offline>: stdin is morning JSON; adds claude: yesterday's `deploys claude-report` (lib/x-claude-report.sh)
+# as {which, day, sessions, tokens, usd, prs, builds, waitedMin, wasters, line}; null when there was no session.
+morning_claude() {
+  local c="null"
+  if declare -F cr_build >/dev/null && [ -d "$(cu_projects)" ]; then
+    c="$(cr_build yesterday "${1:-0}" 2>/dev/null)" || c="null"
+    if jq -e 'type == "object" and .sessions > 0' <<<"${c:-x}" >/dev/null 2>&1; then
+      c="$(jq -c --arg l "$(cr_line <<<"$c")" '{which, day, sessions, tokens, usd, prs: {linked: .prs.linked, merged: .prs.merged},
+        builds: .builds.failed, waitedMin, wasters: [.wasters[] | {session, project, usd, flags}], line: $l}' <<<"$c")" || c="null"
+    else c="null"; fi
+  fi
+  jq -c --argjson c "${c:-null}" '. + {claude: $c}'
+}
+
 # morning_todo: stdin is morning JSON; adds todo (at most 3): what no automatic part settles by itself, each with the
 # command that does it. Also onlyHere: checkouts with commits or changes on no remote, idle for 3 days or more
 # (the last `deploys repos stranded`; nothing is scanned here).
@@ -141,7 +155,8 @@ morning_text() {
     (if (.claims // []) | length > 0 then "  Claimed: \(.claims | length)", (.claims[] | "    \(.name): \(.note) (until \(.until | strflocaltime("%H:%M")))") else empty end),
     (if .sessions then "  Claude Code: " + ([(if (.sessions.stuck | length) > 0 then "\(.sessions.stuck | length) stuck (\(.sessions.stuck | join(", ")))" else empty end),
        (if .sessions.asking > 0 then "\(.sessions.asking) wait\(if .sessions.asking == 1 then "s" else "" end) for a permission answer" else empty end),
-       (if .sessions.waiting > 0 then "\(.sessions.waiting) wait\(if .sessions.waiting == 1 then "s" else "" end) for you" else empty end)] | join(", ")) else empty end)'
+       (if .sessions.waiting > 0 then "\(.sessions.waiting) wait\(if .sessions.waiting == 1 then "s" else "" end) for you" else empty end)] | join(", ")) else empty end),
+    (if .claude then "  Claude Code yesterday: \(.claude.line)  ->  deploys claude-report --yesterday" else empty end)'
 }
 
 # morning_line: stdin is morning JSON; the one line of the notification.
@@ -204,6 +219,7 @@ morning_main() {
   out="$(morning_codex <<<"$out")"
   out="$(morning_cloudfit <<<"$out")"
   out="$(morning_autofix_stale "$offline" <<<"$out")"
+  out="$(morning_claude "$offline" <<<"$out")"
   out="$(morning_todo <<<"$out")"
   txt="$(morning_text <<<"$out")"
   if [ "$file" = 1 ]; then

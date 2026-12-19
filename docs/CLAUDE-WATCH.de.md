@@ -88,3 +88,22 @@ Grenzen (Vorgabe): `contextMax` 200000 (Kontext der letzten Antwort), `tokensMax
 Aufgabe), `taskGapMin` 45 (eine Nachricht ab 40 Zeichen nach so vielen ruhigen Minuten gilt als neue Aufgabe). Ändern
 in `~/.config/deploys/long-sessions.json`. Der Rat ist immer derselbe: archivieren und mit kurzer Übergabe neu starten.
 Archiviert oder beendet wird hier nichts. MCP: `deploys_long_sessions(days?, all?)`.
+
+## Der Tagesbericht
+
+```bash
+deploys claude-report               # heute
+deploys claude-report --yesterday   # gestern
+deploys claude-report --push        # und die eine Zeile aufs Handy (deploys notify)
+```
+
+Er zeigt: Tokens und geschätzte Kosten je Modell (wie `deploys claude-usage`), die Pull Requests, die die Sitzungen an
+dem Tag verlinkt haben, und wie viele davon gemergt sind (über `gh api`, höchstens 20; `--offline` lässt das weg), die
+fehlgeschlagenen Builds aus dem Journal, wie lange Sitzungen auf dich gewartet haben (die Zeit zwischen dem letzten
+Schritt und deiner nächsten Nachricht; eine Pause zählt höchstens 4 Stunden, eine Nacht ist kein Warten) und die 3
+größten Verschwender: die Sitzungen nach Kosten, zuerst die mit Hinweis (Modell passt nicht zur Aufgabe, zu lang oder
+mehrere Aufgaben, 20 Antworten oder mehr ohne geänderte Datei und ohne Pull Request).
+
+`deploys morning` zeigt die Zeile von gestern („Claude Code yesterday: …“), `deploys digest` die Claude-Code-Tokens
+seiner Tage. `--push` schickt die Zeile über `deploys notify` (Mac, `DEPLOYS_NOTIFY_CMD` und Push-Webhook, was
+eingerichtet ist). Der Bericht startet, stoppt und archiviert nichts. MCP: `deploys_claude_report(yesterday?, offline?)`.
