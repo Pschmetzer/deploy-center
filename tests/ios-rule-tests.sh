@@ -19,6 +19,8 @@ echo "--- each of those rules catches a broken copy"
 python3 -I ios/Tests/check-security-mutants.py || fails=$((fails+1))
 echo "--- the QR code from the Mac: which codes the iPhone takes, and for how long"
 python3 -I ios/Tests/check-qr-rules.py || fails=$((fails+1))
+echo "--- hardening: pasteboard, logging, keychain sync, keys in headers, Face ID reasons, key fields, file protection, links"
+python3 -I ios/Tests/check-hardening.py || fails=$((fails+1))
 echo "--- the managed app configuration: the MDM form and the app read the same keys"
 python3 -I ios/Tests/check-managed-config.py || fails=$((fails+1))
 echo "--- the team rules of the iPhone app (ios/App/TeamRules.swift): its fixture is a file deploys accepts, and its checks"
@@ -27,6 +29,11 @@ else echo "FAIL ios/Tests/fixtures/team/deploy-center.json: deploys team validat
 audit_out="$(mktemp)"; rm -f "$audit_out"
 if team_out="$(AUDIT_OUT="$audit_out" bash ios/Tests/team-rules.sh 2>&1)"; then grep -v '^ok' <<<"$team_out" || true
 else printf '%s\n' "$team_out" | grep -v '^ok' | tail -n 20; fails=$((fails+1)); fi
+echo "--- the privacy pages name every kind of data the iPhone app keeps"
+python3 -I scripts/check-privacy-page.py || fails=$((fails+1))
+echo "--- the network and privacy rules of the iPhone app (NetGuard, NetLog, Retention, Pseudonym, DataInventory, PrivacyMode, ChangeRecord)"
+if priv_out="$(bash ios/Tests/privacy-rules.sh 2>&1)"; then grep -v '^ok' <<<"$priv_out" || true
+else printf '%s\n' "$priv_out" | grep -v '^ok' | tail -n 20; fails=$((fails+1)); fi
 echo "--- the audit log of the iPhone app (ios/App/AuditLog.swift): deploys journal verify checks a file the app wrote"
 if [ -s "$audit_out" ]; then
   v="$(DEPLOYS_CONFIG="$(mktemp -d)" DEPLOYS_JOURNAL="$audit_out" bash ./deploys journal verify --json 2>/dev/null)" || true
@@ -177,7 +184,7 @@ if [ "$(uname -s)" = Darwin ] && command -v swiftc >/dev/null; then
   echo "--- the iPhone app's rule"
   out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
   cp tests/ios-rule-tests.swift "$out/main.swift"
-  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift shared/*.swift "$out/main.swift"
+  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/TextSafety.swift ios/App/NetGuard.swift ios/App/NetLog.swift ios/App/Diagnostics.swift shared/*.swift "$out/main.swift"
   "$out/rule" "$cases" || fails=$((fails+1))
 else
   echo "skip the iPhone app's rule (needs macOS and swiftc)"

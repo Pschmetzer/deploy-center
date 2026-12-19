@@ -70,7 +70,7 @@ struct Toast: View {
             if contrast == .increased { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.primary.opacity(0.6), lineWidth: 1) }
         }
         // Copy an error into a ticket or a chat (IDEEN-74 ui 1603).
-        .contextMenu { Button(L("Copy", "Kopieren"), systemImage: "doc.on.doc") { UIPasteboard.general.string = text } }
+        .contextMenu { Button(L("Copy", "Kopieren"), systemImage: "doc.on.doc") { Clip.copy(text) } }
         // Not a 1,200 pt wide bar on an iPad in landscape (IDEEN-74 ui 1608).
         .frame(maxWidth: 560)
         .padding(.horizontal, 16).padding(.bottom, 12)

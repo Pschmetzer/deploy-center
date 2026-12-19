@@ -205,3 +205,14 @@ changed; a build that passes on your machine does not mean it is fixed. Without 
 between "last green commit" and "first red commit" (git log, git diff) and fix the likeliest cause.
 PROMPT
 }
+
+# af_own_prs <fix branch> <project> <PR number recorded for the fire>: stdin is what af_prs found (by branch or by title).
+# Only the fire's own PR counts: its branch (claude/autofix-<project>-<sha7>, or the one a local retry stored), or the PR
+# number recorded for it. Without a known branch, only the autofix branches of this project (not web-app's for web); a PR on someone else's
+# branch that only names the project in its title never ends a fire or triggers its redeploy. Newest merge or close first.
+af_own_prs() {
+  jq -c --arg b "${1:-}" --arg pre "claude/autofix-$2-" --arg n "${3:-}" '
+    map(select((if $b != "" then .ref == $b else ((.ref // "") | startswith($pre) and (ltrimstr($pre) | test("^[0-9a-f]{7}"))) end)
+               or ($n != "" and ((.number | tostring) == $n))))
+    | sort_by(.merged_at // .closed_at // "") | reverse'
+}

@@ -12,6 +12,38 @@ extension PhoneStore {
         if demo { return DemoData.previews() }
         return try await vercel().previews(p)
     }
+    /// The links of the project's deploy-center.json (runbook, monitoring, incident tool, contact), checked against the MDM's
+    /// allowedLinkHosts. Read once per repo and app run; nil without a repo or a file.
+    func teamLinks(_ p: PhoneProject) async -> (links: TeamLinks.Links, file: TeamLinks.File)? {
+        guard !demo, let repo = p.repo else { return nil }
+        if let f = TeamLinkCache.files[repo] { return f.map { ($0.links(for: p.name), $0) } }
+        let data = await GitHub(token: token(.github)).teamFile(repo: repo)
+        let f = data.map { TeamLinks.parse($0, allowedHosts: ManagedConfig.current.allowedLinkHosts) }
+        TeamLinkCache.files[repo] = .some(f)
+        return f.map { ($0.links(for: p.name), $0) }
+    }
+
+    /// Starts an incident on a failed project: the last good deploy from its history, the time of the failure note.
+    func startIncident(_ p: PhoneProject, providerOutage: Bool = false) async -> Incident {
+        if let open = IncidentStore.openOne(for: p.key) { return open }
+        let records = await history(p, quiet: true) ?? []
+        let good = Incident.lastGood(records.map { .init(id: $0.id, state: $0.state, at: $0.at, current: $0.current, sha: $0.sha, title: $0.title) })
+        let noteAt = NoteInbox.load().entries.first { $0.project == p.key && $0.kind == "failed" }?.at
+        let i = Incident.start(project: p.key, name: p.shownName, platform: p.provider.rawValue, failedAt: p.latestAt, noteAt: noteAt,
+                               lastGood: good, providerOutage: providerOutage)
+        var all = IncidentStore.all(); all.append(i); IncidentStore.save(all)
+        AuditTrail.record(.init(at: i.startedAt, event: .incidentStarted, platform: p.provider.rawValue, name: p.shownName, detail: L("Incident started", "Vorfall gestartet")))
+        return i
+    }
+
+    func endIncident(_ id: String, impact: String, cause: String) {
+        IncidentStore.update(id) { $0.end(impact: impact, cause: cause) }
+        if let i = IncidentStore.all().first(where: { $0.id == id }) {
+            AuditTrail.record(.init(at: i.endedAt ?? Date(), event: .incidentEnded, platform: i.platform, name: i.name,
+                                    detail: L("Incident ended after ", "Vorfall beendet nach ") + Incident.minutes(i.duration())))
+        }
+    }
+
     func buildTime(since: Date, before: Date? = nil) async throws -> BuildUsage {
         if demo { return before == nil ? DemoData.usage() : DemoData.usageLastMonth() }
         return try await vercel().buildTime(since: since, before: before)

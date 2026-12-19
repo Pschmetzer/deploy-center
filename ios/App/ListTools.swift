@@ -232,7 +232,7 @@ enum LogCache {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard let data = try? JSONEncoder().encode(a) else { return }
         #if os(iOS)
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? data.write(to: url, options: [.atomic, FileProtect.option()])
         #else
         try? data.write(to: url, options: [.atomic])
         #endif

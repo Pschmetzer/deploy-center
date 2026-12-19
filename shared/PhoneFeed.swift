@@ -16,13 +16,17 @@ struct PhoneFeed: Codable, Equatable {
     struct BudgetLine: Codable, Equatable { var kind: String?; var name: String?; var monthlyUsd: Double?; var projectedUsd: Double?; var percent: Double?; var warning: String? }
     struct Savings: Codable, Equatable { var usd: Double?; var skipped: Int?; var since: String?; var complete: Bool?; var asOf: String? }
     struct Freeze: Codable, Equatable { var configured: Bool?; var closedNow: Bool?; var reason: String?; var changesAt: String?; var nextReason: String? }
-    struct OnCall: Codable, Equatable { var name: String?; var since: String?; var swap: Bool? }
+    /// `until`: the day (YYYY-MM-DD) the next person takes over; nil when nobody follows or an older Mac.
+    struct OnCall: Codable, Equatable { var name: String?; var since: String?; var swap: Bool?; var until: String? = nil }
     struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int? }
     struct Domain: Codable, Equatable { var host: String?; var kind: String?; var daysLeft: Int?; var state: String? }
     struct Domains: Codable, Equatable { var problems: Int?; var total: Int?; var list: [Domain]? }
     struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int? }
     /// Observer mode on the Mac: `by` is "env", "file" or "team"; the iPhone should not deploy either (IDEEN-73 62, 63).
     struct ReadOnly: Codable, Equatable { var on: Bool?; var by: String? }
+    /// `deploys health --no-ci` on the Mac: 0–100 per project from the journal (IDEEN-74 1080). The worst 20 projects.
+    struct HealthRow: Codable, Equatable { var platform: String?; var name: String?; var score: Int?; var rating: String?; var openOutage: Bool? }
+    struct Health: Codable, Equatable { var average: Int?; var days: Int?; var openOutages: Int?; var projects: [HealthRow]?; var asOf: String? }
 
     var format: String?
     var version: Int?
@@ -37,6 +41,7 @@ struct PhoneFeed: Codable, Equatable {
     var domains: Domains?
     var secrets: Secrets?
     var readonly: ReadOnly?
+    var health: Health?
 
     static let format = "deploy-center-phone-feed"
 

@@ -325,8 +325,7 @@ policy_codeowners() {
     [ -n "$pat" ] || continue
     case "$pat" in */) continue ;; esac
     pat="${pat#/}"; pat="${pat#\*\*/}"
-    # shellcheck disable=SC2053  # a CODEOWNERS pattern: matched as a glob on purpose
-    if [[ "$path" == $pat ]]; then owners="$rest"; fi
+    case "$path" in $pat) owners="$rest" ;; esac   # a glob on purpose (CODEOWNERS)
   done <<< "$text"
   printf '%s' "$owners"
 }

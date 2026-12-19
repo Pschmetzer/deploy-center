@@ -59,7 +59,7 @@
 #   deploys prs-usage [--days 7] [--json]     Claude runs and tokens of the conflict fixes per repo
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
-#   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
+#   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]   the site, its page, its repo or a team link
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
@@ -589,7 +589,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule shafail morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal autofixdedup schedule shafail morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -2091,8 +2091,8 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       echo "autofix: $p is no longer failed."; continue
     fi
     prs="$(af_prs "$repo" "$p" closed 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p" >&2; rc=1; continue; }
-    # The exact branch; a PR found by its title on a branch of its own counts too.
-    prs="$(echo "$prs" | jq -c --arg b "$fb" 'map(select($b == "" or .ref == $b or ((.ref | startswith("claude/autofix-")) | not)))')"
+    # Only the fire's own PR: its branch, or the PR recorded for it (af_own_prs, lib/autofixcfg.sh); the newest merge of those.
+    prs="$(echo "$prs" | af_own_prs "$fb" "$p" "$(echo "$f" | jq -r '.prNumber // ""')")" || { echo "autofix: the PRs of $p could not be read" >&2; rc=1; continue; }
     m="$(echo "$prs" | jq -c --argjson at "$(echo "$f" | jq .at)" '[.[] | select(.merged_at != null and ((.merged_at | fromdateiso8601) > $at))][0] // empty')"
     if [ -z "$m" ]; then
       # Not merged: closed without a merge, or still open.
@@ -2102,7 +2102,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
         st="$(echo "$st" | jq --arg d "$did" --argjson c "$c" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$c.number, prState:"closed", prUrl:($c.url // null)}')"
         continue
       fi
-      o="$(af_prs "$repo" "$p" open 2>/dev/null | jq -c --arg b "$fb" '[.[] | select($b == "" or .ref == $b or ((.ref | startswith("claude/autofix-")) | not))][0] // empty' 2>/dev/null)" || o=""
+      o="$(af_prs "$repo" "$p" open 2>/dev/null | af_own_prs "$fb" "$p" "$(echo "$f" | jq -r '.prNumber // ""')" | jq -c '.[0] // empty' 2>/dev/null)" || o=""
       [ -z "$o" ] || st="$(echo "$st" | jq --arg d "$did" --argjson o "$o" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$o.number, prState:"open", prUrl:($o.url // null)}')"
       continue
     fi
@@ -2178,9 +2178,9 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
   while IFS= read -r c; do
     [ -n "$c" ] || continue
     p="$(echo "$c" | jq -r .name)"; plat="$(echo "$c" | jq -r .platform)"; repo="$(echo "$c" | jq -r .repo)"
-    did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"
-    prev="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].status // ""')"
-    pat="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].at // 0')"
+    did="$(echo "$c" | jq -r .latestId)"; sha="$(echo "$c" | jq -r '.latestSha // ""')"; local fdid; fdid="$(echo "$st" | af_fire_of "$plat" "$p" "$did" "$sha")"   # the same commit built again is the same failure (lib/autofixdedup.sh)
+    prev="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].status // ""')"
+    pat="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].at // 0')"
     # Tried again: a rate limit, and with --only a hand-over that never finished (the run died
     # after "pending") once it is 15 minutes old. A 5xx or no answer is not: the API has no
     # idempotency, so the session may have started.
@@ -2194,14 +2194,14 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
           continue
         fi ;;
       *) # --again (with --only): 90 minutes on, the same build once more. Persist: by itself, until green (af_due).
-         local pst; pst="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
-         local peng; peng="$(echo "$st" | jq -r --arg d "$did" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
+         local pst; pst="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].prState // ""')"
+         local peng; peng="$(echo "$st" | jq -r --arg d "$fdid" '[.fires[] | select(.deployId == $d)][0].engine // "cloud"')"
          if [ -n "$again" ] && [ "$prev" = fired ] && [ $(( now - pat )) -ge 5400 ]; then echo "autofix: handing $p over again (--again)."
-         elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ] && echo "$st" | af_takeover "$did" "$now"; then
+         elif [ "$prev" = fired ] && [ -z "$pst" ] && [ "$eng" = local ] && [ "$peng" = cloud ] && echo "$st" | af_takeover "$fdid" "$now"; then
            echo "autofix: $p was with the cloud routine, which opened no PR; Claude on this Mac takes it over."
-         elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ]; then
+         elif [ -n "$oname" ] && [ "$prev" = fired ] && [ -z "$pst" ] && [ "$peng" = local ] && [ "$(echo "$af_run" | jq --arg d "$fdid" 'index($d)')" = null ]; then
            echo "autofix: the last local run for $p ended without a PR; trying again."
-         elif [ -z "$oname" ] && [ "$prev" = fired ] && af_persist_on && [ "$(echo "$af_run" | jq --arg d "$did" 'index($d)')" = null ] && echo "$st" | af_due "$did" "$now"; then
+         elif [ -z "$oname" ] && [ "$prev" = fired ] && af_persist_on && [ "$(echo "$af_run" | jq --arg d "$fdid" 'index($d)')" = null ] && echo "$st" | af_due "$fdid" "$now"; then
            echo "autofix: no working fix for $p yet; handing it over again (persist)."
          else
            [ -z "$oname" ] || { echo "autofix: this failed build of $p was handed over already ($prev, $(af_clock "$pat")); not again.$(af_again_hint "$prev" "$pat" "$now" "$again")"; out="$AF_BUSY"; }
@@ -2242,7 +2242,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:("needs a person (database): " + $l)}]')"
       echo "$st" | af_save; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
       [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
-    fi
+    fi; local akind; akind="$(af_kind_of "$text")"; if [ -z "$oname" ] && [ -n "$akind" ] && [ "$(echo "$st" | af_kind_streak "$plat" "$p" "$akind")" -ge 2 ]; then rm -f "$text"; [ -n "$dry" ] || { st="$(echo "$st" | af_kind_pause "$plat" "$p" "$did" "$sha" "$akind" "$now")"; echo "$st" | af_save; af_notify "Autofix: $p failed with the same kind of error ($akind) a third time; paused, it needs you (deploys error-kind $p). deploys autofix --only $plat $p hands it over anyway."; }; echo "autofix: $p: $akind a third time in a row; paused for you, no new Claude run."; continue; fi   # the third same kind: a person (lib/autofixdedup.sh)
     att="$(af_level "$att" "$text" "$c")"; { printf '%s\n' "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"; } 2>/dev/null || true
     af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
     eng="$(af_bisect_engine "$eng" "$plat" "$att")"
@@ -2250,12 +2250,12 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
     local cls; cls="$(af_class "$text")"
     # Recorded before the call: the API has no idempotency, a crash must not fire twice.
     # tries: how often this build went out (persist and --again count up); firstAt: the first hand-over.
-    st="$(echo "$st" | jq --arg d "$did" --argjson t "$now" '([.fires[] | select(.deployId == $d)][0]) as $o
-        | .fires |= map(select(.deployId != $d)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t)}' \
+    st="$(echo "$st" | jq --arg d "$did" --arg f "$fdid" --argjson t "$now" '([.fires[] | select(.deployId == $d or .deployId == $f)][0]) as $o
+        | .fires |= map(select(.deployId != $d and .deployId != $f)) | .prev = {tries: (if $o.status == "fired" then ($o.tries // 1) + 1 else ($o.tries // 1) end), firstAt: ($o.firstAt // $o.at // $t)}' \
       | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg s "$sha" --argjson t "$now" \
         --arg k "${cls%%$'\t'*}" --arg why "${cls#*$'\t'}" \
         --arg br "$(echo "$c" | jq -r '.ref // "main"')" --arg eng "$eng" \
-        '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt}]' | af_mark "$did" "$att" "$c")"
+        --arg ek "${akind:-}" '.prev as $v | del(.prev) | .fires += [{deployId:$d, project:$p, platform:$pl, repo:$r, sha:$s, branch:$br, engine:$eng, at:$t, status:"pending", class:$k, classReason:(if $why == "" then null else $why end), tries:$v.tries, firstAt:$v.firstAt} + (if $ek == "" then {} else {errorKind:$ek} end)]' | af_mark "$did" "$att" "$c")"
     echo "$st" | af_save
     # Local: every failed project in this run, not one per run (the memory brake above is checked before each).
     if [ "$eng" = local ]; then st="$(af_local_fire "$st" "$did" "$text" "$p" "$now")"; rm -f "$text"; day_count=$((day_count + 1)); continue; fi
@@ -3206,7 +3206,7 @@ usage_if_short() {  # `deploy --force web`: the word after --force is the reason
 case "${1:-} ${2:-}" in
   "watch "*)       usage_if_short $# 2 "watch <project>" ;;
   "logs "*)        usage_if_short $# 2 "logs <project> [lines] [--id <deploy>] [--follow]" ;;
-  "open "*)        usage_if_short $# 2 "open <project> [--dashboard|--repo] [--print]" ;;
+  "open "*)        usage_if_short $# 2 "open <project> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]" ;;
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
   "notes "*)       usage_if_short $# 2 "notes <project>" ;;
@@ -3907,10 +3907,10 @@ case "${1:-} ${2:-}" in
   "open "*)
     # The site, or with --dashboard the project's page at its platform.
     p="${2:?project}"; odash=""; oprint=""; orepo=""
-    for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; --repo) orepo=1;; *) die "Unknown option $a. Usage: deploys open <project> [--dashboard|--repo] [--print]";; esac; done
+    olink=""; for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; --repo) orepo=1;; runbook|monitoring|dashboard|incident|contact) olink="$a";; *) die "Unknown option $a. Usage: deploys open <project> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]";; esac; done
     [ -z "$orepo" ] || [ -z "$odash" ] || die "Give --dashboard or --repo, not both"
-    resolve "$p"
-    if [ -n "$orepo" ]; then url="$(project_repo_url "$PLAT" "$PID" "$PNAME")" || exit 1
+    if [ -n "$olink" ]; then url="$(team_link "$p" "$olink")" || exit 1   # a link of deploy-center.json (https only)
+    elif resolve "$p" && [ -n "$orepo" ]; then url="$(project_repo_url "$PLAT" "$PID" "$PNAME")" || exit 1
     else url="$("${PLAT}_url" "$PID" ${odash:+"$odash"})"; fi
     [ -n "$url" ] || die "No address known for $p"
     # The address comes from a platform's answer: only a web address is opened, never file:// or

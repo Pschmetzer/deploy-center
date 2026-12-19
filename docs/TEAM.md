@@ -140,6 +140,32 @@ Deploys on a Mac do not read the key; `deploys team validate` and the schema che
 In `overrides.json` this Mac can only tighten it: turn phone deploys or rollbacks off and ask for biometrics, never the
 reverse, and it cannot change the hours, `maxBulk` or `breakGlassPerDay`.
 
+### Links: runbook, monitoring, incident tool, contact
+
+Five optional addresses (`runbookUrl`, `monitoringUrl`, `dashboardUrl`, `incidentUrl`, `contactUrl`), at the top (for every project of the repo) or under `projects.<name>` (that project's own win):
+
+```json
+"runbookUrl": "https://wiki.example.com/runbooks/shop",
+"monitoringUrl": "https://app.datadoghq.com/dashboard/abc",
+"dashboardUrl": "https://grafana.example.com/d/shop",
+"incidentUrl": "https://example.pagerduty.com/services/P123",
+"contactUrl": "https://crm.example.com/customers/nord"
+```
+
+Each is `https://`, without a user or password, at most 500 characters (`deploys team validate` and the schema check it).
+The iPhone app shows them in a project's details, the runbook first when the project failed; `deploys open <project>
+runbook` (or `monitoring`, `dashboard`, `incident`, `contact`) opens the same address on the Mac. Links only open a page:
+nothing signs in, nothing is sent. A company's MDM can allow only some hosts (`allowedLinkHosts`); a link to any other
+host is not shown.
+
+### Severities
+
+`severities` gives SEV1 to SEV4 the team's own words, shown when an incident gets a severity on the iPhone:
+
+```json
+"severities": { "sev1": "Down for every customer", "sev2": "Checkout or sign-in broken", "sev3": "Slow, or a workaround exists", "sev4": "Cosmetic" }
+```
+
 ### Which repos are read
 
 `deploys` reads the file in each project's repo:
@@ -443,6 +469,27 @@ yours can set its own (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). W
 
 `deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
 commit author GitHub names for a push) and Netlify (the committer).
+
+## Incidents
+
+On the Mac, `deploys incident start "<what is wrong>" [--rollback <project>] --yes` closes deploys, can roll one project
+back, writes a journal line and a postmortem template; `deploys incident end --yes` opens deploys again.
+
+On the iPhone, a failed project offers **Start an incident** in its details. The incident keeps a timeline on the phone:
+when the failure was noticed, the start (with the last good deploy), rollbacks and deploys started from the app, notes,
+the severity (SEV1–SEV4, in the team's words from `severities`), a host outage and when it is live again. From it the app
+shares an escalation text ("shop has been failing for 25 min (SEV1), rollback is running."), a status page draft for
+customers (investigating, identified, monitoring, resolved), the summary and a blameless postmortem template with the same
+headings as the Mac's. A SEV1 suggests closing deploys; the phone closes nothing itself. Ending asks for the impact and the
+likely cause. Start and end go into the app's audit log; Insights shows MTTA (from the failure note to the start) and MTTR
+(from the failure to the end) of the last 30 days; the hand-over note lists open incidents; an incident open for a day
+reminds once a day; the "Outages" widget marks a project with an open incident. **Roll back …** on a failure note opens
+the rollback question in the app, which still asks for Face ID.
+
+Who is on call (`deploys oncall`) reaches the phone with the Mac's feed, with the day the next person takes over. **I am
+on call** in the iPhone's settings lets production failures through a muted project, "mute for today", the quiet hours
+and a Focus (as a time-sensitive notification), until the rota hands over. The Mac's health scores (`deploys health
+--no-ci`) come with the feed too.
 
 ## Checking the controls for an audit
 

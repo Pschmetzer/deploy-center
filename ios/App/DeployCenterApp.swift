@@ -11,7 +11,7 @@ struct DeployCenterApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store))
+            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store)).linkGate(delegate.store).modifier(DeviceWatch(store: delegate.store))
                 // A deploy question handed over from another device: it opens here, a tap and Face ID still start it.
                 // Said first, so the question does not come out of nowhere (IDEEN-74 ui 1577).
                 .onContinueUserActivity(Spotlight.deployActivity) { a in
@@ -50,9 +50,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         Notes.registerActions()
         LiveDeploy.endOrphans()
+        // The company can turn on IP masking for shared logs (MDM maskIPs), never off (IDEEN-74 J759).
+        if ManagedConfig.current.maskIPs == true { LogMask.maskIPs = true }
+        // What is older than its retention period goes at each start (IDEEN-74 J726): the history cache by the choice in
+        // Settings (7/30/90 days) or the company's period.
+        HistoryCache.prune(days: Retention.days(.history, chosen: UserDefaults.standard.object(forKey: Retention.historyDaysKey) as? Int,
+                                                managed: ManagedConfig.current.retentionDays))
         // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
         CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
         return true
+    }
+
+    /// Strict key protection on: no keyboard from another app, which could read a key as it is typed (IDEEN-74 F446).
+    func application(_ application: UIApplication, shouldAllowExtensionPointIdentifier id: UIApplication.ExtensionPointIdentifier) -> Bool {
+        id != .keyboard || !UserDefaults.standard.bool(forKey: Keychain.strictKey)
     }
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
@@ -84,6 +95,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if response.actionIdentifier == Notes.muteProjectAction { if let key { Notes.muteProject(key) }; return }
         if response.actionIdentifier == Notes.logAction, let key {
             await MainActor.run { store.logKey = key }
+            return
+        }
+        // Only opens the rollback question; its button and Face ID start it.
+        if response.actionIdentifier == Notes.rollbackAction, let key {
+            await MainActor.run { store.rollbackKey = key }
             return
         }
         if response.actionIdentifier == Notes.deployAction, let key {
@@ -202,7 +218,7 @@ enum Background {
         let store = PhoneStore.shared
         store.forgetKeptTokens()
         await store.refreshLink()   // a cold background launch has not read the Mac's keys yet
-        guard !store.demo, store.hasAccount else { return }
+        guard !store.demo, store.hasAccount, store.backgroundAllowed else { return }
         UserDefaults.standard.set(Date(), forKey: lastRunKey)
         // Nothing seen yet (first run, or the file is gone): nothing counts as new, no flood of notes.
         let before = readLast()
@@ -272,7 +288,7 @@ enum Background {
     static func writeLast(_ projects: [PhoneProject]) {
         // Application Support does not exist in a fresh sandbox.
         try? FileManager.default.createDirectory(at: lastURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, FileProtect.option()])
         // Project names, domains and commit titles: not for iCloud or a device backup.
         var url = lastURL, v = URLResourceValues(); v.isExcludedFromBackup = true
         try? url.setResourceValues(v)

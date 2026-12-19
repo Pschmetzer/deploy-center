@@ -798,6 +798,11 @@ do {
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
     f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+    var g = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    g.oncall = PhoneFeed.OnCall(name: "team-web", until: "2027-01-18")
+    check(FeedWords.lines(g, hideNames: false, now: now, locale: Locale(identifier: "en_US")).first?.text.hasPrefix("On call: team-web until ") == true,
+          "feed words: who is on call and until when (IDEEN-74 1052)")
+    check(FeedWords.onCallUntil("2027-02-30x", locale: Locale(identifier: "en_US")) == nil, "feed words: a bad day says no 'until'")
 }
 // Siri: "is it live?" and the rows of the card under an answer.
 var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
@@ -952,6 +957,11 @@ do {
           && b.bool(forKey: QuietHours.onKey) && b.integer(forKey: QuietHours.fromKey) == 60 && b.string(forKey: ListSort.defaultsKey) == "name",
           "settings file: round trip")
     check(b.bool(forKey: "lockOnOpen") && b.bool(forKey: "noSpotlight"), "settings file: no protection is switched off")
+    // Notes keep their formatting through export and import (J774): line breaks, lists, emphasis, umlauts.
+    let rich = "**Freitag:** nie\n- Schritt 1\n\t- Unterpunkt äöü"
+    ProjectNotes.set(rich, for: "render:demo-api", a)
+    try! SettingsFile.read(SettingsFile.current(a).data()).apply(b)
+    check(ProjectNotes.get("render:demo-api", b) == rich, "settings file: notes keep their formatting")
     func problem(_ json: String) -> SettingsFile.Problem? {
         do { _ = try SettingsFile.read(Data(json.utf8)); return nil } catch { return error as? SettingsFile.Problem }
     }
@@ -1144,7 +1154,10 @@ runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
 runManagedMoreTests(fixtures: fixture("").path)
 runManagedPolicyEngineTests()
+runHardeningTests()
 runAuditLogTests()
+runIncidentTests(fixtures: fixture("").path)
+runTeamLinksTests(fixtures: fixture("").path)
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
 runKeyPolicyTests()
@@ -1168,6 +1181,7 @@ runApprovalShareTests(fixtures: fixture("").path)
 runApprovalLockTests()
 runAccountsTests()
 runRolesTests()
+runPrivacyNetTests()
 runPolicyTests(fixtures: fixture("").path)
 runEnterpriseTests(fixtures: fixture("").path)
 do {
@@ -1267,8 +1281,8 @@ runDetailChecks()
 do {
     var a = AuthLockout(); let n = Date(timeIntervalSince1970: 1_800_000_000)
     a.failed(now: n); a.failed(now: n); check(a.remaining(now: n) == nil, "lockout: two fails do not pause")
-    a.failed(now: n); check(a.remaining(now: n) == 60 && a.remaining(now: n.addingTimeInterval(59.5)) == 1 && a.remaining(now: n.addingTimeInterval(60)) == nil, "lockout: the third fail pauses for a minute")
-    a.failed(now: n.addingTimeInterval(61)); a.succeeded(); a.failed(now: n.addingTimeInterval(62)); a.failed(now: n.addingTimeInterval(62)); check(a.remaining(now: n.addingTimeInterval(62)) == nil, "lockout: a success starts the count again")
+    a.failed(now: n); check(a.remaining(now: n) == 300 && a.remaining(now: n.addingTimeInterval(299.5)) == 1 && a.remaining(now: n.addingTimeInterval(300)) == nil, "lockout: the third fail pauses for five minutes")
+    a.failed(now: n.addingTimeInterval(301)); a.succeeded(); a.failed(now: n.addingTimeInterval(62)); a.failed(now: n.addingTimeInterval(62)); check(a.remaining(now: n.addingTimeInterval(62)) == nil, "lockout: a success starts the count again")
     check(!BatchGuard.needsSecondConfirm(count: 5) && BatchGuard.needsSecondConfirm(count: 6), "batch: more than five asks twice")
     check(ScopeHint.text(provider: "github", message: "").contains("Pull requests") && ScopeHint.text(provider: "unknown", message: "").isEmpty, "scope hint per host")
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
@@ -1286,6 +1300,7 @@ do {
     let golden = try! Data(contentsOf: fixture("phonefeed-v1.json"))
     let feed = PhoneFeed.read(golden)
     check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
+    check(feed?.health?.average == 71 && feed?.health?.projects?.first?.openOutage == true, "feed: the Mac's health scores read (IDEEN-74 1080)")
     check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
           || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")

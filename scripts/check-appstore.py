@@ -4,10 +4,11 @@
 description 4000). Both languages have the same limited fields, the name, subtitle and keywords leave out third-party
 names (see "Note on names" in en.md), and ios/AppStore/whatsnew.<lang>.md is written for the MARKETING_VERSION of
 ios/DeployCenter.xcodeproj and fits the 4000 characters of "What's New", and a feature the texts name (a freeze, on call,
-certificates, the budget) is one the iPhone app shows (BUILT below). Run before pasting the texts into App Store
+certificates, the budget) is one the iPhone app shows (BUILT below), and the "App Privacy" answer agrees with
+ios/App/PrivacyInfo.xcprivacy. Run before pasting the texts into App Store
 Connect; scripts/precheck.sh runs it too.
   python3 -I scripts/check-appstore.py"""
-import re, sys
+import plistlib, re, sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
@@ -101,6 +102,17 @@ for words, path, marker in BUILT:
     f = root / path
     if not f.exists() or marker not in f.read_text(encoding="utf-8"):
         problems.append(f"{hit[0]} names \"{hit[1]}\", but {path} does not hold {marker!r}: name it once it is built")
+
+# The privacy answer on the store page agrees with the privacy manifest (K798): "Data Not Collected" needs a manifest
+# without collected data types, without tracking and without tracking domains.
+manifest = root / "ios/App/PrivacyInfo.xcprivacy"
+label = sections(store / "en.md").get("App Privacy (nutrition label)", (None, ""))[1] if (store / "en.md").exists() else ""
+if "Data Not Collected" in label:
+    m = plistlib.loads(manifest.read_bytes()) if manifest.exists() else {}
+    if not manifest.exists():
+        problems.append("ios/App/PrivacyInfo.xcprivacy is missing")
+    elif m.get("NSPrivacyTracking") is not False or m.get("NSPrivacyTrackingDomains") or m.get("NSPrivacyCollectedDataTypes"):
+        problems.append("en.md answers \"Data Not Collected\", but PrivacyInfo.xcprivacy declares tracking or collected data")
 
 for p in problems:
     print(f"FAIL {p}")

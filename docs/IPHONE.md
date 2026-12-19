@@ -65,6 +65,14 @@ The app follows a deploy it started for up to 20 minutes, also when it was close
 it up again, with its Live Activity. Once the app is in the background iOS gives it only a short time (on iOS 26 a
 task whose progress the system shows); neither is promised, so the end also comes as a notification.
 
+### Incidents and on call
+
+A failed project offers **Start an incident** in its details: a timeline (rollbacks, deploys, notes, severity, host
+outage), texts to share (escalation, status page draft, summary, postmortem) and an end with impact and cause. The
+runbook, monitoring and incident tool links of the team file sit next to it. **Roll back …** on a failure note opens the
+rollback question. **I am on call** in Settings lets production failures through mutes, the quiet hours and a Focus. See
+[Team mode, Incidents](TEAM.md#incidents).
+
 ## Notifications, widgets and Siri
 
 - **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications"

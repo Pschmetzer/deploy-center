@@ -286,6 +286,10 @@ struct DeployHistoryView: View {
         .font(.callout)
     }
 
+    private var lastGoodId: String? {
+        Incident.lastGood((records ?? []).map { .init(id: $0.id, state: $0.state, at: $0.at, current: $0.current) })?.id
+    }
+
     /// The build times of the deploys read here, oldest left: an outlier shows at a glance.
     @ViewBuilder private func buildChart(_ records: [DeployRecord]) -> some View {
         let points: [(i: Int, min: Double, failed: Bool)] = records.reversed().enumerated().compactMap { i, r in
@@ -313,6 +317,10 @@ struct DeployHistoryView: View {
                 if r.current {
                     Text(L("live now", "jetzt live")).font(.caption.bold()).foregroundStyle(Color.successText)
                         .padding(.horizontal, 6).background(Color.green.opacity(0.15), in: Capsule())
+                }
+                // The deploy a rollback would go back to: the newest good one that is not live (IDEEN-74 1064).
+                if !r.current, r.id == lastGoodId {
+                    Label(L("last good", "letzter guter Stand"), systemImage: "checkmark.seal").font(.caption).foregroundStyle(Color.successText)
                 }
                 Spacer()
                 if let a = r.at, let b = r.finishedAt, b > a { Text(DeployStats.duration(b.timeIntervalSince(a))).font(.caption).foregroundStyle(.secondary) }

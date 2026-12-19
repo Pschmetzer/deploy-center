@@ -62,6 +62,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | offene Pull Requests des Branches | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos: Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |
 
@@ -93,17 +94,22 @@ Wie die App mit ihnen spricht:
 | Letzte Projektliste für einen Start ohne Netz | `last-projects.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt; „Alle Schlüssel entfernen“ |
 | Letztes fehlgeschlagenes Build-Log von bis zu 8 Projekten, maskiert | `failed-logs.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | ältestes fällt weg; „Alle Schlüssel entfernen“ |
 | Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
-| Deploy-Verlauf (Metadaten, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; „Alle Schlüssel entfernen“ |
+| Deploy-Verlauf (Metadaten, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
+| Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
+| Vorfälle (Zeitachse, Notizen, Auswirkung, Ursache; maskiert), höchstens 50 | `incidents` | App-Einstellungen | die ältesten beendeten zuerst; „Alle Schlüssel entfernen“ |
+| Welche Vorfälle heute erinnert wurden | `incidentsReminded` | App-Einstellungen | letzte 100 |
+| „Ich habe Bereitschaft“ bis | `onCallUntil` | App-Einstellungen | endet von selbst |
+| Audit-Log dieses iPhones (Vorfälle gestartet und beendet), mit Hash-Kette, maskiert | `audit.jsonl` | Application Support, nicht im Backup | letzte 5.000 Zeilen |
 | Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |
 | Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |
 | Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
-| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `undoSeconds` | App-Einstellungen | App löschen |
-| Mitteilungen | `notify`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined` | App-Einstellungen | App löschen |
+| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash` | App-Einstellungen | App löschen |
+| Mitteilungen | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined`, `enterpriseNotesOff` | App-Einstellungen | App löschen |
 | Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
-| Listen-Einstellungen | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
-| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
+| Listen-Einstellungen | `listSort`, `recentDays`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
+| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
 | Einrichtung und Rundgang | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
 | Zeitpunkte für Hintergrund und Widgets | `backgroundLastRun`, `widgetReloadAt` | App-Einstellungen | überschrieben |
 | Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
@@ -179,7 +185,16 @@ gekappt werden Projekte, der Teamblock bleibt.
   halten, stellst du in deinen Konten dort ein; die App ändert daran nichts.
 - **Statusseiten und Dashboards** öffnen nur im Browser, wenn du sie antippst; die App ruft sie nie ab.
 - **Captive Portals und offline**: ohne Netz zeigt die App ihre letzte Liste mit deren Alter und einen Offline-Hinweis,
-  nicht einen Fehler je Projekt.
+  nicht einen Fehler je Projekt. Eine WLAN-Anmeldeseite, die statt der API antwortet, wird als solche benannt („im WLAN
+  anmelden“).
+- **Schutz bei jedem Aufruf**: eine Weiterleitung wird nur auf denselben Host über HTTPS verfolgt (der Schlüssel geht nie
+  woandershin), eine Antwort über 8 MB wird nicht gelesen, nur Lese-Aufrufe werden wiederholt (mit Backoff und Jitter,
+  `Retry-After` wird beachtet), ein schreibender nie.
+- **Netzwerk-Protokoll**: die letzten 200 Aufrufe (Host, Methode, Pfad mit ersetzten IDs, Status, Dauer, Bytes; kein
+  Header, keine Query, kein Body) bleiben nur im Speicher und gehen mit Aufrufen je Abruf und Fehlern nach Art (DNS, TLS,
+  Zeitüberschreitung, HTTP) in den Diagnose-Text. „Alle Schlüssel entfernen“ leert es.
+- **MDM-Grenzen**: `requestTimeoutSeconds` (10–120, für langsame Proxys), `minRefreshMinutes` (kürzester automatischer
+  Abruf, schont das API-Limit des Teams), `retentionDays` (wie lange der Deploy-Verlauf bleibt) und `maskIPs`.
 
 Die Vorgaben, die ein MDM für die App setzen kann (Rolle, Sperre, verborgene Namen, was vom iPhone aus erlaubt ist),
 beschreibt `ios/Config/managed-app-config.xml`. Netzprobleme im Firmennetz:

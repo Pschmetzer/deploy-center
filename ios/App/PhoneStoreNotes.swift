@@ -12,12 +12,15 @@ extension PhoneStore {
     // MARK: Widget snapshot, badge and notifications
 
     func makeSnapshot() -> DeploySnapshot {
+        let incidents = demo ? [:] : Dictionary(IncidentStore.open().map { ($0.project, $0.startedAt) }, uniquingKeysWith: { a, b in min(a, b) })
+        // The MDM's allowWidgetsDetails off: the lock screen shows counts and stand-ins, no names (IDEEN-74 F460).
+        let details = ManagedConfig.current.widgetDetails(user: true)
         let rows: [DeploySnapshot.Project] = projects.compactMap { p in
             guard let s = p.snapshotStatus else { return nil }
             // Building or failed: since the attempt started, not since what is live. No commit text: no widget shows it.
-            return .init(name: p.shownName, platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
+            return .init(name: details ? p.shownName : NameMask.alias(p.key), platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
                          prs: p.pendingPRs ?? 0, since: s == .waiting ? p.oldestPendingAt : (p.latestAt ?? p.liveAt),
-                         message: nil, key: p.key)
+                         message: nil, key: p.key, incidentSince: incidents[p.key])
         }
         let order: [DeploySnapshot.Project.Status: Int] = [.building: 0, .failed: 1, .waiting: 2]
         let sorted = rows.sorted { (order[$0.status] ?? order.count, -$0.prs, $0.name) < (order[$1.status] ?? order.count, -$1.prs, $1.name) }
@@ -31,7 +34,7 @@ extension PhoneStore {
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
                               language: appLanguage, connected: demo || hasAccount,
-                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
+                              catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max())
     }
 
@@ -81,6 +84,7 @@ extension PhoneStore {
             if p.failed && !(o?.failed ?? false) { events.append(("failed:" + p.key, p.key, L("\(p.shownName) failed", "\(p.shownName) fehlgeschlagen"))) }
             else if (o?.failed ?? false) && !p.failed && !p.building && p.liveState != nil {
                 events.append(("recovered:" + p.key, p.key, L("\(p.shownName) is live again", "\(p.shownName) ist wieder live")))
+                IncidentStore.record(.fixed, project: p.key, text: L("Live again", "Wieder live"))
             }
             // A build that ran and is now live: the news that a push or deploy is through (IDEEN-12 C22).
             else if (o?.building ?? false) && !p.building && !p.failed && p.liveState != nil && !p.canceled {
@@ -104,6 +108,12 @@ extension PhoneStore {
         for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && FailureReminder.due(failed: p.failed, since: p.latestAt) {
             events.append(("reminder:" + p.key, p.key, L("\(p.shownName) is still failing", "\(p.shownName) schlägt weiter fehl")))
         }
+        // An incident open for over a day: once a day, so it gets closed (with its summary) instead of forgotten.
+        for i in IncidentStore.dueReminders() {
+            let who = PhoneStore.hideNames ? "" : " (" + i.name + ")"
+            events.append(("incident:" + i.id, i.project, L("An incident\(who) is open for over a day. End it?", "Ein Vorfall\(who) ist seit über einem Tag offen. Beenden?")))
+            IncidentStore.markReminded(i)
+        }
         // From the Mac's phone feed: a certificate or domain that runs out, the budget gone over. Not about one project.
         if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true),
                                                                    admin: [nil, .admin].contains(ManagedConfig.current.role)) { events.append((i.id, "feed", i.text)) } }
@@ -111,7 +121,12 @@ extension PhoneStore {
         if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
-        events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
+        let onCall = OnCallMode.active()
+        events.removeAll { e in
+            let kind = e.id.split(separator: ":").first.map(String.init) ?? ""
+            return !OnCallMode.wanted(kind: kind, production: true, onCall: onCall,
+                                      usual: NoteChoice.wanted(id: e.id, key: e.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[e.key] != nil, quiet: quiet))
+        }
         // Once per deploy, marked only when it is really told.
         events.removeAll { e in (e.id.hasPrefix("cert:") || e.id.hasPrefix("budget:")) && (Notes.muted || !FeedNotes.take(e.id)) }
         events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }

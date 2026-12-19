@@ -145,6 +145,32 @@ Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schem
 ihn. In `overrides.json` kann dieser Mac nur verschärfen: Deploys oder Rollbacks vom Handy abschalten und Biometrie
 verlangen, nie umgekehrt, und Zeiten, `maxBulk` oder `breakGlassPerDay` nicht ändern.
 
+### Links: Runbook, Monitoring, Vorfall-Werkzeug, Kontakt
+
+Fünf freiwillige Adressen (`runbookUrl`, `monitoringUrl`, `dashboardUrl`, `incidentUrl`, `contactUrl`), oben (für jedes Projekt des Repos) oder unter `projects.<name>` (die des Projekts gewinnen):
+
+```json
+"runbookUrl": "https://wiki.example.com/runbooks/shop",
+"monitoringUrl": "https://app.datadoghq.com/dashboard/abc",
+"dashboardUrl": "https://grafana.example.com/d/shop",
+"incidentUrl": "https://example.pagerduty.com/services/P123",
+"contactUrl": "https://crm.example.com/customers/nord"
+```
+
+Jede ist `https://`, ohne Benutzer oder Passwort, höchstens 500 Zeichen (`deploys team validate` und das Schema prüfen
+das). Die iPhone-App zeigt sie in den Details eines Projekts, das Runbook zuerst, wenn das Projekt fehlschlug;
+`deploys open <projekt> runbook` (oder `monitoring`, `dashboard`, `incident`, `contact`) öffnet dieselbe Adresse am Mac.
+Links öffnen nur eine Seite: Es wird nichts angemeldet und nichts gesendet. Das MDM einer Firma kann nur bestimmte Hosts
+erlauben (`allowedLinkHosts`); ein Link zu einem anderen Host wird nicht gezeigt.
+
+### Schweregrade
+
+`severities` gibt SEV1 bis SEV4 die Worte des Teams; die iPhone-App zeigt sie, wenn ein Vorfall einen Schweregrad bekommt:
+
+```json
+"severities": { "sev1": "Für alle Kunden ausgefallen", "sev2": "Kasse oder Anmeldung kaputt", "sev3": "Langsam, oder es gibt einen Umweg", "sev4": "Kosmetisch" }
+```
+
 ### Welche Repos gelesen werden
 
 `deploys` liest die Datei im Repo jedes Projekts:
@@ -453,6 +479,28 @@ eigenes Skript kann ein eigenes setzen (`DEPLOYS_SOURCE=nightly deploys deploy-c
 
 `deploys history <projekt>` hat eine Spalte BY, wo die Plattform sagt, wer einen Deploy gestartet hat: Vercel (der
 Nutzer, bei einem Push der Commit-Autor laut GitHub) und Netlify (der Committer).
+
+## Vorfälle
+
+Am Mac sperrt `deploys incident start "<was kaputt ist>" [--rollback <projekt>] --yes` die Deploys, kann ein Projekt
+zurückrollen, schreibt eine Journalzeile und eine Postmortem-Vorlage; `deploys incident end --yes` gibt die Deploys wieder frei.
+
+Auf dem iPhone bietet ein fehlgeschlagenes Projekt in seinen Details **Vorfall starten**. Der Vorfall führt eine
+Zeitachse auf dem Telefon: wann der Fehler bemerkt wurde, der Start (mit dem letzten guten Deploy), Rollbacks und Deploys
+aus der App, Notizen, der Schweregrad (SEV1–SEV4, in den Worten des Teams aus `severities`), ein Anbieter-Ausfall und wann
+es wieder live ist. Daraus teilt die App einen Eskalations-Text („shop ist seit 25 Min. gestört (SEV1), Rollback läuft.“),
+einen Statusseiten-Entwurf für Kunden (Untersuchung, Ursache gefunden, Beobachtung, behoben), die Zusammenfassung und eine
+Postmortem-Vorlage ohne Schuldzuweisung mit denselben Überschriften wie am Mac. Bei SEV1 schlägt sie vor, Deploys zu
+sperren; das Telefon sperrt selbst nichts. Beim Beenden fragt sie nach Auswirkung und vermuteter Ursache. Start und Ende
+stehen im Audit-Log der App; Insights zeigt MTTA (von der Fehler-Mitteilung bis zum Start) und MTTR (vom Fehler bis zum
+Ende) der letzten 30 Tage; die Übergabe-Notiz nennt offene Vorfälle; ein Vorfall, der einen Tag offen ist, erinnert einmal
+am Tag; das Widget „Ausfälle“ markiert ein Projekt mit offenem Vorfall. **Zurückrollen …** an einer Fehler-Mitteilung
+öffnet die Rollback-Frage in der App, die weiterhin nach Face ID fragt.
+
+Wer Bereitschaft hat (`deploys oncall`), kommt mit dem Feed des Macs aufs Telefon, samt dem Tag, an dem die nächste Person
+übernimmt. **Ich habe Bereitschaft** in den Einstellungen des iPhones lässt Prod-Fehler durch ein stummes Projekt, „heute
+stumm“, die Ruhezeiten und einen Fokus (als zeitkritische Mitteilung), bis der Plan übergibt. Auch die Gesundheitswerte
+des Macs (`deploys health --no-ci`) kommen mit dem Feed.
 
 ## Die Kontrollen für ein Audit prüfen
 

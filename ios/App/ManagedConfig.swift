@@ -45,6 +45,8 @@ struct ManagedConfig: Equatable {
     var allowLinkedKeys: Bool?
     var githubOAuthClientId: String?
     var allowKeyEdit: Bool?
+    /// Hosts the links of deploy-center.json (runbook, monitoring, incident, contact) may point to; nil: any https host.
+    var allowedLinkHosts: [String]?
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
     /// false: build costs, budgets and savings are not shown on this device (IDEEN-74 M 959).
@@ -75,6 +77,12 @@ struct ManagedConfig: Equatable {
     var requireApprovals: Int?
     /// Fixed freezes: "2026-12-20/2027-01-02" (whole days) or "2026-12-20T18:00/2027-01-02T08:00", in timeZone (UTC without).
     var freezeCalendar: [TeamRules.Freeze]?
+    /// Network and privacy (IDEEN-74 I674, I701, J724, J759): days the history cache is kept, the timeout of one call for
+    /// slow company proxies, the shortest automatic refresh in the foreground, and IP addresses masked in shared logs.
+    var retentionDays: Int?
+    var requestTimeoutSeconds: Int?
+    var minRefreshMinutes: Int?
+    var maskIPs: Bool?
     /// Keys that were set but could not be used, with why (for the settings page and the MDM feedback).
     var problems: [String] = []
     /// Keys this version does not know (a newer profile, or a typo).
@@ -91,13 +99,16 @@ struct ManagedConfig: Equatable {
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
+        ("allowedLinkHosts", "string[]"),
         ("allowedEmailDomains", "string[]"),
         ("allowShareSheet", "boolean"), ("allowWidgetsDetails", "boolean"), ("allowLiveActivities", "boolean"), ("allowQRLink", "boolean"),
         ("renderOwnerIds", "string[]"), ("teamFileRepo", "string"), ("auditRetentionDays", "integer"), ("auditLogLocked", "boolean"),
         ("supportEmail", "string"), ("workHours", "string"), ("timeZone", "string"),
         ("jailbreakPolicy", "string"), ("minimumOSVersion", "string"), ("screenshotProtection", "boolean"), ("managedPasteboard", "boolean"),
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
-        ("freezeCalendar", "string[]"), ("showCosts", "boolean"), ("reportRecipients", "string[]"),
+        ("freezeCalendar", "string[]"), ("showCosts", "boolean"),
+        ("retentionDays", "integer"), ("requestTimeoutSeconds", "integer"), ("minRefreshMinutes", "integer"), ("maskIPs", "boolean"),
+        ("reportRecipients", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -179,6 +190,10 @@ struct ManagedConfig: Equatable {
         c.keyMaxAgeDays = int("keyMaxAgeDays", 1...3650)
         c.maxBulkDeploy = int("maxBulkDeploy", 1...500)
         c.undoWindowMinSeconds = int("undoWindowMinSeconds", 0...30)
+        c.retentionDays = int("retentionDays", 1...365)
+        c.requestTimeoutSeconds = int("requestTimeoutSeconds", 10...120)
+        c.minRefreshMinutes = int("minRefreshMinutes", 1...1440)
+        c.maskIPs = bool("maskIPs")
         if let v = text("minimumAppVersion", max: 20) {
             if version(v) != nil { c.minimumAppVersion = v } else { c.problems.append("minimumAppVersion: must look like 1.2 or 1.2.3") }
         }
@@ -191,6 +206,11 @@ struct ManagedConfig: Equatable {
             if DeviceFlow.validClientId(id) { c.githubOAuthClientId = id } else { c.problems.append("githubOAuthClientId: letters, digits and dots only") }
         }
         c.allowKeyEdit = bool("allowKeyEdit")
+        if let hosts = list("allowedLinkHosts") {
+            let bad = hosts.filter { !TeamLinks.isHostPattern($0) }
+            if bad.isEmpty { c.allowedLinkHosts = hosts.map { $0.lowercased() } }
+            else { c.problems.append("allowedLinkHosts: \(bad.joined(separator: ", ")) is not a host name (example.com or *.example.com)") }
+        }
         if let l = list("allowedEmailDomains") {
             let bad = l.filter { AccountIdentity.domain(ofEmail: "x@" + $0) == nil }
             if bad.isEmpty { c.allowedEmailDomains = l.map { $0.lowercased() } } else { c.problems.append("allowedEmailDomains: \(bad.joined(separator: ", ")) is not a domain") }

@@ -70,5 +70,16 @@ expect("render: colours removed", r[1], "npm ERR! missing script: build")
 expect("render: the first error line", LogMask.excerpt(r).errorAt ?? -1, 1)
 expect("render: not JSON is no lines", LogMask.renderLines("nope").count, 0)
 
+// Emails always, IP addresses with the option: the fixture deploys checks with DEPLOYS_MASK_IPS=1 (IDEEN-74 J756–J760).
+let piiIn = LogMask.lines(trimmed(fixture("pii-in.txt")))
+let piiWant = LogMask.lines(trimmed(fixture("pii-out.txt")))
+LogMask.maskIPs = true
+let piiGot = LogMask.mask(piiIn) ?? []
+LogMask.maskIPs = false
+expect("pii: same number of lines", piiGot.count, piiWant.count)
+for (i, (g, w)) in zip(piiGot, piiWant).enumerated() where g != w { expect("pii: line \(i + 1) as af_mask", g, w) }
+expect("pii: without the option an IP stays", (LogMask.mask("from 192.0.2.10") ?? ""), "from 192.0.2.10")
+expect("pii: an email is masked without the option", (LogMask.mask("by dev@example.com") ?? ""), "by [email]")
+
 print(fails == 0 ? "all mask tests passed" : "\(fails) failed")
 exit(fails == 0 ? 0 : 1)
