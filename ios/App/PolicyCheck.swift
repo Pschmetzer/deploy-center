@@ -17,6 +17,8 @@ enum PolicyCheck {
     /// What the phone knows about itself; nil is unknown and never a violation.
     struct State: Equatable {
         var appVersion: String
+        /// CFBundleVersion, for a minimum that names a build. Last and optional.
+        var appBuild: String? = nil
         var osVersion: String?
         /// The age in days of each provider's key ("vercel": 12).
         var keyAgeDays: [String: Int] = [:]
@@ -51,7 +53,7 @@ enum PolicyCheck {
     static func run(_ c: ManagedConfig, _ s: State) -> [Violation] {
         var v: [Violation] = []
         func add(_ code: String, _ sev: Severity, _ en: String, _ de: String) { v.append(Violation(code: code, severity: sev, text: L(en, de))) }
-        if !c.versionOK(s.appVersion) {
+        if !c.versionOK(s.appVersion, build: s.appBuild) {
             add("DC-P001", .block, "This app is older than \(c.minimumAppVersion ?? "") that your organization asks for. Update it in the App Store.",
                 "Diese App ist älter als die von deiner Organisation verlangte \(c.minimumAppVersion ?? ""). Aktualisiere sie im App Store.")
         }

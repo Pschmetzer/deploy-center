@@ -195,7 +195,7 @@ struct ManagedConfig: Equatable {
         c.minRefreshMinutes = int("minRefreshMinutes", 1...1440)
         c.maskIPs = bool("maskIPs")
         if let v = text("minimumAppVersion", max: 20) {
-            if version(v) != nil { c.minimumAppVersion = v } else { c.problems.append("minimumAppVersion: must look like 1.2 or 1.2.3") }
+            if version(v) != nil { c.minimumAppVersion = v } else { c.problems.append("minimumAppVersion: must look like 1.2, 1.2.3 or 1.2.3 (45)") }
         }
         if let p = text("notificationPreview", max: 10) {
             if previews.contains(p.lowercased()) { c.notificationPreview = p.lowercased() } else { c.problems.append("notificationPreview: must be none, counts or full") }
@@ -361,13 +361,21 @@ struct ManagedConfig: Equatable {
     }
 
     /// Whether this version is at least <minimumAppVersion> (nil: no minimum).
-    func versionOK(_ current: String) -> Bool {
+    /// <build>: CFBundleVersion, compared only when the minimum names one ("1.4.0 (120)", IDEEN-74 Q 1114).
+    func versionOK(_ current: String, build: String? = nil) -> Bool {
         guard let m = minimumAppVersion.flatMap(Self.version) else { return true }
-        guard let c = Self.version(current) else { return false }
+        guard var c = Self.version(current), c.count == 3 else { return false }
+        if m.count == 4 { c.append(build.flatMap { Int($0.trimmingCharacters(in: .whitespaces)) } ?? 0) }
         return c.lexicographicallyPrecedes(m) == false
     }
 
+    /// "1.2" or "1.2.3" as three numbers; "1.2.3 (45)" adds the build as a fourth.
     static func version(_ s: String) -> [Int]? {
+        if let open = s.range(of: " ("), s.hasSuffix(")") {
+            let b = s[open.upperBound..<s.index(before: s.endIndex)]
+            guard !b.isEmpty, b.allSatisfy(\.isNumber), b.count <= 9, let n = Int(b), let v = version(String(s[..<open.lowerBound])) else { return nil }
+            return v + [n]
+        }
         let p = s.split(separator: ".", omittingEmptySubsequences: false)
         guard (2...3).contains(p.count) else { return nil }
         let n = p.compactMap { Int($0) }
@@ -473,17 +481,18 @@ struct ManagedConfig: Equatable {
 
     /// What the app reports back (com.apple.feedback.managed): state, never names, logins or keys.
     /// keyAgeDaysMax: the oldest key's age; auditChainOK: whether the audit log's chain holds; policyViolations: PolicyCheck codes.
-    static func feedback(config: ManagedConfig, appVersion: String, keysSet: [String], oldestKeyDays: Int?, now: Date,
+    static func feedback(config: ManagedConfig, appVersion: String, appBuild: String? = nil, keysSet: [String], oldestKeyDays: Int?, now: Date,
                          soonestKeyEnd: Date? = nil, auditChainOK: Bool? = nil, violations: [String] = []) -> [String: Any] {
         var f: [String: Any] = [
             "appVersion": String(appVersion.prefix(20)),
-            "versionOK": config.versionOK(appVersion),
+            "versionOK": config.versionOK(appVersion, build: appBuild),
             "providersWithKey": keysSet.map { $0.lowercased() }.filter { providers.contains($0) }.sorted(),
             "configProblems": config.problems.count,
             "unknownKeys": config.unknown.prefix(20).map { String($0.prefix(60)) },
             "reportedAt": ISO8601DateFormatter().string(from: now),
             "policyViolations": Array(Set(violations.filter { $0.range(of: #"^DC-P[0-9]{3}$"#, options: .regularExpression) != nil })).sorted(),
         ]
+        if let b = appBuild, !b.isEmpty { f["appBuild"] = String(b.prefix(20)) }
         if let a = auditChainOK { f["auditChainOK"] = a }
         if let d = oldestKeyDays {
             f["keyAgeDaysMax"] = d

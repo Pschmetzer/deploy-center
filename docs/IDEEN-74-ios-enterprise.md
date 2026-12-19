@@ -1187,26 +1187,26 @@ diese Lücke zuerst.
 
 ## Q. Verteilung im Unternehmen (Apple Business Manager, Versionen)
 
-1111. Doku: Custom App über Apple Business Manager (privat für eine Firma) – wann sinnvoll. — `docs/MDM.md` — Firmenverteilung — S — Cloud
-1112. Doku: Volumenlizenz (VPP) der öffentlichen App, Zuweisung per MDM. — `docs/MDM.md` — Verteilung — S — Cloud
-1113. Mindestversion per MDM (`minimumAppVersion`): ältere App zeigt „Update nötig“ und sperrt Deploys. — `ManagedConfig.swift` — Sicherheitsfixes durchsetzen — S — Cloud
-1114. Reine Logik App-Versionsvergleich (Marketing-Version, Build). — `ManagedConfig.swift` — testbar — S — Cloud
-1115. „Was ist neu“ für Admins: sicherheitsrelevante Änderungen markiert. — Insights „Was ist neu“ — Admin-Info — S — Cloud
-1116. App-Version und Build im Diagnose-Text (vorhanden?) und MDM-Feedback. — `Diagnostics.swift` — Inventar — S — Cloud
-1117. TestFlight-Kanal für Firmen-Pilotgruppen – Doku. — Doku — Pilotierung — S — Cloud
-1118. Rückwärtskompatibilität der Einstellungen bei Downgrade (neuere Datei → Hinweis vorhanden `newer`). — vorhanden; Test — S — Cloud
-1119. Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). — `docs/examples` — IT-Start — S — Cloud
-1120. Prüfung: Beispielprofil plist-gültig, keine Geheimnisse. — `check-managed-config.py` — korrekt — S — Cloud
-1121. Lokalisierte Admin-Doku (en/de) für MDM. — Doku — DACH-IT — S — Cloud
-1122. Hinweis in App Store-Beschreibung „unterstützt Managed App Configuration“. — `ios/AppStore` — Auffindbar — S — Cloud
-1123. check-appstore.py: Textlänge nach Ergänzung. — Prüfung — korrekt — S — Cloud
-1124. Supportzeitraum je iOS-Version dokumentieren (welche iOS-Versionen unterstützt). — Doku — IT-Planung — S — Cloud
-1125. Sicherheits-Update-Hinweis: Admin-Mitteilung über Release-Notes (Website-Feed, kein App-Abruf). — `site/` — Information — S — Cloud
-1126. RSS/Atom-Feed nur für sicherheitsrelevante Releases. — `site/` — IT abonniert — S — Cloud
-1127. Prüfung: Feed gültig (check-site). — Prüfung — korrekt — S — Cloud
-1128. App-Konfiguration „Kiosk/Dashboard“ für Team-iPads (Single App Mode) – Doku. — `docs/MDM.md` — Wandmonitor — S — Cloud
+1111. ✅ Doku: Custom App über Apple Business Manager (privat für eine Firma) – wann sinnvoll. — `docs/MDM.md` — Firmenverteilung — S — Cloud (MDM.md, Verteilung)
+1112. ✅ Doku: Volumenlizenz (VPP) der öffentlichen App, Zuweisung per MDM. — `docs/MDM.md` — Verteilung — S — Cloud (MDM.md, Verteilung)
+1113. ✅ Mindestversion per MDM (`minimumAppVersion`): ältere App zeigt „Update nötig“ und sperrt Deploys. — `ManagedConfig.swift` — Sicherheitsfixes durchsetzen — S — Cloud (DC-P001, war schon da)
+1114. ✅ Reine Logik App-Versionsvergleich (Marketing-Version, Build). — `ManagedConfig.swift` — testbar — S — Cloud (`ManagedConfig.version`, auch „1.2.3 (45)“; distribution-tests)
+1115. ✅ „Was ist neu“ für Admins: sicherheitsrelevante Änderungen markiert. — Insights „Was ist neu“ — Admin-Info — S — Cloud (`WhatsNew.isSecurity`, Schild in Insights; whatsnew-security-tests)
+1116. ✅ App-Version und Build im Diagnose-Text (vorhanden?) und MDM-Feedback. — `Diagnostics.swift` — Inventar — S — Cloud (Diagnose hatte den Build schon; MDM-Feedback `appBuild`)
+1117. ✅ TestFlight-Kanal für Firmen-Pilotgruppen – Doku. — Doku — Pilotierung — S — Cloud (MDM.md)
+1118. ✅ Rückwärtskompatibilität der Einstellungen bei Downgrade (neuere Datei → Hinweis vorhanden `newer`). — vorhanden; Test — S — Cloud (Test „settings file: a newer version“ in ios/Tests/main.swift)
+1119. ⏭ Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). — `docs/examples` — IT-Start — S — Cloud — iOS nimmt die App-Konfiguration per MDM-Befehl, nicht als .mobileconfig-Profil; das Beispiel ist `docs/examples/managed-app-config.plist` (ohne Zertifikate)
+1120. ✅ Prüfung: Beispielprofil plist-gültig, keine Geheimnisse. — `check-managed-config.py` — korrekt — S — Cloud (check-managed-config.py: keine Schlüssel-Werte in Beispielen)
+1121. ✅ Lokalisierte Admin-Doku (en/de) für MDM. — Doku — DACH-IT — S — Cloud (MDM.md und MDM.de.md)
+1122. ✅ Hinweis in App Store-Beschreibung „unterstützt Managed App Configuration“. — `ios/AppStore` — Auffindbar — S — Cloud (ios/AppStore en/de, „FOR COMPANIES“)
+1123. ✅ check-appstore.py: Textlänge nach Ergänzung. — Prüfung — korrekt — S — Cloud (check-appstore.py prüft Länge und den Satz)
+1124. ✅ Supportzeitraum je iOS-Version dokumentieren (welche iOS-Versionen unterstützt). — Doku — IT-Planung — S — Cloud (MDM.md: iOS 18 und neuer)
+1125. ✅ Sicherheits-Update-Hinweis: Admin-Mitteilung über Release-Notes (Website-Feed, kein App-Abruf). — `site/` — Information — S — Cloud (MDM.md verlinkt den Feed)
+1126. ✅ RSS/Atom-Feed nur für sicherheitsrelevante Releases. — `site/` — IT abonniert — S — Cloud (`site/security.xml` aus CHANGELOG.md, build-docs.py)
+1127. ✅ Prüfung: Feed gültig (check-site). — Prüfung — korrekt — S — Cloud (check-site.py)
+1128. ✅ App-Konfiguration „Kiosk/Dashboard“ für Team-iPads (Single App Mode) – Doku. — `docs/MDM.md` — Wandmonitor — S — Cloud (MDM.md, Wandmonitor)
 1129. Shared iPad? ⏭ (siehe 423). — — — — —
-1130. Erkennung „App läuft im Single App Mode“ (`UIAccessibility.isGuidedAccessEnabled`) → Dashboard-Modus vorschlagen. — Views — Komfort — S — Mac
+1130. ✅ Erkennung „App läuft im Single App Mode“ (`UIAccessibility.isGuidedAccessEnabled`) → Dashboard-Modus vorschlagen. — Views — Komfort — S — Mac (`GuidedAccessHint`, WallModeOffer in der Liste, Bildschirm bleibt an)
 
 ## R. Mehrere Mandanten, Agenturen und Kunden
 
