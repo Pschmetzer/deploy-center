@@ -162,6 +162,8 @@ deploys hook add <name> <url> [--header 'Authorization: Bearer $TOKEN'] | remove
 ```bash
 deploys config [--json] [--refresh]     # die gültige Konfiguration und woher jeder Wert kommt
 deploys team add|remove owner/repo | list | refresh | journal | ask <project>
+deploys compliance [--days 90] [--json] [--exit-zero]   # wie die Deploy-Kontrollen stehen: Freigaben nötig und mit Ablauf, Freeze oder Fenster, Journal-Kette und Kopie, wer jede Zeile auslöste, --force-Deploys, Produktions-Deploys ohne Freigabe in der Nähe; je mit SOC-2-/ISO-27001-Kontrolle; Exit 1, wenn eine fehlschlägt. Eine Hilfe fürs Audit, keine Zertifizierung
+deploys compliance evidence --dir <neuer Ordner> [--days 90] [--sample 10] [--seed <n>]   # ein Ordner für Prüfer: Journal als CSV, Kettenprüfung, Team-Journal (maskiert), die geltenden Regeln, die Prüfung als JSON, eine wiederholbare Stichprobe von Produktions-Deploys mit Freigaben, README.txt mit SHA-256 jeder Datei
 deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt (auch DEPLOYS_READONLY=1; readonly --json: {readonly, from})
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # das Journal live mitlesen wie tail -f: eine farbige Zeile je Eintrag (Zeit, Ergebnis, Plattform/Projekt, Detail), gefiltert; für einen zweiten Bildschirm. Liest nur
