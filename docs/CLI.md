@@ -282,7 +282,7 @@ deploys deploy-changed --when-green --yes  # only commits whose CI passed, or th
 deploys deploy my-project               # one project to production, on whichever platform it is
 deploys render deploy my-service --no-cache  # build without the host's cache (Render, Netlify, DigitalOcean, Coolify; other hosts refuse it)
 deploys deploy my-group                 # a group from deploy-center.json, in its order (TEAM.md)
-deploys deploy-changed --skip-failed      # leave out a project whose newest build failed at the commit that would go out; a newer commit (a fix) still goes
+deploys deploy-changed --skip-failed      # also leave out a failed build whose commit is not known. Always: a commit that failed to build is not built again by itself (deploy, deploy-changed, autofix, autoship; failed-shas.json), a newer commit (a fix) still goes; --force "why" builds it anyway
 deploys deploy-changed --only-green-risk  # only what compares as green (no migration, lockfile or config change); what is left out is named. A selection for this run, not a rule
 deploys deploy my-project --ref my-branch   # the newest commit of that GitHub branch, on platforms that deploy a given commit (also with --preview)
 deploys deploy-changed --between 03:00-05:00 --yes  # outside these local times --yes starts nothing and ends with exit 0

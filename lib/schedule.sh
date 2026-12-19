@@ -3,18 +3,24 @@
 # (--skip-failed, --between). Sourced by deploys; uses job_on, job_off, job_plist, job_missing, die, json and the
 # AUTOFIX_* rules and PREVIEW_ROWS from there.
 
-# --skip-failed on the list of deploy-changed and plan: a project whose newest build failed at the
-# very commit that would go out now (nothing new since) is left out, so a broken commit is not
-# built again every night. A newer commit (a fix) still goes. A failed build whose commit is not
-# known is left out too. The left-out rows go to $failskip (PREVIEW_ROWS, action "would-skip").
+# The list of deploy-changed and plan: a project whose newest build failed at the very commit that would go out now
+# (nothing new since), or whose branch head is a commit that failed before (lib/shafail.sh), is left out, so a broken
+# commit is not built again by itself. A newer commit (a fix) still goes; --force "why" builds it anyway.
+# --skip-failed ("all") also leaves out a failed build whose commit is not known.
+# The left-out rows go to $failskip (PREVIEW_ROWS, action "would-skip").
 failskip="[]"
-skip_failed() {
+skip_failed() {  # skip_failed [all]
   ! declare -F af_rule >/dev/null || af_rule
-  local f="(($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ((.latestSha // null) == null or .latestSha == .headSha))"
-  failskip="$(echo "$list" | jq -c "[.[] | select($f)] | map(.latestSha // null) as \$ls | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
-      | .value + {action:"would-skip", reason:(if $ls[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"
+  local fs='{}' known='false' f; ! declare -F shafail_load >/dev/null || fs="$(shafail_load)"
+  [ "${1:-}" != all ] || known='((.latestSha // null) == null)'
+  f="(($AUTOFIX_FAILED or $AUTOFIX_REPORT_ONLY) and ($known or (.latestSha != null and .latestSha == .headSha)))"
+  local hit='false'; ! declare -F shafail_skip_jq >/dev/null || hit="$(shafail_skip_jq)"
+  f="($f or $hit)"
+  failskip="$(echo "$list" | jq -c --argjson fs "$fs" "[.[] | select($f)] | map(.latestSha // null) as \$ls | map(.headSha // null) as \$hs | map($hit) as \$hit | ($PREVIEW_ROWS)"' | [to_entries[] | .key as $k
+      | .value + {action:"would-skip", reason:(if $ls[$k] and $ls[$k] == $hs[$k] then "its last build failed at \($ls[$k][0:7]) and nothing is new since"
+                                               elif $hit[$k] then "its build of \($hs[$k][0:7]) failed before; a new commit or --force \"why\" builds it"
                                                else "its last build failed and its commit is not known" end)}]')"
-  list="$(echo "$list" | jq -c "[.[] | select($f | not)]")"
+  list="$(echo "$list" | jq -c --argjson fs "$fs" "[.[] | select($f | not)]")"
 }
 
 # --between HH:MM-HH:MM: is the local time now inside it? (17:00-02:00 goes over midnight; the end is not inside.)
