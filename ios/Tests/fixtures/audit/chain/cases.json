@@ -1,0 +1,8 @@
+[
+  {"file": "ok.jsonl", "want": {"lines":5,"linked":4,"unlinked":0,"broken":[]}},
+  {"file": "changed.jsonl", "want": {"lines":5,"linked":3,"unlinked":0,"broken":[4]}},
+  {"file": "removed.jsonl", "want": {"lines":4,"linked":2,"unlinked":0,"broken":[2]}},
+  {"file": "unlinked.jsonl", "want": {"lines":5,"linked":2,"unlinked":1,"broken":[4]}},
+  {"file": "cut.jsonl", "want": {"lines":5,"linked":4,"unlinked":0,"broken":[]}},
+  {"file": "empty.jsonl", "want": {"lines":0,"linked":0,"unlinked":0,"broken":[]}}
+]

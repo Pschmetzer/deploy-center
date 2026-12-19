@@ -12,6 +12,7 @@ enum DeviceFacts {
     /// The newest major iOS version this build knows of (the app does not ask the internet); one behind is fine.
     static let newestMajor = 26
     static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
+    static var appBuild: String? { Bundle.main.infoDictionary?["CFBundleVersion"] as? String }
 
     /// The jailbreak probe reads files: once per start is enough.
     private static var integrity: [DeviceIntegrity.Finding]?
@@ -43,7 +44,7 @@ enum DeviceFacts {
 
     static func state(_ f: SecurityCheck.Facts) -> PolicyCheck.State {
         let gh = PhoneStore.shared.token(.github).flatMap(PolicyCheck.fineGrained(githubKey:))
-        return PolicyCheck.State(appVersion: appVersion, osVersion: f.osVersion, keyAgeDays: f.keyAgeDays, hasPasscode: f.passcode,
+        return PolicyCheck.State(appVersion: appVersion, appBuild: appBuild, osVersion: f.osVersion, keyAgeDays: f.keyAgeDays, hasPasscode: f.passcode,
                                  hasBiometrics: f.biometrics, jailbreakSuspect: f.jailbreak == .suspect, appLockOn: f.appLock,
                                  githubFineGrained: gh)
     }
@@ -55,7 +56,7 @@ enum DeviceFacts {
         let v = PolicyCheck.run(m, state(f))
         if store.policyViolations != v { store.policyViolations = v }
         let keys = [PhoneStore.TokenKey.vercel, .render, .github].filter { store.token($0) != nil }.map(\.rawValue)
-        let feedback = ManagedConfig.feedback(config: m, appVersion: appVersion, keysSet: keys, oldestKeyDays: f.keyAgeDays.values.max(),
+        let feedback = ManagedConfig.feedback(config: m, appVersion: appVersion, appBuild: appBuild, keysSet: keys, oldestKeyDays: f.keyAgeDays.values.max(),
                                               now: Date(), violations: PolicyCheck.codes(of: v))
         ManagedConfig.report(feedback, config: m)
     }

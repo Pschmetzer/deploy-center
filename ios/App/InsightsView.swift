@@ -245,7 +245,14 @@ struct InsightsView: View {
     /// "What's new": marked seen once the section itself was on screen, not when the page opened.
     private func whatsNew(_ items: [String]) -> some View {
         Section(L("What's new", "Was ist neu")) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, t in Text(t) }
+            ForEach(Array(items.enumerated()), id: \.offset) { _, t in
+                if WhatsNew.isSecurity(t) {
+                    Label(t, systemImage: "lock.shield")
+                        .accessibilityLabel(L("Security: ", "Sicherheit: ") + t)
+                } else {
+                    Text(t)
+                }
+            }
         }
         .onAppear { WhatsNew.markSeen(version) }
     }

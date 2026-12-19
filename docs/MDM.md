@@ -49,7 +49,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `keyMaxAgeDays` | number | 1 to 3650. An older key is reported and named in the app. |
 | `maxBulkDeploy` | number | 1 to 500, for "Go live" with several projects. |
 | `undoWindowMinSeconds` | number | 0 to 30 before a deploy really starts. The person can choose longer. |
-| `minimumAppVersion` | text | Like 1.2 or 1.2.3. An older app does not deploy and says to update. |
+| `minimumAppVersion` | text | Like 1.2, 1.2.3 or 1.2.3 (45) with a build. An older app does not deploy or roll back and says to update (code `DC-P001`). |
 | `notificationPreview` | text | none, counts or full. The stricter of this and the person's choice counts. |
 | `githubFineGrainedOnly` | true/false | true: a classic GitHub token (ghp_) is refused; fine-grained tokens end and can be limited to read. |
 | `allowLinkedKeys` | true/false | false: keys that came with the Mac link are not used; each device needs a key of its own. |
@@ -129,7 +129,7 @@ The app writes its state to `com.apple.feedback.managed` each time it comes to t
 
 | Field | Meaning |
 | --- | --- |
-| `appVersion`, `versionOK` | The version and whether it meets `minimumAppVersion` |
+| `appVersion`, `appBuild`, `versionOK` | The version, its build and whether they meet `minimumAppVersion` |
 | `providersWithKey` | Which hosts have a key (vercel, render, github), not the key |
 | `keyAgeDaysMax`, `keyTooOld` | Age of the oldest key, and whether it is older than `keyMaxAgeDays` |
 | `keyEndsInDays` | Days until the soonest key stops working (GitHub fine-grained, Vercel) |
@@ -155,6 +155,13 @@ With `allowShareSheet` off nothing is shared from the app. When sharing is on, s
 ## Distribution
 
 Through Apple Business Manager: buy the free app in Apps and Books and assign it by device or user, or ask for it as a Custom App for your organization. Managed distribution lets the MDM install, update and remove the app and send the configuration above.
+
+- **App Store app with volume purchase (VPP).** The usual way: in Apps and Books "buy" the free app for the number of licenses you need, sync the location token to your MDM and assign the app to devices (no Apple Account needed on the phone) or to Managed Apple Accounts. Updates come with the App Store; `minimumAppVersion` holds back an app that is too old.
+- **Custom App.** Worth it only when your organization needs a build of its own (an own name, an own icon, settings fixed at build time). It is private to your Apple Business Manager organization, built from this repository (MIT), signed with your team and uploaded by you; you then also ship its updates. Most companies do not need it: the managed configuration above covers the settings.
+- **TestFlight for a pilot group.** For a new version before everyone: a build you upload yourself (a Custom App) goes to TestFlight testers by e-mail or public link; testers need the TestFlight app and their own Apple Account, and a TestFlight build ends after 90 days. Managed configuration does not reach TestFlight builds on every MDM; test the policy keys with the App Store app on a test device.
+- **Supported versions.** The app runs on iOS and iPadOS 18 and newer (the Xcode project's deployment target). A new major iOS raises the minimum at the earliest a year after its release; the release notes say so in advance. Set `minimumOSVersion` to ask for more.
+- **Security updates.** Releases that fix something security-relevant are listed in a feed of their own: [deploycenter.app/security.xml](https://deploycenter.app/security.xml) (Atom). The app itself fetches nothing for it; subscribe in your feed reader or ticket system, then raise `minimumAppVersion`.
+- **Team iPads on the wall (kiosk).** Supervise the iPad, assign the app and turn on Single App Mode for it (or let a person start Guided Access). The app then offers once to keep the screen on ("Wall display", also in Settings next to "I am on call"), only while it is in front and unlocked. Set `requireAppLock` off for such a device only if the room is closed, and `hideProjectNames` on if visitors pass by.
 
 ## When a phone leaves
 

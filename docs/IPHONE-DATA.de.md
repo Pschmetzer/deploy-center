@@ -100,6 +100,7 @@ Wie die App mit ihnen spricht:
 | Vorfälle (Zeitachse, Notizen, Auswirkung, Ursache; maskiert), höchstens 50 | `incidents` | App-Einstellungen | die ältesten beendeten zuerst; „Alle Schlüssel entfernen“ |
 | Welche Vorfälle heute erinnert wurden | `incidentsReminded` | App-Einstellungen | letzte 100 |
 | „Ich habe Bereitschaft“ bis | `onCallUntil` | App-Einstellungen | endet von selbst |
+| Wandanzeige: Bildschirm bleibt an, und ob das Angebot beantwortet ist | `wallMode`, `wallModeOffered` | App-Einstellungen | bis geändert |
 | Audit-Log dieses iPhones (Vorfälle gestartet und beendet), mit Hash-Kette, maskiert | `audit.jsonl` | Application Support, nicht im Backup | letzte 5.000 Zeilen |
 | Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |

@@ -10,7 +10,8 @@ The iPhone app writes down what was done on the phone: one JSON line per action,
 `at` (UTC, to the second), `event` (from the table below), `result` (the journal's word: `other`, `rollback`,
 `cancelled`, `skipped`, `forced` or `note`), `platform`, `name` (the project), `by` (the host's login, when known),
 `detail`, the change class and ticket of a deploy, `device` (a hash of this install, never its name), `prevHash` and
-`seq`, a count that goes up by one with each line, next to the time that the phone's clock can move.
+`seq`, a count that goes up by one with each line, next to the time that the phone's clock can move, and `v`, the
+format of the line (1). `v` changes only when a field changes its meaning; a reader keeps the fields it does not know.
 Every detail passes through the app's masking first; a detail it cannot mask is not stored. A key or token never goes in.
 
 ## Where and how long

@@ -28,6 +28,7 @@ __pycache__/
 DerivedData/
 ios/build/
 site/blog/feed.xml
+site/security.xml
 site/de/blog/feed.xml
 site/schema/
 .build/
