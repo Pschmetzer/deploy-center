@@ -15,6 +15,8 @@ struct KeyHealthView: View {
             List {
                 limits(now: ctx.date)
                 keys(now: ctx.date)
+                // Rotation, inventory, end dates, "might be known", handing the device in (IDEEN-74 G, KeyCareView.swift).
+                Section { NavigationLink { KeyCareView(store: store) } label: { Label(L("Key care …", "Schlüsselpflege …"), systemImage: "key.horizontal") } }
             }
             .labeledContentStyle(StackedWhenLarge())
         }
