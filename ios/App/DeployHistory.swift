@@ -1,4 +1,4 @@
-// Recent deploys of a project and the commit row (the build log is in BuildLogView.swift).
+// Recent deploys of a project (the build log is in BuildLogView.swift, its commit row and hint card in LogCards.swift).
 
 import CoreSpotlight
 import SwiftUI
@@ -153,41 +153,5 @@ extension PhoneStore {
         for p in projects where p.group != .live { lines.append("• \(p.shownName) (\(p.provider.rawValue)): \(p.stateText)") }
         if demo { lines.append(L("(demo data)", "(Demodaten)")) }
         return lines.joined(separator: "\n")
-    }
-}
-
-/// A commit, short, selectable, with "Copy" in its context menu.
-struct ShaRow: View {
-    let label: String
-    let sha: String
-    var body: some View {
-        LabeledContent(label) {
-            Text(String(sha.prefix(7))).font(.body.monospaced()).textSelection(.enabled)
-        }
-        .contextMenu {
-            Button { UIPasteboard.general.string = sha } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
-        }
-        .accessibilityAction(named: L("Copy", "Kopieren")) { UIPasteboard.general.string = sha }
-    }
-}
-
-/// "Likely cause" above a failed build's log; a documented one links to the troubleshooting guide.
-struct HintCard: View {
-    let hint: FailureHint.Hint
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(L("Possible cause", "Mögliche Ursache"), systemImage: "lightbulb").font(.subheadline.bold())
-            Text(hint.text(german: appIsGerman)).font(.callout).fixedSize(horizontal: false, vertical: true)
-            if let u = FailureHint.url(for: hint, german: appIsGerman) {
-                Button(L("Open the troubleshooting guide", "Fehlerhilfe öffnen")) { openURL(u) }.font(.callout)
-            }
-        }
-        .padding()
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
-        .padding([.horizontal, .top])
-        .accessibilityElement(children: .contain)
     }
 }
