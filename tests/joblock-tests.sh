@@ -39,4 +39,36 @@ expect "an old folder without a pid: taken" "$(rc job_lock "$L")" 0
 job_unlock "$L"
 expect "nothing left over" "$(ls "$tmp")" ""
 
+# --- deploys' own locks: a time limit, the owner's pid, stale ones found (sc_lock, sc_repo_lock, ad_lock, lock_clear_stale) ---
+cfg="$tmp/cfg"; mkdir -p "$cfg"
+dl() { ( export DEPLOYS_CONFIG="$cfg" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 HOME="$tmp/h" NO_COLOR=1; mkdir -p "$HOME"; . ./deploys 2>/dev/null; set +e; eval "$1" ); }
+sleep 0 & dead=$!; wait "$dead"
+sleep 60 & alive=$!
+mkdir -p "$cfg/locks/scan-state"; echo "$alive" > "$cfg/locks/scan-state/pid"
+expect "sc_lock: a living holder is waited for only so long" "$(dl 'DEPLOYS_SCAN_LOCK_WAIT=1; sc_lock 2>/dev/null; echo $?')" "1"
+expect "sc_edit: no change without the lock, and it says so" "$(dl 'DEPLOYS_SCAN_LOCK_WAIT=1; sc_edit ".x = 1" 2>&1 >/dev/null | grep -c "could not be updated"; [ -f "$SCAN_STATE" ] && echo written || echo untouched')" $'1\nuntouched'
+echo "$dead" > "$cfg/locks/scan-state/pid"
+expect "sc_lock: a dead holder loses it at once" "$(dl 'DEPLOYS_SCAN_LOCK_WAIT=1; sc_lock && cat "$CONFIG_DIR/locks/scan-state/pid" | grep -c .')" "1"
+rm -rf "$cfg/locks/scan-state"
+mkdir -p "$cfg/locks/repo-me-web"; echo "$alive" > "$cfg/locks/repo-me-web/pid"
+expect "sc_repo_lock: a time limit too, then 1 and why" "$(dl 'DEPLOYS_REPO_LOCK_WAIT=1; sc_repo_lock me/web 2>&1; echo $?' | tail -c 40 | grep -c 'waited 1s')" "1"
+rm -rf "$cfg/locks/repo-me-web"
+# ad_lock writes its pid; ad_unlock gives back only its own lock.
+expect "ad_lock: the owner file holds the pid" "$(dl 'ad_lock && cat "$CONFIG_DIR/locks/autodeploy/owner" | grep -cx "[0-9][0-9]*"; ad_unlock; [ -d "$CONFIG_DIR/locks/autodeploy" ] && echo there || echo gone')" $'1\ngone'
+mkdir -p "$cfg/locks/autodeploy"; echo "$alive" > "$cfg/locks/autodeploy/owner"
+expect "ad_unlock: another process's lock stays" "$(dl 'ad_unlock; cat "$CONFIG_DIR/locks/autodeploy/owner"')" "$alive"
+echo "$dead" > "$cfg/locks/autodeploy/owner"
+expect "ad_lock: the lock of a dead owner is taken at once" "$(dl 'ad_lock && echo got')" "got"
+rm -rf "$cfg/locks/autodeploy"
+# lock_clear_stale on a folder: a dead owner is stale however young; a living one keeps it until six times the limit.
+. lib/locking.sh 2>/dev/null || true
+mkdir "$tmp/fl"; echo "$dead" > "$tmp/fl/owner"; lock_clear_stale "$tmp/fl" 300
+expect "lock_clear_stale: a young folder lock of a dead owner goes" "$([ -d "$tmp/fl" ] && echo there || echo gone)" "gone"
+mkdir "$tmp/fl"; echo "$alive" > "$tmp/fl/owner"; touch -t "$(date -d '@'$(( $(date +%s) - 400 )) +%Y%m%d%H%M.%S 2>/dev/null || date -r $(( $(date +%s) - 400 )) +%Y%m%d%H%M.%S)" "$tmp/fl"; lock_clear_stale "$tmp/fl" 300
+expect "lock_clear_stale: a living owner keeps it past the limit" "$([ -d "$tmp/fl" ] && echo there || echo gone)" "there"
+touch -t 202001010000 "$tmp/fl"; lock_clear_stale "$tmp/fl" 300
+expect "lock_clear_stale: after six times the limit even a living owner's goes" "$([ -d "$tmp/fl" ] && echo there || echo gone)" "gone"
+kill "$alive" 2>/dev/null; wait "$alive" 2>/dev/null
+rm -rf "$cfg" "$tmp/h"
+
 [ "$fails" -eq 0 ] && echo "all joblock tests passed" || { echo "$fails joblock test(s) failed"; exit 1; }

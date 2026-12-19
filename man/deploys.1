@@ -426,6 +426,12 @@ seconds a scan session may run (default 5400)
 .B DEPLOYS_SCAN_PER_DAY
 scans per account per 24 hours (default 4)
 .TP
+.B DEPLOYS_SCAN_LOCK_WAIT
+seconds a change of the scan state waits for a running process that holds its lock (default 120); a dead holder loses the lock at once
+.TP
+.B DEPLOYS_REPO_LOCK_WAIT
+seconds a scan or fix waits for the lock of a repo clone that a running process holds (default 3600)
+.TP
 .B DEPLOYS_SCAN_MAX_FIXES
 fixes one scan may hand over (default 5)
 .TP

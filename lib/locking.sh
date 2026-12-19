@@ -12,16 +12,19 @@ pid_alive() { kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1; }
 # to a name of its own first (one rename wins), and if what was moved is not the stale lock that
 # was judged (a new holder made it in between), it is given back without ever overwriting one.
 lock_clear_stale() {  # lock_clear_stale <path> <seconds>
-  local f="$1" m t h; [ -e "$f" ] || return 0
+  local f="$1" m t h="" o; [ -e "$f" ] || return 0
   m="$(mtime "$f" 2>/dev/null)" || return 0
-  [ $(( $(date +%s) - m )) -ge "$2" ] || return 0
+  # A folder lock whose holder (owner or pid file) is gone is stale at once, however young: a killed run never blocks.
+  if [ -d "$f" ]; then o="$(cat "$f/owner" 2>/dev/null || cat "$f/pid" 2>/dev/null || true)"
+    case "$o" in ''|*[!0-9]*) [ $(( $(date +%s) - m )) -ge "$2" ] || return 0 ;; *) pid_alive "$o" && { [ $(( $(date +%s) - m )) -ge "$2" ] || return 0; } ;; esac
+  else [ $(( $(date +%s) - m )) -ge "$2" ] || return 0; fi
   # A file lock names its holder (file_lock writes the pid in it): one that still lives is slow, not gone (a journal write on a
   # slow disk), and keeps the lock for up to six times the limit (at least a minute); only after that is it taken. A pid that
   # another program got since is no longer the holder after that wait.
-  if [ -f "$f" ]; then
-    h="$(cat "$f" 2>/dev/null || true)"
-    case "$h" in ''|*[!0-9]*) ;; *) if pid_alive "$h" && [ $(( $(date +%s) - m )) -lt $(( $2 * 6 > 60 ? $2 * 6 : 60 )) ]; then return 0; fi ;; esac
-  fi
+  # A folder lock names its holder in an owner or pid file (ad_lock, job_lock): the same rule.
+  if [ -f "$f" ]; then h="$(cat "$f" 2>/dev/null || true)"
+  elif [ -d "$f" ]; then h="$(cat "$f/owner" 2>/dev/null || cat "$f/pid" 2>/dev/null || true)"; fi
+  case "$h" in ''|*[!0-9]*) ;; *) if pid_alive "$h" && [ $(( $(date +%s) - m )) -lt $(( $2 * 6 > 60 ? $2 * 6 : 60 )) ]; then return 0; fi ;; esac
   t="$f.stale.$$.$RANDOM"
   mv "$f" "$t" 2>/dev/null || return 0
   if [ "$(mtime "$t" 2>/dev/null)" = "$m" ]; then rm -rf "$t"; return 0; fi

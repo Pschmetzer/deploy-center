@@ -796,6 +796,8 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_SEMGREP_CONFIG` | the semgrep rule set `check` uses (default `p/default`) |
 | `DEPLOYS_SCAN_TIMEOUT` | seconds a `scan` session may run (default 5400) |
 | `DEPLOYS_SCAN_PER_DAY` | scans per account per 24 hours (default 4) |
+| `DEPLOYS_SCAN_LOCK_WAIT` | seconds a change of the scan state waits for a running process that holds its lock (default 120); a dead holder loses the lock at once |
+| `DEPLOYS_REPO_LOCK_WAIT` | seconds a scan or fix waits for the lock of a repo clone that a running process holds (default 3600) |
 | `DEPLOYS_SCAN_MAX_FIXES` | fixes one scan may hand over (default 5) |
 | `DEPLOYS_SCAN_MODEL` | the model of a scan (default Haiku); runs that repair code (autofix, conflicts, red checks) default to Sonnet. Per kind: `models.json` in the config folder, `{"scan":…,"autofix":…,"conflicts":…,"checkfix":…}` |
 | `DEPLOYS_SCAN_DIR` | where scan results are kept (default `scan/` in the config folder) |
