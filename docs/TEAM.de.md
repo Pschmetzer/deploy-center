@@ -99,7 +99,8 @@ denselben Schlüssel mit denselben Regeln (`ios/App/ReleaseTrain.swift`, gegen d
 `allowDeploy: false` lehnt sie ab; `hours` (ein Fenster oder eine Liste davon) erlaubt sie nur darin. Ein Rollback vom
 iPhone bleibt erlaubt: Damit wird ein schlechter Deploy rückgängig gemacht. `allowDeploy` und `hours` eines Projekts
 ersetzen die der obersten Ebene einzeln. Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema
-prüfen ihn.
+prüfen ihn, und `deploys team ask` zeigt ihn. In `overrides.json` kann dieser Mac Deploys vom Handy nur abschalten
+(`allowDeploy: false`), nicht einschalten, und die Zeiten nicht ändern.
 
 ### Welche Repos gelesen werden
 
@@ -245,7 +246,9 @@ Die iPhone-App liest es noch nicht.
 seines Branches, wie viele Freigaben er hat und braucht (abgelaufene mit Namen) und den Pull Request zum Freigeben.
 Es startet nichts; die Anfrage steht im Team-Journal (`asked`). `--json` gibt dasselbe als JSON. Mit `blockOnChangesRequested`
 nennt es auch, wer Änderungen angefordert hat (`changesRequested` im JSON), und der Commit ist erst `ready`, wenn das
-geklärt ist; `integrations/notify/notify.sh --ask` schreibt diese Zeile mit in die Chat-Nachricht.
+geklärt ist; `integrations/notify/notify.sh --ask` schreibt diese Zeile mit in die Chat-Nachricht. `phone` im JSON sagt, ob die
+iPhone-App es in Produktion deployen darf (`allowDeploy`, `hours` und woher sie kommen, aus `iphone`), und der Text nennt
+es, wenn das Handy eingeschränkt ist.
 
 `integrations/notify/notify.sh --ask shop-web` schickt das in den Team-Chat (Slack, Teams, Discord, Telegram, ntfy
 oder E-Mail), mit dem Pull Request als Knopf. Wer ihn öffnet, gibt dort mit einem Review frei, wie GitHub ihn kennt;

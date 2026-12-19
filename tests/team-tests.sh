@@ -292,7 +292,21 @@ expect "config: dismissStale and where it comes from" "$("${D[@]}" config --json
 jq -c '. + {dismissStale:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "config: overrides.json cannot turn dismissStale off again" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale.value')" "true"
 cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
-expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1)" "docs needs no approval."
+expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1 | head -n 1)" "docs needs no approval."
+# phone: what the iPhone app may do, as it reads "iphone" (a project's keys replace the top's one by one).
+j="$("${D[@]}" team ask docs --json 2>/dev/null)"
+expect "team ask --json: phone, the project turns it off, the top's hours stay" "$(jq -c '[.phone.allowDeploy, .phone.hours.from, (.phone.from | test("acme/shop"))]' <<< "$j")" '[false,"08:00",true]'
+has "team ask: says the phone may not deploy it" "$("${D[@]}" team ask docs 2>&1)" "From the iPhone app: no production deploys"
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: phone, the top's hours" "$(jq -c '[.phone.allowDeploy, .phone.hours.to]' <<< "$j")" '[true,"18:00"]'
+has "team ask: names the phone's hours" "$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web 2>&1)" "From the iPhone app: production deploys only in its hours"
+expect "team ask: the journal has no phone field" "$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq 'has("phone")')" "false"
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.phone"
+jq -c '. + {iphone:{allowDeploy:false}, projects:((.projects // {}) + {docs:(((.projects // {}).docs // {}) + {iphone:{allowDeploy:true, hours:[]}})})}' "$tmp/overrides.phone" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "team ask: this Mac can turn the phone off" "$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to, (.phone.from | test("overrides.json"))]')" '[false,"18:00",true]'
+expect "team ask: but not on again, nor the hours away" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to]')" '[false,"18:00"]'
+cp "$tmp/overrides.phone" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
 expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
 
