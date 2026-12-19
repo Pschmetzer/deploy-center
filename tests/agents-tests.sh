@@ -98,4 +98,26 @@ has "runs: per agent" "$out" "prepush-coach: 1 runs"
 echo '{}' | DEPLOYS_AGENT_RUNS=off bash integrations/claude-code/scripts/after-subagent.sh; sleep 0.5
 [ "$(wc -l < "$tmp/config/agent-runs.jsonl" | tr -d ' ')" = 1 ] && ok "runs: off records nothing" || fail "runs off" "recorded"
 
+# learn: two merged autofix PRs (a type error twice in one file) become .claude/rules/build-lessons.md.
+cat > "$tmp/bin/gh" <<EOG
+#!/bin/bash
+echo "\$*" >> "$tmp/gh.log"
+case "\$*" in
+  "pr list"*) echo '[{"number":1,"title":"autofix(web): fix","body":"error TS2322: Type string is not assignable","headRefName":"claude/autofix-web-1","files":[{"path":"src/a.ts"},{"path":"package-lock.json"}]},{"number":2,"title":"autofix(web): again","body":"Type error: Property x does not exist","headRefName":"claude/autofix-web-2","files":[{"path":"src/a.ts"}]},{"number":3,"title":"feat: other","body":"","headRefName":"feat/x","files":[{"path":"src/a.ts"}]}]' ;;
+  *) echo https://github.com/acme/shop/pull/9 ;;
+esac
+EOG
+chmod +x "$tmp/bin/gh"
+out="$(./deploys agents learn shop)"
+has "learn: from the two autofix PRs only" "$out" "from the 2 build fixes"
+has "learn: the kind with its fix" "$out" "**types** (2 times): A type check failed"
+has "learn: the hot file" "$out" '`src/a.ts`: fixed 2 times'
+case "$out" in *package-lock*) fail "learn: lockfile left out" "listed" ;; *) ok "learn: lockfile left out" ;; esac
+has "learn: the type check step" "$out" "Run the project's type check after the rebase"
+out="$(./deploys agents learn shop --yes)"
+has "learn --yes: a PR" "$out" "acme/shop: https://github.com/acme/shop/pull/9"
+git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-learn-lessons-*' | grep -q . && ok "learn: branch pushed" || fail "learn branch" "none"
+out="$(./deploys agents learn shop --yes)"
+has "learn: an open PR is not opened twice" "$out" "a lessons PR is open already"
+
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }
