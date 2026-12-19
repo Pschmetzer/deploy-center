@@ -32,7 +32,7 @@ MUTANTS = [
     ("widgets", "widgets/ProblemWidgets.swift", "Text(p.name).font(.caption).lineLimit(1).privacySensitive()", "Text(p.name).font(.caption).lineLimit(1)"),
     ("logs", "ios/App/StartTimer.swift", "Logger(subsystem:", "print(line); Logger(subsystem:"),
     ("share", "ios/App/PhoneStoreHistory.swift", "LogMask.mask(raw)", "Optional(raw)"),
-    ("share", "ios/App/DeployHistory.swift", "options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)]", "options: [:]"),
+    ("share", "ios/App/BuildLogView.swift", "options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)]", "options: [:]"),
     ("plist", "ios/Config/DeployCenter.entitlements", "<key>keychain-access-groups</key>",
      "<key>com.apple.developer.icloud-services</key><array/><key>keychain-access-groups</key>"),
 ]

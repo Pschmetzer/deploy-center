@@ -10,6 +10,12 @@ enum Contrast {
     static let error = RGB(r: 0.75, g: 0.10, b: 0.10)
     static let success = RGB(r: 0, g: 0.45, b: 0.15)
     static let active = RGB(r: 0, g: 0.35, b: 0.85)
+    /// With "Increase Contrast" on: darker still, 7:1 on white (WCAG AAA) (IDEEN-74 ui 1212). In dark mode the system
+    /// colors brighten by themselves.
+    static let highWarning = RGB(r: 0.45, g: 0.21, b: 0)
+    static let highError = RGB(r: 0.56, g: 0.05, b: 0.05)
+    static let highSuccess = RGB(r: 0, g: 0.32, b: 0.1)
+    static let highActive = RGB(r: 0, g: 0.24, b: 0.62)
 
     private static func linear(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
     static func luminance(_ c: RGB) -> Double { 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b) }

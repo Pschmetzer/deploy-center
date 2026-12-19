@@ -308,6 +308,11 @@ struct RootView: View {
             return false
         }
         .task {
+            // "Show tips again" in Settings: TipKit forgets what was shown only before it starts (IDEEN-74 ui 1171).
+            if UserDefaults.standard.bool(forKey: SettingsView.resetTipsKey) {
+                UserDefaults.standard.removeObject(forKey: SettingsView.resetTipsKey)
+                try? Tips.resetDatastore()
+            }
             // TipKit's tips one a day, not all at the first start (IDEEN-74 ui 1559).
             try? Tips.configure([.displayFrequency(.daily)])
             // The swipe tip waits for the second launch (GuideCards).

@@ -76,6 +76,10 @@ struct ListCommands: Commands {
                 .keyboardShortcut("p", modifiers: [.command, .shift]).disabled(list?.pin == nil)
             Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { list?.hide?() }
                 .keyboardShortcut("h", modifiers: [.command, .shift]).disabled(list?.hide == nil)
+            Divider()
+            // Names gone in a second before a screen is shared; showing them again asks for Face ID (IDEEN-74 ui 1227).
+            Button(L("Hide or show project names", "Projektnamen verbergen oder zeigen")) { NameMaskSwitch.toggle(store: PhoneStore.shared) }
+                .keyboardShortcut("h", modifiers: [.command, .option])
         }
     }
 }
@@ -100,6 +104,7 @@ struct ShortcutsView: View {
             Row(keys: "⌘C", text: L("Copy the selected project's domain", "Domain des gewählten Projekts kopieren")),
             Row(keys: "⇧⌘P", text: L("Pin or unpin", "Anheften oder lösen")),
             Row(keys: "⇧⌘H", text: L("Hide the selected project until tomorrow morning", "Ausgewähltes Projekt bis morgen früh ausblenden")),
+            Row(keys: "⌥⌘H", text: L("Hide or show project names", "Projektnamen verbergen oder zeigen")),
             Row(keys: "⌘D", text: L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)")),
             Row(keys: "⌘O", text: L("Open the selected project's domain", "Domain des gewählten Projekts öffnen")),
             Row(keys: "⌘Y", text: L("Recent deploys", "Letzte Deploys")),
@@ -128,6 +133,7 @@ struct ShortcutsView: View {
             switch c {
             case "⌘": L("Command", "Befehl")
             case "⇧": L("Shift", "Umschalt")
+            case "⌥": L("Option", "Wahl")
             case "⎋": L("Escape", "Escape")
             case "[": L("left bracket", "eckige Klammer auf")
             case ",": L("comma", "Komma")
