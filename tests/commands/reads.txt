@@ -116,6 +116,7 @@ merges
 meta-check
 metrics
 mixed-content
+model-check
 more
 morning
 new-projects

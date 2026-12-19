@@ -1405,6 +1405,24 @@ const tools = [
       ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 999)), "--json"])),
   },
   {
+    name: "deploys_model_check",
+    description:
+      "Claude Code sessions on this Mac whose model does not fit their task by the human's rule (deploys model-check --json): Opus for small things, Haiku for large implementation. " +
+      "Each with size (small, normal, large, hard), why, verdict (hint, info, ok) and the suggested model. From the local transcripts; no message text. " +
+      "Read-only and only a hint: this tool switches no model.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 999, description: "How many days back, today included (default 1)." },
+        all: { type: "boolean", description: "Also the sessions that fit." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Model rule check", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["model-check", "--days", String(checkRange(a.days, "days", 1, 999)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
     name: "deploys_repo_match",
     description:
       "The GitHub repo a project without a Git source most likely deploys from, by name (deploys repo-match --json): the best three of your repos and your organisations', scored 40 to 100. " +

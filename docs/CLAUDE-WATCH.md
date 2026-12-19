@@ -35,4 +35,38 @@ A model with no price shows `-` and `priced` is `false` in the JSON.
   menu has a line with tokens and the estimate.
 - **MCP:** `deploys_claude_usage(days?, today?, project?, top?)`.
 
+## Does the model fit the task?
+
+Your rule as a default: Haiku for small things (looking up, formatting, a status, a simple fix), Sonnet for normal
+implementation, Opus for architecture and hard or repeated errors. `deploys model-check` finds the sessions that do
+not follow it.
+
+```bash
+deploys model-check                  # today's sessions with a hint: Opus to look something up, Haiku editing many files
+deploys model-check --days 3 --all   # every session of three days, the fitting ones too
+deploys model-check rule             # the rule in force
+deploys model-check --json           # {rule, hints, sessions: [{session, project, model, size, why, verdict, suggest, ...}]}
+```
+
+Each session's main transcript is read (subagents choose their own model and are left out): the model most of its
+answers came from, its first prompt (only matched against the rule's words, never shown or kept), the answers, the
+tools it used, the files it edited and its failed tool calls. That gives a size:
+
+| Size | When | Fits |
+| --- | --- | --- |
+| hard | the first prompt has a word of `hardWords` (architecture, migration, security, "schon wieder" …) or `hardMinErrors` (6) failed tool calls | Opus |
+| large | `largeMinFiles` (8) edited files or `largeMinAnswers` (80) answers | Sonnet |
+| small | at most `smallMaxFiles` (2) files and `smallMaxAnswers` (25) answers, and a word of `smallWords` or no edit at all | Haiku |
+| normal | anything else | Sonnet |
+
+Opus on small, normal or large work and Haiku on large or hard work are a **hint** (`use sonnet`); Sonnet on small
+work (`maybe haiku`) and on hard work (`maybe opus`) only a note. Change any key in `~/.config/deploys/model-rule.json`;
+the others keep their default:
+
+```json
+{ "large": "opus", "smallWords": ["look up", "format", "status"], "hardMinErrors": 4 }
+```
+
+Nothing is switched: a session changes its own model with `/model`. MCP: `deploys_model_check(days?, all?)`.
+
 Tests use made-up transcripts (`DEPLOYS_CLAUDE_PROJECTS`) and a fixed clock (`DEPLOYS_CLAUDE_USAGE_NOW`, epoch seconds).
