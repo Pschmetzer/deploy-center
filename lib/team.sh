@@ -293,17 +293,17 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested} | with_entries(select(.value != null)))} else empty end),
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone} | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
       + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -320,6 +320,13 @@ def resolve($n):
       elif $e.key == "blockOnChangesRequested" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)
+      elif $e.key == "iphone" then
+        # As the iPhone app reads it (ios/App/TeamRules.swift): the allowDeploy and hours of a project replace the top ones one by
+        # one. This Mac can only turn phone deploys off, never on, and cannot change the hours.
+        (if ($e.value | type) != "object" then .
+         elif ($l.from | userfile) then (if $e.value.allowDeploy == false then .iphone = {value:((.iphone.value // {}) + {allowDeploy:false}), from:$l.from} else . end)
+         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours} | with_entries(select(.value != null)))),
+                         from:(if .iphone then "\(.iphone.from), \($l.from)" else $l.from end)} end)
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
@@ -537,8 +544,12 @@ team_ask() {
   ref="$(jq -r --arg p "$p" '.projects[$p].branch.value // "main"' <<< "$eff")"
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
+  # phone: whether the iPhone app may deploy it to production ("iphone" in deploy-center.json); the app checks it itself.
+  local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null)}
+    + (if . then {from} else {} end)' <<< "$eff")"
   if [ "$((10#$need))" -lt 1 ]; then
-    if [ -n "$js" ]; then jq -nc --arg p "$p" '{project:$p, need:0, ready:true}'; else echo "$p needs no approval."; fi
+    if [ -n "$js" ]; then jq -nc --arg p "$p" --argjson ph "$phone" '{project:$p, need:0, ready:true, phone:$ph}'
+    else echo "$p needs no approval."; team_phone_line "$phone"; fi
     return 0
   fi
   type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
@@ -549,18 +560,32 @@ team_ask() {
   a="$(team_approvals "$repo" "$sha" "$me")"
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
-  a="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg b "$ref" --arg sha "$sha" --arg me "$me" --argjson need "$((10#$need))" '
-    {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
-     approveUrl:(.prs[0].url // null), ready:((.have | length) >= $need)} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
-  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have}' <<< "$a")"
+  # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
+  local blk=false
+  [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
+  a="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg b "$ref" --arg sha "$sha" --arg me "$me" --argjson need "$((10#$need))" --argjson blk "$blk" '
+    (if $blk then (.blocked // []) else [] end) as $cr
+    | {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
+     approveUrl:(.prs[0].url // null), ready:(((.have | length) >= $need) and ($cr | length) == 0)} + (if .validHours then {validHours, expired} else {} end)
+     + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
+  local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
+  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
   jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
     (if ((.expired // []) | length) > 0 then "  Expired: " + ([.expired[] | .user] | join(", ")) + " (approvals count for \(.validHours) h)" else empty end),
-    (if .ready then empty else
+    (if ((.changesRequested // []) | length) > 0 then "  Changes requested by: " + ([.changesRequested[] | "\(.user) (\(.via))"] | join(", ")) + ". It does not go live until that is resolved." else empty end),
+    (if .ready or (.have | length) >= .need then empty else
       (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
       "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
+  team_phone_line "$phone"
+}
+
+# One line on the iPhone app when deploy-center.json limits it (nothing when it may deploy at any time).
+team_phone_line() {
+  jq -r 'if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))."
+    elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end' <<< "$1"
 }
 
 # team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it

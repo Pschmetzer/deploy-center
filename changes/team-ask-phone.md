@@ -1,0 +1,1 @@
+- `deploys team ask` says whether the iPhone app may deploy the project (`phone` in `--json`: `allowDeploy`, `hours`, where they come from), merged as the app reads `iphone`; `overrides.json` can only turn phone deploys off.
