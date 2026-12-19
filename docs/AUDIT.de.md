@@ -11,7 +11,9 @@ wie du es prüfst.
 `at` (UTC, auf die Sekunde), `event` (aus der Tabelle unten), `result` (das Wort des Journals: `other`, `rollback`,
 `cancelled`, `skipped`, `forced` oder `note`), `platform`, `name` (das Projekt), `by` (der Login beim Anbieter, wenn
 bekannt), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Hash dieser Installation, nie ihr Name), `prevHash` und
-`seq`, eine Zählung, die mit jeder Zeile um eins steigt, neben der Zeit, die die Uhr des Handys verstellen kann. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
+`seq`, eine Zählung, die mit jeder Zeile um eins steigt, neben der Zeit, die die Uhr des Handys verstellen kann, und
+`v`, das Format der Zeile (1). `v` ändert sich nur, wenn ein Feld seine Bedeutung ändert; ein Leser behält Felder, die er
+nicht kennt. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
 gespeichert. Ein Schlüssel oder Token kommt nie hinein.
 
 ## Wo und wie lange

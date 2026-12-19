@@ -81,6 +81,7 @@ func runAuditLogTests(writeTo out: String? = nil) {
     check(AuditLog.summary(back).contains("The time goes back at line 3"), "audit 282: the summary says the clock went back")
     // 281: a count next to the time; a missing line shows as a jump even where the chain is shortened from the front.
     check(lines.enumerated().allSatisfy { AuditLog.seq(of: $0.element) == $0.offset + 1 }, "audit 281: seq counts 1, 2, 3 …")
+    check(lines.allSatisfy { ((try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any])?["v"] as? Int == 1 }, "audit 317: every line says its format, v 1")
     check(ok.seqGaps.isEmpty, "audit 281: no jump in an untouched log")
     var swapped = lines; swapped.swapAt(1, 2)
     check(!AuditLog.verify(swapped.joined(separator: "\n") + "\n").seqGaps.isEmpty, "audit 281: two lines swapped show as a jump")
@@ -108,3 +109,22 @@ func runAuditLogTests(writeTo out: String? = nil) {
 
     if let out { check((try? text.write(toFile: out, atomically: true, encoding: .utf8)) != nil, "audit: sample log written for deploys journal verify") }
 }
+
+/// IDEEN-74 315, 316: the CLI (`deploys audit verify --json`, tests/x/audit.sh) and this app read the same chain files in
+/// ios/Tests/fixtures/audit/chain the same way: lines, linked, unlinked and the broken places, as cases.json says.
+func runAuditChainTests(fixtures: String) {
+    let dir = URL(fileURLWithPath: fixtures).appendingPathComponent("audit/chain")
+    guard let d = try? Data(contentsOf: dir.appendingPathComponent("cases.json")),
+          let cases = (try? JSONSerialization.jsonObject(with: d)) as? [[String: Any]], !cases.isEmpty else {
+        check(false, "audit chain: cases.json reads"); return
+    }
+    for c in cases {
+        let file = c["file"] as? String ?? "?", want = c["want"] as? [String: Any] ?? [:]
+        guard let text = try? String(contentsOf: dir.appendingPathComponent(file), encoding: .utf8) else { check(false, "audit chain: \(file) reads"); continue }
+        let got = AuditLog.verify(text)
+        let same = got.lines == want["lines"] as? Int && got.linked == want["linked"] as? Int && got.unlinked == want["unlinked"] as? Int
+            && got.broken == (want["broken"] as? [Int] ?? [-1])
+        check(same, "audit chain: \(file) as the CLI reads it (\(got.lines) lines, \(got.linked) linked, \(got.unlinked) unlinked, broken \(got.broken))")
+    }
+}
+
