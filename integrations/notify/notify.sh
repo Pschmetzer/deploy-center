@@ -154,10 +154,12 @@ if [ -n "$ask" ]; then
         "Deploy Center: Freigabe gesucht für \(.project) (\(.platform // "?")), Commit \(.sha[0:7]) auf \(.repo) \(.branch). \($n) von \(.need) Freigabe(n), angefragt von \(.by).\n"
         + (if $pr then "Freigeben: ein zustimmendes Review auf PR #\($pr)" else "Freigeben: das Label deploy-approved-by:dein-login auf einem offenen Issue, das \(.sha[0:12]) nennt" end)
         + " (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht."
+        + (if ((.changesRequested // []) | length) > 0 then "\nÄnderungen angefordert von " + ([.changesRequested[].user] | join(", ")) + ": erst klären, dann geht es live." else "" end)
       else
         "Deploy Center: approval wanted for \(.project) (\(.platform // "?")), commit \(.sha[0:7]) on \(.repo) \(.branch). \($n) of \(.need) approval(s), asked by \(.by).\n"
         + (if $pr then "Approve: an approving review on PR #\($pr)" else "Approve: the label deploy-approved-by:your-login on an open issue that names \(.sha[0:12])" end)
-        + " (your own reviews do not count). A person deploys it afterwards, not this message." end' <<<"$aj")"
+        + " (your own reviews do not count). A person deploys it afterwards, not this message."
+        + (if ((.changesRequested // []) | length) > 0 then "\nChanges requested by " + ([.changesRequested[].user] | join(", ")) + ": resolve them first, then it goes live." else "" end) end' <<<"$aj")"
   btn="Approve"; [ "$lang" != de ] || btn="Freigeben"
 fi
 if [ "$digest" = 1 ]; then

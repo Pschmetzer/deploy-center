@@ -230,7 +230,9 @@ same way.
 
 `deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,
 how many approvals it has and needs (expired ones named), and the pull request to approve. It starts nothing; the
-ask is written to the team journal (`asked`). `--json` gives the same as JSON.
+ask is written to the team journal (`asked`). `--json` gives the same as JSON. With `blockOnChangesRequested`, it also
+names who asked for changes (`changesRequested` in the JSON), and the commit is not `ready` until that is resolved;
+`integrations/notify/notify.sh --ask` adds that line to the chat message.
 
 `integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
 e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;
