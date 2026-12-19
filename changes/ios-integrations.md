@@ -1,0 +1,3 @@
+- iPhone: an incident's summary shares to Slack (mrkdwn) or Teams (Markdown) through the share sheet. Ticket keys (OPS-123), ServiceNow changes (CHG0012345) and issues (#42) in commits open from the commit's menu; the ticket and change addresses come from the MDM (`ticketBaseUrl`, `changeBaseUrl`), none is built in.
+- iPhone: the Shortcuts action "Deploy status as JSON" returns the last state for a company's automations, in a fixed shape (docs/status-export.schema.json, version 1).
+- MCP: `deploys_audit_list` (who did what) and `deploys_approval_status` (what a deploy still needs), both read-only. The GitHub Action has an example that keeps the approval status as a PR comment.

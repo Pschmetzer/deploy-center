@@ -142,6 +142,12 @@ struct IncidentView: View {
                     }
                     ShareLink(item: Incident.statusText(phase)) { Label(L("Share the status page draft", "Statusseiten-Entwurf teilen"), systemImage: "text.bubble") }
                     ShareLink(item: i.summary(hideName: hide)) { Label(L("Share the summary", "Zusammenfassung teilen"), systemImage: "doc.plaintext") }
+                    // The same summary for a chat: Slack mrkdwn or Teams Markdown (IDEEN-74 P 1081-1082). The share sheet sends it.
+                    Menu {
+                        ForEach([ChatFormat.slack, .teams]) { f in
+                            ShareLink(item: f.render(ChatFormat.markup(fromPlain: i.summary(hideName: hide)))) { Text(f.title) }
+                        }
+                    } label: { Label(L("Share the summary in a chat", "Zusammenfassung in einen Chat teilen"), systemImage: "bubble.left.and.bubble.right") }
                     ShareLink(item: i.postmortem(hideName: hide)) { Label(L("Share a postmortem template", "Postmortem-Vorlage teilen"), systemImage: "doc.richtext") }
                 } header: { Text(L("Tell others", "Andere informieren")) }
                 if i.open {

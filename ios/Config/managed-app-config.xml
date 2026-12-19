@@ -36,6 +36,8 @@
     <string keyName="githubOAuthClientId"/>
     <boolean keyName="allowKeyEdit"/>
     <stringArray keyName="allowedLinkHosts"/>
+    <string keyName="ticketBaseUrl"/>
+    <string keyName="changeBaseUrl"/>
     <stringArray keyName="allowedEmailDomains"/>
     <boolean keyName="allowShareSheet"/>
     <boolean keyName="allowWidgetsDetails"/>
@@ -298,6 +300,26 @@
         <description>
           <language value="en-US">Runbook, monitoring, incident and contact links of the team file open only on these hosts (example.com or *.example.com). Empty: any https host.</language>
           <language value="de-DE">Runbook-, Monitoring-, Vorfall- und Kontakt-Links der Teamdatei öffnen nur auf diesen Hosts (example.com oder *.example.com). Leer: jeder https-Host.</language>
+        </description>
+      </field>
+      <field keyName="ticketBaseUrl" type="input">
+        <label>
+          <language value="en-US">Ticket links</language>
+          <language value="de-DE">Ticket-Links</language>
+        </label>
+        <description>
+          <language value="en-US">A ticket key in a commit (OPS-123) links to this address with the key appended, e.g. https://example.atlassian.net/browse/</language>
+          <language value="de-DE">Ein Ticket-Schlüssel in einem Commit (OPS-123) verlinkt auf diese Adresse mit dem Schlüssel dahinter, z. B. https://example.atlassian.net/browse/</language>
+        </description>
+      </field>
+      <field keyName="changeBaseUrl" type="input">
+        <label>
+          <language value="en-US">Change links</language>
+          <language value="de-DE">Change-Links</language>
+        </label>
+        <description>
+          <language value="en-US">A change number in a commit (CHG0012345) links to this address with the number appended.</language>
+          <language value="de-DE">Eine Change-Nummer in einem Commit (CHG0012345) verlinkt auf diese Adresse mit der Nummer dahinter.</language>
         </description>
       </field>
       <field keyName="retentionDays" type="input">

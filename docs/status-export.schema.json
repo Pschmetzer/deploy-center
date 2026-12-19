@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://deploycenter.app/schema/status-export.schema.json",
+  "title": "Deploy Center iPhone status export",
+  "description": "What the Shortcuts action \"Deploy status as JSON\" of the iPhone app returns (ios/App/StatusExport.swift). Version 1; fields are only ever added. From the state the app read last: nothing is fetched for it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "readAt", "demo", "namesHidden", "counts", "projects"],
+  "properties": {
+    "version": { "const": 1 },
+    "readAt": { "type": "string", "format": "date-time", "description": "When the app read the state." },
+    "demo": { "type": "boolean", "description": "true: made-up demo projects." },
+    "namesHidden": { "type": "boolean", "description": "true: project names are replaced by \"Project 1\", \"Project 2\" … (the app hides names)." },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projects", "failed", "waiting", "openIncidents"],
+      "properties": {
+        "projects": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "waiting": { "type": "integer", "minimum": 0, "description": "Projects with commits or pull requests waiting to go live." },
+        "openIncidents": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "Failed first, then waiting, then by name.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "platform", "state", "failed", "waitingCommits", "waitingPRs"],
+        "properties": {
+          "name": { "type": "string" },
+          "platform": { "type": "string", "description": "Vercel, Render …" },
+          "state": { "type": "string", "description": "The host's state of the newest deploy (READY, ERROR, live …)." },
+          "failed": { "type": "boolean" },
+          "waitingCommits": { "type": "integer", "minimum": 0 },
+          "waitingPRs": { "type": "integer", "minimum": 0 },
+          "liveAt": { "type": "string", "format": "date-time", "description": "When the live deploy went live; left out when unknown." },
+          "incidentSince": { "type": "string", "format": "date-time", "description": "An incident on the iPhone is open since then; left out when there is none." }
+        }
+      }
+    }
+  }
+}

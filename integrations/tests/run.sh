@@ -127,6 +127,8 @@ case "\$*" in
   "tips --json") echo '[{"name":"window","command":"deploys freeze add fri 15:00","text":"Close deploys on Friday afternoons."}]' ;;
   "team-budget status --warn 80 --json") echo '{"month":"2026-12","teams":[{"team":"team_example","name":"Shop team","monthlyUsd":20,"spentUsd":18,"projectedUsd":46.5,"percent":233,"warning":"over"}]}'; exit 1 ;;
   "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
+  "audit list --days 30 --json") echo '[{"at":"2026-12-18T09:00:00Z","source":"iphone","by":"dev-one","project":"web","platform":"vercel","action":"incident","outcome":"","event":"incident.started","detail":"","origin":"audit/phone.jsonl"}]' ;;
+  "audit list --days 7 --project web --by dev-one --json") echo '[]' ;;
   # The cases the iPhone app shares the same text for (ios/Tests/fixtures/team/ask-texts.json, ios/App/Approvals.swift).
   "team ask case-"*" --json") jq -c --argjson i "\${3#case-}" '.[\$i].ask' "\$FAKE_ASK_CASES" ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;

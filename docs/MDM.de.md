@@ -57,6 +57,8 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `allowKeyEdit` | true/false | false: nach der Einrichtung lassen sich die Schlüssel am Gerät nicht ersetzen; Löschen bleibt möglich. |
 | `allowedEmailDomains` | Liste | Konten bei den Hosts müssen eine Adresse in einer dieser Domains haben (example.com erlaubt auch eu.example.com). |
 | `allowedLinkHosts` | Liste | Die Links aus deploy-center.json (Runbook, Monitoring, Vorfall-Tool, Kontakt) dürfen nur auf diese Hosts zeigen (`example.com` oder `*.example.com`); andere werden nicht gezeigt. |
+| `ticketBaseUrl` | Text | Ein Ticket-Schlüssel in einer Commit-Nachricht (`OPS-123`) verlinkt auf diese https-Adresse mit dem Schlüssel dahinter (Jira: `https://example.atlassian.net/browse/`; Linear genauso). Ohne sie steht der Schlüssel als Text da. |
+| `changeBaseUrl` | Text | Eine ServiceNow-Change-Nummer in einer Commit-Nachricht (`CHG0012345`) verlinkt auf diese https-Adresse mit der Nummer dahinter. |
 | `allowShareSheet` | true/false | Aus: kein Teilen-Blatt für Listen, Logs oder den Rückblick. |
 | `allowWidgetsDetails` | true/false | Aus: Widgets zeigen nur Zahlen, keine Projektnamen oder Commit-Texte. |
 | `allowLiveActivities` | true/false | Aus: kein Build auf dem Sperrbildschirm oder in der Dynamic Island. |
