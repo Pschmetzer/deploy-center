@@ -40,6 +40,7 @@ sind mit *(englisch)* markiert.
 | [GITLAB.de.md](GITLAB.de.md) | GitLab als Quelle neben GitHub: `glab` oder `GITLAB_TOKEN`, dein eigenes GitLab |
 | [providers/README.de.md](providers/README.de.md) | Welcher Hoster was kann: eine Tabelle, dann eine Seite je Hoster, etwa [Vercel](providers/vercel.de.md) und [Render](providers/render.de.md) |
 | [IPHONE.de.md](IPHONE.de.md) | Die iPhone-App: mit dem Mac verbinden, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets |
+| [REMOTE.de.md](REMOTE.de.md) | Den Mac vom iPhone steuern: signierte Befehle, Klassen ein- oder ausschaltbar, live standardmäßig aus |
 | [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md) | Die Mac-Widgets und die iPhone-App: woher sie ihre Daten haben, wie man sie baut |
 | [PROVIDERS.de.md](PROVIDERS.de.md) | Eine Plattform hinzufügen: eine Datei in `providers/`, der Vertrag, die Tests |
 | [GITHOSTS.de.md](GITHOSTS.de.md) | Einen Git-Host hinzufügen (Bitbucket, Gitea, …): Repo-Slug, Funktionen, Tests |

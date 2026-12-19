@@ -157,6 +157,7 @@ quiet-hours
 readonly
 recovery
 redirect-check
+remote
 repeat-failures
 repo-check
 repo-hygiene

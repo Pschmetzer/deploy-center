@@ -67,6 +67,8 @@ PAGES = [
      "deploys scan lets Claude Code look through a repo for bugs and open one fix pull request; deploys check runs OSV-Scanner, gitleaks and Semgrep locally."),
     ("iphone", "The iPhone app", "Using it", "docs/IPHONE.md",
      "The iPhone and iPad app: connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri."),
+    ("remote", "Control the Mac from the iPhone", "Using it", "docs/REMOTE.md",
+     "deploys remote: the iPhone signs commands from a fixed list, the Mac checks them again; classes you switch on or off, live off by default."),
     ("widgets-ios", "Widgets and iPhone app", "Using it", "docs/WIDGETS-IOS.md",
      "The Mac widgets and the iPhone and iPad app: where they get their data, what they show and how to build them."),
     ("safe-deploy", "Safe deploys", "Using it", "docs/SAFE-DEPLOY.md",
