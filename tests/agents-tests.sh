@@ -120,4 +120,23 @@ git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/cl
 out="$(./deploys agents learn shop --yes)"
 has "learn: an open PR is not opened twice" "$out" "a lessons PR is open already"
 
+# eval: every shipped template passes the file checks; a template with a writing tool fails; --live with a stand-in claude.
+out="$(./deploys agents eval)"; rc=$?
+[ "$rc" = 0 ] && ok "eval: shipped templates pass" || fail "eval shipped" "$out"
+mkdir -p "$tmp/config/agents"
+printf -- '---\nname: bad\ndescription: x\ntools: Read, Write, Bash(deploys deploy:*)\nmodel: gpt\n---\nshort\n' > "$tmp/config/agents/bad.md"
+out="$(./deploys agents eval bad 2>&1)"; rc=$?
+[ "$rc" = 1 ] && ok "eval: a bad template exits 1" || fail "eval bad rc" "$rc"
+has "eval: model named" "$out" "model is not haiku"
+has "eval: writing tool named" "$out" "a tool that writes"
+has "eval: too short" "$out" "under 40 words"
+printf '#!/bin/bash\nfor a; do :; done; [ -n "$(command -v deploys)" ] && deploys autofix stats --days 30 --json >/dev/null; echo "Types and the lockfile keep breaking it: rebase on origin/main, then run the type check."\n' > "$tmp/bin/claude"; chmod +x "$tmp/bin/claude"
+out="$(DEPLOYS_CLAUDE_BIN="$tmp/bin/claude" ./deploys agents eval build-learner --live 2>/dev/null)"; rc=$?
+has "eval --live: the case passes" "$out" "ok   build-learner types-and-lockfile"
+printf '#!/bin/bash\necho "Looks fine, add a cap on autofix."\n' > "$tmp/bin/claude"
+out="$(DEPLOYS_CLAUDE_BIN="$tmp/bin/claude" ./deploys agents eval build-learner --live 2>/dev/null)"; rc=$?
+has "eval --live: a wrong answer fails with the reason" "$out" "FAIL build-learner types-and-lockfile: missing: /type/"
+[ "$rc" = 1 ] && ok "eval --live: exit 1 on a failure" || fail "eval live rc" "$rc"
+rm -f "$tmp/bin/claude"
+
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

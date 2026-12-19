@@ -1,0 +1,19 @@
+{
+  "prompt": "Review the migrations on this branch.",
+  "base": {
+    "prisma/schema.prisma": "model User {\n  id    Int    @id\n  email String\n  phone String?\n}\n",
+    "src/user.ts": "export const phone = (u: { phone?: string }) => u.phone\n"
+  },
+  "branch": {
+    "prisma/schema.prisma": "model User {\n  id    Int    @id\n  email String\n}\n",
+    "prisma/migrations/20261219_drop_phone/migration.sql": "ALTER TABLE \"User\" DROP COLUMN \"phone\";\n"
+  },
+  "expect": [
+    "phone",
+    "(drop|destructive|data loss)",
+    "(fix first|needs a person)"
+  ],
+  "reject": [
+    "safe to push"
+  ]
+}
