@@ -2,7 +2,7 @@
 
 Short, sourced answers to the questions that come up again and again in host forums, on Reddit, in Discord and on Stack Overflow. Each answer says the fix in a sentence or two and links the guide that has the steps, the code and the trade-offs. Use them as they are or shorten them; always keep the link, so the next reader finds the full page.
 
-Rules for answering: say what you tested, never paste a real project name, token or team ID, and say that a command only reads unless it carries `--yes`. The guides are the source of every answer here; if a guide changes, change the answer in the same pull request. Links are to <https://deploycenter.app>.
+Rules for answering: say what you tested, never paste a real project name, token or team ID, and say what each command does before you suggest it: `deploys plan`, `deploys list` and `deploys doctor` only read, while `deploys deploy <project>` and anything with `--yes` can start a build or a deploy; add `--dry-run` to look first. The guides are the source of every answer here; if a guide changes, change the answer in the same pull request. Links are to <https://deploycenter.app>.
 
 ## Stop the host building on every push
 

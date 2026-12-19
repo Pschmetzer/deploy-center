@@ -1,6 +1,6 @@
 # Guides that are missing
 
-Questions people search for that no guide on <https://deploycenter.app/guides/> answers yet. Each line is a small contribution task: one short guide in the existing format (answer sentence first, steps, code, trade-offs, FAQ), copied from a neighbouring guide folder under `site/guides/<slug>/`. Take one, tick the box in your pull request and read [CONTRIBUTING.md](../CONTRIBUTING.md) first: examples use made-up project names, texts are English (add the German twin when you can), nothing builds without `--yes`.
+Questions people search for that no guide on <https://deploycenter.app/guides/> answers yet. Each line is a small contribution task: one short guide in the existing format (answer sentence first, steps, code, trade-offs, FAQ), copied from a neighbouring guide folder under `site/guides/<slug>/`. Take one, tick the box in your pull request and read [CONTRIBUTING.md](../CONTRIBUTING.md) first: examples use made-up project names, texts are English (add the German twin when you can), in every example, say which commands only read and which start a build or a deploy (`deploys deploy <project>`, anything with `--yes`).
 
 Done when: `python3 -I scripts/check-site.py` and `python3 -I scripts/check-links.py` pass, the guide is in `site/sitemap.xml`, and [ANSWERS.md](ANSWERS.md) links it where it answers a forum question.
 
