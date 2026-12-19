@@ -126,12 +126,16 @@ code first.
 | Auto-deploy on or off | Render | `PATCH /services/…` |
 | What waits, open pull requests, their checks | GitHub | reads only: commits, compare, pull requests, check runs, commit status |
 
-- **Vercel and Render keys cannot be limited to reading.** A Vercel token is limited to the team you choose when
-  you create it; a Render key reaches every workspace of its account. Give the phone a key of its own (with an end
-  date on Vercel), so it can be revoked without touching the Mac.
-- **GitHub needs reading only.** A fine-grained token with read access to Contents, Pull requests and Commit
-  statuses, for the repositories of your projects, is enough. Check runs a token cannot read are left out: the pull
-  request then shows no check state rather than a wrong one. The settings warn when a classic GitHub token may write.
+- **Vercel tokens cannot be limited to reading.** A Vercel token is limited to the team you choose when you create
+  it. Give the phone a token of its own with an end date, so it can be revoked without touching the Mac.
+- **Render keys: as much as the phone does.** Render's own key settings ([API keys](https://render.com/docs/api-keys))
+  decide what a key may do and which workspace it reaches. Watching only needs reading services, deploys and logs;
+  deploy, cancel, roll back, pause, resume, restart and auto-deploy need the rights to change them. The phone holds
+  one Render key, so it lists the services that key reaches.
+- **GitHub needs reading only.** A fine-grained token with read access to Contents, Pull requests, Commit statuses
+  and Checks, for the repositories of your projects, is enough. Without Checks only the commit statuses count, so a
+  failing check run can be missed. The settings warn when a classic token has a scope that writes (`repo`,
+  `public_repo`, `workflow` and the like).
 
 ## What the iPhone app does not do
 

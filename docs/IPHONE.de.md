@@ -130,13 +130,17 @@ vorher nach Face ID oder dem Code.
 | Auto-Deploy an oder aus | Render | `PATCH /services/…` |
 | Was wartet, offene Pull Requests, ihre Checks | GitHub | nur lesend: Commits, Vergleich, Pull Requests, Check-Runs, Commit-Status |
 
-- **Vercel- und Render-Schlüssel lassen sich nicht aufs Lesen beschränken.** Ein Vercel-Token gilt für das Team, das
-  man beim Anlegen wählt; ein Render-Schlüssel erreicht jeden Workspace seines Kontos. Dem iPhone einen eigenen
-  Schlüssel geben (bei Vercel mit Ablaufdatum), dann lässt er sich widerrufen, ohne den Mac anzufassen.
-- **GitHub braucht nur Lesen.** Ein feingranulares Token mit Lesezugriff auf Contents, Pull requests und Commit
-  statuses, für die Repositorys der Projekte, reicht. Check-Runs, die ein Token nicht lesen kann, fallen weg: der Pull
-  Request zeigt dann keinen Check-Stand statt eines falschen. Die Einstellungen warnen, wenn ein klassisches GitHub-Token
-  schreiben darf.
+- **Vercel-Tokens lassen sich nicht aufs Lesen beschränken.** Ein Vercel-Token gilt für das Team, das man beim
+  Anlegen wählt. Dem iPhone ein eigenes Token mit Ablaufdatum geben, dann lässt es sich widerrufen, ohne den Mac
+  anzufassen.
+- **Render-Schlüssel: so viel, wie das iPhone tut.** Was ein Schlüssel darf und welchen Workspace er erreicht, legen
+  Renders eigene Schlüssel-Einstellungen fest ([API keys](https://render.com/docs/api-keys)). Nur Zusehen braucht Lesen
+  von Diensten, Deploys und Logs; Deployen, Abbrechen, Zurückrollen, Pausieren, Fortsetzen, Neustarten und Auto-Deploy
+  brauchen die Rechte, sie zu ändern. Das iPhone hält einen Render-Schlüssel und listet die Dienste, die er erreicht.
+- **GitHub braucht nur Lesen.** Ein feingranulares Token mit Lesezugriff auf Contents, Pull requests, Commit statuses
+  und Checks, für die Repositorys der Projekte, reicht. Ohne Checks zählen nur die Commit-Status, ein fehlschlagender
+  Check-Run kann dann fehlen. Die Einstellungen warnen, wenn ein klassisches Token einen schreibenden Scope hat (`repo`,
+  `public_repo`, `workflow` und ähnliche).
 
 ## Was die iPhone-App nicht kann
 
