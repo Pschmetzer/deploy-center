@@ -73,6 +73,8 @@ fake="$tmp/fake-deploys"
 cat > "$fake" <<'SH'
 case "$1" in
   budget) echo '{"monthlyUsd":50,"strict":false,"spentUsd":42.5,"addUsd":0,"over":false}' ;;
+  project-budget) echo '{"month":"2026-12","projects":[{"project":"atlas","monthlyUsd":10,"deploys":12,"projectedUsd":14.2,"percent":142,"warning":"over"},{"project":"api-demo","monthlyUsd":20,"deploys":2,"projectedUsd":4,"percent":20,"warning":null}]}'; exit 1 ;;
+  team-budget) echo '{"month":"2026-12","teams":[{"team":"team_demo","name":"Shop team","monthlyUsd":30,"spentUsd":20,"projectedUsd":27,"percent":90,"warning":"near"}]}' ;;
   ledger) echo '{"kind":"ledger","since":"2026-10-01","total":{"skipped":120,"usd":36.4,"usdComplete":true,"pushes":150,"builds":30}}' ;;
   domains) echo '{"warnDays":30,"problems":1,"domains":[{"platform":"vercel","name":"atlas","host":"shop.example.com","daysLeft":12,"kind":"custom","state":"warn"},{"platform":"vercel","name":"atlas","host":"atlas.vercel.app","daysLeft":50,"kind":"platform","state":"ok"}]}'; exit 1 ;;
   domains-expiry) echo '{"warnDays":30,"problems":0,"domains":[{"domain":"example.com","expires":"2027-06-01T00:00:00Z","daysLeft":164,"projects":["vercel:atlas"],"hosts":["shop.example.com"],"state":"ok"},{"domain":"example.org","expires":null,"daysLeft":null,"projects":[],"hosts":[],"state":"unknown"}]}' ;;
@@ -87,8 +89,12 @@ case "$1" in
 esac
 SH
 export DEPLOYS_PHONE_FEED_SELF="$fake"
+echo '{"projects":{"atlas":{"monthlyUsd":10},"api-demo":{"monthlyUsd":20}}}' > "$DEPLOYS_CONFIG/project-budgets.json"
+echo '{"teams":{"team_demo":{"monthlyUsd":30,"name":"Shop team"}}}' > "$DEPLOYS_CONFIG/team-budgets.json"
 o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --refresh --json)"
 expect "budget: spent, percent, not over" "$(jq -c '.budget | [.configured, .monthlyUsd, .spentUsd, .percent, .over, .asOf]' <<<"$o")" '[true,50,42.5,85,false,"2026-12-18T15:00:00Z"]'
+expect "budget: only the project and team lines near or over, over first" "$(jq -c '.budget | [.linesTotal, [.lines[] | "\(.kind):\(.name):\(.warning):\(.percent)"]]' <<<"$o")" '[3,["project:atlas:over:142","team:Shop team:near:90"]]'
+has "text: the lines near or over" "$(cli phone-feed)" "near or over a line: atlas, Shop team"
 expect "savings: since, skipped, dollars" "$(jq -c '.savings | [.since, .skipped, .usd, .complete]' <<<"$o")" '["2026-10-01",120,36.4,true]'
 expect "domains: custom TLS and registrations, soonest first, the platform's own address left out" \
   "$(jq -c '.domains | [.problems, .total, [.list[] | "\(.kind):\(.host):\(.daysLeft)"]]' <<<"$o")" '[1,3,["tls:shop.example.com:12","registration:example.com:164","registration:example.org:null"]]'
@@ -121,7 +127,7 @@ expect "after 15 min only the Claude counts are due" "$(tr '\n' ' ' < "$tmp/aske
 expect "a failed read keeps the old part" "$(jq -c '.claude.running' <<<"$o")" "2"
 : > "$tmp/asked"
 DEPLOYS_PHONE_FEED_SELF="$tmp/broken" cli phone-feed --refresh-all --json >/dev/null
-expect "--refresh-all asks for every part" "$(sort "$tmp/asked" | tr '\n' ' ')" "asked budget asked changed asked desktop-sessions asked domains asked domains-expiry asked ledger "
+expect "--refresh-all asks for every part" "$(sort "$tmp/asked" | tr '\n' ' ')" "asked budget asked changed asked desktop-sessions asked domains asked domains-expiry asked ledger asked project-budget asked team-budget "
 
 # --- too old: unknown again (Claude counts after an hour, budget after 12 h) ---
 o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 4000)) cli phone-feed --json)"
@@ -140,10 +146,13 @@ expect "secrets: nothing waits" "$(jq -c '.secrets | [.scanned, .found, .project
 
 # --- no budget: configured false, not unknown ---
 cat > "$tmp/nobudget" <<'SH'
+echo "$1" >> "$(dirname "$0")/nb-asked"
 case "$1" in budget) echo null ;; *) exit 1 ;; esac
 SH
+rm -f "$DEPLOYS_CONFIG/project-budgets.json" "$DEPLOYS_CONFIG/team-budgets.json"
 o="$(DEPLOYS_PHONE_FEED_SELF="$tmp/nobudget" cli phone-feed --refresh-all --json)"
-expect "no budget set" "$(jq -c '.budget | del(.asOf)' <<<"$o")" '{"configured":false}'
+expect "no budget set, no lines" "$(jq -c '.budget | del(.asOf)' <<<"$o")" '{"configured":false,"lines":[],"linesTotal":0}'
+expect "project-budget and team-budget are not asked without their files" "$(grep -c 'project-budget\|team-budget' "$tmp/nb-asked")" "0"
 
 # --- nothing secret: no key, no env value, even with keys in the environment ---
 o="$(VERCEL_TOKEN=vc_NOTAREALKEY RENDER_API_KEY=rnd_NOTAREALKEY cli phone-feed --json)"
