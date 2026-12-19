@@ -1,5 +1,6 @@
 // Deploy Center for iPhone — Connect to the Mac app: through iCloud Keychain, or by scanning (or
 // pasting) the code the Mac shows, valid for PhoneLink.qrMaxAge (90 s). The keys never pass a server of ours.
+// The camera itself is in QRScanner.swift; what a code holds, in words, in SetupPlan.swift (LinkWords).
 
 import AVFoundation
 import SwiftUI
@@ -8,137 +9,388 @@ struct ConnectMacView: View {
     @ObservedObject var store: PhoneStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("lockOnOpen") private var lockOnOpen = false
+    @AppStorage("biometricsOnly") private var biometricsOnly = false
     @State private var scanning = false
     @State private var scanError: String?
     @State private var cameraDenied = false
     @State private var checking = false
     @State private var nothingYet = false
+    @State private var lastCheck: Date?
+    @State private var pollStart = Date()
+    @State private var pollStopped = false
+    @State private var showHelp = false
     @State private var found: LinkedKeys?
     /// The code came from the clipboard: it is cleared once the keys are taken (a code holds keys).
     @State private var foundByPaste = false
     @State private var confirmForget = false
+    @State private var reloading = false
+    @State private var flashError = false
+    @State private var pasteboardCleared = false
+    @AccessibilityFocusState private var connectFocus: Bool
+
+    /// Simulator and devices without a camera: no scan button that leads nowhere.
+    private var hasCamera: Bool { AVCaptureDevice.default(for: .video) != nil }
+    private var hasOwnKeys: Bool { PhoneStore.TokenKey.allCases.contains { store.ownToken($0) != nil } }
 
     var body: some View {
         NavigationStack {
-            Form {
-                // The toast lies under this sheet: an error is shown here too (IDEEN-12 C11).
-                if let m = store.message, store.messageIsError {
-                    Section { Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText) }
+            ScrollViewReader { proxy in
+                Form {
+                    problem
+                    status
+                    if store.linked == nil && found == nil { choices(proxy) }
+                    if let k = found { preview(k).id("preview") }
+                    icloud.id("icloud")
+                    codeSection
+                    forget
                 }
-                if store.linked != nil {
-                    Section {
-                        Label(L("Connected to the Mac", "Mit dem Mac verbunden"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
-                        if let at = store.linked?.updated {
-                            Text(L("Keys from ", "Schlüssel vom ") + at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
-                                .foregroundStyle(.secondary)
-                        }
-                        Toggle(L("Do not use them on this iPhone", "Auf diesem iPhone nicht nutzen"), isOn: $store.ignoreLink)
-                    } footer: {
-                        Text(L("To disconnect every device, turn off “Connect the iPhone app” in the Mac app's Settings → iPhone. On this iPhone only: use the switch above.",
-                               "Zum Trennen aller Geräte in der Mac-App unter Einstellungen → iPhone „Mit der iPhone-App verbinden“ ausschalten. Nur auf diesem iPhone: Schalter oben."))
-                    }
-                }
-                if let k = found {
-                    Section {
-                        Text(Self.describe(k))
-                        Button(L("Connect", "Verbinden")) {
-                            let adopted = store.adopt(k)
-                            // Marked as used only once the keys are saved: a failed save lets the same code be tried again (IDEEN-12 C3).
-                            if adopted { UsedCodes.mark(k.once) }
-                            if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
-                            if adopted { dismiss() }
-                            found = nil
-                        }
-                        .buttonStyle(.borderedProminent)
-                        Button(L("Discard", "Verwerfen"), role: .cancel) {
-                            if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
-                            found = nil
-                        }
-                    } header: { Text(L("Code recognized", "Code erkannt")) } footer: {
-                        Text(L("The keys replace the ones typed on this iPhone. Fields the code leaves empty stay as they are. Keys from the Mac via iCloud are not touched.",
-                               "Die Schlüssel ersetzen die auf diesem iPhone eingetragenen. Felder, die der Code leer lässt, bleiben, wie sie sind. Schlüssel vom Mac über iCloud bleiben unberührt."))
-                    }
-                }
-                Section {
-                    if store.linkAvailable {
-                        Text(L("1. On the Mac, open Deploy Center → Settings → iPhone.\n2. Turn on “Connect the iPhone app (iCloud Keychain)”.\n3. This iPhone needs the same Apple ID, with iCloud Keychain (Passwords) on. Check: Settings → [your name] → iCloud → Passwords.",
-                               "1. Auf dem Mac Deploy Center → Einstellungen → iPhone öffnen.\n2. „Mit der iPhone-App verbinden (iCloud-Schlüsselbund)“ einschalten.\n3. Dieses iPhone braucht dieselbe Apple-ID, mit eingeschaltetem iCloud-Schlüsselbund (Passwörter). Prüfen: Einstellungen → [dein Name] → iCloud → Passwörter."))
-                        Button { Task { await check() } } label: {
-                            HStack { Text(L("Check again", "Erneut prüfen")); if checking { Spacer(); ProgressView() } }
-                        }
-                        if nothingYet && store.linked == nil {
-                            Text(L("Nothing arrived yet. This view keeps checking every 5 seconds.",
-                                   "Noch nichts angekommen. Diese Ansicht prüft alle 5 Sekunden weiter."))
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Text(L("This version of the app cannot do this: use the QR code below.",
-                               "Diese Version der App kann das nicht: nimm den QR-Code unten."))
-                            .foregroundStyle(.secondary)
-                    }
-                } header: { Text(L("Via iCloud Keychain", "Über den iCloud-Schlüsselbund")) } footer: {
-                    if store.linkAvailable {
-                        Text(L("iCloud Keychain can take a minute to bring the keys over. End-to-end encrypted, no server of ours.",
-                               "Der iCloud-Schlüsselbund braucht manchmal eine Minute, bis die Schlüssel da sind. Ende-zu-Ende-verschlüsselt, ohne Server von uns."))
-                    }
-                }
-                Section {
-                    Button(L("Scan the code …", "Code scannen …")) { scanError = nil; cameraDenied = false; scanning = true }
-                    // Without a camera (or with VoiceOver): the code's text, copied on the Mac.
-                    PasteButton(payloadType: String.self) { texts in
-                        Task { @MainActor in handle(texts.first ?? "", pasted: true) }
-                    }
-                    if let e = scanError { Text(e).foregroundStyle(Color.errorText) }
-                    if cameraDenied { Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } }
-                } header: { Text(L("QR code or paste", "QR-Code oder Einfügen")) } footer: {
-                    Text(L("On the Mac: Settings → iPhone → Show a QR code for the iPhone. The code holds your keys and works once, for \(Int(PhoneLink.qrMaxAge)) seconds; the keys are then kept on this iPhone only. Scan it only from your own screen; never share a photo of it.",
-                           "Auf dem Mac: Einstellungen → iPhone → QR-Code fürs iPhone zeigen. Der Code enthält deine Schlüssel und gilt \(Int(PhoneLink.qrMaxAge)) Sekunden und nur einmal; die Schlüssel bleiben dann nur auf diesem iPhone. Scanne ihn nur vom eigenen Bildschirm; teile kein Foto davon."))
-                }
-                Section {
-                    Button(L("Delete keys typed or scanned here …", "Eingetippte und gescannte Schlüssel löschen …"), role: .destructive) { confirmForget = true }
-                } footer: {
-                    Text(L("Removes every key typed or scanned here. To make a key useless everywhere, delete it at Vercel, Render or GitHub.",
-                           "Entfernt jeden hier eingetragenen oder gescannten Schlüssel. Um einen Schlüssel überall unbrauchbar zu machen, lösche ihn bei Vercel, Render oder GitHub."))
+                .onChange(of: found) { _, k in
+                    guard k != nil else { return }
+                    // The preview appears below the fold: bring it into view and VoiceOver to "Connect".
+                    withAnimation { proxy.scrollTo("preview", anchor: .top) }
+                    connectFocus = true
                 }
             }
             .navigationTitle(L("Connect to the Mac", "Mit dem Mac verbinden"))
             .navigationBarTitleDisplayMode(.inline)
+            // iPad with a keyboard: ⌘V takes the code as the paste button does.
+            .pasteDestination(for: String.self) { texts in handle(texts.first ?? "", pasted: true) }
             .onDisappear { if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false } }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() } } }
+            // In the app switcher the preview would sit on screen with keys in memory: drop it.
+            .onChange(of: scenePhase) { _, phase in if phase == .background && found != nil { discard() } }
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() }.keyboardShortcut(found == nil ? .cancelAction : nil) }
+            }
             .confirmationDialog(L("Delete the keys on this iPhone?", "Schlüssel auf diesem iPhone löschen?"), isPresented: $confirmForget, titleVisibility: .visible) {
-                Button(L("Delete", "Löschen"), role: .destructive) {
-                    // As "Remove all keys" in Settings: with the lock or "Face ID only" on, the holder of an unlocked phone must prove it first (IDEEN-74 ui, bugs).
-                    Task {
-                        let d = UserDefaults.standard
-                        var allowed = !(d.bool(forKey: "lockOnOpen") || d.bool(forKey: "biometricsOnly"))
-                        if !allowed { allowed = await store.authenticate(L("Delete the keys on this iPhone", "Schlüssel auf diesem iPhone löschen")) }
-                        if allowed { store.forgetOwnKeys() }
-                        else { AccessibilityNotification.Announcement(L("Nothing deleted", "Nichts gelöscht")).post() }
-                    }
-                }
+                Button(L("Delete", "Löschen"), role: .destructive) { Task { await forgetOwn() } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
+            } message: {
+                Text(store.linkedToken(.vercel) != nil || store.linkedToken(.render) != nil
+                     ? L("The keys from the Mac stay in use.", "Schlüssel vom Mac bleiben in Gebrauch.")
+                     : L("After this, no key is left on this iPhone.", "Danach ist kein Schlüssel mehr da."))
             }
-            // While nothing came from the Mac, look again every five seconds.
-            .task {
-                guard store.linkAvailable else { return }
-                while !Task.isCancelled && store.linked == nil {
-                    try? await Task.sleep(for: .seconds(5))
-                    await store.refreshLink()
-                    if store.linked != nil { await store.reload() }
-                }
-            }
+            // While nothing came from the Mac, look again every five seconds; for ten minutes at most.
+            .task(id: pollStart) { await poll() }
             .fullScreenCover(isPresented: $scanning) {
                 // A wrong or old code keeps the camera open, with the reason over the picture.
                 QRScanner { text in
                     // A good code closes the camera and shows what it holds before anything is saved.
-                    guard let why = reason(text) else { scanning = false; return nil }
+                    guard let why = reason(text) else {
+                        // Long enough for the finder's green flash (none with Reduce Motion).
+                        Task { @MainActor in
+                            if !UIAccessibility.isReduceMotionEnabled { try? await Task.sleep(for: .milliseconds(400)) }
+                            scanning = false
+                        }
+                        return nil
+                    }
                     return why
                 } cancel: { error, denied in
                     scanning = false
                     scanError = error; cameraDenied = denied
+                    // The camera's own errors are heard as well as the pasted ones.
+                    if let error { failed(error) }
                 }
                 .ignoresSafeArea()
             }
+        }
+        .presentationSizing(.form)
+    }
+
+    // MARK: Sections
+
+    @ViewBuilder private var problem: some View {
+        // The toast lies under this sheet: an error is shown here too (IDEEN-12 C11).
+        if let m = store.message, store.messageIsError {
+            Section {
+                Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText)
+                Button(L("Dismiss the message", "Hinweis ausblenden")) { store.message = nil }
+            }
+        }
+    }
+
+    @ViewBuilder private var status: some View {
+        if let l = store.linked {
+            Section {
+                if store.ignoreLink {
+                    Label(L("Connected, paused on this iPhone", "Verbunden, auf diesem iPhone pausiert"), systemImage: "pause.circle.fill").foregroundStyle(.secondary)
+                } else {
+                    Label(L("Connected to the Mac", "Mit dem Mac verbunden"), systemImage: "checkmark.circle.fill").foregroundStyle(Color.successText)
+                }
+                LabeledContent(L("From the Mac", "Vom Mac"), value: LinkWords.hosts(l))
+                let age = relative(l.updated)
+                if LinkWords.stale(l.updated) {
+                    Label(L("Keys from \(age). Sync again on the Mac?", "Schlüssel von \(age). Auf dem Mac neu abgleichen?"), systemImage: "clock.badge.exclamationmark")
+                        .foregroundStyle(Color.warningText)
+                } else {
+                    Text(L("Keys from \(age)", "Schlüssel von \(age)")).foregroundStyle(.secondary)
+                }
+                // Said the right way round: on means the Mac's keys are used here.
+                Toggle(L("Use the Mac's keys on this iPhone", "Schlüssel vom Mac auf diesem iPhone nutzen"), isOn: Binding(
+                    get: { !store.ignoreLink },
+                    set: { on in
+                        store.ignoreLink = !on
+                        reloading = true
+                        AccessibilityNotification.Announcement(L("Reloading the list", "Liste wird neu geladen")).post()
+                    }))
+                if reloading && store.loading {
+                    HStack { ProgressView(); Text(L("Reloading the list …", "Liste wird neu geladen …")).foregroundStyle(.secondary) }
+                        .accessibilityElement(children: .combine)
+                }
+            } footer: {
+                Text(L("To disconnect every device, turn off “Connect the iPhone app” in the Mac app's Settings → iPhone. On this iPhone only: use the switch above.",
+                       "Zum Trennen aller Geräte in der Mac-App unter Einstellungen → iPhone „Mit der iPhone-App verbinden“ ausschalten. Nur auf diesem iPhone: Schalter oben."))
+            }
+            .onChange(of: store.loading) { _, busy in if !busy { reloading = false } }
+        } else {
+            Section {
+                Label(L("Not connected yet", "Noch nicht verbunden"), systemImage: "circle").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Without a connection: both ways as two large cards, the quicker one first.
+    private func choices(_ proxy: ScrollViewProxy) -> some View {
+        Section {
+            if hasCamera {
+                Button { startScan() } label: {
+                    card(L("Scan the QR code", "QR-Code scannen"), L("Quickest: the Mac shows it under Settings → iPhone.", "Am schnellsten: der Mac zeigt ihn unter Einstellungen → iPhone."), "qrcode.viewfinder")
+                }
+            }
+            Button { withAnimation { proxy.scrollTo("icloud", anchor: .top) } } label: {
+                card(L("Via iCloud Keychain", "Über iCloud-Schlüsselbund"), L("Automatic with the same Apple ID; can take a minute.", "Automatisch mit derselben Apple-ID; kann eine Minute dauern."), "key.icloud")
+            }
+        }
+    }
+
+    private func card(_ title: String, _ text: String, _ symbol: String) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.title).foregroundStyle(Color.activeText).frame(width: 40).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline).foregroundStyle(.primary)
+                Text(text).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func preview(_ k: LinkedKeys) -> some View {
+        Section {
+            // What comes over, as a list: ✓ taken, – not in the code.
+            ForEach(LinkWords.items(k), id: \.name) { item in
+                Label(item.name, systemImage: item.given ? "checkmark.circle.fill" : "minus.circle")
+                    .foregroundStyle(item.given ? Color.successText : .secondary)
+                    .accessibilityLabel(item.given ? item.name : L("\(item.name): not in the code", "\(item.name): nicht im Code"))
+            }
+            Text(LinkWords.describe(k)).font(.footnote).foregroundStyle(.secondary)
+            let replaced = replaces(k)
+            if !replaced.isEmpty {
+                Label(L("Replaces: \(replaced)", "Ersetzt: \(replaced)"), systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Color.warningText)
+            }
+            Button(L("Connect", "Verbinden")) { connect(k) }
+                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .accessibilityFocused($connectFocus)
+            Button(L("Discard", "Verwerfen"), role: .cancel) { discard() }
+                .keyboardShortcut(.cancelAction)
+        } header: { Text(L("Code recognized", "Code erkannt")) } footer: {
+            Text(L("The keys replace the ones typed on this iPhone. Fields the code leaves empty stay as they are. Keys from the Mac via iCloud are not touched.",
+                   "Die Schlüssel ersetzen die auf diesem iPhone eingetragenen. Felder, die der Code leer lässt, bleiben, wie sie sind. Schlüssel vom Mac über iCloud bleiben unberührt."))
+        }
+    }
+
+    private var icloud: some View {
+        Section {
+            if store.linkAvailable {
+                // Three steps VoiceOver can go through one by one.
+                step(1, L("On the Mac, open Deploy Center → Settings → iPhone.", "Auf dem Mac Deploy Center → Einstellungen → iPhone öffnen."))
+                step(2, L("Turn on “Connect the iPhone app (iCloud Keychain)”.", "„Mit der iPhone-App verbinden (iCloud-Schlüsselbund)“ einschalten."))
+                step(3, L("This iPhone needs the same Apple ID, with iCloud Keychain (Passwords) on. Check: Settings → [your name] → iCloud → Passwords.",
+                          "Dieses iPhone braucht dieselbe Apple-ID, mit eingeschaltetem iCloud-Schlüsselbund (Passwörter). Prüfen: Einstellungen → [dein Name] → iCloud → Passwörter."))
+                Button { Task { await check() } } label: {
+                    HStack {
+                        // "Check again" switches a paused link back on: say so.
+                        Text(store.ignoreLink && store.linked != nil ? L("Use the Mac's keys again", "Mac-Schlüssel wieder nutzen") : L("Check again", "Erneut prüfen"))
+                        if checking { Spacer(); ProgressView().accessibilityLabel(L("Checking", "Wird geprüft")) }
+                    }
+                }
+                .disabled(checking)
+                if (nothingYet || pollStopped) && store.linked == nil {
+                    Text(waitingText).font(.footnote).foregroundStyle(.secondary)
+                }
+                if showHelp && store.linked == nil {
+                    // Two minutes and nothing: the usual reasons, and the other way.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(L("Still nothing? Check:", "Immer noch nichts? Prüfe:")).font(.subheadline.weight(.semibold))
+                        Text(L("• The same Apple ID on the Mac and this iPhone", "• Dieselbe Apple-ID auf Mac und iPhone"))
+                        Text(L("• Passwords (iCloud Keychain) on, on both", "• Passwörter (iCloud-Schlüsselbund) auf beiden an"))
+                        Text(L("• The Mac app runs and its switch is on", "• Die Mac-App läuft und ihr Schalter ist an"))
+                        Text(L("Quicker: scan the QR code below.", "Schneller: den QR-Code unten scannen.")).foregroundStyle(Color.activeText)
+                    }
+                    .font(.footnote)
+                    .accessibilityElement(children: .combine)
+                }
+            } else {
+                Text(L("This version of the app cannot do this: use the QR code below.",
+                       "Diese Version der App kann das nicht: nimm den QR-Code unten."))
+                    .foregroundStyle(.secondary)
+            }
+        } header: { Text(L("Via iCloud Keychain", "Über den iCloud-Schlüsselbund")) } footer: {
+            if store.linkAvailable {
+                Text(L("iCloud Keychain can take a minute to bring the keys over. End-to-end encrypted, no server of ours.",
+                       "Der iCloud-Schlüsselbund braucht manchmal eine Minute, bis die Schlüssel da sind. Ende-zu-Ende-verschlüsselt, ohne Server von uns."))
+            }
+        }
+    }
+
+    private var waitingText: String {
+        let at = lastCheck.map { $0.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(appLocale)) }
+        if pollStopped {
+            return L("Stopped looking after 10 minutes. Tap “Check again”.", "Nach 10 Minuten nicht mehr gesucht. Tippe auf „Erneut prüfen“.")
+        }
+        if let at { return L("Nothing arrived yet (last checked \(at)). This view keeps checking every 5 seconds.", "Noch nichts angekommen (zuletzt \(at)). Diese Ansicht prüft alle 5 Sekunden weiter.") }
+        return L("Nothing arrived yet. This view keeps checking every 5 seconds.", "Noch nichts angekommen. Diese Ansicht prüft alle 5 Sekunden weiter.")
+    }
+
+    private func step(_ n: Int, _ text: String) -> some View {
+        Label(text, systemImage: "\(n).circle")
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("Step \(n): \(text)", "Schritt \(n): \(text)"))
+    }
+
+    private var codeSection: some View {
+        Section {
+            // Where the code is, before the buttons that take it.
+            Label(L("On the Mac: Settings → iPhone → Show a QR code for the iPhone.", "Auf dem Mac: Einstellungen → iPhone → QR-Code fürs iPhone zeigen."), systemImage: "laptopcomputer")
+            if hasCamera && !cameraDenied {
+                Button { startScan() } label: { Label(L("Scan the code …", "Code scannen …"), systemImage: "qrcode.viewfinder") }
+                    .buttonStyle(.borderedProminent)
+            }
+            // Without a camera (or with VoiceOver): the code's text, copied on the Mac.
+            Text(L("Copied the code on the Mac? Paste it here:", "Code auf dem Mac kopiert? Hier einfügen:")).font(.subheadline).foregroundStyle(.secondary)
+            PasteButton(payloadType: String.self) { texts in
+                Task { @MainActor in handle(texts.first ?? "", pasted: true) }
+            }
+            .buttonBorderShape(.capsule)
+            .tint(hasCamera && !cameraDenied ? nil : Color.accentColor)
+            if let e = scanError {
+                Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText)
+                    // No Taptic Engine on iPad: a short highlight stands in for the vibration.
+                    .listRowBackground(flashError ? Color.red.opacity(0.15) : nil)
+            }
+            if pasteboardCleared {
+                Text(L("Clipboard cleared, because the code holds keys.", "Zwischenablage geleert, weil der Code Schlüssel enthält.")).font(.footnote).foregroundStyle(.secondary)
+            }
+            if cameraDenied { Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } } }
+            if lastRefusal == .newer {
+                // A code from a newer Mac app: the update is one tap away.
+                Button(L("Update in the App Store …", "Im App Store aktualisieren …")) { if let u = URL(string: "itms-apps://apps.apple.com/updates") { openURL(u) } }
+            }
+        } header: { Text(L("QR code or paste", "QR-Code oder Einfügen")) } footer: {
+            Text(L("The code holds your keys and works once, for \(Int(PhoneLink.qrMaxAge)) seconds; the keys are then kept on this iPhone only. Scan it only from your own screen; never share a photo of it.",
+                   "Der Code enthält deine Schlüssel und gilt \(Int(PhoneLink.qrMaxAge)) Sekunden und nur einmal; die Schlüssel bleiben dann nur auf diesem iPhone. Scanne ihn nur vom eigenen Bildschirm; teile kein Foto davon."))
+        }
+    }
+
+    private var forget: some View {
+        Section {
+            Button(L("Delete keys typed or scanned here …", "Eingetippte und gescannte Schlüssel löschen …"), role: .destructive) { confirmForget = true }
+                .disabled(!hasOwnKeys)
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L("Removes every key typed or scanned here. To make a key useless everywhere, delete it at the host:",
+                       "Entfernt jeden hier eingetragenen oder gescannten Schlüssel. Um einen Schlüssel überall unbrauchbar zu machen, lösche ihn beim Anbieter:"))
+                HStack(spacing: 12) {
+                    Link("Vercel", destination: URL(string: "https://vercel.com/account/tokens")!)
+                    Link("Render", destination: URL(string: "https://dashboard.render.com/u/settings#api-keys")!)
+                    Link(destination: URL(string: "https://github.com/settings/tokens")!) { Text(verbatim: "GitHub") }
+                }
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private enum Refusal { case none, newer }
+    @State private var lastRefusal = Refusal.none
+
+    private func startScan() {
+        scanError = nil; foundByPaste = false; pasteboardCleared = false
+        // Refused before: straight to the way out instead of a black camera.
+        if AVCaptureDevice.authorizationStatus(for: .video) == .denied {
+            cameraDenied = true
+            failed(L("No camera access. Allow it in Settings → Deploy Center, or paste the code.", "Kein Zugriff auf die Kamera. Erlaube ihn unter Einstellungen → Deploy Center, oder füge den Code ein."))
+            return
+        }
+        cameraDenied = false; scanning = true
+    }
+
+    private func connect(_ k: LinkedKeys) {
+        let adopted = store.adopt(k)
+        // Marked as used only once the keys are saved: a failed save lets the same code be tried again (IDEEN-12 C3).
+        guard adopted else { return }    // the preview stays: "Connect" again, no new scan
+        UsedCodes.mark(k.once)
+        if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
+        let n = LinkWords.items(k).filter(\.given).count
+        Haptics.success()
+        AccessibilityNotification.Announcement(plural(n, ("key taken", "Schlüssel übernommen"), ("keys taken", "Schlüssel übernommen"))).post()
+        found = nil
+        closeSoon()
+    }
+
+    private func discard() {
+        if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
+        found = nil
+    }
+
+    /// The success is heard (and felt) before the sheet goes.
+    private func closeSoon() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(700))
+            dismiss()
+        }
+    }
+
+    /// "Replaces: Vercel (on this iPhone since 12 Dec)": typed keys a code would overwrite.
+    private func replaces(_ k: LinkedKeys) -> String {
+        let pairs: [(String, PhoneStore.TokenKey, String)] = [("Vercel", .vercel, k.vercel), ("Render", .render, k.render), ("GitHub", .github, k.github)]
+        return pairs.compactMap { name, key, new -> String? in
+            guard !new.isEmpty, store.ownToken(key) != nil else { return nil }
+            guard let at = KeyHealth.savedAt(key.rawValue) else { return name }
+            let day = at.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(appLocale))
+            return L("\(name) (on this iPhone since \(day))", "\(name) (auf diesem iPhone seit \(day))")
+        }.joined(separator: ", ")
+    }
+
+    private func forgetOwn() async {
+        // With the lock or Face ID on, whoever holds an unlocked phone must not strip the keys (as in Settings).
+        if lockOnOpen || biometricsOnly {
+            guard await store.authenticate(L("Delete the keys on this iPhone", "Schlüssel auf diesem iPhone löschen")) else {
+                AccessibilityNotification.Announcement(L("Nothing deleted", "Nichts gelöscht")).post(); return
+            }
+        }
+        store.forgetOwnKeys()
+        Haptics.success()
+        AccessibilityNotification.Announcement(L("Keys deleted", "Schlüssel gelöscht")).post()
+    }
+
+    private func poll() async {
+        guard store.linkAvailable else { return }
+        pollStopped = false
+        while !Task.isCancelled && store.linked == nil {
+            try? await Task.sleep(for: .seconds(LinkPolling.every))
+            guard !Task.isCancelled else { return }
+            await store.refreshLink()
+            lastCheck = Date()
+            showHelp = LinkPolling.showHelp(since: pollStart)
+            if store.linked != nil {
+                await store.reload()
+                arrived()
+                return
+            }
+            // Battery and network: after ten minutes "Check again" starts a new round.
+            if !LinkPolling.goOn(since: pollStart) { pollStopped = true; return }
         }
     }
 
@@ -146,24 +398,50 @@ struct ConnectMacView: View {
         checking = true; defer { checking = false }
         store.useLinkAgain()    // the person wants the Mac link back, also after "Remove all keys"
         await store.refreshLink()
+        lastCheck = Date()
         nothingYet = store.linked == nil
-        if store.linked != nil { await store.reload(); dismiss() }
+        if store.linked != nil { await store.reload(); arrived() }
+        else if pollStopped { pollStart = Date() }    // a new round of looking
+    }
+
+    private func arrived() {
+        Haptics.success()
+        AccessibilityNotification.Announcement(L("Keys from the Mac arrived", "Schlüssel vom Mac angekommen")).post()
+        closeSoon()
     }
 
     /// A pasted code: a wrong one says why here.
     private func handle(_ text: String, pasted: Bool = false) {
+        pasteboardCleared = false
+        if pasted && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            failed(L("The clipboard is empty. Copy the code on the Mac.", "Die Zwischenablage ist leer. Kopiere den Code auf dem Mac."))
+            return
+        }
         scanError = reason(text)
         foundByPaste = pasted && found != nil
         // A pasted code that was refused (old, used, empty) still holds keys: do not leave it on the pasteboard.
-        if pasted, found == nil, text.contains("deploycenter-link:") { UIPasteboard.general.items = [] }
-        if let e = scanError {
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
-            AccessibilityNotification.Announcement(e).post()
+        if pasted, found == nil, text.contains("deploycenter-link:") {
+            UIPasteboard.general.items = []
+            pasteboardCleared = true
         }
+        if let e = scanError { failed(e) }
+    }
+
+    /// A refusal is felt (a vibration, or a highlight on iPad) and heard.
+    private func failed(_ e: String) {
+        scanError = e
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.error) }
+        } else {
+            withAnimation { flashError = true }
+            Task { @MainActor in try? await Task.sleep(for: .seconds(1)); withAnimation { flashError = false } }
+        }
+        AccessibilityNotification.Announcement(e).post()
     }
 
     /// Takes a good code into the preview (`found`) and returns nil; else why it was not taken.
     private func reason(_ text: String) -> String? {
+        lastRefusal = .none
         switch PhoneLink.read(qr: text.trimmingCharacters(in: .whitespacesAndNewlines)) {
         case .keys(let k):
             // A code carries a fresh id: one that was used here is refused (a photo of the screen, a second scan).
@@ -171,202 +449,22 @@ struct ConnectMacView: View {
                 return L("This code was already used. Show a new one on the Mac (Settings → iPhone).", "Dieser Code wurde schon benutzt. Zeig auf dem Mac einen neuen (Einstellungen → iPhone).")
             }
             found = k; scanError = nil
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.success) }
             return nil
         case .notOurs: return L("That is not a Deploy Center code. Scan the code in the Mac app under Settings → iPhone.", "Das ist kein Deploy-Center-Code. Scanne den Code aus der Mac-App unter Einstellungen → iPhone.")
-        case .newerVersion: return L("This code comes from a newer Mac app. Update Deploy Center on this iPhone.",
-                                     "Dieser Code kommt von einer neueren Mac-App. Aktualisiere Deploy Center auf diesem iPhone.")
+        case .newerVersion:
+            lastRefusal = .newer
+            return L("This code comes from a newer Mac app. Update Deploy Center on this iPhone.",
+                     "Dieser Code kommt von einer neueren Mac-App. Aktualisiere Deploy Center auf diesem iPhone.")
         case .expired: return L("This code has expired. Show a new one on the Mac (and check that both clocks are right).",
                                 "Dieser Code ist abgelaufen. Zeig auf dem Mac einen neuen (und prüfe, dass beide Uhren stimmen).")
         case .empty: return L("The code holds no Vercel or Render key. Add one in the Mac app first.", "Der Code enthält keinen Vercel- oder Render-Schlüssel. Trag in der Mac-App erst einen ein.")
         }
     }
 
-    /// "Vercel, Render and GitHub, from the Mac at 14:05": what a code holds, never the keys.
-    static func describe(_ k: LinkedKeys) -> String {
-        var parts: [String] = []
-        if !k.vercel.isEmpty { parts.append(k.vercelTeam.isEmpty ? "Vercel" : L("Vercel (with team)", "Vercel (mit Team)")) }
-        if !k.render.isEmpty { parts.append("Render") }
-        if !k.github.isEmpty { parts.append("GitHub") }
-        let time = k.updated.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
-        return parts.joined(separator: ", ") + L(", from the Mac at \(time).", ", vom Mac um \(time).")
-    }
-}
-
-/// The ids of QR codes taken on this iPhone (the last 20): a code works once.
-enum UsedCodes {
-    private static let key = "usedQRCodes"
-    static func isUsed(_ id: String?) -> Bool {
-        guard let id, !id.isEmpty else { return false }
-        return (UserDefaults.standard.stringArray(forKey: key) ?? []).contains(id)
-    }
-    static func mark(_ id: String?) {
-        guard let id, !id.isEmpty else { return }
-        var ids = UserDefaults.standard.stringArray(forKey: key) ?? []
-        if !ids.contains(id) { ids.append(id) }
-        UserDefaults.standard.set(Array(ids.suffix(20)), forKey: key)
-    }
-}
-
-/// The camera, reading one QR code.
-struct QRScanner: UIViewControllerRepresentable {
-    /// Returns why the code was not taken (the camera stays open), or nil when it was.
-    let found: (String) -> String?
-    let cancel: (String?, Bool) -> Void      // message, and whether camera access was refused
-
-    func makeUIViewController(context: Context) -> ScannerController {
-        let c = ScannerController(); c.found = found; c.cancel = cancel; return c
-    }
-    func updateUIViewController(_ c: ScannerController, context: Context) {}
-
-    final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
-        var found: ((String) -> String?)?
-        var cancel: ((String?, Bool) -> Void)?
-        private let session = AVCaptureSession()
-        /// start/stopRunning block: both go through one serial queue, in order, never on the main thread.
-        private let sessionQueue = DispatchQueue(label: "app.deploycenter.ios.camera", qos: .userInitiated)
-        private var preview: AVCaptureVideoPreviewLayer?
-        private var camera: AVCaptureDevice?
-        private var done = false
-        private let hint = UILabel()
-        /// The camera reports the same code many times a second: each rejected one is answered once.
-        private var rejected: String?
-
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            view.backgroundColor = .black
-            let close = button(L("Cancel", "Abbrechen")) { [weak self] in self?.finish { $0.cancel?(nil, false) } }
-            let toggle: () -> Void = { [weak self] in self?.toggleTorch() }
-            // What to do, for everyone and for VoiceOver: the camera picture alone says nothing.
-            hint.text = L("Point the camera at the code on the Mac.", "Richte die Kamera auf den Code am Mac.")
-            hint.textColor = .white
-            hint.font = .preferredFont(forTextStyle: .body)
-            hint.adjustsFontForContentSizeCategory = true
-            hint.numberOfLines = 0
-            hint.textAlignment = .center
-            hint.backgroundColor = UIColor.black.withAlphaComponent(0.55)
-            hint.layer.cornerRadius = 10
-            hint.clipsToBounds = true
-            hint.translatesAutoresizingMaskIntoConstraints = false
-            AVCaptureDevice.requestAccess(for: .video) { ok in
-                DispatchQueue.main.async {
-                    // Canceled while iOS asked: start nothing.
-                    guard !self.done else { return }
-                    guard ok else {
-                        self.finish { $0.cancel?(L("No camera access. Allow it in Settings → Deploy Center, or paste the code.",
-                                                   "Kein Zugriff auf die Kamera. Erlaube ihn unter Einstellungen → Deploy Center, oder füge den Code ein."), true) }
-                        return
-                    }
-                    self.start()
-                    self.view.addSubview(close)
-                    // At least 44 pt, like the flashlight (IDEEN-15 E50).
-                    var c = [close.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-                             close.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
-                             close.trailingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
-                             close.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 12)]
-                    if self.camera?.hasTorch == true {
-                        let torch = self.button(L("Light", "Licht"), toggle)
-                        torch.accessibilityLabel = L("Flashlight", "Taschenlampe")
-                        // State for VoiceOver, and a target of at least 44 pt (IDEEN-12 C47).
-                        torch.accessibilityValue = L("off", "aus")
-                        self.torchButton = torch
-                        self.view.addSubview(torch)
-                        c += [torch.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
-                              torch.widthAnchor.constraint(greaterThanOrEqualToConstant: 44),
-                              torch.leadingAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
-                              torch.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor, constant: 12)]
-                    }
-                    self.view.addSubview(self.hint)
-                    let g = self.view.safeAreaLayoutGuide
-                    c += [self.hint.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 24),
-                          self.hint.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -24),
-                          self.hint.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -32)]
-                    NSLayoutConstraint.activate(c)
-                    UIAccessibility.post(notification: .screenChanged, argument: self.hint)
-                }
-            }
-        }
-
-        private func button(_ title: String, _ action: @escaping () -> Void) -> UIButton {
-            let b = UIButton(type: .system, primaryAction: UIAction(title: title) { _ in action() })
-            b.setTitleColor(.white, for: .normal)
-            b.titleLabel?.font = .preferredFont(forTextStyle: .headline)
-            b.titleLabel?.adjustsFontForContentSizeCategory = true
-            b.translatesAutoresizingMaskIntoConstraints = false
-            return b
-        }
-
-        private func start() {
-            guard let cam = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: cam),
-                  session.canAddInput(input) else {
-                finish { $0.cancel?(L("No camera on this device. Paste the code instead.", "Dieses Gerät hat keine Kamera. Füge den Code stattdessen ein."), false) }; return
-            }
-            camera = cam
-            session.addInput(input)
-            let out = AVCaptureMetadataOutput()
-            guard session.canAddOutput(out) else {
-                finish { $0.cancel?(L("The camera cannot read codes here. Paste the code instead.", "Die Kamera kann hier keine Codes lesen. Füge den Code stattdessen ein."), false) }; return
-            }
-            session.addOutput(out)
-            out.setMetadataObjectsDelegate(self, queue: .main)
-            out.metadataObjectTypes = [.qr]
-            let layer = AVCaptureVideoPreviewLayer(session: session)
-            layer.frame = view.bounds; layer.videoGravity = .resizeAspectFill
-            view.layer.insertSublayer(layer, at: 0)
-            preview = layer
-            rotate()
-            sessionQueue.async { [session] in session.startRunning() }
-        }
-
-        // iPad and landscape: the preview follows the view and the way the device is held.
-        override func viewDidLayoutSubviews() {
-            super.viewDidLayoutSubviews()
-            preview?.frame = view.bounds
-            rotate()
-        }
-
-        private func rotate() {
-            guard let c = preview?.connection else { return }
-            let angle: CGFloat
-            let o: UIInterfaceOrientation?
-            if #available(iOS 26, *) { o = view.window?.windowScene?.effectiveGeometry.interfaceOrientation }
-            else { o = view.window?.windowScene?.interfaceOrientation }
-            switch o ?? .portrait {
-            case .landscapeLeft: angle = 180
-            case .landscapeRight: angle = 0
-            case .portraitUpsideDown: angle = 270
-            default: angle = 90
-            }
-            if c.isVideoRotationAngleSupported(angle) { c.videoRotationAngle = angle }
-        }
-
-        private weak var torchButton: UIButton?
-
-        private func toggleTorch() {
-            guard let cam = camera, cam.hasTorch, (try? cam.lockForConfiguration()) != nil else { return }
-            cam.torchMode = cam.torchMode == .on ? .off : .on
-            cam.unlockForConfiguration()
-            torchButton?.accessibilityValue = cam.torchMode == .on ? L("on", "an") : L("off", "aus")
-        }
-
-        func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-            guard !done, let s = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue, s != rejected else { return }
-            guard let why = found?(s) else { finish { _ in }; return }
-            rejected = s
-            hint.text = why
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
-            UIAccessibility.post(notification: .announcement, argument: why)
-        }
-
-        private func finish(_ f: (ScannerController) -> Void) {
-            guard !done else { return }
-            done = true
-            // The light would stay on after the camera closed.
-            if let cam = camera, cam.hasTorch, cam.torchMode == .on, (try? cam.lockForConfiguration()) != nil {
-                cam.torchMode = .off; cam.unlockForConfiguration()
-            }
-            sessionQueue.async { [session] in if session.isRunning { session.stopRunning() } }
-            f(self)
-        }
+    /// "3 days ago", in the app's language.
+    private func relative(_ d: Date) -> String {
+        let f = RelativeDateTimeFormatter(); f.locale = appLocale; f.unitsStyle = .full
+        return f.localizedString(for: d, relativeTo: Date())
     }
 }

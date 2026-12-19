@@ -111,7 +111,7 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 @MainActor
 enum QuickActions {
     static let reload = "app.deploycenter.ios.reload", open = "app.deploycenter.ios.open"
-    static let recent = "app.deploycenter.ios.recent", search = "app.deploycenter.ios.search", filter = "app.deploycenter.ios.filter"
+    static let recent = "app.deploycenter.ios.recent", search = "app.deploycenter.ios.search", failedOnes = "app.deploycenter.ios.failed", waitingOnes = "app.deploycenter.ios.waiting"
 
     static func update(_ projects: [PhoneProject]) {
         // Names on the home screen are visible without the app lock: not with "Lock when opened" or "Keep out of Spotlight".
@@ -130,9 +130,10 @@ enum QuickActions {
         }
         // Names hidden: the counts without a name, opening the list filtered (IDEEN-74 ui 1585).
         if hide, let line = QuickWords.counts(waiting: needLook.filter { $0.group == .waiting }.count, failed: needLook.filter(\.failed).count) {
-            items.append(UIApplicationShortcutItem(type: Self.filter, localizedTitle: line, localizedSubtitle: nil,
-                                                   icon: UIApplicationShortcutIcon(systemImageName: "line.3.horizontal.decrease.circle"),
-                                                   userInfo: ["q": (needLook.contains(where: \.failed) ? "is:failed" : "is:waiting") as NSString]))
+            // The filter is in the type: nothing but a project key goes into an item's userInfo.
+            items.append(UIApplicationShortcutItem(type: needLook.contains(where: \.failed) ? Self.failedOnes : Self.waitingOnes, localizedTitle: line,
+                                                   localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "line.3.horizontal.decrease.circle"),
+                                                   userInfo: nil))
         }
         // Free places get the timeline and the search: a long press on the icon is never almost empty (IDEEN-74 ui 1584).
         if items.count < 3 {
@@ -159,9 +160,8 @@ enum QuickActions {
             store.openKey = key; return true
         case recent: store.openPage = AppPage.recent; return true
         case search: store.searchRequest = ""; return true
-        case filter:
-            guard let q = item.userInfo?["q"] as? String else { return false }
-            store.searchRequest = q; return true
+        case failedOnes: store.searchRequest = "is:failed"; return true
+        case waitingOnes: store.searchRequest = "is:waiting"; return true
         default: return false
         }
     }

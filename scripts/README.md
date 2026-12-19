@@ -19,6 +19,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-bash32.sh` | The CLI must run on the bash that macOS ships (3.2). |
 | `check-build.py` | Package.swift (the editor's view) and build.sh / scripts/sparkle.sh (the release build) must agree: the same minimum macOS and the same pinned Sparkle. |
 | `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
+| `check-device-data.py` | Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German twin), so a data protection impact assessment built on that table misses nothing. |
 | `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |
 | `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##"... |
 | `check-fixture-age.py` | Names the recorded host answers (tests/fixtures/<provider>/) that are older than six months. |

@@ -134,8 +134,10 @@ struct RootView: View {
         let lockAction: (() -> Void)? = PhoneStore.lockOnOpen && !store.demo && !store.locked ? { lockNow() } : nil
         let shortcutsAction: (() -> Void)? = store.locked ? nil : { if anySheet { closeSheets() } else { shortcutsPage = true } }
         let blocked: String? = selected.flatMap { p in asks.canDeploy(p, store) ? nil : blockedText(p) }
+        let ready = store.projects.filter { $0.group == .waiting && asks.canDeploy($0, store) }
+        let allAction: (() -> Void)? = store.locked || asks.busy || ready.isEmpty ? nil : { asks.deployAll = ready }
         return DeployActions(reload: { Task { await store.reload() } }, settings: openSettingsByKey, deploy: deployAction(),
-                             deployBlocked: blocked, rollback: rollbackAction(), openDomain: domainAction(),
+                             deployAll: allAction, loading: store.loading, deployBlocked: blocked, rollback: rollbackAction(), openDomain: domainAction(),
                              recent: recentAction, lock: lockAction, shortcuts: shortcutsAction)
     }
 
@@ -180,6 +182,14 @@ struct RootView: View {
         // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
         .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
         .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
+        // "View log" from a note: a sheet already open would swallow it, so it closes first and the log follows.
+        .onChange(of: store.logKey) { _, k in
+            // Also from Settings (IDEEN-74 ui 1582).
+            guard let k, anySheet else { return }
+            closeSheets()
+            store.logKey = nil
+            Task { try? await Task.sleep(for: .milliseconds(600)); store.logKey = k }
+        }
         .sheet(isPresented: $settings) {
             SettingsView(store: store).presentationSizing(.page).presentationDragIndicator(.visible).sheetExtras(store, errorsInline: true)
         }
@@ -238,8 +248,6 @@ struct RootView: View {
         .onChange(of: store.confirmDeployKey, initial: true) { _, _ in takeIncoming() }
         .onChange(of: keyWindow) { _, _ in takeIncoming() }
         .onChange(of: store.openPage, initial: true) { _, _ in takeIncoming() }
-        // "View log" from a note while Settings are open: the log's sheet could not appear over them (IDEEN-74 ui 1582).
-        .onChange(of: store.logKey) { _, k in if k != nil { closeSheets() } }
         .onChange(of: store.projects) { _, _ in resolvePending(final: false) }
     }
 
@@ -416,12 +424,13 @@ struct RootView: View {
     // MARK: Actions of the window
 
     private func deployAction() -> (() -> Void)? {
-        guard !store.locked, let p = selected else { return nil }
+        // No second question over an open one.
+        guard !store.locked, !asks.busy, let p = selected else { return nil }
         // ⌘D on a project that cannot start says why instead of doing nothing (IDEEN-74 ui 1509).
         return { if asks.canDeploy(p, store) { asks.deploy = p } else { store.say(blockedText(p), error: true, project: p.key) } }
     }
     private func rollbackAction() -> (() -> Void)? {
-        guard !store.locked, let p = selected, asks.canRollBack(p, store) else { return nil }
+        guard !store.locked, !asks.busy, let p = selected, asks.canRollBack(p, store) else { return nil }
         return { asks.askRollback(p, store) }
     }
     private func domainAction() -> (() -> Void)? {
