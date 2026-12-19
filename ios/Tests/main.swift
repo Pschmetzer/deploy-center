@@ -767,6 +767,9 @@ let rLog = ["==> Cloning from https://github.com/example/app", "==> Running buil
 check(LogSections.sections(rLog) == [.init(kind: .clone, start: 0, end: 1), .init(kind: .build, start: 1, end: 4)], "log parts: Render, a part named once")
 check(LogSections.sections(["npm ERR! missing script: build", "  error: cloning failed"]).isEmpty && LogSections.sections([]).isEmpty, "log parts: none without their lines")
 check(LogSections.sections(DemoData.log(DemoData.projects()[0])).map(\.kind) == [.clone, .install, .build], "log parts: the demo log")
+check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
+      && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
+check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")
 // Siri: "is it live?" and the rows of the card under an answer.
 var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
 up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
