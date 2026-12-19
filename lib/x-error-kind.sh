@@ -50,6 +50,9 @@ error_kind_of() {
 # The line that makes a build one for a person (the database, not the code); fails when the code may fix it.
 error_kind_needs_human() { error_kind_of | jq -er 'select(.kind == "database-state") | .line'; }  # stdin: a masked log
 
+# error_kind_fix <kind>: the usual fix of a kind, as the rules above write it.
+error_kind_fix() { awk -F'\t' -v k="$1" '$1 == k { print $3; exit }' <<<"$ERROR_KIND_RULES"; }
+
 # error_kind_failing <lines>: for each project `deploys failing` names, the kind of its newest build log.
 error_kind_failing() {
   local f names n log k rows='[]'
