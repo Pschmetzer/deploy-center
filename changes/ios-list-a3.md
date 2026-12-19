@@ -1,0 +1,1 @@
+- iPhone list: the row menu is grouped, says why Deploy or Roll back is greyed out and can copy the domain; VoiceOver gets the same actions as the menu (hide, copy SHA, dashboard); pinning gives a tap and an announcement and animates; a row can be dragged as its address; the list menu has View and Tools sections.

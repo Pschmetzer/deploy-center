@@ -262,11 +262,13 @@ struct ProjectList: View {
                     Picker(L("Sort: \(sort.title)", "Sortierung: \(sort.title)"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    Section(L("View", "Ansicht")) {
                     Picker(L("Row detail", "Zeilendetails"), selection: $density) {
                         ForEach(RowDensity.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     Toggle(L("Hide up-to-date projects", "Aktuelle Projekte ausblenden"), isOn: $onlyChanged)
                     Toggle(L("Group by repository", "Nach Repository gruppieren"), isOn: $byRepo)
+                    }
                     if byRepo {
                         // Groups with a failed project stay open; only the sensible one of the two is offered.
                         let calm = RepoGroups.groups(store.projects).filter { g in !g.projects.contains { $0.failed } }.map(\.repo)
@@ -284,11 +286,13 @@ struct ProjectList: View {
                     ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("Share list as Markdown", "Liste als Markdown teilen"), systemImage: "text.badge.checkmark") }
                     ShareLink(item: ListMarkdown.text(store.projects.filter(matches))) { Label(L("Share visible as Markdown", "Sichtbare als Markdown teilen"), systemImage: "text.badge.checkmark") }
                     Divider()
+                    Section(L("Tools", "Werkzeuge")) {
                     Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
                     Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
                     let vercelKey = store.demo || store.token(.vercel) != nil
                     Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …") + (vercelKey ? "" : L(" (Vercel only)", " (nur Vercel)")), systemImage: "gauge.with.needle") }
                         .disabled(!vercelKey)
+                    }
                 } label: { Image(systemName: sort == .standard ? "ellipsis.circle" : "ellipsis.circle.fill") }
                 .accessibilityLabel(L("List options", "Listenoptionen"))
             }
@@ -336,6 +340,7 @@ struct ProjectList: View {
                 }
             }
             .hoverEffect(.highlight)
+            .modifier(DomainDrag(domain: p.shownDomain))
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if asks.canDeploy(p, store) {
                     Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
@@ -352,21 +357,36 @@ struct ProjectList: View {
                 if let d = p.shownDomain, let url = URL(string: "https://" + d) {
                     Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                 }
+                if p.group == .waiting { Button(L("Hide until tomorrow", "Bis morgen ausblenden")) { Snooze.hide(p.key); hidden = Snooze.active() } }
+                if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { UIPasteboard.general.string = s } }
+                if let url = p.dashboardURL { Button(L("Open in dashboard", "Im Dashboard öffnen")) { openURL(url) } }
             }
     }
 
     private func pinTitle(_ p: PhoneProject) -> String { pins.contains(p.key) ? L("Unpin", "Nicht mehr anheften") : L("Pin to top", "Oben anheften") }
-    private func togglePin(_ p: PhoneProject) { Pins.toggle(p.key); pins = Pins.all() }
+    private func togglePin(_ p: PhoneProject) {
+        withAnimation(reduceMotion ? nil : .default) { Pins.toggle(p.key); pins = Pins.all() }
+        if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        AccessibilityNotification.Announcement(pins.contains(p.key) ? L("Pinned", "Angeheftet") : L("Unpinned", "Nicht mehr angeheftet")).post()
+    }
 
     @ViewBuilder private func menu(_ p: PhoneProject) -> some View {
-        Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
-            .disabled(!asks.canDeploy(p, store))
-            .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
-        Button(role: .destructive) { asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
-            .disabled(!asks.canRollBack(p, store))
-            .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
+        Section {
+            Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
+                .disabled(!asks.canDeploy(p, store))
+                .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
+            Button(role: .destructive) { asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
+                .disabled(!asks.canRollBack(p, store))
+                .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
+            // Greyed out is no answer: say why.
+            if !asks.canDeploy(p, store) {
+                Text(store.offline ? L("Offline: deploying is off.", "Offline: Deployen ist aus.") : p.building ? L("A build is running.", "Ein Build läuft.") : L("Nothing to deploy right now.", "Gerade gibt es nichts zu deployen."))
+            }
+            if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
+        }
         if let d = p.shownDomain, let url = URL(string: "https://" + d) {
             Button { openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
+            Button { UIPasteboard.general.string = d } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
         Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if p.group == .waiting {
@@ -455,4 +475,12 @@ struct EmptyState: View {
 /// "5 minutes ago" in the app's language.
 func relative(_ d: Date) -> String {
     d.formatted(Date.RelativeFormatStyle(presentation: .named, locale: appLocale))
+}
+
+/// A row can be dragged as the project's address into Notes or Mail beside the app (iPad); nothing without a domain.
+private struct DomainDrag: ViewModifier {
+    let domain: String?
+    func body(content: Content) -> some View {
+        if let d = domain, let url = URL(string: "https://" + d) { content.draggable(url) } else { content }
+    }
 }
