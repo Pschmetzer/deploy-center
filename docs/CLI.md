@@ -341,6 +341,9 @@ deploys limit api 3/h                   # at most 3 production starts of api per
 deploys unlock api                      # open it again; `deploys lock` (or `lock list --json`) shows what is locked
 deploys freeze import holidays.ics [--dry-run]   # closed dates from a calendar file (all-day events close their days; repeating events are skipped)
 deploys freeze add 2026-12-24 --reason "holiday"   # one date (or a list), the whole day unless <from> [<to>] is given
+deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]   # the public holidays of a year, computed here (no network): Germany (--region: a Land, BW … TH), Austria, Switzerland (the days most cantons keep), the United States (federal days on their own date, no observed day). --upcoming: today and later (into next year); --dates: one date a line. The iPhone app uses the same rules
+deploys freeze add "$(deploys holidays 2027 --region BY --dates | paste -sd, -)" --reason "holiday"   # close the holidays of a year
+deploys schedule skip $(deploys holidays --region BY --upcoming --dates)   # or let the daily deploy skip them
 deploys freeze remove --match "fri 15:00"   # the rule with these days or date and start, so no number can be stale
 deploys freeze remove 2 | clear         # take away rule 2 (the numbers `freeze` shows), or every rule
 deploys deploy my-project --force "hotfix"   # inside a closed window; the reason is journaled
@@ -393,6 +396,10 @@ deploys team validate deploy-center.json    # unknown keys and wrong types, befo
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
+deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link
+deploys audit import <file>             # keep an iPhone audit log in <config>/audit (0700/0600): only when its chain holds and no text looks like a key; a log seen before is not added twice, a longer copy replaces the shorter
+deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # who did what, from the journal, the team journal (approvals, --force) and imported iPhone logs, oldest first; --csv defuses formulas, --ecs is one JSON line per entry with Elastic Common Schema names for a SIEM. `audit imports` lists the imported logs
+deploys audit summary [--month YYYY-MM] [--json]   # the month: entries per action and source, refusals, --force deploys, how many people
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # read the journal live like tail -f: one coloured line per entry (time, result, platform/project, detail), filtered; for a second screen. Reads only
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first

@@ -19,9 +19,10 @@ runManagedConfigTests()
 runAuditLogTests(writeTo: ProcessInfo.processInfo.environment["AUDIT_OUT"])
 runChangeClassTests(fixtures: CommandLine.arguments[1])
 runAccessReviewTests()
+runHolidayTests(fixtures: CommandLine.arguments[1])
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 SWIFT
-swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/AccessReview.swift \
-  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/access-review-tests.swift "$out/main.swift"
+swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/AccessReview.swift ios/App/Holidays.swift \
+  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/access-review-tests.swift ios/Tests/holidays-tests.swift "$out/main.swift"
 "$out/team-tests" ios/Tests/fixtures
