@@ -1276,5 +1276,8 @@ do {
     check(DemoData.feed().fresh() && !FeedWords.lines(DemoData.feed(), hideNames: false).isEmpty && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
 }
 
+// IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
+runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
