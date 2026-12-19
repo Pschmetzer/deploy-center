@@ -48,6 +48,7 @@ your editor checks the file as you type.
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
+| `iphone` | What the iPhone app may do: `allowDeploy`, `hours` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
@@ -83,6 +84,18 @@ inside a freeze without such a `--force` (from the host's dashboard, a git push 
 the same file is shown as skipped, with the reason. Without `projects` every project of the file that is not ignored
 rides along. It only shows: nothing deploys on its own, a train leaves when someone runs `deploys deploy`. The iPhone
 app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested against the same cases).
+
+### What the iPhone app may do
+
+`iphone` (at the top, or under `projects.<name>` for one project) limits production deploys from the iPhone app:
+
+```json
+"iphone": { "allowDeploy": true, "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "09:00", "to": "17:00", "tz": "Europe/Berlin" } }
+```
+
+`allowDeploy: false` refuses them; `hours` (a window, or a list of them) allows them only inside it. A rollback from the
+phone stays allowed: it is how a bad deploy is undone. A project's `allowDeploy` and `hours` replace the top's one by one.
+Deploys on a Mac do not read the key; `deploys team validate` and the schema check it.
 
 ### Which repos are read
 

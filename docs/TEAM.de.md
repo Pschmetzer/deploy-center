@@ -50,6 +50,7 @@ prüft dein Editor die Datei beim Tippen.
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
 | `groups.<name>` | Projekte, die zusammen deployt werden, in Reihenfolge. `deploys deploy shop` startet `shop-web`, sobald `shop-api` live ist |
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
+| `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
@@ -86,6 +87,19 @@ von einem Mac, der die Datei nicht gelesen hat).
 Ebene derselben Datei steht als ausgelassen da, mit Grund. Ohne `projects` fährt jedes nicht ignorierte Projekt der Datei
 mit. Es zeigt nur: nichts deployt von selbst, ein Zug fährt, wenn jemand `deploys deploy` ausführt. Die iPhone-App liest
 denselben Schlüssel mit denselben Regeln (`ios/App/ReleaseTrain.swift`, gegen dieselben Fälle getestet).
+
+### Was die iPhone-App darf
+
+`iphone` (auf oberster Ebene, oder unter `projects.<name>` für ein Projekt) begrenzt Produktions-Deploys aus der iPhone-App:
+
+```json
+"iphone": { "allowDeploy": true, "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "09:00", "to": "17:00", "tz": "Europe/Berlin" } }
+```
+
+`allowDeploy: false` lehnt sie ab; `hours` (ein Fenster oder eine Liste davon) erlaubt sie nur darin. Ein Rollback vom
+iPhone bleibt erlaubt: Damit wird ein schlechter Deploy rückgängig gemacht. `allowDeploy` und `hours` eines Projekts
+ersetzen die der obersten Ebene einzeln. Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema
+prüfen ihn.
 
 ### Welche Repos gelesen werden
 

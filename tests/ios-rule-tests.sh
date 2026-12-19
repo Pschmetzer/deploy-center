@@ -109,6 +109,17 @@ while IFS= read -r tc; do
   if [ "$have" = "$want" ]; then echo "ok   team time: $name"; else echo "FAIL team time: $name: expected $want, got $have"; fails=$((fails+1)); fi
 done < <(jq -c '.[]' "$tcases")
 
+echo "--- the iphone rules: deploys team validate and ios/App/TeamRules.swift take and refuse ios/Tests/fixtures/team/iphone-cases.json alike"
+icases=ios/Tests/fixtures/team/iphone-cases.json
+ifile="$(mktemp)"; icfg="$(mktemp -d)"
+while IFS= read -r ic; do
+  jq '.file' <<<"$ic" > "$ifile"
+  if DEPLOYS_CONFIG="$icfg" bash ./deploys team validate "$ifile" >/dev/null 2>&1; then have=true; else have=false; fi
+  if [ "$have" = "$(jq -r .valid <<<"$ic")" ]; then echo "ok   team validate, iphone: $(jq -r .case <<<"$ic")"
+  else echo "FAIL team validate, iphone: $(jq -r .case <<<"$ic"): valid should be $(jq -r .valid <<<"$ic")"; fails=$((fails+1)); fi
+done < <(jq -c '.[]' "$icases")
+rm -rf "$ifile" "$icfg"
+
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"
 [ -n "$rule" ] || { echo "FAIL CHANGED_RULE not found in deploys"; exit 1; }
