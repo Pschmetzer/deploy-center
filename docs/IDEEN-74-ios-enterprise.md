@@ -945,8 +945,8 @@ diese Lücke zuerst.
 881. ✅ Freeze auf dem iPhone sichtbar und wirksam (Snapshot `freezeUntil`, Teamdatei `freeze`, MDM-Kalender). — `Freeze.swift` — gleiche Regel überall — M — Cloud (TeamRules.swift, PhoneFeed.freeze, Morgenbericht)
 882. ✅ Reine Logik Freeze aus Teamdatei-Format der CLI (`lib/freeze.sh`) – gleiche Zeitfenster-Syntax. — `Freeze.swift` — Gleichstand — M — Cloud (TeamRules.swift)
 883. ✅ Gemeinsame Freeze-Fixtures bash/Swift. — Tests — Gleichstand — S — Cloud (ios/Tests/fixtures/team/time-cases.json)
-884. Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. — `ProjectDetail.swift` — klar — S — Mac
-885. Freeze-Countdown im Widget. — `widgets/` — Planung — S — Mac
+884. ⏭ Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. — `ProjectDetail.swift` — klar — S — Mac — SwiftUI-Ansicht, braucht Xcode zum Bauen und Prüfen; die Logik dafür gibt es (TeamRules.activeFreeze, ChangeWindow.endText).
+885. ⏭ Freeze-Countdown im Widget. — `widgets/` — Planung — S — Mac — Widget-Ansicht, braucht Xcode zum Bauen und Prüfen; die Logik dafür gibt es (ChangeWindow.endText).
 886. ✅ Freeze beginnt in 1 h → Mitteilung „noch eine Stunde zum Deployen“. — `NotePlan.swift` — Planung — S — Cloud (ChangeWindow.startingSoon/noteStarting; Auslösen in der App braucht Xcode)
 887. ✅ Freeze endet → Mitteilung mit Zahl wartender Projekte. — `NotePlan.swift` — Planung — S — Cloud (ChangeWindow.endedSince/noteEnded)
 888. ✅ Wartungsfenster (Deploys nur Di/Do 10–12) aus Teamdatei `windows`. — `Freeze.swift`, `lib/team.sh` — kontrollierte Zeiten — M — Cloud (TeamRules.swift `window`)
@@ -959,23 +959,23 @@ diese Lücke zuerst.
 895. ✅ bash-Version der Feiertagsberechnung (bash 3.2, awk). — `lib/freeze.sh` — Gleichstand — M — Cloud (lib/x-holidays.sh)
 896. ✅ Tests: Feiertage 2026–2030 DE gegen Tabelle. — Tests — korrekt — S — Cloud (ios/Tests/fixtures/holidays)
 897. ⏭ Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel. — Schema — regional — S — Cloud — Feiertage kommen über `deploys holidays --dates` in einen Freeze; ein eigener Schlüssel im Teamformat müsste jede ältere App- und CLI-Version gleich rechnen lassen.
-898. Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys. — Insights Monatskalender erweitern — Planung — M — Mac
-899. Geplante Deploys (vom Mac `deploy-at`) im Kalender. — Snapshot `nextScheduled` vorhanden – Liste statt eins. — S — Cloud
-900. Snapshot `scheduled: [NextRun]` (optional). — `shared/DeploySnapshot.swift` — vollständig — S — Cloud
+898. ⏭ Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys. — Insights Monatskalender erweitern — Planung — M — Mac — SwiftUI-Monatsansicht, braucht Xcode; Daten gibt es (ChangeWindow.ics, DeploySnapshot.upcomingRuns).
+899. ✅ Geplante Deploys (vom Mac `deploy-at`) im Kalender. — Snapshot `nextScheduled` vorhanden – Liste statt eins. — S — Cloud (DeploySnapshot.upcomingRuns)
+900. ✅ Snapshot `scheduled: [NextRun]` (optional). — `shared/DeploySnapshot.swift` — vollständig — S — Cloud (DeploySnapshot.scheduled)
 901. Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server. — — — — —
 902. ✅ Change-Risiko-Klasse je Deploy (Standard/Normal/Notfall nach ITIL) aus Risiko-Hinweisen. — neu `ChangeClass.swift` — ITIL-Sprache — S — Cloud (ChangeClass.swift)
 903. ✅ Reine Logik: Migration oder > 50 Dateien → Normal; Hotfix-Label → Notfall; sonst Standard. — `ChangeClass.swift` — testbar — S — Cloud (ChangeClass.swift)
-904. Teamdatei `changeClasses` mit eigenen Schwellen. — Schema — anpassbar — S — Cloud
-905. Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). — Schema, `Approvals.swift`, `lib/team.sh` — ITIL-konform — M — Cloud
-906. Change-Klasse im Audit-Log und Journal. — `AuditLog.swift`, `lib/team.sh` — Nachweis — S — Cloud
+904. ⏭ Teamdatei `changeClasses` mit eigenen Schwellen. — Schema — anpassbar — S — Cloud — Die Klassen-Regeln teilen sich `deploys cab` und ChangeClass.swift über eine gemeinsame Fixture; eigene Schwellen je Team ließen CLI, App und ältere Versionen unterschiedlich einordnen.
+905. ⏭ Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). — Schema, `Approvals.swift`, `lib/team.sh` — ITIL-konform — M — Cloud — Die Klasse steht erst nach der Risiko-Analyse fest; das Gate müsste vor jedem Deploy das Netz fragen. Freigaben bleiben je Projekt (`approvals`).
+906. ✅ Change-Klasse im Audit-Log und Journal. — `AuditLog.swift`, `lib/team.sh` — Nachweis — S — Cloud (AuditLog.changeClass; `deploys change-log` liest `changeClass` aus dem Journal)
 907. ✅ CAB-Liste: wöchentliche Liste der Normal-Changes zum Teilen (Markdown). — neu `CabList.swift` + CLI `deploys cab` — Change Advisory Board — M — Cloud (`deploys cab --markdown`)
 908. ✅ CLI `deploys cab --week` mit wartenden Normal-Changes, Risiko, Freigabestand. — neu `lib/x-cab.sh` — Meeting-Vorbereitung — M — Cloud (lib/x-cab.sh)
 909. ✅ Tests für `cab`. — `tests/` — Absicherung — S — Cloud (fixtures/change-class)
 910. ✅ Rückfallplan-Pflicht (Teamdatei `requireRollbackPlan`): Rollback-Ziel muss existieren (vorheriger erfolgreicher Deploy). — `Approvals.swift`, `lib/team.sh` — Sicherheit — S — Cloud (`requireRollbackPlan` in lib/team.sh)
 911. ✅ Reine Logik Rollback-Ziel vorhanden und jünger als N Tage. — `HistoryInsight.swift` — testbar — S — Cloud (TeamRules.rollbackMissing, gegen tests/fixtures/team/files/acme/freeze)
-912. Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. — `ProjectDetail.swift` — Abschluss des Changes — S — Mac
-913. Erinnerung „Deploy nicht bestätigt“ nach 30 min. — `NotePlan.swift` — Prozess — S — Cloud
-914. Bestätigung ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
+912. ⏭ Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. — `ProjectDetail.swift` — Abschluss des Changes — S — Mac — Knopf in ProjectDetail braucht Xcode; Audit-Ereignis `deploy.verified` und die Erinnerung (ChangeLog.unverified) gibt es.
+913. ✅ Erinnerung „Deploy nicht bestätigt“ nach 30 min. — `NotePlan.swift` — Prozess — S — Cloud (ChangeLog.unverified/reminder)
+914. ✅ Bestätigung ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud (AuditLog `deploy.verified`)
 915. ✅ CLI `deploys verify` (vorhanden) schreibt Bestätigung ins Journal – Gleichstand dokumentieren. — Doku — Konsistenz — S — Cloud (docs/CHANGE-MANAGEMENT.md)
 916. ✅ Freeze-Ausnahme je Projekt (`freezeExempt: true` für Doku-Seiten). — Schema — sinnvoll — S — Cloud (`freezeExempt`)
 917. ✅ Freeze nur für Produktion, Previews frei (dokumentiert, getestet). — Tests — korrekt — S — Cloud (FreezeBreach, Freigaben nur Produktion)
@@ -992,13 +992,13 @@ diese Lücke zuerst.
 928. ✅ Reine Logik Platzhalter-Ersetzung ({project}, {sha}, {ticket}, {approvers}) ohne Codeausführung. — neu `Template.swift` — sicher — S — Cloud (ChangeNote.fill)
 929. ✅ Test: unbekannter Platzhalter bleibt sichtbar, kein Absturz. — Tests — robust — S — Cloud (ios/Tests/change-window-tests.swift)
 930. ✅ Kommunikation an Stakeholder: Text für Statusseite („Wartung 10–11 Uhr“) aus Fenster. — `Template.swift` — Kommunikation — S — Cloud (ChangeNote.maintenance)
-931. Change-Statistik: Anteil Notfall-Changes je Monat (Ziel < 10 %). — `InsightsLogic.swift` — Prozessreife — S — Cloud
-932. Change-Fehlerquote (Change Failure Rate, DORA) je Klasse. — `InsightsLogic.swift` — DORA — S — Cloud
-933. Änderungen an Produktions-Env-Variablen als eigener Change (Hinweis, wer, wann). — `EnvNames.swift` — Konfig-Changes sichtbar — S — Cloud
-934. Domain-Änderungen als Change. — `ProviderAudit.swift` — sichtbar — S — Cloud
-935. Auto-Deploy-Umschaltungen als Change (vom Guard). — Snapshot — sichtbar — S — Cloud
-936. Change-Verlauf je Projekt vereint (Deploys, Env, Domains, Schalter). — neu `ChangeLog.swift` — ein Blick — M — Cloud
-937. CLI `deploys changes <project>` vereint dieselben Quellen. — neu `lib/x-changes.sh` — Gleichstand — M — Cloud
+931. ✅ Change-Statistik: Anteil Notfall-Changes je Monat (Ziel < 10 %). — `InsightsLogic.swift` — Prozessreife — S — Cloud (ChangeLog.months/says)
+932. ✅ Change-Fehlerquote (Change Failure Rate, DORA) je Klasse. — `InsightsLogic.swift` — DORA — S — Cloud (ChangeLog.Month.failureRate)
+933. ✅ Änderungen an Produktions-Env-Variablen als eigener Change (Hinweis, wer, wann). — `EnvNames.swift` — Konfig-Changes sichtbar — S — Cloud (ChangeLog.envChange)
+934. ✅ Domain-Änderungen als Change. — `ProviderAudit.swift` — sichtbar — S — Cloud (ChangeLog.domainChange)
+935. ✅ Auto-Deploy-Umschaltungen als Change (vom Guard). — Snapshot — sichtbar — S — Cloud (ChangeLog.autoDeployChange)
+936. ✅ Change-Verlauf je Projekt vereint (Deploys, Env, Domains, Schalter). — neu `ChangeLog.swift` — ein Blick — M — Cloud (ChangeLog.merged)
+937. ✅ CLI `deploys changes <project>` vereint dieselben Quellen. — neu `lib/x-changes.sh` — Gleichstand — M — Cloud (als `deploys change-log` (lib/x-change-log.sh), da `changed` schon existiert)
 938. ✅ Freeze-Verstöße als Mitteilung (Deploy während Freeze durch Dritte im Dashboard). — `NotePlan.swift` — Kontrolle — S — Cloud (ChangeWindow.noteBreach aus FreezeBreach)
 939. ✅ Reine Logik: Deploy-Zeit ∈ Freeze und Quelle ≠ Break-Glass → Verstoß. — `Freeze.swift` — testbar — S — Cloud (FreezeBreach.swift)
 940. ✅ Doku: Change-Management mit Deploy Center (Ablauf, Rollen, Belege). — `docs/CHANGE-MANAGEMENT.md` (neu, en/de) — Firmenprozess — M — Cloud (docs/CHANGE-MANAGEMENT.md (en/de))

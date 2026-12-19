@@ -26,7 +26,7 @@ audit_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' 
 AUDIT_NORM_JQ='
   def ts: (.at // "" | if type == "number" then . else tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null end);
   def jaction: (.event // "") as $e
-    | if $e != "" then ({"deploy.started":"deploy","rollback.started":"rollback","deploy.cancelled":"cancel","policy.refused":"refused",
+    | if $e != "" then ({"deploy.started":"deploy","rollback.started":"rollback","deploy.cancelled":"cancel","deploy.verified":"verify","policy.refused":"refused",
                         "key.added":"key","key.removed":"key","key.checked":"key","key.replaced":"key","key.rewritten":"key","key.suspected":"key","access.reviewed":"review",
                         "identity.changed":"key","access.lost":"key","settings.imported":"settings","settings.exported":"settings",
                         "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export"}[$e] // "note")

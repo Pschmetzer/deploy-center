@@ -68,7 +68,8 @@ der Weg zurück selbst.
 `deploys verify <projekt>` fragt nach einem Deploy die Health-Pfade des Projekts ab (`health`, `checks`) und rollt zurück,
 wenn sie scheitern (außer mit `--no-rollback`). Eine gescheiterte Prüfung und ihr Rollback landen im Journal; eine
 bestandene Prüfung zeigt ihr Ergebnis und schreibt nichts. Auf dem iPhone landet die Bestätigung, dass ein Deploy geprüft
-wurde, im Audit-Log der App.
+wurde, im Audit-Log der App (`deploy.verified`); ein Produktions-Deploy, der seit mehr als 30 Minuten ohne sie live ist,
+kommt auf die Liste für eine Erinnerung (`ChangeLog.unverified`).
 
 ## 6. Den Nachweis aufbewahren
 
@@ -77,7 +78,12 @@ wurde, im Audit-Log der App.
 - Das Team-Journal enthält jede angefragte, erteilte und übergangene Freigabe.
 - `deploys compliance` prüft die Kontrollen (Freigaben gesetzt, ein Freeze oder Fenster, Beobachter) und sammelt die Belege
   für ein Audit in einem Ordner.
-- Die iPhone-App führt ein eigenes Audit-Log im selben Format; `deploys audit import` führt es mit den Journalen zusammen.
+- Die iPhone-App führt ein eigenes Audit-Log im selben Format, mit der Change-Klasse eines Deploys (`changeClass`);
+  `deploys audit import` führt es mit den Journalen zusammen.
+- `deploys change-log [<projekt>] [--days 30] [--json]` listet die Änderungen an Produktion aus dem Journal, neueste zuerst:
+  Deploys, die live gingen oder scheiterten, Rollbacks und jedes `--force`, mit wer, warum und der Change-Klasse. Die
+  iPhone-App (`ios/App/ChangeLog.swift`) ergänzt Änderungen an Produktions-Umgebungsvariablen (nur Namen), Domains und dem
+  Auto-Deploy-Schalter und zählt je Monat den Anteil der Notfall-Changes (Ziel: unter 10 %) und die Change-Fehlerquote je Klasse.
 
 ## Auf dem iPhone
 
