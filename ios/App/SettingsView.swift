@@ -361,9 +361,10 @@ struct SettingsView: View {
                     if UIDevice.current.userInterfaceIdiom == .pad {
                         NavigationLink { ShortcutsView() } label: { Label(L("Keyboard shortcuts", "Tastaturkürzel"), systemImage: "keyboard") }
                     }
-                    NavigationLink { KeyHealthView(store: store) } label: { Label(L("Limits and keys", "Limits und Schlüssel"), systemImage: "gauge.with.dots.needle.50percent") }
-                    NavigationLink { AppDataView() } label: { Label(L("Data of this app", "Daten dieser App"), systemImage: "internaldrive") }
-                } header: { Text(L("Help and data", "Hilfe und Daten")) }
+                    NavigationLink(L("Limits and keys", "Limits und Schlüssel")) { KeyHealthView(store: store) }
+                    NavigationLink(L("Mac remote", "Mac fernsteuern")) { RemoteView() }
+                    NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
+                }
                 Section {
                     Button { openSettings() } label: {
                         LabeledContent(L("Language …", "Sprache …"), value: appIsGerman ? "Deutsch" : "English")
