@@ -1144,6 +1144,7 @@ runReleaseTrainTests(fixtures: fixture("").path)
 runSetupLinkTests(fixtures: fixture("").path)
 runFreezeBreachTests(fixtures: fixture("").path)
 runTeamIphoneTests(fixtures: fixture("").path)
+runApprovalsTests()
 do {
 
 do {
