@@ -107,7 +107,9 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "format": "date-time",
+          "description": "While active: when the window opens again (the latest end of the rules that hold, a rule past midnight counted), UTC. Null while open or when no end comes within 8 days."
         },
         "rules": {
           "type": [

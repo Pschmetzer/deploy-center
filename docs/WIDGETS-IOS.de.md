@@ -274,7 +274,13 @@ Es gibt keinen neuen Weg und keinen Server.
   bekommt einen neuen Feldnamen, und nur dann steigt `minReader` (das iPhone bittet dann um ein Update, statt falsche
   Zahlen zu zeigen).
 - **Unbekannt ist null, nie 0.** Kein Deploy-Fenster, kein Bereitschaftsplan, keine Messung von Ersparnis oder
-  Zertifikaten: null. Ein Tag ohne Deploys ist 0.
+  Zertifikaten: null. Ein Tag ohne Deploys ist 0, und die Tage sind Kalendertage (eine Zeitumstellung lässt keinen
+  aus). Eine Ersparnis von 0, solange keine Ersparnis einen Preis hat, ist null; eine Teilsumme behält `complete: false`.
+- **Zeiten als Zeitpunkte.** `freeze.until` ist, wann ein geschlossenes Fenster wieder öffnet, in UTC, mit jeder Regel,
+  die gerade gilt (das späteste Ende zählt, auch eine Regel über Mitternacht), und der Zeitzone des Fensters (`tz`).
+- **Eine halbe Messung ist keine.** Konnte `deploys domains` nicht jeden Host lesen (`complete: false`), behält
+  `--refresh` die älteren Zertifikate: ein fehlender Host verlöre sonst seine Warnung. Zwei Läufe zugleich schreiben
+  nur, was jeder gelesen hat, auf den Cache, wie er dann ist.
 - **Netz nur auf Wunsch.** Ohne Optionen liest der Feed nur lokale Dateien, die Mac-App kann ihn also in jeder Runde
   aufrufen. `--refresh` liest Ersparnis und Zertifikate (Netz) nach `phone-feed-cache.json`; was älter als zwei Tage
   ist, gilt als unbekannt.

@@ -271,7 +271,13 @@ is no new channel and no server.
   older Mac's autopilot item without the feed. A change an old reader would misread gets a new field name, and
   only then does `minReader` go up (the phone then says to update instead of showing wrong numbers).
 - **Unknown is null, never 0.** No deploy window set, no rota, no reading of the savings or the certificates: null.
-  A day without deploys is 0.
+  A day without deploys is 0, and the days are calendar days (a change of summer time skips none). Savings of 0
+  while no saving has a price are null; a partial sum keeps `complete: false`.
+- **Times as points in time.** `freeze.until` is when a closed window opens again, in UTC, with every rule that holds
+  now counted (the latest end wins, a rule past midnight too) and the window's own time zone (`tz`) applied.
+- **A partial reading is none.** When `deploys domains` could not list every host (`complete: false`), `--refresh`
+  keeps the older certificates: a missing host would otherwise drop its warning. Two refreshes at once write only
+  what each read, onto the cache as it is then.
 - **Network only on request.** Without options the feed reads local files only, so the Mac app can call it on every
   round. `--refresh` reads the savings ledger and the certificates (network) into `phone-feed-cache.json`; a copy
   older than two days counts as unknown.

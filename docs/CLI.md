@@ -886,6 +886,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 
 ## New JSON fields
 
+- `deploys domains --json`: `complete` (false when a host could not be listed: its domains are missing).
 - `deploys phone-feed --json` (new): `{version, minReader, at, deploys {day, live, failed, week}, freeze {active, reason, until, rules}, oncall {now, next, nextFrom}, claude {live, stuck, asking, waiting}, cost {savedUsd, skipped, since, days, complete, asOf}, tls {warnDays, problems, soonest [{host, project, daysLeft}], asOf}, readonly}`; schema in docs/phone-feed.schema.json.
 - the `details` of a project (an internal call `<owner/repo> <live sha> [<branch>]`): `secrets` (`[{file, line, kind}]`, lines
   added in the diff that look like a key or a password assignment; the value is never printed),

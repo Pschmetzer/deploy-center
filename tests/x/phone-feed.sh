@@ -21,9 +21,16 @@ expect "nothing set: freeze, on call, Claude, cost, TLS are unknown (null), neve
   "$(jq -c '[.freeze, .oncall, .claude, .cost, .tls]' <<<"$f")" "[null,null,null,null,null]"
 expect "an empty journal: zeros for the days, not null" "$(phone_feed_from "$now" '{}' '{}' null '{}' false false </dev/null | jq -c '[.deploys.live, (.deploys.week | length)]')" "[0,7]"
 
-w='{"configured":true,"denied":true,"reason":"release week","rule":{"from":"09:00","to":"18:00"},"rules":2}'
+w="{\"configured\":true,\"denied\":true,\"reason\":\"release week\",\"rule\":{\"from\":\"09:00\",\"to\":\"18:00\"},\"rules\":2,\"untilAt\":$((now + 2*h))}"
 f="$(phone_feed_from "$now" "$w" '{"now":"A. Person","next":"B. Person","nextFrom":"2030-01-01"}' '{"live":3,"stuck":1,"asking":0,"waiting":2,"pending":1}' '{}' true false </dev/null)"
-expect "freeze: active, reason, until, rules" "$(jq -c '.freeze' <<<"$f")" '{"active":true,"reason":"release week","until":"18:00","rules":2}'
+expect "freeze: active, reason, until (a point in time), rules" "$(jq -c '.freeze' <<<"$f")" "{\"active\":true,\"reason\":\"release week\",\"until\":\"$(at $((now + 2*h)))\",\"rules\":2}"
+expect "freeze: closed without a known end says null, not a time" "$(phone_feed_from "$now" '{"configured":true,"denied":true,"rule":{"to":"18:00"}}' '{}' null '{}' false false </dev/null | jq -c '.freeze.until')" "null"
+expect "until: the next opening, its distance from the window's own clock" \
+  "$(phone_feed_until 1000000050 "fri 16:00 2026-12-18" '{"at":"fri 20:00 2026-12-18","closes":false}')" "$((1000000020 + 4*h))"
+expect "until: a next change that closes is no end" "$(phone_feed_until "$now" "fri 16:00 2026-12-18" '{"at":"fri 20:00 2026-12-18","closes":true}')" ""
+expect "until: no next change" "$(phone_feed_until "$now" "fri 16:00 2026-12-18" null)" ""
+dst="$(TZ=EST5EDT,M3.2.0/2,M11.1.0/2 phone_feed_from 1773030600 '{}' '{}' null '{}' false false </dev/null | jq -c '[.deploys.week[].day]')"
+expect "the week: calendar days across a change of summer time" "$dst" '["2026-03-03","2026-03-04","2026-03-05","2026-03-06","2026-03-07","2026-03-08","2026-03-09"]'
 expect "freeze: open says no reason and no end" "$(phone_feed_from "$now" '{"configured":true,"denied":false,"rules":1}' '{}' null '{}' false false </dev/null | jq -c '.freeze')" '{"active":false,"reason":null,"until":null,"rules":1}'
 expect "on call: now and next" "$(jq -c '.oncall' <<<"$f")" '{"now":"A. Person","next":"B. Person","nextFrom":"2030-01-01"}'
 expect "Claude: the four counts, nothing else" "$(jq -c '.claude' <<<"$f")" '{"live":3,"stuck":1,"asking":0,"waiting":2}'
@@ -41,6 +48,10 @@ f="$(phone_feed_from "$now" '{}' '{}' null "$cache" false false </dev/null)"
 expect "cost from the cache" "$(jq -c '.cost | [.savedUsd, .skipped, .since, .complete]' <<<"$f")" '[41.5,83,"2030-01-01",true]'
 expect "TLS: custom domains only, known ones, soonest first, three at most" "$(jq -c '[.tls.soonest[] | "\(.host)=\(.daysLeft)"]' <<<"$f")" '["api.example.com=6","blog.example.com=20","shop.example.com=44"]'
 expect "TLS: the problems as deploys domains counted them" "$(jq -c '.tls.problems' <<<"$f")" "1"
+nil="$(jq -c '.cost.total = {usd: 0, skipped: 4, usdComplete: false}' <<<"$cache")"
+expect "cost: 0 of an incomplete total is unknown, complete stays false" "$(phone_feed_from "$now" '{}' '{}' null "$nil" false false </dev/null | jq -c '.cost | [.savedUsd, .complete]')" '[null,false]'
+part="$(jq -c '.cost.total = {usd: 12, skipped: 4, usdComplete: false}' <<<"$cache")"
+expect "cost: a partial sum stays, marked incomplete" "$(phone_feed_from "$now" '{}' '{}' null "$part" false false </dev/null | jq -c '.cost | [.savedUsd, .complete]')" '[12,false]'
 old="$(jq -c --argjson t $((now - 3*d)) '.costAt = $t | .tlsAt = $t' <<<"$cache")"
 expect "a cache older than two days is unknown" "$(phone_feed_from "$now" '{}' '{}' null "$old" false false </dev/null | jq -c '[.cost, .tls]')" "[null,null]"
 
@@ -58,5 +69,26 @@ has "cli: unknown savings point to --refresh" "$(cli phone-feed)" "deploys phone
 cli phone-feed --bogus >/dev/null 2>&1; expect "cli: an unknown option is a usage error" "$?" "2"
 touch "$DEPLOYS_CONFIG/readonly"
 expect "cli: observer mode" "$(cli phone-feed --json | jq -c .readonly)" "true"
+echo '{"deny":[{"days":["fri"],"from":"15:00","to":"18:00","reason":"short"},{"days":["fri"],"from":"15:00","to":"20:00"}]}' > "$DEPLOYS_CONFIG/window.json"
+expect "cli: two rules hold, the later end counts" "$(DEPLOYS_NOW="fri 16:00 2026-12-18" cli phone-feed --json | jq -c "[.freeze.active, (((.freeze.until | fromdateiso8601) - (.at | fromdateiso8601)) | . > 14340 and . <= 14400)]")" "[true,true]"
+rm -f "$DEPLOYS_CONFIG/window.json"
+
+# --refresh with a stand-in for deploys: a partial certificate read keeps the older part; the newest cache is the base
+mkdir -p "$tmp/pf"
+cat > "$tmp/pf/deploys" <<'EOS'
+#!/bin/bash
+case "$1" in
+  ledger) echo '{"since":"2030-01-01","days":3,"total":{"usd":5,"skipped":2,"usdComplete":true}}' ;;
+  domains) echo "{\"warnDays\":30,\"problems\":0,\"complete\":$PF_COMPLETE,\"domains\":[]}"; exit 1 ;;
+esac
+EOS
+chmod +x "$tmp/pf/deploys"
+pcache="$DEPLOYS_CONFIG/phone-feed-cache.json"
+echo '{"tlsAt":1,"tls":{"warnDays":30,"problems":1,"domains":[{"name":"api","host":"api.example.com","kind":"custom","daysLeft":6}]},"other":"kept"}' > "$pcache"
+( SELF="$tmp/pf/deploys" PF_COMPLETE=false CONFIG_DIR="$DEPLOYS_CONFIG"; export PF_COMPLETE; phone_feed_refresh )
+expect "refresh: a partial certificate read keeps the older part" "$(jq -c '[.tlsAt, (.tls.domains | length), .cost.total.usd, .other]' "$pcache")" '[1,1,5,"kept"]'
+( SELF="$tmp/pf/deploys" PF_COMPLETE=true CONFIG_DIR="$DEPLOYS_CONFIG"; export PF_COMPLETE; phone_feed_refresh )
+expect "refresh: a complete read replaces it, exit 1 for a certificate notwithstanding" "$(jq -c '[.tlsAt > 1, (.tls.domains | length)]' "$pcache")" '[true,0]'
+
 python3 -I scripts/check-phone-feed.py >/dev/null 2>&1; expect "schema, Swift model and CLI agree" "$?" "0"
 [ "$fails" = 0 ]

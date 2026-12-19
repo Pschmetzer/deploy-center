@@ -26,7 +26,8 @@ phone_feed_from() {
     def fresh($at): ($at | type) == "number" and ($now - $at) <= $keep and ($now - $at) >= -300;
     def iso: todate;
     ($now | day) as $today
-    | [range(6; -1; -1) | ($now - . * 86400) | day] as $days
+    # Calendar days from the local date of today (noon UTC of it, minus whole days): a change of summer time skips none.
+    | [($today + "T12:00:00Z" | fromdateiso8601) as $noon | range(6; -1; -1) | ($noon - . * 86400) | strftime("%Y-%m-%d")] as $days
     | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)
         | . + {d: (.t | day)} | select(.d >= $days[0])] as $l
     | def count($d; $r): [$l[] | select(.d == $d and .result == $r)] | length;
@@ -35,15 +36,19 @@ phone_feed_from() {
                week: [$days[] | {day: ., live: count(.; "live"), failed: count(.; "failed")}]},
      freeze: (if ($w.configured // false) | not then null
               else {active: ($w.denied // false), reason: (if $w.denied == true and ($mask | not) then ($w.reason // null | if . == null then null else tostring | .[0:80] end) else null end),
-                    until: (if $w.denied == true then ($w.rule.to // "24:00") else null end), rules: ($w.rules // null | int)} end),
+                    until: (if $w.denied == true and ($w.untilAt | type) == "number" then ($w.untilAt | floor | iso) else null end),
+                    rules: ($w.rules // null | int)} end),
      oncall: (if ($oc.now // null) == null and ($oc.next // null) == null then null
               else {now: (if $mask and $oc.now != null then "someone" else $oc.now end),
                     next: (if $mask and $oc.next != null then "someone" else $oc.next end), nextFrom: ($oc.nextFrom // null)} end),
      claude: (if $ctl == null then null
               else {live: ($ctl.live | int), stuck: ($ctl.stuck | int), asking: ($ctl.asking | int), waiting: ($ctl.waiting | int)} end),
      cost: (if fresh($cache.costAt) and ($cache.cost | type) == "object" then
-              ($cache.cost | {savedUsd: (.total.usd // null), skipped: (.total.skipped | int), since: (.since // null),
-                              days: (.days // null), complete: (.total.usdComplete // null), asOf: ($cache.costAt | iso)})
+              # 0 of an incomplete total means no saving had a price: unknown, not $0. A partial sum above 0 stays,
+              # complete false says it is too low.
+              ($cache.cost | {savedUsd: (if .total.usd == 0 and .total.usdComplete == false then null else (.total.usd // null) end),
+                              skipped: (.total.skipped | int), since: (.since // null),
+                              days: (.days // null), complete: .total.usdComplete, asOf: ($cache.costAt | iso)})
             else null end),
      tls: (if fresh($cache.tlsAt) and ($cache.tls | type) == "object" then
              ($cache.tls | {warnDays: (.warnDays | int), problems: (.problems | int),
@@ -66,21 +71,33 @@ phone_feed_oncall() {
 }
 
 # phone_feed_refresh: the parts that need the network, into the cache (savings ledger, certificates). A part that
-# fails keeps its older copy.
+# fails keeps its older copy. Only the parts read here are written, onto the cache as it is then: a refresh that ran
+# at the same time and finished first keeps what it read.
 phone_feed_refresh() {
-  local f c now cost tls; f="$(phone_feed_cache)"; now="$(date +%s)"
-  c="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || c='{}'
-  [ -n "$c" ] || c='{}'
+  local f c now cost tls up='{}'; f="$(phone_feed_cache)"; now="$(date +%s)"
   cost="$("$SELF" ledger --json 2>/dev/null)" || cost=""
   if printf '%s' "$cost" | jq -e 'type == "object" and (.total | type) == "object"' >/dev/null 2>&1; then
-    c="$(jq -c --argjson x "$cost" --argjson at "$now" '. + {cost: ($x | {since, days, total: (.total | {usd, skipped, usdComplete})}), costAt: $at}' <<<"$c")"
+    up="$(jq -c --argjson x "$cost" --argjson at "$now" '. + {cost: ($x | {since, days, total: (.total | {usd, skipped, usdComplete})}), costAt: $at}' <<<"$up")"
   fi
-  # deploys domains exits 1 when a certificate is close to its end: the answer is what counts.
+  # deploys domains exits 1 when a certificate is close to its end, and when a host could not be listed: complete tells
+  # them apart. A part of the hosts is no answer (an expiring certificate of the missing host would drop out).
   tls="$("$SELF" domains --json 2>/dev/null)" || true
-  if printf '%s' "$tls" | jq -e 'type == "object" and (.domains | type) == "array"' >/dev/null 2>&1; then
-    c="$(jq -c --argjson x "$tls" --argjson at "$now" '. + {tls: ($x | {warnDays, problems, domains: [.domains[] | {name, host, kind, daysLeft}]}), tlsAt: $at}' <<<"$c")"
+  if printf '%s' "$tls" | jq -e 'type == "object" and (.domains | type) == "array" and .complete == true' >/dev/null 2>&1; then
+    up="$(jq -c --argjson x "$tls" --argjson at "$now" '. + {tls: ($x | {warnDays, problems, domains: [.domains[] | {name, host, kind, daysLeft}]}), tlsAt: $at}' <<<"$up")"
   fi
-  printf '%s\n' "$c" | atomic_write "$f" || echo "Warning: could not keep the network parts in $f" >&2
+  [ "$up" != '{}' ] || return 0
+  c="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || c='{}'
+  [ -n "$c" ] || c='{}'
+  jq -c --argjson up "$up" '. + $up' <<<"$c" | atomic_write "$f" || echo "Warning: could not keep the network parts in $f" >&2
+}
+
+# phone_feed_until <now epoch> <now parts "fri 16:00 2026-12-18"> <next change JSON or null>: when a closed window opens
+# again, as epoch seconds, or nothing. The next change (handover_next, every rule and the rules past midnight counted)
+# is wall-clock time in the window's zone: its distance from now is added to now.
+phone_feed_until() {
+  jq -rn --argjson now "$1" --arg p "$2" --argjson nx "$3" '
+    def wall($s): ($s | split(" ")) as $x | ($x[2] + "T" + $x[1] + ":00Z") | fromdateiso8601;
+    if ($nx | type) == "object" and $nx.closes == false then ($now - ($now % 60)) + (wall($nx.at) - wall($p)) else empty end' 2>/dev/null
 }
 
 x_phone_feed_main() {
@@ -98,6 +115,12 @@ x_phone_feed_main() {
   nonblank "$w" || w='{}'
   # The number of deny rules, for "2 freeze rules" on the phone.
   [ ! -f "$WINDOW" ] || w="$(jq -c --argjson n "$(jq '(.deny // []) | length' "$WINDOW" 2>/dev/null || echo null)" '. + {rules: $n}' <<<"$w")"
+  # Closed: when it opens again (the latest end of the rules that hold now, lib/x-handover.sh), as a point in time.
+  if [ "$(jq -r '.denied // false' <<<"$w")" = true ] && declare -F handover_next >/dev/null; then
+    local p u; p="$(now_parts "$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null)")"
+    u="$(phone_feed_until "$(date +%s)" "$p" "$(handover_next "$WINDOW" "$p")")"
+    [ -z "$u" ] || w="$(jq -c --argjson u "$u" '. + {untilAt: $u}' <<<"$w")"
+  fi
   ctl="$("$SELF" control count --json 2>/dev/null)" || ctl=""
   printf '%s' "$ctl" | jq -e 'type == "object" and (.live | type) == "number"' >/dev/null 2>&1 || ctl=null
   [ ! -e "$CONFIG_DIR/readonly" ] || ro=true
@@ -108,10 +131,10 @@ x_phone_feed_main() {
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   jq -r 'def n: if . == null then "unknown" else tostring end;
     "Deploys today:  \(.deploys.live) live, \(.deploys.failed) failed (week: \([.deploys.week[] | .live + .failed] | map(tostring) | join(" ")))",
-    "Freeze:         \(if .freeze == null then "no deploy window set" elif .freeze.active then "closed until \(.freeze.until)\(if .freeze.reason then " (\(.freeze.reason))" else "" end)" else "open" end)",
+    "Freeze:         \(if .freeze == null then "no deploy window set" elif .freeze.active then "closed until \(if .freeze.until then (.freeze.until | fromdateiso8601 | strflocaltime("%a %H:%M")) else "unknown" end)\(if .freeze.reason then " (\(.freeze.reason))" else "" end)" else "open" end)",
     "On call:        \(if .oncall == null then "nobody set" else "\(.oncall.now | n)\(if .oncall.next then ", then \(.oncall.next) from \(.oncall.nextFrom)" else "" end)" end)",
     "Claude:         \(if .claude == null then "unknown" else "\(.claude.live | n) live, \(.claude.waiting | n) waiting, \(.claude.asking | n) asking, \(.claude.stuck | n) stuck" end)",
-    "Saved:          \(if .cost == null then "unknown (deploys phone-feed --refresh)" else "$\(.cost.savedUsd | n) since \(.cost.since | n), \(.cost.skipped | n) builds skipped" end)",
-    "Certificates:   \(if .tls == null then "unknown (deploys phone-feed --refresh)" elif (.tls.soonest | length) == 0 then "no custom domain" else (.tls.soonest | map("\(.host) \(.daysLeft) d") | join(", ")) end)",
+    "Saved:          \(if .cost == null then "unknown (deploys phone-feed --refresh)" else "$\(.cost.savedUsd | n)\(if .cost.complete == false and .cost.savedUsd != null then " at least (not every saving has a price)" else "" end) since \(.cost.since | n), \(.cost.skipped | n) builds skipped" end)",
+    "Certificates:   \(if .tls == null then "unknown (deploys phone-feed --refresh)" elif (.tls.soonest | length) == 0 then "no known custom-domain expiry" else (.tls.soonest | map("\(.host) \(.daysLeft) d") | join(", ")) end)",
     "Mode:           \(if .readonly then "observer (the phone cannot deploy through this Mac)" else "normal" end)"' <<<"$out"
 }

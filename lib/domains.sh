@@ -49,7 +49,8 @@ domains_main() {
     rows="$rows$pl"$'\t'"$nm"$'\t'"$h"$'\t'"$d"$'\n'
   done <<< "$hosts"
   rm -rf "${t:?}"
-  out="$(printf '%s' "$rows" | domains_from "$warn")"
+  # complete: every host's projects were read; false when a provider could not be listed (its hosts are missing).
+  out="$(printf '%s' "$rows" | domains_from "$warn" | jq -c --argjson c "$([ "$rc" = 0 ] && echo true || echo false)" '. + {complete: $c}')"
   if [ "${json:-0}" = 1 ]; then echo "$out" | jq .; else echo "$out" | domains_print; fi
   [ "$(echo "$out" | jq .problems)" = 0 ] || exit 1
   exit "$rc"

@@ -26,8 +26,9 @@ extension DeploySnapshot {
         struct Freeze: Codable, Equatable {
             var active: Bool? = nil
             var reason: String? = nil
-            /// "HH:MM" in the Mac's time zone, while active.
-            var until: String? = nil
+            /// While active: when the window opens again (every rule that holds counted, the window's own time zone
+            /// already applied). Nil while open, or when no end comes within 8 days.
+            var until: Date? = nil
             var rules: Int? = nil
         }
         struct OnCall: Codable, Equatable {
@@ -77,9 +78,12 @@ extension DeploySnapshot {
         /// False when the Mac wrote a format this reader would misread.
         var readable: Bool { (minReader ?? 1) <= Self.readerVersion }
 
-        /// "YYYY-MM-DD" of a date, as the feed writes its days.
+        /// "YYYY-MM-DD" of a date, as the feed writes its days: Gregorian whatever calendar the phone uses (Buddhist,
+        /// Japanese ...), in the given calendar's time zone.
         static func dayString(_ date: Date, calendar: Calendar = .current) -> String {
-            let c = calendar.dateComponents([.year, .month, .day], from: date)
+            var gregorian = Calendar(identifier: .gregorian)
+            gregorian.timeZone = calendar.timeZone
+            let c = gregorian.dateComponents([.year, .month, .day], from: date)
             return String(format: "%04ld-%02ld-%02ld", c.year ?? 0, c.month ?? 0, c.day ?? 0)
         }
 
@@ -110,7 +114,7 @@ extension DeploySnapshot {
         func summary(language: String?) -> String? {
             var parts: [String] = []
             if freeze?.active == true {
-                let until = freeze?.until ?? "?"
+                let until = freeze?.until.map { $0.formatted(date: .omitted, time: .shortened) } ?? "?"
                 parts.append(DeploySnapshot.localized(language, "Frozen until \(until)", "Freeze bis \(until)"))
             }
             if let on = oncall?.now {
