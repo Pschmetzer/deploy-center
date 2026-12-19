@@ -406,47 +406,47 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### TodayCardView (ios/App/ListExtras.swift)
 
-337. `ios/App/ListExtras.swift:165` — `ImageRenderer` übernimmt die Dynamic-Type-Größe der Umgebung; bei AX5 wird das 340-pt-Bild riesig/abgeschnitten. Im Render `.dynamicTypeSize(.large)` festsetzen. Nutzen: gleiche Karte für alle. · S · Mac
-338. `ios/App/ListExtras.swift:151` — Karte auf dem iPad über volle Breite; `.frame(maxWidth: 420)`. Nutzen: sieht aus wie das geteilte Bild. · S · Mac
-339. `ios/App/ListExtras.swift:153` — „Als Bild teilen“ erscheint erst nach dem Rendern, die Knöpfe springen; Platzhalter-Knopf deaktiviert mit Spinner. Nutzen: ruhiges Layout. · S · Mac
-340. `ios/App/ListExtras.swift:158` — Nur Teilen-Blatt; zusätzlich EN „Copy text“ / DE „Text kopieren“ mit Haptik. Nutzen: ein Schritt weniger für Slack. · S · Mac
-341. `ios/App/ListExtras.swift:177` — Zeile „Heute live 3“ wird von VoiceOver in zwei Elementen gelesen; `.accessibilityElement(children: .combine)`. Nutzen: ein Satz je Zahl. · S · Mac
-342. `ios/App/ListExtras.swift:177` — Nullen gleich stark wie andere Zahlen; 0 in `.secondary`, Fehler > 0 in `Color.errorText`. Nutzen: Auffälliges fällt auf. · S · Mac
-343. `ios/App/ListExtras.swift:174` — Karte ohne Symbol/Marke; kleines App-Symbol oben rechts im geteilten Bild. Nutzen: Herkunft erkennbar. · S · Mac
-344. `ios/App/ListExtras.swift:175` — Datum ohne Uhrzeit, die Zahlen ändern sich über den Tag; Zeile EN „As of 14:05“ / DE „Stand 14:05“. Nutzen: Kontext beim Teilen. · S · Mac
-345. `ios/App/ListExtras.swift:165` — Bild immer hell (`colorScheme .light`); Wahl EN „Dark picture“ / DE „Dunkles Bild“ als Schalter. Nutzen: passt zu dunklen Chats. · S · Mac
-346. `ios/App/ListExtras.swift:166` — `scale = 3` fest; `displayScale` aus der Umgebung nehmen. Nutzen: richtige Auflösung auf jedem Gerät. · S · Mac
-347. `ios/App/ListExtras.swift:162` — Titel „Heute“ allein; EN „Today card“ / DE „Heute-Karte“ wie im Menü. Nutzen: gleicher Name an beiden Stellen. · S · Mac
-348. `ios/App/ListExtras.swift:150` — Unter der Karte kein Hinweis, was geteilt wird; Footer EN „Numbers only, no project names.“ / DE „Nur Zahlen, keine Projektnamen.“. Nutzen: sicheres Teilen. · S · Mac
-349. `ios/App/ListExtras.swift:154` — Bild per Drag & Drop am iPad in andere Apps ziehen (`.draggable(image)`). Nutzen: Multitasking. · S · Mac
-350. `ios/App/ListExtras.swift:163` — Sheet auf dem iPhone in voller Höhe; `.presentationDetents([.medium, .large])`. Nutzen: Liste bleibt im Blick. · S · Mac
-351. `ios/App/ListExtras.swift:176` — `ForEach(id: \.0)` nutzt den angezeigten Text als ID; zwei gleich lautende Zeilen würden kollidieren — Index oder Enum als ID. Nutzen: robust. · S · Mac
-352. `ios/App/ListExtras.swift:164` — Neu-Rendern nur bei geändertem Text; nach Sprach-/Farbwechsel nicht; `task(id:)` um `colorScheme`-Wahl erweitern. Nutzen: Bild stimmt. · S · Mac
+337. `ios/App/ListExtras.swift:165` — `ImageRenderer` übernimmt die Dynamic-Type-Größe der Umgebung; bei AX5 wird das 340-pt-Bild riesig/abgeschnitten. Im Render `.dynamicTypeSize(.large)` festsetzen. Nutzen: gleiche Karte für alle. · S · Mac — ✅ ListTodayBuild.swift
+338. `ios/App/ListExtras.swift:151` — Karte auf dem iPad über volle Breite; `.frame(maxWidth: 420)`. Nutzen: sieht aus wie das geteilte Bild. · S · Mac — ✅ ListTodayBuild.swift
+339. `ios/App/ListExtras.swift:153` — „Als Bild teilen“ erscheint erst nach dem Rendern, die Knöpfe springen; Platzhalter-Knopf deaktiviert mit Spinner. Nutzen: ruhiges Layout. · S · Mac — ✅ ListTodayBuild.swift
+340. `ios/App/ListExtras.swift:158` — Nur Teilen-Blatt; zusätzlich EN „Copy text“ / DE „Text kopieren“ mit Haptik. Nutzen: ein Schritt weniger für Slack. · S · Mac — ✅ ListTodayBuild.swift
+341. `ios/App/ListExtras.swift:177` — Zeile „Heute live 3“ wird von VoiceOver in zwei Elementen gelesen; `.accessibilityElement(children: .combine)`. Nutzen: ein Satz je Zahl. · S · Mac — ✅ ListTodayBuild.swift
+342. `ios/App/ListExtras.swift:177` — Nullen gleich stark wie andere Zahlen; 0 in `.secondary`, Fehler > 0 in `Color.errorText`. Nutzen: Auffälliges fällt auf. · S · Mac — ✅ ListTodayBuild.swift
+343. `ios/App/ListExtras.swift:174` — Karte ohne Symbol/Marke; kleines App-Symbol oben rechts im geteilten Bild. Nutzen: Herkunft erkennbar. · S · Mac — ✅ ListTodayBuild.swift
+344. `ios/App/ListExtras.swift:175` — Datum ohne Uhrzeit, die Zahlen ändern sich über den Tag; Zeile EN „As of 14:05“ / DE „Stand 14:05“. Nutzen: Kontext beim Teilen. · S · Mac — ✅ ListTodayBuild.swift
+345. `ios/App/ListExtras.swift:165` — Bild immer hell (`colorScheme .light`); Wahl EN „Dark picture“ / DE „Dunkles Bild“ als Schalter. Nutzen: passt zu dunklen Chats. · S · Mac — ✅ ListTodayBuild.swift
+346. `ios/App/ListExtras.swift:166` — `scale = 3` fest; `displayScale` aus der Umgebung nehmen. Nutzen: richtige Auflösung auf jedem Gerät. · S · Mac — ✅ ListTodayBuild.swift
+347. `ios/App/ListExtras.swift:162` — Titel „Heute“ allein; EN „Today card“ / DE „Heute-Karte“ wie im Menü. Nutzen: gleicher Name an beiden Stellen. · S · Mac — ✅ ListTodayBuild.swift
+348. `ios/App/ListExtras.swift:150` — Unter der Karte kein Hinweis, was geteilt wird; Footer EN „Numbers only, no project names.“ / DE „Nur Zahlen, keine Projektnamen.“. Nutzen: sicheres Teilen. · S · Mac — ✅ ListTodayBuild.swift
+349. `ios/App/ListExtras.swift:154` — Bild per Drag & Drop am iPad in andere Apps ziehen (`.draggable(image)`). Nutzen: Multitasking. · S · Mac — ✅ ListTodayBuild.swift
+350. `ios/App/ListExtras.swift:163` — Sheet auf dem iPhone in voller Höhe; `.presentationDetents([.medium, .large])`. Nutzen: Liste bleibt im Blick. · S · Mac — ✅ ListTodayBuild.swift
+351. `ios/App/ListExtras.swift:176` — `ForEach(id: \.0)` nutzt den angezeigten Text als ID; zwei gleich lautende Zeilen würden kollidieren — Index oder Enum als ID. Nutzen: robust. · S · Mac — ✅ ListTodayBuild.swift
+352. `ios/App/ListExtras.swift:164` — Neu-Rendern nur bei geändertem Text; nach Sprach-/Farbwechsel nicht; `task(id:)` um `colorScheme`-Wahl erweitern. Nutzen: Bild stimmt. · S · Mac — ✅ ListTodayBuild.swift
 
 ### BuildTimeView (ios/App/ListExtras.swift)
 
-353. `ios/App/ListExtras.swift:201` — „≈ 123+“ – das „+“ ist unerklärt; bei `partial` Footer EN „More deploys exist than were read; the real number is higher.“ / DE „Es gibt mehr Deploys als gelesen; die echte Zahl ist höher.“. Nutzen: Zahl richtig verstanden. · S · Mac
-354. `ios/App/ListExtras.swift:201` — VoiceOver liest „≈“ als „fast gleich“; `accessibilityValue` EN „about 123 minutes“ / DE „etwa 123 Minuten“. Nutzen: natürlich gesprochen. · S · Mac
-355. `ios/App/ListExtras.swift:201` — Über 60 Minuten als „≈ 2 h 15 min“ statt „≈ 135“ (Formatierung siehe ListTools). Nutzen: lesbar. · S · Mac
-356. `ios/App/ListExtras.swift:211` — Projekte mit Builds unter 30 s zeigen „≈ 0 min“; EN „< 1 min“ / DE „< 1 Min.“. Nutzen: keine irreführende Null. · S · Mac
-357. `ios/App/ListExtras.swift:211` — „min“ ist nicht lokalisiert (DE „Min.“); über `Duration.formatted(.units)` mit appLocale. Nutzen: korrekt auf Deutsch. · S · Mac
-358. `ios/App/ListExtras.swift:203` — Spinner ohne Label; `ProgressView(L("Reading deploys …", "Lese Deploys …"))`. Nutzen: VoiceOver und Sehende wissen, was dauert. · S · Mac
-359. `ios/App/ListExtras.swift:204` — Header „Vercel, dieser Monat“ ohne Monatsnamen; EN „Vercel, December“ / DE „Vercel, Dezember“ (formatiert mit appLocale). Nutzen: eindeutig, besonders am Monatsanfang. · S · Mac
-360. `ios/App/ListExtras.swift:205` — Monat beginnt in der Zeitzone des Telefons, Vercel rechnet in UTC; Footer ergänzen EN „Month in your time zone.“ / DE „Monat in deiner Zeitzone.“. Nutzen: Abweichung zur Rechnung erklärt. · S · Mac
-361. `ios/App/ListExtras.swift:209` — „Nach Projekt“ nur Minuten; Anteil in Prozent und kleiner Balken je Zeile. Nutzen: größter Verbraucher sofort sichtbar. · M · Mac
-362. `ios/App/ListExtras.swift:211` — Projektzeile nicht antippbar; öffnet das Projekt (Auswahl setzen, Sheet schließen). Nutzen: vom Verbraucher direkt zum Auto-Deploy-Schalter. · M · Mac
-363. `ios/App/ListExtras.swift:209` — Bei 100+ Projekten lange Liste; nur Top 10 und EN „Show all \(n)“ / DE „Alle \(n) zeigen“. Nutzen: Überblick. · S · Mac
-364. `ios/App/ListExtras.swift:225` — Kein Pull-to-Refresh; `.refreshable { await read() }`. Nutzen: aktualisieren ohne Schließen. · S · Mac
-365. `ios/App/ListExtras.swift:227` — Liest bei jedem Öffnen alle Deploys des Monats neu; Ergebnis für 10 Minuten im Speicher halten. Nutzen: schneller, schont Rate-Limit. · M · Mac
-366. `ios/App/ListExtras.swift:199` — „Erneut versuchen“ ohne Ladezustand und mehrfach antippbar; deaktivieren während des Lesens. Nutzen: keine Doppelanfragen. · S · Mac
-367. `ios/App/ListExtras.swift:240` — Abbruch beim Schließen des Sheets landet als Fehler in `problem`; `CancellationError` ignorieren. Nutzen: kein falscher Fehler. · S · Mac
-368. `ios/App/ListExtras.swift:220` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen. Nutzen: richtige Seite. · S · Mac
-369. `ios/App/ListExtras.swift:216` — Ersparnis-Zeile nur mit verknüpftem Mac; ohne Mac Hinweis EN „Connect your Mac to see the saving.“ / DE „Verbinde deinen Mac, um die Ersparnis zu sehen.“. Nutzen: Funktion entdecken. · S · Mac
-370. `ios/App/ListExtras.swift:201` — Kein Vergleich zum Vormonat; Zeile EN „Last month: ≈ 410“ / DE „Letzter Monat: ≈ 410“ (zweite Abfrage). Nutzen: Trend sichtbar. · L · Mac
-371. `ios/App/ListExtras.swift:202` — „Builds“ zählt auch fehlgeschlagene/abgebrochene; Aufteilung EN „of which failed: 4“ / DE „davon fehlgeschlagen: 4“. Nutzen: verschwendete Minuten sichtbar. · M · Mac
-372. `ios/App/ListExtras.swift:225` — Titel ohne Teilen; ShareLink mit Text EN „Vercel build time this month: ≈ 123 min, 45 builds“ (bei „Namen ausblenden“ ohne Projekte). Nutzen: Bericht an Team. · S · Mac
-373. `ios/App/ListExtras.swift:226` — Nur „Fertig“; Esc auf dem iPad schließt nicht (keine `.keyboardShortcut(.cancelAction)`); ergänzen. Nutzen: Tastaturfluss. · S · Mac
-374. `ios/App/ListExtras.swift:163` — Dasselbe für „Fertig“ in der Heute-Karte: `.keyboardShortcut(.defaultAction)` bzw. Esc. Nutzen: iPad-Tastatur. · S · Mac
+353. `ios/App/ListExtras.swift:201` — „≈ 123+“ – das „+“ ist unerklärt; bei `partial` Footer EN „More deploys exist than were read; the real number is higher.“ / DE „Es gibt mehr Deploys als gelesen; die echte Zahl ist höher.“. Nutzen: Zahl richtig verstanden. · S · Mac — ✅ ListTodayBuild.swift
+354. `ios/App/ListExtras.swift:201` — VoiceOver liest „≈“ als „fast gleich“; `accessibilityValue` EN „about 123 minutes“ / DE „etwa 123 Minuten“. Nutzen: natürlich gesprochen. · S · Mac — ✅ ListTodayBuild.swift
+355. `ios/App/ListExtras.swift:201` — Über 60 Minuten als „≈ 2 h 15 min“ statt „≈ 135“ (Formatierung siehe ListTools). Nutzen: lesbar. · S · Mac — ✅ ListTodayBuild.swift
+356. `ios/App/ListExtras.swift:211` — Projekte mit Builds unter 30 s zeigen „≈ 0 min“; EN „< 1 min“ / DE „< 1 Min.“. Nutzen: keine irreführende Null. · S · Mac — ✅ ListTodayBuild.swift
+357. `ios/App/ListExtras.swift:211` — „min“ ist nicht lokalisiert (DE „Min.“); über `Duration.formatted(.units)` mit appLocale. Nutzen: korrekt auf Deutsch. · S · Mac — ✅ ListTodayBuild.swift
+358. `ios/App/ListExtras.swift:203` — Spinner ohne Label; `ProgressView(L("Reading deploys …", "Lese Deploys …"))`. Nutzen: VoiceOver und Sehende wissen, was dauert. · S · Mac — ✅ ListTodayBuild.swift
+359. `ios/App/ListExtras.swift:204` — Header „Vercel, dieser Monat“ ohne Monatsnamen; EN „Vercel, December“ / DE „Vercel, Dezember“ (formatiert mit appLocale). Nutzen: eindeutig, besonders am Monatsanfang. · S · Mac — ✅ ListTodayBuild.swift
+360. `ios/App/ListExtras.swift:205` — Monat beginnt in der Zeitzone des Telefons, Vercel rechnet in UTC; Footer ergänzen EN „Month in your time zone.“ / DE „Monat in deiner Zeitzone.“. Nutzen: Abweichung zur Rechnung erklärt. · S · Mac — ✅ ListTodayBuild.swift
+361. `ios/App/ListExtras.swift:209` — „Nach Projekt“ nur Minuten; Anteil in Prozent und kleiner Balken je Zeile. Nutzen: größter Verbraucher sofort sichtbar. · M · Mac — ✅ ListTodayBuild.swift
+362. `ios/App/ListExtras.swift:211` — Projektzeile nicht antippbar; öffnet das Projekt (Auswahl setzen, Sheet schließen). Nutzen: vom Verbraucher direkt zum Auto-Deploy-Schalter. · M · Mac — ✅ ListTodayBuild.swift
+363. `ios/App/ListExtras.swift:209` — Bei 100+ Projekten lange Liste; nur Top 10 und EN „Show all \(n)“ / DE „Alle \(n) zeigen“. Nutzen: Überblick. · S · Mac — ✅ ListTodayBuild.swift
+364. `ios/App/ListExtras.swift:225` — Kein Pull-to-Refresh; `.refreshable { await read() }`. Nutzen: aktualisieren ohne Schließen. · S · Mac — ✅ ListTodayBuild.swift
+365. `ios/App/ListExtras.swift:227` — Liest bei jedem Öffnen alle Deploys des Monats neu; Ergebnis für 10 Minuten im Speicher halten. Nutzen: schneller, schont Rate-Limit. · M · Mac — ✅ ListTodayBuild.swift
+366. `ios/App/ListExtras.swift:199` — „Erneut versuchen“ ohne Ladezustand und mehrfach antippbar; deaktivieren während des Lesens. Nutzen: keine Doppelanfragen. · S · Mac — ✅ ListTodayBuild.swift
+367. `ios/App/ListExtras.swift:240` — Abbruch beim Schließen des Sheets landet als Fehler in `problem`; `CancellationError` ignorieren. Nutzen: kein falscher Fehler. · S · Mac — ✅ ListTodayBuild.swift
+368. `ios/App/ListExtras.swift:220` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen. Nutzen: richtige Seite. · S · Mac — ⏭ die App kennt nur die Team-ID, die Dashboard-Adresse braucht den Team-Slug; ein zusätzlicher Abruf nur für den Link lohnt nicht
+369. `ios/App/ListExtras.swift:216` — Ersparnis-Zeile nur mit verknüpftem Mac; ohne Mac Hinweis EN „Connect your Mac to see the saving.“ / DE „Verbinde deinen Mac, um die Ersparnis zu sehen.“. Nutzen: Funktion entdecken. · S · Mac — ✅ ListTodayBuild.swift
+370. `ios/App/ListExtras.swift:201` — Kein Vergleich zum Vormonat; Zeile EN „Last month: ≈ 410“ / DE „Letzter Monat: ≈ 410“ (zweite Abfrage). Nutzen: Trend sichtbar. · L · Mac — ✅ ListTodayBuild.swift
+371. `ios/App/ListExtras.swift:202` — „Builds“ zählt auch fehlgeschlagene/abgebrochene; Aufteilung EN „of which failed: 4“ / DE „davon fehlgeschlagen: 4“. Nutzen: verschwendete Minuten sichtbar. · M · Mac — ✅ ListTodayBuild.swift
+372. `ios/App/ListExtras.swift:225` — Titel ohne Teilen; ShareLink mit Text EN „Vercel build time this month: ≈ 123 min, 45 builds“ (bei „Namen ausblenden“ ohne Projekte). Nutzen: Bericht an Team. · S · Mac — ✅ ListTodayBuild.swift
+373. `ios/App/ListExtras.swift:226` — Nur „Fertig“; Esc auf dem iPad schließt nicht (keine `.keyboardShortcut(.cancelAction)`); ergänzen. Nutzen: Tastaturfluss. · S · Mac — ✅ ListTodayBuild.swift
+374. `ios/App/ListExtras.swift:163` — Dasselbe für „Fertig“ in der Heute-Karte: `.keyboardShortcut(.defaultAction)` bzw. Esc. Nutzen: iPad-Tastatur. · S · Mac — ✅ ListTodayBuild.swift
 
 ### Hilfslogik der Liste (ios/App/ListTools.swift, ListMore.swift, ListQuery.swift, Project.swift)
 
