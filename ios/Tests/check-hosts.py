@@ -30,6 +30,10 @@ def main():
                 if line.lstrip().startswith("//"):
                     continue
                 where = f"{path.relative_to(root)}:{number}"
+                # A host that does not come with the app (GitHub Enterprise Server) is read from the MDM only, never
+                # typed in: HostRule.validate is called from ManagedConfig.swift alone (ideas 74 A66).
+                if "HostRule.validate(" in line and path.name not in ("HostRule.swift", "ManagedConfig.swift"):
+                    bad.append(f"{where}: HostRule.validate outside ManagedConfig.swift: an API host must come from the MDM")
                 for base in re.findall(r'\bHTTP\(base:\s*"([^"]*)"', line):
                     if not any(base == f"https://{host}" or base.startswith(f"https://{host}/") for host in API):
                         bad.append(f"{where}: keys would go to {base}")

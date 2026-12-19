@@ -166,7 +166,7 @@ extension PhoneStore {
         let text = outcome ?? L("\(p.shownName): no final state after \(Int(limit / 60)) minutes. Check it on \(p.provider.rawValue).",
                                 "\(p.shownName): nach \(Int(limit / 60)) Minuten kein Endstand. Prüfe es bei \(p.provider.rawValue).")
             + (lastError.map { " (\($0))" } ?? "")
-        say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key)
+        say(text, error: !ok && !replaced && !canceledByUser && !canceledByOthers, project: p.key, success: ok)
         lastOwn[p.key] = (text.replacingOccurrences(of: "\(p.shownName): ", with: ""), ok, Date())
         keep.finish(success: ok || canceledByUser || canceledByOthers)
         let away = UIApplication.shared.applicationState != .active
