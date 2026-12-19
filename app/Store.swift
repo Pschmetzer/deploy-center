@@ -819,6 +819,7 @@ final class Store: ObservableObject {
             // The phone's keys at launch, with or without a window, and again once a day below
             // (a new Render key or `gh auth refresh` reaches the phone without opening Settings).
             await PhoneLinkModel.shared.pushIfStale()
+            RemoteModel.shared.start()   // the iPhone's commands (docs/REMOTE.md)
             // Short naps, so a new interval in Settings counts at once and not after the old one ran out.
             var last = Date()
             while !Task.isCancelled {
