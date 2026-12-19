@@ -1231,6 +1231,8 @@ do {
     check(FeedWords.lines(PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z"), hideNames: false, now: now).isEmpty, "feed: no parts, no lines")
     check(FeedWords.bars(feed!.deploys?.perDay)?.count == 14 && FeedWords.bars([0, 0]) == nil && FeedWords.bars(nil) == nil, "feed: sparkline bars")
     check(feed!.expiring(within: 14).count == 1 && feed!.expiring(within: 200).count == 2, "feed: expiring domains, unknown left out")
+    check(feed?.readonly == PhoneFeed.ReadOnly(on: false, by: nil), "feed: observer mode off in the golden file")
+    check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":1,"readonly":{"on":true,"by":"team"}}"#.utf8))?.readonly?.on == true, "feed: observer mode on reads")
 }
 
 do {

@@ -29,6 +29,13 @@ expect "failed a day" "$(jq -c '.deploys.failedPerDay' <<<"$o")" '[1,0,0,0,0,0,0
 expect "costs: 7 days of build minutes, no price set" "$(jq -c '.costs | [.builds, .minutes, .usd, .complete, .priced]' <<<"$o")" '[5,7.5,null,false,false]'
 expect "network parts unknown before a refresh" "$(jq -c '[.budget, .savings, .domains, .claude, .secrets]' <<<"$o")" '[null,null,null,null,null]'
 expect "no window, nobody on call" "$(jq -c '[.freeze.configured, .freeze.closedNow, .oncall]' <<<"$o")" '[false,false,null]'
+expect "observer mode off" "$(jq -c '.readonly' <<<"$o")" '{"on":false,"by":null}'
+expect "observer mode from the environment" "$(DEPLOYS_READONLY=1 cli phone-feed --json | jq -c '.readonly')" '{"on":true,"by":"env"}'
+: > "$DEPLOYS_CONFIG/readonly"
+ro="$(cli phone-feed --json)"; rm -f "$DEPLOYS_CONFIG/readonly"
+expect "observer mode from deploys readonly on, without the path" "$(jq -c '.readonly' <<<"$ro")" '{"on":true,"by":"file"}'
+case "$ro" in *"$DEPLOYS_CONFIG"*) fail "no path in the feed" "$ro" ;; *) ok "no path in the feed" ;; esac
+expect "DEPLOYS_READONLY=no stays off" "$(DEPLOYS_READONLY=no cli phone-feed --json | jq -c '.readonly.on')" 'false'
 has "text: a short summary" "$(cli phone-feed)" "Deploys today: 3 (1 failed)"
 has "text: how to read the unknown parts" "$(cli phone-feed)" "deploys phone-feed --refresh"
 
