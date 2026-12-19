@@ -46,26 +46,26 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 
 ## A. Was der Mac dem iPhone mitgibt (Phone-Feed, baut auf 72: A1, A29, A30, B42, B48, D76, D77, H120, F100)
 
-1. [Cloud·M] ✅ (`lib/x-phone-feed.sh` (#2146)) `deploys phone-feed --json`: ein versioniertes JSON mit allem, was das iPhone bisher nicht hat. Ort: `lib/x-phone-feed.sh`. Nutzen: eine Quelle für die Mac-App.
-2. [Cloud·S] ✅ (phone-feed `deploys.live/failed`) Feld `deploys.today` (live, failed, total) aus dem Journal. Ort: phone-feed. Nutzen: 72-A1 „324 Deploys heute“.
-3. [Cloud·S] ✅ (phone-feed `deploys.week`) Feld `deploys.week`: sieben Tageszahlen für eine Sparkline. Ort: phone-feed. Nutzen: 72-A28.
-4. [Cloud·S] ✅ (phone-feed `cost` (aus `deploys ledger`, mit `--refresh`)) Feld `cost`: Ersparnis je Monat und Builds seit dem Abschalten (Ledger). Ort: phone-feed. Nutzen: 72-A29/A30.
-5. [Cloud·S] ✅ (phone-feed `freeze`) Feld `freeze`: aktiv ja/nein, Grund, bis wann, nächstes Fenster. Ort: phone-feed aus `lib/freeze.sh`. Nutzen: 72-B48.
-6. [Cloud·S] ✅ (phone-feed `tls` (aus `deploys domains`, mit `--refresh`)) Feld `tls`: Domains mit den wenigsten Tagen bis zum Ablauf (Name maskierbar). Ort: phone-feed aus `x-domains-expiry.sh`-Cache. Nutzen: 72-D76.
-7. [Cloud·S] ✅ (phone-feed `oncall`) Feld `oncall`: wer heute dran ist und ab wann der Nächste. Ort: phone-feed aus `x-oncall.sh`. Nutzen: 72-H120.
-8. [Cloud·S] ✅ (phone-feed `claude`) Feld `claude`: laufend, wartet, fertig, gestoppt (`deploys control count --json`). Ort: phone-feed. Nutzen: 72-F100.
-9. [Cloud·S] ✅ (`version`/`minReader`, `docs/phone-feed.schema.json`) `version` und `minReader`: ein älteres iPhone liest, was es kennt; ein neues Feld ist immer optional. Ort: phone-feed, `docs/phone-feed.schema.json`.
+1. [Cloud·M] ✅ (`lib/x-phone-feed.sh`, #2150; #2146 war eine Parallelfassung und kam ohne eigene Änderung auf main) `deploys phone-feed --json`: ein versioniertes JSON mit allem, was das iPhone bisher nicht hat. Ort: `lib/x-phone-feed.sh`. Nutzen: eine Quelle für die Mac-App.
+2. [Cloud·S] ✅ (phone-feed `deploys.total/live/failed`, Tag `deploys.day`) Deploys heute (live, fehlgeschlagen, gesamt) aus dem Journal, lokaler Tag. Ort: phone-feed. Nutzen: 72-A1 „324 Deploys heute“.
+3. [Cloud·S] ✅ (phone-feed `deploys.perDay`/`failedPerDay`, 14 Tage) Tageszahlen für eine Sparkline. Ort: phone-feed. Nutzen: 72-A28.
+4. [Cloud·S] ✅ (phone-feed `costs` (Build-Minuten und Kosten von 7 Tagen) und `savings` (aus `deploys ledger`, mit `--refresh`)) Ersparnis seit dem Abschalten und Build-Kosten. Ort: phone-feed. Nutzen: 72-A29/A30.
+5. [Cloud·S] ✅ (phone-feed `freeze`: closedNow, reason, changesAt, nextReason, rules) Feld `freeze`: aktiv ja/nein, Grund, wann es sich ändert. Ort: phone-feed aus `window.json`. Nutzen: 72-B48.
+6. [Cloud·S] ✅ (phone-feed `domains` (aus `deploys domains` und `domains-expiry`, mit `--refresh`)) Domains mit Zertifikats- und Registrierungsablauf (`list[host, kind, daysLeft, state]`). Ort: phone-feed. Nutzen: 72-D76.
+7. [Cloud·S] ✅ (phone-feed `oncall`: name, since, swap) Feld `oncall`: wer heute dran ist. Ort: phone-feed aus `x-oncall.sh`. Nutzen: 72-H120.
+8. [Cloud·S] ✅ (phone-feed `claude` (aus `deploys desktop-sessions --json`, mit `--refresh`)) Feld `claude`: laufend, wartet, fertig, gestoppt, offen. Ort: phone-feed. Nutzen: 72-F100.
+9. [Cloud·S] ✅ (`format`/`version`, Golden-Dateien `ios/Tests/fixtures/phonefeed-v1.json` und `phonefeed-future.json`) Ein älteres iPhone liest, was es kennt; ein neues Feld ist immer optional, ein Bruch erhöht `version`. Ort: phone-feed, Fixtures.
 10. [Cloud·S] ✅ (null-Regel, Test in `tests/x/phone-feed.sh`) Unbekannt ist `null`, nie 0 (wie `Today`). Ort: phone-feed. Nutzen: kein falsches „0 Kosten“.
-11. [Cloud·S] ✅ (ohne Optionen nur lokal; Netz nur mit `--refresh`) `--offline`: nur lokale Dateien lesen, keine Anbieter-Abrufe. Ort: phone-feed. Nutzen: schnell genug für jeden Takt der Mac-App.
-12. [Cloud·S] ✅ (`--mask`) `--mask`: Projekt- und Domainnamen wie im Demo-Modus ersetzen. Ort: phone-feed. Nutzen: Schutz, wenn „Namen verbergen“ an ist.
-13. [Cloud·S] ✅ (`scripts/check-phone-feed.py`) Prüfung, dass das Swift-Modell und das Schema dieselben Felder haben. Ort: `scripts/check-phone-feed.py`. Nutzen: kein stilles Auseinanderlaufen.
-14. [Cloud·S] ✅ (`shared/DeploySnapshotPhoneFeed.swift`, `PhoneLink.AutopilotState.feed` (nicht kompiliert: kein swiftc in der Cloud)) Swift-Modell `DeploySnapshot.PhoneFeed` (Foundation, alles optional) in `shared/`. Ort: `shared/DeploySnapshotPhoneFeed.swift`. Nutzen: Mac und iPhone teilen es. — ✅ shared/PhoneFeed.swift
+11. [Cloud·S] ✅ (ohne Optionen nur lokal; Netz nur mit `--refresh`) Nur lokale Dateien lesen, keine Anbieter-Abrufe. Ort: phone-feed. Nutzen: schnell genug für jeden Takt der Mac-App.
+12. [Cloud·S] ⏭ (kein `--mask`: das iPhone verbirgt Namen selbst, „Projektnamen verbergen“ in den Einstellungen) Namen maskieren. Offen nur für den Demo-Modus der Mac-App: dann keinen Feed senden (siehe IDEEN-72 „Offen für Mac (Brücke)“).
+13. [Cloud·S] ✅ (`scripts/check-phone-feed.py`, in `scripts/precheck.sh`) Prüfung, dass das Swift-Modell nur Felder liest, die die CLI sendet; `--unread` nennt, was das Modell noch nicht liest. Ort: `scripts/check-phone-feed.py`. Nutzen: kein stilles Auseinanderlaufen.
+14. [Cloud·S] ✅ (`shared/PhoneFeed.swift`, #2162) Swift-Modell `PhoneFeed` (Foundation, alles optional) in `shared/`. Nutzen: Mac und iPhone teilen es.
 15. [Mac·M] Mac-App ruft phone-feed alle 10 min und legt es ins Keychain-Item `autopilot` (neues optionales Feld `feed`). Ort: `app/AutopilotSnapshot.swift`, `shared/PhoneLink.swift`. — ✅ app/PhoneFeedPhone.swift, PhoneLink.writeFeed (Item „phonefeed“)
 16. [Mac·M] iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights. Ort: `ios/App/ListExtras.swift`, `InsightsView.swift`. — ✅ FeedCard auf der Liste (ios/App/FeedViews.swift); Insights noch offen
 17. [Mac·S] Deploy-Frage warnt im Freeze-Fenster (Text aus `freeze.reason`). Ort: `ios/App/Asks.swift`.
 18. [Mac·S] Mitteilung „Zertifikat läuft in 7 Tagen ab“ aus dem Feed, einmal je Domain und Woche. Ort: `PhoneStoreNotes.swift`.
-19. [Cloud·S] ✅ (Test in `tests/x/phone-feed.sh` und `check-phone-feed.py`) Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren schlecht, wenn sie groß sind). Ort: phone-feed, Test.
-20. [Cloud·S] ✅ (`docs/WIDGETS-IOS*.md` „Der Phone-Feed“) Doku des Formats mit Beispiel und Versionsregel. Ort: `docs/WIDGETS-IOS.md` (+ .de).
+19. [Cloud·S] ✅ (`deploys phone-feed status` nennt `bytes`; Test in `tests/x/phone-feed.sh`: Golden-Feed unter 4000 Bytes) Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren schlecht, wenn sie groß sind). Ort: phone-feed, Test.
+20. [Cloud·S] ✅ (`docs/CLI.md` „phone-feed“, Liste in IDEEN-72 „Offen für Mac (Brücke)“; Beispiel: die Golden-Datei) Doku des Formats mit Beispiel und Versionsregel.
 
 ## B. Liste und Übersicht
 

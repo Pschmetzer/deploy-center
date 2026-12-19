@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Managed app configuration of Deploy Center for iPhone (the AppConfig Specfile format, appconfig.org): import it into
+     the MDM console (Intune, Jamf, Kandji ...) to get a form for these keys. The app reads them in ios/App/ManagedConfig.swift;
+     ios/Tests/check-managed-config.py checks that both name the same keys with the same types. No key holds a secret: values
+     here are readable by every MDM admin, so API keys are typed on the device. A managed value only tightens. -->
+<managedAppConfiguration>
+  <version>1</version>
+  <bundleId>app.deploycenter.ios</bundleId>
+  <dict>
+    <string keyName="organizationName"/>
+    <string keyName="supportURL"/>
+    <string keyName="role"/>
+    <boolean keyName="requireAppLock"/>
+    <integer keyName="maxLockGraceMinutes"/>
+    <boolean keyName="biometricsOnly"/>
+    <boolean keyName="strictKeyProtection"/>
+    <boolean keyName="allowDeployFromPhone"/>
+    <boolean keyName="allowRollbackFromPhone"/>
+    <boolean keyName="allowSettingsExport"/>
+    <boolean keyName="allowDiagnosticsShare"/>
+    <boolean keyName="hideProjectNames"/>
+    <boolean keyName="allowSpotlight"/>
+    <boolean keyName="allowMacLink"/>
+    <boolean keyName="allowDemoMode"/>
+    <stringArray keyName="allowedProviders"/>
+    <stringArray keyName="vercelTeamIds"/>
+    <stringArray keyName="githubOrgs"/>
+    <stringArray keyName="blockedProjects"/>
+    <integer keyName="keyMaxAgeDays"/>
+    <integer keyName="maxBulkDeploy"/>
+    <integer keyName="undoWindowMinSeconds"/>
+    <string keyName="minimumAppVersion"/>
+    <string keyName="notificationPreview"/>
+  </dict>
+  <presentation defaultLocale="en-US">
+    <fieldGroup>
+      <name>
+        <language value="en-US">Deploy Center</language>
+        <language value="de-DE">Deploy Center</language>
+      </name>
+      <field keyName="organizationName" type="input">
+        <label>
+          <language value="en-US">Organization name</language>
+          <language value="de-DE">Name der Organisation</language>
+        </label>
+        <description>
+          <language value="en-US">Shown as "Managed by …" in the settings and in refusals.</language>
+          <language value="de-DE">Erscheint als „Verwaltet von …“ in den Einstellungen und in Ablehnungen.</language>
+        </description>
+      </field>
+      <field keyName="supportURL" type="input">
+        <label>
+          <language value="en-US">Support address</language>
+          <language value="de-DE">Support-Adresse</language>
+        </label>
+        <description>
+          <language value="en-US">An https:// or mailto: address of your IT, shown instead of the project's issue tracker.</language>
+          <language value="de-DE">Eine https://- oder mailto:-Adresse eurer IT, statt des Issue-Trackers des Projekts.</language>
+        </description>
+      </field>
+      <field keyName="role" type="input">
+        <label>
+          <language value="en-US">Role</language>
+          <language value="de-DE">Rolle</language>
+        </label>
+        <description>
+          <language value="en-US">viewer (look only), deployer or admin. Viewer hides deploy, rollback and cancel.</language>
+          <language value="de-DE">viewer (nur ansehen), deployer oder admin. Viewer blendet Deploy, Rollback und Abbruch aus.</language>
+        </description>
+      </field>
+      <field keyName="requireAppLock" type="checkbox">
+        <label>
+          <language value="en-US">Require the app lock</language>
+          <language value="de-DE">App-Sperre erzwingen</language>
+        </label>
+        <description>
+          <language value="en-US">Face ID or the passcode when the app opens; the person cannot turn it off.</language>
+          <language value="de-DE">Face ID oder Code beim Öffnen; die Person kann es nicht ausschalten.</language>
+        </description>
+      </field>
+      <field keyName="maxLockGraceMinutes" type="input">
+        <label>
+          <language value="en-US">Longest lock grace (minutes)</language>
+          <language value="de-DE">Längste Sperr-Kulanz (Minuten)</language>
+        </label>
+        <description>
+          <language value="en-US">0 to 60. The person can choose shorter, not longer.</language>
+          <language value="de-DE">0 bis 60. Die Person kann kürzer wählen, nicht länger.</language>
+        </description>
+      </field>
+      <field keyName="biometricsOnly" type="checkbox">
+        <label>
+          <language value="en-US">Face ID or Touch ID only to deploy</language>
+          <language value="de-DE">Zum Deployen nur Face ID oder Touch ID</language>
+        </label>
+        <description>
+          <language value="en-US">The device passcode does not confirm a deploy.</language>
+          <language value="de-DE">Der Gerätecode bestätigt keinen Deploy.</language>
+        </description>
+      </field>
+      <field keyName="strictKeyProtection" type="checkbox">
+        <label>
+          <language value="en-US">Strict key protection</language>
+          <language value="de-DE">Strenger Schutz der Schlüssel</language>
+        </label>
+        <description>
+          <language value="en-US">Keys readable only while the device is unlocked (no background checks).</language>
+          <language value="de-DE">Schlüssel nur lesbar, solange das Gerät entsperrt ist (keine Prüfung im Hintergrund).</language>
+        </description>
+      </field>
+      <field keyName="allowDeployFromPhone" type="checkbox">
+        <label>
+          <language value="en-US">Allow deploys from the phone</language>
+          <language value="de-DE">Deploys vom iPhone erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: the app only shows; rollbacks follow allowRollbackFromPhone.</language>
+          <language value="de-DE">false: die App zeigt nur; Rollbacks folgen allowRollbackFromPhone.</language>
+        </description>
+      </field>
+      <field keyName="allowRollbackFromPhone" type="checkbox">
+        <label>
+          <language value="en-US">Allow rollbacks from the phone</language>
+          <language value="de-DE">Rollbacks vom iPhone erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: no rollback from this device.</language>
+          <language value="de-DE">false: kein Rollback von diesem Gerät.</language>
+        </description>
+      </field>
+      <field keyName="allowSettingsExport" type="checkbox">
+        <label>
+          <language value="en-US">Allow exporting the settings</language>
+          <language value="de-DE">Export der Einstellungen erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: the settings file cannot be shared (it never holds keys).</language>
+          <language value="de-DE">false: die Einstellungsdatei kann nicht geteilt werden (sie enthält nie Schlüssel).</language>
+        </description>
+      </field>
+      <field keyName="allowDiagnosticsShare" type="checkbox">
+        <label>
+          <language value="en-US">Allow sharing diagnostics</language>
+          <language value="de-DE">Teilen der Diagnose erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: the masked diagnostics text cannot be shared.</language>
+          <language value="de-DE">false: der maskierte Diagnosetext kann nicht geteilt werden.</language>
+        </description>
+      </field>
+      <field keyName="hideProjectNames" type="checkbox">
+        <label>
+          <language value="en-US">Hide project names</language>
+          <language value="de-DE">Projektnamen verbergen</language>
+        </label>
+        <description>
+          <language value="en-US">Names are masked in the app, widgets and notifications.</language>
+          <language value="de-DE">Namen werden in App, Widgets und Mitteilungen maskiert.</language>
+        </description>
+      </field>
+      <field keyName="allowSpotlight" type="checkbox">
+        <label>
+          <language value="en-US">Allow Spotlight</language>
+          <language value="de-DE">Spotlight erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: projects stay out of Spotlight.</language>
+          <language value="de-DE">false: Projekte bleiben aus Spotlight heraus.</language>
+        </description>
+      </field>
+      <field keyName="allowMacLink" type="checkbox">
+        <label>
+          <language value="en-US">Allow the Mac link over iCloud</language>
+          <language value="de-DE">Verbindung zum Mac über iCloud erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: keys are not taken from a Mac over iCloud Keychain.</language>
+          <language value="de-DE">false: Schlüssel werden nicht über den iCloud-Schlüsselbund vom Mac übernommen.</language>
+        </description>
+      </field>
+      <field keyName="allowDemoMode" type="checkbox">
+        <label>
+          <language value="en-US">Allow the demo mode</language>
+          <language value="de-DE">Demo-Modus erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">false: the demo mode with made-up projects is off.</language>
+          <language value="de-DE">false: der Demo-Modus mit erfundenen Projekten ist aus.</language>
+        </description>
+      </field>
+      <field keyName="allowedProviders" type="input">
+        <label>
+          <language value="en-US">Allowed hosts</language>
+          <language value="de-DE">Erlaubte Anbieter</language>
+        </label>
+        <description>
+          <language value="en-US">Any of vercel, render, github. Keys for others are not used.</language>
+          <language value="de-DE">Beliebige aus vercel, render, github. Schlüssel für andere werden nicht genutzt.</language>
+        </description>
+      </field>
+      <field keyName="vercelTeamIds" type="input">
+        <label>
+          <language value="en-US">Vercel teams</language>
+          <language value="de-DE">Vercel-Teams</language>
+        </label>
+        <description>
+          <language value="en-US">Only these team IDs are read (no personal projects).</language>
+          <language value="de-DE">Nur diese Team-IDs werden gelesen (keine privaten Projekte).</language>
+        </description>
+      </field>
+      <field keyName="githubOrgs" type="input">
+        <label>
+          <language value="en-US">GitHub organizations</language>
+          <language value="de-DE">GitHub-Organisationen</language>
+        </label>
+        <description>
+          <language value="en-US">Only repositories of these owners are read.</language>
+          <language value="de-DE">Nur Repositories dieser Besitzer werden gelesen.</language>
+        </description>
+      </field>
+      <field keyName="blockedProjects" type="input">
+        <label>
+          <language value="en-US">Projects never deployed from the phone</language>
+          <language value="de-DE">Projekte, die nie vom iPhone deployt werden</language>
+        </label>
+        <description>
+          <language value="en-US">Names, or a prefix ending in * (shop-*).</language>
+          <language value="de-DE">Namen oder ein Präfix mit * am Ende (shop-*).</language>
+        </description>
+      </field>
+      <field keyName="keyMaxAgeDays" type="input">
+        <label>
+          <language value="en-US">Oldest key (days)</language>
+          <language value="de-DE">Ältester Schlüssel (Tage)</language>
+        </label>
+        <description>
+          <language value="en-US">1 to 3650. An older key is reported and named in the app.</language>
+          <language value="de-DE">1 bis 3650. Ein älterer Schlüssel wird gemeldet und in der App genannt.</language>
+        </description>
+      </field>
+      <field keyName="maxBulkDeploy" type="input">
+        <label>
+          <language value="en-US">Most projects at once</language>
+          <language value="de-DE">Höchstens Projekte auf einmal</language>
+        </label>
+        <description>
+          <language value="en-US">1 to 500, for "Go live" with several projects.</language>
+          <language value="de-DE">1 bis 500, für „Live stellen“ mit mehreren Projekten.</language>
+        </description>
+      </field>
+      <field keyName="undoWindowMinSeconds" type="input">
+        <label>
+          <language value="en-US">Shortest undo window (seconds)</language>
+          <language value="de-DE">Kürzestes Zurücknehmen-Fenster (Sekunden)</language>
+        </label>
+        <description>
+          <language value="en-US">0 to 30 before a deploy really starts. The person can choose longer.</language>
+          <language value="de-DE">0 bis 30, bevor ein Deploy wirklich startet. Die Person kann länger wählen.</language>
+        </description>
+      </field>
+      <field keyName="minimumAppVersion" type="input">
+        <label>
+          <language value="en-US">Minimum app version</language>
+          <language value="de-DE">Mindestversion der App</language>
+        </label>
+        <description>
+          <language value="en-US">Like 1.2 or 1.2.3. An older app does not deploy and says to update.</language>
+          <language value="de-DE">Wie 1.2 oder 1.2.3. Eine ältere App deployt nicht und sagt, dass ein Update nötig ist.</language>
+        </description>
+      </field>
+      <field keyName="notificationPreview" type="input">
+        <label>
+          <language value="en-US">Notification preview</language>
+          <language value="de-DE">Vorschau in Mitteilungen</language>
+        </label>
+        <description>
+          <language value="en-US">none, counts or full. The stricter of this and the person's choice counts.</language>
+          <language value="de-DE">none, counts oder full. Das Strengere aus dieser und der Wahl der Person gilt.</language>
+        </description>
+      </field>
+    </fieldGroup>
+  </presentation>
+</managedAppConfiguration>

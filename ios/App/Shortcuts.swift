@@ -6,6 +6,14 @@ import SwiftUI
 struct ListActions {
     let filter: (ListShortcut) -> Void
     let pin: (() -> Void)?
+    var search: () -> Void = {}
+    var toggleChanged: () -> Void = {}
+    var toggleGroups: () -> Void = {}
+    /// Nil without a selected project (or one that is not waiting).
+    var hide: (() -> Void)?
+    var copy: (() -> Void)?
+    /// ⌘5 and ⌘6 only with two hosts.
+    var twoHosts = false
 }
 extension FocusedValues {
     @Entry var listActions: ListActions?
@@ -20,6 +28,8 @@ extension ListShortcut {
         case .waiting: L("Waiting", "Wartend")
         case .building: L("Building", "Baut")
         case .failed: L("Failed", "Fehler")
+        case .vercel: "Vercel"
+        case .render: "Render"
         }
     }
 }
@@ -31,8 +41,18 @@ struct ListCommands: Commands {
         CommandGroup(after: .sidebar) {
             ForEach(ListShortcut.allCases, id: \.self) { s in
                 Button(s.title) { list?.filter(s) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(s.rawValue)"))).disabled(list == nil)
+                    .keyboardShortcut(KeyEquivalent(Character("\(s.rawValue)")))
+                    .disabled(list == nil || (s.rawValue > 4 && list?.twoHosts != true))
             }
+            Button(L("Search", "Suchen")) { list?.search() }.keyboardShortcut("f").disabled(list == nil)
+            Button(L("Only changed projects", "Nur geänderte Projekte")) { list?.toggleChanged() }
+                .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(list == nil)
+            Button(L("Group by repository", "Nach Repository gruppieren")) { list?.toggleGroups() }
+                .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(list == nil)
+            Button(L("Hide the selected project until tomorrow", "Ausgewähltes Projekt bis morgen ausblenden")) { list?.hide?() }
+                .keyboardShortcut("h", modifiers: [.command, .shift]).disabled(list?.hide == nil)
+            Button(L("Copy the selected project's domain", "Domain des gewählten Projekts kopieren")) { list?.copy?() }
+                .keyboardShortcut("c").disabled(list?.copy == nil)
             Button(L("Back to the list", "Zurück zur Liste")) { selected?.wrappedValue = nil }
                 .keyboardShortcut("[").disabled(selected?.wrappedValue == nil)
             Button(L("Pin or unpin the selected project", "Ausgewähltes Projekt anheften oder lösen")) { list?.pin?() }
@@ -43,7 +63,10 @@ struct ListCommands: Commands {
 
 struct ShortcutsView: View {
     private var rows: [(String, String)] {
-        [("⌘R", L("Reload", "Neu laden")), ("⌘F", L("Search", "Suchen"))]
+        [("⌘R", L("Reload", "Neu laden")), ("⌘F", L("Search", "Suchen")), ("⎋", L("Clear the search", "Suche leeren")),
+         ("⌘⇧C", L("Only changed projects", "Nur geänderte Projekte")), ("⌘⇧G", L("Group by repository", "Nach Repository gruppieren")),
+         ("⌘⇧H", L("Hide the selected project until tomorrow", "Ausgewähltes Projekt bis morgen ausblenden")),
+         ("⌘C", L("Copy the selected project's domain", "Domain des gewählten Projekts kopieren"))]
             + ListShortcut.allCases.map { ("⌘\($0.rawValue)", L("Filter: ", "Filter: ") + $0.title) }
             + [("⌘[", L("Back to the list", "Zurück zur Liste")),
                ("⌘P", L("Pin or unpin", "Anheften oder lösen")),

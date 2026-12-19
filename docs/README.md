@@ -12,6 +12,8 @@ Deutsch: [README.de.md](README.de.md).
 | [SAFE-START.md](SAFE-START.md) | Trying it safely: look first, then one project, then all |
 | [MIGRATING.md](MIGRATING.md) | Moving from auto-deploy to one deploy a day: find what builds, agree a rule, turn it off, add the safety nets |
 | [RECIPES.md](RECIPES.md) | Short answers to "how do I …": one deploy a day, no deploys on Fridays, is it safe to ship, go back, what did it save |
+| [ANSWERS.md](ANSWERS.md) | Sourced answers for Reddit, Discord and Stack Overflow, each with the guide link |
+| [MISSING-GUIDES.md](MISSING-GUIDES.md) | Guides nobody has written yet, as a checklist of small contribution tasks |
 | [SECURITY-MODEL.md](SECURITY-MODEL.md) | What the app reads, stores and sends, in plain language (the full model: SECURITY.md) |
 | [SAFE-DEPLOY.md](SAFE-DEPLOY.md) | Deploys that are safe to batch: green CI, health check with rollback, deploy windows, risk light |
 | [AUTO-DEPLOY.md](AUTO-DEPLOY.md) | What turning auto-deploy off changes, and how to turn it back on |

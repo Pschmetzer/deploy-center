@@ -1,0 +1,429 @@
+// Deploy Center for iPhone — The team rules of deploy-center.json, read the way `deploys` reads them (lib/team.sh,
+// docs/TEAM.md): observers, a shared freeze, a shared deploy window and the two-person rule (approvals). The Mac checks
+// them before every production deploy; this is the same check for the phone, as pure logic (no UIKit, no network), so
+// ios/Tests can run it. The answers of GitHub (reviews, labels, label events, who may push) are handed in; nothing here
+// asks for them, and nothing here starts or changes a deploy.
+//
+// Fail closed: a file that cannot be read, a value of the wrong type, an unknown time zone or approvals that cannot be
+// checked refuse the deploy and say why. Previews need no approval, as on the Mac.
+
+import Foundation
+
+enum TeamRules {
+    /// The largest file read (the CLI reads any size; a team file is a few KB).
+    static let maxBytes = 256 * 1024
+    static let fileNames = ["deploy-center.json", ".deploy-center.json"]
+
+    struct Freeze: Equatable {
+        var from: String
+        var to: String
+        var reason: String?
+        var tz: String?
+    }
+
+    struct Window: Equatable {
+        var days: [String]?
+        var from: String?
+        var to: String?
+        var tz: String?
+        var dates: [String]?
+    }
+
+    struct Observer: Equatable {
+        var login: String
+        /// "2026-12-31" (counts until that day ends, UTC) or a full ISO time; nil: always.
+        var until: String?
+    }
+
+    struct Entry: Equatable {
+        var approvals: Int?
+        var approvalsValidHours: Int?
+        var freeze: [Freeze] = []
+        var window: [Window]?
+        var ignored = false
+    }
+
+    struct File: Equatable {
+        var defaults = Entry()
+        var projects: [String: Entry] = [:]
+        var observers: [Observer] = []
+        /// What is wrong in the file. Any problem refuses a production deploy until the file is fixed.
+        var problems: [String] = []
+    }
+
+    /// The rules for one project: the file's defaults, then its entry for the project.
+    struct Rules: Equatable {
+        var approvals = 0
+        var approvalsValidHours: Int?
+        var freeze: [Freeze] = []
+        var window: [Window]?
+        var ignored = false
+        var observers: [Observer] = []
+        var problems: [String] = []
+    }
+
+    // MARK: Reading the file
+
+    static func parse(_ data: Data) -> File {
+        var f = File()
+        guard data.count <= maxBytes else { f.problems.append("the file is larger than \(maxBytes / 1024) KB"); return f }
+        var bytes = data
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { bytes = bytes.dropFirst(3) }   // a BOM from a Windows editor
+        guard let any = try? JSONSerialization.jsonObject(with: bytes), let top = any as? [String: Any] else {
+            f.problems.append("not a JSON object"); return f
+        }
+        f.defaults = entry(top, at: "", problems: &f.problems)
+        if let p = top["projects"] {
+            if let projects = p as? [String: Any] {
+                for (name, value) in projects {
+                    guard let o = value as? [String: Any] else { f.problems.append("projects.\(name): must be an object"); continue }
+                    f.projects[name] = entry(o, at: "projects.\(name).", problems: &f.problems)
+                }
+            } else { f.problems.append("projects: must be an object") }
+        }
+        if let i = top["ignored"] {
+            if let list = i as? [Any], list.allSatisfy({ $0 is String }) {
+                for case let n as String in list { f.projects[n, default: Entry()].ignored = true }
+            } else { f.problems.append("ignored: must be a list of names") }
+        }
+        if let o = top["observers"] {
+            if let list = o as? [Any] {
+                for item in list {
+                    if let s = item as? String, !s.isEmpty { f.observers.append(Observer(login: s)) }
+                    else if let d = item as? [String: Any], let s = d["login"] as? String, !s.isEmpty {
+                        f.observers.append(Observer(login: s, until: d["until"].map { "\($0)" }))
+                    } else { f.problems.append("observers: each must be a login or {\"login\", \"until\"}") }
+                }
+            } else { f.problems.append("observers: must be a list") }
+        }
+        return f
+    }
+
+    private static func int(_ v: Any?, _ range: ClosedRange<Int>, _ name: String, problems: inout [String]) -> Int? {
+        guard let v else { return nil }
+        // JSONSerialization gives NSNumber; a Bool is an NSNumber too and must not read as 0 or 1.
+        if let n = v as? NSNumber, String(cString: n.objCType) != "c", n.doubleValue == n.doubleValue.rounded(),
+           range.contains(n.intValue) { return n.intValue }
+        problems.append("\(name): must be a whole number from \(range.lowerBound) to \(range.upperBound)")
+        return nil
+    }
+
+    private static func oneOrList(_ v: Any) -> [[String: Any]]? {
+        if let o = v as? [String: Any] { return [o] }
+        if let l = v as? [Any] { let objects = l.compactMap { $0 as? [String: Any] }; return objects.count == l.count ? objects : nil }
+        return nil
+    }
+
+    private static func entry(_ o: [String: Any], at: String, problems: inout [String]) -> Entry {
+        var e = Entry()
+        e.approvals = int(o["approvals"], 0...10, at + "approvals", problems: &problems)
+        e.approvalsValidHours = int(o["approvalsValidHours"], 1...1_000_000, at + "approvalsValidHours", problems: &problems)
+        if let z = o["freeze"] {
+            if let list = oneOrList(z) {
+                for (i, d) in list.enumerated() {
+                    guard let from = d["from"] as? String, isStamp(from), let to = d["to"] as? String, isStamp(to) else {
+                        problems.append("\(at)freeze[\(i)]: from and to are needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM"); continue
+                    }
+                    e.freeze.append(Freeze(from: from, to: to, reason: d["reason"] as? String, tz: d["tz"] as? String))
+                }
+            } else { problems.append("\(at)freeze: must be an object or a list of objects") }
+        }
+        if let w = o["window"] {
+            if let list = oneOrList(w) {
+                var ws: [Window] = []
+                for (i, d) in list.enumerated() {
+                    let days = d["days"] as? [String], from = d["from"] as? String, to = d["to"] as? String
+                    let known = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+                    if (d["days"] != nil && (days == nil || !days!.allSatisfy { known.contains($0.lowercased()) }))
+                        || (d["from"] != nil && (from == nil || minutes(from!) == nil))
+                        || (d["to"] != nil && (to == nil || minutes(to!) == nil)) {
+                        problems.append("\(at)window[\(i)]: days are mon … sun, from and to are HH:MM"); continue
+                    }
+                    ws.append(Window(days: days, from: from, to: to, tz: d["tz"] as? String, dates: d["dates"] as? [String]))
+                }
+                e.window = ws
+            } else { problems.append("\(at)window: must be an object or a list of objects") }
+        }
+        // At the top "ignored" is the list of names (read in parse), under a project it is true or false.
+        if !at.isEmpty, let i = o["ignored"] { if let b = i as? Bool { e.ignored = b } else { problems.append(at + "ignored: must be true or false") } }
+        return e
+    }
+
+    static func isStamp(_ s: String) -> Bool {
+        s.range(of: #"^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$"#, options: .regularExpression) != nil
+    }
+
+    static func minutes(_ hm: String) -> Int? {
+        let p = hm.split(separator: ":", omittingEmptySubsequences: false)
+        guard p.count == 2, let h = Int(p[0]), let m = Int(p[1]), (0...24).contains(h), (0...59).contains(m), h * 60 + m <= 1440 else { return nil }
+        return h * 60 + m
+    }
+
+    /// The rules for <project>. A freeze adds up (the defaults' and the project's both close); the rest of the
+    /// project's entry replaces the default.
+    static func rules(for project: String, in f: File) -> Rules {
+        var r = Rules()
+        let p = f.projects[project]
+        r.approvals = p?.approvals ?? f.defaults.approvals ?? 0
+        r.approvalsValidHours = p?.approvalsValidHours ?? f.defaults.approvalsValidHours
+        r.freeze = f.defaults.freeze + (p?.freeze ?? [])
+        r.window = p?.window ?? f.defaults.window
+        r.ignored = p?.ignored ?? false
+        r.observers = f.observers
+        r.problems = f.problems
+        return r
+    }
+
+    // MARK: Clock
+
+    /// "YYYY-MM-DD", "HH:MM" and "mon" … "sun" of <now> in <zone>.
+    static func parts(_ now: Date, _ zone: TimeZone) -> (date: String, time: String, day: String) {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = zone
+        let c = cal.dateComponents([.year, .month, .day, .hour, .minute, .weekday], from: now)
+        let days = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+        return (String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!), String(format: "%02d:%02d", c.hour!, c.minute!), days[(c.weekday! - 1) % 7])
+    }
+
+    static func zone(_ id: String?, local: TimeZone) -> TimeZone? {
+        guard let id, !id.isEmpty else { return local }
+        return TimeZone(identifier: id)
+    }
+
+    // MARK: Observers
+
+    static func isObserver(_ login: String, _ observers: [Observer], now: Date) -> Bool {
+        observers.contains { o in
+            guard o.login.lowercased() == login.lowercased() else { return false }
+            guard let u = o.until else { return true }
+            return now < (end(of: u) ?? .distantFuture)   // a date that cannot be read keeps it counting
+        }
+    }
+
+    static func end(of until: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        if until.contains("T") {
+            let s = until.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)
+            return f.date(from: s)
+        }
+        return f.date(from: until + "T23:59:59Z").map { $0.addingTimeInterval(1) }
+    }
+
+    // MARK: Freeze and window
+
+    /// The freeze that closes deploys at <now>, if any. Both ends are included: "to" as a date is that whole day, with
+    /// HH:MM that whole minute. A freeze with a time zone this phone does not know closes (as an unknown zone on the Mac).
+    static func activeFreeze(_ spans: [Freeze], now: Date) -> Freeze? {
+        spans.first { f in
+            guard let z = zone(f.tz ?? "UTC", local: TimeZone(identifier: "UTC")!) else { return true }
+            let p = parts(now, z), at = p.date + " " + p.time
+            func stamp(_ s: String, end: Bool) -> String {
+                if s.count == 10 { return s + (end ? " 24:00" : " 00:00") }
+                return String(s.replacingOccurrences(of: "T", with: " ").prefix(16))
+            }
+            return stamp(f.from, end: false) <= at && at <= stamp(f.to, end: true)
+        }
+    }
+
+    /// Whether one of the windows is open at <now> (any one is enough). A window over midnight ("22:00" to "02:00") is
+    /// open after its start on its days and before its end on the day after. "tz" missing: this phone's zone.
+    static func windowOpen(_ windows: [Window], now: Date, local: TimeZone = .current) -> Bool {
+        windows.contains { w in
+            guard let z = zone(w.tz, local: local) else { return false }
+            let n = parts(now, z), y = parts(now.addingTimeInterval(-86400), z)
+            func on(_ day: String, _ date: String) -> Bool {
+                (w.days == nil || w.days!.map { String($0.lowercased().prefix(3)) }.contains(day)) && (w.dates == nil || w.dates!.contains(date))
+            }
+            guard let t = minutes(n.time), let f = minutes(w.from ?? "00:00"), let u = minutes(w.to ?? "24:00") else { return false }
+            if f <= u { return on(n.day, n.date) && t >= f && t < u }
+            return (on(n.day, n.date) && t >= f) || (on(y.day, y.date) && t < u)
+        }
+    }
+
+    static func says(_ w: Window) -> String {
+        "\((w.days ?? ["every day"]).joined(separator: ", ")) \(w.from ?? "00:00")–\(w.to ?? "24:00")\(w.tz.map { " " + $0 } ?? "")"
+    }
+
+    // MARK: Approvals (the two-person rule)
+
+    struct Review: Equatable {
+        var login: String
+        var state: String          // APPROVED, CHANGES_REQUESTED, COMMENTED, DISMISSED
+        var commitID: String?
+        var submittedAt: String?
+        var url: String?
+    }
+
+    struct Pull: Equatable {
+        var number: Int
+        var url: String?
+        var head: String?
+        var labels: [String] = []
+        var reviews: [Review] = []
+    }
+
+    struct Issue: Equatable {
+        var number: Int
+        var url: String?
+        var title = ""
+        var body = ""
+        var labels: [String] = []
+    }
+
+    struct LabelEvent: Equatable {
+        var label: String
+        var actor: String
+        var createdAt: String?
+    }
+
+    struct Approval: Equatable {
+        var user: String
+        var via: String
+        var url: String?
+        var at: String?
+    }
+
+    static let labelPrefix = "deploy-approved-by:"
+
+    /// Reviews that approve: the newest review of each person who is not <me> (comments do not count), approved, and
+    /// of the PR's head when GitHub names both commits (a review of an older head did not see the final content).
+    static func fromReviews(_ pulls: [Pull], me: String) -> [Approval] {
+        pulls.flatMap { pr -> [Approval] in
+            let byUser = Dictionary(grouping: pr.reviews.filter { !$0.login.isEmpty && $0.login.lowercased() != me.lowercased() && $0.state != "COMMENTED" }) { $0.login }
+            return byUser.keys.sorted().compactMap { login in
+                // The newest; on a tie the later one in GitHub's order (as jq's max_by).
+                let list = byUser[login]!
+                var newest = list[0]
+                for r in list.dropFirst() where (r.submittedAt ?? "") >= (newest.submittedAt ?? "") { newest = r }
+                guard newest.state == "APPROVED" else { return nil }
+                if let h = pr.head, !h.isEmpty, let c = newest.commitID, c != h { return nil }
+                return Approval(user: login, via: "review on PR #\(pr.number)", url: newest.url, at: newest.submittedAt)
+            }
+        }
+    }
+
+    /// Open issues that name the commit by its first 12 characters (7 collide too easily).
+    static func naming(_ issues: [Issue], sha: String) -> [Issue] {
+        let short = String(sha.prefix(12))
+        guard short.count == 12 else { return [] }
+        return issues.filter { ($0.title + " " + $0.body).contains(short) }
+    }
+
+    /// A label deploy-approved-by:<login> counts only when <login> added it themself (its newest "labeled" event), and
+    /// never for <me>. <events> are each item's events by its number.
+    static func fromLabels(pulls: [Pull], issues: [Issue], events: [Int: [LabelEvent]], me: String) -> [Approval] {
+        var seen = Set<Int>(), items: [(Int, String?, [String])] = []
+        for p in pulls where seen.insert(p.number).inserted { items.append((p.number, p.url, p.labels)) }
+        for i in issues where seen.insert(i.number).inserted { items.append((i.number, i.url, i.labels)) }
+        return items.sorted { $0.0 < $1.0 }.flatMap { (num, url, labels) -> [Approval] in
+            labels.filter { $0.hasPrefix(labelPrefix) }.compactMap { label in
+                let who = String(label.dropFirst(labelPrefix.count))
+                guard !who.isEmpty, who.lowercased() != me.lowercased() else { return nil }
+                guard let e = events[num]?.last(where: { $0.label == label }), e.actor.lowercased() == who.lowercased() else { return nil }
+                return Approval(user: who, via: "label on #\(num)", url: url, at: e.createdAt)
+            }
+        }
+    }
+
+    /// Only people who may push count; one approval per person (the first found, sorted by login as the CLI does).
+    static func counted(_ all: [Approval], canPush: Set<String>) -> [Approval] {
+        let allowed = Set(canPush.map { $0.lowercased() })
+        var out: [Approval] = [], seen = Set<String>()
+        for a in all.filter({ allowed.contains($0.user.lowercased()) }).enumerated().sorted(by: { ($0.element.user.lowercased(), $0.offset) < ($1.element.user.lowercased(), $1.offset) }).map(\.element)
+        where seen.insert(a.user.lowercased()).inserted { out.append(a) }
+        return out
+    }
+
+    /// With approvalsValidHours, approvals older than that no longer count. An approval without a time counts.
+    static func expire(_ have: [Approval], validHours: Int?, now: Date) -> (have: [Approval], expired: [(Approval, Int)]) {
+        guard let h = validHours else { return (have, []) }
+        let f = ISO8601DateFormatter()
+        var keep: [Approval] = [], gone: [(Approval, Int)] = []
+        for a in have {
+            let at = a.at.flatMap { f.date(from: $0.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)) }
+            let age = at.map { now.timeIntervalSince($0) } ?? 0
+            if age > Double(h) * 3600 { gone.append((a, Int(age / 3600))) } else { keep.append(a) }
+        }
+        return (keep, gone)
+    }
+
+    // MARK: The decision
+
+    enum Action: Equatable { case deploy(production: Bool), rollback, cancel }
+
+    /// What GitHub said about the approvals of the commit to deploy.
+    enum ApprovalAnswer: Equatable {
+        case found([Approval])
+        /// GitHub could not be read (offline, rate limit, no token): not "no approvals".
+        case unreadable(String)
+    }
+
+    struct Decision: Equatable {
+        var allowed: Bool
+        /// Stable codes for the audit log and support: observer, file, freeze, window, approvals.unreadable, approvals.missing, login.unknown.
+        var codes: [String]
+        var reasons: [String]
+        var need = 0
+        var have: [Approval] = []
+        var expired: [String] = []
+    }
+
+    /// Whether <action> on <project> may go ahead under <rules>. <login> is the GitHub login of this phone's token (nil:
+    /// not known). Order as on the Mac: observer, then (production deploys only) the file's problems, freeze, window and
+    /// approvals. A rollback and a cancel are refused only for observers: they are how a bad deploy is undone.
+    static func decide(_ action: Action, project: String, rules: Rules, login: String?, approvals: ApprovalAnswer?, now: Date,
+                       local: TimeZone = .current) -> Decision {
+        var d = Decision(allowed: true, codes: [], reasons: [])
+        func refuse(_ code: String, _ why: String) { d.allowed = false; d.codes.append(code); d.reasons.append(why) }
+        if let login, isObserver(login, rules.observers, now: now) {
+            refuse("observer", L("\(login) is an observer in deploy-center.json: observers can look, not deploy.",
+                                 "\(login) ist Beobachter in deploy-center.json: Beobachter können schauen, nicht deployen."))
+            return d
+        }
+        if login == nil, !rules.observers.isEmpty {
+            refuse("login.unknown", L("deploy-center.json lists observers, and this phone does not know its GitHub login: add a GitHub token.",
+                                      "deploy-center.json nennt Beobachter, und dieses iPhone kennt seinen GitHub-Login nicht: GitHub-Token hinzufügen."))
+            return d
+        }
+        guard case .deploy(production: true) = action else { return d }
+        if !rules.problems.isEmpty {
+            refuse("file", L("deploy-center.json has errors (\(rules.problems.prefix(3).joined(separator: "; "))). Until it is fixed, \(project) is not deployed from here.",
+                             "deploy-center.json hat Fehler (\(rules.problems.prefix(3).joined(separator: "; "))). Bis das behoben ist, wird \(project) nicht von hier deployt."))
+            return d
+        }
+        if let f = activeFreeze(rules.freeze, now: now) {
+            let why = f.reason.map { " „\($0.prefix(80))“" } ?? ""
+            refuse("freeze", L("Deploys are frozen\(why) until \(f.to)\(f.tz.map { " " + $0 } ?? "").",
+                               "Deploys sind eingefroren\(why) bis \(f.to)\(f.tz.map { " " + $0 } ?? "")."))
+            return d
+        }
+        if let w = rules.window, !w.isEmpty, !windowOpen(w, now: now, local: local) {
+            let says = w.map(says).joined(separator: "; ")
+            refuse("window", L("Outside the shared deploy window (\(says)).", "Außerhalb des gemeinsamen Deploy-Fensters (\(says))."))
+            return d
+        }
+        d.need = rules.approvals
+        guard rules.approvals > 0 else { return d }
+        switch approvals {
+        case nil:
+            refuse("approvals.unreadable", L("\(project) needs \(rules.approvals) approval(s); they have not been checked yet.",
+                                             "\(project) braucht \(rules.approvals) Freigabe(n); sie sind noch nicht geprüft."))
+        case .unreadable(let why):
+            refuse("approvals.unreadable", L("\(project) needs \(rules.approvals) approval(s), but GitHub could not be read to check them (\(why)). Nothing was started.",
+                                             "\(project) braucht \(rules.approvals) Freigabe(n), aber GitHub war nicht lesbar (\(why)). Es wurde nichts gestartet."))
+        case .found(let all):
+            let e = expire(all, validHours: rules.approvalsValidHours, now: now)
+            d.have = e.have
+            d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \($0.1) h)" }
+            if e.have.count < rules.approvals {
+                var why = L("\(project) needs \(rules.approvals) approval(s) from someone other than you; found \(e.have.count).",
+                            "\(project) braucht \(rules.approvals) Freigabe(n) von jemand anderem als dir; gefunden: \(e.have.count).")
+                if !d.expired.isEmpty, let h = rules.approvalsValidHours {
+                    why += " " + L("Expired (approvals count for \(h) h): \(d.expired.joined(separator: ", ")). Ask again.",
+                                   "Abgelaufen (Freigaben gelten \(h) h): \(d.expired.joined(separator: ", ")). Neu anfragen.")
+                }
+                refuse("approvals.missing", why)
+            }
+        }
+        return d
+    }
+}
