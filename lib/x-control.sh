@@ -54,6 +54,12 @@
 #                                                   watch --nudge does it each round. --on-stop on: the plugin hook lets a
 #                                                   turn that ends right after announcing its next step (and asks
 #                                                   nothing) go on once, the moment it ends
+#   deploys control loops [--n 3] [--min 10] [--json]
+#                                                   sessions that turn in circles: the same error text or the same tool
+#                                                   call N times (DEPLOYS_CONTROL_LOOP_N, 3) within the last M minutes
+#                                                   (DEPLOYS_CONTROL_LOOP_MIN, 10), read from the transcripts of every
+#                                                   session (with or without the plugin); `list` marks them with ↻ and
+#                                                   `alert` tells each once. Only shown and told; nothing is stopped
 #   deploys control log <session> [--last N]       what Deploy Center handed that session, when and at which step
 #                                                   (the last N, default 20); read only
 #   deploys control unsend <session>                withdraw the messages that session has not read yet
@@ -66,7 +72,7 @@
 # it. Nothing here approves anything for a session, changes its permissions or runs text from a message: a message is
 # plain text the session reads; ending a call is a signal to its processes, only with --yes.
 # Sourced by deploys; uses die, die_usage, json, CONFIG_DIR.
-# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test, nudge one that hangs | deploys control list|count|show|watch|alert|send|abort|nudge|clean|history|limit [--json]
+# x-command: control | watch the Claude Code sessions on this Mac, send them a message, end a hung test, nudge one that hangs | deploys control list|count|show|watch|alert|loops|send|abort|nudge|clean|history|limit [--json]
 
 CONTROL_DIR="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/control"
 
@@ -244,9 +250,13 @@ control_alert() {
   # quiet hours: nothing is told and nothing marked as told, so a hang that lasts is told once they are over
   control_quiet && return 0
   rows="$(control_rows "${1:-}")"
+  local loops; loops="$(control_loops)"
   seen='{}'; [ -s "$f" ] && jq -e 'type == "object"' "$f" >/dev/null 2>&1 && seen="$(cat "$f")"
   # what to tell now: [{key, value, title, msg}]; one that is over drops out of the file, so a new one is told again
-  ev="$(jq -c --argjson am "$am" --argjson wm "$wm" --argjson bm "$bm" --argjson now "$(date +%s)" '[.[] | (.cwd | split("/") | map(select(. != "")) | last // "?") as $dir
+  ev="$(jq -c --argjson am "$am" --argjson wm "$wm" --argjson bm "$bm" --argjson now "$(date +%s)" --argjson loops "$loops" --argjson lm "$(control_loop_min)" '[($loops[]
+       | {key: "loop:\(.session)", value: "\(.kind):\(.what | gsub("[0-9]+"; "#"))", title: "Claude Code session turns in circles in",
+          msg: "\(if .folder == "" then "?" else .folder end): \(if .kind == "error" then "the same error" else "the same call" end) \(.count)x in \($lm) min: \(.what)"}),
+    (.[] | (.cwd | split("/") | map(select(. != "")) | last // "?") as $dir
     | (select(.stuck and .state == "working")
        | {key: .session, value: "\(.session):\(.bash.since // ("idle" + ((.lastAt // 0) | tostring)))",
           title: "Claude Code session stuck in", msg: "\($dir): \(.reason)"}),
@@ -258,7 +268,7 @@ control_alert() {
           msg: "\($dir): done, waits for you for \(.waitingS / 60 | floor) min"}),
       (select($bm >= 0 and .startedAt != null and .state == "working" and ($now - .startedAt) >= $bm * 60)
        | {key: "budget:\(.session)", value: "\(.session):\(.startedAt)", title: "Claude Code session over its time budget in",
-          msg: "\($dir): runs for \(($now - .startedAt) / 60 | floor) min, the budget is \($bm)"})]' <<<"$rows")"
+          msg: "\($dir): runs for \(($now - .startedAt) / 60 | floor) min, the budget is \($bm)"}))]' <<<"$rows")"
   msgs="$(jq -r --argjson seen "$seen" '.[] | select($seen[.key] != .value) | "\(.key)\t\(.title)\t\(.msg)"' <<<"$ev")"
   while IFS= read -r line; do
     [ -n "$line" ] || continue
@@ -368,6 +378,68 @@ control_transcript_facts() {
        lastText: ($t[-300:] // "")}' 2>/dev/null || echo '{}'
 }
 
+# --- loops: the same error or the same call again and again within a few minutes -------------------------------------
+# Tools that read or keep notes are left out of the same-call count: reading a file three times is no loop.
+CONTROL_LOOP_SKIP='["Read","Glob","Grep","LS","TodoWrite","TaskCreate","TaskUpdate","TaskList","TaskGet","ToolSearch"]'
+
+control_loop_n() { local n="${DEPLOYS_CONTROL_LOOP_N:-3}"; case "$n" in ''|*[!0-9]*|0|1) n=3 ;; esac; echo "$n"; }
+control_loop_min() { local m="${DEPLOYS_CONTROL_LOOP_MIN:-10}"; case "$m" in ''|*[!0-9]*|0) m=10 ;; esac; echo "$m"; }
+control_loop_now() { if [ -n "${DEPLOYS_CONTROL_LOOP_NOW:-}" ]; then echo "$DEPLOYS_CONTROL_LOOP_NOW"; else date +%s; fi; }
+
+# control_loop_facts <transcript> [<n>] [<minutes>]: {session, folder, kind, count, what, since} when, within the last
+# <minutes> of the transcript, one error text (kind "error": numbers and spaces do not count) or one tool call with the
+# same input (kind "call") came <n> times or more; else null. The most repeated wins, an error before a call. Only the
+# last 600 lines are read; `what` is cut to 100 characters with keys masked.
+control_loop_facts() {
+  local p="$1" n="${2:-$(control_loop_n)}" m="${3:-$(control_loop_min)}" out
+  case "$n" in ''|*[!0-9]*) n=3 ;; esac; case "$m" in ''|*[!0-9]*) m=10 ;; esac
+  [ -n "$p" ] && [ -f "$p" ] && [ -O "$p" ] || { echo null; return 0; }
+  out="$(tail -n 600 "$p" 2>/dev/null | jq -Rsc --argjson n "$n" --argjson since "$(( $(control_loop_now) - m * 60 ))" \
+      --argjson skip "$CONTROL_LOOP_SKIP" --arg f "$p" '
+    def txt: if type == "string" then . elif type == "array" then ([.[] | objects | select(.type == "text") | .text] | join(" ")) else "" end;
+    def short: gsub("\\s+"; " ") | ltrimstr(" ") | .[0:100];
+    [split("\n")[] | fromjson? | objects] as $all
+    | [$all[] | . + {t: ((.timestamp // "") | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null))} | select(.t != null and .t >= $since)] as $l
+    | ([$l[] | select(.type == "assistant") | .t as $t | .message.content[]? | objects | select(.type == "tool_use")
+        | select(.name as $x | $skip | index($x) | not)
+        | {id, t: $t, k: ({name, input} | tojson),
+           what: (.name + " " + ((.input.command // .input.file_path // .input.url // .input.pattern // (.input | tojson)) | tostring | short))}]
+       | unique_by(.id)) as $calls
+    | [$l[] | select(.type == "user") | .t as $t | .message.content[]? | objects | select(.type == "tool_result" and .is_error == true)
+        | (.content | txt) as $x | select($x != "")
+        | {t: $t, k: ($x | gsub("[0-9]+"; "#") | gsub("\\s+"; " ") | .[0:200]), what: ($x | short)}] as $errs
+    | ([$errs | group_by(.k)[] | select(length >= $n) | {kind: "error", count: length, what: .[-1].what, since: (map(.t) | min)}]
+       + [$calls | group_by(.k)[] | select(length >= $n) | {kind: "call", count: length, what: .[-1].what, since: (map(.t) | min)}])
+    | sort_by(-.count, (if .kind == "error" then 0 else 1 end)) | .[0] // null
+    | if . == null then null else
+        {session: ([$all[] | .sessionId // empty][0] // ($f | split("/") | last | sub("\\.jsonl$"; ""))),
+         folder: ([$all[] | .cwd // empty] | last // "" | sub("/+$"; "") | split("/") | last // "")} + . end' 2>/dev/null)" || out=null
+  [ -n "$out" ] || out=null
+  if declare -F af_mask >/dev/null; then printf '%s\n' "$out" | af_mask; else printf '%s\n' "$out"; fi
+}
+
+# control_loops [<n>] [<minutes>]: JSON [{session, folder, kind, count, what, since}] over every main transcript
+# (DEPLOYS_CLAUDE_PROJECTS) written in the last <minutes>: sessions with or without the plugin.
+control_loops() {
+  local root="${DEPLOYS_CLAUDE_PROJECTS:-$HOME/.claude/projects}" m="${2:-$(control_loop_min)}" f
+  [ -d "$root" ] || { echo '[]'; return 0; }
+  # -mmin: only what changed in the window (+1 for the clock); a test clock (DEPLOYS_CONTROL_LOOP_NOW) reads all
+  { if [ -n "${DEPLOYS_CONTROL_LOOP_NOW:-}" ]; then find "$root" -name '*.jsonl' -type f ! -path '*/subagents/*' 2>/dev/null
+    else find "$root" -name '*.jsonl' -type f -mmin "-$((m + 1))" ! -path '*/subagents/*' 2>/dev/null; fi; } \
+    | while IFS= read -r f; do control_loop_facts "$f" "${1:-}" "$m"; done | jq -sc 'map(select(. != null)) | sort_by(-.count)'
+}
+
+# control_with_loops <rows>: control_rows with .loop ({kind, count, what, since} or null) on each live session.
+control_with_loops() {
+  local rows="$1" out='{}' line id tr l
+  while IFS=$'\t' read -r id tr; do
+    [ -n "$id" ] && [ -n "$tr" ] || continue
+    l="$(control_loop_facts "$tr")"; [ "$l" != null ] || continue
+    out="$(jq -c --arg k "$id" --argjson v "$l" '.[$k] = ($v | del(.session, .folder))' <<<"$out")"
+  done < <(jq -r '.[] | select(.state != "ended" and .state != "gone") | [.session, (.transcript // "")] | @tsv' <<<"$rows")
+  jq -c --argjson l "$out" 'map(. + {loop: ($l[.session] // null)})' <<<"$rows"
+}
+
 # control_nudge_plan <rows> <idle min> <loop n> <dead min> <nudged state>: JSON [{session, folder, action, key, why}].
 # action: "abort" (a Bash call over its limit: end it and tell the session), "note" (a message: go on, or break the
 # circle), "standstill" (nudged before and still no step: journal and notify). Left out, always: a session waiting
@@ -445,12 +517,13 @@ x_control_main() {
           --stuck) stop=1 ;;
           --waiting) yes=1 ;;
           --failed) only=failed ;;
+          --loops) only=loops ;;
           --folder) note="${2:-}"; [ -n "$note" ] || die_usage "--folder needs a folder name."; shift ;;
-          *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--failed] [--folder name]" ;;
+          *) die_usage "Usage: deploys control list [--json] [--stuck-min N] [--stuck] [--waiting] [--failed] [--loops] [--folder name]" ;;
         esac; shift
       done
       case "$min" in ''|*[!0-9]*) min="" ;; esac
-      row="$(control_rows "$min")"
+      row="$(control_with_loops "$(control_rows "$min")")"
       local all; all="$(jq length <<<"$row")"
       if [ "$stop" = 1 ] || [ "$yes" = 1 ] || [ -n "$note" ]; then
         row="$(jq -c --argjson s "$stop" --argjson w "$yes" --arg f "$note" 'map(select(($s == 0 or (.stuck and .state == "working"))
@@ -458,13 +531,15 @@ x_control_main() {
           and ($f == "" or (.cwd | split("/") | map(select(. != "")) | last // "") == ($f | split("/") | map(select(. != "")) | last // ""))))' <<<"$row")"
       fi
       if [ "$only" = failed ]; then row="$(jq -c 'map(select(.state != "ended" and .state != "gone" and (.failures // 0) > 0))' <<<"$row")"; fi
-      # --stuck / --waiting in a script: exit 1 while a session hangs or waits for you
-      if { [ "$stop" = 1 ] || [ "$yes" = 1 ]; } && [ "$(jq length <<<"$row")" -gt 0 ]; then n=1; else n=0; fi
+      if [ "$only" = loops ]; then row="$(jq -c 'map(select(.loop != null))' <<<"$row")"; fi
+      # --stuck / --waiting / --loops in a script: exit 1 while a session hangs, waits for you or turns in circles
+      if { [ "$stop" = 1 ] || [ "$yes" = 1 ] || [ "$only" = loops ]; } && [ "$(jq length <<<"$row")" -gt 0 ]; then n=1; else n=0; fi
       if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return "$n"; fi
       if [ "$all" -gt 0 ] && [ "$(jq length <<<"$row")" = 0 ]; then
         if [ "$stop" = 1 ]; then echo "No stuck session${note:+ in $note}."
         elif [ "$yes" = 1 ]; then echo "No session waits for you${note:+ in $note}."
         elif [ "$only" = failed ]; then echo "No session with a failed tool call${note:+ in $note}."
+        elif [ "$only" = loops ]; then echo "No session turns in circles${note:+ in $note}."
         else echo "No session in $note."; fi
         return 0
       fi
@@ -473,17 +548,19 @@ x_control_main() {
         return 0; }
       jq -r 'map(select(.state != "ended" and .state != "gone")) as $live
         | "\($live | length) live, \($live | map(select(.stuck)) | length) stuck"
+            + ($live | map(select(.loop != null)) | length | if . > 0 then ", \(.) in circles" else "" end)
             + ($live | map(select(.askingS != null and .asking.kind == "permission")) | length | if . > 0 then ", \(.) wait for your answer" else "" end)
             + ($live | map(select(.waitingS != null and (.askingS == null or .asking.kind != "permission"))) | length | if . > 0 then ", \(.) wait\(if . == 1 then "s" else "" end) for you" else "" end),
           (.[] | select(.state != "ended" and .state != "gone")
-           | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
+           | "  \(if .stuck then "!" elif .askingS != null and .asking.kind == "permission" then "?" elif .loop != null then "↻" else " " end) \(.session[0:8])  \(.state | .[0:8] | . + (" " * (8 - length)))  \(.cwd | split("/") | last)"
              + (if .cpu != null then "  · \(.cpu)% CPU, \(.mb) MB" else "" end)
              + (if .bash and .asking.kind != "permission" then "  · Bash \(.bashS / 60 | floor) min: \(.bash.command[0:60])"
                 elif .askingS != null and .asking.kind == "permission" then "  · waits for your answer to a permission question \(.askingS / 60 | floor) min (answer it in the session)"
                 elif .waitingS != null then "  · waits for you \(.waitingS / 60 | floor) min"
                 else "  · last step \(.idleS / 60 | floor) min ago" end)
              + (if .pending then "  · message waiting\(if .pendingS != null then " \(.pendingS / 60 | floor) min" else "" end)" else "" end)
-             + (if .stuck then "\n       \(.reason)" else "" end))' <<<"$row"
+             + (if .stuck then "\n       \(.reason)" else "" end)
+             + (if .loop != null then "\n       in circles: \(if .loop.kind == "error" then "the same error" else "the same call" end) \(.loop.count)x: \(.loop.what)" else "" end))' <<<"$row"
       return "$n"
       ;;
     count)
@@ -711,6 +788,24 @@ x_control_main() {
       elif control_quiet; then echo "Quiet hours ($DEPLOYS_CONTROL_QUIET): no notification now; a hang that lasts is told after them."
       elif [ -n "$text" ]; then printf 'Notified: %s\n' "$text"
       else echo "Nothing new: no new stuck session, no new open permission question."; fi
+      ;;
+    loops)
+      local ln="" lm=""
+      while [ "$#" -gt 0 ]; do
+        case "$1" in
+          --n) ln="${2:-}"; shift ;;
+          --min) lm="${2:-}"; shift ;;
+          *) die_usage "Usage: deploys control loops [--n 3] [--min 10] [--json]" ;;
+        esac; shift
+      done
+      [ -z "$ln" ] || [[ "$ln" =~ ^[0-9]+$ && "$ln" -ge 2 ]] || die_usage "--n takes 2 or more (how often the same error or call)."
+      [ -z "$lm" ] || [[ "$lm" =~ ^[1-9][0-9]{0,3}$ ]] || die_usage "--min takes minutes, 1 to 9999."
+      [ -n "$lm" ] || lm="$(control_loop_min)"
+      row="$(control_loops "$ln" "$lm")"
+      if [ "${json:-0}" = 1 ]; then printf '%s\n' "$row"; return 0; fi
+      if [ "$(jq length <<<"$row")" = 0 ]; then echo "No session turns in circles (the same error or call ${ln:-$(control_loop_n)} times within $lm min)."; return 0; fi
+      jq -r --argjson m "$lm" '.[] | "↻ \(.session[0:8])  \(if .folder == "" then "?" else .folder end): \(if .kind == "error" then "the same error" else "the same call" end) \(.count)x in \($m) min\n    \(.what)"' <<<"$row"
+      echo "Only shown: nothing was stopped. 'deploys control send <session> <text>' can tell one to change course."
       ;;
     log)
       id="$(control_resolve "${1:-}")"; shift || true

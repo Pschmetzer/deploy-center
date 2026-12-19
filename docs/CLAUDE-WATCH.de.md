@@ -52,3 +52,22 @@ Opus bei small, normal oder large und Haiku bei large oder hard sind ein **Hinwe
 oder hard nur eine Notiz. Jeden Schlüssel kannst du in `~/.config/deploys/model-rule.json` ändern, der Rest behält
 seine Vorgabe. Umgestellt wird nichts: Eine Sitzung wechselt ihr Modell selbst mit `/model`.
 MCP: `deploys_model_check(days?, all?)`.
+
+## Sitzungen, die sich im Kreis drehen
+
+Eine Sitzung, die denselben roten Test immer wieder startet oder denselben Aufruf wiederholt, verbraucht Tokens und
+Zeit, ohne voranzukommen. Deploy Center markiert sie:
+
+```bash
+deploys control loops                # alle Sitzungen, mit oder ohne Plugin: derselbe Fehler oder Aufruf 3-mal in 10 min
+deploys control list                 # Plugin-Sitzungen: ↻ davor und eine Zeile „in circles: …“
+deploys control list --loops         # nur diese; Exit 1, solange sich eine im Kreis dreht
+deploys control alert                # eine Mitteilung je Schleife (watch --notify ruft es jede Runde)
+```
+
+Gezählt werden in den letzten 600 Zeilen jedes Verlaufs im Zeitfenster **derselbe Fehler** (als Fehler markierte
+Tool-Ergebnisse mit gleichem Text, Zahlen und Leerzeichen zählen nicht) und **derselbe Aufruf** (gleicher Name, gleiche
+Eingabe; Read, Grep, Glob und die To-do-Werkzeuge zählen nicht). Vorgabe: 3-mal (`DEPLOYS_CONTROL_LOOP_N`) in 10 Minuten
+(`DEPLOYS_CONTROL_LOOP_MIN`). Die Mac-App zeigt den Hinweis in der Zeile der Sitzung, im Menü und als eine Mitteilung je
+Schleife. Angehalten wird nichts; eine Kurskorrektur schickst du mit `deploys control send`.
+MCP: `deploys_control_loops(n?, min?)` und `loop` in `deploys_control_list`.

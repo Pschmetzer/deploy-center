@@ -415,6 +415,7 @@ deploys local-sessions [--json]          # Claude-Code-Sitzungen auf diesem Mac,
 deploys desktop-sessions [--json|close]  # Claude-Desktop-Sitzungen: fertig, aber noch offen; close beendet sie mit --yes
 deploys desktop-sessions today [--json]  # heute fertig gewordene Claude-Sitzungen (auch archivierte): Zeit, Titel, Projekt, Kurzfassung, PRs; Leiste „Heute erledigt“ im Hauptfenster
 deploys control list|send|abort|clean    # hängende Sitzungen finden, eine Nachricht schicken, einen hängenden Test beenden
+deploys control loops [--n 3] [--min 10] [--json]   # Sitzungen, die sich im Kreis drehen (derselbe Fehler oder Aufruf 3-mal in 10 Minuten, mit oder ohne Plugin); `list` markiert sie mit ↻, `alert` meldet jede einmal. Nur Anzeige
 deploys control nudge [--yes]            # Sitzungen anstoßen, die von selbst hängen: „weiter“ an eine, deren Zug ohne Frage an dich endete, „nicht wiederholen“ an eine, die sich im Kreis dreht, ein hängender Bash-Aufruf wird beendet; bei Stillstand Journal und Mitteilung. Nie eine, die auf deine Antwort wartet
 deploys sessions [--hours 6]             # Claude-Cloud-Sitzungen auf GitHub: gemergt, wartend, festgefahren
 deploys speed on|off|status              # Turbo für einen PR-Rückstand (standardmäßig aus)

@@ -69,4 +69,31 @@ the others keep their default:
 
 Nothing is switched: a session changes its own model with `/model`. MCP: `deploys_model_check(days?, all?)`.
 
-Tests use made-up transcripts (`DEPLOYS_CLAUDE_PROJECTS`) and a fixed clock (`DEPLOYS_CLAUDE_USAGE_NOW`, epoch seconds).
+## Sessions that turn in circles
+
+A session that runs the same failing test again and again, or makes the same call over and over, burns tokens and
+time without getting anywhere. Deploy Center marks it:
+
+```bash
+deploys control loops                # every session, with or without the plugin: the same error or call 3 times in 10 min
+deploys control loops --n 4 --min 30 # stricter or wider
+deploys control list                 # plugin sessions: ↻ in front and an "in circles: …" line under it
+deploys control list --loops         # only those; exit 1 while one turns in circles (for a script)
+deploys control alert                # one notification per loop (watch --notify runs it every round)
+```
+
+It reads the last 600 lines of each transcript written in the window (subagents left out) and counts:
+
+- **the same error**: tool results marked as errors with the same text, numbers and spaces aside (`expected 200 got
+  501` and `… got 502` are one error);
+- **the same call**: tool calls with the same name and the same input. Read, Grep, Glob and the to-do tools do not
+  count: reading one file three times is no loop.
+
+The defaults are 3 times (`DEPLOYS_CONTROL_LOOP_N`) within 10 minutes (`DEPLOYS_CONTROL_LOOP_MIN`). What came again is
+cut to 100 characters, with keys masked. The Mac app shows the hint on the session's row, lists it in the menu and
+sends one notification per loop (quiet hours and muted sessions as for stuck ones). Nothing is stopped; to change a
+session's course, send it a word: `deploys control send <session> "stop and rethink"`. This is separate from
+`control nudge`, which acts only when you ask with `--yes`. MCP: `deploys_control_loops(n?, min?)`, and `loop` in
+`deploys_control_list`.
+
+Tests use made-up transcripts (`DEPLOYS_CLAUDE_PROJECTS`) and a fixed clock (`DEPLOYS_CLAUDE_USAGE_NOW`, for loops `DEPLOYS_CONTROL_LOOP_NOW`, epoch seconds).

@@ -2124,12 +2124,32 @@ const tools = [
     },
   },
   {
+    name: "deploys_control_loops",
+    description:
+      "Claude Code sessions on this Mac that turn in circles (deploys control loops --json), with or without the plugin: the same error text (numbers aside) " +
+      "or the same tool call `n` times (default 3) within the last `min` minutes (default 10), from the local transcripts. Each {session, folder, kind, count, what, since}; " +
+      "`what` is cut and keys are masked. Read-only: nothing is stopped; telling a session to change course is for the human (deploys control send).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        n: { type: "integer", minimum: 2, maximum: 50, description: "How often the same error or call (default 3)." },
+        min: { type: "integer", minimum: 1, maximum: 1440, description: "Within how many minutes (default 10)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Session control: sessions in circles", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["control", "loops", ...(a.n !== undefined && a.n !== null ? ["--n", String(checkRange(a.n, "n", 3, 50))] : []),
+      ...(a.min !== undefined && a.min !== null ? ["--min", String(checkRange(a.min, "min", 10, 1440))] : []), "--json"])),
+  },
+  {
     name: "deploys_control_list",
     description:
       "The Claude Code sessions on this Mac as they report themselves through the deploy-center plugin (option session_control; deploys control list --json): " +
       "per session id, folder (the last part of cwd), cwd, state (working, waiting = turn ended, ended, gone = process gone), lastAt, the Bash call that runs (bash.command, bashS seconds), " +
       "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), `waitingS` (how long a session that ended its turn has waited for the human), `cpu` and `mb` (its processes), " +
       "and `stuck` with a `reason` (a Bash call over its `stuckAfterMin`, a per-command limit from deploys control limit, or no step for over stuckMin minutes, default 20). " +
+      "`loop` ({kind: error|call, count, what}) when it turns in circles (the same error or call 3 times within 10 minutes). " +
       "A Bash call that runs long can also be an approval nobody gave: say so instead of guessing. Read-only. Empty when the option is off.",
     inputSchema: {
       type: "object",

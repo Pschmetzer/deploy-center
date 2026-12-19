@@ -433,6 +433,7 @@ deploys control alert                  # one desktop notification per stuck sess
 deploys control list                   # also CPU and memory per session (cpu, mb in --json): its Claude Code process and what runs under it, as in deploys local-sessions
 deploys control clean --days 1         # records of sessions that ended over a day ago; deploys nightly run does this too; each leaves a line for history
 deploys control alert --waiting-min 30 # also once per finished turn that waits for you over 30 min ("shop: done, waits for you for 31 min"); off unless set
+deploys control loops [--n 3] [--min 10] [--json]   # sessions that turn in circles, with or without the plugin: the same error text (numbers aside) or the same tool call 3 times within 10 minutes (DEPLOYS_CONTROL_LOOP_N, DEPLOYS_CONTROL_LOOP_MIN); `list` marks them with ↻ (`--loops`: only those, exit 1), `alert` tells each once. Only shown ([CLAUDE-WATCH.md](CLAUDE-WATCH.md))
 deploys control alert --asking-min 10  # also once per permission question open over 10 min (the default): "shop: a permission question is open for 12 min (answer it in the session)"; Deploy Center never answers it
 deploys control history --days 7 [--summary] [--csv]   # only what ended in the last 7 days; --csv: a table for a spreadsheet; --summary ends with a total
 deploys control history [--last N] [--folder shop]   # the sessions that ended and were cleaned: folder, start, how long, tool calls and prompts (read only)
@@ -751,6 +752,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_COPIES_DAYS` | days an extra clone or a folder of app copies must be untouched before `repo-copies` or `app-copies` offers it (default 14) |
 | `DEPLOYS_COMPRESS_DAYS` | days a project must be untouched before `deploys disk clear compress` compresses its files (default 30) |
 | `DEPLOYS_CONTROL_QUIET` | hours in which `deploys control alert` (and `watch --notify`) tells nothing, e.g. `22-7` (22:00 to 6:59) or `12-13`; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set |
+| `DEPLOYS_CONTROL_LOOP_N`, `DEPLOYS_CONTROL_LOOP_MIN` | when `deploys control loops`, `list` and `alert` count a session as turning in circles: the same error or tool call this many times (3) within this many minutes (10); `DEPLOYS_CONTROL_LOOP_NOW` fixes their clock for tests |
 | `DEPLOYS_CONTROL_NUDGE_IDLE_MIN` | minutes after which `deploys control nudge` (and `watch --nudge`) tells a session whose turn ended without a question to you to go on (default 10) |
 | `DEPLOYS_CONTROL_WAITING_MIN` | minutes after which `deploys control alert` (and `watch --notify`) tells once that a session finished its turn and waits for you; off when not set (`alert --waiting-min N` sets it for one run) |
 | `DEPLOYS_CONTROL_STUCK_MIN` | minutes after which `deploys control list` calls a session stuck (default 20; a command with its own rule in `deploys control limit` gets that) |

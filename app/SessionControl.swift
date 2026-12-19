@@ -74,10 +74,14 @@ struct ControlSession: Decodable, Equatable, Identifiable {
     let cliFolder: String?
     /// Tool calls that failed, counted by the hook; nil or 0: none.
     let failures: Double?
+    /// The same error text or the same tool call several times within a few minutes (`control list`, lib/x-control.sh);
+    /// nil when it does not turn in circles, or from an older CLI.
+    struct Loop: Decodable, Equatable { let kind: String; let count: Int; let what: String }
+    let loop: Loop?
     enum CodingKeys: String, CodingKey {
         case session, cwd, pid, state, lastAt, lastEvent, lastTool, bash, alive, calls, idleS, bashS, pending, reason, stuck
         case asking, askingS, pendingS, stuckAfterMin, cpu, mb, startedAt, tools, entrypoint, transcript, waitingSince, waitingS
-        case cliFolder = "folder", failures
+        case cliFolder = "folder", failures, loop
     }
     var id: String { session }
     var folder: String {
@@ -424,6 +428,7 @@ enum SessionControlText {
             parts.append(l)
         }
         if let w = askingHint(s) ?? waitingHint(s) { parts.append(w) }
+        if let c = loopHint(s) { parts.append(c) }
         if s.stuck, let r = s.reason, !r.isEmpty { parts.append(Demo.text(LogTools.maskSecrets(reasonText(r)))) }
         return parts.joined(separator: " · ")
     }
@@ -708,6 +713,19 @@ enum SessionControlText {
 
     /// "Waits 3 min for your answer in its terminal" (IDEEN-20 1): a permission question is open. Only shown;
     /// the answer is given in the session's own terminal, never here.
+    /// "In circles: the same error 3×" (a loop of `control list`): only shown and told, nothing is stopped. Nil without one.
+    static func loopHint(_ s: ControlSession) -> String? {
+        guard s.live, let l = s.loop else { return nil }
+        return l.kind == "error" ? L("In circles: the same error \(l.count)×", "Dreht sich im Kreis: derselbe Fehler \(l.count)×")
+                                 : L("In circles: the same call \(l.count)×", "Dreht sich im Kreis: derselbe Aufruf \(l.count)×")
+    }
+
+    /// One notification per session and loop: the same error later is news again only after it stopped.
+    static func loopKey(_ s: ControlSession) -> String? {
+        guard let l = s.loop else { return nil }
+        return "\(s.session):\(l.kind):" + l.what.replacingOccurrences(of: "[0-9]+", with: "#", options: .regularExpression)
+    }
+
     static func askingHint(_ s: ControlSession) -> String? {
         guard s.live, s.asking?.kind == "permission" else { return nil }
         let t = span(max(0, Int(s.askingS ?? 0)))
@@ -1008,9 +1026,11 @@ enum SessionControlText {
     static func menuItems(_ all: [ControlSession]) -> [MenuItem] {
         let l = live(all)
         let stuck = l.filter(\.stuck).map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("hangs", "hängt")) }
-        let waiting = l.filter { !$0.stuck && $0.state == "waiting" }.sorted { ($0.idleS ?? 0) > ($1.idleS ?? 0) }
+        let circles = l.filter { !$0.stuck && $0.loop != nil }
+            .map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("in circles", "im Kreis")) }
+        let waiting = l.filter { !$0.stuck && $0.loop == nil && $0.state == "waiting" }.sorted { ($0.idleS ?? 0) > ($1.idleS ?? 0) }
             .map { MenuItem(id: $0.session, text: Demo.mask($0.folder) + " – " + L("waits \(span(max(0, $0.idleS ?? 0)))", "wartet seit \(span(max(0, $0.idleS ?? 0)))")) }
-        return Array((stuck + waiting).prefix(3))
+        return Array((stuck + circles + waiting).prefix(3))
     }
 
     /// One notification per session and reason: a different reason later is news again. The numbers are left
@@ -1378,6 +1398,7 @@ final class SessionControlStore: ObservableObject {
             }
             if lineOn {
                 tell(s)
+                tellLoops(s)
                 tellAsking(s)
             }
         } catch {
@@ -1405,6 +1426,22 @@ final class SessionControlStore: ObservableObject {
             Notify.remind(L("A Claude Code session hangs", "Eine Claude-Code-Sitzung hängt"),
                           "\(shownName(x)): \(x.reason.map(SessionControlText.reasonText) ?? SessionControlText.state(x))",
                           id: "control-stuck-" + SessionControlText.stuckKey(x))
+        }
+    }
+
+    /// A session that turns in circles: one notification per loop, as for stuck sessions (first look silent, quiet hours).
+    private func tellLoops(_ s: [ControlSession]) {
+        let d = UserDefaults.standard, key = "sessionControlLoopSeen"
+        let first = d.object(forKey: key) == nil
+        if !first && blocked(d) { return }
+        let old = Set(d.stringArray(forKey: key) ?? [])
+        let now = s.filter(\.live).compactMap { x in SessionControlText.loopKey(x).map { (x, $0) } }
+        let keep = Set(now.map(\.1))
+        if first || keep != old { d.set(Array(keep), forKey: key) }
+        guard !first, d.object(forKey: PrefKeys.sessionNotifications) as? Bool ?? true, d.object(forKey: Self.notifyKey) as? Bool ?? true else { return }
+        for (x, k) in now where !old.contains(k) && !muted.contains(x.session) {
+            Notify.remind(L("A Claude Code session turns in circles", "Eine Claude-Code-Sitzung dreht sich im Kreis"),
+                          "\(shownName(x)): \(SessionControlText.loopHint(x) ?? "")", id: "control-loop-" + k)
         }
     }
 
