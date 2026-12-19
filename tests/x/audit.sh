@@ -75,4 +75,17 @@ cli audit list --since yesterday >/dev/null 2>&1; expect "list: bad date, usage 
 cli audit nonsense >/dev/null 2>&1; expect "unknown subcommand: usage error" "$?" "2"
 expect "the journal was not changed" "$(wc -l < "$DEPLOYS_JOURNAL" | tr -d ' ')" "2"
 has "listed in more" "$(cli more)" "audit"
+
+# Review fixes: empty input, the right line number, a last line without a newline, --days 08, ECS outcome, masking.
+printf '\n\n' > "$tmp/blank.jsonl"; o="$(cli audit import "$tmp/blank.jsonl" 2>&1)"; expect "import: only empty lines, refused" "$?" "1"
+has "import: says it holds no entries" "$o" "holds no entries"
+{ head -n 2 "$fx"; echo 'not json'; } > "$tmp/third.jsonl"
+has "import: the bad line's number" "$(cli audit import "$tmp/third.jsonl" 2>&1)" "line 3 is no entry"
+expect "imports: a last line without a newline counts" "$(printf '%s' "$(cat "$f")" > "$f.x"; . lib/x-audit.sh; audit_lines "$f.x"; rm -f "$f.x")" "5"
+expect "list --days 08: eight days, no octal error" "$(cli audit list --days 08 --json 2>&1 | jq -r type)" "array"
+expect "ecs: outcome success or failure, raw result in labels" "$(cli audit list --since 2026-12-01 --ecs | jq -sc '[.[0].event.outcome, .[0].labels.result, (map(.event.outcome // empty) | unique)]')" '["success","live",["success"]]'
+printf '{"at":%s,"kind":"forced","project":"shop-web","by":"dev-two","reason":"used ghp_abcdefghijklmnop1234 to fix"}\n' "$(jq -nr '"2026-12-22T14:00:00Z" | fromdateiso8601')" >> "$DEPLOYS_CONFIG/team-journal.jsonl"
+l="$(cli audit list --since 2026-12-01 --json)"
+expect "list: a key in a --force reason is masked" "$(jq -r 'map(select(.detail | startswith("used"))) | .[0].detail' <<<"$l")" "used [masked] to fix"
+has "csv: masked too" "$(cli audit list --since 2026-12-01 --csv)" "used [masked] to fix"
 exit "$fails"
