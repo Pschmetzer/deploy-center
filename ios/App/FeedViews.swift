@@ -8,7 +8,7 @@ struct FeedCard: View {
 
     var body: some View {
         if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
-            let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames)
+            let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true))
             if !lines.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, l in

@@ -76,6 +76,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `readOnlyProjects` | list | Names or patterns (shop-*, *-prod): shown, never deployed or rolled back from the phone. |
 | `requireApprovals` | number | 0 to 5 approvals for a production deploy, at least; deploy-center.json can ask for more. |
 | `freezeCalendar` | list | Spans like 2026-12-20/2027-01-02 or 2026-12-20T18:00/2027-01-02T08:00: no production deploys then. |
+| `showCosts` | true/false | false: build costs, budgets and savings are not shown on the device. |
 
 Lists can be a real list or one text with commas (some consoles have no list type). Patterns in `blockedProjects` and `readOnlyProjects` work like the roles in deploy-center.json: the exact name in any case, `shop-*` (starts with), `*-prod` (ends with) or `*` (all).
 

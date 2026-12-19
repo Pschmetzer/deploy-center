@@ -1,0 +1,1 @@
+- iPhone costs: the Mac feed now carries 30 days, a price per day, failed builds and the dearest projects with their cost center; the app shows the weekly trend, the dearest failure, `center:` search, budget notes at 50/80/100 %, a note on an unusually dear day and yesterday in the morning note; MDM `showCosts`; `deploys cost-centers` shows shares and splits `--by deploys`.

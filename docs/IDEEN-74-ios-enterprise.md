@@ -1005,55 +1005,55 @@ diese Lücke zuerst.
 
 ## M. Kosten, Budgets und Kostenstellen
 
-941. Kosten auf dem iPhone über den Mac-Snapshot: `costs: {days7, days30, currency}` (optional). — `shared/DeploySnapshot.swift` — iPhone kennt Kosten ohne neuen Host — S — Cloud
-942. Kosten je Projekt (Top 5) im Snapshot (`topCosts`). — `shared/DeploySnapshot.swift` — teure Projekte sehen — S — Cloud
-943. Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. — `InsightsView.swift` — Überblick — S — Mac
-944. Reine Logik Trend (Prozent, Pfeil, „neu“ bei 0 → x). — `InsightsLogic.swift` — testbar — S — Cloud
-945. Kostenstellen (vom Mac `cost-centers.json`) im Snapshot je Projekt. — `shared/DeploySnapshot.swift` — Zuordnung mobil — S — Cloud
-946. Filter `center:marketing` in der Suche. — `ListQuery.swift` — Kostenstellen-Blick — S — Cloud
-947. Kosten je Kostenstelle als Liste. — Views — Controller — S — Mac
-948. Budget je Kostenstelle (vom Mac `team-budget`) mit Verbrauch in Prozent. — Snapshot, Views — Steuerung — S — Cloud
-949. Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). — `NotePlan.swift` — Frühwarnung (ersetzt ⏭ 72-D77 über Snapshot) — S — Cloud
-950. Reine Logik Budget-Stufen mit Monatswechsel. — `NotePlan.swift` — testbar — S — Cloud
-951. Prognose Monatsende (linear aus bisherigen Tagen). — `InsightsLogic.swift` — Vorausschau — S — Cloud
-952. CLI `deploys forecast` (vorhanden) – gleiche Formel in Swift mit gemeinsamer Fixture. — Tests — Gleichstand — S — Cloud
-953. Kosten pro Deploy (Durchschnitt) je Projekt. — `InsightsLogic.swift` — Effizienz — S — Cloud
-954. Kosten fehlgeschlagener Builds (`x-fail-cost`) im Snapshot. — Snapshot — Verschwendung sichtbar — S — Cloud
-955. „Teuerster Fehler diese Woche“ in Insights. — `InsightsLogic.swift` — gezielt beheben — S — Cloud
-956. Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. — Views — Nutzen belegen (löst 72-A29) — S — Mac
-957. Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. — `ListExtras.swift` — Überblick — S — Mac
-958. Währung aus Snapshot, Formatierung je Gerätesprache. — Views — korrekt — S — Cloud
-959. Kostenanzeige per Rolle/MDM ausblendbar (`showCosts`). — `ManagedConfig.swift` — nicht jeder soll Kosten sehen — S — Cloud
-960. Kosten im Widget (Mittel: 7-Tage-Kosten). — `widgets/` — Überblick — S — Mac
-961. Kosten im Morgenbericht (gestern). — `MorningSummaryNote.swift` — Routine — S — Cloud
-962. Kosten-Export CSV (Projekt, Kostenstelle, Zeitraum, Betrag). — Logik — Controlling — S — Cloud
-963. Kostenstellen-Bericht monatlich als Text zum Teilen. — Logik — Controlling — S — Cloud
-964. CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud
-965. Kostenumlage: Anteil je Kostenstelle in Prozent. — `lib/x-cost-centers.sh` — Weiterverrechnung — S — Cloud
-966. Kostenumlage nach Deploys statt Kosten (Option, für Render ohne Kostenangabe). — `lib/x-cost-centers.sh` — fair — M — Cloud
-967. Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). — neu `lib/x-render-cost.sh` — Render-Kunden — M — Cloud
-968. Preistabelle mit Stand-Datum und Hinweis „Schätzung“. — Daten — Ehrlichkeit — S — Cloud
-969. Prüfung: Preistabelle älter als 180 Tage → Warnung im Check. — `scripts/check-*.py` — aktuell halten — S — Cloud
-970. Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. — `ClientVercel.swift` — Pausierung verstehen — M — Mac
-971. Reine Logik Spend-Status → Text („pausiert ab $X“). — `ProviderRole.swift`-Muster — testbar — S — Cloud
-972. Build-Minuten-Verbrauch (soweit API) je Konto. — `KeyHealth.swift` — Planung — M — Mac
-973. Kosten durch Doppel-Builds (`x-double-builds`) im Snapshot. — Snapshot — Verschwendung — S — Cloud
-974. Empfehlungen zum Sparen (Auto-Deploy aus, Ignored Build Step) als Karte. — Insights — Handlung — S — Cloud
-975. Kosten-Anomalie: Tag > 3× Median → Mitteilung. — `NotePlan.swift` — Frühwarnung — S — Cloud
-976. Reine Logik Anomalie (Median der letzten 14 Tage, mindestens 3 Werte). — `InsightsLogic.swift` — testbar — S — Cloud
-977. CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. — Tests — Gleichstand — S — Cloud
+941. ✅ Kosten auf dem iPhone über den Mac-Snapshot: `costs: {days7, days30, currency}` (optional). — `shared/DeploySnapshot.swift` — iPhone kennt Kosten ohne neuen Host — S — Cloud (über den Phone-Feed statt Snapshot: `costs` 7 Tage, `days30`, `currency`)
+942. ✅ Kosten je Projekt (Top 5) im Snapshot (`topCosts`). — `shared/DeploySnapshot.swift` — teure Projekte sehen — S — Cloud (Phone-Feed `costs.top` (5))
+943. ⏭ Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. — `InsightsView.swift` — Überblick — S — Mac — SwiftUI-Karte braucht Xcode; Zahlen und Trend liefert CostLogic, FeedWords zeigt sie als Zeile.
+944. ✅ Reine Logik Trend (Prozent, Pfeil, „neu“ bei 0 → x). — `InsightsLogic.swift` — testbar — S — Cloud (CostLogic.trend/week)
+945. ✅ Kostenstellen (vom Mac `cost-centers.json`) im Snapshot je Projekt. — `shared/DeploySnapshot.swift` — Zuordnung mobil — S — Cloud (`costs.top[].center`, `costs.centers` (cost-centers.json))
+946. ✅ Filter `center:marketing` in der Suche. — `ListQuery.swift` — Kostenstellen-Blick — S — Cloud (ListSearch `center:`/`kostenstelle:`)
+947. ⏭ Kosten je Kostenstelle als Liste. — Views — Controller — S — Mac — SwiftUI-Liste braucht Xcode; Daten liefert CostLogic.centers/centerReport.
+948. ✅ Budget je Kostenstelle (vom Mac `team-budget`) mit Verbrauch in Prozent. — Snapshot, Views — Steuerung — S — Cloud (`budget.lines` (Projekt- und Team-Linien mit Prozent))
+949. ✅ Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). — `NotePlan.swift` — Frühwarnung (ersetzt ⏭ 72-D77 über Snapshot) — S — Cloud (FeedNotes über CostLogic.budgetNoteId)
+950. ✅ Reine Logik Budget-Stufen mit Monatswechsel. — `NotePlan.swift` — testbar — S — Cloud (CostLogic.budgetStep/budgetNoteId (50/80/100, je Monat))
+951. ✅ Prognose Monatsende (linear aus bisherigen Tagen). — `InsightsLogic.swift` — Vorausschau — S — Cloud (CostLogic.forecast)
+952. ✅ CLI `deploys forecast` (vorhanden) – gleiche Formel in Swift mit gemeinsamer Fixture. — Tests — Gleichstand — S — Cloud (ios/Tests/fixtures/cost-forecast, tests/x/cost-forecast.sh)
+953. ✅ Kosten pro Deploy (Durchschnitt) je Projekt. — `InsightsLogic.swift` — Effizienz — S — Cloud (CostLogic.perDeploy)
+954. ✅ Kosten fehlgeschlagener Builds (`x-fail-cost`) im Snapshot. — Snapshot — Verschwendung sichtbar — S — Cloud (`costs.failedMinutes/failedUsd`, je Projekt `failedUsd`)
+955. ✅ „Teuerster Fehler diese Woche“ in Insights. — `InsightsLogic.swift` — gezielt beheben — S — Cloud (CostLogic.dearestFailure, FeedWords)
+956. ⏭ Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. — Views — Nutzen belegen (löst 72-A29) — S — Mac — SwiftUI-Ansicht braucht Xcode; die Ersparnis steht schon als Zeile im Feed (FeedWords).
+957. ⏭ Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. — `ListExtras.swift` — Überblick — S — Mac — Kopfzeile ist SwiftUI und braucht Xcode; die Zeile „Builds, 7 Tage“ steht in FeedWords.
+958. ✅ Währung aus Snapshot, Formatierung je Gerätesprache. — Views — korrekt — S — Cloud (CostLogic.money)
+959. ✅ Kostenanzeige per Rolle/MDM ausblendbar (`showCosts`). — `ManagedConfig.swift` — nicht jeder soll Kosten sehen — S — Cloud (ManagedConfig `showCosts`)
+960. ⏭ Kosten im Widget (Mittel: 7-Tage-Kosten). — `widgets/` — Überblick — S — Mac — Widget braucht Xcode; die 7-Tage-Kosten stehen im Feed.
+961. ✅ Kosten im Morgenbericht (gestern). — `MorningSummaryNote.swift` — Routine — S — Cloud (CostLogic.yesterday in MorningSummaryNote)
+962. ✅ Kosten-Export CSV (Projekt, Kostenstelle, Zeitraum, Betrag). — Logik — Controlling — S — Cloud (CostLogic.csv)
+963. ✅ Kostenstellen-Bericht monatlich als Text zum Teilen. — Logik — Controlling — S — Cloud (CostLogic.centerReport)
+964. ⏭ CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud — `deploys costs` liest höchstens 90 Tage und Kosten je Projekt nur der letzten 7 Tage; eine Monatsabrechnung kommt aus der Rechnung des Hosts.
+965. ✅ Kostenumlage: Anteil je Kostenstelle in Prozent. — `lib/x-cost-centers.sh` — Weiterverrechnung — S — Cloud (CostLogic.centers; CLI `share`)
+966. ✅ Kostenumlage nach Deploys statt Kosten (Option, für Render ohne Kostenangabe). — `lib/x-cost-centers.sh` — fair — M — Cloud (`deploys cost-centers --by deploys`)
+967. ⏭ Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). — neu `lib/x-render-cost.sh` — Render-Kunden — M — Cloud — Render rechnet je Instanz und Monat, nicht je Build; eine Preistabelle im öffentlichen Repo wäre eine Schätzung, die schnell veraltet.
+968. ⏭ Preistabelle mit Stand-Datum und Hinweis „Schätzung“. — Daten — Ehrlichkeit — S — Cloud — entfällt mit 967.
+969. ⏭ Prüfung: Preistabelle älter als 180 Tage → Warnung im Check. — `scripts/check-*.py` — aktuell halten — S — Cloud — entfällt mit 967.
+970. ⏭ Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. — `ClientVercel.swift` — Pausierung verstehen — M — Mac — braucht Vercels Billing-API mit Team-Rechten am Mac/iPhone und Xcode; die Textlogik ist da (CostLogic.spendStatus).
+971. ✅ Reine Logik Spend-Status → Text („pausiert ab $X“). — `ProviderRole.swift`-Muster — testbar — S — Cloud (CostLogic.spendStatus)
+972. ⏭ Build-Minuten-Verbrauch (soweit API) je Konto. — `KeyHealth.swift` — Planung — M — Mac — Build-Minuten je Konto gibt es nur über Billing-APIs mit Admin-Rechten; der Feed hat die Minuten aus dem Journal.
+973. ⏭ Kosten durch Doppel-Builds (`x-double-builds`) im Snapshot. — Snapshot — Verschwendung — S — Cloud — `deploys double-builds` zeigt sie am Mac; ohne Preis (Render) wäre im Feed nur eine Zahl ohne Kosten.
+974. ✅ Empfehlungen zum Sparen (Auto-Deploy aus, Ignored Build Step) als Karte. — Insights — Handlung — S — Cloud (CostLogic.tips)
+975. ✅ Kosten-Anomalie: Tag > 3× Median → Mitteilung. — `NotePlan.swift` — Frühwarnung — S — Cloud (FeedNotes `cost-spike`)
+976. ✅ Reine Logik Anomalie (Median der letzten 14 Tage, mindestens 3 Werte). — `InsightsLogic.swift` — testbar — S — Cloud (CostLogic.spike)
+977. ⏭ CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. — Tests — Gleichstand — S — Cloud — `deploys spikes` zählt Builds je Projekt, die App prüft Kosten je Tag; gleicher Faktor 3, aber andere Größe, daher keine gemeinsame Fixture.
 978. Kosten je Team-Mitglied? ⏭ Überwachungsrisiko; nur je Projekt/Kostenstelle. — — — — —
-979. Kosten je PR (`x-cost-per-pr`) im Detail. — Snapshot — Verständnis — S — Cloud
-980. Kosten seit letztem Deploy (wie viel kosteten die Previews). — Snapshot — Verständnis — S — Cloud
-981. Rechnungs-Monatsende-Erinnerung (Admin): „Kosten prüfen“. — `NotePlan.swift` — Routine — S — Cloud
-982. Doku `docs/COSTS-TEAM.md`? ⏭ in `SAVINGS.md` ergänzen (Kostenstellen, Budgets, iPhone). — Doku — Pflege an einer Stelle — S — Cloud
-983. Kosten in Agentur-Rechnungen: Export je Konto/Kunde. — `lib/x-cost-centers.sh` — Agenturen — S — Cloud
-984. Kosten-Schwellwert pro Projekt (`x-project-budget`) auf dem iPhone als Ampel. — Snapshot — Steuerung — S — Cloud
+979. ⏭ Kosten je PR (`x-cost-per-pr`) im Detail. — Snapshot — Verständnis — S — Cloud — Kosten je PR brauchen die PR-Zuordnung je Projekt; der Feed bleibt klein, `deploys cost-per-pr` zeigt es am Mac.
+980. ⏭ Kosten seit letztem Deploy (wie viel kosteten die Previews). — Snapshot — Verständnis — S — Cloud — braucht Previews je Projekt seit dem letzten Live-Deploy; das liest die App nicht, der Feed bleibt klein.
+981. ✅ Rechnungs-Monatsende-Erinnerung (Admin): „Kosten prüfen“. — `NotePlan.swift` — Routine — S — Cloud (FeedNotes `month-end` (nur Admins))
+982. ✅ Doku `docs/COSTS-TEAM.md`? In `SAVINGS.md` ergänzt (Kostenstellen, Budgets, iPhone). — Doku — Pflege an einer Stelle — S — Cloud (SAVINGS.md „Cost centers, budgets and the iPhone“)
+983. ✅ Kosten in Agentur-Rechnungen: Export je Konto/Kunde. — `lib/x-cost-centers.sh` — Agenturen — S — Cloud (über `deploys cost-centers --csv` mit einer Kostenstelle je Kunde)
+984. ✅ Kosten-Schwellwert pro Projekt (`x-project-budget`) auf dem iPhone als Ampel. — Snapshot — Steuerung — S — Cloud (CostLogic.light, FeedWords)
 985. Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. — `Asks.swift` — Bewusstsein — S — Mac
-986. Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. — `Asks.swift` — Bewusstsein — S — Mac
-987. Kosten-Daten-Alter („Stand vom Mac vor 3 h“). — Views — Ehrlichkeit — S — Cloud
-988. Test: Snapshot ohne Kostenfelder decodiert (ältere Macs). — Tests — kompatibel — S — Cloud
-989. Test: negative oder NaN-Kosten werden verworfen. — Tests — robust — S — Cloud
+986. ⏭ Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. — `Asks.swift` — Bewusstsein — S — Mac — Deploy-Dialog braucht Xcode; der Text ist da (CostLogic.budgetHint).
+987. ✅ Kosten-Daten-Alter („Stand vom Mac vor 3 h“). — Views — Ehrlichkeit — S — Cloud (CostLogic.age)
+988. ✅ Test: Snapshot ohne Kostenfelder decodiert (ältere Macs). — Tests — kompatibel — S — Cloud (cost-tests.swift)
+989. ✅ Test: negative oder NaN-Kosten werden verworfen. — Tests — robust — S — Cloud (CostLogic.clean)
 990. CO₂-Schätzung? ⏭ keine belastbaren Daten der Anbieter. — — — — —
 
 ## N. Berichte
