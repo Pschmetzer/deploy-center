@@ -13,6 +13,9 @@ func suite_repo_agents() {
     let sug = #"[{"repo":"acme/shop","suggest":[{"name":"copy-check","why":"translation files"}]}]"#
     let rs = RepoAgentsReport.parse(Data(repos.utf8), Data((tpls.dropLast() + #",{"name":"copy-check","source":"shipped","model":"haiku","description":"z"}]"#).utf8), Data(sug.utf8))
     expect("agents: suggestion first", rs!.actions(rs!.repos[0]).first.map { "\($0.verb) \($0.name)" }, "install copy-check")
+    let runs = AgentRuns.parse(Data(#"{"days":7,"count":2,"usd":0.4231,"byAgent":[{"agent":"prepush-coach","runs":2,"usd":0.4231}],"runs":[{"at":"2026-12-19T13:00:00Z","repo":"acme/shop","agent":"prepush-coach","model":"claude-haiku-5-5","in":1,"write":0,"hit":0,"out":1,"usd":0.16,"result":"ok"}]}"#.utf8))
+    expect("agent runs: summary", runs?.summary ?? "", L("2 runs in 7 days, about $0.42 at API prices.", "2 Läufe in 7 Tagen, etwa $0.42 zu API-Preisen."))
+    expect("agent runs: line", runs.map { AgentRuns.line($0.runs[0]) } ?? "", "12-19 13:00 · acme/shop · prepush-coach · $0.16")
     expect("agents: line", RepoAgentsReport.line(r!.repos[0].agents[1]), "mine (sonnet, " + L("own", "eigener") + ")")
     expect("agents: PR links", RepoAgentsReport.prLinks("acme/shop: https://github.com/acme/shop/pull/7\nacme/web: already").map(\.absoluteString), ["https://github.com/acme/shop/pull/7"])
 }

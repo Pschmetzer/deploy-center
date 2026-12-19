@@ -15,7 +15,7 @@ export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 mkdir -p "$tmp/config" "$tmp/home" "$tmp/code" "$tmp/bin"
 printf '#!/bin/bash\necho "$*" >> "%s/gh.log"; echo https://github.com/acme/shop/pull/7\n' "$tmp" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH"
+export PATH="$tmp/bin:$PATH" DEPLOYS="$PWD/deploys"   # the plugin hook runs this checkout's CLI
 echo "{\"roots\":[\"$tmp/code\"]}" > "$tmp/config/repos.json"
 
 git init -q --bare -b main "$tmp/origin.git"
@@ -76,5 +76,26 @@ has "suggest: migration-check" "$out" "migration-check (schema and migrations)"
 has "suggest: copy-check" "$out" "copy-check (translation files)"
 case "$out" in *prepush-coach*) fail "suggest: present one" "prepush-coach suggested" ;; *) ok "suggest: not what is there" ;; esac
 case "$out" in *route-check*) fail "suggest: no routes" "route-check suggested" ;; *) ok "suggest: only what the files call for" ;; esac
+
+# runs: the plugin's SubagentStop hook hands a run to record-run; a message written twice (two content blocks) counts once.
+cat > "$tmp/t.jsonl" <<'EOT'
+{"type":"user","message":{"content":"go"}}
+{"type":"assistant","message":{"id":"m1","model":"claude-haiku-5-5","content":[{"type":"tool_use","name":"Bash"}],"usage":{"input_tokens":1000000,"output_tokens":100000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"assistant","message":{"id":"m1","model":"claude-haiku-5-5","content":[{"type":"text","text":"x"}],"usage":{"input_tokens":1000000,"output_tokens":100000,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}
+{"type":"assistant","message":{"id":"m2","model":"claude-haiku-5-5","content":[{"type":"text","text":"Ready  to\npush."}],"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":1000000,"cache_creation_input_tokens":0}}}
+EOT
+jq -nc --arg t "$tmp/t.jsonl" --arg c "$tmp/code/shop" '{hook_event_name:"SubagentStop", agent_type:"prepush-coach", agent_transcript_path:$t, cwd:$c}' \
+  | CLAUDE_PLUGIN_OPTION_AGENT_RUNS=true bash integrations/claude-code/scripts/after-subagent.sh
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$tmp/config/agent-runs.jsonl" ] && break; sleep 0.3; done
+row="$(tail -1 "$tmp/config/agent-runs.jsonl" 2>/dev/null)"
+has "runs: hook recorded repo and agent" "$row" '"repo":"acme/shop","agent":"prepush-coach"'
+has "runs: one message counted once" "$row" '"in":1000000,"write":0,"hit":1000000,"out":100000'
+has "runs: cost at haiku prices" "$row" '"usd":0.16'
+has "runs: the answer, spaces folded" "$row" '"result":"Ready to push."'
+out="$(./deploys agents runs)"
+has "runs: summary" "$out" "1 agent runs in 7 days, about \$0.16"
+has "runs: per agent" "$out" "prepush-coach: 1 runs"
+echo '{}' | DEPLOYS_AGENT_RUNS=off bash integrations/claude-code/scripts/after-subagent.sh; sleep 0.5
+[ "$(wc -l < "$tmp/config/agent-runs.jsonl" | tr -d ' ')" = 1 ] && ok "runs: off records nothing" || fail "runs off" "recorded"
 
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }
