@@ -1,0 +1,1 @@
+- iPhone: the list's tips learn: the swipe tip waits for the second launch and has a "Show me", tips retire once you swipe or use the menu, new tips for search filters and (with a keyboard) shortcuts, no widget tip when a widget is there. The demo tour ticks off its steps, reads well with VoiceOver and large text, and comes back via Settings → Tips in the list.

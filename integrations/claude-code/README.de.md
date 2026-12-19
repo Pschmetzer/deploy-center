@@ -56,6 +56,9 @@ zeigt, was es geladen hat. Mehr in [docs/CLAUDE-CODE.de.md](../../docs/CLAUDE-CO
 | Hook | PostToolUseFailure bei einem Deploy | Nach einem fehlgeschlagenen Deploy eine Zeile, die Claude auf `/deploy-center:deploys-diagnose <projekt>` hinweist. Führt selbst nichts aus. |
 | Befehl | `/deploy-center:deploys-sessions` | Listet die Claude-Code-Sitzungen auf diesem Mac (`deploys control list`) und sagt, welche hängen. Ändert nichts; beendet einen hängenden Aufruf erst nach deinem Ja. Braucht `session_control`. |
 | Subagent | `session-watch` | Prüft nur lesend auf hängende Sitzungen. Er schlägt eine Nachricht oder das Ende eines hängenden Aufrufs vor; ohne dein Ja beendet er nichts. |
+| Subagent | `build-doctor` | Nur lesend, Haiku: jedes Projekt, dessen Build gerade fehlschlägt, mit dem ersten Fehler, seiner Art und dem Fix. Verweist auf `/deploy-center:deploys-fix`. |
+| Subagent | `cost-watch` | Nur lesend, Haiku: Build-Kosten des Monats und Hochrechnung, Team-Budgets, Actions-Minuten, die teuersten Projekte. Setzt kein Limit. |
+| Subagent | `pr-queue` | Nur lesend, Haiku: offene Pull Requests und was jeden blockiert, grüne Bot-Pull-Requests, Previews zum Prüfen, was auf Live wartet. Merged nichts. |
 | Hook | Sitzungs-Heartbeat (Option `session_control`) | Schreibt je Sitzung eine kleine Datei nach `~/.config/deploys/control` und gibt eine Nachricht von `deploys control send` beim nächsten Schritt an die Sitzung weiter. Standardmäßig aus. [Details](#sitzungssteuerung) |
 | MCP | optional, nicht geladen | Siehe [MCP-Server](#mcp-server). |
 
@@ -220,6 +223,9 @@ integrations/claude-code/
 ├── skills/deploys-*/SKILL.md          die Befehle (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
 ├── agents/ship-reviewer.md            der nur lesende Prüf-Subagent
 ├── agents/session-watch.md            der Subagent, der nach hängenden Sitzungen sucht
+├── agents/build-doctor.md             der Subagent, der fehlschlagende Builds untersucht
+├── agents/cost-watch.md               der Subagent, der Build-Kosten und Budgets liest
+├── agents/pr-queue.md                 der Subagent, der die Pull-Request-Warteschlange liest
 ├── hooks/hooks.json                   PreToolUse und PostToolUse(Failure), Matcher Bash (die Skripte finden den Befehl); SessionStart
 ├── scripts/after-push.sh              der Push-Hook (--session-start für den Sitzungshinweis)
 ├── scripts/before-deploy.sh           fragt vor einem Deploy, mit Risiko und Fenster

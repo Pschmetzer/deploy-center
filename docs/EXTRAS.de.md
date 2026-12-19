@@ -210,6 +210,27 @@ auf und lässt keinen durch (dafür gibt es [Regeln und das Deploy-Fenster](SAFE
 nennt Datei, Regel und Problem (`rule 2: "from" must be HH:MM`) und endet mit 1; `deploys doctor` prüft Werkzeuge und Zugänge,
 `lint` deine Dateien. Die Felder werden geprüft in window, budget, slo, checklists, limits (`max`, `per`), oncall (Daten, Namen,
 Tausch), snoozed, deploy-at und owners; die übrigen Dateien nur auf gültiges JSON.
+
+### Checklisten nach Art der Aufgabe
+
+```bash
+deploys checklist kind "Spalte für die Rechnungsnummer anlegen, alte Bestellungen per Backfill füllen" --file db/migrations/0042_invoice.sql
+deploys checklist kind --git                  # die Dateien, die dieser Branch gegenüber dem Standard-Branch von origin ändert
+echo "Login: Konto nach fünf falschen Passwörtern sperren" | deploys checklist kind --stdin --json
+deploys checklist kinds                       # jede Art, ihr Titel, wie viele Punkte, eingebaut oder deine eigene
+```
+
+Aus dem Text einer Aufgabe und den Dateien, die sie ändert, nennt `checklist kind` ihre Art: `migration` (Datenbank), `auth`
+(Anmeldung und Rechte), `build-fix`, `api`, `ui`, `docs` oder `small`. Wörter im Text zählen doppelt, jede Datei einmal; bei
+Gleichstand gewinnt die zuerst genannte Art. Eine kleine Änderung („Tippfehler", „umbenennen", „bump") oder eine Aufgabe ohne
+Hinweis auf eine Art ist `small` und bekommt keine Liste. Jede andere Art hat eine kurze Checkliste mit 5 bis 8 Punkten, eine
+Markdown-Datei in `lib/checklists/<art>.md`. Deine eigene `~/.config/deploys/checklists/<art>.md` ersetzt sie (die erste
+`# `-Zeile ist der Titel, jede `- `-Zeile ein Punkt); eine leere Datei schaltet diese Liste ab. Die eingebauten Listen sind
+englisch, weil sie in Briefs für Claude-Sitzungen landen; eine eigene Datei darf deutsch sein.
+
+Die Liste kommt ans Ende der Briefs, die Deploy Center schreibt: des Autofix-Prompts (`deploys autofix prompt`, immer die
+Build-Fix-Liste) und der Briefs von [`deploys dispatch`](CLI.de.md). Sie ist Hilfe für die Sitzung, nie eine Sperre: nichts
+prüft, ob ein Punkt abgehakt ist, und nichts wartet darauf.
 ## whatsnew: was ein Update gebracht hat
 
 ```bash

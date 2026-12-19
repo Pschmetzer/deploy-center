@@ -1900,7 +1900,7 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
 PROMPT
   af_bisect_prompt; af_root_prompt
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt   # a Codex finding (lib/x-codex.sh)
-}
+  ! declare -F checklist_af_prompt >/dev/null || checklist_af_prompt; }   # the build-fix checklist (lib/x-checklist.sh)
 
 # The launchd job that runs `autofix` every 10 minutes while this Mac is awake.
 AUTOFIX_LABEL="app.deploycenter.autofix"

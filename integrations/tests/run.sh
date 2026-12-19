@@ -129,6 +129,7 @@ case "\$*" in
   "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
+  "team ask held --json") echo '{"project":"held","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[{"user":"dev-two"}],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false,"blockOnChangesRequested":true,"changesRequested":[{"user":"dev-three","via":"changes requested on PR #13"}]}' ;;
   "team ask docs --json") echo '{"project":"docs","need":1,"have":[{"user":"dev-two"}],"ready":true}' ;;
   "team ask odd --json") echo '{"project":"odd","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":1,"url":"javascript:alert(1)"}],"approveUrl":"javascript:alert(1)","ready":false}' ;;
   "digest --days "*" --no-savings --json") echo "{\"entries\":\${FAKE_DIGEST_ENTRIES:-3}}" ;;
@@ -515,6 +516,7 @@ expect "notify ask: the text names the commit, the count and who asks" "$(jq -r 
 expect "notify ask: the button is the pull request" "$(jq -r '[.blocks[] | .elements? // [] | .[] | select(.type == "button") | "\(.text.text) \(.url)"][0]' <<<"$out")" "Approve https://github.com/acme/shop/pull/13"
 contains "notify ask: says a person deploys" "$(jq -r .text <<<"$out")" "A person deploys it afterwards, not this message."
 expect "notify ask: without a PR, the commit page and the label route" "$(notify/notify.sh --dry-run --ask solo | sed -n 2p | jq -r '[(.text | test("label deploy-approved-by:your-login on an open issue that names cccc333cccc3")), ([.blocks[] | .elements? // [] | .[] | .url // empty][0])] | map(tostring) | join(" ")')" "true https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc"
+contains "notify ask: changes requested are named" "$(notify/notify.sh --dry-run --ask held | sed -n 2p | jq -r .text)" "Changes requested by dev-three: resolve them first"
 expect "notify ask: approved already, nothing posted" "$(notify/notify.sh --dry-run --ask docs)" "docs needs no more approvals (dev-two); nothing posted."
 expect "notify ask: a link that is no GitHub pull request is not used" "$(notify/notify.sh --dry-run --ask odd | grep -c javascript)" 0
 contains "notify ask: German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --ask web | sed -n 2p | jq -r .text)" "Freigabe gesucht für web"

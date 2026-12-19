@@ -56,6 +56,9 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Hook | PostToolUseFailure on a deploy | After a failed deploy, one line that points Claude to `/deploy-center:deploys-diagnose <project>`. Runs nothing itself. |
 | Command | `/deploy-center:deploys-sessions` | Lists the Claude Code sessions on this Mac (`deploys control list`) and says which are stuck. Changes nothing; ends a hung call only after your yes. Needs `session_control`. |
 | Subagent | `session-watch` | Read-only check of stuck sessions. It proposes a message or an end of a hung call; it ends nothing without your yes. |
+| Subagent | `build-doctor` | Read-only, Haiku: every project that fails right now, with the first error, its kind and the fix to make. Points to `/deploy-center:deploys-fix`. |
+| Subagent | `cost-watch` | Read-only, Haiku: the month's build cost and projection, team budgets, Actions minutes, the most expensive projects. Sets no limit. |
+| Subagent | `pr-queue` | Read-only, Haiku: open pull requests and what blocks each, green bot pull requests, previews to review, what waits to go live. Merges nothing. |
 | Hook | Session heartbeat (option `session_control`) | Writes one small file per session to `~/.config/deploys/control`, and hands a message from `deploys control send` to the session at its next step. Off by default. [Details](#session-control) |
 | MCP | optional, not loaded | See [MCP server](#mcp-server). |
 
@@ -215,6 +218,9 @@ integrations/claude-code/
 ├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
 ├── agents/ship-reviewer.md            the read-only review subagent
 ├── agents/session-watch.md            the subagent that looks for stuck sessions
+├── agents/build-doctor.md             the subagent that diagnoses failing builds
+├── agents/cost-watch.md               the subagent that reads build costs and budgets
+├── agents/pr-queue.md                 the subagent that reads the pull request queue
 ├── hooks/hooks.json                   PreToolUse and PostToolUse(Failure), matcher Bash (the scripts find the command); SessionStart
 ├── scripts/after-push.sh              the push hook (--session-start for the session hint)
 ├── scripts/before-deploy.sh           asks before a deploy, with risk and window

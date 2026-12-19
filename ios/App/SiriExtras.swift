@@ -4,24 +4,67 @@
 import AppIntents
 import SwiftUI
 
-/// The card Siri and Shortcuts show under an answer: the projects that need a look.
+/// The card Siri and Shortcuts show under an answer: the projects that need a look. With hidden names only the counts;
+/// with nothing to look at a line that says so, never an empty card.
 struct SiriCard: View {
     let rows: [PhoneProject]
+    /// Every project of the answer: for the counts and to tell two projects of the same name apart.
+    var all: [PhoneProject] = []
+    var hideNames = false
+    /// When the state was read: the card's footer, so an old answer shows as old.
+    var at: Date?
+    /// "and 4 more" under the rows.
+    var more: String?
+    @Environment(\.textScale) private var scale
+
     var body: some View {
-        if !rows.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(rows) { p in
-                    HStack(spacing: 8) {
-                        Image(systemName: p.icon).foregroundStyle(p.tint).accessibilityHidden(true)
-                        Text(p.shownName).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(p.stateText).font(.footnote).foregroundStyle(p.tint).lineLimit(1)
-                    }
-                    .accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 8) {
+            if rows.isEmpty && !all.isEmpty || rows.isEmpty && hideNames {
+                let failed = all.filter(\.failed).count, waiting = all.waitingOnly.count
+                if failed + waiting == 0 {
+                    Label(L("Everything is live", "Alles live"), systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.green)
+                } else {
+                    Text(L("\(failed) failed · \(waiting) waiting", "\(failed) Fehler · \(waiting) wartend")).font(.subheadline.weight(.semibold))
                 }
             }
-            .padding()
+            ForEach(rows) { p in
+                Group {
+                    if scale.isAccessibility {
+                        VStack(alignment: .leading, spacing: 2) { name(p); state(p) }
+                    } else {
+                        // Name and state side by side while both fit, else under each other: never "…" for both.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { name(p); Spacer(minLength: 8); state(p) }
+                            VStack(alignment: .leading, spacing: 2) { name(p); state(p) }
+                        }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            if let more { Text(more).font(.footnote).foregroundStyle(.secondary) }
+            if let at {
+                Text(L("As of \(at.formatted(.dateTime.hour().minute().locale(appLocale)))", "Stand \(at.formatted(.dateTime.hour().minute().locale(appLocale)))"))
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
         }
+        .padding()
+    }
+
+    private func name(_ p: PhoneProject) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: p.icon).foregroundStyle(p.tint).accessibilityHidden(true)
+            // "shop-web-…-staging" stays told apart from "shop-web-…-production".
+            Text(hideNames ? L("The project", "Das Projekt") : p.shownName).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+            if !hideNames && all.filter({ $0.shownName == p.shownName }).count > 1 {
+                Text(p.provider.rawValue).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+    /// Text colours checked for contrast in light and dark, on Siri's background too.
+    private func state(_ p: PhoneProject) -> some View {
+        Text(p.stateText).font(.footnote).lineLimit(1)
+            .foregroundStyle(p.failed ? Color.errorText : p.group == .waiting ? Color.warningText : Color.secondary)
     }
 }
 
@@ -38,7 +81,8 @@ struct RefreshAndAskIntent: AppIntent {
         if !store.demo {
             store.forgetKeptTokens()
             await store.refreshLink()   // started in the background, the Mac's keys are not read yet
-            guard store.hasAccount else { throw IntentRejected(text: L("Nothing is connected yet: open Deploy Center and connect an account.", "Noch nichts verbunden: öffne Deploy Center und verbinde ein Konto.")) }
+            // Opens the app, where connecting is one step away, instead of only saying no.
+            guard store.hasAccount else { throw needsToContinueInForegroundError(IntentDialog(stringLiteral: L("Nothing is connected yet: open Deploy Center and connect an account.", "Noch nichts verbunden: öffne Deploy Center und verbinde ein Konto."))) }
             let before = Background.readLast()
             fresh = await Self.read(store)
             // The read replaces the saved list, so what is new since then is noted here, as in the background check.
@@ -48,9 +92,16 @@ struct RefreshAndAskIntent: AppIntent {
         guard let state else { throw IntentRejected(text: L("Could not read your projects just now. Check the connection and try again.", "Die Projekte ließen sich gerade nicht lesen. Prüfe die Verbindung und versuch es noch einmal.")) }
         let hide = PhoneStore.hideNames
         var text = Spoken.waiting(state.projects, at: state.at, hideNames: hide)
-        if !fresh && !store.demo { text += L(" Could not read everything just now.", " Gerade ließ sich nicht alles lesen.") }
+        if !store.demo && (!fresh || !store.stale.isEmpty) {
+            // Which host did not answer helps to place it; without one (the time ran out) the general sentence.
+            let slow = ProviderKind.allCases.filter { store.stale.contains($0) }.map(\.rawValue)
+            text += slow.isEmpty ? L(" Could not read everything just now.", " Gerade ließ sich nicht alles lesen.")
+                : slow.count == 1 ? L(" \(slow[0]) did not answer.", " \(slow[0]) hat nicht geantwortet.")
+                : L(" \(PhoneProject.nameList(slow)) did not answer.", " \(PhoneProject.nameList(slow)) haben nicht geantwortet.")
+        }
         return .result(value: state.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: text),
-                       view: SiriCard(rows: Spoken.cardRows(state.projects, hideNames: hide)))
+                       view: SiriCard(rows: Spoken.cardRows(state.projects, hideNames: hide), all: state.projects, hideNames: hide, at: state.at,
+                                      more: Spoken.cardOverflowText(state.projects, hideNames: hide)))
     }
 
     /// False when the time ran out or a provider did not answer.
@@ -72,14 +123,16 @@ struct IsLiveIntent: AppIntent {
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @Parameter(title: "Project") var project: ProjectEntity
 
-    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Bool> {
+    @MainActor func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Bool> & ShowsSnippetView {
         guard let l = Spoken.last(), let p = l.projects.first(where: { $0.key == project.id }) else {
             throw IntentRejected(text: L("Deploy Center doesn't know this project yet. Open the app to read it.", "Deploy Center kennt dieses Projekt noch nicht. Öffne die App, damit es gelesen wird."))
         }
-        let answer = Spoken.isLive(p, hideNames: PhoneStore.hideNames)
+        let hide = PhoneStore.hideNames
+        let answer = Spoken.isLive(p, hideNames: hide)
         let text = answer.text + Spoken.age(l.at)
-        guard let live = answer.live else { throw IntentRejected(text: text) }
-        return .result(value: live, dialog: IntentDialog(stringLiteral: text))
+        // Not known counts as "no", with the dialog saying why: a Shortcut that branches on yes or no goes on instead of stopping.
+        return .result(value: answer.live ?? false, dialog: IntentDialog(stringLiteral: text),
+                       view: SiriCard(rows: [p], all: [p], hideNames: hide, at: l.at))
     }
 }
 
@@ -93,7 +146,7 @@ enum Donations {
         give(WaitingIntent())
     }
 
-    /// The question "Deploy this project?" opened. Not where names must not show outside the app.
+    /// A deploy of this project was confirmed (not only asked). Not where names must not show outside the app.
     static func prepared(_ p: PhoneProject) {
         guard !UserDefaults.standard.bool(forKey: "demo"), !UserDefaults.standard.bool(forKey: "noSpotlight"), !PhoneStore.hideNames else { return }
         var intent = PrepareDeployIntent()
