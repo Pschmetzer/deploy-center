@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>allowedProviders</key>
+	<array>
+		<string>vercel</string>
+		<string>netlify</string>
+	</array>
+	<key>freezeCalendar</key>
+	<array>
+		<string>after christmas</string>
+	</array>
+	<key>maxLockGraceMinutes</key>
+	<integer>600</integer>
+	<key>minimumOSVersion</key>
+	<string>latest</string>
+	<key>requireAppLock</key>
+	<string>yes</string>
+	<key>requireAppLok</key>
+	<true/>
+	<key>role</key>
+	<string>owner</string>
+	<key>supportURL</key>
+	<string>http://help.example.com</string>
+	<key>workHours</key>
+	<string>always</string>
+</dict>
+</plist>

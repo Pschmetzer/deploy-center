@@ -311,12 +311,12 @@ extension Costs {
     var week: Double { days.suffix(7).map(\.build).reduce(0, +) }
 }
 
-/// "7 projects · 44 PRs waiting · $41 saved": projects and PRs in one line, in the units of the
+/// "7 projects waiting · 44 merged PRs not live": projects and PRs in one line, in the units of the
 /// menu bar and the Dock badge (projects), so the three never disagree.
 /// `elsewhere`: projects waiting on other platforms than this tab's (`here`); then an empty tab
 /// does not claim that everything is live.
 /// With `total` (the projects shown): "17 of 56 projects waiting · 46 merged PRs not live".
-func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here: String? = nil, total: Int? = nil) -> String {
+func waitingSummary(_ w: Store.Waiting, elsewhere: Int = 0, here: String? = nil, total: Int? = nil) -> String {
     let waiting: String
     if w.projects == 0, elsewhere > 0 {
         let n = L("\(elsewhere) \(elsewhere == 1 ? "project" : "projects")", "\(elsewhere) \(elsewhere == 1 ? "Projekt" : "Projekte")")
@@ -325,7 +325,6 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
     } else if w.projects == 0 {
         waiting = L("Everything merged is live", "Alles Gemergte ist live")
     } else {
-        let p = L("\(w.projects) \(w.projects == 1 ? "project" : "projects")", "\(w.projects) \(w.projects == 1 ? "Projekt" : "Projekte")")
         if let total, total >= w.projects {
             let of = total == 1
                 ? L("1 of 1 project waiting", "1 von 1 Projekt wartet")
@@ -337,12 +336,11 @@ func waitingSummary(_ w: Store.Waiting, saved: Double?, elsewhere: Int = 0, here
                 : of
         } else {
             waiting = w.prs > 0
-                ? p + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
-                : p + " " + L("waiting", w.projects == 1 ? "wartet" : "warten")
+                ? waitingProjectsText(w.projects) + " · " + L("\(w.prs) merged \(w.prs == 1 ? "PR" : "PRs") not live", "\(w.prs) \(w.prs == 1 ? "gemergter PR" : "gemergte PRs") nicht live")
+                : waitingProjectsText(w.projects)
         }
     }
-    guard let saved else { return waiting }
-    return waiting + " · " + L("\(usd0(saved)) saved", "\(usd0(saved)) gespart")
+    return waiting
 }
 
 /// Whole dollars, as a person says it: "$41".

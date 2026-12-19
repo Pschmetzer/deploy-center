@@ -169,6 +169,8 @@ PAGES = [
      "How Deploy Center helps with SOC 2, ISO 27001, NIS2 and DORA controls without a certification: mappings, policy templates and logs for a SIEM."),
     ("security-questionnaire", "Security questionnaire", "Reference", "docs/SECURITY-QUESTIONNAIRE.md",
      "Short answers for a vendor security review of Deploy Center: data, access, application security and the iPhone app's bill of materials."),
+    ("mdm", "Managed iPhones (MDM)", "Reference", "docs/MDM.md",
+     "Managed app configuration for the iPhone app: every key, policy codes, feedback, hosts for the firewall and offboarding."),
     ("settings", "Settings with examples", "Reference", "docs/SETTINGS.md",
      "The Settings options of Deploy Center, such as reload interval, quiet hours, builds at the same time and the site watch, with an example each."),
     ("numbers", "Numbers explained", "Reference", "docs/NUMBERS.md",

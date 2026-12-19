@@ -101,7 +101,15 @@ Zahlen je Person (wer wie oft deployt, wer Builds kaputt gemacht hat) lassen sic
 Deutschland bestimmt ein Betriebsrat bei technischen Einrichtungen mit, die geeignet sind, Verhalten oder Leistung zu
 überwachen (§ 87 Abs. 1 Nr. 6 BetrVG), ob das jemand beabsichtigt oder nicht. Deploy Center zeigt deshalb Team-Zahlen,
 keine Ranglisten, und hält Auswertungen je Person standardmäßig aus. Bevor ihr sie in einer Firma einschaltet, bezieht
-den Betriebsrat ein; eine Betriebsvereinbarung kann festhalten, was ausgewertet wird und wer es sieht.
+den Betriebsrat ein; eine Betriebsvereinbarung kann festhalten, was ausgewertet wird und wer es sieht. Am Mac zeigt `deploys digest --by-owner --min-group 5` (oder `DEPLOYS_MIN_GROUP=5`) nur die Summen,
+solange weniger als fünf Verantwortliche eingetragen sind, damit keine Zahl auf eine Person zeigt.
+
+## E-Mail- und IP-Adressen maskieren
+
+Texte, die den Mac verlassen (ein Build-Log für Claude, der Nachweis-Ordner, `deploys audit list`), werden maskiert:
+Schlüssel immer, E-Mail-Adressen immer (`[email]`, außer GitHub-No-Reply-Adressen und `git@`). IP-Adressen werden mit
+`DEPLOYS_MASK_IPS=1` ebenfalls maskiert (IPv4 und IPv6 als `[ip]`), für Firmen, die sie als personenbezogen zählen. Die
+Test-Vorlage `ios/Tests/fixtures/pii-in.txt` zeigt, was erkannt wird.
 
 ## Screenshots und Support
 

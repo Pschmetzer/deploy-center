@@ -127,7 +127,7 @@ extension Store {
                               projects: shown, language: isGerman ? "de" : "en",
                               nextScheduled: Self.nextScheduled(german: isGerman),
                               today: makeToday(failed: rows.filter { $0.status == .failed }),
-                              autopilot: makeAutopilot())
+                              autopilot: makeAutopilot(), freezeUntil: DeployWindowConfig.load().closedUntil())
     }
 
     /// The daily deploy (`deploys schedule daily`): its file and its launchd job. Read only; this starts nothing.

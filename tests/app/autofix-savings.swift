@@ -157,5 +157,12 @@ import AppKit
     expect("savings: names masked in demo mode", SavingsFormat.name("shop-api") != "shop-api", true)
     UserDefaults.standard.removeObject(forKey: "demoMode")
     expect("savings: estimates carry ≈", SavingsFormat.usd(1.5).hasPrefix("≈ "), true)
+    // Numbers in the app's language, not the Mac's region: "18,784" in English even on a German Mac.
+    expect("savings: count with the app's thousands mark", SavingsFormat.count(18784), isGerman ? "18.784" : "18,784")
+    expect("savings: count with a decimal", SavingsFormat.count(2.5), isGerman ? "2,5" : "2.5")
+    expect("savings: minutes", SavingsFormat.minutes(18784.2), isGerman ? "≈ 18.784" : "≈ 18,784")
+    expect("savings: approx", SavingsFormat.approx(2.5, suffix: " min"), isGerman ? "≈ 2,5 min" : "≈ 2.5 min")
+    expect("report: build minutes", "\(ReportBody.mins(2.5)) \(ReportBody.mins(1234))", isGerman ? "2,5 1.234" : "2.5 1,234")
+    expect("ui number follows uiLocale", uiNumber(1234.5, digits: 1...1), 1234.5.formatted(.number.precision(.fractionLength(1)).locale(uiLocale)))
 
 }

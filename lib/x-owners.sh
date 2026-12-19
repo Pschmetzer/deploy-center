@@ -35,10 +35,19 @@ owners_digest_from() {
     | sort_by(.owner == null, -.deploys, -.failures, .owner)'
 }
 
+# owners_kgroup <rows> <k>: the rows when at least k owners are named, else one row for all (owner "all", k-anonymity:
+# a works council may not want a view per person in a small team). k empty or 0: the rows as they are. Pure.
+owners_kgroup() {
+  jq -c --argjson k "${2:-0}" 'if $k > 0 and ([.[] | select(.owner != null)] | length) < $k
+    then [{owner:"all", grouped:true, deploys:(map(.deploys) | add // 0), failures:(map(.failures) | add // 0), projects:(map(.projects[]) | unique)}] else . end' <<<"$1"
+}
+
 # owners_digest <days>: the digest per owner, text or JSON (json=1). Called by digest_main for --by-owner.
 owners_digest() {
   local days="$1" jf out; jf="$(journal_file)"; [ -s "$jf" ] || jf=/dev/null
   out="$(owners_digest_from "$(date +%s)" "$days" "$(owners_load)" < "$jf")" || die "Could not read the journal"
+  out="$(owners_kgroup "$out" "${OWNERS_MIN_GROUP:-0}")"
+  ! jq -e '.[0].grouped' <<<"$out" >/dev/null 2>&1 || [ "${json:-0}" = 1 ] || echo "Fewer than $OWNERS_MIN_GROUP owners: only the totals (--min-group)."
   if [ "${json:-0}" = 1 ]; then jq -c --argjson d "$days" '{days:$d, byOwner:.}' <<<"$out"; return 0; fi
   echo "Digest of the last $days day(s) by owner (owners.json):"
   if [ "$(jq length <<<"$out")" = 0 ]; then echo "  Nothing in the journal for this time."; return 0; fi

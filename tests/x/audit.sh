@@ -95,4 +95,10 @@ expect "list: still whole JSON after a password, a newline and a long name" "$(j
 expect "list: no key after a newline or a password" "$(jq -r 'map(.detail) | join("|")' <<<"$l" | grep -c 'ghp_\|secret phrase')" "0"
 expect "list: who did it is not masked" "$(jq -r 'map(select(.at == "2026-12-22T15:00:00Z")) | .[0].by' <<<"$l")" "ci@example.invalid"
 expect "list: a private key block" "$(jq -r 'map(select(.at == "2026-12-22T16:00:00Z")) | .[0].detail' <<<"$l")" "[masked private key]"
+# Retention of the imports: by the age of their newest entry.
+has "retention: lists the import" "$(cli audit retention --days 36500)" "entries  newest"
+expect "retention: pure, an old one" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; audit_retention_from "$1" 1798761600 30' _ '[{"file":"a.jsonl","entries":2,"from":"2026-01-01T00:00:00Z","to":"2026-01-02T00:00:00.5Z"},{"file":"b.jsonl","entries":1,"from":"","to":""}]' | jq -c 'map([.ageDays,.old])')" '[[364,true],[null,false]]'
+cli audit retention --prune >/dev/null 2>&1; expect "retention: --prune without --yes: exit 2" "$?" "2"
+has "retention: a long period keeps it" "$(cli audit retention --days 36500 --prune --yes)" "Deleted 0"
+has "retention: --prune keeps a log whose newest entry is young" "$(cli audit retention --days 1 --prune --yes; cli audit imports)" ".jsonl  5 entries"
 exit "$fails"

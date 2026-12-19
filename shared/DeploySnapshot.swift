@@ -97,6 +97,9 @@ struct DeploySnapshot: Codable, Equatable {
     var team: Team? = nil
     /// What widgets may show (names, commits, costs), set by the app from its own and the MDM's settings. Last and optional.
     var widgetPolicy: WidgetPolicy? = nil
+    /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
+    /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
+    var freezeUntil: Date? = nil
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String

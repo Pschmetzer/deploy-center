@@ -330,6 +330,17 @@ enum RunState: Equatable {
     var isActive: Bool { switch self { case .queued, .starting, .running: return true; default: return false } }
 }
 
+extension Item {
+    /// Waits on the person: changes on GitHub, nothing under way, deployable. The one rule behind every
+    /// "waiting" count (Store.isWaiting adds "not hidden"); `waitingProjectsText` gives its words.
+    var waitsOnYou: Bool { hasNewCommits && state == .idle && deployable }
+}
+
+/// "3 projects waiting" / "3 Projekte warten": the same words wherever the waiting count is shown.
+func waitingProjectsText(_ n: Int) -> String {
+    L("\(plural(n, "project", "projects")) waiting", n == 1 ? "\(plural(n, "Projekt", "Projekte")) wartet" : "\(plural(n, "Projekt", "Projekte")) warten")
+}
+
 struct Item: Identifiable {
     let id: String          // Vercel: project name, Render: service id
     let name: String

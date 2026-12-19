@@ -3,6 +3,8 @@
 #
 #   deploys digest [--days 7] [--json | --format markdown] [--no-savings]
 #   deploys digest --by-owner [--days 7] [--json]     the same journal per owner of owners.json (lib/x-owners.sh)
+#                  [--min-group 5]                    fewer owners than that: only the totals (no view per person;
+#                                                     DEPLOYS_MIN_GROUP sets it for every run)
 #
 # Counts: "deploys" are the lines with the result live, and the starts the terminal journaled as "other"
 # ("Started from the terminal ...", "Started by deploy-changed ..."); failures are "failed"; rollbacks,
@@ -122,14 +124,15 @@ digest_highlights() {
 }
 
 digest_main() {
-  local days=7 savings=1 jf now out sv="null" fmt="" byowner=0
+  local days=7 savings=1 jf now out sv="null" fmt="" byowner=0 kmin="${DEPLOYS_MIN_GROUP:-}"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0|???????*) die_usage "--days takes a number of days, 1 or more" ;; esac; days="$2"; shift ;;
       --no-savings) savings=0 ;;
       --by-owner) byowner=1 ;;
+      --min-group) case "${2:-}" in ''|*[!0-9]*) die_usage "--min-group takes a number of owners, like 5" ;; esac; kmin="$2"; shift ;;
       --format) fmt="${2:-}"; shift; case "$fmt" in markdown|text|json) ;; *) die_usage "--format is markdown, text or json" ;; esac ;;
-      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner]" ;;
+      *) die "Unknown option $1. Usage: deploys digest [--days 7] [--json | --format markdown] [--no-savings] [--by-owner [--min-group 5]]" ;;
     esac
     shift
   done
@@ -138,7 +141,7 @@ digest_main() {
     declare -F owners_digest >/dev/null || die "--by-owner needs lib/x-owners.sh next to deploys."
     [ -z "$fmt" ] || [ "$fmt" = json ] || die_usage "--by-owner is text or --json"
     [ "$fmt" != json ] || json=1
-    owners_digest "$days"; return $?
+    OWNERS_MIN_GROUP="$kmin" owners_digest "$days"; return $?
   fi
   jf="$(journal_file)"; now="$(date +%s)"
   if [ -s "$jf" ]; then out="$(digest_from "$now" "$days" < "$jf")"; else out="$(digest_from "$now" "$days" < /dev/null)"; fi

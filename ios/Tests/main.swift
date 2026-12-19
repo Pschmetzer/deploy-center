@@ -1132,12 +1132,18 @@ do {
     check(r.contains("12 (waiting 3, failed 2)") && r.contains("10 min ago") && r.contains("offline") && r.contains("1.4 MB"), "diagnostics: facts")
     check(!r.contains("secret-project") && r.contains("Errors: 1"), "diagnostics: no error text")
     check(Diagnostics.size(500) == "500 B" && Diagnostics.size(2048) == "2 KB", "diagnostics: sizes")
+    check(Diagnostics.unknownNames(["requireAppLok", "bad key!", String(repeating: "a", count: 41)]) == ["requireAppLok"], "diagnostics: unknown MDM key names, cleaned")
+    var fm = f; fm.managed = true; fm.managedProblems = 2; fm.managedUnknown = ["requireAppLok"]; fm.policyCodes = ["DC-P003"]
+    check(Diagnostics.report(fm).contains("Managed: yes · 2 wrong values · unknown keys: requireAppLok · policy: DC-P003") && !r.contains("Managed:"),
+          "diagnostics: the managed line, only when managed")
     check(Diagnostics.bytes(of: [URL(fileURLWithPath: "/nonexistent-x")]) == 0, "diagnostics: missing file")
 }
 
 runListTests()
 runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
+runManagedMoreTests(fixtures: fixture("").path)
+runManagedPolicyEngineTests()
 runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
