@@ -65,3 +65,20 @@ sha256_stdin() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
   elif command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1; fi
 }
+
+# A start refused by start_lock ("<name> is being started already (try again in N s)") is no failed build: the start
+# that holds the lock is under way. start_lock leaves a mark for this process; the callers journal such a start as
+# "skipped", not "failed", so it does not count in `deploys failing`, the digest or autofix.
+start_busy_file() { echo "${CONFIG_DIR:-${TMPDIR:-/tmp}}/locks/busy-$$"; }
+start_busy_mark() { mkdir -p "$(dirname "$(start_busy_file)")" 2>/dev/null; printf '%s\n' "$1" > "$(start_busy_file)" 2>/dev/null || true; }
+# A mark older than five minutes is left over from another run with the same process id: not this start's.
+start_busy_is() { local f m; f="$(start_busy_file)"; [ -f "$f" ] && m="$(mtime "$f" 2>/dev/null)" && [ $(( $(date +%s) - m )) -lt 300 ]; }
+# journal_start_failed <platform> <name> <detail>: "skipped" (and exit 0) when the start lock refused it, else "failed" (exit 1).
+journal_start_failed() {
+  local f m; f="$(start_busy_file)"
+  if start_busy_is; then
+    m="$(head -n 1 "$f" 2>/dev/null)"; rm -f "$f"
+    journal_cli "$1" "$2" skipped "Not started: ${m:-another start of it is under way} (not a build failure)"; return 0
+  fi
+  rm -f "$f" 2>/dev/null; journal_cli "$1" "$2" failed "$3"; return 1
+}
