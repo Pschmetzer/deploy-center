@@ -23,7 +23,7 @@
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
 # x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
 
-RM_CLASSES="read session ops live"
+RM_CLASSES="read session ops live shell"
 RM_MAX_AGE=300
 RM_SKEW=60
 RM_JOBS="prs prs-cloud autofix autofix-persist guard loadguard tasks nightly morning evening"
@@ -48,12 +48,13 @@ rm_verb_info() {
     control.abort) echo "ops session" ;;
     autofix.dismiss) echo "ops platform,project" ;;
     jobs.set) echo "ops name,state" ;;
+    shell.run) echo "shell command" ;;
     deploy) echo "live project,sha" ;;
     rollback) echo "live project,id" ;;
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set deploy rollback"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run deploy rollback"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -91,6 +92,7 @@ rm_argv() {
     sim.test) printf '%s\n' sim test --yes ;;
     autofix.dismiss) printf '%s\n' autofix dismiss "$(jq -r '.platform' <<<"$a")" "$p" ;;
     jobs.set) printf '%s\n' jobs "$(jq -r '.name' <<<"$a")" "$(jq -r '.state' <<<"$a")" ;;
+    shell.run) printf '%s\n' /bin/bash -c "$(jq -r '.command' <<<"$a")" ;;
     deploy) printf '%s\n' deploy "$p" --sha "$(jq -r '.sha' <<<"$a")" --yes ;;
     rollback) x="$(jq -r '.id' <<<"$a")"; printf '%s\n' rollback "$p" "$x" --yes ;;
   esac
@@ -106,6 +108,7 @@ rm_arg_ok() {
     name) case " $RM_JOBS " in *" $2 "*) true ;; *) false ;; esac ;;
     lines) [ "$2" = 50 ] || [ "$2" = 100 ] || [ "$2" = 200 ] ;;
     state) [ "$2" = on ] || [ "$2" = off ] ;;
+    command) [ -n "$2" ] && [ "$(jq -rn --arg t "$2" '$t | length')" -le 500 ] ;;
     text) [ -n "$2" ] && [ "$(jq -rn --arg t "$2" '$t | length')" -le 2000 ] ;;
     *) false ;;
   esac
@@ -114,7 +117,7 @@ rm_arg_ok() {
 # --- classes, devices, journal -------------------------------------------------------------------------------------
 rm_class_on() {  # rm_class_on <class>
   local v; v="$(jq -r --arg c "$1" '.[$c] | if . == null then empty else tostring end' "$(rm_dir)/classes.json" 2>/dev/null)"
-  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ]; fi
+  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != shell ]; fi
 }
 rm_classes_json() {
   local c o="{}"
@@ -163,11 +166,11 @@ rm_live_checks() {
 
 # rm_bundle: the diagnostic bundle: a fixed list of harmless reads, each cut to 3000 characters (the whole is masked once more by rm_result).
 rm_bundle() {
-  local line r
+  local line r words
   while IFS= read -r line; do
     printf '== deploys %s\n' "$line"
-    # shellcheck disable=SC2086  # the lines are fixed words below
-    r="$(DEPLOYS_CALLER=remote "$(rm_self)" $line </dev/null 2>&1)" || r="$r
+    read -r -a words <<<"$line"   # the fixed words below, one argument each
+    r="$(DEPLOYS_CALLER=remote "$(rm_self)" "${words[@]}" </dev/null 2>&1)" || r="$r
 (exit $?)"
     printf '%s\n' "${r:0:3000}"
   done <<'EOF_B'
@@ -179,6 +182,31 @@ local-sessions --json
 sim status --json
 remote journal --last 30 --json
 EOF_B
+}
+
+# The class shell: a free command of the person, as the person, in the home folder, with a time limit (60 s), no input.
+# The rule of this repository that deploy and autoship are never remote-controllable is kept as far as a text can keep it:
+# a command that names them is refused. This is a best effort, not a wall: a person who switches the class on trusts the phone.
+RM_SHELL_TIMEOUT=60
+if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_REMOTE_SHELL_TIMEOUT:-}" ]; then RM_SHELL_TIMEOUT="$DEPLOYS_REMOTE_SHELL_TIMEOUT"; fi
+rm_shell_check() {  # rm_shell_check <command>: prints why and fails when it is refused
+  local lc; lc="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+  case "$lc" in
+    *autoship*|*"speed set deploy"*|*"speed  set"*|*deploy-every*|*deploy-daily*|*"schedule every"*|*"schedule daily"*) echo "a command that turns on automatic deploys is never sent over this channel"; return 1 ;;
+  esac
+  return 0
+}
+rm_shell_run() {  # rm_shell_run <command>
+  local f pid wd rc=0; f="$(mktemp)" || return 1
+  ( cd "$HOME" 2>/dev/null; exec env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LANG="${LANG:-C}" TERM=dumb /bin/bash -c "$1" ) </dev/null >"$f" 2>&1 &
+  pid=$!
+  ( sleep "$RM_SHELL_TIMEOUT"; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) >/dev/null 2>&1 &
+  wd=$!
+  wait "$pid" 2>/dev/null || rc=$?
+  kill "$wd" 2>/dev/null; wait "$wd" 2>/dev/null
+  [ "$rc" -lt 128 ] || printf '(ended after %s seconds or by a signal)\n' "$RM_SHELL_TIMEOUT" >> "$f"
+  head -c 8000 "$f"; rm -f "$f"
+  return "$rc"
 }
 
 x_remote_exec() {
@@ -230,9 +258,20 @@ x_remote_exec() {
       || { rm_rej "the pin (project and sha) does not match the command"; return 0; }
     why="$(rm_live_checks "$verb" "$args")" || { rm_rej "$why"; return 0; }
   fi
+  if [ "$verb" = shell.run ]; then
+    why="$(rm_shell_check "$(jq -r '.command' <<<"$args")")" || { rm_rej "$why"; return 0; }
+  fi
   argv="$(rm_argv "$verb" "$args" | jq -R . | jq -sc .)"
+  [ "$verb" != shell.run ] || argv='["/bin/bash","-c","(the command)"]'
   if [ "$dry" = 1 ]; then rm_result "$id" dry-run "" null "$argv"; return 0; fi
   case "$verb" in session.send) text="$(jq -r '.text' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
+  if [ "$verb" = shell.run ]; then
+    out="$(rm_shell_run "$(jq -r '.command' <<<"$args")")" || rc=$?
+    # the journal of this class names the command (masked): that is the point of a journal here
+    rm_journal "$id" "$dev" "shell.run: $(err_mask "$(jq -r '.command' <<<"$args")" 2>/dev/null | head -c 300)" "$([ "$rc" = 0 ] && echo done || echo failed)" "$([ "$rc" = 0 ] || echo "exit $rc")"
+    if [ "$rc" = 0 ]; then rm_result "$id" "done" "" 0 "$argv" "$out"; else rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; fi
+    return 0
+  fi
   local -a av=(); while IFS= read -r x; do av+=("$x"); done < <(rm_argv "$verb" "$args")
   if [ "$verb" = diagnose ]; then
     out="$(rm_bundle)"; rm_journal "$id" "$dev" "$verb" "done" ""; RM_OUT_MAX=24000 rm_result "$id" "done" "" 0 "$argv" "$out"; return 0
@@ -262,7 +301,7 @@ x_remote_devices() {
 x_remote_main() {
   local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|journal [--last N] [--json]"
   [ "$#" = 0 ] || shift
-  local dry=0 name="" fp="" want="" a="" pem last=20 w
+  local dry=0 name="" fp="" want="" a="" pem last=20 w yes=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --json) json=1 ;;
@@ -270,6 +309,7 @@ x_remote_main() {
       --name) name="${2:-}"; shift ;;
       --fingerprint) want="${2:-}"; shift ;;
       --last) last="${2:-20}"; shift ;;
+      --yes) yes=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) a="$a $1" ;;
     esac
@@ -300,6 +340,7 @@ x_remote_main() {
         read -r -a w <<<"$a"; [ "${#w[@]}" = 3 ] || die_usage "$usage"
         case " $RM_CLASSES " in *" ${w[1]} "*) ;; *) die_usage "The class is one of: $RM_CLASSES" ;; esac
         [ "${w[2]}" = on ] || [ "${w[2]}" = off ] || die_usage "$usage"
+        [ "${w[1]}" != shell ] || [ "${w[2]}" = off ] || [ "$yes" = 1 ] || die "Free commands from the iPhone run as you, with your rights. Switch them on with: deploys remote classes set shell on --yes"
         ( umask 077; mkdir -p "$(rm_dir)" )
         rm_classes_json | jq -c --arg c "${w[1]}" --argjson v "$([ "${w[2]}" = on ] && echo true || echo false)" '.[$c] = $v' | atomic_write "$(rm_dir)/classes.json" || die "Cannot write the classes."
       fi

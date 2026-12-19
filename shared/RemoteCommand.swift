@@ -6,10 +6,10 @@ import CryptoKit
 
 /// A class of verbs; the Mac switches each on or off. `live` is off until the person switches it on.
 public enum RemoteClass: String, CaseIterable, Codable, Sendable {
-    case read, session, ops, live
+    case read, session, ops, live, shell
     /// From `session` on the phone asks for Face ID before it signs.
     public var needsFaceID: Bool { self != .read }
-    public var onByDefault: Bool { self != .live }
+    public var onByDefault: Bool { self != .live && self != .shell }
 }
 
 /// One verb: the class, the arguments by name. The table is the Mac's (`deploys remote verbs --json`, fixture remote-verbs-v1.json).
@@ -28,6 +28,7 @@ public struct RemoteVerb: Equatable, Sendable {
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),
         ("autofix.dismiss", .ops, ["platform", "project"]), ("jobs.set", .ops, ["name", "state"]),
+        ("shell.run", .shell, ["command"]),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),
     ] as [(String, RemoteClass, [String])]).map { RemoteVerb(name: $0.0, cls: $0.1, args: $0.2) }
     public static func named(_ n: String) -> RemoteVerb? { all.first { $0.name == n } }
@@ -90,6 +91,7 @@ public struct RemoteCommand: Equatable, Sendable {
         case "sha": return matches(value, "^[0-9a-f]{7,40}$")
         case "id": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
         case "name": return RemoteVerb.jobs.contains(value)
+        case "command": return !value.isEmpty && value.unicodeScalars.count <= 500
         case "lines": return ["50", "100", "200"].contains(value)
         case "state": return value == "on" || value == "off"
         case "text": return !value.isEmpty && value.unicodeScalars.count <= 2000
