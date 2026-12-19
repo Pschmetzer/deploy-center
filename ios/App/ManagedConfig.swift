@@ -45,6 +45,8 @@ struct ManagedConfig: Equatable {
     var allowLinkedKeys: Bool?
     var githubOAuthClientId: String?
     var allowKeyEdit: Bool?
+    /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
+    var allowedEmailDomains: [String]?
     /// Keys that were set but could not be used, with why (for the settings page and the MDM feedback).
     var problems: [String] = []
     /// Keys this version does not know (a newer profile, or a typo).
@@ -61,6 +63,7 @@ struct ManagedConfig: Equatable {
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
+        ("allowedEmailDomains", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -146,6 +149,10 @@ struct ManagedConfig: Equatable {
             if DeviceFlow.validClientId(id) { c.githubOAuthClientId = id } else { c.problems.append("githubOAuthClientId: letters, digits and dots only") }
         }
         c.allowKeyEdit = bool("allowKeyEdit")
+        if let l = list("allowedEmailDomains") {
+            let bad = l.filter { AccountIdentity.domain(ofEmail: "x@" + $0) == nil }
+            if bad.isEmpty { c.allowedEmailDomains = l.map { $0.lowercased() } } else { c.problems.append("allowedEmailDomains: \(bad.joined(separator: ", ")) is not a domain") }
+        }
         c.problems.sort()
         return c
     }
