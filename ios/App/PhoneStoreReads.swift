@@ -12,8 +12,8 @@ extension PhoneStore {
         if demo { return DemoData.previews() }
         return try await vercel().previews(p)
     }
-    func buildTime(since: Date) async throws -> BuildUsage {
-        if demo { return DemoData.usage() }
-        return try await vercel().buildTime(since: since)
+    func buildTime(since: Date, before: Date? = nil) async throws -> BuildUsage {
+        if demo { return before == nil ? DemoData.usage() : DemoData.usageLastMonth() }
+        return try await vercel().buildTime(since: since, before: before)
     }
 }

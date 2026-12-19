@@ -20,6 +20,10 @@
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
+    "dismissStale": {
+      "type": "boolean",
+      "description": "true: an approval counts only for the newest commit of its pull request. A review counts only when GitHub names the head commit it saw, and a deploy-approved-by label on a pull request only when it was added after that commit. A label on an issue naming the commit stays. overrides.json can only turn it on."
+    },
     "blockOnChangesRequested": {
       "type": "boolean",
       "description": "true: a person who may push and whose newest review on a pull request of the commit asks for changes holds the production deploy back, however many approvals there are (only with approvals of 1 or more; --force goes past it and is journaled). overrides.json can only turn it on."
@@ -240,6 +244,10 @@
           "$ref": "#/$defs/approvalsValidHours"
         },
         "blockOnChangesRequested": {
+          "type": "boolean",
+          "description": "As at the top, for this project."
+        },
+        "dismissStale": {
           "type": "boolean",
           "description": "As at the top, for this project."
         },

@@ -296,8 +296,8 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 242. `ios/App/ProjectRow.swift:138` — Im Modus „Kompakt“ zeigen fehlgeschlagene/bauende Zeilen trotzdem die lange Zeile; dort `lineLimit(2)`. Nutzen: Kompakt bleibt kompakt. · S · Mac
 243. `ios/App/ProjectRow.swift:141` — Kompakt: Zustand ohne Anbieter; bei gemischten Konten kleines Anbieterkürzel „V“/„R“ oder Symbol rechts. Nutzen: Anbieter erkennbar ohne „Ausführlich“. · S · Mac
 244. `ios/App/ProjectRow.swift:123` — Rechte Seite der Zeile leer; auf dem iPad (reguläre Breite) Alter/Zeit rechtsbündig als eigene Spalte (`timeBesideName` aus AdaptiveLayout). Nutzen: Tabellenartiger Überblick auf großem Bildschirm. · M · Mac
-245. `ios/App/ProjectRow.swift:115` — `same` wird in SelectProjectsView nicht übergeben (immer false); dort ebenso berechnen oder ausdrücklich weglassen. Nutzen: gleiche Zeile in beiden Ansichten. · S · Mac
-246. `ios/App/ProjectRow.swift:116` — `@AppStorage(density)` in jeder Zeile: 200 Beobachter; Dichte von der Liste als Parameter übergeben. Nutzen: weniger Neuberechnungen. · S · Mac
+245. `ios/App/ProjectRow.swift:115` — `same` wird in SelectProjectsView nicht übergeben (immer false); dort ebenso berechnen oder ausdrücklich weglassen. Nutzen: gleiche Zeile in beiden Ansichten. · S · Mac — ✅ ListSelect.swift
+246. `ios/App/ProjectRow.swift:116` — `@AppStorage(density)` in jeder Zeile: 200 Beobachter; Dichte von der Liste als Parameter übergeben. Nutzen: weniger Neuberechnungen. · S · Mac — ✅ ProjectRow.swift, ProjectList.swift
 247. ✅ `ios/App/Contrast.swift:12` — Die acht Avatarfarben aus `Row.palette` (ProjectRow.swift:119) als `RGB`-Werte in Contrast.swift anlegen und in `ios/Tests` prüfen, dass weiße Schrift auf jeder ≥ 4,5:1 hat (der Kommentar behauptet es nur). Nutzen: Behauptung getestet; Row nutzt die Werte danach. · S · Cloud — erledigt: Contrast.avatars (8 RGB aus Row.palette), Test 4,5:1 mit Weiß; Row nutzt sie noch nicht (View)
 
 ### NoteSection (ios/App/ListExtras.swift)
@@ -374,79 +374,79 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### SelectProjectsView (ios/App/ListExtras.swift)
 
-308. `ios/App/ListExtras.swift:106` — `ready` nimmt alle deploybaren gewählten Projekte, auch aktuelle (`upToDate`); „3 deployen“ baut dann denselben Stand neu und kostet Build-Minuten. Aktuelle ausschließen oder im Knopf getrennt nennen: EN „Deploy 2 … (1 is up to date)“ / DE „2 deployen … (1 ist aktuell)“. Nutzen: keine unnötigen Builds. · M · Mac
-309. `ios/App/ListExtras.swift:109` — Liste in Ladereihenfolge ohne Abschnitte; dieselbe Sortierung und Gruppen (Baut/Fehler, Wartet, Aktuell) wie die Hauptliste. Nutzen: man findet Projekte dort, wo man sie kennt. · M · Mac
-310. `ios/App/ListExtras.swift:109` — Keine Suche in einer Auswahl aus 200 Projekten; `.searchable` mit `ListSearch`. Nutzen: schnell auswählen. · S · Mac
-311. `ios/App/ListExtras.swift:109` — Kein „Alle wartenden auswählen“ / „Keine“; Toolbar-Knopf EN „Select all waiting“ / DE „Alle wartenden auswählen“ und EN „Select none“ / DE „Keine auswählen“. Nutzen: häufigster Fall in einem Tipp. · S · Mac
-312. `ios/App/ListExtras.swift:109` — Systemeigene Mehrfachauswahl (`List(selection: $chosen)` mit `.environment(\.editMode, .constant(.active))`) statt eigener Häkchen-Buttons; bringt Zwei-Finger-Wisch, ⇧-Klick am iPad und korrekte VoiceOver-Traits. Nutzen: Standardverhalten. · M · Mac
-313. `ios/App/ListExtras.swift:114` — Unausgewählter Kreis in Akzentfarbe wirkt wie ausgewählt; leerer Kreis in `.secondary`. Nutzen: Zustand eindeutig. · S · Mac
-314. `ios/App/ListExtras.swift:114` — Häkchen-Symbol wird von VoiceOver zusätzlich zum `.isSelected`-Trait gelesen; Symbol `accessibilityHidden(true)`. Nutzen: kein doppeltes „ausgewählt“. · S · Mac
-315. `ios/App/ListExtras.swift:118` — `.plain`-Button reagiert nur auf den Inhalt, nicht auf die leere rechte Seite der Zeile; `.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())`. Nutzen: ganze Zeile tippbar. · S · Mac
-316. `ios/App/ListExtras.swift:111` — Auswahl ohne Haptik; `.sensoryFeedback(.selection, trigger: chosen)`. Nutzen: spürbares Antippen. · S · Mac
-317. `ios/App/ListExtras.swift:121` — Titel zeigt keine Anzahl; EN „\(n) selected“ / DE „\(n) ausgewählt“ sobald ≥ 1. Nutzen: Überblick. · S · Mac
-318. `ios/App/ListExtras.swift:124` — „Abbrechen“ verwirft eine große Auswahl ohne Rückfrage; ab 5 gewählten `confirmationDialog` EN „Discard selection?“ / DE „Auswahl verwerfen?“. Nutzen: kein versehentlicher Verlust. · S · Mac
-319. `ios/App/ListExtras.swift:124` — Sheet lässt sich per Wischen schließen, auch mit Auswahl; `.interactiveDismissDisabled(!chosen.isEmpty)`. Nutzen: dito. · S · Mac
-320. `ios/App/ListExtras.swift:126` — „Anheften“ heftet nur an; sind alle gewählten schon angeheftet, EN „Unpin“ / DE „Nicht mehr anheften“ zeigen. Nutzen: Umkehr möglich. · S · Mac
-321. `ios/App/ListExtras.swift:126` — Knopf nennt keine Anzahl; EN „Pin \(n)“ / DE „\(n) anheften“. Nutzen: klar, was passiert. · S · Mac
-322. `ios/App/ListExtras.swift:132` — „Heute ausblenden“ nimmt nur wartende, das Label verrät es nicht; EN „Hide \(n) waiting today“ / DE „\(n) wartende heute ausblenden“. Nutzen: Erwartung stimmt. · S · Mac
-323. `ios/App/ListExtras.swift:132` — Nur „bis morgen“; als Menü mit allen `SnoozeLength` (1 Stunde, bis morgen, 1 Woche) wie im Kontextmenü. Nutzen: gleiche Wahl wie in der Liste. · S · Mac
-324. `ios/App/ListExtras.swift:134` — Deploy-Knopf in der unteren Leiste sieht aus wie die anderen; `.buttonStyle(.borderedProminent)`. Nutzen: Hauptaktion erkennbar. · S · Mac
-325. `ios/App/ListExtras.swift:134` — Deaktiviertes „0 deployen …“ ohne Grund (offline, baut schon, keine Git-Quelle); Zeile über der Leiste mit dem Grund (`deployBlocked`). Nutzen: man versteht die 0. · S · Mac
-326. `ios/App/ListExtras.swift:134` — Wenn von 5 gewählten nur 3 deploybar sind, sagt der Knopf „3 deployen“ ohne Erklärung; Untertitel EN „2 can't be deployed“ / DE „2 nicht deploybar“. Nutzen: keine Überraschung. · S · Mac
-327. `ios/App/ListExtras.swift:125` — Drei Textknöpfe in der unteren Leiste passen bei AX5 und DE nicht; ab AX1 ein Menü EN „Actions“ / DE „Aktionen“ mit allen drei. Nutzen: bedienbar bei großer Schrift. · M · Mac
-328. `ios/App/ListExtras.swift:125` — Auf dem iPad sitzt `.bottomBar` in einem Form-Sheet unten weit weg; dort als `.primaryAction`/`.secondaryAction` oben. Nutzen: kurze Wege. · S · Mac
+308. `ios/App/ListExtras.swift:106` — `ready` nimmt alle deploybaren gewählten Projekte, auch aktuelle (`upToDate`); „3 deployen“ baut dann denselben Stand neu und kostet Build-Minuten. Aktuelle ausschließen oder im Knopf getrennt nennen: EN „Deploy 2 … (1 is up to date)“ / DE „2 deployen … (1 ist aktuell)“. Nutzen: keine unnötigen Builds. · M · Mac — ✅ ListSelect.swift
+309. `ios/App/ListExtras.swift:109` — Liste in Ladereihenfolge ohne Abschnitte; dieselbe Sortierung und Gruppen (Baut/Fehler, Wartet, Aktuell) wie die Hauptliste. Nutzen: man findet Projekte dort, wo man sie kennt. · M · Mac — ✅ ListSelect.swift
+310. `ios/App/ListExtras.swift:109` — Keine Suche in einer Auswahl aus 200 Projekten; `.searchable` mit `ListSearch`. Nutzen: schnell auswählen. · S · Mac — ✅ ListSelect.swift
+311. `ios/App/ListExtras.swift:109` — Kein „Alle wartenden auswählen“ / „Keine“; Toolbar-Knopf EN „Select all waiting“ / DE „Alle wartenden auswählen“ und EN „Select none“ / DE „Keine auswählen“. Nutzen: häufigster Fall in einem Tipp. · S · Mac — ✅ ListSelect.swift
+312. `ios/App/ListExtras.swift:109` — Systemeigene Mehrfachauswahl (`List(selection: $chosen)` mit `.environment(\.editMode, .constant(.active))`) statt eigener Häkchen-Buttons; bringt Zwei-Finger-Wisch, ⇧-Klick am iPad und korrekte VoiceOver-Traits. Nutzen: Standardverhalten. · M · Mac — ✅ ListSelect.swift
+313. `ios/App/ListExtras.swift:114` — Unausgewählter Kreis in Akzentfarbe wirkt wie ausgewählt; leerer Kreis in `.secondary`. Nutzen: Zustand eindeutig. · S · Mac — ✅ ListSelect.swift (durch die systemeigene Auswahl aus 312)
+314. `ios/App/ListExtras.swift:114` — Häkchen-Symbol wird von VoiceOver zusätzlich zum `.isSelected`-Trait gelesen; Symbol `accessibilityHidden(true)`. Nutzen: kein doppeltes „ausgewählt“. · S · Mac — ✅ ListSelect.swift (durch die systemeigene Auswahl aus 312)
+315. `ios/App/ListExtras.swift:118` — `.plain`-Button reagiert nur auf den Inhalt, nicht auf die leere rechte Seite der Zeile; `.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())`. Nutzen: ganze Zeile tippbar. · S · Mac — ✅ ListSelect.swift (durch die systemeigene Auswahl aus 312)
+316. `ios/App/ListExtras.swift:111` — Auswahl ohne Haptik; `.sensoryFeedback(.selection, trigger: chosen)`. Nutzen: spürbares Antippen. · S · Mac — ✅ ListSelect.swift
+317. `ios/App/ListExtras.swift:121` — Titel zeigt keine Anzahl; EN „\(n) selected“ / DE „\(n) ausgewählt“ sobald ≥ 1. Nutzen: Überblick. · S · Mac — ✅ ListSelect.swift
+318. `ios/App/ListExtras.swift:124` — „Abbrechen“ verwirft eine große Auswahl ohne Rückfrage; ab 5 gewählten `confirmationDialog` EN „Discard selection?“ / DE „Auswahl verwerfen?“. Nutzen: kein versehentlicher Verlust. · S · Mac — ✅ ListSelect.swift
+319. `ios/App/ListExtras.swift:124` — Sheet lässt sich per Wischen schließen, auch mit Auswahl; `.interactiveDismissDisabled(!chosen.isEmpty)`. Nutzen: dito. · S · Mac — ✅ ListSelect.swift
+320. `ios/App/ListExtras.swift:126` — „Anheften“ heftet nur an; sind alle gewählten schon angeheftet, EN „Unpin“ / DE „Nicht mehr anheften“ zeigen. Nutzen: Umkehr möglich. · S · Mac — ✅ ListSelect.swift
+321. `ios/App/ListExtras.swift:126` — Knopf nennt keine Anzahl; EN „Pin \(n)“ / DE „\(n) anheften“. Nutzen: klar, was passiert. · S · Mac — ✅ ListSelect.swift
+322. `ios/App/ListExtras.swift:132` — „Heute ausblenden“ nimmt nur wartende, das Label verrät es nicht; EN „Hide \(n) waiting today“ / DE „\(n) wartende heute ausblenden“. Nutzen: Erwartung stimmt. · S · Mac — ✅ ListSelect.swift
+323. `ios/App/ListExtras.swift:132` — Nur „bis morgen“; als Menü mit allen `SnoozeLength` (1 Stunde, bis morgen, 1 Woche) wie im Kontextmenü. Nutzen: gleiche Wahl wie in der Liste. · S · Mac — ✅ ListSelect.swift
+324. `ios/App/ListExtras.swift:134` — Deploy-Knopf in der unteren Leiste sieht aus wie die anderen; `.buttonStyle(.borderedProminent)`. Nutzen: Hauptaktion erkennbar. · S · Mac — ✅ ListSelect.swift
+325. `ios/App/ListExtras.swift:134` — Deaktiviertes „0 deployen …“ ohne Grund (offline, baut schon, keine Git-Quelle); Zeile über der Leiste mit dem Grund (`deployBlocked`). Nutzen: man versteht die 0. · S · Mac — ✅ ListSelect.swift
+326. `ios/App/ListExtras.swift:134` — Wenn von 5 gewählten nur 3 deploybar sind, sagt der Knopf „3 deployen“ ohne Erklärung; Untertitel EN „2 can't be deployed“ / DE „2 nicht deploybar“. Nutzen: keine Überraschung. · S · Mac — ✅ ListSelect.swift
+327. `ios/App/ListExtras.swift:125` — Drei Textknöpfe in der unteren Leiste passen bei AX5 und DE nicht; ab AX1 ein Menü EN „Actions“ / DE „Aktionen“ mit allen drei. Nutzen: bedienbar bei großer Schrift. · M · Mac — ✅ ListSelect.swift
+328. `ios/App/ListExtras.swift:125` — Auf dem iPad sitzt `.bottomBar` in einem Form-Sheet unten weit weg; dort als `.primaryAction`/`.secondaryAction` oben. Nutzen: kurze Wege. · S · Mac — ✅ ListSelect.swift
 329. ✅ `ios/App/ListExtras.swift:104` — Tastatur: ⌘A wählt alle sichtbaren, Esc bricht ab, ⌘Return deployt (fragt). Nutzen: iPad-Tastatur. · S · Mac — erledigt: ProjectList.swift, ListExtras.swift
-330. `ios/App/ListExtras.swift:115` — `Row` im Sheet liest Dichte aus `@AppStorage`; im Sheet immer „Kompakt“ verwenden, damit mehr Projekte passen. Nutzen: schneller wählen. · S · Mac
-331. `ios/App/ListExtras.swift:105` — Gewählte Projekte, die während des Sheets verschwinden (Reload), bleiben in `chosen`; beim Reload bereinigen. Nutzen: Zahl stimmt. · S · Mac
-332. `ios/App/ListExtras.swift:109` — Bei leerer Projektliste ist das Sheet leer; ContentUnavailableView EN „No projects to select.“ / DE „Keine Projekte zum Auswählen.“. Nutzen: kein leerer Bildschirm. · S · Mac
-333. `ios/App/ListExtras.swift:109` — Angeheftete und ausgeblendete Projekte im Sheet nicht markiert; Symbole `pin.fill`/`moon.zzz` in der Zeile. Nutzen: Kontext bei Mehrfachaktionen. · S · Mac
-334. `ios/App/ListExtras.swift:121` — VoiceOver-Ansage beim Öffnen EN „Select projects. Double-tap to select.“ ist Standard; zusätzlich nach jeder Auswahl die Anzahl als Ansage (EN „3 selected“ / DE „3 ausgewählt“). Nutzen: VoiceOver kennt den Stand. · S · Mac
+330. `ios/App/ListExtras.swift:115` — `Row` im Sheet liest Dichte aus `@AppStorage`; im Sheet immer „Kompakt“ verwenden, damit mehr Projekte passen. Nutzen: schneller wählen. · S · Mac — ✅ ListSelect.swift
+331. `ios/App/ListExtras.swift:105` — Gewählte Projekte, die während des Sheets verschwinden (Reload), bleiben in `chosen`; beim Reload bereinigen. Nutzen: Zahl stimmt. · S · Mac — ✅ ListSelect.swift
+332. `ios/App/ListExtras.swift:109` — Bei leerer Projektliste ist das Sheet leer; ContentUnavailableView EN „No projects to select.“ / DE „Keine Projekte zum Auswählen.“. Nutzen: kein leerer Bildschirm. · S · Mac — ✅ ListSelect.swift
+333. `ios/App/ListExtras.swift:109` — Angeheftete und ausgeblendete Projekte im Sheet nicht markiert; Symbole `pin.fill`/`moon.zzz` in der Zeile. Nutzen: Kontext bei Mehrfachaktionen. · S · Mac — ✅ ListSelect.swift
+334. `ios/App/ListExtras.swift:121` — VoiceOver-Ansage beim Öffnen EN „Select projects. Double-tap to select.“ ist Standard; zusätzlich nach jeder Auswahl die Anzahl als Ansage (EN „3 selected“ / DE „3 ausgewählt“). Nutzen: VoiceOver kennt den Stand. · S · Mac — ✅ ListSelect.swift
 335. ✅ `ios/App/ListExtras.swift:132` — Nach „Heute ausblenden“ kein Rückgängig; Toast in der Liste (siehe ProjectList). Nutzen: Fehlgriff korrigierbar. · S · Mac — erledigt: ListHidden.swift, Shortcuts.swift, ProjectList.swift
-336. `ios/App/ListExtras.swift:111` — Langes Drücken auf eine Zeile wählt ab dort bis hier aus (Bereichsauswahl) — nur falls nicht EditMode; mit EditMode systemseitig. Nutzen: schnelle Auswahl vieler. · M · Mac
+336. `ios/App/ListExtras.swift:111` — Langes Drücken auf eine Zeile wählt ab dort bis hier aus (Bereichsauswahl) — nur falls nicht EditMode; mit EditMode systemseitig. Nutzen: schnelle Auswahl vieler. · M · Mac — ✅ ListSelect.swift
 
 ### TodayCardView (ios/App/ListExtras.swift)
 
-337. `ios/App/ListExtras.swift:165` — `ImageRenderer` übernimmt die Dynamic-Type-Größe der Umgebung; bei AX5 wird das 340-pt-Bild riesig/abgeschnitten. Im Render `.dynamicTypeSize(.large)` festsetzen. Nutzen: gleiche Karte für alle. · S · Mac
-338. `ios/App/ListExtras.swift:151` — Karte auf dem iPad über volle Breite; `.frame(maxWidth: 420)`. Nutzen: sieht aus wie das geteilte Bild. · S · Mac
-339. `ios/App/ListExtras.swift:153` — „Als Bild teilen“ erscheint erst nach dem Rendern, die Knöpfe springen; Platzhalter-Knopf deaktiviert mit Spinner. Nutzen: ruhiges Layout. · S · Mac
-340. `ios/App/ListExtras.swift:158` — Nur Teilen-Blatt; zusätzlich EN „Copy text“ / DE „Text kopieren“ mit Haptik. Nutzen: ein Schritt weniger für Slack. · S · Mac
-341. `ios/App/ListExtras.swift:177` — Zeile „Heute live 3“ wird von VoiceOver in zwei Elementen gelesen; `.accessibilityElement(children: .combine)`. Nutzen: ein Satz je Zahl. · S · Mac
-342. `ios/App/ListExtras.swift:177` — Nullen gleich stark wie andere Zahlen; 0 in `.secondary`, Fehler > 0 in `Color.errorText`. Nutzen: Auffälliges fällt auf. · S · Mac
-343. `ios/App/ListExtras.swift:174` — Karte ohne Symbol/Marke; kleines App-Symbol oben rechts im geteilten Bild. Nutzen: Herkunft erkennbar. · S · Mac
-344. `ios/App/ListExtras.swift:175` — Datum ohne Uhrzeit, die Zahlen ändern sich über den Tag; Zeile EN „As of 14:05“ / DE „Stand 14:05“. Nutzen: Kontext beim Teilen. · S · Mac
-345. `ios/App/ListExtras.swift:165` — Bild immer hell (`colorScheme .light`); Wahl EN „Dark picture“ / DE „Dunkles Bild“ als Schalter. Nutzen: passt zu dunklen Chats. · S · Mac
-346. `ios/App/ListExtras.swift:166` — `scale = 3` fest; `displayScale` aus der Umgebung nehmen. Nutzen: richtige Auflösung auf jedem Gerät. · S · Mac
-347. `ios/App/ListExtras.swift:162` — Titel „Heute“ allein; EN „Today card“ / DE „Heute-Karte“ wie im Menü. Nutzen: gleicher Name an beiden Stellen. · S · Mac
-348. `ios/App/ListExtras.swift:150` — Unter der Karte kein Hinweis, was geteilt wird; Footer EN „Numbers only, no project names.“ / DE „Nur Zahlen, keine Projektnamen.“. Nutzen: sicheres Teilen. · S · Mac
-349. `ios/App/ListExtras.swift:154` — Bild per Drag & Drop am iPad in andere Apps ziehen (`.draggable(image)`). Nutzen: Multitasking. · S · Mac
-350. `ios/App/ListExtras.swift:163` — Sheet auf dem iPhone in voller Höhe; `.presentationDetents([.medium, .large])`. Nutzen: Liste bleibt im Blick. · S · Mac
-351. `ios/App/ListExtras.swift:176` — `ForEach(id: \.0)` nutzt den angezeigten Text als ID; zwei gleich lautende Zeilen würden kollidieren — Index oder Enum als ID. Nutzen: robust. · S · Mac
-352. `ios/App/ListExtras.swift:164` — Neu-Rendern nur bei geändertem Text; nach Sprach-/Farbwechsel nicht; `task(id:)` um `colorScheme`-Wahl erweitern. Nutzen: Bild stimmt. · S · Mac
+337. `ios/App/ListExtras.swift:165` — `ImageRenderer` übernimmt die Dynamic-Type-Größe der Umgebung; bei AX5 wird das 340-pt-Bild riesig/abgeschnitten. Im Render `.dynamicTypeSize(.large)` festsetzen. Nutzen: gleiche Karte für alle. · S · Mac — ✅ ListTodayBuild.swift
+338. `ios/App/ListExtras.swift:151` — Karte auf dem iPad über volle Breite; `.frame(maxWidth: 420)`. Nutzen: sieht aus wie das geteilte Bild. · S · Mac — ✅ ListTodayBuild.swift
+339. `ios/App/ListExtras.swift:153` — „Als Bild teilen“ erscheint erst nach dem Rendern, die Knöpfe springen; Platzhalter-Knopf deaktiviert mit Spinner. Nutzen: ruhiges Layout. · S · Mac — ✅ ListTodayBuild.swift
+340. `ios/App/ListExtras.swift:158` — Nur Teilen-Blatt; zusätzlich EN „Copy text“ / DE „Text kopieren“ mit Haptik. Nutzen: ein Schritt weniger für Slack. · S · Mac — ✅ ListTodayBuild.swift
+341. `ios/App/ListExtras.swift:177` — Zeile „Heute live 3“ wird von VoiceOver in zwei Elementen gelesen; `.accessibilityElement(children: .combine)`. Nutzen: ein Satz je Zahl. · S · Mac — ✅ ListTodayBuild.swift
+342. `ios/App/ListExtras.swift:177` — Nullen gleich stark wie andere Zahlen; 0 in `.secondary`, Fehler > 0 in `Color.errorText`. Nutzen: Auffälliges fällt auf. · S · Mac — ✅ ListTodayBuild.swift
+343. `ios/App/ListExtras.swift:174` — Karte ohne Symbol/Marke; kleines App-Symbol oben rechts im geteilten Bild. Nutzen: Herkunft erkennbar. · S · Mac — ✅ ListTodayBuild.swift
+344. `ios/App/ListExtras.swift:175` — Datum ohne Uhrzeit, die Zahlen ändern sich über den Tag; Zeile EN „As of 14:05“ / DE „Stand 14:05“. Nutzen: Kontext beim Teilen. · S · Mac — ✅ ListTodayBuild.swift
+345. `ios/App/ListExtras.swift:165` — Bild immer hell (`colorScheme .light`); Wahl EN „Dark picture“ / DE „Dunkles Bild“ als Schalter. Nutzen: passt zu dunklen Chats. · S · Mac — ✅ ListTodayBuild.swift
+346. `ios/App/ListExtras.swift:166` — `scale = 3` fest; `displayScale` aus der Umgebung nehmen. Nutzen: richtige Auflösung auf jedem Gerät. · S · Mac — ✅ ListTodayBuild.swift
+347. `ios/App/ListExtras.swift:162` — Titel „Heute“ allein; EN „Today card“ / DE „Heute-Karte“ wie im Menü. Nutzen: gleicher Name an beiden Stellen. · S · Mac — ✅ ListTodayBuild.swift
+348. `ios/App/ListExtras.swift:150` — Unter der Karte kein Hinweis, was geteilt wird; Footer EN „Numbers only, no project names.“ / DE „Nur Zahlen, keine Projektnamen.“. Nutzen: sicheres Teilen. · S · Mac — ✅ ListTodayBuild.swift
+349. `ios/App/ListExtras.swift:154` — Bild per Drag & Drop am iPad in andere Apps ziehen (`.draggable(image)`). Nutzen: Multitasking. · S · Mac — ✅ ListTodayBuild.swift
+350. `ios/App/ListExtras.swift:163` — Sheet auf dem iPhone in voller Höhe; `.presentationDetents([.medium, .large])`. Nutzen: Liste bleibt im Blick. · S · Mac — ✅ ListTodayBuild.swift
+351. `ios/App/ListExtras.swift:176` — `ForEach(id: \.0)` nutzt den angezeigten Text als ID; zwei gleich lautende Zeilen würden kollidieren — Index oder Enum als ID. Nutzen: robust. · S · Mac — ✅ ListTodayBuild.swift
+352. `ios/App/ListExtras.swift:164` — Neu-Rendern nur bei geändertem Text; nach Sprach-/Farbwechsel nicht; `task(id:)` um `colorScheme`-Wahl erweitern. Nutzen: Bild stimmt. · S · Mac — ✅ ListTodayBuild.swift
 
 ### BuildTimeView (ios/App/ListExtras.swift)
 
-353. `ios/App/ListExtras.swift:201` — „≈ 123+“ – das „+“ ist unerklärt; bei `partial` Footer EN „More deploys exist than were read; the real number is higher.“ / DE „Es gibt mehr Deploys als gelesen; die echte Zahl ist höher.“. Nutzen: Zahl richtig verstanden. · S · Mac
-354. `ios/App/ListExtras.swift:201` — VoiceOver liest „≈“ als „fast gleich“; `accessibilityValue` EN „about 123 minutes“ / DE „etwa 123 Minuten“. Nutzen: natürlich gesprochen. · S · Mac
-355. `ios/App/ListExtras.swift:201` — Über 60 Minuten als „≈ 2 h 15 min“ statt „≈ 135“ (Formatierung siehe ListTools). Nutzen: lesbar. · S · Mac
-356. `ios/App/ListExtras.swift:211` — Projekte mit Builds unter 30 s zeigen „≈ 0 min“; EN „< 1 min“ / DE „< 1 Min.“. Nutzen: keine irreführende Null. · S · Mac
-357. `ios/App/ListExtras.swift:211` — „min“ ist nicht lokalisiert (DE „Min.“); über `Duration.formatted(.units)` mit appLocale. Nutzen: korrekt auf Deutsch. · S · Mac
-358. `ios/App/ListExtras.swift:203` — Spinner ohne Label; `ProgressView(L("Reading deploys …", "Lese Deploys …"))`. Nutzen: VoiceOver und Sehende wissen, was dauert. · S · Mac
-359. `ios/App/ListExtras.swift:204` — Header „Vercel, dieser Monat“ ohne Monatsnamen; EN „Vercel, December“ / DE „Vercel, Dezember“ (formatiert mit appLocale). Nutzen: eindeutig, besonders am Monatsanfang. · S · Mac
-360. `ios/App/ListExtras.swift:205` — Monat beginnt in der Zeitzone des Telefons, Vercel rechnet in UTC; Footer ergänzen EN „Month in your time zone.“ / DE „Monat in deiner Zeitzone.“. Nutzen: Abweichung zur Rechnung erklärt. · S · Mac
-361. `ios/App/ListExtras.swift:209` — „Nach Projekt“ nur Minuten; Anteil in Prozent und kleiner Balken je Zeile. Nutzen: größter Verbraucher sofort sichtbar. · M · Mac
-362. `ios/App/ListExtras.swift:211` — Projektzeile nicht antippbar; öffnet das Projekt (Auswahl setzen, Sheet schließen). Nutzen: vom Verbraucher direkt zum Auto-Deploy-Schalter. · M · Mac
-363. `ios/App/ListExtras.swift:209` — Bei 100+ Projekten lange Liste; nur Top 10 und EN „Show all \(n)“ / DE „Alle \(n) zeigen“. Nutzen: Überblick. · S · Mac
-364. `ios/App/ListExtras.swift:225` — Kein Pull-to-Refresh; `.refreshable { await read() }`. Nutzen: aktualisieren ohne Schließen. · S · Mac
-365. `ios/App/ListExtras.swift:227` — Liest bei jedem Öffnen alle Deploys des Monats neu; Ergebnis für 10 Minuten im Speicher halten. Nutzen: schneller, schont Rate-Limit. · M · Mac
-366. `ios/App/ListExtras.swift:199` — „Erneut versuchen“ ohne Ladezustand und mehrfach antippbar; deaktivieren während des Lesens. Nutzen: keine Doppelanfragen. · S · Mac
-367. `ios/App/ListExtras.swift:240` — Abbruch beim Schließen des Sheets landet als Fehler in `problem`; `CancellationError` ignorieren. Nutzen: kein falscher Fehler. · S · Mac
-368. `ios/App/ListExtras.swift:220` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen. Nutzen: richtige Seite. · S · Mac
-369. `ios/App/ListExtras.swift:216` — Ersparnis-Zeile nur mit verknüpftem Mac; ohne Mac Hinweis EN „Connect your Mac to see the saving.“ / DE „Verbinde deinen Mac, um die Ersparnis zu sehen.“. Nutzen: Funktion entdecken. · S · Mac
-370. `ios/App/ListExtras.swift:201` — Kein Vergleich zum Vormonat; Zeile EN „Last month: ≈ 410“ / DE „Letzter Monat: ≈ 410“ (zweite Abfrage). Nutzen: Trend sichtbar. · L · Mac
-371. `ios/App/ListExtras.swift:202` — „Builds“ zählt auch fehlgeschlagene/abgebrochene; Aufteilung EN „of which failed: 4“ / DE „davon fehlgeschlagen: 4“. Nutzen: verschwendete Minuten sichtbar. · M · Mac
-372. `ios/App/ListExtras.swift:225` — Titel ohne Teilen; ShareLink mit Text EN „Vercel build time this month: ≈ 123 min, 45 builds“ (bei „Namen ausblenden“ ohne Projekte). Nutzen: Bericht an Team. · S · Mac
-373. `ios/App/ListExtras.swift:226` — Nur „Fertig“; Esc auf dem iPad schließt nicht (keine `.keyboardShortcut(.cancelAction)`); ergänzen. Nutzen: Tastaturfluss. · S · Mac
-374. `ios/App/ListExtras.swift:163` — Dasselbe für „Fertig“ in der Heute-Karte: `.keyboardShortcut(.defaultAction)` bzw. Esc. Nutzen: iPad-Tastatur. · S · Mac
+353. `ios/App/ListExtras.swift:201` — „≈ 123+“ – das „+“ ist unerklärt; bei `partial` Footer EN „More deploys exist than were read; the real number is higher.“ / DE „Es gibt mehr Deploys als gelesen; die echte Zahl ist höher.“. Nutzen: Zahl richtig verstanden. · S · Mac — ✅ ListTodayBuild.swift
+354. `ios/App/ListExtras.swift:201` — VoiceOver liest „≈“ als „fast gleich“; `accessibilityValue` EN „about 123 minutes“ / DE „etwa 123 Minuten“. Nutzen: natürlich gesprochen. · S · Mac — ✅ ListTodayBuild.swift
+355. `ios/App/ListExtras.swift:201` — Über 60 Minuten als „≈ 2 h 15 min“ statt „≈ 135“ (Formatierung siehe ListTools). Nutzen: lesbar. · S · Mac — ✅ ListTodayBuild.swift
+356. `ios/App/ListExtras.swift:211` — Projekte mit Builds unter 30 s zeigen „≈ 0 min“; EN „< 1 min“ / DE „< 1 Min.“. Nutzen: keine irreführende Null. · S · Mac — ✅ ListTodayBuild.swift
+357. `ios/App/ListExtras.swift:211` — „min“ ist nicht lokalisiert (DE „Min.“); über `Duration.formatted(.units)` mit appLocale. Nutzen: korrekt auf Deutsch. · S · Mac — ✅ ListTodayBuild.swift
+358. `ios/App/ListExtras.swift:203` — Spinner ohne Label; `ProgressView(L("Reading deploys …", "Lese Deploys …"))`. Nutzen: VoiceOver und Sehende wissen, was dauert. · S · Mac — ✅ ListTodayBuild.swift
+359. `ios/App/ListExtras.swift:204` — Header „Vercel, dieser Monat“ ohne Monatsnamen; EN „Vercel, December“ / DE „Vercel, Dezember“ (formatiert mit appLocale). Nutzen: eindeutig, besonders am Monatsanfang. · S · Mac — ✅ ListTodayBuild.swift
+360. `ios/App/ListExtras.swift:205` — Monat beginnt in der Zeitzone des Telefons, Vercel rechnet in UTC; Footer ergänzen EN „Month in your time zone.“ / DE „Monat in deiner Zeitzone.“. Nutzen: Abweichung zur Rechnung erklärt. · S · Mac — ✅ ListTodayBuild.swift
+361. `ios/App/ListExtras.swift:209` — „Nach Projekt“ nur Minuten; Anteil in Prozent und kleiner Balken je Zeile. Nutzen: größter Verbraucher sofort sichtbar. · M · Mac — ✅ ListTodayBuild.swift
+362. `ios/App/ListExtras.swift:211` — Projektzeile nicht antippbar; öffnet das Projekt (Auswahl setzen, Sheet schließen). Nutzen: vom Verbraucher direkt zum Auto-Deploy-Schalter. · M · Mac — ✅ ListTodayBuild.swift
+363. `ios/App/ListExtras.swift:209` — Bei 100+ Projekten lange Liste; nur Top 10 und EN „Show all \(n)“ / DE „Alle \(n) zeigen“. Nutzen: Überblick. · S · Mac — ✅ ListTodayBuild.swift
+364. `ios/App/ListExtras.swift:225` — Kein Pull-to-Refresh; `.refreshable { await read() }`. Nutzen: aktualisieren ohne Schließen. · S · Mac — ✅ ListTodayBuild.swift
+365. `ios/App/ListExtras.swift:227` — Liest bei jedem Öffnen alle Deploys des Monats neu; Ergebnis für 10 Minuten im Speicher halten. Nutzen: schneller, schont Rate-Limit. · M · Mac — ✅ ListTodayBuild.swift
+366. `ios/App/ListExtras.swift:199` — „Erneut versuchen“ ohne Ladezustand und mehrfach antippbar; deaktivieren während des Lesens. Nutzen: keine Doppelanfragen. · S · Mac — ✅ ListTodayBuild.swift
+367. `ios/App/ListExtras.swift:240` — Abbruch beim Schließen des Sheets landet als Fehler in `problem`; `CancellationError` ignorieren. Nutzen: kein falscher Fehler. · S · Mac — ✅ ListTodayBuild.swift
+368. `ios/App/ListExtras.swift:220` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen. Nutzen: richtige Seite. · S · Mac — ⏭ die App kennt nur die Team-ID, die Dashboard-Adresse braucht den Team-Slug; ein zusätzlicher Abruf nur für den Link lohnt nicht
+369. `ios/App/ListExtras.swift:216` — Ersparnis-Zeile nur mit verknüpftem Mac; ohne Mac Hinweis EN „Connect your Mac to see the saving.“ / DE „Verbinde deinen Mac, um die Ersparnis zu sehen.“. Nutzen: Funktion entdecken. · S · Mac — ✅ ListTodayBuild.swift
+370. `ios/App/ListExtras.swift:201` — Kein Vergleich zum Vormonat; Zeile EN „Last month: ≈ 410“ / DE „Letzter Monat: ≈ 410“ (zweite Abfrage). Nutzen: Trend sichtbar. · L · Mac — ✅ ListTodayBuild.swift
+371. `ios/App/ListExtras.swift:202` — „Builds“ zählt auch fehlgeschlagene/abgebrochene; Aufteilung EN „of which failed: 4“ / DE „davon fehlgeschlagen: 4“. Nutzen: verschwendete Minuten sichtbar. · M · Mac — ✅ ListTodayBuild.swift
+372. `ios/App/ListExtras.swift:225` — Titel ohne Teilen; ShareLink mit Text EN „Vercel build time this month: ≈ 123 min, 45 builds“ (bei „Namen ausblenden“ ohne Projekte). Nutzen: Bericht an Team. · S · Mac — ✅ ListTodayBuild.swift
+373. `ios/App/ListExtras.swift:226` — Nur „Fertig“; Esc auf dem iPad schließt nicht (keine `.keyboardShortcut(.cancelAction)`); ergänzen. Nutzen: Tastaturfluss. · S · Mac — ✅ ListTodayBuild.swift
+374. `ios/App/ListExtras.swift:163` — Dasselbe für „Fertig“ in der Heute-Karte: `.keyboardShortcut(.defaultAction)` bzw. Esc. Nutzen: iPad-Tastatur. · S · Mac — ✅ ListTodayBuild.swift
 
 ### Hilfslogik der Liste (ios/App/ListTools.swift, ListMore.swift, ListQuery.swift, Project.swift)
 
@@ -668,7 +668,7 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 584. `ios/App/ProjectDetail.swift:219` — iPad mit Tastatur: ⌘R lädt nur das offene Projekt (Asks hat ⌘R für alle). Nutzen: Shortcut im Kontext. · S · Mac
 585. ⏭ `ios/App/ProjectDetail.swift:219` — Tastaturkürzel im Detail ergänzen: ⌘L Log öffnen, ⌘Y Verlauf, ⌘⇧C Live-SHA kopieren, ⌘O Domain öffnen. Nutzen: iPad mit Tastatur bedienbar. · M · Mac — doppelt zu IDEEN-73 161
 586. `ios/App/ProjectDetail.swift:221` — Handoff-Titel `p.shownName` ohne Zustand; `a.title = p.shownName + " – " + p.stateText`. Nutzen: Mac zeigt, was los ist. · S · Mac
-587. `ios/App/ProjectDetail.swift:234` — `StatusCard.image` wird bei jeder Zustandsänderung neu gerendert (ImageRenderer, Scale 3) auch wenn niemand teilt; erst beim Tippen auf Teilen erzeugen (`ShareLink(item:)` mit `Transferable`-Proxy). Nutzen: weniger Arbeit, Akku. · M · Mac
+587. ✅ `ios/App/ProjectDetail.swift:234` — `StatusCard.image` wird bei jeder Zustandsänderung neu gerendert (ImageRenderer, Scale 3) auch wenn niemand teilt; erst beim Tippen auf Teilen erzeugen (`ShareLink(item:)` mit `Transferable`-Proxy). Nutzen: weniger Arbeit, Akku. · M · Mac — erledigt: Bild erst beim Tippen (StatusCardShare)
 588. `ios/App/ProjectDetail.swift:234` — `task(id:)` aktualisiert das Bild nicht bei Änderung von `liveAt`; ID um `p.liveAt` ergänzen. Nutzen: Bild zeigt aktuelle Zeit. · S · Mac
 589. `ios/App/ProjectDetail.swift:235` — Bestätigung „Restart the service?“ nennt das Projekt nicht; „Restart shop-web?“ / „shop-web neu starten?“. Nutzen: kein Irrtum bei mehreren Diensten. · S · Mac
 590. ⏭ `ios/App/ProjectDetail.swift:235` — Titel wird per `replacingOccurrences(" …", "?")` gebaut: Sprachabhängige Zeichenkette-Bastelei; eigene `confirmTitle`-Eigenschaft in `RenderAction` (ClientRender.swift, kompiliert) mit `L`. Nutzen: sauberer Text, testbar. · S · Cloud — übersprungen: Braucht View-Code (ProjectDetail baut den Titel mit replacingOccurrences); eine ungenutzte confirmTitle-Eigenschaft wäre eine zweite Quelle.
@@ -1118,51 +1118,51 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### AutopilotCard (ios/App/AutopilotCard.swift)
 
-1010. `ios/App/AutopilotCard.swift:12` — Stand bis 24 h wird ohne Warnung gezeigt; ab 1 h Zeitangabe in Warnfarbe und „(old)“ / „(alt)“. Nutzen: kein veralteter Eindruck. · S · Mac
-1011. `ios/App/AutopilotCard.swift:14` — `live`-Zähler filtert alle Projekte bei jedem Neuzeichnen; in Logik (`DeployTimeline` oder `PhoneHealth`) als `liveToday(projects:now:)` mit Test. Nutzen: testbar. · S · Mac
-1012. `ios/App/AutopilotCard.swift:16` — Icon `bolt.slash` für „Speed aus“ sieht wie Fehler aus; `bolt` grau. Nutzen: kein Fehlalarm. · S · Mac
-1013. `ios/App/AutopilotCard.swift:16` — Überschrift ohne `.isHeader`; ergänzen. Nutzen: Rotor. · S · Mac
+1010. ✅ `ios/App/AutopilotCard.swift:12` — Stand bis 24 h wird ohne Warnung gezeigt; ab 1 h Zeitangabe in Warnfarbe und „(old)“ / „(alt)“. Nutzen: kein veralteter Eindruck. · S · Mac — erledigt: ab 1 h Warnfarbe und „(alt)“ (AutopilotAge)
+1011. ✅ `ios/App/AutopilotCard.swift:14` — `live`-Zähler filtert alle Projekte bei jedem Neuzeichnen; in Logik (`DeployTimeline` oder `PhoneHealth`) als `liveToday(projects:now:)` mit Test. Nutzen: testbar. · S · Mac — erledigt: AutopilotFacts.liveToday mit Test
+1012. ✅ `ios/App/AutopilotCard.swift:16` — Icon `bolt.slash` für „Speed aus“ sieht wie Fehler aus; `bolt` grau. Nutzen: kein Fehlalarm. · S · Mac — erledigt: graues bolt.fill statt bolt.slash
+1013. ✅ `ios/App/AutopilotCard.swift:16` — Überschrift ohne `.isHeader`; ergänzen. Nutzen: Rotor. · S · Mac — erledigt: Überschrift .isHeader
 1014. ✅ `ios/App/AutopilotCard.swift:17` — „3 open“ / „3 offen“ sagt nicht, was offen ist; „open PRs: 3“ / „offene PRs: 3“. Nutzen: verständlich. · S · Cloud — erledigt: offene PRs benannt
-1015. `ios/App/AutopilotCard.swift:18` — „2 merged today“ / „2 heute gemergt“ ok; bei 0 weglassen. Nutzen: weniger Rauschen. · S · Mac
-1016. `ios/App/AutopilotCard.swift:19` — „0 live today“ wird immer gezeigt; bei 0 weglassen. Nutzen: kürzere Zeile. · S · Mac
-1017. `ios/App/AutopilotCard.swift:17` — Zahlen-Zeile mit „·“ bricht bei AX5 unschön; als drei kleine Kacheln (Zahl groß, Wort klein) in `ViewThatFits`. Nutzen: lesbar. · M · Mac
-1018. `ios/App/AutopilotCard.swift:20` — „Speed mode on“ ohne Erklärung; `help`/Fußnote „Merges and deploys without waiting“ / „Merged und deployt ohne zu warten“ (Wortlaut wie auf dem Mac). Nutzen: Begriff erklärt. · S · Mac
+1015. ✅ `ios/App/AutopilotCard.swift:18` — „2 merged today“ / „2 heute gemergt“ ok; bei 0 weglassen. Nutzen: weniger Rauschen. · S · Mac — erledigt: 0 gemergt weggelassen
+1016. ✅ `ios/App/AutopilotCard.swift:19` — „0 live today“ wird immer gezeigt; bei 0 weglassen. Nutzen: kürzere Zeile. · S · Mac — erledigt: 0 live weggelassen
+1017. ✅ `ios/App/AutopilotCard.swift:17` — Zahlen-Zeile mit „·“ bricht bei AX5 unschön; als drei kleine Kacheln (Zahl groß, Wort klein) in `ViewThatFits`. Nutzen: lesbar. · M · Mac — erledigt: Kacheln in ViewThatFits
+1018. ✅ `ios/App/AutopilotCard.swift:20` — „Speed mode on“ ohne Erklärung; `help`/Fußnote „Merges and deploys without waiting“ / „Merged und deployt ohne zu warten“ (Wortlaut wie auf dem Mac). Nutzen: Begriff erklärt. · S · Mac — erledigt: Fußnote mit dem Wortlaut des Macs
 1019. ✅ `ios/App/AutopilotCard.swift:21` — „Conflicts: 2“ / „Konflikte: 2“ → „Merge conflicts: 2“ / „Merge-Konflikte: 2“. Nutzen: eindeutig. · S · Cloud — erledigt: Merge-Konflikte
 1020. ✅ `ios/App/AutopilotCard.swift:22` — „Mac disk full in 3 days“ / „Mac-Platte voll in 3 Tagen“ → „Mac storage full in 3 days“ / „Mac-Speicher voll in 3 Tagen“. Nutzen: zeitgemäßes Wort. · S · Cloud — erledigt: Mac-Speicher statt Platte
-1021. `ios/App/AutopilotCard.swift:22` — Warnungen (Konflikte, Platte, Claude-Limit) stehen unter den Zahlen; nach oben, wenn vorhanden. Nutzen: Probleme zuerst. · S · Mac
-1022. `ios/App/AutopilotCard.swift:22` — Platte voll in ≤ 1 Tag in `Color.errorText`. Nutzen: Dringlichkeit abgestuft. · S · Mac
-1023. `ios/App/AutopilotCard.swift:24` — „Claude am Limit bis 16. Dez. 2026, 18:00“ – Datum heute unnötig; nur Uhrzeit, wenn heute. Nutzen: kürzer. · S · Mac
+1021. ✅ `ios/App/AutopilotCard.swift:22` — Warnungen (Konflikte, Platte, Claude-Limit) stehen unter den Zahlen; nach oben, wenn vorhanden. Nutzen: Probleme zuerst. · S · Mac — erledigt: Warnungen zuerst
+1022. ✅ `ios/App/AutopilotCard.swift:22` — Platte voll in ≤ 1 Tag in `Color.errorText`. Nutzen: Dringlichkeit abgestuft. · S · Mac — erledigt: ≤ 1 Tag in errorText
+1023. ✅ `ios/App/AutopilotCard.swift:24` — „Claude am Limit bis 16. Dez. 2026, 18:00“ – Datum heute unnötig; nur Uhrzeit, wenn heute. Nutzen: kürzer. · S · Mac — erledigt: heute nur Uhrzeit
 1024. ✅ `ios/App/AutopilotCard.swift:25` — „Claude at its limit“ / „Claude am Limit“ → „Claude limit reached“ / „Claude-Limit erreicht“. Nutzen: klarer. · S · Cloud — erledigt: Claude-Limit erreicht
-1025. `ios/App/AutopilotCard.swift:27` — „Von deinem Mac, vor 5 Minuten“ aktualisiert sich nicht; `TimelineView(.periodic(by: 60))`. Nutzen: richtige Zeitangabe. · S · Mac
-1026. `ios/App/AutopilotCard.swift:27` — Mac-Name fehlt bei mehreren Macs; Namen aus dem Link nennen „From Studio-Mac“ / „Von Studio-Mac“ (ohne echte Gerätenamen in Tests). Nutzen: Quelle klar. · S · Mac
-1027. `ios/App/AutopilotCard.swift:29` — `.combine` liest die ganze Karte als einen langen Satz; Überschrift separat, Zahlen als `accessibilityLabel` in Satzform. Nutzen: verständlich vorgelesen. · S · Mac
-1028. `ios/App/AutopilotCard.swift:15` — Karte nicht tippbar; Tipp öffnet eine Detailseite mit allen Werten und Zeitpunkt. Nutzen: mehr Info ohne Platz in der Liste. · M · Mac
-1029. `ios/App/AutopilotCard.swift:17` — „open PRs“ tippbar → Liste mit Filter „PRs waiting“. Nutzen: Drill-down. · S · Mac
-1030. `ios/App/AutopilotCard.swift:12` — Abgelaufener Stand (> 24 h) blendet die Karte kommentarlos aus; stattdessen Zeile „Mac not seen for 2 days“ / „Mac seit 2 Tagen nicht gesehen“. Nutzen: Nutzer merkt, dass der Link schweigt. · S · Mac
-1031. `ios/App/AutopilotCard.swift:12` — `staleAfter` und Alters-Stufen als Logik (`AutopilotAge.level(at:now:)`) in eine kompilierte Datei mit Test. Nutzen: testbar. · S · Mac
-1032. `ios/App/AutopilotCard.swift:15` — Karte einklappbar (nur Kopfzeile), Zustand gemerkt. Nutzen: Platz. · S · Mac
-1033. `ios/App/AutopilotCard.swift:24` — Claude-Limit-Zeile ohne Icon; `hourglass` voranstellen. Nutzen: erkennbar. · S · Mac
+1025. ✅ `ios/App/AutopilotCard.swift:27` — „Von deinem Mac, vor 5 Minuten“ aktualisiert sich nicht; `TimelineView(.periodic(by: 60))`. Nutzen: richtige Zeitangabe. · S · Mac — erledigt: TimelineView 60 s
+1026. ✅ `ios/App/AutopilotCard.swift:27` — Mac-Name fehlt bei mehreren Macs; Namen aus dem Link nennen „From Studio-Mac“ / „Von Studio-Mac“ (ohne echte Gerätenamen in Tests). Nutzen: Quelle klar. · S · Mac — erledigt: Mac-Name im Link (AutopilotState.mac)
+1027. ✅ `ios/App/AutopilotCard.swift:29` — `.combine` liest die ganze Karte als einen langen Satz; Überschrift separat, Zahlen als `accessibilityLabel` in Satzform. Nutzen: verständlich vorgelesen. · S · Mac — erledigt: Überschrift separat, Zahlen als Satz
+1028. ✅ `ios/App/AutopilotCard.swift:15` — Karte nicht tippbar; Tipp öffnet eine Detailseite mit allen Werten und Zeitpunkt. Nutzen: mehr Info ohne Platz in der Liste. · M · Mac — erledigt: Detailseite (AutopilotDetail) über Info-Knopf
+1029. ✅ `ios/App/AutopilotCard.swift:17` — „open PRs“ tippbar → Liste mit Filter „PRs waiting“. Nutzen: Drill-down. · S · Mac — erledigt: „offene PRs“ setzt Filter is:pr
+1030. ✅ `ios/App/AutopilotCard.swift:12` — Abgelaufener Stand (> 24 h) blendet die Karte kommentarlos aus; stattdessen Zeile „Mac not seen for 2 days“ / „Mac seit 2 Tagen nicht gesehen“. Nutzen: Nutzer merkt, dass der Link schweigt. · S · Mac — erledigt: „Mac seit 2 Tagen nicht gesehen“
+1031. ✅ `ios/App/AutopilotCard.swift:12` — `staleAfter` und Alters-Stufen als Logik (`AutopilotAge.level(at:now:)`) in eine kompilierte Datei mit Test. Nutzen: testbar. · S · Mac — erledigt: AutopilotAge.level mit Test
+1032. ✅ `ios/App/AutopilotCard.swift:15` — Karte einklappbar (nur Kopfzeile), Zustand gemerkt. Nutzen: Platz. · S · Mac — erledigt: einklappbar, gemerkt
+1033. ✅ `ios/App/AutopilotCard.swift:24` — Claude-Limit-Zeile ohne Icon; `hourglass` voranstellen. Nutzen: erkennbar. · S · Mac — erledigt: hourglass
 
 ### StatusCard (ios/App/StatusCard.swift)
 
 1034. ✅ `ios/App/StatusCard.swift:12` — „1 commits waiting“ / „1 Commits warten“ falscher Plural; `plural(n, ("commit waiting", "Commit wartet"), ("commits waiting", "Commits warten"))`. Nutzen: korrekte Grammatik auf geteilten Bildern. · S · Mac — erledigt: plural()
 1035. ✅ `ios/App/StatusCard.swift:13` — „Live seit vor 3 Stunden“ / „Live since 3 hours ago“ grammatisch falsch; „Live for 3 h“ / „Seit 3 Std. live“ (PhoneHealth.sinceText). Nutzen: korrekter Satz. · S · Mac — erledigt: „Live gegangen vor …“
-1036. `ios/App/StatusCard.swift:13` — Relative Zeit im Bild veraltet beim Empfänger; absolute Zeit „Live since 16 Dec, 14:05“ / „Live seit 16. Dez., 14:05“. Nutzen: Bild bleibt wahr. · S · Mac
-1037. `ios/App/StatusCard.swift:14` — Kein „Stand“-Zeitpunkt; Fußzeile „As of 14:05“ / „Stand 14:05“. Nutzen: Empfänger weiß, wie alt. · S · Mac
-1038. `ios/App/StatusCard.swift:11` — Zustandsfarbe `project.tint` auf Weiß (Orange/Gelb) unter 4,5:1; die Kontrastfarben `Color.*Text` für hellen Grund nehmen. Nutzen: lesbar. · S · Mac
-1039. `ios/App/StatusCard.swift:16` — Feste Breite 320 und weißer Grund ohne Rundung; `clipShape(RoundedRectangle(cornerRadius: 16))` und dünner Rand. Nutzen: ansprechender in Chats. · S · Mac
-1040. `ios/App/StatusCard.swift:16` — `environment(\.colorScheme, .light)` setzt hell, aber Dynamic Type folgt dem Gerät (AX5 sprengt 320 pt); `.dynamicTypeSize(.large)` fest. Nutzen: Bild immer gleich. · S · Mac
-1041. `ios/App/StatusCard.swift:10` — Lange Namen (60 Zeichen) brechen dreizeilig; `lineLimit(2)` und `minimumScaleFactor(0.7)`. Nutzen: Karte bleibt kompakt. · S · Mac
-1042. `ios/App/StatusCard.swift:11` — Bei laufendem Build steht nur „baut“; Restzeit („noch etwa 2 min“) ergänzen. Nutzen: aussagekräftiger. · S · Mac
-1043. `ios/App/StatusCard.swift:11` — Bei Fehlschlag die wahrscheinliche Ursache (ein Satz, ohne Log-Zeilen) ergänzen, wenn `CauseMemo` sie kennt. Nutzen: Empfänger versteht den Fehler. · M · Mac
-1044. `ios/App/StatusCard.swift:14` — „Vercel · Deploy Center“ klein grau, mit App-Icon-Marke links. Nutzen: Absender erkennbar. · S · Mac
-1045. `ios/App/StatusCard.swift:22` — `r.scale = 3` fest; `@Environment(\.displayScale)` übergeben. Nutzen: richtige Auflösung auf iPad/iPhone SE. · S · Mac
-1046. `ios/App/StatusCard.swift:20` — Bild ohne Beschreibung; zusätzlich `accessibilityLabel` am Teilen-Knopf „Share a picture of the status: shop-web, live“ / „Bild des Status teilen: shop-web, live“. Nutzen: VoiceOver weiß, was geteilt wird. · S · Mac
-1047. `ios/App/StatusCard.swift:9` — Vorschau-Möglichkeit fehlt; vor dem Teilen das Bild im Sheet zeigen (`SharePreview` zeigt es klein). Nutzen: man sieht, was man teilt. · S · Mac
+1036. ✅ `ios/App/StatusCard.swift:13` — Relative Zeit im Bild veraltet beim Empfänger; absolute Zeit „Live since 16 Dec, 14:05“ / „Live seit 16. Dez., 14:05“. Nutzen: Bild bleibt wahr. · S · Mac — erledigt: absolute Zeit (StatusCardText.liveSince)
+1037. ✅ `ios/App/StatusCard.swift:14` — Kein „Stand“-Zeitpunkt; Fußzeile „As of 14:05“ / „Stand 14:05“. Nutzen: Empfänger weiß, wie alt. · S · Mac — erledigt: „Stand 14:05“
+1038. ✅ `ios/App/StatusCard.swift:11` — Zustandsfarbe `project.tint` auf Weiß (Orange/Gelb) unter 4,5:1; die Kontrastfarben `Color.*Text` für hellen Grund nehmen. Nutzen: lesbar. · S · Mac — erledigt: Kontrastfarben *Text
+1039. ✅ `ios/App/StatusCard.swift:16` — Feste Breite 320 und weißer Grund ohne Rundung; `clipShape(RoundedRectangle(cornerRadius: 16))` und dünner Rand. Nutzen: ansprechender in Chats. · S · Mac — erledigt: Rundung und Rand
+1040. ✅ `ios/App/StatusCard.swift:16` — `environment(\.colorScheme, .light)` setzt hell, aber Dynamic Type folgt dem Gerät (AX5 sprengt 320 pt); `.dynamicTypeSize(.large)` fest. Nutzen: Bild immer gleich. · S · Mac — erledigt: dynamicTypeSize(.large) fest
+1041. ✅ `ios/App/StatusCard.swift:10` — Lange Namen (60 Zeichen) brechen dreizeilig; `lineLimit(2)` und `minimumScaleFactor(0.7)`. Nutzen: Karte bleibt kompakt. · S · Mac — erledigt: lineLimit(2), minimumScaleFactor 0.7
+1042. ✅ `ios/App/StatusCard.swift:11` — Bei laufendem Build steht nur „baut“; Restzeit („noch etwa 2 min“) ergänzen. Nutzen: aussagekräftiger. · S · Mac — erledigt: Restzeit beim Bauen
+1043. ✅ `ios/App/StatusCard.swift:11` — Bei Fehlschlag die wahrscheinliche Ursache (ein Satz, ohne Log-Zeilen) ergänzen, wenn `CauseMemo` sie kennt. Nutzen: Empfänger versteht den Fehler. · M · Mac — erledigt: Ursache aus CauseMemo, ein Satz
+1044. ✅ `ios/App/StatusCard.swift:14` — „Vercel · Deploy Center“ klein grau, mit App-Icon-Marke links. Nutzen: Absender erkennbar. · S · Mac — erledigt: Marke links in der Fußzeile
+1045. ✅ `ios/App/StatusCard.swift:22` — `r.scale = 3` fest; `@Environment(\.displayScale)` übergeben. Nutzen: richtige Auflösung auf iPad/iPhone SE. · S · Mac — erledigt: displayScale übergeben
+1046. ✅ `ios/App/StatusCard.swift:20` — Bild ohne Beschreibung; zusätzlich `accessibilityLabel` am Teilen-Knopf „Share a picture of the status: shop-web, live“ / „Bild des Status teilen: shop-web, live“. Nutzen: VoiceOver weiß, was geteilt wird. · S · Mac — erledigt: VoiceOver-Label am Teilen-Knopf
+1047. ✅ `ios/App/StatusCard.swift:9` — Vorschau-Möglichkeit fehlt; vor dem Teilen das Bild im Sheet zeigen (`SharePreview` zeigt es klein). Nutzen: man sieht, was man teilt. · S · Mac — erledigt: Vorschau-Sheet vor dem Teilen
 1048. ⏭ `ios/App/StatusCard.swift:9` — Option „Dark card“ / „Dunkle Karte“ für dunkle Chats. Nutzen: passt zum Empfänger. · S · Mac — doppelt zu IDEEN-73 56
-1049. `ios/App/StatusCard.swift:12` — Bei 0 wartenden Commits Zeile „Up to date“ / „Aktuell“ statt nichts. Nutzen: positive Aussage. · S · Mac
-1050. `ios/App/StatusCard.swift:9` — Bei „Namen verbergen“ ist `shownName` maskiert; im Bild zusätzlich Hinweis „name hidden“ / „Name verborgen“ – sonst wirkt der Ersatzname echt. Nutzen: keine Verwirrung. · S · Mac
-1051. `ios/App/StatusCard.swift:11` — `Label` mit SF-Symbol in ImageRenderer: Symbol in Farbe prüfen (Snapshot-Test in smoke.sh für alle Zustände). Nutzen: keine leeren Icons im Bild. · S · Mac
+1049. ✅ `ios/App/StatusCard.swift:12` — Bei 0 wartenden Commits Zeile „Up to date“ / „Aktuell“ statt nichts. Nutzen: positive Aussage. · S · Mac — erledigt: „Aktuell“ bei 0
+1050. ✅ `ios/App/StatusCard.swift:9` — Bei „Namen verbergen“ ist `shownName` maskiert; im Bild zusätzlich Hinweis „name hidden“ / „Name verborgen“ – sonst wirkt der Ersatzname echt. Nutzen: keine Verwirrung. · S · Mac — erledigt: Hinweis „Name verborgen“
+1051. ✅ `ios/App/StatusCard.swift:11` — `Label` mit SF-Symbol in ImageRenderer: Symbol in Farbe prüfen (Snapshot-Test in smoke.sh für alle Zustände). Nutzen: keine leeren Icons im Bild. · S · Mac — erledigt: Symbole einfarbig (monochrome) mit fester Farbe; Schnappschuss je Zustand braucht den Simulator (Hand-Check)
 
 ## C. Einstellungen, Daten, Mac-Verbindung, Einrichtung, Tipps (SettingsView, AppDataView, ConnectMac, SetupGuideView, GuideCards)
 
@@ -1581,36 +1581,36 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 ### GuideCards (ios/App/GuideCards.swift)
 
 1451. ✅ `ios/App/GuideCards.swift:8` — „Nach rechts heftet an, nach links deployt (die App fragt vorher).“ holprig; „Nach rechts: anheften. Nach links: deployen (mit Rückfrage).“ / "Right: pin. Left: deploy (the app asks first)." Nutzen: schneller erfasst. · S · Cloud — erledigt: Wisch-Tipp kürzer
-1452. `ios/App/GuideCards.swift:8` — Mit VoiceOver ist Wischen anders belegt; dann Text „Aktionen: mit einem Finger nach oben oder unten wischen“ / "Actions: swipe up or down with one finger" zeigen. Nutzen: Tipp passt zur Bedienart. · S · Mac
+1452. ✅ `ios/App/GuideCards.swift:8` — Mit VoiceOver ist Wischen anders belegt; dann Text „Aktionen: mit einem Finger nach oben oder unten wischen“ / "Actions: swipe up or down with one finger" zeigen. Nutzen: Tipp passt zur Bedienart. · S · Mac
 1453. ✅ `ios/App/GuideCards.swift:13` — „Gedrückt halten“ ohne Objekt; „Ein Projekt gedrückt halten“ / "Touch and hold a project". Nutzen: klar, wo. · S · Cloud — erledigt: „Ein Projekt gedrückt halten“
 1454. ✅ `ios/App/GuideCards.swift:14` — „Das Menü hat Deployen, Zurückrollen, Domain und Dashboard.“ → „Im Menü: Deployen, Zurückrollen, Domain öffnen, Dashboard.“ / "In the menu: deploy, roll back, open the domain, dashboard." Nutzen: natürlicher Satz. · S · Cloud — erledigt: Menü-Tipp natürlicher
-1455. `ios/App/GuideCards.swift:13` — Auf dem iPad mit Zeiger/Trackpad zusätzlich „oder Rechtsklick“ / "or right-click" zeigen. Nutzen: passt zur Eingabe. · S · Mac
+1455. ✅ `ios/App/GuideCards.swift:13` — Auf dem iPad mit Zeiger/Trackpad zusätzlich „oder Rechtsklick“ / "or right-click" zeigen. Nutzen: passt zur Eingabe. · S · Mac
 1456. ✅ `ios/App/GuideCards.swift:20` — „Was wartet oder fehlschlug, auf dem Home-Bildschirm“ ist ein Satzfragment; „Sieh auf dem Home-Bildschirm, was wartet oder fehlschlug: …“ / "See what waits or failed on your Home Screen: …". Nutzen: vollständiger Satz. · S · Cloud — erledigt: Widget-Tipp als ganzer Satz
 1457. ✅ `ios/App/GuideCards.swift:20` — „touch and hold it“ bezieht sich unklar auf den Home-Bildschirm; „eine freie Stelle gedrückt halten“ / "touch and hold an empty spot". Nutzen: richtige Geste. · S · Cloud — erledigt: „eine freie Stelle“
-1458. `ios/App/GuideCards.swift:22` — WidgetTip nicht zeigen, wenn schon ein Widget da ist (TipKit-Regel mit Parameter aus `WidgetCenter`). Nutzen: kein überflüssiger Tipp. · M · Mac
-1459. `ios/App/GuideCards.swift:30` — Tipps erledigen, sobald die Aktion genutzt wurde (`SwipeTip().invalidate(reason: .actionPerformed)` beim ersten Wischen, `MenuTip` beim ersten Kontextmenü). Nutzen: keine Tipps zu Bekanntem. · M · Mac
-1460. `ios/App/GuideCards.swift:10` — SwipeTip erst ab dem zweiten Öffnen bzw. ab 3 Projekten zeigen (TipKit-Regel/Event). Nutzen: erster Eindruck nicht überladen. · M · Mac
-1461. `ios/App/GuideCards.swift:9` — Symbol „hand.draw“ (Zeichnen) passt nicht zum Wischen; „hand.point.left“ bzw. „arrow.left.and.right“. Nutzen: Bild entspricht der Geste. · S · Mac
-1462. `ios/App/GuideCards.swift:30` — Vierter Tipp für die Suchsyntax („Tipp `is:failed` oder `platform:render` ins Suchfeld“). Nutzen: starke Funktion wird entdeckt. · S · Mac
-1463. `ios/App/GuideCards.swift:30` — Tastatur-Tipp nur bei angeschlossener Hardware-Tastatur: „⌘R lädt neu, ⌘F sucht, ⌘1–4 filtern“. Nutzen: Kürzel werden gefunden. · S · Mac
-1464. `ios/App/GuideCards.swift:44` — Demo-Rundgang ohne Fortschritt; Schritte abhaken, wenn das Projekt bzw. das Build-Log geöffnet wurde. Nutzen: Rundgang führt sichtbar weiter. · M · Mac
-1465. `ios/App/GuideCards.swift:55` — „Demo-Rundgang“ mit `.accessibilityAddTraits(.isHeader)`. Nutzen: Sprungziel im Überschriften-Rotor. · S · Mac
-1466. `ios/App/GuideCards.swift:56` — Kreis-Ziffern-Symbole für VoiceOver ausblenden und „Schritt 1: …“ als Label. Nutzen: saubere Ansage. · S · Mac
-1467. `ios/App/GuideCards.swift:59` — HStack mit „\(Name) öffnen“ und „Rundgang schließen“ läuft bei AX5 oder langem Projektnamen über; `ViewThatFits` mit VStack-Ausweich. Nutzen: Knöpfe bleiben lesbar und tippbar. · S · Mac
-1468. `ios/App/GuideCards.swift:60` — Knopf „\(Name) öffnen“ mit langem Namen: Name auf eine Zeile mit `.lineLimit(1).truncationMode(.middle)`, voller Name im `accessibilityLabel`. Nutzen: ordentliches Layout. · S · Mac
-1469. `ios/App/GuideCards.swift:64` — Knöpfe in `.footnote` und `.borderless` sind unter 44 pt hoch; `.frame(minHeight: 44)` bzw. `.contentShape`. Nutzen: Tippziele nach Richtlinie. · S · Mac
-1470. `ios/App/GuideCards.swift:62` — „Rundgang schließen“ ist endgültig; Hinweis „Später wieder unter Einstellungen → Tipps erneut zeigen“ bzw. Rückgängig-Möglichkeit. Nutzen: kein versehentliches Verlieren. · S · Mac
-1471. `ios/App/GuideCards.swift:53` — Rundgangskarte hebt sich nicht ab; `.listRowBackground` in Akzentfarbe (leicht) und Abstand. Nutzen: als Hilfe erkennbar, nicht als Projekt. · S · Mac
-1472. `ios/App/GuideCards.swift:66` — Ganze Karte in `.footnote`; Schritte in `.subheadline`, damit sie bei Standardgröße gut lesbar sind. Nutzen: Lesbarkeit. · S · Mac
+1458. ✅ `ios/App/GuideCards.swift:22` — WidgetTip nicht zeigen, wenn schon ein Widget da ist (TipKit-Regel mit Parameter aus `WidgetCenter`). Nutzen: kein überflüssiger Tipp. · M · Mac
+1459. ✅ `ios/App/GuideCards.swift:30` — Tipps erledigen, sobald die Aktion genutzt wurde (`SwipeTip().invalidate(reason: .actionPerformed)` beim ersten Wischen, `MenuTip` beim ersten Kontextmenü). Nutzen: keine Tipps zu Bekanntem. · M · Mac
+1460. ✅ `ios/App/GuideCards.swift:10` — SwipeTip erst ab dem zweiten Öffnen bzw. ab 3 Projekten zeigen (TipKit-Regel/Event). Nutzen: erster Eindruck nicht überladen. · M · Mac
+1461. ✅ `ios/App/GuideCards.swift:9` — Symbol „hand.draw“ (Zeichnen) passt nicht zum Wischen; „hand.point.left“ bzw. „arrow.left.and.right“. Nutzen: Bild entspricht der Geste. · S · Mac
+1462. ✅ `ios/App/GuideCards.swift:30` — Vierter Tipp für die Suchsyntax („Tipp `is:failed` oder `platform:render` ins Suchfeld“). Nutzen: starke Funktion wird entdeckt. · S · Mac
+1463. ✅ `ios/App/GuideCards.swift:30` — Tastatur-Tipp nur bei angeschlossener Hardware-Tastatur: „⌘R lädt neu, ⌘F sucht, ⌘1–4 filtern“. Nutzen: Kürzel werden gefunden. · S · Mac
+1464. ✅ `ios/App/GuideCards.swift:44` — Demo-Rundgang ohne Fortschritt; Schritte abhaken, wenn das Projekt bzw. das Build-Log geöffnet wurde. Nutzen: Rundgang führt sichtbar weiter. · M · Mac
+1465. ✅ `ios/App/GuideCards.swift:55` — „Demo-Rundgang“ mit `.accessibilityAddTraits(.isHeader)`. Nutzen: Sprungziel im Überschriften-Rotor. · S · Mac
+1466. ✅ `ios/App/GuideCards.swift:56` — Kreis-Ziffern-Symbole für VoiceOver ausblenden und „Schritt 1: …“ als Label. Nutzen: saubere Ansage. · S · Mac
+1467. ✅ `ios/App/GuideCards.swift:59` — HStack mit „\(Name) öffnen“ und „Rundgang schließen“ läuft bei AX5 oder langem Projektnamen über; `ViewThatFits` mit VStack-Ausweich. Nutzen: Knöpfe bleiben lesbar und tippbar. · S · Mac
+1468. ✅ `ios/App/GuideCards.swift:60` — Knopf „\(Name) öffnen“ mit langem Namen: Name auf eine Zeile mit `.lineLimit(1).truncationMode(.middle)`, voller Name im `accessibilityLabel`. Nutzen: ordentliches Layout. · S · Mac
+1469. ✅ `ios/App/GuideCards.swift:64` — Knöpfe in `.footnote` und `.borderless` sind unter 44 pt hoch; `.frame(minHeight: 44)` bzw. `.contentShape`. Nutzen: Tippziele nach Richtlinie. · S · Mac
+1470. ✅ `ios/App/GuideCards.swift:62` — „Rundgang schließen“ ist endgültig; Hinweis „Später wieder unter Einstellungen → Tipps erneut zeigen“ bzw. Rückgängig-Möglichkeit. Nutzen: kein versehentliches Verlieren. · S · Mac — Hinweis im Rundgang; „Tipps in der Liste“ wieder an setzt den Rundgang zurück
+1471. ✅ `ios/App/GuideCards.swift:53` — Rundgangskarte hebt sich nicht ab; `.listRowBackground` in Akzentfarbe (leicht) und Abstand. Nutzen: als Hilfe erkennbar, nicht als Projekt. · S · Mac
+1472. ✅ `ios/App/GuideCards.swift:66` — Ganze Karte in `.footnote`; Schritte in `.subheadline`, damit sie bei Standardgröße gut lesbar sind. Nutzen: Lesbarkeit. · S · Mac
 1473. ✅ `ios/App/GuideCards.swift:57` — „Öffne das Build-Log“ → genauer Knopfname: „Tippe auf „Build-Log““ / "Tap "Build log"" (so heißt die Seite). Nutzen: Nutzer findet den Knopf. · S · Cloud — erledigt: Knopfname „Warum es fehlschlug (Log)“
-1474. `ios/App/GuideCards.swift:56` — Rundgang greift, wenn ein Projekt fehlgeschlagen ist; ist keins fehlgeschlagen (nach Demo-Deploy), verschwindet er kommentarlos. Dann Abschluss „Rundgang fertig“ mit Schließen. Nutzen: kein plötzliches Verschwinden. · S · Mac
-1475. `ios/App/GuideCards.swift:60` — Auf dem iPad (Split View) öffnet `selection` das Detail rechts; Fokus/VoiceOver dorthin lenken. Nutzen: man merkt, dass etwas aufging. · S · Mac
-1476. `ios/App/GuideCards.swift:47` — TipView ohne Aktionsknopf; SwipeTip mit Aktion „Zeigen“, die die erste Zeile kurz anschiebt (nicht bei „Bewegung reduzieren“). Nutzen: Geste wird sichtbar. · M · Mac
-1477. `ios/App/GuideCards.swift:45` — Tipps auch im Demo-Modus nach dem Rundgang zeigen (heute nie); dort lernen Neue die Gesten am gefahrlosesten. Nutzen: Lernen ohne Risiko. · S · Mac
+1474. ✅ `ios/App/GuideCards.swift:56` — Rundgang greift, wenn ein Projekt fehlgeschlagen ist; ist keins fehlgeschlagen (nach Demo-Deploy), verschwindet er kommentarlos. Dann Abschluss „Rundgang fertig“ mit Schließen. Nutzen: kein plötzliches Verschwinden. · S · Mac
+1475. ✅ `ios/App/GuideCards.swift:60` — Auf dem iPad (Split View) öffnet `selection` das Detail rechts; Fokus/VoiceOver dorthin lenken. Nutzen: man merkt, dass etwas aufging. · S · Mac
+1476. ✅ `ios/App/GuideCards.swift:47` — TipView ohne Aktionsknopf; SwipeTip mit Aktion „Zeigen“, die die erste Zeile kurz anschiebt (nicht bei „Bewegung reduzieren“). Nutzen: Geste wird sichtbar. · M · Mac — Aktion „Zeig es mir“ schiebt die erste Zeile kurz an
+1477. ✅ `ios/App/GuideCards.swift:45` — Tipps auch im Demo-Modus nach dem Rundgang zeigen (heute nie); dort lernen Neue die Gesten am gefahrlosesten. Nutzen: Lernen ohne Risiko. · S · Mac
 1478. ✅ `ios/App/GuideCards.swift:58` — „Geh zurück und deploye ein wartendes Projekt.“ → „Deploye dann ein wartendes Projekt: nach links wischen.“ / "Then deploy a waiting project: swipe left." Nutzen: Geste wird gleich mitgelernt. · S · Cloud — erledigt: Wischgeste im Rundgang
-1479. `ios/App/GuideCards.swift:47` — TipViews auf dem iPad in der schmalen Seitenleiste: `TipView(…, arrowEdge: nil)` mit `.tipImageSize` kleiner, damit sie nicht die halbe Leiste füllen. Nutzen: Liste bleibt sichtbar. · S · Mac
-1480. `ios/App/GuideCards.swift:41` — Während „Projektnamen verbergen“ an ist, Rundgang mit Platzhalternamen zeigen (`shownName` tut das) – prüfen und für Screenshots den Rundgang aus. Nutzen: keine Namen in Bildschirmfotos. · S · Mac
-1481. `ios/App/GuideCards.swift:56` — Bei Dunkelmodus haben die Kreis-Symbole Akzentfarbe auf dunkelgrau; mit `Color.activeText` für Kontrast 4,5:1 einfärben. Nutzen: Kontrast. · S · Mac
+1479. ✅ `ios/App/GuideCards.swift:47` — TipViews auf dem iPad in der schmalen Seitenleiste: `TipView(…, arrowEdge: nil)` mit `.tipImageSize` kleiner, damit sie nicht die halbe Leiste füllen. Nutzen: Liste bleibt sichtbar. · S · Mac
+1480. ✅ `ios/App/GuideCards.swift:41` — Während „Projektnamen verbergen“ an ist, Rundgang mit Platzhalternamen zeigen (`shownName` tut das) – prüfen und für Screenshots den Rundgang aus. Nutzen: keine Namen in Bildschirmfotos. · S · Mac — geprüft: shownName nutzt Platzhalter, Screenshots zeigen keinen Rundgang
+1481. ✅ `ios/App/GuideCards.swift:56` — Bei Dunkelmodus haben die Kreis-Symbole Akzentfarbe auf dunkelgrau; mit `Color.activeText` für Kontrast 4,5:1 einfärben. Nutzen: Kontrast. · S · Mac
 
 ## D. Rahmen, Überlagerungen, Fragen, Insights, Verlauf, Kurzbefehle (Views, DeployCenterApp, Overlays, Asks, LogFromNote, Insights, NoteInbox, Shortcuts, Siri, Undo)
 

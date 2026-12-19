@@ -204,17 +204,18 @@ def common($at):
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
     (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
     (select(has("blockOnChangesRequested")) | select(.blockOnChangesRequested | type != "boolean") | "\($at)blockOnChangesRequested: true or false"),
+    (select(has("dismissStale")) | select(.dismissStale | type != "boolean") | "\($at)dismissStale: true or false"),
     (select(has("approvalsValidHours")) | .approvalsValidHours | int(1; 1000000; "\($at)approvalsValidHours")),
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale"]; ""),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale"]; $at),
        common($at),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
        (select(has("repo")) | select((.repo | type == "string" and test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) | not) | "\($at)repo: must be owner/name"),
@@ -293,17 +294,17 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested} | with_entries(select(.value != null)))} else empty end),
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale} | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
       + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -317,9 +318,19 @@ def resolve($n):
         # This Mac can only shorten how long an approval counts, never lengthen it.
         (if ((.approvalsValidHours.value | type) != "number") or (($e.value | type) == "number" and $e.value < .approvalsValidHours.value)
          then .approvalsValidHours = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "dismissStale" and ($l.from | userfile) then
+        # This Mac can only turn it on, never off.
+        (if $e.value == true then .dismissStale = {value:true, from:$l.from} else . end)
       elif $e.key == "blockOnChangesRequested" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)
+      elif $e.key == "iphone" then
+        # As the iPhone app reads it (ios/App/TeamRules.swift): the allowDeploy and hours of a project replace the top ones one by
+        # one. This Mac can only turn phone deploys off, never on, and cannot change the hours.
+        (if ($e.value | type) != "object" then .
+         elif ($l.from | userfile) then (if $e.value.allowDeploy == false then .iphone = {value:((.iphone.value // {}) + {allowDeploy:false}), from:$l.from} else . end)
+         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours} | with_entries(select(.value != null)))),
+                         from:(if .iphone then "\(.iphone.from), \($l.from)" else $l.from end)} end)
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
@@ -450,8 +461,20 @@ team_can_write() {
   return 1
 }
 
+# team_label_fresh <repo> <prs json> <number> <labeled at>: for dismissStale. An issue's label stays (the issue names the
+# commit); a pull request's counts only when it was added after the head commit, and both times are known.
+team_label_fresh() {
+  local head hd
+  head="$(jq -r --argjson n "$3" '[.[] | select(.number == $n)][0] | if . == null then "issue" else (.head // "") end' <<< "$2")"
+  [ "$head" != issue ] || return 0
+  [ -n "$head" ] && [ -n "$4" ] || return 1
+  hd="$(gh api "repos/$1/commits/$head" --jq '.commit.committer.date // .commit.author.date // ""' 2>/dev/null | head -n 1)"
+  [ -n "$hd" ] || return 1
+  jq -en --arg a "$4" --arg h "$hd" '($a | fromdateiso8601) >= ($h | fromdateiso8601)' >/dev/null 2>&1
+}
+
 team_approvals() {
-  local repo="$1" sha="$2" me="$3" prs issues have='[]' n raw e short
+  local repo="$1" sha="$2" me="$3" stale="${4:-false}" prs issues have='[]' n raw e short
   # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
   e="$(mktemp)"
   if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
@@ -465,6 +488,8 @@ team_approvals() {
   # final content. (Checked when GitHub names both commits.)
   # Changes requested: the newest review of a person asks for changes (for blockOnChangesRequested; a dismissed one
   # reads DISMISSED and no longer counts). It blocks whatever commit it was given on.
+  # dismissStale (4th argument true): a review counts only when GitHub names the commit it saw and that is the head, and a
+  # label on a pull request only when it was added after the head commit (its time, as GitHub has it, is known).
   local head rv blocked='[]'
   for n in $(jq -r '.[].number' <<< "$prs"); do
     head="$(jq -r --argjson n "$n" '[.[] | select(.number == $n)][0].head // ""' <<< "$prs")"
@@ -473,7 +498,8 @@ team_approvals() {
        | group_by(.user.login) | map(max_by(.submitted_at // ""))' 2>/dev/null)" || rv='[]'
     [ -n "$rv" ] || rv='[]'
     have="$(jq -c --argjson have "$have" --argjson n "$n" --arg head "$head" \
-      'map(select(.state == "APPROVED")) | map(select($head == "" or .commit_id == null or .commit_id == $head))
+      --argjson stale "$stale" 'map(select(.state == "APPROVED"))
+       | map(select(if $stale then ($head != "" and .commit_id == $head) else ($head == "" or .commit_id == null or .commit_id == $head) end))
        | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)})' <<< "$rv" 2>/dev/null || echo "$have")"
     blocked="$(jq -c --argjson b "$blocked" --argjson n "$n" \
       '$b + [.[] | select(.state == "CHANGES_REQUESTED") | {user:.user.login, via:"changes requested on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)}]' <<< "$rv" 2>/dev/null || echo "$blocked")"
@@ -493,6 +519,7 @@ team_approvals() {
       | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | "\(.actor.login // "")\t\(.created_at // "")"' 2>/dev/null)"
     at="${by#*$'\t'}"; by="${by%%$'\t'*}"
     [ "$(printf '%s' "$by" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" ] || continue
+    if [ "$stale" = true ] && ! team_label_fresh "$repo" "$prs" "$num" "$at"; then continue; fi
     have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" --arg at "$at" '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)}]' <<< "$have")"
   done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
   # Only people who may push count, reviews and labels alike, and only they can block.
@@ -537,8 +564,12 @@ team_ask() {
   ref="$(jq -r --arg p "$p" '.projects[$p].branch.value // "main"' <<< "$eff")"
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
+  # phone: whether the iPhone app may deploy it to production ("iphone" in deploy-center.json); the app checks it itself.
+  local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null)}
+    + (if . then {from} else {} end)' <<< "$eff")"
   if [ "$((10#$need))" -lt 1 ]; then
-    if [ -n "$js" ]; then jq -nc --arg p "$p" '{project:$p, need:0, ready:true}'; else echo "$p needs no approval."; fi
+    if [ -n "$js" ]; then jq -nc --arg p "$p" --argjson ph "$phone" '{project:$p, need:0, ready:true, phone:$ph}'
+    else echo "$p needs no approval."; team_phone_line "$phone"; fi
     return 0
   fi
   type -P gh >/dev/null 2>&1 || die "Asking for approvals needs the gh CLI"
@@ -546,7 +577,7 @@ team_ask() {
   me="$(jq -r '.me // ""' <<< "$eff")"; [ -n "$me" ] || die "gh cannot tell who you are. Run: gh auth login"
   sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
-  a="$(team_approvals "$repo" "$sha" "$me")"
+  a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")")"
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
@@ -557,7 +588,8 @@ team_ask() {
     | {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
      approveUrl:(.prs[0].url // null), ready:(((.have | length) >= $need) and ($cr | length) == 0)} + (if .validHours then {validHours, expired} else {} end)
      + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
-  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$a")"
+  local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
+  team_journal "$(jq -c '{kind:"asked", project, platform, sha, by, need, approvals:.have} + (if (.changesRequested // []) != [] then {changesRequested} else {} end)' <<< "$journal_a")"
   if [ -n "$js" ]; then printf '%s\n' "$a"; return 0; fi
   jq -r '"\(.project) at \(.sha[0:7]) (\(.repo) \(.branch)): \(.have | length) of \(.need) approval(s)" + (if .ready then ", ready to deploy." else "." end),
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
@@ -567,6 +599,13 @@ team_ask() {
       (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
       "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
+  team_phone_line "$phone"
+}
+
+# One line on the iPhone app when deploy-center.json limits it (nothing when it may deploy at any time).
+team_phone_line() {
+  jq -r 'if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))."
+    elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end' <<< "$1"
 }
 
 # team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it
@@ -614,7 +653,7 @@ team_gate() {
     sha="$(gh api "repos/$repo/commits/${ref:-main}" --jq .sha 2>/dev/null | head -n 1)"
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
   fi
-  a="$(team_approvals "$repo" "$sha" "$me")"
+  a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")")"
   local gherr; gherr="$(jq -r '.error // empty' <<< "$a")"
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
     die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""

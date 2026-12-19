@@ -873,6 +873,8 @@ struct DeployCenterApp: App {
         Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }
         // Claude Code sessions on this Mac: message, stop, end a hung test (app/SessionControl.swift).
         Window(L("Claude Code Sessions", "Claude-Code-Sitzungen"), id: "control") { SessionControlView().panelHelp(.localSessions) }
+        // Agents: give a task to a Claude agent and chat with it, and with the running sessions (app/Agents.swift).
+        Window(L("Agents", "Agents"), id: "agents") { AgentsView() }
         // Free disk space: a report of old worktrees, deleted only after a click and a confirmation.
         // What the checks found per repo and which fix pull requests followed (app/InfoCenter.swift).
         Window(L("Info Center", "Info-Center"), id: "info") { InfoCenterView() }
@@ -1069,6 +1071,7 @@ struct MenuBarContent: View {
         if localSessionsIndicator { DesktopSessionsMenuSection() }
         if localSessionsIndicator { SessionFlowMenuSection() }
         if localSessionsIndicator { SessionControlMenuSection() }
+        Button(L("Agents …", "Agents …")) { openWindow(id: "agents"); NSApp.activate(ignoringOtherApps: true) }
         StrandedMenuSection()
         PRsMenuSection()
         AppleSetupMenuSection()
