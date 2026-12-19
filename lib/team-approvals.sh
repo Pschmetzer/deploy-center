@@ -1,0 +1,106 @@
+# shellcheck shell=bash
+# lib/team-approvals.sh - who approved a commit: reviews and deploy-approved-by labels on GitHub, counted for the
+# two-person rule of lib/team.sh (team_gate, team_ask), which sources it. Kept apart so team.sh stays under its line ceiling
+# (scripts/check-size.sh). ios/App/TeamRules.swift counts the same way (tests/ios-rule-tests.sh holds both to one set of cases).
+
+# Whether <login> may push to <repo> (admin, maintain or write). An approval from a triage or
+# read-only account is no approval; a permission that cannot be read does not count either.
+team_can_write() {
+  local role
+  role="$(gh api "repos/$1/collaborators/$2/permission" --jq '.role_name // .permission // ""' 2>/dev/null | head -n 1)"
+  case "$role" in admin|maintain|write) return 0 ;; esac
+  return 1
+}
+
+# team_label_fresh <repo> <prs json> <number> <labeled at>: for dismissStale. An issue's label stays (the issue names the
+# commit); a pull request's counts only when it was added after the head commit, and both times are known.
+team_label_fresh() {
+  local head hd
+  head="$(jq -r --argjson n "$3" '[.[] | select(.number == $n)][0] | if . == null then "issue" else (.head // "") end' <<< "$2")"
+  [ "$head" != issue ] || return 0
+  [ -n "$head" ] && [ -n "$4" ] || return 1
+  hd="$(gh api "repos/$1/commits/$head" --jq '.commit.committer.date // .commit.author.date // ""' 2>/dev/null | head -n 1)"
+  [ -n "$hd" ] || return 1
+  jq -en --arg a "$4" --arg h "$hd" '($a | fromdateiso8601) >= ($h | fromdateiso8601)' >/dev/null 2>&1
+}
+
+team_approvals() {
+  local repo="$1" sha="$2" me="$3" stale="${4:-false}" why="${5:-false}" mo="${6:-false}" prs issues have='[]' n raw e short
+  # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
+  e="$(mktemp)"
+  if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
+    jq -nc --arg w "$(grep -v '^[[:space:]]*$' "$e" | tail -n 1 | cut -c1-200)" '{error:(if $w == "" then "no readable answer" else $w end), have:[], prs:[]}'
+    rm -f "$e"; return 0
+  fi
+  rm -f "$e"
+  [ -n "$prs" ] || prs='[]'
+  # Reviews: the newest state of each person who is not the deployer. An approval counts for what
+  # it saw: a review of an older head (pushed to after the approval) does not approve the PR's
+  # final content. (Checked when GitHub names both commits.)
+  # Changes requested: the newest review of a person asks for changes (for blockOnChangesRequested; a dismissed one
+  # reads DISMISSED and no longer counts). It blocks whatever commit it was given on.
+  # dismissStale (4th argument true): a review counts only when GitHub names the commit it saw and that is the head, and a
+  # label on a pull request only when it was added after the head commit (its time, as GitHub has it, is known).
+  # A bot ("…[bot]") never approves, by review or label: a person does. membersOnly (6th argument true): a review counts only
+  # when GitHub names its author OWNER or MEMBER of the organization, a label only when its person is a member (orgs/<owner>/members).
+  # approvalComment (5th argument true): an approval counts only with a written reason, the text of the review or, for a
+  # label, a comment by the same person on that issue or pull request. One without moves to .unexplained.
+  local head rv blocked='[]'
+  for n in $(jq -r '.[].number' <<< "$prs"); do
+    head="$(jq -r --argjson n "$n" '[.[] | select(.number == $n)][0].head // ""' <<< "$prs")"
+    rv="$(gh api --paginate "repos/$repo/pulls/$n/reviews" 2>/dev/null | jq -s -c --arg me "$me" \
+      '[.[][]? | select(.user.login and ((.user.login | ascii_downcase) != ($me | ascii_downcase)) and (.state != "COMMENTED"))]
+       | group_by(.user.login) | map(max_by(.submitted_at // ""))' 2>/dev/null)" || rv='[]'
+    [ -n "$rv" ] || rv='[]'
+    have="$(jq -c --argjson have "$have" --argjson n "$n" --arg head "$head" \
+      --argjson stale "$stale" --argjson mo "$mo" 'map(select(.state == "APPROVED" and ((.user.login | ascii_downcase | endswith("[bot]")) | not)))
+       | map(select(($mo | not) or .author_association == "OWNER" or .author_association == "MEMBER"))
+       | map(select(if $stale then ($head != "" and .commit_id == $head) else ($head == "" or .commit_id == null or .commit_id == $head) end))
+       | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)}
+         + (if ((.body // "") | gsub("\\s"; "")) == "" then {nr:true} else {} end))' <<< "$rv" 2>/dev/null || echo "$have")"
+    blocked="$(jq -c --argjson b "$blocked" --argjson n "$n" \
+      '$b + [.[] | select(.state == "CHANGES_REQUESTED") | {user:.user.login, via:"changes requested on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)}]' <<< "$rv" 2>/dev/null || echo "$blocked")"
+  done
+  # Labels: on those PRs, and on open issues that name the commit.
+  # An issue names the commit by at least 12 characters (7 collide too easily).
+  short="${sha:0:12}"
+  issues="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" 2>/dev/null | jq -s -c --arg s "$short" \
+    '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' 2>/dev/null)" || issues='[]'
+  [ -n "$issues" ] || issues='[]'
+  local item num lbl who by at
+  while IFS=$'\t' read -r num item lbl; do
+    [ -n "$lbl" ] || continue
+    who="${lbl#deploy-approved-by:}"
+    [ "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$me" | tr '[:upper:]' '[:lower:]')" ] || continue
+    case "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" in *"[bot]") continue ;; esac
+    if [ "$mo" = true ] && ! gh api "orgs/${repo%%/*}/members/$who" >/dev/null 2>&1; then continue; fi
+    by="$(gh api --paginate "repos/$repo/issues/$num/events" 2>/dev/null \
+      | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | "\(.actor.login // "")\t\(.created_at // "")"' 2>/dev/null)"
+    at="${by#*$'\t'}"; by="${by%%$'\t'*}"
+    [ "$(printf '%s' "$by" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" ] || continue
+    if [ "$stale" = true ] && ! team_label_fresh "$repo" "$prs" "$num" "$at"; then continue; fi
+    local nr=false
+    if [ "$why" = true ]; then
+      [ "$(gh api --paginate "repos/$repo/issues/$num/comments" 2>/dev/null | jq -s -r --arg u "$who" \
+        '[.[][]? | select(((.user.login // "") | ascii_downcase) == ($u | ascii_downcase) and ((.body // "") | gsub("\\s"; "")) != "")] | length > 0' 2>/dev/null)" = true ] || nr=true
+    fi
+    have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" --arg at "$at" --argjson nr "$nr" \
+      '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)} + (if $nr then {nr:true} else {} end)]' <<< "$have")"
+  done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
+  # Only people who may push count, reviews and labels alike, and only they can block.
+  local kept='[]' kblocked='[]' u
+  for u in $(jq -r '.[].user' <<< "$have" | sort -u); do
+    team_can_write "$repo" "$u" || continue
+    kept="$(jq -c --arg u "$u" --argjson have "$have" '. + [$have[] | select(.user == $u)]' <<< "$kept")"
+  done
+  for u in $(jq -r '.[].user' <<< "$blocked" | sort -u); do
+    team_can_write "$repo" "$u" || continue
+    kblocked="$(jq -c --arg u "$u" --argjson b "$blocked" '. + [$b[] | select(.user == $u)]' <<< "$kblocked")"
+  done
+  # Without approvalComment a missing reason changes nothing; with it, a person counts once any approval of theirs has one.
+  jq -n -c --argjson have "$kept" --argjson prs "$prs" --argjson blocked "$kblocked" --argjson why "$why" '
+    (if $why then [$have[] | select(.nr | not)] else [$have[] | del(.nr)] end | unique_by(.user | ascii_downcase)) as $ok
+    | {have:$ok, prs:[$prs[] | {number, url}], blocked:($blocked | unique_by(.user | ascii_downcase))}
+    + (if $why then {unexplained:([$have[] | select(.nr) | del(.nr) | select((.user | ascii_downcase) as $u | [$ok[].user | ascii_downcase] | index($u) | not)]
+         | unique_by(.user | ascii_downcase))} else {} end)'
+}

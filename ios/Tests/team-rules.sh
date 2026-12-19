@@ -1,7 +1,7 @@
 #!/bin/bash
 # The team rules, the managed configuration, the audit log and the change class of the iPhone app (ios/App/TeamRules.swift, ManagedConfig.swift,
 # AuditLog.swift, SHA256.swift) on their own: compiles them with ios/Tests/team-tests.swift, managed-tests.swift, audit-tests.swift and a small entry point, and runs them against ios/Tests/fixtures. Needs only Foundation, so it runs on Linux as well
-# (ios/test.sh runs the same checks on a Mac together with the rest). AUDIT_OUT=<file>: a sample audit log is written there. Without swiftc it says so and passes.
+# (ios/test.sh runs the same checks on a Mac together with the rest; roles-tests.swift only there, it needs the app's project and snapshot types). AUDIT_OUT=<file>: a sample audit log is written there. Without swiftc it says so and passes.
 #   ios/Tests/team-rules.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -35,7 +35,6 @@ runApprovalsTests()
 runApprovalShareTests(fixtures: CommandLine.arguments[1])
 runKeyPolicyTests()
 runPolicyTests(fixtures: CommandLine.arguments[1])
-runRolesTests(fixtures: CommandLine.arguments[1])
 runChangeWindowTests()
 runChangeLogTests()
 runReportTests(fixtures: CommandLine.arguments[1])

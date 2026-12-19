@@ -300,6 +300,13 @@ expect "config: dismissStale and where it comes from" "$("${D[@]}" config --json
 jq -c '. + {dismissStale:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "config: overrides.json cannot turn dismissStale off again" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale.value')" "true"
 cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+# membersOnly from overrides.json: on, and not off again.
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {membersOnly:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "config: membersOnly and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.membersOnly | "\(.value) \(.from)"')" "true overrides.json"
+jq -c '. + {membersOnly:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "config: overrides.json cannot turn membersOnly off again" "$("${D[@]}" config --json | jq -r '.projects.web.membersOnly.value')" "true"
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 # approvalComment from overrides.json: dev-two and dev-three approved without a reason.
 jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {approvalComment:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
 rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
@@ -539,6 +546,8 @@ out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
 expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
 has "validate: names the unknown key" "$out" "aprovals: unknown key"
 has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"membersOnly":"yes","projects":{"web":{"membersOnly":1}}}' > "$tmp/bad-mo.json"
+expect "validate: membersOnly must be true or false" "$("${D[@]}" team validate "$tmp/bad-mo.json" 2>&1 | grep -c 'membersOnly: true or false')" "2"
 printf '{"approvalComment":"yes","projects":{"web":{"approvalComment":1}}}' > "$tmp/bad-why.json"
 expect "validate: approvalComment must be true or false" "$("${D[@]}" team validate "$tmp/bad-why.json" 2>&1 | grep -c 'approvalComment: true or false')" "2"
 printf '{"a":' > "$tmp/broken.json"

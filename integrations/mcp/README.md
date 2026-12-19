@@ -245,6 +245,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Would the deploy window be open at `"fri 16:00"`, `"16:00"` or `"2026-12-24 16:00"`, and which rule closes it. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Everything planned for the next 1–31 days (daily deploy, prepare, deploy-at, nightly), marked where the window would refuse it. Read-only. |
 | `deploys_agents()` | `deploys agents --json` | The Claude Code subagents (`.claude/agents`) of every repo of `deploys repos`, with model, tools and state, and those still waiting in an open PR. Read-only; adding, updating or removing one is `deploys agents … --yes`. |
+| `deploys_agent_runs(days?)` | `deploys agents runs --json` | The Claude Code subagent runs recorded on this Mac: time, repo, agent, model, tokens and an estimated cost at API list prices, plus the sum per agent. Read-only. |
 | `deploys_rules_check()` | `deploys rules check --json` | Which rule of `rules.json` matches which waiting project, and what is unmet. |
 | `deploys_locks()` | `deploys lock list --json` | The projects closed with `deploys lock`, with reason, time and who. Read-only: nothing is locked or unlocked. |
 | `deploys_handover(hours?)` | `deploys handover --hours N --json` | For the next person on duty: what still fails, the notes, the counts, the deploy window and when it changes next, a budget near its end (1–2160 hours, default 24). Read-only. |
