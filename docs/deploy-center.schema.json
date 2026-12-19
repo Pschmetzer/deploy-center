@@ -132,6 +132,9 @@
       },
       "uniqueItems": true
     },
+    "iphone": {
+      "$ref": "#/$defs/iphone"
+    },
     "releaseTrain": {
       "type": "object",
       "additionalProperties": false,
@@ -219,6 +222,9 @@
         },
         "window": {
           "$ref": "#/$defs/window"
+        },
+        "iphone": {
+          "$ref": "#/$defs/iphone"
         },
         "freeze": {
           "$ref": "#/$defs/freeze"
@@ -365,6 +371,32 @@
       "type": "integer",
       "minimum": 1,
       "description": "Hours an approval counts after it was given (the review's time, or when its person added the label). overrides.json can only shorten it."
+    },
+    "iphone": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the iPhone app may do. The app refuses a production deploy from the phone when allowDeploy is false, or outside hours; a rollback stays allowed. Deploys on a Mac do not read it.",
+      "properties": {
+        "allowDeploy": {
+          "type": "boolean",
+          "description": "false: no production deploy from the iPhone app (default true)."
+        },
+        "hours": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/windowOne"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/windowOne"
+              },
+              "minItems": 1
+            }
+          ],
+          "description": "When production deploys from the iPhone app are allowed, as a window (days, from, to, tz)."
+        }
+      }
     }
   }
 }

@@ -41,6 +41,14 @@ enum TeamRules {
         var freeze: [Freeze] = []
         var window: [Window]?
         var ignored = false
+        var iphone: Phone?
+    }
+
+    /// "iphone" in deploy-center.json: what this app may do. allowDeploy false: no production deploy from the phone;
+    /// hours: production deploys from the phone only inside them. Deploys on a Mac do not read it.
+    struct Phone: Equatable {
+        var allowDeploy: Bool?
+        var hours: [Window]?
     }
 
     struct File: Equatable {
@@ -60,6 +68,9 @@ enum TeamRules {
         var ignored = false
         var observers: [Observer] = []
         var problems: [String] = []
+        /// From "iphone": false refuses a production deploy from this phone; hours limit when it may happen.
+        var phoneDeploy = true
+        var phoneHours: [Window]?
     }
 
     // MARK: Reading the file
@@ -128,25 +139,39 @@ enum TeamRules {
                 }
             } else { problems.append("\(at)freeze: must be an object or a list of objects") }
         }
-        if let w = o["window"] {
-            if let list = oneOrList(w) {
-                var ws: [Window] = []
-                for (i, d) in list.enumerated() {
-                    let days = d["days"] as? [String], from = d["from"] as? String, to = d["to"] as? String
-                    let known = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-                    if (d["days"] != nil && (days == nil || !days!.allSatisfy { known.contains($0.lowercased()) }))
-                        || (d["from"] != nil && (from == nil || minutes(from!) == nil))
-                        || (d["to"] != nil && (to == nil || minutes(to!) == nil)) {
-                        problems.append("\(at)window[\(i)]: days are mon … sun, from and to are HH:MM"); continue
-                    }
-                    ws.append(Window(days: days, from: from, to: to, tz: d["tz"] as? String, dates: d["dates"] as? [String]))
+        if let w = o["window"] { e.window = windows(w, at: at + "window", problems: &problems) }
+        if let i = o["iphone"] {
+            if let d = i as? [String: Any] {
+                var ph = Phone()
+                for k in d.keys.sorted() where !["allowDeploy", "hours"].contains(k) { problems.append("\(at)iphone.\(k): unknown key") }
+                if let a = d["allowDeploy"] {
+                    if let n = a as? NSNumber, String(cString: n.objCType) == "c" { ph.allowDeploy = n.boolValue }
+                    else if let b = a as? Bool { ph.allowDeploy = b }
+                    else { problems.append("\(at)iphone.allowDeploy: true or false") }
                 }
-                e.window = ws
-            } else { problems.append("\(at)window: must be an object or a list of objects") }
+                if let h = d["hours"] { ph.hours = windows(h, at: at + "iphone.hours", problems: &problems) }
+                e.iphone = ph
+            } else { problems.append("\(at)iphone: must be an object") }
         }
         // At the top "ignored" is the list of names (read in parse), under a project it is true or false.
         if !at.isEmpty, let i = o["ignored"] { if let b = i as? Bool { e.ignored = b } else { problems.append(at + "ignored: must be true or false") } }
         return e
+    }
+
+    private static func windows(_ w: Any, at: String, problems: inout [String]) -> [Window]? {
+        guard let list = oneOrList(w) else { problems.append("\(at): must be an object or a list of objects"); return nil }
+        var ws: [Window] = []
+        for (i, d) in list.enumerated() {
+            let days = d["days"] as? [String], from = d["from"] as? String, to = d["to"] as? String
+            let known = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+            if (d["days"] != nil && (days == nil || !days!.allSatisfy { known.contains($0.lowercased()) }))
+                || (d["from"] != nil && (from == nil || minutes(from!) == nil))
+                || (d["to"] != nil && (to == nil || minutes(to!) == nil)) {
+                problems.append("\(at)[\(i)]: days are mon … sun, from and to are HH:MM"); continue
+            }
+            ws.append(Window(days: days, from: from, to: to, tz: d["tz"] as? String, dates: d["dates"] as? [String]))
+        }
+        return ws
     }
 
     static func isStamp(_ s: String) -> Bool {
@@ -171,6 +196,8 @@ enum TeamRules {
         r.ignored = p?.ignored ?? false
         r.observers = f.observers
         r.problems = f.problems
+        r.phoneDeploy = p?.iphone?.allowDeploy ?? f.defaults.iphone?.allowDeploy ?? true
+        r.phoneHours = p?.iphone?.hours ?? f.defaults.iphone?.hours
         return r
     }
 
@@ -359,7 +386,8 @@ enum TeamRules {
 
     struct Decision: Equatable {
         var allowed: Bool
-        /// Stable codes for the audit log and support: observer, file, freeze, window, approvals.unreadable, approvals.missing, login.unknown.
+        /// Stable codes for the audit log and support: observer, file, phone, phone.hours, freeze, window, approvals.unreadable,
+        /// approvals.missing, login.unknown.
         var codes: [String]
         var reasons: [String]
         var need = 0
@@ -368,8 +396,8 @@ enum TeamRules {
     }
 
     /// Whether <action> on <project> may go ahead under <rules>. <login> is the GitHub login of this phone's token (nil:
-    /// not known). Order as on the Mac: observer, then (production deploys only) the file's problems, freeze, window and
-    /// approvals. A rollback and a cancel are refused only for observers: they are how a bad deploy is undone.
+    /// not known). Order as on the Mac: observer, then (production deploys only) the file's problems, the "iphone" rules
+    /// (which only this app reads), freeze, window and approvals. A rollback and a cancel are refused only for observers: they are how a bad deploy is undone.
     static func decide(_ action: Action, project: String, rules: Rules, login: String?, approvals: ApprovalAnswer?, now: Date,
                        local: TimeZone = .current) -> Decision {
         var d = Decision(allowed: true, codes: [], reasons: [])
@@ -388,6 +416,17 @@ enum TeamRules {
         if !rules.problems.isEmpty {
             refuse("file", L("deploy-center.json has errors (\(rules.problems.prefix(3).joined(separator: "; "))). Until it is fixed, \(project) is not deployed from here.",
                              "deploy-center.json hat Fehler (\(rules.problems.prefix(3).joined(separator: "; "))). Bis das behoben ist, wird \(project) nicht von hier deployt."))
+            return d
+        }
+        if !rules.phoneDeploy {
+            refuse("phone", L("deploy-center.json does not allow production deploys of \(project) from the iPhone app (\"iphone\": allowDeploy false). Deploy from a Mac.",
+                              "deploy-center.json erlaubt keine Produktions-Deploys von \(project) aus der iPhone-App (\"iphone\": allowDeploy false). Vom Mac deployen."))
+            return d
+        }
+        if let h = rules.phoneHours, !h.isEmpty, !windowOpen(h, now: now, local: local) {
+            let says = h.map(says).joined(separator: "; ")
+            refuse("phone.hours", L("Production deploys from the iPhone app only \(says) (deploy-center.json).",
+                                    "Produktions-Deploys aus der iPhone-App nur \(says) (deploy-center.json)."))
             return d
         }
         if let f = activeFreeze(rules.freeze, now: now) {

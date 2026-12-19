@@ -195,19 +195,25 @@ def freeze($at): one_or_list | if type != "object" then "\($at): must be an obje
     unknown(["from","to","reason","tz"]; "\($at)."),
     (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
+# "iphone": what the iPhone app may do (ios/App/TeamRules.swift); deploys on a Mac do not read it.
+def iphone($at): if type != "object" then "\($at): must be an object" else
+    unknown(["allowDeploy","hours"]; "\($at)."),
+    (select(has("allowDeploy")) | select(.allowDeploy | type != "boolean") | "\($at).allowDeploy: true or false"),
+    (select(has("hours")) | .hours | window("\($at).hours")) end;
 def common($at):
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
+    (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
     (select(has("approvalsValidHours")) | .approvalsValidHours | int(1; 1000000; "\($at)approvalsValidHours")),
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone"]; ""),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone"]; $at),
        common($at),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
        (select(has("repo")) | select((.repo | type == "string" and test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) | not) | "\($at)repo: must be owner/name"),
