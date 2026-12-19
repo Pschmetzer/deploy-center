@@ -78,6 +78,7 @@ PROMPT
   af_bisect_prompt; af_root_prompt
   printf '%s\n' 'With "mode: bisect" never run a build here, in step 4 or anywhere else: only tests of the files you changed.'
   ! declare -F codex_scan_af_prompt >/dev/null || codex_scan_af_prompt local   # a Codex finding (lib/x-codex.sh)
+  ! declare -F checklist_af_prompt >/dev/null || checklist_af_prompt local   # the build-fix checklist (lib/x-checklist.sh)
 }
 
 # Starts the run detached and prints its pid. The payload is copied to a private file: it never goes into argv.
