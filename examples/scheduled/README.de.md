@@ -11,6 +11,7 @@ nur, schreiben eine Textdatei unter `~/.config/deploys/reports/` und senden eine
 |---|---|---|---|
 | Nächtlicher Prüflauf, 03:10: `sys-watch`, `stuck-checks` (nur Liste), `notify check` | [nightly-check.sh](nightly-check.sh) | [app.deploycenter.example.nightly-check.plist](app.deploycenter.example.nightly-check.plist) | [claude-tasks/dc-nightly-check.md](claude-tasks/dc-nightly-check.md) |
 | Aufräum-Vorschlag, sonntags 18:20: die Vorschläge von `sys-watch` als Datei und eine Mitteilung | [cleanup-proposal.sh](cleanup-proposal.sh) | [app.deploycenter.example.cleanup-proposal.plist](app.deploycenter.example.cleanup-proposal.plist) | [claude-tasks/dc-cleanup-proposal.md](claude-tasks/dc-cleanup-proposal.md) |
+| Wartende Sitzungen, jede Minute: `approvals --notify`, ein Push, wenn eine Claude-Code-Sitzung 2 Min. oder länger auf deine Freigabe oder Antwort wartet, einmal je Warten | [approvals-watch.sh](approvals-watch.sh) | [app.deploycenter.example.approvals-watch.plist](app.deploycenter.example.approvals-watch.plist) | – |
 | Tagesbericht, 18:40: `evening` und `sys-watch` in einer Datei | [daily-report.sh](daily-report.sh) | [app.deploycenter.example.daily-report.plist](app.deploycenter.example.daily-report.plist) | [claude-tasks/dc-daily-report.md](claude-tasks/dc-daily-report.md) |
 
 ## Mit launchd einschalten

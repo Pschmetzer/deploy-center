@@ -9,7 +9,7 @@ S="$ROOT/examples/scheduled"
 for f in "$S"/*.plist; do
   grep -q '<key>Disabled</key><true/>' "$f" && ok "$(basename "$f"): Disabled" || bad "$(basename "$f") is not disabled"
 done
-[ "$(ls "$S"/*.plist | wc -l | tr -d ' ')" = 3 ] && ok "three launchd templates" || bad "plist count"
+[ "$(ls "$S"/*.plist | wc -l | tr -d ' ')" -ge 4 ] && ok "the launchd templates" || bad "plist count"
 for f in "$S"/*.sh "$ROOT/examples/claude-session-start.sh"; do bash -n "$f" && ok "$(basename "$f"): syntax" || bad "$(basename "$f"): syntax"; done
 # nothing in them can delete, end or deploy: no rm, kill, --yes, deploy, rollback outside comments
 code="$(cat "$S"/*.sh "$ROOT/examples/claude-session-start.sh" | grep -v '^[[:space:]]*#')"
@@ -32,6 +32,7 @@ ls "$T/cfg/reports"/nightly-*.txt >/dev/null 2>&1 && ok "it wrote its report" ||
 grep -q '^notify Nightly check: computer warn, 1 stuck' "$T/calls" && ok "a not-ok computer and a stuck run: one notice" || bad "calls: $(cat "$T/calls")"
 grep -q '^notify check' "$T/calls" && ok "notify check is called" || bad "no notify check"
 ! grep -q -- '--yes' "$T/calls" && ok "no --yes anywhere" || bad "--yes was passed"
+: > "$T/calls"; bash "$S/approvals-watch.sh"; grep -qx 'approvals --notify' "$T/calls" && ok "approvals-watch: approvals --notify, nothing else" || bad "approvals-watch: $(cat "$T/calls")"
 : > "$T/calls"; bash "$S/cleanup-proposal.sh"; grep -q '^notify Cleanup proposal: 1 suggestion' "$T/calls" && ok "cleanup-proposal: a proposal, one notice" || bad "cleanup: $(cat "$T/calls")"
 : > "$T/calls"; bash "$S/daily-report.sh"; grep -q '^evening' "$T/calls" && ls "$T/cfg/reports"/day-*.txt >/dev/null 2>&1 && ok "daily-report: report file" || bad "daily-report"
 # the session-start hook

@@ -5,6 +5,7 @@ actions-secrets
 after-hours
 agenda
 ai
+approvals
 asof
 autofix-stale
 badge
@@ -90,6 +91,7 @@ health
 health-paths
 heatmap
 history
+hook-stats
 hooks
 host-compare
 idle

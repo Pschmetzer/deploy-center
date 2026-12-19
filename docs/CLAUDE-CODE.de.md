@@ -97,6 +97,40 @@ Andere Coding-Agenten (Codex, Cursor, Copilot, Windsurf) haben ihre Regeldateien
   und höchstens `DEPLOYS_MCP_MAX_DEPLOYS` (Standard 3) pro Lauf; siehe
   [integrations/mcp](../integrations/mcp/README.md#safety).
 
+## Hook-Statistik und Sitzungen, die auf dich warten
+
+Deine Hooks halten an und blockieren von selbst: `perf-gate` wartet, solange der Mac überlastet ist, ein eigener
+`stale-guard` stoppt den Push eines Branches, der weit hinter `main` liegt. `integrations/hooks/hook-log.sh` gibt ihnen je
+eine Zeile in `~/.config/deploys/hook-events.jsonl` (`{at, hook, decision, session, folder, reason}`: vom Ordner nur der
+letzte Teil, keine Befehlszeile), und `deploys hook-stats` zählt sie:
+
+```bash
+deploys hook-stats                  # letzte 7 Tage: je Hook blockiert, gewartet, gefragt; die häufigsten Gründe; je Tag
+deploys hook-stats --days 30 --hook perf-gate --json
+deploys hook-stats --setup          # die Zeilen für ~/.claude/settings.json und für einen eigenen Hook
+```
+
+In einem eigenen Hook: `. "$HOME/.claude/hooks/hook-log.sh"` und dann `dc_hook_log stale-guard blocked "<Grund>"
+"$input"` (die Entscheidung ist ein Wort wie blocked, held, waited, asked oder passed). `perf-gate.sh` schreibt „blocked“
+und „waited“ (ab 5 s) von selbst, wenn `hook-log.sh` neben ihm liegt. Ab 2 MB bleiben die letzten 5000 Zeilen.
+
+`deploys approvals` nennt die Sitzungen auf diesem Mac, die gerade auf deine Freigabe oder Antwort warten, aus zwei
+Quellen: den Herzschlägen des Plugins (Option `session_control`, `deploys control`) und `hook-log.sh` als
+Notification-Hook (es markiert eine Sitzung, wenn Claude Code deine Erlaubnis braucht oder auf eine Eingabe wartet, und
+nimmt die Marke beim nächsten Prompt oder Werkzeugaufruf weg). `--notify` meldet jedes Warten einmal, sobald es `--min`
+Minuten alt ist (2): die Mac-Mitteilung, `DEPLOYS_NOTIFY_CMD` und der Push-Webhook von `deploys notify`, der Weg aufs
+Telefon. `deploys notify check` meldet sie ebenfalls. Für einen Blick jede Minute schalte `approvals-watch.sh` in
+[examples/scheduled/](../examples/scheduled/README.de.md) ein (ab Werk aus).
+
+```bash
+deploys approvals                   # wer wartet, worauf, wie lange
+deploys approvals --notify --min 5  # ein Push für jedes Warten ab 5 Min., einmal
+```
+
+Beides liest und meldet nur. Nichts wird freigegeben, beantwortet oder an eine Sitzung geschickt; kein Hook wird
+geändert. Die Tests (`tests/x/hook-stats.sh`, `tests/x/approvals.sh`, der perf-gate-Teil von `integrations/tests/r15.sh`)
+laufen mit erfundenen Logs, Herzschlägen und Marken.
+
 ## node_modules in neuen Worktrees ohne Installation
 
 `deploys worktree-deps <worktree>` gibt einem verknüpften Git-Worktree die `node_modules` des Haupt-Checkouts als

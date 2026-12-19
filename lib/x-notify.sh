@@ -14,7 +14,8 @@
 # printed, logged or put in the journal; a failure says only the HTTP code or the curl exit code.
 # `check` reads what is already there and starts nothing: the journal (a project whose newest build is red within
 # --hours, 6 by default), `deploys prs claude accounts` (a named account that is signed out; only when the claude
-# program is found) and the Claude desktop sessions (state waiting). What was told is kept in notify-state.json, so
+# program is found), the Claude desktop sessions (state waiting) and the Claude Code sessions that wait for your approval
+# or answer for 2 min or more (`deploys approvals`, lib/x-approvals.sh). What was told is kept in notify-state.json, so
 # the next run is quiet until something new happens, and a recovered thing may be told again later.
 # Tests: DEPLOYS_NOTIFY_FIXTURE = a folder with accounts.json and waiting.json (instead of the real sources).
 # Sourced by deploys; uses desktop_notify, notify_text, journal_file, with_timeout, die and die_usage.
@@ -85,7 +86,15 @@ notify_findings() {  # notify_findings <hours>
   elif declare -F desktopsessions_main >/dev/null; then waiting="$( ( json=1; desktopsessions_main --json ) 2>/dev/null || true)"
   else waiting='{}'; fi
   wait="$(jq -c '[(.accounts // [])[]? | .sessions[]? | select(.state == "waiting") | {key: "wait:\(.id)", kind: "waiting-session", text: "A Claude session waits for you: \(.title // .folder // "untitled")"}]' <<<"${waiting:-null}" 2>/dev/null)" || wait='[]'
-  jq -nc --argjson a "${red:-[]}" --argjson b "${login:-[]}" --argjson c "${wait:-[]}" '$a + $b + $c'
+  # a Claude Code session on this Mac that waits for your approval or answer for 2 min or more (`deploys approvals`)
+  local appr='[]'
+  if [ -n "${DEPLOYS_NOTIFY_FIXTURE:-}" ]; then appr='[]'
+  elif declare -F approvals_from >/dev/null; then
+    appr="$(approvals_from "$( { declare -F control_rows >/dev/null && control_rows 2>/dev/null; } || echo '[]')" "$(approvals_marks)" "$now" 2 2>/dev/null \
+      | jq -c '[.waiting[] | select(.due) | {key: "approve:\(.session):\(.since)", kind: "waiting-approval",
+          text: ("Claude Code waits for your " + (if .kind == "permission" then "approval" else "answer" end) + (if .folder != "" then " in \(.folder)" else "" end) + ". deploys approvals")}]' 2>/dev/null)" || appr='[]'
+  fi
+  jq -nc --argjson a "${red:-[]}" --argjson b "${login:-[]}" --argjson c "${wait:-[]}" --argjson d "${appr:-[]}" '$a + $b + $c + $d'
 }
 
 x_notify_main() {
