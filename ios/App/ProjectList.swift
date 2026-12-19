@@ -48,8 +48,8 @@ struct ProjectList: View {
         List(selection: $selection) {
             Section {
                 if store.offline {
-                    Label(L("Offline. You can read the list\(store.loadedAt.map { " (read " + relative($0) + ")" } ?? ""); deploying and rolling back are off until the connection is back.",
-                            "Offline. Du kannst die Liste lesen\(store.loadedAt.map { " (Stand " + relative($0) + ")" } ?? ""); Deployen und Zurückrollen sind aus, bis die Verbindung wieder da ist."),
+                    Label(L("Offline\(store.loadedAt.map { " (read " + relative($0) + ")" } ?? ""). Deploying and rolling back are off.",
+                            "Offline\(store.loadedAt.map { " (Stand " + relative($0) + ")" } ?? ""). Deployen und Zurückrollen sind aus."),
                           systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
                 }
                 if let s = since, let news = SinceVisit.line(store.projects, since: s) {
@@ -78,8 +78,8 @@ struct ProjectList: View {
                 let auto = store.projects.filter(\.autoDeploy).count
                 if auto > 0 {
                     // The point of the app: these build on every push, and every build costs.
-                    Label(auto == 1 ? L("1 project can build on every push (auto-deploy on or Git connected).", "1 Projekt kann bei jedem Push bauen (Auto-Deploy an oder Git verbunden).")
-                                    : L("\(auto) projects can build on every push (auto-deploy on or Git connected).", "\(auto) Projekte können bei jedem Push bauen (Auto-Deploy an oder Git verbunden)."),
+                    Label(auto == 1 ? L("1 project builds on every push (auto-deploy or Git connected).", "1 Projekt baut bei jedem Push (Auto-Deploy oder Git verbunden).")
+                                    : L("\(auto) projects build on every push (auto-deploy or Git connected).", "\(auto) Projekte bauen bei jedem Push (Auto-Deploy oder Git verbunden)."),
                           systemImage: "bolt.fill")
                         .font(.footnote).foregroundStyle(Color.warningText)
                 }
@@ -98,7 +98,7 @@ struct ProjectList: View {
                     // By position: two notes with the same wording are two rows, not one id twice.
                     ForEach(Array(store.errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(Color.errorText) }
                     if !store.stale.isEmpty {
-                        Text(L("Shown as last read: ", "Angezeigt wie zuletzt gelesen: ") + store.stale.map(\.rawValue).sorted().joined(separator: ", "))
+                        Text(L("Could not read just now, showing the last state: ", "Gerade nicht lesbar, zeige den letzten Stand: ") + store.stale.map(\.rawValue).sorted().joined(separator: ", "))
                     }
                     if store.keyRefused {
                         Button(L("Check the keys in Settings", "Schlüssel in den Einstellungen prüfen")) { settings = true }
@@ -171,10 +171,10 @@ struct ProjectList: View {
         }
         .onAppear { StartTimer.listShown(); hidden = Snooze.active(); pins = Pins.all() }
         .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all() }
-        .searchable(text: $query, prompt: L("Projects", "Projekte"))
+        .searchable(text: $query, prompt: L("Name or is:failed", "Name oder is:failed"))
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
-            Text(L("Waiting", "Wartend")).tag(Scope.waiting)
+            Text(L("Waiting", "Wartet")).tag(Scope.waiting)
             Text(L("Building", "Baut")).tag(Scope.building)
             Text(L("Failed", "Fehler")).tag(Scope.failed)
             Text("Vercel").tag(Scope.vercel)
@@ -202,17 +202,17 @@ struct ProjectList: View {
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 ShareLink(item: store.shareText) { Image(systemName: "square.and.arrow.up") }
-                    .accessibilityLabel(L("Share the state", "Stand teilen"))
+                    .accessibilityLabel(L("Share status summary", "Statusübersicht teilen"))
             }
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
                     Picker(L("Sort", "Sortierung"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    Picker(L("Row size", "Zeilengröße"), selection: $density) {
+                    Picker(L("Row detail", "Zeilendetails"), selection: $density) {
                         ForEach(RowDensity.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    Toggle(L("Only changed", "Nur geänderte"), isOn: $onlyChanged)
+                    Toggle(L("Hide up-to-date projects", "Aktuelle Projekte ausblenden"), isOn: $onlyChanged)
                     Toggle(L("Group by repository", "Nach Repository gruppieren"), isOn: $byRepo)
                     if byRepo {
                         Button(L("Collapse all groups", "Alle Gruppen zuklappen")) {
@@ -230,7 +230,7 @@ struct ProjectList: View {
                         Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …"), systemImage: "gauge.with.needle") }
                     }
                 } label: { Image(systemName: "ellipsis.circle") }
-                .accessibilityLabel(L("More", "Mehr"))
+                .accessibilityLabel(L("List options", "Listenoptionen"))
             }
         }
         .sheet(item: $sheet, onDismiss: {
@@ -290,7 +290,7 @@ struct ProjectList: View {
             }
     }
 
-    private func pinTitle(_ p: PhoneProject) -> String { pins.contains(p.key) ? L("Unpin", "Lösen") : L("Pin to top", "Oben anheften") }
+    private func pinTitle(_ p: PhoneProject) -> String { pins.contains(p.key) ? L("Unpin", "Nicht mehr anheften") : L("Pin to top", "Oben anheften") }
     private func togglePin(_ p: PhoneProject) { Pins.toggle(p.key); pins = Pins.all() }
 
     @ViewBuilder private func menu(_ p: PhoneProject) -> some View {
@@ -315,7 +315,7 @@ struct ProjectList: View {
             Button { UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
         }
         if let url = p.dashboardURL {
-            Button { openURL(url) } label: { Label(p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), systemImage: "arrow.up.forward.app") }
+            Button { openURL(url) } label: { Label(p.provider == .vercel ? L("Open in Vercel", "In Vercel öffnen") : L("Open in Render", "In Render öffnen"), systemImage: "arrow.up.forward.app") }
         }
     }
 
@@ -368,14 +368,14 @@ struct EmptyState: View {
             } else if store.errors.isEmpty {
                 Label(L("No projects found", "Keine Projekte gefunden"), systemImage: "tray")
             } else {
-                Label(L("Could not read your projects", "Konnte deine Projekte nicht lesen"), systemImage: "exclamationmark.triangle")
+                Label(L("Could not read your projects", "Deine Projekte konnten nicht gelesen werden"), systemImage: "exclamationmark.triangle")
             }
         } description: {
             if store.offline && store.loadedAt == nil {
                 Text(L("Deploy Center needs a connection to read your projects. They load when you are back online.",
-                       "Deploy Center braucht eine Verbindung, um deine Projekte zu lesen. Sie laden, sobald du wieder online bist."))
+                       "Deploy Center braucht Internet, um deine Projekte zu lesen. Sie laden, sobald du wieder online bist."))
             } else if store.errors.isEmpty {
-                Text(L("The keys work, but these accounts show no projects or services. For a Vercel team, enter its team id in Settings.",
+                Text(L("The keys work, but these accounts show no projects or services. For a Vercel team, enter its team ID in Settings.",
                        "Die Schlüssel funktionieren, aber diese Konten zeigen keine Projekte oder Dienste. Für ein Vercel-Team trage seine Team-ID in den Einstellungen ein."))
             } else {
                 Text(store.errors.joined(separator: "\n"))

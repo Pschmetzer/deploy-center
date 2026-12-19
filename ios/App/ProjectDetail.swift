@@ -40,9 +40,9 @@ struct ProjectDetail: View {
                 }
                 // The repository names the project: not while "Hide names" is on.
                 if let r = p.repo, !NameMask.on { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
-                if let h = p.otherHost { LabeledContent(L("Repository", "Repository"), value: L("on \(h) (only GitHub is read)", "auf \(h) (gelesen wird nur GitHub)")) }
+                if let h = p.otherHost { LabeledContent(L("Repository", "Repository"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
                 if let d = p.shownDomain { LabeledContent(L("Domain", "Domain"), value: d) }
-                if let n = p.openPRs { LabeledContent(L("Open pull requests", "Offene Pull Requests"), value: "\(n)" + (p.openPRsCapped ? "+" : "")) }
+                if let n = p.openPRs { LabeledContent(L("Open PRs", "Offene PRs"), value: "\(n)" + (p.openPRsCapped ? "+" : "")) }
                 if let d = p.oldestPendingAt, p.changed {
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
                         LabeledContent(L("Waiting since", "Wartet seit"), value: relative(d))
@@ -55,11 +55,11 @@ struct ProjectDetail: View {
                 }
                 if p.building || p.failed, let d = p.latestAt {
                     TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        LabeledContent(L("Last build started", "Letzter Build gestartet"), value: relative(d))
+                        LabeledContent(L("Last build began", "Letzter Build begann"), value: relative(d))
                     }
                 }
                 if UserDefaults.standard.bool(forKey: "notify") {
-                    Toggle(L("Notifications for this project", "Mitteilungen für dieses Projekt"), isOn: Binding(get: { !mutedNotes.contains(p.key) }, set: { on in
+                    Toggle(L("Notifications", "Mitteilungen"), isOn: Binding(get: { !mutedNotes.contains(p.key) }, set: { on in
                         mutedNotes.removeAll { $0 == p.key }
                         if !on { mutedNotes.append(p.key) }
                         UserDefaults.standard.set(mutedNotes, forKey: NoteChoice.mutedKey)
@@ -77,16 +77,16 @@ struct ProjectDetail: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if p.autoDeploy && p.provider == .vercel {
-                        Text(L("To turn it off for Vercel use the Mac app or `deploys vercel off`: it disconnects Git and remembers the repository.",
-                               "Bei Vercel schaltest du es in der Mac-App oder mit `deploys vercel off` ab: Das trennt Git und merkt sich das Repository."))
+                        Text(L("To turn it off for Vercel use the Mac app or “deploys vercel off”: it disconnects Git and remembers the repository.",
+                               "Bei Vercel schaltest du es in der Mac-App oder mit „deploys vercel off“ ab: Das trennt Git und merkt sich das Repository."))
                     }
                     if p.autoDeploy && p.provider == .render {
                         Text(L("Every push to \(p.branch ?? "the branch") builds and goes live, and each build can cost build minutes.",
                                "Jeder Push auf \(p.branch ?? "den Branch") baut und geht live, und jeder Build kann Build-Minuten kosten."))
                     }
                     if store.stale.contains(p.provider) {
-                        Text(L("\(p.provider.rawValue) could not be read just now: this is the last state read.",
-                               "\(p.provider.rawValue) war gerade nicht lesbar: das ist der zuletzt gelesene Stand."))
+                        Text(L("\(p.provider.rawValue) could not be reached just now. Showing the last state read.",
+                               "\(p.provider.rawValue) war gerade nicht erreichbar. Gezeigt wird der zuletzt gelesene Stand."))
                     }
                 }
             }
@@ -171,7 +171,7 @@ struct ProjectDetail: View {
                 Button {
                     asks.deploy = p
                 } label: {
-                    Label(p.failed ? L("Deploy again …", "Erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"),
+                    Label(p.failed ? L("Deploy the newest commit again …", "Neuesten Commit erneut deployen …") : L("Deploy the newest commit …", "Neuesten Commit deployen …"),
                           systemImage: "paperplane")
                 }
                 .disabled(!asks.canDeploy(p, store))
@@ -210,8 +210,8 @@ struct ProjectDetail: View {
                     if let why = p.deployBlocked(running: busy, offline: store.offline) {
                         Text(L("Deploy is off: ", "Deploy ist aus: ") + why)
                     }
-                    Text(L("Each deploy, cancel and rollback asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
-                           "Jeder Deploy, jeder Abbruch und jedes Zurückrollen fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
+                    Text(L("Each deploy, cancel, rollback and service change asks for \(how). It goes straight from this device to \(p.provider.rawValue).",
+                           "Jeder Deploy, Abbruch, jedes Zurückrollen und jede Dienständerung fragt nach \(how). Es geht direkt von diesem Gerät an \(p.provider.rawValue)."))
                 }
             }
         }
@@ -239,8 +239,8 @@ struct ProjectDetail: View {
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text(renderAction == .suspend ? L("The service stops answering until it is resumed.", "Der Dienst antwortet nicht mehr, bis er fortgesetzt wird.")
-                 : renderAction == .restart ? L("The live deploy starts again; nothing is built.", "Der Live-Deploy startet neu; gebaut wird nichts.")
+            Text(renderAction == .suspend ? L("The service stops answering until it is resumed. Visitors get an error page.", "Der Dienst antwortet nicht mehr, bis er fortgesetzt wird. Besucher sehen eine Fehlerseite.")
+                 : renderAction == .restart ? L("The live deploy starts again; nothing is built. It may be unreachable for a few seconds.", "Der Live-Deploy startet neu; gebaut wird nichts. Er kann ein paar Sekunden nicht erreichbar sein.")
                  : L("The service starts again with its last deploy.", "Der Dienst startet wieder mit seinem letzten Deploy."))
         }
         .confirmationDialog(p.autoDeploy ? L("Turn off auto-deploy of \(p.shownName)?", "Auto-Deploy von \(p.shownName) abschalten?")
@@ -249,27 +249,27 @@ struct ProjectDetail: View {
             Button(p.autoDeploy ? L("Turn off", "Abschalten") : L("Turn on", "Einschalten")) { Task { await store.setAutoDeploy(p, on: !p.autoDeploy) } }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: {
-            Text(p.autoDeploy ? L("Pushes no longer build; you deploy by hand. This is the setting that saves build minutes.", "Pushes bauen nicht mehr; du deployst von Hand. Diese Einstellung spart Build-Minuten.")
-                 : L("Every push builds and goes live again (On Commit).", "Jeder Push baut wieder und geht live (On Commit)."))
+            Text(p.autoDeploy ? L("Pushes no longer build; you deploy by hand. This is the setting that saves build minutes.", "Pushes bauen nicht mehr; du deployst von Hand. So sparst du Build-Minuten.")
+                 : L("Every push builds and goes live again (Render: On Commit).", "Jeder Push baut wieder und geht live (Render: On Commit)."))
         }
         .confirmationDialog(L("Cancel the build of \(p.shownName)?", "Build von \(p.shownName) abbrechen?"), isPresented: $confirmCancel, titleVisibility: .visible) {
             Button(L("Cancel the build", "Build abbrechen"), role: .destructive) { Task { await store.cancelBuild(p) } }
             Button(L("Keep building", "Weiterbauen"), role: .cancel) {}
         } message: {
-            Text(L("What is live stays live.", "Was live ist, bleibt live."))
+            Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
         }
     }
 
     private func links(_ p: PhoneProject) -> [(String, URL)]? {
         var out: [(String, URL)] = []
         if let d = p.shownDomain, let u = URL(string: "https://" + d) { out.append((d, u)) }
-        if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Open in the Vercel dashboard", "Im Vercel-Dashboard öffnen") : L("Open in the Render dashboard", "Im Render-Dashboard öffnen"), u)) }
+        if let u = p.dashboardURL { out.append((p.provider == .vercel ? L("Vercel dashboard", "Vercel-Dashboard") : L("Render dashboard", "Render-Dashboard"), u)) }
         if let r = p.repo, let u = URL(string: "https://github.com/" + r) {
             // An idea on the go: GitHub's own form, nothing is sent from here.
-            if !p.foreignRepo, let n = URL(string: u.absoluteString + "/issues/new") { out.append((L("Note an idea as a GitHub issue", "Idee als GitHub-Issue notieren"), n)) }
+            if !p.foreignRepo, let n = URL(string: u.absoluteString + "/issues/new") { out.append((L("New GitHub issue", "Neues GitHub-Issue"), n)) }
             if let s = p.headSha, let c = URL(string: u.absoluteString + "/commit/" + s) { out.append((L("Newest commit on GitHub", "Neuester Commit auf GitHub"), c)) }
             if let l = p.liveSha, let h = p.headSha, l != h, let c = URL(string: u.absoluteString + "/compare/\(l)...\(h)") {
-                out.append((L("What waits, on GitHub", "Was wartet, auf GitHub"), c))
+                out.append((L("Compare live with newest on GitHub", "Live mit neuestem Stand vergleichen (GitHub)"), c))
             }
             if (p.openPRs ?? 0) > 0, let c = URL(string: u.absoluteString + "/pulls") {
                 out.append((L("Open pull requests on GitHub", "Offene Pull Requests auf GitHub"), c))

@@ -68,7 +68,7 @@ struct RootView: View {
                 // A stack of its own: the log and the history push inside the detail column on iPad too.
                 NavigationStack { ProjectDetail(store: store, asks: asks, project: p) }.id(p.key)
             } else {
-                ContentUnavailableView(L("Choose a project", "Wähle ein Projekt"), systemImage: "square.stack.3d.up")
+                ContentUnavailableView(L("No project selected", "Kein Projekt ausgewählt"), systemImage: "square.stack.3d.up")
             }
         }
         .focusedSceneValue(\.deployActions, DeployActions(
@@ -86,13 +86,13 @@ struct RootView: View {
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         // Our own sentence first, then the system's question (IDEEN-12 C12).
-        .alert(L("Report the end of deploys?", "Das Ende von Deploys melden?"), isPresented: $store.askNotes) {
-            Button(L("Allow", "Erlauben")) { Task { await Notes.askOnce() } }
+        .alert(L("Get notified when a deploy is done?", "Benachrichtigen, wenn ein Deploy fertig ist?"), isPresented: $store.askNotes) {
+            Button(L("Continue", "Weiter")) { Task { await Notes.askOnce() } }
             // "Not now" is remembered: the question is not asked at every deploy.
             Button(L("Not now", "Nicht jetzt"), role: .cancel) { UserDefaults.standard.set(true, forKey: "notesAskDeclined") }
         } message: {
-            Text(L("Deploy Center can tell you when a deploy you started is live or has failed, even when the app is in the background. The next question is the system's.",
-                   "Deploy Center kann dir sagen, wann ein gestarteter Deploy live ist oder fehlgeschlagen ist, auch wenn die App im Hintergrund ist. Die nächste Frage kommt vom System."))
+            Text(L("Deploy Center can tell you when a deploy you started is live or has failed, even when the app is in the background. Next, iOS asks for permission. You can change this later in Settings.",
+                   "Deploy Center kann dir sagen, wann ein gestarteter Deploy live ist oder fehlgeschlagen ist, auch wenn die App im Hintergrund ist. Danach fragt iOS um Erlaubnis. Das lässt sich später in den Einstellungen ändern."))
         }
         .sheet(isPresented: $connect) { ConnectMacView(store: store) }
         .onChange(of: phase) { _, p in
@@ -116,7 +116,7 @@ struct RootView: View {
                 await store.reload()
                 guard store.confirmDeployKey == k, !openDeploy(k) else { return }
                 store.confirmDeployKey = nil
-                store.say(L("Project not found. Nothing was started.", "Projekt nicht gefunden. Es wurde nichts gestartet."), error: true)
+                store.say(L("Project not found. Nothing was started. It may be hidden or belong to another account.", "Projekt nicht gefunden. Es wurde nichts gestartet. Es ist vielleicht ausgeblendet oder gehört zu einem anderen Konto."), error: true)
             }
         }
         .onChange(of: store.projects) { _, _ in
@@ -191,9 +191,9 @@ struct RootView: View {
         .safeAreaInset(edge: .bottom) {
             if let names = store.undoNames {
                 HStack {
-                    Text(names.count == 1 ? L("Deploying \(names[0]) …", "\(names[0]) wird deployt …") : L("Deploying \(PhoneProject.nameList(names)) …", "\(PhoneProject.nameList(names)) werden deployt …")).font(.callout)
+                    Text(names.count == 1 ? L("\(names[0]) starts in a moment …", "\(names[0]) startet gleich …") : L("\(PhoneProject.nameList(names)) start in a moment …", "\(PhoneProject.nameList(names)) starten gleich …")).font(.callout)
                     Spacer()
-                    Button(L("Undo", "Zurücknehmen")) { store.undoKeys = [] }.buttonStyle(.borderedProminent)
+                    Button(L("Cancel deploy", "Deploy abbrechen")) { store.undoKeys = [] }.buttonStyle(.borderedProminent)
                 }
                 .padding().background(.bar)
             } else if let m = store.message { Toast(store: store, text: m) }

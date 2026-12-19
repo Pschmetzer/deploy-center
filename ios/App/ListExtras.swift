@@ -59,7 +59,7 @@ struct PullListView: View {
                 HStack(spacing: 6) {
                     Text("#\(pr.number) · \(pr.author)" + (pr.draft ? " · " + L("draft", "Entwurf") : ""))
                     if let c = pr.checks {
-                        Label(c == .passed ? L("checks passed", "Checks grün") : c == .running ? L("checks running", "Checks laufen") : L("checks failed", "Checks rot"),
+                        Label(c == .passed ? L("checks passed", "Checks bestanden") : c == .running ? L("checks running", "Checks laufen") : L("checks failed", "Checks fehlgeschlagen"),
                               systemImage: c == .passed ? "checkmark.circle" : c == .running ? "clock" : "xmark.octagon")
                             .foregroundStyle(c == .failed ? Color.errorText : .secondary)
                     }
@@ -76,7 +76,7 @@ struct PreviewListView: View {
     let store: PhoneStore
     let project: PhoneProject
     var body: some View {
-        LoadedList(empty: L("No previews.", "Keine Vorschauen."), load: { try await store.previews(project) }) { d in
+        LoadedList(empty: L("No previews. Pushes to branches other than the production branch create them.", "Keine Vorschauen. Pushes auf andere Branches als den Produktions-Branch erzeugen sie."), load: { try await store.previews(project) }) { d in
             VStack(alignment: .leading, spacing: 4) {
                 Text(d.title ?? d.branch).font(.callout)
                 Text(d.branch + (d.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)

@@ -107,7 +107,7 @@
     "name": "Can someone who saw my passcode deploy?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Face ID falls back to the device code by default. Turn on \"Face ID or Touch ID only (no passcode) to deploy\" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID."
+     "text": "Face ID falls back to the device code by default. Turn on \"Face ID or Touch ID only (no passcode) to deploy and unlock\" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID."
     }
    }
   ]
@@ -204,7 +204,7 @@
 <h2 id="deploy">3. Deploy or roll back</h2>
 <ul>
   <li><b>Deploy …</b> on a waiting project deploys its newest commit; <b>Deploy all … waiting …</b> names every one and asks once.</li>
-  <li><b>Make live again …</b> on a built deploy in the history rolls back to it; <b>Roll back …</b> goes to the deploy before.</li>
+  <li><b>Live again …</b> on a built deploy in the history rolls back to it; <b>Roll back …</b> goes to the deploy before.</li>
   <li>On Render: pause, resume and restart a service.</li>
 </ul>
 <p>Each asks for Face ID or the device code first.</p>
@@ -220,7 +220,7 @@
   <details><summary>Does it need an account or a server?</summary><p>No. The keys stay in the iPhone's keychain, and the app talks to Vercel, Render and GitHub directly. It collects no data.</p></details>
   <details><summary>Which hosts does it cover?</summary><p>Vercel and Render. Other hosts are in the Mac app and the CLI.</p></details>
   <details><summary>Can a widget or Siri start a deploy?</summary><p>No. A widget's deploy button only opens the app's question; the deploy starts after a tap there and Face ID. Siri only answers.</p></details>
-  <details><summary>Can someone who saw my passcode deploy?</summary><p>Face ID falls back to the device code by default. Turn on "Face ID or Touch ID only (no passcode) to deploy" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID.</p></details>
+  <details><summary>Can someone who saw my passcode deploy?</summary><p>Face ID falls back to the device code by default. Turn on "Face ID or Touch ID only (no passcode) to deploy and unlock" in the app's Settings, and a deploy, rollback or cancel needs your face or finger; allowing the code again asks for Face ID.</p></details>
 
 <div class="ctabox">
   <h2>Use Vercel or Render too?</h2>
