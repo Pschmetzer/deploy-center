@@ -80,3 +80,43 @@ func runApprovalShareTests(fixtures: String) {
         check(t.hasSuffix("\nApprove: https://github.com/acme/shop/commit/bbbb222bbbb222bbbb222bbbb222bbbb222bbbb") && l != nil, "approvals 193: the same ask without it is shared, the commit as its link")
     } else { check(false, "approvals 193: the same ask without it is shared") }
 }
+
+/// Items 202, 208, 212, 213, 240: the deploy button stays locked whenever approvals cannot be checked.
+func runApprovalLockTests() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var c = Approvals.Check(need: 2, have: 2)
+    check(Approvals.lock(c) == nil, "lock: enough approvals unlock")
+    check(Approvals.lock(Approvals.Check(need: 0, hasToken: false, online: false)) == nil, "lock: no approvals needed, nothing to check")
+    c.hasToken = false
+    check(Approvals.lock(c) == .noToken, "lock 212: approvals asked for, no token: locked, not approved")
+    c.hasToken = true; c.online = false
+    check(Approvals.lock(c) == .offline, "lock 208: offline is locked even with approvals counted earlier")
+    c.online = true; c.rateLimited = true; c.resetAt = now.addingTimeInterval(125)
+    check(Approvals.lock(c) == .rateLimited(resetAt: now.addingTimeInterval(125)), "lock 240: the rate limit locks")
+    check(Approvals.lockText(Approvals.lock(c)!, now: now) == "Locked, not approved: GitHub's rate limit. Try again in 3 min.", "lock 240: says when to try again")
+    check(Approvals.lockText(.rateLimited(resetAt: now.addingTimeInterval(-5)), now: now).hasSuffix("Try again later."), "lock 240: a reset in the past says later")
+    c.rateLimited = false; c.readable = false
+    check(Approvals.lock(c) == .unreadable, "lock: an unreadable answer is locked")
+    c.readable = true; c.changesRequestedBy = ["dev-two", "Admin-one", "dev-two", ""]
+    check(Approvals.lock(c) == .changesRequested(by: ["Admin-one", "dev-two"]), "lock 202: changes requested lock, each name once")
+    check(Approvals.lockText(Approvals.lock(c)!, now: now) == "Locked: changes requested by Admin-one, dev-two.", "lock 202: the hint names them")
+    c.blockOnChangesRequested = false
+    check(Approvals.lock(c) == nil, "lock 202: blockOnChangesRequested off lets enough approvals through")
+    c.have = 1
+    check(Approvals.lock(c) == .needMore(have: 1, need: 2) && Approvals.lockText(.needMore(have: 1, need: 2), now: now) == "Locked: 1 of 2 approvals.", "lock: too few approvals")
+    // 240: what GitHub sends.
+    check(Approvals.isRateLimited(status: 429, headers: [:]), "rate limit: 429")
+    check(Approvals.isRateLimited(status: 403, headers: ["X-RateLimit-Remaining": "0"]), "rate limit: 403 with nothing left")
+    check(Approvals.isRateLimited(status: 403, headers: ["Retry-After": "60"]), "rate limit: 403 with retry-after (secondary limit)")
+    check(!Approvals.isRateLimited(status: 403, headers: ["x-ratelimit-remaining": "12"]), "rate limit: a plain 403 is a missing right, not a limit")
+    check(!Approvals.isRateLimited(status: 200, headers: ["x-ratelimit-remaining": "0"]), "rate limit: an answer that came is no limit")
+    check(Approvals.resetAt(headers: ["Retry-After": "60", "x-ratelimit-reset": "1"], now: now) == now.addingTimeInterval(60), "rate limit: retry-after wins")
+    check(Approvals.resetAt(headers: ["X-RateLimit-Reset": "1800000300"], now: now) == now.addingTimeInterval(300), "rate limit: the reset time")
+    check(Approvals.resetAt(headers: ["x-ratelimit-reset": "soon"], now: now) == nil, "rate limit: no time, no guess")
+    // 213: the source of each approval.
+    let a = TeamRules.Approval(user: "dev-one", via: "review on PR #12", url: nil, at: "2027-01-15T05:00:00.123Z")
+    check(Approvals.sourceLine(a, now: Approvals.date("2027-01-15T08:00:30Z")!) == "dev-one · review on PR #12 · 3 h ago", "source 213: who, how, when")
+    check(Approvals.sourceLine(TeamRules.Approval(user: "dev-two", via: "label on #7", url: nil, at: nil), now: now) == "dev-two · label on #7", "source 213: no time, no age")
+    check(Approvals.via("something else") == "something else", "source 213: an unknown way stays as it is")
+    check(Approvals.ago(30) == "just now" && Approvals.ago(150) == "2 min ago" && Approvals.ago(86400) == "1 day ago" && Approvals.ago(3 * 86400) == "3 days ago", "source 213: ages")
+}
