@@ -144,7 +144,7 @@ extension Review.Stats {
     func text(year: Int, recovery: TimeInterval?) -> String {
         var lines = [L("Deploy review \(year)", "Deploy-Rückblick \(year)"),
                      L("Deploys: \(deploys), failed: \(failures)", "Deploys: \(deploys), fehlgeschlagen: \(failures)"),
-                     L("Longest streak without a failure: \(cleanStreak) days", "Längste Serie ohne Fehler: \(cleanStreak) Tage")]
+                     L("Longest streak without a failure: ", "Längste Serie ohne Fehler: ") + plural(cleanStreak, ("day", "Tag"), ("days", "Tage"))]
         if let r = recovery { lines.append(L("A failure usually lasts ", "Ein Fehler dauert meist ") + Recovery.words(r)) }
         return lines.joined(separator: "\n")
     }
