@@ -104,16 +104,19 @@ audit_store() {   # audit_store <file> <dest> <entries>: under the lock of <dest
 }
 
 audit_imports() {
-  local d f rows="" n first last
+  local d f rows="" n first last dev
   d="$(audit_dir)"
   for f in "$d"/*.jsonl; do
     [ -s "$f" ] || continue
     n="$(audit_lines "$f")"; first="$(head -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"; last="$(tail -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"
-    rows="$rows$(jq -nc --arg f "${f##*/}" --argjson n "$n" --arg a "$first" --arg b "$last" '{file:$f, entries:$n, from:$a, to:$b}')"$'\n'
+    # The phones a log came from (the anonymous device hash each line carries, ios/App/AuditLog.swift), 1279.
+    dev="$(jq -Rsc '[split("\n")[] | fromjson? | select(type == "object") | .device // empty | tostring] | unique' "$f" 2>/dev/null)" || dev='[]'
+    rows="$rows$(jq -nc --arg f "${f##*/}" --argjson n "$n" --arg a "$first" --arg b "$last" --argjson d "${dev:-[]}" '{file:$f, entries:$n, from:$a, to:$b, devices:$d}')"$'\n'
   done
   if [ "${json:-0}" = 1 ]; then printf '%s' "$rows" | jq -cs '.'
   elif [ -z "$rows" ]; then echo "No audit log imported yet (deploys audit import <file>)."
-  else printf '%s' "$rows" | jq -r '"\(.file)  \(.entries) entries  \(.from) … \(.to)"'; fi
+  else printf '%s' "$rows" | jq -r '"\(.file)  \(.entries) entries  \(.from) … \(.to)\(if (.devices | length) > 0 then "  device " + (.devices | join(", ")) else "" end)"'
+       printf '%s' "$rows" | jq -rs '[.[].devices[]] | unique | if length > 0 then "\(length) device(s): \(join(", "))" else empty end'; fi
 }
 
 # The texts of the journals as they leave in a list or an export: a key someone typed into a --force reason is masked.
