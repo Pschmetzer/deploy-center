@@ -338,7 +338,7 @@
         <description>
           <language value="en-US">Shared build logs and error texts hide IPv4 and IPv6 addresses.</language>
           <language value="de-DE">Geteilte Build-Logs und Fehlertexte verbergen IPv4- und IPv6-Adressen.</language>
->        </description>
+        </description>
       </field>
       <field keyName="minimumAppVersion" type="input">
         <label>
