@@ -193,7 +193,8 @@ enum NameMask {
 
 extension PhoneProject {
     /// The name to show: the real one, or the stand-in while "Hide names" is on.
-    var shownName: String { NameMask.on ? NameMask.alias(key) : name }
+    /// Without hidden or direction-changing characters, so two names cannot pass for one (TextSafety, IDEEN-74 F497).
+    var shownName: String { NameMask.on ? NameMask.alias(key) : TextSafety.clean(name) }
     /// The domain names the project too: hidden while "Hide names" is on.
     var shownDomain: String? { NameMask.on ? nil : domain }
 }

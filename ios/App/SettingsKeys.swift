@@ -9,7 +9,7 @@ extension SettingsView {
             Section {
                 Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText)
                     .textSelection(.enabled)
-                    .contextMenu { Button(L("Copy", "Kopieren")) { UIPasteboard.general.string = m } }
+                    .contextMenu { Button(L("Copy", "Kopieren")) { Clip.copy(m) } }
                 Button(L("Dismiss the message", "Hinweis ausblenden")) { store.message = nil }
             } header: { Text(L("Problem", "Problem")).accessibilityAddTraits(.isHeader) }
         }
@@ -323,6 +323,6 @@ extension SettingsView {
         Link(destination: url) {
             HStack { Text(title); Spacer(); Image(systemName: "arrow.up.right").imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true) }
         }
-        .contextMenu { Button { UIPasteboard.general.url = url } label: { Label(L("Copy link", "Link kopieren"), systemImage: "doc.on.doc") } }
+        .contextMenu { Button { Clip.copy(url) } label: { Label(L("Copy link", "Link kopieren"), systemImage: "doc.on.doc") } }
     }
 }

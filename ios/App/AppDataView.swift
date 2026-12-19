@@ -254,7 +254,7 @@ struct AppDataView: View {
             }
             // For pasting into a form (IDEEN-74 ui 1296).
             Button {
-                UIPasteboard.general.string = diagnostics
+                Clip.copy(diagnostics, log: true)
                 show(DataOutcome(ok: true, text: L("Diagnostics copied.", "Diagnose kopiert.")))
             } label: { Label(L("Copy diagnostics", "Diagnose kopieren"), systemImage: "doc.on.doc") }
         } footer: {

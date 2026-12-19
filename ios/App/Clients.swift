@@ -280,7 +280,8 @@ func isoDate(_ s: String?) -> Date? {
     return isoFractional.date(from: s) ?? isoPlain.date(from: s)
 }
 
-func firstLine(_ s: String?) -> String? { s.map { String($0.split(separator: "\n").first ?? "") } }
+/// The first line of a commit message, without hidden or direction-changing characters (TextSafety, IDEEN-74 F499).
+func firstLine(_ s: String?) -> String? { s.map { TextSafety.clean(String($0.split(separator: "\n").first ?? "")) } }
 
 /// A repo URL or "owner/name": the "owner/name" on GitHub, or the host it lives on instead.
 enum RepoRef {

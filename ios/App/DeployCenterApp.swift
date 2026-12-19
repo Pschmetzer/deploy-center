@@ -11,7 +11,7 @@ struct DeployCenterApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store))
+            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store)).linkGate(delegate.store)
                 // A deploy question handed over from another device: it opens here, a tap and Face ID still start it.
                 // Said first, so the question does not come out of nowhere (IDEEN-74 ui 1577).
                 .onContinueUserActivity(Spotlight.deployActivity) { a in
@@ -272,7 +272,7 @@ enum Background {
     static func writeLast(_ projects: [PhoneProject]) {
         // Application Support does not exist in a fresh sandbox.
         try? FileManager.default.createDirectory(at: lastURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? JSONEncoder().encode(projects).write(to: lastURL, options: [.atomic, FileProtect.option()])
         // Project names, domains and commit titles: not for iCloud or a device backup.
         var url = lastURL, v = URLResourceValues(); v.isExcludedFromBackup = true
         try? url.setResourceValues(v)

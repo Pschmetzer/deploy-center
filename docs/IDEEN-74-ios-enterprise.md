@@ -474,75 +474,75 @@ diese Lücke zuerst.
 
 ## F. Gerätesicherheit und App-Härtung
 
-431. Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Projektnamen/Logs verdecken. — Views — kein Abfluss über Aufnahme — S — Mac
+431. ✅ Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Projektnamen/Logs verdecken. — Views — kein Abfluss über Aufnahme — S — Mac
 432. Screenshot-Hinweis: nach Screenshot fragen „Namen verbergen?“. — Views — Bewusstsein — S — Mac
 433. Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). — `BuildLogView` — Datenabfluss — M — Mac
 434. Jailbreak-Anzeichen prüfen (Schreibzugriff außerhalb Sandbox, bekannte Pfade) — nur Warnung. — neu `DeviceIntegrity.swift` — Risiko sichtbar — S — Mac
-435. Reine Logik: Auswertung der Prüf-Ergebnisse → Stufe none/suspect. — `DeviceIntegrity.swift` — testbar — S — Cloud
+435. ✅ Reine Logik: Auswertung der Prüf-Ergebnisse → Stufe none/suspect. — `DeviceIntegrity.swift` — testbar — S — Cloud
 436. Gerätecode nicht gesetzt (`LAContext.canEvaluatePolicy(.deviceOwnerAuthentication)` false) → Deploy sperren. — `LockGrace.swift` — ohne Code kein Schutz — S — Mac
-437. Biometrie-Änderung erkennen (`evaluatedPolicyDomainState`) → Schlüssel neu bestätigen. — `Keychain.swift` — neuer Fingerabdruck = Risiko — M — Mac
-438. Reine Logik: Domain-State-Vergleich und Folge (erneut bestätigen). — neu — testbar — S — Cloud
+437. ✅ Biometrie-Änderung erkennen (`evaluatedPolicyDomainState`) → Schlüssel neu bestätigen. — `Keychain.swift` — neuer Fingerabdruck = Risiko — M — Mac
+438. ✅ Reine Logik: Domain-State-Vergleich und Folge (erneut bestätigen). — neu — testbar — S — Cloud
 439. Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). — `Keychain.swift` — Schlüssel nur mit aktueller Biometrie — M — Mac
-440. Zwischenablage: kopierte Logs nach 2 Minuten löschen (`expirationDate`). — Views — kein Liegenlassen — S — Mac
-441. Zwischenablage `localOnly` (kein Universal Clipboard). — Views — nicht auf andere Geräte — S — Mac
-442. Prüfung (Python): jede `UIPasteboard`-Nutzung setzt `localOnly` und Ablauf. — neu `ios/Tests/check-pasteboard.py` — Regel — S — Cloud
-443. Teilen-Blatt: Inhalte durch `LogMask` — Prüfung, dass jeder `ShareLink` maskierte Daten erhält. — `check-gates.py` — Regel — S — Cloud
-444. Tastatur: Token-Felder `textContentType(.password)` und keine Autokorrektur/Vorschläge. — `SettingsView.swift` — Tastatur lernt keine Schlüssel — S — Mac
-445. Prüfung: alle `SecureField`/Token-Felder ohne Autokorrektur. — `check-gates.py` — Regel — S — Cloud
+440. ✅ Zwischenablage: kopierte Logs nach 2 Minuten löschen (`expirationDate`). — Views — kein Liegenlassen — S — Mac
+441. ✅ Zwischenablage `localOnly` (kein Universal Clipboard). — Views — nicht auf andere Geräte — S — Mac
+442. ✅ Prüfung (Python): jede `UIPasteboard`-Nutzung setzt `localOnly` und Ablauf. — neu `ios/Tests/check-pasteboard.py` — Regel — S — Cloud
+443. ✅ Teilen-Blatt: Inhalte durch `LogMask` — Prüfung, dass jeder `ShareLink` maskierte Daten erhält. — `check-gates.py` — Regel — S — Cloud
+444. ✅ Tastatur: Token-Felder `textContentType(.password)` und keine Autokorrektur/Vorschläge. — `SettingsView.swift` — Tastatur lernt keine Schlüssel — S — Mac
+445. ✅ Prüfung: alle `SecureField`/Token-Felder ohne Autokorrektur. — `check-gates.py` — Regel — S — Cloud
 446. Drittanbieter-Tastaturen in Token-Feldern verbieten (`shouldAllowExtensionPointIdentifier`). — `DeployCenterApp.swift` — Keylogger-Schutz — S — Mac
-447. Netzwerk: nur TLS 1.2+, ATS ohne Ausnahmen (Prüfung Info.plist). — neu `ios/Tests/check-ats.py` — Regel — S — Cloud
+447. ✅ Netzwerk: nur TLS 1.2+, ATS ohne Ausnahmen (Prüfung Info.plist). — neu `ios/Tests/check-ats.py` — Regel — S — Cloud
 448. Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet. — Doku — Entscheidung festgehalten — S — Cloud
 449. Erkennen eines Proxys mit eigener CA (Firmen-TLS-Inspektion) und Hinweis (nicht blockieren). — `Clients.swift` — Transparenz — M — Mac
 450. Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager. — Views — Datenschutz — S — Mac
-451. Sperre nach Inaktivität im Vordergrund (5 min ohne Berührung). — `LockGrace.swift` — liegengelassenes Gerät — S — Mac
-452. Reine Logik Inaktivitäts-Timer. — `LockGrace.swift` — testbar — S — Cloud
+451. ✅ Sperre nach Inaktivität im Vordergrund (5 min ohne Berührung). — `LockGrace.swift` — liegengelassenes Gerät — S — Mac
+452. ✅ Reine Logik Inaktivitäts-Timer. — `LockGrace.swift` — testbar — S — Cloud
 453. Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). — `Asks.swift` — kein Hosentaschen-Deploy — S — Mac
 454. Face-ID-Begründungstexte nennen Projekt und Aktion („shop in Produktion deployen“). — `Asks.swift` — bewusste Bestätigung — S — Mac
-455. Prüfung: jeder `authenticate(`-Aufruf hat einen Grundtext mit L(). — `check-gates.py` — Regel — S — Cloud
-456. Kein Face ID → Gerätecode erlaubt nur, wenn nicht `biometricsOnly`. — vorhanden; Policy-Quelle MDM — S — Cloud
-457. Fehlversuche bei Face ID im Audit-Log (siehe 271) und Sperre der Deploy-Knöpfe für 5 Minuten nach 3 Fehlschlägen. — `LockGrace.swift` — Missbrauch — S — Cloud
-458. Speicher: Caches mit `NSFileProtectionComplete`, wenn strenger Schutz an. — `HistoryCache.swift` — Daten im Ruhezustand — S — Mac
-459. Prüfung: jede Datei-Schreibstelle setzt eine Schutzklasse. — `check-gates.py` — Regel — S — Cloud
+455. ✅ Prüfung: jeder `authenticate(`-Aufruf hat einen Grundtext mit L(). — `check-gates.py` — Regel — S — Cloud
+456. ✅ Kein Face ID → Gerätecode erlaubt nur, wenn nicht `biometricsOnly`. — vorhanden; Policy-Quelle MDM — S — Cloud
+457. ✅ Fehlversuche bei Face ID im Audit-Log (siehe 271) und Sperre der Deploy-Knöpfe für 5 Minuten nach 3 Fehlschlägen. — `LockGrace.swift` — Missbrauch — S — Cloud
+458. ✅ Speicher: Caches mit `NSFileProtectionComplete`, wenn strenger Schutz an. — `HistoryCache.swift` — Daten im Ruhezustand — S — Mac
+459. ✅ Prüfung: jede Datei-Schreibstelle setzt eine Schutzklasse. — `check-gates.py` — Regel — S — Cloud
 460. Widget-Daten (App Group) ohne Commit-Texte, wenn `allowWidgetsDetails` aus. — `PhoneStoreNotes.swift` — Sperrbildschirm — S — Cloud
 461. Mitteilungen ohne Projektnamen, wenn „Namen verbergen“ (vorhanden?) – auf Mitteilungsvorschau-Policy ausweiten. — `NotePlan.swift` — Sperrbildschirm — S — Cloud
 462. Live Activities ohne Namen bei Policy. — `ios/Common/DeployActivity.swift` — Sperrbildschirm — S — Mac
 463. Spotlight-Index löschen, wenn Policy es verbietet (beim Wechsel). — `PhoneStore.swift` — Datenschutz — S — Mac
 464. Siri-Antworten ohne Namen, wenn gesperrtes Gerät (`requiresAuthentication`). — `Intents.swift` — Datenschutz — S — Mac
 465. App-Intents mit Deploy-Bezug nur bei entsperrtem Gerät. — `Intents.swift` — Sicherheit — S — Mac
-466. Prüfung: Intents mit Daten haben `authenticationPolicy = .requiresAuthentication`. — `check-gates.py` — Regel — S — Cloud
+466. ✅ Prüfung: Intents mit Daten haben `authenticationPolicy = .requiresAuthentication`. — `check-gates.py` — Regel — S — Cloud
 467. Handoff-Aktivität ohne Projektnamen bei Policy. — `userActivity` — Datenschutz — S — Mac
-468. Keine Projektnamen in `os_log` (privat markieren). — alle — Logs am Mac lesbar — S — Cloud
-469. Prüfung: `Logger`/`os_log` Interpolationen mit `privacy: .private` außer Zahlen. — neu `ios/Tests/check-logging.py` — Regel — S — Cloud
-470. Absturzberichte enthalten keine Schlüssel (kein Schlüssel in Fehlermeldungen). — `Clients.swift` — Sicherheit — S — Cloud
-471. Test: Fehlertexte aus Clients durch LogMask (Token in URL-Fehlern). — Tests — Absicherung — S — Cloud
-472. URL-Fehler enthalten keine Query-Parameter mit Schlüsseln (Clients nutzen Header; Prüfung). — `check-hosts.py` erweitern — Regel — S — Cloud
-473. Prüfung: Authorization nur im Header, nie in URL. — `check-hosts.py` — Regel — S — Cloud
-474. Schlüssel-Speicher: `kSecAttrSynchronizable` niemals true für eigene Schlüssel (Prüfung). — `check-gates.py` — keine iCloud-Kopie — S — Cloud
+468. ✅ Keine Projektnamen in `os_log` (privat markieren). — alle — Logs am Mac lesbar — S — Cloud
+469. ✅ Prüfung: `Logger`/`os_log` Interpolationen mit `privacy: .private` außer Zahlen. — neu `ios/Tests/check-logging.py` — Regel — S — Cloud
+470. ✅ Absturzberichte enthalten keine Schlüssel (kein Schlüssel in Fehlermeldungen). — `Clients.swift` — Sicherheit — S — Cloud
+471. ✅ Test: Fehlertexte aus Clients durch LogMask (Token in URL-Fehlern). — Tests — Absicherung — S — Cloud
+472. ✅ URL-Fehler enthalten keine Query-Parameter mit Schlüsseln (Clients nutzen Header; Prüfung). — `check-hosts.py` erweitern — Regel — S — Cloud
+473. ✅ Prüfung: Authorization nur im Header, nie in URL. — `check-hosts.py` — Regel — S — Cloud
+474. ✅ Schlüssel-Speicher: `kSecAttrSynchronizable` niemals true für eigene Schlüssel (Prüfung). — `check-gates.py` — keine iCloud-Kopie — S — Cloud
 475. Kopplung vom Mac nur mit Bestätigung auf dem iPhone, Herkunft (Mac-Name) angezeigt. — `ConnectMac.swift` — kein stilles Übernehmen — S — Mac
-476. QR-Code-Kopplung: einmalig (vorhanden `once`), Ablauf 60 s im Code prüfen. — `PhoneLink.swift` — Wiedereinspielen verhindern — S — Cloud
-477. Reine Logik: QR abgelaufen, wenn `updated` > 60 s alt. — `PhoneLink.swift` — testbar — S — Cloud
-478. QR-Kopplung zeigt Prüfwort (z. B. 4 Wörter aus Hash) auf Mac und iPhone zum Vergleich. — `PhoneLink.swift`, `ConnectMac.swift` — Schutz vor fremdem Code — M — Cloud
-479. Reine Logik Prüfwort aus Hash (Wortliste fest, deutsch/englisch). — `PhoneLink.swift` — testbar — S — Cloud
-480. Mac-Seite zeigt dasselbe Prüfwort (shared Code). — `shared/PhoneLink.swift` — Gleichstand — S — Mac
-481. Schlüssel vom Mac überschreiben eigene nie ohne Nachfrage. — `PhoneStore.swift` — Kontrolle — S — Mac
+476. ✅ QR-Code-Kopplung: einmalig (vorhanden `once`), Ablauf 60 s im Code prüfen. — `PhoneLink.swift` — Wiedereinspielen verhindern — S — Cloud
+477. ✅ Reine Logik: QR abgelaufen, wenn `updated` > 60 s alt. — `PhoneLink.swift` — testbar — S — Cloud
+478. ✅ QR-Kopplung zeigt Prüfwort (z. B. 4 Wörter aus Hash) auf Mac und iPhone zum Vergleich. — `PhoneLink.swift`, `ConnectMac.swift` — Schutz vor fremdem Code — M — Cloud
+479. ✅ Reine Logik Prüfwort aus Hash (Wortliste fest, deutsch/englisch). — `PhoneLink.swift` — testbar — S — Cloud
+480. ✅ Mac-Seite zeigt dasselbe Prüfwort (shared Code). — `shared/PhoneLink.swift` — Gleichstand — S — Mac
+481. ✅ Schlüssel vom Mac überschreiben eigene nie ohne Nachfrage. — `PhoneStore.swift` — Kontrolle — S — Mac
 482. App-Integrität: App Attest? ⏭ braucht Server. — — — — —
 483. Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung. — — — — —
 484. Sicherheits-Selbsttest-Seite: Gerätecode, Biometrie, strenger Schutz, Schlüsselalter, OS-Version, Jailbreak-Verdacht. — neu `SecurityCheckView` — Nutzer sieht Lage — M — Mac
-485. Reine Logik Selbsttest → Ampel und Liste. — neu `SecurityCheck.swift` — testbar — S — Cloud
-486. Selbsttest als Text teilbar (ohne Namen). — `SecurityCheck.swift` — an IT senden — S — Cloud
-487. OS-Version veraltet (mehr als ein Hauptrelease oder bekannte Sicherheitsupdates fehlen nach X Tagen) → Hinweis. — `SecurityCheck.swift` — Patch-Stand — S — Cloud
-488. Doku: Bedrohungsmodell iPhone (verlorenes Gerät, Schulterblick, Kopplung, Phishing-Link). — `docs/SECURITY-MODEL.md` — Transparenz — M — Cloud
-489. Bedrohung „verlorenes Gerät“: Fernlöschen nur über MDM/„Wo ist?“, App-Schlüssel widerrufen bei Anbieter — Anleitung. — Doku — schnelle Reaktion — S — Cloud
-490. Liste „Schlüssel widerrufen“ mit Links zu den Token-Seiten der drei Anbieter. — `SettingsView.swift` — Notfall — S — Mac
-491. Deep-Link-Härtung: unbekannte Parameter ablehnen, Länge begrenzen. — `DeployCenterApp.swift` Logik — Phishing-Links — S — Cloud
-492. Reine Logik Deep-Link-Parser mit Tests (unbekannte Hosts, Pfade). — neu `DeepLink.swift` — testbar — S — Cloud
-493. Universal Links nur `deploycenter.app` (Prüfung Entitlements). — `ios/Config` — Regel — S — Cloud
-494. Externe Links öffnen nur https und bekannte Hosts (check-hosts PAGES) — Laufzeitprüfung. — `Views.swift` — Phishing — S — Cloud
-495. Reine Logik `SafeLink.allowed(url)`. — neu — testbar — S — Cloud
-496. Commit-Nachrichten mit Links: nicht klickbar oder mit Warnung bei fremdem Host. — `PendingInfo.swift` — Phishing über Commits — S — Mac
-497. Unicode-Täuschung in Projektnamen (Bidi-Steuerzeichen) entfernen. — `Project.swift` — Täuschung — S — Cloud
-498. Reine Logik: Bidi- und unsichtbare Zeichen entfernen (U+202A–202E, U+2066–2069, U+200B). — neu `TextSafety.swift` — testbar — S — Cloud
-499. Commit-Titel ebenfalls bereinigt anzeigen. — `PendingInfo.swift` — Täuschung — S — Cloud
+485. ✅ Reine Logik Selbsttest → Ampel und Liste. — neu `SecurityCheck.swift` — testbar — S — Cloud
+486. ✅ Selbsttest als Text teilbar (ohne Namen). — `SecurityCheck.swift` — an IT senden — S — Cloud
+487. ✅ OS-Version veraltet (mehr als ein Hauptrelease oder bekannte Sicherheitsupdates fehlen nach X Tagen) → Hinweis. — `SecurityCheck.swift` — Patch-Stand — S — Cloud
+488. ✅ Doku: Bedrohungsmodell iPhone (verlorenes Gerät, Schulterblick, Kopplung, Phishing-Link). — `docs/SECURITY-MODEL.md` — Transparenz — M — Cloud
+489. ✅ Bedrohung „verlorenes Gerät“: Fernlöschen nur über MDM/„Wo ist?“, App-Schlüssel widerrufen bei Anbieter — Anleitung. — Doku — schnelle Reaktion — S — Cloud
+490. ✅ Liste „Schlüssel widerrufen“ mit Links zu den Token-Seiten der drei Anbieter. — `SettingsView.swift` — Notfall — S — Mac
+491. ✅ Deep-Link-Härtung: unbekannte Parameter ablehnen, Länge begrenzen. — `DeployCenterApp.swift` Logik — Phishing-Links — S — Cloud
+492. ✅ Reine Logik Deep-Link-Parser mit Tests (unbekannte Hosts, Pfade). — neu `DeepLink.swift` — testbar — S — Cloud
+493. ✅ Universal Links nur `deploycenter.app` (Prüfung Entitlements). — `ios/Config` — Regel — S — Cloud
+494. ✅ Externe Links öffnen nur https und bekannte Hosts (check-hosts PAGES) — Laufzeitprüfung. — `Views.swift` — Phishing — S — Cloud
+495. ✅ Reine Logik `SafeLink.allowed(url)`. — neu — testbar — S — Cloud
+496. ✅ Commit-Nachrichten mit Links: nicht klickbar oder mit Warnung bei fremdem Host. — `PendingInfo.swift` — Phishing über Commits — S — Mac
+497. ✅ Unicode-Täuschung in Projektnamen (Bidi-Steuerzeichen) entfernen. — `Project.swift` — Täuschung — S — Cloud
+498. ✅ Reine Logik: Bidi- und unsichtbare Zeichen entfernen (U+202A–202E, U+2066–2069, U+200B). — neu `TextSafety.swift` — testbar — S — Cloud
+499. ✅ Commit-Titel ebenfalls bereinigt anzeigen. — `PendingInfo.swift` — Täuschung — S — Cloud
 500. Sicherheitsrelevante Einstellungen in einem eigenen Abschnitt „Sicherheit“ gebündelt. — `SettingsView.swift` — Übersicht — S — Mac
 
 ## G. Schlüssel und Tokens im Unternehmen (Keychain, KeyHealth, Clients)

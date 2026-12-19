@@ -19,6 +19,8 @@ echo "--- each of those rules catches a broken copy"
 python3 -I ios/Tests/check-security-mutants.py || fails=$((fails+1))
 echo "--- the QR code from the Mac: which codes the iPhone takes, and for how long"
 python3 -I ios/Tests/check-qr-rules.py || fails=$((fails+1))
+echo "--- hardening: pasteboard, logging, keychain sync, keys in headers, Face ID reasons, key fields, file protection, links"
+python3 -I ios/Tests/check-hardening.py || fails=$((fails+1))
 echo "--- the managed app configuration: the MDM form and the app read the same keys"
 python3 -I ios/Tests/check-managed-config.py || fails=$((fails+1))
 echo "--- the team rules of the iPhone app (ios/App/TeamRules.swift): its fixture is a file deploys accepts, and its checks"
@@ -177,7 +179,7 @@ if [ "$(uname -s)" = Darwin ] && command -v swiftc >/dev/null; then
   echo "--- the iPhone app's rule"
   out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
   cp tests/ios-rule-tests.swift "$out/main.swift"
-  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift shared/*.swift "$out/main.swift"
+  swiftc -swift-version 5 -o "$out/rule" ios/App/Project.swift ios/App/Clients.swift ios/App/LogMask.swift ios/App/TextSafety.swift shared/*.swift "$out/main.swift"
   "$out/rule" "$cases" || fails=$((fails+1))
 else
   echo "skip the iPhone app's rule (needs macOS and swiftc)"

@@ -23,10 +23,21 @@ enum AppLink: Equatable {
     case home
     case unsupported(String)
 
-    /// Nil for any other scheme.
+    /// The query names a link may carry (the widgets, the Mac, shortcuts). Setup links are SetupLink's (it refuses keys).
+    static let names: Set<String> = ["key", "project", "platform", "q"]
+    static let maxLength = 2048
+
+    /// Nil for any other scheme. Hardened against links from a web page or a message (IDEEN-74 F491): too long, an unknown
+    /// query name, a value over 500 characters or with control or hidden characters is `.unsupported`, never half read.
     static func parse(_ url: URL) -> AppLink? {
         guard url.scheme?.lowercased() == "deploycenter" else { return nil }
+        guard url.absoluteString.count <= maxLength else { return .unsupported("too long") }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let host = (url.host ?? "").lowercased()
+        if !["setup", "sessions", "disk", "log"].contains(host) {
+            if let bad = items.first(where: { !names.contains($0.name) }) { return .unsupported("parameter " + String(bad.name.prefix(40))) }
+            if items.contains(where: { ($0.value ?? "").count > 500 || TextSafety.hadTricks($0.value ?? "") }) { return .unsupported("value") }
+        }
         func value(_ name: String) -> String? {
             items.first(where: { $0.name == name })?.value.flatMap { $0.isEmpty ? nil : $0 }
         }

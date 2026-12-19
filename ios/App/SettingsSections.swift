@@ -79,6 +79,18 @@ extension SettingsView {
                             .accessibilityLabel(m == 0 ? L("Immediately", "Sofort") : m == 1 ? L("1 minute", "1 Minute") : L("\(m) minutes", "\(m) Minuten")).tag(m)
                     }
                 }
+                // A phone left on the desk with the app open locks too (IDEEN-74 F451). Longer or off asks first.
+                Picker(L("Lock without a touch", "Sperren ohne Berührung"), selection: Binding(get: { idleLock }, set: { new in
+                    if new != 0 && (idleLock == 0 || new <= idleLock) { idleLock = new; return }
+                    Task {
+                        if await store.authenticate(L("Wait longer before the app locks", "Länger warten, bevor die App sperrt")) { idleLock = new }
+                        else { AccessibilityNotification.Announcement(L("Not changed", "Nicht geändert")).post() }
+                    }
+                })) {
+                    ForEach(SessionGuard.idleChoices, id: \.self) { m in
+                        Text(m == 0 ? L("Never", "Nie") : L("\(m) min", "\(m) Min.")).tag(m)
+                    }
+                }
             }
             if let bio = biometryName {
                 Toggle(L("\(bio) only (no passcode) to deploy and unlock", "Zum Deployen und Entsperren nur \(bio) (kein Code)"),
