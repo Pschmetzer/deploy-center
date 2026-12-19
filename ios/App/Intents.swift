@@ -24,7 +24,8 @@ struct WaitingIntent: AppIntent {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let hide = PhoneStore.hideNames
         return .result(value: l.projects.waitingPRCount, dialog: IntentDialog(stringLiteral: Spoken.waiting(l.projects, at: l.at, hideNames: hide)),
-                       view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide)))
+                       view: SiriCard(rows: Spoken.cardRows(l.projects, hideNames: hide), all: l.projects, hideNames: hide, at: l.at,
+                                      more: Spoken.cardOverflowText(l.projects, hideNames: hide)))
     }
 }
 
@@ -38,7 +39,7 @@ struct FailuresIntent: AppIntent {
         guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
         let failed = l.projects.filter(\.failed), hide = PhoneStore.hideNames
         return .result(value: failed.count, dialog: IntentDialog(stringLiteral: Spoken.failures(failed, hideNames: hide) + Spoken.cause(failed.first.flatMap { CauseMemo.get($0.key) }, hideNames: hide) + Spoken.age(l.at)),
-                       view: SiriCard(rows: Spoken.cardRows(failed, hideNames: hide)))
+                       view: SiriCard(rows: Spoken.cardRows(failed, hideNames: hide), all: l.projects, hideNames: hide, at: l.at))
     }
 }
 

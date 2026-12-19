@@ -95,7 +95,8 @@ app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested
 
 `allowDeploy: false` refuses them; `hours` (a window, or a list of them) allows them only inside it. A rollback from the
 phone stays allowed: it is how a bad deploy is undone. A project's `allowDeploy` and `hours` replace the top's one by one.
-Deploys on a Mac do not read the key; `deploys team validate` and the schema check it.
+Deploys on a Mac do not read the key; `deploys team validate` and the schema check it, and `deploys team ask` shows it.
+In `overrides.json` this Mac can only turn phone deploys off (`allowDeploy: false`), not on, and cannot change the hours.
 
 ### Which repos are read
 
@@ -226,13 +227,31 @@ lifts it, a comment does not. Your own request does not hold you back. `override
 never off. `--force "reason"` goes past it; the team journal names who asked for changes. The iPhone app refuses the
 same way.
 
+### Approvals only for the newest commit
+
+`"dismissStale": true` (at the top or per project) counts an approval only for the newest commit of its pull request.
+A review counts only when GitHub names the commit it saw and that is the head (without the switch, a review that names
+no commit still counts). A `deploy-approved-by:` label on a pull request counts only when it was added after the head
+commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
+names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
+
+### Approvals with a reason
+
+`"approvalComment": true` (at the top or per project) counts an approval only with a written reason, for the audit. A
+review needs a text (an empty "Approve" does not count). A `deploy-approved-by:` label needs a comment by the same person
+on that issue or pull request. Approvals without a reason are named ("Without a reason") in the refusal and in
+`deploys team ask`, and `unexplained` in its JSON lists them; they do not count. `overrides.json` on your Mac can turn
+it on, never off. The iPhone app does not read it yet.
+
 ### Asking for an approval from the chat
 
 `deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,
 how many approvals it has and needs (expired ones named), and the pull request to approve. It starts nothing; the
 ask is written to the team journal (`asked`). `--json` gives the same as JSON. With `blockOnChangesRequested`, it also
 names who asked for changes (`changesRequested` in the JSON), and the commit is not `ready` until that is resolved;
-`integrations/notify/notify.sh --ask` adds that line to the chat message.
+`integrations/notify/notify.sh --ask` adds that line to the chat message. `phone` in the JSON says whether the iPhone
+app may deploy it to production (`allowDeploy`, `hours` and where they come from, from `iphone`), and the text names it when
+the phone is limited.
 
 `integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
 e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;

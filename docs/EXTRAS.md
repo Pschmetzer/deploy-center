@@ -209,6 +209,26 @@ in observer mode; a point that looks like a secret is refused. `deploys lint` na
 (`rule 2: "from" must be HH:MM`) and exits 1; `deploys doctor` checks tools and access, `lint` checks your files. The fields
 are checked in window, budget, slo, checklists, limits (`max`, `per`), oncall (dates, names, swaps), snoozed, deploy-at and
 owners; the other files only for valid JSON.
+
+### Checklists by kind of task
+
+```bash
+deploys checklist kind "Add a column for the invoice number and backfill old orders" --file db/migrations/0042_invoice.sql
+deploys checklist kind --git                  # the files this branch changes against origin's default branch
+echo "Login: lock the account after five wrong passwords" | deploys checklist kind --stdin --json
+deploys checklist kinds                       # every kind, its title, how many points, built in or your own
+```
+
+From the text of a task and the files it changes, `checklist kind` names its kind: `migration` (database), `auth` (login and
+permissions), `build-fix`, `api`, `ui`, `docs`, or `small`. Words in the text count twice, each file once; a tie goes to the
+kind named first. A small change ("typo", "rename", "bump") or a task with no sign of any kind is `small` and gets no list.
+Each other kind has a short checklist of 5 to 8 points, a Markdown file in `lib/checklists/<kind>.md`. Your own
+`~/.config/deploys/checklists/<kind>.md` replaces it (the first `# ` line is the title, every `- ` line a point); an empty file
+switches that list off.
+
+The list goes at the end of the briefs Deploy Center writes: the autofix prompt (`deploys autofix prompt`, always the
+build-fix list) and the briefs of [`deploys dispatch`](CLI.md). It is help for the session, never a gate: nothing checks
+that a point was ticked, and nothing waits for it.
 ## whatsnew: what an update brought
 
 ```bash

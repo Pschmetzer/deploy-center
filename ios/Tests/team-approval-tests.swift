@@ -20,7 +20,8 @@ func runTeamApprovalTests(fixtures: String) {
                            reviews: (p["reviews"] as? [[String: Any]] ?? []).map { r in
                                TeamRules.Review(login: s((r["user"] as? [String: Any])?["login"]) ?? "", state: s(r["state"]) ?? "",
                                                 commitID: s(r["commit_id"]), submittedAt: s(r["submitted_at"]), url: s(r["html_url"]))
-                           })
+                           },
+                           headDate: s(p["headDate"]))
         }
         let issues: [TeamRules.Issue] = (c["issues"] as? [[String: Any]] ?? []).map { i in
             TeamRules.Issue(number: (i["number"] as? NSNumber)?.intValue ?? 0, url: s(i["html_url"]), title: s(i["title"]) ?? "",
@@ -33,8 +34,9 @@ func runTeamApprovalTests(fixtures: String) {
                                      createdAt: s(e["created_at"]))
             }
         }
-        let all = TeamRules.fromReviews(pulls, me: me)
-            + TeamRules.fromLabels(pulls: pulls, issues: TeamRules.naming(issues, sha: sha), events: events, me: me)
+        let stale = (c["dismissStale"] as? Bool) ?? false
+        let all = TeamRules.fromReviews(pulls, me: me, dismissStale: stale)
+            + TeamRules.fromLabels(pulls: pulls, issues: TeamRules.naming(issues, sha: sha), events: events, me: me, dismissStale: stale)
         let counted = TeamRules.counted(all, canPush: Set((c["writers"] as? [String]) ?? []))
         let now = ISO8601DateFormatter().date(from: s(c["now"]) ?? "") ?? Date()
         let r = TeamRules.expire(counted, validHours: (c["validHours"] as? NSNumber)?.intValue, now: now)
@@ -72,6 +74,11 @@ func runTeamApprovalTests(fixtures: String) {
     check(off.blockOnChangesRequested, "team changes requested: read per project")
     let other = TeamRules.rules(for: "blog", in: file(#"{"approvals": 1, "blockOnChangesRequested": true, "projects": {"blog": {"blockOnChangesRequested": false}}}"#))
     check(!other.blockOnChangesRequested, "team changes requested: a project can turn it off")
+    check(!TeamRules.rules(for: "shop", in: file(#"{"approvals": 1}"#)).dismissStale, "team dismissStale: off by default")
+    check(TeamRules.rules(for: "shop", in: file(#"{"approvals": 1, "dismissStale": true}"#)).dismissStale, "team dismissStale: read from the top")
+    check(!TeamRules.rules(for: "shop", in: file(#"{"dismissStale": true, "projects": {"shop": {"dismissStale": false}}}"#)).dismissStale,
+          "team dismissStale: a project can turn it off")
+    check(file(#"{"dismissStale": "yes"}"#).problems.contains { $0.contains("dismissStale") }, "team dismissStale: a wrong type is a problem")
     let bad = file(#"{"blockOnChangesRequested": "yes"}"#)
     check(bad.problems.contains { $0.contains("blockOnChangesRequested") }, "team changes requested: a wrong type is a problem")
 }
