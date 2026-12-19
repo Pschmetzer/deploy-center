@@ -45,6 +45,12 @@
       "description": "At the start of a session, one line with what is waiting to go live for this folder's repo (read-only; asks GitHub, so it is off by default).",
       "default": false
     },
+    "state_hint": {
+      "type": "boolean",
+      "title": "Project memory at session start",
+      "description": "At the start of a session, hand Claude the memory of this repo's project (deploys state: decisions, known errors and their fix, rules; at most about 40 lines). A file on this Mac; nothing is asked online.",
+      "default": true
+    },
     "deploy_gate": {
       "type": "boolean",
       "title": "Ask before a deploy",

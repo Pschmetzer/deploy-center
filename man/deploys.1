@@ -133,6 +133,9 @@ No key is ever printed.
   deploys is\-live <commit>|'#<pr>' [\-\-repo <owner/name>] [\-\-json]   is it live yet, on which projects, since when; exit 1 while one waits
   deploys pr\-lead '#<n>'|<owner/name>#<n> [\-\-markdown] [\-\-json]   one pull request's way: opened, merged, live on each project, the waits between
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
+  deploys state [<p> [show|add <section> "text"|edit|path]] [\-\-repo <owner/name>] [\-\-compact] [\-\-json]   the memory of a project on this Mac: decisions, known errors and their fix, rules, a log (deploy and autofix add to it)
+  deploys worklog [<pr|branch> [show|add <check> [ok|failed] "text"|post [\-\-yes]]] [\-\-repo <owner/name>] [\-\-json]   what sessions checked on a pull request: rebased on origin/main, type check, tests, model, time (never a gate)
+  deploys recurring <p> [\-\-line "error line"] [\-\-offline] [\-\-json]   has this build error come before, and what fixed it: the project memory, autofix and the journal (why and autofix show it too)
   deploys report [\-\-week|\-\-month|\-\-quarter] [\-\-json|\-\-csv|\-\-md]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys dora [\-\-days 30] [\-\-project <p>] [\-\-offline] [\-\-markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
   deploys flaky [\-\-days 30] [\-\-within 30m] [\-\-min 2]   projects whose builds fail and pass again within minutes
@@ -662,6 +665,15 @@ set for hooks.d scripts: production or preview
 .TP
 .B DEPLOYS_HOOK_TIMEOUT
 seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
+.TP
+.B DEPLOYS_STATE_AUTO
+off: a deploy from the terminal and a merged autofix PR add no line to the project's memory (deploys state, STATE.md)
+.TP
+.B DEPLOYS_STATE_HINT
+off: the Claude Code plugin hands no project memory to a session at its start (as the plugin option state_hint)
+.TP
+.B DEPLOYS_STATE_LINES
+how many lines of the project memory the plugin hands to a session at its start (default 40)
 .TP
 .B DEPLOYS_KEY_MAX_AGE_DAYS
 deploys doctor \-\-text warns when a key in the keychain was saved longer ago than this (default 180; 0 turns it off)

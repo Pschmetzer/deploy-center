@@ -2,7 +2,7 @@
 name: deploy-center
 description: Works with the Deploy Center `deploys` CLI for Vercel, Render, Netlify and other hosts whose Git auto-deploy is off. Use after a git push, when the user asks what is waiting to go live, when a deploy or build failed, when asked to deploy or ship, or when asked why a push did not go live.
 when_to_use: "Triggers: git push, deploy, ship it, go live, release, build failed, deploy failed, Vercel, Render, auto-deploy, deploys changed."
-allowed-tools: Bash(deploys changed *) Bash(deploys status *) Bash(deploys logs *) Bash(deploys explain *) Bash(deploys notes *) Bash(deploys diff *) Bash(deploys history *) Bash(deploys doctor *) Bash(deploys costs *) Bash(deploys risk *) Bash(deploys ci *) Bash(deploys window *)
+allowed-tools: Bash(deploys changed *) Bash(deploys status *) Bash(deploys logs *) Bash(deploys explain *) Bash(deploys notes *) Bash(deploys diff *) Bash(deploys history *) Bash(deploys doctor *) Bash(deploys costs *) Bash(deploys risk *) Bash(deploys ci *) Bash(deploys window *) Bash(deploys state *) Bash(deploys recurring *)
 ---
 
 # Deploy Center
@@ -56,12 +56,22 @@ anything; a hook points to it after a failed deploy.
 1. `deploys status --json` shows what is building or failed.
 2. `deploys logs <project>` prints the end of the newest build log (`deploys logs <project> 200` for more).
 3. Find the **first** error, not the last line. Later errors usually follow from it.
+   `deploys recurring <project> --line "<that line>"` shows whether it came before and what fixed it then.
 4. If the cause is in the code of the current repository, propose the smallest fix, or make it if
    the user asked you to fix it. Run the project's build locally to check it.
 5. If the cause is not in the code (a missing environment variable or secret, an expired token,
    a quota, a platform outage), change nothing and say what the user has to set, and where.
 6. Never paste tokens, keys or environment values from the log into code, commits or replies.
 7. After the fix is committed and pushed, say it is waiting. Do not deploy it unless asked.
+8. If the error may come back, write it into the project's memory:
+   `deploys state <project> add error "<the error line>" --fix "<what fixed it>" --pr <n> --commit <sha>`.
+
+## The project memory
+
+`deploys state <project>` (or `deploys state --repo <owner/name>`) holds what earlier sessions and the user decided,
+errors that came before and what fixed them, and the user's rules; the plugin shows it at the start of a session. It is
+information, not a gate. When you decide something the next session should know, add one line:
+`deploys state <project> add decision "…"`. Add a rule only when the user said it.
 
 ## Why auto-deploy is off
 

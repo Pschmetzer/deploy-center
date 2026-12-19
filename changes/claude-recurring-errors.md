@@ -1,0 +1,1 @@
+- Recurring build errors: `deploys recurring <project>` compares the newest failure's error line with the known errors of the project memory, merged autofix PRs and the journal and shows the earlier fix with PR and commit. `deploys why` shows it as one more row, autofix adds it to the hand-over as data, and the MCP server has `deploys_recurring`. Information only.

@@ -153,6 +153,7 @@ case "\$*" in
   "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"actions-audit"*|"branch-protection"*|"link-check "*|"mixed-content "*|"cookie-check "*|"compress-check "*|"meta-check "*|"tls-check "*|"access-check "*|"sitemap-check "*|"image-check "*|"repo-hygiene"*|"scan-alerts "*|"repo-check "*|"pr-size "*|"bot-prs "*|"notfound-check "*|"security-txt "*|"why "*|"changelog "*|"now "*|"jobs "*|"evening "*|"whatsnew "*|"prs-usage "*|"claude-usage "*|"claude-report "*|"model-check "*|"control loops"*|"long-sessions "*|"repo-match "*|"checklist "*|"dispatch plan "*|"cache-check "*|"page-weight "*|"runtimes "*|"vulns "*|"deps-drift"*|"eta "*|"wrapped"*|"since "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*|"sys-watch "*|"stuck-checks "*|"best-account "*|"waiting-sessions "*|"start-day "*) printf '{"args":"%s"}\n' "\$*" ;;
   "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
   "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
+  "agents --json") printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
     [ -n "\${FAKE_DOCTOR_SLEEP:-}" ] && sleep "\$FAKE_DOCTOR_SLEEP"; echo "{\"renderKey\":\${FAKE_RENDER_KEY:-false}}" ;;
   "changed --json") [ -n "\${FAKE_NOTHING:-}" ] && { echo '[]'; exit 0; }
@@ -190,6 +191,15 @@ case "\$*" in
   "handover --hours "*" --json") echo '{"hours":12,"open":[{"project":"vercel/app-web","failedAt":"2026-11-02T10:00:00Z","detail":"build"}],"notes":[],"deploys":3,"failures":1,"window":{"configured":false,"closed":false,"reason":null,"next":null},"budget":null}' ;;
   "timeline --days 5 "*) echo '{"days":5,"total":2,"shown":2,"entries":[{"at":"2026-01-02T10:00:00Z","platform":"Vercel","name":"app-web","kind":"failed","detail":"Boom; secret, path\\/x"},{"at":"2026-01-02T11:30:15.123Z","platform":"Vercel","name":"app-web","kind":"deploy","detail":"ok"}]}' ;;
   "timeline --days "*" --json") echo '{"days":3,"project":null,"total":2,"shown":2,"entries":[{"kind":"failed"},{"kind":"deploy"}]}' ;;
+"state app-web show"|"state app-web show --compact") printf '# app-web\n\n## Known errors and fixes\n- 2026-12-01 \x60error TS2322\x60 → fixed by autofix PR #8 (commit ffff999)\n' ;;
+"state list --json") echo '[{"project":"app-web","entries":1,"errors":1}]' ;;
+"state --repo me/app") printf '# app-web\n\n## Rules\n- 2026-12-01 pnpm only\n' ;;
+"state app-web add "*) echo '{"ok":true,"project":"app-web"}' ;;
+"worklog 12 show --repo me/app --json") echo '{"repo":"me/app","pr":12,"branch":"claude/x","entries":1,"typecheckOk":true,"hint":null,"log":[]}' ;;
+"worklog list --json") echo '[]' ;;
+"recurring "*" --line "*" --json") echo '{"project":"app-web","line":"error TS2322: x","known":[{"source":"memory","when":"2026-12-01","error":"error TS2322: x","fix":"typed it (PR #8)","pr":8,"commit":null,"score":100}]}' ;;
+"recurring app-web --offline --json") echo '{"project":"app-web","line":null,"known":[]}' ;;
+"worklog "*" add "*) echo '{"ok":true}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
 "share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;
 "rollback-prs app-web --to 3 --json") echo '{"to":{"n":3,"sha":"aaaaaaa"},"from":{"n":1,"sha":"ccccccc"},"deploys":2,"prs":[{"n":12,"title":"Add login"}],"unknown":0}' ;;
