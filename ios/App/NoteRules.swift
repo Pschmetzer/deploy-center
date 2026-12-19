@@ -105,4 +105,8 @@ enum ActivityWords {
         let short = String(s.prefix(7))
         return L("Rolled back to \(short)", "Zurückgerollt auf \(short)")
     }
+    /// "Deploy all" in one activity: "3 of 5 live", and how many failed when any did. No names.
+    static func batch(live: Int, failed: Int, total: Int) -> String {
+        L("\(live) of \(total) live", "\(live) von \(total) live") + (failed > 0 ? L(", \(failed) failed", ", \(failed) fehlgeschlagen") : "")
+    }
 }
