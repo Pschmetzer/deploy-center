@@ -40,6 +40,70 @@
     "args": []
   },
   {
+    "verb": "doctor",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "perf.status",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "failing",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "sim.status",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "local-sessions",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "remote.journal",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "diagnose",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "why",
+    "class": "read",
+    "args": [
+      "project"
+    ]
+  },
+  {
+    "verb": "explain",
+    "class": "read",
+    "args": [
+      "project"
+    ]
+  },
+  {
+    "verb": "error-kind",
+    "class": "read",
+    "args": [
+      "project"
+    ]
+  },
+  {
+    "verb": "logs",
+    "class": "read",
+    "args": [
+      "project",
+      "lines"
+    ]
+  },
+  {
     "verb": "session.list",
     "class": "session",
     "args": []
@@ -85,6 +149,18 @@
     "verb": "sim.test",
     "class": "ops",
     "args": []
+  },
+  {
+    "verb": "feed.refresh",
+    "class": "ops",
+    "args": []
+  },
+  {
+    "verb": "control.abort",
+    "class": "ops",
+    "args": [
+      "session"
+    ]
   },
   {
     "verb": "autofix.dismiss",

@@ -8,6 +8,11 @@ enum HealthGrade {
     static func letter(_ score: Int) -> String {
         score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : score >= 50 ? "E" : "F"
     }
+    /// The scale in words, shown with the grade: the English school scale has no E, so it is said what each letter means.
+    static var scale: String {
+        L("A from 90, B from 80, C from 70, D from 60, E from 50, F below 50 (of 100).",
+          "A ab 90, B ab 80, C ab 70, D ab 60, E ab 50, F unter 50 (von 100).")
+    }
 }
 
 /// "Can I deploy today?" at a glance: red when something failed, yellow when a build runs or it is a bad time
@@ -35,6 +40,12 @@ enum DeployCalendar {
         let leading: Int
         let cells: [Cell]
         var total: Int { cells.reduce(0) { $0 + $1.good + $1.failed } }
+        var failed: Int { cells.reduce(0) { $0 + $1.failed } }
+        /// "12 deploys, 2 failed" (or just "12 deploys" when none failed): the month at a glance.
+        var countText: String {
+            let n = plural(total, ("deploy", "Deploy"), ("deploys", "Deploys"))
+            return failed == 0 ? n : L("\(n), \(failed) failed", "\(n), \(failed) fehlgeschlagen")
+        }
     }
     static func month(of date: Date, records: [DeployRecord], calendar: Calendar = .current) -> Month {
         guard let start = calendar.date(from: calendar.dateComponents([.year, .month], from: date)),
@@ -59,6 +70,10 @@ enum Review {
         let busiestWeekday: Int?    // 1 = Sunday, as Calendar counts
         let cleanStreak: Int        // longest run of days with deploys and no failure
         var failureRate: Double { deploys + failures == 0 ? 0 : Double(failures) / Double(deploys + failures) }
+    }
+    /// Only the records of `year` (finished, else started, in it): so recovery time and host rates under "This year" match the heading.
+    static func inYear(_ records: [DeployRecord], year: Int, calendar: Calendar = .current) -> [DeployRecord] {
+        records.filter { r in (r.finishedAt ?? r.at).map { calendar.component(.year, from: $0) == year } ?? false }
     }
     static func stats(_ records: [DeployRecord], year: Int, calendar: Calendar = .current) -> Stats {
         var perDay = [Date: (good: Int, failed: Int)](), seen = Set<String>()
@@ -89,13 +104,17 @@ enum Review {
 
 /// The text of a hand-over note: what is open right now. Names only when they are not masked.
 enum HandoverNote {
-    static func text(failed: [String], waiting: [String], building: [String], asOf: String, cause: String? = nil) -> String {
+    /// `causes` gives one likely cause per failed project (name, cause); when it holds any, it replaces the single `cause`.
+    static func text(failed: [String], waiting: [String], building: [String], asOf: String, cause: String? = nil,
+                     causes: [(name: String, cause: String)] = []) -> String {
         func line(_ title: String, _ names: [String]) -> String? {
             names.isEmpty ? nil : title + ": " + names.prefix(10).joined(separator: ", ") + (names.count > 10 ? " " + L("and \(names.count - 10) more", "und \(names.count - 10) weitere") : "")
         }
         let parts = [line(L("Failed", "Fehlgeschlagen"), failed), line(L("Waiting", "Wartend"), waiting), line(L("Building", "Läuft"), building)].compactMap { $0 }
-        let body = parts.isEmpty ? L("Nothing is open.", "Nichts ist offen.")
-            : parts.joined(separator: "\n") + (cause.map { "\n" + L("Likely cause: \($0)", "Wahrscheinliche Ursache: \($0)") } ?? "")
+        let each = causes.filter { !$0.cause.isEmpty }.map { "\($0.name): \($0.cause)" }
+        let causeText = each.isEmpty ? (cause.map { "\n" + L("Likely cause: \($0)", "Wahrscheinliche Ursache: \($0)") } ?? "")
+            : "\n" + L("Likely causes:", "Wahrscheinliche Ursachen:") + "\n" + each.joined(separator: "\n")
+        let body = parts.isEmpty ? L("Nothing is open.", "Nichts ist offen.") : parts.joined(separator: "\n") + causeText
         return L("Hand-over (as of \(asOf))", "Übergabe (Stand \(asOf))") + "\n" + body
     }
 }
@@ -112,6 +131,29 @@ enum WhatsNew {
     static let seenKey = "whatsNewSeen"
     static func unseen(current: String, _ d: UserDefaults = .standard) -> Bool { d.string(forKey: seenKey) != current }
     static func markSeen(_ current: String, _ d: UserDefaults = .standard) { d.set(current, forKey: seenKey) }
+    /// The news per version, newest last: kept here so the page needs no edit with each release.
+    static var all: [(version: String, text: String)] {
+        [("0.17.1", L("Notification history, evening summary, a note when a project waits over a day, name filter in the widget, this page.",
+                      "Mitteilungsverlauf, Abendbericht, Hinweis wenn ein Projekt über einen Tag wartet, Namensfilter im Widget, diese Seite."))]
+    }
+    /// What to show for `current`: the news of every version after `seen` up to `current`; without `seen`, the newest version's news
+    /// up to `current`. Empty when nothing is new.
+    static func items(for current: String, seen: String? = nil, from list: [(version: String, text: String)]? = nil) -> [String] {
+        let list = list ?? all
+        let upTo = list.filter { newer(current, than: $0.version) || $0.version == current }
+        if let seen { return upTo.filter { newer($0.version, than: seen) }.map(\.text) }
+        guard let last = upTo.map(\.version).max(by: { newer($1, than: $0) }) else { return [] }
+        return upTo.filter { $0.version == last }.map(\.text)
+    }
+    /// "0.17.10" is newer than "0.17.9": numbers compared part by part.
+    static func newer(_ a: String, than b: String) -> Bool {
+        let x = a.split(separator: ".").map { Int($0) ?? 0 }, y = b.split(separator: ".").map { Int($0) ?? 0 }
+        for i in 0..<max(x.count, y.count) {
+            let p = i < x.count ? x[i] : 0, q = i < y.count ? y[i] : 0
+            if p != q { return p > q }
+        }
+        return false
+    }
 }
 
 /// How long a failure lasts until the next good deploy, and how often each host fails.

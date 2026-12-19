@@ -1,5 +1,5 @@
 #!/bin/bash
-# The team rules, the managed configuration and the audit log of the iPhone app (ios/App/TeamRules.swift, ManagedConfig.swift,
+# The team rules, the managed configuration, the audit log and the change class of the iPhone app (ios/App/TeamRules.swift, ManagedConfig.swift,
 # AuditLog.swift, SHA256.swift) on their own: compiles them with ios/Tests/team-tests.swift, managed-tests.swift, audit-tests.swift and a small entry point, and runs them against ios/Tests/fixtures. Needs only Foundation, so it runs on Linux as well
 # (ios/test.sh runs the same checks on a Mac together with the rest). AUDIT_OUT=<file>: a sample audit log is written there. Without swiftc it says so and passes.
 #   ios/Tests/team-rules.sh
@@ -17,10 +17,11 @@ func L(_ en: String, _ de: String) -> String { en }
 runTeamRuleTests(fixtures: CommandLine.arguments[1])
 runManagedConfigTests()
 runAuditLogTests(writeTo: ProcessInfo.processInfo.environment["AUDIT_OUT"])
+runChangeClassTests(fixtures: CommandLine.arguments[1])
 runHolidayTests(fixtures: CommandLine.arguments[1])
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 SWIFT
-swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/Holidays.swift \
-  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/audit-tests.swift ios/Tests/holidays-tests.swift "$out/main.swift"
+swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/Holidays.swift \
+  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/holidays-tests.swift "$out/main.swift"
 "$out/team-tests" ios/Tests/fixtures

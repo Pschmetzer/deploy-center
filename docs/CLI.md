@@ -398,6 +398,7 @@ deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
 deploys compliance [--days 90] [--json] [--exit-zero]   # how the deploy controls stand: approvals needed and expiring, freeze or window, journal chain and copy, who ran each line, --force deploys, production deploys with no approval near them; each with its SOC 2 / ISO 27001 control; exit 1 when one fails. A help for an audit, not a certification
 deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]   # a folder for an auditor: journal CSV, chain check, team journal (masked), the rules that applied, the check as JSON, a reproducible sample of production deploys with their approvals, README.txt with SHA-256 of each file
+deploys project-hygiene [--days 90] [--failing-days 7] [--min-score <n>] [--json]   # the projects of the last year to tidy up: no deploy for --days (a clean-up candidate), no owner in owners.json, in the team config with no approval rule, the newest deploy failed more than --failing-days ago; a score (share of tidy projects). From the journal, owners.json and the cached team config, no network. --min-score: exit 1 below it. Reads only
 deploys readonly [on|off]               # observer mode: every command that changes something is refused (readonly --json: {readonly, from})
 ```
 
@@ -408,6 +409,7 @@ deploys explain my-project              # why a project is (not) counted as chan
 deploys diff my-project                 # commits and files between what is live and the branch, and the GitHub compare link
 deploys compare shop-staging shop-prod   # two projects side by side: branch, live commit, state, age; differing rows marked (read only, --json)
 deploys waiting [--out waiting.md]      # everything merged but not live as one Markdown report to paste: commits, risk and pull requests per project
+deploys cab [--markdown] [--json]       # what waits to go live, sorted as a Change Advisory Board reads it (ITIL): emergency (a title says hotfix, emergency, urgent, incident, SEV-1/2, P0), normal (risk not known, migrations, config, environment files, runtime, workflows, a revert, a large diff or more than 50 files), standard (the rest: low risk or dependencies only); each with the approvals the team config asks for. --markdown: to paste (titles of others defused). The iPhone app uses the same rules. Reads only
 deploys control list|send|abort|clean   # Claude Code sessions on this Mac (plugin option session_control): stuck ones, a message at their next step, end a hung test (--yes)
 deploys control list --json            # per session also waitingS: how long one that ended its turn waits for you (the list says "waits for you 12 min")
 deploys control list                   # a session that waits for your answer to a permission question is marked ? (asking in --json); Deploy Center never answers it

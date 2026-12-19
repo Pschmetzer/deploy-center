@@ -1,0 +1,1 @@
+- `deploys project-hygiene`: the projects to tidy up in one list, offline — no deploy for 90 days, no owner, no approval rule in the team config, failing for more than a week — with a score; `--min-score` makes it a gate for scripts.

@@ -1125,6 +1125,7 @@ runListTests()
 runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
 runAuditLogTests()
+runChangeClassTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
 do {
 
@@ -1318,6 +1319,37 @@ do {
     check(ack.remoteState == .rejected("the class live is switched off on this Mac") && ack.remoteState.finished && !RemoteState.sent.finished, "remote: an ack shows as rejected with its reason")
     func JSON(_ d: Data) throws -> [String: Any] { try JSONSerialization.jsonObject(with: d) as! [String: Any] }
 }
+
+// MARK: Remote channel outbox (ios/App/RemoteLog.swift)
+do {
+    var log = RemoteLog()
+    let t0 = Date(timeIntervalSince1970: 1_797_606_000)
+    log.add(RemoteEntry(id: "a1", verb: "status", title: "Status", sentAt: t0))
+    log.add(RemoteEntry(id: "b2", verb: "session.send", title: "Msg", sentAt: t0))
+    check(log.open == ["b2", "a1"], "remote log: new commands are open, newest first")
+    log.apply(RemoteAck(id: "a1", state: "accepted", reason: nil, exit: nil, argv: nil, output: nil))
+    check(log.entries[1].state == .accepted && !log.entries[1].state.finished, "remote log: accepted is not finished")
+    log.apply(RemoteAck(id: "a1", state: "done", reason: nil, exit: 0, argv: nil, output: "ok token ghp_abcdefghijklmnopqrstuvwxyz0123456789"))
+    check(log.entries[1].state == .done && log.open == ["b2"], "remote log: done closes the command")
+    check(log.entries[1].output?.contains("ghp_abcdef") == false, "remote log: the output is masked before it is kept")
+    log.apply(RemoteAck(id: "a1", state: "accepted", reason: nil, exit: nil, argv: nil, output: nil))
+    check(log.entries[1].state == .done, "remote log: a late answer never reopens a finished command")
+    log.apply(RemoteAck(id: "b2", state: "rejected", reason: "the class session is switched off on this Mac", exit: nil, argv: nil, output: nil))
+    check(log.entries[0].state == .rejected("the class session is switched off on this Mac"), "remote log: rejected with its reason")
+    check(log.silent(RemoteEntry(id: "c", verb: "status", title: "", sentAt: t0), now: t0.addingTimeInterval(120)) && !log.silent(RemoteEntry(id: "c", verb: "status", title: "", sentAt: t0), now: t0.addingTimeInterval(30)), "remote log: no answer after 90 s is told")
+    check(RemoteLog.nextSeq(last: 5, now: t0) == 1_797_606_000 && RemoteLog.nextSeq(last: 1_797_606_000, now: t0) == 1_797_606_001, "remote log: the number counts up and never falls below the clock")
+    var many = RemoteLog(); for i in 0..<80 { many.add(RemoteEntry(id: "i\(i)", verb: "status", title: "", sentAt: t0)) }
+    check(many.entries.count == RemoteLog.keep && many.entries[0].id == "i79", "remote log: the last 60 are kept")
+    let seen = RemoteLog.macSeen(Data(#"{"v":1,"at":1797606000,"classes":{"read":true,"live":false}}"#.utf8))
+    check(seen?.at == t0 && seen?.classes["live"] == false && RemoteLog.macSeen(nil) == nil, "remote log: Mac last seen and its classes")
+    let rows = RemoteRows.parse(#"{"sessions":[{"id":"s1","folder":"atlas","state":"working"},{"id":"s2","title":"api-demo"},{"x":1}]}"#)
+    check(rows == [RemoteRows.Row(id: "s1", title: "atlas", detail: "working"), RemoteRows.Row(id: "s2", title: "api-demo", detail: "")], "remote rows: sessions from an answer, an element without id is left out")
+    check(RemoteRows.parse("not json").isEmpty && RemoteRows.parse(nil).isEmpty, "remote rows: no rows from text")
+    check(RemoteRows.filter("one\nTwo\nthree", "TW") == "Two" && RemoteRows.filter("a\nb", " ") == "a\nb", "remote rows: the search keeps the lines that hold the text")
+}
+
+// IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
+runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

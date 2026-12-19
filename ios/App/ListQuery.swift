@@ -4,64 +4,128 @@
 import Foundation
 
 /// A search text split into words and `key:value` terms. Unknown keys stay plain words, so "http:" or a name with a
-/// colon is still found.
+/// colon is still found. A leading "-" turns a term around (`-platform:render`); "…" keeps words together.
 struct ListSearch: Equatable {
     var words: [String] = []
     var states: [String] = []        // is:failed, is:waiting, is:building, is:live, is:pinned, is:changed
     var platforms: [String] = []     // platform:vercel, platform:render
     var repos: [String] = []         // repo:name (part of the repository)
+    var notStates: [String] = []     // -is:failed
+    var notPlatforms: [String] = []  // -platform:render
+    var notRepos: [String] = []      // -repo:name
+    /// Terms with a known key and an unknown value (`is:faild`): they stay words too, so the empty state can name them.
+    var unknownTerms: [String] = []
 
-    static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale"]
+    static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale",
+                             "auto", "paused", "never", "pr", "unknown"]
     static let platformWords = ["vercel", "render"]
+    /// German keys and values, mapped to the English terms ("ist:fehler" is "is:failed").
+    static let germanKeys = ["ist:": "is:", "plattform:": "platform:"]
+    static let germanStates = ["fehler": "failed", "fehlgeschlagen": "failed", "wartet": "waiting", "baut": "building",
+                               "aktuell": "live", "angeheftet": "pinned", "geändert": "changed", "heikel": "risky", "pausiert": "paused"]
+
+    /// Splits at any white space (also a non-breaking space or a line break from a chat); "…" or “…” keep a group.
+    static func tokens(_ text: String) -> [String] {
+        var out: [String] = [], cur = "", quoted = false
+        for ch in text {
+            if ch == "\"" || ch == "“" || ch == "”" || ch == "„" {
+                quoted.toggle()
+                if !quoted && !cur.isEmpty { out.append(cur); cur = "" }
+            } else if ch.isWhitespace && !quoted {
+                if !cur.isEmpty { out.append(cur); cur = "" }
+            } else { cur.append(ch) }
+        }
+        if !cur.isEmpty { out.append(quoted ? cur.trimmingCharacters(in: .whitespaces) : cur) }
+        return out.filter { !$0.isEmpty }
+    }
 
     init(_ text: String) {
-        for raw in text.split(whereSeparator: { $0 == " " || $0 == "\t" }) {
-            let t = String(raw), low = t.lowercased()
-            if let v = Self.value(low, "is:"), Self.stateWords.contains(v) { states.append(v) }
-            else if let v = Self.value(low, "platform:"), Self.platformWords.contains(v) { platforms.append(v) }
-            else if let v = Self.value(t, "repo:"), !v.isEmpty { repos.append(v) }
-            else { words.append(t) }
+        for raw in Self.tokens(text) {
+            let negated = raw.count > 1 && raw.hasPrefix("-") && raw.dropFirst().contains(":")
+            var t = negated ? String(raw.dropFirst()) : raw
+            for (de, en) in Self.germanKeys where t.lowercased().hasPrefix(de) { t = en + t.dropFirst(de.count) }
+            let low = t.lowercased()
+            if let v0 = Self.value(low, "is:") {
+                let v = Self.germanStates[v0] ?? v0
+                if Self.stateWords.contains(v) { if negated { notStates.append(v) } else { states.append(v) }; continue }
+                if v.isEmpty { continue }    // "is:" while typing
+                unknownTerms.append(raw)
+            } else if let v = Self.value(low, "platform:") {
+                if Self.platformWords.contains(v) { if negated { notPlatforms.append(v) } else { platforms.append(v) }; continue }
+                if v.isEmpty { continue }
+                unknownTerms.append(raw)
+            } else if let v = Self.value(t, "repo:") {
+                if v.isEmpty { continue }    // "repo:" while typing: the list stays as it is
+                if negated { notRepos.append(v) } else { repos.append(v) }
+                continue
+            }
+            words.append(raw)
         }
     }
     private static func value(_ s: String, _ prefix: String) -> String? {
         s.lowercased().hasPrefix(prefix) ? String(s.dropFirst(prefix.count)) : nil
     }
 
-    var isEmpty: Bool { words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty }
+    var isEmpty: Bool {
+        words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty && notStates.isEmpty && notPlatforms.isEmpty && notRepos.isEmpty
+    }
     /// The words that remain for the plain text search.
     var text: String { words.joined(separator: " ") }
 
-    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on) -> Bool {
-        for s in states {
-            switch s {
-            case "failed": if !p.failed { return false }
-            case "building": if !p.building { return false }
-            case "waiting": if p.group != .waiting { return false }
-            case "live": if p.group != .live { return false }
-            case "changed": if !p.changed { return false }
-            case "pinned": if !pinned { return false }
-            case "stale": if PendingAge.level(p.oldestPendingAt) != .stale || !p.changed { return false }
-            case "risky": if DeployWarnings.risks(p.pendingTitles ?? []).isEmpty { return false }
-            case "migration": if !DeployWarnings.risks(p.pendingTitles ?? []).contains(L("a database migration", "eine Datenbank-Migration")) { return false }
-            default: break
-            }
+    /// Whether the project has the state of an `is:` term.
+    static func has(_ s: String, _ p: PhoneProject, pinned: Bool) -> Bool {
+        switch s {
+        case "failed": return p.failed
+        case "building": return p.building
+        case "waiting": return p.group == .waiting
+        case "live": return p.group == .live
+        case "changed": return p.changed
+        case "pinned": return pinned
+        case "stale": return PendingAge.level(p.oldestPendingAt) == .stale && p.changed
+        case "risky": return !DeployWarnings.riskKinds(p.pendingTitles ?? []).isEmpty
+        case "migration": return DeployWarnings.riskKinds(p.pendingTitles ?? []).contains(.migration)
+        case "auto": return p.autoDeploy
+        case "paused": return p.paused
+        case "never": return p.neverDeployed
+        case "pr": return (p.pendingPRs ?? 0) > 0
+        case "unknown": return p.unknown
+        default: return true
         }
+    }
+
+    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on) -> Bool {
+        if !states.allSatisfy({ Self.has($0, p, pinned: pinned) }) { return false }
+        if notStates.contains(where: { Self.has($0, p, pinned: pinned) }) { return false }
         // Several platforms mean "either".
-        if !platforms.isEmpty && !platforms.contains(p.provider.rawValue.lowercased()) { return false }
+        let platform = p.provider.rawValue.lowercased()
+        if !platforms.isEmpty && !platforms.contains(platform) { return false }
+        if notPlatforms.contains(platform) { return false }
         // "Hide names" keeps repositories hidden too.
         if !repos.isEmpty {
             guard !masked, let r = p.repo else { return false }
             if !repos.allSatisfy({ r.localizedCaseInsensitiveContains($0) }) { return false }
         }
+        // A hidden repository does not exclude: what the screen does not show does not decide either.
+        if !masked, let r = p.repo, notRepos.contains(where: { r.localizedCaseInsensitiveContains($0) }) { return false }
         return words.allSatisfy { p.matches($0, masked: masked) }
     }
 
-    /// Suggestions while typing: the last word, completed to a term.
-    static func suggestions(for text: String) -> [String] {
-        guard let last = text.split(separator: " ", omittingEmptySubsequences: false).last.map(String.init), !last.isEmpty else { return [] }
+    /// Suggestions while typing: the last word, completed to a term; terms already in the text are left out.
+    /// After "repo:" the names of `repos` follow (none while names are hidden).
+    static func suggestions(for text: String, repos: [String] = [], masked: Bool = NameMask.on) -> [String] {
+        let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+        guard let last = parts.last, !last.isEmpty else { return [] }
         let low = last.lowercased()
-        let all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:"]
-        return all.filter { $0.hasPrefix(low) && $0 != low }
+        let used = Set(parts.dropLast().map { $0.lowercased() })
+        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:"]
+        if low.hasPrefix("repo:") && !masked {
+            var seen = Set<String>()
+            all = repos.filter { seen.insert($0.lowercased()).inserted }
+                .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { "repo:" + $0 }
+            let v = String(low.dropFirst(5))
+            return all.filter { $0.lowercased() != low && (v.isEmpty || $0.dropFirst(5).lowercased().contains(v)) && !used.contains($0.lowercased()) }
+        }
+        return all.filter { $0.hasPrefix(low) && $0 != low && !used.contains($0) }
     }
     /// The text with its last word replaced by a suggestion.
     static func completing(_ text: String, with suggestion: String) -> String {
@@ -70,19 +134,49 @@ struct ListSearch: Equatable {
         parts[parts.count - 1] = suggestion
         return parts.joined(separator: " ") + (suggestion.hasSuffix(":") ? "" : " ")
     }
+
+    /// What a term finds, in words, for the suggestions and VoiceOver; nil for anything else.
+    static func explain(_ term: String) -> String? {
+        let low = term.lowercased()
+        if low == "repo:" { return L("part of the repository name", "Teil des Repository-Namens") }
+        if low.hasPrefix("repo:") { return L("repository ", "Repository ") + term.dropFirst(5) }
+        if let v = value(low, "platform:") {
+            switch v { case "vercel": return L("Vercel projects", "Vercel-Projekte"); case "render": return L("Render services", "Render-Dienste"); default: return nil }
+        }
+        guard let v = value(low, "is:") else { return nil }
+        switch v {
+        case "failed": return L("failed builds", "fehlgeschlagene Builds")
+        case "waiting": return L("changes waiting", "wartende Änderungen")
+        case "building": return L("building now", "baut gerade")
+        case "live": return L("up to date", "aktuell")
+        case "changed": return L("new commits", "neue Commits")
+        case "pinned": return L("pinned", "angeheftet")
+        case "risky": return L("risky commit titles", "heikle Commit-Titel")
+        case "migration": return L("a database migration in a commit title", "eine Datenbank-Migration im Commit-Titel")
+        case "stale": return L("waiting over 7 days", "wartet über 7 Tage")
+        case "auto": return L("auto-deploy on", "Auto-Deploy an")
+        case "paused": return L("paused services", "pausierte Dienste")
+        case "never": return L("never deployed", "noch nie deployt")
+        case "pr": return L("pull requests waiting", "wartende Pull Requests")
+        case "unknown": return L("state unknown", "Stand unbekannt")
+        default: return nil
+        }
+    }
 }
 
-/// The line above the list: what needs a look, in one sentence.
+/// The line above the list: what needs a look, in one sentence, the most urgent first.
 enum ListHeadline {
     static func line(_ all: [PhoneProject]) -> String {
         let waiting = all.filter { $0.group == .waiting }.count
         let failed = all.filter(\.failed).count
         let building = all.filter(\.building).count
         var parts: [String] = []
-        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) warten")) }
         if failed > 0 { parts.append(failed == 1 ? L("1 failed", "1 Fehler") : L("\(failed) failed", "\(failed) Fehler")) }
+        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) warten")) }
         if building > 0 { parts.append(L("\(building) building", "\(building) bauen")) }
-        return parts.isEmpty ? L("Everything is up to date.", "Alles ist aktuell.") : parts.joined(separator: " · ")
+        if !parts.isEmpty { return parts.joined(separator: " · ") }
+        if all.count == 1 { return L("Your project is up to date.", "Dein Projekt ist aktuell.") }
+        return all.isEmpty ? L("Everything is up to date.", "Alles ist aktuell.") : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
     }
 }
 
@@ -94,13 +188,19 @@ extension PhoneProject {
 /// "Same changes as above": waiting projects of one repository that wait for the same commits say so once.
 enum SameChanges {
     /// The keys of projects whose waiting commits equal those of an earlier project of the same repository in `rows`.
-    static func repeated(_ rows: [PhoneProject]) -> Set<String> {
-        var seen: [String: [String]] = [:], out = Set<String>()
+    static func repeated(_ rows: [PhoneProject]) -> Set<String> { Set(firstOf(rows).keys) }
+    /// Each repeat with the key of the first project it repeats ("Same changes as shop-web").
+    static func firstOf(_ rows: [PhoneProject]) -> [String: String] {
+        var seen: [String: (titles: [String], key: String)] = [:], out: [String: String] = [:]
         for p in rows {
             guard let repo = p.repo, let titles = p.pendingTitles, !titles.isEmpty, p.changed else { continue }
-            if seen[repo] == titles { out.insert(p.key) } else if seen[repo] == nil { seen[repo] = titles }
+            if let s = seen[repo] { if s.titles == titles { out[p.key] = s.key } } else { seen[repo] = (titles, p.key) }
         }
         return out
+    }
+    /// The same per section, each in the order it is shown: the hint lands on the lower row after any sort.
+    static func repeated(sections: [[PhoneProject]], sort: ListSort) -> Set<String> {
+        sections.reduce(into: Set<String>()) { $0.formUnion(repeated(sort.sorted($1))) }
     }
 }
 
@@ -109,4 +209,6 @@ enum RowDensity: String, CaseIterable {
     case comfortable, compact
     static let defaultsKey = "rowDensity"
     var title: String { self == .compact ? L("Compact", "Kompakt") : L("Detailed", "Ausführlich") }
+    /// The second line in the menu: what the choice shows.
+    var subtitle: String { self == .compact ? L("Name and state only", "Nur Name und Stand") : L("Avatar, domain, age", "Avatar, Domain, Alter") }
 }

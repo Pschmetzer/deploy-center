@@ -120,6 +120,33 @@ enum LogMask {
         return (Array(masked.suffix(tail)), nil)
     }
 
+    /// The excerpt with its error positions: `errorAt` and `lastErrorAt` in the excerpt's lines, `fullErrorAt` and
+    /// `fullLastErrorAt` in the whole log. When the last error line lies past the first block, a short block around it
+    /// follows (after a "[…]" line when lines were left out): the cause is often at the end.
+    struct Excerpt: Equatable {
+        let lines: [String]
+        let errorAt: Int?
+        let fullErrorAt: Int?
+        let lastErrorAt: Int?
+        let fullLastErrorAt: Int?
+    }
+
+    static func excerptDetail(_ masked: [String], before: Int = 15, after: Int = 40, tail: Int = 60, lastBefore: Int = 5, lastAfter: Int = 20) -> Excerpt {
+        guard let r = errorWord, let i = masked.firstIndex(where: { has(r, $0) }), let j = masked.lastIndex(where: { has(r, $0) }) else {
+            return Excerpt(lines: Array(masked.suffix(tail)), errorAt: nil, fullErrorAt: nil, lastErrorAt: nil, fullLastErrorAt: nil)
+        }
+        let lo = max(0, i - before), hi = min(masked.count, i + after + 1)
+        var lines = Array(masked[lo..<hi])
+        var lastAt = j - lo
+        if j >= hi {
+            let lo2 = max(hi, j - lastBefore), hi2 = min(masked.count, j + lastAfter + 1)
+            if lo2 > hi { lines.append("[…]") }
+            lastAt = lines.count + (j - lo2)
+            lines += masked[lo2..<hi2]
+        }
+        return Excerpt(lines: lines, errorAt: i - lo, fullErrorAt: i, lastErrorAt: lastAt, fullLastErrorAt: j)
+    }
+
     /// Whether a line (not yet masked: the words are the same) says error. For paging through a long log.
     static func hasErrorLine(_ lines: [String]) -> Bool {
         guard let r = errorWord else { return false }

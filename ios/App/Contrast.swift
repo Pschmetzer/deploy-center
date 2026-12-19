@@ -19,4 +19,9 @@ enum Contrast {
         return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
     static let white = RGB(r: 1, g: 1, b: 1)
+    /// The eight avatar colours behind a white letter (`Avatar.colorIndex`); each keeps 4.5:1 with white.
+    static let avatars: [RGB] = [
+        RGB(r: 0.25, g: 0.28, b: 0.62), RGB(r: 0.0, g: 0.42, b: 0.45), RGB(r: 0.45, g: 0.30, b: 0.18),
+        RGB(r: 0.45, g: 0.25, b: 0.60), RGB(r: 0.70, g: 0.15, b: 0.40), RGB(r: 0.0, g: 0.38, b: 0.60),
+        RGB(r: 0.12, g: 0.45, b: 0.25), RGB(r: 0.62, g: 0.30, b: 0.0)]
 }

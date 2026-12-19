@@ -1,0 +1,94 @@
+// Deploy Center for iPhone — the outbox of the remote channel without UIKit (docs/REMOTE.md): what was sent, what the Mac
+// answered, how it is shown. Checked by ios/test.sh.
+import Foundation
+
+struct RemoteEntry: Codable, Identifiable, Equatable {
+    var id: String
+    var verb: String
+    var title: String
+    var sentAt: Date
+    /// sent, accepted, done, failed, rejected
+    var stateName: String = "sent"
+    var reason: String?
+    var output: String?
+
+    var state: RemoteState {
+        switch stateName {
+        case "accepted": return .accepted
+        case "done": return .done
+        case "failed": return .failed(reason ?? "")
+        case "rejected": return .rejected(reason ?? "")
+        default: return .sent
+        }
+    }
+}
+
+struct RemoteLog: Codable, Equatable {
+    var entries: [RemoteEntry] = []
+    static let keep = 60
+
+    mutating func add(_ e: RemoteEntry) {
+        entries.insert(e, at: 0)
+        if entries.count > Self.keep { entries.removeLast(entries.count - Self.keep) }
+    }
+    /// The ids still waiting for the Mac to finish.
+    var open: [String] { entries.filter { !$0.state.finished }.map(\.id) }
+
+    /// An answer item. The output is masked (LogMask) and cut before it is kept; an answer never moves a finished command back.
+    mutating func apply(_ ack: RemoteAck, now: Date = Date()) {
+        guard let i = entries.firstIndex(where: { $0.id == ack.id }), !entries[i].state.finished else { return }
+        switch ack.remoteState {
+        case .sent: return
+        case .accepted: entries[i].stateName = "accepted"
+        case .done: entries[i].stateName = "done"
+        case .failed(let r): entries[i].stateName = "failed"; entries[i].reason = r
+        case .rejected(let r): entries[i].stateName = "rejected"; entries[i].reason = r
+        }
+        if let o = ack.output { entries[i].output = Self.safe(o) }
+    }
+
+    /// Masked, cut at 20000 characters.
+    static func safe(_ text: String) -> String {
+        let cut = text.count > 20000 ? String(text.prefix(20000)) + "\n[cut]" : text
+        return LogMask.mask(cut.components(separatedBy: "\n"))?.joined(separator: "\n") ?? "(output withheld: it could not be masked)"
+    }
+
+    /// A command that got no answer for this long is told as "no answer": the Mac may be asleep or off.
+    func silent(_ e: RemoteEntry, now: Date = Date(), after: TimeInterval = 90) -> Bool { !e.state.finished && now.timeIntervalSince(e.sentAt) > after }
+
+    /// The number of the next command: above the last one and above the clock, so a new install still counts up.
+    static func nextSeq(last: Int, now: Date) -> Int { max(last + 1, Int(now.timeIntervalSince1970)) }
+
+    /// "Mac last seen", from the Mac's `remote.state` item {v, at, classes}.
+    static func macSeen(_ item: Data?) -> (at: Date, classes: [String: Bool])? {
+        guard let d = item, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let at = o["at"] as? Int else { return nil }
+        return (Date(timeIntervalSince1970: TimeInterval(at)), (o["classes"] as? [String: Bool]) ?? [:])
+    }
+}
+
+/// The rows of a JSON answer (a list of sessions, projects ...): an array, or an object holding one; each element with an id.
+enum RemoteRows {
+    struct Row: Equatable, Identifiable { let id: String; let title: String; let detail: String }
+    static func parse(_ output: String?) -> [Row] {
+        guard let d = output?.data(using: .utf8), let any = try? JSONSerialization.jsonObject(with: d) else { return [] }
+        var list: [[String: Any]] = []
+        if let a = any as? [[String: Any]] { list = a }
+        else if let o = any as? [String: Any], let a = o.values.compactMap({ $0 as? [[String: Any]] }).first { list = a }
+        func pick(_ o: [String: Any], _ keys: [String]) -> String? { keys.compactMap { o[$0] as? String }.first { !$0.isEmpty } }
+        return list.compactMap { o in
+            guard let id = pick(o, ["id", "session", "sessionId", "name"]) else { return nil }
+            return Row(id: id, title: pick(o, ["folder", "title", "project", "name"]) ?? id, detail: pick(o, ["state", "status", "result"]) ?? "")
+        }
+    }
+    /// The lines that contain `query` (not case-sensitive); all of them for an empty query.
+    static func filter(_ text: String, _ query: String) -> String {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return text }
+        return text.components(separatedBy: "\n").filter { $0.range(of: q, options: .caseInsensitive) != nil }.joined(separator: "\n")
+    }
+}
+
+extension RemoteLog {
+    /// What the result page shows: the output, cut to the lines that hold the search text.
+    static func shown(_ output: String?, query: String) -> String { RemoteRows.filter(output ?? "", query) }
+}
