@@ -20,9 +20,13 @@ public struct RemoteVerb: Equatable, Sendable {
     public static let all: [RemoteVerb] = ([
         ("status", .read, []), ("list", .read, []), ("changed", .read, []), ("prs", .read, []), ("speed.status", .read, []),
         ("freeze.status", .read, []), ("phone-feed", .read, []), ("jobs", .read, []),
+        ("doctor", .read, []), ("perf.status", .read, []), ("failing", .read, []), ("sim.status", .read, []), ("local-sessions", .read, []),
+        ("remote.journal", .read, []), ("diagnose", .read, []),
+        ("why", .read, ["project"]), ("explain", .read, ["project"]), ("error-kind", .read, ["project"]), ("logs", .read, ["project", "lines"]),
         ("session.list", .session, []), ("session.show", .session, ["session"]), ("session.send", .session, ["session", "text"]),
         ("session.stop", .session, ["session"]),
-        ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []),
+        ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
+        ("control.abort", .ops, ["session"]),
         ("autofix.dismiss", .ops, ["platform", "project"]), ("jobs.set", .ops, ["name", "state"]),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),
     ] as [(String, RemoteClass, [String])]).map { RemoteVerb(name: $0.0, cls: $0.1, args: $0.2) }
@@ -86,6 +90,7 @@ public struct RemoteCommand: Equatable, Sendable {
         case "sha": return matches(value, "^[0-9a-f]{7,40}$")
         case "id": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
         case "name": return RemoteVerb.jobs.contains(value)
+        case "lines": return ["50", "100", "200"].contains(value)
         case "state": return value == "on" || value == "off"
         case "text": return !value.isEmpty && value.unicodeScalars.count <= 2000
         default: return false
