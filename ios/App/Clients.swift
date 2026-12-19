@@ -58,6 +58,11 @@ enum PollFailure: Equatable {
     }
 }
 
+/// A read that was given up because its view went away (or the pull was repeated): no error to show.
+func isCancellation(_ error: Error) -> Bool {
+    error is CancellationError || (error as? URLError)?.code == .cancelled
+}
+
 /// A network error in words; everything else as it describes itself.
 func explain(_ error: Error) -> String {
     if let u = error as? URLError {
@@ -412,6 +417,8 @@ struct BuildUsage: Equatable {
     var builds = 0
     /// More deploys exist than were read.
     var partial = false
+    /// Of `builds`, how many ended in an error or were canceled (their minutes count all the same).
+    var failed = 0
     var totalMinutes: Int { Int((seconds.values.reduce(0, +) / 60).rounded()) }
 }
 

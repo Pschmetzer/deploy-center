@@ -643,11 +643,17 @@ final class PhoneStore: ObservableObject {
         guard running[p.key] == nil else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // The demo deploys nothing: no device code needed (App Review devices may have none).
-        if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return }
+        // It waits out the undo window too, so "Undo" can be tried without risk.
+        if demo {
+            guard await waitOutUndo(p) else { return }
+            await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
+        }
         guard requireOnline() else { return }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
         guard await waitOutUndo(p) else { return }
         Haptics.play(.deploy)
+        // Only a confirmed deploy teaches Siri a habit; a question that was cancelled does not.
+        Donations.prepared(p)
         let started = Date()
         do {
             let id: String

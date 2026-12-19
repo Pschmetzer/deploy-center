@@ -318,6 +318,7 @@ deploys error-watch shop [--minutes 10]  # nach einem Deploy neue Fehlerzeilen i
 deploys new-projects [--peek]           # Projekte, die seit dem letzten Blick auf einer Plattform dazukamen, und ob ein Push sie deployt; Exit 1, wenn einer es tut
 deploys rollback-prs shop [--to 3]       # die Pull Requests, die ein Rollback wieder aus der Produktion nähme, aus dem Journal; rollt nichts zurück
 deploys checklist shop --after           # die Punkte für nach dem Deploy (anlegen als after:shop oder after:*)
+deploys checklist kind "Spalte für die Rechnungsnummer" --git   # die Art einer Aufgabe (migration, auth, ui, build-fix, api, docs oder small) aus Text und geänderten Dateien, und ihre Checkliste; `checklist kinds` listet sie
 deploys error-kind --failing             # die Fehlerart für jedes Projekt, das gerade scheitert, eine Zeile je Projekt
 deploys share --copy                     # derselbe Text, zusätzlich in der Zwischenablage (pbcopy, wl-copy oder xclip); `issue-report --copy` ebenso
 deploys quiet-hours --apply [--yes]      # die vorgeschlagenen ruhigen Stunden als Sperrzeiten in window.json eintragen (nur mit --yes; eine Sperre macht Deploys seltener)

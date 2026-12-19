@@ -1,0 +1,17 @@
+[
+  {
+    "number": 15,
+    "html_url": "https://github.com/acme/shop/pull/15",
+    "head": {
+      "sha": "ffff666ffff666ffff666ffff666ffff666ffff"
+    },
+    "labels": [
+      {
+        "name": "deploy-approved-by:dev-three"
+      },
+      {
+        "name": "deploy-approved-by:dev-four"
+      }
+    ]
+  }
+]

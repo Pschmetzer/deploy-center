@@ -96,11 +96,29 @@ If there is no payload (a scheduled or manual run), do nothing and stop.
    Never paste raw log lines, tokens or environment values into the PR or your report.
 7. Do not merge.
 
+If the facts say "mode: bisect", earlier attempts did not get this project green. Do not stop because the
+log shows no error: a hang or a timeout is the failure. With a "culprit commit", fix what that commit
+changed; a build that passes on your machine does not mean it is fixed. Without one, read the changes
+between "last green commit" and "first red commit" (git log, git diff) and fix the likeliest cause.
+
+A payload that starts with "kind: root cause" is not one failed build: the same kind of failure came back
+several times. Fix the cause, not the symptom. Read the listed commits and fixes (git log, git show), find
+what keeps breaking, and make one change that stops it (a check, a pinned version, a corrected setting in
+code). If nothing in the repository can stop it, change nothing and say what the person has to do.
+
 A payload that starts with "kind: codex finding" is not a failed build but one bug that OpenAI Codex
 reported (deploys codex fix): severity, file, line, title and what goes wrong, instead of a build log.
 Follow the same steps with the finding in place of the log: first check at the given commit that the
 bug is real; if it is not, change nothing and say why in one paragraph. Otherwise fix it on the fix
 branch, add or adjust a test that shows it when the project has tests, and open the pull request.
+
+Checklist for this kind of task (Build fix; help, not a gate: use what applies, skip what does not):
+- [ ] Reproduce the failure first: the same command, and the error the log shows.
+- [ ] Fix the cause, not the symptom; never switch a check, a test or a lint rule off to get green.
+- [ ] Run the full type check and the build afterwards, not only the file you changed.
+- [ ] When a dependency is the cause: pin or update only that one, and say why in the pull request.
+- [ ] Look for the same mistake elsewhere in the code and fix it there too.
+- [ ] Write the cause and how you verified the fix in the pull request.
 ```
 
 

@@ -240,6 +240,8 @@ deploys repos sync [--yes] [--json]           # fast-forward clean checkouts, ba
 deploys repos unpushed [--json]               # local branches whose commits are on no remote (changes nothing)
 deploys repos status --only needs-hand        # one state only; --name <repo> for one checkout
 deploys repos last [--json] | repos schedule on|off|status   # the last result; every 30 minutes and at login
+deploys agents [--json]                       # the Claude Code subagents (.claude/agents) of every repo: model, tools, same/changed/own
+deploys agents install <repo>|--all <name> [--yes]   # a PR per repo that adds the template; update replaces it, remove deletes it (one repo)
 deploys streak [--days 90] [--project <name>] [--json]   # deploys in a row without a failure per project: now and longest, and the round number (10, 25, 50, 100 …) it just reached (from the journal; reads only)
 deploys dora [--days 30] [--project <p>] [--offline] [--markdown] [--json]   # the four DORA metrics with their band (elite, high, medium, low): deployment frequency (deploys that went live a day), lead time for changes (median from a pull request's merge to the deploy that took it live: the pull requests from the journal, their merge time from gh, kept in dora-cache.json; --offline leaves it unknown), change failure rate (live deploys rolled back before the next one), time to restore (median from a failed deploy to the next live one). The Mac app copies them from the command palette (⌘K). Reads only
 deploys wrapped [--year 2026] [--markdown] [--json]   # the year in deploys, from the journal: how many went live, failed and were rolled back, the project shipped most, the busiest day, month and weekday, the fastest and slowest build, the build time in all, the longest run without a failure, the first and the last deploy (local dates; the current year without --year). The Mac app copies it from the journal's Markdown menu. Reads only
@@ -489,6 +491,7 @@ deploys error-watch shop [--minutes 10]  # after a deploy, count new error lines
 deploys new-projects [--peek]           # projects that appeared on a platform since the last look, and whether a push deploys them; exit 1 when one does
 deploys rollback-prs shop [--to 3]       # the pull requests a rollback would take out of production again, from the journal; rolls back nothing
 deploys checklist shop --after           # the points for after a deploy (add them as after:shop or after:*)
+deploys checklist kind "Add a column for the invoice number" --git   # the kind of a task (migration, auth, ui, build-fix, api, docs or small) from its text and changed files, and its checklist; `checklist kinds` lists them
 deploys error-kind --failing             # the kind of failure for every project that fails now, one line each
 deploys share --copy                     # the same text, also in the clipboard (pbcopy, wl-copy or xclip); `issue-report --copy` too
 deploys quiet-hours --apply [--yes]      # write the suggested quiet hours as closed times of window.json (only with --yes; a closed time makes deploys rarer)
