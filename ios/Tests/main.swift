@@ -423,6 +423,8 @@ Keychain.backend = fk; Keychain.ownGroup = "TEAM.app.test"; Keychain.sharedGroup
 check(Keychain.lookup("vercel") == .missing, "keychain: nothing at first")
 check(Keychain.set("vercel", "  tok123  ") && Keychain.get("vercel") == "tok123", "keychain: set trims and reads back")
 check(fk.items["TEAM.app.test|vercel"] != nil, "keychain: written into the app's own group")
+check(Keychain.set("render", "rnd_made-up") && Keychain.set("github", "ghp_made-up")
+      && !fk.items.keys.contains { $0.hasPrefix("TEAM.app.deploycenter.shared|") }, "keychain: a new key never goes into the team group")
 fk.items = [:]
 fk.items["-|render"] = Data("old-key".utf8)
 check(Keychain.lookup("render") == .found("old-key"), "keychain: an old item outside the own group is found")
@@ -1134,6 +1136,9 @@ runManagedConfigTests()
 runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
+runKeyPolicyTests()
+runChangeWindowTests()
+runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
@@ -1145,6 +1150,10 @@ runSetupLinkTests(fixtures: fixture("").path)
 runFreezeBreachTests(fixtures: fixture("").path)
 runTeamIphoneTests(fixtures: fixture("").path)
 runApprovalsTests()
+runApprovalShareTests(fixtures: fixture("").path)
+runAccountsTests()
+runRolesTests()
+runPolicyTests(fixtures: fixture("").path)
 do {
 
 do {
@@ -1397,8 +1406,8 @@ do {
 }
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
-runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks()
-runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks()
+runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()
+runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
 runUI74SettingsC1Checks()
 

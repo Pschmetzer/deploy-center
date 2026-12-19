@@ -41,6 +41,12 @@ struct NoteInbox: Codable, Equatable {
     mutating func markAllRead() { for i in entries.indices { entries[i].read = true } }
     mutating func markRead(_ id: String) { if let i = entries.firstIndex(where: { $0.id == id }) { entries[i].read = true } }
     mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }
+    /// A tapped notification: its entries are read; one posted without an id is found by its project, newest first (IDEEN-74 ui 1581).
+    mutating func markRead(noteIdentifier: String, project: String?) {
+        var hit = false
+        for i in entries.indices where entries[i].id.hasPrefix(noteIdentifier + "@") { entries[i].read = true; hit = true }
+        if !hit, let project, let i = entries.firstIndex(where: { $0.project == project && !$0.read }) { entries[i].read = true }
+    }
 
     static func load(_ d: UserDefaults = .standard) -> NoteInbox {
         // A damaged or foreign value is dropped instead of crashing.

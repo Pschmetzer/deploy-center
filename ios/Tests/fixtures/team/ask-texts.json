@@ -1,0 +1,122 @@
+[
+ {
+  "case": "a pull request to approve",
+  "ask": {
+   "project": "web",
+   "platform": "vercel",
+   "repo": "acme/shop",
+   "branch": "main",
+   "sha": "bbbb222bbbb222bbbb222bbbb222bbbb222bbbb",
+   "by": "dev-one",
+   "need": 1,
+   "have": [],
+   "prs": [
+    {
+     "number": 13,
+     "url": "https://github.com/acme/shop/pull/13"
+    }
+   ],
+   "approveUrl": "https://github.com/acme/shop/pull/13",
+   "ready": false
+  },
+  "en": "Deploy Center: approval wanted for web (vercel), commit bbbb222 on acme/shop main. 0 of 1 approval(s), asked by dev-one.\nApprove: an approving review on PR #13 (your own reviews do not count). A person deploys it afterwards, not this message.\nApprove: https://github.com/acme/shop/pull/13",
+  "link": "https://github.com/acme/shop/pull/13",
+  "de": "Deploy Center: Freigabe gesucht für web (vercel), Commit bbbb222 auf acme/shop main. 0 von 1 Freigabe(n), angefragt von dev-one.\nFreigeben: ein zustimmendes Review auf PR #13 (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht.\nFreigeben: https://github.com/acme/shop/pull/13"
+ },
+ {
+  "case": "no pull request: the label route and the commit page",
+  "ask": {
+   "project": "solo",
+   "platform": "render",
+   "repo": "acme/shop",
+   "branch": "main",
+   "sha": "cccc333cccc333cccc333cccc333cccc333cccc",
+   "by": "dev-one",
+   "need": 2,
+   "have": [
+    {
+     "user": "dev-two"
+    }
+   ],
+   "prs": [],
+   "approveUrl": null,
+   "ready": false
+  },
+  "en": "Deploy Center: approval wanted for solo (render), commit cccc333 on acme/shop main. 1 of 2 approval(s), asked by dev-one.\nApprove: the label deploy-approved-by:your-login on an open issue that names cccc333cccc3 (your own reviews do not count). A person deploys it afterwards, not this message.\nApprove: https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc",
+  "link": "https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc",
+  "de": "Deploy Center: Freigabe gesucht für solo (render), Commit cccc333 auf acme/shop main. 1 von 2 Freigabe(n), angefragt von dev-one.\nFreigeben: das Label deploy-approved-by:dein-login auf einem offenen Issue, das cccc333cccc3 nennt (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht.\nFreigeben: https://github.com/acme/shop/commit/cccc333cccc333cccc333cccc333cccc333cccc"
+ },
+ {
+  "case": "changes requested are named",
+  "ask": {
+   "project": "held",
+   "platform": "vercel",
+   "repo": "acme/shop",
+   "branch": "main",
+   "sha": "bbbb222bbbb222bbbb222bbbb222bbbb222bbbb",
+   "by": "dev-one",
+   "need": 1,
+   "have": [
+    {
+     "user": "dev-two"
+    }
+   ],
+   "prs": [
+    {
+     "number": 13,
+     "url": "https://github.com/acme/shop/pull/13"
+    }
+   ],
+   "approveUrl": "https://github.com/acme/shop/pull/13",
+   "ready": false,
+   "blockOnChangesRequested": true,
+   "changesRequested": [
+    {
+     "user": "dev-three"
+    },
+    {
+     "user": "dev-four"
+    }
+   ]
+  },
+  "en": "Deploy Center: approval wanted for held (vercel), commit bbbb222 on acme/shop main. 1 of 1 approval(s), asked by dev-one.\nApprove: an approving review on PR #13 (your own reviews do not count). A person deploys it afterwards, not this message.\nChanges requested by dev-three, dev-four: resolve them first, then it goes live.\nApprove: https://github.com/acme/shop/pull/13",
+  "link": "https://github.com/acme/shop/pull/13",
+  "de": "Deploy Center: Freigabe gesucht für held (vercel), Commit bbbb222 auf acme/shop main. 1 von 1 Freigabe(n), angefragt von dev-one.\nFreigeben: ein zustimmendes Review auf PR #13 (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht.\nÄnderungen angefordert von dev-three, dev-four: erst klären, dann geht es live.\nFreigeben: https://github.com/acme/shop/pull/13"
+ },
+ {
+  "case": "a link that is no GitHub pull request falls back to the commit",
+  "ask": {
+   "project": "odd",
+   "repo": "acme/shop",
+   "branch": "release",
+   "sha": "bbbb222bbbb222bbbb222bbbb222bbbb222bbbb",
+   "by": "dev-one",
+   "need": 1,
+   "have": [],
+   "prs": [
+    {
+     "number": 1,
+     "url": "javascript:alert(1)"
+    }
+   ],
+   "approveUrl": "javascript:alert(1)",
+   "ready": false
+  },
+  "en": "Deploy Center: approval wanted for odd (?), commit bbbb222 on acme/shop release. 0 of 1 approval(s), asked by dev-one.\nApprove: an approving review on PR #1 (your own reviews do not count). A person deploys it afterwards, not this message.\nApprove: https://github.com/acme/shop/commit/bbbb222bbbb222bbbb222bbbb222bbbb222bbbb",
+  "link": "https://github.com/acme/shop/commit/bbbb222bbbb222bbbb222bbbb222bbbb222bbbb",
+  "de": "Deploy Center: Freigabe gesucht für odd (?), Commit bbbb222 auf acme/shop release. 0 von 1 Freigabe(n), angefragt von dev-one.\nFreigeben: ein zustimmendes Review auf PR #1 (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht.\nFreigeben: https://github.com/acme/shop/commit/bbbb222bbbb222bbbb222bbbb222bbbb222bbbb"
+ },
+ {
+  "case": "ready: nothing to share",
+  "ask": {
+   "project": "docs",
+   "need": 1,
+   "have": [
+    {
+     "user": "dev-two"
+    }
+   ],
+   "ready": true
+  }
+ }
+]

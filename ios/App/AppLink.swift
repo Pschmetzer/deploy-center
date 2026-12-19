@@ -1,0 +1,127 @@
+// Deploy Center for iPhone — What a deploycenter:// link asks the window for, and which project the window shows first.
+// Pure: ios/test.sh checks it. A link never starts anything: "deploy" only opens the question (IDEEN-12 C34).
+
+import Foundation
+
+/// The parts of the settings a link can scroll to: deploycenter://settings/keys and …/notifications.
+enum SettingsPart {
+    static let keys = "keys", notifications = "notifications"
+    static let all = [keys, notifications]
+}
+
+enum AppLink: Equatable {
+    /// The settings, at the top or at one of `SettingsPart.all`.
+    case settings(String?)
+    case insights, history, recent, reload
+    /// The deploy question of a project; nil when the link names none.
+    case deploy(String?)
+    /// The list with this search (`ListQuery`), e.g. "is:failed".
+    case search(String)
+    case show(key: String)
+    case showName(String, platform: String?)
+    /// Only opens the app: deploycenter:// alone, and links the Mac's widgets and setup codes use.
+    case home
+    case unsupported(String)
+
+    /// Nil for any other scheme.
+    static func parse(_ url: URL) -> AppLink? {
+        guard url.scheme?.lowercased() == "deploycenter" else { return nil }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? {
+            items.first(where: { $0.name == name })?.value.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        let sub = url.pathComponents.first(where: { $0 != "/" })?.lowercased()
+        switch (url.host ?? "").lowercased() {
+        case "settings": return .settings(sub.flatMap { SettingsPart.all.contains($0) ? $0 : nil })
+        case "insights": return .insights
+        case "history", "inbox": return .history
+        case "recent": return .recent
+        case "reload": return .reload
+        case "deploy": return .deploy(value("key"))
+        case "search": return .search(value("q") ?? "")
+        case "setup", "sessions", "disk", "log": return .home
+        case "", "select", "open", "project":
+            if let k = value("key") { return .show(key: k) }
+            if let n = value("project") { return .showName(n, platform: value("platform")) }
+            return .home
+        case let other: return .unsupported(other)
+        }
+    }
+
+    /// A link or a domain dragged onto the window ("shop-web.example.app", "https://shop-web.example.app/x"):
+    /// the project whose domain or name it is. Nil when none or several fit.
+    static func dropped(_ text: String, in projects: [PhoneProject]) -> PhoneProject? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return nil }
+        let host = (URL(string: t)?.host ?? t.split(separator: "/").first.map(String.init) ?? t).lowercased()
+        let byDomain = projects.filter { p in
+            guard let d = p.domain?.lowercased(), !d.isEmpty else { return false }
+            return d == host || URL(string: d)?.host == host || d.hasSuffix("//" + host)
+        }
+        if byDomain.count == 1 { return byDomain[0] }
+        let byName = projects.filter { $0.name.lowercased() == t.lowercased() }
+        return byName.count == 1 ? byName[0] : nil
+    }
+}
+
+/// The project a wide window shows when none is selected (IDEEN-74 ui 1538): a failed one, a waiting one,
+/// then the first pinned one, then the first of the list. Nil for an empty list.
+enum FirstShown {
+    static func pick(_ projects: [PhoneProject], pins: Set<String>) -> PhoneProject? {
+        projects.first { $0.group == .attention } ?? projects.first { $0.group == .waiting }
+            ?? projects.first { pins.contains($0.key) } ?? projects.first
+    }
+}
+
+/// The words of the undo bar (IDEEN-74 ui 1540): one or two names, or how many from three on.
+enum UndoWords {
+    static func text(_ names: [String]) -> String {
+        switch names.count {
+        case 0: return ""
+        case 1: return L("\(names[0]) starts in a moment …", "\(names[0]) startet gleich …")
+        case 2: return L("\(PhoneProject.nameList(names)) start in a moment …", "\(PhoneProject.nameList(names)) starten gleich …")
+        default: return L("\(names.count) projects start in a moment …", "\(names.count) Projekte starten gleich …")
+        }
+    }
+    /// What VoiceOver says when the bar appears.
+    static func announcement(_ names: [String], seconds: Int) -> String {
+        names.count == 1 ? L("\(names[0]) starts in \(seconds) seconds. You can cancel it.", "\(names[0]) startet in \(seconds) Sekunden. Abbrechen möglich.")
+            : L("\(names.count) projects start in \(seconds) seconds. You can cancel them.", "\(names.count) Projekte starten in \(seconds) Sekunden. Abbrechen möglich.")
+    }
+}
+
+/// The page a note without a project, a quick action or the "Open Settings" button of a note leads to (IDEEN-74 ui 1583, 1584, 1593).
+enum AppPage {
+    static let keys = "keys", insights = "insights", history = "history", recent = "recent"
+    /// The id of the note "a key was refused".
+    static let keyNote = "key-refused"
+    /// A tapped note about no project: its id says where it goes on.
+    static func forNote(_ id: String) -> String {
+        if id == keyNote { return keys }
+        if id == "morning-summary" || id == "evening-summary" { return insights }
+        return history
+    }
+}
+
+/// Words of the quick actions and of the note about a refused key.
+enum QuickWords {
+    /// "3 waiting · 1 failed" without a name, for the quick action while names are hidden (IDEEN-74 ui 1585); nil when nothing waits.
+    static func counts(waiting: Int, failed: Int) -> String? {
+        var parts: [String] = []
+        if waiting > 0 { parts.append(L("\(waiting) waiting", "\(waiting) warten")) }
+        if failed > 0 { parts.append(L("\(failed) failed", "\(failed) Fehler")) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+    /// Names the host whose key was refused, never a project (IDEEN-74 ui 1592).
+    static func refused(by hosts: [String]) -> String {
+        guard !hosts.isEmpty else {
+            return L("A key was refused. Open Deploy Center and check the keys in Settings.",
+                     "Ein Schlüssel wurde abgelehnt. Öffne Deploy Center und prüfe die Schlüssel in den Einstellungen.")
+        }
+        let who = hosts.joined(separator: L(" and ", " und "))
+        return hosts.count == 1 ? L("\(who) refused the key. Open Deploy Center and check the keys in Settings.",
+                                    "\(who) hat den Schlüssel abgelehnt. Öffne Deploy Center und prüfe die Schlüssel in den Einstellungen.")
+            : L("\(who) refused their keys. Open Deploy Center and check the keys in Settings.",
+                "\(who) haben ihre Schlüssel abgelehnt. Öffne Deploy Center und prüfe die Schlüssel in den Einstellungen.")
+    }
+}

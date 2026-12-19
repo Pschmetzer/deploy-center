@@ -39,6 +39,14 @@ struct ManagedConfig: Equatable {
     var undoWindowMinSeconds: Int?
     var minimumAppVersion: String?
     var notificationPreview: String?
+    /// Keys (IDEEN-74 G): only fine-grained GitHub tokens, keys from the Mac link allowed, the company's own OAuth app
+    /// for the GitHub sign-in, and whether the person may change a key after set-up (deleting stays possible).
+    var githubFineGrainedOnly: Bool?
+    var allowLinkedKeys: Bool?
+    var githubOAuthClientId: String?
+    var allowKeyEdit: Bool?
+    /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
+    var allowedEmailDomains: [String]?
     /// Keys that were set but could not be used, with why (for the settings page and the MDM feedback).
     var problems: [String] = []
     /// Keys this version does not know (a newer profile, or a typo).
@@ -54,11 +62,15 @@ struct ManagedConfig: Equatable {
         ("allowedProviders", "string[]"), ("vercelTeamIds", "string[]"), ("githubOrgs", "string[]"), ("blockedProjects", "string[]"),
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
+        ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
+        ("allowedEmailDomains", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
 
     var isManaged: Bool { self != ManagedConfig() }
+    /// What the MDM set for this app now (an empty configuration when none).
+    static var current: ManagedConfig { read(UserDefaults.standard.dictionary(forKey: defaultsKey)) }
 
     // MARK: Reading
 
@@ -131,6 +143,16 @@ struct ManagedConfig: Equatable {
         if let p = text("notificationPreview", max: 10) {
             if previews.contains(p.lowercased()) { c.notificationPreview = p.lowercased() } else { c.problems.append("notificationPreview: must be none, counts or full") }
         }
+        c.githubFineGrainedOnly = bool("githubFineGrainedOnly")
+        c.allowLinkedKeys = bool("allowLinkedKeys")
+        if let id = text("githubOAuthClientId", max: 40) {
+            if DeviceFlow.validClientId(id) { c.githubOAuthClientId = id } else { c.problems.append("githubOAuthClientId: letters, digits and dots only") }
+        }
+        c.allowKeyEdit = bool("allowKeyEdit")
+        if let l = list("allowedEmailDomains") {
+            let bad = l.filter { AccountIdentity.domain(ofEmail: "x@" + $0) == nil }
+            if bad.isEmpty { c.allowedEmailDomains = l.map { $0.lowercased() } } else { c.problems.append("allowedEmailDomains: \(bad.joined(separator: ", ")) is not a domain") }
+        }
         c.problems.sort()
         return c
     }
@@ -185,6 +207,8 @@ struct ManagedConfig: Equatable {
 
     enum Action: Equatable {
         case deploy, rollback, bulkDeploy(Int), exportSettings, shareDiagnostics, demoMode, linkMac
+        /// Saving or replacing a key, using keys that came with the Mac link. Deleting a key is never refused (an emergency).
+        case saveKey, linkedKeys, deleteKey
         /// Starts, stops or switches something on a host.
         var changesAHost: Bool { switch self { case .deploy, .rollback, .bulkDeploy: return true; default: return false } }
     }
@@ -214,6 +238,12 @@ struct ManagedConfig: Equatable {
             if allowDemoMode == false { return L("\(org) turned the demo mode off.", "\(org) hat den Demo-Modus ausgeschaltet.") }
         case .linkMac:
             if allowMacLink == false { return L("\(org) does not allow the link to a Mac over iCloud.", "\(org) erlaubt die Verbindung zum Mac über iCloud nicht.") }
+        case .saveKey:
+            if allowKeyEdit == false { return L("\(org) set up the keys of this iPhone; they cannot be changed here.", "\(org) hat die Schlüssel dieses iPhones eingerichtet; sie lassen sich hier nicht ändern.") }
+        case .linkedKeys:
+            if allowLinkedKeys == false { return L("\(org) wants a key of this iPhone's own, not the Mac's.", "\(org) möchte einen eigenen Schlüssel für dieses iPhone, nicht den des Macs.") }
+        case .deleteKey:
+            return nil
         }
         return nil
     }
@@ -221,7 +251,8 @@ struct ManagedConfig: Equatable {
     // MARK: Feedback to the MDM
 
     /// What the app reports back (com.apple.feedback.managed): state, never names, logins or keys.
-    static func feedback(config: ManagedConfig, appVersion: String, keysSet: [String], oldestKeyDays: Int?, now: Date) -> [String: Any] {
+    static func feedback(config: ManagedConfig, appVersion: String, keysSet: [String], oldestKeyDays: Int?, now: Date,
+                         soonestKeyEnd: Date? = nil) -> [String: Any] {
         var f: [String: Any] = [
             "appVersion": String(appVersion.prefix(20)),
             "versionOK": config.versionOK(appVersion),
@@ -234,6 +265,8 @@ struct ManagedConfig: Equatable {
             f["oldestKeyDays"] = d
             if let m = config.keyMaxAgeDays { f["keyTooOld"] = d > m }
         }
+        // The soonest end of a key (GitHub fine-grained, Vercel), in whole days: the IT sees a key about to stop working.
+        if let e = soonestKeyEnd { f["keyEndsInDays"] = KeyPolicy.daysLeft(e, now: now) }
         return f
     }
 }
