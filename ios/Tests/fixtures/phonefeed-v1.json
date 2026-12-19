@@ -145,6 +145,10 @@
     "since": "2026-12-01",
     "swap": false
   },
+  "readonly": {
+    "by": null,
+    "on": false
+  },
   "savings": {
     "asOf": "2026-12-18T15:00:00Z",
     "complete": true,

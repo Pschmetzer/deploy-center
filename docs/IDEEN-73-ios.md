@@ -117,7 +117,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 
 61. [Mac·S] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“). Ort: `Asks.swift`.
 62. [Mac·M] Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus). Ort: `PhoneStore.deploy`.
-63. [Cloud·S] Feed-Feld `readonly` (Mac im Beobachter-Modus). Ort: phone-feed.
+63. [Cloud·S] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im Beobachter-Modus). Ort: phone-feed.
 64. [Mac·S] Face ID mit `LAContext.localizedFallbackTitle` leer bei „Nur Biometrie“. Ort: `PhoneStore.authenticate`.
 65. [Mac·S] `LAContext.evaluatedPolicyDomainState` merken: neue Gesichter/Finger → Schlüssel erneut bestätigen. Ort: `PhoneStore.swift`, `Keychain.swift`.
 66. [Mac·M] Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“. Ort: `Keychain.swift`.
