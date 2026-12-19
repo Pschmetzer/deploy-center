@@ -238,6 +238,9 @@ if type != "object" then "the file must be a JSON object" else
   # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
   (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
      | list("approverGroups.\($g)"; select((type == "string" and test("^[A-Za-z0-9-]+$")) | not) | "approverGroups.\($g): \(tojson) is not a GitHub login") end),
+  # One person, one group: someone in two groups would cover both alone (approvalsFromGroups asks for different people).
+  (select(has("approverGroups") and (.approverGroups | type) == "object") | [.approverGroups | to_entries[] | .key as $g | (.value | if type == "array" then .[] else empty end) | strings | {l:ascii_downcase, g:$g}]
+     | group_by(.l)[] | select(length > 1) | "approverGroups: \(.[0].l) is in \(map(.g) | sort | join(" and ")); a person belongs to one group"),
   (select(has("changeNoteTemplate")) | .changeNoteTemplate | if type == "string" and length > 0 and (utf8bytelength <= 4096) then empty else "changeNoteTemplate: a text of at most 4096 bytes" end),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value

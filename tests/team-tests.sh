@@ -434,6 +434,9 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
   setg '{"dev":["dev-two"]}' 2
   out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
   expect "groups: more groups asked for than named shuts it" "$rc:$(echo "$out" | grep -c 'names 1 group(s): it can never be met')" "1:1"
+  setg '{"dev":["dev-two"],"ops":["Dev-Two"]}' 2
+  out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
+  expect "groups: one person in two groups shuts it (they would cover both alone)" "$rc:$(echo "$out" | grep -c 'one person in more than one group: dev-two (dev, ops)')" "1:1"
   # overrides.json can raise approvalsFromGroups, never lower it or bring its own groups.
   setg '{"dev":["dev-two"],"ops":["dev-five"]}' 1
   cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/ov.g" 2>/dev/null || echo '{}' > "$tmp/ov.g"
@@ -442,9 +445,9 @@ expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/
   jq -c '. + {approvalsFromGroups:0}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
   expect "groups: overrides.json cannot lower it" "$("${D[@]}" config --json | jq -r '.projects.web.approvalsFromGroups.value')" "1"
   cp "$tmp/ov.g" "$DEPLOYS_CONFIG/overrides.json"
-  printf '%s\n' '{"version":1,"approverGroups":{"ops":["@acme/ops", 3]},"projects":{"a":{"approvalsFromGroups":11}}}' > "$tmp/grp-bad.json"
+  printf '%s\n' '{"version":1,"approverGroups":{"ops":["@acme/ops", 3, "dev-one"],"dev":["Dev-One"]},"projects":{"a":{"approvalsFromGroups":11}}}' > "$tmp/grp-bad.json"
   out="$("${D[@]}" team validate "$tmp/grp-bad.json" 2>&1)"; rc=$?
-  expect "validate: approverGroups takes logins, approvalsFromGroups 0 to 10" "$rc:$(echo "$out" | grep -c 'is not a GitHub login\|approvalsFromGroups: must be a whole number')" "1:3"
+  expect "validate: approverGroups takes logins, approvalsFromGroups 0 to 10" "$rc:$(echo "$out" | grep -c 'is not a GitHub login\|approvalsFromGroups: must be a whole number\|dev-one is in dev and ops; a person belongs to one group')" "1:4"
   exit "$fails"
 ); fails=$?
 

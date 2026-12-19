@@ -160,6 +160,14 @@ enum TeamRules {
                     }
                     f.approverGroups[name] = logins
                 }
+                // One person, one group: someone in two groups would cover both alone.
+                var seen: [String: String] = [:]
+                for (name, logins) in f.approverGroups.sorted(by: { $0.key < $1.key }) {
+                    for l in Set(logins.map { $0.lowercased() }).sorted() {
+                        if let other = seen[l] { f.problems.append("approverGroups: \(l) is in \(other) and \(name); a person belongs to one group") }
+                        else { seen[l] = name }
+                    }
+                }
             } else { f.problems.append("approverGroups: must be an object") }
         }
         if let t = top["changeNoteTemplate"] {

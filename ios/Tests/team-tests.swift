@@ -160,6 +160,8 @@ func runTeamRuleTests(fixtures: String) {
     let gr = TeamRules.rules(for: "shop-web", in: gbad)
     check(gr.problems.count == 2 && gr.problems.contains { $0.contains("not a GitHub login") } && gr.problems.contains { $0.contains("names 1 group(s)") },
           "groups: a team name and more groups than named are problems (fail closed) \(gr.problems)")
+    let twice = TeamRules.parse(Data(#"{"approverGroups":{"dev":["dev-two"],"ops":["Dev-Two","ops-one"]},"approvalsFromGroups":2}"#.utf8))
+    check(twice.problems == ["approverGroups: dev-two is in dev and ops; a person belongs to one group"], "groups: one person in two groups is a problem \(twice.problems)")
 
     // freezeExempt and requireRollbackPlan: tests/fixtures/team/files/acme/freeze/deploy-center.json, read as lib/team.sh reads it
     let cmData = FileManager.default.contents(atPath: fixtures + "/../../../tests/fixtures/team/files/acme/freeze/deploy-center.json") ?? Data()

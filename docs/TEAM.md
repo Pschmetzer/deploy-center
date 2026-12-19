@@ -333,7 +333,8 @@ needs one approval, so it also needs at least that many approvals:
 
 Four approvals from `dev` are still refused: "Groups (approvalsFromGroups): approvals from 2 different groups of
 approverGroups count; found 1 (dev). Still open: ops." An approval from someone in no group counts towards
-`approvals`, not towards a group. Logins match in any case; a GitHub team (`@org/team`) is not read here.
+`approvals`, not towards a group. A person belongs to one group only: a login in two groups (which would cover both
+alone) is an error in the file. Logins match in any case; a GitHub team (`@org/team`) is not read here.
 `overrides.json` on your Mac can raise `approvalsFromGroups`, never lower it, and cannot bring its own groups. A file
 that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed, and
 `--force` does not get past a broken file. Otherwise `--force "reason"` goes past a missing group; the team journal names the groups that approved. `deploys team ask --json` has

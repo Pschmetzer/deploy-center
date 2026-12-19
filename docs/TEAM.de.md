@@ -338,7 +338,8 @@ braucht eine Freigabe, also braucht es auch mindestens so viele Freigaben:
 
 Vier Freigaben aus `dev` werden trotzdem abgelehnt: „Groups (approvalsFromGroups): approvals from 2 different groups
 of approverGroups count; found 1 (dev). Still open: ops.“ Eine Freigabe von jemandem ohne Gruppe zählt für
-`approvals`, nicht für eine Gruppe. Logins passen unabhängig von Groß- und Kleinschreibung; ein GitHub-Team
+`approvals`, nicht für eine Gruppe. Eine Person gehört nur zu einer Gruppe: ein Login in zwei Gruppen (der beide allein
+abdecken würde) ist ein Fehler in der Datei. Logins passen unabhängig von Groß- und Kleinschreibung; ein GitHub-Team
 (`@org/team`) wird hier nicht gelesen. `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
 und keine eigenen Gruppen mitbringen. Eine Datei, die mehr Gruppen verlangt, als sie nennt, ist nie erfüllbar: das
 Deploy bleibt zu, bis die Datei behoben ist, und `--force` kommt an einer kaputten Datei nicht vorbei. Sonst geht
