@@ -17,6 +17,8 @@ Every detail passes through the app's masking first; a detail it cannot mask is 
 The commit of a deploy or rollback goes in as its SHA (`sha`). Its title goes in (`commitTitle`) only when the setting
 "Log commit titles" is on; it is off by default, because a commit title can name a customer or a plan. While the setting
 is off, a detail that quotes the title has it replaced with `[commit title not logged]`.
+A deploy can also carry `teamFile`, the commit of the team file whose rules applied to it, and `team.loaded` names that
+file when it is read.
 
 ## Where and how long
 
@@ -37,6 +39,10 @@ deploys audit verify audit.jsonl
 The app's own check also names a line whose time is earlier than the line before: the phone's clock was set back, so
 those times are not certain, even though the chain holds. It also names a line whose `seq` is not the one before plus one:
 a line before it is missing or two lines were swapped.
+
+When the app finds its own chain broken, it writes a `chain.restarted` line that names the broken lines in `brokenAt`
+and links on from the last line, so the log goes on and the break stays visible. Its check then says that the break was
+noted, but it still counts as broken: only the lines before the break and those after the note can be relied on.
 
 For an export the app builds a small JSON manifest to go beside the lines (`AuditLog.manifest`; the export screen
 itself is still to come). Its `kind` is `deploy-center-audit-export`; it holds the device hash, the app version, the first and last time, the number of lines, the hash and `seq` of the first and last line, and whether
@@ -97,4 +103,8 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `deploy.unclear` | `deploy` | not yet | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
 | `deploy.clarified` | `deploy` | not yet | What became of an unclear start, with the same attempt id. |
 | `account.relabeled` | `settings` | not yet | An account's label changed: old and new label. |
+| `chain.restarted` | `chain` | not yet | The app found its log's chain broken: this line names the broken lines and the log goes on from there. |
+| `app.updated` | `update` | not yet | The app was updated: the version before and now. |
+| `team.loaded` | `settings` | not yet | The team file was read: its repository and the commit of the file, so it is clear which rules applied. |
+| `observer.changed` | `settings` | not yet | Observer mode was switched on or off, and from where. |
 | `note` | `note` | not yet | Any other note. |
