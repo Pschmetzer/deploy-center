@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-11">
 <meta property="og:title" content="Firebase Hosting im Terminal zurück- und vorrollen · Deploy Center">
 <meta property="og:description" content="Firebase-Projekt und Access-Token setzen, dann mit deploys firebase deploy und rollback --yes eine fertige Hosting-Version live schalten. Was es ablehnt.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/",
   "datePublished": "2026-12-11",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -127,6 +127,44 @@
     "item": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/"
    }
   ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Firebase Hosting im Terminal zurück- und vorwärtsrollen",
+  "description": "Firebase-Projekt und Access-Token setzen, dann mit deploys firebase deploy und rollback --yes eine fertige Hosting-Version live schalten. Was es ablehnt.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Projekt und Token setzen",
+    "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/#token"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Anbieter einschalten",
+    "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/#turn-on"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Sites auflisten",
+    "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/#look"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Vorwärts rollen",
+    "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/#deploy"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Zurückrollen",
+    "url": "https://deploycenter.app/de/anleitungen/firebase-hosting-im-terminal-zurueckrollen-und-vorwaerts/#rollback"
+   }
+  ]
  }
 ]
 </script>
@@ -142,7 +180,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Firebase Hosting im Terminal zurück- und vorwärtsrollen</h1>
 <p class="answer">Firebase Hosting hat keinen Build-Dienst: firebase deploy oder dein CI lädt Dateien hoch und schaltet eine Version live. Deploy Center schaltet eine fertige Version live, vorwärts auf die neueste oder zurück auf die vorherige. Es lädt nie Dateien hoch und baut nichts.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/firebase-hosting-roll-back-and-forward-from-the-terminal/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="token">1. Projekt und Token setzen</h2>

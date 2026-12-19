@@ -59,6 +59,7 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Subagent | `build-doctor` | Read-only, Haiku: every project that fails right now, with the first error, its kind and the fix to make. Points to `/deploy-center:deploys-fix`. |
 | Subagent | `cost-watch` | Read-only, Haiku: the month's build cost and projection, team budgets, Actions minutes, the most expensive projects. Sets no limit. |
 | Subagent | `pr-queue` | Read-only, Haiku: open pull requests and what blocks each, green bot pull requests, previews to review, what waits to go live. Merges nothing. |
+| Hook | SubagentStop (option `agent_runs`) | After every subagent run, writes repo, agent, model, tokens, an API-price estimate and the start of the answer to `agent-runs.jsonl` in Deploy Center's config folder, in the background; `deploys agents runs` and the app's Agents card show them. Local only. Off: `agent_runs` false or `DEPLOYS_AGENT_RUNS=off`. |
 | Hook | Session heartbeat (option `session_control`) | Writes one small file per session to `~/.config/deploys/control`, and hands a message from `deploys control send` to the session at its next step. Off by default. [Details](#session-control) |
 | MCP | optional, not loaded | See [MCP server](#mcp-server). |
 

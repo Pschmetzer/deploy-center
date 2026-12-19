@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-11-16">
 <meta property="og:title" content="AWS Amplify Auto-Build abschalten · Deploy Center">
 <meta property="og:description" content="Schalte den Auto-Build eines Branches in AWS Amplify Hosting mit der AWS CLI ab, starte Builds selbst und sieh, was sonst noch baut.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/aws-amplify-auto-build-abschalten/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/aws-amplify-auto-build-abschalten/",
   "datePublished": "2026-11-16",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -170,7 +170,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>AWS Amplify: Auto-Build für einen Branch abschalten</h1>
 <p class="answer">Führe <code>aws amplify update-branch --app-id &lt;id&gt; --branch-name main --no-enable-auto-build</code> aus. Dann startet ein Push auf diesen Branch keinen Build mehr. Du startest ihn selbst mit <code>aws amplify start-job --job-type RELEASE</code>. Andere Branches behalten ihre eigene Einstellung.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/aws-amplify-disable-auto-build/" hreflang="en" lang="en">English version</a></p>
 
 <p>Amplify Hosting rechnet Build-Minuten ab. Bei einem Git-verbundenen Branch mit aktivem Auto-Build baut jeder Push. Den aktuellen Preis je Build-Minute findest du auf der Preisseite von AWS Amplify. Entscheidend ist: Ein Branch mit zwanzig Pushes am Tag baut zwanzigmal.</p>

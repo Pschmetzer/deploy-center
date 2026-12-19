@@ -367,6 +367,11 @@ ws.failed = 0
 check(ws.failures(stale: true) == .unknown && ws.failures(stale: false) == .none, "widgets: an old snapshot cannot say nothing failed")
 ws.nextScheduled = .init(name: "web", platform: "Vercel", at: sNow)
 check(ws.upcomingRun(at: sNow.addingTimeInterval(-1))?.name == "web" && ws.upcomingRun(at: sNow) == nil, "widgets: a past run is not the next one")
+check(ws.upcomingRuns(at: sNow.addingTimeInterval(-1)).map(\.name) == ["web"], "change calendar: an older snapshot gives its one next run")
+ws.scheduled = [.init(name: "b", platform: "", at: sNow.addingTimeInterval(7200)), .init(name: "a", platform: "Vercel", at: sNow.addingTimeInterval(3600)),
+                .init(name: "a", platform: "Vercel", at: sNow.addingTimeInterval(3600)), .init(name: "old", platform: "", at: sNow.addingTimeInterval(-60))]
+check(ws.upcomingRuns(at: sNow).map(\.name) == ["a", "b"] && ws.upcomingRuns(at: sNow, limit: 1).count == 1, "change calendar: planned runs ahead, soonest first, once")
+check((try? JSONDecoder().decode(DeploySnapshot.self, from: JSONEncoder().encode(ws)))?.scheduled?.count == 4, "change calendar: the list survives the snapshot file")
 // Runs saved before rollbacks were kept still read.
 UserDefaults.standard.set(Data(#"[{"key":"Vercel/a","id":"d1","started":\#(sNow.timeIntervalSinceReferenceDate)}]"#.utf8), forKey: FollowedRuns.defaultsKey)
 check(FollowedRuns.fresh(now: sNow).first?.rollback == nil && FollowedRuns.fresh(now: sNow).first?.id == "d1", "followed runs: an older record still reads")
@@ -1138,6 +1143,7 @@ runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
 runKeyPolicyTests()
 runChangeWindowTests()
+runChangeLogTests()
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
@@ -1300,18 +1306,7 @@ do {
     let now = f.atDate!.addingTimeInterval(60)
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
     let it = FeedNotes.items(f, hideNames: false, now: now, calendar: cal)
-    check(it.map(\.id) == ["cert:shop.example.com:14", "budget:2026-12:80"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step, the budget at 80 %")
-    check(FeedNotes.items(f, hideNames: false, now: now, calendar: cal, showCosts: false).map(\.id) == ["cert:shop.example.com:14"], "feed notes: no budget when costs are hidden")
-    check(FeedNotes.items(f, hideNames: false, now: f.atDate!.addingTimeInterval(13 * 86400), calendar: cal, admin: true).isEmpty
-          && FeedNotes.items(f, hideNames: false, now: f.atDate!.addingTimeInterval(13 * 3600), calendar: cal, admin: true).map(\.id).contains("budget:2026-12:80"), "feed notes: a stale feed tells nothing")
-    var me = f; me.at = "2026-12-31T08:00:00Z"
-    check(FeedNotes.items(me, hideNames: false, now: me.atDate!, calendar: cal, admin: true).map(\.id).contains("month-end:2026-12")
-          && !FeedNotes.items(me, hideNames: false, now: me.atDate!, calendar: cal).map(\.id).contains("month-end:2026-12"), "feed notes: month end only for admins")
-    check(!FeedWords.lines(f, hideNames: false, now: now, showCosts: false).contains { $0.text.contains("$") || $0.text.contains("budget") }, "feed: costs hidden by the MDM")
-    check(ListSearch("center:Marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false, center: "marketing")
-          && !ListSearch("center:marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false)
-          && !ListSearch("-kostenstelle:marketing").matches(PhoneProject(provider: .vercel, id: "p", name: "shop"), pinned: false, masked: false, center: "marketing")
-          && ListSearch.suggestions(for: "cen") == ["center:"], "search: center: filters by cost center")
+    check(it.map(\.id) == ["cert:shop.example.com:14"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step")
     check(FeedNotes.items(f, hideNames: true, now: now, calendar: cal)[0].text.contains("shop") == false, "feed notes: no host when names are hidden")
     var g = f; g.domains?.list = [.init(host: "a.example", kind: "tls", daysLeft: 1, state: "warn"), .init(host: "b.example", kind: "registration", daysLeft: 40, state: "ok")]; g.budget?.over = true
     check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")

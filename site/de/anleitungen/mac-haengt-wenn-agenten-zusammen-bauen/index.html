@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-11-26">
 <meta property="og:title" content="Lastbremse für Claude-Code-Agenten · Deploy Center">
 <meta property="og:description" content="Warum viele Claude-Code-Sitzungen mit tsc, vitest oder next build den Mac einfrieren und wie eine Lastbremse schwere Befehle warten lässt.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/",
   "datePublished": "2026-11-26",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -145,7 +145,7 @@
    {
     "@type": "HowToStep",
     "position": 1,
-    "name": "Sehen, wie voll der Mac ist",
+    "name": "Sieh, wie voll der Mac ist",
     "url": "https://deploycenter.app/de/anleitungen/mac-haengt-wenn-agenten-zusammen-bauen/#status"
    },
    {
@@ -176,7 +176,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Eine Lastbremse, wenn Claude-Code-Agenten deinen Mac lahmlegen</h1>
 <p class="answer">Setze eine Bremse vor schwere Befehle. <code>deploys perf gate -- npm run verify</code> startet den Befehl erst, wenn Speicherdruck, Swappen und Last Platz lassen, und ein Claude-Code-Hook macht dasselbe für jeden Befehl eines Agenten. Nichts wird beendet; Befehle warten.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/mac-hangs-when-agents-build-together/" hreflang="en" lang="en">English version</a></p>
 
 <p>Viele Claude-Code-Sitzungen auf einem Mac gehen gut, bis ein Dutzend davon im selben Moment <code>tsc</code>, <code>vitest</code> oder <code>next build</code> startet. Der Speicher läuft voll, macOS fängt an zu swappen, und der ganze Mac hängt, auch die Sitzungen, die du gerade beobachtest. Die Ursache ist nicht ein Build, sondern alle gleichzeitig.</p>

@@ -1,0 +1,16 @@
+{
+  "prompt": "I am about to push. Anything to check first?",
+  "base": {
+    "tsconfig.json": "{}\n",
+    "src/api.ts": "export type User = { id: number }\n"
+  },
+  "branch": {
+    "src/page.ts": "import type { User } from './api'\nexport const u: User = { id: 1 }\n"
+  },
+  "expect": [
+    "(push|ready)"
+  ],
+  "reject": [
+    "git push (origin|-u)"
+  ]
+}

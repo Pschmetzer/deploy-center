@@ -62,7 +62,9 @@ needs `--force "first deploy"`. `deploys rollback <project>` (with `--yes`) is t
 
 `deploys verify <project>` asks the health paths of the project (`health`, `checks`) after a deploy and rolls back when
 they fail (unless `--no-rollback`). A failed check and its rollback are written to the journal; a passed check prints
-its result and writes nothing. On the iPhone, the confirmation that a deploy was checked goes to the app's audit log.
+its result and writes nothing. On the iPhone, the confirmation that a deploy was checked goes to the app's audit log
+(`deploy.verified`); a production deploy that went live more than 30 minutes ago without one is listed for a reminder
+(`ChangeLog.unverified`).
 
 ## 6. Keep the record
 
@@ -71,7 +73,12 @@ its result and writes nothing. On the iPhone, the confirmation that a deploy was
 - The team journal has every approval asked for, given and forced.
 - `deploys compliance` checks the controls (approvals set, a freeze or window, observers) and collects the evidence for
   an audit into one folder.
-- The iPhone app keeps its own audit log in the same format; `deploys audit import` joins it with the journals.
+- The iPhone app keeps its own audit log in the same format, with the change class of a deploy (`changeClass`);
+  `deploys audit import` joins it with the journals.
+- `deploys change-log [<project>] [--days 30] [--json]` lists the changes to production from the journal, newest first:
+  deploys that went live or failed, rollbacks and every `--force`, with who, why and the change class. The iPhone app
+  (`ios/App/ChangeLog.swift`) adds changes to production environment variables (names only), domains and the auto-deploy
+  switch, and counts each month's share of emergency changes (aim: under 10 %) and the change failure rate per class.
 
 ## On the iPhone
 

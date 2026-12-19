@@ -138,6 +138,25 @@ expect "a literal secret in a header is refused" "$?:$(grep -c 'looks like a sec
 out="$(hook_cli add bad "$SECRET" --header 'Authorization: Bearer abc123$x' 2>&1)"
 expect "a secret with a \$ somewhere in it is still refused" "$?:$(grep -c 'looks like a secret' <<< "$out")" "1:1"
 expect "nothing was saved by the refusals" "$(hook_list_raw | jq length)" "1"
+# Header names in any letter case, token shapes in any header, and --body / --status-url.
+for hdr in 'X-API-KEY: abc123' 'AUTHORIZATION: Bearer abc123' 'X-Auth-TOKEN: abc123' 'x-api-key: abc123' 'X-Trace: ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123'; do
+  out="$(hook_cli add bad "$SECRET" --header "$hdr" 2>&1)"
+  expect "a literal secret in '${hdr%%:*}' is refused" "$?:$(grep -c 'looks like a secret' <<< "$out")" "1:1"
+done
+out="$(hook_cli add bad "$SECRET" --header 'X-API-KEY: $HOOK_KEY' 2>&1)"; expect "an upper-case key header with a reference is fine" "$?" "0"
+hook_cli remove bad >/dev/null 2>&1
+out="$(hook_cli add bad "$SECRET" --body '{"ref":"main","token":"abc123"}' 2>&1)"
+expect "a body with a literal token value is refused" "$?:$(grep -c 'holds a secret' <<< "$out")" "1:1"
+out="$(hook_cli add bad "$SECRET" --body '{"data":{"Api_Key":"abc"}}' 2>&1)"; expect "a nested credential key in the body is refused" "$?" "1"
+out="$(hook_cli add bad "$SECRET" --body '{"note":"sk-abcdefghijklmnopqrstuvwxyz"}' 2>&1)"; expect "a token shape anywhere in the body is refused" "$?" "1"
+out="$(hook_cli add bad "$SECRET" --status-url 'https://api.example.com/status?id=7&access_token=abc' 2>&1)"
+expect "a status URL with a token parameter is refused" "$?:$(grep -c 'carries a token' <<< "$out")" "1:1"
+out="$(hook_cli add bad "$SECRET" --status-url 'https://api.example.com/status?KEY=abc' 2>&1)"; expect "... in any letter case" "$?" "1"
+out="$(hook_cli add bad "$SECRET" --status-url 'https://api.example.com/s/glpat-abcdefghijklmnopqrstu' 2>&1)"; expect "a token shape in the status URL path is refused" "$?" "1"
+expect "nothing was saved by these refusals" "$(hook_list_raw | jq length)" "1"
+out="$(hook_cli add ok2 "$SECRET" --body '{"ref":"main","token":""}' --status-url 'https://api.example.com/status?id=7&page=1' 2>&1)"
+expect "a plain body and status URL are kept" "$?:$(hook_entry ok2 | jq -r '.statusUrl')" "0:https://api.example.com/status?id=7&page=1"
+hook_cli remove ok2 >/dev/null 2>&1
 
 # --- trigger: success ---
 : > "$CALLS"

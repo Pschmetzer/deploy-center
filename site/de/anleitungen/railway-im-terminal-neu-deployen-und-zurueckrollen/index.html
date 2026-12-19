@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-11">
 <meta property="og:title" content="Railway im Terminal neu deployen und zurückrollen · Deploy Center">
 <meta property="og:description" content="Railway-Token speichern, einen Service mit deploys railway deploy --yes neu deployen, abbrechen, zurückrollen und das Build-Log lesen. Mit Fehlerbildern.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/",
   "datePublished": "2026-12-11",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -127,6 +127,44 @@
     "item": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/"
    }
   ]
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "Railway-Service im Terminal neu deployen und zurückrollen",
+  "description": "Railway-Token speichern, einen Service mit deploys railway deploy --yes neu deployen, abbrechen, zurückrollen und das Build-Log lesen. Mit Fehlerbildern.",
+  "step": [
+   {
+    "@type": "HowToStep",
+    "position": 1,
+    "name": "Token anlegen",
+    "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/#token"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 2,
+    "name": "Anbieter einschalten und Token speichern",
+    "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/#turn-on"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 3,
+    "name": "Push-Deploys in Railway stoppen",
+    "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/#push"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 4,
+    "name": "Einen Service neu deployen",
+    "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/#deploy"
+   },
+   {
+    "@type": "HowToStep",
+    "position": 5,
+    "name": "Abbrechen, zurückrollen, Log lesen",
+    "url": "https://deploycenter.app/de/anleitungen/railway-im-terminal-neu-deployen-und-zurueckrollen/#more"
+   }
+  ]
  }
 ]
 </script>
@@ -142,7 +180,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Railway-Service im Terminal neu deployen und zurückrollen</h1>
 <p class="answer">Railway deployt einen Service, wenn sein verbundener Branch einen Push bekommt. Deploy Center deployt einen Service neu, bricht ein laufendes Deployment ab, geht zu einem früheren zurück und liest ein Build-Log. Es kann den Push-Auslöser nicht abschalten und nimmt nie einen Commit.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/railway-redeploy-and-roll-back-from-the-terminal/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="token">1. Token anlegen</h2>

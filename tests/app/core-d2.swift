@@ -35,6 +35,24 @@ import AppKit
     Journal.append(JournalEntry(platform: "vercel", name: "next", result: "live", seconds: 5, detail: nil)); Journal.flush()
     expect("journal: next append merges the pending file", FileManager.default.fileExists(atPath: Journal.pendingURL.path), false)
     expect("journal: both are in the journal", Set(Journal.load(limit: .max).map(\.name)).isSuperset(of: ["keep", "next"]), true)
+    // A lock left behind is taken away (as lib/locking.sh does), so entries do not stay in .pending for good.
+    expect("journal: fresh lock is not stale", Journal.isStale(age: 5, holderAlive: nil), false)
+    expect("journal: old folder lock is stale", Journal.isStale(age: 31, holderAlive: nil), true)
+    expect("journal: a living holder keeps it longer", Journal.isStale(age: 120, holderAlive: true), false)
+    expect("journal: a living holder loses it after six times", Journal.isStale(age: 181, holderAlive: true), true)
+    expect("journal: a dead holder loses it", Journal.isStale(age: 31, holderAlive: false), true)
+    expect("journal: pid in a lock file", Journal.holder("4242\n"), Int32(4242))
+    expect("journal: no pid in other text", Journal.holder("x1"), nil as Int32?)
+    mkdir(lockDir, 0o700)
+    try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-120)], ofItemAtPath: lockDir)
+    Journal.append(JournalEntry(platform: "vercel", name: "after-stale", result: "live", seconds: 5, detail: nil)); Journal.flush()
+    expect("journal: stale lock taken, entry written", FileManager.default.fileExists(atPath: Journal.pendingURL.path), false)
+    expect("journal: stale lock gone", FileManager.default.fileExists(atPath: lockDir), false)
+    expect("journal: entry after a stale lock", Journal.load(limit: .max).contains { $0.name == "after-stale" }, true)
+    mkdir(lockDir, 0o700)
+    Journal.clearStaleLock(lockDir)
+    expect("journal: a fresh lock stays", FileManager.default.fileExists(atPath: lockDir), true)
+    rmdir(lockDir)
 
     // Goals.
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!

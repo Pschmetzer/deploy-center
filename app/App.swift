@@ -738,9 +738,13 @@ struct SettingsView: View {
     private func flushAll() { store?.flushSelectionSave(); Store.flushMessages(); Journal.flush(); Log.flush() }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if Self.confirmed { flushAll(); return .terminateNow }
-        guard confirmLeaving() else { return .terminateCancel }
+        if !Self.confirmed { guard confirmLeaving() else { return .terminateCancel } }
         flushAll()
+        // Sleep with the lid closed that the app turned off goes back on first (asks for the password); quits either way.
+        if KeepAwake.shared.lidNeedsRestore {
+            KeepAwake.shared.restoreLidBeforeQuit { NSApp.reply(toApplicationShouldTerminate: true) }
+            return .terminateLater
+        }
         return .terminateNow
     }
 }
