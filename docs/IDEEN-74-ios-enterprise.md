@@ -1276,26 +1276,26 @@ diese Lücke zuerst.
 
 ## T. Doku und Website für Unternehmen
 
-1191. `docs/ENTERPRISE.md` (en/de): Überblick, was es gibt, was nicht, Links zu MDM, TEAM, AUDIT, COMPLIANCE, KEYS. — Doku — Einstieg — M — Cloud
-1192. In `scripts/build-docs.py` `PAGES` aufnehmen. — Build — auf der Website — S — Cloud
-1193. Website-Seite „Teams“ (site/teams/) mit ehrlichen Aussagen. — `site/` — Vertrieb — M — Cloud
-1194. JSON-LD und Titel für die Seite (check-site). — `site/` — SEO — S — Cloud
-1195. FAQ-Einträge: „Kann ich die App per MDM verteilen?“, „Gibt es SSO?“, „Wo liegen Daten?“, „Gibt es ein zentrales Audit-Log?“. — `docs/FAQ.md` (+de) — Fragen vorweg — S — Cloud
-1196. Glossar: MDM, AppConfig, Break-Glass, Freeze, CAB, SoD. — `docs/GLOSSARY.md` (+de) — Begriffe — S — Cloud
-1197. Sicherheitsfragebogen-Antworten (875) verlinken. — Doku — Einkauf — S — Cloud
-1198. Architektur-Diagramm iPhone ↔ Anbieter ↔ Mac (Text/ASCII). — `docs/ARCHITECTURE.md` — Verständnis — S — Cloud
-1199. Bedrohungsmodell (488) verlinkt aus SECURITY.md. — Doku — Prüfer — S — Cloud
-1200. Rollen-Matrix (644) in ENTERPRISE.md. — Doku — Überblick — S — Cloud
-1201. „Einführung in 30 Minuten“-Anleitung für Team-Admins. — Doku — schneller Start — S — Cloud
-1202. Checkliste vor Produktion (Teamdatei, Branch-Schutz, Freigaben, MDM, Audit-Export). — Doku — vollständig — S — Cloud
-1203. Doku-Seite „Datenfluss“ (661). — Doku — DSFA — S — Cloud
-1204. Prüfung: ENTERPRISE.md verlinkt alle Enterprise-Seiten (Liste im Check). — `check-links.py` — vollständig — S — Cloud
-1205. Changelog-Abschnitt „Für Admins“ (Fragmente mit `Admin:`). — `changes/README.md` — Admin liest gezielt — S — Cloud
-1206. Release-Notes-Seite filtert `Admin:`/`Security:`. — `site/` — gezielt — S — Cloud
-1207. Doku: Unterschiede iPhone vs. Mac bei Teamregeln (Tabelle). — `docs/TEAM.md` — Klarheit — S — Cloud
-1208. Doku: bekannte Grenzen (kein Server, keine zentrale Verwaltung, kein SAML in der App). — `docs/ENTERPRISE.md` — Ehrlichkeit — S — Cloud
-1209. Doku: Roadmap-Verweis auf diese Ideenliste. — Doku — Transparenz — S — Cloud
-1210. Website: Seite in Sitemap (check-site). — `site/` — Auffindbar — S — Cloud
+1191. `docs/ENTERPRISE.md` (en/de): Überblick, was es gibt, was nicht, Links zu MDM, TEAM, AUDIT, COMPLIANCE, KEYS. — Doku — Einstieg — M — Cloud — ✅ `docs/ENTERPRISE.md` und `ENTERPRISE.de.md`
+1192. In `scripts/build-docs.py` `PAGES` aufnehmen. — Build — auf der Website — S — Cloud — ✅ `enterprise` in `PAGES`, Sitemap und llms.txt
+1193. Website-Seite „Teams“ (site/teams/) mit ehrlichen Aussagen. — `site/` — Vertrieb — M — Cloud — ✅ gab es schon (`site/teams/`, en/de); verlinkt jetzt ENTERPRISE
+1194. JSON-LD und Titel für die Seite (check-site). — `site/` — SEO — S — Cloud — ✅ gab es schon (JSON-LD und Titel, check-site)
+1195. FAQ-Einträge: „Kann ich die App per MDM verteilen?“, „Gibt es SSO?“, „Wo liegen Daten?“, „Gibt es ein zentrales Audit-Log?“. — `docs/FAQ.md` (+de) — Fragen vorweg — S — Cloud — ✅ vier Fragen in `FAQ.md` und `FAQ.de.md`
+1196. Glossar: MDM, AppConfig, Break-Glass, Freeze, CAB, SoD. — `docs/GLOSSARY.md` (+de) — Begriffe — S — Cloud — ✅ MDM, AppConfig, Break glass, CAB, SoD in `GLOSSARY.md` (+de); Freeze gab es
+1197. Sicherheitsfragebogen-Antworten (875) verlinken. — Doku — Einkauf — S — Cloud — ✅ aus ENTERPRISE verlinkt (`SECURITY-QUESTIONNAIRE.md`)
+1198. Architektur-Diagramm iPhone ↔ Anbieter ↔ Mac (Text/ASCII). — `docs/ARCHITECTURE.md` — Verständnis — S — Cloud — ✅ Textbild in `ARCHITECTURE.md` (+de)
+1199. Bedrohungsmodell (488) verlinkt aus SECURITY.md. — Doku — Prüfer — S — Cloud — ✅ das Bedrohungsmodell steht in `SECURITY.md#threat-model`; ENTERPRISE verlinkt es, check-links prüft das
+1200. Rollen-Matrix (644) in ENTERPRISE.md. — Doku — Überblick — S — Cloud — ✅ Kurzfassung in ENTERPRISE, die eine Tabelle bleibt in `TEAM.md` (mit der App abgeglichen)
+1201. „Einführung in 30 Minuten“-Anleitung für Team-Admins. — Doku — schneller Start — S — Cloud — ✅ ENTERPRISE „Rolling it out in 30 minutes“
+1202. Checkliste vor Produktion (Teamdatei, Branch-Schutz, Freigaben, MDM, Audit-Export). — Doku — vollständig — S — Cloud — ✅ ENTERPRISE „Before production“
+1203. Doku-Seite „Datenfluss“ (661). — Doku — DSFA — S — Cloud — ✅ gab es schon (`docs/IPHONE-DATA.md`)
+1204. Prüfung: ENTERPRISE.md verlinkt alle Enterprise-Seiten (Liste im Check). — `check-links.py` — vollständig — S — Cloud — ✅ `check-links.py` `enterprise_hub` (`ENTERPRISE_PAGES`)
+1205. Changelog-Abschnitt „Für Admins“ (Fragmente mit `Admin:`). — `changes/README.md` — Admin liest gezielt — S — Cloud — ✅ `changes/README.md`: `Admin:`
+1206. Release-Notes-Seite filtert `Admin:`/`Security:`. — `site/` — gezielt — S — Cloud — ✅ Filter Alle/Admin/Security auf der Changelog-Seite (`scripts/docs-assets/docs.js`)
+1207. Doku: Unterschiede iPhone vs. Mac bei Teamregeln (Tabelle). — `docs/TEAM.md` — Klarheit — S — Cloud — ✅ in Paket S (`TEAM.md` „iPhone and Mac: who reads what“)
+1208. Doku: bekannte Grenzen (kein Server, keine zentrale Verwaltung, kein SAML in der App). — `docs/ENTERPRISE.md` — Ehrlichkeit — S — Cloud — ✅ ENTERPRISE „Known limits“
+1209. Doku: Roadmap-Verweis auf diese Ideenliste. — Doku — Transparenz — S — Cloud — ✅ ENTERPRISE „What comes next“
+1210. Website: Seite in Sitemap (check-site). — `site/` — Auffindbar — S — Cloud — ✅ Sitemap (enterprise, dazu mdm)
 
 ## U. Tests und Qualitätssicherung der Enterprise-Logik
 

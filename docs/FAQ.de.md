@@ -182,3 +182,15 @@ Ja. Jeder Befehl endet mit 0, wenn er fertig ist, mit 2 bei einem falschen Aufru
 
 ## In welchen Editoren und Launchern lässt es sich anzeigen?
 VS Code, Cursor und Windsurf (eine Erweiterung), Neovim (ein Plugin), Emacs (ein Paket), JetBrains-IDEs und Zed (External Tools und Tasks), Raycast und Alfred, SwiftBar oder xbar in der Menüleiste und dein Shell-Prompt oder tmux. Jedes ruft dieselbe `deploys`-CLI auf, hält keine Schlüssel und deployt erst nach deiner Bestätigung; JetBrains, Zed, Alfred, SwiftBar und der Prompt lesen nur. [Integrationen](../integrations/README.de.md)
+
+## Kann ein Unternehmen die iPhone-App per MDM verteilen?
+Ja. Über Apple Business Manager installiert, aktualisiert und entfernt das MDM die App und schickt ihre Konfiguration: die Rolle, gesperrte Projekte, ob Deploys vom Handy erlaubt sind, die App-Sperre. Ohne MDM trägt ein Einrichtungslink einmal je Gerät die Anbieter, das Vercel-Team und das Repo der Teamdatei ein; die Regeln kommen dann aus der Teamdatei. [MDM](MDM.de.md)
+
+## Gibt es Single Sign-on?
+Nicht in Deploy Center selbst: Es hat keine Konten. Du meldest dich bei den Anbietern an (GitHub, Vercel, Render), und deren Single Sign-on gilt; ein GitHub-Token muss einmal für jede Organisation mit SAML freigegeben werden, die App zeigt den Link. Rollen kommen aus GitHub-Teams, die dein Verzeichnis abgleichen kann. [Schlüssel](KEYS.de.md), [Teams](TEAM.de.md)
+
+## Wo liegen die Daten?
+Auf jedem Gerät: Schlüssel im Schlüsselbund, Einstellungen und Journal auf dem Mac, das Audit-Log auf dem iPhone. Es gibt keinen Server von Deploy Center; die Apps sprechen direkt mit den Anbietern. [Sicherheitsmodell](SECURITY-MODEL.de.md), [Datenfluss der iPhone-App](IPHONE-DATA.de.md)
+
+## Gibt es ein zentrales Audit-Log?
+Nein. Jeder Mac führt sein Deploy-Journal und jedes iPhone sein eigenes Audit-Log, beide mit einer Hash-Kette. Sammle sie an einem Mac mit `deploys audit import` oder schicke sie als JSON-Zeilen an dein SIEM. [Compliance](COMPLIANCE.de.md), [Im Unternehmen](ENTERPRISE.de.md)

@@ -163,3 +163,18 @@ Eine Einstellung der iPhone-App: Die App fragt bei jedem Öffnen nach Face ID, T
 
 ## Nur Face ID oder Touch ID
 Eine Einstellung der iPhone-App („Zum Deployen nur Face ID oder Touch ID (kein Code)“): Deploy, Zurückrollen oder Abbrechen nehmen nur Face ID oder Touch ID an, nicht den Gerätecode, damit niemand deployen kann, der den Code gesehen hat. Ohne eingerichtetes Face ID bleibt der Code der Weg hinein.
+
+## MDM
+Mobile Device Management: das System, mit dem ein Unternehmen Apps auf seine iPhones bringt und sie einrichtet (Jamf, Intune, Kandji und andere). Die iPhone-App von Deploy Center liest ihre Einstellungen daraus. Siehe [MDM.de.md](MDM.de.md).
+
+## AppConfig
+Der übliche Weg, auf dem ein MDM einer App ihre Einstellungen gibt: eine Liste von Schlüsseln, die die App beim Start liest (`role`, `allowDeployFromPhone`, `blockedProjects` …). Ein verwalteter Wert verschärft nur, was die Person eingestellt hat, er lockert nie. Siehe [MDM.de.md](MDM.de.md).
+
+## Break Glass
+Ein Deploy an einem Freeze oder fehlenden Freigaben vorbei, im Notfall, nur für Admins oder ein `breakGlassTeams`-Team erlaubt, mit einem Grund, der ins Journal und ins Audit-Log geht. Siehe [TEAM.de.md](TEAM.de.md).
+
+## CAB
+Change Advisory Board: die Gruppe, die in einem förmlichen Änderungsprozess Änderungen freigibt. Deploy Center hält keine Sitzungen ab; Freigaben am Pull Request und Änderungsklassen treten an ihre Stelle. Siehe [CHANGE-MANAGEMENT.de.md](CHANGE-MANAGEMENT.de.md).
+
+## SoD
+Separation of Duties (Funktionstrennung): Wer eine Änderung schreibt, gibt sie nicht selbst frei. Die Vier-Augen-Regel (`approvals`) und Rollen setzen das durch. Siehe [TEAM.de.md](TEAM.de.md) und [COMPLIANCE.de.md](COMPLIANCE.de.md).
