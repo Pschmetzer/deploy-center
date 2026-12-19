@@ -31,7 +31,10 @@ struct Render {
 
     func whoami() async throws -> String {
         let owners = ((try await http.get("/owners?limit=20")) as? [JSON] ?? []).compactMap { $0.str("owner.name") ?? $0.str("owner.email") }
+        // The number of services too: a wrong account shows at once (IDEEN-74 ui 1245).
+        let n = ((try? await http.get("/services?limit=100")) as? [JSON])?.count
         return L("Workspaces: ", "Workspaces: ") + (owners.isEmpty ? "–" : owners.joined(separator: ", "))
+            + (n.map { " · " + plural($0, ("service", "Dienst"), ("services", "Dienste"), atLeast: $0 == 100) } ?? "")
     }
 
     /// The services, and notes on what could not be read completely.
