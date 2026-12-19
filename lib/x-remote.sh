@@ -17,6 +17,7 @@
 # the verb, its arguments (fixed shapes, no free argument), and for `live` a pin {project, sha} that matches the arguments,
 # an open deploy window and no secret in the waiting lines. Then a fixed argv for `deploys` runs (no shell). Never over the
 # channel, whatever is sent: `speed set deploy on`, `autoship on`, `readonly off`, anything not in `verbs`.
+# The exit code is 0 whenever a result was printed (the state says the rest), so a caller reads the JSON, not the code.
 # Result (JSON): {id, state: done|failed|rejected|dry-run, reason, exit, argv, output} — output masked and cut at 4000 characters.
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_REMOTE_NOW (epoch), DEPLOYS_REMOTE_SELF (a stand-in for deploys).
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
@@ -147,49 +148,49 @@ x_remote_exec() {
   env="$(cat)"
   c="$(jq -r 'if type == "object" and (.c | type) == "string" then .c else empty end' <<<"$env" 2>/dev/null)"
   s="$(jq -r 'if type == "object" and (.s | type) == "string" then .s else empty end' <<<"$env" 2>/dev/null)"
-  [ -n "$c" ] && [ -n "$s" ] || { rm_result "" rejected "not an envelope {c, s}"; return 3; }
+  [ -n "$c" ] && [ -n "$s" ] || { rm_result "" rejected "not an envelope {c, s}"; return 0; }
   id="$(jq -r '.id // empty' <<<"$c" 2>/dev/null)"; dev="$(jq -r '.dev // empty' <<<"$c" 2>/dev/null)"
-  [[ "$id" =~ ^[A-Za-z0-9-]{8,64}$ ]] || { rm_result "" rejected "no valid id"; return 3; }
-  rm_dev_ok "$dev" && [ -f "$(rm_dev_file "$dev")" ] || { rm_result "$id" rejected "unknown device"; return 3; }
+  [[ "$id" =~ ^[A-Za-z0-9-]{8,64}$ ]] || { rm_result "" rejected "no valid id"; return 0; }
+  rm_dev_ok "$dev" && [ -f "$(rm_dev_file "$dev")" ] || { rm_result "$id" rejected "unknown device"; return 0; }
   dfile="$(rm_dir)/devices/$dev.pem"
-  canon="$(mktemp)"; sig="$(mktemp)"; [ -n "$canon" ] && [ -n "$sig" ] || { rm_result "$id" rejected "no temp file"; return 3; }
+  canon="$(mktemp)"; sig="$(mktemp)"; [ -n "$canon" ] && [ -n "$sig" ] || { rm_result "$id" rejected "no temp file"; return 0; }
   printf '%s' "$c" > "$canon"
   if printf '%s' "$s" | openssl base64 -d -A > "$sig" 2>/dev/null && [ -s "$sig" ] \
      && openssl dgst -sha256 -verify "$dfile" -signature "$sig" "$canon" >/dev/null 2>&1; then ok=1; fi
   rm -f "$canon" "$sig"
-  [ -n "$ok" ] || { [ "$dry" = 1 ] || rm_journal "$id" "$dev" "-" rejected "bad signature"; rm_result "$id" rejected "the signature does not fit"; return 3; }
+  [ -n "$ok" ] || { [ "$dry" = 1 ] || rm_journal "$id" "$dev" "-" rejected "bad signature"; rm_result "$id" rejected "the signature does not fit"; return 0; }
   now="$(rm_now)"
   ver="$(jq -r '.v // empty' <<<"$c")"; seq="$(jq -r '.seq // empty' <<<"$c")"; iat="$(jq -r '.iat // empty' <<<"$c")"; exp="$(jq -r '.exp // empty' <<<"$c")"
   verb="$(jq -r '.verb // empty' <<<"$c")"; args="$(jq -c '.args // {}' <<<"$c")"; pin="$(jq -c '.pin // null' <<<"$c")"
   # one reject helper: the reason is journalled (a replay or a bad time leaves a line) unless this is a dry run
-  rm_rej() { [ "$dry" = 1 ] || rm_journal "$id" "$dev" "${verb:-"-"}" rejected "$1"; rm_result "$id" rejected "$1"; return 3; }
-  [ "$ver" = 1 ] || { rm_rej "unknown version"; return 3; }
-  [[ "$seq" =~ ^[0-9]+$ ]] && [[ "$iat" =~ ^[0-9]+$ ]] && [[ "$exp" =~ ^[0-9]+$ ]] || { rm_rej "seq, iat or exp is not a number"; return 3; }
-  [ "$exp" -gt "$now" ] || { rm_rej "the command has expired"; return 3; }
-  [ $((exp - iat)) -le "$RM_MAX_AGE" ] && [ "$exp" -gt "$iat" ] || { rm_rej "exp is more than 5 minutes after iat"; return 3; }
-  [ "$iat" -le $((now + RM_SKEW)) ] || { rm_rej "iat is in the future"; return 3; }
+  rm_rej() { [ "$dry" = 1 ] || rm_journal "$id" "$dev" "${verb:-"-"}" rejected "$1"; rm_result "$id" rejected "$1"; return 0; }
+  [ "$ver" = 1 ] || { rm_rej "unknown version"; return 0; }
+  [[ "$seq" =~ ^[0-9]+$ ]] && [[ "$iat" =~ ^[0-9]+$ ]] && [[ "$exp" =~ ^[0-9]+$ ]] || { rm_rej "seq, iat or exp is not a number"; return 0; }
+  [ "$exp" -gt "$now" ] || { rm_rej "the command has expired"; return 0; }
+  [ $((exp - iat)) -le "$RM_MAX_AGE" ] && [ "$exp" -gt "$iat" ] || { rm_rej "exp is more than 5 minutes after iat"; return 0; }
+  [ "$iat" -le $((now + RM_SKEW)) ] || { rm_rej "iat is in the future"; return 0; }
   last="$(jq -r '.seq // 0' "$(rm_dev_file "$dev")" 2>/dev/null)"; [[ "$last" =~ ^[0-9]+$ ]] || last=0
-  [ "$seq" -gt "$last" ] || { rm_rej "seq is not above the last one of this device (replay)"; return 3; }
-  ! rm_seen "$id" || { rm_rej "this id was seen before (replay)"; return 3; }
-  info="$(rm_verb_info "$verb")" || { rm_rej "unknown verb"; return 3; }
+  [ "$seq" -gt "$last" ] || { rm_rej "seq is not above the last one of this device (replay)"; return 0; }
+  ! rm_seen "$id" || { rm_rej "this id was seen before (replay)"; return 0; }
+  info="$(rm_verb_info "$verb")" || { rm_rej "unknown verb"; return 0; }
   cls="${info%% *}"; names="${info#* }"
   # the command is fresh and genuine: from here on its seq and id are used up, whatever happens
-  [ "$dry" = 1 ] || { rm_seq_set "$dev" "$seq" || { rm_rej "cannot keep the sequence number"; return 3; }; }
-  rm_class_on "$cls" || { rm_rej "the class $cls is switched off on this Mac"; return 3; }
+  [ "$dry" = 1 ] || { rm_seq_set "$dev" "$seq" || { rm_rej "cannot keep the sequence number"; return 0; }; }
+  rm_class_on "$cls" || { rm_rej "the class $cls is switched off on this Mac"; return 0; }
   # arguments: exactly the named ones, each of a fixed shape
   n="$(jq -r 'if type == "object" then keys | join(",") else "?" end' <<<"$args")"
   if [ "$names" = - ]; then want=""; else want="$(printf '%s' "$names" | tr ',' '\n' | LC_ALL=C sort | paste -sd, -)"; fi
-  [ "$n" = "$want" ] || { rm_rej "the arguments do not fit the verb"; return 3; }
+  [ "$n" = "$want" ] || { rm_rej "the arguments do not fit the verb"; return 0; }
   if [ "$names" != - ]; then
     for x in $(printf '%s' "$names" | tr ',' ' '); do
       v="$(jq -r --arg k "$x" '.[$k] | if type == "string" then . else empty end' <<<"$args")"
-      rm_arg_ok "$x" "$v" || { rm_rej "argument $x has no valid value"; return 3; }
+      rm_arg_ok "$x" "$v" || { rm_rej "argument $x has no valid value"; return 0; }
     done
   fi
   if [ "$cls" = live ]; then
     [ "$(jq -c --argjson a "$args" '(.project == $a.project) and (.sha == ($a.sha // $a.id))' <<<"$pin" 2>/dev/null)" = true ] \
-      || { rm_rej "the pin (project and sha) does not match the command"; return 3; }
-    why="$(rm_live_checks "$verb" "$args")" || { rm_rej "$why"; return 3; }
+      || { rm_rej "the pin (project and sha) does not match the command"; return 0; }
+    why="$(rm_live_checks "$verb" "$args")" || { rm_rej "$why"; return 0; }
   fi
   argv="$(rm_argv "$verb" "$args" | jq -R . | jq -sc .)"
   if [ "$dry" = 1 ]; then rm_result "$id" dry-run "" null "$argv"; return 0; fi
@@ -197,7 +198,7 @@ x_remote_exec() {
   local -a av=(); while IFS= read -r x; do av+=("$x"); done < <(rm_argv "$verb" "$args")
   out="$(printf '%s' "$text" | DEPLOYS_CALLER=remote "$(rm_self)" "${av[@]}" 2>&1)" || rc=$?
   if [ "$rc" = 0 ]; then rm_journal "$id" "$dev" "$verb" "done" ""; rm_result "$id" "done" "" 0 "$argv" "$out"
-  else rm_journal "$id" "$dev" "$verb" failed "exit $rc"; rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; return 4; fi
+  else rm_journal "$id" "$dev" "$verb" failed "exit $rc"; rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; return 0; fi
 }
 
 # --- the rest -------------------------------------------------------------------------------------------------------------

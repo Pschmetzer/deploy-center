@@ -39,6 +39,17 @@ not more than a minute ahead, `seq` above the last of that device, an `id` it ha
 the verb, its arguments (each of a fixed shape: no free argument, none starts with `-`), and for `live` the pin.
 A command that passed the signature and the time uses its `seq` up, whatever happens next.
 
+### Keychain items (one each, same service and group as the keys)
+
+| Account | Written by | Content |
+| --- | --- | --- |
+| `pair.<device>` | phone | `{"dev","name","pem"}`: the public key to pair; the Mac works out the fingerprint itself |
+| `cmd.<uuid>` | phone | the envelope `{c, s}` |
+| `ack.<uuid>` | Mac | the result of `deploys remote exec --json` (first `{"state":"accepted"}`) |
+| `remote.state` | Mac | `{v, at, classes}` every two minutes: "Mac last seen" |
+
+`deploys remote exec` exits 0 whenever it printed a result; the state in the JSON says the rest. Items older than a day are removed.
+
 ## Classes
 
 Each is switched on or off on the Mac (`deploys remote classes set <class> on|off`, and in the Mac app's settings).
