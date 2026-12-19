@@ -17,6 +17,8 @@ echo "--- the iPhone app's security and privacy rules (writes, Face ID, links, k
 python3 -I ios/Tests/check-security.py || fails=$((fails+1))
 echo "--- each of those rules catches a broken copy"
 python3 -I ios/Tests/check-security-mutants.py || fails=$((fails+1))
+echo "--- the QR code from the Mac: which codes the iPhone takes, and for how long"
+python3 -I ios/Tests/check-qr-rules.py || fails=$((fails+1))
 
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"
