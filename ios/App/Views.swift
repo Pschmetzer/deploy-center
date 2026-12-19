@@ -84,7 +84,13 @@ struct RootView: View {
             reload: { Task { await store.reload() } },
             // Behind the lock screen ⌘, and ⌘D do nothing: no names, no settings until it is unlocked.
             settings: { if !store.locked { settings = true } },
-            deploy: store.locked ? nil : selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil }))
+            // No second question over an open one.
+            deploy: store.locked || asks.busy ? nil : selected.flatMap { p in asks.canDeploy(p, store) ? { asks.deploy = p } : nil },
+            deployAll: { () -> (() -> Void)? in
+                let ready = store.projects.filter { $0.group == .waiting && asks.canDeploy($0, store) }
+                return store.locked || asks.busy || ready.isEmpty ? nil : { asks.deployAll = ready }
+            }(),
+            loading: store.loading))
         .focusedSceneValue(\.selectedKey, $selection)
         // Once, after the first connection: test, widgets, notifications.
         .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
@@ -93,6 +99,13 @@ struct RootView: View {
         // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
         .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
         .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
+        // "View log" from a note: a sheet already open would swallow it, so it closes first and the log follows.
+        .onChange(of: store.logKey) { _, k in
+            guard let k, settings || recent || insightsPage || historyPage || connect else { return }
+            settings = false; recent = false; insightsPage = false; historyPage = false; connect = false
+            store.logKey = nil
+            Task { try? await Task.sleep(for: .milliseconds(600)); store.logKey = k }
+        }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) } }

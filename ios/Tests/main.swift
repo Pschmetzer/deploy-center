@@ -181,6 +181,7 @@ dp.headSha = nil
 check((try? Vercel.deployBody(dp))?["gitSource"].flatMap { $0 as? JSON }?["sha"] == nil, "Vercel deploy: no known head, no sha")
 var rp = PhoneProject(provider: .render, id: "srv-9", name: "eta"); rp.headSha = "def456"
 check(Render.deployBody(rp)["commitId"] as? String == "def456", "Render deploy: the seen commit is pinned by commitId")
+check(Render.deployBody(rp, clearCache: true)["clearCache"] as? String == "clear" && Render.deployBody(rp)["clearCache"] == nil, "Render deploy: without the build cache only when asked (IDEEN-74 ui 1693)")
 rp.otherHost = "GitLab"
 check(Render.deployBody(rp).isEmpty, "Render deploy: a repo outside GitHub has no pinned commit")
 

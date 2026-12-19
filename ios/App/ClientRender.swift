@@ -98,13 +98,15 @@ struct Render {
     }
 
     /// The commit the person saw is pinned (`commitId`); without a known head Render builds the branch head.
-    static func deployBody(_ p: PhoneProject) -> JSON {
+    /// `clearCache`: build without Render's build cache ("Build without cache" when nothing is new).
+    static func deployBody(_ p: PhoneProject, clearCache: Bool = false) -> JSON {
         var b = JSON()
         if let sha = p.headSha, !p.foreignRepo, !sha.isEmpty { b["commitId"] = sha }
+        if clearCache { b["clearCache"] = "clear" }
         return b
     }
-    func deploy(_ p: PhoneProject) async throws -> String {
-        let r = try await http.request("POST", "/services/\(p.id)/deploys", body: Self.deployBody(p)) as? JSON
+    func deploy(_ p: PhoneProject, clearCache: Bool = false) async throws -> String {
+        let r = try await http.request("POST", "/services/\(p.id)/deploys", body: Self.deployBody(p, clearCache: clearCache)) as? JSON
         guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Render returned no deploy id.", "Render hat keine Deploy-ID geliefert.")) }
         return id
     }
