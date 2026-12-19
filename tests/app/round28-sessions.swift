@@ -63,6 +63,13 @@ import AppKit
     let e = try! JSONDecoder().decode(ControlSession.self, from: Data(json.utf8))
     expect("28-7 ran", SessionControlText.ranFor(e) ?? "nil", L(" · ran 2 h", " · lief 2 h"))
     expect("28-7 no start", SessionControlText.ranFor(controlSession20("a", state: "ended")) ?? "nil", "nil")
+    // A loop of `control list` (lib/x-control.sh): a hint on the row, a menu line, one notification key per loop.
+    let lj = #"{"session":"l","cwd":"/w/shop","pid":1,"state":"working","lastAt":8200,"lastEvent":"PostToolUse","lastTool":"Bash","bash":null,"alive":true,"calls":[],"idleS":5,"bashS":null,"pending":false,"reason":null,"stuck":false,"loop":{"kind":"error","count":3,"what":"Error: expected 200 got 501"}}"#
+    let lo = try! JSONDecoder().decode(ControlSession.self, from: Data(lj.utf8))
+    expect("loop hint", SessionControlText.loopHint(lo) ?? "nil", L("In circles: the same error 3×", "Dreht sich im Kreis: derselbe Fehler 3×"))
+    expect("loop key without numbers", SessionControlText.loopKey(lo) ?? "nil", "l:error:Error: expected # got #")
+    expect("loop in the menu", SessionControlText.menuItems([lo]).map(\.id), ["l"])
+    expect("no loop, no hint", SessionControlText.loopHint(e) ?? "nil", "nil")
 }
 
 @MainActor func suite_round28_copystuck() {

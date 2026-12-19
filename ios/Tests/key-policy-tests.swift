@@ -97,7 +97,8 @@ func runKeyPolicyTests() {
           && KeyPolicy.refusal(status: 200, lastSuccess: nil) == KeyPolicy.Refusal.none, "keys: 401 at first vs after success")
     check(KeyPolicy.refusalText(.afterSuccess, host: "Render")?.contains("revoked") == true && KeyPolicy.refusalText(.none, host: "x") == nil, "keys: revoked text")
     check(KeyPolicy.diagnosis(status: 200, milliseconds: 4200).contains("slow") && KeyPolicy.diagnosis(status: 401, milliseconds: 80).contains("refused")
-          && KeyPolicy.diagnosis(status: nil, milliseconds: nil).contains("network") && KeyPolicy.diagnosis(status: 200, milliseconds: 120) == "Works (120 ms).",
+          && KeyPolicy.diagnosis(status: nil, milliseconds: nil).contains("network") && KeyPolicy.diagnosis(status: 200, milliseconds: 120) == "Works (120 ms)."
+          && KeyPolicy.diagnosis(status: 500, milliseconds: 4200) == "The host answered 500.",
           "keys: network vs key")
 
     // Strict protection (576)
@@ -148,6 +149,10 @@ func runKeyPolicyTests() {
     denied.started(["device_code": "d", "user_code": "u", "verification_uri": "https://github.com/login/device"], now: now)
     _ = denied.polled(["error": "access_denied"], now: now)
     if case .failed = denied.state { check(true, "device flow: denied fails") } else { check(false, "device flow: denied fails") }
+    var broken = DeviceFlow()
+    broken.started(["device_code": "d", "user_code": "u", "verification_uri": "https://github.com/login/device"], now: now)
+    broken.fail("timeout")
+    check(broken.state == .failed("timeout") && broken.deviceCode == nil && broken.nextPoll == nil, "device flow: a failed request keeps its reason")
     var forged = DeviceFlow()
     forged.started(["device_code": "d", "user_code": "u", "verification_uri": "https://evil.example/login/device"], now: now)
     if case .failed = forged.state { check(forged.deviceCode == nil, "device flow: a foreign verification page is refused") } else { check(false, "device flow: a foreign verification page is refused") }

@@ -21,9 +21,10 @@ screens in a later version.
 - **iPhone**: in the app's own keychain group, "this device only", so a key never leaves the phone, not even in a
   backup. With *Strict protection* it is readable only while the phone is unlocked. Widgets read no key: the App Group
   holds the snapshot of the list only.
-- Never: in the settings file, the diagnostics, the audit log, a notification, the clipboard after pasting, or a file
-  you import. The iPhone app has no document type, so no file can bring a key in, and it does not take keys over
+- Never: in the settings file, the diagnostics, the audit log, a notification, or a file you import. The iPhone app has no document type, so no file can bring a key in, and it does not take keys over
   AirDrop. Keys are personal: do not pass yours on to a colleague; each person creates their own.
+- The clipboard: `pbpaste | deploys <host> set-key` on the Mac does not clear it, and the iPhone clears it only after
+  a key was saved. Copy something else afterwards, or clear the clipboard yourself.
 - The key of the Mac link (iCloud Keychain, or the QR code of the Mac) is *borrowed*: the same key on two devices.
   The iPhone app says so and recommends a key of its own, so a lost phone is revoked without stopping the Mac. A
   company can forbid borrowed keys (`allowLinkedKeys = false`).
@@ -69,8 +70,8 @@ Name a new token so you know later which device uses it. The iPhone app suggests
 - GitHub tells the end of a fine-grained token in every answer; Vercel in `expiresAt`. Under *Limits and keys* the app
   shows when a GitHub token ends and can remind you 7 days before; warnings 14, 7 and 1 day before, once per step,
   are prepared.
-- Render keys do not end. The app counts the days since you saved the key and recommends a new one after 90 days, or
-  after `keyMaxAgeDays` when the company set it.
+- Render keys do not end. The app counts the days since you saved the key and recommends a new one after 90 days
+  (`keyMaxAgeDays` is read, but the screens still use 90).
 - *Share end dates* makes a calendar file (`.ics`) with one all-day event per key that ends and an alarm a week
   before, for a team calendar. It names the host and the kind, never the key.
 
@@ -149,6 +150,9 @@ its own, so it adds no new identity: the hosts' own users, roles and SSO decide 
 3. Revoke tokens that were made for shared machines (a CI, a Mac mini) and that they created.
 
 ## For the IT (MDM keys)
+
+The app reads and checks these keys; the screens do not enforce them yet (see the top of this page). Until then,
+control keys with the hosts' own settings (token expiry, team roles, SSO).
 
 | Key | Effect |
 | --- | --- |

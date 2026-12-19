@@ -23,9 +23,10 @@ MDM-Schlüssel unten stehen in der Logik der App und ihren Tests (`KeyPolicy.swi
 - **iPhone**: in der eigenen Schlüsselbund-Gruppe der App, „nur dieses Gerät“, also verlässt ein Schlüssel das Telefon
   nie, auch nicht in einem Backup. Mit *Strenger Schutz* ist er nur lesbar, solange das iPhone entsperrt ist. Widgets
   lesen keinen Schlüssel: die App Group enthält nur den Stand der Liste.
-- Nie: in der Einstellungsdatei, der Diagnose, dem Audit-Log, einer Mitteilung, der Zwischenablage nach dem Einfügen
-  oder einer importierten Datei. Die iPhone-App hat keinen Dokumenttyp, keine Datei kann also einen Schlüssel
-  einschleusen, und sie nimmt keine Schlüssel per AirDrop. Schlüssel sind persönlich: gib deinen nicht an Kolleginnen
+- Nie: in der Einstellungsdatei, der Diagnose, dem Audit-Log, einer Mitteilung oder einer importierten Datei. Die iPhone-App hat keinen Dokumenttyp, keine Datei kann also einen Schlüssel
+  einschleusen, und sie nimmt keine Schlüssel per AirDrop. Die Zwischenablage: `pbpaste | deploys <host> set-key` am Mac
+  leert sie nicht, das iPhone erst, nachdem ein Schlüssel gespeichert wurde. Danach etwas anderes kopieren oder sie
+  selbst leeren. Schlüssel sind persönlich: gib deinen nicht an Kolleginnen
   oder Kollegen weiter; jede Person erstellt ihren eigenen.
 - Der Schlüssel aus der Mac-Kopplung (iCloud-Schlüsselbund oder QR-Code des Macs) ist *geliehen*: derselbe Schlüssel auf
   zwei Geräten. Die iPhone-App sagt das und empfiehlt einen eigenen, damit ein verlorenes iPhone widerrufen werden kann,
@@ -75,8 +76,8 @@ Benenne ein neues Token so, dass du später weißt, welches Gerät es nutzt. Die
 - GitHub nennt das Ende eines fein granularen Tokens in jeder Antwort, Vercel in `expiresAt`. Unter *Limits und Schlüssel*
   zeigt die App, wann ein GitHub-Token endet, und kann 7 Tage vorher erinnern; Warnungen 14, 7 und 1 Tag vorher, je
   Stufe einmal, sind vorbereitet.
-- Render-Schlüssel laufen nicht ab. Die App zählt die Tage seit dem Speichern und empfiehlt nach 90 Tagen einen neuen,
-  oder nach `keyMaxAgeDays`, wenn die Firma das gesetzt hat.
+- Render-Schlüssel laufen nicht ab. Die App zählt die Tage seit dem Speichern und empfiehlt nach 90 Tagen einen neuen
+  (`keyMaxAgeDays` wird gelesen, die Bildschirme nutzen aber noch 90).
 - *Enddaten teilen* erzeugt eine Kalenderdatei (`.ics`) mit einem ganztägigen Termin je ablaufendem Schlüssel und einer
   Erinnerung eine Woche vorher, für einen Team-Kalender. Sie nennt Host und Art, nie den Schlüssel.
 
@@ -155,6 +156,9 @@ eigenen Server und fügt deshalb keine neue Identität hinzu: Benutzer, Rollen u
 3. Tokens widerrufen, die für gemeinsame Rechner (eine CI, ein Mac mini) erstellt wurden und die die Person angelegt hat.
 
 ## Für die IT (MDM-Schlüssel)
+
+Die App liest und prüft diese Schlüssel; die Bildschirme setzen sie noch nicht durch (siehe oben auf dieser Seite).
+Bis dahin Schlüssel über die Einstellungen der Hosts steuern (Ablauf, Team-Rollen, SSO).
 
 | Schlüssel | Wirkung |
 | --- | --- |
