@@ -1,0 +1,12 @@
+{
+ "devices": {
+  "com.apple.CoreSimulator.SimRuntime.iOS-27-3": [
+   {
+    "name": "Deploy Center iPhone",
+    "udid": "AAAAAAAA-0000-0000-0000-000000000001",
+    "state": "Shutdown",
+    "isAvailable": true
+   }
+  ]
+ }
+}

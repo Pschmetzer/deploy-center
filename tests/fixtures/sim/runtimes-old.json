@@ -1,0 +1,10 @@
+{
+ "runtimes": [
+  {
+   "version": "27.1",
+   "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
+   "isAvailable": true,
+   "supportedDeviceTypes": []
+  }
+ ]
+}
