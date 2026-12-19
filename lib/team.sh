@@ -220,6 +220,7 @@ def common($at):
     (select(has("approvalComment")) | select(.approvalComment | type != "boolean") | "\($at)approvalComment: true or false"),
     (select(has("membersOnly")) | select(.membersOnly | type != "boolean") | "\($at)membersOnly: true or false"),
     (select(has("approvalsValidHours")) | .approvalsValidHours | int(1; 1000000; "\($at)approvalsValidHours")),
+    (select(has("approvalsFromGroups")) | .approvalsFromGroups | int(0; 10; "\($at)approvalsFromGroups")),
     (select(has("requireRollbackPlan")) | .requireRollbackPlan | if type == "boolean" then empty else int(1; 3650; "\($at)requireRollbackPlan") end),
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
@@ -227,18 +228,24 @@ def common($at):
     links($at),
     pol($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
+  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","approverGroups","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
   (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
      unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
      (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
      (select((.until | type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?$")) | not) | "exceptions.until: needed, as YYYY-MM-DD"),
      (select(((.reason // "") | type != "string") or ((.reason // "") | gsub("\\s"; "") == "")) | "exceptions.reason: needed (an exception without a reason does not count)") end)),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
+  # approverGroups: {"dev": ["login", …], "ops": […]}, logins only (a GitHub team is not read here).
+  (select(has("approverGroups")) | .approverGroups | if type != "object" then "approverGroups: must be an object" else to_entries[] | .key as $g | .value
+     | list("approverGroups.\($g)"; select((type == "string" and test("^[A-Za-z0-9-]+$")) | not) | "approverGroups.\($g): \(tojson) is not a GitHub login") end),
+  # One person, one group: someone in two groups would cover both alone (approvalsFromGroups asks for different people).
+  (select(has("approverGroups") and (.approverGroups | type) == "object") | [.approverGroups | to_entries[] | .key as $g | (.value | if type == "array" then .[] else empty end) | strings | {l:ascii_downcase, g:$g}]
+     | group_by(.l)[] | select(length > 1) | "approverGroups: \(.[0].l) is in \(map(.g) | sort | join(" and ")); a person belongs to one group"),
   (select(has("changeNoteTemplate")) | .changeNoteTemplate | if type == "string" and length > 0 and (utf8bytelength <= 4096) then empty else "changeNoteTemplate: a text of at most 4096 bytes" end),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsByDay","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"'; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsByDay","approvalsValidHours","approvalsFromGroups","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"'; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -306,11 +313,11 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","approvalsByDay","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"') | index($k)));
+def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","approvalsByDay","approvalsFromGroups","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"') | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
+  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, approverGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
@@ -319,7 +326,7 @@ def layers($n): fileof($n) as $f | [
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | ({window, approvals, approvalsByDay, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | ({window, approvals, approvalsByDay, approvalsValidHours, approvalsFromGroups, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -374,6 +381,10 @@ def resolve($n):
         (.approvalsByDay.value // {}) as $c
         | ([$e.value | objects | to_entries[] | select(.key != "tz" and (.value | type) == "number" and .value > ($c[.key] // 0))] | from_entries) as $up
         | (if ($up | length) > 0 then .approvalsByDay = {value:($c + $up), from:$l.from} else . end)
+      elif $e.key == "approvalsFromGroups" and ($l.from | userfile) then
+        # This Mac can only raise it (approverGroups come from the team file alone).
+        (if (($e.value // 0) > (.approvalsFromGroups.value // 0)) then .approvalsFromGroups = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "approverGroups" and ($l.from | userfile) then .
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
@@ -530,6 +541,9 @@ team_ask() {
   case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
   local day; day="$(team_day_need "$eff" "$p")" || exit 1
   [ -z "$day" ] || [ "${day%% *}" -le "$((10#$need))" ] || need="${day%% *}"
+  local fg; fg="$(jq -r --arg p "$p" '.projects[$p].approvalsFromGroups.value // 0' <<< "$eff")"
+  case "$fg" in ''|*[!0-9]*) die "\"approvalsFromGroups\" for $p is \"$fg\": it must be a whole number (0, 1, 2 …)" ;; esac
+  [ "$((10#$fg))" -le "$((10#$need))" ] || need="$((10#$fg))"
   # phone: whether the iPhone app may deploy it to production ("iphone" in deploy-center.json); the app checks it itself.
   local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null), allowRollback:(.value.allowRollback != false),
     biometricsOnly:(.value.biometricsOnly == true), maxBulk:(.value.maxBulk // null), breakGlassPerDay:(.value.breakGlassPerDay // null), approvals:(.value.approvals // null)}
@@ -549,13 +563,15 @@ team_ask() {
     "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
+  a="$(team_groups "$eff" "$p" "$a")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
   local blk=false
   [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ] && blk=true
   a="$(jq -c --arg p "$p" --arg pl "$plat" --arg r "$repo" --arg b "$ref" --arg sha "$sha" --arg me "$me" --argjson need "$((10#$need))" --argjson blk "$blk" '
     (if $blk then (.blocked // []) else [] end) as $cr
     | {project:$p, platform:$pl, repo:$r, branch:$b, sha:$sha, by:$me, need:$need, have, prs:[.prs[] | {number, url}],
-     approveUrl:(.prs[0].url // null), ready:(((.have | length) >= $need) and ($cr | length) == 0)} + (if .validHours then {validHours, expired} else {} end)
+     approveUrl:(.prs[0].url // null), ready:(((.have | length) >= $need) and ((.groupsHave // []) | length) >= (.groupsNeed // 0) and ($cr | length) == 0)}
+     + (if .validHours then {validHours, expired} else {} end) + (if .groupsNeed then {groups:{need:.groupsNeed, have:.groupsHave, missing:.groupsMissing}} else {} end)
      + (if .unexplained then {approvalComment:true, unexplained} else {} end)
      + (if $blk then {blockOnChangesRequested:true, changesRequested:$cr} else {} end)' <<< "$a")"
   local journal_a; journal_a="$a"; a="$(jq -c --argjson ph "$phone" '. + {phone:$ph}' <<< "$a")"
@@ -565,8 +581,10 @@ team_ask() {
     (if (.have | length) > 0 then "  Approved by: " + ([.have[] | "\(.user) (\(.via))"] | join(", ")) else empty end),
     (if ((.expired // []) | length) > 0 then "  Expired: " + ([.expired[] | .user] | join(", ")) + " (approvals count for \(.validHours) h)" else empty end),
     (if ((.unexplained // []) | length) > 0 then "  Without a reason (approvalComment): " + ([.unexplained[] | "\(.user) (\(.via))"] | join(", ")) + ". An approval counts with a written reason: the text of the review, or a comment by them next to the label." else empty end),
+    (if .groups then "  Groups (approvalsFromGroups): \(.groups.have | length) of \(.groups.need)" + (if (.groups.have | length) > 0 then " (" + (.groups.have | join(", ")) + ")" else "" end)
+      + (if (.groups.have | length) < .groups.need then ". Still open: " + (.groups.missing | join(", ")) + "." else "." end) else empty end),
     (if ((.changesRequested // []) | length) > 0 then "  Changes requested by: " + ([.changesRequested[] | "\(.user) (\(.via))"] | join(", ")) + ". It does not go live until that is resolved." else empty end),
-    (if .ready or (.have | length) >= .need then empty else
+    (if .ready or ((.have | length) >= .need and (.groups == null or (.groups.have | length) >= .groups.need)) then empty else
       (.prs[] | "  Approve: an approving review on PR #\(.number) \(.url)"),
       "  Or the label deploy-approved-by:<login> on \(if (.prs | length) > 0 then "that PR, or " else "" end)an open issue in \(.repo) that names \(.sha[0:12]), added by that person.",
       "  Your own reviews and labels do not count. To post this to the team chat: integrations/notify/notify.sh --ask \(.project)" end)' <<< "$a"
@@ -639,6 +657,10 @@ team_gate() {
   esac
   local day; day="$(team_day_need "$eff" "$p")" || exit 1
   [ -z "$day" ] || [ "${day%% *}" -le "$((10#$need))" ] || { need="${day%% *}"; from="${day#* }"; }
+  # approvalsFromGroups: each group needs one approval, so it needs at least that many (lib/team-approvals.sh team_groups).
+  local fg; fg="$(jq -r --arg p "$p" '.projects[$p].approvalsFromGroups.value // 0' <<< "$eff")"
+  case "$fg" in ''|*[!0-9]*) die "\"approvalsFromGroups\" for $p is \"$fg\": it must be a whole number (0, 1, 2 …). Fix the file; until then $p is not deployed." ;; esac
+  [ "$((10#$fg))" -le "$((10#$need))" ] || { need="$((10#$fg))"; from="$from, approvalsFromGroups"; }
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
   type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""
@@ -657,24 +679,28 @@ team_gate() {
   fi
   # approvalsValidHours: an approval older than that no longer counts (an approval without a time counts, as before).
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
+  a="$(team_groups "$eff" "$p" "$a")" || exit 1
   n="$(jq '.have | length' <<< "$a")"
+  local gok grp=""; gok="$(jq -r '((.groupsHave // []) | length) >= (.groupsNeed // 0)' <<< "$a")"
+  [ "$((10#$fg))" -eq 0 ] || grp=", from $(jq -r '.groupsHave | length' <<< "$a") of $((10#$fg)) groups"
   # blockOnChangesRequested: a person who may push and whose newest review asks for changes holds the deploy back,
   # however many approvals there are (--force goes past it, written to the team journal like a missing approval).
   local blk=0
   if [ "$(jq -r --arg p "$p" '.projects[$p].blockOnChangesRequested.value // false' <<< "$eff")" = true ]; then
     blk="$(jq '(.blocked // []) | length' <<< "$a")"
   else a="$(jq -c '.blocked = []' <<< "$a")"; fi
-  if [ "$n" -ge "$need" ] && [ "$blk" -eq 0 ]; then
+  if [ "$n" -ge "$need" ] && [ "$gok" = true ] && [ "$blk" -eq 0 ]; then
     team_journal "$(jq -c --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$me" --argjson need "$need" \
-      '{kind:"approved", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have} + (if .validHours then {validHours, expired} else {} end)' <<< "$a")"
+      '{kind:"approved", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have} + (if .validHours then {validHours, expired} else {} end)
+       + (if .groupsNeed then {groups:.groupsHave} else {} end)' <<< "$a")"
     echo "$p: approved by $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")" >&2
     echo "$sha"; return 0
   fi
   if [ -n "${DEPLOYS_FORCE_REASON:-}" ]; then
     team_journal "$(jq -c --arg p "$p" --arg pl "$plat" --arg sha "$sha" --arg me "$me" --argjson need "$need" --arg why "$DEPLOYS_FORCE_REASON" \
       '{kind:"forced", project:$p, platform:$pl, sha:$sha, by:$me, need:$need, approvals:.have, reason:$why} + (if .validHours then {validHours, expired} else {} end)
-       + (if (.blocked // []) != [] then {changesRequested:.blocked} else {} end)' <<< "$a")"
-    echo "$p: $n of $need approval(s)$([ "$blk" -eq 0 ] || echo ", changes requested by $(jq -r '[.blocked[].user] | join(", ")' <<< "$a")"); deploying anyway (--force: $DEPLOYS_FORCE_REASON). Written to $TEAM_JOURNAL" >&2
+       + (if (.blocked // []) != [] then {changesRequested:.blocked} else {} end) + (if .groupsNeed then {groups:.groupsHave} else {} end)' <<< "$a")"
+    echo "$p: $n of $need approval(s)$grp$([ "$blk" -eq 0 ] || echo ", changes requested by $(jq -r '[.blocked[].user] | join(", ")' <<< "$a")"); deploying anyway (--force: $DEPLOYS_FORCE_REASON). Written to $TEAM_JOURNAL" >&2
     echo "$sha"; return 0
   fi
   # Refused: in the journal as skipped, with what it needs, so the team's chat can ask for it
@@ -683,7 +709,7 @@ team_gate() {
     if [ "$blk" -gt 0 ]; then
       journal_add "$plat" "$p" skipped "Changes requested by $(jq -r '[.blocked[].user] | join(", ")' <<< "$a") for $sha$(jq -r '.blocked[0].url // empty | " (" + . + ")"' <<< "$a")" 2>/dev/null || true
     else
-      journal_add "$plat" "$p" skipped "Waiting for approval: $n of $need for $sha$(jq -r '.prs[0].url // empty | " (" + . + ")"' <<< "$a")" 2>/dev/null || true
+      journal_add "$plat" "$p" skipped "Waiting for approval: $n of $need$grp for $sha$(jq -r '.prs[0].url // empty | " (" + . + ")"' <<< "$a")" 2>/dev/null || true
     fi
     # The caller would journal the same refusal as a failed start: this tells it not to (team_refused_take).
     find "$CONFIG_DIR" -maxdepth 1 -name 'team-refused.*' -mmin +60 -exec rm -f {} + 2>/dev/null || true
@@ -695,7 +721,10 @@ team_gate() {
     if [ "$n" -gt 0 ]; then echo "  Found $n: $(jq -r '[.have[] | "\(.user) (\(.via))"] | join(", ")' <<< "$a")"; else echo "  Found none. Your own reviews and labels do not count."; fi
     jq -r 'if ((.expired // []) | length) > 0 then "  Expired (approvals count for \(.validHours) h): " + ([.expired[] | "\(.user) (\(.via), \(.ageHours) h ago)"] | join(", ")) + ". Ask again." else empty end' <<< "$a"
     jq -r 'if ((.unexplained // []) | length) > 0 then "  Without a reason (approvalComment): " + ([.unexplained[] | "\(.user) (\(.via))"] | join(", ")) + ". An approval counts with a written reason: the text of the review, or a comment by them next to the label." else empty end' <<< "$a"
-    if [ "$n" -lt "$need" ]; then
+    jq -r 'if .groupsNeed then "  Groups (approvalsFromGroups): approvals from \(.groupsNeed) different groups of approverGroups count; found \(.groupsHave | length)"
+      + (if (.groupsHave | length) > 0 then " (" + (.groupsHave | join(", ")) + ")" else "" end)
+      + (if (.groupsHave | length) < .groupsNeed then ". Still open: " + (.groupsMissing | join(", ")) + "." else "." end) else empty end' <<< "$a"
+    if [ "$n" -lt "$need" ] || [ "$gok" != true ]; then
       echo "  Any of these counts:"
       jq -r '.prs[] | "    - an approving review on PR #\(.number) (\(.url))"' <<< "$a"
       echo "    - the label deploy-approved-by:<their login> on $(jq -r 'if (.prs | length) > 0 then "that PR, or " else "" end' <<< "$a")an open issue in $repo that names ${sha:0:12}, added by that person"
@@ -704,6 +733,8 @@ team_gate() {
     if [ "$blk" -gt 0 ]; then
       jq -r '"  Changes requested (blockOnChangesRequested): " + ([.blocked[] | "\(.user) (\(.via))"] | join(", ")) + ". A new approving review by them, or a dismissed review, lifts it."' <<< "$a"
       echo "Error: changes were requested on ${sha:0:7} of $p; it does not go live until that is resolved."
+    elif [ "$n" -ge "$need" ]; then
+      echo "Error: $p needs approvals from $((10#$fg)) different groups (approvalsFromGroups) before ${sha:0:7} goes live."
     else
       echo "Error: $p needs $need approval(s) from someone other than you ($me) before ${sha:0:7} goes live."
     fi

@@ -54,7 +54,7 @@ your editor checks the file as you type.
 | `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
 | `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
-| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
+| `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
 | `cooldownMinutes` | A production deploy waits until the newest commit is that many minutes old; `--force` with a reason goes past it (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
@@ -315,6 +315,30 @@ the review's time, or when its person added the label. An older one is named in 
 count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.") and does not count. `overrides.json` on your Mac
 can shorten the hours, never lengthen them. The team journal keeps when each approval was given, how long they
 counted, and which had expired. An approval without a time (an older GitHub answer) still counts.
+
+### Approvals from different groups
+
+`"approverGroups"` (at the top of the file) names groups of people by their GitHub logins, and
+`"approvalsFromGroups": 2` (at the top or per project) asks for approvals from that many different groups. Each group
+needs one approval, so it also needs at least that many approvals:
+
+```json
+{
+  "version": 1,
+  "approvals": 1,
+  "approverGroups": { "dev": ["dev-one", "dev-two"], "ops": ["ops-one"] },
+  "projects": { "shop-api": { "approvalsFromGroups": 2 } }
+}
+```
+
+Four approvals from `dev` are still refused: "Groups (approvalsFromGroups): approvals from 2 different groups of
+approverGroups count; found 1 (dev). Still open: ops." An approval from someone in no group counts towards
+`approvals`, not towards a group. A person belongs to one group only: a login in two groups (which would cover both
+alone) is an error in the file. Logins match in any case; a GitHub team (`@org/team`) is not read here.
+`overrides.json` on your Mac can raise `approvalsFromGroups`, never lower it, and cannot bring its own groups. A file
+that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed, and
+`--force` does not get past a broken file. Otherwise `--force "reason"` goes past a missing group; the team journal names the groups that approved. `deploys team ask --json` has
+`groups` (`need`, `have`, `missing`), and the iPhone app refuses the same deploy (`approvals.groups`).
 
 ### Changes requested hold a deploy back
 

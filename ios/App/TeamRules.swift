@@ -39,6 +39,8 @@ enum TeamRules {
         var approvals: Int?
         var approvalsByDay: ByDay?
         var approvalsValidHours: Int?
+        /// approvalsFromGroups: the approvals must come from this many different groups of approverGroups.
+        var approvalsFromGroups: Int?
         var freeze: [Freeze] = []
         var window: [Window]?
         var ignored = false
@@ -81,6 +83,8 @@ enum TeamRules {
         var defaults = Entry()
         var projects: [String: Entry] = [:]
         var observers: [Observer] = []
+        /// "approverGroups" (top level only): group name to logins, for approvalsFromGroups.
+        var approverGroups: [String: [String]] = [:]
         /// "changeNoteTemplate": the team's format of a change note (ChangeNote.fill); nil: the default.
         var changeNoteTemplate: String?
         /// What is wrong in the file. Any problem refuses a production deploy until the file is fixed.
@@ -94,6 +98,9 @@ enum TeamRules {
         /// iphone.approvals: the phone asks for at least this many.
         var phoneApprovals: Int?
         var approvalsValidHours: Int?
+        /// approvalsFromGroups and the groups it counts (lib/team-approvals.sh team_groups); 0: off.
+        var approvalsFromGroups = 0
+        var approverGroups: [String: [String]] = [:]
         var freeze: [Freeze] = []
         var window: [Window]?
         var ignored = false
@@ -142,6 +149,27 @@ enum TeamRules {
                 for case let n as String in list { f.projects[n, default: Entry()].ignored = true }
             } else { f.problems.append("ignored: must be a list of names") }
         }
+        if let g = top["approverGroups"] {
+            if let d = g as? [String: Any] {
+                for (name, v) in d.sorted(by: { $0.key < $1.key }) {
+                    guard let list = v as? [Any] else { f.problems.append("approverGroups.\(name): must be a list"); continue }
+                    var logins: [String] = []
+                    for item in list {
+                        if let s = item as? String, s.range(of: "^[A-Za-z0-9-]+$", options: .regularExpression) != nil { logins.append(s) }
+                        else { f.problems.append("approverGroups.\(name): \(item) is not a GitHub login") }
+                    }
+                    f.approverGroups[name] = logins
+                }
+                // One person, one group: someone in two groups would cover both alone.
+                var seen: [String: String] = [:]
+                for (name, logins) in f.approverGroups.sorted(by: { $0.key < $1.key }) {
+                    for l in Set(logins.map { $0.lowercased() }).sorted() {
+                        if let other = seen[l] { f.problems.append("approverGroups: \(l) is in \(other) and \(name); a person belongs to one group") }
+                        else { seen[l] = name }
+                    }
+                }
+            } else { f.problems.append("approverGroups: must be an object") }
+        }
         if let t = top["changeNoteTemplate"] {
             if let s = t as? String, !s.isEmpty, s.utf8.count <= 4096 { f.changeNoteTemplate = s }
             else { f.problems.append("changeNoteTemplate: a text of at most 4096 bytes") }
@@ -178,6 +206,7 @@ enum TeamRules {
         var e = Entry()
         e.approvals = int(o["approvals"], 0...10, at + "approvals", problems: &problems)
         e.approvalsValidHours = int(o["approvalsValidHours"], 1...1_000_000, at + "approvalsValidHours", problems: &problems)
+        e.approvalsFromGroups = int(o["approvalsFromGroups"], 0...10, at + "approvalsFromGroups", problems: &problems)
         if let b = o["approvalsByDay"] {
             if let d = b as? [String: Any] {
                 var by = ByDay()
@@ -295,6 +324,12 @@ enum TeamRules {
         r.ignored = p?.ignored ?? false
         r.observers = f.observers
         r.problems = f.problems
+        r.approvalsFromGroups = p?.approvalsFromGroups ?? f.defaults.approvalsFromGroups ?? 0
+        r.approverGroups = f.approverGroups
+        if r.approvalsFromGroups > f.approverGroups.count {
+            // As the CLI: more groups than the file names can never be met, so the deploy stays shut.
+            r.problems.append("approvalsFromGroups is \(r.approvalsFromGroups), but approverGroups names \(f.approverGroups.count) group(s)")
+        }
         r.blockOnChangesRequested = p?.blockOnChangesRequested ?? f.defaults.blockOnChangesRequested ?? false
         r.dismissStale = p?.dismissStale ?? f.defaults.dismissStale ?? false
         r.membersOnly = p?.membersOnly ?? f.defaults.membersOnly ?? false
@@ -530,6 +565,12 @@ enum TeamRules {
         return out
     }
 
+    /// The groups of approverGroups that one of <have> belongs to (logins in any case), sorted.
+    static func groupsCovered(_ have: [Approval], groups: [String: [String]]) -> [String] {
+        let who = Set(have.map { $0.user.lowercased() })
+        return groups.filter { $0.value.contains { who.contains($0.lowercased()) } }.keys.sorted()
+    }
+
     /// With approvalsValidHours, approvals older than that no longer count. An approval without a time counts.
     static func expire(_ have: [Approval], validHours: Int?, now: Date) -> (have: [Approval], expired: [(Approval, Int)]) {
         guard let h = validHours else { return (have, []) }
@@ -557,12 +598,14 @@ enum TeamRules {
     struct Decision: Equatable {
         var allowed: Bool
         /// Stable codes for the audit log and support: observer, file, phone, phone.hours, phone.rollback, freeze, window, approvals.unreadable,
-        /// approvals.blocked, approvals.missing, login.unknown.
+        /// approvals.blocked, approvals.missing, approvals.groups, login.unknown.
         var codes: [String]
         var reasons: [String]
         var need = 0
         var have: [Approval] = []
         var expired: [String] = []
+        /// approvalsFromGroups: the groups that approved it.
+        var groups: [String] = []
     }
 
     /// Whether <action> on <project> may go ahead under <rules>. <login> is the GitHub login of this phone's token (nil:
@@ -615,15 +658,17 @@ enum TeamRules {
             refuse("window", L("Outside the shared deploy window (\(says)).", "Außerhalb des gemeinsamen Deploy-Fensters (\(says))."))
             return d
         }
-        d.need = rules.approvals
-        guard rules.approvals > 0 else { return d }
+        // approvalsFromGroups: each group needs one approval, so it needs at least that many.
+        let need = max(rules.approvals, rules.approvalsFromGroups)
+        d.need = need
+        guard need > 0 else { return d }
         switch approvals {
         case nil:
-            refuse("approvals.unreadable", L("\(project) needs \(rules.approvals) approval(s); they have not been checked yet.",
-                                             "\(project) braucht \(rules.approvals) Freigabe(n); sie sind noch nicht geprüft."))
+            refuse("approvals.unreadable", L("\(project) needs \(need) approval(s); they have not been checked yet.",
+                                             "\(project) braucht \(need) Freigabe(n); sie sind noch nicht geprüft."))
         case .unreadable(let why):
-            refuse("approvals.unreadable", L("\(project) needs \(rules.approvals) approval(s), but GitHub could not be read to check them (\(why)). Nothing was started.",
-                                             "\(project) braucht \(rules.approvals) Freigabe(n), aber GitHub war nicht lesbar (\(why)). Es wurde nichts gestartet."))
+            refuse("approvals.unreadable", L("\(project) needs \(need) approval(s), but GitHub could not be read to check them (\(why)). Nothing was started.",
+                                             "\(project) braucht \(need) Freigabe(n), aber GitHub war nicht lesbar (\(why)). Es wurde nichts gestartet."))
         case .found(let all):
             let e = expire(all, validHours: rules.approvalsValidHours, now: now)
             d.have = e.have
@@ -634,14 +679,19 @@ enum TeamRules {
                 return d
             }
             d.expired = e.expired.map { "\($0.0.user) (\($0.0.via), \($0.1) h)" }
-            if e.have.count < rules.approvals {
-                var why = L("\(project) needs \(rules.approvals) approval(s) from someone other than you; found \(e.have.count).",
-                            "\(project) braucht \(rules.approvals) Freigabe(n) von jemand anderem als dir; gefunden: \(e.have.count).")
+            if rules.approvalsFromGroups > 0 { d.groups = groupsCovered(e.have, groups: rules.approverGroups) }
+            if e.have.count < need {
+                var why = L("\(project) needs \(need) approval(s) from someone other than you; found \(e.have.count).",
+                            "\(project) braucht \(need) Freigabe(n) von jemand anderem als dir; gefunden: \(e.have.count).")
                 if !d.expired.isEmpty, let h = rules.approvalsValidHours {
                     why += " " + L("Expired (approvals count for \(h) h): \(d.expired.joined(separator: ", ")). Ask again.",
                                    "Abgelaufen (Freigaben gelten \(h) h): \(d.expired.joined(separator: ", ")). Neu anfragen.")
                 }
                 refuse("approvals.missing", why)
+            } else if d.groups.count < rules.approvalsFromGroups {
+                let open = rules.approverGroups.keys.sorted().filter { !d.groups.contains($0) }.joined(separator: ", ")
+                refuse("approvals.groups", L("\(project) needs approvals from \(rules.approvalsFromGroups) different groups; found \(d.groups.count). Still open: \(open).",
+                                             "\(project) braucht Freigaben aus \(rules.approvalsFromGroups) verschiedenen Gruppen; gefunden: \(d.groups.count). Noch offen: \(open)."))
             }
         }
         return d

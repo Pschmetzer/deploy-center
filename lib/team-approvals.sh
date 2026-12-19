@@ -104,3 +104,24 @@ team_approvals() {
     + (if $why then {unexplained:([$have[] | select(.nr) | del(.nr) | select((.user | ascii_downcase) as $u | [$ok[].user | ascii_downcase] | index($u) | not)]
          | unique_by(.user | ascii_downcase))} else {} end)'
 }
+
+# team_groups <effective> <project> <approvals> (IDEEN-74 item 189): with "approvalsFromGroups": N, the approvals that
+# count must come from N different groups of "approverGroups" ({"dev": [logins], "ops": [logins]}, read from the team's
+# file only). Adds groupsNeed, groupsHave and groupsMissing (group names) to <approvals>; without it nothing changes.
+# A file that asks for more groups than it names can never be met: refused (exit 1), the deploy stays shut.
+team_groups() {
+  local g n from
+  g="$(jq -r --arg p "$2" '.projects[$p].approvalsFromGroups.value // 0' <<< "$1")"
+  from="$(jq -r --arg p "$2" '.projects[$p].approvalsFromGroups.from // "default"' <<< "$1")"
+  case "$g" in ''|0) printf '%s\n' "$3"; return 0 ;; *[!0-9]*) die "\"approvalsFromGroups\" for $2 is \"$g\" ($from): it must be a whole number (0, 1, 2 …). Fix the file; until then $2 is not deployed." ;; esac
+  n="$(jq -r --arg p "$2" '.projects[$p].approverGroups.value // {} | if type == "object" then length else 0 end' <<< "$1")"
+  [ "$n" -ge "$g" ] || die "\"approvalsFromGroups\" for $2 is $g ($from), but \"approverGroups\" in the team's file names $n group(s): it can never be met. Fix the file; until then $2 is not deployed."
+  local twice; twice="$(jq -r --arg p "$2" '[.projects[$p].approverGroups.value | to_entries[] | .key as $g | .value[]? | strings | {l:ascii_downcase, g:$g}]
+    | group_by(.l) | map(select(length > 1) | "\(.[0].l) (\(map(.g) | sort | join(", ")))") | join("; ")' <<< "$1")"
+  [ -z "$twice" ] || die "\"approverGroups\" names one person in more than one group: $twice. Someone in two groups would cover both alone. Fix the file; until then $2 is not deployed."
+  jq -c --argjson g "$g" --argjson gs "$(jq -c --arg p "$2" '.projects[$p].approverGroups.value' <<< "$1")" '
+    [.have[] | .user | ascii_downcase] as $who
+    | ($gs | to_entries | map({key, value:[.value[] | strings | ascii_downcase]})) as $all
+    | .groupsNeed = $g | .groupsHave = [$all[] | select(any(.value[]; IN($who[]))) | .key]
+    | .groupsMissing = ([$all[] | .key] - .groupsHave)' <<< "$3"
+}

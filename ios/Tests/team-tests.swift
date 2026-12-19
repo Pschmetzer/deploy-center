@@ -143,6 +143,26 @@ func runTeamRuleTests(fixtures: String) {
                          approvals: .found([.init(user: "dev-two", via: "review on PR #42", at: "2027-01-01T00:00:00Z")]), now: monday)
     check(!d.allowed && d.expired.count == 1 && d.reasons[0].contains("24"), "decide: an expired approval is named")
 
+    // approvalsFromGroups (IDEEN-74 item 189), as lib/team-approvals.sh team_groups
+    let gf = TeamRules.parse(Data(#"{"approvals":1,"approverGroups":{"dev":["Dev-Two","dev-nine"],"ops":["ops-one"]},"projects":{"shop-api":{"approvalsFromGroups":2}}}"#.utf8))
+    let ga = TeamRules.rules(for: "shop-api", in: gf), gw = TeamRules.rules(for: "shop-web", in: gf)
+    check(gf.problems.isEmpty && ga.approvalsFromGroups == 2 && gw.approvalsFromGroups == 0, "groups: read per project \(gf.problems)")
+    let devs: [TeamRules.Approval] = [.init(user: "dev-two", via: "review on PR #42", at: nil), .init(user: "dev-nine", via: "label", at: nil)]
+    check(TeamRules.groupsCovered(devs, groups: ga.approverGroups) == ["dev"], "groups: logins match in any case")
+    d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: ga, login: "dev-one", approvals: .found(devs), now: monday)
+    check(!d.allowed && d.codes == ["approvals.groups"] && d.need == 2 && d.reasons[0].contains("Still open: ops"), "groups: two approvals from one group are refused")
+    d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: ga, login: "dev-one",
+                         approvals: .found([devs[0], .init(user: "OPS-ONE", via: "review on PR #42", at: nil)]), now: monday)
+    check(d.allowed && d.groups == ["dev", "ops"], "groups: one from each group goes through")
+    d = TeamRules.decide(.deploy(production: true), project: "shop-api", rules: ga, login: "dev-one", approvals: .found([devs[0]]), now: monday)
+    check(!d.allowed && d.codes == ["approvals.missing"] && d.reasons[0].contains("needs 2"), "groups: it needs as many approvals as groups")
+    let gbad = TeamRules.parse(Data(#"{"approverGroups":{"dev":["dev-two", "@acme/ops"]},"approvalsFromGroups":2}"#.utf8))
+    let gr = TeamRules.rules(for: "shop-web", in: gbad)
+    check(gr.problems.count == 2 && gr.problems.contains { $0.contains("not a GitHub login") } && gr.problems.contains { $0.contains("names 1 group(s)") },
+          "groups: a team name and more groups than named are problems (fail closed) \(gr.problems)")
+    let twice = TeamRules.parse(Data(#"{"approverGroups":{"dev":["dev-two"],"ops":["Dev-Two","ops-one"]},"approvalsFromGroups":2}"#.utf8))
+    check(twice.problems == ["approverGroups: dev-two is in dev and ops; a person belongs to one group"], "groups: one person in two groups is a problem \(twice.problems)")
+
     // freezeExempt and requireRollbackPlan: tests/fixtures/team/files/acme/freeze/deploy-center.json, read as lib/team.sh reads it
     let cmData = FileManager.default.contents(atPath: fixtures + "/../../../tests/fixtures/team/files/acme/freeze/deploy-center.json") ?? Data()
     let cm = TeamRules.parse(cmData)

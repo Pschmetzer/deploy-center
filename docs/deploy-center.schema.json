@@ -24,6 +24,20 @@
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
+    "approvalsFromGroups": {
+      "$ref": "#/$defs/approvalsFromGroups"
+    },
+    "approverGroups": {
+      "type": "object",
+      "description": "Groups of people for approvalsFromGroups: a name and the GitHub logins in it, such as {\"dev\": [\"dev-one\"], \"ops\": [\"ops-one\"]}. Read from the team's file only; overrides.json cannot bring its own.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9-]+$"
+        }
+      }
+    },
     "membersOnly": {
       "type": "boolean",
       "description": "true: only members of the repository's organization approve. A review counts when GitHub names its author OWNER or MEMBER, a deploy-approved-by label when its person is a member. Bots never approve, with or without it. overrides.json can only turn it on."
@@ -496,6 +510,9 @@
         "approvalsValidHours": {
           "$ref": "#/$defs/approvalsValidHours"
         },
+        "approvalsFromGroups": {
+          "$ref": "#/$defs/approvalsFromGroups"
+        },
         "blockOnChangesRequested": {
           "type": "boolean",
           "description": "As at the top, for this project."
@@ -742,6 +759,12 @@
       "type": "integer",
       "minimum": 1,
       "description": "Hours an approval counts after it was given (the review's time, or when its person added the label). overrides.json can only shorten it."
+    },
+    "approvalsFromGroups": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "The approvals must come from this many different groups of approverGroups (one each at least, so it needs at least this many approvals). More groups than approverGroups names: the deploy stays shut until the file is fixed. overrides.json can only raise it."
     },
     "iphone": {
       "type": "object",
