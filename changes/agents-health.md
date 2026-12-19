@@ -1,0 +1,1 @@
+- `deploys agents health` and `sync`: per repo which agents differ from their template or are recorded but missing, and one pull request per repo that matches them all (app: Agents card, **Match all**). An agent with a PR still open is not proposed twice.

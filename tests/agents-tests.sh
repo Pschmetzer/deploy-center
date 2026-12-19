@@ -52,4 +52,19 @@ has "list: recorded but not merged is missing" "$out" "missing: prepush-coach"
 out="$(./deploys agents install shop 'x;y' 2>&1)"; has "bad name refused" "$out" "a-z, 0-9"
 out="$(./deploys agents remove --all mine 2>&1)"; has "remove --all refused" "$out" "one repo"
 
+# health and sync: main gets a prepush-coach that differs from the template.
+sed 's/You help a session/You help, edited,/' lib/agent-templates/prepush-coach.md > "$tmp/code/shop/.claude/agents/prepush-coach.md"
+git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm edit && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+out="$(./deploys agents health)"
+has "health: differs" "$out" "acme/shop: differ from template: prepush-coach"
+has "health: own" "$out" "own (no template): mine"
+out="$(./deploys agents sync)"
+has "sync without --yes: only says" "$out" "acme/shop: would open one PR for: prepush-coach"
+: > "$tmp/gh.log"
+out="$(./deploys agents sync --yes)"
+has "sync --yes: one PR" "$out" "acme/shop: https://github.com/acme/shop/pull/7"
+has "sync: PR title" "$(cat "$tmp/gh.log")" "agents: match the templates"
+out="$(./deploys agents --json | jq -r 'length')"
+[ "$out" = 1 ] && ok "one row per repo" || fail "dedupe" "$out rows"
+
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }

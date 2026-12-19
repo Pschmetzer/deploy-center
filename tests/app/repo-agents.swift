@@ -9,6 +9,7 @@ func suite_repo_agents() {
     expect("agents: a broken answer is nil", RepoAgentsReport.parse(Data("{}".utf8), Data(tpls.utf8)) == nil, true)
     expect("agents: headline", r!.summary, L("1 repos, 2 agents, 1 differ from their template.", "1 Repos, 2 Agenten, 1 weichen von der Vorlage ab."))
     expect("agents: actions", r!.actions(r!.repos[0]).map { "\($0.verb) \($0.name)" }.joined(separator: ","), "install build-learner,update prepush-coach")
+    expect("agents: repos to match", r!.toMatch, 1)
     expect("agents: line", RepoAgentsReport.line(r!.repos[0].agents[1]), "mine (sonnet, " + L("own", "eigener") + ")")
     expect("agents: PR links", RepoAgentsReport.prLinks("acme/shop: https://github.com/acme/shop/pull/7\nacme/web: already").map(\.absoluteString), ["https://github.com/acme/shop/pull/7"])
 }

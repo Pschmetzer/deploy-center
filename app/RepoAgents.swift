@@ -40,6 +40,11 @@ struct RepoAgentsReport: Equatable {
         return add + upd
     }
 
+    /// Repos `deploys agents sync` would open a PR in: an agent differs from its template, or a recorded one is missing. Pure.
+    var toMatch: Int {
+        repos.filter { r in r.agents.contains { $0.state == "changed" && templates.map(\.name).contains($0.name) } || !r.missing.isEmpty }.count
+    }
+
     /// "4 repos, 9 agents, 2 differ from their template." Pure.
     var summary: String {
         let n = repos.reduce(0) { $0 + $1.agents.count }
@@ -74,6 +79,7 @@ struct RepoAgentsCard: View {
     @State private var checking = false
     @State private var failed = false
     @State private var asking: (repo: String, verb: String, name: String)?
+    @State private var askingSync = false
     @State private var result: String?
 
     var body: some View {
@@ -85,6 +91,9 @@ struct RepoAgentsCard: View {
                 Spacer()
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
+                if let n = report?.toMatch, n > 0 {
+                    Button(L("Match all (\(n))", "Alle angleichen (\(n))")) { askingSync = true }.disabled(checking)
+                }
             }
             if failed {
                 Text(L("Could not read the agents. In the terminal: deploys agents", "Die Agenten ließen sich nicht lesen. Im Terminal: deploys agents"))
@@ -125,6 +134,12 @@ struct RepoAgentsCard: View {
         } message: {
             Text(L("Nothing is merged or deployed.", "Es wird nichts gemergt oder deployt."))
         }
+        .confirmationDialog(L("Open one pull request per repo that brings its agents back to the templates?",
+                              "Je Repo einen Pull Request öffnen, der die Agenten an die Vorlagen angleicht?"), isPresented: $askingSync) {
+            Button(L("Open PRs", "PRs öffnen")) { Task { await run(["agents", "sync", "--yes"]) } }
+        } message: {
+            Text(L("Nothing is merged or deployed.", "Es wird nichts gemergt oder deployt."))
+        }
     }
 
     private func check() async {
@@ -136,8 +151,12 @@ struct RepoAgentsCard: View {
     }
 
     private func open(_ a: (repo: String, verb: String, name: String)) async {
+        await run(["agents", a.verb, a.repo, a.name, "--yes"])
+    }
+
+    private func run(_ args: [String]) async {
         checking = true
-        let out = (try? await Tool.run(["agents", a.verb, a.repo, a.name, "--yes"], timeout: 180)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        let out = (try? await Tool.run(args, timeout: 600)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         let links = RepoAgentsReport.prLinks(out)
         result = links.isEmpty ? L("No pull request was opened: ", "Kein Pull Request geöffnet: ") + out.trimmingCharacters(in: .whitespacesAndNewlines)
                                : L("Pull request opened.", "Pull Request geöffnet.")
