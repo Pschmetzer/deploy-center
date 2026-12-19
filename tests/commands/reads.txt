@@ -182,6 +182,7 @@ setup
 share
 shipped
 shortcuts
+sim
 simulate
 since
 site-check
