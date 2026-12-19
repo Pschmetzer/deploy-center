@@ -57,7 +57,8 @@ pbpaste | deploys hook add blog - --repo me/blog --site https://blog.example.com
 
 - **The URL is a secret.** Anyone who has it can start builds. On a Mac it goes into the keychain as `deploy-center-hook-<name>`. Without a keychain (Linux) it goes into `~/.config/deploys/hook-urls/<name>`, mode 0600. `hooks.json` never holds it.
 - **It is masked everywhere.** `list`, `doctor`, `json` and error messages show only `https://host/•••`. The URL reaches curl on stdin, never on its command line, so it does not show up in `ps`.
-- **Header values are references, not secrets.** Write `--header 'Authorization: Bearer $GH_TOKEN'`. `$VAR` and `${VAR}` are read from the environment when the hook fires. Nothing else is expanded, and nothing is `eval`ed. If the variable is not set, the hook does not fire. A header that looks like a credential (Authorization, Token, Key, Secret, Password, Cookie) is refused unless it names a variable.
+- **Header values are references, not secrets.** Write `--header 'Authorization: Bearer $GH_TOKEN'`. `$VAR` and `${VAR}` are read from the environment when the hook fires. Nothing else is expanded, and nothing is `eval`ed. If the variable is not set, the hook does not fire. A header that looks like a credential (Authorization, Auth, Token, Key, Secret, Password, Cookie, Session, Signature, in any letter case: `X-API-KEY` too), or whose value looks like a known token (`ghp_…`, `sk-…`, `xoxb-…` …), is refused unless it names a variable.
+- **`--body` and `--status-url` hold no secrets.** Both are stored in `hooks.json` as written. A body with a known token shape or a literal value under a credential-looking key (`"token": "…"`) is refused, and so is a status URL with a token shape or a parameter such as `?access_token=…` or `&key=…`.
 - `deploys hook remove` deletes the stored URL here. The URL still works at the host until you delete or rotate it there.
 
 ## Undo
