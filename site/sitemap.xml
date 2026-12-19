@@ -372,6 +372,7 @@
   <url><loc>https://deploycenter.app/docs/team/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/claude/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/claude-code/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/agent-rules/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/gitlab/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/deploy-hooks/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/vercel/</loc><lastmod>2026-12-14</lastmod></url>
@@ -391,6 +392,8 @@
   <url><loc>https://deploycenter.app/docs/northflank/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/deno-deploy/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/ci/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/architecture/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/new-mac/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/uninstall/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/migrating/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/recipes/</loc><lastmod>2026-12-14</lastmod></url>
@@ -423,6 +426,7 @@
   <url><loc>https://deploycenter.app/docs/integrations/alfred/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/swiftbar/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/prompt/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/streamdeck/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vercel-shim/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/docker/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/agent-rules/</loc><lastmod>2026-12-14</lastmod></url>
@@ -452,6 +456,7 @@
   <url><loc>https://deploycenter.app/de/docs/team/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/claude/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/claude-code/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/agent-rules/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/gitlab/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/deploy-hooks/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/vercel/</loc><lastmod>2026-12-14</lastmod></url>
@@ -471,6 +476,8 @@
   <url><loc>https://deploycenter.app/de/docs/northflank/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/deno-deploy/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/ci/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/architecture/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/new-mac/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/uninstall/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/migrating/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/recipes/</loc><lastmod>2026-12-14</lastmod></url>
@@ -502,6 +509,7 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/alfred/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/swiftbar/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/prompt/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/streamdeck/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vercel-shim/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/docker/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/agent-rules/</loc><lastmod>2026-12-14</lastmod></url>
