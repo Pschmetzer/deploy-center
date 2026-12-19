@@ -102,12 +102,15 @@ extension PhoneStore {
         for p in projects where seen.contains(p.provider) && !stale.contains(p.provider) && FailureReminder.due(failed: p.failed, since: p.latestAt) {
             events.append(("reminder:" + p.key, p.key, L("\(p.shownName) is still failing", "\(p.shownName) schlägt weiter fehl")))
         }
+        // From the Mac's phone feed: a certificate or domain that runs out, the budget gone over. Not about one project.
+        if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames) { events.append((i.id, "feed", i.text)) } }
         let d = UserDefaults.standard
         if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()
         let muted = d.stringArray(forKey: NoteChoice.mutedKey) ?? [], hidden = Snooze.active(), quiet = QuietHours.active()
         events.removeAll { !NoteChoice.wanted(id: $0.id, key: $0.key, failuresOnly: failuresOnly, muted: muted, hidden: hidden[$0.key] != nil, quiet: quiet) }
         // Once per deploy, marked only when it is really told.
+        events.removeAll { e in (e.id.hasPrefix("cert:") || e.id.hasPrefix("budget:")) && (Notes.muted || !FeedNotes.take(e.id)) }
         events.removeAll { e in e.id.hasPrefix("reminder:") && (Notes.muted || !FailureReminder.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }
         events.removeAll { e in e.id.hasPrefix("stale:") && (Notes.muted || !StaleWaiting.take(e.key)) }
         events.removeAll { e in e.id.hasPrefix("queued:") && (Notes.muted || !QueueAlarm.take(projects.first { $0.key == e.key }?.latestId ?? e.key)) }

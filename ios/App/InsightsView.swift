@@ -7,7 +7,8 @@ struct InsightsView: View {
     @ObservedObject var store: PhoneStore
     @State private var month = Date()
 
-    private var records: [DeployRecord] { store.projects.flatMap { HistoryCache.load($0.key) ?? [] } }
+    private func history(_ p: PhoneProject) -> [DeployRecord] { store.demo ? DemoData.history(p) : (HistoryCache.load(p.key) ?? []) }
+    private var records: [DeployRecord] { store.projects.flatMap(history) }
     private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
     private static let tips: [(String, String)] = [
         ("Swipe a row to pin it or to deploy.", "Wische eine Zeile, um sie anzuheften oder zu deployen."),
@@ -34,8 +35,19 @@ struct InsightsView: View {
                 ForEach(Array(verdict.reasons.enumerated()), id: \.offset) { _, r in
                     Text(reason(r)).font(.footnote).foregroundStyle(.secondary)
                 }
-                if let avg = PhoneHealth.average(store.projects, history: HistoryCache.load) {
+                if let avg = PhoneHealth.average(store.projects, history: { k in store.projects.first { $0.key == k }.map(history) }) {
                     Text(L("Health grade ", "Zustandsnote ") + HealthGrade.letter(avg.score) + " (\(avg.score)/100)")
+                }
+            }
+            if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
+                let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames)
+                if !lines.isEmpty {
+                    Section {
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, l in Label(l.text, systemImage: l.symbol) }
+                        if let c = f.costs, let usd = c.usd {
+                            Label(L("Builds of the last \(c.days ?? 7) days: about $\(Int(usd.rounded()))", "Builds der letzten \(c.days ?? 7) Tage: etwa \(Int(usd.rounded())) $"), systemImage: "creditcard")
+                        }
+                    } header: { Text(L("From your Mac", "Von deinem Mac")) }
                 }
             }
             Section(month.formatted(.dateTime.month(.wide).year().locale(appLocale))) {
@@ -64,10 +76,10 @@ struct InsightsView: View {
                 Text(L("Live: \(review.deploys), failed: \(review.failures)", "Live: \(review.deploys), fehlgeschlagen: \(review.failures)"))
                 Text(L("Longest run of deploy days without a failure: \(review.cleanStreak)", "Längste Folge von Deploy-Tagen ohne Fehler: \(review.cleanStreak)"))
                 if let w = review.busiestWeekday { Text(L("Busiest weekday: ", "Häufigster Wochentag: ") + cal.weekdaySymbols[w - 1]) }
-                if let r = Recovery.typical(store.projects.compactMap { HistoryCache.load($0.key) }) {
+                if let r = Recovery.typical(store.projects.map(history)) {
                     Text(L("Until the next good deploy, a failure usually takes ", "Bis zum nächsten guten Deploy dauert ein Fehler meist ") + Recovery.words(r))
                 }
-                ForEach(Recovery.rates(Dictionary(grouping: store.projects, by: { $0.provider.rawValue }).mapValues { $0.flatMap { HistoryCache.load($0.key) ?? [] } }), id: \.host) { h in
+                ForEach(Recovery.rates(Dictionary(grouping: store.projects, by: { $0.provider.rawValue }).mapValues { $0.flatMap(history) }), id: \.host) { h in
                     Text(h.host + ": " + L("\(Int((h.rate * 100).rounded()))% failed", "\(Int((h.rate * 100).rounded())) % fehlgeschlagen"))
                 }
                 if let b = review.busiest { Text(L("Busiest day: ", "Stärkster Tag: ") + b.formatted(.dateTime.day().month(.wide).locale(appLocale))) }
@@ -76,7 +88,7 @@ struct InsightsView: View {
                        "Aus den Verläufen, die dieses Gerät gelesen hat; die Anbieter behalten nur die letzten Deploys, die Zahlen gelten also mindestens."))
             }
             Section {
-                ShareLink(item: review.text(year: cal.component(.year, from: Date()), recovery: Recovery.typical(store.projects.compactMap { HistoryCache.load($0.key) }))) {
+                ShareLink(item: review.text(year: cal.component(.year, from: Date()), recovery: Recovery.typical(store.projects.map(history)))) {
                     Label(L("Share this year's review", "Jahresrückblick teilen"), systemImage: "square.and.arrow.up")
                 }
             }
