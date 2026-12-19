@@ -159,13 +159,13 @@ def check(root):
     history = root / "ios/App/PhoneStoreHistory.swift"
     if history.exists() and "LogMask.mask(" not in history.read_text(encoding="utf-8"):
         bad.append("share: ios/App/PhoneStoreHistory.swift: the build log is no longer masked with LogMask")
-    log_view = root / "ios/App/DeployHistory.swift"
+    log_view = root / "ios/App/BuildLogView.swift"
     if log_view.exists():
         t = log_view.read_text(encoding="utf-8")
         for m in re.finditer(r"UIPasteboard\.general\.(?:setItems|string\s*=)[^\n]*\n?[^\n]*", t):
             seg = m.group(0)
             if "setItems" in seg and not (".localOnly" in seg and ".expirationDate" in seg):
-                bad.append("share: ios/App/DeployHistory.swift: a copied log must stay on this device and expire")
+                bad.append("share: ios/App/BuildLogView.swift: a copied log must stay on this device and expire")
     diag = root / "ios/App/Diagnostics.swift"
     if diag.exists():
         for number, line in code_lines(diag):
