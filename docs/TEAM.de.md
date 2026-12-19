@@ -596,6 +596,28 @@ Wer Bereitschaft hat (`deploys oncall`), kommt mit dem Feed des Macs aufs Telefo
 stumm“, die Ruhezeiten und einen Fokus (als zeitkritische Mitteilung), bis der Plan übergibt. Auch die Gesundheitswerte
 des Macs (`deploys health --no-ci`) kommen mit dem Feed.
 
+## Agenturen und Kunden
+
+Eine Agentur hält mehrere Kunden mit dem auseinander, was schon da ist, und das iPhone gruppiert nach Kunde:
+
+- **Konten.** Ein Vercel-Team oder Render-Workspace je Kunde, jedes mit eigenem Schlüssel und Etikett („Kunde Nord“).
+  Ein Kunde, dessen Vertrag endete, wird als beendet markiert: sein Konto wird nicht mehr abgefragt, seine Audit-Zeilen
+  bleiben. Das Löschen seiner Daten entfernt Schlüssel, Verlauf und Kunden-Etiketten und gibt einen kurzen Bericht,
+  was gelöscht wurde (nie einen Schlüssel).
+- **Zu welchem Kunden ein Projekt gehört.** Die Kostenstelle aus `deploys cost-centers set <projekt> <kunde>` am Mac ist
+  der Kunde; sie kommt mit dem Feed aufs iPhone. Auf dem iPhone setzt **Kunde …** im Menü eines Projekts ein Etikett,
+  das Vorrang hat, für ein Konto mit mehreren Kunden. Das Etikett bleibt auf diesem iPhone.
+- **Die Liste.** Ab zwei Kunden zählt eine Zeile über der Liste Projekte, Fehler und wartende Änderungen je Kunde,
+  „Kunden mit Fehlern“ zuerst. Ein Tipp zeigt nur diesen Kunden (`kunde:nord`, englisch `client:north`; `-kunde:nord`
+  lässt ihn weg). Das ist auch der Bildschirm für einen Kundentermin: nichts von einem anderen Kunden ist zu sehen. Ein
+  Kunde kann Face ID verlangen, bevor seine Projekte erscheinen (seine Zeile gedrückt halten). Die Zeile warnt, wenn
+  derselbe Projektname bei zwei Kunden vorkommt. Solange Namen verborgen sind, ist auch die Zeile verborgen.
+- **Berichte.** Der Bericht für einen Kunden enthält nur dessen Deploys, ohne Projekte, Besitzer, Kostenstellen oder
+  Konten anderer Kunden. `deploys cost-centers` teilt Vercels Build-Kosten nach Kunden (bei Render die Deploys).
+- **Freeze und Freigaben je Kunde.** Das Repo jedes Kunden hat seine eigene `deploy-center.json`: `freeze`, `window` und
+  `approvals` gelten nur für seine Projekte, und Freigaben sind Reviews von Leuten mit Zugriff auf das Repo des Kunden.
+  Der Kontakt des Kunden steht in `contactUrl`.
+
 ## Die Kontrollen für ein Audit prüfen
 
 `deploys compliance` sagt, wie die Deploy-Kontrollen in den letzten 90 Tagen (`--days`) stehen, eine Zeile je Kontrolle,

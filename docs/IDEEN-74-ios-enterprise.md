@@ -1210,24 +1210,24 @@ diese Lücke zuerst.
 
 ## R. Mehrere Mandanten, Agenturen und Kunden
 
-1131. Mandanten-Ansicht: Projekte gruppiert nach Konto/Kunde mit Summenzeile. — `ListMore.swift` — Agenturen — M — Mac
-1132. Reine Logik Gruppierung nach Konto mit Zählern. — `ListMore.swift` — testbar — S — Cloud
-1133. Kunden-Etikett je Projekt (lokal, wenn Konto mehrere Kunden enthält). — `Accounts.swift` — feine Trennung — S — Cloud
-1134. Filter `client:nord`. — `ListQuery.swift` — schnell — S — Cloud
-1135. Kundenbericht ohne andere Kunden (strikt gefiltert, Test). — `WeeklyReport.swift` — keine Fremddaten — S — Cloud
-1136. Test: Bericht für Kunde A enthält keinen Namen von Kunde B. — Tests — Datentrennung — S — Cloud
-1137. Screenshot-Modus „nur Kunde A“ (alle anderen ausgeblendet). — Views — Kundentermine — S — Mac
-1138. Kundenspezifische Freeze-Zeiten (Teamdatei je Repo). — `Freeze.swift` — passt — S — Cloud
-1139. Kundenspezifische Freigeber (Kunde gibt frei). — `Approvals.swift` — Agentur-Abläufe — S — Cloud
+1131. ✅ Mandanten-Ansicht: Projekte gruppiert nach Konto/Kunde mit Summenzeile. — `ListMore.swift` — Agenturen — M — Mac (`ClientOverview` über der Liste, TenantViews.swift)
+1132. ✅ Reine Logik Gruppierung nach Konto mit Zählern. — `ListMore.swift` — testbar — S — Cloud (`Tenants.groups`, tenants-tests)
+1133. ✅ Kunden-Etikett je Projekt (lokal, wenn Konto mehrere Kunden enthält). — `Accounts.swift` — feine Trennung — S — Cloud („Kunde …“ im Projektmenü, sonst die Kostenstelle vom Mac)
+1134. ✅ Filter `client:nord`. — `ListQuery.swift` — schnell — S — Cloud (`client:`/`kunde:`, auch `-client:`)
+1135. ✅ Kundenbericht ohne andere Kunden (strikt gefiltert, Test). — `WeeklyReport.swift` — keine Fremddaten — S — Cloud (`Tenants.report`/`only`: ohne Konto, Kostenstelle und andere Projekte)
+1136. ✅ Test: Bericht für Kunde A enthält keinen Namen von Kunde B. — Tests — Datentrennung — S — Cloud (tenants-tests)
+1137. ✅ Screenshot-Modus „nur Kunde A“ (alle anderen ausgeblendet). — Views — Kundentermine — S — Mac (ein Kunde gefiltert: die Übersicht mit anderen Kunden verschwindet)
+1138. ✅ Kundenspezifische Freeze-Zeiten (Teamdatei je Repo). — `Freeze.swift` — passt — S — Cloud (vorhanden: `freeze` in der Teamdatei des Kunden-Repos; TEAM.md „Agencies and clients“)
+1139. ✅ Kundenspezifische Freigeber (Kunde gibt frei). — `Approvals.swift` — Agentur-Abläufe — S — Cloud (vorhanden: Freigaben sind Reviews im Kunden-Repo, `approvals` je Projekt; TEAM.md)
 1140. ✅ Kunden-Kontakt-Link (Teamdatei `contactUrl`). — Schema — schneller Kontakt — S — Cloud
-1141. Mandanten-Wechsel mit Face ID (Option für sensible Kunden). — `LockGrace.swift` — Schutz — S — Mac
-1142. Kostenaufstellung je Kunde (aus Kostenstellen). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud
-1143. Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. — `Accounts.swift` — Vertragsende — S — Cloud
-1144. Daten eines beendeten Kunden löschen (mit Bericht). — `Wipe.swift` — Vertragspflicht — S — Cloud
-1145. Hinweis, wenn Projekt in zwei Kundenkonten gleich heißt. — `Accounts.swift` — Verwechslung — S — Cloud
-1146. Mandanten-Farben im Widget. — `widgets/` — Überblick — S — Mac
-1147. Agentur-Übersicht „Kunden mit Fehlern“ als oberste Zeile. — Views — Priorität — S — Mac
-1148. Doku: Deploy Center für Agenturen (Konten, Berichte, Datentrennung). — `docs/` neu oder `TEAM.md` — Zielgruppe — M — Cloud
+1141. ✅ Mandanten-Wechsel mit Face ID (Option für sensible Kunden). — `LockGrace.swift` — Schutz — S — Mac (Kunde gedrückt halten: „Erst nach Face ID zeigen“)
+1142. ✅ Kostenaufstellung je Kunde (aus Kostenstellen). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud (Kostenstelle = Kunde: `deploys cost-centers`, das iPhone nimmt sie als Kunden)
+1143. ✅ Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. — `Accounts.swift` — Vertragsende — S — Cloud (`Account.ended`, `Tenants.reads`; Logik, die iPhone-Kontenseite fehlt noch)
+1144. ✅ Daten eines beendeten Kunden löschen (mit Bericht). — `Wipe.swift` — Vertragspflicht — S — Cloud (`Tenants.removal`/`removalReport`; Audit bleibt)
+1145. ✅ Hinweis, wenn Projekt in zwei Kundenkonten gleich heißt. — `Accounts.swift` — Verwechslung — S — Cloud (`Tenants.sameNames`, Hinweis in der Übersicht)
+1146. ⏭ Mandanten-Farben im Widget. — `widgets/` — Überblick — S — Mac — die Widgets lesen nur den Snapshot der App Group; Kunden-Etiketten sind iPhone-lokal und die Widgets zeigen Summen, keine Kundenzeilen. Kundenfarben dort bräuchten ein eigenes Widget
+1147. ✅ Agentur-Übersicht „Kunden mit Fehlern“ als oberste Zeile. — Views — Priorität — S — Mac („Kunden mit Fehlern“ als oberste Zeile)
+1148. ✅ Doku: Deploy Center für Agenturen (Konten, Berichte, Datentrennung). — `docs/` neu oder `TEAM.md` — Zielgruppe — M — Cloud (TEAM.md/TEAM.de.md „Agencies and clients“, IPHONE.md)
 1149. CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau. — — — — —
 1150. Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20). — — — — —
 
