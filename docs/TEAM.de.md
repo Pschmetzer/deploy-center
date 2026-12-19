@@ -221,6 +221,15 @@ count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt
 kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
 sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
 
+### Angeforderte Änderungen halten ein Deploy auf
+
+`"blockOnChangesRequested": true` (oben oder pro Projekt) verweigert ein Produktions-Deploy, solange jemand mit
+Schreibrecht in einem Pull Request des Commits Änderungen angefordert hat, egal wie viele Freigaben es gibt: „Für
+shop-web wurden Änderungen angefordert von dev-two (changes requested on PR #13)“. Es zählt das neueste Review dieser
+Person: eine spätere Freigabe oder ein Verwerfen hebt es auf, ein Kommentar nicht. Deine eigene Anforderung hält dich
+nicht auf. `overrides.json` auf deinem Mac kann es einschalten, nie aus. `--force "Grund"` geht darüber hinweg; das
+Team-Journal nennt, wer Änderungen angefordert hat. Die iPhone-App verweigert genauso.
+
 ### Eine Freigabe aus dem Chat anfragen
 
 `deploys team ask shop-web` sagt, was ein Produktions-Deploy von `shop-web` noch braucht: den Commit an der Spitze

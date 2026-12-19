@@ -20,6 +20,10 @@
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
+    "blockOnChangesRequested": {
+      "type": "boolean",
+      "description": "true: a person who may push and whose newest review on a pull request of the commit asks for changes holds the production deploy back, however many approvals there are (only with approvals of 1 or more; --force goes past it and is journaled). overrides.json can only turn it on."
+    },
     "health": {
       "$ref": "#/$defs/health",
       "description": "Default health path for every project that deploys from this repo."
@@ -234,6 +238,10 @@
         },
         "approvalsValidHours": {
           "$ref": "#/$defs/approvalsValidHours"
+        },
+        "blockOnChangesRequested": {
+          "type": "boolean",
+          "description": "As at the top, for this project."
         },
         "ignored": {
           "type": "boolean"

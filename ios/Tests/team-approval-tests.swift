@@ -41,5 +41,37 @@ func runTeamApprovalTests(fixtures: String) {
         let have = r.have.map(\.user).sorted(), gone = r.expired.map(\.0.user).sorted()
         let want = ((c["want"] as? [String]) ?? []).sorted(), wantGone = ((c["expired"] as? [String]) ?? []).sorted()
         check(have == want && gone == wantGone, "team approvals: \(name)\(have == want && gone == wantGone ? "" : " (want \(want) \(wantGone), have \(have) \(gone))")")
+        let blocked = TeamRules.counted(TeamRules.changesRequested(pulls, me: me), canPush: Set((c["writers"] as? [String]) ?? []))
+            .map(\.user).sorted()
+        let wantBlocked = ((c["changesRequested"] as? [String]) ?? []).sorted()
+        check(blocked == wantBlocked, "team changes requested: \(name)\(blocked == wantBlocked ? "" : " (want \(wantBlocked), have \(blocked))")")
     }
+
+    // blockOnChangesRequested: off by default; when on, a request for changes refuses a production deploy however
+    // many approvals there are, and only that (preview and rollback stay allowed).
+    let monday = ISO8601DateFormatter().date(from: "2026-12-21T10:00:00Z")!
+    let two = [TeamRules.Approval(user: "dev-two", via: "review on PR #7", url: nil, at: nil),
+               TeamRules.Approval(user: "dev-four", via: "review on PR #7", url: nil, at: nil)]
+    let asks = [TeamRules.Approval(user: "dev-three", via: "changes requested on PR #7", url: nil, at: nil)]
+    func file(_ json: String) -> TeamRules.File { TeamRules.parse(Data(json.utf8)) }
+    var off = TeamRules.rules(for: "shop", in: file(#"{"approvals": 1}"#))
+    check(!off.blockOnChangesRequested, "team changes requested: off by default")
+    var d = TeamRules.decide(.deploy(production: true), project: "shop", rules: off, login: "dev-one", approvals: .found(two), now: monday,
+                             changesRequested: asks)
+    check(d.allowed, "team changes requested: ignored while off")
+    let on = TeamRules.rules(for: "shop", in: file(#"{"approvals": 1, "blockOnChangesRequested": true}"#))
+    check(on.blockOnChangesRequested, "team changes requested: read from the top of the file")
+    d = TeamRules.decide(.deploy(production: true), project: "shop", rules: on, login: "dev-one", approvals: .found(two), now: monday,
+                         changesRequested: asks)
+    check(!d.allowed && d.codes == ["approvals.blocked"] && d.reasons.joined().contains("dev-three"), "team changes requested: refuses with two approvals")
+    d = TeamRules.decide(.deploy(production: true), project: "shop", rules: on, login: "dev-one", approvals: .found(two), now: monday)
+    check(d.allowed, "team changes requested: allowed once resolved")
+    d = TeamRules.decide(.rollback, project: "shop", rules: on, login: "dev-one", approvals: nil, now: monday, changesRequested: asks)
+    check(d.allowed, "team changes requested: a rollback still goes")
+    off = TeamRules.rules(for: "shop", in: file(#"{"approvals": 1, "projects": {"shop": {"blockOnChangesRequested": true}}}"#))
+    check(off.blockOnChangesRequested, "team changes requested: read per project")
+    let other = TeamRules.rules(for: "blog", in: file(#"{"approvals": 1, "blockOnChangesRequested": true, "projects": {"blog": {"blockOnChangesRequested": false}}}"#))
+    check(!other.blockOnChangesRequested, "team changes requested: a project can turn it off")
+    let bad = file(#"{"blockOnChangesRequested": "yes"}"#)
+    check(bad.problems.contains { $0.contains("blockOnChangesRequested") }, "team changes requested: a wrong type is a problem")
 }
