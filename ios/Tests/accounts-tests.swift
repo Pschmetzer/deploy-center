@@ -169,5 +169,5 @@ func runAccountsTests() {
     check(GitHub.orgLogins([["login": "acme"], ["id": 3], ["login": "tools"]]) == ["acme", "tools"], "github: the token's organizations")
     check(GitHub.mayPush(["permissions": ["pull": true, "push": false]]) == false && GitHub.mayPush(["permissions": ["admin": true]]) == true && GitHub.mayPush(["name": "x"]) == nil, "github: push permission of a repository")
     let owners = Render.ownerList([["owner": ["id": "tea-1", "name": "Company", "type": "team"]], ["owner": ["id": "usr-2", "email": "dev@example.com", "type": "user"]], ["cursor": "x"]])
-    check(owners == [Render.Owner(id: "tea-1", name: "Company", type: "team"), Render.Owner(id: "usr-2", name: "dev@example.com", type: "user")], "render: the workspaces of the key")
+    check(owners == [Render.Owner(id: "tea-1", name: "Company", type: "team"), Render.Owner(id: "usr-2", name: "usr-2", type: "user")], "render: the workspaces of the key, never an e-mail (1490)")
 }

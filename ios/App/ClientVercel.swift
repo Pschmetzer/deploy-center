@@ -73,7 +73,7 @@ struct Vercel {
     func whoami() async throws -> String {
         let u = try await http.get("/v2/user") as? JSON
         let n = ((try? await http.get(t("/v10/projects?limit=100")) as? JSON)?["projects"] as? [JSON])?.count
-        let who = u?.str("user.username") ?? u?.str("user.email") ?? "?"
+        let who = u?.str("user.username") ?? u?.str("user.name") ?? "?"   // never the e-mail (1489)
         return n.map { L("Signed in as \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))",
                          "Angemeldet als \(who) · \(plural($0, ("project", "Projekt"), ("projects", "Projekte"), atLeast: $0 == 100))") }
             ?? L("Signed in as \(who)", "Angemeldet als \(who)")

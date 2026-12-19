@@ -232,6 +232,18 @@ Team-Mitglied in der Viewer-Rolle erstellen; bei Render reicht Viewer, bei GitHu
 Die Rolle beim Anbieter ist die echte Grenze: das iPhone blendet einen Deploy-Knopf aus, der nur ein 403 bekäme. Ein
 GitHub-Token, das eine Organisation nicht sieht, lässt deren Pull Requests leer; die App nennt die Organisation.
 
+## Richtlinien und Sicherheit
+
+Die Regeln, die ein Deploy durchläuft, an einer Stelle: das Gerät (Code), die Geräteverwaltung deiner Organisation,
+deine Rolle, die Teamdatei (`deploy-center.json`: Freeze, Fenster, Freigaben und die weiteren Regeln
+[der Team-Seite](TEAM.de.md#weitere-regeln)), dann das Ticket. Ein gesperrter Knopf bleibt sichtbar, mit Schloss und
+Grund in Worten statt Codes; Codes stehen in der Diagnose und im Audit-Log. Für Firmen:
+[ENTERPRISE.de.md](ENTERPRISE.de.md) und [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md).
+
+- Eine Mitteilungsaktion, ein Link oder ein Handoff für einen Commit öffnet nur das Projekt, wenn jetzt ein anderer wartet.
+- Bricht die Verbindung ab, während ein Deploy angefragt wird, schreibt das Audit-Log „unklar“ und ergänzt das Ergebnis später.
+- Ein schwacher Akku ist kein Grund zum Abbrechen: Hat der Host die Anfrage, läuft der Deploy dort, nicht auf dem iPhone.
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

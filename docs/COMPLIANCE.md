@@ -152,6 +152,23 @@ commit and a production deploy (time to look at it once more: `"cooldownMinutes"
 and keep the journal. Write that down as the control and say so to the auditor; that is honest and usually accepted for
 very small teams.
 
+## Supply chain (SLSA)
+
+[SLSA](https://slsa.dev) describes how far you can trust where a build came from. Deploy Center does not build anything
+itself, so it does not reach a SLSA level; it shows what the host and GitHub already record:
+
+| What | Where it comes from | What Deploy Center shows |
+| --- | --- | --- |
+| Provenance of a build | GitHub attestations (`actions/attest-build-provenance`) | attested, not attested or not known |
+| Pinned actions | `deploys actions-audit` | actions not pinned to a commit |
+| Open alerts | Dependabot, secret scanning, code scanning | counts by severity, never the content |
+| What changed | the waiting commits | lockfiles, CI workflows, the team file, CODEOWNERS, `vercel.json`/`render.yaml`, `[skip ci]` |
+| A rewritten branch | the compare of the live commit with the branch | "may have been force-pushed" |
+| Software bill of materials | `sbomUrl` in `deploy-center.json` | the link, in `deploys changes` |
+
+`blockOnCriticalAlerts` in the team file holds production deploys while a critical alert is open. A build level (SLSA
+Build L2 or L3) is a property of your CI and host, not of Deploy Center.
+
 ## What not to claim
 
 Do not write "SOC 2 certified" or "ISO 27001 certified" about Deploy Center, and do not put a badge on a site for it.

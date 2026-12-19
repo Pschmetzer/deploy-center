@@ -78,6 +78,21 @@ What the iPhone app guards against, and what it does about each:
 
 A company can set much of this centrally: [MDM.md](MDM.md).
 
+## iPhone defaults
+
+What a new install has switched on or off. `scripts/check-defaults.py` compares this table with the app's code.
+
+| Setting | Key | Default |
+| --- | --- | --- |
+| Lock when the app opens | `lockOnOpen` | off |
+| Face ID only, no device passcode | `biometricsOnly` | off |
+| Hide project names | `maskNames` | off |
+| Keep projects out of Spotlight | `noSpotlight` | off |
+| Notifications | `notify` | off |
+
+Device management can switch the strict ones on for a whole company ([ENTERPRISE.md](ENTERPRISE.md)). Deploys, rollbacks
+and cancels always ask first, whatever is set here.
+
 ## What to do to keep it tight
 
 - Make keys just for this app and revoke them when you uninstall ([UNINSTALL.md](UNINSTALL.md)).

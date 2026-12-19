@@ -17,6 +17,8 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
  8 backup   A file the app writes with `.write(to:` is left out of backups (`isExcludedFromBackup`) within a few lines,
             or is on the list of files that should be in a backup. I728, I729.
  9 status   The status pages of the hosts are opened, never fetched: no `URLSession` call in the files that name them. I699.
+10 email    No e-mail address is read from a host's answer (`.str("….email")`, `["email"]`): logins and names are
+            enough (IDEEN-74 1489–1493). Allowed only in EMAIL_OK.
 
     python3 -I ios/Tests/check-gates.py [repo root]
 """
@@ -28,6 +30,8 @@ FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
 WRITES = {"POST", "PATCH", "PUT", "DELETE"}
 # Files the app writes that a backup may hold (none today: caches, logs and snapshots are all left out).
 BACKUP_OK = set()
+# Files that may read an "email" field of an answer (none today).
+EMAIL_OK = set()
 CALL = re.compile(r'\bhttp\.(get|request|send)\(\s*(?:"(GET|POST|PATCH|PUT|DELETE)",\s*)?(?:t\()?"(/)')
 
 
@@ -157,6 +161,14 @@ def main():
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if re.search(r'[?&](?:token|access_token|api_key|apikey|key)=\\\(', line):
                 bad.append(f"ios/App/{f.name}:{i}: a key in a URL query")
+    for folder in FOLDERS:
+        for f in sorted((root / folder).glob("*.swift")):
+            rel = f"{folder}/{f.name}"
+            if rel in EMAIL_OK:
+                continue
+            for i, line in code_lines(f):
+                if re.search(r'\.str\("[^"]*\bemail"\)|\["email"\]|"email"\s*:', line, re.I):
+                    bad.append(f"{rel}:{i}: reads an e-mail address from an answer (only logins and names, 1493)")
     for problem in bad:
         print("FAIL", problem)
     if not bad:
