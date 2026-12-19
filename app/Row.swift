@@ -169,7 +169,8 @@ struct Row: View {
                                         "Der erste fehlgeschlagene Build der aktuellen Serie (\(rec.redCount) in Folge) war Commit \(String(sha.prefix(7)))."))
                         }
                     }
-                    AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy, onFix: onAutofix, onDeployMerged: onDeployMerged,
+                    AgentChips(autofix: autofix, allowedUntil: allowedUntil, fire: autofixFire, busy: autofixBusy,
+                               needsYou: needsYou, onFix: needsYou == nil ? onAutofix : nil, onDeployMerged: onDeployMerged,
                                onDismiss: onDismissAutofix)
                     if let mainRedSince {
                         Label(L("main is red since \(String(mainRedSince.prefix(7)))", "main ist rot seit \(String(mainRedSince.prefix(7)))"), systemImage: "xmark.octagon")
@@ -346,6 +347,9 @@ struct Row: View {
         String(s.split(whereSeparator: \.isNewline).first ?? Substring(s)).trimmingCharacters(in: .whitespaces)
     }
 
+    /// A failed build the database blocks (NeedsYou): "Needs you" with the fix instead of "Fix with Claude".
+    private var needsYou: String? { NeedsYou.line(state: item.state, autofix: autofix) }
+
     private func forVoiceOver(_ v: some View) -> some View {
         v
         // VoiceOver: one stop per project, its buttons as actions (VO-Command-Space).
@@ -374,7 +378,8 @@ struct Row: View {
             if let showLog { Button(L("Build log", "Build-Log"), action: showLog) }
             if let blocker, let onShowBlocker, item.state == .queued { Button(QueueBlock.showTitle(blocker), action: onShowBlocker) }
             if case .failed = item.state, let onRetry { Button(L("Try again", "Nochmal versuchen"), action: onRetry) }
-            if let onAutofix, !autofixBusy { Button(L("Fix with Claude", "Mit Claude beheben"), action: onAutofix) }
+            if let onAutofix, !autofixBusy, needsYou == nil { Button(L("Fix with Claude", "Mit Claude beheben"), action: onAutofix) }
+            if let needsYou { Button(L("Copy the fix", "Fix-Hinweis kopieren")) { Pasteboard.copy(NeedsYou.hint(needsYou)) } }
             if item.state.isActive, let onCancel { Button(L("Cancel the deploy", "Deploy abbrechen"), action: onCancel) }
             if let u = item.link.flatMap(URL.init(string:)) { Button(L("Open site", "Seite öffnen")) { SafeLink.open(u) } }
             if let onDeployMerged { Button(L("Put the merged fix live", "Gemergten Fix live schalten"), action: onDeployMerged) }
@@ -785,6 +790,8 @@ struct AgentChips: View {
     /// The hand-over behind the chip: how long, which error, which steps are done.
     var fire: AutofixReport.Fire? = nil
     var busy = false
+    /// The line of a build that needs a person (NeedsYou): a "Needs you" chip with the fix, and no Claude button.
+    var needsYou: String? = nil
     var onFix: (() -> Void)? = nil
     /// A merged fix: the chip ticks the row and asks to put it live (the PR is in the row's menu).
     var onDeployMerged: (() -> Void)? = nil
@@ -803,7 +810,7 @@ struct AgentChips: View {
         case .handedBack(.fixFailed): return L("Fix failed – over to you", "Fix fehlgeschlagen – an dich übergeben")
         case .noPR(let u): return u == nil ? L("Claude opened no PR", "Claude hat keinen PR geöffnet")
             : L("Claude opened no PR · see the session", "Claude hat keinen PR geöffnet · Sitzung ansehen")
-        case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
+        case .unsupported(let r): return NeedsYou.line(reason: r) != nil ? NeedsYou.title : L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         }
     }
     /// The longer reason, for the tooltip.
@@ -815,9 +822,14 @@ struct AgentChips: View {
                                           "Der Start wurde nie bestätigt. „Mit Claude beheben“ versucht es erneut.")
         case .handedBack(.startFailed): return L("The session did not start (token or API). Fix with Claude tries again.",
                                                  "Die Sitzung startete nicht (Token oder API). „Mit Claude beheben“ versucht es erneut.")
-        case .unsupported(let r): return r
+        case .unsupported(let r): return NeedsYou.line(reason: r).map(NeedsYou.hint) ?? r
         default: return nil
         }
+    }
+    /// The chip itself already says "Needs you" (the script refused the hand-over for the database).
+    static func saysNeedsYou(_ a: RowAutofix?) -> Bool {
+        if case .unsupported(let r)? = a { return NeedsYou.line(reason: r) != nil }
+        return false
     }
     /// Chips that can be waved away: the reporting ones, and a running fix (the hand stop).
     static func dismissable(_ a: RowAutofix?) -> Bool {
@@ -840,7 +852,14 @@ struct AgentChips: View {
     }
 
     var body: some View {
+        // The refused hand-over says "Needs you" itself; else the chip comes from the failure text.
         if let autofix { chip(autofix) }
+        if let needsYou, !Self.saysNeedsYou(autofix) {
+            Label(NeedsYou.title, systemImage: "person.fill.questionmark")
+                .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText).lineLimit(1)
+                .help(Demo.on ? L("The database needs you, code cannot fix it", "Die Datenbank braucht dich, Code kann das nicht beheben")
+                      : LogTools.maskSecrets(NeedsYou.hint(needsYou)))
+        }
         if let allowedUntil {
             Label(Self.allowedText(allowedUntil), systemImage: "bolt.badge.clock")
                 .font(.caption.weight(.semibold)).foregroundStyle(Color.warningText)
