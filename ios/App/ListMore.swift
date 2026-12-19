@@ -144,3 +144,33 @@ enum DomainChip {
         return d.isEmpty ? nil : d
     }
 }
+
+/// Putting hidden projects back, and the words of the toast after hiding (IDEEN-74 ui 61, 126).
+extension Snooze {
+    /// Writes the whole set again: the undo of "hide".
+    static func restore(_ all: [String: Date], _ d: UserDefaults = .standard) {
+        if all.isEmpty { d.removeObject(forKey: defaultsKey) } else { d.set(all, forKey: defaultsKey) }
+    }
+    /// Shows one project again.
+    static func show(_ key: String, now: Date = Date(), _ d: UserDefaults = .standard) {
+        var all = active(now: now, d)
+        all[key] = nil
+        restore(all, d)
+    }
+}
+enum ListToast {
+    static func hidden(_ name: String, _ length: SnoozeLength = .tomorrow) -> String {
+        switch length {
+        case .hour: return L("\(name) hidden for 1 hour", "\(name) 1 Stunde ausgeblendet")
+        case .tomorrow: return L("\(name) hidden until tomorrow", "\(name) bis morgen ausgeblendet")
+        case .week: return L("\(name) hidden for 1 week", "\(name) 1 Woche ausgeblendet")
+        }
+    }
+}
+
+/// How long the first read has taken: after 10 s a hint, after 30 s a way out (IDEEN-74 ui 147, 148).
+enum SlowLoad: Int, Comparable {
+    case normal, slow, stuck
+    static func < (a: SlowLoad, b: SlowLoad) -> Bool { a.rawValue < b.rawValue }
+    static func stage(seconds: TimeInterval) -> SlowLoad { seconds >= 30 ? .stuck : seconds >= 10 ? .slow : .normal }
+}

@@ -99,7 +99,8 @@ struct SettingsView: View {
     private var activeKeys: String {
         func src(_ k: Key) -> String {
             if let own = store.ownToken(k), !own.isEmpty { return L("on this iPhone", "auf diesem iPhone") }
-            return store.linkedToken(k) != nil ? L("from the Mac", "vom Mac") : L("none", "keiner")
+            if store.linkedToken(k) != nil { return L("from the Mac", "vom Mac") }
+            return k == .github ? L("none (optional)", "keiner (optional)") : L("none", "keiner")
         }
         return "Vercel: \(src(.vercel)) · Render: \(src(.render)) · GitHub: \(src(.github))"
     }
@@ -173,15 +174,18 @@ struct SettingsView: View {
                         Label(L("This GitHub token can also write (\(writeScopes.joined(separator: ", "))). The app only reads: a fine-grained, read-only token for contents and pull requests is enough.",
                                 "Dieses GitHub-Token darf auch schreiben (\(writeScopes.joined(separator: ", "))). Die App liest nur: Ein fein granulares Nur-Lese-Token für Inhalte und Pull Requests genügt."),
                               systemImage: "exclamationmark.shield").font(.footnote).foregroundStyle(Color.warningText)
+                            .accessibilityLabel(L("Warning: ", "Warnung: ") + L("This GitHub token can also write. A read-only token is enough.", "Dieses GitHub-Token darf auch schreiben. Ein Nur-Lese-Token genügt."))
                     }
                     Button { Task { await test() } } label: {
-                        HStack { Text(L("Test the keys", "Schlüssel testen")); if testing { Spacer(); ProgressView() } }
+                        HStack { Text(dirty ? L("Test what you typed", "Eingaben testen") : L("Test the keys", "Schlüssel testen")); if testing { Spacer(); ProgressView().accessibilityLabel(L("Testing", "Wird getestet")) } }
                     }
                     .disabled(testing)
+                    .onChange(of: fields) { _, _ in testResults = [] }    // a result must not stand next to a changed key
                     ForEach(testResults, id: \.self) { Text($0).font(.footnote) }
                 } header: { Text(L("Keys", "Schlüssel")) } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                     Text(activeKeys).accessibilityIdentifier("activeKeys")
+                        .accessibilityLabel(activeKeys.replacingOccurrences(of: " · ", with: ", "))
                     Text(L("Keys typed here stay in this device's keychain, never synced. Sent only to api.vercel.com, api.render.com and api.github.com. Use the smallest scope and a short lifetime: a Vercel token for one team that expires, a read-only GitHub token. The GitHub token is needed only for private repos. Team id: Vercel → Team Settings → General, starts with team_.",
                            "Hier eingetragene Schlüssel bleiben im Schlüsselbund dieses Geräts, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Nimm den kleinsten Bereich und eine kurze Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token. Das GitHub-Token brauchst du nur für private Repos. Team-ID: bei Vercel unter Team-Einstellungen → Allgemein, beginnt mit team_."))
                     }
@@ -189,9 +193,11 @@ struct SettingsView: View {
                 Section {
                     // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
                     Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
-                        .onChange(of: maskNames) { _, _ in
+                        .onChange(of: maskNames) { _, on in
                             store.projects = store.projects    // every row and title reads the name again
                             store.writeSnapshot()               // widgets, quick actions, Spotlight
+                            AccessibilityNotification.Announcement(on ? L("Names hidden in the list, widgets and Spotlight", "Namen in Liste, Widgets und Spotlight verborgen")
+                                                                      : L("Names shown again", "Namen wieder sichtbar")).post()
                         }
                     Toggle(L("Unlock on open", "Beim Öffnen entsperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
                         .onChange(of: lockOnOpen) { _, _ in
@@ -202,26 +208,41 @@ struct SettingsView: View {
                         // A longer wait protects less: it asks first, like switching the lock off.
                         Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
                             if new <= lockGrace { lockGrace = new; return }
-                            Task { if await store.authenticate(L("Wait longer before the app locks", "Länger warten, bevor die App sperrt")) { lockGrace = new } }
+                            Task {
+                                if await store.authenticate(L("Wait longer before the app locks", "Länger warten, bevor die App sperrt")) { lockGrace = new }
+                                else { AccessibilityNotification.Announcement(L("Not changed", "Nicht geändert")).post() }
+                            }
                         })) {
                             ForEach(LockGrace.choices, id: \.self) { m in
-                                Text(m == 0 ? L("Immediately", "Sofort") : L("\(m) min", "\(m) Min.")).tag(m)
+                                Text(m == 0 ? L("Immediately", "Sofort") : L("\(m) min", "\(m) Min."))
+                                    .accessibilityLabel(m == 0 ? L("Immediately", "Sofort") : m == 1 ? L("1 minute", "1 Minute") : L("\(m) minutes", "\(m) Minuten")).tag(m)
                             }
                         }
                     }
                     Toggle(L("Face ID or Touch ID only (no passcode) to deploy and unlock", "Zum Deployen und Entsperren nur Face ID oder Touch ID (kein Code)"), isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
                     Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"), isOn: guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
-                        .onChange(of: strictKeys) { _, _ in rewriteKeys() }
+                        .onChange(of: strictKeys) { _, _ in
+                            rewriteKeys()
+                            if !saveFailed { AccessibilityNotification.Announcement(L("Keys protected again", "Schlüssel neu geschützt")).post() }
+                        }
                     Picker(L("Undo window before a deploy", "Bedenkzeit vor dem Deploy"), selection: $undoSeconds) {
-                        ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek.")).tag($0) }
+                        ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek."))
+                            .accessibilityLabel($0 == 0 ? L("Off", "Aus") : $0 == 1 ? L("1 second", "1 Sekunde") : L("\($0) seconds", "\($0) Sekunden")).tag($0) }
                     }
                     Toggle(L("Vibrate on deploy and rollback", "Vibrieren beim Deployen und Zurückrollen"), isOn: Binding(get: { !hapticsOff }, set: { hapticsOff = !$0 }))
                     Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
-                        .onChange(of: noSpotlight) { _, _ in Spotlight.index(store.projects, demo: store.demo) }
-                } footer: {
+                        .onChange(of: noSpotlight) { _, off in
+                            Spotlight.index(store.projects, demo: store.demo)
+                            AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
+                        }
+                } header: { Text(L("Protection", "Schutz")) } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L("Unlock on open: asks for \(store.unlockName) when Deploy Center opens or comes back after the time under “Lock after”, and hides the list in the app switcher. The demo does not lock.",
                                "Beim Öffnen entsperren: fragt nach \(store.unlockName), wenn Deploy Center öffnet oder nach der unter „Sperren nach“ gewählten Zeit zurückkommt, und verdeckt die Liste im App-Umschalter. Die Demo sperrt nicht."))
+                        Text(L("Hide project names: stand-ins everywhere, for screenshots and screen sharing.",
+                               "Projektnamen verbergen: Platzhalter überall, für Bildschirmfotos und geteilte Bildschirme."))
+                        Text(L("With an undo time a deploy waits after Face ID and can be undone.",
+                               "Mit Bedenkzeit wartet ein Deploy nach Face ID und lässt sich zurücknehmen."))
                         Text(L("Strict protection: keys typed or scanned here can be read only while the iPhone is unlocked, and nothing is checked in the background (no notifications). It does not cover keys that come from the Mac.",
                                "Strenger Schutz: Hier eingetragene oder gescannte Schlüssel sind nur bei entsperrtem iPhone lesbar, und im Hintergrund wird nichts geprüft (keine Mitteilungen). Für Schlüssel vom Mac gilt er nicht."))
                     }

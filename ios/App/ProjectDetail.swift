@@ -10,7 +10,6 @@ struct ProjectDetail: View {
     @ObservedObject var asks: Asks
     let project: PhoneProject
     @State private var confirmCancel = false
-    @State private var mutedNotes = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
     @State private var cardImage: Image?
@@ -19,77 +18,7 @@ struct ProjectDetail: View {
         let p = project
         let busy = store.running[p.key] != nil
         List {
-            Section {
-                LabeledContent(L("Status", "Status")) {
-                    // A deploy followed here shows its live state, like the row does (IDEEN-12 C9).
-                    if let r = store.running[p.key] {
-                        HStack(spacing: 6) {
-                            ProgressView().controlSize(.small).accessibilityHidden(true)
-                            Text(PhoneProject.runningText(r) + (p.latestAt.flatMap { a in HistoryInsight.remaining(elapsed: Date().timeIntervalSince(a), typical: BuildTime.typical(HistoryCache.load(p.key) ?? [])) }.map { " · " + $0 } ?? ""))
-                        }.foregroundStyle(Color.activeText)
-                    } else {
-                        HStack(spacing: 6) { Image(systemName: p.icon).accessibilityHidden(true); Text(p.stateText) }.foregroundStyle(p.tint)
-                    }
-                }
-                LabeledContent(L("Platform", "Plattform"), value: p.provider.rawValue)
-                // Vercel: only the Git link is read here (vercel.json or an ignore step can still skip a build).
-                LabeledContent(p.provider == .vercel ? "Git" : L("Auto-deploy", "Auto-Deploy")) {
-                    Text(p.provider == .vercel ? (p.autoDeploy ? L("connected: pushes can build", "verbunden: Pushes können bauen") : L("not connected", "nicht verbunden"))
-                         : p.autoDeploy ? L("on: every push builds", "an: jeder Push baut") : L("off", "aus"))
-                        .foregroundStyle(p.autoDeploy ? Color.warningText : .secondary)
-                }
-                // The repository names the project: not while "Hide names" is on.
-                if let r = p.repo, !NameMask.on { LabeledContent(L("Repository", "Repository"), value: r + (p.branch.map { " · \($0)" } ?? "")) }
-                if let h = p.otherHost { LabeledContent(L("Repository", "Repository"), value: L("on \(h): commits are not read (GitHub only)", "auf \(h): Commits werden nicht gelesen (nur GitHub)")) }
-                if let d = p.shownDomain { LabeledContent(L("Domain", "Domain"), value: d) }
-                if let n = p.openPRs { LabeledContent(L("Open PRs", "Offene PRs"), value: "\(n)" + (p.openPRsCapped ? "+" : "")) }
-                if let d = p.oldestPendingAt, p.changed {
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        LabeledContent(L("Waiting since", "Wartet seit"), value: relative(d))
-                    }
-                }
-                if let d = p.liveAt {
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        LabeledContent(L("Went live", "Live gegangen"), value: relative(d))
-                    }
-                }
-                if p.building || p.failed, let d = p.latestAt {
-                    TimelineView(.periodic(from: .now, by: 30)) { _ in
-                        LabeledContent(L("Last build began", "Letzter Build begann"), value: relative(d))
-                    }
-                }
-                if UserDefaults.standard.bool(forKey: "notify") {
-                    Toggle(L("Notifications", "Mitteilungen"), isOn: Binding(get: { !mutedNotes.contains(p.key) }, set: { on in
-                        mutedNotes.removeAll { $0 == p.key }
-                        if !on { mutedNotes.append(p.key) }
-                        UserDefaults.standard.set(mutedNotes, forKey: NoteChoice.mutedKey)
-                    }))
-                }
-                // The Mac's rating of what waits (iPhone link); the phone cannot work it out itself.
-                if p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot, Date().timeIntervalSince(s.at) < AutopilotCard.staleAfter,
-                   // The Mac names a Vercel project by its name, not by the API's id.
-                   let rated = s.autopilot.risks?["\(p.provider.rawValue)/\(p.provider == .vercel ? p.name : p.id)"]?.split(separator: "|", maxSplits: 1), let level = rated.first {
-                    Label((level == "red" ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")) + (rated.count > 1 ? " · " + rated[1] : ""),
-                          systemImage: level == "red" ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(level == "red" ? Color.errorText : Color.warningText)
-                }
-                if let e = p.fetchError { Text(e).font(.footnote).foregroundStyle(Color.errorText) }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if p.autoDeploy && p.provider == .vercel {
-                        Text(L("To turn it off for Vercel use the Mac app or “deploys vercel off”: it disconnects Git and remembers the repository.",
-                               "Bei Vercel schaltest du es in der Mac-App oder mit „deploys vercel off“ ab: Das trennt Git und merkt sich das Repository."))
-                    }
-                    if p.autoDeploy && p.provider == .render {
-                        Text(L("Every push to \(p.branch ?? "the branch") builds and goes live, and each build can cost build minutes.",
-                               "Jeder Push auf \(p.branch ?? "den Branch") baut und geht live, und jeder Build kann Build-Minuten kosten."))
-                    }
-                    if store.stale.contains(p.provider) {
-                        Text(L("\(p.provider.rawValue) could not be reached just now. Showing the last state read.",
-                               "\(p.provider.rawValue) war gerade nicht erreichbar. Gezeigt wird der zuletzt gelesene Stand."))
-                    }
-                }
-            }
+            DetailStatusSection(store: store, project: p)
             Section(L("Commits", "Commits")) {
                 if let m = p.headMsg { LabeledContent(L("Newest", "Neuester"), value: m) }
                 if let m = p.liveMsg { LabeledContent(L("Live", "Live"), value: m) }

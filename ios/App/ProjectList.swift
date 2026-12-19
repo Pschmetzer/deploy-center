@@ -47,7 +47,11 @@ struct ProjectList: View {
     /// Picked in the selection sheet: the deploy question opens once the sheet is gone.
     @State private var picked: [PhoneProject]?
     @Environment(\.scenePhase) private var scenePhase
-    private enum ListSheet: String, Identifiable { case select, today, buildTime; var id: String { rawValue } }
+    private enum ListSheet: String, Identifiable { case select, today, buildTime, hidden; var id: String { rawValue } }
+    /// "Hidden until tomorrow · Undo": the text and the hidden set before.
+    @State private var toast: (text: String, undo: () -> Void)?
+    @State private var loadStart = Date()
+    @State private var loadSeconds: TimeInterval = 0
 
     var body: some View {
         // Also offline at the first start: nothing was ever read, and an empty list says nothing (IDEEN-12 C7).
@@ -59,8 +63,10 @@ struct ProjectList: View {
     }
 
     private var list: some View {
-        List(selection: $selection) {
-            Section {
+        let firstRead = store.loading && store.projects.isEmpty
+        return List(selection: $selection) {
+            // No "all up to date" and zeros under the grey rows of the first read.
+            if !firstRead { Section {
                 // The most important state first: a refused key, not a small line under all projects.
                 if store.keyRefused {
                     Button { settings = true } label: {
@@ -125,13 +131,14 @@ struct ProjectList: View {
                     } else if store.offline {
                         Text(L("Offline", "Offline"))
                     }
+                    if store.loading && !store.projects.isEmpty { ProgressView().controlSize(.small).accessibilityLabel(L("Reading", "Lese")) }
                     // By position: two notes with the same wording are two rows, not one id twice.
                     ForEach(Array(store.errors.enumerated()), id: \.offset) { Text($0.element).foregroundStyle(Color.errorText) }
                     if !store.stale.isEmpty {
                         Text(L("Could not read just now, showing the last state: ", "Gerade nicht lesbar, zeige den letzten Stand: ") + store.stale.map(\.rawValue).sorted().joined(separator: ", "))
                     }
                 }
-            }
+            } }
             // A search shows hidden ones too.
             let visible = store.projects.filter { matches($0) && !($0.group == .waiting && query.isEmpty && hidden[$0.key] != nil) }
             let pinned = sort.sorted(visible.filter { pins.contains($0.key) })
@@ -203,7 +210,7 @@ struct ProjectList: View {
             }
             let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
             if away > 0 {
-                Button(away == 1 ? L("Show 1 hidden project", "1 ausgeblendetes Projekt zeigen") : L("Show \(away) hidden projects", "\(away) ausgeblendete Projekte zeigen")) { Snooze.clear(); hidden = [:] }
+                Button(away == 1 ? L("Show 1 hidden project", "1 ausgeblendetes Projekt zeigen") : L("Show \(away) hidden projects", "\(away) ausgeblendete Projekte zeigen")) { sheet = .hidden }
                     .font(.footnote)
                 if let sum = Snooze.summary(hidden) { Text(sum).font(.caption2).foregroundStyle(.secondary) }
             }
@@ -235,7 +242,17 @@ struct ProjectList: View {
         }
         .onSubmit(of: .search) { if store.projects.contains(where: matches) { RecentSearches.add(query) } }
         // ⌘1–4 and ⌘P (Shortcuts.swift).
-        .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
+        .focusedSceneValue(\.listActions, ListActions(
+            filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } },
+            search: { searchFocus = true }, toggleChanged: { onlyChanged.toggle() }, toggleGroups: { byRepo.toggle() },
+            hide: selected.flatMap { p in p.group == .waiting ? { hide(p) } : nil },
+            copy: selected.flatMap { p in p.shownDomain.map { d in { UIPasteboard.general.string = d } } },
+            twoHosts: Set(store.projects.map(\.provider)).count > 1))
+        // Escape in the search: clear it and go back to the list.
+        .onKeyPress(.escape) {
+            guard searchFocus || !query.isEmpty else { return .ignored }
+            query = ""; searchFocus = false; return .handled
+        }
         // VoiceOver's rotor: from one failed project to the next.
         .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: sort.sorted(store.projects.filter { $0.failed && matches($0) }),
                             entryLabel: \.shownName)
@@ -243,15 +260,25 @@ struct ProjectList: View {
                             entryLabel: \.shownName)
         .accessibilityRotor(L("Pinned projects", "Angeheftete Projekte"), entries: sort.sorted(store.projects.filter { pins.contains($0.key) && matches($0) }),
                             entryLabel: \.shownName)
-        // ⌘F, for a keyboard on the iPad.
-        .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
         .refreshable {
             await store.refreshByHand()
             // A pull with nothing new still says it worked.
             if Haptics.on { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
             AccessibilityNotification.Announcement(L("Updated", "Aktualisiert")).post()
         }
-        .overlay(alignment: .top) { if store.loading && store.projects.isEmpty { SkeletonRows() } }
+        .overlay(alignment: .top) { if firstRead { SkeletonRows(density: density, slow: SlowLoad.stage(seconds: loadSeconds), settings: { settings = true }) } }
+        .overlay(alignment: .bottom) {
+            if let t = toast {
+                UndoToast(text: t.text) { t.undo(); toast = nil }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: t.text) { try? await Task.sleep(for: .seconds(6)); toast = nil }
+            }
+        }
+        .task(id: firstRead) {
+            guard firstRead else { loadSeconds = 0; return }
+            loadStart = Date()
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); loadSeconds = Date().timeIntervalSince(loadStart) }
+        }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 ShareLink(item: store.shareText) { Image(systemName: "square.and.arrow.up") }
@@ -307,6 +334,7 @@ struct ProjectList: View {
             case .select: SelectProjectsView(store: store, asks: asks) { picked = $0 }
             case .today: TodayCardView(store: store)
             case .buildTime: BuildTimeView(store: store)
+            case .hidden: HiddenProjectsView(store: store)
             }
         }
         .onChange(of: scenePhase) { old, phase in
@@ -324,6 +352,20 @@ struct ProjectList: View {
         case .waiting: scope = .waiting
         case .building: scope = .building
         case .failed: scope = .failed
+        case .vercel: scope = .vercel
+        case .render: scope = .render
+        }
+        // The scope bar is hidden without a search: say what the key did.
+        let n = store.projects.filter(matches).count
+        AccessibilityNotification.Announcement(L("Filter: \(scope.title), \(n) projects", "Filter: \(scope.title), \(n) Projekte")).post()
+    }
+
+    /// Hides until tomorrow and offers the way back.
+    private func hide(_ p: PhoneProject, for length: SnoozeLength = .tomorrow) {
+        let before = hidden
+        Snooze.hide(p.key, for: length); hidden = Snooze.active()
+        withAnimation(reduceMotion ? nil : .default) {
+            toast = (ListToast.hidden(p.shownName, length), { Snooze.restore(before); hidden = Snooze.active() })
         }
     }
 
@@ -335,7 +377,7 @@ struct ProjectList: View {
                 Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
                     .tint(Color.warningText)
                 if p.group == .waiting {
-                    Button { Snooze.hide(p.key); hidden = Snooze.active() } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
+                    Button { hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
                         .tint(.gray)
                 }
             }
@@ -357,7 +399,7 @@ struct ProjectList: View {
                 if let d = p.shownDomain, let url = URL(string: "https://" + d) {
                     Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                 }
-                if p.group == .waiting { Button(L("Hide until tomorrow", "Bis morgen ausblenden")) { Snooze.hide(p.key); hidden = Snooze.active() } }
+                if p.group == .waiting { Button(L("Hide until tomorrow", "Bis morgen ausblenden")) { hide(p) } }
                 if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { UIPasteboard.general.string = s } }
                 if let url = p.dashboardURL { Button(L("Open in dashboard", "Im Dashboard öffnen")) { openURL(url) } }
             }
@@ -392,7 +434,7 @@ struct ProjectList: View {
         if p.group == .waiting {
             Menu {
                 ForEach(SnoozeLength.allCases, id: \.self) { l in
-                    Button(l.title) { Snooze.hide(p.key, for: l); hidden = Snooze.active() }
+                    Button(l.title) { hide(p, for: l) }
                 }
             } label: { Label(L("Hide …", "Ausblenden …"), systemImage: "moon.zzz") }
         }
@@ -421,24 +463,35 @@ struct ProjectList: View {
 
 /// Grey placeholder rows while the first read is under way (instead of a lone spinner).
 struct SkeletonRows: View {
+    var density = RowDensity.comfortable
+    var slow = SlowLoad.normal
+    var settings: () -> Void = {}
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            ForEach(0..<6, id: \.self) { _ in
-                HStack(spacing: 12) {
-                    Image(systemName: "circle.fill").font(.title3)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L("Project name placeholder", "Platzhalter für den Projektnamen")).font(.body.weight(.semibold))
-                        Text(L("waiting · Vercel", "wartet · Vercel")).font(.caption)
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(0..<6, id: \.self) { _ in
+                    HStack(spacing: 12) {
+                        Image(systemName: "circle.fill").font(.title3)
+                        // The detailed row has a second mark (status and avatar).
+                        if density == .comfortable { Image(systemName: "circle.fill").font(.title3) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("Project name placeholder", "Platzhalter für den Projektnamen")).font(.body.weight(.semibold))
+                            Text(L("waiting · Vercel", "wartet · Vercel")).font(.caption)
+                        }
                     }
                 }
             }
+            .redacted(reason: .placeholder)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(L("Loading projects", "Projekte werden geladen"))
+            if slow >= .slow {
+                Text(L("Still loading – the connection seems slow.", "Lädt noch – die Verbindung scheint langsam.")).font(.footnote).foregroundStyle(.secondary)
+            }
+            if slow == .stuck { Button(L("Open settings", "Einstellungen öffnen"), action: settings).buttonStyle(.bordered) }
         }
-        .redacted(reason: .placeholder)
         .padding(.horizontal)
         .padding(.top, 24)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("Loading projects", "Projekte werden geladen"))
     }
 }
 
