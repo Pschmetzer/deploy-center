@@ -61,5 +61,5 @@ expect "a key in a reason is masked" "$(cli audit gaps --json --exit-zero | jq -
 mkdir -p "$DEPLOYS_CONFIG/audit"; chmod 700 "$DEPLOYS_CONFIG/audit"
 jq -nc --arg at "$(iso $((now - 4800)))" '{at:$at, event:"deploy.started", name:"shop", platform:"Vercel", by:"dev-three", source:"iphone"}' > "$DEPLOYS_CONFIG/audit/phone.jsonl"
 expect "an iPhone deploy without approval" "$(cli audit gaps --json --exit-zero | jq -c '[.rows[] | select(.source == "iphone") | .by, .kind]')" '["dev-three","gap"]'
-has "completion: the words after audit" "$(cli completion bash)" "summary gaps retention"
+has "completion: the words after audit" "$(cli completion bash)" "summary gaps approvals retention"
 exit "$fails"

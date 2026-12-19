@@ -72,6 +72,14 @@ on it. The app has the same rule (`ApprovalGaps`); its screen is still to come.
 deploys audit gaps --days 90
 ```
 
+## Approval figures
+
+`deploys audit approvals` reads the team journal: per project how many deploys were approved and how long a commit
+waited, from its first "Waiting for approval" in the journal to the approval (an approval nobody waited for has no wait),
+and how many approvals each person gave. People are numbered unless `--names` is given, so the figures can be shared
+without turning into a ranking of colleagues. `--csv` lists each approval for an auditor. The app has the same rule
+(`ApprovalStats`) for Insights.
+
 ## Events
 
 The names are stable: filters, exports and reports use them. `scripts/check-audit-events.py` checks that this table,
