@@ -40,7 +40,8 @@ AUDIT_NORM_JQ='
                         "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export",
                         "role.changed":"settings","deploy.breakglass":"force",
                         "incident.started":"incident","incident.ended":"incident",
-                        "deploy.followup":"followup","data.deleted":"delete","deploy.unclear":"deploy","deploy.clarified":"deploy","account.relabeled":"settings"}[$e] // "note")
+                        "deploy.followup":"followup","data.deleted":"delete","deploy.unclear":"deploy","deploy.clarified":"deploy","account.relabeled":"settings",
+                        "chain.restarted":"chain","app.updated":"update","team.loaded":"settings","observer.changed":"settings"}[$e] // "note")
       else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
              "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
             // (if (.result // "") == "other" and ((.detail // "") | tostring | test("^Started")) then "deploy" else "other" end)) end;

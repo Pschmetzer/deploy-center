@@ -20,6 +20,8 @@ Der Commit eines Deploys oder Rollbacks kommt als SHA hinein (`sha`). Sein Titel
 die Einstellung „Commit-Titel protokollieren“ an ist; sie ist anfangs aus, weil ein Commit-Titel einen Kunden oder einen
 Plan nennen kann. Solange sie aus ist, wird der Titel in einem Detail, das ihn zitiert, durch `[commit title not logged]`
 ersetzt.
+Ein Deploy kann außerdem `teamFile` tragen, den Commit der Teamdatei, deren Regeln für ihn galten, und `team.loaded`
+nennt diese Datei, wenn sie gelesen wird.
 
 ## Wo und wie lange
 
@@ -40,6 +42,11 @@ deploys audit verify audit.jsonl
 Die Prüfung der App nennt außerdem eine Zeile, deren Zeit vor der Zeile davor liegt: Die Uhr des Handys wurde
 zurückgestellt, diese Zeiten sind also nicht sicher, auch wenn die Kette hält. Sie nennt auch eine Zeile, deren `seq` nicht
 die der Zeile davor plus eins ist: Eine Zeile davor fehlt, oder zwei Zeilen wurden vertauscht.
+
+Findet die App ihre eigene Kette gebrochen, schreibt sie eine Zeile `chain.restarted`, die die gebrochenen Zeilen in
+`brokenAt` nennt (und über ihre `seq` in `brokenSeq`, die auch nach dem Kürzen des Logs stimmt) und von der letzten Zeile aus weiter verkettet, sodass das Log weitergeht und der Bruch sichtbar bleibt.
+Ihre Prüfung sagt dann, dass der Bruch vermerkt wurde, zählt ihn aber weiter als Bruch: Verlassen kann man sich nur auf
+die Zeilen vor dem Bruch und die nach dem Vermerk.
 
 Für einen Export baut die App ein kleines JSON-Manifest, das neben die Zeilen kommt (`AuditLog.manifest`; der
 Bildschirm zum Exportieren fehlt noch). Sein `kind` ist `deploy-center-audit-export`; es enthält den Geräte-Hash, die App-Version, die erste und letzte Zeit, die Zahl der Zeilen, Hash und `seq` der ersten und letzten Zeile und ob die Kette
@@ -102,4 +109,8 @@ noch nicht.
 | `deploy.unclear` | `deploy` | noch nicht | Die Verbindung brach ab, während ein Deploy angefragt wurde: Er kann gestartet sein oder nicht. Mit Versuchs-ID. |
 | `deploy.clarified` | `deploy` | noch nicht | Was aus einem unklaren Start wurde, mit derselben Versuchs-ID. |
 | `account.relabeled` | `settings` | noch nicht | Das Etikett eines Kontos wurde geändert: altes und neues Etikett. |
+| `chain.restarted` | `chain` | noch nicht | Die App hat die Kette ihres Logs gebrochen gefunden: Diese Zeile nennt die gebrochenen Zeilen, und das Log geht von dort weiter. |
+| `app.updated` | `update` | noch nicht | Die App wurde aktualisiert: die Version davor und jetzt. |
+| `team.loaded` | `settings` | noch nicht | Die Teamdatei wurde gelesen: ihr Repository und der Commit der Datei, damit klar ist, welche Regeln galten. |
+| `observer.changed` | `settings` | noch nicht | Der Beobachter-Modus wurde ein- oder ausgeschaltet, und von wo. |
 | `note` | `note` | noch nicht | Jede andere Notiz. |

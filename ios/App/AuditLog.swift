@@ -39,6 +39,14 @@ enum AuditLog {
         case followup = "deploy.followup"
         /// Data this app deleted by its retention periods or on request, with what and how many (J726, J789).
         case dataDeleted = "data.deleted"
+        /// The chain was found broken: this line names the broken lines and links on from the last line (IDEEN-74 311).
+        case chainRestarted = "chain.restarted"
+        /// The app was updated: the version before and now (325).
+        case appUpdated = "app.updated"
+        /// The team file was read: its repository and the commit of the file, so it is clear which rules applied (327).
+        case teamLoaded = "team.loaded"
+        /// Observer mode was switched on or off (329).
+        case observerChanged = "observer.changed"
         case note = "note"
         /// The connection broke while a deploy was asked for: it may or may not have started (1480).
         case unclear = "deploy.unclear"
@@ -80,6 +88,12 @@ enum AuditLog {
         var account: String = ""
         /// A random id of one deploy attempt, made on the phone (1482): an unclear start and its answer share it.
         var attempt: String = ""
+        /// The commit of the team file whose rules applied to this deploy (IDEEN-74 328).
+        var teamFile: String? = nil
+        /// Of `chain.restarted`: the lines whose link before them did not match (311).
+        var brokenAt: [Int] = []
+        /// The `seq` of those lines: unlike a line number it stays the same when the log is shortened from the front.
+        var brokenSeq: [Int] = []
     }
 
     /// A stable, anonymous id of this install: the first 12 hex digits of the SHA-256 of a random id kept on the phone.
@@ -143,6 +157,9 @@ enum AuditLog {
         if let t = e.ticket.flatMap({ Ticket.find(in: $0) }) { o["ticket"] = t }
         if !e.device.isEmpty { o["device"] = String(e.device.prefix(32)) }
         if let h = e.sha.flatMap(commitSHA) { o["sha"] = h }
+        if let h = e.teamFile.flatMap(commitSHA) { o["teamFile"] = h }
+        if !e.brokenAt.isEmpty { o["brokenAt"] = Array(e.brokenAt.filter { $0 > 0 }.prefix(100)) }
+        if !e.brokenSeq.isEmpty { o["brokenSeq"] = Array(e.brokenSeq.filter { $0 > 0 }.prefix(100)) }
         if titles, !title.isEmpty { o["commitTitle"] = clean(String(title.prefix(200))) ?? notStored }
         if !e.attempt.isEmpty { o["attempt"] = String(e.attempt.filter { $0.isLetter || $0.isNumber || $0 == "-" }.prefix(40)) }
         if !e.account.isEmpty { o["account"] = clean(String(e.account.prefix(80))) ?? "" }
@@ -188,12 +205,17 @@ enum AuditLog {
         /// Lines whose seq is not the one before plus 1 (281): a line in between is missing, or two were swapped.
         /// Lines without a seq (older ones) are not counted either way.
         var seqGaps: [Int] = []
+        /// Broken lines that a later `chain.restarted` line names (311), and the lines that name them. The chain is
+        /// still broken there (ok stays false): the log only says that the break was seen and work went on.
+        var noted: [Int] = []
+        var restarts: [Int] = []
         var ok: Bool { broken.isEmpty }
     }
 
     /// The same check as `deploys journal verify`: the first line is not checked.
     static func verify(_ text: String) -> Check {
         var c = Check(), prev: String?, prevAt: Date?, prevSeq: Int?
+        var seqAt: [Int: Int] = [:]
         if text.isEmpty { return c }
         for (i, sub) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let l = String(sub)
@@ -210,6 +232,17 @@ enum AuditLog {
             if let p = prevSeq, let n = sq, n != p + 1 { c.seqGaps.append(c.lines) }
             prevSeq = sq
             prev = l
+            if let n = sq { seqAt[c.lines] = n }
+            // A restart counts only when its own link holds, and only for breaks before it. It names them by seq
+            // (which survives shortening from the front); a line number only when it carries no seq.
+            if obj?["event"] as? String == Event.chainRestarted.rawValue, c.broken.last != c.lines {
+                func ints(_ k: String) -> [Int]? { (obj?[k] as? [Any]).map { $0.compactMap { ($0 as? NSNumber)?.intValue } } }
+                let named: [Int]
+                if let seqs = ints("brokenSeq") { named = c.broken.filter { b in seqAt[b].map(seqs.contains) ?? false } }
+                else { named = ints("brokenAt") ?? [] }
+                let seen = named.filter { $0 < c.lines && c.broken.contains($0) && !c.noted.contains($0) }
+                if !seen.isEmpty { c.noted += seen; c.restarts.append(c.lines) }
+            }
             // Whole seconds in UTC as stamp writes them; a line without a readable time leaves the last one as it was.
             if let s = obj?["at"] as? String, let at = ISO8601DateFormatter().date(from: s) {
                 if let p = prevAt, at < p { c.backwards.append(c.lines) }
@@ -313,7 +346,18 @@ enum AuditLog {
                      "\(c.lines) Einträge, \(c.linked) mit dem vorigen verkettet. Keine Lücke.") + count + clock
         }
         let at = c.broken.map(String.init).joined(separator: ", ")
+        let open = c.broken.filter { !c.noted.contains($0) }
+        let where_ = c.restarts.map(String.init).joined(separator: ", "), rest = open.map(String.init).joined(separator: ", ")
+        let noted: String
+        if c.restarts.isEmpty { noted = "" }
+        else if open.isEmpty {
+            noted = " " + L("The app noticed it and noted it at line \(where_); the lines after it link on.",
+                            "Die App hat es bemerkt und in Zeile \(where_) vermerkt; die Zeilen danach sind weiter verkettet.")
+        } else {
+            noted = " " + L("The app noted a break at line \(where_). Not noted by the app: line \(rest).",
+                            "Die App hat einen Bruch in Zeile \(where_) vermerkt. Nicht von der App vermerkt: Zeile \(rest).")
+        }
         return L("The link before line \(at) does not match: an entry there was changed or removed.",
-                 "Die Verkettung vor Zeile \(at) stimmt nicht: Dort wurde ein Eintrag geändert oder entfernt.")
+                 "Die Verkettung vor Zeile \(at) stimmt nicht: Dort wurde ein Eintrag geändert oder entfernt.") + noted
     }
 }

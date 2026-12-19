@@ -153,3 +153,77 @@ func runAuditPrivacyTests() {
     check(AuditLog.verify(l1 + "\n" + l2 + "\n").ok, "audit 308: lines with a SHA keep their chain")
     check(AuditLog.titlesKey == "auditLogCommitTitles", "audit 308: the setting's key")
 }
+
+/// IDEEN-74 311, 325–330: the entries beyond a deploy.
+func runAuditEventTests() {
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    func obj(_ l: String?) -> [String: Any] {
+        (l.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]) ?? [:]
+    }
+    // 311: a broken chain, a restart that names it, and the log goes on.
+    var text = ""
+    for i in 0..<4 {
+        text = AuditLog.appending(AuditLog.Entry(at: at.addingTimeInterval(Double(i)), event: .note, platform: "iPhone", name: "shop", detail: "line \(i + 1)"), to: text)!
+    }
+    check(AuditLog.restartEntry(for: text, at: at) == nil, "audit 311: an intact chain needs no restart")
+    var lines = text.split(separator: "\n").map(String.init)
+    lines[1] = lines[1].replacingOccurrences(of: "line 2", with: "line two")
+    text = lines.joined(separator: "\n") + "\n"
+    check(AuditLog.verify(text).broken == [3], "audit 311: the changed line breaks the link before line 3")
+    guard let r = AuditLog.restartEntry(for: text, at: at.addingTimeInterval(10), device: "abc") else { check(false, "audit 311: a restart"); return }
+    check(r.event == .chainRestarted && r.brokenAt == [3] && r.detail.contains("line 3"), "audit 311: the restart names line 3")
+    text = AuditLog.appending(r, to: text)!
+    check(obj(AuditLog.lastLine(text))["brokenAt"] as? [Int] == [3], "audit 311: brokenAt is written")
+    text = AuditLog.appending(AuditLog.Entry(at: at.addingTimeInterval(11), event: .note, platform: "iPhone", name: "shop", detail: "after"), to: text)!
+    let c = AuditLog.verify(text)
+    check(!c.ok && c.broken == [3] && c.noted == [3] && c.restarts == [5], "audit 311: still broken, but noted at line 5")
+    check(c.linked == 4, "audit 311: the lines after the restart link on")
+    check(AuditLog.restartEntry(for: text, at: at) == nil, "audit 311: a noted break is not noted twice")
+    check(AuditLog.summary(c).contains("noted it at line 5"), "audit 311: the summary says it was noted")
+    var fake = text
+    fake = AuditLog.appending(AuditLog.Entry(at: at, event: .chainRestarted, platform: "iPhone", name: "", detail: "", brokenAt: [2]), to: fake)!
+    check(AuditLog.verify(fake).noted == [3], "audit 311: a restart naming an intact line notes nothing")
+    check(obj(AuditLog.lastLine(AuditLog.appending(r, to: "")!))["brokenSeq"] as? [Int] == [3], "audit 311: the break is also named by its seq")
+    // Shortened from the front (the 5,000-line limit): the break moves to line 2, the note still finds it by seq.
+    let short = AuditLog.trimmed(text, keep: 5)
+    let cs = AuditLog.verify(short)
+    check(cs.broken == [2] && cs.noted == [2] && AuditLog.restartEntry(for: short, at: at) == nil, "audit 311: a note survives shortening")
+    // A second break after the note: both said.
+    var two = text.split(separator: "\n").map(String.init)
+    two.append(AuditLog.line(AuditLog.Entry(at: at.addingTimeInterval(12), event: .note, platform: "iPhone", name: "", detail: "x"), prevLine: two[5])!)
+    two[5] = two[5].replacingOccurrences(of: "after", with: "later")
+    let c2 = AuditLog.verify(two.joined(separator: "\n") + "\n")
+    check(c2.broken == [3, 7] && c2.noted == [3], "audit 311: one noted, one not")
+    check(AuditLog.summary(c2).contains("noted a break at line 5. Not noted by the app: line 7."), "audit 311: the summary names both")
+    // A restart whose own link fails notes nothing.
+    var bad = text.split(separator: "\n").map(String.init)
+    bad.append(AuditLog.line(AuditLog.Entry(at: at, event: .chainRestarted, platform: "iPhone", name: "", detail: "", brokenAt: [3], brokenSeq: [3]), prevLine: "not the last line")!)
+    var c3 = AuditLog.verify(Array(bad[0..<4]).joined(separator: "\n") + "\n" + bad[6] + "\n")
+    check(c3.noted.isEmpty, "audit 311: a restart that is itself not linked notes nothing")
+    c3 = AuditLog.verify(text)
+    check(c3.noted == [3], "audit 311: the linked one does")
+    // 325
+    check(AuditLog.appUpdated(from: "1.4.0", to: "1.5.0", at: at)?.detail == "1.4.0 → 1.5.0", "audit 325: old → new")
+    check(AuditLog.appUpdated(from: nil, to: "1.5.0", at: at) == nil && AuditLog.appUpdated(from: "1.5.0", to: "1.5.0", at: at) == nil,
+          "audit 325: a new install or no change writes nothing")
+    // 326
+    let m = AuditLog.managedChanged(old: ["readonly": "false", "apiToken": "tok-old", "allowDeploy": "true"],
+                                    new: ["readonly": "true", "apiToken": "tok-new", "region": "eu"], secret: ["region"], at: at)
+    check(m?.detail == "allowDeploy: true → –; apiToken (value not logged); readonly: false → true; region (value not logged)",
+          "audit 326: the keys, values only of the ones that are no secret")
+    check(!(m?.detail.contains("tok-") ?? true), "audit 326: a token's value never")
+    check(AuditLog.managedChanged(old: ["a": "1"], new: ["a": "1"], at: at) == nil, "audit 326: nothing changed")
+    let cred = AuditLog.managedChanged(old: ["authorization": "old-value"], new: ["authorization": "new-value", "dbDsn": "x", "clientCredential": "y"], at: at)
+    check(cred?.detail == "authorization (value not logged); clientCredential (value not logged); dbDsn (value not logged)", "audit 326: credential names hide both values")
+    // 327, 328
+    let t = AuditLog.teamLoaded(repo: "acme/platform-config", sha: "ABCDEF1234567890", at: at)
+    check(t.detail == "deploy-center.json from acme/platform-config at abcdef123456" && t.teamFile == "abcdef1234567890", "audit 327: repo and commit")
+    check(obj(AuditLog.line(t, prevLine: nil))["teamFile"] as? String == "abcdef1234567890", "audit 327: teamFile is written")
+    check(AuditLog.teamLoaded(repo: "acme/x", sha: "main", at: at).teamFile == nil, "audit 327: a branch name is no SHA")
+    let d = AuditLog.withRules(AuditLog.Entry(at: at, event: .deployStarted, platform: "Vercel", name: "shop", detail: ""), teamFile: "0123abc")
+    check(obj(AuditLog.line(d, prevLine: nil))["teamFile"] as? String == "0123abc", "audit 328: a deploy carries the rules' commit")
+    // 329, 330
+    check(AuditLog.observerChanged(on: true, from: "managed configuration", at: at).detail == "Observer mode on (managed configuration)", "audit 329")
+    check(AuditLog.lockChanged("App lock", on: false, at: at).detail == "App lock OFF" && AuditLog.lockChanged("App lock", on: false, at: at).event == .lockChanged,
+          "audit 330: switching the lock off is said plainly")
+}
