@@ -157,3 +157,9 @@ Die lokale Aufzeichnung jedes Deploys, Fehlschlags, Rollbacks, erzwungenen Start
 
 ## Schätzung (≈)
 Jede Kosten- und Ersparnis-Zahl in Deploy Center ist eine Schätzung und trägt ein „≈“. Die JSON-Ausgabe nennt, wie sie entstand (`method`). Siehe [ERSPARNIS.md](ERSPARNIS.md).
+
+## Beim Öffnen entsperren
+Eine Einstellung der iPhone-App: Die App fragt bei jedem Öffnen nach Face ID, Touch ID oder dem Gerätecode, und kein Projektname erreicht Mitteilungen, Siri, Spotlight oder die Live-Aktivität („Ein Deploy“). Siehe [IPHONE.de.md](IPHONE.de.md).
+
+## Nur Face ID oder Touch ID
+Eine Einstellung der iPhone-App („Zum Deployen nur Face ID oder Touch ID (kein Code)“): Deploy, Zurückrollen oder Abbrechen nehmen nur Face ID oder Touch ID an, nicht den Gerätecode, damit niemand deployen kann, der den Code gesehen hat. Ohne eingerichtetes Face ID bleibt der Code der Weg hinein.
