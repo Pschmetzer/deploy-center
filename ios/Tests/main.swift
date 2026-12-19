@@ -1181,5 +1181,23 @@ do {
 }
 
 runDetailChecks()
+// MARK: Guards (IDEEN-73 Mac points)
+do {
+    var a = AuthLockout(); let n = Date(timeIntervalSince1970: 1_800_000_000)
+    a.failed(now: n); a.failed(now: n); check(a.remaining(now: n) == nil, "lockout: two fails do not pause")
+    a.failed(now: n); check(a.remaining(now: n) == 60 && a.remaining(now: n.addingTimeInterval(59.5)) == 1 && a.remaining(now: n.addingTimeInterval(60)) == nil, "lockout: the third fail pauses for a minute")
+    a.failed(now: n.addingTimeInterval(61)); a.succeeded(); a.failed(now: n.addingTimeInterval(62)); a.failed(now: n.addingTimeInterval(62)); check(a.remaining(now: n.addingTimeInterval(62)) == nil, "lockout: a success starts the count again")
+    check(!BatchGuard.needsSecondConfirm(count: 5) && BatchGuard.needsSecondConfirm(count: 6), "batch: more than five asks twice")
+    check(ScopeHint.text(provider: "github", message: "").contains("Pull requests") && ScopeHint.text(provider: "unknown", message: "").isEmpty, "scope hint per host")
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    func r(_ id: String, _ s: String, _ secs: Double) -> DeployRecord { DeployRecord(id: id, state: s, at: t0, finishedAt: t0.addingTimeInterval(secs)) }
+    let recs = [r("5", "ERROR", 30), r("4", "READY", 100), r("3", "READY", 90), r("2", "READY", 40), r("1", "READY", 30), r("0", "READY", 2)]
+    check(HistoryTrend.lastGreen(recs)?.id == "4" && HistoryTrend.lastGreen([r("x", "ERROR", 1)]) == nil, "history: the last green deploy")
+    check(HistoryTrend.buildSeconds(recs) == [30, 40, 90, 100], "history: build seconds oldest first, noise left out")
+    check(HistoryTrend.direction([30, 30, 30, 60, 60, 60]) == "slower" && HistoryTrend.direction([60, 60, 60, 30, 30, 30]) == "faster" && HistoryTrend.direction([30, 31, 30, 31, 30, 31]) == nil && HistoryTrend.direction([1, 2]) == nil, "history: build time direction")
+    var box = NoteInbox(); box.add(noteId: "failed:a", text: "Café failed", project: nil, at: t0); box.add(noteId: "live:b", text: "b is live", project: nil, at: t0)
+    check(box.searched("cafe").count == 1 && box.searched("  ").count == 2 && box.searched("live", kind: "live").count == 1 && box.searched("zzz").isEmpty, "inbox: search")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

@@ -6,6 +6,7 @@ struct NoteInboxView: View {
     @ObservedObject var store: PhoneStore
     @State private var box = NoteInbox.load()
     @State private var failuresOnly = false
+    @State private var search = ""
 
     var body: some View {
         List {
@@ -14,7 +15,7 @@ struct NoteInboxView: View {
                 Text(L("Failures", "Fehler")).tag(true)
             }
             .pickerStyle(.segmented)
-            let days = box.byDay(kind: failuresOnly ? "failed" : nil)
+            let days = box.byDay(kind: failuresOnly ? "failed" : nil, matching: search)
             if days.isEmpty { Text(L("Nothing reported yet.", "Noch nichts gemeldet.")).foregroundStyle(.secondary) }
             ForEach(days, id: \.day) { group in
                 Section(group.day.formatted(.dateTime.weekday(.wide).day().month().locale(appLocale))) {
@@ -37,6 +38,7 @@ struct NoteInboxView: View {
                 }
             }
         }
+        .searchable(text: $search, prompt: L("Search", "Suchen"))
         .navigationTitle(L("Notification history", "Mitteilungsverlauf"))
         .toolbar {
             Menu {

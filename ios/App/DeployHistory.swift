@@ -109,6 +109,13 @@ struct DeployHistoryView: View {
             if let w = st.perWeek { LabeledContent(L("Deploys per week", "Deploys pro Woche"), value: String(format: "%.1f", w)) }
             if let f = st.failureRate { LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(Int((f * 100).rounded())) %") }
             if let m = st.medianBuild { LabeledContent(L("Usual build time", "Übliche Bauzeit"), value: DeployStats.duration(m)) }
+            if let g = HistoryTrend.lastGreen(records) {
+                LabeledContent(L("Last green", "Zuletzt grün"), value: ((g.at ?? g.finishedAt).map { relative($0) } ?? "") + (g.sha.map { " · " + String($0.prefix(7)) } ?? ""))
+            }
+            if let d = HistoryTrend.direction(HistoryTrend.buildSeconds(records)) {
+                Label(d == "slower" ? L("Builds are getting slower", "Builds werden langsamer") : L("Builds are getting faster", "Builds werden schneller"),
+                      systemImage: d == "slower" ? "tortoise" : "hare").foregroundStyle(d == "slower" ? Color.warningText : Color.successText)
+            }
             if let s = HistoryInsight.streakText(records) { Label(s, systemImage: "flame").foregroundStyle(HistoryInsight.streak(records).failed > 0 ? Color.errorText : Color.successText) }
             if let e = HistoryInsight.extremes(records) { LabeledContent(L("Fastest / slowest", "Schnellster / langsamster"), value: DeployStats.duration(e.fastest) + " / " + DeployStats.duration(e.slowest)) }
             if let wd = HistoryInsight.busiestWeekday(records) { LabeledContent(L("Most deploys on", "Meiste Deploys am"), value: Calendar.current.weekdaySymbols[wd - 1]) }
