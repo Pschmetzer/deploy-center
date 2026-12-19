@@ -55,7 +55,7 @@ struct ProjectList: View {
 
     var body: some View {
         // Also offline at the first start: nothing was ever read, and an empty list says nothing (IDEEN-12 C7).
-        if store.projects.isEmpty && !store.loading && (store.loadedAt != nil || store.offline) {
+        if store.projects.isEmpty && (store.loadedAt != nil || store.offline) {
             EmptyState(store: store, settings: $settings)
         } else {
             list
@@ -93,9 +93,18 @@ struct ProjectList: View {
                         }
                         .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
                     }
+                    // VoiceOver: one element, dismissing is an action.
+                    .accessibilityElement(children: .ignore).accessibilityLabel(news)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { query = "is:failed" }
+                    .accessibilityAction(named: L("Dismiss", "Ausblenden")) { since = nil }
                 }
                 Text(ListHeadline.line(store.projects)).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
+                    .accessibilityElement(children: .contain).accessibilityLabel(L("Summary", "Übersicht"))
+                if onlyChanged {
+                    Button { onlyChanged = false } label: { Label(L("Only changed projects are shown · Show all", "Nur geänderte Projekte sichtbar · Alle zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
+                }
                 // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
                 if scope != .all {
                     Button { scope = .all } label: { Label(L("Filter: \(scope.title) · Show all", "Filter: \(scope.title) · Alle zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
@@ -104,12 +113,15 @@ struct ProjectList: View {
                 FeedCard(store: store)
                 GuideCards(store: store, selection: $selection)
                 AutopilotCard(store: store)
-                let ready = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && asks.canDeploy($0, store) }
-                if ready.count >= 2 {
+                // Only what the list shows now (scope and search), and the host named when one is picked.
+                let waitingShown = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && matches($0) }
+                let ready = waitingShown.filter { asks.canDeploy($0, store) }
+                if ready.count >= 2 || (store.offline && waitingShown.count >= 2) {
                     Button { asks.deployAll = ready } label: {
-                        Label(L("Deploy all \(ready.count) waiting …", "Alle \(ready.count) wartenden deployen …"), systemImage: "paperplane.fill")
+                        Label(DeployAllLabel.text(store.offline ? waitingShown.count : ready.count, host: scope == .vercel ? "Vercel" : scope == .render ? "Render" : nil), systemImage: "paperplane.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).disabled(ready.count < 2)
+                    if store.offline { Text(L("Off while offline", "Aus, solange offline")).font(.footnote).foregroundStyle(.secondary) }
                 }
                 let auto = store.projects.filter(\.autoDeploy).count
                 if auto > 0 {
@@ -214,6 +226,9 @@ struct ProjectList: View {
                     .font(.footnote)
                 if let sum = Snooze.summary(hidden) { Text(sum).font(.caption2).foregroundStyle(.secondary) }
             }
+        }
+        .onChange(of: store.offline) { _, off in
+            AccessibilityNotification.Announcement(off ? L("Offline. Deploying is off.", "Offline. Deployen ist aus.") : L("Back online.", "Wieder online.")).post()
         }
         .onAppear { StartTimer.listShown(); hidden = Snooze.active(); pins = Pins.all() }
         .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all(); hidden = Snooze.active(); collapsedRepos = RepoGroups.collapsed() }
@@ -331,7 +346,8 @@ struct ProjectList: View {
             picked = nil
         }) { s in
             switch s {
-            case .select: SelectProjectsView(store: store, asks: asks) { picked = $0 }
+            case .select:
+                SelectProjectsView(store: store, asks: asks, deploy: { picked = $0 }) { text, undo in toast = (text, undo) }
             case .today: TodayCardView(store: store)
             case .buildTime: BuildTimeView(store: store)
             case .hidden: HiddenProjectsView(store: store)
@@ -500,6 +516,13 @@ struct EmptyState: View {
     @ObservedObject var store: PhoneStore
     @Binding var settings: Bool
     var body: some View {
+        // In a scroll view, so the pull to reload works here too.
+        ScrollView {
+            content.containerRelativeFrame(.vertical)
+        }
+        .refreshable { await store.refreshByHand() }
+    }
+    private var content: some View {
         ContentUnavailableView {
             if store.offline && store.loadedAt == nil {
                 Label(L("You are offline", "Du bist offline"), systemImage: "wifi.slash")
@@ -519,7 +542,10 @@ struct EmptyState: View {
                 Text(store.errors.joined(separator: "\n"))
             }
         } actions: {
-            Button(L("Try again", "Erneut versuchen")) { Task { await store.reload() } }.buttonStyle(.borderedProminent)
+            Button { Task { await store.reload() } } label: {
+                if store.loading { ProgressView() } else { Text(L("Try again", "Erneut versuchen")) }
+            }
+            .buttonStyle(.borderedProminent).disabled(store.loading)
             Button(L("Settings", "Einstellungen")) { settings = true }
         }
     }

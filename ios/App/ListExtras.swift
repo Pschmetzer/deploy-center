@@ -98,6 +98,8 @@ struct SelectProjectsView: View {
     @ObservedObject var store: PhoneStore
     @ObservedObject var asks: Asks
     let deploy: ([PhoneProject]) -> Void
+    /// Told to the list after the sheet: the toast text and its undo.
+    var feedback: (String, @escaping () -> Void) -> Void = { _, _ in }
     @State private var chosen: Set<String> = []
     @Environment(\.dismiss) private var dismiss
 
@@ -118,6 +120,11 @@ struct SelectProjectsView: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(chosen.contains(p.key) ? .isSelected : [])
             }
+            // iPad keyboard: ⌘A selects all, ⌘Return deploys (asks first).
+            .background {
+                Button("") { chosen = Set(store.projects.map(\.key)) }.keyboardShortcut("a").opacity(0).accessibilityHidden(true)
+                Button("") { if !ready.isEmpty { deploy(ready); dismiss() } }.keyboardShortcut(.return).opacity(0).accessibilityHidden(true)
+            }
             .navigationTitle(L("Select projects", "Projekte auswählen"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -126,10 +133,16 @@ struct SelectProjectsView: View {
                     Button(L("Pin", "Anheften")) {
                         let pins = Pins.all()
                         for p in picked where !pins.contains(p.key) { Pins.toggle(p.key) }
+                        feedback(ListToast.pinned(picked.count)) { Pins.restore(pins) }
                         dismiss()
                     }.disabled(picked.isEmpty)
                     Spacer()
-                    Button(L("Hide today", "Heute ausblenden")) { waiting.forEach { Snooze.hide($0.key) }; dismiss() }.disabled(waiting.isEmpty)
+                    Button(L("Hide today", "Heute ausblenden")) {
+                        let before = Snooze.active()
+                        waiting.forEach { Snooze.hide($0.key) }
+                        feedback(ListToast.hiddenCount(waiting.count)) { Snooze.restore(before) }
+                        dismiss()
+                    }.disabled(waiting.isEmpty)
                     Spacer()
                     Button(L("Deploy \(ready.count) …", "\(ready.count) deployen …")) { deploy(ready); dismiss() }.disabled(ready.isEmpty)
                 }
