@@ -109,7 +109,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 55. [Mac·M] PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App). Ort: `PreviewListView`.
 56. [Mac·S] Teilen des Status-Bilds mit Dunkel-Variante. Ort: `StatusCard.swift`.
 57. [Mac·S] Detail zeigt „im Freeze-Fenster deployt“ an Verlaufseinträgen. Ort: `DeployHistory.swift`.
-58. [Cloud·S] Logik: liegt ein Zeitpunkt in einem Freeze-Fenster (aus Feed-Daten). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
+58. [Cloud·S] ✅ (`PhoneFeed.closed(at:)` in `shared/PhoneFeed.swift`: bekannt bis zur nächsten Änderung des Fensters, sonst nil; Tests in `ios/Tests/main.swift`) Logik: liegt ein Zeitpunkt in einem Freeze-Fenster (aus Feed-Daten). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
 59. [Mac·S] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen. Ort: `HealthViews.swift`.
 60. [Mac·S] Notiz-Vorlage „Post-Mortem“ nach einem Rollback. Ort: `NoteSection`.
 
@@ -154,7 +154,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 94. [Cloud·S] ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test. Ort: `ios/App/NoteExtras.swift`.
 95. [Mac·S] Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
 96. [Mac·S] Morgenbericht nennt Bereitschaft und Freeze des Tages. Ort: `MorningSummaryNote.swift`.
-97. [Cloud·S] Morgenbericht-Text mit Bereitschaft/Freeze (rein, Zahlen und Rollen, keine Projektnamen). Ort: `ios/App/NoteRules.swift`.
+97. [Cloud·S] ✅ (`MorningSummary.text(…, closed:)`: „Deploys gesperrt“, wenn etwas wartet; Bereitschaft bleibt draußen, weil ein Name keine Rolle ist. Anschluss in `MorningSummaryNote` (Mac)) Morgenbericht-Text mit Bereitschaft/Freeze (rein, Zahlen und Rollen, keine Projektnamen). Ort: `ios/App/NoteRules.swift`.
 98. [Mac·S] Stumm für die Dauer eines Fokus „Schlafen“ automatisch. Ort: `FocusFilter.swift`.
 99. [Mac·S] Gruppierung „Zusammenfassung“: drei Fehler in 5 min → eine Mitteilung. Ort: `NotePlan.swift`.
 100. [Cloud·S] Logik für die Bündelung (Fenster, Zähler). Ort: `ios/App/NotePlan.swift`.

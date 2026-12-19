@@ -52,11 +52,13 @@ enum QueueAlarm {
 enum MorningSummary {
     static let onKey = "summaryOn", timeKey = "summaryTime", id = "morning-summary"
     static let defaultTime = 8 * 60
-    /// Nil when there is nothing to tell. Counts only: no project names.
-    static func text(waiting: Int, failed: Int, asOf: String) -> String? {
+    /// Nil when there is nothing to tell. Counts only: no project names. `closed`: deploys are closed at the note's
+    /// time (PhoneFeed.closed(at:)); said only when something waits, since then it is why it still waits.
+    static func text(waiting: Int, failed: Int, asOf: String, closed: Bool? = nil) -> String? {
         var parts: [String] = []
         // "Waiting: 1" reads right for every number.
         if waiting > 0 { parts.append(L("Waiting: \(waiting)", "Wartend: \(waiting)")) }
+        if waiting > 0, closed == true { parts.append(L("deploys closed", "Deploys gesperrt")) }
         if failed > 0 { parts.append(L("Failed: \(failed)", "Fehlgeschlagen: \(failed)")) }
         guard !parts.isEmpty else { return nil }
         return parts.joined(separator: ", ") + " " + L("(as of \(asOf))", "(Stand \(asOf))")
