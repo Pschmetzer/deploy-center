@@ -61,6 +61,8 @@ PAGES = [
      "What turning off auto-deploy changes on Vercel and Render, and how to turn it back on."),
     ("autofix", "Autofix", "Using it", "docs/AUTOFIX.md",
      "deploys autofix hands a failed Vercel or Render build to a Claude Code routine that opens a fix pull request. It never deploys."),
+    ("state", "Project memory", "Using it", "docs/STATE.md",
+     "deploys state keeps one Markdown file per project on your Mac: decisions, known errors and their fix, rules and a short log; Claude Code sessions get it at the start."),
     ("tasks", "Tasks", "Using it", "docs/TASKS.md",
      "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",

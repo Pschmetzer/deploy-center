@@ -127,6 +127,7 @@
 #   deploys is-live <commit>|'#<pr>' [--repo <owner/name>] [--json]   is it live yet, on which projects, since when; exit 1 while one waits
 #   deploys pr-lead '#<n>'|<owner/name>#<n> [--markdown] [--json]   one pull request's way: opened, merged, live on each project, the waits between
 #   deploys handover [--hours 24] [--no-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
+#   deploys state [<p> [show|add <section> "text"|edit|path]] [--repo <owner/name>] [--compact] [--json]   the memory of a project on this Mac: decisions, known errors and their fix, rules, a log (deploy and autofix add to it)
 #   deploys report [--week|--month|--quarter] [--json|--csv|--md]   the week or the month: deploys, failures, build minutes, savings (journal)
 #   deploys dora [--days 30] [--project <p>] [--offline] [--markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
 #   deploys flaky [--days 30] [--within 30m] [--min 2]   projects whose builds fail and pass again within minutes
@@ -2126,6 +2127,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     st="$(echo "$st" | jq --arg d "$did" --arg s "$msha" --argjson m "$m" --argjson t "$now" --arg r "$redeploy" \
       '(.fires[] | select(.deployId == $d)) |= . + {mergedSha:$s, pr:$m.number, prNumber:$m.number, prState:"merged", prUrl:($m.url // null), mergedSeenAt:$t}
         + (if $r == "" then {} else {redeployedSha:$s, redeployedAt:$t} end)')"
+    ! declare -F state_note_fix >/dev/null || state_note_fix "$p" "$(echo "$f" | jq -r '.classReason // ""')" "$(echo "$m" | jq -r .number)" "$msha"   # the project's memory (lib/x-state.sh)
     if [ -n "$redeploy" ]; then
       echo "$st" | af_save
       if af_deploy "$plat" "$p" "$msha" >/dev/null; then

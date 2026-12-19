@@ -184,6 +184,8 @@ jobs:
         run: /bin/bash tests/cli-r43-tests.sh
       - name: CLI round 53 tests
         run: /bin/bash tests/cli-r53-tests.sh
+      - name: Project memory tests
+        run: /bin/bash tests/state-tests.sh
       - name: CLI round 44 tests
         run: /bin/bash tests/cli-r44-tests.sh
       - name: CLI round 52 tests
@@ -559,6 +561,8 @@ jobs:
         run: bash tests/cli-r43-tests.sh
       - name: CLI round 53 tests
         run: bash tests/cli-r53-tests.sh
+      - name: Project memory tests
+        run: bash tests/state-tests.sh
       - name: CLI round 44 tests
         run: bash tests/cli-r44-tests.sh
       - name: CLI round 52 tests

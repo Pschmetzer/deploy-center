@@ -283,6 +283,7 @@ deploys failing [--unacked] [--all] [--json]    # die Projekte, die gerade schei
 deploys ack mein-projekt "schaue mir die Lockfile an"   # einen Fehlschlag bestätigen (eine Journal-Zeile); failing und handover zeigen ihn als bekannt
 deploys timeline [--days 3] [--project <name>] [--cost]   # was geschah, der neueste Tag zuerst: Deploys, Fehler, Rollbacks, erzwungene Starts (aus dem Journal; nur lesend)
 deploys handover [--hours 24]           # für die nächste Bereitschaft: was noch scheitert, Notizen, Zahlen, wann das Fenster schließt, ein Budget nahe am Ende
+deploys state [<projekt> [show|add decision|error|rule|log "Text"|edit|path]] [--repo <owner/name>] [--compact] [--json]   # das Gedächtnis eines Projekts auf diesem Mac (eine Markdown-Datei in ~/.config/deploys/state, nie im Repository): Entscheidungen, bekannte Fehler mit Fix, Regeln, ein kurzer Verlauf; Deploy und Autofix tragen selbst ein (docs/STATE.de.md)
 deploys health [--days 30] [--no-ci]    # 0–100 je Projekt aus Fehlern, Erholung, Alter des letzten Deploys und CI, das schlechteste zuerst
 deploys group add web api shop | run web [--yes]   # eigene Gruppen in fester Reihenfolge: run wartet auf jedes Mitglied und stoppt beim ersten Fehler; startet nur mit --yes oder „y“
 deploys lock api "Migration läuft"      # ein Projekt für Starts sperren, bis `deploys unlock api` es öffnet (ein Start braucht dann --force "warum")
