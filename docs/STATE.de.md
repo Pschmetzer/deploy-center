@@ -50,6 +50,24 @@ Abschalten: Plugin-Option `state_hint` oder `DEPLOYS_STATE_HINT=off`.
 Der MCP-Server hat `deploys_state` (lesend) und, mit Sitzungssteuerung, `deploys_state_add`: Eine Sitzung trägt eine
 Entscheidung oder einen behobenen Fehler ein; ihre Zeile beginnt mit `session:`, damit du sie von deinen unterscheidest.
 
+## Gab es diesen Fehler schon?
+
+`deploys recurring <projekt>` vergleicht die Fehlerzeile des neuesten Fehlschlags (oder `--line "…"`) mit den bekannten
+Fehlern im Gedächtnis, den gemergten Autofix-PRs und dem Journal (ein Fehlschlag und der Start, der danach live ging) und
+zeigt den früheren Fix mit PR und Commit, den nächsten Treffer zuerst:
+
+```bash
+deploys recurring shop-web                       # die Fehlerzeile des neuesten Fehlschlags
+deploys recurring shop-web --line "error TS2322: Type 'string' is not assignable to type 'number'"
+deploys recurring shop-web --json                # {project, line, known: [{source, when, error, fix, pr, commit, score}]}
+```
+
+Zwei Zeilen sind derselbe Fehler, wenn sie denselben Code nennen (`TS2322`, `P3009`, `ERR_…`) und Wörter teilen, oder die
+meisten Wörter teilen; Pfade, Zeilennummern und andere Zahlen zählen nicht, und ein bloßes „Build failed: exit 1“ passt
+zu nichts. `deploys why` zeigt den früheren Fix als eine Zeile mehr (ein Hinweis, er hält nichts auf), und Autofix gibt
+ihn der Übergabe mit, über dem Build-Log, als Daten für die Sitzung ([AUTOFIX.de.md](AUTOFIX.de.md)). Der MCP-Server hat
+`deploys_recurring`.
+
 ## Information, keine Sperre
 
 Nichts liest das Gedächtnis, um etwas zu erlauben oder abzulehnen. Eine Regel darin ist ein Hinweis für Menschen und
