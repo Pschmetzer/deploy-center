@@ -27,7 +27,7 @@ enum SearchFilter {
         // Waiting in this project, or taken live by one of its deploys (the journal).
         if let n = q.pr, !(i.pendingList ?? []).contains(where: { $0.n == n }) && !marks.shipped.contains(n) { return false }
         if q.failed && !i.failed { return false }
-        if q.waiting && !i.hasNewCommits { return false }
+        if q.waiting && !i.waitsOnYou { return false }
         if q.running && !i.state.isActive { return false }
         if q.live && (i.failed || i.lastAt == nil || i.state.isActive) { return false }
         // The live address is the project's own; in demo mode it must not be searchable.

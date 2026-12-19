@@ -46,7 +46,7 @@ struct StateSummary: Equatable {
         var parts: [String] = [mac == nil ? L("The Mac's load is not known.", "Die Last des Macs ist nicht bekannt.")
                                           : L("\(macWord).", "\(macWord).")]
         if claudeFull {
-            let r = claudeResetsAt.map { d in L("back \(d.formatted(date: .omitted, time: .shortened))", "wieder ab \(d.formatted(date: .omitted, time: .shortened))") }
+            let r = claudeResetsAt.map { d in L("back \(uiTime(d))", "wieder ab \(uiTime(d))") }
             parts.append(L("Claude is at its limit", "Claude ist am Limit") + (r.map { ", " + $0 } ?? "") + ".")
         } else if let p = claudePercent {
             parts.append(L("Claude week \(p) percent.", "Claude-Woche \(p) Prozent."))

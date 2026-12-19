@@ -411,7 +411,7 @@ struct DesktopSessionsMenuSection: View {
     var body: some View {
         if mon.snapshot == nil, let since = mon.lostSince {
             // The list could not be read three times in a row: say so instead of showing nothing.
-            Text(L("Claude sessions: data out of date since \(since.formatted(date: .omitted, time: .shortened))", "Claude-Sitzungen: Daten veraltet seit \(since.formatted(date: .omitted, time: .shortened))"))
+            Text(L("Claude sessions: data out of date since \(uiTime(since))", "Claude-Sitzungen: Daten veraltet seit \(uiTime(since))"))
         } else if let s = mon.snapshot, s.totals.accounts > 0 {
             Menu(DesktopSessionsText.summary(s)) {
                 Text(L("Claude desktop sessions whose pull requests are all merged or closed, with nothing running.",

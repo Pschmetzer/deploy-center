@@ -229,7 +229,7 @@ struct AccountsCard: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 if n != active, let last = Accounts.lastActive(host: h.id, label: n) {
-                                    Text(L("last active \(last.formatted(date: .abbreviated, time: .omitted))", "zuletzt aktiv \(last.formatted(date: .abbreviated, time: .omitted))"))
+                                    Text(L("last active \(uiDate(last))", "zuletzt aktiv \(uiDate(last))"))
                                         .font(.caption).foregroundStyle(.secondary)
                                 }
                                 // The name is kept in the app's settings, the key in the keychain: after a keychain reset only the name is left.

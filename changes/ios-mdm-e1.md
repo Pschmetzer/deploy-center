@@ -1,0 +1,1 @@
+- iPhone app for companies: 21 more managed settings (MDM) such as work hours, a freeze calendar, preview-only deploys, look-only projects, minimum iOS version and jailbreak policy; a policy check with codes DC-P001 to DC-P012; the Mac passes its freeze to the iPhone; new page docs/MDM.md with every key, the firewall hosts and offboarding.

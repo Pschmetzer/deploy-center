@@ -92,6 +92,9 @@ struct DeploySnapshot: Codable, Equatable {
     var role: String? = nil
     /// Whether a widget may offer deploying (it still only opens the app's question).
     var widgetMayDeploy: Bool { role.map { ["releaseManager", "deployer", "admin"].contains($0) } ?? true }
+    /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
+    /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
+    var freezeUntil: Date? = nil
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
