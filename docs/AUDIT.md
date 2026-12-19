@@ -9,7 +9,8 @@ The iPhone app writes down what was done on the phone: one JSON line per action,
 
 `at` (UTC, to the second), `event` (from the table below), `result` (the journal's word: `other`, `rollback`,
 `cancelled`, `skipped`, `forced` or `note`), `platform`, `name` (the project), `by` (the host's login, when known),
-`detail`, the change class and ticket of a deploy, `device` (a hash of this install, never its name) and `prevHash`.
+`detail`, the change class and ticket of a deploy, `device` (a hash of this install, never its name), `prevHash` and
+`seq`, a count that goes up by one with each line, next to the time that the phone's clock can move.
 Every detail passes through the app's masking first; a detail it cannot mask is not stored. A key or token never goes in.
 
 ## Where and how long
@@ -29,7 +30,12 @@ deploys audit verify audit.jsonl
 ```
 
 The app's own check also names a line whose time is earlier than the line before: the phone's clock was set back, so
-those times are not certain, even though the chain holds.
+those times are not certain, even though the chain holds. It also names a line whose `seq` is not the one before plus one:
+a line before it is missing or two lines were swapped.
+
+For an export the app builds a small JSON manifest to go beside the lines (`AuditLog.manifest`; the export screen
+itself is still to come). Its `kind` is `deploy-center-audit-export`; it holds the device hash, the app version, the first and last time, the number of lines, the hash and `seq` of the first and last line, and whether
+the chain held. The lines themselves stay exactly as written, so their chain still verifies.
 
 `deploys audit import <file>` keeps a checked log on the Mac, and `deploys audit list` shows it together with the journal
 and the team journal (`--csv` for a spreadsheet; a cell that starts with `=`, `+`, `-` or `@` is quoted so no formula

@@ -10,8 +10,8 @@ wie du es prüfst.
 
 `at` (UTC, auf die Sekunde), `event` (aus der Tabelle unten), `result` (das Wort des Journals: `other`, `rollback`,
 `cancelled`, `skipped`, `forced` oder `note`), `platform`, `name` (das Projekt), `by` (der Login beim Anbieter, wenn
-bekannt), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Hash dieser Installation, nie ihr Name) und
-`prevHash`. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
+bekannt), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Hash dieser Installation, nie ihr Name), `prevHash` und
+`seq`, eine Zählung, die mit jeder Zeile um eins steigt, neben der Zeit, die die Uhr des Handys verstellen kann. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
 gespeichert. Ein Schlüssel oder Token kommt nie hinein.
 
 ## Wo und wie lange
@@ -31,7 +31,12 @@ deploys audit verify audit.jsonl
 ```
 
 Die Prüfung der App nennt außerdem eine Zeile, deren Zeit vor der Zeile davor liegt: Die Uhr des Handys wurde
-zurückgestellt, diese Zeiten sind also nicht sicher, auch wenn die Kette hält.
+zurückgestellt, diese Zeiten sind also nicht sicher, auch wenn die Kette hält. Sie nennt auch eine Zeile, deren `seq` nicht
+die der Zeile davor plus eins ist: Eine Zeile davor fehlt, oder zwei Zeilen wurden vertauscht.
+
+Für einen Export baut die App ein kleines JSON-Manifest, das neben die Zeilen kommt (`AuditLog.manifest`; der
+Bildschirm zum Exportieren fehlt noch). Sein `kind` ist `deploy-center-audit-export`; es enthält den Geräte-Hash, die App-Version, die erste und letzte Zeit, die Zahl der Zeilen, Hash und `seq` der ersten und letzten Zeile und ob die Kette
+hielt. Die Zeilen selbst bleiben genau so, wie sie geschrieben wurden, damit ihre Kette weiter prüfbar ist.
 
 `deploys audit import <datei>` legt ein geprüftes Log auf dem Mac ab, und `deploys audit list` zeigt es zusammen mit dem
 Journal und dem Team-Journal (`--csv` für eine Tabelle; eine Zelle, die mit `=`, `+`, `-` oder `@` beginnt, wird
