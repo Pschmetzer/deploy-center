@@ -1148,6 +1148,7 @@ runSetupLinkTests(fixtures: fixture("").path)
 runFreezeBreachTests(fixtures: fixture("").path)
 runTeamIphoneTests(fixtures: fixture("").path)
 runApprovalsTests()
+runApprovalShareTests(fixtures: fixture("").path)
 runAccountsTests()
 do {
 
