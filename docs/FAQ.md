@@ -74,7 +74,7 @@ Where the host has them: `deploys deploy <project> --preview` (Vercel, Cloudflar
 Yes, on every host except a plain deploy hook: the Rollback button in the app, or `deploys <host> rollback <project>`. `deploys verify` rolls back by itself when the site answers 5xx after a deploy, unless you pass `--no-rollback`. See [SAFE-DEPLOY.md](SAFE-DEPLOY.md).
 
 ## What does the iPhone app show on the lock screen?
-Notifications name the project and what happened, unless "Unlock on open" is on (or names are masked): then they only say that a project has news, and the Live Activity of a deploy says "A deploy". The morning and evening summaries hold numbers only. Widgets mark project names as private, so iOS can hide them while the device is locked. No key and no log line ever reaches the lock screen. Details: [SECURITY.md](../SECURITY.md#on-the-iphone-itself).
+Notifications name the project and what happened, unless "Lock the app" is on (or names are masked): then they only say that a project has news, and the Live Activity of a deploy says "A deploy". The morning and evening summaries hold numbers only. Widgets mark project names as private, so iOS can hide them while the device is locked. No key and no log line ever reaches the lock screen. Details: [SECURITY.md](../SECURITY.md#on-the-iphone-itself).
 
 ## Why does the Live Activity stop updating when the app is closed?
 Updates while the app is closed need push notifications from a server, and Deploy Center has none: the app talks to the hosts directly with your keys. The Live Activity is updated while the app runs; after 90 seconds without an update it says how old it is.

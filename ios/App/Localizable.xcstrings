@@ -291,36 +291,36 @@
         }
       }
     },
-    "Read now and say what waits": {
+    "Check now and say what waits": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jetzt neu lesen und sagen, was wartet"
+            "value": "Jetzt prüfen und sagen, was wartet"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read now and say what waits"
+            "value": "Check now and say what waits"
           }
         }
       }
     },
-    "Reads your projects now, for at most 10 seconds, then says what waits and what failed.": {
+    "Reads your projects now, for at most 10 seconds, then says what waits and what failed. Returns the number of waiting pull requests.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Liest die Projekte jetzt neu, höchstens 10 Sekunden lang, und sagt dann, was wartet und was fehlschlug."
+            "value": "Liest die Projekte jetzt neu, höchstens 10 Sekunden lang, und sagt dann, was wartet und was fehlschlug. Gibt die Zahl der wartenden Pull Requests zurück."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reads your projects now, for at most 10 seconds, then says what waits and what failed."
+            "value": "Reads your projects now, for at most 10 seconds, then says what waits and what failed. Returns the number of waiting pull requests."
           }
         }
       }
@@ -342,19 +342,19 @@
         }
       }
     },
-    "Says whether the newest version of a project is live, from the state Deploy Center read last.": {
+    "Says whether the newest version of a project is live, from the state Deploy Center read last. It does not read the providers now.": {
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sagt, ob der neueste Stand eines Projekts live ist, aus dem zuletzt gelesenen Stand von Deploy Center."
+            "value": "Sagt, ob der neueste Stand eines Projekts live ist, aus dem zuletzt gelesenen Stand von Deploy Center. Liest die Anbieter dabei nicht neu."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Says whether the newest version of a project is live, from the state Deploy Center read last."
+            "value": "Says whether the newest version of a project is live, from the state Deploy Center read last. It does not read the providers now."
           }
         }
       }

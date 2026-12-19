@@ -53,7 +53,7 @@ struct PullListView: View {
     let store: PhoneStore
     let project: PhoneProject
     var body: some View {
-        LoadedList(empty: L("No open pull requests.", "Keine offenen Pull Requests."), load: { try await store.openPulls(project) }) { pr in
+        LoadedList(empty: L("No open pull requests. Merged changes show in the list under “Waiting”.", "Keine offenen Pull Requests. Gemergte Änderungen stehen in der Liste unter „Wartet“."), load: { try await store.openPulls(project) }) { pr in
             VStack(alignment: .leading, spacing: 4) {
                 Text(pr.title).font(.callout)
                 HStack(spacing: 6) {

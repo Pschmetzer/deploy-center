@@ -70,4 +70,9 @@ func runUI74RootChecks() {
     check(zip(S.allCases, S.allCases.dropFirst()).allSatisfy { a, b in widths.allSatisfy { !AdaptiveLayout.stack(scale: a, width: $0) || AdaptiveLayout.stack(scale: b, width: $0) } }
           && zip(widths, widths.dropFirst()).allSatisfy { w, v in S.allCases.allSatisfy { !AdaptiveLayout.stack(scale: $0, width: v) || AdaptiveLayout.stack(scale: $0, width: w) } },
           "ui74 root: larger text or a narrower window never stacks less")
+
+    // MARK: Rest of the cloud points (835): a SHA, spoken
+    check(Spoken.sha("a1b2c3d4e5") == "a 1 b 2 c 3 d" && Spoken.sha(" ABC ", length: 2) == "a b" && Spoken.sha("", length: 7).isEmpty && Spoken.sha("abc", length: -1).isEmpty,
+          "ui74 root: SHA said character by character")
+    check(Spoken.sha("a10", digitWords: true) == L("a one zero", "a eins null"), "ui74 root: SHA digits as words")
 }

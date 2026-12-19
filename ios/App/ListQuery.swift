@@ -176,7 +176,8 @@ enum ListHeadline {
         if building > 0 { parts.append(L("\(building) building", "\(building) bauen")) }
         if !parts.isEmpty { return parts.joined(separator: " · ") }
         if all.count == 1 { return L("Your project is up to date.", "Dein Projekt ist aktuell.") }
-        return all.isEmpty ? L("Everything is up to date.", "Alles ist aktuell.") : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
+        // No projects (yet): the first load runs under the skeleton, so "all is well" would be a false all-clear.
+        return all.isEmpty ? L("No projects yet.", "Noch keine Projekte.") : L("All \(all.count) projects are up to date.", "Alle \(all.count) Projekte sind aktuell.")
     }
 }
 

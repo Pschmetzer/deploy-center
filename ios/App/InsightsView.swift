@@ -17,6 +17,9 @@ struct InsightsView: View {
         ("Quiet hours report only failed builds (Settings › Notifications).", "In den Ruhezeiten werden nur fehlgeschlagene Builds gemeldet (Einstellungen › Mitteilungen)."),
         ("A deploy always needs your confirmation (Face ID, Touch ID or code): a tap on a note alone starts nothing.", "Ein Deploy braucht immer deine Bestätigung (Face ID, Touch ID oder Code): ein Tipp auf eine Mitteilung allein startet nichts."),
         ("Pull down on the list to reload, or press ⌘R.", "Zieh die Liste nach unten zum Neuladen, oder drück ⌘R."),
+        ("Type is:failed in the search to see only failed builds.", "Tippe is:failed in die Suche, um nur fehlgeschlagene Builds zu sehen."),
+        ("“Select projects …” in the list's menu deploys several at once, with one confirmation.", "„Projekte auswählen …“ im Menü der Liste deployt mehrere auf einmal, mit einer Bestätigung."),
+        ("On an iPad with a keyboard, hold ⌘ to see the shortcuts.", "Auf dem iPad mit Tastatur halte ⌘ gedrückt, um die Kurzbefehle zu sehen."),
     ]
 
     var body: some View {
@@ -108,14 +111,14 @@ struct InsightsView: View {
                        "Mitteilungsverlauf, Abendbericht, Hinweis wenn ein Projekt über einen Tag wartet, Namensfilter im Widget, diese Seite."))
             }
         }
-        .navigationTitle(L("Insights", "Rückblick"))
+        .navigationTitle(L("Insights", "Einblicke"))
         .onAppear { WhatsNew.markSeen(version) }
     }
 
     private func reason(_ r: DayLight.Reason) -> String {
         switch r {
         case .failed(let n): return L("\(n) failed", "\(n) fehlgeschlagen")
-        case .building(let n): return L("\(n) building", "\(n) im Bau")
+        case .building(let n): return L("\(n) building", "\(n) bauen")
         case .lateWeek: return L("Friday afternoon: little time to fix things.", "Freitagnachmittag: wenig Zeit zum Beheben.")
         case .weekend: return L("Weekend: help may be slow.", "Wochenende: Hilfe kommt vielleicht spät.")
         case .night: return L("Late hours: fewer people around to fix things.", "Spät am Abend oder nachts: weniger Leute da, die etwas beheben könnten.")

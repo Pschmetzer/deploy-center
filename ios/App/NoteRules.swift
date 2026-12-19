@@ -10,8 +10,15 @@ enum QuietHours {
     static func contains(_ minute: Int, from: Int, to: Int) -> Bool {
         from == to ? false : from < to ? minute >= from && minute < to : minute >= from || minute < to
     }
+    /// The same start and end: no quiet time at all (`contains` is never true).
+    static func isEmpty(from: Int, to: Int) -> Bool { from == to }
+    /// The quiet time runs past midnight (22:00 to 7:00).
+    static func crossesMidnight(from: Int, to: Int) -> Bool { from > to }
+    /// With `weekend` on, Saturday and Sunday are quiet all day (from 0:00 Saturday to 0:00 Monday); off by default.
+    static let weekendKey = "quietWeekend"
     static func active(now: Date = Date(), _ d: UserDefaults = .standard, calendar: Calendar = .current) -> Bool {
         guard d.bool(forKey: onKey) else { return false }
+        if d.bool(forKey: weekendKey), [1, 7].contains(calendar.component(.weekday, from: now)) { return true }
         let c = calendar.dateComponents([.hour, .minute], from: now)
         return contains((c.hour ?? 0) * 60 + (c.minute ?? 0), from: d.object(forKey: fromKey) as? Int ?? defaultFrom,
                         to: d.object(forKey: toKey) as? Int ?? defaultTo)

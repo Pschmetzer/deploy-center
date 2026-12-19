@@ -83,4 +83,37 @@ func runUI74SettingsChecks() {
         check(s.summary.text == L("2 pinned projects, 1 muted project, 1 note, 3 settings",
                                   "2 angeheftete Projekte, 1 stummes Projekt, 1 Notiz, 3 Einstellungen"), "ui74 settings: summary text")
     }
+
+    // MARK: Rest of the cloud points (1151, 1225): quiet hours
+    check(QuietHours.isEmpty(from: 600, to: 600) && !QuietHours.isEmpty(from: 1320, to: 420), "ui74 settings: quiet hours empty")
+    check(QuietHours.crossesMidnight(from: 1320, to: 420) && !QuietHours.crossesMidnight(from: 60, to: 420) && !QuietHours.crossesMidnight(from: 600, to: 600), "ui74 settings: quiet hours past midnight")
+    var qcal = Calendar(identifier: .gregorian); qcal.timeZone = TimeZone(identifier: "UTC")!
+    func qat(_ day: Int, _ h: Int) -> Date { qcal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: h))! }   // 19 Dec 2026 is a Saturday
+    let qd = UserDefaults(suiteName: "ios-tests-ui74-quiet-\(UUID().uuidString)")!
+    qd.set(true, forKey: QuietHours.onKey); qd.set(22 * 60, forKey: QuietHours.fromKey); qd.set(7 * 60, forKey: QuietHours.toKey)
+    check(!QuietHours.active(now: qat(19, 12), qd, calendar: qcal) && QuietHours.active(now: qat(19, 23), qd, calendar: qcal), "ui74 settings: weekend off by default")
+    qd.set(true, forKey: QuietHours.weekendKey)
+    check(QuietHours.active(now: qat(19, 12), qd, calendar: qcal) && QuietHours.active(now: qat(20, 0), qd, calendar: qcal) && QuietHours.active(now: qat(20, 23), qd, calendar: qcal),
+          "ui74 settings: weekend quiet Saturday and Sunday")
+    check(!QuietHours.active(now: qat(21, 12), qd, calendar: qcal) && QuietHours.active(now: qat(21, 6), qd, calendar: qcal) && !QuietHours.active(now: qat(18, 12), qd, calendar: qcal),
+          "ui74 settings: weekend ends Monday 0:00, the night stays quiet")
+    qd.set(false, forKey: QuietHours.onKey)
+    check(!QuietHours.active(now: qat(19, 12), qd, calendar: qcal), "ui74 settings: weekend only with quiet hours on")
+
+    // MARK: Rest of the cloud points (1197, 1198, 1199): keys in the wrong shape
+    check(TokenShape.problem("rnd_abcdef", render: false) == L("That looks like a Render key. It belongs in the Render field.", "Das sieht nach einem Render-Schlüssel aus. Er gehört ins Render-Feld.")
+          && TokenShape.problem("ghp_abcdef", render: true)?.contains("GitHub") == true && TokenShape.problem("github_pat_abc", render: true) != nil
+          && TokenShape.problem("ghp_abcdef", render: false) == nil && TokenShape.problem("rnd_abcdef", render: true) == nil, "ui74 settings: a key in the wrong field")
+    check(TokenShape.problem("Bearer rnd_abcdef", render: true) == L("Remove “Bearer ” before the key.", "Entferne „Bearer “ vor dem Schlüssel.")
+          && TokenShape.problem("bearer abc", render: false) != nil, "ui74 settings: Bearer copied along")
+    let quoted = L("Remove the quotation marks around the key.", "Entferne die Anführungszeichen um den Schlüssel.")
+    check(TokenShape.problem("\"rnd_abcdef\"", render: true) == quoted && TokenShape.problem("“abcdef”", render: false) == quoted
+          && TokenShape.problem("'abcdef", render: false) == quoted && TokenShape.problem("ab'cd", render: false) == nil, "ui74 settings: quotation marks around the key")
+    let link = TokenShape.problem("deploycenter-link:eyJhIjoxfQ", render: false)
+    check(link != nil && link?.contains("deploycenter-link") == false && TokenShape.problem(" deploycenter-link:x ", render: true) == link, "ui74 settings: the Mac's code in a key field, not repeated")
+
+    // MARK: Rest of the cloud points (1213): dark mode contrast
+    for (name, c) in [("warning", Contrast.darkWarning), ("error", Contrast.darkError), ("success", Contrast.darkSuccess), ("active", Contrast.darkActive)] {
+        check(Contrast.ratio(c, Contrast.darkCell) >= 4.5 && Contrast.ratio(c, Contrast.RGB(r: 0, g: 0, b: 0)) >= 4.5, "ui74 settings: dark \(name) text reaches 4.5:1 on a grouped cell and black")
+    }
 }

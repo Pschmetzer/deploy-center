@@ -67,7 +67,7 @@ struct LockCover: View {
                 Image(systemName: "lock.fill").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
                 Text("Deploy Center").font(.headline)
                 if store.locked {
-                    Button(L("Unlock", "Entsperren")) { Task { await store.unlock() } }.buttonStyle(.borderedProminent)
+                    Button(L("Unlock with \(store.unlockName)", "Mit \(store.unlockName) entsperren")) { Task { await store.unlock() } }.buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -87,8 +87,8 @@ struct Welcome: View {
             Label(L("Your deploys, on the go", "Deine Deploys, unterwegs"), systemImage: "paperplane.fill")
         } description: {
             Text(L("Step 1 of \(SetupStep.count): connect an account.", "Schritt 1 von \(SetupStep.count): Konto verbinden.")).font(.headline)
-            Text(L("Connect to Deploy Center on your Mac (it shows a code to scan), or add a Vercel token or a Render API key. Keys go only to Vercel, Render and GitHub and stay in the keychain.",
-                   "Verbinde dich mit Deploy Center auf deinem Mac (er zeigt einen Code zum Scannen), oder füge ein Vercel-Token oder einen Render-API-Key hinzu. Schlüssel gehen nur an Vercel, Render und GitHub und bleiben im Schlüsselbund."))
+            Text(L("Connect to Deploy Center on your Mac (it shows a code to scan), or add a Vercel token or a Render API key. Keys go only to Vercel, Render and GitHub and stay in the keychain. A GitHub token is optional; private repos need it for their commits and pull requests.",
+                   "Verbinde dich mit Deploy Center auf deinem Mac (er zeigt einen Code zum Scannen), oder füge ein Vercel-Token oder einen Render-API-Key hinzu. Schlüssel gehen nur an Vercel, Render und GitHub und bleiben im Schlüsselbund. Ein GitHub-Token ist optional; private Repos brauchen es für ihre Commits und Pull Requests."))
             Text(L("When you create the Vercel token, pick the team whose projects you want to see. A Render API key sees every workspace of its account.",
                    "Wähle beim Anlegen des Vercel-Tokens das Team, dessen Projekte du sehen willst. Ein Render-API-Key sieht alle Arbeitsbereiche seines Kontos."))
                 .font(.footnote)

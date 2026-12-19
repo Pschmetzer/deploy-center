@@ -199,6 +199,35 @@ func runUI74ListChecks() {
     check(Pins.ordered(ud) == ["c", "a", "b"], "ui74 list: pin moved to the end")
     Pins.prune(keeping: ["a", "b"], ud)
     check(Pins.ordered(ud) == ["a", "b"], "ui74 list: pins pruned")
+
+    // MARK: Rest of the cloud points (375, 399, 426, 427, 1263, 1678, 71)
+    check(ListHeadline.line([]) == L("No projects yet.", "Noch keine Projekte."), "ui74 list: empty list is not \"all up to date\"")
+    var old = proj("old-wait", pending: 3); old.oldestPendingAt = at(2026, 12, 1, 9)
+    var newer = proj("new-wait", pending: 1); newer.oldestPendingAt = at(2026, 12, 10, 9)
+    var fail = proj("zz-fail"); fail.latestState = "ERROR"
+    var build = proj("yy-build"); build.latestState = "BUILDING"
+    let urgentOrder = ListSort.urgent.sorted([proj("b-calm"), newer, build, proj("a-calm"), old, fail]).map(\.name)
+    check(fail.failed && build.building && urgentOrder == ["zz-fail", "yy-build", "old-wait", "new-wait", "a-calm", "b-calm"], "ui74 list: needs attention first")
+    check(ListSort.allCases.contains(.urgent) && ListSort(rawValue: "urgent") == .urgent && ListSort.urgent.title == L("Needs attention first", "Dringendes zuerst"), "ui74 list: urgent sort offered")
+    let evening = at(2026, 12, 16, 21, 30)
+    check(SnoozeLength.tomorrow.end(from: evening, calendar: cal) == at(2026, 12, 17, 7) && SnoozeLength.tomorrow.title == L("Until tomorrow morning", "Bis morgen früh"), "ui74 list: until tomorrow morning ends at 7:00")
+    check(SnoozeLength.week.end(from: evening, calendar: cal) == at(2026, 12, 23, 21, 30), "ui74 list: one week is seven full days")
+    check(ListToast.hiddenCount(2) == L("2 hidden until tomorrow morning", "2 bis morgen früh ausgeblendet"), "ui74 list: hidden count says morning")
+    let logURL = LogCache.url
+    LogCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("dc-ui74-logs-\(UUID().uuidString).json")
+    check(LogCache.count == 0, "ui74 list: no saved logs")
+    LogCache.save(BuildLog(lines: ["e"], errorAt: 0), project: "a", deploy: "1", now: evening)
+    LogCache.save(BuildLog(lines: ["e"], errorAt: 0), project: "b", deploy: "1", now: evening)
+    LogCache.save(BuildLog(lines: ["e"], errorAt: 0), project: "a", deploy: "2", now: evening)
+    check(LogCache.count == 2, "ui74 list: saved logs counted per project")
+    LogCache.clear(); LogCache.url = logURL
+    // Friday 15:30 is fine in both places, 16:00 is late in both.
+    check(DeployWarnings.window(now: at(2026, 12, 18, 15, 30), calendar: cal) == nil
+          && DayLight.verdict(failed: 0, building: 0, now: at(2026, 12, 18, 15, 30), calendar: cal).reasons.isEmpty
+          && DeployWarnings.window(now: at(2026, 12, 18, 16), calendar: cal) != nil
+          && DayLight.verdict(failed: 0, building: 0, now: at(2026, 12, 18, 16), calendar: cal).reasons == [.lateWeek]
+          && DeployWarnings.fridayFromHour == 16, "ui74 list: one Friday boundary for the warning and the light")
+    check(HandoverNote.text(failed: [], waiting: [], building: ["web"], asOf: "9:00").contains(L("Building: web", "Baut: web")), "ui74 list: hand-over says building like the filter")
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }

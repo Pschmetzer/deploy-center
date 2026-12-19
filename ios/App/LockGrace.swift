@@ -1,4 +1,4 @@
-// Deploy Center for iPhone — How long the app may be away before "Unlock on open" asks again. Pure: ios/test.sh checks it.
+// Deploy Center for iPhone — How long the app may be away before "Lock the app" asks again. Pure: ios/test.sh checks it.
 
 import Foundation
 

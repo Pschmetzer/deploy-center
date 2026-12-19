@@ -24,7 +24,7 @@ struct ProjectList: View {
             switch self {
             case .all: return L("All", "Alle")
             case .waiting: return L("Waiting", "Wartend")
-            case .building: return L("Building", "Im Bau")
+            case .building: return L("Building", "Baut")
             case .failed: return L("Failed", "Fehler")
             case .vercel: return "Vercel"
             case .render: return "Render"
@@ -415,7 +415,7 @@ struct ProjectList: View {
                 if let d = p.shownDomain, let url = URL(string: "https://" + d) {
                     Button(L("Open domain", "Domain öffnen")) { openURL(url) }
                 }
-                if p.group == .waiting { Button(L("Hide until tomorrow", "Bis morgen ausblenden")) { hide(p) } }
+                if p.group == .waiting { Button(L("Hide until tomorrow morning", "Bis morgen früh ausblenden")) { hide(p) } }
                 if let s = p.liveSha { Button(L("Copy live SHA", "Live-SHA kopieren")) { UIPasteboard.general.string = s } }
                 if let url = p.dashboardURL { Button(L("Open in dashboard", "Im Dashboard öffnen")) { openURL(url) } }
             }
@@ -536,8 +536,8 @@ struct EmptyState: View {
                 Text(L("Deploy Center needs a connection to read your projects. They load when you are back online.",
                        "Deploy Center braucht Internet, um deine Projekte zu lesen. Sie laden, sobald du wieder online bist."))
             } else if store.errors.isEmpty {
-                Text(L("The keys work, but these accounts show no projects or services. For a Vercel team, enter its team ID in Settings.",
-                       "Die Schlüssel funktionieren, aber diese Konten zeigen keine Projekte oder Dienste. Für ein Vercel-Team trage seine Team-ID in den Einstellungen ein."))
+                Text(L("The keys work, but these accounts show no projects or services. For a Vercel team, enter its team ID in Settings. For Render, check that the key comes from the account that owns the services.",
+                       "Die Schlüssel funktionieren, aber diese Konten zeigen keine Projekte oder Dienste. Für ein Vercel-Team trage seine Team-ID in den Einstellungen ein. Bei Render prüfe, ob der Schlüssel von dem Konto stammt, dem die Dienste gehören."))
             } else {
                 Text(store.errors.joined(separator: "\n"))
             }

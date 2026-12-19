@@ -425,5 +425,7 @@ struct OpenPull: Identifiable, Equatable {
     var url: URL? = nil
     var sha: String? = nil
     var checks: Checks? = nil
+    /// When the pull request was opened (GitHub's `created_at`); nil when the answer has none.
+    var createdAt: Date? = nil
     var id: Int { number }
 }

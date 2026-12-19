@@ -22,8 +22,8 @@ func runListTests() {
     var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
     let noon = Date(timeIntervalSince1970: 1_766_059_200)   // 2025-12-18 12:00 UTC
     check(SnoozeLength.hour.end(from: noon, calendar: cal) == noon.addingTimeInterval(3600), "snooze: hour")
-    check(SnoozeLength.tomorrow.end(from: noon, calendar: cal) == cal.startOfDay(for: noon).addingTimeInterval(86400), "snooze: tomorrow")
-    check(SnoozeLength.week.end(from: noon, calendar: cal) == cal.startOfDay(for: noon).addingTimeInterval(7 * 86400), "snooze: week")
+    check(SnoozeLength.tomorrow.end(from: noon, calendar: cal) == cal.startOfDay(for: noon).addingTimeInterval(86400 + 7 * 3600), "snooze: tomorrow morning, 7:00")
+    check(SnoozeLength.week.end(from: noon, calendar: cal) == noon.addingTimeInterval(7 * 86400), "snooze: a full week from now")
     Snooze.hide("Vercel/a", for: .hour, now: noon, ud)
     check(Snooze.active(now: noon, ud).count == 1 && Snooze.active(now: noon.addingTimeInterval(7200), ud).isEmpty, "snooze: expires")
     check(Snooze.summary([:], now: noon) == nil && Snooze.summary(Snooze.active(now: noon, ud), now: noon) != nil, "snooze: summary")
@@ -35,7 +35,7 @@ func runListTests() {
     check(Snooze.active(now: noon, ud) == before, "snooze: show one again")
     Snooze.hide("Vercel/b", for: .week, now: noon, ud); Snooze.restore(before, ud)
     check(Snooze.active(now: noon, ud) == before, "snooze: undo restores the set before")
-    check(ListToast.hidden("Atlas") == L("Atlas hidden until tomorrow", "Atlas bis morgen ausgeblendet"), "toast: hidden text")
+    check(ListToast.hidden("Atlas") == L("Atlas hidden until tomorrow morning", "Atlas bis morgen früh ausgeblendet"), "toast: hidden text")
     check(SlowLoad.stage(seconds: 3) == .normal && SlowLoad.stage(seconds: 10) == .slow && SlowLoad.stage(seconds: 31) == .stuck, "slow load: 10 s and 30 s")
     check(DeployAllLabel.text(2, host: "Render") == L("Deploy all 2 waiting on Render …", "Alle 2 wartenden auf Render deployen …"), "deploy all: names the host")
     check(DeployAllLabel.text(3, host: nil) == L("Deploy all 3 waiting …", "Alle 3 wartenden deployen …"), "deploy all: no host")

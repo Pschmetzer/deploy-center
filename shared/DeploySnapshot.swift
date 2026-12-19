@@ -72,7 +72,7 @@ struct DeploySnapshot: Codable, Equatable {
     var autopilot: Autopilot? = nil
 
     /// Every project by name, for the picker of the "Project state" control (iPhone). Nil from the Mac, from older
-    /// apps and with "Unlock on open". Last and optional.
+    /// apps and with "Lock the app". Last and optional.
     var catalog: [Ref]? = nil
 
     /// Projects whose live deploy is the newest commit and healthy ("12 projects up to date"). Nil from the Mac, from

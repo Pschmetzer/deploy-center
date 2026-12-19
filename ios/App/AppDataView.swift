@@ -35,7 +35,7 @@ struct AppDataView: View {
                     LabeledContent(L("As of", "Stand"), value: at.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
                 }
                 LabeledContent(L("Saved deploy histories", "Gespeicherte Deploy-Verläufe"), value: "\(histories)")
-                LabeledContent(L("Size", "Größe"), value: Diagnostics.size(cacheBytes))
+                LabeledContent(L("Size of the list, histories and logs", "Größe von Liste, Verläufen und Logs"), value: Diagnostics.size(cacheBytes))
                 LabeledContent(L("Recent searches", "Letzte Suchen"), value: "\(recent)")
             } header: { Text(L("Cache", "Zwischenspeicher")) } footer: {
                 Text(L("Names, domains, states and commit titles, so the list reads offline, and the masked logs of the last failed builds. No key. Clearing deletes nothing at Vercel, Render or GitHub.",
@@ -45,8 +45,8 @@ struct AppDataView: View {
                 LabeledContent(L("Pinned projects", "Angeheftete Projekte"), value: "\(pins)")
                 LabeledContent(L("Hidden for now", "Zurzeit ausgeblendet"), value: "\(hidden)")
             } header: { Text(L("Pinned and hidden", "Angeheftet und ausgeblendet")) } footer: {
-                Text(L("Widgets keep their own small copy of the state. Keys lie in the keychain: remove them with “Remove all keys from this iPhone …” one page back.",
-                       "Widgets haben eine eigene kleine Kopie des Stands. Schlüssel liegen im Schlüsselbund: entfernen mit „Alle Schlüssel von diesem iPhone entfernen …“ eine Seite zurück."))
+                Text(L("Widgets keep their own small copy of the state. Keys lie in the keychain: remove them with “Remove all keys from this device …” one page back.",
+                       "Widgets haben eine eigene kleine Kopie des Stands. Schlüssel liegen im Schlüsselbund: entfernen mit „Alle Schlüssel von diesem Gerät entfernen …“ eine Seite zurück."))
             }
             Section {
                 Button(L("Export settings …", "Einstellungen exportieren …")) { Task { await startExport() } }

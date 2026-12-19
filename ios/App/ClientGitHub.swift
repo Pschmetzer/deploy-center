@@ -121,18 +121,21 @@ struct GitHub {
     /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
     func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []
-        var out: [OpenPull] = list.compactMap { d in
-            guard let n = d.int("number") else { return nil }
-            let link = d.str("html_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host == "github.com" ? $0 : nil }
-            return OpenPull(number: n, title: LogMask.mask(d.str("title") ?? "") ?? "", author: d.str("user.login") ?? "?",
-                            draft: d["draft"] as? Bool ?? false, url: link, sha: d.str("head.sha"))
-        }
+        var out: [OpenPull] = list.compactMap(Self.pull)
         guard !http.token.isEmpty else { return out }
         for i in out.indices.prefix(10) {
             guard let sha = out[i].sha else { continue }
             out[i].checks = await checks(repo: repo, sha: sha)
         }
         return out
+    }
+
+    /// One entry of GitHub's pull request list; nil without a number. Links only to github.com.
+    static func pull(_ d: JSON) -> OpenPull? {
+        guard let n = d.int("number") else { return nil }
+        let link = d.str("html_url").flatMap(URL.init(string:)).flatMap { $0.scheme == "https" && $0.host == "github.com" ? $0 : nil }
+        return OpenPull(number: n, title: LogMask.mask(d.str("title") ?? "") ?? "", author: d.str("user.login") ?? "?",
+                        draft: d["draft"] as? Bool ?? false, url: link, sha: d.str("head.sha"), createdAt: isoDate(d.str("created_at")))
     }
 
     /// Check runs and commit statuses together; nil when there are none or they cannot be read.
