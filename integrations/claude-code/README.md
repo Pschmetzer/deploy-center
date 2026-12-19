@@ -143,7 +143,8 @@ Two more hooks, both read-only, both on by default and each with its own switch.
   `bash -c`, `sudo`, `npx -y`, `node_modules/.bin/`) until the Mac has room. Only a command that *is*
   `deploys perf gate|wait` passes unchecked. Settings: `DEPLOYS_PERF_GATE=0` (off), `DEPLOYS_PERF_LIB`,
   `DEPLOYS_PERF_MAX_WAIT` (default 10m), `DEPLOYS_PERF_HEAVY_EXTRA` (an extended regular expression for more commands)
-  and `~/.config/deploys/heavy.txt` (one expression per line).
+  and `~/.config/deploys/heavy.txt` (one expression per line). With [`hook-log.sh`](../hooks/hook-log.sh) next to it
+  in `~/.claude/hooks/` it writes a line when it blocks or holds a command 5 s or more, for `deploys hook-stats`.
 - [`scripts/after-failure.sh`](scripts/after-failure.sh) (PostToolUseFailure, and PostToolUse for a deploy whose
   output has the CLI's own failure line, an `Error:` line or "build … failed", when `| tail` or `|| true` hid the exit
   code; "0 errors" or a commit "fix error handling" in a good deploy's output is no failure) tells you and Claude, in one line, that the deploy failed and that

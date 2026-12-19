@@ -45,6 +45,7 @@ prüft dein Editor die Datei beim Tippen.
 
 | Schlüssel | Was er bewirkt |
 |---|---|
+| `$schema`, `version` | Wo der Editor das Schema findet; `version` ist immer 1 |
 | `approvals`, `health`, `window`, `freeze` auf oberster Ebene | Standardwerte für jedes Projekt, das aus diesem Repo deployt |
 | `projects.<name>` | Ein Vercel-Projekt oder ein Render-Dienst: `platform`, `repo` (Standard: dieses Repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
@@ -53,7 +54,11 @@ prüft dein Editor die Datei beim Tippen.
 | `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
+| `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
+| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
+| `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | Was Previews, Rollbacks und viele Projekte auf einmal brauchen, ein Ticket in der Änderung und Ausnahmen mit Ende ([POLICY.de.md](POLICY.de.md)) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
@@ -167,6 +172,35 @@ Jeder Wert wird als `{"value": …, "from": …}` angezeigt. `from` ist `owner/r
 `vercel-repos.json`, `ignored.json`, `window.json`, `overrides.json`, `platform` oder `default`.
 Das JSON listet außerdem die gefundenen Dateien (`sources`, mit `stale` und `error`), die Gruppen, die
 Beobachter, wer du auf GitHub bist (`me`) und ob dieser Mac ein Beobachter ist (`readonly`).
+
+### Die Datei schützen: CODEOWNERS
+
+Wer `deploy-center.json` ändern kann, ändert die Regeln. Den Default-Branch schützen (die Datei wird nur von dort gelesen,
+nie aus einem anderen Zweig) und die Datei den Team-Admins geben:
+
+```text
+# .github/CODEOWNERS
+/deploy-center.json   @your-org/deploy-admins
+```
+
+Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` sagt,
+wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Datei abdeckt (`--json` für Skripte), und die
+iPhone-App warnt genauso. Ein Pull Request, der die Datei ändert, lässt sich in CI mit `deploys team validate` prüfen
+([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
+zeigt, was die Änderung für welches Projekt bedeutet.
+
+### iPhone und Mac: wer liest was
+
+| Regel | Mac (`deploys`, App) | iPhone-App |
+| --- | --- | --- |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | ja | ja |
+| `freeze`, `window` | ja | ja |
+| `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
+| `iphone.allowDeploy`, `iphone.hours` | nein | ja |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
+| `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
+| `health`, `checks`, `groups`, `releaseTrain` | ja | angezeigt, wo die App sie zeigt |
+| MDM-Einstellungen der Firma | nein | ja, und sie verschärfen nur |
 
 ## 2. Beobachter-Modus
 
@@ -293,6 +327,75 @@ Der Grund ist Pflicht. Er landet zusammen mit dem Commit, wer deployt hat und we
 `~/.config/deploys/team-journal.jsonl`. Freigegebene Deploys werden ebenfalls ins Journal geschrieben. Das Journal
 siehst du mit `deploys team journal` (`--json` für die rohen Zeilen). Das Journal liegt auf diesem
 Mac. Um das Team zu informieren, füge die Zeile in den PR oder deinen Kanal ein.
+
+### Wer erzwingen darf: `breakGlassTeams`
+
+```json
+{ "breakGlassTeams": ["@acme/oncall"] }
+```
+
+Mit dieser Liste wirkt `--force` (und der Notfall-Zugang des iPhones) nur für einen Admin (siehe Rollen unten) oder
+ein Mitglied eines dieser GitHub-Teams. Alle anderen bekommen eine Ablehnung, und nichts startet. Ohne die Liste bleibt
+es wie bisher.
+
+## Personen, Rollen und das Verzeichnis
+
+Deploy Center hat keine eigenen Konten. Wer jemand ist, kommt von den Hosts: der GitHub-Login von `gh` (am Mac) oder
+des GitHub-Tokens (am iPhone). In welchen Teams jemand ist, kommt von GitHub, und die Verzeichnis-Synchronisierung einer
+Firma (SCIM, aus Entra ID, Okta oder Google) hält diese Teams aktuell. Deploy Center liest sie nur; um jemandem Rechte
+zu nehmen, die Person im Verzeichnis aus dem Team entfernen.
+
+```json
+{
+  "identities": { "dev-one": { "vercel": "devone", "renderDomain": "example.com", "displayName": "Dev One" } },
+  "roles": { "@acme/release": "deployer", "@acme/all": "viewer", "dev-two": "admin" },
+  "phoneUsers": ["dev-one", "dev-two"],
+  "requireSignedCommits": true,
+  "allowedWebhookHosts": ["hooks.example.com"]
+}
+```
+
+- `identities`: wer wer ist über die Hosts hinweg, nach GitHub-Login: der Vercel-Benutzername (ein Deploy, den Vercel
+  als von `devone` gestartet zeigt, ist also von dev-one), die E-Mail-Domain bei Render und ein Anzeigename.
+  `deploys identity of devone` antwortet `dev-one`; `deploys identity map` ergänzt Journal-Zeilen um `byGithub`.
+- `roles`: eine Rolle je GitHub-Team (`@org/team`) oder Login: `viewer`, `deployer` oder `admin`. Die höchste passende
+  gilt. Mit einer `roles`-Liste ist, wer zu nichts passt, Beobachter; ohne sie ist jede Person Deployer, wie bisher.
+  Sind die Teams nicht lesbar (ein Token ohne `read:org`), gilt nur die Rolle des Logins selbst: im Zweifel zu. Die
+  Geräteverwaltung der iPhone-App (`role`) kann die Rolle senken, nie anheben.
+- `phoneUsers`: nur diese Logins deployen aus der iPhone-App; alle anderen können schauen.
+- `requireSignedCommits`: ein Produktions-Deploy wartet, solange Commits auf den Livegang warten, die GitHub nicht als
+  verifiziert zeigt.
+- `allowedWebhookHosts`: die Hosts, an die die Webhooks der Repos senden dürfen; `deploys repo-access` nennt die anderen.
+
+`deploys team whoami` (oder `deploys identity`) zeigt deinen Login, deine Teams, die Rolle daraus und ob du vom
+iPhone deployen oder eine Regel übergehen darfst. Teams werden eine Stunde behalten.
+
+### Wer was darf
+
+| Aktion | Beobachter | Deployer | Admin |
+| --- | --- | --- | --- |
+| Projekte, Builds und Logs sehen | ja | ja | ja |
+| Eine Preview deployen | nein | ja | ja |
+| In Produktion deployen | nein | ja | ja |
+| Zurückrollen | nein | ja | ja |
+| Einen Build abbrechen | nein | ja | ja |
+| Im Freeze oder ohne Freigaben deployen (Notfall-Zugang) | nein | nein | ja |
+| Die Teamdatei ändern | nein | nein | ja |
+
+Ein Mitglied eines `breakGlassTeams`-Teams darf den
+Notfall-Zugang ebenfalls nutzen. Beobachter sind unabhängig von ihrer Rolle Beobachter.
+`scripts/check-roles.py` prüft, dass diese Tabelle (Zeile für Zeile) und die der iPhone-App (`ios/App/Roles.swift`) übereinstimmen.
+
+### Warum jeder Punkt von `deploys org-hygiene`
+
+| Punkt | Warum |
+| --- | --- |
+| Zwei-Faktor-Anmeldung Pflicht | Ein gestohlenes Passwort allein öffnet dann nichts; ohne Pflicht reicht ein Mitglied ohne 2FA. |
+| Jedes Mitglied nutzt 2FA | Zählt die Mitglieder, die die Pflicht noch nicht erfasst (ein Owner sieht sie). |
+| Basisrechte lesen oder keine | Sonst kann jedes Mitglied in jedes Repository pushen, auch in die, die deployen. |
+| Höchstens drei Owner | Owner können die Organisation löschen, ihre Einstellungen ändern und Schutz entfernen. |
+| Keine öffentlichen Repos durch Mitglieder | Ein versehentlich öffentliches Repository veröffentlicht Code und manchmal Geheimnisse. |
+| Keine externen Mitarbeiter | Personen außerhalb der Organisation erfasst weder ihr Verzeichnis noch SSO noch das Offboarding. |
 
 ## Gruppen
 

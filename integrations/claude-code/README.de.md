@@ -145,7 +145,8 @@ Zwei weitere Hooks, beide nur lesend, beide standardmäßig an und jeder mit eig
   `env`, `bash -c`, `sudo`, `npx -y`, `node_modules/.bin/`) zurück, bis der Mac Luft hat. Nur ein Befehl, der selbst
   `deploys perf gate|wait` *ist*, geht ungeprüft durch. Einstellungen: `DEPLOYS_PERF_GATE=0` (aus), `DEPLOYS_PERF_LIB`,
   `DEPLOYS_PERF_MAX_WAIT` (Standard 10m), `DEPLOYS_PERF_HEAVY_EXTRA` (ein erweiterter regulärer Ausdruck für weitere
-  Befehle) und `~/.config/deploys/heavy.txt` (ein Ausdruck je Zeile).
+  Befehle) und `~/.config/deploys/heavy.txt` (ein Ausdruck je Zeile). Liegt [`hook-log.sh`](../hooks/hook-log.sh) daneben in
+  `~/.claude/hooks/`, schreibt es eine Zeile, wenn es einen Befehl blockiert oder 5 s oder länger hält, für `deploys hook-stats`.
 - [`scripts/after-failure.sh`](scripts/after-failure.sh) (PostToolUseFailure, und PostToolUse für einen Deploy, dessen
   Ausgabe die eigene Fehlerzeile der CLI, eine `Error:`-Zeile oder „build … failed“ enthält, wenn `| tail` oder `|| true`
   den Exit-Code verdeckt hat; „0 errors“ oder ein Commit „fix error handling“ in der Ausgabe eines guten Deploys ist kein

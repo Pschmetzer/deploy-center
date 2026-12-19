@@ -200,6 +200,35 @@ The statuses API is free. To keep sessions and people from merging around the ch
 `deploy-center/verify` on the base branch (Settings > Rules > Rulesets, "Require status checks to pass", without
 "up to date"). It needs `set autoMerge on` and the schedule, and it pauses with the load brake like the rest.
 
+## Double work: `deploys overlap`
+
+Many Claude Code sessions in one repo sometimes do the same task twice. `deploys overlap` compares what is open and
+names each pair that may be the same work:
+
+```bash
+deploys overlap                      # pairs per repo: shared files, similar titles
+deploys overlap --json               # {items, byKind, pairs: [{repo, a, b, files, sharedFiles, similarity, why}], errors}
+deploys overlap --similar 0.7        # titles must be more alike (0 to 1, default 0.5)
+deploys overlap --hours 24           # session branches with a commit in the last 24 hours (default 72)
+deploys overlap --notify             # tell each new pair once: Mac notice, DEPLOYS_NOTIFY_CMD, the push webhook
+```
+
+It compares, per repo: your open pull requests (the first 100 files of each), branches under the prefix of
+`deploys sessions` (`claude/`) in its watched repos that have no open pull request (their files against the default
+branch, 30 a repo at most), and the Claude Code sessions running on this Mac (`deploys local-sessions`: the files
+changed in their folder and their title). Two of them overlap when they share a file or when their titles are alike:
+the words of three letters or more without common ones such as "fix" or "update", as a Jaccard index of at least
+`--similar` and two words in common. A local session on the branch of a pull request is that pull request's work and is
+not compared with it. `deploys conflicts` is the narrower view: only pull requests, only files, with a merge order.
+
+`--notify` keeps what it told in `overlap-state.json` in the config folder; a pair that goes away is dropped, so it is
+told again when it comes back. The push webhook of `deploys notify` is the way to your phone. To look every 30 minutes,
+switch on the template in [examples/scheduled/](../examples/scheduled/README.md) (`overlap-watch.sh`, off by default).
+The Mac app shows the pairs in Settings → Claude, "Double work", after a click on "Check".
+
+Only a display and a notice: nothing is held back, closed, merged or stopped. The test (`tests/x/overlap.sh`) runs on a
+made-up `gh` and reads the local sessions from a JSON file named in `DEPLOYS_OVERLAP_LOCAL` (only with `DEPLOYS_TESTING=1`).
+
 ## Why does my pull request not merge?
 
 `deploys prs` shows the state of each one, and `deploys prs run --yes` ends with a "skipped" line and the reason for

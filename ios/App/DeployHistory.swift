@@ -1,29 +1,60 @@
-// Recent deploys of a project (the build log is in BuildLogView.swift, its commit row and hint card in LogCards.swift).
+// Recent deploys of a project (the build log is in BuildLogView.swift, its commit row and hint card in LogCards.swift,
+// the words and numbers of this list in HistoryRows.swift).
 
-import CoreSpotlight
+import Charts
 import SwiftUI
-import UniformTypeIdentifiers
-import UserNotifications
 
 /// The last deploys of one project: state, time, commit; a built one can go live again.
 struct DeployHistoryView: View {
     @ObservedObject var store: PhoneStore
     let project: PhoneProject
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var records: [DeployRecord]?
+    /// When the list was read: coming back from a log within a minute reads nothing again (IDEEN-74 689).
+    @State private var loadedAt: Date?
     @State private var again: DeployRecord?
-    @State private var filter = HistoryFilter.all
+    /// Filter and period per project, kept for the window (IDEEN-74 681).
+    @SceneStorage private var filterRaw: String
+    @SceneStorage private var spanDays: Int
     @State private var query = ""
     /// The list could not be read: that is not "no deploys yet".
     @State private var loadFailed = false
     /// The newest read: a pull to refresh during the first load must not be overwritten by the slower answer.
     @State private var generation = 0
-    /// The project as listed now (the one passed in is from when the view opened).
-    private var current: PhoneProject { store.projects.first { $0.key == project.key } ?? project }
-    /// As the detail's "Roll back": not while offline, paused, building or already working on it.
-    private var canGoBack: Bool { !current.paused && !current.building && store.running[project.key] == nil && !store.offline }
+    /// How many deploys are asked for; "Load more" adds 15 up to 60.
+    @State private var limit = 15
+    /// The deploy that just went live again, marked for a moment.
+    @State private var highlight: String?
+    @State private var infoOpen: String?
+    @FocusState private var searchFocus: Bool
+
+    init(store: PhoneStore, project: PhoneProject) {
+        _store = ObservedObject(wrappedValue: store)
+        self.project = project
+        _filterRaw = SceneStorage(wrappedValue: HistoryFilter.all.rawValue, "historyFilter." + project.key)
+        _spanDays = SceneStorage(wrappedValue: 0, "historySpan." + project.key)
+    }
+
+    private var filter: HistoryFilter { HistoryFilter(rawValue: filterRaw) ?? .all }
+    private var since: Date? { spanDays > 0 ? Date().addingTimeInterval(-Double(spanDays) * 86_400) : nil }
+    /// What the list shows: filter, period and search, the same rows the export takes (IDEEN-74 684).
+    private func visible(_ records: [DeployRecord]) -> [DeployRecord] {
+        HistoryInsight.search(filter.apply(records, since: since), query)
+    }
+
+    /// Why "Make live again" is off for this project now; nil when it is offered. As the detail's "Roll back".
+    private func block(_ p: PhoneProject) -> String? {
+        HistoryRows.goBackBlock(offline: store.offline, paused: p.paused, building: p.building, working: store.running[project.key] != nil,
+                                neverDeployed: p.neverDeployed)
+    }
 
     var body: some View {
-        List {
+        // The project as listed now, found once per drawing (the one passed in is from when the view opened).
+        let current = store.projects.first { $0.key == project.key } ?? project
+        let blocked = block(current)
+        let typical = BuildTime.typical(records ?? [])
+        return List {
             if let records {
                 if records.isEmpty && loadFailed {
                     VStack(alignment: .leading, spacing: 8) {
@@ -37,56 +68,135 @@ struct DeployHistoryView: View {
                           systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.warningText)
                 }
                 if records.count >= 2 { statsSection(records) }
-                ForEach(HistoryInsight.days(HistoryInsight.search(filter.apply(records), query)), id: \.day) { day in
-                Section(day.day.formatted(Date.FormatStyle(date: .abbreviated).locale(appLocale))) {
-                ForEach(day.items) { r in
-                    NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r) }
-                        .swipeActions {
-                            if r.reusable && canGoBack {
-                                Button(L("Live again …", "Wieder live …")) { again = r }.tint(.orange)
-                            }
-                        }
-                        .contextMenu {
-                            if r.reusable && canGoBack {Button(L("Live again …", "Wieder live …"), systemImage: "arrow.uturn.backward") { again = r } }
-                        }
+                // What is live now stays on top as the point of reference, also when it is older than the rows shown.
+                if let live = records.first(where: \.current), query.isEmpty {
+                    Section(L("Live now", "Jetzt live")) { rowLink(live, blocked: blocked, typical: typical) }
                 }
-                }
-                }
-            } else { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
-        }
-        .navigationTitle(L("History", "Verlauf"))
-        .searchable(text: $query, prompt: L("Find a commit or state", "Commit oder Status suchen"))
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Picker(L("Show", "Zeigen"), selection: $filter) { ForEach(HistoryFilter.allCases) { Text($0.title).tag($0) } }
-                    if let records, !records.isEmpty {
-                        // Ids, states, times, commits and titles only: no log lines, no keys.
-                        ShareLink(item: HistoryFilter.csv(filter.apply(records)), subject: Text(project.shownName)) {
-                            Label(L("Export as CSV", "Als CSV exportieren"), systemImage: "tablecells")
-                        }
+                ForEach(HistoryInsight.days(visible(records)), id: \.day) { day in
+                    Section(day.day.formatted(Date.FormatStyle(date: .abbreviated).locale(appLocale))) {
+                        ForEach(day.items) { r in rowLink(r, blocked: blocked, typical: typical) }
                     }
-                } label: { Image(systemName: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
-                    .accessibilityLabel(L("Filter and export", "Filtern und exportieren"))
+                }
+                if records.count >= limit && limit < 60 && !store.offline {
+                    Button { limit += 15; Task { await load() } } label: { Label(L("Load more", "Mehr laden"), systemImage: "arrow.down.circle") }
+                }
+            } else if store.offline {
+                // Offline and nothing saved: said at once, not after a spinner that waits for nothing.
+                Label(L("Offline, no saved history", "Offline, kein gespeicherter Verlauf"), systemImage: "wifi.slash").foregroundStyle(.secondary)
+            } else {
+                ForEach(0..<5, id: \.self) { _ in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Ready · 2 min · 14:05")
+                        Text(verbatim: "a1b2c3d Fix the login form").font(.caption)
+                    }
+                    .redacted(reason: .placeholder)
+                    .accessibilityHidden(true)
+                }
+                Text(L("Loading history", "Verlauf wird geladen")).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .task { await load() }
-        .refreshable { await load() }
-        // A rollback or deploy that ended moved "live now": read the list again.
-        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load() } } }
-        .confirmationDialog(L("Make this deploy live again?", "Diesen Deploy wieder live schalten?"),
+        .navigationTitle(L("History", "Verlauf"))
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .top) { filterBar }
+        .searchable(text: $query, prompt: L("Find a commit or state", "Commit oder Status suchen"))
+        .searchFocused($searchFocus)
+        .searchSuggestions {
+            ForEach(HistoryRows.suggestions(records ?? [], query: query), id: \.self) { s in Text(s).searchCompletion(s) }
+        }
+        .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
+        .toolbar { toolbarContent }
+        .task { if records == nil || (loadedAt.map { Date().timeIntervalSince($0) > 60 } ?? true) { await load() } }
+        .refreshable {
+            await load()
+            if !loadFailed { Haptics.success() }
+        }
+        // A rollback or deploy that ended moved "live now": read the list again and show what went live.
+        .onChange(of: store.running[project.key] == nil) { _, done in if done { Task { await load(); markLive() } } }
+        .confirmationDialog(again.map(HistoryRows.rollbackTitle) ?? "",
                             isPresented: Binding(get: { again != nil }, set: { if !$0 { again = nil } }), titleVisibility: .visible,
                             presenting: again) { r in
-            Button(L("Make live again", "Wieder live schalten"), role: .destructive) {
+            Button(HistoryRows.rollbackButton(project: project.shownName), role: .destructive) {
+                AccessibilityNotification.Announcement(L("Going back to an earlier deploy", "Zurück zu einem früheren Deploy")).post()
                 Task { await store.rollback(project, to: r.target) }
             }
             Button(L("Cancel", "Abbrechen"), role: .cancel) {}
         } message: { r in
-            let span = records.flatMap { HistoryInsight.rollbackSpan($0, target: r.id) }
-            Text((r.title.map { L("\"\($0)\"", "„\($0)“") } ?? L("This deploy", "Dieser Deploy"))
-                 + L(" goes live again. Asks for \(store.unlockName).", " geht wieder live. Fragt nach \(store.unlockName).")
-                 + (span.map { (n: Int) -> String in n > 0 ? " " + plural(n, ("newer deploy is then no longer live.", "neuerer Deploy ist dann nicht mehr live."), ("newer deploys are then no longer live.", "neuere Deploys sind dann nicht mehr live.")) : "" } ?? "")
-                 + (HistoryInsight.oldTarget(r) ? L(" It is more than 30 days old: check the database and the APIs it uses.", " Er ist über 30 Tage alt: Datenbank und genutzte Schnittstellen prüfen.") : ""))
+            Text(HistoryRows.rollbackText(records: records, target: r, unlock: store.unlockName))
+        }
+    }
+
+    /// The title with the project, so a split view on iPad says whose history this is.
+    @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            VStack(spacing: 0) {
+                Text(L("History", "Verlauf")).font(.headline)
+                Text(project.shownName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            let shown = records.map { visible($0) }
+            Menu {
+                if let records, let shown, let n = HistoryRows.shownCount(shown: shown.count, total: records.count) { Text(n) }
+                Picker(L("Period", "Zeitraum"), selection: $spanDays) {
+                    Text(L("All", "Alle")).tag(0)
+                    Text(L("Last 7 days", "Letzte 7 Tage")).tag(7)
+                    Text(L("Last 30 days", "Letzte 30 Tage")).tag(30)
+                }
+                if let shown, !shown.isEmpty {
+                    // Ids, states, times, commits and titles only: no log lines, no keys. As a file for Numbers or Excel.
+                    let name = LogLines.fileName(project.shownName, "history.csv")
+                    ShareLink(item: CSVFile(name: name, text: HistoryFilter.csv(shown)), preview: SharePreview(name)) {
+                        Label(L("Export as CSV", "Als CSV exportieren"), systemImage: "tablecells")
+                    }
+                }
+            } label: {
+                Image(systemName: filter == .all && spanDays == 0 && query.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            }
+            .accessibilityLabel(L("Filter and export", "Filtern und exportieren"))
+            .accessibilityValue(filter.title + (spanDays > 0 ? ", " + L("last \(spanDays) days", "letzte \(spanDays) Tage") : ""))
+        }
+    }
+
+    /// The filter as segments over the list: visible, one tap.
+    private var filterBar: some View {
+        Picker(L("Show", "Zeigen"), selection: $filterRaw) {
+            ForEach(HistoryFilter.allCases) { Text($0.title).tag($0.rawValue) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .padding(.horizontal)
+        .padding(.vertical, 6)
+        .background(.bar)
+    }
+
+    private func rowLink(_ r: DeployRecord, blocked: String?, typical: TimeInterval?) -> some View {
+        let canGo = r.reusable && blocked == nil
+        return NavigationLink { BuildLogView(store: store, project: project, record: r) } label: { row(r, typical: typical) }
+            .listRowBackground(highlight == r.id ? Color.green.opacity(0.15) : nil)
+            .swipeActions {
+                if canGo { Button(L("Live again …", "Wieder live …")) { again = r }.tint(.orange) }
+            }
+            .contextMenu {
+                if r.reusable {
+                    // Off with its reason instead of a menu that silently lacks the action.
+                    Button(L("Live again …", "Wieder live …"), systemImage: "arrow.uturn.backward") { again = r }.disabled(!canGo)
+                    if let blocked { Text(blocked) }
+                }
+            }
+            .accessibilityActions {
+                if canGo { Button(L("Make live again", "Wieder live schalten")) { again = r } }
+            }
+    }
+
+    /// After a rollback: the new "live now" row marked for a moment, and said.
+    private func markLive() {
+        guard let live = records?.first(where: \.current) else { return }
+        AccessibilityNotification.Announcement(HistoryRows.liveAnnouncement(project: project.shownName, record: live)).post()
+        withAnimation(reduceMotion ? nil : .default) { highlight = live.id }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            withAnimation(reduceMotion ? nil : .default) { highlight = nil }
         }
     }
 
@@ -96,19 +206,56 @@ struct DeployHistoryView: View {
         let g = generation
         // A failed read can still answer with the saved list: that one is shown, and said to be old.
         var failed = false
-        let answer = await store.history(project, failed: { failed = true })
+        let answer = await store.history(project, limit: limit, failed: { failed = true })
         guard g == generation else { return }
-        if let r = answer { records = r; loadFailed = failed }
-        else { loadFailed = true; if records == nil { records = [] } }
+        withAnimation(reduceMotion ? nil : .default) {
+            if let r = answer { records = r; loadFailed = failed }
+            else { loadFailed = true; if records == nil { records = [] } }
+        }
+        loadedAt = Date()
     }
 
-    /// Numbers from the deploys read here (IDEEN-72 B52); the history holds the last 15, so they are "recent", not all time.
+    /// A number with its label, beside it while it fits and below it at accessibility sizes, with an info button
+    /// that says how it is counted.
+    @ViewBuilder private func metric(_ key: String, _ label: String, _ value: String, info: String, tint: Color? = nil) -> some View {
+        let infoButton = Button { infoOpen = key } label: { Image(systemName: "info.circle") }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(L("How is this counted?", "Wie wird das gezählt?"))
+            .popover(isPresented: Binding(get: { infoOpen == key }, set: { if !$0 { infoOpen = nil } })) {
+                Text(info).font(.callout).padding().frame(idealWidth: 300).presentationCompactAdaptation(.popover)
+            }
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Text(label); infoButton }
+                Text(value).foregroundStyle(tint ?? .secondary)
+            }
+        } else {
+            LabeledContent {
+                Text(value).foregroundStyle(tint ?? .secondary)
+            } label: {
+                HStack { Text(label); infoButton }
+            }
+        }
+    }
+
+    /// Numbers from the deploys read here (IDEEN-72 B52); the history holds the last few, so they are "recent", not all time.
     @ViewBuilder private func statsSection(_ records: [DeployRecord]) -> some View {
         let st = DeployStats.from(records)
-        Section(L("Numbers", "Kennzahlen")) {
-            if let w = st.perWeek { LabeledContent(L("Deploys per week", "Deploys pro Woche"), value: String(format: "%.1f", w)) }
-            if let f = st.failureRate { LabeledContent(L("Failed", "Fehlgeschlagen"), value: "\(Int((f * 100).rounded())) %") }
-            if let m = st.medianBuild { LabeledContent(L("Typical build time (median)", "Typische Bauzeit (Median)"), value: DeployStats.duration(m)) }
+        Section {
+            buildChart(records)
+            if let w = st.perWeek {
+                metric("week", L("Deploys per week", "Deploys pro Woche"), HistoryRows.perWeek(w, locale: appLocale),
+                       info: L("Deploys read here, divided by the weeks between the first and the last.", "Die hier gelesenen Deploys, geteilt durch die Wochen zwischen dem ersten und dem letzten."))
+            }
+            if let f = st.failureRate {
+                metric("fail", L("Failure rate", "Fehlerquote"), HistoryRows.percent(f, locale: appLocale),
+                       info: L("Failed builds among the finished ones read here.", "Fehlgeschlagene Builds unter den hier gelesenen fertigen."),
+                       tint: HistoryRows.highFailureRate(f) ? Color.errorText : nil)
+            }
+            if let m = st.medianBuild {
+                metric("median", L("Typical build time (median)", "Typische Bauzeit (Median)"), DeployStats.duration(m),
+                       info: L("The middle of the build times: half were faster, half slower.", "Die Mitte der Bauzeiten: die Hälfte war schneller, die Hälfte langsamer."))
+            }
             if let g = HistoryTrend.lastGreen(records) {
                 LabeledContent(L("Last green", "Zuletzt grün"), value: ((g.at ?? g.finishedAt).map { relative($0) } ?? "") + (g.sha.map { " · " + String($0.prefix(7)) } ?? ""))
             }
@@ -116,42 +263,95 @@ struct DeployHistoryView: View {
                 Label(d == "slower" ? L("Builds are getting slower", "Builds werden langsamer") : L("Builds are getting faster", "Builds werden schneller"),
                       systemImage: d == "slower" ? "tortoise" : "hare").foregroundStyle(d == "slower" ? Color.warningText : Color.successText)
             }
-            if let s = HistoryInsight.streakText(records) { Label(s, systemImage: "flame").foregroundStyle(HistoryInsight.streak(records).failed > 0 ? Color.errorText : Color.successText) }
-            if let e = HistoryInsight.extremes(records) { LabeledContent(L("Fastest / slowest", "Schnellster / langsamster"), value: DeployStats.duration(e.fastest) + " / " + DeployStats.duration(e.slowest)) }
-            if let wd = HistoryInsight.busiestWeekday(records) { LabeledContent(L("Busiest day", "Häufigster Tag"), value: Calendar.current.weekdaySymbols[wd - 1]) }
-            if let t = st.recovery { LabeledContent(L("Time to recover", "Zeit bis zur Behebung"), value: DeployStats.duration(t)) }
+            if let s = HistoryInsight.streakText(records) {
+                let bad = HistoryInsight.streak(records).failed > 0
+                Label(s, systemImage: bad ? "xmark.octagon" : "flame").foregroundStyle(bad ? Color.errorText : Color.successText)
+            }
+            if let e = HistoryInsight.extremes(records) {
+                LabeledContent(L("Fastest build", "Schnellster Build"), value: DeployStats.duration(e.fastest))
+                LabeledContent(L("Slowest build", "Langsamster Build"), value: DeployStats.duration(e.slowest))
+            }
+            if let wd = HistoryInsight.busiestWeekday(records), let name = HistoryInsight.weekdayName(wd) {
+                LabeledContent(L("Busiest day", "Häufigster Tag"), value: name)
+            }
+            if let t = st.recovery {
+                metric("recover", L("Time to recover", "Zeit bis zur Behebung"), DeployStats.duration(t),
+                       info: L("From a failed deploy to the next one that went live.", "Von einem fehlgeschlagenen Deploy bis zum nächsten, der live ging."))
+            }
+        } header: {
+            Text(L("Numbers", "Kennzahlen"))
+        } footer: {
+            Text(L("From the last \(records.count) deploys.", "Aus den letzten \(records.count) Deploys."))
         }
         .font(.callout)
     }
 
-    private func row(_ r: DeployRecord) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    /// The build times of the deploys read here, oldest left: an outlier shows at a glance.
+    @ViewBuilder private func buildChart(_ records: [DeployRecord]) -> some View {
+        let points: [(i: Int, min: Double, failed: Bool)] = records.reversed().enumerated().compactMap { i, r in
+            guard let a = r.at, let b = r.finishedAt, b > a else { return nil }
+            return (i, b.timeIntervalSince(a) / 60, r.failed)
+        }
+        if points.count >= 3 {
+            Chart(points, id: \.i) { p in
+                BarMark(x: .value(L("Deploy", "Deploy"), p.i), y: .value(L("Minutes", "Minuten"), p.min))
+                    .foregroundStyle(p.failed ? Color.errorText : Color.accentColor)
+            }
+            .chartXAxis(.hidden)
+            .frame(height: 70)
+            .accessibilityLabel(L("Build times of the last deploys", "Bauzeiten der letzten Deploys"))
+        }
+    }
+
+    private func row(_ r: DeployRecord, typical: TimeInterval?) -> some View {
+        let scale = AdaptiveLayout.TextScale(typeSize)
+        let compare = r.failed ? nil : BuildCompare.of(r, typical: typical)
+        let tint = r.failed ? Color.errorText : r.current ? Color.successText : Color.secondary
+        return VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(PhoneProject.stateWord(r.state)).foregroundStyle(r.failed ? Color.errorText : r.current ? Color.successText : Color.secondary)
-                if r.current { Text(L("live now", "jetzt live")).font(.caption).foregroundStyle(Color.successText) }
+                Label(PhoneProject.stateWord(r.state), systemImage: HistoryRows.stateIcon(r)).foregroundStyle(tint)
+                if r.current {
+                    Text(L("live now", "jetzt live")).font(.caption.bold()).foregroundStyle(Color.successText)
+                        .padding(.horizontal, 6).background(Color.green.opacity(0.15), in: Capsule())
+                }
                 Spacer()
                 if let a = r.at, let b = r.finishedAt, b > a { Text(DeployStats.duration(b.timeIntervalSince(a))).font(.caption).foregroundStyle(.secondary) }
-                if let a = r.at { Text(relative(a)).font(.caption).foregroundStyle(.secondary) }
+                else if let a = r.at, HistoryRows.running(r) {
+                    TimelineView(.periodic(from: .now, by: 30)) { t in
+                        Text(HistoryRows.runningFor(since: a, now: t.date)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                // The day is the section's title: the row says the time of day.
+                if let a = r.at { Text(a.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))).font(.caption).foregroundStyle(.secondary) }
             }
-            if let c = BuildCompare.of(r, typical: BuildTime.typical(records ?? [])), r.failed == false {
-                Text(c.text).font(.caption2).foregroundStyle(.secondary)
+            // "as usual" says nothing: only faster or slower is shown, slower in the warning colour.
+            if let c = compare, c != .usual {
+                Text(c.text).font(.caption2).foregroundStyle({ if case .slower = c { return Color.warningText } else { return Color.secondary } }())
             }
             HStack(spacing: 6) {
                 if let s = r.sha { Text(s.prefix(7)).monospaced().font(.caption) }
-                if let t = r.title { Text(t).font(.caption).lineLimit(1) }
+                if let t = r.title { Text(t).font(.caption).lineLimit(AdaptiveLayout.titleLines(scale)) }
             }.foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken(r, compare: compare))
+    }
+
+    /// The row as a sentence: "Live now, built in 2 minutes, 3 hours ago, commit a 1 b 2 c 3 d: fix login".
+    private func spoken(_ r: DeployRecord, compare: BuildCompare?) -> String {
+        var parts = [r.current ? L("Live now", "Jetzt live") : PhoneProject.stateWord(r.state)]
+        if let a = r.at, let b = r.finishedAt, b > a { parts.append(L("built in ", "gebaut in ") + DeployStats.duration(b.timeIntervalSince(a))) }
+        if let c = compare, c != .usual { parts.append(c.text) }
+        if let a = r.at { parts.append(relative(a)) }
+        if let s = r.sha { parts.append(L("commit ", "Commit ") + LogLines.spelled(String(s.prefix(7)))) }
+        return parts.joined(separator: ", ") + (r.title.map { ": " + $0 } ?? "")
     }
 }
 
 extension PhoneStore {
-    /// The state as text, for a chat or a ticket.
+    /// The state as text, for a chat or a ticket (the wording is HistoryRows.shareText).
     var shareText: String {
-        var lines = [L("Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) waiting in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))",
-                       "Deploy Center: \(plural(waitingPRs, ("PR", "PR"), ("PRs", "PRs"))) \(waitingPRs == 1 ? "wartet" : "warten") in \(plural(waiting.count, ("project", "Projekt"), ("projects", "Projekten")))")]
-        for p in projects where p.group != .live { lines.append("• \(p.shownName) (\(p.provider.rawValue)): \(p.stateText)") }
-        if demo { lines.append(L("(demo data)", "(Demodaten)")) }
-        return lines.joined(separator: "\n")
+        HistoryRows.shareText(entries: projects.filter { $0.group != .live }.map { "\($0.shownName) (\($0.provider.rawValue)): \($0.stateText)" },
+                              waitingPRs: waitingPRs, waitingProjects: waiting.count, demo: demo)
     }
 }
