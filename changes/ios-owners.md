@@ -1,0 +1,1 @@
+- `deploys owners`: of two prefix entries as long that both fit a project (`shop-*` and `verc*` for `vercel:shop-api`), the first in A–Z order wins, no longer the first in the file, so the Mac and the iPhone app (Owners.swift, tested against the same 14 cases) always name the same owner.
