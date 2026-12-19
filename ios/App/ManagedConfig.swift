@@ -66,6 +66,8 @@ struct ManagedConfig: Equatable {
     static let previews = ["none", "counts", "full"]
 
     var isManaged: Bool { self != ManagedConfig() }
+    /// What the MDM set for this app now (an empty configuration when none).
+    static var current: ManagedConfig { read(UserDefaults.standard.dictionary(forKey: defaultsKey)) }
 
     // MARK: Reading
 

@@ -1150,6 +1150,7 @@ runTeamIphoneTests(fixtures: fixture("").path)
 runApprovalsTests()
 runApprovalShareTests(fixtures: fixture("").path)
 runAccountsTests()
+runRolesTests()
 do {
 
 do {

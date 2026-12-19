@@ -197,8 +197,9 @@ def freeze($at): one_or_list | if type != "object" then "\($at): must be an obje
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
 # "iphone": what the iPhone app may do (ios/App/TeamRules.swift); deploys on a Mac do not read it.
 def iphone($at): if type != "object" then "\($at): must be an object" else
-    unknown(["allowDeploy","hours"]; "\($at)."),
-    (select(has("allowDeploy")) | select(.allowDeploy | type != "boolean") | "\($at).allowDeploy: true or false"),
+    unknown(["allowDeploy","hours","allowRollback","biometricsOnly","maxBulk","breakGlassPerDay"]; "\($at)."),
+    (("allowDeploy","allowRollback","biometricsOnly") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at).\($k): true or false"),
+    (select(has("maxBulk")) | .maxBulk | int(1; 100; "\($at).maxBulk")), (select(has("breakGlassPerDay")) | .breakGlassPerDay | int(0; 10; "\($at).breakGlassPerDay")),
     (select(has("hours")) | .hours | window("\($at).hours")) end;
 def common($at):
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
@@ -342,11 +343,11 @@ def resolve($n):
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)
       elif $e.key == "iphone" then
-        # As the iPhone app reads it (ios/App/TeamRules.swift): the allowDeploy and hours of a project replace the top ones one by
-        # one. This Mac can only turn phone deploys off, never on, and cannot change the hours.
+        # As the iPhone app reads it (ios/App/TeamRules.swift): each key of a project replaces the top one, one by one.
+        # This Mac can only tighten: turn phone deploys or rollbacks off, ask for biometrics, never the reverse or the hours.
         (if ($e.value | type) != "object" then .
-         elif ($l.from | userfile) then (if $e.value.allowDeploy == false then .iphone = {value:((.iphone.value // {}) + {allowDeploy:false}), from:$l.from} else . end)
-         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours} | with_entries(select(.value != null)))),
+         elif ($l.from | userfile) then ($e.value | {allowDeploy:(if .allowDeploy == false then false else null end), allowRollback:(if .allowRollback == false then false else null end), biometricsOnly:(if .biometricsOnly == true then true else null end)} | with_entries(select(.value != null))) as $t | (if ($t | length) > 0 then .iphone = {value:((.iphone.value // {}) + $t), from:$l.from} else . end)
+         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours, allowRollback, biometricsOnly, maxBulk, breakGlassPerDay} | with_entries(select(.value != null)))),
                          from:(if .iphone then "\(.iphone.from), \($l.from)" else $l.from end)} end)
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
@@ -595,7 +596,8 @@ team_ask() {
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
   # phone: whether the iPhone app may deploy it to production ("iphone" in deploy-center.json); the app checks it itself.
-  local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null)}
+  local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null), allowRollback:(.value.allowRollback != false),
+    biometricsOnly:(.value.biometricsOnly == true), maxBulk:(.value.maxBulk // null), breakGlassPerDay:(.value.breakGlassPerDay // null)}
     + (if . then {from} else {} end)' <<< "$eff")"
   if [ "$((10#$need))" -lt 1 ]; then
     if [ -n "$js" ]; then jq -nc --arg p "$p" --argjson ph "$phone" '{project:$p, need:0, ready:true, phone:$ph}'
@@ -635,10 +637,11 @@ team_ask() {
   team_phone_line "$phone"
 }
 
-# One line on the iPhone app when deploy-center.json limits it (nothing when it may deploy at any time).
+# The lines on the iPhone app when deploy-center.json limits it (nothing when it may do anything at any time).
 team_phone_line() {
-  jq -r 'if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))."
-    elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end' <<< "$1"
+  jq -r '. as $o | (if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))." elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end),
+    (if .allowRollback == false then "  From the iPhone app: no rollbacks (\(.from))." else empty end), ([if .biometricsOnly == true then "Face ID or Touch ID only" else empty end, if .maxBulk then "at most \(.maxBulk) at once" else empty end,
+      if .breakGlassPerDay != null then "break glass \(.breakGlassPerDay) a day" else empty end] | if length > 0 then "  On the iPhone app: \(join(", ")) (\($o.from))." else empty end)' <<< "$1"
 }
 
 # team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it

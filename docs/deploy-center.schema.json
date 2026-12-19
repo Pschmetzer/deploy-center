@@ -429,7 +429,7 @@
     "iphone": {
       "type": "object",
       "additionalProperties": false,
-      "description": "What the iPhone app may do. The app refuses a production deploy from the phone when allowDeploy is false, or outside hours; a rollback stays allowed. Deploys on a Mac do not read it.",
+      "description": "What the iPhone app may do. The app refuses a production deploy from the phone when allowDeploy is false, or outside hours; a rollback stays allowed unless allowRollback is false. Deploys on a Mac do not read it.",
       "properties": {
         "allowDeploy": {
           "type": "boolean",
@@ -449,6 +449,26 @@
             }
           ],
           "description": "When production deploys from the iPhone app are allowed, as a window (days, from, to, tz)."
+        },
+        "allowRollback": {
+          "type": "boolean",
+          "description": "false: no rollback from the iPhone app either (default true: the way back stays open)."
+        },
+        "biometricsOnly": {
+          "type": "boolean",
+          "description": "true: a deploy or rollback from the iPhone app needs Face ID or Touch ID, not the device passcode."
+        },
+        "maxBulk": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "At most this many projects in one bulk deploy from the iPhone app."
+        },
+        "breakGlassPerDay": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "How often a day the iPhone app may deploy through a freeze or a closed window with a written reason (break glass); 0: never. Not set: never."
         }
       }
     }

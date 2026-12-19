@@ -324,7 +324,20 @@ jq -c '. + {iphone:{allowDeploy:false}, projects:((.projects // {}) + {docs:(((.
 rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "team ask: this Mac can turn the phone off" "$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to, (.phone.from | test("overrides.json"))]')" '[false,"18:00",true]'
 expect "team ask: but not on again, nor the hours away" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to]')" '[false,"18:00"]'
+# The other "iphone" keys (ideas 74 B125-B127, B135): this Mac tightens rollback and biometrics, never the rest.
+jq -c '. + {iphone:{allowRollback:false, biometricsOnly:true, maxBulk:50, breakGlassPerDay:9}, projects:((.projects // {}) + {docs:(((.projects // {}).docs // {}) + {iphone:{allowRollback:true, biometricsOnly:false}})})}' "$tmp/overrides.phone" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask: this Mac turns phone rollbacks off and asks for biometrics, but sets no bulk or break glass" "$(jq -c '[.phone.allowRollback, .phone.biometricsOnly, .phone.maxBulk, .phone.breakGlassPerDay]' <<< "$j")" '[false,true,null,null]'
+expect "team ask: nor turns them back on for a project" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowRollback, .phone.biometricsOnly]')" '[false,true]'
+has "team ask: names the phone's rollbacks" "$("${D[@]}" team ask docs 2>&1)" "From the iPhone app: no rollbacks"
+has "team ask: names biometrics" "$("${D[@]}" team ask docs 2>&1)" "On the iPhone app: Face ID or Touch ID only"
 cp "$tmp/overrides.phone" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+printf '%s' '{"iphone": {"maxBulk": 3, "breakGlassPerDay": 1, "allowRollback": false, "biometricsOnly": true}}' > "$tmp/phone-ok.json"
+expect "team validate: the iphone keys" "$("${D[@]}" team validate "$tmp/phone-ok.json" >/dev/null 2>&1; echo $?)" "0"
+printf '%s' '{"iphone": {"maxBulk": 0, "breakGlassPerDay": "1", "allowRollback": 0, "faceId": true}}' > "$tmp/phone-bad.json"
+out="$("${D[@]}" team validate "$tmp/phone-bad.json" 2>&1)"
+expect "team validate: wrong iphone keys are named" "$(printf '%s\n' "$out" | grep -cE 'iphone\.(maxBulk|breakGlassPerDay|allowRollback|faceId)')" "4"
 out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
 expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
 

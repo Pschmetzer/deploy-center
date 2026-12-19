@@ -52,6 +52,19 @@ Dazu kommen die GitHub- und GitLab-Aufrufe von `deploys prs` und `deploys repos 
 - Von einem KI-Agenten aus deployen: Der MCP-Server ist nur lesend, es sei denn, du startest ihn mit `DEPLOYS_MCP_ALLOW_DEPLOY=1`, und selbst dann fragt er dich standardmäßig bei jedem (mit `DEPLOYS_MCP_CONFIRM=client` ist die Freigabe des Clients das einzige Ja) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Auto-Deploy wieder einschalten: Das kannst nur du, und der [Wächter](GUARD.de.md) schaltet es wieder aus.
 
+## Die iPhone-App und die Teamregeln
+
+Die iPhone-App ruft die APIs der Anbieter selbst auf und prüft deshalb vor jedem Schreiben selbst. Jeder Deploy, Rollback,
+Abbruch und jede Render-Dienstaktion im Store der App fragt zuerst die Rolle des iPhones und die Grenzen des MDM
+(`ManagedConfig`: `role`, `allowDeployFromPhone`, `blockedProjects`, `maxBulkDeploy` …), und `ios/Tests/check-role-gates.py`
+schlägt fehl, wenn ein Schreiben das nicht tut. Die Regeln aus `deploy-center.json` (der `iphone`-Block, Beobachter,
+Freeze, Fenster, Freigaben) entscheidet das iPhone mit derselben Logik und denselben Testfällen wie die CLI
+(`ios/App/TeamRules.swift`); auf dem iPhone greifen sie, sobald es die Datei von GitHub liest, was es noch nicht tut, darum
+setzt sie weiter ein Mac durch. Eine Datei, die nicht lesbar ist, oder ein Wert mit falschem Typ lehnt einen
+Produktions-Deploy ab (fail closed). Nichts davon ist Zugriffskontrolle: der Schlüssel kann, was seine Rolle beim Anbieter
+erlaubt, darum bekommt ein iPhone, das nur schaut, dort einen Schlüssel mit Viewer-Rolle
+([IPHONE.de.md](IPHONE.de.md#welche-rolle-jeder-anbieter-braucht)).
+
 ## So bleibt es dicht
 
 - Lege Keys nur für diese App an und widerrufe sie, wenn du sie deinstallierst ([UNINSTALL.de.md](UNINSTALL.de.md)).

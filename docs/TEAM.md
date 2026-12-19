@@ -48,7 +48,7 @@ your editor checks the file as you type.
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
-| `iphone` | What the iPhone app may do: `allowDeploy`, `hours` (below); deploys on a Mac do not read it |
+| `iphone` | What the iPhone app may do: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
 | `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
@@ -108,9 +108,31 @@ app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested
 ```
 
 `allowDeploy: false` refuses them; `hours` (a window, or a list of them) allows them only inside it. A rollback from the
-phone stays allowed: it is how a bad deploy is undone. A project's `allowDeploy` and `hours` replace the top's one by one.
+phone stays allowed, because it is how a bad deploy is undone, unless `allowRollback` is `false`. `biometricsOnly: true`
+asks for Face ID or Touch ID, not the device passcode. `maxBulk` caps a bulk deploy from the phone (1 to 100 projects), and
+`breakGlassPerDay` (0 to 10, not set: never) lets the phone deploy through a freeze or a closed window that many times a
+day, each time with a written reason that goes into its audit log as `deploy.breakglass` (`deploys audit list --action
+force` lists them with the Mac's `--force` deploys). Break glass never passes an observer, a broken file, `allowDeploy:
+false` or missing approvals. A project's keys replace the top's one by one. A team with an on-call phone might write
+(made-up names):
+
+```json
+{
+  "approvals": 1,
+  "observers": ["intern-one"],
+  "iphone": { "allowDeploy": false, "allowRollback": true, "biometricsOnly": true },
+  "projects": {
+    "shop-web": { "iphone": { "allowDeploy": true, "maxBulk": 3, "breakGlassPerDay": 1,
+                              "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "08:00", "to": "18:00", "tz": "Europe/Berlin" } } }
+  }
+}
+```
+
+The iPhone app decides with these rules (`ios/App/TeamRules.swift`, the same test cases as the CLI) once it reads the file
+from GitHub, which it does not do yet; its role and the MDM's limits apply already.
 Deploys on a Mac do not read the key; `deploys team validate` and the schema check it, and `deploys team ask` shows it.
-In `overrides.json` this Mac can only turn phone deploys off (`allowDeploy: false`), not on, and cannot change the hours.
+In `overrides.json` this Mac can only tighten it: turn phone deploys or rollbacks off and ask for biometrics, never the
+reverse, and it cannot change the hours, `maxBulk` or `breakGlassPerDay`.
 
 ### Which repos are read
 
