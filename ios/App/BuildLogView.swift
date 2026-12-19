@@ -542,6 +542,9 @@ struct TextFile: Transferable {
         FileRepresentation(exportedContentType: .plainText) { f in
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(f.name)
             try Data(f.text.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+            // A copy to share, in the temporary folder: never part of a backup.
+            var u = url, v = URLResourceValues(); v.isExcludedFromBackup = true
+            try? u.setResourceValues(v)
             return SentTransferredFile(url)
         }
     }
@@ -555,6 +558,9 @@ struct CSVFile: Transferable {
         FileRepresentation(exportedContentType: .commaSeparatedText) { f in
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(f.name)
             try Data(f.text.utf8).write(to: url, options: [.atomic, .completeFileProtection])
+            // A copy to share, in the temporary folder: never part of a backup.
+            var u = url, v = URLResourceValues(); v.isExcludedFromBackup = true
+            try? u.setResourceValues(v)
             return SentTransferredFile(url)
         }
     }
