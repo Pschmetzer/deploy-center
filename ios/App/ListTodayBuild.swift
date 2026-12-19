@@ -31,7 +31,7 @@ struct TodayCardView: View {
                     }
                     ShareLink(item: text) { Label(L("Share as text", "Als Text teilen"), systemImage: "text.alignleft") }
                     Button {
-                        UIPasteboard.general.string = text
+                        Clip.copy(text, log: true)
                         copied += 1
                     } label: { Label(L("Copy text", "Text kopieren"), systemImage: "doc.on.doc") }
                     .sensoryFeedback(.success, trigger: copied)

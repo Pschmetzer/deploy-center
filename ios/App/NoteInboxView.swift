@@ -192,7 +192,7 @@ struct NoteInboxView: View {
             Button { toggleRead(e) } label: {
                 e.read ? Label(L("Mark as unread", "Als ungelesen markieren"), systemImage: "envelope.badge") : Label(L("Mark as read", "Als gelesen markieren"), systemImage: "envelope.open")
             }
-            Button { UIPasteboard.general.string = e.text } label: { Label(L("Copy text", "Text kopieren"), systemImage: "doc.on.doc") }
+            Button { Clip.copy(e.text, log: true) } label: { Label(L("Copy text", "Text kopieren"), systemImage: "doc.on.doc") }
             if e.project != nil { Button { open(e) } label: { Label(L("Open project", "Projekt öffnen"), systemImage: "arrow.right.circle") } }
             Button(role: .destructive) { delete(e) } label: { Label(L("Delete", "Löschen"), systemImage: "trash") }
         }

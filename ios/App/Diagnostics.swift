@@ -25,6 +25,12 @@ enum Diagnostics {
         var managedProblems = 0
         var managedUnknown: [String] = []
         var policyCodes: [String] = []
+        /// NetLog.report: calls, bytes, calls per refresh, failures by kind, the last calls normalized (IDEEN-74 I668, I732, I739).
+        var network: [String] = []
+        /// PrivacyMode.diagnosisLine (J796).
+        var privacy = ""
+        /// Whether a proxy is set on the device (I672); nil: not known.
+        var proxy: Bool? = nil
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -55,6 +61,9 @@ enum Diagnostics {
             if !f.policyCodes.isEmpty { m += " · policy: " + f.policyCodes.joined(separator: ", ") }
             lines.append(m)
         }
+        if !f.privacy.isEmpty { lines.append(f.privacy) }
+        if let p = f.proxy { lines.append("Proxy on the device: \(yes(p))") }
+        lines += f.network
         return lines.joined(separator: "\n")
     }
 

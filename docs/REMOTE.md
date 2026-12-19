@@ -138,7 +138,10 @@ Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verb
    dropped on connect.
 3. The phone connects and trusts exactly that fingerprint (no CA). The Mac sends 16 random bytes; the phone signs
    `token + challenge + fingerprint` with its Secure Enclave key; the Mac checks it against the stored public key. The token works once.
-   No answer in 15 seconds ends it.
+   Until a connection has signed in it holds no place: each gets its own challenge and 15 seconds (at most 4 wait at a time), may send
+   one sign-in message and nothing else, and a wrong message, a bad answer or silence closes that connection only, never the session.
+   Someone else on the same network can neither end the session nor take the phone's place. If no phone signs in within 75 seconds,
+   the session ends.
 4. Then JPEG frames. A tap, drag, scroll or typed text comes back only when `control` is on and Accessibility is granted; positions are
    fractions of the screen, text is cut at 200 characters.
 5. The menu bar shows "iPhone is watching" with Disconnect now. A session ends after 30 minutes, when the phone goes or is removed, or on

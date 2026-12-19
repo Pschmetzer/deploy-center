@@ -36,7 +36,7 @@ func runEnterpriseTests(fixtures: String) {
     big.projects = (0..<400).map { DeploySnapshot.Project(name: "project-\($0)", platform: "Vercel", status: .waiting, commits: 1, prs: 0, since: now, message: String(repeating: "x", count: 200)) }
     let capped = big.capped()
     let size = capped.flatMap { try? DeploySnapshot.encoder.encode($0).count } ?? Int.max
-    check(capped != nil && size <= DeploySnapshot.maxBytes && capped!.team == snap.team && capped!.projects.count < 400 && capped!.projects.first?.name == "project-0",
+    check(capped != nil && size <= DeploySnapshot.writeMaxBytes && capped!.team == snap.team && capped!.projects.count < 400 && capped!.projects.first?.name == "project-0",
           "snapshot cap: under 64 KB, rows cut from the end, the team block kept (\(capped?.projects.count ?? -1) rows)")
     check(snap.capped() == snap, "snapshot cap: a small snapshot stays as it is")
 

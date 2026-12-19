@@ -30,10 +30,16 @@ struct SettingsView: View {
     @AppStorage("lockOnOpen") var lockOnOpen = false
     @AppStorage("maskNames") var maskNames = false
     @AppStorage(LockGrace.key) var lockGrace = 0
+    @AppStorage(SessionGuard.idleKey) var idleLock = SessionGuard.idleStandard
     @AppStorage(UndoWindow.key) var undoSeconds = 0
     @AppStorage(Haptics.offKey) var hapticsOff = false
     @AppStorage("biometricsOnly") var biometricsOnly = false
     @AppStorage("noSpotlight") var noSpotlight = false
+    @AppStorage(LogMask.ipsKey) var maskIPs = false
+    @AppStorage(Retention.historyDaysKey) var historyDays = 30
+    @AppStorage(PhoneStore.wifiOnlyKey) var backgroundWifiOnly = false
+    @AppStorage(PrivacyShield.key) var alwaysCover = false
+    @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("showTips") var showTips = true
     @State var guide = false

@@ -65,8 +65,8 @@ private struct CommitMenu: View {
     let sha: String?
     let url: URL?
     var body: some View {
-        if let t = title { Button { UIPasteboard.general.string = t } label: { Label(L("Copy title", "Titel kopieren"), systemImage: "doc.on.doc") } }
-        if let s = sha { Button { UIPasteboard.general.string = s } label: { Label(L("Copy SHA", "SHA kopieren"), systemImage: "number") } }
+        if let t = title { Button { Clip.copy(t) } label: { Label(L("Copy title", "Titel kopieren"), systemImage: "doc.on.doc") } }
+        if let s = sha { Button { Clip.copy(s) } label: { Label(L("Copy SHA", "SHA kopieren"), systemImage: "number") } }
         if let u = url { Link(destination: u) { Label(L("Open on GitHub", "Auf GitHub öffnen"), systemImage: "arrow.up.right.square") } }
     }
 }
@@ -79,8 +79,8 @@ private struct CommitActions: ViewModifier {
     @Environment(\.openURL) private var openURL
     func body(content: Content) -> some View {
         content
-            .accessibilityAction(named: L("Copy title", "Titel kopieren")) { if let t = title { UIPasteboard.general.string = t } }
-            .accessibilityAction(named: L("Copy SHA", "SHA kopieren")) { if let s = sha { UIPasteboard.general.string = s } }
+            .accessibilityAction(named: L("Copy title", "Titel kopieren")) { if let t = title { Clip.copy(t) } }
+            .accessibilityAction(named: L("Copy SHA", "SHA kopieren")) { if let s = sha { Clip.copy(s) } }
             .accessibilityAction(named: L("Open on GitHub", "Auf GitHub öffnen")) { if let u = url { openURL(u) } }
     }
 }
@@ -219,7 +219,7 @@ private struct PendingCommitRow: View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 title.font(.callout).lineLimit(open ? nil : 2)
-                Text(commit.author + (commit.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
+                Text(PrivacyMode.shownAuthor(commit.author) + (commit.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

@@ -6,7 +6,12 @@ enum LockGrace {
     static let key = "lockGraceMinutes"
     static let choices = [0, 1, 5, 15]
     /// A value that is not one of the choices counts as "immediately".
-    static var minutes: Int { let m = UserDefaults.standard.integer(forKey: key); return choices.contains(m) ? m : 0 }
+    /// The MDM's maxLockGraceMinutes shortens it (IDEEN-74 E383), read straight from the managed dictionary.
+    static var minutes: Int {
+        let d = UserDefaults.standard, m = d.integer(forKey: key), own = choices.contains(m) ? m : 0
+        guard let max = d.dictionary(forKey: "com.apple.configuration.managed")?["maxLockGraceMinutes"] as? Int, max >= 0 else { return own }
+        return min(own, max)
+    }
     /// A clock set back (negative time away) locks too.
     static func expired(since: Date, now: Date, minutes: Int) -> Bool {
         let away = now.timeIntervalSince(since)

@@ -56,16 +56,32 @@ extension SettingsView {
         })
     }
 
+    /// "Set by <organization>" under a switch the MDM holds.
+    func heldNote(_ m: ManagedConfig) -> some View {
+        Label(ManagedRows.note(m), systemImage: "building.2").font(.footnote).foregroundStyle(.secondary)
+    }
+
     /// The most important first: the lock and its wait, Face ID, strict protection, then hidden names (IDEEN-74 ui 1240).
     @ViewBuilder var protectionSection: some View {
+        // What the company's MDM holds stays visible, greyed, with who set it (IDEEN-74 E383).
+        let managed = ManagedConfig.current, held = ManagedRows.held(managed)
         Section {
-            Toggle(L("Lock the app", "App sperren"), isOn: lockBinding)
+            if managed.isManaged {
+                NavigationLink { ManagedView() } label: {
+                    Label(managed.organizationName.map { L("Managed by \($0)", "Verwaltet von \($0)") } ?? L("Managed by your organization", "Von deiner Organisation verwaltet"),
+                          systemImage: "building.2")
+                }
+            }
+            NavigationLink { SecurityCheckView(store: store) } label: { Label(L("Security check", "Sicherheits-Check"), systemImage: "checkmark.shield") }
+            Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
+                .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
                 .onChange(of: lockOnOpen) { _, _ in
                     Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
                     store.writeSnapshot()               // the widget catalog drops the names at once
                 }
-            if lockOnOpen {
+            if held.contains(.lock) { heldNote(managed) }
+            if lockOnOpen || held.contains(.lock) {
                 // A longer wait protects less: it asks first, like switching the lock off.
                 Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
                     if new <= lockGrace { lockGrace = new; return }
@@ -79,10 +95,24 @@ extension SettingsView {
                             .accessibilityLabel(m == 0 ? L("Immediately", "Sofort") : m == 1 ? L("1 minute", "1 Minute") : L("\(m) minutes", "\(m) Minuten")).tag(m)
                     }
                 }
+                // A phone left on the desk with the app open locks too (IDEEN-74 F451). Longer or off asks first.
+                Picker(L("Lock without a touch", "Sperren ohne Berührung"), selection: Binding(get: { idleLock }, set: { new in
+                    if new != 0 && (idleLock == 0 || new <= idleLock) { idleLock = new; return }
+                    Task {
+                        if await store.authenticate(L("Wait longer before the app locks", "Länger warten, bevor die App sperrt")) { idleLock = new }
+                        else { AccessibilityNotification.Announcement(L("Not changed", "Nicht geändert")).post() }
+                    }
+                })) {
+                    ForEach(SessionGuard.idleChoices, id: \.self) { m in
+                        Text(m == 0 ? L("Never", "Nie") : L("\(m) min", "\(m) Min.")).tag(m)
+                    }
+                }
             }
             if let bio = biometryName {
                 Toggle(L("\(bio) only (no passcode) to deploy and unlock", "Zum Deployen und Entsperren nur \(bio) (kein Code)"),
-                       isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
+                       isOn: held.contains(.biometricsOnly) ? .constant(true) : guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
+                    .disabled(held.contains(.biometricsOnly))
+                if held.contains(.biometricsOnly) { heldNote(managed) }
             } else {
                 // No Face ID or Touch ID set up: the switch would do nothing, the code stays the way in (IDEEN-74 ui 1110).
                 Toggle(L("Face ID or Touch ID only (no passcode)", "Nur Face ID oder Touch ID (kein Code)"),
@@ -108,8 +138,10 @@ extension SettingsView {
                     .font(.footnote)
             }
             // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
-            Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
+            Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: held.contains(.hideNames) ? .constant(true) : guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
+                .disabled(held.contains(.hideNames))
                 .onChange(of: maskNames) { _, on in NameMaskSwitch.changed(on, store: store) }
+            if held.contains(.hideNames) { heldNote(managed) }
             Picker(L("Undo window before a deploy", "Bedenkzeit vor dem Deploy"), selection: $undoSeconds) {
                 ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek."))
                     .accessibilityLabel($0 == 0 ? L("Off", "Aus") : $0 == 1 ? L("1 second", "1 Sekunde") : L("\($0) seconds", "\($0) Sekunden")).tag($0) }
@@ -126,6 +158,22 @@ extension SettingsView {
                     Spotlight.index(store.projects, demo: store.demo)
                     AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
                 }
+            // Commit and pull request authors as initials, for showing the phone to others (IDEEN-74 J744).
+            Toggle(L("Show authors as initials", "Autoren nur als Initialen zeigen"), isOn: $hideAuthors)
+            // The app switcher shows a plain cover, also without the lock (IDEEN-74 J777).
+            if !lockOnOpen {
+                Toggle(L("Always hide in the app switcher", "Im App-Umschalter immer verdecken"), isOn: $alwaysCover)
+            }
+            // Shared build logs and error texts hide IP addresses too (IDEEN-74 J759; DEPLOYS_MASK_IPS on the Mac).
+            Toggle(L("Mask IP addresses in shared logs", "IP-Adressen in geteilten Logs maskieren"), isOn: $maskIPs)
+                .onChange(of: maskIPs) { _, on in LogMask.maskIPs = on || ManagedConfig.current.maskIPs == true }
+            // How long the deploy history of a project stays for offline reading (IDEEN-74 J761); the company's period wins.
+            if ManagedConfig.current.retentionDays == nil {
+                Picker(L("Keep deploy history", "Deploy-Verlauf behalten"), selection: $historyDays) {
+                    ForEach(Retention.choices, id: \.self) { Text(L("\($0) days", "\($0) Tage")).tag($0) }
+                }
+                .onChange(of: historyDays) { _, d in HistoryCache.prune(days: d) }
+            }
         } header: { Text(L("Protection", "Schutz")) } footer: {
             VStack(alignment: .leading, spacing: 8) {    // 8 pt: paragraphs stay apart at the largest sizes (IDEEN-74 ui 1241)
                 Text(L("Lock the app: asks for \(store.unlockName) when Deploy Center opens or comes back after the time under “Lock after”, and hides the list in the app switcher. The demo does not lock.",
@@ -237,6 +285,8 @@ extension SettingsView {
                     Text(e).font(.footnote).foregroundStyle(Color.warningText)
                 }
             }
+            // No background check on cellular or a hotspot, if wanted; Low Data Mode skips it always (IDEEN-74 I670, I737).
+            Toggle(L("Background checks on Wi-Fi only", "Hintergrund-Prüfung nur im WLAN"), isOn: $backgroundWifiOnly)
             // "Mute for today" from a note: visible here, and undone here.
             if let until = mutedUntil, until > Date() {
                 LabeledContent(L("Muted until", "Stumm bis"), value: SettingsLogic.mutedText(until))    // IDEEN-74 ui 1136
@@ -447,7 +497,13 @@ extension SettingsView {
             var allowed = !(lockOnOpen || biometricsOnly)
             if !allowed { allowed = await store.authenticate(L("Remove all keys from this device", "Alle Schlüssel von diesem Gerät entfernen")) }
             if allowed {
+                // What went, said afterwards (Art. 17, IDEEN-74 J750).
+                let d = UserDefaults.standard
+                let counts = ["keys": PhoneStore.TokenKey.allCases.filter { store.ownToken($0) != nil }.count, "history": HistoryCache.count, "logs": LogCache.count,
+                              "notes": ((d.dictionary(forKey: ProjectNotes.defaultsKey) as? [String: String]) ?? [:]).filter { !$0.value.isEmpty }.count,
+                              "inbox": NoteInbox.load().entries.count]
                 store.removeAllKeys(); loadFields(); testResults = []
+                store.say(DataInventory.deletedText(counts: counts, german: appLanguage == "de"))
                 Haptics.success()
                 AccessibilityNotification.Announcement(L("All keys removed", "Alle Schlüssel entfernt")).post()
             } else {
@@ -480,7 +536,10 @@ extension SettingsView {
             external(L("Open source license (MIT)", "Open-Source-Lizenz (MIT)"), URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/LICENSE")!)
             LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
             // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
-            if let u = store.reportURL {
+            // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).
+            if let it = ManagedConfig.current.supportLink {
+                external(L("Contact your IT …", "IT kontaktieren …"), it)
+            } else if ManagedConfig.current.feedbackDisabled != true, let u = store.reportURL {
                 external(L("Report a problem …", "Fehler melden …"), u)
                 Text(L("Opens a prefilled form without project names or keys.", "Öffnet ein vorausgefülltes Formular ohne Projektnamen und Schlüssel."))    // IDEEN-74 ui 1186
                     .font(.footnote).foregroundStyle(.secondary)

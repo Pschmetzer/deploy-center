@@ -103,6 +103,12 @@ final class PhoneStore: ObservableObject {
     /// One store for the app and the background refresh, so what the background read shows up on return.
     static let shared = PhoneStore()
     let path = NWPathMonitor()
+    static let wifiOnlyKey = "backgroundWifiOnly"
+    /// The background refresh skips Low Data Mode, and a costly network (cellular, hotspot) when "Wi-Fi only" is on (IDEEN-74 I670, I737).
+    var backgroundAllowed: Bool {
+        let p = path.currentPath
+        return NetGuard.backgroundAllowed(expensive: p.isExpensive, constrained: p.isConstrained, wifiOnly: UserDefaults.standard.bool(forKey: Self.wifiOnlyKey))
+    }
 
     private init() {
         #if DEBUG
@@ -222,7 +228,12 @@ final class PhoneStore: ObservableObject {
 
     // MARK: App lock (optional)
 
-    static var lockOnOpen: Bool { UserDefaults.standard.bool(forKey: "lockOnOpen") }
+    /// The switch in Settings, or the MDM's requireAppLock (IDEEN-74 E383).
+    static var lockOnOpen: Bool { UserDefaults.standard.bool(forKey: "lockOnOpen") || managedFlag("requireAppLock") }
+    /// "Biometrics only" in Settings, or the MDM's biometricsOnly.
+    static var biometricsOnly: Bool { UserDefaults.standard.bool(forKey: "biometricsOnly") || managedFlag("biometricsOnly") }
+    /// A yes/no the MDM set, read straight from the managed dictionary (cheap enough to ask per view update).
+    static func managedFlag(_ k: String) -> Bool { (UserDefaults.standard.dictionary(forKey: ManagedConfig.defaultsKey)?[k] as? Bool) == true }
     /// Names stay off the lock screen, Siri, Spotlight and Live Activities: behind the app lock, or hidden altogether.
     static var hideNames: Bool { lockOnOpen || NameMask.on }
 
@@ -234,7 +245,7 @@ final class PhoneStore: ObservableObject {
         // "Face ID or Touch ID only" (Settings) also holds for the lock: no code on the way in. Only a locked-out
         // biometry (iOS asks for the device code to reset it anyway) or one that is not set up falls back to the code.
         var policy: LAPolicy = .deviceOwnerAuthentication
-        if UserDefaults.standard.bool(forKey: "biometricsOnly"), LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
+        if Self.biometricsOnly, LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
             policy = .deviceOwnerAuthenticationWithBiometrics
         }
         let reason = L("Unlock Deploy Center", "Deploy Center entsperren")
@@ -255,6 +266,10 @@ final class PhoneStore: ObservableObject {
     }
     /// Since when the app is in the background with a grace period running.
     var awaySince: Date?
+    /// The last touch on a window of the app; not published, a touch must not redraw anything (RootParts, TouchSeen).
+    var lastTouch = Date()
+    /// What PolicyCheck found at the last look (DeviceFacts.refresh): the banner over the list, and "block" rests deploys.
+    @Published var policyViolations: [PolicyCheck.Violation] = []
     /// True once that period is over: the cover stays up until `lockIfAway` has locked.
     var graceExpired: Bool { awaySince.map { LockGrace.expired(since: $0, now: Date(), minutes: LockGrace.minutes) } ?? false }
     /// Back in the foreground: locks when the app was away longer than the grace period.
@@ -291,7 +306,7 @@ final class PhoneStore: ObservableObject {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
@@ -350,6 +365,7 @@ final class PhoneStore: ObservableObject {
             reloadAgain = false
             let background = !wantsForeground
             wantsForeground = false
+            NetLog.shared.beginRefresh()   // the calls of this pass count together (IDEEN-74 I739)
             lastLoadComplete = await HTTP.$inBackground.withValue(background) { await load() }
         } while reloadAgain && !Task.isCancelled
         loading = false
@@ -558,7 +574,7 @@ final class PhoneStore: ObservableObject {
         var err: NSError?
         // Face ID or Touch ID, with the passcode as a fallback; "Biometrics only" in Settings drops the
         // fallback (someone who watched the passcode could otherwise deploy to production).
-        var policy: LAPolicy = UserDefaults.standard.bool(forKey: "biometricsOnly") ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+        var policy: LAPolicy = Self.biometricsOnly ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
         // No Face ID set up (or locked out): "biometrics only" cannot be met, so the passcode stays the way in
         // instead of a message about a passcode that exists.
         if policy == .deviceOwnerAuthenticationWithBiometrics, !ctx.canEvaluatePolicy(policy, error: nil) { policy = .deviceOwnerAuthentication }
@@ -566,7 +582,17 @@ final class PhoneStore: ObservableObject {
             fail(L("Set a passcode on this device to deploy from it.", "Lege einen Code für dieses Gerät fest, um von hier zu deployen."))
             return false
         }
-        do { let ok = try await ctx.evaluatePolicy(policy, localizedReason: reason); if ok { lockout.succeeded() }; return ok }
+        do {
+            let ok = try await ctx.evaluatePolicy(policy, localizedReason: reason)
+            guard ok else { return false }
+            lockout.succeeded()
+            // A new face or finger since the last deploy: stop once and say so (IDEEN-74 F437). Only a hash is kept.
+            let d = UserDefaults.standard, now = BiometryState.fingerprint(ctx.evaluatedPolicyDomainState)
+            let verdict = BiometryState.compare(stored: d.string(forKey: BiometryState.key), current: now)
+            if let now { d.set(now, forKey: BiometryState.key) }
+            if let t = BiometryState.text(verdict) { say(t, error: true); return false }
+            return true
+        }
         catch let e as LAError {
             switch e.code {
             case .userCancel, .systemCancel, .appCancel, .userFallback:
@@ -602,8 +628,11 @@ final class PhoneStore: ObservableObject {
     /// The role of this iPhone and the MDM's limits (Roles.swift, ideas 74 B): a refused action says why and starts
     /// nothing. Asked before Face ID, so nobody confirms what will not happen. ios/Tests/check-role-gates.py checks every write asks it.
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject? = nil, bulk: Int? = nil) -> Bool {
-        guard let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) else { return false }
-        say(why, error: true); return true
+        if let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) { say(why, error: true); return true }
+        // A violation of the MDM's rules with severity "block" (PolicyCheck, IDEEN-74 E407) rests what changes a host.
+        if !demo, [.deploy, .rollback, .bulkDeploy, .redeploy, .promote].contains(a),
+           let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { say(b.text, error: true); return true }
+        return false
     }
 
     /// Several at once with one Face ID question (IDEEN-12 C54); each still follows its own build.

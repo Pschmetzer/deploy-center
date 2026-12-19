@@ -58,6 +58,10 @@
     <integer keyName="requireApprovals"/>
     <stringArray keyName="freezeCalendar"/>
     <boolean keyName="showCosts"/>
+    <integer keyName="retentionDays"/>
+    <integer keyName="requestTimeoutSeconds"/>
+    <integer keyName="minRefreshMinutes"/>
+    <boolean keyName="maskIPs"/>
     <stringArray keyName="reportRecipients"/>
   </dict>
   <presentation defaultLocale="en-US">
@@ -295,6 +299,46 @@
           <language value="en-US">Runbook, monitoring, incident and contact links of the team file open only on these hosts (example.com or *.example.com). Empty: any https host.</language>
           <language value="de-DE">Runbook-, Monitoring-, Vorfall- und Kontakt-Links der Teamdatei öffnen nur auf diesen Hosts (example.com oder *.example.com). Leer: jeder https-Host.</language>
         </description>
+      </field>
+      <field keyName="retentionDays" type="input">
+        <label>
+          <language value="en-US">Keep the deploy history (days)</language>
+          <language value="de-DE">Deploy-Verlauf behalten (Tage)</language>
+        </label>
+        <description>
+          <language value="en-US">1 to 365. Older cached histories are deleted when the app starts.</language>
+          <language value="de-DE">1 bis 365. Ältere gespeicherte Verläufe werden beim Start der App gelöscht.</language>
+        </description>
+      </field>
+      <field keyName="requestTimeoutSeconds" type="input">
+        <label>
+          <language value="en-US">Timeout of one request (seconds)</language>
+          <language value="de-DE">Zeitlimit einer Anfrage (Sekunden)</language>
+        </label>
+        <description>
+          <language value="en-US">10 to 120, for slow company proxies. Without it the app waits 30 seconds.</language>
+          <language value="de-DE">10 bis 120, für langsame Firmen-Proxys. Ohne Angabe wartet die App 30 Sekunden.</language>
+        </description>
+      </field>
+      <field keyName="minRefreshMinutes" type="input">
+        <label>
+          <language value="en-US">Shortest automatic refresh (minutes)</language>
+          <language value="de-DE">Kürzester automatischer Abruf (Minuten)</language>
+        </label>
+        <description>
+          <language value="en-US">1 to 1440. Saves the team's API limit; a pull to refresh still works.</language>
+          <language value="de-DE">1 bis 1440. Schont das API-Limit des Teams; Ziehen zum Aktualisieren geht weiter.</language>
+        </description>
+      </field>
+      <field keyName="maskIPs" type="checkbox">
+        <label>
+          <language value="en-US">Mask IP addresses</language>
+          <language value="de-DE">IP-Adressen maskieren</language>
+        </label>
+        <description>
+          <language value="en-US">Shared build logs and error texts hide IPv4 and IPv6 addresses.</language>
+          <language value="de-DE">Geteilte Build-Logs und Fehlertexte verbergen IPv4- und IPv6-Adressen.</language>
+>        </description>
       </field>
       <field keyName="minimumAppVersion" type="input">
         <label>

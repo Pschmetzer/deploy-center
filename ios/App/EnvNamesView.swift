@@ -157,7 +157,7 @@ struct EnvNamesView: View {
         .accessibilityLabel([EnvList.spoken(n.name), EnvList.targetsText(n), n.kindLabel, n.changed.map { L("changed ", "geändert ") + relative($0) }]
             .compactMap { $0 }.joined(separator: ", "))
         .contextMenu {
-            Button(L("Copy name", "Namen kopieren"), systemImage: "doc.on.doc") { UIPasteboard.general.string = n.name }
+            Button(L("Copy name", "Namen kopieren"), systemImage: "doc.on.doc") { Clip.copy(n.name) }
         }
     }
 

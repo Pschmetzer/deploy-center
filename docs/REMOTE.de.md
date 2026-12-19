@@ -82,7 +82,9 @@ Ausgang, Fehlersuche, `ops`, `live` mit Pin, Befehlsliste, Klasse `shell` mit Te
 Paket 7: Die Klassen `screen` und `control` sind am Mac aus. `screen.open` (signiert, Face ID) schreibt nur eine Anfrage, die 60 Sekunden gilt;
 die Mac-App öffnet dann einen TLS-1.3-Listener mit einem Zertifikat nur für diese Sitzung und schreibt Adresse, Port, Fingerabdruck und ein
 Einmal-Token in den Kanal. Das iPhone vertraut genau diesem Fingerabdruck und signiert Token, Challenge und Fingerabdruck mit seinem Schlüssel.
-Nur Adressen des eigenen Netzes oder von Tailscale (100.64.0.0/10) werden angeboten und angenommen. Danach JPEG-Bilder (5 pro Sekunde, höchstens
+Nur Adressen des eigenen Netzes oder von Tailscale (100.64.0.0/10) werden angeboten und angenommen. Vor der Anmeldung belegt eine Verbindung
+keinen Platz: jede bekommt eine eigene Challenge und 15 Sekunden, darf nur die Anmeldung senden, und alles andere schließt nur diese Verbindung,
+nie die Sitzung. Meldet sich in 75 Sekunden kein iPhone an, endet die Sitzung. Danach JPEG-Bilder (5 pro Sekunde, höchstens
 1280 breit). Maus und Tasten nur mit `control` und Bedienungshilfen. Menüleiste „iPhone sieht zu“ mit Trennen, höchstens 30 Minuten, Journalzeile
 je Start und Ende. Nie echt ausprobiert: braucht Bildschirmaufnahme für Deploy Center, ein echtes iPhone im gleichen Netz oder Tailscale und die
 installierte Mac-App. Offen außerdem: iPhone-Oberfläche nie im Simulator gesehen, echte iCloud-Übergabe nie getestet. Bleibt: kein Verb für

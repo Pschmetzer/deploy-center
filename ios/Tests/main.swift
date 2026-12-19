@@ -957,6 +957,11 @@ do {
           && b.bool(forKey: QuietHours.onKey) && b.integer(forKey: QuietHours.fromKey) == 60 && b.string(forKey: ListSort.defaultsKey) == "name",
           "settings file: round trip")
     check(b.bool(forKey: "lockOnOpen") && b.bool(forKey: "noSpotlight"), "settings file: no protection is switched off")
+    // Notes keep their formatting through export and import (J774): line breaks, lists, emphasis, umlauts.
+    let rich = "**Freitag:** nie\n- Schritt 1\n\t- Unterpunkt äöü"
+    ProjectNotes.set(rich, for: "render:demo-api", a)
+    try! SettingsFile.read(SettingsFile.current(a).data()).apply(b)
+    check(ProjectNotes.get("render:demo-api", b) == rich, "settings file: notes keep their formatting")
     func problem(_ json: String) -> SettingsFile.Problem? {
         do { _ = try SettingsFile.read(Data(json.utf8)); return nil } catch { return error as? SettingsFile.Problem }
     }
@@ -1149,6 +1154,7 @@ runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
 runManagedMoreTests(fixtures: fixture("").path)
 runManagedPolicyEngineTests()
+runHardeningTests()
 runAuditLogTests()
 runIncidentTests(fixtures: fixture("").path)
 runTeamLinksTests(fixtures: fixture("").path)
@@ -1174,6 +1180,7 @@ runApprovalsTests()
 runApprovalShareTests(fixtures: fixture("").path)
 runAccountsTests()
 runRolesTests()
+runPrivacyNetTests()
 runPolicyTests(fixtures: fixture("").path)
 runEnterpriseTests(fixtures: fixture("").path)
 do {
@@ -1273,8 +1280,8 @@ runDetailChecks()
 do {
     var a = AuthLockout(); let n = Date(timeIntervalSince1970: 1_800_000_000)
     a.failed(now: n); a.failed(now: n); check(a.remaining(now: n) == nil, "lockout: two fails do not pause")
-    a.failed(now: n); check(a.remaining(now: n) == 60 && a.remaining(now: n.addingTimeInterval(59.5)) == 1 && a.remaining(now: n.addingTimeInterval(60)) == nil, "lockout: the third fail pauses for a minute")
-    a.failed(now: n.addingTimeInterval(61)); a.succeeded(); a.failed(now: n.addingTimeInterval(62)); a.failed(now: n.addingTimeInterval(62)); check(a.remaining(now: n.addingTimeInterval(62)) == nil, "lockout: a success starts the count again")
+    a.failed(now: n); check(a.remaining(now: n) == 300 && a.remaining(now: n.addingTimeInterval(299.5)) == 1 && a.remaining(now: n.addingTimeInterval(300)) == nil, "lockout: the third fail pauses for five minutes")
+    a.failed(now: n.addingTimeInterval(301)); a.succeeded(); a.failed(now: n.addingTimeInterval(62)); a.failed(now: n.addingTimeInterval(62)); check(a.remaining(now: n.addingTimeInterval(62)) == nil, "lockout: a success starts the count again")
     check(!BatchGuard.needsSecondConfirm(count: 5) && BatchGuard.needsSecondConfirm(count: 6), "batch: more than five asks twice")
     check(ScopeHint.text(provider: "github", message: "").contains("Pull requests") && ScopeHint.text(provider: "unknown", message: "").isEmpty, "scope hint per host")
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
@@ -1436,6 +1443,14 @@ do {
     check(ScreenInput.parse(Data(#"{"k":"tap","x":1.5,"y":0}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"key","t":"x"}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"scroll","dy":99999}"#.utf8)) == nil && ScreenInput.parse(Data("x".utf8)) == nil, "screen: a position outside the screen or an unknown input is dropped")
     let info = ScreenInfo(dev: "ph", hosts: ["192.168.1.5"], port: 50000, fp: fp, token: "t", exp: 100, control: false)
     check(info.usable(now: 99) && !info.usable(now: 100) && !ScreenInfo(dev: "ph", hosts: ["8.8.8.8"], port: 50000, fp: fp, token: "t", exp: 100, control: false).usable(now: 1) && !ScreenInfo(dev: "ph", hosts: [], port: 1, fp: fp, token: "t", exp: 100, control: false).usable(now: 1), "screen: the connection data holds 60 s and only own-network addresses")
+    // Before the sign-in: one auth message only; anything else closes that connection (the Mac never ends the session for it)
+    func gate(_ parts: [(ScreenMsg, Data)], raw: Data = Data()) -> ScreenGate { var b = raw; for (t, d) in parts { b.append(ScreenMsg.encode(t, d)) }; return ScreenGate.beforeSignIn(&b) }
+    check(gate([(.auth, Data("{}".utf8))]) == .auth(Data("{}".utf8)), "screen gate: a single sign-in is checked")
+    check(gate([]) == .wait && gate([], raw: Data([0, 0, 0, 9])) == .wait, "screen gate: half a message waits")
+    check(gate([(.bye, Data("{}".utf8))]) == .close && gate([(.input, ScreenInput.tap(x: 0.5, y: 0.5).json)]) == .close, "screen gate: bye or input before the sign-in closes the connection")
+    check(gate([(.auth, Data("{}".utf8)), (.input, Data("{}".utf8))]) == .close, "screen gate: more than the sign-in closes the connection")
+    check(gate([], raw: Data([0, 0, 0, 0, 2])) == .close && gate([], raw: Data("GET / HTTP/1.1\r\n\r\n".utf8)) == .close, "screen gate: bytes that are no message close the connection")
+    check(gate([(.auth, Data(repeating: 65, count: ScreenGate.maxBytes))]) == .close, "screen gate: a big sign-in closes the connection")
     check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
 }
 

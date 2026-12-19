@@ -23,6 +23,9 @@ struct LinkedKeys: Codable, Equatable {
     /// Every Vercel team the Mac reads (team_…), when there is more than the one in `vercelTeam` (ideas 74 A21).
     /// Last and optional: older apps on either side leave it out and still decode.
     var vercelTeams: [String]? = nil
+    /// QR code only: the name of the Mac that shows it, so the iPhone says where the keys come from (IDEEN-74 F475).
+    /// Last and optional, like the two above.
+    var from: String? = nil
 
     /// The teams to read: `vercelTeams`, else the one `vercelTeam`; each once, in order.
     var allVercelTeams: [String] {
@@ -34,7 +37,7 @@ struct LinkedKeys: Codable, Equatable {
     /// The same keys and figures; when they were written (and a QR code's id) do not count.
     func sameContent(as o: LinkedKeys) -> Bool {
         var a = self, b = o
-        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil
+        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil; a.from = nil; b.from = nil
         // To the cent: a figure that moves in the decimals must not rewrite the item (every write syncs to every device).
         func cents(_ v: Double?) -> Double? { v.map { ($0 * 100).rounded() / 100 } }
         a.savingPerMonth = cents(a.savingPerMonth); b.savingPerMonth = cents(b.savingPerMonth)
@@ -83,7 +86,7 @@ enum PhoneLink {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
         return try? JSONDecoder().decode(LinkedKeys.self, from: d)
     }
 
@@ -116,7 +119,7 @@ enum PhoneLink {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
         return PhoneFeed.read(d)
     }
 
@@ -144,7 +147,7 @@ enum PhoneLink {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
         return try? DeploySnapshot.decoder.decode(AutopilotState.self, from: d)
     }
 
@@ -194,12 +197,15 @@ enum PhoneLink {
     static let qrMaxAge: TimeInterval = 90
     /// A code made "in the future" by this much is a clock that differs (or a made-up time), not a fresh code.
     static let qrMaxAhead: TimeInterval = 30
+    /// The largest link item or QR payload that is decoded (1 MB; a real one is a few KB, a feed of many projects more). Only known fields are read
+    /// (Codable), and nothing larger is even parsed (IDEEN-74 I719).
+    static let maxItemBytes = 1024 * 1024
 
     static func read(qr: String, now: Date = Date()) -> QRResult {
         let ours = "deploycenter-link:"
         guard qr.hasPrefix(ours) else { return .notOurs }
         guard qr.hasPrefix(qrPrefix) else { return .newerVersion }
-        guard let d = Data(base64Encoded: String(qr.dropFirst(qrPrefix.count))),
+        guard qr.utf8.count <= maxItemBytes * 2, let d = Data(base64Encoded: String(qr.dropFirst(qrPrefix.count))),
               let k = try? JSONDecoder().decode(LinkedKeys.self, from: d) else { return .notOurs }
         // Age and clock difference apart: a code from the future is as wrong as an old one, but allowed a little.
         let age = now.timeIntervalSince(k.updated)

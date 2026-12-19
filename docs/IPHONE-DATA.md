@@ -90,7 +90,8 @@ How the app talks to them:
 | Last project list for a start without network | `last-projects.json` (Application Support) | until first unlock, left out of backups | replaced at each refresh; "Remove all keys" |
 | Last failed build log of up to 8 projects, masked | `failed-logs.json` (Application Support) | until first unlock, left out of backups | oldest dropped; "Remove all keys" |
 | Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |
-| Deploy history (metadata, no log text), up to 40 projects | `historyCache.v1` | app preferences | oldest dropped; "Remove all keys" |
+| Deploy history (metadata, no log text), up to 40 projects | `historyCache.v1` | app preferences | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
+| Names of environment variables per project (never a value), for offline | `envNameCache.v1` | app preferences | replaced at the next read; "Remove all keys" |
 | Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
 | Incidents (timeline, notes, impact, cause; masked), at most 50 | `incidents` | app preferences | the oldest ended first; "Remove all keys" |
 | Which incidents were reminded about today | `incidentsReminded` | app preferences | last 100 |
@@ -100,11 +101,11 @@ How the app talks to them:
 | Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | deleting the app |
 | Followed builds | `followedRuns` | app preferences | when the build ends |
 | Recent searches | `recentSearches` | app preferences | by you |
-| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `undoSeconds` | app preferences | deleting the app |
-| Notification settings | `notify`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined` | app preferences | deleting the app |
+| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `maskIPs`, `historyRetentionDays`, `hideAuthors`, `alwaysCover`, `roleLocal`, `undoSeconds`, `idleLockMinutes`, `biometryStateHash` | app preferences | deleting the app |
+| Notification settings | `notify`, `backgroundWifiOnly`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined`, `enterpriseNotesOff` | app preferences | deleting the app |
 | What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | app preferences | overwritten; "Remove all keys" |
-| List settings | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
-| Key and limit health | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | app preferences | with the key; "Remove all keys" |
+| List settings | `listSort`, `recentDays`, `envSort`, `envGrouping`, `logWrap`, `logLineNumbers`, `logFontStep`, `logJumpToError`, `hintFeedback`, `badgeOff`, `resetTipsOnLaunch`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
+| Key and limit health | `keyHealth.limits`, `accessReview.confirmedAt`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | app preferences | with the key; "Remove all keys" |
 | Setup and tour state | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
 | Background and widget timing | `backgroundLastRun`, `widgetReloadAt` | app preferences | overwritten |
 | Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings) | app preferences, set by iOS | with the MDM profile |
@@ -172,7 +173,14 @@ change window, on-call, budgets, approvals per waiting project, owners and cost 
   set in your accounts there; the app changes nothing about it.
 - **Status pages and dashboards** are only opened in the browser when you tap them, never fetched by the app.
 - **Captive portals and offline**: without a network the app shows its last list with its age and one offline banner,
-  not an error per project.
+  not an error per project. A Wi-Fi login page that answers instead of the API is named as such ("sign in to the Wi-Fi").
+- **Guards on every call**: a redirect is followed only to the same host over HTTPS (the key never goes elsewhere), an
+  answer over 8 MB is not read, only reads are tried again (with backoff and jitter, honouring `Retry-After`), a write never.
+- **Network log**: the last 200 calls (host, method, the path with every id replaced, status, time, bytes; no header, no
+  query, no body) are kept in memory only and go into the diagnosis text with calls per refresh and failures by kind (DNS,
+  TLS, timeout, HTTP). "Remove all keys" empties it.
+- **MDM limits**: `requestTimeoutSeconds` (10–120, for slow proxies), `minRefreshMinutes` (the shortest automatic
+  refresh, to spare the team's API limit), `retentionDays` (how long the deploy history stays) and `maskIPs`.
 
 The settings an MDM can set for the app (role, lock, hidden names, what may be done from the phone) are described in
 `ios/Config/managed-app-config.xml`. Network trouble in a company network: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#iphone-in-a-company-network).

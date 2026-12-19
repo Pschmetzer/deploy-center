@@ -135,6 +135,28 @@ def main():
                         bad.append(f"{where}: a file written without isExcludedFromBackup")
             if ("vercel-status.com" in text or "status.render.com" in text) and re.search(r"URLSession|\.data\(from:|HTTP\(base:", text):
                 bad.append(f"{rel}: names a status page and makes a request; status pages are only opened")
+    # The widgets read only the snapshot, and never one over its size limit (IDEEN-74 I713); the API answers have theirs (I704).
+    snap = (root / "shared/DeploySnapshot.swift").read_text(encoding="utf-8")
+    if not re.search(r"static let maxBytes\s*=", snap) or "size > maxBytes" not in snap:
+        bad.append("shared/DeploySnapshot.swift: the widget's read has no size limit (maxBytes)")
+    clients = (root / "ios/App/Clients.swift").read_text(encoding="utf-8")
+    for need, why in (("NetGuard.tooLarge(", "no size limit on an answer"), ("RedirectGuard", "redirects are not checked"),
+                      ("NetGuard.mayRetry(method:", "retries are not limited to reads")):
+        if need not in clients:
+            bad.append(f"ios/App/Clients.swift: {why} ({need})")
+    link = (root / "shared/PhoneLink.swift").read_text(encoding="utf-8")
+    if "static let maxItemBytes" not in link or link.count("d.count <= maxItemBytes") < 3:
+        bad.append("shared/PhoneLink.swift: a link item is decoded without the size limit (maxItemBytes, I719)")
+    # No call before a key (I697, I698): each provider's load starts by giving up without its key.
+    store = (root / "ios/App/PhoneStore.swift").read_text(encoding="utf-8")
+    for fn, var in (("loadVercel", "v"), ("loadRender", "r")):
+        if not re.search(r"func %s\(_ %s: String\?\) async -> ProviderLoad\? \{\s*guard let %s else \{ return nil \}" % (fn, var, var), store):
+            bad.append(f"ios/App/PhoneStore.swift: {fn} does not start with guard let {var} else {{ return nil }} (no call without a key)")
+    # A key never goes into a URL (I710): no query parameter built from a token.
+    for f in sorted((root / "ios/App").glob("*.swift")):
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r'[?&](?:token|access_token|api_key|apikey|key)=\\\(', line):
+                bad.append(f"ios/App/{f.name}:{i}: a key in a URL query")
     for problem in bad:
         print("FAIL", problem)
     if not bad:

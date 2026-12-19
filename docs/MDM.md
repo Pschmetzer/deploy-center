@@ -78,17 +78,29 @@ Menu names change between versions of the consoles; the key is always the manage
 | `requireApprovals` | number | 0 to 5 approvals for a production deploy, at least; deploy-center.json can ask for more. |
 | `freezeCalendar` | list | Spans like 2026-12-20/2027-01-02 or 2026-12-20T18:00/2027-01-02T08:00: no production deploys then. |
 | `showCosts` | true/false | false: build costs, budgets and savings are not shown on the device. |
+| `retentionDays` | number | 1 to 365: days the deploy history stays on the phone; older ones are deleted at start. Empty: 7/30/90 as the person chose, 30 by default. |
+| `requestTimeoutSeconds` | number | 10 to 120: how long one request waits, for slow company proxies. Empty: 30. |
+| `minRefreshMinutes` | number | 1 to 1440: the shortest automatic refresh when the app comes back, to spare the team's API limit. Pull to refresh still works. |
+| `maskIPs` | true/false | On: shared build logs and error texts hide IPv4 and IPv6 addresses. The person cannot turn it off. |
 | `reportRecipients` | list | E-mail addresses the shared deploy report is addressed to (at most 20). |
-
+>
 Lists can be a real list or one text with commas (some consoles have no list type). Patterns in `blockedProjects` and `readOnlyProjects` work like the roles in deploy-center.json: the exact name in any case, `shop-*` (starts with), `*-prod` (ends with) or `*` (all).
 
 There is no key for an API key or token, on purpose (`githubOAuthClientId` is a public client ID, not a secret): every MDM admin can read every value, and many consoles store them unencrypted. Keys are typed on the phone and stay in its keychain (this device only). There is no `analyticsDisabled` key either: the app has no analytics, telemetry or crash upload to switch off.
 
 What a person chose stays when it is stricter than the managed value. The settings show a managed switch greyed out with "Set by your organization"; the page "Managed settings" lists every key that is set.
 
+## What the person sees
+
+- Settings › Protection starts with "Managed by <organizationName>", which opens a page with every value you set (keys this version does not know are listed by name, wrong values with why). The same page links your `supportURL` or `supportEmail`, and Settings › About offers "Contact your IT" in place of the project's issue form.
+- A switch you hold (`requireAppLock`, `biometricsOnly`, `hideProjectNames`) is shown on and greyed, with "Set by <organizationName>"; `maxLockGraceMinutes` shortens the wait before the lock.
+- Above the project list: the most urgent policy code as a banner (a `block` code rests deploy and rollback until it is fixed), a freeze from `freezeCalendar` with its end, and signs of a jailbreak.
+- Settings › Security check shows passcode, Face ID, the lock, strict protection, the age of the keys, the iOS version and signs of a jailbreak as a traffic light, and sends the list to you without names.
+- The app reads a new configuration as soon as the MDM sends it: names hide, widgets and Spotlight follow, the banner and the feedback are new.
+
 ## The setup link
 
-Instead of a key in AppConfig, send a link like `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme`. It fills in hosts, the Vercel team, GitHub organizations and the team file repo. A link that carries anything that looks like a key (`token=`, a known key prefix, a long random value) is refused as a whole. On a managed phone a link cannot ask for more than the managed configuration allows. `deploys phone-setup-link` writes such links.
+Instead of a key in AppConfig, send a link like `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme`. The iPhone shows what it sets and asks first; it takes the Vercel team when none is set and then opens Settings, where each person adds their own keys. A link that carries anything that looks like a key (`token=`, a known key prefix, a long random value) is refused as a whole. On a managed phone a link cannot ask for more than the managed configuration allows. `deploys phone-setup-link` writes such links.
 
 ## Policy codes
 
@@ -111,7 +123,7 @@ The app checks the managed rules against the phone and shows the most urgent fin
 
 ## Feedback to the MDM
 
-The app writes its state to `com.apple.feedback.managed`, which most MDMs show per device. Only state, never names, logins or keys:
+The app writes its state to `com.apple.feedback.managed` each time it comes to the front and when the configuration changes; most MDMs show it per device. Only state, never names, logins or keys:
 
 | Field | Meaning |
 | --- | --- |

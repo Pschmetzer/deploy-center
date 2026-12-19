@@ -339,6 +339,15 @@ Commit an der Spitze gesetzt wurde: Wer nach einer Freigabe pusht, braucht eine 
 Commit nennt, bleibt, denn es nennt genau diesen Commit. `overrides.json` auf deinem Mac kann es einschalten, nie aus.
 Die iPhone-App liest es noch nicht.
 
+### Freigaben von Menschen, und nur aus deiner Organisation
+
+Ein Bot gibt nie frei: Ein Review oder ein Label `deploy-approved-by:` von einem Konto, dessen Login auf `[bot]` endet, zählt
+nicht, egal was es pushen darf. `"membersOnly": true` (oben oder pro Projekt) zählt nur Mitglieder der Organisation des
+Repos: ein Review, wenn GitHub seinen Autor `OWNER` oder `MEMBER` nennt, ein Label, wenn seine Person Mitglied ist (Deploy
+Center fragt `orgs/<owner>/members/<login>`; eine Antwort, die es nicht lesen kann, zählt als nein). Ein externer
+Mitarbeiter mit Schreibrecht gibt dann nicht mehr frei. In einem Repo einer Person statt einer Organisation zählt damit kein
+Label. `overrides.json` auf deinem Mac kann es einschalten, nie aus. Die iPhone-App zählt genauso (`ios/App/TeamRules.swift`).
+
 ### Freigaben mit Begründung
 
 `"approvalComment": true` (oben oder pro Projekt) zählt eine Freigabe nur mit einer geschriebenen Begründung, für das

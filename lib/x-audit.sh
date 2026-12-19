@@ -34,7 +34,8 @@ AUDIT_NORM_JQ='
                         "identity.changed":"key","access.lost":"key","settings.imported":"settings","settings.exported":"settings",
                         "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export",
                         "role.changed":"settings","deploy.breakglass":"force",
-                        "incident.started":"incident","incident.ended":"incident"}[$e] // "note")
+                        "incident.started":"incident","incident.ended":"incident",
+                        "deploy.followup":"followup","data.deleted":"delete"}[$e] // "note")
       else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
              "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
             // (if (.result // "") == "other" and ((.detail // "") | tostring | test("^Started")) then "deploy" else "other" end)) end;

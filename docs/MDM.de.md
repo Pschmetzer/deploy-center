@@ -78,17 +78,29 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `requireApprovals` | Zahl | 0 bis 5 Freigaben für einen Produktions-Deploy, mindestens; deploy-center.json kann mehr verlangen. |
 | `freezeCalendar` | Liste | Zeiträume wie 2026-12-20/2027-01-02 oder 2026-12-20T18:00/2027-01-02T08:00: dann keine Produktions-Deploys. |
 | `showCosts` | true/false | false: Build-Kosten, Budgets und Ersparnis werden am Gerät nicht gezeigt. |
+| `retentionDays` | Zahl | 1 bis 365: Tage, die der Deploy-Verlauf auf dem iPhone bleibt; ältere werden beim Start gelöscht. Leer: 7/30/90 nach Wahl der Person, 30 als Standard. |
+| `requestTimeoutSeconds` | Zahl | 10 bis 120: wie lange eine Anfrage wartet, für langsame Firmen-Proxys. Leer: 30. |
+| `minRefreshMinutes` | Zahl | 1 bis 1440: kürzester automatischer Abruf, wenn die App zurückkommt, schont das API-Limit des Teams. Ziehen zum Aktualisieren geht weiter. |
+| `maskIPs` | true/false | An: geteilte Build-Logs und Fehlertexte verbergen IPv4- und IPv6-Adressen. Die Person kann es nicht ausschalten. |
 | `reportRecipients` | Liste | E-Mail-Adressen, an die der geteilte Deploy-Bericht geht (höchstens 20). |
-
+>
 Listen können echte Listen sein oder ein Text mit Kommas (manche Konsolen kennen keine Listen). Muster in `blockedProjects` und `readOnlyProjects` wirken wie die Rollen in deploy-center.json: der genaue Name in beliebiger Schreibung, `shop-*` (beginnt mit), `*-prod` (endet mit) oder `*` (alle).
 
 Es gibt mit Absicht keinen Schlüssel für einen API-Schlüssel oder Token (`githubOAuthClientId` ist eine öffentliche Client-ID, kein Geheimnis): Jede MDM-Administratorin kann jeden Wert lesen, und viele Konsolen speichern sie unverschlüsselt. Schlüssel werden auf dem iPhone eingetippt und bleiben in dessen Schlüsselbund (nur dieses Gerät). Auch `analyticsDisabled` gibt es nicht: Die App hat keine Analyse, Telemetrie oder Absturz-Übertragung, die man abschalten müsste.
 
 Was eine Person gewählt hat, bleibt, wenn es strenger ist als der verwaltete Wert. Die Einstellungen zeigen einen verwalteten Schalter ausgegraut mit „Von deiner Organisation festgelegt“; die Seite „Verwaltete Einstellungen“ listet jeden gesetzten Schlüssel.
 
+## Was die Person sieht
+
+- Einstellungen › Schutz beginnt mit „Verwaltet von <organizationName>“; das öffnet eine Seite mit jedem Wert, den ihr gesetzt habt (Schlüssel, die diese Version nicht kennt, stehen mit Namen da, falsche Werte mit Grund). Dieselbe Seite verlinkt eure `supportURL` oder `supportEmail`, und Einstellungen › Über bietet „IT kontaktieren“ statt des Fehlerformulars des Projekts.
+- Ein Schalter, den ihr festlegt (`requireAppLock`, `biometricsOnly`, `hideProjectNames`), steht an und ausgegraut da, mit „Von <organizationName> festgelegt“; `maxLockGraceMinutes` verkürzt die Wartezeit bis zur Sperre.
+- Über der Projektliste: der dringendste Policy-Code als Banner (ein `block`-Code lässt Deploy und Rollback ruhen, bis er behoben ist), ein Freeze aus `freezeCalendar` mit seinem Ende und Anzeichen eines Jailbreaks.
+- Einstellungen › Sicherheits-Check zeigt Gerätecode, Face ID, die Sperre, strengen Schutz, das Alter der Schlüssel, die iOS-Version und Anzeichen eines Jailbreaks als Ampel und schickt euch die Liste ohne Namen.
+- Die App liest eine neue Konfiguration, sobald das MDM sie schickt: Namen verschwinden, Widgets und Spotlight folgen, Banner und Rückmeldung sind neu.
+
 ## Der Einrichtungs-Link
 
-Statt eines Schlüssels in AppConfig einen Link wie `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme` schicken. Er füllt Anbieter, Vercel-Team, GitHub-Organisationen und das Repo der Teamdatei aus. Ein Link, der etwas enthält, das wie ein Schlüssel aussieht (`token=`, ein bekanntes Schlüssel-Präfix, ein langer Zufallswert), wird ganz abgelehnt. Auf einem verwalteten iPhone kann ein Link nicht mehr verlangen, als die verwaltete Konfiguration erlaubt. `deploys phone-setup-link` schreibt solche Links.
+Statt eines Schlüssels in AppConfig einen Link wie `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme` schicken. Das iPhone zeigt, was er setzt, und fragt zuerst; es übernimmt das Vercel-Team, wenn keins gesetzt ist, und öffnet dann die Einstellungen, wo jede Person ihre eigenen Schlüssel einträgt. Ein Link, der etwas enthält, das wie ein Schlüssel aussieht (`token=`, ein bekanntes Schlüssel-Präfix, ein langer Zufallswert), wird ganz abgelehnt. Auf einem verwalteten iPhone kann ein Link nicht mehr verlangen, als die verwaltete Konfiguration erlaubt. `deploys phone-setup-link` schreibt solche Links.
 
 ## Policy-Codes
 
@@ -111,7 +123,7 @@ Die App prüft die verwalteten Regeln gegen das iPhone und zeigt den dringendste
 
 ## Rückmeldung an das MDM
 
-Die App schreibt ihren Zustand nach `com.apple.feedback.managed`, was die meisten MDMs je Gerät anzeigen. Nur Zustand, nie Namen, Logins oder Schlüssel:
+Die App schreibt ihren Zustand nach `com.apple.feedback.managed`, jedes Mal, wenn sie nach vorn kommt, und wenn sich die Konfiguration ändert; die meisten MDMs zeigen ihn je Gerät an. Nur Zustand, nie Namen, Logins oder Schlüssel:
 
 | Feld | Bedeutung |
 | --- | --- |
