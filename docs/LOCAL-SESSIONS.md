@@ -87,6 +87,23 @@ JSON says `"cloud": {"count": null, "status": "unknown"}`. What was checked:
 Counting any of these as "running" would be a guess, so the tool does not do it. The `max-cloud` threshold is kept
 for the day a reliable source exists.
 
+### Cloud sessions seen from GitHub: only in the cloud, orphaned
+
+`deploys sessions` derives the cloud sessions from the `claude/` branches and pull requests of the watched
+repositories, so it also shows sessions this Mac never ran. Each row carries:
+
+- `lastActivity`: the newest of its last commit, the pull request's last change and its merge or close.
+- `local`: `true` when a Claude Code session on this Mac (`deploys local-sessions`) has that branch checked out.
+  The others are sessions only in the cloud; `summary.cloudOnly` counts the running ones (open, waiting, stuck,
+  pushed), and the text says "N running only in the cloud". Rows of this Mac end with "(on this Mac)".
+- state `orphaned`: a branch that never had a pull request (GitHub counts open, merged and closed ones) and has no
+  commit for `orphan` hours (24; `deploys sessions set orphan <h>`). Usually a session that ended without opening one,
+  or that died. Orphaned branches are listed also when they are older than the window (the newest 50 a repo), and
+  `summary.orphaned` counts them. The Cloud Sessions window shows them with a purple badge, tells about each once when
+  "Notify me" is on, and offers the follow-up to copy. Nothing is deleted: removing the branch is yours.
+
+`deploys overlap` and `deploys claude-quality` read the same repositories.
+
 ## Which sessions could run in the cloud
 
 ```bash
@@ -238,6 +255,9 @@ account folder. Without it the `orgId` of `claude auth status` is the fallback.
 `tests/localsessions-tests.sh` runs on made-up files: `DEPLOYS_LOCAL_SESSIONS_FIXTURE` (a folder with a `ps` output),
 `DEPLOYS_LOCAL_SESSIONS_DIR` (the session files), `DEPLOYS_CLAUDE_PROJECTS` (the transcripts) and `DEPLOYS_LOCAL_SESSIONS_NOW`
 (the clock). With `DEPLOYS_LOCAL_SESSIONS_FIXTURE` set, `stop --yes` sends nothing.
+
+`tests/sessions-tests.sh` answers with a made-up `gh`; `DEPLOYS_SESSIONS_LOCAL` (only with `DEPLOYS_TESTING=1`) is the
+JSON list of `owner/name#branch` the sessions on this Mac have checked out.
 
 `tests/desktopsessions-tests.sh` runs on made-up account folders with made-up UUIDs: `DEPLOYS_DESKTOP_SESSIONS_BASE`
 (the `claude-code-sessions` folder), `DEPLOYS_LOCAL_SESSIONS_DIR` (the live files), `DEPLOYS_DESKTOP_SESSIONS_FIXTURE`
