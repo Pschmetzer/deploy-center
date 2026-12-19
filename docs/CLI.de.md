@@ -117,6 +117,9 @@ deploys window next [--json]              # wann das Fenster das nächste Mal sc
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)
 deploys freeze add sat,sun 0 --reason "Wochenende"   # ein Grund steht in der Absage
+deploys holidays [<Jahr>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]   # die gesetzlichen Feiertage eines Jahres, hier berechnet (ohne Netz): Deutschland (--region: ein Bundesland, BW … TH), Österreich, Schweiz (die Tage der meisten Kantone), USA (Bundesfeiertage am eigenen Datum, ohne Ersatztag). --upcoming: ab heute (bis ins nächste Jahr); --dates: ein Datum je Zeile. Die iPhone-App nutzt dieselben Regeln
+deploys freeze add "$(deploys holidays 2027 --region BY --dates | paste -sd, -)" --reason "Feiertag"   # die Feiertage eines Jahres sperren
+deploys schedule skip $(deploys holidays --region BY --upcoming --dates)   # oder den täglichen Deploy an ihnen auslassen
 deploys freeze remove 2 | clear         # Regel 2 entfernen (die Nummern zeigt `freeze`), oder alle
 deploys deploy mein-projekt --force "hotfix"   # im geschlossenen Fenster; der Grund kommt ins Journal
 ```
