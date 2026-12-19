@@ -197,6 +197,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_now()` | `deploys now --json` | Was wartet, was fehlschlägt, Speed-Modus und Festplatte auf einen Blick. |
 | `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | Was sich in der installierten Version geändert hat (oder seit einer älteren), aus dem CHANGELOG. |
 | `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude-Läufe und Tokens der Konflikt-Fixes je Repo. |
+| `deploys_claude_usage(days?, today?, project?, top?)` | `deploys claude-usage --json` | Tokens und geschätzte Kosten der Claude-Code-Sitzungen auf diesem Mac je Modell, Projekt, Tag und Sitzung, aus den lokalen Verläufen. |
 | `deploys_repo_match(project?)` | `deploys repo-match --all --json` | Das GitHub-Repo, aus dem ein Projekt ohne Git-Quelle wahrscheinlich deployt. |
 | `deploys_jobs()` | `deploys jobs --json` | Jeder Hintergrund-Job, an oder aus, und ob er deployen oder mergen kann. |
 | `deploys_evening()` | `deploys evening last --json` | Der neueste gespeicherte Abendbericht: die Zahlen des Tages. |

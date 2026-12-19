@@ -79,6 +79,8 @@ PAGES = [
      "deploys perf shows how full the Mac is, holds heavy checks like tsc or next build until there is room, and finds orphaned dev processes."),
     ("local-sessions", "Local session counter", "Using it", "docs/LOCAL-SESSIONS.md",
      "deploys local-sessions counts the Claude Code sessions on this Mac and finds tasks started together that belong in one to three sessions."),
+    ("claude-watch", "Watching Claude Code sessions", "Using it", "docs/CLAUDE-WATCH.md",
+     "deploys claude-usage and friends: tokens and estimated cost per Claude Code session, project, model and day, read from the local transcripts."),
     ("prs", "Pull request upkeep", "Using it", "docs/PRS.md",
      "deploys prs keeps your open pull requests in every repo free of merge conflicts and merges the green ones (opt-in)."),
     ("extras", "Extra commands", "Using it", "docs/EXTRAS.md",

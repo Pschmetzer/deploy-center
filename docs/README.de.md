@@ -26,6 +26,7 @@ sind mit *(englisch)* markiert.
 | [GUARD.de.md](GUARD.de.md) | Der Wächter, der Auto-Deploy wieder abschaltet, und Auto-Deploy für ein paar Stunden erlauben |
 | [PERF.de.md](PERF.de.md) | Der Leistungswächter: wie voll der Mac ist, schwere Prüfungen, die auf Platz warten, verwaiste Prozesse |
 | [EXTRAS.de.md](EXTRAS.de.md) | Die Zusatzbefehle in `lib/x-*.sh` (`deploys more`) und wie man einen dazulegt |
+| [CLAUDE-WATCH.de.md](CLAUDE-WATCH.de.md) | Claude-Code-Sitzungen im Blick: Tokens und geschätzte Kosten je Sitzung, Projekt, Modell und Tag |
 | [LOCAL-SESSIONS.de.md](LOCAL-SESSIONS.de.md) | Der Zähler für lokale Claude-Code-Sitzungen auf diesem Mac |
 | [PRS.de.md](PRS.de.md) | Pull Requests pflegen: frei von Merge-Konflikten halten und mergen, sobald die Checks grün sind (`deploys prs`) |
 | [REPOS.de.md](REPOS.de.md) | Repos pflegen: lokale Checkouts auf dem Stand von origin/main, gemergte Branches zurück auf main |

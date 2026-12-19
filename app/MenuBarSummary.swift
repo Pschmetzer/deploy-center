@@ -34,7 +34,7 @@ enum MenuBarSummary {
 
     /// What the number next to the menu bar icon counts (the menu's "Menu bar shows").
     enum Counter: String, CaseIterable {
-        case waiting, failed, critical, total, backlog, disk
+        case waiting, failed, critical, total, backlog, disk, claude
         static let key = "menuCounter"
         var title: String {
             switch self {
@@ -44,6 +44,7 @@ enum MenuBarSummary {
             case .total: return L("Everything that needs a look (waiting + failed)", "Alles, was Aufmerksamkeit braucht (wartend + fehlgeschlagen)")
             case .backlog: return L("Speed backlog", "Speed-Rückstau")
             case .disk: return L("Free disk space", "Freier Speicher")
+            case .claude: return L("Claude tokens today", "Claude-Tokens heute")
             }
         }
     }
@@ -56,7 +57,7 @@ enum MenuBarSummary {
     }
 
     /// nil: nothing next to the icon.
-    static func counter(_ c: Counter, waiting: Int, failed: Int, backlog: Int?, freeBytes: Int64?, critical: Int = 0) -> String? {
+    static func counter(_ c: Counter, waiting: Int, failed: Int, backlog: Int?, freeBytes: Int64?, critical: Int = 0, claudeTokens: Double? = nil) -> String? {
         switch c {
         case .waiting: return waiting > 0 ? "\(waiting)" : nil
         case .failed: return failed > 0 ? "\(failed)" : nil
@@ -64,6 +65,7 @@ enum MenuBarSummary {
         case .total: return waiting + failed > 0 ? "\(waiting + failed)" : nil
         case .backlog: return backlog.flatMap { $0 > 0 ? "\($0)" : nil }
         case .disk: return freeBytes.map(freeText)
+        case .claude: return claudeTokens.flatMap { $0 > 0 ? ClaudeUsageDay.short($0) : nil }
         }
     }
 

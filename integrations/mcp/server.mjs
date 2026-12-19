@@ -1384,6 +1384,27 @@ const tools = [
     run: async (a) => JSON.stringify(await jsonOf(["prs-usage", "--days", String(checkRange(a.days, "days", 7, 999)), "--json"])),
   },
   {
+    name: "deploys_claude_usage",
+    description:
+      "Tokens (input, output, cache write, cache read) the Claude Code sessions on this Mac used, per model, project, day and session, from their local transcripts " +
+      "(deploys claude-usage --json), with an estimate at API list prices (usd; null where a model has no price). No message text. Read-only. " +
+      "Returns {days, from, to, priced, answers, total, byDay, byModel, byProject, sessions}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 999, description: "How many days back, today included (default 7)." },
+        today: { type: "boolean", description: "Only since midnight (wins over days)." },
+        project: { ...projectProp, description: "Only this project folder." },
+        top: { type: "integer", minimum: 1, maximum: 999, description: "How many sessions to list, the dearest first (default 10)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Claude Code usage", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["claude-usage", ...(a.today === true ? ["--today"] : ["--days", String(checkRange(a.days, "days", 7, 999))]),
+      ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 999)), "--json"])),
+  },
+  {
     name: "deploys_repo_match",
     description:
       "The GitHub repo a project without a Git source most likely deploys from, by name (deploys repo-match --json): the best three of your repos and your organisations', scored 40 to 100. " +
