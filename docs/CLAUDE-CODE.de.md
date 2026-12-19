@@ -180,6 +180,34 @@ Hat Autofix für den Fehler schon einen PR geöffnet, sagt der Skill Claude, nac
 `autofix(<project>)`-PR zu suchen, statt dasselbe zweimal zu beheben. In beiden Fällen ist der letzte Schritt
 derselbe: Du sagst Ja, dann geht es live.
 
+## Wie die Pull Requests der Sitzungen abschneiden: `deploys claude-quality`
+
+Welches Modell wird gemergt, und welche Art von Aufgabe geht danach schief? `deploys claude-quality` sieht sich die Pull
+Requests von Claude-Code-Sitzungen (Branches unter dem Präfix von `deploys sessions`, `claude/`) der letzten 30 Tage in
+den Repos an, die `deploys sessions` beobachtet, und fasst sie nach Modell und nach Art der Aufgabe zusammen:
+
+```bash
+deploys claude-quality                          # nach Modell und nach Art der Aufgabe
+deploys claude-quality --days 7 --repo acme/web # ein anderer Zeitraum, ein anderes Repo (auch ein nicht beobachtetes)
+deploys claude-quality --prs                    # und jeder Pull Request mit seinen Markierungen
+deploys claude-quality --json                   # {days, repos, total, models, tasks, modelTasks, prs, errors}
+```
+
+| Spalte | Woher sie kommt |
+| --- | --- |
+| Modell | die Zeile `Co-Authored-By: Claude <Modell> <noreply@anthropic.com>` seiner Commits („Opus 5.5“); `Claude` ohne Namen, `unknown` ohne solche Zeile |
+| Art der Aufgabe | sein Titel: fix, feature, docs, test, refactor, chore, revert oder other |
+| gemergt | gemergt, ohne Merge geschlossen oder offen; der Anteil zählt nur die entschiedenen |
+| danach rot | die Checks seines Merge-Commits sind fehlgeschlagen (Check-Runs und Commit-Status), oder ein Build im Journal, der ihn live gebracht hat, ist fehlgeschlagen |
+| zurückgedreht | ein Commit auf dem Standard-Branch sagt `This reverts commit <sein Merge-Commit>`, oder ein Pull Request heißt `Revert "<sein Titel>"` oder sagt `Reverts <repo>#<n>` |
+| Autofix | Deploy Centers Autofix bekam einen fehlgeschlagenen Build seines Merge-Commits oder eines Deploys, der ihn live gebracht hat |
+| Nachbesserungen | Commits, die mehr als zwei Minuten nach dem Öffnen des Pull Requests gepusht wurden: Korrekturen nach roten Checks oder einem Review |
+
+Das Modell eines geschlossenen Pull Requests und das Ergebnis beendeter Checks bleiben in `claude-quality-cache.json` im
+Konfigurationsordner, so fragt ein zweiter Lauf GitHub nur nach dem, was sich noch ändern kann. Nur lesend: nichts wird
+gemergt, zurückgedreht oder gestartet. Der Test (`tests/x/claude-quality.sh`) läuft mit erfundenem `gh`, Journal und
+Autofix-Zustand.
+
 ## Der Zustand als Kontext beim Start einer Sitzung
 
 [examples/claude-session-start.sh](../examples/claude-session-start.sh) ist ein `SessionStart`-Hook, der einer neuen Sitzung ein paar Zeilen Kontext gibt: den Branch und wie weit er hinter `origin/main` liegt (nach dem letzten Fetch; `DEPLOYS_SESSION_FETCH=1` holt vorher), die ersten Zeilen von `deploys perf status` und mit `DEPLOYS_SESSION_CONFLICTS=1` die Zahl deiner Pull Requests mit Merge-Konflikten (`deploys prs --json`, das GitHub fragt). Er liest nur: Er ändert keine Datei, keinen Git-Zustand und keine Einstellung, startet keinen Build und endet immer mit 0. Es wird nichts für dich eingerichtet. Kopiere ihn nach `~/.claude/hooks/session-start.sh`, mach ihn mit `chmod +x` ausführbar und trage ihn selbst in `~/.claude/settings.json` ein (der JSON-Block steht oben in der englischen Seite).

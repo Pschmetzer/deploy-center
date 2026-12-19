@@ -30,6 +30,7 @@ ci
 ci-health
 ci-minutes
 claim
+claude-quality
 claude-usage
 clean
 cloud-fit
