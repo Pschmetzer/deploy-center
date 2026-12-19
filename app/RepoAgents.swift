@@ -128,6 +128,7 @@ struct RepoAgentsCard: View {
     @State private var failed = false
     @State private var asking: (repo: String, verb: String, name: String)?
     @State private var askingSync = false
+    @State private var askingLearn = false
     @State private var runs: AgentRuns?
     @State private var result: String?
 
@@ -140,6 +141,11 @@ struct RepoAgentsCard: View {
                 Spacer()
                 if checking { ProgressView().controlSize(.small).accessibilityLabel(L("Loading", "Lädt")) }
                 Button(L("Check", "Prüfen")) { Task { await check() } }.disabled(checking)
+                if report != nil {
+                    Button(L("Learn", "Lernen")) { askingLearn = true }.disabled(checking)
+                        .help(L("From the build fixes merged in each repo, write .claude/rules/build-lessons.md as a pull request.",
+                                "Schreibt aus den gemergten Build-Fixes jedes Repos .claude/rules/build-lessons.md als Pull Request."))
+                }
                 if let n = report?.toMatch, n > 0 {
                     Button(L("Match all (\(n))", "Alle angleichen (\(n))")) { askingSync = true }.disabled(checking)
                 }
@@ -196,6 +202,12 @@ struct RepoAgentsCard: View {
             Button(L("Open PR", "PR öffnen")) { if let a = asking { Task { await open(a) } } }
         } message: {
             Text(L("Nothing is merged or deployed.", "Es wird nichts gemergt oder deployt."))
+        }
+        .confirmationDialog(L("Open a pull request in every repo whose build lessons changed (.claude/rules/build-lessons.md)?",
+                              "In jedem Repo, dessen Build-Lektionen sich geändert haben, einen Pull Request öffnen (.claude/rules/build-lessons.md)?"), isPresented: $askingLearn) {
+            Button(L("Open PRs", "PRs öffnen")) { Task { await run(["agents", "learn", "--all", "--yes"]) } }
+        } message: {
+            Text(L("Only repos with at least two build fixes in 30 days. Nothing is merged or deployed.", "Nur Repos mit mindestens zwei Build-Fixes in 30 Tagen. Es wird nichts gemergt oder deployt."))
         }
         .confirmationDialog(L("Open one pull request per repo that brings its agents back to the templates?",
                               "Je Repo einen Pull Request öffnen, der die Agenten an die Vorlagen angleicht?"), isPresented: $askingSync) {

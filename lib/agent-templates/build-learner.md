@@ -30,4 +30,7 @@ Report:
    from the lockfile once"). Name the project's own command when the history shows it.
 4. Flaky and slow builds, one line each, only when there are any.
 
+If the checklist should reach every session of a repo, say so and name the command: `deploys agents learn <repo>`
+writes it to `.claude/rules/build-lessons.md` as a pull request (the user runs it).
+
 Suggest only what helps a build pass; never suggest a cap, limit, gate or turning autofix off.

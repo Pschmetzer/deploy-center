@@ -9,6 +9,7 @@
 #   deploys agents templates [--json]                    the templates and where each comes from
 #   deploys agents health [--json]                       per repo: agents that differ from their template, recorded ones missing
 #   deploys agents sync [--yes]                          one PR per repo that brings them all back to the templates
+#   deploys agents learn <repo>|--all [--days 30] [--yes]   a PR with .claude/rules/build-lessons.md: what broke the builds, from the merged autofix PRs
 #   deploys agents runs [--days 7] [--json]              the subagent runs the plugin recorded: repo, agent, model, tokens, cost (estimate)
 #   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
 #
@@ -28,7 +29,7 @@
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 
-agents_usage="Usage: deploys agents [--json] | health | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -229,7 +230,7 @@ build-learner	(^|/)(package\.json|Package\.swift|go\.mod|Cargo\.toml|pyproject\.
 agents_suggest_one() {  # agents_suggest_one <slug> <dir>: {repo, suggest: [{name, why}]} for templates the repo lacks
   local slug="$1" d="$2" ref files have out="[]" name re why
   ref="origin/$(repos_default "$d")"
-  files="$(git -C "$d" ls-tree -r --name-only "$ref" 2>/dev/null | grep -v -E '(^|/)(node_modules|vendor|\.git)/')"
+  files="$(git -C "$d" ls-tree -r --name-only "$ref" 2>/dev/null | grep -v -E '(^|/)(node_modules|vendor|\.git)/')" || files=""
   have=" $(git -C "$d" ls-tree --name-only "$ref" .claude/agents/ 2>/dev/null | sed 's|.*/||; s|\.md$||' | tr '\n' ' ') "
   while IFS=$'\t' read -r name re why; do
     case "$have" in *" $name "*) continue ;; esac
@@ -308,6 +309,86 @@ agents_runs() {  # agents_runs [--days N]
     (.runs[0:10][] | "  \(.at[0:16] | sub("T"; " ")) \(.repo) \(.agent) (\(.model // "-"), $\(.usd // "-")): \(.result // "")")' <<<"$out"
 }
 
+agents_kind_of() {  # stdin: text; out: the first kind of ERROR_KIND_RULES (lib/x-error-kind.sh) that matches, or nothing
+  local t kind re fix
+  t="$(cat)"
+  while IFS=$'\t' read -r kind re fix; do
+    [ -n "$re" ] && grep -q -i -E -- "$re" <<<"$t" 2>/dev/null && { echo "$kind"; return 0; }
+  done <<<"${ERROR_KIND_RULES:-}"
+}
+
+agents_lessons() {  # agents_lessons <slug> <days>: the Markdown of .claude/rules/build-lessons.md, or nothing when there is nothing to learn
+  local slug="$1" days="$2" since prs kinds="" n k fix hot
+  since="$(date -u -r $(( $(date +%s) - days * 86400 )) +%Y-%m-%d 2>/dev/null || date -u -d "@$(( $(date +%s) - days * 86400 ))" +%Y-%m-%d)"
+  prs="$(gh pr list --repo "$slug" --state merged --search "merged:>=$since" --limit 200 --json number,title,body,headRefName,files 2>/dev/null \
+    | jq -c '[.[] | select((.headRefName | startswith("claude/autofix-")) or ((.title // "") | test("^autofix\\(|typecheck|type[- ]?check|type error|build (fail|break|is red)|broke the build|failed the (build|web|type)|reds? (that|on main)"; "i")))]')" || return 0
+  n="$(jq length <<<"$prs")"
+  [ "${n:-0}" -ge 2 ] || return 0
+  while IFS= read -r k; do kinds+="$k"$'\n'; done < <(jq -c '.[] | ((.title // "") + "\n" + ((.body // "")[0:4000]))' <<<"$prs" | while IFS= read -r t; do jq -r . <<<"$t" | agents_kind_of || echo unclassified; done)
+  hot="$(jq -r '[.[].files[]?.path] | map(select(test("(^|/)(package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|Package\\.resolved)$") | not))
+    | group_by(.) | map({f: .[0], n: length}) | map(select(.n >= 2)) | sort_by(-.n, .f) | .[0:8][] | "- `\(.f)`: fixed \(.n) times"' <<<"$prs")"
+  echo "# Build lessons"
+  echo
+  echo "Written by \`deploys agents learn\` from the $n build fixes (autofix and fix pull requests) merged in this repo in the last $days days. Read it before"
+  echo "you push; it is rewritten by the next run, so add your own rules elsewhere."
+  echo
+  echo "## What broke the build"
+  echo
+  sort <<<"$kinds" | grep -v '^$' | uniq -c | sort -rn | while read -r c k; do
+    fix="$(awk -F '\t' -v k="$k" '$1 == k { print $3; exit }' <<<"${ERROR_KIND_RULES:-}")"
+    echo "- **$k** ($c time$([ "$c" = 1 ] || echo s))${fix:+: $fix}"
+  done
+  if [ -n "$hot" ]; then
+    echo
+    echo "## Files the fixes touched most"
+    echo
+    echo "$hot"
+  fi
+  echo
+  echo "## Before you push"
+  echo
+  echo "- Rebase on the default branch first; pull requests merged meanwhile are the usual cause of a broken build."
+  grep -q '^types$' <<<"$kinds" && echo "- Run the project's type check after the rebase, also for files you did not touch."
+  grep -q '^lockfile$' <<<"$kinds" && echo "- Changed package.json? Run the install and commit the lockfile with it."
+  grep -q '^module$' <<<"$kinds" && echo "- A new import needs its package in package.json, and a path with the right case."
+  grep -q '^env$' <<<"$kinds" && echo "- A new environment variable must be set on the platform before the merge."
+  grep -q '^lint$' <<<"$kinds" && echo "- Run the linter on the changed files."
+  [ -z "$hot" ] || echo "- Touched a file listed above? Run its tests."
+  return 0
+}
+
+agents_learn() {  # agents_learn [<repo>|--all] [--days N] [--yes]
+  local all="" yes="" repo="" days=30 targets slug d f cur rc=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --all) all=1 ;; --yes) yes=1 ;;
+      --days) days="${2:-}"; shift ;;
+      -*) die_usage "Usage: deploys agents learn <repo>|--all [--days 30] [--yes]" ;;
+      *) repo="$1" ;;
+    esac
+    shift
+  done
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a number" ;; esac
+  [ -n "$all" ] || [ -n "$repo" ] || die_usage "Usage: deploys agents learn <repo>|--all [--days 30] [--yes]"
+  [ -z "$yes" ] || require_write "agents learn"
+  if [ -n "$all" ]; then targets="$(agents_repos)"; else targets="$(agents_find "$repo")"; fi
+  f="$(mktemp)"
+  while IFS=$'\t' read -r slug d; do
+    [ -n "$slug" ] || continue
+    agents_lessons "$slug" "$days" > "$f"
+    if [ ! -s "$f" ]; then echo "$slug: fewer than two build fixes in $days days, nothing to learn"; continue; fi
+    [ -z "$yes" ] || repos_fetch "$d" >/dev/null || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+    cur="$(git -C "$d" show "origin/$(repos_default "$d"):.claude/rules/build-lessons.md" 2>/dev/null)" || cur=""
+    if [ "$cur" = "$(cat "$f")" ]; then echo "$slug: the lessons are up to date"; continue; fi
+    if [ -z "$yes" ]; then echo "$slug: would open a PR with .claude/rules/build-lessons.md:"; sed 's/^/  /' "$f"; continue; fi
+    if agents_pending "$d" "lessons"; then echo "$slug: a lessons PR is open already"; continue; fi
+    if cur="$(agents_pr "$slug" "$d" "learn-lessons" "agents: build lessons from the last $days days" "put:.claude/rules/build-lessons.md:$f")"; then echo "$slug: $cur"; else echo "$slug: $cur"; rc=1; fi
+  done <<<"$targets"
+  rm -f "$f"
+  [ -n "$yes" ] || echo "Nothing changed. Add --yes to open these pull requests."
+  return "$rc"
+}
+
 x_agents_main() {
   case "${1:-}" in
     ""|list) agents_list ;;
@@ -322,6 +403,7 @@ x_agents_main() {
         <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
     health) agents_health ;;
+    learn) shift; agents_learn "$@" ;;
     runs) shift; agents_runs "$@" ;;
     record-run) agents_record_run ;;
     suggest) agents_suggest "${2:-}" ;;
