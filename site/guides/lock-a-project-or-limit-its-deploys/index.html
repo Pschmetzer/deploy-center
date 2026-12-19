@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Lock one project, or limit its deploys an hour · Deploy Center">
 <meta property="og:description" content="Close one project for starts while a migration runs, or brake a loop of deploys at n an hour or a day before it costs build minutes: deploys lock and deploys limit.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/lock-a-project-or-limit-its-deploys/",
   "mainEntityOfPage": "https://deploycenter.app/guides/lock-a-project-or-limit-its-deploys/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Lock one project, or limit how often it is deployed</h1>
 <p class="answer"><code>deploys lock &lt;project&gt; "why"</code> closes one project for starts until someone runs <code>deploys unlock</code>: no time window, unlike a deploy freeze, which closes every project at set times. <code>deploys limit &lt;project&gt; 3/h</code> lets a project start at most that many production deploys an hour or a day, which brakes a loop of deploys from a script, a hook or a bot. Over either, a start is refused unless it carries <code>--force "why"</code>, and the reason goes into the journal.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/projekt-sperren-oder-deploys-begrenzen/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="lock">1. Lock a project</h2>

@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="en_US">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Find flaky deploy builds: when a retry helped · Deploy Center">
 <meta property="og:description" content="Which projects fail a build and pass on the next try without a fix? deploys flaky reads the deploy journal and lists quick retries, those at the same commit apart.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/guides/find-flaky-deploy-builds/",
   "mainEntityOfPage": "https://deploycenter.app/guides/find-flaky-deploy-builds/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "en",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -174,7 +174,7 @@
 <p class="crumbs"><a href="/">Home</a> › <a href="/guides/">Guides</a></p>
 <h1>Find flaky deploy builds: the projects where a retry helped</h1>
 <p class="answer"><code>deploys flaky</code> reads the deploy journal for the last 30 days and counts quick retries: a failed build followed by a new start of the same project within 30 minutes. When both journal lines name their commit and it changed, a fix went out and that is no retry; a retry at the very same commit is counted apart, as the surest sign. A project with two or more is listed, the most first. It only reads.</p>
-<p class="meta">Last updated <time datetime="2026-12-14">14 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
+<p class="meta">Last updated <time datetime="2026-12-18">18 December 2026</time> · by Patrick Schmetzer, author of Deploy Center</p>
 <p class="langnote"><a href="/de/anleitungen/wackelige-deploy-builds-finden/" hreflang="de" lang="de">Deutsche Fassung</a></p>
 
 <h2 id="run">1. Run it</h2>
