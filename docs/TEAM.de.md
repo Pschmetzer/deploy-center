@@ -348,6 +348,16 @@ Center fragt `orgs/<owner>/members/<login>`; eine Antwort, die es nicht lesen ka
 Mitarbeiter mit Schreibrecht gibt dann nicht mehr frei. In einem Repo einer Person statt einer Organisation zählt damit kein
 Label. `overrides.json` auf deinem Mac kann es einschalten, nie aus. Die iPhone-App zählt genauso (`ios/App/TeamRules.swift`).
 
+### Mehr Freigaben an manchen Tagen und vom Handy
+
+`"approvalsByDay": {"fri": 2, "sat": 3, "tz": "Europe/Berlin"}` (oben oder je Projekt) verlangt an diesen Wochentagen mehr
+Freigaben: Ein Deploy braucht dann den höheren Wert aus diesem und `approvals`. Der Tag gilt in `tz` (Standard UTC); eine
+Zeitzone, die Deploy Center nicht kennt, hält den Deploy zu, bis die Datei stimmt. Ein Tag mit 0 oder ohne Zahl lässt
+`approvals` stehen und senkt es nie. `overrides.json` auf deinem Mac kann einen Tag erhöhen, nie senken oder die Zeitzone
+ändern. `"iphone": {"approvals": 2}` verlangt dasselbe von einem Deploy aus der iPhone-App: Er braucht dann mindestens so
+viele. Der Mac liest es nicht. `deploys team ask` zeigt die Zahl von heute; die iPhone-App rechnet genauso
+(`ios/App/TeamRules.swift`).
+
 ### Freigaben mit Begründung
 
 `"approvalComment": true` (oben oder pro Projekt) zählt eine Freigabe nur mit einer geschriebenen Begründung, für das

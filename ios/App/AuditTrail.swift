@@ -19,12 +19,15 @@ enum AuditTrail {
         lock.lock(); defer { lock.unlock() }
         guard let file, let t = AuditLog.appending(e, to: read(file)) else { return false }
         do {
-            try AuditLog.trimmed(t, keep: keep).write(to: file, atomically: true, encoding: .utf8)
+            let data = Data(AuditLog.trimmed(t, keep: keep).utf8)
+            #if os(iOS)
+            // Protected from the first write on, as the rest of the app's files (not only set afterwards).
+            try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            #else
+            try data.write(to: file, options: .atomic)
+            #endif
             // On this device only, as the rest of the app's data: an export is how it leaves.
             var f = file, rv = URLResourceValues(); rv.isExcludedFromBackup = true; try? f.setResourceValues(rv)
-            #if os(iOS)
-            try? (file as NSURL).setResourceValue(URLFileProtection.completeUntilFirstUserAuthentication, forKey: .fileProtectionKey)
-            #endif
             return true
         } catch { return false }
     }
