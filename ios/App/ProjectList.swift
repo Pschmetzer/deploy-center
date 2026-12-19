@@ -216,8 +216,11 @@ struct ProjectList: View {
             Text(L("Waiting", "Wartet")).tag(Scope.waiting)
             Text(L("Building", "Baut")).tag(Scope.building)
             Text(L("Failed", "Fehler")).tag(Scope.failed)
-            Text("Vercel").tag(Scope.vercel)
-            Text("Render").tag(Scope.render)
+            // The host scopes only when there are two hosts to tell apart.
+            if Set(store.projects.map(\.provider)).count > 1 {
+                Text("Vercel").tag(Scope.vercel)
+                Text("Render").tag(Scope.render)
+            }
         }
         .searchFocused($searchFocus)
         .searchSuggestions {
@@ -234,11 +237,20 @@ struct ProjectList: View {
         // ⌘1–4 and ⌘P (Shortcuts.swift).
         .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
         // VoiceOver's rotor: from one failed project to the next.
-        .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: store.projects.filter { $0.failed && matches($0) },
+        .accessibilityRotor(L("Failed projects", "Fehlgeschlagene Projekte"), entries: sort.sorted(store.projects.filter { $0.failed && matches($0) }),
+                            entryLabel: \.shownName)
+        .accessibilityRotor(L("Waiting projects", "Wartende Projekte"), entries: sort.sorted(store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && matches($0) }),
+                            entryLabel: \.shownName)
+        .accessibilityRotor(L("Pinned projects", "Angeheftete Projekte"), entries: sort.sorted(store.projects.filter { pins.contains($0.key) && matches($0) }),
                             entryLabel: \.shownName)
         // ⌘F, for a keyboard on the iPad.
         .background { Button("") { searchFocus = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true) }
-        .refreshable { await store.refreshByHand() }
+        .refreshable {
+            await store.refreshByHand()
+            // A pull with nothing new still says it worked.
+            if Haptics.on { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+            AccessibilityNotification.Announcement(L("Updated", "Aktualisiert")).post()
+        }
         .overlay(alignment: .top) { if store.loading && store.projects.isEmpty { SkeletonRows() } }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -247,7 +259,7 @@ struct ProjectList: View {
             }
             ToolbarItem(placement: .topBarLeading) {
                 Menu {
-                    Picker(L("Sort", "Sortierung"), selection: $sort) {
+                    Picker(L("Sort: \(sort.title)", "Sortierung: \(sort.title)"), selection: $sort) {
                         ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     Picker(L("Row detail", "Zeilendetails"), selection: $density) {
@@ -256,21 +268,28 @@ struct ProjectList: View {
                     Toggle(L("Hide up-to-date projects", "Aktuelle Projekte ausblenden"), isOn: $onlyChanged)
                     Toggle(L("Group by repository", "Nach Repository gruppieren"), isOn: $byRepo)
                     if byRepo {
-                        Button(L("Collapse all groups", "Alle Gruppen zuklappen")) {
-                            UserDefaults.standard.set(RepoGroups.groups(store.projects).map(\.repo), forKey: RepoGroups.collapsedKey); collapsedRepos = RepoGroups.collapsed()
+                        // Groups with a failed project stay open; only the sensible one of the two is offered.
+                        let calm = RepoGroups.groups(store.projects).filter { g in !g.projects.contains { $0.failed } }.map(\.repo)
+                        if !calm.allSatisfy({ collapsedRepos.contains($0) }) {
+                            Button(L("Collapse all groups", "Alle Gruppen zuklappen")) {
+                                UserDefaults.standard.set(calm, forKey: RepoGroups.collapsedKey); collapsedRepos = RepoGroups.collapsed()
+                            }
                         }
-                        Button(L("Expand all groups", "Alle Gruppen aufklappen")) {
-                            UserDefaults.standard.removeObject(forKey: RepoGroups.collapsedKey); collapsedRepos = []
+                        if !collapsedRepos.isEmpty {
+                            Button(L("Expand all groups", "Alle Gruppen aufklappen")) {
+                                UserDefaults.standard.removeObject(forKey: RepoGroups.collapsedKey); collapsedRepos = []
+                            }
                         }
                     }
                     ShareLink(item: ListMarkdown.text(store.projects)) { Label(L("Share list as Markdown", "Liste als Markdown teilen"), systemImage: "text.badge.checkmark") }
+                    ShareLink(item: ListMarkdown.text(store.projects.filter(matches))) { Label(L("Share visible as Markdown", "Sichtbare als Markdown teilen"), systemImage: "text.badge.checkmark") }
                     Divider()
                     Button { sheet = .select } label: { Label(L("Select projects …", "Projekte auswählen …"), systemImage: "checklist") }
                     Button { sheet = .today } label: { Label(L("Today card …", "Heute-Karte …"), systemImage: "rectangle.on.rectangle") }
-                    if store.demo || store.token(.vercel) != nil {
-                        Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …"), systemImage: "gauge.with.needle") }
-                    }
-                } label: { Image(systemName: "ellipsis.circle") }
+                    let vercelKey = store.demo || store.token(.vercel) != nil
+                    Button { sheet = .buildTime } label: { Label(L("Build time …", "Build-Zeit …") + (vercelKey ? "" : L(" (Vercel only)", " (nur Vercel)")), systemImage: "gauge.with.needle") }
+                        .disabled(!vercelKey)
+                } label: { Image(systemName: sort == .standard ? "ellipsis.circle" : "ellipsis.circle.fill") }
                 .accessibilityLabel(L("List options", "Listenoptionen"))
             }
         }
@@ -310,9 +329,14 @@ struct ProjectList: View {
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
                 Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
-                    .tint(.orange)
+                    .tint(Color.warningText)
+                if p.group == .waiting {
+                    Button { Snooze.hide(p.key); hidden = Snooze.active() } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
+                        .tint(.gray)
+                }
             }
-            .swipeActions(edge: .trailing) {
+            .hoverEffect(.highlight)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if asks.canDeploy(p, store) {
                     Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
                         .tint(.accentColor)
@@ -364,12 +388,12 @@ struct ProjectList: View {
         switch scope {
         case .all: break
         case .waiting: if p.group != .waiting { return false }
-        case .building: if !p.building { return false }
+        case .building: if !p.building && store.running[p.key] == nil { return false }
         case .failed: if !p.failed { return false }
         case .vercel: if p.provider != .vercel { return false }
         case .render: if p.provider != .render { return false }
         }
-        if onlyChanged && p.group == .live { return false }
+        if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
         let q = ListSearch(query)
         return q.isEmpty || q.matches(p, pinned: pins.contains(p.key))
     }
