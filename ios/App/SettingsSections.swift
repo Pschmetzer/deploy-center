@@ -126,6 +126,16 @@ extension SettingsView {
                     Spotlight.index(store.projects, demo: store.demo)
                     AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
                 }
+            // Shared build logs and error texts hide IP addresses too (IDEEN-74 J759; DEPLOYS_MASK_IPS on the Mac).
+            Toggle(L("Mask IP addresses in shared logs", "IP-Adressen in geteilten Logs maskieren"), isOn: $maskIPs)
+                .onChange(of: maskIPs) { _, on in LogMask.maskIPs = on || ManagedConfig.current.maskIPs == true }
+            // How long the deploy history of a project stays for offline reading (IDEEN-74 J761); the company's period wins.
+            if ManagedConfig.current.retentionDays == nil {
+                Picker(L("Keep deploy history", "Deploy-Verlauf behalten"), selection: $historyDays) {
+                    ForEach(Retention.choices, id: \.self) { Text(L("\($0) days", "\($0) Tage")).tag($0) }
+                }
+                .onChange(of: historyDays) { _, d in HistoryCache.prune(days: d) }
+            }
         } header: { Text(L("Protection", "Schutz")) } footer: {
             VStack(alignment: .leading, spacing: 8) {    // 8 pt: paragraphs stay apart at the largest sizes (IDEEN-74 ui 1241)
                 Text(L("Lock the app: asks for \(store.unlockName) when Deploy Center opens or comes back after the time under “Lock after”, and hides the list in the app switcher. The demo does not lock.",

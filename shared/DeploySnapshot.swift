@@ -214,6 +214,8 @@ struct DeploySnapshot: Codable, Equatable {
     }
 
     static let fileName = "snapshot.json"
+    /// The largest snapshot a widget reads (2 MB; a list of hundreds of projects is far below it).
+    static let maxBytes = 2 * 1024 * 1024
     /// The widget's kind, for a reload of just this widget.
     static let widgetKind = "DeployCenterWaiting"
     /// The "Today" widget's kind: the app reloads only it when only the day's numbers changed.
@@ -254,6 +256,9 @@ struct DeploySnapshot: Codable, Equatable {
 
     static func readOutcome(_ url: URL? = groupURL) -> (snapshot: DeploySnapshot?, problem: ReadProblem?) {
         guard let url else { return (nil, .noContainer) }
+        // Only the snapshot crosses into the widgets, and never a file larger than maxBytes (IDEEN-74 I713): whatever
+        // wrote a larger one, a widget has little memory.
+        if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > maxBytes { return (nil, .unreadable) }
         guard let data = try? Data(contentsOf: url) else { return (nil, .missing) }
         if let s = try? decoder.decode(DeploySnapshot.self, from: data) { return (s, nil) }
         struct Head: Decodable { let version: Int? }

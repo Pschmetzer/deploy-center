@@ -77,6 +77,10 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `requireApprovals` | Zahl | 0 bis 5 Freigaben für einen Produktions-Deploy, mindestens; deploy-center.json kann mehr verlangen. |
 | `freezeCalendar` | Liste | Zeiträume wie 2026-12-20/2027-01-02 oder 2026-12-20T18:00/2027-01-02T08:00: dann keine Produktions-Deploys. |
 | `showCosts` | true/false | false: Build-Kosten, Budgets und Ersparnis werden am Gerät nicht gezeigt. |
+| `retentionDays` | Zahl | 1 bis 365: Tage, die der Deploy-Verlauf auf dem iPhone bleibt; ältere werden beim Start gelöscht. Leer: 7/30/90 nach Wahl der Person, 30 als Standard. |
+| `requestTimeoutSeconds` | Zahl | 10 bis 120: wie lange eine Anfrage wartet, für langsame Firmen-Proxys. Leer: 30. |
+| `minRefreshMinutes` | Zahl | 1 bis 1440: kürzester automatischer Abruf, wenn die App zurückkommt, schont das API-Limit des Teams. Ziehen zum Aktualisieren geht weiter. |
+| `maskIPs` | true/false | An: geteilte Build-Logs und Fehlertexte verbergen IPv4- und IPv6-Adressen. Die Person kann es nicht ausschalten. |
 
 Listen können echte Listen sein oder ein Text mit Kommas (manche Konsolen kennen keine Listen). Muster in `blockedProjects` und `readOnlyProjects` wirken wie die Rollen in deploy-center.json: der genaue Name in beliebiger Schreibung, `shop-*` (beginnt mit), `*-prod` (endet mit) oder `*` (alle).
 

@@ -485,7 +485,9 @@ struct RootView: View {
         store.forgetKeptTokens()    // the keychain may have changed while the app was away
         let had = store.linked
         await store.refreshLink()
-        let old = store.loadedAt.map { Date().timeIntervalSince($0) > 5 * 60 } ?? true
+        // Never more often than the company allows (MDM minRefreshMinutes: the team's API limit, IDEEN-74 I701).
+        let every = NetGuard.refreshInterval(own: 5 * 60, managedMinimumMinutes: ManagedConfig.current.minRefreshMinutes)
+        let old = store.loadedAt.map { Date().timeIntervalSince($0) > every } ?? true
         // After a dead spot: at once, however young the list (IDEEN-74 ui 1560).
         guard store.linked != had || old || store.offline || !store.stale.isEmpty else { return }
         // The numbers are about to jump: say so (IDEEN-74 ui 1518).

@@ -276,7 +276,7 @@ enum Policy {
 
     /// A ticket like OPS-123 or #123 in a commit message or pull request title.
     /// Words that look like a ticket key and are none (UTF-8, ISO-8601, SHA-256 …).
-    static let notTickets: Set<String> = ["UTF", "ISO", "SHA", "RFC", "TLS", "SSL", "HTTP", "IPV", "MD", "ES", "WCAG"]
+    static var notTickets: Set<String> { Ticket.notTickets }   // ios/App/ChangeRecord.swift
 
     static func hasTicket(_ text: String) -> Bool {
         if text.range(of: #"#[0-9]+\b"#, options: .regularExpression) != nil { return true }

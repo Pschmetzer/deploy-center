@@ -73,6 +73,8 @@ func explain(_ error: Error) -> String {
         case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
             return L("The service cannot be reached.", "Der Dienst ist nicht erreichbar.")
         case .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate, .serverCertificateNotYetValid, .clientCertificateRejected:
+            // An untrusted certificate in a company network: TLS inspection by a proxy (IDEEN-74 I673).
+            if let hint = NetGuard.tlsHint(urlErrorCode: u.code.rawValue), u.code == .serverCertificateUntrusted { return hint }
             return L("The secure connection failed. A network with a login page or a proxy can cause this.",
                      "Die sichere Verbindung ist fehlgeschlagen. Ein Netz mit Anmeldeseite oder ein Proxy kann der Grund sein.")
         case .cancelled: return L("Canceled.", "Abgebrochen.")
@@ -90,6 +92,22 @@ func explain(_ error: Error) -> String {
         return L("The answer is not JSON. Is this network asking for a login?", "Die Antwort ist kein JSON. Verlangt dieses Netz eine Anmeldung?")
     }
     return error.localizedDescription
+}
+
+/// Follows a redirect only to the same host over HTTPS; to any other host none is followed, so the key in the
+/// Authorization header never goes there (IDEEN-74 I707–I709). The decision is NetGuard's, tested on its own.
+final class RedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    static let shared = RedirectGuard()
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        let from = task.originalRequest?.url
+        guard NetGuard.followRedirect(from: from, to: request.url) else { return nil }
+        var next = request
+        if NetGuard.redirectHeaders(next.allHTTPHeaderFields ?? [:], from: from, to: request.url)["Authorization"] == nil {
+            next.setValue(nil, forHTTPHeaderField: "Authorization")
+        }
+        return next
+    }
 }
 
 /// One small HTTP helper: Bearer token, JSON in and out. GETs are retried twice on 5xx, 429 and a
@@ -134,7 +152,8 @@ struct HTTP {
     @TaskLocal static var inBackground = false
     /// Longer waits than this are not slept through: the call fails with the time.
     static var longestWait: Double { inBackground ? 2 : 8 }
-    static var timeout: TimeInterval { inBackground ? 10 : 30 }
+    /// The company's timeout for slow proxies (MDM requestTimeoutSeconds, IDEEN-74 I674) holds in the foreground.
+    static var timeout: TimeInterval { inBackground ? 10 : NetGuard.timeout(managed: ManagedConfig.current.requestTimeoutSeconds, own: 30) }
     /// A dropped connection is tried again (GETs only).
     private static let retryable: Set<URLError.Code> = [.timedOut, .networkConnectionLost, .cannotConnectToHost, .dnsLookupFailed]
 
@@ -163,11 +182,28 @@ struct HTTP {
         while true {
             attempt += 1
             let fresh: Data, resp: URLResponse
-            do { (fresh, resp) = try await via.data(for: r) }
-            catch let e as URLError where method == "GET" && attempt < 3 && Self.retryable.contains(e.code) {
-                try await Task.sleep(for: .seconds(min(Double(2 * attempt), Self.longestWait))); continue
+            let started = Date()
+            // A redirect is followed only to the same host over HTTPS (RedirectGuard, IDEEN-74 I707).
+            do { (fresh, resp) = try await via.data(for: r, delegate: RedirectGuard.shared) }
+            catch let e as URLError {
+                NetLog.shared.note(method: method, url: url, status: 0, ms: Int(Date().timeIntervalSince(started) * 1000), bytes: 0,
+                                   kind: NetGuard.kind(urlErrorCode: e.code.rawValue).rawValue)
+                if NetGuard.mayRetry(method: method), attempt < 3, Self.retryable.contains(e.code),
+                   let wait = NetGuard.backoff(attempt: attempt, retryAfter: nil, longest: Self.longestWait, jitter: Double.random(in: 0...1)) {
+                    try await Task.sleep(for: .seconds(wait)); continue
+                }
+                throw e
             }
             let http = resp as? HTTPURLResponse
+            NetLog.shared.note(method: method, url: url, status: http?.statusCode ?? 0, ms: Int(Date().timeIntervalSince(started) * 1000), bytes: fresh.count)
+            // An answer this large is not read on (a broken proxy, or a network that wants the memory): I704.
+            if NetGuard.tooLarge(bytes: fresh.count, expected: resp.expectedContentLength) {
+                throw APIError(status: 0, message: NetGuard.tooLargeText)
+            }
+            // A Wi-Fi login page instead of the API's JSON: say so instead of "not JSON" (I735).
+            if let http, NetGuard.captivePortal(status: http.statusCode, contentType: http.value(forHTTPHeaderField: "Content-Type"), body: fresh) {
+                throw APIError(status: 0, message: NetGuard.captiveText)
+            }
             if let http, let h = url.host { KeyHealth.note(host: h) { http.value(forHTTPHeaderField: $0) } }
             var code = http?.statusCode ?? 0
             var data = fresh
@@ -175,9 +211,9 @@ struct HTTP {
             if code == 304, let cached { code = 200; data = cached.data }
             let limited = code == 429 || Self.rateLimited(http)
             // Never retry a POST: it may already have started a build.
-            if method == "GET", attempt < 3, limited || code >= 500 {
-                let wait = Self.retryAfter(http) ?? Double(3 * attempt)
-                if wait <= Self.longestWait { try await Task.sleep(for: .seconds(max(1, wait))); continue }
+            if NetGuard.mayRetry(method: method), attempt < 3, limited || code >= 500,
+               let wait = NetGuard.backoff(attempt: attempt + 1, retryAfter: Self.retryAfter(http), longest: Self.longestWait, jitter: Double.random(in: 0...1)) {
+                try await Task.sleep(for: .seconds(wait)); continue
             }
             guard (200..<300).contains(code) else {
                 if limited {

@@ -717,20 +717,20 @@ diese Lücke zuerst.
 662. ✅ Prüfung: jede API-Route im Code steht in der Tabelle (Python sammelt Pfade aus `get(`/`post(`). — neu `ios/Tests/check-routes.py` — vollständige Doku — M — Cloud — ios/Tests/check-gates.py (Regel routes)
 663. ✅ Liste der Schreib-Aufrufe (POST/PATCH/DELETE) mit Ort und Bestätigung. — Doku + Prüfung — Audit „was kann die App ändern“ — S — Cloud — Tabelle in docs/IPHONE-DATA.md, Spalte „Asks first“
 664. ✅ Prüfung: jeder Schreib-Aufruf liegt in einer Funktion, die Face ID verlangt (Aufrufgraph grob). — `check-gates.py` — Regel — M — Cloud — vorhanden: check-security.py Regel faceid
-665. Netzwerk-Protokoll in der App (letzte 200 Aufrufe: Host, Pfad ohne IDs, Status, Dauer; keine Header). — neu `NetLog.swift` — Transparenz, Support — M — Cloud
-666. Reine Logik Pfad-Normalisierung (IDs → `:id`). — `NetLog.swift` — Datenminimierung — S — Cloud
+665. ✅ Netzwerk-Protokoll in der App (letzte 200 Aufrufe: Host, Pfad ohne IDs, Status, Dauer; keine Header). — neu `NetLog.swift` — Transparenz, Support — M — Cloud — NetLog.swift (200 Aufrufe im Speicher), in HTTP.send eingehängt
+666. ✅ Reine Logik Pfad-Normalisierung (IDs → `:id`). — `NetLog.swift` — Datenminimierung — S — Cloud — NetLog.normalize (:id, :name, ohne Query)
 667. Netzwerk-Protokoll-Ansicht. — Views — Support — S — Mac
-668. Netzwerk-Protokoll im Diagnose-Paket (normalisiert). — `Diagnostics.swift` — Support — S — Cloud
-669. Datenmenge je Anbieter und Tag (Bytes) anzeigen. — `NetLog.swift` — Mobilfunk-Budget — S — Cloud
+668. ✅ Netzwerk-Protokoll im Diagnose-Paket (normalisiert). — `Diagnostics.swift` — Support — S — Cloud — Diagnostics.Facts.network = NetLog.report
+669. ✅ Datenmenge je Anbieter und Tag (Bytes) anzeigen. — `NetLog.swift` — Mobilfunk-Budget — S — Cloud — NetLog.bytesPerHostAndDay, Zeile „Bytes <Tag>“ in der Diagnose
 670. Nur WLAN für Hintergrundabruf (Option, MDM). — `KeepAlive.swift` — Kosten/Policy — S — Mac
 671. Roaming: Hintergrundabruf aus (Option). — `KeepAlive.swift` — Kosten — S — Mac
 672. Proxy-Erkennung (System-Proxy aktiv) im Diagnose-Text. — `Diagnostics.swift` — Support in Firmennetzen — S — Mac
-673. Fehlertext bei TLS-Inspektion („Zertifikat einer Firmen-CA“). — `FailureHint.swift` — klare Ursache — S — Cloud
-674. Zeitüberschreitungen je Anbieter konfigurierbar per MDM (langsame Firmen-Proxys). — `ManagedConfig.swift` — Stabilität — S — Cloud
-675. Wiederholungen mit Backoff und Jitter (Lesen), nie automatisch für Schreib-Aufrufe. — `Clients.swift` — Robustheit ohne Doppel-Deploy — S — Cloud
-676. Reine Logik Backoff (Grenzen, Retry-After-Header). — `Clients.swift` — testbar — S — Cloud
-677. Test: POST wird nie automatisch wiederholt. — Tests — Regel — S — Cloud
-678. `Retry-After` und `X-RateLimit-Reset` respektieren. — `Clients.swift` — fair — S — Cloud
+673. ✅ Fehlertext bei TLS-Inspektion („Zertifikat einer Firmen-CA“). — `FailureHint.swift` — klare Ursache — S — Cloud — NetGuard.tlsHint (-1202 → Firmen-Proxy mit TLS-Prüfung, Hosts genannt), in explain()
+674. ✅ Zeitüberschreitungen je Anbieter konfigurierbar per MDM (langsame Firmen-Proxys). — `ManagedConfig.swift` — Stabilität — S — Cloud — MDM requestTimeoutSeconds (10–120) → HTTP.timeout
+675. ✅ Wiederholungen mit Backoff und Jitter (Lesen), nie automatisch für Schreib-Aufrufe. — `Clients.swift` — Robustheit ohne Doppel-Deploy — S — Cloud — NetGuard.backoff mit Jitter; nur GET/HEAD
+676. ✅ Reine Logik Backoff (Grenzen, Retry-After-Header). — `Clients.swift` — testbar — S — Cloud — NetGuard.backoff (Grenzen, Retry-After) getestet
+677. ✅ Test: POST wird nie automatisch wiederholt. — Tests — Regel — S — Cloud — NetGuard.mayRetry getestet; check-gates verlangt es in Clients.swift
+678. ✅ `Retry-After` und `X-RateLimit-Reset` respektieren. — `Clients.swift` — fair — S — Cloud — vorhanden (HTTP.retryAfter) und in NetGuard.backoff
 679. ✅ User-Agent ohne Gerätedaten (nur „DeployCenter-iOS/<Version>“). — `Clients.swift` — Datenschutz — S — Cloud — vorhanden: Clients.swift
 680. ✅ Prüfung: User-Agent-Format. — `check-hosts.py` — Regel — S — Cloud — check-gates.py
 681. ✅ Kein Cookie-Speicher (ephemeral URLSession). — `Clients.swift` — keine Spuren — S — Cloud — vorhanden: ephemeral
@@ -753,19 +753,19 @@ diese Lücke zuerst.
 698. Test: ohne Schlüssel keine Client-Erzeugung. — Tests — Regel — S — Cloud
 699. ✅ Statusseiten-Links (vorhanden) nur öffnen, nie abrufen. — Prüfung — Regel — S — Cloud — check-gates.py
 700. ✅ Doku: Firewall-Regeln für Mac-Seite (CLI-Hosts) getrennt von iPhone. — Doku — IT — S — Cloud — docs/IPHONE-DATA.md
-701. Abruf-Intervall per MDM begrenzen (mindestens 5 min im Vordergrund-Auto-Refresh). — `ManagedConfig.swift` — API-Kontingent des Teams — S — Cloud
+701. ✅ Abruf-Intervall per MDM begrenzen (mindestens 5 min im Vordergrund-Auto-Refresh). — `ManagedConfig.swift` — API-Kontingent des Teams — S — Cloud — MDM minRefreshMinutes → NetGuard.refreshInterval in refreshOnReturn
 702. Team-weites API-Kontingent schonen: Hinweis, wenn dieses Gerät > 30 % des Limits nutzt. — `KeyHealth.swift` — Fairness — S — Cloud
 703. ✅ ETag-Nutzung für GitHub (vorhanden?) auch für Teamdatei und Org-Abfragen. — `ClientGitHub.swift` — Kontingent — S — Mac — vorhanden: ETags in Clients.swift; Teamdatei und Org kommen vom Mac-Snapshot, das iPhone fragt sie nicht ab
-704. Antwortgrößen begrenzen (z. B. 5 MB) gegen Speicher-Angriffe. — `Clients.swift` — Robustheit — S — Cloud
-705. Reine Logik Größenprüfung vor JSON-Decodierung. — `Clients.swift` — testbar — S — Cloud
-706. Test: übergroße Antwort → Fehler statt Absturz. — Tests — Robustheit — S — Cloud
-707. Redirects nur auf denselben Host folgen (API). — `Clients.swift` — Schlüssel nicht umleiten — S — Cloud
-708. Test: Redirect auf fremden Host wird nicht verfolgt (Delegate-Logik als reine Funktion). — Tests — Sicherheit — S — Cloud
-709. Authorization-Header beim Redirect entfernen (falls doch). — `Clients.swift` — Sicherheit — S — Cloud
+704. ✅ Antwortgrößen begrenzen (z. B. 5 MB) gegen Speicher-Angriffe. — `Clients.swift` — Robustheit — S — Cloud — NetGuard.maxBytes 8 MB (auch Content-Length) in HTTP.send
+705. ✅ Reine Logik Größenprüfung vor JSON-Decodierung. — `Clients.swift` — testbar — S — Cloud — NetGuard.tooLarge
+706. ✅ Test: übergroße Antwort → Fehler statt Absturz. — Tests — Robustheit — S — Cloud — privacy-net-tests.swift
+707. ✅ Redirects nur auf denselben Host folgen (API). — `Clients.swift` — Schlüssel nicht umleiten — S — Cloud — RedirectGuard (URLSessionTaskDelegate) mit NetGuard.followRedirect
+708. ✅ Test: Redirect auf fremden Host wird nicht verfolgt (Delegate-Logik als reine Funktion). — Tests — Sicherheit — S — Cloud — privacy-net-tests.swift
+709. ✅ Authorization-Header beim Redirect entfernen (falls doch). — `Clients.swift` — Sicherheit — S — Cloud — NetGuard.redirectHeaders, RedirectGuard entfernt Authorization
 710. Log-Links (Vercel-Build-Log über API) nie mit Token in URL teilen. — `BuildLogView` — Sicherheit — S — Cloud
 711. Preview-URLs teilen: Hinweis, wenn Preview geschützt/öffentlich. — `PreviewListView` — Datenschutz — S — Mac
 712. ✅ Vercel-Share-Links (Protection Bypass) nie erzeugen, nur Hinweis. — Doku — Sicherheit — S — Cloud — docs/IPHONE-DATA.md (App erzeugt nie Share-Links)
-713. Datenfluss Widgets ↔ App Group: nur Snapshot, Größe begrenzt (Prüfung). — `check-gates.py` — Regel — S — Cloud
+713. ✅ Datenfluss Widgets ↔ App Group: nur Snapshot, Größe begrenzt (Prüfung). — `check-gates.py` — Regel — S — Cloud — DeploySnapshot.maxBytes 2 MB beim Lesen; check-gates prüft es
 714. ✅ Siri-Daten verlassen Gerät? Antworten lokal – Doku. — Doku — Datenschutz — S — Cloud — docs/IPHONE-DATA.md
 715. ✅ Spotlight-Index lokal, nicht in iCloud – Doku und `isEligibleForSearch` lokal. — Doku — Datenschutz — S — Cloud — docs/IPHONE-DATA.md; Activities mit isEligibleForSearch = false (vorhanden)
 716. ✅ Handoff überträgt nur Projekt-ID – Doku. — Doku — Datenschutz — S — Cloud — docs/IPHONE-DATA.md
@@ -776,23 +776,23 @@ diese Lücke zuerst.
 721. ✅ Tabelle „Daten auf dem Gerät“ (Art, Ort, Schutzklasse, Löschung). — `docs/SECURITY-MODEL.md` — DSFA — S — Cloud — docs/IPHONE-DATA.md
 722. ✅ Prüfung: Tabelle nennt jede `UserDefaults`-Taste (Python sammelt `forKey:`). — `scripts/check-device-data.py` — vollständig — M — Cloud — scripts/check-device-data.py
 723. ✅ App-Group-Inhalt dokumentiert (Snapshot, Widget-Filter). — Doku — DSFA — S — Cloud — docs/IPHONE-DATA.md
-724. Daten-Löschfristen: Cache 30 Tage, Mitteilungsverlauf 30 Tage (vorhanden), Audit-Log nach Policy. — Doku — Speicherbegrenzung — S — Cloud
-725. Reine Logik Löschfristen zentral (`Retention.swift`). — neu — testbar — S — Cloud
-726. Löschung beim Start ausführen und im Audit-Log zählen. — `Retention.swift` — Nachweis — S — Cloud
+724. ✅ Daten-Löschfristen: Cache 30 Tage, Mitteilungsverlauf 30 Tage (vorhanden), Audit-Log nach Policy. — Doku — Speicherbegrenzung — S — Cloud — docs/IPHONE-DATA.md (Verlauf 30 Tage, 7/30/90, MDM retentionDays)
+725. ✅ Reine Logik Löschfristen zentral (`Retention.swift`). — neu — testbar — S — Cloud — Retention.swift
+726. ✅ Löschung beim Start ausführen und im Audit-Log zählen. — `Retention.swift` — Nachweis — S — Cloud — HistoryCache.prune beim Start (AppDelegate); Retention.Report.entry liefert den Audit-Eintrag data.deleted
 727. ✅ Doku: Backups (iCloud-Backup enthält App-Daten außer ThisDeviceOnly-Schlüssel). — `docs/SECURITY-MODEL.md` — Klarheit — S — Cloud — docs/IPHONE-DATA.md
 728. ✅ Caches vom Backup ausschließen (`isExcludedFromBackup`). — `HistoryCache.swift` — weniger Kopien — S — Mac — vorhanden: last-projects, failed-logs, snapshot
 729. ✅ Prüfung: Cache-Ordner gesetzt mit Backup-Ausschluss. — `check-gates.py` — Regel — S — Cloud — check-gates.py (Regel backup)
 730. Audit-Log im Backup? Policy-Schalter (Standard: ja, damit Nachweis überlebt). — `AuditLog.swift` — Abwägung — S — Cloud
 731. ✅ Doku: Gerätewechsel – was mitkommt (Einstellungen, Audit-Log über Backup), was nicht (Schlüssel). — `docs/IPHONE.md` — Erwartung — S — Cloud — docs/IPHONE-DATA.md (statt IPHONE.md)
-732. Netzwerkfehler-Klassen in Diagnose (DNS, TLS, Zeitüberschreitung, HTTP). — `Diagnostics.swift` — Support — S — Cloud
-733. Reine Logik URLError-Code → Klasse. — `FailureHint.swift` — testbar — S — Cloud
+732. ✅ Netzwerkfehler-Klassen in Diagnose (DNS, TLS, Zeitüberschreitung, HTTP). — `Diagnostics.swift` — Support — S — Cloud — NetLog.failuresByKind in der Diagnose
+733. ✅ Reine Logik URLError-Code → Klasse. — `FailureHint.swift` — testbar — S — Cloud — NetGuard.kind(urlErrorCode:)
 734. ✅ Doku Fehlersuche im Firmennetz (Proxy, TLS-Inspektion, Captive Portal). — `docs/TROUBLESHOOTING.md` — Selbsthilfe — S — Cloud — docs/TROUBLESHOOTING.md#iphone-in-a-company-network
-735. Captive-Portal-Erkennung (HTML statt JSON) → Hinweis „Anmeldung im WLAN nötig“. — `Clients.swift` — häufiger Fall — S — Cloud
-736. Test: HTML-Antwort mit 200 → Captive-Portal-Fehler. — Tests — korrekt — S — Cloud
+735. ✅ Captive-Portal-Erkennung (HTML statt JSON) → Hinweis „Anmeldung im WLAN nötig“. — `Clients.swift` — häufiger Fall — S — Cloud — NetGuard.captivePortal in HTTP.send, Text „im WLAN anmelden“
+736. ✅ Test: HTML-Antwort mit 200 → Captive-Portal-Fehler. — Tests — korrekt — S — Cloud — privacy-net-tests.swift
 737. Kein Abruf, wenn „Datensparmodus“ aktiv (`constrainedNetworkAccess`), außer Vordergrund. — `KeepAlive.swift` — Nutzerwunsch — S — Mac
 738. ✅ Doku: Datenverbrauch typisch (pro Abruf, pro Tag). — Doku — IT-Planung — S — Cloud — docs/IPHONE-DATA.md
-739. Zählung „Aufrufe pro Abruf“ in Diagnose. — `NetLog.swift` — Optimierung — S — Cloud
-740. Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend. — Tests — Kontingent — M — Cloud
+739. ✅ Zählung „Aufrufe pro Abruf“ in Diagnose. — `NetLog.swift` — Optimierung — S — Cloud — NetLog.beginRefresh je Ladevorgang, „Calls per refresh“ in der Diagnose
+740. ⏭ Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend. — Tests — Kontingent — M — Cloud — braucht das Fake-Backend von ios/test.sh auf einem Mac; die Zahl misst jetzt NetLog.callsPerRefresh in jeder Diagnose
 
 ## J. Datenschutz (DSGVO) und Datenminimierung
 
@@ -800,10 +800,10 @@ diese Lücke zuerst.
 742. ✅ DSFA-Vorlage (Datenschutz-Folgenabschätzung) mit Risiken und Maßnahmen. — Doku — Rechtsabteilung — M — Cloud — docs/PRIVACY-ENTERPRISE.md
 743. ✅ Personenbezogene Daten in der App benennen: Commit-Autoren, Logins, E-Mail-Domains, Commit-Texte. — Doku — Transparenz — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 744. Option „Autorennamen verbergen“ (nur Initialen). — `PendingInfo.swift` — Datenminimierung — S — Cloud
-745. Reine Logik Initialen aus Namen (Unicode-sicher). — neu `Pseudonym.swift` — testbar — S — Cloud
+745. ✅ Reine Logik Initialen aus Namen (Unicode-sicher). — neu `Pseudonym.swift` — testbar — S — Cloud — Pseudonym.initials (Graphem-sicher)
 746. Option „Commit-Texte nicht speichern“ (nur anzeigen, kein Cache). — `HistoryCache.swift` — Datenminimierung — S — Cloud
-747. Pseudonymisierung in Exporten (Autoren → `Person 1`, stabil je Export). — `Pseudonym.swift` — Weitergabe an Dritte — S — Cloud
-748. Test: gleiche Person → gleiches Pseudonym im Export, verschiedene Exporte → anderes Salz. — Tests — korrekt — S — Cloud
+747. ✅ Pseudonymisierung in Exporten (Autoren → `Person 1`, stabil je Export). — `Pseudonym.swift` — Weitergabe an Dritte — S — Cloud — Pseudonym.Map/rows (Person 1, je Export neues Salz)
+748. ✅ Test: gleiche Person → gleiches Pseudonym im Export, verschiedene Exporte → anderes Salz. — Tests — korrekt — S — Cloud — privacy-net-tests.swift
 749. Auskunft (Art. 15): „Was weiß die App über mich?“ – Liste der lokal gespeicherten Daten. — neu `DataInventory.swift` — Betroffenenrechte — M — Cloud
 750. Löschung (Art. 17): „Alles löschen“ (vorhanden teilweise) vollständig mit Bericht. — `Wipe.swift` — Betroffenenrechte — S — Cloud
 751. Datenübertragbarkeit: Einstellungen + Notizen als JSON (vorhanden) – Notizen enthalten? prüfen und ergänzen. — `SettingsFile.swift` — Rechte — S — Cloud
@@ -811,22 +811,22 @@ diese Lücke zuerst.
 753. Notizen je Projekt: Hinweis, keine personenbezogenen Daten Dritter einzutragen. — `NoteSection` — Datenminimierung — S — Mac
 754. Mitteilungsverlauf ohne Commit-Autoren. — `NoteInbox` — Datenminimierung — S — Cloud
 755. Diagnose ohne Logins (vorhanden) – Test. — Tests — Absicherung — S — Cloud
-756. Teilen von Build-Logs: Maskierung von E-Mail-Adressen zusätzlich zu Schlüsseln (Option). — `LogMask.swift` — Datenschutz — S — Cloud
-757. Reine Logik E-Mail-Maskierung (`a***@domain`). — `LogMask.swift` — testbar — S — Cloud
+756. ✅ Teilen von Build-Logs: Maskierung von E-Mail-Adressen zusätzlich zu Schlüsseln (Option). — `LogMask.swift` — Datenschutz — S — Cloud — LogMask maskiert E-Mails schon immer ([email], außer GitHub-No-Reply und git@)
+757. ✅ Reine Logik E-Mail-Maskierung (`a***@domain`). — `LogMask.swift` — testbar — S — Cloud — LogMask-Regel E-Mail (statt a***@domain ganz [email], wie af_mask)
 758. ✅ CLI `af_mask` bekommt dieselbe Option (`--emails`), Fixture gemeinsam. — `deploys`, `ios/Tests/fixtures` — Gleichstand — M — Cloud — af_mask maskiert E-Mails schon immer; gemeinsame Vorlage ios/Tests/fixtures/pii-in.txt/pii-out.txt (tests/x/mask-pii.sh)
-759. IP-Adressen in Logs maskieren (Option). — `LogMask.swift` + CLI — Datenschutz — S — Cloud
+759. ✅ IP-Adressen in Logs maskieren (Option). — `LogMask.swift` + CLI — Datenschutz — S — Cloud — LogMask.maskIPs (Einstellung, MDM maskIPs) und DEPLOYS_MASK_IPS; gemeinsame Vorlage pii-in/out
 760. ✅ Test-Fixtures für E-Mail/IP-Maskierung (erfundene Werte, RFC 5737/2606-Adressen). — `ios/Tests/fixtures` — Tests — S — Cloud — ios/Tests/fixtures/pii-in.txt, pii-out.txt (RFC 5737/3849/2606)
-761. Aufbewahrung des Verlaufs-Caches einstellbar (7/30/90 Tage). — `Retention.swift` — Speicherbegrenzung — S — Cloud
+761. ✅ Aufbewahrung des Verlaufs-Caches einstellbar (7/30/90 Tage). — `Retention.swift` — Speicherbegrenzung — S — Cloud — Einstellungen: Deploy-Verlauf behalten 7/30/90 Tage (historyRetentionDays)
 762. ✅ Datenschutzerklärung der App um Enterprise-Abschnitt ergänzen (MDM-Feedback, Audit-Log lokal). — `site/` Datenschutzseite — Transparenz — S — Cloud — site/privacy.html, site/datenschutz.html
-763. Prüfung: Datenschutzseite erwähnt jede Datenart aus `DataInventory`. — `scripts/check-privacy-page.py` — Konsistenz — M — Cloud
+763. ✅ Prüfung: Datenschutzseite erwähnt jede Datenart aus `DataInventory`. — `scripts/check-privacy-page.py` — Konsistenz — M — Cloud — scripts/check-privacy-page.py (privacy.html und datenschutz.html nennen jede Art aus DataInventory)
 764. Kinder-/Jugendschutz? ⏭ nicht relevant (Entwickler-Werkzeug). — — — — —
 765. Einwilligung für Hintergrundabruf? ⏭ keine Datenübertragung an uns; iOS-Berechtigungen reichen. — — — — —
 766. Datenschutz-Kurzinfo beim ersten Start (eine Karte, „bleibt auf dem Gerät“). — `SetupGuideView.swift` — Vertrauen — S — Mac
 767. Text der Kurzinfo zentral, en/de. — `GuideCards.swift` — Pflege — S — Cloud
 768. ✅ Mitarbeiterüberwachung vermeiden: Statistiken je Person standardmäßig aus (Betriebsrat). — `InsightsLogic.swift` — Mitbestimmung — S — Cloud — es gibt keine Statistik je Person; Doku in PRIVACY-ENTERPRISE.md
 769. ✅ Doku-Hinweis Betriebsrat/Mitbestimmung (§ 87 BetrVG) zu Auswertungen je Person. — Doku — DE-Firmen — S — Cloud — docs/PRIVACY-ENTERPRISE.md
-770. Auswertungen je Person nur aggregiert ab 5 Personen (k-Anonymität). — `InsightsLogic.swift` — Datenschutz — S — Cloud
-771. Reine Logik k-Schwelle. — `InsightsLogic.swift` — testbar — S — Cloud
+770. ✅ Auswertungen je Person nur aggregiert ab 5 Personen (k-Anonymität). — `InsightsLogic.swift` — Datenschutz — S — Cloud — KAnon.perPerson (ab 5 Personen); die App zeigt bisher keine Zahlen je Person
+771. ✅ Reine Logik k-Schwelle. — `InsightsLogic.swift` — testbar — S — Cloud — KAnon, getestet
 772. ✅ CLI-Berichte (`digest --by-owner`) mit gleicher Schwelle optional. — `lib/digest.sh` — Gleichstand — S — Cloud — `deploys digest --by-owner --min-group 5` bzw. DEPLOYS_MIN_GROUP (owners_kgroup)
 773. Löschung einzelner Mitteilungen im Verlauf. — `NoteInboxView` — Kontrolle — S — Mac
 774. Export der Notizen löscht Formatierungen nicht – Test. — Tests — korrekt — S — Cloud
@@ -836,7 +836,7 @@ diese Lücke zuerst.
 778. Bildschirm „Datenschutz“ in Einstellungen mit allen Schaltern gebündelt. — `SettingsView.swift` — Übersicht — S — Mac
 779. ✅ Doku: Speicherorte und Verschlüsselung (Data Protection Klassen) in einfacher Sprache. — Doku — Vertrauen — S — Cloud — docs/IPHONE-DATA.md
 780. ✅ Datenschutz-Prüfliste für Release (neue Daten? Doku? Manifest?). — `docs/RELEASING.md` — Prozess — S — Cloud — docs/RELEASING.md
-781. Prüfung: neue `Codable`-Strukturen in Cache-Dateien sind in `DataInventory` gelistet. — `check-device-data.py` — vollständig — M — Cloud
+781. ✅ Prüfung: neue `Codable`-Strukturen in Cache-Dateien sind in `DataInventory` gelistet. — `check-device-data.py` — vollständig — M — Cloud — check-privacy-page.py: DataInventory.files = die Dateien, die der Code schreibt
 782. ✅ Übermittlung in Drittländer: nur an Anbieter, die der Nutzer gewählt hat – Doku-Tabelle mit Sitz der Anbieter (allgemein). — Doku — Rechtsabteilung — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 783. Anonymisierter Demo-Export für Support (Projektnamen ersetzt). — `DemoExtras.swift` — Support ohne Daten — S — Cloud
 784. Test: Demo-Export enthält keinen echten Namen aus Fixture. — Tests — Absicherung — S — Cloud
@@ -844,14 +844,14 @@ diese Lücke zuerst.
 786. ✅ Doku: Rechtsgrundlage typischerweise berechtigtes Interesse (Art. 6 f) beim Firmeneinsatz – Vorlage, keine Rechtsberatung. — Doku — Hilfe — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 787. ✅ Aufbewahrung des Team-Journals am Mac (`deploys retention`) auf iPhone-Audit-Imports ausdehnen. — `lib/x-retention.sh` — gleiche Fristen — S — Cloud — `deploys audit retention [--days 365] --prune --yes` (in lib/x-audit.sh; `deploys retention` ist Vercels Aufbewahrung)
 788. ✅ CLI `deploys retention` zeigt Audit-Import-Dateien. — `lib/x-retention.sh` — Überblick — S — Cloud — `deploys audit retention` listet die Importe mit Alter
-789. Löschprotokoll (wann wurde was gelöscht) im Audit-Log. — `AuditLog.swift` — Nachweis der Löschung — S — Cloud
+789. ✅ Löschprotokoll (wann wurde was gelöscht) im Audit-Log. — `AuditLog.swift` — Nachweis der Löschung — S — Cloud — AuditLog-Ereignis data.deleted (Retention.Report.entry)
 790. ✅ Doku: Löschkonzept (Fristen je Datenart, Auslöser). — `docs/PRIVACY-ENTERPRISE.md` — DSGVO — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 791. „Privat-Modus“ für Präsentationen: Namen, Autoren, Commit-Texte verborgen per Schnellschalter (Kontrollzentrum). — `widgets/WidgetControls.swift` — Meetings — M — Mac
-792. Reine Logik Privat-Modus = Summe der Datenschutz-Schalter. — `ManagedConfig.swift`-Muster — testbar — S — Cloud
+792. ✅ Reine Logik Privat-Modus = Summe der Datenschutz-Schalter. — `ManagedConfig.swift`-Muster — testbar — S — Cloud — PrivacyMode (merged, effective, presentation)
 793. Bildschirmfreigabe (AirPlay) erkannt → Privat-Modus vorschlagen. — Views — Meetings — S — Mac
 794. Prüfung: alle Stellen, die Projektnamen zeigen, nutzen `displayName(masked:)`. — `check-gates.py` — keine vergessene Stelle — M — Cloud
 795. ✅ Doku: Screenshots für Tickets mit Demo-Modus. — Doku — Datenschutz — S — Cloud — docs/PRIVACY-ENTERPRISE.md
-796. Datenschutz-Status im Diagnose-Text (welche Schalter an). — `Diagnostics.swift` — Support — S — Cloud
+796. ✅ Datenschutz-Status im Diagnose-Text (welche Schalter an). — `Diagnostics.swift` — Support — S — Cloud — PrivacyMode.diagnosisLine in der Diagnose
 797. ✅ Datenkategorie „Gesundheit“ etc. keine – App Store Fragebogen-Antworten dokumentiert. — `docs/APP-STORE.md` — Konsistenz — S — Cloud — vorhanden: docs/APP-STORE.md, check-hosts.py
 798. Prüfung `check-appstore.py`: Privacy-Antworten passen zum Manifest. — Prüfung — Konsistenz — S — Cloud
 799. ✅ Einwilligungsfreie Absturzberichte? Apple-eigene; Doku sagt, App sendet nichts. — Doku — Klarheit — S — Cloud — docs/PRIVACY-ENTERPRISE.md
@@ -915,21 +915,21 @@ diese Lücke zuerst.
 854. ✅ Reine Logik Ticket-Muster (`ticketPattern` Regex, Standard `[A-Z]+-[0-9]+`). — bash + Swift — testbar — S — Cloud — change_ticket_in (bash) wie policy_has_ticket/Policy.hasTicket; festes Muster statt frei wählbarer Regex (ReDoS)
 855. ✅ Ticket aus Commit/PR-Titel automatisch erkennen. — `lib/team.sh`, `PendingInfo.swift` — weniger Tipparbeit — S — Cloud — change_gate liest Ticket aus Commit-Nachricht und --force-Grund
 856. iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. — `Asks.swift` — Prozess auch mobil — S — Mac
-857. Ticket im Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
+857. ✅ Ticket im Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud — AuditLog.Entry.ticket → Feld ticket
 858. ✅ Evidence-Bericht gruppiert nach Ticket. — `lib/x-compliance.sh` — Prüfer — S — Cloud — evidence: tickets.json; `deploys change tickets`
 859. ✅ Doku-Vorlage „Change-Management-Richtlinie“ für kleine Teams (wer darf, Freigaben, Freeze, Notfall). — `docs/COMPLIANCE.md` — Startpunkt — M — Cloud — docs/COMPLIANCE.md
 860. ✅ Doku-Vorlage „Zugriffsrichtlinie“ (Schlüssel je Gerät, Rotation, Review). — Doku — Startpunkt — S — Cloud — docs/COMPLIANCE.md
 861. ✅ Doku-Vorlage „Notfall-Deploy-Richtlinie“ (Break-Glass, Nachbereitung 48 h). — Doku — Startpunkt — S — Cloud — docs/COMPLIANCE.md
-862. Nachbereitung Break-Glass: Erinnerung nach 24 h „Nachbereitung offen“. — `NotePlan.swift`, CLI — Prozess — S — Cloud
+862. ✅ Nachbereitung Break-Glass: Erinnerung nach 24 h „Nachbereitung offen“. — `NotePlan.swift`, CLI — Prozess — S — Cloud — CLI: deploys change breakglass (Exit 1); iPhone: Followup.due/reminder nach 24 h
 863. ✅ CLI `deploys team journal --open-breakglass` (ohne Nachbereitung-Vermerk). — `lib/team.sh` — Prozess — S — Cloud — als `deploys change breakglass` (Exit 1 bei überfällig)
 864. ✅ Vermerk `deploys team ack <id> "Nachbereitung …"`. — `lib/team.sh` — Prozess — S — Cloud — als `deploys change ack <id> "…"`
 865. iPhone: Vermerk erfassen. — Views — mobil — S — Mac
 866. ✅ Segregation of Duties-Bericht: wer hat eigenen Code deployt (Autor = Deployer) ohne Zweitfreigabe. — `lib/x-compliance.sh` — SoD — M — Cloud — `deploys change sod`
 867. ✅ Reine Logik SoD-Prüfung je Deploy (Autoren der Commits vs. by). — bash/jq — testbar — S — Cloud — change_sod_from (rein, getestet)
 868. iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). — `Asks.swift` — Bewusstsein — S — Mac
-869. Reine Logik Anteil eigener Commits. — `PendingInfo.swift` — testbar — S — Cloud
+869. ✅ Reine Logik Anteil eigener Commits. — `PendingInfo.swift` — testbar — S — Cloud — OwnCommits.share
 870. ✅ Doku: Kontrollen für kleine Teams (Ein-Personen-Team: Self-Review mit Wartezeit statt zweiter Person). — Doku — Realismus — S — Cloud — docs/COMPLIANCE.md
-871. Teamdatei `cooldownMinutes` (Ein-Personen-Teams: Deploy erst 30 min nach letztem Commit). — Schema, `lib/team.sh`, `Approvals.swift` — Selbstkontrolle — S — Cloud
+871. ✅ Teamdatei `cooldownMinutes` (Ein-Personen-Teams: Deploy erst 30 min nach letztem Commit). — Schema, `lib/team.sh`, `Approvals.swift` — Selbstkontrolle — S — Cloud — deploy-center.json cooldownMinutes: CLI-Gate (lib/x-change.sh) und Cooldown.minutesLeft (Swift)
 872. Compliance-Abzeichen auf der Website? ⏭ keine Zertifizierung, kein Abzeichen. — — — — —
 873. ✅ Website-Seite „Für Teams und Unternehmen“ mit ehrlichen Aussagen und Links zu Doku. — `site/` — Vertrieb — M — Cloud — site/teams/, site/de/teams/
 874. ✅ Prüfung: Website-Seite nennt keine Zertifizierung (Wortliste „SOC 2 certified“, „zertifiziert“). — `scripts/check-site.py` — Ehrlichkeit — S — Cloud — scripts/check-site.py

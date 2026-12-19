@@ -33,6 +33,10 @@ enum AuditLog {
         case roleChanged = "role.changed"
         /// A production deploy through a freeze or a closed window, with a reason (B132).
         case breakGlass = "deploy.breakglass"
+        /// The follow-up note of a break-glass deploy (IDEEN-74 K864, as `deploys change ack`).
+        case followup = "deploy.followup"
+        /// Data this app deleted by its retention periods or on request, with what and how many (J726, J789).
+        case dataDeleted = "data.deleted"
         case note = "note"
 
         /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,
@@ -57,6 +61,7 @@ enum AuditLog {
         var detail: String
         var by: String = ""    // the host login that acted, when known
         var changeClass: ChangeClass? = nil   // of a deploy: emergency, normal or standard (IDEEN-74 906)
+        var ticket: String? = nil             // the change ticket, as `deploys deploy --ticket` writes it (K857)
     }
 
     static let source = "iphone"
@@ -91,6 +96,7 @@ enum AuditLog {
         ]
         if !e.by.isEmpty { o["by"] = clean(e.by) ?? "" }
         if let c = e.changeClass { o["changeClass"] = c.rawValue }
+        if let t = e.ticket.flatMap({ Ticket.find(in: $0) }) { o["ticket"] = t }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
     }

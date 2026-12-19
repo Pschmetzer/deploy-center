@@ -289,7 +289,7 @@ final class PhoneStore: ObservableObject {
     func wipeTraces() {
         teamCache = nil
         ETags.shared.removeAll()
-        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear()
+        HistoryCache.clear(); LogCache.clear(); RenderDeps.shared.removeAll(); RateGate.clear(); NetLog.shared.removeAll()
         projects = []; errors = []; stale = []; loadedAt = nil; keyRefused = false
         wipeSerial += 1
         try? FileManager.default.removeItem(at: Background.lastURL)
@@ -348,6 +348,7 @@ final class PhoneStore: ObservableObject {
             reloadAgain = false
             let background = !wantsForeground
             wantsForeground = false
+            NetLog.shared.beginRefresh()   // the calls of this pass count together (IDEEN-74 I739)
             lastLoadComplete = await HTTP.$inBackground.withValue(background) { await load() }
         } while reloadAgain && !Task.isCancelled
         loading = false

@@ -50,6 +50,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         Notes.registerActions()
         LiveDeploy.endOrphans()
+        // The company can turn on IP masking for shared logs (MDM maskIPs), never off (IDEEN-74 J759).
+        if ManagedConfig.current.maskIPs == true { LogMask.maskIPs = true }
+        // What is older than its retention period goes at each start (IDEEN-74 J726): the history cache by the choice in
+        // Settings (7/30/90 days) or the company's period.
+        HistoryCache.prune(days: Retention.days(.history, chosen: UserDefaults.standard.object(forKey: Retention.historyDaysKey) as? Int,
+                                                managed: ManagedConfig.current.retentionDays))
         // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
         CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
         return true
