@@ -336,6 +336,18 @@ expect "stamp-host-checked: the guide gets its line" "$(grep -c 'Checked against
 expect "stamp-host-checked: a second run changes nothing" "$(python3 -I scripts/stamp-host-checked.py --root "$sh_dir")" "stamp-host-checked: 0 guides changed, 0 problems"
 expect "stamp-host-checked: the shipped checklist stamps nothing" "$(jq '[.hosts[].checked | select(. != null)] | length' docs/host-docs-checklist.json)" 0
 
+# check-phone-feed: the Swift model of the phone feed reads only fields the golden file has (a typo would always be nil).
+expect "check-phone-feed: the repo passes" "$(python3 -I scripts/check-phone-feed.py >/dev/null 2>&1; echo $?)" 0
+sed 's/var swap: Bool?/var swapped: Bool?/' shared/PhoneFeed.swift > "$tmp/pf.swift"
+o="$(python3 -I scripts/check-phone-feed.py --model "$tmp/pf.swift" 2>&1)"; rc=$?
+expect "check-phone-feed: a renamed field fails" "$rc" 1
+expect "check-phone-feed: names it" "$(grep -c 'oncall.swapped' <<<"$o")" 1
+sed 's/var found: Int?; var scanned: Int?/var found: Int?; var scanned: Int?; var projects: [String]?/' shared/PhoneFeed.swift > "$tmp/pf.swift"
+expect "check-phone-feed: a field read from the feed passes" "$(python3 -I scripts/check-phone-feed.py --model "$tmp/pf.swift" >/dev/null 2>&1; echo $?)" 0
+sed 's/static let format = "deploy-center-phone-feed"/static let format = "other"/' shared/PhoneFeed.swift > "$tmp/pf.swift"
+expect "check-phone-feed: another format fails" "$(python3 -I scripts/check-phone-feed.py --model "$tmp/pf.swift" >/dev/null 2>&1; echo $?)" 1
+expect "check-phone-feed: --unread lists what the model lags behind" "$(python3 -I scripts/check-phone-feed.py --unread | grep -c '^unread: ')" "$(python3 -I scripts/check-phone-feed.py | sed -n 's/.*problems, \([0-9]*\) fields.*/\1/p')"
+
 echo
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "All check-script tests passed."
