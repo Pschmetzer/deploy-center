@@ -1,0 +1,1 @@
+- `scripts/check-approval-texts.py` (part of `scripts/precheck.sh`) checks that `deploys deploy` and the iPhone app use the same words about approvals: "changes requested by", "<have> of <need>" and that your own reviews do not count.
