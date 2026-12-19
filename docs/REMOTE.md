@@ -68,6 +68,7 @@ Each is switched on or off on the Mac (`deploys remote classes set <class> on|of
 | `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`. The phone asks for Face ID from here on. |
 | `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (write the phone feed now), `control.abort` (end a session's hung test), `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
 | `live` | **off** | `deploy <project> <sha>`, `rollback <project> <id>` |
+| `shell` | **off** | `shell.run <command>`: any command, as you, in the home folder, 60 seconds at most, no input, output masked and cut at 8000 characters; every command is in the journal with its text. Switched on on the Mac only on purpose (`deploys remote classes set shell on --yes`, a warning in the app). The phone asks for Face ID for each one. A command that names autoship or `speed set deploy` is refused: a best-effort rule, not a wall, because a free command has your rights. |
 
 A `live` command carries `pin: {project, sha}` (for a rollback the sha is the deploy id) that must equal its arguments. The Mac asks
 again, never trusting the phone: is the deploy window open (`deploys freeze status`), and do the waiting lines look like a
