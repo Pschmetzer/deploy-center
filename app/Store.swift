@@ -1299,9 +1299,10 @@ final class Store: ObservableObject {
     // MARK: What is waiting on GitHub, over both platforms
 
     struct Waiting { var projects = 0, commits = 0, prs = 0, openPRs = 0 }
-    /// A row that waits on the person: changes on GitHub, nothing under way, deployable, not hidden.
-    /// The tab count, "Changed only", "select changed" and the summary all use this one rule.
-    func isWaiting(_ i: Item) -> Bool { i.hasNewCommits && i.state == .idle && i.deployable && !isHidden(i) }
+    /// A row that waits on the person: `Item.waitsOnYou` and not hidden.
+    /// The tab count, "Changed only", "select changed", the summary bar, the window subtitle and the
+    /// "Waiting" chip (`is:waiting`) all use this one rule.
+    func isWaiting(_ i: Item) -> Bool { i.waitsOnYou && !isHidden(i) }
     var waiting: Waiting { waiting(for: Platform.allCases) }
     /// The summary as one sentence, for "Read the summary" (FEA-127).
     var spokenSummary: String {
