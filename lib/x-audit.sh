@@ -15,10 +15,11 @@
 # field that would start a formula; --ecs writes one JSON line per entry with Elastic Common Schema names, for a SIEM.
 # Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
 # Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
-# die_usage, json.
+# die_usage, json, file_lock, file_unlock.
 # x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM]
 
 audit_dir() { echo "$CONFIG_DIR/audit"; }
+audit_lines() { grep -c '' "$1" 2>/dev/null || echo 0; }   # also counts a last line without a newline
 audit_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
 
 # The jq that turns one source's lines into entries. $src: mac (the journal), iphone (an imported log), team.
@@ -26,7 +27,8 @@ AUDIT_NORM_JQ='
   def ts: (.at // "" | if type == "number" then . else tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null end);
   def jaction: (.event // "") as $e
     | if $e != "" then ({"deploy.started":"deploy","rollback.started":"rollback","deploy.cancelled":"cancel","policy.refused":"refused",
-                        "key.added":"key","key.removed":"key","key.checked":"key","settings.imported":"settings","settings.exported":"settings",
+                        "key.added":"key","key.removed":"key","key.checked":"key","key.replaced":"key","key.rewritten":"key","key.suspected":"key","access.reviewed":"review",
+                        "identity.changed":"key","access.lost":"key","settings.imported":"settings","settings.exported":"settings",
                         "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export"}[$e] // "note")
       else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
              "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
@@ -63,7 +65,8 @@ audit_import() {
   [ -n "$f" ] || die_usage "Usage: deploys audit import <file>"
   [ -s "$f" ] || die "No audit log at $f (or it is empty)"
   n="$(jq -Rs '[split("\n")[] | select(length > 0)] | length' "$f")" || die "$f could not be read"
-  bad="$(jq -Rr 'split("\n") | to_entries[] | select(.value | length > 0) | (try (.value | fromjson) catch null) as $o
+  [ "$n" -gt 0 ] || die "$f holds no entries (only empty lines). Nothing was imported."
+  bad="$(jq -Rsr 'split("\n") | to_entries[] | select(.value | length > 0) | (try (.value | fromjson) catch null) as $o
     | select(($o | type) != "object" or (($o.at // "") == "")) | .key + 1' "$f" | head -n 1)"
   [ -z "$bad" ] || die "$f is no journal or audit log: line $bad is no entry. Nothing was imported."
   json=1 journal_verify_main "$f" >/dev/null || die "The chain of $f does not hold (deploys audit verify $f). Nothing was imported."
@@ -75,18 +78,26 @@ audit_import() {
   first="$(head -n 1 "$f")"; id="$(printf '%s\n' "$first" | audit_sha | cut -c1-16)"
   d="$(audit_dir)"; ( umask 077; mkdir -p "$d" ) || die "Could not make $d"; chmod 700 "$d" 2>/dev/null || true
   dest="$d/$id.jsonl"
+  # Two imports of the same log at once: the check and the write under one lock, or the second could overwrite the first.
+  file_lock "$dest" || die "${dest##*/} is busy: another import is writing it. Try again in a moment; nothing was imported."
+  local rc=0; audit_store "$f" "$dest" "$n" || rc=$?
+  file_unlock "$dest"; return "$rc"
+}
+
+audit_store() {   # audit_store <file> <dest> <entries>: under the lock of <dest>
+  local f="$1" dest="$2" n="$3"
   if [ -f "$dest" ]; then
-    local old new; old="$(wc -l < "$dest" | tr -d ' ')"; new="$(wc -l < "$f" | tr -d ' ')"
+    local old new; old="$(audit_lines "$dest")"; new="$(audit_lines "$f")"
     if cmp -s "$f" "$dest"; then echo "Already imported ($n entries): $dest"; return 0; fi
     # The same log, grown: the kept copy must be its beginning, or it is another log that starts the same way.
     if [ "$new" -gt "$old" ] && [ "$(head -n "$old" "$f")" = "$(cat "$dest")" ]; then
-      ( umask 077; atomic_write "$dest" < "$f" ) || die "Could not write $dest"
+      ( umask 077; atomic_write "$dest" < "$f" ) || { echo "Error: could not write $dest" >&2; return 1; }
       echo "Updated: $((new - old)) new entries, $new in all: $dest"; return 0
     fi
     if [ "$new" -le "$old" ] && [ "$(head -n "$new" "$dest")" = "$(cat "$f")" ]; then echo "Already imported (the copy here is longer): $dest"; return 0; fi
-    die "A different log with the same first line is already imported ($dest). Nothing was imported."
+    echo "Error: a different log with the same first line is already imported ($dest). Nothing was imported." >&2; return 1
   fi
-  ( umask 077; atomic_write "$dest" < "$f" ) || die "Could not write $dest"
+  ( umask 077; atomic_write "$dest" < "$f" ) || { echo "Error: could not write $dest" >&2; return 1; }
   chmod 600 "$dest" 2>/dev/null || true
   echo "Imported $n entries: $dest"
 }
@@ -96,12 +107,29 @@ audit_imports() {
   d="$(audit_dir)"
   for f in "$d"/*.jsonl; do
     [ -s "$f" ] || continue
-    n="$(wc -l < "$f" | tr -d ' ')"; first="$(head -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"; last="$(tail -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"
+    n="$(audit_lines "$f")"; first="$(head -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"; last="$(tail -n 1 "$f" | jq -r '.at // ""' 2>/dev/null)"
     rows="$rows$(jq -nc --arg f "${f##*/}" --argjson n "$n" --arg a "$first" --arg b "$last" '{file:$f, entries:$n, from:$a, to:$b}')"$'\n'
   done
   if [ "${json:-0}" = 1 ]; then printf '%s' "$rows" | jq -cs '.'
   elif [ -z "$rows" ]; then echo "No audit log imported yet (deploys audit import <file>)."
   else printf '%s' "$rows" | jq -r '"\(.file)  \(.entries) entries  \(.from) … \(.to)"'; fi
+}
+
+# The texts of the journals as they leave in a list or an export: a key someone typed into a --force reason is masked.
+# Only the decoded detail goes through af_mask, one line per entry (so who did it stays as it is and the JSON stays whole);
+# a private key block is replaced here first, as af_mask would drop the lines after its start.
+audit_masked() {
+  local tmp m n; tmp="$(mktemp)"
+  jq -c 'map(.detail |= (tostring | gsub("[\r\n]+"; " ")
+                         | if test("-----BEGIN [A-Z0-9 ]*PRIVATE KEY") then "[masked private key]" else .[0:3900] end))' > "$tmp"
+  m="$(jq -r '.[].detail' "$tmp" | af_mask)" || { rm -f "$tmp"; die "Masking is not available here (perl), so nothing is listed."; }
+  n="$(jq length "$tmp")"
+  if [ "$n" = 0 ]; then echo '[]'
+  else jq -c --arg m "$m" '($m | split("\n")) as $d | if ($d | length) != length then error("masking changed the number of lines")
+         else to_entries | map(.value + {detail: ($d[.key] | .[0:1000])}) end' "$tmp" \
+         || { rm -f "$tmp"; die "The details could not be masked, so nothing is listed."; }
+  fi
+  rm -f "$tmp"
 }
 
 audit_list() {
@@ -122,6 +150,7 @@ audit_list() {
     shift
   done
   case "$days" in ''|*[!0-9]*) die_usage "--days takes a whole number of days" ;; esac
+  days=$((10#$days))   # 08 is eight days, not a bad octal number
   now="$(date +%s)"; from=$((now - days * 86400)); to="$now"
   if [ -n "$since" ]; then from="$(jq -nr --arg d "$since" '($d + "T00:00:00Z") | try fromdateiso8601 catch "bad"')"; [ "$from" != bad ] || die_usage "--since takes a date (YYYY-MM-DD)"; to=4102444800; fi
   if [ -n "$until_" ]; then to="$(jq -nr --arg d "$until_" '($d + "T23:59:59Z") | try fromdateiso8601 catch "bad"')"; [ "$to" != bad ] || die_usage "--until takes a date (YYYY-MM-DD)"; fi
@@ -131,14 +160,15 @@ audit_list() {
         | select($by == "" or .by == $by) | select($p == "" or .project == $p)
         | select($a == "" or (.action as $x | $a | split(",") | index($x)))
         | select($s == "" or .source == $s) | del(.t))' \
+  | audit_masked \
   | case "$fmt" in
       json) cat ;;
       csv) jq -r 'def f: tostring | gsub("[\r\n]+"; " ") | (if test("^[=+@\t\r-]") then "\u0027" + . else . end) | "\"" + gsub("\""; "\"\"") + "\"";
                   "at,source,by,project,platform,action,outcome,event,detail,origin",
                   (.[] | [.at, .source, .by, .project, .platform, .action, .outcome, .event, .detail, .origin] | map(f) | join(","))' ;;
-      ecs) jq -c '.[] | {"@timestamp":.at, event:{action:.action, outcome:.outcome, dataset:"deploycenter.audit", code:(if .event == "" then null else .event end)},
+      ecs) jq -c '.[] | {"@timestamp":.at, event:{action:.action, outcome:(if .outcome == "failed" then "failure" elif (.outcome | IN("live", "preview", "forced", "approved")) then "success" else null end), dataset:"deploycenter.audit", code:(if .event == "" then null else .event end)},
                         user:{name:(if .by == "" then null else .by end)}, service:{name:(if .project == "" then null else .project end)},
-                        labels:{platform:.platform, source:.source, origin:.origin}, message:.detail} | del(..|nulls)' ;;
+                        labels:{platform:.platform, source:.source, origin:.origin, result:(if .outcome == "" then null else .outcome end)}, message:.detail} | del(..|nulls)' ;;
       *) jq -r 'if length == 0 then "Nothing in that time." else
                 (.[] | "\(.at)  \(.source | . + (" " * ([6 - length, 1] | max)))\(.action | . + (" " * ([9 - length, 1] | max)))\(if .project != "" then .project + "  " else "" end)\(if .by != "" then "by " + .by + "  " else "" end)\(.detail | gsub("[\r\n]+"; " ") | .[0:120])"),
                 "\(length) entr\(if length == 1 then "y" else "ies" end)." end' ;;

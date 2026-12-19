@@ -186,6 +186,12 @@ dispatch_prompt() {
     "Mark the items as done in their backlog file in the same pull request (\"Status: PR\" or [x]).",
     "Run only the tests of what you changed. Open one pull request for the bundle; never deploy, never merge, never force-push.",
     (if $p == "local" then "You run on the Mac because these items need it (Xcode, a simulator, a local database or service)." else empty end)' <<<"$3"
+  # The checklist of the bundle's kind (lib/x-checklist.sh): help for the session, never a gate.
+  if declare -F checklist_kind_of >/dev/null; then
+    local k; k="$(jq -c '{text: (map(.text) | join("\n")), files: []}' <<<"$3" | checklist_kind_of | jq -r .kind)" || k=""
+    local b=""; case "$k" in ""|small) ;; *) b="$(checklist_brief "$k")" ;; esac
+    [ -z "$b" ] || printf '\n%s\n' "$b"
+  fi
 }
 
 # dispatch_fire <routine> <text file>: "<code>\t<body>" (tasks_fire; a stand-in command under test).
