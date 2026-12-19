@@ -193,6 +193,8 @@ case "\$*" in
 "state app-web add "*) echo '{"ok":true,"project":"app-web"}' ;;
 "worklog 12 show --repo me/app --json") echo '{"repo":"me/app","pr":12,"branch":"claude/x","entries":1,"typecheckOk":true,"hint":null,"log":[]}' ;;
 "worklog list --json") echo '[]' ;;
+"recurring "*" --line "*" --json") echo '{"project":"app-web","line":"error TS2322: x","known":[{"source":"memory","when":"2026-12-01","error":"error TS2322: x","fix":"typed it (PR #8)","pr":8,"commit":null,"score":100}]}' ;;
+"recurring app-web --offline --json") echo '{"project":"app-web","line":null,"known":[]}' ;;
 "worklog "*" add "*) echo '{"ok":true}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
 "share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;

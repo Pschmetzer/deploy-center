@@ -24,6 +24,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **Repeated errors.** Once a day, three or more hand-overs of one project with the same error type within 7 days start one session that looks for the cause (at most one per project and type in 7 days). It shows among the hand-overs in the app.
 - **Dismiss stops it.** "Dismiss" in the app (`deploys autofix dismiss <platform> <project>`) ends the automatic hand-overs of that project until its build is green again.
 - **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
+- **The earlier fix.** When the same error came before in the project (its memory, a merged autofix PR or the journal, see [STATE.md](STATE.md#has-this-error-come-before)), the hand-over carries a `known earlier fix:` block under the error line with the fix, its PR and commit, framed as data. Nothing else changes; `deploys recurring <project>` shows the same.
 - **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It deploys only a merged fix for a build that is still failed, once, at the fix commit; otherwise the merge is only announced.
 - **Retries.** A 429 from the routines API is tried again on the next run. Any other error is recorded and not retried.
 

@@ -47,6 +47,23 @@ the plugin option `state_hint` or `DEPLOYS_STATE_HINT=off`.
 The MCP server has `deploys_state` (read) and, with session control on, `deploys_state_add`: a session adds a decision or
 a fixed error; its line starts with `session:` so you can tell it from your own.
 
+## Has this error come before?
+
+`deploys recurring <project>` compares the error line of the newest failure (or `--line "…"`) with the known errors of the
+memory, the merged autofix PRs and the journal (a failure and the start that went live after it), and shows the earlier
+fix with its PR and commit, the closest first:
+
+```bash
+deploys recurring shop-web                       # the newest failure's error line
+deploys recurring shop-web --line "error TS2322: Type 'string' is not assignable to type 'number'"
+deploys recurring shop-web --json                # {project, line, known: [{source, when, error, fix, pr, commit, score}]}
+```
+
+Two lines are the same error when they name the same code (`TS2322`, `P3009`, `ERR_…`) and share words, or share most of
+their words; paths, line numbers and other numbers do not count, and a bare "Build failed: exit 1" matches nothing.
+`deploys why` shows the earlier fix as one more row (a note, it holds nothing back), and autofix adds it to the hand-over,
+above the build log, as data for the session ([AUTOFIX.md](AUTOFIX.md)). The MCP server has `deploys_recurring`.
+
 ## Information, not a gate
 
 Nothing reads the memory to allow or refuse anything. A rule in it is a note for people and sessions; deploys, autofix

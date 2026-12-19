@@ -21,6 +21,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **Bis es grün ist (optional).** `deploys autofix persist on` (oder der Schalter „Erneut übergeben, bis es grün ist“ in Einstellungen > Claude > Autofix) übergibt einen Build erneut, wenn seine Claude-Sitzung binnen 90 Minuten keinen Fix-PR geöffnet hat, bei jedem Lauf, so oft wie nötig, und übergibt auch einen Fix, dessen Build fehlschlägt. Ein Build, dessen Sitzung einen PR geöffnet hat (offen, geschlossen oder gemergt), wird nicht wiederholt. Standardmäßig aus; von Hand dasselbe mit `deploys autofix --only <platform> <project> --again`. Die App zeigt den Versuch („3. Versuch“).
 - **Es mergt nie.** Ein Mensch mergt, oder das GitHub-Auto-Merge des Repos. Es deployt auch nie; der Merge wird nur gemeldet.
 - **Wiederholungen.** Ein 429 der Routines-API wird beim nächsten Lauf erneut versucht. Jeder andere Fehler wird festgehalten und nicht wiederholt.
+- **Der frühere Fix.** Kam derselbe Fehler im Projekt schon einmal vor (im Gedächtnis, in einem gemergten Autofix-PR oder im Journal, siehe [STATE.de.md](STATE.de.md#gab-es-diesen-fehler-schon)), trägt die Übergabe unter der Fehlerzeile einen Block `known earlier fix:` mit dem Fix, seinem PR und Commit, als Daten markiert. Sonst ändert sich nichts; `deploys recurring <projekt>` zeigt dasselbe.
 
 ## Wo der Fix läuft: dieser Mac oder die Cloud
 
