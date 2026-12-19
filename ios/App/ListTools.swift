@@ -9,10 +9,10 @@ enum ListSort: String, CaseIterable {
     static let defaultsKey = "listSort"
     var title: String {
         switch self {
-        case .standard: L("Default", "Standard")
+        case .standard: L("As loaded", "Wie geladen")
         case .name: L("By name", "Nach Name")
         case .recent: L("Last active", "Zuletzt aktiv")
-        case .waiting: L("Most waiting", "Meiste wartende")
+        case .waiting: L("Most waiting commits", "Meiste wartende Commits")
         case .oldest: L("Oldest change first", "Älteste Änderung zuerst")
         case .deployed: L("Last deployed", "Zuletzt deployt")
         }
@@ -40,8 +40,10 @@ enum ListSort: String, CaseIterable {
                 return x != y ? x > y : PhoneProject.nameOrder(a, b)
             }
         case .waiting:
+            // An unknown count goes after the known ones but before nothing at all: it may well be many.
+            func count(_ n: Int?) -> Double { n.map(Double.init) ?? 0.5 }
             return all.sorted { a, b in
-                let x = (a.pendingCommits ?? 0, a.pendingPRs ?? 0), y = (b.pendingCommits ?? 0, b.pendingPRs ?? 0)
+                let x = (count(a.pendingCommits), count(a.pendingPRs)), y = (count(b.pendingCommits), count(b.pendingPRs))
                 return x != y ? x > y : PhoneProject.nameOrder(a, b)
             }
         }
@@ -55,27 +57,60 @@ enum SinceVisit {
         (projects.filter { !$0.failed && ($0.liveAt ?? .distantPast) > since }.count,
          projects.filter { $0.failed && ($0.latestAt ?? .distantPast) > since }.count)
     }
-    /// "Since your last visit: 2 newly live, 1 failed"; nil when nothing happened.
-    static func line(_ projects: [PhoneProject], since: Date) -> String? {
+    /// Projects with a commit that came after `since` and waits.
+    static func newlyWaiting(_ projects: [PhoneProject], since: Date) -> Int {
+        projects.filter { $0.group == .waiting && $0.changed && ($0.headAt ?? .distantPast) > since }.count
+    }
+    /// "Since your last visit: 2 newly live (1 by you), 1 failed, 3 new changes waiting"; nil when nothing happened.
+    /// `own` are the keys of projects this app deployed itself since then.
+    static func line(_ projects: [PhoneProject], since: Date, own: Set<String> = []) -> String? {
         let c = count(projects, since: since)
+        let mine = projects.filter { own.contains($0.key) && !$0.failed && ($0.liveAt ?? .distantPast) > since }.count
+        let waiting = newlyWaiting(projects, since: since)
         var parts: [String] = []
-        if c.live > 0 { parts.append(L("\(c.live) newly live", "\(c.live) neu live")) }
-        if c.failed > 0 { parts.append(L("\(c.failed) failed", "\(c.failed) rot")) }
+        if c.live > 0 {
+            let live = L("\(c.live) newly live", "\(c.live) neu live")
+            parts.append(mine == 0 ? live : mine == c.live ? live + L(" (by you)", " (von dir)") : live + L(" (\(mine) by you)", " (davon \(mine) von dir)"))
+        }
+        if c.failed > 0 { parts.append(L("\(c.failed) failed", "\(c.failed) fehlgeschlagen")) }
+        if waiting > 0 { parts.append(plural(waiting, ("new change waiting", "neue Änderung wartet"), ("new changes waiting", "neue Änderungen warten"))) }
         return parts.isEmpty ? nil : L("Since your last visit: ", "Seit deinem letzten Besuch: ") + parts.joined(separator: ", ")
     }
 }
 
 /// The person's own note per project ("not on Fridays"), kept on this device and repeated before a deploy.
 enum ProjectNotes {
-    static let defaultsKey = "projectNotes"
+    static let defaultsKey = "projectNotes", datesKey = "projectNotesAt"
+    /// The longest note, in characters; the view shows a counter against it.
+    static let limit = 300
     static func get(_ key: String, _ d: UserDefaults = .standard) -> String {
         (d.dictionary(forKey: defaultsKey) as? [String: String])?[key] ?? ""
     }
-    static func set(_ text: String, for key: String, _ d: UserDefaults = .standard) {
+    /// Saved trimmed and at most `limit` long (trimmed again after the cut); an empty note is removed.
+    static func set(_ text: String, for key: String, now: Date = Date(), _ d: UserDefaults = .standard) {
         var all = (d.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]
-        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        all[key] = t.isEmpty ? nil : String(text.prefix(300))
-        d.set(all, forKey: defaultsKey)
+        var dates = (d.dictionary(forKey: datesKey) as? [String: Date]) ?? [:]
+        let t = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit)).trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { all[key] = nil; dates[key] = nil } else if all[key] != t { all[key] = t; dates[key] = now }
+        d.set(all, forKey: defaultsKey); d.set(dates, forKey: datesKey)
+    }
+    /// When the note was last changed; nil for notes from before the date was kept.
+    static func editedAt(_ key: String, _ d: UserDefaults = .standard) -> Date? {
+        (d.dictionary(forKey: datesKey) as? [String: Date])?[key]
+    }
+    /// "Edited 3 days ago", "Edited today"; nil without a date.
+    static func editedText(_ key: String, now: Date = Date(), calendar: Calendar = .current, _ d: UserDefaults = .standard) -> String? {
+        guard let at = editedAt(key, d) else { return nil }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: at), to: calendar.startOfDay(for: now)).day ?? 0
+        if days <= 0 { return L("Edited today", "Heute geändert") }
+        if days == 1 { return L("Edited yesterday", "Gestern geändert") }
+        return L("Edited \(days) days ago", "Geändert vor \(days) Tagen")
+    }
+    /// Drops the notes of projects that are gone; called after a complete load.
+    static func prune(keeping keys: Set<String>, _ d: UserDefaults = .standard) {
+        let all = ((d.dictionary(forKey: defaultsKey) as? [String: String]) ?? [:]).filter { keys.contains($0.key) }
+        let dates = ((d.dictionary(forKey: datesKey) as? [String: Date]) ?? [:]).filter { keys.contains($0.key) }
+        d.set(all, forKey: defaultsKey); d.set(dates, forKey: datesKey)
     }
 }
 
@@ -84,10 +119,22 @@ enum DeployWarnings {
     /// A time to think twice, in the shape of a `window.json` rule of the Mac (docs/SAFE-DEPLOY.md). The Mac's own
     /// rules do not reach the phone; these are the two everybody means.
     static func window(now: Date = Date(), calendar: Calendar = .current) -> String? {
+        if holiday(now: now, calendar: calendar) { return L("It is a public holiday.", "Es ist ein Feiertag.") }
         let day = calendar.component(.weekday, from: now)    // 1 = Sunday
         if day == 1 || day == 7 { return L("It is the weekend.", "Es ist Wochenende.") }
         if day == 6 && calendar.component(.hour, from: now) >= 16 { return L("It is Friday after 4 pm.", "Es ist Freitag nach 16 Uhr.") }
         return nil
+    }
+
+    /// 25 and 26 December and 1 January: fixed dates, no region.
+    static func holiday(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        let c = calendar.dateComponents([.month, .day], from: now)
+        return (c.month == 12 && (c.day == 25 || c.day == 26)) || (c.month == 1 && c.day == 1)
+    }
+    /// Between 22:00 and 6:00: nobody is around to watch a deploy.
+    static func night(now: Date = Date(), calendar: Calendar = .current) -> String? {
+        let h = calendar.component(.hour, from: now)
+        return h >= 22 || h < 6 ? L("It is late at night.", "Es ist spät in der Nacht.") : nil
     }
 
     private static let migrationPattern = #"\b(migrat(e|es|ed|ion|ions)|migration|schema change|drop (table|column))"#
@@ -102,31 +149,52 @@ enum DeployWarnings {
         return (p.pendingTitles ?? []).contains { $0.range(of: migrationPattern, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 
+    /// What a commit title can point to; the words are separate, so a filter does not depend on them.
+    enum Risk: CaseIterable {
+        case migration, env, deps
+        var text: String {
+            switch self {
+            case .migration: L("a database migration", "eine Datenbank-Migration")
+            case .env: L("environment variables", "Umgebungsvariablen")
+            case .deps: L("dependencies", "Abhängigkeiten")
+            }
+        }
+    }
     /// Hints from the titles of the waiting commits (the phone does not see the changed files).
-    static func risks(_ titles: [String]) -> [String] {
+    static func riskKinds(_ titles: [String]) -> [Risk] {
         func hit(_ pattern: String) -> Bool {
             titles.contains { $0.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
         }
-        var out: [String] = []
-        if hit(migrationPattern) { out.append(L("a database migration", "eine Datenbank-Migration")) }
-        if hit(#"\.env\b|\benv(ironment)? var"#) { out.append(L("environment variables", "Umgebungsvariablen")) }
-        if hit(#"lock ?file|package-lock|pnpm-lock|yarn\.lock|\b(bump|upgrade|update)s?\b.{0,30}\bdep(s|endenc)"#) { out.append(L("dependencies", "Abhängigkeiten")) }
+        var out: [Risk] = []
+        if hit(migrationPattern) { out.append(.migration) }
+        if hit(#"\.env\b|\benv(ironment)? var|umgebungsvariable"#) { out.append(.env) }
+        if hit(#"lock ?file|package-lock|pnpm-lock|yarn\.lock|\b(bump|upgrade|update)s?\b.{0,30}\bdep(s|endenc)|^bump \S+ from \S+ to|abhängigkeit"#) { out.append(.deps) }
         return out
+    }
+    static func risks(_ titles: [String]) -> [String] { riskKinds(titles).map(\.text) }
+    /// "a, b and c" in the language of the texts.
+    static func joined(_ items: [String]) -> String {
+        guard items.count > 1 else { return items.first ?? "" }
+        return items.dropLast().joined(separator: ", ") + L(" and ", " und ") + items[items.count - 1]
     }
 
     /// For several projects at once: which of them have a note or a risky commit title (names only, no note text).
     static func many(_ all: [PhoneProject], _ d: UserDefaults = .standard) -> String? {
         let flagged = all.filter { !ProjectNotes.get($0.key, d).isEmpty || !risks($0.pendingTitles ?? []).isEmpty }
-        return flagged.isEmpty ? nil : L("Look first (note or risky commit title): ", "Erst ansehen (Notiz oder heikler Commit-Titel): ")
+        return flagged.isEmpty ? nil : L("Look first (note or risky commit title): ", "Vorher ansehen (Notiz oder heikler Commit-Titel): ")
             + PhoneProject.nameList(flagged.map(\.shownName))
     }
 
     /// The lines added to the question; empty when there is nothing to say.
     static func lines(_ p: PhoneProject, now: Date = Date(), _ d: UserDefaults = .standard) -> [String] {
         var out: [String] = []
-        if let w = window(now: now) { out.append("⚠️ " + w) }
+        if let w = window(now: now) ?? night(now: now) { out.append("⚠️ " + w) }
         let r = risks(p.pendingTitles ?? [])
-        if !r.isEmpty { out.append("⚠️ " + L("Commit titles point to: ", "Commit-Titel deuten auf: ") + r.joined(separator: ", ") + ".") }
+        if !r.isEmpty { out.append("⚠️ " + L("Commit titles point to: ", "Commit-Titel deuten auf: ") + joined(r) + ".") }
+        if migrationInBigQueue(p) {
+            let n = max((p.pendingCommits ?? p.pendingPRs ?? 1) - 1, 1)
+            out.append("⚠️ " + L("A migration goes live together with \(n) other commits.", "Eine Migration geht zusammen mit \(n) anderen Commits live."))
+        }
         let note = ProjectNotes.get(p.key, d)
         if !note.isEmpty && !NameMask.on { out.append(L("Your note: ", "Deine Notiz: ") + note) }
         else if !note.isEmpty { out.append(L("You saved a note for this project.", "Zu diesem Projekt hast du eine Notiz gespeichert.")) }
@@ -179,8 +247,33 @@ struct TodaySummary: Equatable {
         failed = projects.filter(\.failed).count
     }
     var rows: [(String, Int)] {
-        [(L("Live today", "Heute live"), liveToday), (L("Projects waiting", "Wartende Projekte"), waiting),
-         (L("PRs waiting", "Wartende PRs"), waitingPRs), (L("Building", "Baut"), building), (L("Failed", "Fehlgeschlagen"), failed)]
+        [(L("Projects live today", "Heute live gegangene Projekte"), liveToday), (L("Projects waiting", "Wartende Projekte"), waiting),
+         (L("PRs waiting", "Wartende PRs"), waitingPRs), (L("Building now", "Bauen gerade"), building), (L("Failing now", "Derzeit fehlgeschlagen"), failed)]
     }
-    var text: String { L("Deploy Center today", "Deploy Center heute") + "\n" + rows.map { "\($0.0): \($0.1)" }.joined(separator: "\n") }
+    var text: String { text() }
+    /// The text to share: rows with 0 left out (but "failing: 0" is good news and stays), the time it was read,
+    /// and a note on demo data.
+    func text(asOf: Date? = nil, demo: Bool = false) -> String {
+        var lines = [L("Deploy Center today", "Deploy Center heute")]
+        if let at = asOf {
+            let style = Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)
+            lines.append(L("As of ", "Stand ") + at.formatted(style))
+        }
+        if demo { lines.append(L("(demo data)", "(Demodaten)")) }
+        let failedTitle = rows[rows.count - 1].0
+        lines += rows.filter { $0.1 > 0 || $0.0 == failedTitle }.map { "\($0.0): \($0.1)" }
+        return lines.joined(separator: "\n")
+    }
+}
+
+/// Build minutes in words: "< 1 min", "12 min", "2 h 15 min".
+enum BuildMinutes {
+    static func text(seconds: Double) -> String {
+        if seconds < 60 { return L("< 1 min", "< 1 Min.") }
+        let m = Int(seconds / 60)
+        if m < 60 { return L("\(m) min", "\(m) Min.") }
+        let h = m / 60, r = m % 60
+        let hours = L("\(h) h", "\(h) Std.")
+        return r == 0 ? hours : hours + " " + L("\(r) min", "\(r) Min.")
+    }
 }

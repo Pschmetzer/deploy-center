@@ -4,7 +4,7 @@ import Foundation
 
 enum LockGrace {
     static let key = "lockGraceMinutes"
-    static let choices = [0, 1, 5]
+    static let choices = [0, 1, 5, 15]
     /// A value that is not one of the choices counts as "immediately".
     static var minutes: Int { let m = UserDefaults.standard.integer(forKey: key); return choices.contains(m) ? m : 0 }
     /// A clock set back (negative time away) locks too.
@@ -17,7 +17,7 @@ enum LockGrace {
 /// A short wait after the confirmation, before a deploy really starts, with an "Undo" (IDEEN-72 C61). Off by default.
 enum UndoWindow {
     static let key = "undoSeconds"
-    static let choices = [0, 5]
+    static let choices = [0, 5, 10]
     static var seconds: Int { let m = UserDefaults.standard.integer(forKey: key); return choices.contains(m) ? m : 0 }
     /// The polling steps for a wait of `seconds`: a step every quarter second.
     static func steps(_ seconds: Int) -> Int { max(seconds, 0) * 4 }

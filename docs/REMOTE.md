@@ -50,15 +50,23 @@ A command that passed the signature and the time uses its `seq` up, whatever hap
 
 `deploys remote exec` exits 0 whenever it printed a result; the state in the JSON says the rest. Items older than a day are removed.
 
+### On the iPhone
+
+Settings → Mac remote: "Pair with the Mac" writes `pair.<device>` and shows the fingerprint; the Mac shows the same one. "Test the
+connection" sends `status`. The signing key is made in the Secure Enclave (a software key in the simulator, which has none) and never leaves
+the device; Face ID is asked in the app before a command of the class session, ops or live is signed. Every command shows as sent, accepted,
+done, failed or rejected (with the reason); an answer is masked again on the phone, searchable, copyable and shareable. "Mac last seen" comes
+from `remote.state`. Sessions: load the list, swipe a row to message or stop it.
+
 ## Classes
 
 Each is switched on or off on the Mac (`deploys remote classes set <class> on|off`, and in the Mac app's settings).
 
 | Class | Default | What |
 | --- | --- | --- |
-| `read` | on | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs` |
+| `read` | on | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs`; troubleshooting: `doctor`, `perf.status`, `failing`, `sim.status`, `local-sessions`, `remote.journal`, `why`, `explain`, `error-kind`, `logs` (50, 100 or 200 lines), and `diagnose`, the bundle of the harmless reads in one masked answer (24000 characters) |
 | `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`. The phone asks for Face ID from here on. |
-| `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
+| `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (write the phone feed now), `control.abort` (end a session's hung test), `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
 | `live` | **off** | `deploy <project> <sha>`, `rollback <project> <id>` |
 
 A `live` command carries `pin: {project, sha}` (for a rollback the sha is the deploy id) that must equal its arguments. The Mac asks

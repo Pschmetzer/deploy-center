@@ -106,6 +106,24 @@ cli remote unpair phone-a >/dev/null
 expect "an unpaired phone is unknown" "$(mk id-000030 23 status '{}' | run | st)" "rejected:unknown device"
 expect "verbs list never has the forbidden ones" "$(cli remote verbs --json | jq -r '[.[].verb] | map(select(test("autoship|set-deploy|readonly"))) | length')" "0"
 expect "live is class live" "$(cli remote verbs --json | jq -r '[.[] | select(.verb == "deploy") | .class] | .[0]')" "live"
+# --- troubleshooting verbs (package 5) ---
+cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
+: > "$calls"
+o="$(mk id-000101 $((now+1)) why '{"project":"atlas"}' | run)"
+expect "why runs with its project" "$(jq -c .argv <<<"$o")" '["why","atlas","--json"]'
+expect "logs takes a fixed number of lines" "$(mk id-000102 $((now+2)) logs '{"project":"atlas","lines":"100"}' | run | jq -c .argv)" '["logs","atlas","100"]'
+expect "logs refuses another number" "$(mk id-000103 $((now+3)) logs '{"project":"atlas","lines":"99999"}' | run | st)" "rejected:argument lines has no valid value"
+expect "control.abort is ops and goes with --yes" "$(mk id-000104 $((now+4)) control.abort '{"session":"abc123"}' | run | jq -c .argv)" '["control","abort","abc123","--yes"]'
+expect "feed.refresh" "$(mk id-000105 $((now+5)) feed.refresh '{}' | run | jq -c .argv)" '["phone-feed","--refresh-all","--json"]'
+o="$(mk id-000106 $((now+6)) diagnose '{}' | run)"
+expect "diagnose collects the reads in one answer" "$(st <<<"$o")" "done:"
+has "diagnose holds the doctor" "$(jq -r .output <<<"$o")" "== deploys doctor"
+has "diagnose holds the channel journal" "$(jq -r .output <<<"$o")" "== deploys remote journal --last 30 --json"
+case "$o" in *ghp_abcdef*) fail "diagnose is masked" "$o" ;; *) ok "diagnose is masked" ;; esac
+cli remote classes set read off >/dev/null
+expect "read off: the diagnostic bundle is refused too" "$(mk id-000107 $((now+7)) diagnose '{}' | run | st)" "rejected:the class read is switched off on this Mac"
+cli remote classes set read on >/dev/null
+cli remote unpair phone-a >/dev/null
 # --- the contract with the iPhone: the same fixtures ios/test.sh checks ---
 expect "the verbs are those of the phone (ios/Tests/fixtures/remote-verbs-v1.json)" "$(cli remote verbs --json | jq -S -c .)" "$(jq -S -c . ios/Tests/fixtures/remote-verbs-v1.json)"
 jq -r .publicKeyPEM ios/Tests/fixtures/remote-v1.json > "$k/fx.pem"
@@ -116,4 +134,6 @@ for i in 0 1; do
   expect "test vector $i: the phone's bytes and signature pass" "$(printf '%s' "$e" | cli remote exec --json --dry-run | jq -r .state)" "dry-run"
 done
 cli remote unpair phone-a >/dev/null
+missing=""; for v in $(cli remote verbs --json | jq -r '.[].verb'); do grep -q "\"$v\":" ios/App/RemoteCommandsView.swift || missing="$missing $v"; done
+expect "every verb has its words in the phone's list" "$missing" ""
 exit "$fails"

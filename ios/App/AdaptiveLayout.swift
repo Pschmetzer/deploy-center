@@ -29,4 +29,10 @@ enum AdaptiveLayout {
     /// How many lines a title may take: one for the standard sizes (a truncated title is still readable), more where the size is large
     /// and there is room, never a cut-off of what the person came to read at accessibility sizes.
     static func titleLines(_ s: TextScale) -> Int? { s >= .accessibility1 ? nil : s >= .xxxLarge ? 2 : 1 }
+
+    /// Name and time under each other also in a narrow window (Split View, Slide Over ~320 pt): always at accessibility sizes,
+    /// below 400 pt from the largest standard size, below 340 pt at every size. Narrower or larger never stacks less.
+    static func stack(scale s: TextScale, width: Double) -> Bool {
+        !timeBesideName(s) || width < (s >= .xxxLarge ? 400 : 340)
+    }
 }

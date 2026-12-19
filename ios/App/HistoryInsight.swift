@@ -18,7 +18,7 @@ enum HistoryInsight {
     static func streakText(_ records: [DeployRecord]) -> String? {
         let s = streak(records)
         if s.failed >= 2 { return L("\(s.failed) failed in a row", "\(s.failed) Fehlschläge in Folge") }
-        if s.ok >= 3 { return L("\(s.ok) in a row without a failure", "\(s.ok) in Folge ohne Fehler") }
+        if s.ok >= 3 { return L("\(s.ok) successful in a row", "\(s.ok) erfolgreich in Folge") }
         return nil
     }
 
@@ -41,11 +41,25 @@ enum HistoryInsight {
         return top.key
     }
 
-    /// Search by commit title, commit or state word.
+    /// The weekday's name (1 = Sunday … 7 = Saturday) in the app's language; nil outside 1…7.
+    static func weekdayName(_ day: Int, german: Bool = appIsGerman) -> String? {
+        let en = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+        let de = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"]
+        guard (1...7).contains(day) else { return nil }
+        return (german ? de : en)[day - 1]
+    }
+
+    /// Search by commit title, commit, deploy id or state (the host's word and the app's, "fehlgeschlagen" too).
+    /// Several words must all be found, each anywhere: "fix login" finds "Fix the login form".
     static func search(_ records: [DeployRecord], _ q: String) -> [DeployRecord] {
-        let t = q.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return records }
-        return records.filter { ($0.title ?? "").localizedCaseInsensitiveContains(t) || ($0.sha ?? "").lowercased().hasPrefix(t.lowercased()) || $0.state.localizedCaseInsensitiveContains(t) }
+        let words = q.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return records }
+        return records.filter { r in
+            words.allSatisfy { w in
+                (r.title ?? "").localizedCaseInsensitiveContains(w) || (r.sha ?? "").lowercased().hasPrefix(w) || r.id.lowercased().hasPrefix(w)
+                    || r.state.localizedCaseInsensitiveContains(w) || PhoneProject.stateWord(r.state).localizedCaseInsensitiveContains(w)
+            }
+        }
     }
 
     /// One block per calendar day, newest first.
@@ -53,6 +67,23 @@ enum HistoryInsight {
         let withDate = records.filter { $0.at != nil }
         let g = Dictionary(grouping: withDate) { calendar.startOfDay(for: $0.at!) }
         return g.keys.sorted(by: >).map { ($0, g[$0]!.sorted { $0.at! > $1.at! }) }
+    }
+
+    /// A block of the history: one calendar day, or (`day` nil, last) the deploys without a time.
+    struct Day: Equatable {
+        let day: Date?
+        let items: [DeployRecord]
+        var failed: Int { items.filter(\.failed).count }
+        var ok: Int { items.filter(HistoryInsight.isOK).count }
+    }
+    static var undatedTitle: String { L("Unknown date", "Ohne Datum") }
+
+    /// Like `days`, with the counts per day and the deploys without a time in a block of their own at the end.
+    static func dayGroups(_ records: [DeployRecord], calendar: Calendar = .current) -> [Day] {
+        var out = days(records, calendar: calendar).map { Day(day: $0.day, items: $0.items) }
+        let undated = records.filter { $0.at == nil }
+        if !undated.isEmpty { out.append(Day(day: nil, items: undated)) }
+        return out
     }
 
     /// How many deploys a rollback to `target` leaves behind: the ones newer than it in the list.
@@ -65,6 +96,22 @@ enum HistoryInsight {
     static func oldTarget(_ r: DeployRecord, now: Date = Date()) -> Bool {
         guard let a = r.at else { return false }
         return now.timeIntervalSince(a) > 30 * 86_400
+    }
+
+    /// The message of the "Make this deploy live again?" dialog: what goes live (a long title shortened), how it is
+    /// confirmed, how many newer deploys stop being live, and a warning for a target older than 30 days.
+    static func rollbackMessage(records: [DeployRecord]?, target: DeployRecord, unlock: String, now: Date = Date()) -> String {
+        var title = target.title.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        if title.count > 60 { title = String(title.prefix(59)).trimmingCharacters(in: .whitespaces) + "…" }
+        var out = (title.isEmpty ? L("This deploy", "Dieser Deploy") : L("\"\(title)\"", "„\(title)“"))
+            + L(" goes live again. Asks for \(unlock).", " geht wieder live. Fragt nach \(unlock).")
+        if let n = records.flatMap({ rollbackSpan($0, target: target.id) }), n > 0 {
+            out += " " + plural(n, ("newer deploy is then no longer live.", "neuerer Deploy ist dann nicht mehr live."), ("newer deploys are then no longer live.", "neuere Deploys sind dann nicht mehr live."))
+        }
+        if oldTarget(target, now: now) {
+            out += L(" It is more than 30 days old: check the database and the APIs it uses.", " Er ist über 30 Tage alt: Datenbank und genutzte Schnittstellen prüfen.")
+        }
+        return out
     }
 
     /// A soft hint for Friday afternoon and weekends: a deploy then is watched by fewer people.
@@ -84,19 +131,39 @@ enum HistoryInsight {
         return left < 15 ? L("almost done", "gleich fertig") : L("about \(DeployStats.duration(left)) left", "noch etwa \(DeployStats.duration(left))")
     }
 
+    /// "Error", "TypeError", "failed", npm's "ERR!" and git's "fatal:", but not "0 errors", "no errors found" or a file
+    /// name like "error-boundary.tsx".
+    private static let errorLine = try? NSRegularExpression(pattern: #"(?i)(?<!\b0 )(?<!\bno )(?:(?<![./_-])errors?(?![\w-]|\.\w)|\bfailed\b)|\berr!|\bfatal:"#)
+    private static let warningLine = try? NSRegularExpression(pattern: #"(?i)(?<!\b0 )(?<!\bno )\bwarn(?:ing)?s?\b"#)
+    private static func has(_ r: NSRegularExpression?, _ s: String) -> Bool {
+        r?.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
+    }
+
     /// Counts in a build log: lines that look like errors or warnings.
     static func logCounts(_ lines: [String]) -> (errors: Int, warnings: Int) {
         var e = 0, w = 0
         for l in lines {
-            let t = l.lowercased()
-            if t.contains("error") || t.contains("failed") { e += 1 } else if t.contains("warn") { w += 1 }
+            if has(errorLine, l) { e += 1 } else if has(warningLine, l) { w += 1 }
         }
         return (e, w)
+    }
+
+    /// "2 error lines, 1 warning line"; nil when there are none.
+    static func logCountText(_ c: (errors: Int, warnings: Int)) -> String? {
+        var parts: [String] = []
+        if c.errors > 0 { parts.append(plural(c.errors, ("error line", "Fehlerzeile"), ("error lines", "Fehlerzeilen"))) }
+        if c.warnings > 0 { parts.append(plural(c.warnings, ("warning line", "Warnzeile"), ("warning lines", "Warnzeilen"))) }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
 
     /// Variables changed in the last 7 days: a frequent cause of "it worked before".
     static func recentEnvChanges(_ names: [EnvName], now: Date = Date()) -> [String] {
         names.filter { ($0.changed.map { now.timeIntervalSince($0) < 7 * 86_400 }) ?? false }.map(\.name)
+    }
+
+    /// Variables changed after `date`, e.g. since the last deploy that went live: "what changed since it worked".
+    static func envChangedSince(_ names: [EnvName], _ date: Date) -> [String] {
+        names.filter { ($0.changed.map { $0 > date }) ?? false }.map(\.name)
     }
 }
 
@@ -129,7 +196,9 @@ enum LogSections {
 
 extension PendingInfo {
     /// The people behind the waiting commits, by number of commits.
+    /// Co-authors of a commit ("Co-authored-by:") count like its author.
     var authors: [String] {
-        Dictionary(grouping: commits, by: \.author).sorted { $0.value.count == $1.value.count ? $0.key < $1.key : $0.value.count > $1.value.count }.map(\.key)
+        let names = commits.flatMap { c in [c.author] + (c.coAuthors ?? []).filter { $0 != c.author } }
+        return Dictionary(grouping: names, by: { $0 }).sorted { $0.value.count == $1.value.count ? $0.key < $1.key : $0.value.count > $1.value.count }.map(\.key)
     }
 }

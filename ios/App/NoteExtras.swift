@@ -31,6 +31,8 @@ struct NoteInbox: Codable, Equatable {
     mutating func clear() { entries = [] }
     /// "failed" shows failures only; nil shows all.
     func filtered(kind: String?) -> [Entry] { kind == nil ? entries : entries.filter { $0.kind == kind } }
+    /// The same, and with `unreadOnly` only what was not read yet ("Unread" in the picker; "live" is a kind like "failed").
+    func filtered(kind: String?, unreadOnly: Bool) -> [Entry] { filtered(kind: kind).filter { !unreadOnly || !$0.read } }
     /// Entries grouped by calendar day, newest day first.
     func byDay(kind: String? = nil, matching text: String = "", calendar: Calendar = .current) -> [(day: Date, entries: [Entry])] {
         let g = Dictionary(grouping: searched(text, kind: kind)) { calendar.startOfDay(for: $0.at) }

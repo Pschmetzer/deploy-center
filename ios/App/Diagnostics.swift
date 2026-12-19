@@ -19,21 +19,37 @@ enum Diagnostics {
             "Deploy Center for iPhone \(f.version) (\(f.build))",
             "System: \(f.system) · language \(f.language)",
             "Projects: \(f.projects) (waiting \(f.waiting), failed \(f.failed))",
-            "List read: " + (f.listAt.map { "\(max(0, Int(now.timeIntervalSince($0) / 60))) min ago" } ?? "never")
+            "List read: " + (f.listAt.map { "\(max(0, Int(now.timeIntervalSince($0) / 60))) min ago" } ?? "never (no key or not loaded yet)")
                 + (f.offline ? " · offline" : "") + (f.demo ? " · demo data" : ""),
             "Keys set: Vercel \(yes(f.vercelKey)), Render \(yes(f.renderKey)), GitHub \(yes(f.githubKey))",
-            "Cache: \(size(f.cacheBytes)) · \(f.histories) deploy histories · \(f.pins) pinned · \(f.hidden) hidden",
+            "Cache: \(size(f.cacheBytes, locale: Locale(identifier: "en_US_POSIX"))) · \(f.histories) deploy histories · \(f.pins) pinned · \(f.hidden) hidden",
         ]
         // Error texts can quote a name: only their number is shared, and the first words of each without digits or paths.
-        if !f.errors.isEmpty { lines.append("Errors: \(f.errors.count)") }
+        if !f.errors.isEmpty {
+            let hosts = errorsByHost(f.errors).map { "\($0.host) \($0.count)" }
+            lines.append("Errors: \(f.errors.count)" + (hosts.isEmpty ? "" : " (" + hosts.joined(separator: ", ") + ")"))
+        }
         return lines.joined(separator: "\n")
     }
 
-    /// "12 KB", "1.4 MB".
-    static func size(_ bytes: Int) -> String {
-        if bytes < 1024 { return "\(bytes) B" }
-        if bytes < 1024 * 1024 { return "\(bytes / 1024) KB" }
-        return String(format: "%.1f MB", Double(bytes) / 1_048_576)
+    static let hosts = ["Vercel", "Render", "GitHub"]
+    /// How many error texts start with "Vercel:", "Render:" or "GitHub:", in that order, hosts without errors left out.
+    /// Only the prefix is looked at: nothing of the text itself leaves this function.
+    static func errorsByHost(_ errors: [String]) -> [(host: String, count: Int)] {
+        hosts.compactMap { h in
+            let n = errors.filter { $0.hasPrefix(h + ":") }.count
+            return n > 0 ? (h, n) : nil
+        }
+    }
+
+    /// "12 KB", "1,4 MB" in German, "1.4 MB" in English. From 1000 KB on it is shown in MB ("1.0 MB", not "1023 KB").
+    /// The report passes en_US_POSIX, so it reads the same in every language.
+    static func size(_ bytes: Int, locale: Locale = appLocale) -> String {
+        let b = max(bytes, 0)
+        if b < 1024 { return "\(b) B" }
+        if b < 1000 * 1024 { return "\(b / 1024) KB" }
+        let mb = String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), Double(b) / 1_048_576)
+        return mb.replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".") + " MB"
     }
 
     /// The bytes of files that exist; others count 0.

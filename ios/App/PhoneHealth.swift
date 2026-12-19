@@ -42,6 +42,20 @@ enum PhoneHealth {
         return seen.map { k in (k, URL(string: k == .vercel ? "https://www.vercel-status.com" : "https://status.render.com")!) }
     }
 
+    /// How long an outage has lasted: "for 20 min", "for 3 h", "for 2 days" ("seit 3 Std.", "seit 2 Tagen").
+    static func sinceText(_ since: Date, now: Date = Date()) -> String {
+        let s = max(now.timeIntervalSince(since), 0)
+        if s < 3600 { let m = max(1, Int(s / 60)); return L("for \(m) min", "seit \(m) Min.") }
+        if s < 48 * 3600 { let h = Int(s / 3600); return L("for \(h) h", "seit \(h) Std.") }
+        let d = Int(s / 86_400)
+        return L("for \(d) days", "seit \(d) Tagen")
+    }
+
+    /// How many projects the average leaves out: no cached history, or one that gives no score.
+    static func unread(_ projects: [PhoneProject], history: (String) -> [DeployRecord]?, now: Date = Date()) -> Int {
+        projects.filter { p in history(p.key).flatMap { score($0, now: now).score } == nil }.count
+    }
+
     /// The average over the projects whose history is cached and gives a score; nil when none does.
     static func average(_ projects: [PhoneProject], history: (String) -> [DeployRecord]?, now: Date = Date()) -> (score: Int, projects: Int)? {
         let s = projects.compactMap { p in history(p.key).flatMap { score($0, now: now).score } }

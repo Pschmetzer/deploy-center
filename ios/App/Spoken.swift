@@ -74,6 +74,15 @@ enum Spoken {
         if hideNames { return [] }
         return Array((projects.filter { $0.group == .attention } + projects.waitingOnly).prefix(limit))
     }
+    /// How many projects the card leaves out ("and 4 more" under the rows); 0 with hidden names, as the card then shows none.
+    static func cardOverflow(_ projects: [PhoneProject], hideNames: Bool = false, limit: Int = 5) -> Int {
+        hideNames ? 0 : max(0, projects.filter { $0.group == .attention }.count + projects.waitingOnly.count - limit)
+    }
+    /// "and 4 more" / "und 4 weitere" for the card, nil when nothing is left out.
+    static func cardOverflowText(_ projects: [PhoneProject], hideNames: Bool = false, limit: Int = 5) -> String? {
+        let n = cardOverflow(projects, hideNames: hideNames, limit: limit)
+        return n == 0 ? nil : L("and \(n) more", "und \(n) weitere")
+    }
     /// A state older than this gets its age said; a fresh one is just the answer (IDEEN-12 C30).
     static let ageSaidAfter: TimeInterval = 15 * 60
     static func age(_ at: Date?, now: Date = Date()) -> String {
