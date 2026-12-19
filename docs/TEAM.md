@@ -50,6 +50,8 @@ your editor checks the file as you type.
 | `observers` | GitHub logins that may look but not deploy |
 | `iphone` | What the iPhone app may do: `allowDeploy`, `hours` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
+| `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
+| `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
@@ -71,6 +73,18 @@ At the top it holds for every project of the repo, under `projects.<name>` for o
 deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
 through and is journaled, like a closed window. `deploys freeze-breaches` lists production deploys the journal shows
 inside a freeze without such a `--force` (from the host's dashboard, a git push or a Mac that did not read the file).
+
+`"freezeExempt": true` under `projects.<name>` lifts the freeze at the top of the same file for that project, for a page
+of docs that may go live in a freeze. A freeze in its own entry, in another file or in `overrides.json` still holds; on
+your Mac `freezeExempt` is ignored, so it cannot lift a freeze.
+
+### A way back before every production deploy
+
+`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when the history
+(journal) has no successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
+most that many days old. The first deploy of a project goes through with `--force "first deploy"`, journaled. A project
+may set `false` to lower the default of its file; `overrides.json` on your Mac can only turn it on or ask for fewer days.
+See [Change management](CHANGE-MANAGEMENT.md) for the whole process.
 
 ### A release train
 
