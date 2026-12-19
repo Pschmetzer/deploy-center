@@ -1,0 +1,1 @@
+- iPhone settings: a "Protection" heading, test button says when it tests typed input, stale test results clear, VoiceOver reads minutes, seconds and key sources naturally and announces what a switch changed.

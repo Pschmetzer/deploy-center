@@ -44,6 +44,8 @@ struct SettingsView: View {
     @State private var confirmDemo = false
     @State private var githubScopes: [String]?
     @State private var testing = false
+    @State private var unreadNotes = NoteInbox.load().unread
+    @FocusState private var focus: Key?
 
     /// Typed but not saved: swiping the sheet away must not throw it away silently.
     private var dirty: Bool { Key.allCases.contains { (fields[$0] ?? "") != (saved[$0] ?? "") } }
@@ -58,14 +60,48 @@ struct SettingsView: View {
     }
     /// The placeholder says when the Mac's key is in use for an empty field.
     private func prompt(_ k: Key, _ en: String, _ de: String) -> String {
-        store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en, de) + L(" (from the Mac)", " (vom Mac)") : L(en, de)
+        store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en + " (from the Mac)", de + " (vom Mac)") : L(en, de)
+    }
+
+    /// The shape problem of a typed field, shown under it as soon as the field is left (IDEEN-74 ui 1069, 1070).
+    private func shapeProblem(_ k: Key) -> String? {
+        guard focus != k else { return nil }
+        let v = fields[k] ?? ""
+        return k == .vercelTeam ? TokenShape.teamProblem(v) : TokenShape.problem(v, render: k == .render)
+    }
+    private func hint(_ k: Key) -> some View {
+        Group {
+            if focus != k, let why = shapeProblem(k), !(fields[k] ?? "").isEmpty {
+                Text(why).font(.footnote).foregroundStyle(Color.errorText)
+            }
+        }
+    }
+    /// Return moves on to the next field; in the last one it saves (IDEEN-74 ui 1064).
+    private func next(after k: Key) {
+        switch k {
+        case .vercel: focus = .vercelTeam
+        case .vercelTeam: focus = .render
+        case .render: focus = .github
+        default: focus = nil
+        }
+    }
+    /// A small clear button, shown only when the field has text (IDEEN-74 ui 1066).
+    private func clearButton(_ k: Key) -> some View {
+        Group {
+            if !(fields[k] ?? "").isEmpty {
+                Button { fields[k] = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Clear the field", "Feld leeren"))
+            }
+        }
     }
 
     /// One line: where each key comes from right now ("Vercel: from the Mac · Render: typed · GitHub: none").
     private var activeKeys: String {
         func src(_ k: Key) -> String {
             if let own = store.ownToken(k), !own.isEmpty { return L("on this iPhone", "auf diesem iPhone") }
-            return store.linkedToken(k) != nil ? L("from the Mac", "vom Mac") : L("none", "keiner")
+            if store.linkedToken(k) != nil { return L("from the Mac", "vom Mac") }
+            return k == .github ? L("none (optional)", "keiner (optional)") : L("none", "keiner")
         }
         return "Vercel: \(src(.vercel)) · Render: \(src(.render)) · GitHub: \(src(.github))"
     }
@@ -77,40 +113,80 @@ struct SettingsView: View {
                 if let m = store.message, store.messageIsError {
                     Section {
                         Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText)
+                            .textSelection(.enabled)
+                            .contextMenu { Button(L("Copy", "Kopieren")) { UIPasteboard.general.string = m } }
                         Button(L("Dismiss the message", "Hinweis ausblenden")) { store.message = nil }
-                    }
+                    } header: { Text(L("Problem", "Problem")).accessibilityAddTraits(.isHeader) }
                 }
                 Section {
                     if store.linked != nil && !store.ignoreLink {
                         Label(L("Connected to the Mac (iCloud Keychain)", "Mit dem Mac verbunden (iCloud-Schlüsselbund)"), systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Color.successText)
+                        if let at = store.linked?.updated {
+                            Text(L("Keys synced ", "Schlüssel abgeglichen ") + at.formatted(.relative(presentation: .named).locale(appLocale))).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    } else if store.linked != nil {
+                        Label(L("Mac keys paused on this iPhone", "Mac-Schlüssel auf diesem iPhone pausiert"), systemImage: "pause.circle").foregroundStyle(.secondary)
                     }
-                    Button(store.linked == nil || store.ignoreLink ? L("Connect to the Mac …", "Mit dem Mac verbinden …") : L("Mac connection …", "Verbindung zum Mac …")) { connect = true }
+                    Button {
+                        connect = true
+                    } label: {
+                        Label(store.linked == nil ? L("Connect to the Mac …", "Mit dem Mac verbinden …")
+                              : store.ignoreLink ? L("Use the Mac's keys again …", "Mac-Schlüssel wieder nutzen …")
+                              : L("Mac connection …", "Verbindung zum Mac …"), systemImage: "laptopcomputer.and.iphone")
+                    }
                 } header: { Text("Mac") } footer: {
                     Text(L("Keys from the Mac are used when a field below is empty. A key typed here wins. Clear a field to use the Mac's key again.",
                            "Schlüssel vom Mac gelten, wenn ein Feld unten leer ist. Ein hier eingetragener Schlüssel hat Vorrang. Leere ein Feld, um wieder den Schlüssel vom Mac zu nutzen."))
                 }
                 Section {
                     // No password content type: iOS would offer to save the tokens in iCloud Passwords, against "never synced".
-                    SecureField(prompt(.vercel, "Vercel token", "Vercel-Token"), text: field(.vercel)).textContentType(nil).privacySensitive()
-                    TextField(prompt(.vercelTeam, "Vercel team id (optional)", "Vercel-Team-ID (optional)"), text: field(.vercelTeam))
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField(prompt(.render, "Render API key", "Render-API-Key"), text: field(.render)).textContentType(nil).privacySensitive()
-                    SecureField(prompt(.github, "GitHub token (optional)", "GitHub-Token (optional)"), text: field(.github))
-                        .textContentType(nil).privacySensitive()
+                    HStack {
+                        SecureField(prompt(.vercel, "Vercel token", "Vercel-Token"), text: field(.vercel)).textContentType(nil).privacySensitive()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .vercel).submitLabel(.next).onSubmit { next(after: .vercel) }
+                            .accessibilityLabel(L("Vercel token", "Vercel-Token"))
+                        clearButton(.vercel)
+                    }
+                    hint(.vercel)
+                    HStack {
+                        TextField(prompt(.vercelTeam, "Vercel team id (optional)", "Vercel-Team-ID (optional)"), text: field(.vercelTeam))
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .vercelTeam).submitLabel(.next).onSubmit { next(after: .vercelTeam) }
+                            .accessibilityLabel(L("Vercel team id", "Vercel-Team-ID"))
+                        clearButton(.vercelTeam)
+                    }
+                    hint(.vercelTeam)
+                    HStack {
+                        SecureField(prompt(.render, "Render API key", "Render-API-Schlüssel"), text: field(.render)).textContentType(nil).privacySensitive()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .render).submitLabel(.next).onSubmit { next(after: .render) }
+                            .accessibilityLabel(L("Render API key", "Render-API-Schlüssel"))
+                        clearButton(.render)
+                    }
+                    hint(.render)
+                    HStack {
+                        SecureField(prompt(.github, "GitHub token (optional)", "GitHub-Token (optional)"), text: field(.github))
+                            .textContentType(nil).privacySensitive()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .github).submitLabel(.done).onSubmit { if save() { dismiss() } }
+                            .accessibilityLabel(L("GitHub token", "GitHub-Token"))
+                        clearButton(.github)
+                    }
+                    hint(.github)
                     if !writeScopes.isEmpty {
                         Label(L("This GitHub token can also write (\(writeScopes.joined(separator: ", "))). The app only reads: a fine-grained, read-only token for contents and pull requests is enough.",
                                 "Dieses GitHub-Token darf auch schreiben (\(writeScopes.joined(separator: ", "))). Die App liest nur: Ein fein granulares Nur-Lese-Token für Inhalte und Pull Requests genügt."),
                               systemImage: "exclamationmark.shield").font(.footnote).foregroundStyle(Color.warningText)
+                            .accessibilityLabel(L("Warning: ", "Warnung: ") + L("This GitHub token can also write. A read-only token is enough.", "Dieses GitHub-Token darf auch schreiben. Ein Nur-Lese-Token genügt."))
                     }
                     Button { Task { await test() } } label: {
-                        HStack { Text(L("Test the keys", "Schlüssel testen")); if testing { Spacer(); ProgressView() } }
+                        HStack { Text(dirty ? L("Test what you typed", "Eingaben testen") : L("Test the keys", "Schlüssel testen")); if testing { Spacer(); ProgressView().accessibilityLabel(L("Testing", "Wird getestet")) } }
                     }
                     .disabled(testing)
+                    .onChange(of: fields) { _, _ in testResults = [] }    // a result must not stand next to a changed key
                     ForEach(testResults, id: \.self) { Text($0).font(.footnote) }
                 } header: { Text(L("Keys", "Schlüssel")) } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                     Text(activeKeys).accessibilityIdentifier("activeKeys")
+                        .accessibilityLabel(activeKeys.replacingOccurrences(of: " · ", with: ", "))
                     Text(L("Keys typed here stay in this device's keychain, never synced. Sent only to api.vercel.com, api.render.com and api.github.com. Use the smallest scope and a short lifetime: a Vercel token for one team that expires, a read-only GitHub token. The GitHub token is needed only for private repos. Team id: Vercel → Team Settings → General, starts with team_.",
                            "Hier eingetragene Schlüssel bleiben im Schlüsselbund dieses Geräts, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Nimm den kleinsten Bereich und eine kurze Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token. Das GitHub-Token brauchst du nur für private Repos. Team-ID: bei Vercel unter Team-Einstellungen → Allgemein, beginnt mit team_."))
                     }
@@ -118,9 +194,11 @@ struct SettingsView: View {
                 Section {
                     // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
                     Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
-                        .onChange(of: maskNames) { _, _ in
+                        .onChange(of: maskNames) { _, on in
                             store.projects = store.projects    // every row and title reads the name again
                             store.writeSnapshot()               // widgets, quick actions, Spotlight
+                            AccessibilityNotification.Announcement(on ? L("Names hidden in the list, widgets and Spotlight", "Namen in Liste, Widgets und Spotlight verborgen")
+                                                                      : L("Names shown again", "Namen wieder sichtbar")).post()
                         }
                     Toggle(L("Unlock on open", "Beim Öffnen entsperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
                         .onChange(of: lockOnOpen) { _, _ in
@@ -131,26 +209,41 @@ struct SettingsView: View {
                         // A longer wait protects less: it asks first, like switching the lock off.
                         Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
                             if new <= lockGrace { lockGrace = new; return }
-                            Task { if await store.authenticate(L("Wait longer before the app locks", "Länger warten, bevor die App sperrt")) { lockGrace = new } }
+                            Task {
+                                if await store.authenticate(L("Wait longer before the app locks", "Länger warten, bevor die App sperrt")) { lockGrace = new }
+                                else { AccessibilityNotification.Announcement(L("Not changed", "Nicht geändert")).post() }
+                            }
                         })) {
                             ForEach(LockGrace.choices, id: \.self) { m in
-                                Text(m == 0 ? L("Immediately", "Sofort") : L("\(m) min", "\(m) Min.")).tag(m)
+                                Text(m == 0 ? L("Immediately", "Sofort") : L("\(m) min", "\(m) Min."))
+                                    .accessibilityLabel(m == 0 ? L("Immediately", "Sofort") : m == 1 ? L("1 minute", "1 Minute") : L("\(m) minutes", "\(m) Minuten")).tag(m)
                             }
                         }
                     }
                     Toggle(L("Face ID or Touch ID only (no passcode) to deploy and unlock", "Zum Deployen und Entsperren nur Face ID oder Touch ID (kein Code)"), isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
                     Toggle(L("Strict protection of the keys", "Strenger Schutz der Schlüssel"), isOn: guarded($strictKeys, L("Turn off strict protection", "Strengen Schutz ausschalten")))
-                        .onChange(of: strictKeys) { _, _ in rewriteKeys() }
+                        .onChange(of: strictKeys) { _, _ in
+                            rewriteKeys()
+                            if !saveFailed { AccessibilityNotification.Announcement(L("Keys protected again", "Schlüssel neu geschützt")).post() }
+                        }
                     Picker(L("Undo window before a deploy", "Bedenkzeit vor dem Deploy"), selection: $undoSeconds) {
-                        ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek.")).tag($0) }
+                        ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek."))
+                            .accessibilityLabel($0 == 0 ? L("Off", "Aus") : $0 == 1 ? L("1 second", "1 Sekunde") : L("\($0) seconds", "\($0) Sekunden")).tag($0) }
                     }
                     Toggle(L("Vibrate on deploy and rollback", "Vibrieren beim Deployen und Zurückrollen"), isOn: Binding(get: { !hapticsOff }, set: { hapticsOff = !$0 }))
                     Toggle(L("Keep projects out of Spotlight", "Projekte nicht in Spotlight zeigen"), isOn: $noSpotlight)
-                        .onChange(of: noSpotlight) { _, _ in Spotlight.index(store.projects, demo: store.demo) }
-                } footer: {
+                        .onChange(of: noSpotlight) { _, off in
+                            Spotlight.index(store.projects, demo: store.demo)
+                            AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
+                        }
+                } header: { Text(L("Protection", "Schutz")) } footer: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(L("Unlock on open: asks for \(store.unlockName) when Deploy Center opens or comes back after the time under “Lock after”, and hides the list in the app switcher. The demo does not lock.",
                                "Beim Öffnen entsperren: fragt nach \(store.unlockName), wenn Deploy Center öffnet oder nach der unter „Sperren nach“ gewählten Zeit zurückkommt, und verdeckt die Liste im App-Umschalter. Die Demo sperrt nicht."))
+                        Text(L("Hide project names: stand-ins everywhere, for screenshots and screen sharing.",
+                               "Projektnamen verbergen: Platzhalter überall, für Bildschirmfotos und geteilte Bildschirme."))
+                        Text(L("With an undo time a deploy waits after Face ID and can be undone.",
+                               "Mit Bedenkzeit wartet ein Deploy nach Face ID und lässt sich zurücknehmen."))
                         Text(L("Strict protection: keys typed or scanned here can be read only while the iPhone is unlocked, and nothing is checked in the background (no notifications). It does not cover keys that come from the Mac.",
                                "Strenger Schutz: Hier eingetragene oder gescannte Schlüssel sind nur bei entsperrtem iPhone lesbar, und im Hintergrund wird nichts geprüft (keine Mitteilungen). Für Schlüssel vom Mac gilt er nicht."))
                     }
@@ -187,14 +280,17 @@ struct SettingsView: View {
                         .onChange(of: badgeFailed) { _, _ in Task { await store.updateBadge() } }
                     }
                     // "Mute for today" from a note: visible here, and undone here.
-                    if let until = mutedUntil {
+                    if let until = mutedUntil, until > Date() {
                         LabeledContent(L("Muted until", "Stumm bis"), value: until.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale)))
-                        Button(L("Unmute now", "Stummschaltung aufheben")) { UserDefaults.standard.removeObject(forKey: Notes.mutedKey); mutedUntil = nil }
+                        Button(L("Unmute now", "Stummschaltung aufheben")) {
+                            UserDefaults.standard.removeObject(forKey: Notes.mutedKey); mutedUntil = nil
+                            Haptics.success()
+                            AccessibilityNotification.Announcement(L("Notifications on again", "Mitteilungen wieder an")).post()
+                        }
                     }
                     if notesDenied {
-                        Button(L("Notifications are off for Deploy Center. Open Settings …", "Mitteilungen sind für Deploy Center aus. Einstellungen öffnen …")) {
-                            openSettings()
-                        }
+                        Label(L("Notifications are off for Deploy Center.", "Mitteilungen sind für Deploy Center aus."), systemImage: "bell.slash").foregroundStyle(Color.warningText)
+                        Button(L("Open iOS Settings …", "iOS-Einstellungen öffnen …")) { openSettings() }
                     }
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
@@ -231,18 +327,18 @@ struct SettingsView: View {
                                 .onChange(of: eveningTime) { _, _ in Task { await EveningSummaryNote.schedule(store.projects, demo: store.demo) } }
                         }
                         NavigationLink { NoteInboxView(store: store) } label: {
-                            let unread = NoteInbox.load().unread
-                            Text(L("Notification history", "Mitteilungsverlauf") + (unread > 0 ? " (\(unread))" : ""))
+                            Text(L("Notification history", "Mitteilungsverlauf"))
                         }
+                        .badge(unreadNotes)
                         if FocusNotes.failuresOnly() {
                             Text(L("A Focus is on that reports failures only (set in iOS Focus settings).", "Ein Fokus ist an, der nur Fehler meldet (in den iOS-Fokus-Einstellungen)."))
                         }
-                    } footer: {
+                    } header: { Text(L("Quiet hours and summaries", "Ruhezeiten und Berichte")) } footer: {
                         Text(L("In quiet hours the background check reports only failed builds. Both summaries count what waited and failed at the last check.",
                                "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug."))
                     }
                 }
-                Section { NavigationLink(L("Insights", "Rückblick")) { InsightsView(store: store) } }
+                Section { NavigationLink { InsightsView(store: store) } label: { Label(L("Insights", "Rückblick"), systemImage: "chart.bar") } }
                 Section {
                     if activitiesOn {
                         Toggle(L("Also show builds started by a push", "Auch Builds zeigen, die ein Push gestartet hat"), isOn: $liveForForeign)
@@ -263,14 +359,16 @@ struct SettingsView: View {
                     Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips)
                     Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
                     if UIDevice.current.userInterfaceIdiom == .pad {
-                        NavigationLink(L("Keyboard shortcuts", "Tastaturkürzel")) { ShortcutsView() }
+                        NavigationLink { ShortcutsView() } label: { Label(L("Keyboard shortcuts", "Tastaturkürzel"), systemImage: "keyboard") }
                     }
                     NavigationLink(L("Limits and keys", "Limits und Schlüssel")) { KeyHealthView(store: store) }
                     NavigationLink(L("Mac remote", "Mac fernsteuern")) { RemoteView() }
                     NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
                 }
                 Section {
-                    Button(L("Language …", "Sprache …")) { openSettings() }
+                    Button { openSettings() } label: {
+                        LabeledContent(L("Language …", "Sprache …"), value: appIsGerman ? "Deutsch" : "English")
+                    }.foregroundStyle(.primary)
                 } footer: {
                     Text(L("The app follows your iPhone's language. To pick another one for this app only: Settings → Deploy Center → Language.",
                            "Die App folgt der Sprache deines iPhones. Eine andere nur für diese App: Einstellungen → Deploy Center → Sprache."))
@@ -279,18 +377,19 @@ struct SettingsView: View {
                     Button(L("Remove all keys from this iPhone …", "Alle Schlüssel von diesem iPhone entfernen …"), role: .destructive) {
                         confirmRemove = true
                     }
+                    .disabled(!Key.allCases.contains { store.ownToken($0) != nil } && store.linked == nil)
                 } footer: {
                     Text(L("Deletes the keys typed or scanned here and stops using the Mac's keys on this iPhone. The saved list, widgets and delivered notifications are cleared too. The Mac keeps its keys.",
                            "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem iPhone nicht mehr. Auch die gespeicherte Liste, Widgets und zugestellte Mitteilungen werden geleert. Der Mac behält seine."))
                 }
                 Section {
                     // English users get the English translation; the German page is the binding text (IDEAS 135).
-                    Link(L("Privacy policy", "Datenschutz"), destination: URL(string: appIsGerman ? "https://deploycenter.app/datenschutz.html" : "https://deploycenter.app/privacy.html")!)
-                    Link(L("Help for the iPhone app", "Hilfe zur iPhone-App"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
-                    Link(L("Website", "Website"), destination: URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
-                    LabeledContent(L("Version", "Version"), value: store.versionText)
+                    external(L("Privacy policy", "Datenschutz"), URL(string: appIsGerman ? "https://deploycenter.app/datenschutz.html" : "https://deploycenter.app/privacy.html")!)
+                    external(L("Help for the iPhone app", "Hilfe zur iPhone-App"), URL(string: appIsGerman ? "https://deploycenter.app/de/docs/iphone/" : "https://deploycenter.app/docs/iphone/")!)
+                    external(L("Website", "Website"), URL(string: appIsGerman ? "https://deploycenter.app/de/" : "https://deploycenter.app/")!)
+                    LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
                     // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
-                    if let u = store.reportURL { Link(L("Report a problem …", "Fehler melden …"), destination: u) }
+                    if let u = store.reportURL { external(L("Report a problem …", "Fehler melden …"), u) }
                 } footer: {
                     Text(L("Deploy Center is not affiliated with Vercel, Render or GitHub.",
                            "Deploy Center steht in keiner Verbindung zu Vercel, Render oder GitHub."))
@@ -299,10 +398,11 @@ struct SettingsView: View {
             .navigationTitle(L("Settings", "Einstellungen"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(L("Done", "Fertig")) { if save() { dismiss() } }
+                    Button(dirty ? L("Save", "Sichern") : L("Done", "Fertig")) { if save() { dismiss() } }
+                        .keyboardShortcut("s", modifiers: .command)
                 }
                 if dirty {
-                    ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { dismiss() }.keyboardShortcut(.cancelAction) }
                 }
             }
             // Swiping the sheet down would drop typed keys without a word.
@@ -316,7 +416,7 @@ struct SettingsView: View {
                 Text(L("The device's keychain refused it. The keys that were there before are kept.",
                        "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
             }
-            .onAppear(perform: loadFields)
+            .onAppear { loadFields(); unreadNotes = NoteInbox.load().unread }
             .task { await checkNotes() }
             // Back from the iOS Settings, where Live Activities are switched.
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in activitiesOn = LiveDeploy.enabled }
@@ -338,11 +438,24 @@ struct SettingsView: View {
                     Task {
                         var allowed = !(lockOnOpen || biometricsOnly)
                         if !allowed { allowed = await store.authenticate(L("Remove all keys from this iPhone", "Alle Schlüssel von diesem iPhone entfernen")) }
-                        if allowed { store.removeAllKeys(); loadFields() }
+                        if allowed {
+                            store.removeAllKeys(); loadFields(); testResults = []
+                            Haptics.success()
+                            AccessibilityNotification.Announcement(L("All keys removed", "Alle Schlüssel entfernt")).post()
+                        } else {
+                            AccessibilityNotification.Announcement(L("Nothing removed", "Nichts entfernt")).post()
+                        }
                     }
                 }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
+        }
+    }
+
+    /// A link that leaves the app: the arrow says Safari opens.
+    private func external(_ title: String, _ url: URL) -> some View {
+        Link(destination: url) {
+            HStack { Text(title); Spacer(); Image(systemName: "arrow.up.right").imageScale(.small).foregroundStyle(.secondary).accessibilityHidden(true) }
         }
     }
 
@@ -434,6 +547,7 @@ struct SettingsView: View {
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
         if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c }) { UIPasteboard.general.items = [] }
         saved = fields
+        store.message = nil    // an old error must not stay at the top (IDEEN-74 ui 1053)
         return true
     }
 }

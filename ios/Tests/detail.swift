@@ -30,4 +30,19 @@ func runDetailChecks() {
     check(HistoryInsight.recentEnvChanges(names, now: d0) == ["A"], "insight: recently changed variables")
     let info = PendingInfo(commits: [.init(author: "Bo", at: nil, title: "a"), .init(author: "Ann", at: nil, title: "b"), .init(author: "Bo", at: nil, title: "c")], files: 1, additions: 1, deletions: 0, filesCapped: false)
     check(info.authors == ["Bo", "Ann"], "insight: authors by commits")
+    // IDEEN-74 B: the status section of the detail.
+    check(DetailStatus.progress(elapsed: 30, typical: 120) == 0.25 && DetailStatus.progress(elapsed: 500, typical: 120) == 1 && DetailStatus.progress(elapsed: 5, typical: nil) == nil && DetailStatus.progress(elapsed: 5, typical: 0) == nil, "detail: build progress")
+    check(DetailStatus.slow(elapsed: 200, typical: 120) && !DetailStatus.slow(elapsed: 100, typical: 120) && !DetailStatus.slow(elapsed: 900, typical: nil), "detail: slower than usual")
+    check(DetailStatus.span(30).contains("minute") || DetailStatus.span(30).contains("Minute"), "detail: span under a minute")
+    check(DetailStatus.span(7200).contains("2") && DetailStatus.span(86_400 * 3).contains("3") && !DetailStatus.span(86_400 * 3).lowercased().contains("ago"), "detail: span in days and hours")
+    check(DetailStatus.riskKey(provider: .vercel, name: "shop-web", id: "prj_1") == "Vercel/shop-web" && DetailStatus.riskKey(provider: .render, name: "api", id: "srv-1") == "Render/srv-1", "detail: risk key")
+    let noteAt = Date(timeIntervalSince1970: 1_800_000_000)
+    let rk = ["Vercel/shop-web": "red|migration"]
+    check(DetailStatus.risk(risks: rk, key: "Vercel/shop-web", noteAt: noteAt, now: noteAt.addingTimeInterval(60))?.reason == "migration"
+          && DetailStatus.risk(risks: rk, key: "Vercel/shop-web", noteAt: noteAt, now: noteAt.addingTimeInterval(90_000)) == nil
+          && DetailStatus.risk(risks: rk, key: "Render/x", noteAt: noteAt, now: noteAt) == nil
+          && DetailStatus.risk(risks: ["k": "red"], key: "k", noteAt: noteAt, now: noteAt)?.reason == nil, "detail: Mac risk rating")
+    check(DetailStatus.repoURL("acme/shop-web")?.absoluteString == "https://github.com/acme/shop-web" && DetailStatus.repoURL("nope") == nil && DetailStatus.repoURL("a/b/c") == nil && DetailStatus.repoURL("a/ b") == nil, "detail: repo link")
+    check(DetailStatus.repoAndBranch("a/b", "").branch == nil && DetailStatus.repoAndBranch("a/b", "main").branch == "main", "detail: branch apart")
+    check(DetailStatus.prCountSpoken(100, capped: true).contains("100") && DetailStatus.prCountSpoken(3, capped: false) == "3", "detail: capped PR count read aloud")
 }

@@ -393,6 +393,8 @@ deploys journal verify | export [--since D] [--project p] | report [--month YYYY
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # read the journal live like tail -f: one coloured line per entry (time, result, platform/project, detail), filtered; for a second screen. Reads only
 deploys journal backup [--keep 30] [--dir <folder>]   # a copy of the journal in config/backups (0600), checked first like verify: a broken chain is copied all the same, named "-broken" and said (exit 1); no copy when nothing changed; the oldest over --keep go
 deploys journal restore <file|name|latest> [--yes] [--allow-broken]   # a copy back in place: without --yes only what would change (lines, how many would be gone); the chain must hold; --yes backs up the journal now first
+deploys compliance [--days 90] [--json] [--exit-zero]   # how the deploy controls stand: approvals needed and expiring, freeze or window, journal chain and copy, who ran each line, --force deploys, production deploys with no approval near them; each with its SOC 2 / ISO 27001 control; exit 1 when one fails. A help for an audit, not a certification
+deploys compliance evidence --dir <new folder> [--days 90] [--sample 10] [--seed <n>]   # a folder for an auditor: journal CSV, chain check, team journal (masked), the rules that applied, the check as JSON, a reproducible sample of production deploys with their approvals, README.txt with SHA-256 of each file
 deploys readonly [on|off]               # observer mode: every command that changes something is refused (readonly --json: {readonly, from})
 ```
 

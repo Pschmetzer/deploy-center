@@ -1,0 +1,1 @@
+- iPhone settings: key fields move on with Return, have a clear button, labels for VoiceOver and a live hint under a malformed key; the Mac section shows when keys were synced or that they are paused; a copyable "Problem" section.
