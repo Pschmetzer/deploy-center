@@ -142,4 +142,19 @@ func runTeamRuleTests(fixtures: String) {
     d = TeamRules.decide(.deploy(production: true), project: "shop-web", rules: web, login: "dev-one",
                          approvals: .found([.init(user: "dev-two", via: "review on PR #42", at: "2027-01-01T00:00:00Z")]), now: monday)
     check(!d.allowed && d.expired.count == 1 && d.reasons[0].contains("24"), "decide: an expired approval is named")
+
+    // freezeExempt and requireRollbackPlan: tests/fixtures/team/files/acme/freeze/deploy-center.json, read as lib/team.sh reads it
+    let cmData = FileManager.default.contents(atPath: fixtures + "/../../../tests/fixtures/team/files/acme/freeze/deploy-center.json") ?? Data()
+    let cm = TeamRules.parse(cmData)
+    check(cm.problems.isEmpty && !cmData.isEmpty, "change management: the CLI's fixture reads \(cm.problems)")
+    let site = TeamRules.rules(for: "site", in: cm), app = TeamRules.rules(for: "app", in: cm), help = TeamRules.rules(for: "help", in: cm)
+    check(site.freeze.isEmpty && app.freeze.map(\.reason) == ["Year end"] && help.freeze.map(\.reason) == ["Own"], "freezeExempt: as lib/team.sh")
+    check(app.requireRollbackPlan && app.rollbackMaxDays == 30 && !help.requireRollbackPlan, "requireRollbackPlan: the default, lowered for one project")
+    let now = at("2026-11-10T10:00:00Z")
+    check(TeamRules.rollbackMissing(app, lastLive: nil, now: now)?.contains("last 30 days") == true, "requireRollbackPlan: none in the history")
+    check(TeamRules.rollbackMissing(app, lastLive: at("2026-09-01T10:00:00Z"), now: now) != nil, "requireRollbackPlan: too old")
+    check(TeamRules.rollbackMissing(app, lastLive: at("2026-11-02T10:00:00Z"), now: now) == nil, "requireRollbackPlan: young enough")
+    check(TeamRules.rollbackMissing(help, lastLive: nil, now: now) == nil, "requireRollbackPlan: off")
+    check(!TeamRules.parse(Data(#"{"requireRollbackPlan": "yes", "projects": {"a": {"freezeExempt": 1}}}"#.utf8)).problems.isEmpty, "requireRollbackPlan, freezeExempt: wrong types are problems")
+    check(TeamRules.rules(for: "x", in: TeamRules.parse(Data(#"{"requireRollbackPlan": true}"#.utf8))).requireRollbackPlan, "requireRollbackPlan: true, any age")
 }

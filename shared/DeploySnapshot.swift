@@ -23,6 +23,8 @@ struct DeploySnapshot: Codable, Equatable {
         var key: String? = nil
         /// A failed row an autofix is already working on (Mac only). Last and optional.
         var autofix: Bool? = nil
+        /// The label of the account the project belongs to, when the Mac reads more than one (ideas 74 A20). Last and optional.
+        var account: String? = nil
         var id: String { key ?? (platform + "/" + name) }
     }
 

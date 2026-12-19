@@ -2,7 +2,7 @@
 # lib/x-repo-access.sh — `deploys repo-access`: who and what else can reach the projects' GitHub repos, as counts: deploy
 # keys (how many, older than a year, able to write), webhooks (the host names they send to, and those not on
 # "allowedWebhookHosts" of deploy-center.json), and GitHub Apps installed on the organization (how many reach every
-# repository). Key titles, hook paths and secrets are never shown. The iPhone app counts the same (ProviderRole.swift).
+# repository). Key titles, hook paths and secrets are never shown. The iPhone app counts the same (ProviderAccess.swift).
 #
 #   deploys repo-access [--repo owner/name]... [--file deploy-center.json] [--json] [--exit-zero]
 #

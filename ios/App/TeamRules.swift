@@ -44,6 +44,10 @@ enum TeamRules {
         var iphone: Phone?
         var blockOnChangesRequested: Bool?
         var dismissStale: Bool?
+        /// freezeExempt (only in a project's entry): the freeze at the top of the same file does not hold for it.
+        var freezeExempt: Bool?
+        /// requireRollbackPlan: -1 for false (a project may lower its file's default), 0 for true (any age), else days.
+        var requireRollbackPlan: Int?
     }
 
     /// "iphone" in deploy-center.json: what this app may do. allowDeploy false: no production deploy from the phone;
@@ -77,6 +81,10 @@ enum TeamRules {
         /// From "iphone": false refuses a production deploy from this phone; hours limit when it may happen.
         var phoneDeploy = true
         var phoneHours: [Window]?
+        /// requireRollbackPlan: a production deploy needs a successful one before it to roll back to (lib/team.sh).
+        var requireRollbackPlan = false
+        /// …at most that many days old; nil: any age.
+        var rollbackMaxDays: Int?
     }
 
     // MARK: Reading the file
@@ -155,6 +163,17 @@ enum TeamRules {
             else if let v = b as? Bool { e.dismissStale = v }
             else { problems.append(at + "dismissStale: true or false") }
         }
+        if let r = o["requireRollbackPlan"] {
+            if let n = r as? NSNumber, String(cString: n.objCType) == "c" { e.requireRollbackPlan = n.boolValue ? 0 : -1 }
+            else if let b = r as? Bool { e.requireRollbackPlan = b ? 0 : -1 }
+            // A wrong value asks for a way back of any age (fail closed) and is a problem of the file.
+            else { e.requireRollbackPlan = int(r, 1...3650, at + "requireRollbackPlan", problems: &problems) ?? 0 }
+        }
+        if !at.isEmpty, let x = o["freezeExempt"] {
+            if let n = x as? NSNumber, String(cString: n.objCType) == "c" { e.freezeExempt = n.boolValue }
+            else if let b = x as? Bool { e.freezeExempt = b }
+            else { problems.append(at + "freezeExempt: true or false") }
+        }
         if let w = o["window"] { e.window = windows(w, at: at + "window", problems: &problems) }
         if let i = o["iphone"] {
             if let d = i as? [String: Any] {
@@ -207,7 +226,7 @@ enum TeamRules {
         let p = f.projects[project]
         r.approvals = p?.approvals ?? f.defaults.approvals ?? 0
         r.approvalsValidHours = p?.approvalsValidHours ?? f.defaults.approvalsValidHours
-        r.freeze = f.defaults.freeze + (p?.freeze ?? [])
+        r.freeze = (p?.freezeExempt == true ? [] : f.defaults.freeze) + (p?.freeze ?? [])
         r.window = p?.window ?? f.defaults.window
         r.ignored = p?.ignored ?? false
         r.observers = f.observers
@@ -216,7 +235,18 @@ enum TeamRules {
         r.dismissStale = p?.dismissStale ?? f.defaults.dismissStale ?? false
         r.phoneDeploy = p?.iphone?.allowDeploy ?? f.defaults.iphone?.allowDeploy ?? true
         r.phoneHours = p?.iphone?.hours ?? f.defaults.iphone?.hours
+        let need = p?.requireRollbackPlan ?? f.defaults.requireRollbackPlan ?? -1
+        r.requireRollbackPlan = need >= 0
+        r.rollbackMaxDays = need > 0 ? need : nil
         return r
+    }
+
+    /// requireRollbackPlan: nil when there is a way back (or none is asked for), else why not. <lastLive>: the newest
+    /// successful production deploy of the project (live or rollback), as the history says.
+    static func rollbackMissing(_ r: Rules, lastLive: Date?, now: Date) -> String? {
+        guard r.requireRollbackPlan else { return nil }
+        if let t = lastLive, r.rollbackMaxDays.map({ t >= now.addingTimeInterval(-Double($0) * 86400) }) ?? true { return nil }
+        return "no successful production deploy in the history to roll back to" + (r.rollbackMaxDays.map { " from the last \($0) days" } ?? "")
     }
 
     // MARK: Clock

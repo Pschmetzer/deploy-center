@@ -1,4 +1,4 @@
-// Checks of identities, roles and access (IDEEN-74 H): ios/App/Roles.swift, AccountIdentity.swift, ProviderRole.swift and
+// Checks of identities, roles and access (IDEEN-74 H): ios/App/Roles.swift, AccountIdentity.swift, ProviderAccess.swift and
 // allowedEmailDomains of ManagedConfig.swift, against ios/Tests/fixtures/identity/cases.json (the same file
 // tests/x/identity.sh gives `deploys identity`). Made-up logins only. Called from main.swift; ios/Tests/team-rules.sh
 // runs them alone (also on Linux).
@@ -78,27 +78,27 @@ func runRolesTests(fixtures: String) {
     check(AccountIdentity.cacheKeysToClear(host: "Render", keys: ["render:api", "vercel:web", "Render:db"]) == ["render:api", "Render:db"], "accounts: the account's cache only")
 
     // Provider answers (597–602, 611–613, 615, 621–624)
-    let g = ProviderRole.groupsByProject(groups: [["accessGroupId": "ag_1", "name": "Release"], ["accessGroupId": "ag_2", "name": "All"]],
+    let g = ProviderAccess.groupsByProject(groups: [["accessGroupId": "ag_1", "name": "Release"], ["accessGroupId": "ag_2", "name": "All"]],
                                          projects: ["ag_1": [["projectId": "prj_a"]], "ag_2": [["projectId": "prj_a"], ["projectId": "prj_b"]]])
     check(g["prj_a"] == ["All", "Release"] && g["prj_b"] == ["All"], "access groups: per project")
-    let counts = ProviderRole.countByRole([["role": "OWNER", "username": "a"], ["role": "OWNER"], ["role": "MEMBER"], ["role": "VIEWER"], ["role": "OWNER"], ["role": "OWNER"]])
-    check(ProviderRole.countText(counts) == "4 owner, 1 member, 1 viewer" && ProviderRole.tooManyOwners(counts) != nil
-          && ProviderRole.tooManyOwners(["OWNER": 3]) == nil, "members: counts, no names, too many owners")
-    let keys = ProviderRole.deployKeys([["created_at": "2025-01-01T00:00:00Z", "read_only": true, "title": "build-box"],
+    let counts = ProviderAccess.countByRole([["role": "OWNER", "username": "a"], ["role": "OWNER"], ["role": "MEMBER"], ["role": "VIEWER"], ["role": "OWNER"], ["role": "OWNER"]])
+    check(ProviderAccess.countText(counts) == "4 owner, 1 member, 1 viewer" && ProviderAccess.tooManyOwners(counts) != nil
+          && ProviderAccess.tooManyOwners(["OWNER": 3]) == nil, "members: counts, no names, too many owners")
+    let keys = ProviderAccess.deployKeys([["created_at": "2025-01-01T00:00:00Z", "read_only": true, "title": "build-box"],
                                         ["created_at": "2026-12-01T00:00:00Z", "read_only": false]], now: now)
-    check(keys.count == 2 && keys[0].ageDays > 365 && ProviderRole.deployKeyHint(keys)?.contains("1 older than a year, 1 can write") == true, "deploy keys: age and write")
-    let hosts = ProviderRole.webhookHosts([["config": ["url": "https://hooks.example.com/x?secret=y"]], ["config": ["url": "https://collector.example.net/in"]], ["config": [String: Any]()]])
+    check(keys.count == 2 && keys[0].ageDays > 365 && ProviderAccess.deployKeyHint(keys)?.contains("1 older than a year, 1 can write") == true, "deploy keys: age and write")
+    let hosts = ProviderAccess.webhookHosts([["config": ["url": "https://hooks.example.com/x?secret=y"]], ["config": ["url": "https://collector.example.net/in"]], ["config": [String: Any]()]])
     check(hosts == ["hooks.example.com", "collector.example.net"], "webhooks: host names only")
-    check(ProviderRole.foreignHosts(hosts + ["a.hooks.example.com"], allowed: d.allowedWebhookHosts) == ["collector.example.net"]
-          && ProviderRole.foreignHosts(hosts, allowed: nil).isEmpty, "webhooks: hosts not on the list")
-    let apps = ProviderRole.appCounts(["installations": [["repository_selection": "all"], ["repository_selection": "selected"]]])
+    check(ProviderAccess.foreignHosts(hosts + ["a.hooks.example.com"], allowed: d.allowedWebhookHosts) == ["collector.example.net"]
+          && ProviderAccess.foreignHosts(hosts, allowed: nil).isEmpty, "webhooks: hosts not on the list")
+    let apps = ProviderAccess.appCounts(["installations": [["repository_selection": "all"], ["repository_selection": "selected"]]])
     check(apps.all == 2 && apps.everyRepo == 1, "apps: in all, and those with every repo")
     let commits: [[String: Any]] = [["commit": ["verification": ["verified": true]], "author": ["login": "dev-one"]],
                                     ["commit": ["verification": ["verified": false]], "author": ["login": "outsider"]],
                                     ["commit": [String: Any](), "author": ["login": "dependabot[bot]"]]]
-    check(ProviderRole.unsignedCount(commits) == 2, "commits: unsigned counted")
-    check(ProviderRole.signedRefusal(require: true, unsigned: 2, project: "shop")?.contains("2 commit(s)") == true
-          && ProviderRole.signedRefusal(require: false, unsigned: 2, project: "shop") == nil && ProviderRole.signedRefusal(require: true, unsigned: 0, project: "shop") == nil,
+    check(ProviderAccess.unsignedCount(commits) == 2, "commits: unsigned counted")
+    check(ProviderAccess.signedRefusal(require: true, unsigned: 2, project: "shop")?.contains("2 commit(s)") == true
+          && ProviderAccess.signedRefusal(require: false, unsigned: 2, project: "shop") == nil && ProviderAccess.signedRefusal(require: true, unsigned: 0, project: "shop") == nil,
           "commits: requireSignedCommits holds the deploy")
-    check(ProviderRole.outsideAuthors(commits, members: ["Dev-One"]) == 1 && ProviderRole.outsideAuthors(commits, members: nil) == nil, "commits: authors outside the organization, bots left out")
+    check(ProviderAccess.outsideAuthors(commits, members: ["Dev-One"]) == 1 && ProviderAccess.outsideAuthors(commits, members: nil) == nil, "commits: authors outside the organization, bots left out")
 }

@@ -1,0 +1,1 @@
+- iPhone: groundwork for several accounts and teams (labels, a key per account, removal and "hand the device back" plans, exports without keys), the roles each host needs in docs/IPHONE.md, and clearer reasons when Vercel or Render refuse a key, a team or SSO.

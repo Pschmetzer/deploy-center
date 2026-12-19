@@ -29,86 +29,86 @@ diese Lücke zuerst.
 
 ## A. Mehrere Konten und Teams (Keychain, TokenKey, Clients)
 
-1. Mehrere Vercel-Teams je Schlüssel: Teamliste über `/v2/teams` lesen, alle Teams statt nur `vercelTeam` abfragen. — `ClientVercel.swift` — sieht alle Projekte eines Firmenkontos — M — Mac
-2. Reine Logik „Kontenliste“: Struktur `Account {provider, label, team, keyRef}` mit Codable und Grenzen (höchstens 20). — neu `ios/App/Accounts.swift` — Grundlage für mehrere Konten — S — Cloud
-3. Schlüsselname je Konto: `vercel.<id>` statt `vercel`, Migration des alten Eintrags (Tests mit Fake-Backend). — `Keychain.swift` — kein Datenverlust beim Umbau — M — Cloud
-4. Kontenumschalter oben in der Liste (Alle / Konto A / Konto B). — `ProjectList.swift` — Agenturen trennen Kunden — M — Mac
-5. Konto-Etikett frei wählbar („Kunde Nord“), mit Farbe. — `SettingsView.swift` — schnelle Unterscheidung — S — Mac
-6. Projektzeile zeigt das Konto-Etikett, wenn mehr als ein Konto da ist. — `ProjectRow.swift` — keine Verwechslung gleichnamiger Projekte — S — Mac
-7. Projekt-ID schließt das Konto ein (`Vercel/<team>/<prj>`), damit Anheften und Stumm je Konto gelten. — `Project.swift` `id` — gleiche Namen in zwei Teams kollidieren nicht — S — Cloud
-8. Migration alter Pins/Stumm-Einträge auf die neue ID (eindeutig zuordenbar, sonst behalten). — `SettingsFile.swift` — Einstellungen bleiben — S — Cloud
-9. Render-Owner (Workspace) auswählbar: `/v1/owners` lesen, Filter je Owner. — `ClientRender.swift` — Firmen-Workspace getrennt vom privaten — M — Mac
-10. GitHub-Organisationen des Tokens auflisten (`/user/orgs`) und anzeigen, welche das Token sieht. — `ClientGitHub.swift` — erklärt fehlende Repos — S — Mac
-11. Reine Logik: welche Org fehlt für welches Repo (Repo-Besitzer ∉ sichtbare Orgs). — neu `AccountScope.swift` — klare Fehlermeldung statt leerer PR-Liste — S — Cloud
-12. Konto pausieren (nicht abfragen, Schlüssel bleibt). — `PhoneStore.swift` — Ruhe für Konten im Urlaub — S — Mac
-13. Konto entfernen löscht genau dessen Schlüssel und Cache, sonst nichts. — `Keychain.swift`, `HistoryCache.swift` — sauberes Offboarding — S — Cloud
-14. Reihenfolge der Konten (Ziehen), gemerkt. — `SettingsView.swift` — Hauptkonto zuerst — S — Mac
-15. Einstellungsdatei exportiert Kontenetiketten (nie Schlüssel). — `SettingsFile.swift` — Umzug aufs neue Gerät — S — Cloud
-16. Konten-Grenze: Hinweis, wenn zwei Schlüssel dasselbe Konto treffen (gleiche `whoami`). — `KeyHealth.swift` — keine doppelten Abrufe — S — Cloud
-17. Je Konto eigener Rate-Limit-Zähler in „Limits und Schlüssel“. — `KeyHealthView.swift` — sieht, welches Konto drosselt — S — Mac
-18. Je Konto eigene Fehleranzeige in der Fußzeile („Konto B: Schlüssel abgelaufen“). — `ListExtras.swift` — Fehler nicht vermischt — S — Mac
-19. Widgets filtern nach Konto (AppIntent-Parameter). — `widgets/FilteredWidget.swift` — Kunde A auf dem Home-Bildschirm — M — Mac
-20. DeploySnapshot bekommt optional `account` je Projekt (zuletzt, optional, alte Snapshots decodieren). — `shared/DeploySnapshot.swift` — Mac und iPhone sprechen dieselbe Sprache — S — Cloud
-21. LinkedKeys vom Mac trägt mehrere Vercel-Teams (`vercelTeams: [String]?`, optional). — `shared/PhoneLink.swift` — Kopplung übernimmt alle Teams — S — Cloud
-22. QR-Kopplung mit mehreren Konten (Größe prüfen, sonst zwei Codes). — `ConnectMac.swift` — Agenturen koppeln in einem Schritt — M — Mac
-23. Siri: „Was wartet bei Kunde Nord?“ (Konto als Parameter). — `Intents.swift` — Sprachabfrage je Mandant — M — Mac
-24. Spotlight-Einträge mit Konto-Etikett. — `Spotlight` in `PhoneStore` — findet das richtige Projekt — S — Mac
-25. Fokus-Filter je Konto (Arbeit zeigt Firmenkonto, Privat das eigene). — `FocusFilter.swift` — Trennung Arbeit/Privat — M — Mac
-26. Reine Logik Fokus-Filter → Kontenmenge. — `FocusFilter`-Logik auslagern — testbar — S — Cloud
-27. Mitteilungen nennen das Konto, wenn mehr als eins. — `NotePlan.swift` — eindeutige Meldung — S — Cloud
-28. Morgenbericht je Konto gegliedert. — `MorningSummaryNote.swift` — Überblick je Kunde — S — Cloud
-29. Konto-Wechsel ohne Neuladen aller Konten (Cache je Konto). — `HistoryCache.swift` — schnell — M — Mac
-30. Doku: „Mehrere Konten und Teams“ in `docs/IPHONE.md` (en/de). — Doku — klärt Grenzen — S — Cloud
-31. Persönliches und Firmen-Konto getrennt sperren (Firmenkonto immer Face ID). — `LockGrace.swift` — strengere Regeln nur, wo nötig — M — Mac
-32. Reine Logik: Sperr-Regel je Konto (strengste gewinnt bei „Alle“). — neu in `LockGrace.swift` — testbar — S — Cloud
-33. Team-Rolle je Vercel-Team anzeigen (OWNER/MEMBER/VIEWER aus `/v2/teams/<id>`). — `ClientVercel.swift` — weiß, ob Deploy überhaupt erlaubt ist — S — Mac
-34. Reine Logik: Vercel-Rolle → darf deployen? (VIEWER, BILLING nein). — neu `ProviderRole.swift` — Knopf ausblenden statt 403 — S — Cloud
-35. Render-Rolle je Workspace (Admin/Developer/Viewer aus Owner-Mitgliedern, wenn lesbar). — `ClientRender.swift` — gleicher Nutzen — M — Mac
-36. GitHub-Repo-Rechte (`permissions.push`) lesen, für PR-Aktionen. — `ClientGitHub.swift` — keine sinnlosen Knöpfe — S — Mac
-37. Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. — neu `AccountsView` — Selbstauskunft für Audits — M — Mac
-38. Text dieser Übersicht teilbar (ohne Schlüssel). — Logik in `Accounts.swift` — Nachweis an Admin — S — Cloud
-39. Warnung, wenn ein persönliches Token für ein Firmenteam genutzt wird (Token-Besitzer ≠ Team-Mitglied mit SSO). — `KeyHealth.swift` — Policy-Verstoß sichtbar — M — Mac
-40. Hobby-Konto erkannt (Vercel `plan`), Hinweis, dass Teamfunktionen fehlen. — `ClientVercel.swift` — erklärt fehlende Felder — S — Mac
-41. Konto-Gesundheit je Konto (Schlüsselalter, Limits, letzte Fehler) in einer Zeile. — `KeyHealth.swift` — Admin-Blick — S — Cloud
-42. Demo-Modus mit drei Konten und gleichnamigen Projekten. — `DemoExtras.swift` — Screenshots und Tests der Trennung — S — Cloud
-43. Test: zwei Teams, gleiches Projekt `shop`, Anheften nur eines. — `ios/Tests/list-tests.swift` — schützt vor ID-Kollision — S — Cloud
-44. Konto-Farbe mit Kontrastprüfung (Contrast.swift). — `Contrast.swift` — lesbar — S — Cloud
-45. Abruf-Reihenfolge: aktives Konto zuerst, andere danach. — `PhoneStore.swift` — schneller erster Blick — S — Mac
-46. Konto-Limit pro Abruflauf (höchstens N parallel), damit Rate-Limits nicht reißen. — `Clients.swift` — stabil bei 10 Konten — M — Mac
-47. Reine Logik: Verteilung der Abrufe über Konten nach Restlimit. — neu — testbar — S — Cloud
-48. Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel. — siehe E — weniger Fehler bei der Einrichtung — M — Mac
-49. „Konto gehört der Firma“-Markierung: nicht exportierbar, nicht teilbar. — `SettingsFile.swift` — Datenabfluss verhindern — S — Cloud
-50. Hinweis bei zwei Konten mit gleichem Etikett. — `Accounts.swift` — eindeutig — S — Cloud
-51. Fehlende Team-ID bei Vercel-Team-Token erkennen (`403 team scope`) und Team-Auswahl anbieten. — `ClientVercel.swift` — Einrichtung ohne Rätsel — S — Mac
-52. Reine Logik: Vercel-Fehlercodes `forbidden`, `team_unauthorized`, `sso_required` übersetzen. — `FailureHint.swift` — klare Ursache — S — Cloud
-53. Render-Fehler `401`/`403` je Workspace unterscheiden. — `ClientRender.swift` — klare Ursache — S — Cloud
-54. Liste „Projekte ohne Konto“ (Snapshot vom Mac, aber kein Schlüssel hier) mit Erklärung. — `PhoneStoreInfo.swift` — kein stilles Fehlen — S — Mac
-55. Konto-Wechsel per Kurzbefehl (App Intent „Konto anzeigen“). — `Intents.swift` — Automationen — S — Mac
-56. iPad: Konten als Abschnitte der Seitenleiste. — `ProjectList.swift` — Übersicht auf großem Schirm — M — Mac
-57. Bildschirmzeit/Arbeitszeit: Firmenkonto außerhalb der Arbeitszeit ausblenden (Einstellung). — `FocusFilter.swift` — Abschalten nach Feierabend — S — Mac
-58. Reine Logik Arbeitszeit-Fenster (über Mitternacht, Wochenende). — neu `WorkHours.swift` — testbar — S — Cloud
-59. Konto-Info im Diagnose-Text: Zahl der Konten je Anbieter, nie Namen. — `Diagnostics.swift` — Support ohne Daten — S — Cloud
-60. Abmelden aller Konten auf einmal („Gerät abgeben“) mit Face ID. — `SettingsView.swift` — Geräterückgabe — S — Mac
-61. Reine Logik „Gerät abgeben“: Liste aller Schlüssel, Caches, Defaults, die gelöscht werden. — neu `Wipe.swift` — vollständig und testbar — S — Cloud
-62. Prüfung, dass „Gerät abgeben“ alle bekannten UserDefaults-Schlüssel erfasst (Python liest Swift-Quelltext). — neu `ios/Tests/check-wipe.py` — nichts vergessen — S — Cloud
-63. Anzeige „Zuletzt benutzt“ je Konto. — `Accounts.swift` — ungenutzte Konten finden — S — Cloud
-64. Hinweis nach 60 Tagen ohne Nutzung: Konto entfernen? — `NotePlan.swift` — weniger herumliegende Schlüssel — S — Cloud
-65. GitHub Enterprise Server: eigener API-Host je Konto (nur per MDM freigegeben). — `ClientGitHub.swift`, `check-hosts.py` — Firmen mit GHES — L — Mac
-66. Prüfung: GHES-Host nur aus verwalteter Konfiguration, nie aus Nutzereingabe. — `check-hosts.py` — keine Schlüssel an fremde Hosts — S — Cloud
-67. Reine Logik: Host-Validierung (https, kein Port außer 443, keine IP, keine Benutzerinfo). — neu `HostRule.swift` — Schutz gegen Fehlkonfiguration — S — Cloud
-68. Gleichzeitige Builds je Konto zählen (Vercel Concurrency) und anzeigen. — `ClientVercel.swift` — erklärt Warteschlange — M — Mac
-69. Konto-Plan-Limits (Build-Minuten, Concurrency) anzeigen, soweit die API sie nennt. — `KeyHealth.swift` — Planung — M — Mac
-70. Zwei Geräte, gleiche Konten: Hinweis, dass Pins nicht synchronisiert werden (Doku). — `docs/IPHONE.md` — Erwartung klar — S — Cloud
-71. Konten aus Einstellungsdatei-Import nie automatisch aktivieren, nur Etiketten. — `SettingsFile.apply` — kein Überraschungsabruf — S — Cloud
-72. Zustand „Konto ohne Projekte“ mit Hinweis auf Rechte. — `ProjectList.swift` — kein leerer Bildschirm ohne Grund — S — Mac
-73. Kontoname im App-Umschalter-Schutzbild nicht zeigen. — `LockCover` — Datenschutz — S — Mac
-74. Netlify/Fly-Konten nur lesend vorbereiten (Struktur, keine Hosts). — `Accounts.swift` — zukunftssicher — S — Cloud
-75. Doku-Tabelle: welche Rolle welcher Anbieter für Lesen/Deployen braucht. — `docs/IPHONE.md` — Admin richtet minimal ein — S — Cloud
-76. Kurzbefehl „Alle Konten prüfen“ (Schlüssel testen). — `Intents.swift` — Routine-Check — S — Mac
-77. Konten-Export als Liste für die IT (Anbieter, Etikett, Rolle, Alter; ohne Schlüssel). — `Accounts.swift` — Inventar — S — Cloud
-78. Konto-Etikett maskiert im Demo/Datenschutz-Modus. — `Accounts.swift` — Screenshots ohne Kundennamen — S — Cloud
-79. Abfrage nur der Projekte mit Zugriff (Vercel `projects?teamId`), nicht aller Teams, wenn MDM eingrenzt. — `ClientVercel.swift` — weniger Daten auf dem Gerät — M — Mac
-80. Test: Kontenliste lehnt mehr als 20 Konten und leere Etiketten ab. — `ios/Tests` — Grenzen — S — Cloud
+1. Mehrere Vercel-Teams je Schlüssel: Teamliste über `/v2/teams` lesen, alle Teams statt nur `vercelTeam` abfragen. — `ClientVercel.swift` — sieht alle Projekte eines Firmenkontos — M — Mac — ⏭ Mac: `Vercel.teamDetails`/`teamInfos` liest alle Teams mit Rolle und Plan (✅ Logik); den Abruf in `PhoneStore` auf alle Teams umzubauen braucht Xcode und ein Gerät
+2. Reine Logik „Kontenliste“: Struktur `Account {provider, label, team, keyRef}` mit Codable und Grenzen (höchstens 20). — neu `ios/App/Accounts.swift` — Grundlage für mehrere Konten — S — Cloud — ✅ `Accounts.swift` (`Account`, `problems`)
+3. Schlüsselname je Konto: `vercel.<id>` statt `vercel`, Migration des alten Eintrags (Tests mit Fake-Backend). — `Keychain.swift` — kein Datenverlust beim Umbau — M — Cloud — ✅ `Accounts.keyName`, `migrateLegacyKey` (Test mit Fake-Schlüsselbund)
+4. Kontenumschalter oben in der Liste (Alle / Konto A / Konto B). — `ProjectList.swift` — Agenturen trennen Kunden — M — Mac — ⏭ Mac: SwiftUI-Umschalter, in der Cloud nicht baubar; Grundlage `Accounts`, `Accounts.inFocus`
+5. Konto-Etikett frei wählbar („Kunde Nord“), mit Farbe. — `SettingsView.swift` — schnelle Unterscheidung — S — Mac — ⏭ Mac: SwiftUI-Einstellung; Farben mit Kontrastprüfung in `Accounts.palette`
+6. Projektzeile zeigt das Konto-Etikett, wenn mehr als ein Konto da ist. — `ProjectRow.swift` — keine Verwechslung gleichnamiger Projekte — S — Mac — ⏭ Mac: SwiftUI-Zeile; Etikett über `Accounts.shown`
+7. Projekt-ID schließt das Konto ein (`Vercel/<team>/<prj>`), damit Anheften und Stumm je Konto gelten. — `Project.swift` `id` — gleiche Namen in zwei Teams kollidieren nicht — S — Cloud — ⏭ der Schlüssel ist schon `Vercel/prj_…` bzw. `Render/srv-…`, die IDs der Anbieter sind über Teams hinweg eindeutig; Test A43 belegt es
+8. Migration alter Pins/Stumm-Einträge auf die neue ID (eindeutig zuordenbar, sonst behalten). — `SettingsFile.swift` — Einstellungen bleiben — S — Cloud — ⏭ entfällt mit 7: Pins und Stumm sind schon an der eindeutigen Anbieter-ID
+9. Render-Owner (Workspace) auswählbar: `/v1/owners` lesen, Filter je Owner. — `ClientRender.swift` — Firmen-Workspace getrennt vom privaten — M — Mac — ⏭ Mac: `Render.owners`/`ownerList` liest die Workspaces (✅ Logik); Auswahl und Filter sind SwiftUI
+10. GitHub-Organisationen des Tokens auflisten (`/user/orgs`) und anzeigen, welche das Token sieht. — `ClientGitHub.swift` — erklärt fehlende Repos — S — Mac — ⏭ Mac: `GitHub.orgs` liest die Organisationen (✅ Logik, mit A11); die Anzeige ist SwiftUI
+11. Reine Logik: welche Org fehlt für welches Repo (Repo-Besitzer ∉ sichtbare Orgs). — neu `AccountScope.swift` — klare Fehlermeldung statt leerer PR-Liste — S — Cloud — ✅ `AccountScope.missingOrgs`, `missingText`
+12. Konto pausieren (nicht abfragen, Schlüssel bleibt). — `PhoneStore.swift` — Ruhe für Konten im Urlaub — S — Mac — ⏭ Mac: Schalter in `PhoneStore`; `Account.paused` und `Accounts.schedule` lassen pausierte Konten schon aus
+13. Konto entfernen löscht genau dessen Schlüssel und Cache, sonst nichts. — `Keychain.swift`, `HistoryCache.swift` — sauberes Offboarding — S — Cloud — ✅ `Accounts.removal`
+14. Reihenfolge der Konten (Ziehen), gemerkt. — `SettingsView.swift` — Hauptkonto zuerst — S — Mac — ⏭ Mac: Ziehen ist SwiftUI; die Reihenfolge ist die der Liste `[Account]`
+15. Einstellungsdatei exportiert Kontenetiketten (nie Schlüssel). — `SettingsFile.swift` — Umzug aufs neue Gerät — S — Cloud — ✅ `Accounts.exportable` (Etiketten, keine Schlüssel)
+16. Konten-Grenze: Hinweis, wenn zwei Schlüssel dasselbe Konto treffen (gleiche `whoami`). — `KeyHealth.swift` — keine doppelten Abrufe — S — Cloud — ✅ `Accounts.duplicates`
+17. Je Konto eigener Rate-Limit-Zähler in „Limits und Schlüssel“. — `KeyHealthView.swift` — sieht, welches Konto drosselt — S — Mac — ⏭ Mac: Ansicht `KeyHealthView`; Zähler je Konto über `Accounts.healthLine`
+18. Je Konto eigene Fehleranzeige in der Fußzeile („Konto B: Schlüssel abgelaufen“). — `ListExtras.swift` — Fehler nicht vermischt — S — Mac — ⏭ Mac: Fußzeile ist SwiftUI; Texte je Konto in `AccountScope.text`
+19. Widgets filtern nach Konto (AppIntent-Parameter). — `widgets/FilteredWidget.swift` — Kunde A auf dem Home-Bildschirm — M — Mac — ⏭ Mac: AppIntent-Parameter im Widget braucht Xcode
+20. DeploySnapshot bekommt optional `account` je Projekt (zuletzt, optional, alte Snapshots decodieren). — `shared/DeploySnapshot.swift` — Mac und iPhone sprechen dieselbe Sprache — S — Cloud — ✅ `DeploySnapshot.Project.account`
+21. LinkedKeys vom Mac trägt mehrere Vercel-Teams (`vercelTeams: [String]?`, optional). — `shared/PhoneLink.swift` — Kopplung übernimmt alle Teams — S — Cloud — ✅ `LinkedKeys.vercelTeams`, `allVercelTeams`
+22. QR-Kopplung mit mehreren Konten (Größe prüfen, sonst zwei Codes). — `ConnectMac.swift` — Agenturen koppeln in einem Schritt — M — Mac — ⏭ Mac: QR-Größe und Kamera brauchen ein Gerät; `LinkedKeys.vercelTeams` trägt die Teams (A21)
+23. Siri: „Was wartet bei Kunde Nord?“ (Konto als Parameter). — `Intents.swift` — Sprachabfrage je Mandant — M — Mac — ⏭ Mac: Siri-Parameter braucht Xcode und ein Gerät
+24. Spotlight-Einträge mit Konto-Etikett. — `Spotlight` in `PhoneStore` — findet das richtige Projekt — S — Mac — ⏭ Mac: Spotlight braucht CoreSpotlight auf dem Gerät
+25. Fokus-Filter je Konto (Arbeit zeigt Firmenkonto, Privat das eigene). — `FocusFilter.swift` — Trennung Arbeit/Privat — M — Mac — ⏭ Mac: Fokus-Filter-Intent braucht Xcode; Logik `Accounts.inFocus` (A26)
+26. Reine Logik Fokus-Filter → Kontenmenge. — `FocusFilter`-Logik auslagern — testbar — S — Cloud — ✅ `Accounts.inFocus`
+27. Mitteilungen nennen das Konto, wenn mehr als eins. — `NotePlan.swift` — eindeutige Meldung — S — Cloud — ✅ `Accounts.notePrefix`
+28. Morgenbericht je Konto gegliedert. — `MorningSummaryNote.swift` — Überblick je Kunde — S — Cloud — ✅ `Accounts.grouped`
+29. Konto-Wechsel ohne Neuladen aller Konten (Cache je Konto). — `HistoryCache.swift` — schnell — M — Mac — ⏭ Mac: Cache je Konto in `PhoneStore`; Schlüssel `accountCache.<id>` ist in `Wipe` und `Accounts.removal` vorgesehen
+30. Doku: „Mehrere Konten und Teams“ in `docs/IPHONE.md` (en/de). — Doku — klärt Grenzen — S — Cloud — ✅ `docs/IPHONE.md` „Accounts and teams“ (en/de)
+31. Persönliches und Firmen-Konto getrennt sperren (Firmenkonto immer Face ID). — `LockGrace.swift` — strengere Regeln nur, wo nötig — M — Mac — ⏭ Mac: Sperre im App-Lebenszyklus; Regel `AccountLock` (A32)
+32. Reine Logik: Sperr-Regel je Konto (strengste gewinnt bei „Alle“). — neu in `LockGrace.swift` — testbar — S — Cloud — ✅ `AccountLock.strictest` in `LockGrace.swift`
+33. Team-Rolle je Vercel-Team anzeigen (OWNER/MEMBER/VIEWER aus `/v2/teams/<id>`). — `ClientVercel.swift` — weiß, ob Deploy überhaupt erlaubt ist — S — Mac — ⏭ Mac: `Vercel.TeamInfo.role` (✅ Logik); die Anzeige ist SwiftUI
+34. Reine Logik: Vercel-Rolle → darf deployen? (VIEWER, BILLING nein). — neu `ProviderRole.swift` — Knopf ausblenden statt 403 — S — Cloud — ✅ `ProviderRole.swift`
+35. Render-Rolle je Workspace (Admin/Developer/Viewer aus Owner-Mitgliedern, wenn lesbar). — `ClientRender.swift` — gleicher Nutzen — M — Mac — ⏭ die Render-API nennt die eigene Rolle im Workspace nicht verlässlich; `ProviderRole.renderMayDeploy` steht bereit, falls sie kommt
+36. GitHub-Repo-Rechte (`permissions.push`) lesen, für PR-Aktionen. — `ClientGitHub.swift` — keine sinnlosen Knöpfe — S — Mac — ⏭ Mac: `GitHub.mayPush` (✅ Logik); Knöpfe ausblenden ist SwiftUI
+37. Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. — neu `AccountsView` — Selbstauskunft für Audits — M — Mac — ⏭ Mac: neue Seite in SwiftUI; Text `Accounts.whoAmI` (A38)
+38. Text dieser Übersicht teilbar (ohne Schlüssel). — Logik in `Accounts.swift` — Nachweis an Admin — S — Cloud — ✅ `Accounts.whoAmI`
+39. Warnung, wenn ein persönliches Token für ein Firmenteam genutzt wird (Token-Besitzer ≠ Team-Mitglied mit SSO). — `KeyHealth.swift` — Policy-Verstoß sichtbar — M — Mac — ⏭ Mac: SSO-Mitgliedschaft liest nur die Team-API mit Owner-Rechten; Hinweis über `AccountScope.vercel` (.sso)
+40. Hobby-Konto erkannt (Vercel `plan`), Hinweis, dass Teamfunktionen fehlen. — `ClientVercel.swift` — erklärt fehlende Felder — S — Mac — ⏭ Mac: `Vercel.TeamInfo.hobby`, `hobbyNote` (✅ Logik); der Hinweis in der Ansicht ist SwiftUI
+41. Konto-Gesundheit je Konto (Schlüsselalter, Limits, letzte Fehler) in einer Zeile. — `KeyHealth.swift` — Admin-Blick — S — Cloud — ✅ `Accounts.healthLine`
+42. Demo-Modus mit drei Konten und gleichnamigen Projekten. — `DemoExtras.swift` — Screenshots und Tests der Trennung — S — Cloud — ✅ `DemoAccounts` in `DemoExtras.swift`
+43. Test: zwei Teams, gleiches Projekt `shop`, Anheften nur eines. — `ios/Tests/list-tests.swift` — schützt vor ID-Kollision — S — Cloud — ✅ `ios/Tests/accounts-tests.swift`
+44. Konto-Farbe mit Kontrastprüfung (Contrast.swift). — `Contrast.swift` — lesbar — S — Cloud — ✅ `Accounts.readable`, `palette`
+45. Abruf-Reihenfolge: aktives Konto zuerst, andere danach. — `PhoneStore.swift` — schneller erster Blick — S — Mac — ⏭ Mac: Abruf in `PhoneStore`; Reihenfolge `Accounts.schedule` (A47)
+46. Konto-Limit pro Abruflauf (höchstens N parallel), damit Rate-Limits nicht reißen. — `Clients.swift` — stabil bei 10 Konten — M — Mac — ⏭ Mac: Parallelität in `PhoneStore`; Runden `Accounts.schedule(parallel:)` (A47)
+47. Reine Logik: Verteilung der Abrufe über Konten nach Restlimit. — neu — testbar — S — Cloud — ✅ `Accounts.schedule`
+48. Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel. — siehe E — weniger Fehler bei der Einrichtung — M — Mac — ⏭ Mac: Einrichtung in SwiftUI; MDM-Schlüssel stehen in Abschnitt E
+49. „Konto gehört der Firma“-Markierung: nicht exportierbar, nicht teilbar. — `SettingsFile.swift` — Datenabfluss verhindern — S — Cloud — ✅ `Account.company`, `Accounts.exportable`
+50. Hinweis bei zwei Konten mit gleichem Etikett. — `Accounts.swift` — eindeutig — S — Cloud — ✅ `Accounts.problems`
+51. Fehlende Team-ID bei Vercel-Team-Token erkennen (`403 team scope`) und Team-Auswahl anbieten. — `ClientVercel.swift` — Einrichtung ohne Rätsel — S — Mac — ✅ Team-Auswahl beim Schlüsseltest (`SettingsKeys.swift`, `Vercel.teams`), Ursache `AccountScope.vercel` (.team)
+52. Reine Logik: Vercel-Fehlercodes `forbidden`, `team_unauthorized`, `sso_required` übersetzen. — `FailureHint.swift` — klare Ursache — S — Cloud — ✅ `AccountScope.vercel`, `text`
+53. Render-Fehler `401`/`403` je Workspace unterscheiden. — `ClientRender.swift` — klare Ursache — S — Cloud — ✅ `AccountScope.render`
+54. Liste „Projekte ohne Konto“ (Snapshot vom Mac, aber kein Schlüssel hier) mit Erklärung. — `PhoneStoreInfo.swift` — kein stilles Fehlen — S — Mac — ⏭ Mac: Liste in SwiftUI; `DeploySnapshot.Project.account` (A20) liefert die Daten
+55. Konto-Wechsel per Kurzbefehl (App Intent „Konto anzeigen“). — `Intents.swift` — Automationen — S — Mac — ⏭ Mac: App Intent braucht Xcode
+56. iPad: Konten als Abschnitte der Seitenleiste. — `ProjectList.swift` — Übersicht auf großem Schirm — M — Mac — ⏭ Mac: iPad-Seitenleiste ist SwiftUI
+57. Bildschirmzeit/Arbeitszeit: Firmenkonto außerhalb der Arbeitszeit ausblenden (Einstellung). — `FocusFilter.swift` — Abschalten nach Feierabend — S — Mac — ⏭ Mac: Einstellung in SwiftUI; Zeitfenster `WorkHours` (A58)
+58. Reine Logik Arbeitszeit-Fenster (über Mitternacht, Wochenende). — neu `WorkHours.swift` — testbar — S — Cloud — ✅ `WorkHours.swift`
+59. Konto-Info im Diagnose-Text: Zahl der Konten je Anbieter, nie Namen. — `Diagnostics.swift` — Support ohne Daten — S — Cloud — ✅ `Accounts.diagnosis`
+60. Abmelden aller Konten auf einmal („Gerät abgeben“) mit Face ID. — `SettingsView.swift` — Geräterückgabe — S — Mac — ⏭ Mac: Knopf mit Face ID in SwiftUI; Plan `Wipe.plan`, `Wipe.summary` (A61)
+61. Reine Logik „Gerät abgeben“: Liste aller Schlüssel, Caches, Defaults, die gelöscht werden. — neu `Wipe.swift` — vollständig und testbar — S — Cloud — ✅ `Wipe.swift`
+62. Prüfung, dass „Gerät abgeben“ alle bekannten UserDefaults-Schlüssel erfasst (Python liest Swift-Quelltext). — neu `ios/Tests/check-wipe.py` — nichts vergessen — S — Cloud — ✅ `ios/Tests/check-wipe.py` (in `ios/test.sh`)
+63. Anzeige „Zuletzt benutzt“ je Konto. — `Accounts.swift` — ungenutzte Konten finden — S — Cloud — ✅ `Account.lastUsed`, `Accounts.lastUsedText`
+64. Hinweis nach 60 Tagen ohne Nutzung: Konto entfernen? — `NotePlan.swift` — weniger herumliegende Schlüssel — S — Cloud — ✅ `Accounts.stale`, `staleNote`
+65. GitHub Enterprise Server: eigener API-Host je Konto (nur per MDM freigegeben). — `ClientGitHub.swift`, `check-hosts.py` — Firmen mit GHES — L — Mac — ⏭ Mac, L: eigener API-Host im Client braucht Xcode und einen GHES-Testserver; Regel und Prüfung stehen (A66, A67)
+66. Prüfung: GHES-Host nur aus verwalteter Konfiguration, nie aus Nutzereingabe. — `check-hosts.py` — keine Schlüssel an fremde Hosts — S — Cloud — ✅ `check-hosts.py`: `HostRule.validate` nur aus `ManagedConfig.swift`
+67. Reine Logik: Host-Validierung (https, kein Port außer 443, keine IP, keine Benutzerinfo). — neu `HostRule.swift` — Schutz gegen Fehlkonfiguration — S — Cloud — ✅ `HostRule.swift`
+68. Gleichzeitige Builds je Konto zählen (Vercel Concurrency) und anzeigen. — `ClientVercel.swift` — erklärt Warteschlange — M — Mac — ⏭ die Vercel-API nennt die gleichzeitigen Builds je Konto nicht; Schätzen aus Deploy-Listen wäre ungenau
+69. Konto-Plan-Limits (Build-Minuten, Concurrency) anzeigen, soweit die API sie nennt. — `KeyHealth.swift` — Planung — M — Mac — ⏭ Plan-Limits (Build-Minuten, Concurrency) stehen in keiner öffentlichen API der Anbieter
+70. Zwei Geräte, gleiche Konten: Hinweis, dass Pins nicht synchronisiert werden (Doku). — `docs/IPHONE.md` — Erwartung klar — S — Cloud — ✅ `docs/IPHONE.md`
+71. Konten aus Einstellungsdatei-Import nie automatisch aktivieren, nur Etiketten. — `SettingsFile.apply` — kein Überraschungsabruf — S — Cloud — ✅ `Accounts.imported` (pausiert, ohne Schlüssel)
+72. Zustand „Konto ohne Projekte“ mit Hinweis auf Rechte. — `ProjectList.swift` — kein leerer Bildschirm ohne Grund — S — Mac — ⏭ Mac: leerer Zustand ist SwiftUI; Ursache `AccountScope`
+73. Kontoname im App-Umschalter-Schutzbild nicht zeigen. — `LockCover` — Datenschutz — S — Mac — ⏭ Mac: Schutzbild ist UIKit; es zeigt heute keine Namen (check-security.py)
+74. Netlify/Fly-Konten nur lesend vorbereiten (Struktur, keine Hosts). — `Accounts.swift` — zukunftssicher — S — Cloud — ✅ `Accounts.later` (netlify, fly: nur lesen, kein Host)
+75. Doku-Tabelle: welche Rolle welcher Anbieter für Lesen/Deployen braucht. — `docs/IPHONE.md` — Admin richtet minimal ein — S — Cloud — ✅ `docs/IPHONE.md` „Which role each host needs“
+76. Kurzbefehl „Alle Konten prüfen“ (Schlüssel testen). — `Intents.swift` — Routine-Check — S — Mac — ⏭ Mac: App Intent braucht Xcode
+77. Konten-Export als Liste für die IT (Anbieter, Etikett, Rolle, Alter; ohne Schlüssel). — `Accounts.swift` — Inventar — S — Cloud — ✅ `Accounts.inventory`
+78. Konto-Etikett maskiert im Demo/Datenschutz-Modus. — `Accounts.swift` — Screenshots ohne Kundennamen — S — Cloud — ✅ `Accounts.shown(masked:)`
+79. Abfrage nur der Projekte mit Zugriff (Vercel `projects?teamId`), nicht aller Teams, wenn MDM eingrenzt. — `ClientVercel.swift` — weniger Daten auf dem Gerät — M — Mac — ⏭ Mac: Abruf in `PhoneStore`; `ManagedConfig.vercelTeamIds` grenzt schon ein
+80. Test: Kontenliste lehnt mehr als 20 Konten und leere Etiketten ab. — `ios/Tests` — Grenzen — S — Cloud — ✅ `ios/Tests/accounts-tests.swift`
 
 ## B. Rollen, Beobachter und Rechte auf dem iPhone
 
@@ -646,12 +646,12 @@ diese Lücke zuerst.
 594. App: „Meine Rolle je Projekt“ Liste. — Views — Selbstauskunft — S — Mac
 595. ✅ Doku: SCIM/Directory-Sync des Anbieters steuert Mitgliedschaft; Deploy Center liest nur. — `docs/TEAM.md` — Rollen klar — S — Cloud — docs/TEAM.md
 596. Vercel Access Groups lesen (`/v1/access-groups`) und je Projekt anzeigen. — `ClientVercel.swift` — wer darf hier — M — Mac
-597. ✅ Reine Logik Access-Group-Antwort → Projekt → Gruppen. — `ProviderRole.swift` — testbar — S — Cloud — ProviderRole.groupsByProject
+597. ✅ Reine Logik Access-Group-Antwort → Projekt → Gruppen. — `ProviderRole.swift` — testbar — S — Cloud — ProviderAccess.groupsByProject
 598. Render-Projekt-Umgebungen mit Schutz („protected environment“) lesen, wenn API es bietet. — `ClientRender.swift` — Schutz sichtbar — M — Mac
 599. Mitglieder eines Vercel-Teams mit Rolle (nur Admins sehen, App zeigt nur Zahl je Rolle). — `ClientVercel.swift` — Überblick ohne Personendaten — S — Mac
-600. ✅ Hinweis „zu viele Owner“ (mehr als 3 Owner im Team). — `ProviderRole.swift` — Least Privilege — S — Cloud — OrgHygiene (GitHub), ProviderRole.tooManyOwners (Vercel)
+600. ✅ Hinweis „zu viele Owner“ (mehr als 3 Owner im Team). — `ProviderRole.swift` — Least Privilege — S — Cloud — OrgHygiene (GitHub), ProviderAccess.tooManyOwners (Vercel)
 601. Hinweis „Mitglieder ohne 2FA“ (GitHub Org `filter=2fa_disabled`, nur Admins). — `ClientGitHub.swift` — Sicherheitslücke — M — Mac
-602. ✅ Reine Logik Zählung ohne Namen. — `ProviderRole.swift` — Datenschutz — S — Cloud — OrgHygiene, ProviderRole.countByRole
+602. ✅ Reine Logik Zählung ohne Namen. — `ProviderRole.swift` — Datenschutz — S — Cloud — OrgHygiene, ProviderAccess.countByRole
 603. Org-Einstellung „2FA erforderlich“ lesen und anzeigen. — `ClientGitHub.swift` — Compliance — S — Mac
 604. Org-Einstellung „Basisrechte der Mitglieder“ (read/write/admin) anzeigen, Warnung bei write/admin. — `ClientGitHub.swift` — Least Privilege — S — Mac
 605. Externe Mitarbeiter (outside collaborators) mit Zugriff auf Deploy-Repos zählen. — `ClientGitHub.swift` — Risiko — M — Mac
@@ -662,7 +662,7 @@ diese Lücke zuerst.
 610. ✅ Doku zu Org-Hygiene mit Begründung je Punkt. — Doku — Verständnis — S — Cloud — docs/TEAM.md (Warum jeder Punkt)
 611. Deploy-Schlüssel (Deploy Keys) der Repos zählen und Alter zeigen. — `ClientGitHub.swift` — vergessene Schlüssel — M — Mac
 612. Repo-Webhooks zählen, unbekannte Ziele hervorheben (nur Hostnamen). — `ClientGitHub.swift` — Datenabfluss-Risiko — M — Mac
-613. ✅ Reine Logik Webhook-Host-Liste gegen erlaubte (Teamdatei `allowedWebhookHosts`). — neu — testbar — S — Cloud — ProviderRole.foreignHosts, allowedWebhookHosts
+613. ✅ Reine Logik Webhook-Host-Liste gegen erlaubte (Teamdatei `allowedWebhookHosts`). — neu — testbar — S — Cloud — ProviderAccess.foreignHosts, allowedWebhookHosts
 614. ✅ CLI `deploys repo-check` um Webhooks/Deploy-Keys erweitern (falls nicht vorhanden). — `lib/x-repo-check.sh` — gleich — S — Cloud — als eigener Befehl deploys repo-access (Deploy-Schlüssel, Webhook-Hosts, Apps)
 615. Installierte GitHub-Apps mit Repo-Zugriff zählen. — `ClientGitHub.swift` — Lieferketten-Risiko — S — Mac
 616. Branch-Schutz des Produktionszweigs je Repo anzeigen (Reviews, Status-Checks, Force-Push verboten). — `ClientGitHub.swift` — Change-Kontrolle — M — Mac
@@ -671,8 +671,8 @@ diese Lücke zuerst.
 619. Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. — `ClientGitHub.swift` — moderne Repos — M — Mac
 620. ✅ Reine Logik Ruleset-Antwort → gleiche Bewertung. — `BranchProtection.swift` — testbar — S — Cloud — BranchProtection.swift liest rules/branches
 621. Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). — `PendingInfo.swift` — Herkunft — S — Mac
-622. ✅ Reine Logik Zählung unsignierter Commits im wartenden Stand. — `PendingInfo.swift` — testbar — S — Cloud — ProviderRole.unsignedCount
-623. ✅ Teamdatei `requireSignedCommits`: Deploy-Sperre bei unsignierten. — Schema, `Approvals.swift`, `lib/team.sh` — Lieferkette — M — Cloud — Schema, ProviderRole.signedRefusal, lib/team.sh über identity_signed_ok
+622. ✅ Reine Logik Zählung unsignierter Commits im wartenden Stand. — `PendingInfo.swift` — testbar — S — Cloud — ProviderAccess.unsignedCount
+623. ✅ Teamdatei `requireSignedCommits`: Deploy-Sperre bei unsignierten. — Schema, `Approvals.swift`, `lib/team.sh` — Lieferkette — M — Cloud — Schema, ProviderAccess.signedRefusal, lib/team.sh über identity_signed_ok
 624. Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). — `PendingInfo.swift` — Risiko — S — Mac
 625. ⏭ Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme. — — — — —
 626. ✅ Doku: SSO-Sitzungen gelten nicht für API-Tokens; was Firmen tun müssen. — `docs/KEYS.md` — Klarheit — S — Cloud — docs/KEYS.md
@@ -942,51 +942,51 @@ diese Lücke zuerst.
 
 ## L. Change-Management, Freeze und Wartungsfenster
 
-881. Freeze auf dem iPhone sichtbar und wirksam (Snapshot `freezeUntil`, Teamdatei `freeze`, MDM-Kalender). — `Freeze.swift` — gleiche Regel überall — M — Cloud
-882. Reine Logik Freeze aus Teamdatei-Format der CLI (`lib/freeze.sh`) – gleiche Zeitfenster-Syntax. — `Freeze.swift` — Gleichstand — M — Cloud
-883. Gemeinsame Freeze-Fixtures bash/Swift. — Tests — Gleichstand — S — Cloud
+881. ✅ Freeze auf dem iPhone sichtbar und wirksam (Snapshot `freezeUntil`, Teamdatei `freeze`, MDM-Kalender). — `Freeze.swift` — gleiche Regel überall — M — Cloud (TeamRules.swift, PhoneFeed.freeze, Morgenbericht)
+882. ✅ Reine Logik Freeze aus Teamdatei-Format der CLI (`lib/freeze.sh`) – gleiche Zeitfenster-Syntax. — `Freeze.swift` — Gleichstand — M — Cloud (TeamRules.swift)
+883. ✅ Gemeinsame Freeze-Fixtures bash/Swift. — Tests — Gleichstand — S — Cloud (ios/Tests/fixtures/team/time-cases.json)
 884. Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. — `ProjectDetail.swift` — klar — S — Mac
 885. Freeze-Countdown im Widget. — `widgets/` — Planung — S — Mac
 886. Freeze beginnt in 1 h → Mitteilung „noch eine Stunde zum Deployen“. — `NotePlan.swift` — Planung — S — Cloud
 887. Freeze endet → Mitteilung mit Zahl wartender Projekte. — `NotePlan.swift` — Planung — S — Cloud
-888. Wartungsfenster (Deploys nur Di/Do 10–12) aus Teamdatei `windows`. — `Freeze.swift`, `lib/team.sh` — kontrollierte Zeiten — M — Cloud
+888. ✅ Wartungsfenster (Deploys nur Di/Do 10–12) aus Teamdatei `windows`. — `Freeze.swift`, `lib/team.sh` — kontrollierte Zeiten — M — Cloud (TeamRules.swift `window`)
 889. Nächstes Fenster anzeigen („nächstes Fenster Do 10:00“). — `Freeze.swift` — Planung — S — Cloud
-890. Deploy außerhalb des Fensters nur Break-Glass. — `Freeze.swift` — Regel — S — Cloud
+890. ✅ Deploy außerhalb des Fensters nur Break-Glass. — `Freeze.swift` — Regel — S — Cloud (TeamRules.decide, `--force` am Mac)
 891. Kalender-Export der Fenster und Freezes (.ics). — `KeyCalendar.swift`-Logik — Team plant — S — Cloud
-892. CLI `deploys freeze ics` (gleiche Ausgabe). — `lib/freeze.sh` — Gleichstand — S — Cloud
-893. Feiertage je Land als Freeze-Vorlage (fest eingebaute Regeln für DE/AT/CH/US, berechnet, keine Datei aus dem Netz). — neu `Holidays.swift` + bash — weniger Pflege — M — Cloud
-894. Reine Logik Osterdatum (Gauß) und abhängige Feiertage. — `Holidays.swift` — testbar — S — Cloud
-895. bash-Version der Feiertagsberechnung (bash 3.2, awk). — `lib/freeze.sh` — Gleichstand — M — Cloud
-896. Tests: Feiertage 2026–2030 DE gegen Tabelle. — Tests — korrekt — S — Cloud
-897. Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel. — Schema — regional — S — Cloud
+892. ✅ CLI `deploys freeze ics` (gleiche Ausgabe). — `lib/freeze.sh` — Gleichstand — S — Cloud (als `deploys calendar` vorhanden)
+893. ✅ Feiertage je Land als Freeze-Vorlage (fest eingebaute Regeln für DE/AT/CH/US, berechnet, keine Datei aus dem Netz). — neu `Holidays.swift` + bash — weniger Pflege — M — Cloud (Holidays.swift, `deploys holidays`)
+894. ✅ Reine Logik Osterdatum (Gauß) und abhängige Feiertage. — `Holidays.swift` — testbar — S — Cloud (Holidays.swift)
+895. ✅ bash-Version der Feiertagsberechnung (bash 3.2, awk). — `lib/freeze.sh` — Gleichstand — M — Cloud (lib/x-holidays.sh)
+896. ✅ Tests: Feiertage 2026–2030 DE gegen Tabelle. — Tests — korrekt — S — Cloud (ios/Tests/fixtures/holidays)
+897. ⏭ Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel. — Schema — regional — S — Cloud — Feiertage kommen über `deploys holidays --dates` in einen Freeze; ein eigener Schlüssel im Teamformat müsste jede ältere App- und CLI-Version gleich rechnen lassen.
 898. Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys. — Insights Monatskalender erweitern — Planung — M — Mac
 899. Geplante Deploys (vom Mac `deploy-at`) im Kalender. — Snapshot `nextScheduled` vorhanden – Liste statt eins. — S — Cloud
 900. Snapshot `scheduled: [NextRun]` (optional). — `shared/DeploySnapshot.swift` — vollständig — S — Cloud
 901. Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server. — — — — —
-902. Change-Risiko-Klasse je Deploy (Standard/Normal/Notfall nach ITIL) aus Risiko-Hinweisen. — neu `ChangeClass.swift` — ITIL-Sprache — S — Cloud
-903. Reine Logik: Migration oder > 50 Dateien → Normal; Hotfix-Label → Notfall; sonst Standard. — `ChangeClass.swift` — testbar — S — Cloud
+902. ✅ Change-Risiko-Klasse je Deploy (Standard/Normal/Notfall nach ITIL) aus Risiko-Hinweisen. — neu `ChangeClass.swift` — ITIL-Sprache — S — Cloud (ChangeClass.swift)
+903. ✅ Reine Logik: Migration oder > 50 Dateien → Normal; Hotfix-Label → Notfall; sonst Standard. — `ChangeClass.swift` — testbar — S — Cloud (ChangeClass.swift)
 904. Teamdatei `changeClasses` mit eigenen Schwellen. — Schema — anpassbar — S — Cloud
 905. Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). — Schema, `Approvals.swift`, `lib/team.sh` — ITIL-konform — M — Cloud
 906. Change-Klasse im Audit-Log und Journal. — `AuditLog.swift`, `lib/team.sh` — Nachweis — S — Cloud
-907. CAB-Liste: wöchentliche Liste der Normal-Changes zum Teilen (Markdown). — neu `CabList.swift` + CLI `deploys cab` — Change Advisory Board — M — Cloud
-908. CLI `deploys cab --week` mit wartenden Normal-Changes, Risiko, Freigabestand. — neu `lib/x-cab.sh` — Meeting-Vorbereitung — M — Cloud
-909. Tests für `cab`. — `tests/` — Absicherung — S — Cloud
-910. Rückfallplan-Pflicht (Teamdatei `requireRollbackPlan`): Rollback-Ziel muss existieren (vorheriger erfolgreicher Deploy). — `Approvals.swift`, `lib/team.sh` — Sicherheit — S — Cloud
-911. Reine Logik Rollback-Ziel vorhanden und jünger als N Tage. — `HistoryInsight.swift` — testbar — S — Cloud
+907. ✅ CAB-Liste: wöchentliche Liste der Normal-Changes zum Teilen (Markdown). — neu `CabList.swift` + CLI `deploys cab` — Change Advisory Board — M — Cloud (`deploys cab --markdown`)
+908. ✅ CLI `deploys cab --week` mit wartenden Normal-Changes, Risiko, Freigabestand. — neu `lib/x-cab.sh` — Meeting-Vorbereitung — M — Cloud (lib/x-cab.sh)
+909. ✅ Tests für `cab`. — `tests/` — Absicherung — S — Cloud (fixtures/change-class)
+910. ✅ Rückfallplan-Pflicht (Teamdatei `requireRollbackPlan`): Rollback-Ziel muss existieren (vorheriger erfolgreicher Deploy). — `Approvals.swift`, `lib/team.sh` — Sicherheit — S — Cloud (`requireRollbackPlan` in lib/team.sh)
+911. ✅ Reine Logik Rollback-Ziel vorhanden und jünger als N Tage. — `HistoryInsight.swift` — testbar — S — Cloud (TeamRules.rollbackMissing, gegen tests/fixtures/team/files/acme/freeze)
 912. Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. — `ProjectDetail.swift` — Abschluss des Changes — S — Mac
 913. Erinnerung „Deploy nicht bestätigt“ nach 30 min. — `NotePlan.swift` — Prozess — S — Cloud
 914. Bestätigung ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
-915. CLI `deploys verify` (vorhanden) schreibt Bestätigung ins Journal – Gleichstand dokumentieren. — Doku — Konsistenz — S — Cloud
-916. Freeze-Ausnahme je Projekt (`freezeExempt: true` für Doku-Seiten). — Schema — sinnvoll — S — Cloud
-917. Freeze nur für Produktion, Previews frei (dokumentiert, getestet). — Tests — korrekt — S — Cloud
-918. Freeze-Grund anzeigen (Text aus Teamdatei). — `Freeze.swift` — Verständnis — S — Cloud
+915. ✅ CLI `deploys verify` (vorhanden) schreibt Bestätigung ins Journal – Gleichstand dokumentieren. — Doku — Konsistenz — S — Cloud (docs/CHANGE-MANAGEMENT.md)
+916. ✅ Freeze-Ausnahme je Projekt (`freezeExempt: true` für Doku-Seiten). — Schema — sinnvoll — S — Cloud (`freezeExempt`)
+917. ✅ Freeze nur für Produktion, Previews frei (dokumentiert, getestet). — Tests — korrekt — S — Cloud (FreezeBreach, Freigaben nur Produktion)
+918. ✅ Freeze-Grund anzeigen (Text aus Teamdatei). — `Freeze.swift` — Verständnis — S — Cloud (TeamRules.decide nennt den Grund)
 919. Freeze-Quelle anzeigen (MDM, Team, Mac). — `Freeze.swift` — Verständnis — S — Cloud
 920. Zeitzonen-Handling: Freeze in Teamzeit, Anzeige in Gerätezeit mit Hinweis bei Unterschied. — `Freeze.swift` — weltweite Teams — S — Cloud
-921. Test: Freeze über Sommerzeitwechsel. — Tests — korrekt — S — Cloud
-922. Release-Zug (Release Train): feste Termine, Projekte sammeln sich – Anzeige „nächster Zug Mi 14:00, 5 Projekte“. — neu `ReleaseTrain.swift` — planbare Releases — M — Cloud
-923. CLI `deploys train` mit gleicher Logik. — neu `lib/x-train.sh` — Gleichstand — M — Cloud
-924. Release-Zug startet nie selbst; zeigt nur, Knopf mit Face ID. — Regel — Sicherheit — S — Cloud
-925. Teamdatei `train: {days: ["Wed"], time: "14:00"}`. — Schema — Konfiguration — S — Cloud
+921. ✅ Test: Freeze über Sommerzeitwechsel. — Tests — korrekt — S — Cloud (time-cases „summer time in Berlin“)
+922. ✅ Release-Zug (Release Train): feste Termine, Projekte sammeln sich – Anzeige „nächster Zug Mi 14:00, 5 Projekte“. — neu `ReleaseTrain.swift` — planbare Releases — M — Cloud (ReleaseTrain.swift)
+923. ✅ CLI `deploys train` mit gleicher Logik. — neu `lib/x-train.sh` — Gleichstand — M — Cloud (`deploys release-train`)
+924. ✅ Release-Zug startet nie selbst; zeigt nur, Knopf mit Face ID. — Regel — Sicherheit — S — Cloud (ReleaseTrain zeigt nur)
+925. ✅ Teamdatei `train: {days: ["Wed"], time: "14:00"}`. — Schema — Konfiguration — S — Cloud (`releaseTrain` (Format days/at/tz))
 926. Change-Notiz automatisch (Commits, Risiko, Freigaben, Ticket) zum Teilen vor dem Deploy. — `Approvals.swift` + Notes — Kommunikation — S — Cloud
 927. Change-Notiz-Vorlage per Teamdatei (`changeNoteTemplate` mit Platzhaltern). — Schema — Firmenformat — S — Cloud
 928. Reine Logik Platzhalter-Ersetzung ({project}, {sha}, {ticket}, {approvers}) ohne Codeausführung. — neu `Template.swift` — sicher — S — Cloud
@@ -1000,8 +1000,8 @@ diese Lücke zuerst.
 936. Change-Verlauf je Projekt vereint (Deploys, Env, Domains, Schalter). — neu `ChangeLog.swift` — ein Blick — M — Cloud
 937. CLI `deploys changes <project>` vereint dieselben Quellen. — neu `lib/x-changes.sh` — Gleichstand — M — Cloud
 938. Freeze-Verstöße als Mitteilung (Deploy während Freeze durch Dritte im Dashboard). — `NotePlan.swift` — Kontrolle — S — Cloud
-939. Reine Logik: Deploy-Zeit ∈ Freeze und Quelle ≠ Break-Glass → Verstoß. — `Freeze.swift` — testbar — S — Cloud
-940. Doku: Change-Management mit Deploy Center (Ablauf, Rollen, Belege). — `docs/CHANGE-MANAGEMENT.md` (neu, en/de) — Firmenprozess — M — Cloud
+939. ✅ Reine Logik: Deploy-Zeit ∈ Freeze und Quelle ≠ Break-Glass → Verstoß. — `Freeze.swift` — testbar — S — Cloud (FreezeBreach.swift)
+940. ✅ Doku: Change-Management mit Deploy Center (Ablauf, Rollen, Belege). — `docs/CHANGE-MANAGEMENT.md` (neu, en/de) — Firmenprozess — M — Cloud (docs/CHANGE-MANAGEMENT.md (en/de))
 
 ## M. Kosten, Budgets und Kostenstellen
 
@@ -1651,13 +1651,13 @@ diese Lücke zuerst.
 
 Reihenfolge der Cloud-Pakete (je ein PR, Logik mit Tests, keine UI):
 
-1. `docs/ENTERPRISE.md`, `docs/MDM.md`, `docs/AUDIT.md`, `docs/COMPLIANCE.md`, `docs/KEYS.md` (en/de) mit Rollenmatrix und Datenfluss.
-2. `ios/Config/managed-app-config.xml` + `ios/Tests/check-managed-config.py` + `ManagedConfig.swift` (reine Logik).
-3. `Roles.swift`, `Policy.swift`, `Freeze.swift`, `WorkHours.swift` (reine Logik) mit Tests in `ios/Tests/enterprise-tests.swift`.
-4. `TeamFile.swift` + `Approvals.swift` mit gemeinsamen Fixtures zur CLI.
-5. `AuditLog.swift` + `SHA256.swift` + `lib/x-audit.sh` (gleiche Kette, gleiche Fixtures).
-6. CLI: `deploys compliance`, `deploys keys review`, `deploys team doctor|whoami`, `deploys cab`, `deploys hygiene`.
-7. Prüfungen: `check-gates.py`, `check-logging.py`, `check-pasteboard.py`, `check-ats.py`, `check-device-data.py`.
+1. `docs/ENTERPRISE.md`, `docs/MDM.md`, `docs/AUDIT.md`, `docs/COMPLIANCE.md`, `docs/KEYS.md` (en/de) mit Rollenmatrix und Datenfluss. — ⏭ Mac: `Vercel.teamDetails`/`teamInfos` liest alle Teams mit Rolle und Plan (✅ Logik); den Abruf in `PhoneStore` auf alle Teams umzubauen braucht Xcode und ein Gerät
+2. `ios/Config/managed-app-config.xml` + `ios/Tests/check-managed-config.py` + `ManagedConfig.swift` (reine Logik). — ✅ `Accounts.swift` (`Account`, `problems`)
+3. `Roles.swift`, `Policy.swift`, `Freeze.swift`, `WorkHours.swift` (reine Logik) mit Tests in `ios/Tests/enterprise-tests.swift`. — ✅ `Accounts.keyName`, `migrateLegacyKey` (Test mit Fake-Schlüsselbund)
+4. `TeamFile.swift` + `Approvals.swift` mit gemeinsamen Fixtures zur CLI. — ⏭ Mac: SwiftUI-Umschalter, in der Cloud nicht baubar; Grundlage `Accounts`, `Accounts.inFocus`
+5. `AuditLog.swift` + `SHA256.swift` + `lib/x-audit.sh` (gleiche Kette, gleiche Fixtures). — ⏭ Mac: SwiftUI-Einstellung; Farben mit Kontrastprüfung in `Accounts.palette`
+6. CLI: `deploys compliance`, `deploys keys review`, `deploys team doctor|whoami`, `deploys cab`, `deploys hygiene`. — ⏭ Mac: SwiftUI-Zeile; Etikett über `Accounts.shown`
+7. Prüfungen: `check-gates.py`, `check-logging.py`, `check-pasteboard.py`, `check-ats.py`, `check-device-data.py`. — ⏭ der Schlüssel ist schon `Vercel/prj_…` bzw. `Render/srv-…`, die IDs der Anbieter sind über Teams hinweg eindeutig; Test A43 belegt es
 
 Die „Mac“-Punkte (SwiftUI-Ansichten, Xcode-Ziel, Geräte-APIs) bleiben für die lokale iOS-Session; die Logik dafür
 liegt dann schon getestet bereit.
