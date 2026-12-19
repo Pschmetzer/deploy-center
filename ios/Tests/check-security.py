@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Static security and privacy rules of the iPhone app (ios/, widgets/, shared/). No Mac, no network.
+
+A line-by-line reading, not a parser: full-line `//` comments are left out. Each rule names the place that breaks it.
+
+ 1 writes   A request that changes something (POST, PATCH, PUT, DELETE) is only made in the API clients
+            (ios/App/Client*.swift).
+ 2 faceid   Every call of a client method that changes something (deploy, cancel, rollback, service actions,
+            auto-deploy) sits in a function that asks for Face ID (`authenticate(`) before it. A call with
+            `authenticated: true` sits in such a function too.
+ 3 links    The deep link handler (`.onOpenURL`) starts nothing: no deploy, rollback, cancel or service action.
+            `deploycenter://deploy` may only open the question (`confirmDeployKey`).
+ 4 intents  An intent named for a deploy, a rollback or a cancel opens the app and needs the device unlocked.
+ 5 keychain Keys stay on the device: every `kSecAttrAccessible…` in the iPhone app is a `…ThisDeviceOnly` value
+            (shared/PhoneLink.swift syncs on purpose and is the Mac's item).
+ 6 lock     Notifications hide project names with "Unlock on open" or masked names; the morning and evening
+            summaries carry numbers only.
+ 7 widgets  Widgets and Live Activities mark project names, titles and details as `.privacySensitive()`, so the
+            locked screen can redact them.
+ 8 logs     No `print`, `NSLog` or `debugPrint`; a `Logger` line names no key, token or secret.
+ 9 share    The build log is shared and copied masked (LogMask) and the copy stays on this device and expires;
+            the diagnostics text reads no key.
+10 plist    No App Transport Security exceptions; the Face ID purpose text is set; the entitlements are the known ones.
+
+    python3 -I ios/Tests/check-security.py [repo root]
+"""
+import pathlib
+import plistlib
+import re
+import sys
+
+FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
+MUTATING_CLIENT = ("deploy", "cancel", "rollback", "service", "setAutoDeploy", "promote", "redeploy", "restart", "suspend", "resume")
+ENTITLEMENTS = {
+    "ios/Config/DeployCenter.entitlements": {"com.apple.security.application-groups", "keychain-access-groups"},
+    "ios/Config/DeployCenterWidgets.entitlements": {"com.apple.security.application-groups"},
+}
+# Control Center labels cannot be redacted; the control shows a name the person picked themselves.
+WIDGET_TEXT_OK = {"widgets/MoreControls.swift"}
+
+
+def code_lines(path):
+    """(number, line) without full-line comments and without a trailing `// …` comment."""
+    out = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if line.lstrip().startswith("//"):
+            continue
+        out.append((number, re.sub(r"\s//\s.*$", "", line)))
+    return out
+
+
+def functions(lines):
+    """[(start number, name, [(number, line), …])]: each `func` with the lines up to the next `func` at its depth or less."""
+    found = []
+    for i, (number, line) in enumerate(lines):
+        m = re.match(r"^(\s*)(?:@\w+\s+)*(?:(?:private|fileprivate|public|internal|static|nonisolated|override|final|mutating)\s+)*func\s+(\w+)", line)
+        if not m:
+            continue
+        indent = len(m.group(1))
+        body = [(number, line)]
+        for number2, line2 in lines[i + 1:]:
+            lead = len(line2) - len(line2.lstrip())
+            if line2.strip() and lead <= indent:   # the closing brace or the next member at the same depth
+                break
+            body.append((number2, line2))
+        found.append((number, m.group(2), body))
+    return found
+
+
+def check(root):
+    root = pathlib.Path(root)
+    bad = []
+    files = [p for folder in FOLDERS for p in sorted((root / folder).rglob("*.swift"))]
+    rel = lambda p: str(p.relative_to(root))  # noqa: E731
+
+    for path in files:
+        lines = code_lines(path)
+        name = rel(path)
+        is_client = name.startswith("ios/App/Client")
+
+        # 1 writes
+        for number, line in lines:
+            if re.search(r'"(POST|PATCH|PUT|DELETE)"', line) and not is_client:
+                bad.append(f"writes: {name}:{number}: a request that changes something outside the API clients")
+
+        # 2 faceid
+        if not is_client and name.startswith("ios/"):
+            calls = re.compile(r"try await [^;]*?\.(" + "|".join(MUTATING_CLIENT) + r")\(")
+            for start, fname, body in functions(lines):
+                asked = False
+                for number, line in body:
+                    if "authenticate(" in line:
+                        asked = True
+                    if calls.search(line) and not asked:
+                        bad.append(f"faceid: {name}:{number}: {fname}() changes something without asking for Face ID first")
+                    if re.search(r"authenticated:\s*true", line) and not asked:
+                        bad.append(f"faceid: {name}:{number}: {fname}() passes authenticated: true without asking for Face ID")
+
+        # 3 links
+        text = "\n".join(line for _, line in lines)
+        for m in re.finditer(r"\.onOpenURL\s*\{", text):
+            depth, i = 0, m.end() - 1
+            while i < len(text):
+                depth += {"{": 1, "}": -1}.get(text[i], 0)
+                if depth == 0:
+                    break
+                i += 1
+            handler = text[m.end():i]
+            for verb in ("deploy", "deployMany", "rollback", "cancelBuild", "serviceAction", "setAutoDeploy"):
+                if re.search(r"\bstore\." + verb + r"\(", handler):
+                    bad.append(f"links: {name}: the deep link handler calls store.{verb}(): a link may only open a question")
+
+        # 4 intents
+        for m in re.finditer(r"struct (\w*(?:Deploy|Rollback|Cancel)\w*Intent)\s*:\s*(\w+)", text):
+            end = text.find("\nstruct ", m.end())
+            block = text[m.end(): end if end > 0 else len(text)]
+            if m.group(2) in ("WidgetConfigurationIntent", "ControlConfigurationIntent"):
+                continue
+            if "openAppWhenRun = true" not in block:
+                bad.append(f"intents: {name}: {m.group(1)} must open the app (openAppWhenRun = true)")
+            if not re.search(r"authenticationPolicy[^=]*=\s*\.requires(?:Local Device)?\w*Authentication", block.replace("LocalDevice", "Local Device")):
+                bad.append(f"intents: {name}: {m.group(1)} must need the device unlocked (authenticationPolicy)")
+
+        # 5 keychain
+        if name.startswith("ios/"):
+            for number, line in lines:
+                for value in re.findall(r"kSecAttrAccessible(\w+)", line):
+                    if not value.endswith("ThisDeviceOnly"):
+                        bad.append(f"keychain: {name}:{number}: kSecAttrAccessible{value} lets a key leave this device")
+
+        # 8 logs
+        for number, line in lines:
+            if re.search(r"(?<![\w.])(print|debugPrint|NSLog)\(", line):
+                bad.append(f"logs: {name}:{number}: print/NSLog writes to the device log; use nothing or a Logger without data")
+            if "Logger(" in line and re.search(r"(?i)\\\((?:[^)]*\b(?:token|key|secret|password)\b)", line):
+                bad.append(f"logs: {name}:{number}: a Logger line names a key or token")
+
+        # 7 widgets
+        if name.startswith("widgets/") and name not in WIDGET_TEXT_OK:
+            for i, (number, line) in enumerate(lines):
+                if re.search(r"Text\(\(?[\w.]*\.(?:name|title|message|project|detail)\b", line):
+                    near = " ".join(l for _, l in lines[i:i + 3])
+                    if ".privacySensitive()" not in near:
+                        bad.append(f"widgets: {name}:{number}: a name or title without .privacySensitive()")
+
+    # 6 lock
+    notes = root / "ios/App/Notes.swift"
+    if notes.exists():
+        t = notes.read_text(encoding="utf-8")
+        if not ("lockOnOpen" in t and "NameMask.on" in t and re.search(r"\.body = hide \?", t)):
+            bad.append("lock: ios/App/Notes.swift: notifications must hide names with Unlock on open or masked names")
+    summary = root / "ios/App/MorningSummaryNote.swift"
+    if summary.exists():
+        for number, line in code_lines(summary):
+            if re.search(r"\.(name|shownName|message|domain)\b", line) and "text" in line:
+                bad.append(f"lock: ios/App/MorningSummaryNote.swift:{number}: a summary on the lock screen names a project")
+
+    # 9 share
+    history = root / "ios/App/PhoneStoreHistory.swift"
+    if history.exists() and "LogMask.mask(" not in history.read_text(encoding="utf-8"):
+        bad.append("share: ios/App/PhoneStoreHistory.swift: the build log is no longer masked with LogMask")
+    log_view = root / "ios/App/DeployHistory.swift"
+    if log_view.exists():
+        t = log_view.read_text(encoding="utf-8")
+        for m in re.finditer(r"UIPasteboard\.general\.(?:setItems|string\s*=)[^\n]*\n?[^\n]*", t):
+            seg = m.group(0)
+            if "setItems" in seg and not (".localOnly" in seg and ".expirationDate" in seg):
+                bad.append("share: ios/App/DeployHistory.swift: a copied log must stay on this device and expire")
+    diag = root / "ios/App/Diagnostics.swift"
+    if diag.exists():
+        for number, line in code_lines(diag):
+            if re.search(r"Keychain\.(get|lookup)\(|\btoken\(", line):
+                bad.append(f"share: ios/App/Diagnostics.swift:{number}: the diagnostics text reads a key")
+    for path in files:
+        for number, line in code_lines(path):
+            if "UIPasteboard" in line and "=" in line and re.search(r"Keychain\.get\(|\btoken\(", line):
+                bad.append(f"share: {rel(path)}:{number}: a key goes to the pasteboard")
+
+    # 10 plist
+    info = root / "ios/Config/Info.plist"
+    if info.exists():
+        with open(info, "rb") as handle:
+            plist = plistlib.load(handle)
+        ats = plist.get("NSAppTransportSecurity") or {}
+        if ats.get("NSAllowsArbitraryLoads") or ats.get("NSExceptionDomains") or ats.get("NSAllowsArbitraryLoadsInWebContent"):
+            bad.append("plist: ios/Config/Info.plist: App Transport Security exceptions")
+    project = root / "ios/DeployCenter.xcodeproj/project.pbxproj"
+    if project.exists() and "INFOPLIST_KEY_NSFaceIDUsageDescription" not in project.read_text(encoding="utf-8"):
+        bad.append("plist: the Face ID purpose text (NSFaceIDUsageDescription) is missing")
+    for path, allowed in ENTITLEMENTS.items():
+        p = root / path
+        if p.exists():
+            with open(p, "rb") as handle:
+                keys = set(plistlib.load(handle))
+            for extra in sorted(keys - allowed):
+                bad.append(f"plist: {path}: unexpected entitlement {extra}")
+    return bad
+
+
+def main():
+    root = sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[2]
+    bad = check(root)
+    for problem in bad:
+        print("FAIL", problem)
+    if not bad:
+        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

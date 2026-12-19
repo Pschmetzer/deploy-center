@@ -28,6 +28,8 @@ ios/smoke.sh <path to .app> # small and usual iPhone, iPad and large iPad: text 
 SMOKE_RECORD=1 ios/smoke.sh <app>   # keep the screenshots as local references (build/ios-smoke-ref)
 SMOKE_COMPARE=1 ios/smoke.sh <app>  # compare with them; differences go to build/ios-smoke/*.diff.png
 python3 -I scripts/check-appstore.py # store texts within Apple's limits, What's New for this version
+python3 -I ios/Tests/check-security.py # security and privacy rules (below), no Mac needed
+python3 -I ios/Tests/check-security-mutants.py # proves each of those rules fails on a broken copy
 ```
 
 Nothing here needs an account: the tests use fixtures, and the simulator runs the app in demo mode with made-up
@@ -40,5 +42,9 @@ from your signing identity, never from the repository.
   pairs.
 - A deploy, a rollback or a cancelled build needs an explicit tap and Face ID (or Touch ID or the device code); nothing starts on its own.
 - Keys stay in the keychain (`Keychain.swift`); logs pass through `LogMask.swift` before they are shown.
+- `ios/Tests/check-security.py` keeps ten of these rules (also on Linux): requests that change something only in the
+  clients, Face ID before each of them, deep links that only open a question, intents for a deploy or a cancel that
+  open the app, keys `…ThisDeviceOnly`, no project names on the lock screen, `.privacySensitive()` in widgets, no
+  `print`, masked sharing, no App Transport Security exceptions. A new rule gets a mutant in `check-security-mutants.py`.
 - The error topics are the Mac app's (`app/ErrorHelp.swift`): same phrases, same anchors into
   docs/TROUBLESHOOTING.md. `ios/test.sh` checks that.

@@ -29,6 +29,8 @@ ios/smoke.sh <Pfad zur .app> # kleines und übliches iPhone, iPad und großes iP
 SMOKE_RECORD=1 ios/smoke.sh <app>   # die Screenshots als lokale Referenzen behalten (build/ios-smoke-ref)
 SMOKE_COMPARE=1 ios/smoke.sh <app>  # damit vergleichen; Unterschiede liegen in build/ios-smoke/*.diff.png
 python3 -I scripts/check-appstore.py # Store-Texte in Apples Grenzen, „Was ist neu“ für diese Version
+python3 -I ios/Tests/check-security.py # Sicherheits- und Datenschutzregeln (unten), ohne Mac
+python3 -I ios/Tests/check-security-mutants.py # zeigt, dass jede dieser Regeln an einer kaputten Kopie anschlägt
 ```
 
 Nichts hier braucht ein Konto: Die Tests nutzen Fixtures, und im Simulator läuft die App im Demo-Modus mit erfundenen
@@ -42,5 +44,9 @@ aus deiner Signatur-Identität, nie aus dem Repository.
 - Ein Deploy, ein Rollback oder ein abgebrochener Build braucht einen bewussten Tipp und Face ID (oder Touch ID oder den Code); nichts startet von
   selbst.
 - Schlüssel bleiben im Schlüsselbund (`Keychain.swift`); Logs laufen durch `LogMask.swift`, bevor sie angezeigt werden.
+- `ios/Tests/check-security.py` hält zehn dieser Regeln fest (auch unter Linux): ändernde Anfragen nur in den Clients,
+  Face ID vor jeder davon, Deep Links, die nur eine Frage öffnen, Intents für Deploy oder Abbrechen, die die App öffnen,
+  Schlüssel `…ThisDeviceOnly`, keine Projektnamen auf dem Sperrbildschirm, `.privacySensitive()` in Widgets, kein
+  `print`, maskiertes Teilen, keine Ausnahmen von App Transport Security. Eine neue Regel bekommt einen Mutanten in `check-security-mutants.py`.
 - Die Fehlerthemen sind die der Mac-App (`app/ErrorHelp.swift`): dieselben Formulierungen, dieselben Anker in
   docs/TROUBLESHOOTING.md. `ios/test.sh` prüft das.

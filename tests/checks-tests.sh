@@ -329,7 +329,7 @@ out="$(rf '{"echo":"tok123-value"}' tok123 2>&1)"
 expect "record-fixture: the token itself refuses the file" "$(printf '%s' "$out" | grep -c 'looks like a key')" 1
 
 # stamp-host-checked: only a host with a date is stamped; running twice changes nothing more
-sh_dir="$tmp/shc"; mkdir -p "$sh_dir/docs" "$sh_dir/site/guides"; cp -r site/guides/netlify-stop-builds "$sh_dir/site/guides/"
+sh_dir="$tmp/shc"; mkdir -p "$sh_dir/docs" "$sh_dir/site/guides"; cp -R site/guides/netlify-stop-builds "$sh_dir/site/guides/"
 jq '.hosts.Netlify.checked="2026-12-01"' docs/host-docs-checklist.json > "$sh_dir/docs/host-docs-checklist.json"
 python3 -I scripts/stamp-host-checked.py --root "$sh_dir" >/dev/null
 expect "stamp-host-checked: the guide gets its line" "$(grep -c 'Checked against <a href="https://docs.netlify.com"' "$sh_dir/site/guides/netlify-stop-builds/index.html")" 1
