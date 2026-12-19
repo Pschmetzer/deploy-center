@@ -20,7 +20,8 @@ struct RootView: View {
     @State private var historyPage = false
     @State private var connect = false
     @State private var recent = false
-    @State private var guide = false
+    /// Kept by the scene: if iOS ends the app while someone adds a widget, the guide opens again (IDEEN-74 ui 1431).
+    @SceneStorage("setupGuideOpen") private var guide = false
     @AppStorage(SetupStep.pendingKey) private var setupPending = false
     @State private var captured = UIScreen.main.isCaptured
     /// A widget link that came before the list was read: name and platform.

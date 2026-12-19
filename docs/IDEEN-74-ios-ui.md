@@ -1430,14 +1430,14 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 1307. `ios/App/AppDataView.swift:148` — Größe auf dem Hauptthread gelesen; bei großer `historyCache`-Kopie spürbar. In `Task.detached` rechnen und ProgressView zeigen. Nutzen: kein Ruckeln beim Öffnen. · S · Mac
 1308. ✅ `ios/App/AppDataView.swift:38` — Größe ohne Notizen, Suchen, Mitteilungsverlauf; Beschriftung „Größe des Zwischenspeichers“ präzisieren oder alles mitzählen. Nutzen: Zahl bedeutet das, was dasteht. · S · Cloud — erledigt: Beschriftung „Größe von Liste, Verläufen und Logs“ / „Size of the list, histories and logs“ (zählt genau diese drei).
 1309. `ios/App/AppDataView.swift:40` — Kopfzeilen mit `.accessibilityAddTraits(.isHeader)` sind in `Form` automatisch, aber Werte `LabeledContent` bei AX5 umbrechen lassen (`.labeledContentStyle` vertikal), statt Zahlen abzuschneiden. Nutzen: lesbar bei großer Schrift. · S · Mac
-1310. `ios/App/AppDataView.swift:57` — Import auf dem iPad auch per Drag & Drop einer JSON-Datei auf die Ansicht (`.dropDestination(for: URL.self)`). Nutzen: schneller Import aus Dateien im Split View. · M · Mac
-1311. `ios/App/AppDataView.swift:52` — Export auf dem iPad mit Tastaturkürzel ⌘E, Import ⌘O (`.keyboardShortcut`). Nutzen: Tastaturbedienung. · S · Mac
-1312. `ios/App/AppDataView.swift:81` — „Importieren“ im Alarm mit `role: .destructive`, da Vorhandenes ersetzt wird. Nutzen: Gewicht der Aktion sichtbar. · S · Mac
-1313. `ios/App/AppDataView.swift:69` — Fußzeile Diagnose: „Nur Versionen, Anzahlen und Größen.“ ergänzen „Du siehst den Text vor dem Senden.“ (sobald die Vorschau existiert). Nutzen: Vertrauen. · S · Mac
+1310. ✅ `ios/App/AppDataView.swift:57` — Import auf dem iPad auch per Drag & Drop einer JSON-Datei auf die Ansicht (`.dropDestination(for: URL.self)`). Nutzen: schneller Import aus Dateien im Split View. · M · Mac
+1311. ✅ `ios/App/AppDataView.swift:52` — Export auf dem iPad mit Tastaturkürzel ⌘E, Import ⌘O (`.keyboardShortcut`). Nutzen: Tastaturbedienung. · S · Mac
+1312. ✅ `ios/App/AppDataView.swift:81` — „Importieren“ im Alarm mit `role: .destructive`, da Vorhandenes ersetzt wird. Nutzen: Gewicht der Aktion sichtbar. · S · Mac
+1313. ✅ `ios/App/AppDataView.swift:69` — Fußzeile Diagnose: „Nur Versionen, Anzahlen und Größen.“ ergänzen „Du siehst den Text vor dem Senden.“ (sobald die Vorschau existiert). Nutzen: Vertrauen. · S · Mac — Ansicht „Diagnose ansehen“ zeigt den Text vor dem Senden
 1314. ✅ `ios/App/AppDataView.swift:62` — Kopfzeile „Einstellungsdatei“ / "Settings file" in „Sichern und umziehen“ / "Back up and move" ändern; sagt, wofür es gut ist. Nutzen: Zweck erkennbar. · S · Cloud — erledigt: Kopfzeile „Sichern und umziehen“
 1315. ✅ `ios/App/AppDataView.swift:47` — Kopfzeile „Deine Auswahl“ / "Your choices" in „Angeheftet und ausgeblendet“ / "Pinned and hidden" ändern; konkreter. Nutzen: Inhalt im Titel. · S · Cloud — erledigt: Kopfzeile „Angeheftet und ausgeblendet“
-1316. `ios/App/AppDataView.swift:77` — Titel „Daten dieser App“ bleibt; bei AX5 `.navigationBarTitleDisplayMode(.inline)`, damit der große Titel nicht zwei Zeilen frisst. Nutzen: mehr Inhalt sichtbar. · S · Mac
-1317. `ios/App/AppDataView.swift:136` — `diagnostics` wird bei jedem Neuzeichnen neu berechnet (Filter über alle Projekte); erst beim Tippen auf Teilen erzeugen (`ShareLink(item:)` mit `Transferable`, lazy). Nutzen: flüssiger bei 200 Projekten. · S · Mac
+1316. ✅ `ios/App/AppDataView.swift:77` — Titel „Daten dieser App“ bleibt; bei AX5 `.navigationBarTitleDisplayMode(.inline)`, damit der große Titel nicht zwei Zeilen frisst. Nutzen: mehr Inhalt sichtbar. · S · Mac
+1317. ✅ `ios/App/AppDataView.swift:136` — `diagnostics` wird bei jedem Neuzeichnen neu berechnet (Filter über alle Projekte); erst beim Tippen auf Teilen erzeugen (`ShareLink(item:)` mit `Transferable`, lazy). Nutzen: flüssiger bei 200 Projekten. · S · Mac — DiagnosticsText (Transferable) erzeugt den Text erst beim Teilen
 1318. ✅ `ios/App/Diagnostics.swift:22` — Bericht: „List read: never“ → „List read: never (no key or not loaded yet)“; sagt Support mehr. Nutzen: schnellere Diagnose. · S · Cloud — erledigt: Diagnostics.report: 'never (no key or not loaded yet)', Test
 1319. ✅ `ios/App/Diagnostics.swift:28` — Fehleranzahl je Anbieter-Host ausgeben (Präfix der Fehlertexte „Vercel:“/„Render:“ zählen, nie Text). Mit Test. Nutzen: Support sieht, welcher Dienst hakt. · S · Cloud — erledigt: Diagnostics.errorsByHost, Bericht 'Errors: n (Vercel x, Render y)', nur Präfix, Test
 1320. ✅ `ios/App/Diagnostics.swift:34` — `size` rundet „1023 KB“ nicht auf „1,0 MB“ um und zeigt „0 B“; Schwellen sauber (≥ 1000 KB → MB) und Test für Grenzen. Nutzen: gewohnte Anzeige. · S · Cloud — erledigt: Diagnostics.size: ab 1000 KB in MB, negative = 0 B, Grenz-Tests
@@ -1530,53 +1530,53 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### SetupGuideView (ios/App/SetupGuideView.swift)
 
-1404. `ios/App/SetupGuideView.swift:20` — Schrittangabe ohne Namen; „Schritt 2 von 4: Verbindung testen“ (Namen aus `SetupStep.title`). Nutzen: VoiceOver und Sehende wissen, wo sie sind. · S · Mac
+1404. ✅ `ios/App/SetupGuideView.swift:20` — Schrittangabe ohne Namen; „Schritt 2 von 4: Verbindung testen“ (Namen aus `SetupStep.title`). Nutzen: VoiceOver und Sehende wissen, wo sie sind. · S · Mac
 1405. ✅ `ios/App/SetupPlan.swift:8` — `SetupStep.title` (zweisprachig über `L`) und `previous` ergänzen, mit Tests. Nutzen: Grundlage für Schrittnamen und Zurück. · S · Cloud — erledigt: SetupStep.title (L) und previous, Tests
-1406. `ios/App/SetupGuideView.swift:29` — Kein „Zurück“; Knopf „Zurück“ / "Back" ab Schritt 3. Nutzen: Schritt erneut ansehen. · S · Mac
-1407. `ios/App/SetupGuideView.swift:29` — „Weiter“ als großer `.borderedProminent`-Knopf unten (`safeAreaInset`), nicht als Textzeile in der Form. Nutzen: Hauptaktion klar, Daumenreichweite. · S · Mac
-1408. `ios/App/SetupGuideView.swift:29` — `.keyboardShortcut(.defaultAction)` für Weiter/Fertig. Nutzen: Return auf dem iPad. · S · Mac
-1409. `ios/App/SetupGuideView.swift:36` — „Überspringen“ mit `.keyboardShortcut(.cancelAction)`. Nutzen: Esc auf dem iPad. · S · Mac
-1410. `ios/App/SetupGuideView.swift:30` — Beim Schrittwechsel VoiceOver-Fokus auf die neue Abschnittsüberschrift setzen (`AccessibilityFocusState`) bzw. `.screenChanged`. Nutzen: VoiceOver bleibt nicht auf „Weiter“ stehen. · S · Mac
-1411. `ios/App/SetupGuideView.swift:19` — Fortschritt animiert wechseln, außer bei „Bewegung reduzieren“. Nutzen: Orientierung ohne Störung. · S · Mac
+1406. ✅ `ios/App/SetupGuideView.swift:29` — Kein „Zurück“; Knopf „Zurück“ / "Back" ab Schritt 3. Nutzen: Schritt erneut ansehen. · S · Mac
+1407. ✅ `ios/App/SetupGuideView.swift:29` — „Weiter“ als großer `.borderedProminent`-Knopf unten (`safeAreaInset`), nicht als Textzeile in der Form. Nutzen: Hauptaktion klar, Daumenreichweite. · S · Mac
+1408. ✅ `ios/App/SetupGuideView.swift:29` — `.keyboardShortcut(.defaultAction)` für Weiter/Fertig. Nutzen: Return auf dem iPad. · S · Mac
+1409. ✅ `ios/App/SetupGuideView.swift:36` — „Überspringen“ mit `.keyboardShortcut(.cancelAction)`. Nutzen: Esc auf dem iPad. · S · Mac
+1410. ✅ `ios/App/SetupGuideView.swift:30` — Beim Schrittwechsel VoiceOver-Fokus auf die neue Abschnittsüberschrift setzen (`AccessibilityFocusState`) bzw. `.screenChanged`. Nutzen: VoiceOver bleibt nicht auf „Weiter“ stehen. · S · Mac
+1411. ✅ `ios/App/SetupGuideView.swift:19` — Fortschritt animiert wechseln, außer bei „Bewegung reduzieren“. Nutzen: Orientierung ohne Störung. · S · Mac
 1412. ✅ `ios/App/SetupGuideView.swift:34` — Titel „Einrichten“ / "Set up" in „Erste Schritte“ / "Getting started" ändern. Nutzen: freundlicher, passt zu „Überspringen“. · S · Cloud — erledigt: Titel „Erste Schritte“
-1413. `ios/App/SetupGuideView.swift:36` — Im letzten Schritt „Überspringen“ ausblenden (es gibt nichts mehr zu überspringen). Nutzen: keine doppelte Schließen-Aktion. · S · Mac
-1414. `ios/App/SetupGuideView.swift:91` — Letzter Schritt: Fußnote „Findest du später unter Einstellungen → Einrichtungshilfe.“ / "Find it later under Settings → Setup guide." Nutzen: kein Zwang, alles jetzt zu tun. · S · Mac
-1415. `ios/App/SetupGuideView.swift:41` — Test beim Erscheinen des Schritts automatisch starten (`.task`), statt einen Tipp zu verlangen. Nutzen: ein Schritt weniger. · S · Mac
-1416. `ios/App/SetupGuideView.swift:45` — Nach dem ersten Test Knopf „Erneut testen“ / "Test again" nennen. Nutzen: klarer Zweck. · S · Mac
-1417. `ios/App/SetupGuideView.swift:45` — ProgressView ohne Beschriftung; `.accessibilityLabel(L("Testing", "Wird getestet"))`. Nutzen: VoiceOver hört den Zustand. · S · Mac
-1418. `ios/App/SetupGuideView.swift:49` — Ist `keyRefused` wahr, aber `errors` leer, zeigt der Schritt gar nichts; Meldung „Ein Schlüssel wurde abgelehnt.“ mit Knopf „In den Einstellungen prüfen“. Nutzen: kein stummer Fehlschlag. · S · Mac
-1419. `ios/App/SetupGuideView.swift:50` — „0 Projekte gelesen“ mit grünem Haken ist irreführend (falsches Team?); bei 0 gelb „Keine Projekte gefunden – Team-ID prüfen?“. Nutzen: häufigster Einrichtungsfehler fällt auf. · S · Mac
-1420. `ios/App/SetupGuideView.swift:50` — Erfolg je Anbieter aufschlüsseln („Vercel 8 · Render 4“). Nutzen: man sieht, ob beide Konten greifen. · S · Mac
-1421. `ios/App/SetupGuideView.swift:53` — Bei Fehlern Knopf „In den Einstellungen beheben“ (öffnet Schlüssel), statt den Nutzer in einer Sackgasse zu lassen. Nutzen: direkter Weg zur Lösung. · M · Mac
-1422. `ios/App/SetupGuideView.swift:54` — Ergebnis des Tests per Ansage vorlesen („12 Projekte gelesen“ bzw. Fehler). Nutzen: VoiceOver-Nutzer erfahren das Ergebnis. · S · Mac
+1413. ✅ `ios/App/SetupGuideView.swift:36` — Im letzten Schritt „Überspringen“ ausblenden (es gibt nichts mehr zu überspringen). Nutzen: keine doppelte Schließen-Aktion. · S · Mac
+1414. ✅ `ios/App/SetupGuideView.swift:91` — Letzter Schritt: Fußnote „Findest du später unter Einstellungen → Einrichtungshilfe.“ / "Find it later under Settings → Setup guide." Nutzen: kein Zwang, alles jetzt zu tun. · S · Mac
+1415. ✅ `ios/App/SetupGuideView.swift:41` — Test beim Erscheinen des Schritts automatisch starten (`.task`), statt einen Tipp zu verlangen. Nutzen: ein Schritt weniger. · S · Mac
+1416. ✅ `ios/App/SetupGuideView.swift:45` — Nach dem ersten Test Knopf „Erneut testen“ / "Test again" nennen. Nutzen: klarer Zweck. · S · Mac
+1417. ✅ `ios/App/SetupGuideView.swift:45` — ProgressView ohne Beschriftung; `.accessibilityLabel(L("Testing", "Wird getestet"))`. Nutzen: VoiceOver hört den Zustand. · S · Mac
+1418. ✅ `ios/App/SetupGuideView.swift:49` — Ist `keyRefused` wahr, aber `errors` leer, zeigt der Schritt gar nichts; Meldung „Ein Schlüssel wurde abgelehnt.“ mit Knopf „In den Einstellungen prüfen“. Nutzen: kein stummer Fehlschlag. · S · Mac
+1419. ✅ `ios/App/SetupGuideView.swift:50` — „0 Projekte gelesen“ mit grünem Haken ist irreführend (falsches Team?); bei 0 gelb „Keine Projekte gefunden – Team-ID prüfen?“. Nutzen: häufigster Einrichtungsfehler fällt auf. · S · Mac
+1420. ✅ `ios/App/SetupGuideView.swift:50` — Erfolg je Anbieter aufschlüsseln („Vercel 8 · Render 4“). Nutzen: man sieht, ob beide Konten greifen. · S · Mac
+1421. ✅ `ios/App/SetupGuideView.swift:53` — Bei Fehlern Knopf „In den Einstellungen beheben“ (öffnet Schlüssel), statt den Nutzer in einer Sackgasse zu lassen. Nutzen: direkter Weg zur Lösung. · M · Mac — öffnet die Einstellungen als Blatt über der Hilfe
+1422. ✅ `ios/App/SetupGuideView.swift:54` — Ergebnis des Tests per Ansage vorlesen („12 Projekte gelesen“ bzw. Fehler). Nutzen: VoiceOver-Nutzer erfahren das Ergebnis. · S · Mac
 1423. ✅ `ios/App/SetupGuideView.swift:59` — Deutsch grammatisch falsch („Passwörter … muss … an sein“); „Fehlen Schlüssel vom Mac: Auf beiden Geräten müssen Passwörter (iCloud-Schlüsselbund) für diese Apple-ID eingeschaltet sein.“ Nutzen: korrektes Deutsch. · S · Cloud — erledigt: Deutsche Grammatik korrigiert
-1424. `ios/App/SetupGuideView.swift:58` — „Nothing is deployed.“ / „Es wird nichts deployt.“ an den Anfang als eigene beruhigende Zeile neben dem Testknopf. Nutzen: Angst vor dem Testknopf nehmen. · S · Mac
-1425. `ios/App/SetupGuideView.swift:65` — „1.circle“-Symbole liest VoiceOver als „Eins, Kreis“ o. Ä.; Label je Schritt mit `.accessibilityLabel("Schritt 1: …")` und Bild ausblenden. Nutzen: saubere Ansage. · S · Mac
+1424. ✅ `ios/App/SetupGuideView.swift:58` — „Nothing is deployed.“ / „Es wird nichts deployt.“ an den Anfang als eigene beruhigende Zeile neben dem Testknopf. Nutzen: Angst vor dem Testknopf nehmen. · S · Mac
+1425. ✅ `ios/App/SetupGuideView.swift:65` — „1.circle“-Symbole liest VoiceOver als „Eins, Kreis“ o. Ä.; Label je Schritt mit `.accessibilityLabel("Schritt 1: …")` und Bild ausblenden. Nutzen: saubere Ansage. · S · Mac
 1426. ✅ `ios/App/SetupGuideView.swift:65` — „Halte eine freie Stelle auf dem Home-Bildschirm gedrückt.“ ergänzen „…, bis die Apps wackeln.“ / "…, until the apps jiggle." Nutzen: klarer Zielzustand. · S · Cloud — erledigt: „bis die Apps wackeln“
 1427. ✅ `ios/App/SetupGuideView.swift:67` — „…und wähle eine Größe.“ → „…und wähle Art und Größe.“ / "…and pick a kind and size." (es gibt mehrere Widgets). Nutzen: richtige Erwartung. · S · Cloud — erledigt: „Art und Größe“
-1428. `ios/App/SetupGuideView.swift:63` — Prüfen, ob schon ein Widget da ist (`WidgetCenter.shared.getCurrentConfigurations`), und dann „Widget ist schon da ✓“ zeigen. Nutzen: kein überflüssiger Schritt. · M · Mac
-1429. `ios/App/SetupGuideView.swift:67` — Vierte Zeile für den Sperrbildschirm: „Sperrbildschirm: gedrückt halten → Anpassen → Sperrbildschirm.“ / "Lock Screen: touch and hold → Customize → Lock Screen." Nutzen: Fehlerzähler-Widget wird entdeckt. · S · Mac
-1430. `ios/App/SetupGuideView.swift:63` — Kleine Illustration/Animation des Hinzufügens (bei „Bewegung reduzieren“ Standbild). Nutzen: schneller verstanden als drei Sätze. · L · Mac
-1431. `ios/App/SetupGuideView.swift:10` — Schritt mit `@SceneStorage` sichern: der Widget-Schritt schickt den Nutzer zum Home-Bildschirm, beendet iOS die App, beginnt die Hilfe von vorn. Nutzen: Fortsetzen nach dem Ausflug. · S · Mac
-1432. `ios/App/SetupGuideView.swift:76` — „Mitteilungen sind an“ prüft nur die App-Einstellung, nicht die iOS-Erlaubnis; bei widerrufener Erlaubnis falsch. `authorizationStatus` abfragen. Nutzen: Anzeige stimmt. · S · Mac
-1433. `ios/App/SetupGuideView.swift:87` — Bei Verweigerung nur Text; Knopf „iOS-Einstellungen öffnen …“ ergänzen. Nutzen: Behebung in einem Tipp. · S · Mac
+1428. ✅ `ios/App/SetupGuideView.swift:63` — Prüfen, ob schon ein Widget da ist (`WidgetCenter.shared.getCurrentConfigurations`), und dann „Widget ist schon da ✓“ zeigen. Nutzen: kein überflüssiger Schritt. · M · Mac
+1429. ✅ `ios/App/SetupGuideView.swift:67` — Vierte Zeile für den Sperrbildschirm: „Sperrbildschirm: gedrückt halten → Anpassen → Sperrbildschirm.“ / "Lock Screen: touch and hold → Customize → Lock Screen." Nutzen: Fehlerzähler-Widget wird entdeckt. · S · Mac
+1430. ✅ `ios/App/SetupGuideView.swift:63` — Kleine Illustration/Animation des Hinzufügens (bei „Bewegung reduzieren“ Standbild). Nutzen: schneller verstanden als drei Sätze. · L · Mac — pulsierendes Symbol (aus bei „Bewegung reduzieren“) statt Illustration
+1431. ✅ `ios/App/SetupGuideView.swift:10` — Schritt mit `@SceneStorage` sichern: der Widget-Schritt schickt den Nutzer zum Home-Bildschirm, beendet iOS die App, beginnt die Hilfe von vorn. Nutzen: Fortsetzen nach dem Ausflug. · S · Mac — @SceneStorage für Schritt und offene Hilfe (RootView)
+1432. ✅ `ios/App/SetupGuideView.swift:76` — „Mitteilungen sind an“ prüft nur die App-Einstellung, nicht die iOS-Erlaubnis; bei widerrufener Erlaubnis falsch. `authorizationStatus` abfragen. Nutzen: Anzeige stimmt. · S · Mac
+1433. ✅ `ios/App/SetupGuideView.swift:87` — Bei Verweigerung nur Text; Knopf „iOS-Einstellungen öffnen …“ ergänzen. Nutzen: Behebung in einem Tipp. · S · Mac
 1434. ✅ `ios/App/SetupGuideView.swift:88` — Text ergänzen: „Einschalten unter Einstellungen → Mitteilungen → Deploy Center.“ / "Turn them on in Settings → Notifications → Deploy Center." Nutzen: Weg genannt. · S · Cloud — erledigt: Weg zu den Mitteilungen genannt
-1435. `ios/App/SetupGuideView.swift:80` — Während der iOS-Abfrage den Knopf deaktivieren und ProgressView zeigen. Nutzen: kein Doppeltippen. · S · Mac
-1436. `ios/App/SetupGuideView.swift:82` — Nach dem Einschalten direkt zwei Schalter anbieten: „Nur Fehler melden“ und „Morgenbericht“. Nutzen: sinnvolle Grundeinstellung ohne Umweg. · M · Mac
-1437. `ios/App/SetupGuideView.swift:82` — Abendbericht/Morgenbericht werden nach dem Einschalten nicht geplant (`MorningSummaryNote.schedule` fehlt hier, anders als in den Einstellungen :174). Aufruf ergänzen. Nutzen: gleiches Verhalten wie in den Einstellungen. · S · Mac
-1438. `ios/App/SetupGuideView.swift:23` — Optionaler Schritt „App sperren?“ (Face ID beim Öffnen) vor den Mitteilungen; heute erfährt man davon nur in den Einstellungen. Nutzen: Schutz wird früh angeboten. · M · Mac
-1439. `ios/App/SetupGuideView.swift:30` — Abschlussseite statt sofortigem Schließen: „Fertig: 12 Projekte, Widget, Mitteilungen an“ mit Erfolgs-Haptik. Nutzen: Gefühl des Abschlusses. · S · Mac
-1440. `ios/App/SetupGuideView.swift:29` — Auf dem Test-Schritt „Weiter“ erst nach einem Test hervorheben; vorher „Ohne Test weiter“ in Sekundärstil. Nutzen: der wichtige Test wird nicht übersprungen. · S · Mac
-1441. `ios/App/SetupGuideView.swift:16` — iPad: Form auf lesbare Breite begrenzen bzw. `presentationSizing(.form)`. Nutzen: keine überlangen Zeilen. · S · Mac
-1442. `ios/App/SetupGuideView.swift:19` — ProgressView mit `.accessibilityValue("Schritt 2 von 4")` statt Prozentangabe. Nutzen: verständliche Ansage statt „50 Prozent“. · S · Mac
-1443. `ios/App/SetupGuideView.swift:43` — Test-Task beim Schließen abbrechen (`.task(id:)`), sonst setzt er nach dem Schließen noch Zustand. Nutzen: kein verwaister Task. · S · Mac
-1444. `ios/App/SetupGuideView.swift:43` — Offline: statt Fehlerliste klarer Hinweis „Keine Verbindung – Test später wiederholen“ und Weiter trotzdem erlauben. Nutzen: Einrichtung nicht blockiert. · S · Mac
-1445. `ios/App/SetupGuideView.swift:53` — Lange Fehlertexte (Proxy, Anmeldeseite) bei AX5 umbrechen ohne Abschneiden, `.fixedSize(horizontal: false, vertical: true)`. Nutzen: vollständig lesbar. · S · Mac
-1446. `ios/App/SetupGuideView.swift:77` — Erfolgs-Label mit Haptik beim Umspringen auf „an“. Nutzen: spürbare Bestätigung. · S · Mac
+1435. ✅ `ios/App/SetupGuideView.swift:80` — Während der iOS-Abfrage den Knopf deaktivieren und ProgressView zeigen. Nutzen: kein Doppeltippen. · S · Mac
+1436. ✅ `ios/App/SetupGuideView.swift:82` — Nach dem Einschalten direkt zwei Schalter anbieten: „Nur Fehler melden“ und „Morgenbericht“. Nutzen: sinnvolle Grundeinstellung ohne Umweg. · M · Mac — „Nur Fehler melden“ und „Morgenbericht“ nach dem Einschalten
+1437. ✅ `ios/App/SetupGuideView.swift:82` — Abendbericht/Morgenbericht werden nach dem Einschalten nicht geplant (`MorningSummaryNote.schedule` fehlt hier, anders als in den Einstellungen :174). Aufruf ergänzen. Nutzen: gleiches Verhalten wie in den Einstellungen. · S · Mac
+1438. ✅ `ios/App/SetupGuideView.swift:23` — Optionaler Schritt „App sperren?“ (Face ID beim Öffnen) vor den Mitteilungen; heute erfährt man davon nur in den Einstellungen. Nutzen: Schutz wird früh angeboten. · M · Mac — als optionaler Abschnitt „App sperren“ im letzten Schritt (die Schrittzahl bleibt vier)
+1439. ✅ `ios/App/SetupGuideView.swift:30` — Abschlussseite statt sofortigem Schließen: „Fertig: 12 Projekte, Widget, Mitteilungen an“ mit Erfolgs-Haptik. Nutzen: Gefühl des Abschlusses. · S · Mac
+1440. ✅ `ios/App/SetupGuideView.swift:29` — Auf dem Test-Schritt „Weiter“ erst nach einem Test hervorheben; vorher „Ohne Test weiter“ in Sekundärstil. Nutzen: der wichtige Test wird nicht übersprungen. · S · Mac
+1441. ✅ `ios/App/SetupGuideView.swift:16` — iPad: Form auf lesbare Breite begrenzen bzw. `presentationSizing(.form)`. Nutzen: keine überlangen Zeilen. · S · Mac
+1442. ✅ `ios/App/SetupGuideView.swift:19` — ProgressView mit `.accessibilityValue("Schritt 2 von 4")` statt Prozentangabe. Nutzen: verständliche Ansage statt „50 Prozent“. · S · Mac
+1443. ✅ `ios/App/SetupGuideView.swift:43` — Test-Task beim Schließen abbrechen (`.task(id:)`), sonst setzt er nach dem Schließen noch Zustand. Nutzen: kein verwaister Task. · S · Mac
+1444. ✅ `ios/App/SetupGuideView.swift:43` — Offline: statt Fehlerliste klarer Hinweis „Keine Verbindung – Test später wiederholen“ und Weiter trotzdem erlauben. Nutzen: Einrichtung nicht blockiert. · S · Mac
+1445. ✅ `ios/App/SetupGuideView.swift:53` — Lange Fehlertexte (Proxy, Anmeldeseite) bei AX5 umbrechen ohne Abschneiden, `.fixedSize(horizontal: false, vertical: true)`. Nutzen: vollständig lesbar. · S · Mac
+1446. ✅ `ios/App/SetupGuideView.swift:77` — Erfolgs-Label mit Haptik beim Umspringen auf „an“. Nutzen: spürbare Bestätigung. · S · Mac
 1447. ✅ `ios/App/SetupGuideView.swift:92` — Fußzeile „ein Hinweis kann also spät kommen“ ergänzen: „Stromsparmodus und ausgeschaltete Hintergrundaktualisierung verhindern sie.“ Nutzen: bekannte Ursache früh genannt. · S · Cloud — erledigt: Stromsparmodus/Hintergrundaktualisierung genannt
 1448. ✅ `ios/App/SetupGuideView.swift:69` — Fußzeile Widgets: „open the app once after adding one“ → „…; danach aktualisiert es sich selbst, so oft iOS es erlaubt.“ / "…; it then updates itself as often as iOS allows." Nutzen: richtige Erwartung an Aktualität. · S · Cloud — erledigt: Widgets aktualisieren sich selbst
-1449. `ios/App/SetupGuideView.swift:36` — Wischen zum Schließen auf dem Test-Schritt sofort möglich; das ist ok, aber dann einmalig Hinweis in der Liste „Einrichtung später unter Einstellungen“. Nutzen: Rückweg bekannt. · S · Mac
-1450. `ios/App/SetupGuideView.swift:25` — Schritt Widgets auf dem iPad: Home-Bildschirm-Anleitung gilt dort leicht anders (Widgets im Seitenbereich „Heute“); Text je Gerät. Nutzen: stimmt auf dem iPad. · S · Mac
+1449. ✅ `ios/App/SetupGuideView.swift:36` — Wischen zum Schließen auf dem Test-Schritt sofort möglich; das ist ok, aber dann einmalig Hinweis in der Liste „Einrichtung später unter Einstellungen“. Nutzen: Rückweg bekannt. · S · Mac — einmalige Meldung „Einrichtungshilfe unter Einstellungen“ beim Schließen ohne Abschluss
+1450. ✅ `ios/App/SetupGuideView.swift:25` — Schritt Widgets auf dem iPad: Home-Bildschirm-Anleitung gilt dort leicht anders (Widgets im Seitenbereich „Heute“); Text je Gerät. Nutzen: stimmt auf dem iPad. · S · Mac
 
 ### GuideCards (ios/App/GuideCards.swift)
 
