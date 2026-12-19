@@ -26,6 +26,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-ios-pure.py` | A file in ios/App that imports only Foundation holds logic ios/test.sh can run on a Mac: it must be in the list there, so new pure code is not left untested. |
 | `check-links.py` | Check every link in site/: pages, files and #anchors. |
 | `check-phone-feed.py` | The phone feed's Swift model (shared/PhoneFeed.swift) reads only fields `deploys phone-feed --json` sends. |
+| `check-policy-codes.py` | The reason codes of the policy (docs/POLICY.md) are the same in the iPhone app (ios/App/Policy.swift, Policy.codes), the CLI (lib/x-policy.sh, POLICY_CODES) and both docs pages: the same codes, stages and sources, the same... |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
 | `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |
@@ -35,6 +36,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-site.py` | Checks the static website in site/ without a network: - every internal link (href/src) resolves to a file, and #anchors exist on the target page - every JSON-LD block is valid JSON with @context and @type - every indexable... |
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
+| `check-team-schema.py` | docs/TEAM.md and its German twin keep up with docs/deploy-center.schema.json: every key of the file (top level and a project's entry) is named there in backticks, and every JSON block that is a whole file (it has "$schema",... |
 | `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518). |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
 | `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |

@@ -175,7 +175,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [--json] | init --strict|--template t | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
@@ -3647,7 +3647,7 @@ case "${1:-} ${2:-}" in
       init)
         # FEA-112: a deploy-center.json for one repo from this Mac's settings (repos, branches,
         # health, window, approvals, ignored, groups), printed only: you commit it yourself.
-        r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team init <owner/repo>  (prints a deploy-center.json; writes nothing)"
+        case "${3:-}" in --strict) policy_template regulated; exit $? ;; --template) policy_template "${4:-}"; exit $? ;; esac; r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team init <owner/repo> | --strict | --template small|regulated|agency  (prints a deploy-center.json; writes nothing)"
         case "$r" in */*/*|*[!A-Za-z0-9._/-]*) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
         DEPLOYS_NO_GITHUB=1 team_effective | jq --arg r "$r" '
           [.projects | to_entries[] | select(.value.repo.value == $r)] as $mine

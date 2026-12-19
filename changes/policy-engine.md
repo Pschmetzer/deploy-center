@@ -1,0 +1,2 @@
+- Policy: one decision for the iPhone app and the Mac, with every reason and a stable code (`deploys policy explain <project>`, docs/POLICY.md). deploy-center.json learns `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy` and `exceptions` with an end; `deploys policy diff`, `export`, `exceptions` and `template`, `deploys team init --strict`.
+- Admin: `deploys team doctor [--json]` also checks that the default branch is protected and that CODEOWNERS covers the team file; an example workflow lints changes of the file (integrations/action/examples/team-lint.yml).

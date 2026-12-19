@@ -122,6 +122,28 @@ while IFS= read -r ic; do
 done < <(jq -c '.[]' "$icases")
 rm -rf "$ifile" "$icfg"
 
+echo "--- the policy (ios/App/Policy.swift, lib/x-policy.sh): one decision table, the same codes, the team file's policy parts"
+if python3 -I scripts/check-policy-codes.py >/dev/null; then echo "ok   the reason codes agree in Policy.swift, lib/x-policy.sh and docs/POLICY*.md"; else python3 -I scripts/check-policy-codes.py; fails=$((fails+1)); fi
+if python3 -I scripts/check-team-schema.py >/dev/null; then echo "ok   docs/TEAM.md names every key of the schema, and its whole-file examples pass it"; else python3 -I scripts/check-team-schema.py; fails=$((fails+1)); fi
+pol_cfg="$(mktemp -d)"
+bad_cases="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy decide tests/fixtures/shared/policy-table.json | jq -r '.[] | select(.ok | not) | "\(.case): \(.codes) ≠ \(.want)"')"
+if [ -z "$bad_cases" ]; then echo "ok   deploys policy decide answers every case of the shared decision table as Policy.combine does"
+else echo "FAIL deploys policy decide: $bad_cases"; fails=$((fails+1)); fi
+for t in small regulated agency; do
+  DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy template "$t" > "$pol_cfg/$t.json"
+  if DEPLOYS_CONFIG="$pol_cfg" bash ./deploys team validate "$pol_cfg/$t.json" >/dev/null && python3 -I scripts/check-schema.py "$pol_cfg/$t.json" >/dev/null; then echo "ok   the template $t passes team validate and the schema"
+  else echo "FAIL the template $t does not pass team validate or the schema"; fails=$((fails+1)); fi
+done
+printf '%s' '{"approvals":1,"projects":{"web":{},"api":{"approvals":2}}}' > "$pol_cfg/old.json"
+printf '%s' '{"approvals":1,"requireTicket":true,"projects":{"web":{"approvals":0},"api":{"approvals":2}},"exceptions":[{"project":"api","rule":"window","until":"2099-01-01","reason":"Launch"},{"project":"web","rule":"ticket","until":"2000-01-01","reason":"Old"},{"project":"web","rule":"window","until":"2099-01-01","reason":""}]}' > "$pol_cfg/new.json"
+pd="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy diff "$pol_cfg/old.json" "$pol_cfg/new.json" --json)"
+pd_want='[{"project":"(every other project)","keys":["requireTicket"]},{"project":"api","keys":["exceptions","requireTicket"]},{"project":"web","keys":["approvals","exceptions","requireTicket"]}]'
+pd_got="$(jq -c 'map({project, keys:[.changes[].key]})' <<< "$pd" 2>/dev/null)"
+if [ "$pd_got" = "$pd_want" ]; then echo "ok   deploys policy diff names what changes for which project"; else echo "FAIL deploys policy diff: got $pd_got"; fails=$((fails+1)); fi
+pe="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy exceptions --file "$pol_cfg/new.json" --json | jq -c '[.[].state]')"
+if [ "$pe" = '["active","ended","invalid: no reason"]' ]; then echo "ok   deploys policy exceptions: active, ended, and one without a reason"; else echo "FAIL deploys policy exceptions: $pe"; fails=$((fails+1)); fi
+rm -rf "$pol_cfg"
+
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"
 [ -n "$rule" ] || { echo "FAIL CHANGED_RULE not found in deploys"; exit 1; }
