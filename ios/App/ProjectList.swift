@@ -398,7 +398,7 @@ struct ProjectList: View {
 
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject) -> some View {
-        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key))
+        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key), density: density)
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
