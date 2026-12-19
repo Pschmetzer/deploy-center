@@ -124,7 +124,7 @@ func runReportTests(fixtures: String) {
           && ReportExtras.says(ReportExtras.errorBudget(slo: 99, days: 1, downMinutes: 20)!, slo: 99).hasPrefix("SLO 99 %: error budget used up (139 %"), "error budget: said")
 
     // MDM recipients (1026)
-    let m = ManagedConfig.read(["reportRecipients": ["Lead@example.com", "ops@example.org"]])
+    let m = ManagedConfig.read(["reportRecipients": ["LEAD@example.com", "ops@example.org"]])
     check(m.reportRecipients == ["lead@example.com", "ops@example.org"] && m.problems.isEmpty, "report: recipients from the MDM")
     check(ManagedConfig.read(["reportRecipients": ["not-an-address"]]).problems.contains { $0.hasPrefix("reportRecipients") }
           && ManagedConfig.read(["reportRecipients": (0..<21).map { "p\($0)@example.com" }]).reportRecipients == nil, "report: bad or too many recipients")

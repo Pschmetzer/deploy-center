@@ -69,7 +69,7 @@ expect "deploy-changed --skip-failed: an unknown failed commit waits" "$(echo "$
 # deploy and autofix's redeploy: refused before anything is asked or started; --force "why" lets it through.
 mkdir -p "$tmp/fake"; printf '#!/bin/bash\necho "$*" >> "%s"\necho "[{\\"name\\":\\"shop\\",\\"headSha\\":\\"%s\\"}]"\n' "$tmp/fake/calls" "$broke" > "$tmp/fake/deploys"; chmod +x "$tmp/fake/deploys"
 SELF_WAS="$SELF"; SELF="$tmp/fake/deploys"; : > "$tmp/fake/calls"
-forced=0; err="$(shafail_gate vercel shop "$broke" 2>&1)"; rc=$?
+err="$(forced=0 shafail_gate vercel shop "$broke" 2>&1)"; rc=$?
 expect "deploy --sha <failed>: refused" "$rc:$(grep -c 'failed to build at 1111111 before' <<<"$err")" "1:1"
 expect "deploy --preview <failed>: a preview is not held" "$(shafail_gate vercel shop "$broke" 1 2>/dev/null && echo go)" "go"
 expect "deploy without --sha: the head is read and refused" "$(shafail_gate vercel shop "" 2>/dev/null && echo go || echo held):$(grep -c 'vercel json' "$tmp/fake/calls")" "held:1"
@@ -77,7 +77,7 @@ expect "deploy without --sha: the head is read and refused" "$(shafail_gate verc
 expect "deploy without --sha: nothing remembered, nothing read" "$(shafail_gate vercel docs "" 2>/dev/null && echo go):$(wc -l < "$tmp/fake/calls" | tr -d ' ')" "go:0"
 expect "autofix redeploy of a failed commit: not started" "$(af_deploy vercel shop "$broke" >/dev/null 2>&1 && echo started || echo held):$(grep -c deploy-json "$tmp/fake/calls")" "held:0"
 expect "autofix redeploy of a new commit: started" "$(af_deploy vercel shop "$fix" >/dev/null 2>&1 && echo started):$(grep -c deploy-json "$tmp/fake/calls")" "started:1"
-forced=1; expect "--force \"why\": the failed commit is built again" "$(shafail_gate vercel shop "$broke" 2>/dev/null && echo go)" "go"; forced=0
+expect "--force \"why\": the failed commit is built again" "$(forced=1 shafail_gate vercel shop "$broke" 2>/dev/null && echo go)" "go"
 SELF="$SELF_WAS"
 # autoship counts a head that failed before as tried.
 expect "autoship: a failed head is already-tried" "$(autoship_decide "{\"changed\":true,\"building\":false,\"problem\":null,\"headSha\":\"$broke\",\"compare\":{\"status\":\"ahead\",\"total\":1,\"commits\":[{\"sha\":\"$broke\",\"message\":\"docs: a\",\"at\":\"2020-01-01T00:00:00Z\"}]},\"preview\":{\"verdict\":\"ok\",\"blockers\":[],\"commits\":{\"count\":1}}}" '{"patterns":["^docs:"],"quietMinutes":0,"maxPerDay":3}' 0 "$(shafail_hit vercel shop "$broke")" "$(date +%s)" | jq -r .code)" "already-tried"
