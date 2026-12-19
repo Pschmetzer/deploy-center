@@ -24,6 +24,7 @@ calendar
 certs
 changed
 changelog
+changes
 checklist
 chroma-sync
 ci
@@ -96,6 +97,7 @@ history
 hook-stats
 hooks
 host-compare
+hygiene
 idle
 idle-archive
 ignore
@@ -147,6 +149,7 @@ pg-idle
 phone-feed
 pin
 plan
+policy
 pr-lead
 pr-size
 prepare

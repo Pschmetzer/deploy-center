@@ -418,6 +418,10 @@ deploys team add|remove owner/repo | list | refresh | journal | ask <project>
 deploys team validate deploy-center.json    # unknown keys and wrong types, before you commit the file
 deploys team doctor                         # every shared repo: sign-in, file readable, what is wrong in it
 deploys team invite [me/my-repo]            # the lines to send a teammate: install, team add, team doctor (installs nothing)
+deploys team ack <at|last> "rotated the key, PR 42"   # a follow-up note to a forced deploy (break-glass) in the team journal; <at> from team journal --json
+deploys changes <project> [--days 90] [--json]   # one project's change history, newest first: deploys, rollbacks, approvals, --force, refusals, notes, iPhone entries, with the hash of the rules now (the `policy` of each journal line) and the escalation chain
+deploys hygiene [--online] [--min-score <n>] [--json]   # one score for what needs tidying: projects (no deploy, no owner, no approval rule, failing), keys due, and with --online unprotected branches and previews older than 30 days; exit 1 below --min-score. Reads only
+deploys freeze ics > freezes.ics            # the closed times of window.json and the shared freezes and quiet days of deploy-center.json as a calendar (weekly rules repeat); reads only
 deploys team whoami                         # your GitHub login, teams, the role they give, phone and break-glass rights
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # see JOURNAL.md
 deploys audit verify <file> [--json]    # the hash chain of a journal or of an iPhone audit log (the phone writes the journal's format); exit 1 on a broken link

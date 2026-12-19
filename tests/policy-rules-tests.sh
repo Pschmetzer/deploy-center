@@ -1,0 +1,230 @@
+#!/bin/bash
+# Tests for the stricter rules of deploy-center.json (lib/teampolicy.sh): critical alerts, a green main, open incidents,
+# a build still running, staging first and its bake time, deploys a day, minutes between, a pause after a failure,
+# sensitive paths, reverts, quiet days, the format version, the journal's policy/class/ticket fields and the checks of
+# `team validate`. No network: `gh` is a stand-in that answers from files this suite writes. Nothing is deployed.
+# Run: tests/policy-rules-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1" "expected [$3], got [$2]"; }
+has()  { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "no [$3] in: $(printf '%s' "$2" | head -c 600)" ;; esac; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export DEPLOYS_CONFIG="$tmp/config" FIX="$tmp/fix"
+export DEPLOYS_JOURNAL="$tmp/config/journal.jsonl" GH_USER=dev-one
+export DEPLOYS_TESTING=1 DEPLOYS_NOW="tue 10:00 2026-11-10"
+mkdir -p "$tmp/bin" "$DEPLOYS_CONFIG" "$FIX/api" "$FIX/files/acme/shop"
+# gh: the repo file from $FIX/files, every other path from $FIX/api/<path with / ? & = as _>.json; a missing one is a 404.
+cat > "$tmp/bin/gh" <<'GH'
+#!/bin/bash
+[ "${1:-}" = api ] || exit 1; shift
+path=""; jqx=""
+while [ $# -gt 0 ]; do case "$1" in --jq) jqx="$2"; shift;; -H|--cache) shift;; -*) ;; *) path="$1";; esac; shift; done
+answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
+case "$path" in
+  user) echo "{\"login\":\"$GH_USER\"}" | answer; exit 0 ;;
+  repos/acme/shop) echo '{"full_name":"acme/shop"}' | answer; exit 0 ;;
+  repos/*/contents/*) f="$FIX/files/acme/shop/${path#*/contents/}"
+    [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    jq -n --rawfile c "$f" '{sha:"f1x", content:($c | @base64)}' | answer; exit 0 ;;
+  repos/*/collaborators/*/permission) echo '{"role_name":"write"}' | answer; exit 0 ;;
+esac
+f="$FIX/api/$(printf '%s' "$path" | tr '/?&=' '____').json"
+[ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+answer < "$f"
+GH
+chmod +x "$tmp/bin/gh"; export PATH="$tmp/bin:$PATH"
+api() { printf '%s\n' "$2" > "$FIX/api/$(printf '%s' "$1" | tr '/?&=' '____').json"; }
+nofix() { rm -f "$FIX/api/$(printf '%s' "$1" | tr '/?&=' '____').json"; }
+H=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa
+rules() {  # rules <JSON of the project "web">: the repo file, and a fresh merge
+  jq -n --argjson w "$1" '{version:1, projects:{web:({platform:"vercel"} + $w)}}' > "$FIX/files/acme/shop/deploy-center.json"
+  rm -rf "$DEPLOYS_CONFIG/team-cache"
+}
+echo acme/shop > "$DEPLOYS_CONFIG/team-repos"
+echo '{"web":{"org":"acme","repo":"shop","ref":"main"}}' > "$DEPLOYS_CONFIG/vercel-repos.json"
+api repos/acme/shop/commits/main "{\"sha\":\"$H\"}"
+api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change"},"files":[{"filename":"src/app.js"}]}'
+
+(
+  export DEPLOYS_LIB=1
+  # shellcheck source=../deploys
+  . ./deploys; set +e
+  gate() { rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_gate vercel web acme/shop main "${1:-}" 2>&1; }
+
+  # The glob of sensitivePaths, CODEOWNERS style.
+  m() { team_paths_match "$1" "$2" | jq -r 'join(",")'; }
+  expect "glob: ** crosses folders" "$(m '["migrations/**"]' '["migrations/a/b.sql","src/migrations.js"]')" "migrations/a/b.sql"
+  expect "glob: a name matches at any depth" "$(m '["*.lock"]' '["yarn.lock","apps/web/Gemfile.lock","lock.md"]')" "apps/web/Gemfile.lock,yarn.lock"
+  expect "glob: /x is anchored at the root" "$(m '["/infra/"]' '["infra/main.tf","apps/infra/x"]')" "infra/main.tf"
+  expect "glob: a dot is a dot" "$(m '[".github/workflows/*.yml"]' '[".github/workflows/ci.yml","xgithub/workflows/ci.yml"]')" ".github/workflows/ci.yml"
+  team_is_revert 'Revert "feat: x"' && ok "revert: git's title" || fail "revert: git's title" "not seen"
+  team_is_revert $'fix: y\n\nThis reverts commit 0123abcd.' && ok "revert: git's body" || fail "revert: git's body" "not seen"
+  team_is_revert 'Revert the colours to blue' && fail "revert: a plain word is no revert" "seen" || ok "revert: a plain word is no revert"
+
+  # version: a newer file is refused, also with --force (it may hold rules this script cannot check).
+  jq -n '{version:99, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+  out="$(DEPLOYS_FORCE_REASON=x gate)"; rc=$?
+  expect "version 99: refused, even forced, and says to update" "$rc:$(echo "$out" | grep -c 'Update deploys')" "1:1"
+
+  rules '{"blockOnCriticalAlerts":true}'
+  api "repos/acme/shop/dependabot/alerts?state=open&severity=critical&per_page=100" '[{"number":1},{"number":2}]'
+  out="$(gate)"; rc=$?
+  expect "blockOnCriticalAlerts: two open: refused" "$rc:$(echo "$out" | grep -c '2 critical Dependabot alert')" "1:1"
+  expect "blockOnCriticalAlerts: the refusal is in the journal" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.detail)"' | cut -c1-29)" "skipped blockOnCriticalAlerts"
+  out="$(DEPLOYS_FORCE_REASON="hotfix" gate)"; rc=$?
+  expect "blockOnCriticalAlerts: --force goes past it, into the team journal" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.rule) \(.reason)"')" "0:forced blockOnCriticalAlerts hotfix"
+  api "repos/acme/shop/dependabot/alerts?state=open&severity=critical&per_page=100" '[]'
+  out="$(gate)"; rc=$?
+  expect "blockOnCriticalAlerts: none open: allowed" "$rc" "0"
+  nofix "repos/acme/shop/dependabot/alerts?state=open&severity=critical&per_page=100"
+  out="$(gate)"; rc=$?
+  expect "blockOnCriticalAlerts: unreadable is not met (fail closed)" "$rc:$(echo "$out" | grep -c 'could not be read')" "1:1"
+
+  rules '{"requireGreenMain":true}'
+  api "repos/acme/shop/commits/main/status" '{"state":"success","statuses":[{"state":"success"}]}'
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: a failed check: refused" "$rc:$(echo "$out" | grep -c 'checks of acme/shop main failed')" "1:1"
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"in_progress"}]}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: still running: refused" "$rc:$(echo "$out" | grep -c 'still running')" "1:1"
+  api "repos/acme/shop/commits/main/check-runs?per_page=100" '{"check_runs":[{"status":"completed","conclusion":"skipped"}]}'
+  out="$(gate)"; rc=$?
+  expect "requireGreenMain: green: allowed" "$rc" "0"
+
+  rules '{"requireNoOpenIncident":true}'
+  api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[{"number":7,"title":"Checkout down","labels":[{"name":"incident"},{"name":"SEV1"}]},{"number":8,"title":"a PR","pull_request":{},"labels":[]}]'
+  out="$(gate)"; rc=$?
+  expect "requireNoOpenIncident: an open incident: refused, named" "$rc:$(echo "$out" | grep -c '#7 Checkout down')" "1:1"
+  api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[{"number":8,"title":"a PR","pull_request":{},"labels":[]}]'
+  out="$(gate)"; rc=$?
+  expect "requireNoOpenIncident: a pull request is no incident" "$rc" "0"
+
+  rules '{"lockWhileBuilding":true}'
+  api "repos/acme/shop/deployments?environment=Production&per_page=5" '[{"id":41,"created_at":"2026-11-10T09:55:00Z","creator":{"login":"dev-two"}}]'
+  api "repos/acme/shop/deployments/41/statuses?per_page=1" '[{"state":"in_progress","created_at":"2026-11-10T09:56:00Z"}]'
+  out="$(gate)"; rc=$?
+  expect "lockWhileBuilding: a Production deploy still building: refused, says who" "$rc:$(echo "$out" | grep -c 'still building (started by dev-two)')" "1:1"
+  api "repos/acme/shop/deployments/41/statuses?per_page=1" '[{"state":"success","created_at":"2026-11-10T09:58:00Z"}]'
+  out="$(gate)"; rc=$?
+  expect "lockWhileBuilding: finished: allowed" "$rc" "0"
+
+  rules '{"requireStaging":true,"bakeMinutes":30}'
+  api "repos/acme/shop/deployments?sha=$H&environment=Staging&per_page=5" '[]'
+  out="$(gate)"; rc=$?
+  expect "requireStaging: not on Staging: refused" "$rc:$(echo "$out" | grep -c 'no successful Staging deploy yet')" "1:1"
+  api "repos/acme/shop/deployments?sha=$H&environment=Staging&per_page=5" '[{"id":51,"created_at":"2026-11-10T09:40:00Z"}]'
+  api "repos/acme/shop/deployments/51/statuses?per_page=1" '[{"state":"success","created_at":"2026-11-10T09:45:00Z"}]'
+  out="$(gate)"; rc=$?
+  expect "bakeMinutes: on Staging 15 min of 30: refused, says when" "$rc:$(echo "$out" | grep -c 'since 15 min; it bakes 30 min first (ready at 10:15 UTC)')" "1:1"
+  rules '{"requireStaging":true,"bakeMinutes":10}'
+  out="$(gate)"; rc=$?
+  expect "requireStaging: baked: allowed, and the commit it looked at is pinned" "$rc:$out" "0:$H"
+
+  rules '{"maxDeploysPerDay":2,"minMinutesBetweenDeploys":20,"noDeployAfterFailureMinutes":15}'
+  : > "$DEPLOYS_JOURNAL"
+  out="$(gate)"; rc=$?
+  expect "journal rules: an empty journal: allowed" "$rc" "0"
+  printf '%s\n' '{"at":"2026-11-10T08:00:00Z","name":"web","result":"other","detail":"Started from the terminal (d1)","deployId":"d1"}' \
+    '{"at":"2026-11-10T08:05:00Z","name":"web","result":"live","detail":"live","deployId":"d1"}' \
+    '{"at":"2026-11-09T08:05:00Z","name":"web","result":"live","detail":"yesterday"}' > "$DEPLOYS_JOURNAL"
+  out="$(gate)"; rc=$?
+  expect "maxDeploysPerDay: one deploy today (start and live are one): allowed" "$rc" "0"
+  echo '{"at":"2026-11-10T09:50:00Z","name":"web","result":"live","detail":"x","deployId":"d2"}' >> "$DEPLOYS_JOURNAL"
+  out="$(gate)"; rc=$?
+  expect "maxDeploysPerDay: two today: refused" "$rc:$(echo "$out" | grep -c '2 deploys today already')" "1:1"
+  rules '{"minMinutesBetweenDeploys":20}'
+  out="$(gate)"; rc=$?
+  expect "minMinutesBetweenDeploys: 10 min after the last: refused" "$rc:$(echo "$out" | grep -c 'started 10 min ago')" "1:1"
+  rules '{"noDeployAfterFailureMinutes":15}'
+  echo '{"at":"2026-11-10T09:55:00Z","name":"web","result":"failed","detail":"build failed"}' >> "$DEPLOYS_JOURNAL"
+  out="$(gate)"; rc=$?
+  expect "noDeployAfterFailureMinutes: 5 min after a failure: refused" "$rc:$(echo "$out" | grep -c 'a deploy failed 5 min ago')" "1:1"
+
+  # sensitivePaths: one approval more. With approvals 0 a change there needs 1, and the approvals are read.
+  rules '{"approvals":0,"sensitivePaths":["migrations/**"]}'
+  api "repos/acme/shop/commits/$H/pulls" '[{"number":3,"html_url":"https://example.invalid/pr/3"}]'
+  api "repos/acme/shop/pulls/3/files?per_page=100" '[{"filename":"migrations/001.sql"},{"filename":"src/a.js"}]'
+  api "repos/acme/shop/pulls/3/reviews?per_page=100" '[]'
+  api "repos/acme/shop/issues?state=open&per_page=100" '[]'
+  out="$(gate)"; rc=$?
+  expect "sensitivePaths: a migration needs an approval it does not have" "$rc:$(echo "$out" | grep -c 'changes sensitive paths (migrations/001.sql)'):$(echo "$out" | grep -c 'needs 1 approval')" "1:1:1"
+  api "repos/acme/shop/pulls/3/files?per_page=100" '[{"filename":"src/a.js"}]'
+  out="$(gate)"; rc=$?
+  expect "sensitivePaths: no such path: allowed, pinned" "$rc:$out" "0:$H"
+
+  # revertsNeedApproval: false lets a revert through without the approval the file asks for.
+  rules '{"approvals":1,"revertsNeedApproval":false}'
+  api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"Revert \"feat: a change\"\n\nThis reverts commit 0123abcd."}}'
+  out="$(gate)"; rc=$?
+  expect "revertsNeedApproval false: a revert needs none, journaled" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r .kind)" "0:revert"
+  rules '{"approvals":1,"revertsNeedApproval":"incident"}'
+  api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[]'
+  out="$(gate)"; rc=$?
+  expect "revertsNeedApproval incident: no incident open: the approval counts" "$rc:$(echo "$out" | grep -c 'needs 1 approval')" "1:1"
+  api "repos/acme/shop/issues?state=open&labels=incident&per_page=20" '[{"number":7,"title":"down","labels":[{"name":"incident"},{"name":"sev-1"}]}]'
+  out="$(gate)"; rc=$?
+  expect "revertsNeedApproval incident: a SEV1 is open: the revert goes" "$rc" "0"
+
+  # quietDays: a freeze of that day, from the merge.
+  rules '{"quietDays":["2026-11-10"]}'
+  out="$(gate)"; rc=$?
+  expect "quietDays: today is quiet: refused as a freeze" "$rc:$(echo "$out" | grep -c 'freeze "quiet day"')" "1:1"
+  rules '{"quietDays":["2026-11-11"]}'
+  out="$(gate)"; rc=$?
+  expect "quietDays: another day: allowed" "$rc" "0"
+
+  # The journal fields: policy (a hash of the rules), class and ticket.
+  rules '{"approvals":0,"maxDeploysPerDay":9}'
+  : > "$DEPLOYS_JOURNAL"; rm -f "$DEPLOYS_CONFIG/team-cache/eff."*; team_effective >/dev/null
+  DEPLOYS_CHANGE_CLASS=standard DEPLOYS_TICKET="CHG-12" journal_add vercel web other "Started from the terminal (d9)"
+  expect "journal: policy, class and ticket" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.policy | length) \(.class) \(.ticket)"')" "16 standard CHG-12"
+  DEPLOYS_CHANGE_CLASS=whatever DEPLOYS_TICKET='CHG 1;rm' journal_add vercel web other "x"
+  expect "journal: an unknown class and a ticket with spaces are left out" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -c '[has("class"), has("ticket")]')" "[false,false]"
+  DEPLOYS_BY='-bad name' journal_add vercel web other "x"
+  expect "journal: by is never missing (unknown)" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r .by)" "unknown"
+  [ "$fails" = 0 ] || exit 1
+) || fails=$((fails + 1))
+
+# The commands: changes, hygiene, freeze ics, team ack. All read only but ack (one team journal line).
+D=(bash ./deploys)
+rules '{"approvals":1,"maxDeploysPerDay":3,"requireStaging":true,"escalation":["team-web","platform"]}'
+"${D[@]}" config --json >/dev/null 2>&1
+printf '%s\n' '{"at":"2026-11-10T08:00:00Z","platform":"Vercel","name":"web","result":"live","detail":"ok","by":"dev-one","deployId":"d1"}' > "$DEPLOYS_JOURNAL"
+c="$("${D[@]}" changes web --days 3650 --json)"
+expect "changes: the project's entries, the hash of its rules, the escalation chain" "$(jq -r '"\([.entries[].action] | index("deploy") != null) \(.entries[-1].action) \(.policy | length) \(.escalation | join(","))"' <<<"$c")" "true deploy 16 team-web,platform"
+h="$("${D[@]}" hygiene --json)"
+expect "hygiene: offline it looks at projects and keys, not branches or previews" "$(jq -c '[.sections[] | .looked]' <<<"$h")" "[true,true,false,false]"
+"${D[@]}" hygiene --min-score 101 >/dev/null 2>&1; expect "hygiene: --min-score over 100 is a usage error" "$?" "2"
+rules '{"quietDays":["2026-12-24"],"freeze":{"from":"2026-12-28 18:00","to":"2027-01-02","reason":"Year end, calm","tz":"Europe/Berlin"}}'
+"${D[@]}" config --json >/dev/null 2>&1
+echo '{"deny":[{"days":["fri"],"from":"15:00","reason":"weekend"}]}' > "$DEPLOYS_CONFIG/window.json"
+ics="$("${D[@]}" freeze ics | tr -d '\r')"
+expect "freeze ics: a calendar, CRLF lines" "$("${D[@]}" freeze ics | head -n 1 | od -c | grep -c '\\r')" "1"
+expect "freeze ics: a weekly rule from window.json" "$(echo "$ics" | grep -c 'RRULE:FREQ=WEEKLY;BYDAY=FR')" "1"
+expect "freeze ics: the quiet day, whole day" "$(echo "$ics" | grep -A3 'DTSTART;VALUE=DATE:20261224' | grep -c 'DTEND;VALUE=DATE:20261225')" "1"
+expect "freeze ics: the timed team freeze in its zone, commas escaped" "$(echo "$ics" | grep -c 'DTSTART;TZID=Europe/Berlin:20261228T180000'):$(echo "$ics" | grep -c 'Year end\\, calm')" "1:1"
+echo '{"at":1700000000,"kind":"forced","project":"web","sha":"abc","by":"dev-one","reason":"hotfix"}' >> "$DEPLOYS_CONFIG/team-journal.jsonl"
+out="$("${D[@]}" team ack last "rotated the key" 2>&1)"; rc=$?
+expect "team ack: a note to the last forced deploy" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -r '"\(.kind) \(.ref) \(.note)"')" "0:ack 1700000000 rotated the key"
+"${D[@]}" team ack 123 "x" >/dev/null 2>&1; expect "team ack: an unknown <at> is an error" "$?" "1"
+
+# team validate knows the new keys and their values.
+jq -n '{version:1, blockOnCriticalAlerts:true, quietDays:["2026-12-24"], escalation:["team-web","platform"], sbomUrl:"https://example.invalid/sbom.json",
+  projects:{web:{requireStaging:"Staging", bakeMinutes:30, maxDeploysPerDay:4, minMinutesBetweenDeploys:10, noDeployAfterFailureMinutes:15,
+  requireGreenMain:true, requireNoOpenIncident:true, lockWhileBuilding:true, sensitivePaths:["migrations/**"], revertsNeedApproval:"incident"}}}' > "$tmp/good.json"
+out="$(bash ./deploys team validate "$tmp/good.json" 2>&1)"; rc=$?
+expect "validate: every new key in a good file" "$rc:$out" "0:$tmp/good.json: ok"
+jq -n '{quietDays:["24.12."], sbomUrl:"http://x", projects:{web:{bakeMinutes:0, revertsNeedApproval:"yes", requireGreenMain:"on", lockWhileBuilding:"a;b"}}}' > "$tmp/bad.json"
+out="$(bash ./deploys team validate "$tmp/bad.json" 2>&1)"; rc=$?
+expect "validate: six wrong values, six lines" "$rc:$(echo "$out" | grep -cE 'quietDays|sbomUrl|bakeMinutes|revertsNeedApproval|requireGreenMain|lockWhileBuilding')" "1:6"
+python3 -I scripts/check-schema.py "$tmp/good.json" >/dev/null && ok "schema: the good file fits docs/deploy-center.schema.json" || fail "schema: the good file" "does not fit"
+python3 -I scripts/check-schema.py "$tmp/bad.json" >/dev/null 2>&1 && fail "schema: the bad file" "fits" || ok "schema: the bad file does not fit"
+
+[ "$fails" = 0 ] && echo && echo "All passed." || { echo; echo "$fails failed."; exit 1; }

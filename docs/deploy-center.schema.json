@@ -337,6 +337,48 @@
         "pattern": "^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
       },
       "uniqueItems": true
+    },
+    "blockOnCriticalAlerts": {
+      "$ref": "#/$defs/p_blockOnCriticalAlerts"
+    },
+    "requireGreenMain": {
+      "$ref": "#/$defs/p_requireGreenMain"
+    },
+    "requireNoOpenIncident": {
+      "$ref": "#/$defs/p_requireNoOpenIncident"
+    },
+    "lockWhileBuilding": {
+      "$ref": "#/$defs/p_lockWhileBuilding"
+    },
+    "requireStaging": {
+      "$ref": "#/$defs/p_requireStaging"
+    },
+    "bakeMinutes": {
+      "$ref": "#/$defs/p_bakeMinutes"
+    },
+    "maxDeploysPerDay": {
+      "$ref": "#/$defs/p_maxDeploysPerDay"
+    },
+    "minMinutesBetweenDeploys": {
+      "$ref": "#/$defs/p_minMinutesBetweenDeploys"
+    },
+    "noDeployAfterFailureMinutes": {
+      "$ref": "#/$defs/p_noDeployAfterFailureMinutes"
+    },
+    "sensitivePaths": {
+      "$ref": "#/$defs/p_sensitivePaths"
+    },
+    "revertsNeedApproval": {
+      "$ref": "#/$defs/p_revertsNeedApproval"
+    },
+    "quietDays": {
+      "$ref": "#/$defs/p_quietDays"
+    },
+    "escalation": {
+      "$ref": "#/$defs/p_escalation"
+    },
+    "sbomUrl": {
+      "$ref": "#/$defs/p_sbomUrl"
     }
   },
   "$defs": {
@@ -467,6 +509,48 @@
         },
         "requireTicket": {
           "$ref": "#/$defs/requireTicket"
+        },
+        "blockOnCriticalAlerts": {
+          "$ref": "#/$defs/p_blockOnCriticalAlerts"
+        },
+        "requireGreenMain": {
+          "$ref": "#/$defs/p_requireGreenMain"
+        },
+        "requireNoOpenIncident": {
+          "$ref": "#/$defs/p_requireNoOpenIncident"
+        },
+        "lockWhileBuilding": {
+          "$ref": "#/$defs/p_lockWhileBuilding"
+        },
+        "requireStaging": {
+          "$ref": "#/$defs/p_requireStaging"
+        },
+        "bakeMinutes": {
+          "$ref": "#/$defs/p_bakeMinutes"
+        },
+        "maxDeploysPerDay": {
+          "$ref": "#/$defs/p_maxDeploysPerDay"
+        },
+        "minMinutesBetweenDeploys": {
+          "$ref": "#/$defs/p_minMinutesBetweenDeploys"
+        },
+        "noDeployAfterFailureMinutes": {
+          "$ref": "#/$defs/p_noDeployAfterFailureMinutes"
+        },
+        "sensitivePaths": {
+          "$ref": "#/$defs/p_sensitivePaths"
+        },
+        "revertsNeedApproval": {
+          "$ref": "#/$defs/p_revertsNeedApproval"
+        },
+        "quietDays": {
+          "$ref": "#/$defs/p_quietDays"
+        },
+        "escalation": {
+          "$ref": "#/$defs/p_escalation"
+        },
+        "sbomUrl": {
+          "$ref": "#/$defs/p_sbomUrl"
         }
       }
     },
@@ -674,6 +758,107 @@
     "requireTicket": {
       "type": "boolean",
       "description": "true: a production deploy needs a ticket (like OPS-123 or #42) in the commit or pull request."
+    },
+    "p_blockOnCriticalAlerts": {
+      "type": "boolean",
+      "description": "true: an open critical Dependabot alert in the repo holds the production deploy back (lib/teampolicy.sh; --force goes past it and is journaled). overrides.json can only turn it on."
+    },
+    "p_requireGreenMain": {
+      "type": "boolean",
+      "description": "true: the checks of the newest commit of the production branch must have passed, not failed and not still running."
+    },
+    "p_requireNoOpenIncident": {
+      "type": "boolean",
+      "description": "true: an open issue labelled incident in the repo holds production deploys back. A rollback is never held back."
+    },
+    "p_lockWhileBuilding": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ._-]{1,64}$"
+        }
+      ],
+      "description": "true (Production) or an environment name: while a GitHub deployment of that environment is queued or building, the next production deploy waits."
+    },
+    "p_requireStaging": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9 ._-]{1,64}$"
+        }
+      ],
+      "description": "true (Staging) or an environment name: the same commit must have a successful GitHub deployment there before it goes to production."
+    },
+    "p_bakeMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10080,
+      "description": "With requireStaging: how long the commit must have been on staging first."
+    },
+    "p_maxDeploysPerDay": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "At most this many production deploys a day (UTC), counted in the journal."
+    },
+    "p_minMinutesBetweenDeploys": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10080,
+      "description": "At least this many minutes between two production deploys."
+    },
+    "p_noDeployAfterFailureMinutes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1440,
+      "description": "After a failed deploy, a pause of this many minutes (a rollback is not held back)."
+    },
+    "p_sensitivePaths": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Globs in CODEOWNERS style (migrations/**, /infra/, *.lock): a change to one needs one approval more."
+    },
+    "p_revertsNeedApproval": {
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "const": "incident"
+        }
+      ],
+      "description": "false: a revert commit needs no approval; \"incident\": only while an incident (SEV1) is open. Default true."
+    },
+    "p_quietDays": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      },
+      "description": "Whole days without deploys (a short form of freeze)."
+    },
+    "p_escalation": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Who to call when it breaks, in order (teams or logins): shown, not enforced."
+    },
+    "p_sbomUrl": {
+      "type": "string",
+      "pattern": "^https://",
+      "description": "Where the software bill of materials of this project is."
     }
   }
 }

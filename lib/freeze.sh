@@ -7,6 +7,8 @@
 #   deploys freeze remove <n> | --match "fri 15:00"   take away rule n (the numbers `freeze` shows), or the one that matches
 #   deploys freeze import <calendar.ics> [--dry-run]   closed dates from a calendar (all-day and timed events)
 #   deploys freeze clear                        no closed times at all
+#   deploys freeze ics                          the closed times of window.json and the shared freezes of deploy-center.json
+#                                               (quietDays too) as a calendar (.ics) to subscribe to or import; reads only
 #
 # <days>: mon..sun (also full names), a list (fri,sat), a range (mon-fri), weekend, weekdays or daily.
 # <from>/<to>: 15, 15:00 or 9:30; <to> is 24:00 when left out. Only the "deny" list of window.json is
@@ -276,8 +278,51 @@ freeze_main() {
       if [ ! -f "$WINDOW" ]; then echo "No closed times set."; return 0; fi
       freeze_write clear
       freeze_main status ;;
-    *) die "Usage: deploys freeze [status] [--json] | add <days|date> <from> [<to>] [--reason \"why\"] | import <calendar.ics> [--dry-run] | remove <n> | clear" ;;
+    ics) [ "$#" -eq 0 ] || die "Usage: deploys freeze ics  (prints a calendar; > freezes.ics)"; freeze_ics ;;
+    *) die "Usage: deploys freeze [status] [--json] | add <days|date> <from> [<to>] [--reason \"why\"] | import <calendar.ics> [--dry-run] | remove <n> | clear | ics" ;;
   esac
+}
+
+# freeze_ics: window.json's rules (a weekly or daily repeat for days, one event per date) and the freezes of the team
+# config (each once, with the projects it holds), as an iCalendar file on stdout (CRLF lines, RFC 5545). Writes nothing.
+freeze_ics() {
+  local w='{}' team='[]' today
+  [ ! -f "$WINDOW" ] || w="$(jq -c 'if type == "object" then . else {} end' "$WINDOW" 2>/dev/null)" || die "$WINDOW could not be read"
+  if declare -F team_effective >/dev/null; then
+    team="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null | jq -c '[.projects | to_entries[] | .key as $p | (.value.freeze.value // [])[] | {p:$p} + .]
+      | group_by(del(.p, .source)) | map(.[0] + {projects:(map(.p) | unique)} | del(.p))' 2>/dev/null)" || team='[]'
+    [ -n "$team" ] || team='[]'
+  fi
+  today="$(now_parts | cut -d' ' -f3)"
+  jq -rn --argjson w "$w" --argjson team "$team" --arg today "$today" --arg stamp "$(date -u +%Y%m%dT%H%M%SZ)" '
+    def esc: tostring | gsub("[\\\\]"; "\\\\") | gsub("(?<c>[;,])"; "\\\(.c)") | gsub("[\\r\\n]+"; " ") | .[0:200];
+    def d8: gsub("-"; "");
+    def addday: (. + "T00:00:00Z" | fromdateiso8601 + 86400 | gmtime | strftime("%Y-%m-%d"));
+    def hm: gsub(":"; "") + "00";
+    def zone($tz): if $tz == null or $tz == "" then "" else ";TZID=" + $tz end;
+    def ev($uid; $lines): "BEGIN:VEVENT", "UID:" + $uid + "@deploycenter.app", "DTSTAMP:" + $stamp, $lines[], "END:VEVENT";
+    def span($d; $from; $to; $tz):
+      if ($from // "00:00") == "00:00" and ($to // "24:00") == "24:00" then ["DTSTART;VALUE=DATE:" + ($d | d8), "DTEND;VALUE=DATE:" + ($d | addday | d8)]
+      else ["DTSTART" + zone($tz) + ":" + ($d | d8) + "T" + (($from // "00:00") | hm),
+            (if ($to // "24:00") == "24:00" then "DTEND" + zone($tz) + ":" + ($d | addday | d8) + "T000000" else "DTEND" + zone($tz) + ":" + ($d | d8) + "T" + ($to | hm) end)] end;
+    def byday: {"mon":"MO","tue":"TU","wed":"WE","thu":"TH","fri":"FR","sat":"SA","sun":"SU"};
+    def first($days): [range(0; 7) as $i | ($today + "T00:00:00Z" | fromdateiso8601 + $i * 86400 | gmtime) | (strftime("%a") | ascii_downcase | .[0:3]) as $wd
+      | select(($days | length) == 0 or ($days | index($wd))) | strftime("%Y-%m-%d")][0];
+    ($w.tz // null) as $tz
+    | "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Deploy Center//deploys freeze ics//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Deploy freezes",
+      (($w.deny // []) | to_entries[] | .key as $i | .value as $r
+        | ("Deploys closed" + (if $r.reason then ": " + ($r.reason | esc) else "" end)) as $sum
+        | if ($r.dates // null) != null then ($r.dates[] as $d | ev("window-\($i)-\($d)"; span($d; $r.from; $r.to; $tz) + ["SUMMARY:" + $sum]))
+          else ev("window-\($i)"; span(first($r.days // []); $r.from; $r.to; $tz)
+            + [if (($r.days // []) | length) == 0 then "RRULE:FREQ=DAILY" else "RRULE:FREQ=WEEKLY;BYDAY=" + ([$r.days[] | byday[.]] | join(",")) end, "SUMMARY:" + $sum]) end),
+      ($team | to_entries[] | .key as $i | .value as $f
+        | ($f.from | tostring) as $a | ($f.to // $f.from | tostring) as $b
+        | ("Deploy freeze" + (if $f.reason then ": " + ($f.reason | esc) else "" end) + " (" + ($f.projects | join(", ") | esc) + ")") as $sum
+        | ev("team-\($i)-\($a | d8 | gsub("[^0-9T]"; ""))";
+            (if ($a | length) == 10 then ["DTSTART;VALUE=DATE:" + ($a | d8)] else ["DTSTART" + zone($f.tz // "UTC") + ":" + ($a[0:10] | d8) + "T" + ($a[11:16] | hm)] end)
+            + (if ($b | length) == 10 then ["DTEND;VALUE=DATE:" + ($b | addday | d8)] else ["DTEND" + zone($f.tz // "UTC") + ":" + ($b[0:10] | d8) + "T" + ($b[11:16] | hm)] end)
+            + ["SUMMARY:" + $sum])),
+      "END:VCALENDAR"' | awk '{ printf "%s\r\n", $0 }'
 }
 
 # freeze_same_rule <window.json text> <days json> <from> <to>: the number of a rule that closes exactly those times
