@@ -32,11 +32,25 @@ other than the one who deploys (a review on the pull request, or a label). `appr
   at the top of the file for it (a docs page). `deploys holidays --region BY --upcoming --dates` lists public holidays
   computed offline, to put into a freeze or `deploys schedule skip`.
 - `releaseTrain`: fixed days and a time the team ships together; `deploys release-train` shows the next departures.
-- `deploys calendar --out deploys.ics` writes the closed times and planned runs as a calendar to share.
+- `deploys calendar --out deploys.ics` writes the closed times and planned runs as a calendar to share; the iPhone app
+  makes one from the team file (its windows and freezes) and says when the next window opens, in its own time with the
+  team's time beside it when the two differ.
 
 Outside the window or inside a freeze every Mac and the iPhone app refuse with the reason; `--force "why"` is the break
 glass and is journaled. `deploys freeze-breaches` lists production deploys that went live inside a freeze without one
 (from a host's dashboard or a Mac that did not read the file).
+
+## A change note
+
+Before a deploy the iPhone app can share a change note: the project and commit, the commits that go live, the change
+class and risk, who approved it and the ticket. `changeNoteTemplate` in `deploy-center.json` sets the team's own format
+(at most 4096 bytes) with placeholders in braces: `{project}`, `{sha}`, `{commits}`, `{count}`, `{class}`, `{risk}`,
+`{approvers}`, `{ticket}`, `{when}`, `{by}`. They are replaced once; nothing is run, and an unknown placeholder stays as
+written. A deploy window also gives the text for a status page ("Maintenance Tue, Thu 10:00–12:00 (Europe/Berlin): …").
+
+```json
+"changeNoteTemplate": "[{class}] {project} {sha} — {ticket}\napproved by {approvers}\n{commits}"
+```
 
 ## 4. Have a way back
 
