@@ -425,6 +425,19 @@ A self-built (ad hoc signed) app has no keychain group to share with the iPhone.
 
 The Mac's keychain refused the item. The number is the keychain's error code (`security error <number>` in Terminal explains it); the same line is in the error log. Check that iCloud Keychain is on (System Settings → your name → iCloud → Passwords), or use the QR code instead.
 
+### iPhone in a company network
+
+- **"The certificate … is not trusted" or a TLS error**: the network inspects TLS with a company certificate. Ask IT to
+  install and trust its root certificate on the iPhone (MDM), or use another network. The app makes no exception for it.
+- **Timeouts behind a proxy**: the phone uses the proxy iOS is set to; check that `api.vercel.com`, `api.render.com` and
+  `api.github.com` are allowed on port 443.
+- **"Sign-in to the Wi-Fi needed" or HTML instead of data**: a captive portal (hotel, train, guest Wi-Fi) answers before
+  you have signed in. Open Safari, sign in, then refresh.
+- **Nothing loads, no error**: Low Data Mode or Background App Refresh off holds back the refresh in the background;
+  pull to refresh in the app.
+
+The hosts, the data and the network rules for IT are in [IPHONE-DATA.md](IPHONE-DATA.md#for-it-networks-vpn-and-device-management).
+
 ## Deploying
 
 ### "<project> is being started already (wait a minute)"

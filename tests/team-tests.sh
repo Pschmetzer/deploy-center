@@ -205,6 +205,20 @@ fresh
   expect "a label from an account without write access does not count" "$(n dddd444dddd444dddd444dddd444dddd444dddd)" ""
   rm -f "$FIX/perm/dev-two"
   expect "a label on an open issue naming the commit counts" "$(n dddd444dddd444dddd444dddd444dddd444dddd)" "dev-two"
+  # dismissStale: PR #15 at ffff666 (head commit 2026-11-09 12:00): dev-two approved without GitHub naming the commit,
+  # dev-five on the head; dev-three's label came before the head commit, dev-four's after it.
+  s() { team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one "$1" | jq -r '[.have[].user] | join(",")'; }
+  expect "dismissStale off: every approval counts" "$(s false)" "dev-five,dev-four,dev-three,dev-two"
+  expect "dismissStale on: only what came after the head commit" "$(s true)" "dev-five,dev-four"
+  expect "dismissStale on: a label on an issue naming the commit still counts" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one true | jq -r '[.have[].user] | join(",")')" "dev-two"
+  # approvalComment: on PR #15 dev-five's review has a text, dev-two's is blank; dev-four commented next to the label
+  # (as Dev-Four), dev-three's comment is blank. dev-one is the deployer and its comment counts for no one.
+  w() { team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one false "$1"; }
+  expect "approvalComment off: no word of it, every approval counts" "$(w false | jq -c '[[.have[].user], has("unexplained")]')" '[["dev-five","dev-four","dev-three","dev-two"],false]'
+  expect "approvalComment on: only approvals with a written reason count" "$(w true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],["dev-three","dev-two"]]'
+  expect "approvalComment on: no helper field leaks" "$(w true | jq -c '[.have[], .unexplained[] | has("nr")] | any')" "false"
+  expect "approvalComment and dismissStale together" "$(team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one true true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],[]]'
+  expect "approvalComment on: a label without any comments file does not count" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one false true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[[],["dev-two"]]'
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).
@@ -277,6 +291,25 @@ expect "team ask --json: no request for changes, still ready" "$(jq -c '[.ready,
 cp "$tmp/overrides.ask" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 j="$(GH_HEAD=bbbb222bbbb222bbbb222bbbb222bbbb222bbbb "${D[@]}" team ask web --json 2>/dev/null)"
 expect "team ask --json: switched off, no word of it" "$(jq -c '[has("changesRequested"), has("blockOnChangesRequested")]' <<< "$j")" '[false,false]'
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/overrides.stale"
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {dismissStale:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask: dismissStale from overrides.json counts only fresh approvals" "$(jq -c '[.ready, [.have[].user]]' <<< "$j")" '[true,["dev-five","dev-four"]]'
+expect "config: dismissStale and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale | "\(.value) \(.from)"')" "true overrides.json"
+jq -c '. + {dismissStale:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "config: overrides.json cannot turn dismissStale off again" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale.value')" "true"
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+# approvalComment from overrides.json: dev-two and dev-three approved without a reason.
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {approvalComment:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: approvalComment names who gave no reason" "$(jq -c '[.approvalComment, [.have[].user], [.unexplained[].user]]' <<< "$j")" '[true,["dev-five","dev-four"],["dev-three","dev-two"]]'
+has "team ask: says which approvals lack a reason" "$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web 2>&1)" "Without a reason (approvalComment): dev-three (label on #15), dev-two (review on PR #15)"
+expect "config: approvalComment and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.approvalComment | "\(.value) \(.from)"')" "true overrides.json"
+jq -c '. + {approvalComment:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "config: overrides.json cannot turn approvalComment off again" "$("${D[@]}" config --json | jq -r '.projects.web.approvalComment.value')" "true"
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1 | head -n 1)" "docs needs no approval."
 # phone: what the iPhone app may do, as it reads "iphone" (a project's keys replace the top's one by one).
 j="$("${D[@]}" team ask docs --json 2>/dev/null)"
@@ -493,6 +526,8 @@ out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
 expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
 has "validate: names the unknown key" "$out" "aprovals: unknown key"
 has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"approvalComment":"yes","projects":{"web":{"approvalComment":1}}}' > "$tmp/bad-why.json"
+expect "validate: approvalComment must be true or false" "$("${D[@]}" team validate "$tmp/bad-why.json" 2>&1 | grep -c 'approvalComment: true or false')" "2"
 printf '{"a":' > "$tmp/broken.json"
 has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
 # The keys the check knows are the schema's.

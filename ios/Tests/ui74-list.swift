@@ -228,6 +228,26 @@ func runUI74ListChecks() {
           && DayLight.verdict(failed: 0, building: 0, now: at(2026, 12, 18, 16), calendar: cal).reasons == [.lateWeek]
           && DeployWarnings.fridayFromHour == 16, "ui74 list: one Friday boundary for the warning and the light")
     check(HandoverNote.text(failed: [], waiting: [], building: ["web"], asOf: "9:00").contains(L("Building: web", "Baut: web")), "ui74 list: hand-over says building like the filter")
+
+    // MARK: Selection sheet (308, 317, 320–322, 325, 326)
+    var stuck = proj("stuck", pending: 2); stuck.deployable = false
+    let chosenSet = [proj("new", pending: 3), proj("same"), stuck]
+    let plan = SelectionPlan(chosenSet, canDeploy: { $0.deployable }, reason: { _ in "No Git." })
+    check(plan.ready.map(\.id) == ["new"] && plan.current == 1 && plan.blocked.map(\.id) == ["stuck"] && plan.waiting.count == 1, "ui74 list: selection leaves up-to-date projects out")
+    check(plan.deployTitle == L("Deploy 1 … (1 up to date)", "1 deployen … (1 aktuell)") && plan.title == L("3 selected", "3 ausgewählt")
+          && plan.note == L("1 can't be deployed", "1 nicht deploybar") + ": No Git.", "ui74 list: selection words")
+    check(plan.pinTitle(pinned: []) == L("Pin 3", "3 anheften") && plan.allPinned(Set(chosenSet.map(\.key))) && !plan.allPinned(["x"])
+          && plan.pinTitle(pinned: Set(chosenSet.map(\.key))) == L("Unpin 3", "3 nicht mehr anheften"), "ui74 list: pin or unpin")
+    check(SelectionPlan([proj("same")], canDeploy: { _ in true }).note == L("All selected are up to date.", "Alle gewählten sind aktuell.")
+          && SelectionPlan([], canDeploy: { _ in true }).title == L("Select projects", "Projekte auswählen"), "ui74 list: selection notes")
+    check(ListToast.hiddenCount(2, .week) == L("2 hidden for 1 week", "2 für 1 Woche ausgeblendet") && ListToast.hiddenCount(2, .tomorrow) == ListToast.hiddenCount(2), "ui74 list: hide toasts per length")
+
+    // MARK: Pull requests (279, 281, 287)
+    let prs = [OpenPull(number: 3, title: "a", author: "sam"), OpenPull(number: 5, title: "b", author: "dependabot[bot]", checks: .failed),
+               OpenPull(number: 4, title: "c", author: "kim", checks: .running)]
+    check(PullOrder.arranged(prs, .newest, hideBots: false).map(\.number) == [5, 4, 3] && PullOrder.arranged(prs, .oldest, hideBots: true).map(\.number) == [3, 4]
+          && PullOrder.arranged(prs, .failedFirst, hideBots: false).map(\.number) == [5, 4, 3], "ui74 list: pull order and bots")
+    check(PullOrder.masked("Fix shop-web header", name: "Shop-Web", alias: "x7q") == "Fix x7q header" && PullOrder.masked("a", name: "", alias: "b") == "a", "ui74 list: pull title masked")
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }

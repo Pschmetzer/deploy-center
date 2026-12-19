@@ -1,0 +1,149 @@
+# Compliance: wie Deploy Center bei SOC 2, ISO 27001, NIS2 und DORA hilft
+
+Deploy Center ist nicht zertifiziert, und wer es nutzt, wird dadurch nicht konform. Was es einem Team gibt: Deploys, die
+einen bewussten Tipp oder Befehl brauchen, Freigaben, Freezes, ein Journal mit Hash-Kette, ein Audit-Log auf dem iPhone und
+Befehle, die die Nachweise sammeln, nach denen Prüfer fragen. Diese Seite ordnet das gängigen Kontrollen zu, damit ein Team
+sagen kann, woher seine Nachweise kommen. Was zählt, entscheidet eure Prüferin oder euer Prüfer.
+
+Die Befehle für die Prüfungen selbst: [TEAM.de.md](TEAM.de.md) (`deploys compliance`, `deploys compliance evidence`),
+[JOURNAL.de.md](JOURNAL.de.md) und `deploys audit`.
+
+## Verantwortungsteilung
+
+| Teil | Verantwortlich für |
+|---|---|
+| Deploy Center (Mac-App, CLI, iPhone-App) | vor Deploy, Rollback oder Abbruch fragen; die gegebenen Team-Regeln prüfen; Journal und Audit-Log schreiben; Schlüssel aus Logs und Exporten heraushalten |
+| Die Hosts (Vercel, Render, GitHub) | die Sicherheit ihrer Plattform, ihre eigenen Audit-Logs, den Zugang zu euren Konten, Datenresidenz, Verfügbarkeit |
+| Eure Firma | wer welchen Schlüssel und welche Rolle bekommt, die Team-Regeln (`deploy-center.json`), Branch-Schutz, Reviews, die MDM-Vorgaben der iPhones, Aufbewahrung und Prüfung der Nachweise |
+
+Was die App nicht leistet: sie ist kein SIEM, führt kein zentrales Log (jeder Mac und jedes iPhone führt sein eigenes),
+erzwingt nichts beim Host (wer einen Schlüssel hat, kann im Dashboard des Hosts trotzdem deployen; `deploys compliance`
+findet solche Deploys hinterher) und betreibt kein Identitätsmanagement. Der Beobachter-Modus verhindert Versehen; er ist
+keine Zugriffskontrolle.
+
+## SOC 2 (Trust Services Criteria 2017, überarbeitete Points of Focus 2022)
+
+| Kriterium | Was Deploy Center beiträgt |
+|---|---|
+| CC6.1 logischer Zugriff | Schlüssel je Person und Gerät im Schlüsselbund (`…ThisDeviceOnly` auf dem iPhone); Face ID vor jeder Änderung auf dem iPhone; Rollen in der Team-Datei und per MDM (Betrachter, Deployer, Admin) |
+| CC6.2 Zugänge anlegen und entfernen | `deploys keys` (welcher Schlüssel, woher, wie alt, letzte Prüfung); Schlüsselalter auf dem iPhone mit Erinnerung nach 90 Tagen; Beobachter in `deploy-center.json` |
+| CC6.3 geringste Rechte | die Rollenmatrix in [TEAM.de.md](TEAM.de.md); Schlüssel nur fürs iPhone; das iPhone kann keine Umgebungsvariablen, Domains, Mitglieder oder Schlüssel ändern ([IPHONE-DATA.de.md](IPHONE-DATA.de.md#api-aufrufe)) |
+| CC6.6 Schutz vor externen Bedrohungen | die App spricht nur mit den gelisteten API-Hosts (in CI geprüft); App Transport Security ohne Ausnahmen; Deep Links starten nichts |
+| CC6.7 Datenübertragung | nur TLS, vom iPhone an drei Hosts; Schlüssel nur im `Authorization`-Header |
+| CC6.8 nicht autorisierte Software | `deploys branch-protection` (Reviews und Checks Pflicht, kein Force-Push), `deploys org-hygiene`, `deploys actions-audit`, `deploys vulns`, `deploys scan-alerts` |
+| CC7.1 Konfigurationsänderungen erkennen | der [Guard](GUARD.de.md) bemerkt wieder eingeschaltetes Auto-Deploy und schaltet es aus; `deploys env-check` und `deploys env-age` für Änderungen an Umgebungsvariablen |
+| CC7.2 Überwachung | Mitteilungen bei fehlgeschlagenen Builds, das Journal, das Audit-Log des iPhones, `deploys error-watch` |
+| CC7.3, CC7.4 Vorfälle | `deploys incident` (Freeze, Anhalten, Notiz), Rollback vom iPhone mit Face ID, das Journal als Zeitleiste |
+| CC8.1 Change Management | Freigaben (Vier-Augen-Prinzip), ablaufende Freigaben, Freezes und Deploy-Fenster, `--force` nur mit Begründung, das Journal mit Hash-Kette, `deploys cab` |
+| A1.2 Verfügbarkeit | Rollback vom iPhone, Notizen der Bereitschaft, `deploys slo` |
+
+## ISO/IEC 27001:2022 (Anhang A)
+
+| Kontrolle | Was Deploy Center beiträgt |
+|---|---|
+| A.5.15 Zugriffssteuerung, A.5.18 Zugriffsrechte | Team-Datei mit Beobachtern und Rollen, Prüfung mit `deploys keys`, MDM-Rolle auf dem iPhone |
+| A.8.2 privilegierte Zugriffsrechte | Deploy, Rollback und Auto-Deploy-Schalter nur nach Face ID; `--force` mit Begründung protokolliert |
+| A.8.15 Protokollierung | das Journal (Hash-Kette, `deploys journal verify`), das Team-Journal, das Audit-Log des iPhones (dieselbe Kette, `deploys audit verify`) |
+| A.8.16 Überwachung | `deploys compliance` (Deploys an den Regeln vorbei), Mitteilungen, `deploys audit summary` |
+| A.8.25–A.8.28 sichere Entwicklung | Branch-Schutz und Pflicht-Reviews (`deploys branch-protection`, `deploys org-hygiene`), Warnungen zu Abhängigkeiten und Code-Scans |
+| A.8.32 Änderungssteuerung | Freigaben, Freezes, Deploy-Fenster, das Journal, `deploys compliance evidence` |
+
+## NIS2 (Richtlinie (EU) 2022/2555, Art. 21)
+
+Art. 21 Abs. 2 verlangt Maßnahmen des Risikomanagements. Deploy Center hilft bei: d) Sicherheit der Lieferkette
+(Branch-Schutz, Warnungen zu Abhängigkeiten, keine Fremdbibliotheken in der iPhone-App), e) Sicherheit bei Entwicklung und
+Wartung (Freigaben, Freezes, Journal), b) Bewältigung von Sicherheitsvorfällen (`deploys incident`, Rollback vom iPhone),
+i) Zugriffskontrolle (Schlüssel je Gerät, Rollen, Face ID) und j) Mehr-Faktor-Authentifizierung (die der Hosts; die App
+ergänzt Face ID auf dem iPhone).
+
+## DORA (Verordnung (EU) 2022/2554, Finanzsektor)
+
+Art. 9 Abs. 4 lit. e verlangt ein dokumentiertes IKT-Änderungsmanagement mit festgehaltenen Freigaben. Journal und
+Team-Journal halten fest, wer was wann deployt hat, mit welchen Freigaben oder welcher `--force`-Begründung;
+`deploys compliance evidence` legt den Zeitraum, die geltenden Regeln und eine reproduzierbare Stichprobe von
+Produktions-Deploys mit ihren Freigaben in einen Ordner, mit SHA-256-Prüfsummen. Art. 12 (Datensicherung) unterstützt
+`deploys journal backup`.
+
+## BSI IT-Grundschutz
+
+OPS.1.1.6 (Software-Tests und -Freigaben): Freigaben vor der Produktion (`"approvals"`), CI-Checks vor einem Deploy,
+`--when-green` in der CLI und das Journal als Nachweis der Freigabe. CON.8 (Software-Entwicklung): Branch-Schutz und
+Reviews (`deploys branch-protection`).
+
+## Logs für ein SIEM
+
+Die App führt kein zentrales Log. Damit die Deploy-Einträge in Splunk, Elastic oder Sentinel landen, schreibt sie ein Mac
+(oder ein CI-Runner), der die Journale sieht, in eine Datei, die der Datei-Forwarder des SIEM liest:
+
+```bash
+deploys audit list --days 1 --ecs >> /var/log/deploycenter/audit.ndjson
+```
+
+`--ecs` schreibt eine JSON-Zeile je Eintrag mit Feldnamen nach Elastic Common Schema:
+
+| ECS-Feld | Aus |
+|---|---|
+| `@timestamp` | wann es geschah (UTC) |
+| `event.action` | deploy, rollback, cancel, refused, approval, force, key, settings, note |
+| `event.outcome` | success oder failure, soweit bekannt |
+| `event.code` | der Ereignis-Code des iPhones (`deploy.started`, `policy.refused` …) |
+| `event.dataset` | `deploycenter.audit` |
+| `user.name` | wer (Login) |
+| `service.name` | das Projekt |
+| `labels.platform`, `labels.source`, `labels.origin`, `labels.result` | Host, woher der Eintrag kommt (mac, iphone, team, ci), wie er gestartet wurde, das Ergebnis-Wort des Journals |
+| `message` | das Detail, maskiert |
+
+CEF oder LEEF werden nicht geschrieben: moderne SIEM lesen JSON-Zeilen direkt. Audit-Logs vom iPhone kommen mit
+`deploys audit import <Datei>` dazu (die Kette muss stimmen).
+
+## Aufbewahrung und Uhrzeit
+
+Prüfer schauen bei SOC 2 meist auf einen Zeitraum von 12 Monaten; Journal und Team-Journal mindestens so lange behalten.
+Das Journal wird nie von selbst gekürzt; `deploys journal backup --keep 400 --dir <Archiv>` behält Kopien. Importierte
+iPhone-Logs bleiben in `~/.config/deploys/audit`, bis sie entfernt werden. Zeitstempel kommen von der Uhr des Geräts:
+automatische Zeit anlassen (macOS: Systemeinstellungen → Allgemein → Datum & Uhrzeit, nutzt NTP; iOS: Automatisch
+einstellen).
+
+## Richtlinien-Vorlagen für kleine Teams
+
+Kopieren, kürzen, eure Namen eintragen. Eine Richtlinie, an die sich niemand hält, ist schlechter als eine kurze, an die
+sich alle halten.
+
+### Change Management
+
+1. Produktions-Deploys laufen über Deploy Center (Mac, CLI mit `--yes` oder iPhone-App). Auto-Deploy von
+   Produktions-Branches bleibt aus.
+2. Jeder Produktions-Deploy eines Projekts mit `"approvals": 1` braucht die Freigabe einer zweiten Person mit
+   Schreibrecht, auf dem neuesten Commit, erteilt innerhalb von `approvalsValidHours`.
+3. Keine Deploys während eines Freezes (`deploy-center.json` `"freeze"`) oder außerhalb des Deploy-Fensters, außer nach der
+   Notfall-Richtlinie.
+4. Das Journal wird monatlich mit `deploys compliance` geprüft; Fehlschläge werden nachverfolgt.
+
+### Zugriff
+
+1. Jede Person nutzt eigene Schlüssel, einen je Gerät, mit den geringsten Rechten, die der Host anbietet. Schlüssel fürs
+   iPhone werden fürs iPhone erstellt.
+2. Schlüssel werden mindestens alle 90 Tage erneuert und am Tag des Ausscheidens widerrufen.
+3. `deploys keys` wird jedes Quartal geprüft und bestätigt; Beobachter stehen in `deploy-center.json`.
+4. Firmen-iPhones bekommen die MDM-Vorgaben der App (App-Sperre, Rolle, verborgene Namen, wo nötig).
+
+### Notfall-Deploy (Break Glass)
+
+1. Bei einem Vorfall darf eine Person mit `--force` und Begründung an einer fehlenden Freigabe oder einem Freeze vorbei
+   deployen.
+2. Die Begründung nennt den Vorfall oder das Ticket.
+3. Innerhalb von 48 Stunden prüft eine zweite Person die Änderung und vermerkt das; `deploys compliance` listet jedes
+   `--force` des Zeitraums mit Begründung.
+
+### Ein Ein-Personen-Team
+
+Vier-Augen-Regeln brauchen zwei Personen. Ein Ein-Personen-Team kann trotzdem: Auto-Deploy auslassen, eine feste Zeit
+zwischen dem letzten Commit und einem Produktions-Deploy warten (Zeit, es noch einmal anzusehen), nur mit grüner CI
+deployen (`--when-green`), Freezes halten und das Journal führen. Das als Kontrolle aufschreiben und der Prüferin so
+sagen; das ist ehrlich und wird bei sehr kleinen Teams meist akzeptiert.
+
+## Was man nicht behaupten sollte
+
+Nicht „SOC 2 zertifiziert“ oder „ISO 27001 zertifiziert“ über Deploy Center schreiben und kein Abzeichen dafür auf eine
+Website setzen. Diese Normen zertifizieren Organisationen und ihre Prozesse, kein Werkzeug. Die Prüfungen der Website
+lehnen solche Formulierungen ab.

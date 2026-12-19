@@ -16,6 +16,14 @@ func runUI74RootChecks() {
     let quiet = DeployCalendar.month(of: d(2026, 12, 10), records: [recs[0]], calendar: cal)
     check(quiet.failed == 0 && quiet.countText == L("1 deploy", "1 Deploy"), "ui74 root: month text without failures")
 
+    // Insights: the busiest day's count, the years to pick, "3 of 25" per host (IDEEN-74 ui 1751, 1753, 1754).
+    let st26 = Review.stats(recs, year: 2026, calendar: cal)
+    check(st26.busiestCount == 2 && st26.busiest == d(2026, 12, 1, 0), "ui74 root: busiest day with its count")
+    check(Recovery.years(recs, current: 2027, calendar: cal) == [2027, 2026, 2025], "ui74 root: review years, newest first, with the current one")
+    check(Recovery.counts(Array(recs.prefix(4))) == (failed: 2, all: 4), "ui74 root: failed of all per host")
+    check(Review.Stats(deploys: 1, failures: 0, busiest: nil, busiestWeekday: nil, cleanStreak: 1).text(year: 2026, recovery: nil)
+          .contains(L("1 day", "1 Tag")), "ui74 root: one day, not one days")
+
     // Insights: "This year" uses only this year's records.
     let year = Review.inYear(recs + [DeployRecord(id: "6", state: "READY", at: nil)], year: 2026, calendar: cal)
     check(year.map(\.id) == ["1", "2", "3", "4"], "ui74 root: records filtered to the year, undated left out")

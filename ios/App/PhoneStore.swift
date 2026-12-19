@@ -34,6 +34,10 @@ final class PhoneStore: ObservableObject {
     @Published var confirmDeployKey: String?
     /// A note asked for the build log of this project.
     @Published var logKey: String?
+    /// The window that shows the log of `logKey`: with two Stage Manager windows only one opens it.
+    @Published var logWindow: UUID?
+    /// Nil outside "Deploy all"; false until the batch has vibrated once, then true.
+    var batchHaptic: Bool?
     /// The iCloud Keychain item was read once (off the main thread); until then "no account" is not sure.
     @Published var booted = false
     @Published var demo: Bool {
@@ -261,7 +265,8 @@ final class PhoneStore: ObservableObject {
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey] { d.removeObject(forKey: k) }
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey,
+                  EnvNameCache.key, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
@@ -569,6 +574,7 @@ final class PhoneStore: ObservableObject {
         }
         // One Live Activity for the batch; each project still follows its own build.
         if todo.count > 1 { bundle(Set(todo.map(\.key)), title: L("Deploy all", "Alle deployen")) }
+        batchHaptic = false; defer { batchHaptic = nil }
         await withTaskGroup(of: Void.self) { g in
             for p in todo { g.addTask { await self.deploy(p, authenticated: true) } }
         }
@@ -638,22 +644,30 @@ final class PhoneStore: ObservableObject {
         }
     }
 
-    func deploy(_ p: PhoneProject, authenticated: Bool = false) async {
+    /// `clearCache` (Render only): the build skips the build cache.
+    func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false) async {
         // Taken before Face ID: a second tap meanwhile must not start a second build.
         guard running[p.key] == nil else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // The demo deploys nothing: no device code needed (App Review devices may have none).
-        if demo { await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return }
+        // It waits out the undo window too, so "Undo" can be tried without risk.
+        if demo {
+            guard await waitOutUndo(p) else { return }
+            await simulate(p, L("Deploy started (demo).", "Deploy gestartet (Demo)."), L("\(p.shownName) is live (demo).", "\(p.shownName) ist live (Demo).")); return
+        }
         guard requireOnline() else { return }
         if !authenticated { guard await authenticate(L("Deploy \(p.shownName)", "\(p.shownName) deployen")) else { return } }
         guard await waitOutUndo(p) else { return }
-        Haptics.play(.deploy)
+        // "Deploy all" vibrates once for the batch, not once per project.
+        if batchHaptic != true { Haptics.play(.deploy); if batchHaptic == false { batchHaptic = true } }
+        // Only a confirmed deploy teaches Siri a habit; a question that was cancelled does not.
+        Donations.prepared(p)
         let started = Date()
         do {
             let id: String
             switch p.provider {
             case .vercel: id = try await vercel().deploy(p)
-            case .render: id = try await Render(key: token(.render) ?? "").deploy(p)
+            case .render: id = try await Render(key: token(.render) ?? "").deploy(p, clearCache: clearCache)
             }
             say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."))
             await follow(p, id)
@@ -748,9 +762,14 @@ final class PhoneStore: ObservableObject {
     func rollback(_ p: PhoneProject, to target: RollbackTarget) async {
         guard running[p.key] == nil else { return }
         running[p.key] = "rollback"; defer { running[p.key] = nil; deployIds[p.key] = nil }
-        if demo { await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return }
+        // A rollback weighs at least as much as a deploy: it waits out the undo window too.
+        if demo {
+            guard await waitOutUndo(p) else { return }
+            await simulate(p, L("Rolling back (demo).", "Wird zurückgerollt (Demo)."), L("Rolled back (demo).", "Zurückgerollt (Demo).")); return
+        }
         guard requireOnline() else { return }
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
+        guard await waitOutUndo(p) else { return }
         Haptics.play(.rollback)
         do {
             switch p.provider {
