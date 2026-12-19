@@ -1,0 +1,1 @@
+- New: `deploys sim status|ensure|test` keeps a fixed iPhone simulator ("Deploy Center iPhone") that fits Xcode: it says when the iOS runtime is missing or too old, creates the device, and runs the iOS checks on it when the Mac is green; a runtime download needs --yes. Settings shows the state with "Download the simulator" and "Test iOS".

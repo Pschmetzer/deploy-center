@@ -340,6 +340,7 @@ deploys trend [<p>] [--days 30]          # Deploys pro Tag je Projekt als Sparkl
 deploys heatmap [--weeks 12] [--project <p>]   # die letzten Wochen als Kalender, ein Block je Tag (! = ein Fehlschlag)
 deploys when [--days 90] [--by weekday|hour]   # an welchem Wochentag oder zu welcher Stunde Deploys öfter scheitern (UTC)
 deploys besttime [--days 90] [--next]    # wann es am besten und am schlechtesten lief; --next: der nächste gute Zeitpunkt, den das Fenster offen lässt
+deploys sim status|ensure|test [--json] [--yes] [--ipad]   # der feste iPhone-Simulator für die iOS-Prüfungen: passen Xcode und iOS-Runtime (status), gibt es das Gerät „Deploy Center iPhone“ (ensure; ein Runtime-Download von mehreren GB braucht --yes), ios/test.sh, ios/build.sh und ios/smoke.sh darauf, nur wenn der Mac grün ist (test)
 deploys after-hours [--hours 08-18]      # Deploys außerhalb der Arbeitszeit und am Wochenende, mit Fehlerquote drinnen und draußen
 deploys by-platform [--days 30]          # je Plattform: Deploys, Fehler, Fehlerquote, typische Bauzeit
 deploys buildtimes [--days 30]           # Bauzeit je Projekt: Median, p90, längste

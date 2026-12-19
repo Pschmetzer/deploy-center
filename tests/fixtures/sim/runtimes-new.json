@@ -1,0 +1,37 @@
+{
+ "runtimes": [
+  {
+   "version": "27.1",
+   "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-1",
+   "isAvailable": true,
+   "supportedDeviceTypes": []
+  },
+  {
+   "version": "27.3",
+   "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3",
+   "isAvailable": true,
+   "supportedDeviceTypes": [
+    {
+     "name": "iPhone 16",
+     "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-16",
+     "productFamily": "iPhone"
+    },
+    {
+     "name": "iPhone 17",
+     "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+     "productFamily": "iPhone"
+    },
+    {
+     "name": "iPhone 17 Pro",
+     "identifier": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro",
+     "productFamily": "iPhone"
+    },
+    {
+     "name": "iPad Pro 11-inch (M5)",
+     "identifier": "com.apple.CoreSimulator.SimDeviceType.iPad-Pro-11",
+     "productFamily": "iPad"
+    }
+   ]
+  }
+ ]
+}

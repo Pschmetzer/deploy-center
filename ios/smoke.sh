@@ -77,7 +77,11 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
     iPad-large) pattern='iPad Pro .*13' ;;
     *) pattern="$kind" ;;
   esac
-  udid="$(first_of "$pattern")"
+  # The fixed device of `deploys sim ensure` first (a Mac with several runtimes may have an iPhone that does not fit).
+  fixed=""; case "$kind" in iPhone) fixed="Deploy Center iPhone" ;; iPad) fixed="Deploy Center iPad" ;; esac
+  udid=""
+  if [ -n "$fixed" ]; then udid="$(first_of "$fixed")"; fi
+  [ -n "$udid" ] || udid="$(first_of "$pattern")"
   if [ -z "$udid" ]; then echo "skip $kind: no simulator"; continue; fi
   echo "     $(date +%T) $kind: booting $udid"
   within 60 xcrun simctl boot "$udid" 2>/dev/null || true

@@ -111,6 +111,18 @@ deploys buildtimes --days 90 --project web --json
 From the `seconds` of the journal's "live" lines, which the app writes. Percentiles are nearest-rank. `deploys slowbuilds` warns
 when the newest builds got slower; this is the plain table.
 
+## sim: the fixed iPhone simulator
+
+```bash
+deploys sim status            # Xcode and SDK version, the iOS runtimes that fit, the device "Deploy Center iPhone"
+deploys sim ensure --yes      # download a runtime if none fits (several GB), create the device on the newest one
+deploys sim test              # ios/test.sh, ios/build.sh, ios/smoke.sh on that device; only when `deploys perf status` is GREEN
+```
+
+A new Xcode with an older iOS runtime has no simulator that fits, and the iOS app cannot be looked at. `status` says so; `ensure`
+fixes it. Without `--yes` nothing is downloaded and no device is replaced. Screenshots of `test` go to the cache folder of
+this Mac (`DEPLOYS_SIM_OUT`), never into a repository. Nothing here starts a build or deploy of a project.
+
 ## after-hours: deploys outside working hours
 
 ```bash
