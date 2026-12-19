@@ -95,7 +95,8 @@ app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested
 
 `allowDeploy: false` refuses them; `hours` (a window, or a list of them) allows them only inside it. A rollback from the
 phone stays allowed: it is how a bad deploy is undone. A project's `allowDeploy` and `hours` replace the top's one by one.
-Deploys on a Mac do not read the key; `deploys team validate` and the schema check it.
+Deploys on a Mac do not read the key; `deploys team validate` and the schema check it, and `deploys team ask` shows it.
+In `overrides.json` this Mac can only turn phone deploys off (`allowDeploy: false`), not on, and cannot change the hours.
 
 ### Which repos are read
 
@@ -232,7 +233,9 @@ same way.
 how many approvals it has and needs (expired ones named), and the pull request to approve. It starts nothing; the
 ask is written to the team journal (`asked`). `--json` gives the same as JSON. With `blockOnChangesRequested`, it also
 names who asked for changes (`changesRequested` in the JSON), and the commit is not `ready` until that is resolved;
-`integrations/notify/notify.sh --ask` adds that line to the chat message.
+`integrations/notify/notify.sh --ask` adds that line to the chat message. `phone` in the JSON says whether the iPhone
+app may deploy it to production (`allowDeploy`, `hours` and where they come from, from `iphone`), and the text names it when
+the phone is limited.
 
 `integrations/notify/notify.sh --ask shop-web` posts it to the team chat (Slack, Teams, Discord, Telegram, ntfy or
 e-mail) with the pull request as the button. Whoever opens it approves there with a review, as GitHub knows them;
