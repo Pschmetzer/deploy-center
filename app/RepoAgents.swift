@@ -86,12 +86,49 @@ struct RepoAgentsReport: Equatable {
     }
 }
 
+struct AgentRuns: Decodable, Equatable {
+    struct Run: Decodable, Equatable {
+        let at: String
+        let repo: String
+        let agent: String
+        let model: String?
+        let usd: Double?
+        let result: String?
+    }
+    struct PerAgent: Decodable, Equatable { let agent: String; let runs: Int; let usd: Double }
+    let days: Int
+    let count: Int
+    let usd: Double
+    let byAgent: [PerAgent]
+    let runs: [Run]
+
+    /// What `deploys agents runs --json` prints; nil for anything else. Pure.
+    static func parse(_ data: Data?) -> AgentRuns? {
+        guard let data else { return nil }
+        return try? JSONDecoder().decode(AgentRuns.self, from: data)
+    }
+
+    /// "12 runs in 7 days, about $0.42 at API prices." Pure.
+    var summary: String {
+        let d = String(format: "%.2f", usd)
+        return L("\(count) runs in \(days) days, about $\(d) at API prices.", "\(count) Läufe in \(days) Tagen, etwa $\(d) zu API-Preisen.")
+    }
+
+    /// "12-19 13:00 · acme/shop · prepush-coach · $0.02". Pure.
+    static func line(_ r: Run) -> String {
+        var parts = [String(r.at.dropFirst(5).prefix(11)).replacingOccurrences(of: "T", with: " "), r.repo, r.agent]
+        if let u = r.usd { parts.append(String(format: "$%.2f", u)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
 struct RepoAgentsCard: View {
     @State private var report: RepoAgentsReport?
     @State private var checking = false
     @State private var failed = false
     @State private var asking: (repo: String, verb: String, name: String)?
     @State private var askingSync = false
+    @State private var runs: AgentRuns?
     @State private var result: String?
 
     var body: some View {
@@ -112,6 +149,15 @@ struct RepoAgentsCard: View {
                     .font(.caption).foregroundStyle(Color.warningText)
             }
             if let result { Text(result).font(.caption).foregroundStyle(.secondary) }
+            if let runs, runs.count > 0 {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(runs.summary).font(.callout)
+                    ForEach(Array(runs.runs.prefix(5).enumerated()), id: \.offset) { _, r in
+                        Text(Demo.on ? Demo.mask(AgentRuns.line(r)) : AgentRuns.line(r)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
             ForEach(report?.repos ?? [], id: \.repo) { r in
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -164,6 +210,8 @@ struct RepoAgentsCard: View {
         async let r = try? Tool.run(["agents", "--json"], timeout: 120)
         async let t = try? Tool.run(["agents", "templates", "--json"], timeout: 30)
         async let sg = try? Tool.run(["agents", "suggest", "--json"], timeout: 120)
+        async let ru = try? Tool.run(["agents", "runs", "--json"], timeout: 30)
+        runs = AgentRuns.parse(await ru)
         let rep = RepoAgentsReport.parse(await r, await t, await sg)
         report = rep; failed = rep == nil; checking = false
     }

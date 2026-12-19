@@ -62,6 +62,12 @@
       "title": "Session control from Deploy Center",
       "description": "Every session writes a small heartbeat to ~/.config/deploys/control (folder, state, the Bash call that runs; nothing leaves this Mac), so Deploy Center can show stuck sessions, end a hung test and hand a session your message at its next step. Messages are plain text; nothing is ever allowed or approved for you.",
       "default": false
+    },
+    "agent_runs": {
+      "type": "boolean",
+      "title": "Record subagent runs",
+      "description": "After every subagent run, write repo, agent, model, tokens and an API-price estimate to a local file in Deploy Center config folder (deploys agents runs, the app Agents card). Nothing leaves this Mac.",
+      "default": true
     }
   }
 }

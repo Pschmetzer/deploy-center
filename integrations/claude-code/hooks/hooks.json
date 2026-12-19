@@ -1,5 +1,5 @@
 {
-  "description": "After a git push, one read-only line: what is waiting to go live (deploys changed). Before a deploy, the user is asked first, with risk and window. After a failed deploy, Claude is pointed to the read-only log analysis. Optional: the push line at session start. With session_control on: every session reports a small heartbeat to Deploy Center (folder, state, the Bash call that runs) and receives the messages you send it from Deploy Center; it never allows anything by itself.",
+  "description": "After a git push, one read-only line: what is waiting to go live (deploys changed). Before a deploy, the user is asked first, with risk and window. After a failed deploy, Claude is pointed to the read-only log analysis. Optional: the push line at session start. With session_control on: every session reports a small heartbeat to Deploy Center (folder, state, the Bash call that runs) and receives the messages you send it from Deploy Center; it never allows anything by itself. After every subagent run, the run (repo, agent, model, tokens, an API-price estimate) is written to a local file for deploys agents runs (option agent_runs).",
   "hooks": {
     "PreToolUse": [
       {
@@ -143,6 +143,17 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-beacon.sh\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/after-subagent.sh\"",
             "timeout": 5
           }
         ]
