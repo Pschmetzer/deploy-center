@@ -181,6 +181,7 @@ dp.headSha = nil
 check((try? Vercel.deployBody(dp))?["gitSource"].flatMap { $0 as? JSON }?["sha"] == nil, "Vercel deploy: no known head, no sha")
 var rp = PhoneProject(provider: .render, id: "srv-9", name: "eta"); rp.headSha = "def456"
 check(Render.deployBody(rp)["commitId"] as? String == "def456", "Render deploy: the seen commit is pinned by commitId")
+check(Render.deployBody(rp, clearCache: true)["clearCache"] as? String == "clear" && Render.deployBody(rp)["clearCache"] == nil, "Render deploy: without the build cache only when asked (IDEEN-74 ui 1693)")
 rp.otherHost = "GitLab"
 check(Render.deployBody(rp).isEmpty, "Render deploy: a repo outside GitHub has no pinned commit")
 
@@ -422,6 +423,8 @@ Keychain.backend = fk; Keychain.ownGroup = "TEAM.app.test"; Keychain.sharedGroup
 check(Keychain.lookup("vercel") == .missing, "keychain: nothing at first")
 check(Keychain.set("vercel", "  tok123  ") && Keychain.get("vercel") == "tok123", "keychain: set trims and reads back")
 check(fk.items["TEAM.app.test|vercel"] != nil, "keychain: written into the app's own group")
+check(Keychain.set("render", "rnd_made-up") && Keychain.set("github", "ghp_made-up")
+      && !fk.items.keys.contains { $0.hasPrefix("TEAM.app.deploycenter.shared|") }, "keychain: a new key never goes into the team group")
 fk.items = [:]
 fk.items["-|render"] = Data("old-key".utf8)
 check(Keychain.lookup("render") == .found("old-key"), "keychain: an old item outside the own group is found")
@@ -858,7 +861,7 @@ check(TodaySummary([day], now: at(16, 12), calendar: cal).liveToday == 1 && Toda
 Stub.reset()
 Stub.routes["/repos/o/r/pulls?state=open&per_page=50&base=main"] = (200, [:], #"[{"number":7,"title":"Header","user":{"login":"sam"},"html_url":"https://github.com/o/r/pull/7","head":{"sha":"abc"}},{"number":8,"title":"Odd link","html_url":"https://evil.example.com/x"}]"#)
 Stub.routes["/repos/o/r/commits/abc/check-runs?per_page=100"] = (200, [:], #"{"check_runs":[{"status":"completed","conclusion":"success"},{"status":"completed","conclusion":"failure"}]}"#)
-Stub.routes["/v6/deployments?projectId=prj_1&limit=60&state=READY"] = (200, [:], #"{"deployments":[{"uid":"a","url":"x-1.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"b","url":"x-2.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"c","url":"x-3.example.app","target":"production"}]}"#)
+Stub.routes["/v6/deployments?projectId=prj_1&limit=60"] = (200, [:], #"{"deployments":[{"uid":"a","url":"x-1.example.app","state":"ERROR","meta":{"githubCommitRef":"feat","githubCommitSha":"0123456789abcdef"}},{"uid":"b","url":"x-2.example.app","meta":{"githubCommitRef":"feat"}},{"uid":"c","url":"x-3.example.app","target":"production"}]}"#)
 Stub.routes["/v6/deployments?limit=100&since=0"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":61000},{"name":"harbor","buildingAt":1000,"ready":61000,"state":"ERROR"},{"name":"atlas"}]}"#)
 Stub.routes["/v6/deployments?limit=100&since=0&until=5000"] = (200, [:], #"{"deployments":[{"name":"harbor","buildingAt":1000,"ready":121000}]}"#)
 do {
@@ -866,7 +869,9 @@ let pulls = (try? await GitHub(token: "t", session: Stub.session).openPulls(repo
 check(pulls.map(\.number) == [7, 8] && pulls.first?.checks == .failed && pulls.first?.url != nil && pulls.last?.url == nil, "pull requests: checks, only GitHub links")
 let pv = Vercel(token: "t", team: nil, session: Stub.session)
 var px = PhoneProject(provider: .vercel, id: "prj_1", name: "alpha"); px.branch = "main"
-check((try? await pv.previews(px))?.map(\.id) == ["a"], "previews: newest per branch, never production")
+let pre = try? await pv.previews(px)
+check(pre?.map(\.id) == ["a"], "previews: newest per branch, never production")
+check(pre?.first?.broken == true && pre?.first?.ready == false && pre?.first?.sha == "0123456", "previews: state and short commit")
 let used = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0))
 check(used?.totalMinutes == 2 && used?.builds == 2 && used?.partial == false && used?.failed == 1, "build time from the deploys, failed ones counted apart")
 let before = try? await pv.buildTime(since: Date(timeIntervalSince1970: 0), before: Date(timeIntervalSince1970: 5))
@@ -1131,6 +1136,9 @@ runManagedConfigTests()
 runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
+runKeyPolicyTests()
+runChangeWindowTests()
+runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
@@ -1141,6 +1149,11 @@ runReleaseTrainTests(fixtures: fixture("").path)
 runSetupLinkTests(fixtures: fixture("").path)
 runFreezeBreachTests(fixtures: fixture("").path)
 runTeamIphoneTests(fixtures: fixture("").path)
+runApprovalsTests()
+runApprovalShareTests(fixtures: fixture("").path)
+runAccountsTests()
+runRolesTests()
+runPolicyTests(fixtures: fixture("").path)
 do {
 
 do {
@@ -1393,8 +1406,10 @@ do {
 }
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
-runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
-runUI74CardChecks()
+runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()
+runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
+runUI74ListPartAChecks()
+runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)

@@ -19,14 +19,17 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-bash32.sh` | The CLI must run on the bash that macOS ships (3.2). |
 | `check-build.py` | Package.swift (the editor's view) and build.sh / scripts/sparkle.sh (the release build) must agree: the same minimum macOS and the same pinned Sparkle. |
 | `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
+| `check-device-data.py` | Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German twin), so a data protection impact assessment built on that table misses nothing. |
 | `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |
 | `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##"... |
 | `check-fixture-age.py` | Names the recorded host answers (tests/fixtures/<provider>/) that are older than six months. |
 | `check-ios-pure.py` | A file in ios/App that imports only Foundation holds logic ios/test.sh can run on a Mac: it must be in the list there, so new pure code is not left untested. |
 | `check-links.py` | Check every link in site/: pages, files and #anchors. |
 | `check-phone-feed.py` | The phone feed's Swift model (shared/PhoneFeed.swift) reads only fields `deploys phone-feed --json` sends. |
+| `check-policy-codes.py` | The reason codes of the policy (docs/POLICY.md) are the same in the iPhone app (ios/App/Policy.swift, Policy.codes), the CLI (lib/x-policy.sh, POLICY_CODES) and both docs pages: the same codes, stages and sources, the same... |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
+| `check-roles.py` | The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift (IDEEN-74 H 645). |
 | `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |
 | `check-script-flags.py` | Every scripts/*.sh sets `set -e` or `set -u` (any flag group containing e or u, or -o errexit/nounset), so a typo or a failed step cannot slip through silently. |
 | `check-secrets.py` | Secrets stay off command lines and out of traces. |
@@ -34,6 +37,8 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-site.py` | Checks the static website in site/ without a network: - every internal link (href/src) resolves to a file, and #anchors exist on the target page - every JSON-LD block is valid JSON with @context and @type - every indexable... |
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
+| `check-team-schema.py` | docs/TEAM.md and its German twin keep up with docs/deploy-center.schema.json: every key of the file (top level and a project's entry) is named there in backticks, and every JSON block that is a whole file (it has "$schema",... |
+| `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518). |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
 | `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |
 | `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |

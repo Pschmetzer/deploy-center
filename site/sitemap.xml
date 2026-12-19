@@ -321,6 +321,8 @@
   <url><loc>https://deploycenter.app/de/anleitungen/deno-deploy-als-production-im-terminal-neu-deployen/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/press/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/presse/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/teams/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/de/teams/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/faq/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://deploycenter.app/de/haeufige-fragen/</loc><lastmod>2026-12-16</lastmod></url>
   <url><loc>https://deploycenter.app/roadmap/</loc><lastmod>2026-12-16</lastmod></url>
@@ -357,6 +359,8 @@
   <url><loc>https://deploycenter.app/docs/search/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/auto-deploy/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/autofix/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/state/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/worklog/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/docs/tasks/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/scan/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/iphone/</loc><lastmod>2026-12-14</lastmod></url>
@@ -370,6 +374,8 @@
   <url><loc>https://deploycenter.app/docs/repos/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/savings/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/team/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/change-management/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/policy/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/docs/claude/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/claude-code/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/docs/agent-rules/</loc><lastmod>2026-12-18</lastmod></url>
@@ -441,6 +447,8 @@
   <url><loc>https://deploycenter.app/de/docs/search/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/auto-deploy/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/autofix/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/state/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/worklog/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/tasks/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/scan/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/iphone/</loc><lastmod>2026-12-14</lastmod></url>
@@ -454,6 +462,8 @@
   <url><loc>https://deploycenter.app/de/docs/repos/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/savings/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/team/</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/change-management/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/policy/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/claude/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/claude-code/</loc><lastmod>2026-12-14</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/agent-rules/</loc><lastmod>2026-12-18</lastmod></url>

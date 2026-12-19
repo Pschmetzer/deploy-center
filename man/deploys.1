@@ -133,6 +133,9 @@ No key is ever printed.
   deploys is\-live <commit>|'#<pr>' [\-\-repo <owner/name>] [\-\-json]   is it live yet, on which projects, since when; exit 1 while one waits
   deploys pr\-lead '#<n>'|<owner/name>#<n> [\-\-markdown] [\-\-json]   one pull request's way: opened, merged, live on each project, the waits between
   deploys handover [\-\-hours 24] [\-\-no\-budget]   for the next person on duty: still failing, notes, counts, when the window closes, a budget near its end
+  deploys state [<p> [show|add <section> "text"|edit|path]] [\-\-repo <owner/name>] [\-\-compact] [\-\-json]   the memory of a project on this Mac: decisions, known errors and their fix, rules, a log (deploy and autofix add to it)
+  deploys worklog [<pr|branch> [show|add <check> [ok|failed] "text"|post [\-\-yes]]] [\-\-repo <owner/name>] [\-\-json]   what sessions checked on a pull request: rebased on origin/main, type check, tests, model, time (never a gate)
+  deploys recurring <p> [\-\-line "error line"] [\-\-offline] [\-\-json]   has this build error come before, and what fixed it: the project memory, autofix and the journal (why and autofix show it too)
   deploys report [\-\-week|\-\-month|\-\-quarter] [\-\-json|\-\-csv|\-\-md]   the week or the month: deploys, failures, build minutes, savings (journal)
   deploys dora [\-\-days 30] [\-\-project <p>] [\-\-offline] [\-\-markdown]   the four DORA metrics: deploy frequency, lead time, change failure rate, time to restore
   deploys flaky [\-\-days 30] [\-\-within 30m] [\-\-min 2]   projects whose builds fail and pass again within minutes
@@ -144,7 +147,7 @@ No key is ever printed.
   deploys health [\-\-days 30] [\-\-project <p>] [\-\-no\-ci]   0\-100 per project from failures, recovery, age of the last deploy, CI
   deploys local\-sessions [\-\-json] | stop <pid> \-\-yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL\-SESSIONS.md)
   deploys desktop\-sessions [\-\-json|close|nudge on|off|every N|window A B|due|warn on|off|wake on|off|run] [\-\-idle\-hours N]  Claude desktop sessions of every account: done but still open; close ends idle ones with \-\-yes; nudge switch; warn: notify once when auto\-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL\-SESSIONS.md)
-  deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
+  deploys sessions [\-\-hours 6] [\-\-json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck, orphaned
   deploys prs [\-\-json] | run \-\-yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt\-in)
   deploys weeks [\-\-days 7] [\-\-project <p>|\-\-by\-project] the last days against the same number before: deploys, failure rate, recovery
   deploys export [\-\-format csv|json] [\-\-what journal|costs|all] [\-\-days 30] [\-\-out <file>]   journal and costs, fixed columns, secrets masked
@@ -181,7 +184,7 @@ No key is ever printed.
   deploys guard status [\-\-json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 
   deploys config [\-\-json] [\-\-refresh]       the effective config, and where each value came from
-  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | invite [<repo>]   shared repos; ask: what a deploy still needs; invite: lines to send a teammate
+  deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [\-\-json] | whoami | init \-\-strict|\-\-template t | invite [<repo>]   shared repos; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
   deploys team init <owner/repo>            print a deploy\-center.json for that repo from this Mac's settings (writes nothing)
   deploys hooks test <name> [\-\-project P \-\-sha S \-\-target T \-\-yes]  one hooks.d script with a sample environment (shows it; \-\-yes runs it)
   deploys hooks install|uninstall|status [<repo>]  the pre\-push check (integrations/hooks) in a repo,
@@ -375,6 +378,9 @@ days a project must be untouched before deploys disk clear compress compresses i
 .B DEPLOYS_CONTROL_QUIET
 hours in which deploys control alert (and watch \-\-notify) tells nothing, e.g. 22\-7 (22:00 to 6:59) or 12\-13; a hang that lasts is told once they are over. The Mac app has its own hours for session notifications (Settings) and starts with this value when it is set
 .TP
+.B DEPLOYS_CONTROL_LOOP_N, DEPLOYS_CONTROL_LOOP_MIN
+when deploys control loops, list and alert count a session as turning in circles: the same error or tool call this many times (3) within this many minutes (10); DEPLOYS_CONTROL_LOOP_NOW fixes their clock for tests
+.TP
 .B DEPLOYS_CONTROL_NUDGE_IDLE_MIN
 minutes after which deploys control nudge (and watch \-\-nudge) tells a session whose turn ended without a question to you to go on (default 10)
 .TP
@@ -500,6 +506,9 @@ the token of a Claude routine, instead of the keychain (for CI; never put it on 
 .TP
 .B DEPLOYS_CLAUDE_PROJECTS
 where Claude Code keeps its project folders (default ~/.claude/projects)
+.TP
+.B DEPLOYS_CLAUDE_USAGE_NOW
+a fixed clock (epoch seconds) for deploys claude\-usage and the other Claude session checks; for tests
 .TP
 .B DEPLOYS_AUTOFIX_PER_DAY, DEPLOYS_AUTOFIX_PER_PROJECT
 autofix caps per 24 h (default 6 and 2; 0 = no cap); also ~/.config/deploys/autofix\-limits.json with perDay and perProject, the variables win
@@ -656,6 +665,15 @@ set for hooks.d scripts: production or preview
 .TP
 .B DEPLOYS_HOOK_TIMEOUT
 seconds one hooks.d script may run (default 300; 0 no limit; see "Hooks" below)
+.TP
+.B DEPLOYS_STATE_AUTO
+off: a deploy from the terminal and a merged autofix PR add no line to the project's memory (deploys state, STATE.md)
+.TP
+.B DEPLOYS_STATE_HINT
+off: the Claude Code plugin hands no project memory to a session at its start (as the plugin option state_hint)
+.TP
+.B DEPLOYS_STATE_LINES
+how many lines of the project memory the plugin hands to a session at its start (default 40)
 .TP
 .B DEPLOYS_KEY_MAX_AGE_DAYS
 deploys doctor \-\-text warns when a key in the keychain was saved longer ago than this (default 180; 0 turns it off)

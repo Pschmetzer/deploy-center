@@ -145,4 +145,55 @@ big="$("$D" dispatch list --json 2>"$tmp/big.err")"
 expect "queue: very long pull request texts" "$(jq '[.[] | select(.status == "pr")] | length' <<<"$big"):$(grep -c . "$tmp/big.err")" "1:0"
 cp "$tmp/gh.small" "$tmp/bin/gh"
 
+# --- dispatch plan: a task list as 1 to 3 bundles and their briefs; nothing starts ---
+cat > "$tmp/tasks.md" <<'EOF'
+# Next week
+
+- Add a column for the invoice number to orders and backfill old rows
+- New endpoint GET /api/orders/export that returns CSV
+- Fix typo in the footer
+- [x] Dark mode for the footer
+- Checkout button keeps spinning after a failed payment
+  (happens on the cart page only)
+- Lock the account after five wrong passwords at login
+- Rename the "Save" label to "Save changes"
+- Fix the race condition between two webhook deliveries that writes the order twice
+EOF
+: > "$tmp/fire.log"; rm -f "$tmp/claude-prompt"; journal_before="$(cat "$DEPLOYS_JOURNAL" 2>/dev/null | wc -l)"; state_before="$(cat "$DEPLOYS_CONFIG/dispatch-state.json" 2>/dev/null)"
+pj="$("$D" dispatch plan "$tmp/tasks.md" --repo acme/shop --json)"
+expect "plan: seven tasks, the done one left out" "$(jq .tasks <<<"$pj")" "7"
+expect "plan: an indented line belongs to its item" "$(jq -r '[.bundles[].tasks[] | select(.text | test("cart page only"))] | length' <<<"$pj")" "1"
+expect "plan: three bundles" "$(jq '.bundles | length' <<<"$pj")" "3"
+expect "plan: related kinds together (backend)" "$(jq -c '.bundles[0].kinds' <<<"$pj")" '["api","auth","migration"]'
+expect "plan: opus for a race condition" "$(jq -r '.bundles[0] | "\(.model) \(.modelWhy)"' <<<"$pj")" "opus names architecture or a hard bug: race condition"
+expect "plan: haiku for small tasks only" "$(jq -r '.bundles[] | select(.kinds == ["small"]) | .model' <<<"$pj")" "haiku"
+expect "plan: sonnet for the interface" "$(jq -r '.bundles[] | select(.kinds == ["ui"]) | .model' <<<"$pj")" "sonnet"
+b1="$(jq -r '.bundles[0].brief' <<<"$pj")"
+case "$b1" in *"Start from the newest origin/main"*"full type check"*"open a pull request"*"Never merge, never deploy, never force-push."*) ok "plan: the brief has the rules" ;; *) fail "plan: the brief has the rules" "$b1" ;; esac
+case "$b1" in *"Repository: acme/shop."*"[dc-task:"*) ok "plan: repo and markers in the brief" ;; *) fail "plan: repo and markers in the brief" "$b1" ;; esac
+expect "plan: a checklist per kind in the bundle" "$(grep -c '^Checklist for this kind of task' <<<"$b1")" "3"
+case "$(jq -r '.bundles[] | select(.kinds == ["small"]) | .brief' <<<"$pj")" in *Checklist*) fail "plan: small tasks get no checklist" "one" ;; *) ok "plan: small tasks get no checklist" ;; esac
+id="$(jq -r '.bundles[].tasks[] | select(.text | startswith("New endpoint")) | .id' <<<"$pj")"
+expect "plan: the id is the one a backlog item gets" "$id" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_plan_id acme/shop "New endpoint GET /api/orders/export that returns CSV"')"
+expect "plan: the same list gives the same ids" "$("$D" dispatch plan "$tmp/tasks.md" --repo acme/shop --json | jq -c '[.bundles[].tasks[].id]')" "$(jq -c '[.bundles[].tasks[].id]' <<<"$pj")"
+expect "plan: --bundles 1" "$("$D" dispatch plan "$tmp/tasks.md" --bundles 1 --json | jq -c '[(.bundles | length), (.bundles[0].tasks | length)]')" "[1,7]"
+expect "plan: --bundles 2 folds the small tasks in" "$("$D" dispatch plan "$tmp/tasks.md" --bundles 2 --json | jq -c '[.bundles[] | .tasks | length]')" "[4,3]"
+expect "plan: --task, and a text that starts with -" "$("$D" dispatch plan --task "Fix a typo" --task "--json is not an option here" --json | jq -c '[.tasks, ([.bundles[].tasks[].text] | sort)]')" '[2,["--json is not an option here","Fix a typo"]]'
+expect "plan: stdin, one task a line" "$(printf 'Update the README install section\nFix the build: type error in cart.ts\n' | "$D" dispatch plan - --json | jq -c '[.bundles[].kinds[]]')" '["build-fix","docs"]'
+expect "plan: sections" "$(printf '## Login\nLock the account after five wrong passwords.\n\n## Docs\nDescribe the export.\n' | "$D" dispatch plan - --json | jq -c '[.bundles[].tasks[].text] | sort')" '["Docs Describe the export.","Login Lock the account after five wrong passwords."]'
+expect "plan: paragraphs" "$(printf 'Add a webhook for refunds\nthat posts to the shop.\n\nFix a typo\n' | "$D" dispatch plan - --json | jq .tasks)" "2"
+expect "plan: a hard task is never small" "$("$D" dispatch plan --task "Redesign the architecture of the sync engine" --json | jq -c '[.bundles[0].kinds, .bundles[0].model]')" '[["other"],"opus"]'
+"$D" dispatch plan "$tmp/tasks.md" --out "$tmp/briefs" > "$tmp/plan.out"
+expect "plan --out: one file per bundle" "$(ls "$tmp/briefs" | tr '\n' ' ')" "brief-1.md brief-2.md brief-3.md "
+has_line="$(grep -c 'Briefs written' "$tmp/plan.out")"; expect "plan --out: says where" "$has_line" "1"
+"$D" dispatch plan "$tmp/tasks.md" --bundles 1 --out "$tmp/briefs" >/dev/null
+expect "plan --out: old briefs are replaced" "$(ls "$tmp/briefs" | tr '\n' ' ')" "brief-1.md "
+txt="$("$D" dispatch plan "$tmp/tasks.md")"
+case "$txt" in *"7 tasks in 3 bundles:"*"# Session brief 1 of 3"*"Nothing was started."*) ok "plan: text output" ;; *) fail "plan: text output" "$txt" ;; esac
+expect "plan: nothing fired or started, nothing in the journal or the state" "$(wc -l < "$tmp/fire.log" | tr -d ' '):$([ -f "$tmp/claude-prompt" ] && echo started || echo none):$(cat "$DEPLOYS_JOURNAL" 2>/dev/null | wc -l | tr -d ' '):$([ "$(cat "$DEPLOYS_CONFIG/dispatch-state.json" 2>/dev/null)" = "$state_before" ] && echo same)" "0:none:$(echo "$journal_before" | tr -d ' '):same"
+"$D" dispatch plan </dev/null >/dev/null 2>&1; expect "plan: no tasks exits non-zero" "$([ $? -ne 0 ] && echo yes)" "yes"
+"$D" dispatch plan --bundles 4 --task x >/dev/null 2>&1; expect "plan: --bundles 4 is refused" "$?" "2"
+"$D" dispatch plan --repo "a/b/c" --task "Fix a typo" >/dev/null 2>&1; expect "plan: a bad repo is refused" "$?" "2"
+"$D" dispatch plan "$tmp/nope.md" >/dev/null 2>&1; expect "plan: a missing file is refused" "$?" "1"
+
 [ "$fails" = 0 ] && echo "dispatch: all passed" || { echo "dispatch: $fails failed"; exit 1; }

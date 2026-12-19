@@ -252,14 +252,7 @@ struct ContentView: View {
         let failed = store.failedCount()
         let waits = n == 0 ? "" : L("\(n) \(n == 1 ? "project waits" : "projects wait")", "\(n) \(n == 1 ? "Projekt wartet" : "Projekte warten")")
         let bad = failed == 0 ? "" : L("\(failed) with a failed build", "\(failed) mit fehlgeschlagenem Build")
-        let t = JournalStats.today(SearchJournal.recent())
-        let did: String
-        if t.all == 0 { did = "" }
-        else {
-            let tries = L("\(plural(t.all, "deploy", "deploys")) today", "heute \(plural(t.all, "Deploy-Versuch", "Deploy-Versuche"))")
-            did = tries + (t.failed == 0 ? "" : t.failed == t.all ? L(", all failed", ", alle fehlgeschlagen")
-                           : L(" (\(t.failed) failed)", " (\(t.failed) fehlgeschlagen)"))
-        }
+        let did = HeaderRules.todayText(JournalStats.todaySummary(SearchJournal.recent()))
         return [waits, bad, did].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 

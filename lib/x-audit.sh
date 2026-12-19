@@ -27,8 +27,10 @@ AUDIT_NORM_JQ='
   def ts: (.at // "" | if type == "number" then . else tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null end);
   def jaction: (.event // "") as $e
     | if $e != "" then ({"deploy.started":"deploy","rollback.started":"rollback","deploy.cancelled":"cancel","policy.refused":"refused",
-                        "key.added":"key","key.removed":"key","key.checked":"key","settings.imported":"settings","settings.exported":"settings",
-                        "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export"}[$e] // "note")
+                        "key.added":"key","key.removed":"key","key.checked":"key","key.replaced":"key","key.rewritten":"key","key.suspected":"key","access.reviewed":"review",
+                        "identity.changed":"key","access.lost":"key","settings.imported":"settings","settings.exported":"settings",
+                        "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export",
+                        "role.changed":"settings","deploy.breakglass":"force"}[$e] // "note")
       else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
              "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
             // (if (.result // "") == "other" and ((.detail // "") | tostring | test("^Started")) then "deploy" else "other" end)) end;

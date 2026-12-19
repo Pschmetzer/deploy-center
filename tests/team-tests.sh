@@ -211,6 +211,14 @@ fresh
   expect "dismissStale off: every approval counts" "$(s false)" "dev-five,dev-four,dev-three,dev-two"
   expect "dismissStale on: only what came after the head commit" "$(s true)" "dev-five,dev-four"
   expect "dismissStale on: a label on an issue naming the commit still counts" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one true | jq -r '[.have[].user] | join(",")')" "dev-two"
+  # approvalComment: on PR #15 dev-five's review has a text, dev-two's is blank; dev-four commented next to the label
+  # (as Dev-Four), dev-three's comment is blank. dev-one is the deployer and its comment counts for no one.
+  w() { team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one false "$1"; }
+  expect "approvalComment off: no word of it, every approval counts" "$(w false | jq -c '[[.have[].user], has("unexplained")]')" '[["dev-five","dev-four","dev-three","dev-two"],false]'
+  expect "approvalComment on: only approvals with a written reason count" "$(w true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],["dev-three","dev-two"]]'
+  expect "approvalComment on: no helper field leaks" "$(w true | jq -c '[.have[], .unexplained[] | has("nr")] | any')" "false"
+  expect "approvalComment and dismissStale together" "$(team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one true true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],[]]'
+  expect "approvalComment on: a label without any comments file does not count" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one false true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[[],["dev-two"]]'
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).
@@ -292,6 +300,16 @@ expect "config: dismissStale and where it comes from" "$("${D[@]}" config --json
 jq -c '. + {dismissStale:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "config: overrides.json cannot turn dismissStale off again" "$("${D[@]}" config --json | jq -r '.projects.web.dismissStale.value')" "true"
 cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+# approvalComment from overrides.json: dev-two and dev-three approved without a reason.
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {approvalComment:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask --json: approvalComment names who gave no reason" "$(jq -c '[.approvalComment, [.have[].user], [.unexplained[].user]]' <<< "$j")" '[true,["dev-five","dev-four"],["dev-three","dev-two"]]'
+has "team ask: says which approvals lack a reason" "$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web 2>&1)" "Without a reason (approvalComment): dev-three (label on #15), dev-two (review on PR #15)"
+expect "config: approvalComment and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.approvalComment | "\(.value) \(.from)"')" "true overrides.json"
+jq -c '. + {approvalComment:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+expect "config: overrides.json cannot turn approvalComment off again" "$("${D[@]}" config --json | jq -r '.projects.web.approvalComment.value')" "true"
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "team ask: a project needing none says so" "$("${D[@]}" team ask docs 2>&1 | head -n 1)" "docs needs no approval."
 # phone: what the iPhone app may do, as it reads "iphone" (a project's keys replace the top's one by one).
 j="$("${D[@]}" team ask docs --json 2>/dev/null)"
@@ -306,7 +324,20 @@ jq -c '. + {iphone:{allowDeploy:false}, projects:((.projects // {}) + {docs:(((.
 rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "team ask: this Mac can turn the phone off" "$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to, (.phone.from | test("overrides.json"))]')" '[false,"18:00",true]'
 expect "team ask: but not on again, nor the hours away" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowDeploy, .phone.hours.to]')" '[false,"18:00"]'
+# The other "iphone" keys (ideas 74 B125-B127, B135): this Mac tightens rollback and biometrics, never the rest.
+jq -c '. + {iphone:{allowRollback:false, biometricsOnly:true, maxBulk:50, breakGlassPerDay:9}, projects:((.projects // {}) + {docs:(((.projects // {}).docs // {}) + {iphone:{allowRollback:true, biometricsOnly:false}})})}' "$tmp/overrides.phone" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "team ask: this Mac turns phone rollbacks off and asks for biometrics, but sets no bulk or break glass" "$(jq -c '[.phone.allowRollback, .phone.biometricsOnly, .phone.maxBulk, .phone.breakGlassPerDay]' <<< "$j")" '[false,true,null,null]'
+expect "team ask: nor turns them back on for a project" "$("${D[@]}" team ask docs --json 2>/dev/null | jq -c '[.phone.allowRollback, .phone.biometricsOnly]')" '[false,true]'
+has "team ask: names the phone's rollbacks" "$("${D[@]}" team ask docs 2>&1)" "From the iPhone app: no rollbacks"
+has "team ask: names biometrics" "$("${D[@]}" team ask docs 2>&1)" "On the iPhone app: Face ID or Touch ID only"
 cp "$tmp/overrides.phone" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+printf '%s' '{"iphone": {"maxBulk": 3, "breakGlassPerDay": 1, "allowRollback": false, "biometricsOnly": true}}' > "$tmp/phone-ok.json"
+expect "team validate: the iphone keys" "$("${D[@]}" team validate "$tmp/phone-ok.json" >/dev/null 2>&1; echo $?)" "0"
+printf '%s' '{"iphone": {"maxBulk": 0, "breakGlassPerDay": "1", "allowRollback": 0, "faceId": true}}' > "$tmp/phone-bad.json"
+out="$("${D[@]}" team validate "$tmp/phone-bad.json" 2>&1)"
+expect "team validate: wrong iphone keys are named" "$(printf '%s\n' "$out" | grep -cE 'iphone\.(maxBulk|breakGlassPerDay|allowRollback|faceId)')" "4"
 out="$("${D[@]}" team ask nope 2>&1)"; rc=$?
 expect "team ask: an unknown project is refused" "$rc:$(echo "$out" | grep -c 'not in the team config')" "1:1"
 
@@ -508,6 +539,8 @@ out="$("${D[@]}" team validate "$tmp/bad.json" 2>&1)"; rc=$?
 expect "validate: exit 1, one line per problem" "$rc:$(printf '%s\n' "$out" | wc -l | tr -d ' ')" "1:5"
 has "validate: names the unknown key" "$out" "aprovals: unknown key"
 has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
+printf '{"approvalComment":"yes","projects":{"web":{"approvalComment":1}}}' > "$tmp/bad-why.json"
+expect "validate: approvalComment must be true or false" "$("${D[@]}" team validate "$tmp/bad-why.json" 2>&1 | grep -c 'approvalComment: true or false')" "2"
 printf '{"a":' > "$tmp/broken.json"
 has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
 # The keys the check knows are the schema's.
@@ -517,6 +550,21 @@ expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.
   "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
 out="$("${D[@]}" team doctor 2>&1)"
 has "doctor: says who you are" "$out" "signed in as dev-one"
+# 1167, 1179, 1180: the default branch the file is read from, its protection, CODEOWNERS (tests/fixtures/team/files/acme/shop/.github).
+has "doctor: the default branch and its protection" "$out" "acme/shop: read from the default branch main (protected), CODEOWNERS: @acme/admins"
+has "doctor: a repo without CODEOWNERS for its file is named" "$out" "no CODEOWNERS entry covers .deploy-center.json"
+dj="$("${D[@]}" team doctor --json 2>/dev/null)"
+expect "doctor --json: one object per repo" "$(jq -c '[.repos[] | select(.repo == "acme/shop") | .protected, .codeowners[0], .approvals, .observers]' <<< "$dj")" '[true,"@acme/admins",2,1]'
+expect "doctor --json: the login" "$(jq -r .login <<< "$dj")" "dev-one"
+expect "doctor --json: problems are listed" "$(jq '[.repos[] | select(.repo == "acme/tools") | .problems | length] | .[0] > 0' <<< "$dj")" "true"
+# deploys policy explain (lib/x-policy.sh): the reasons the iPhone app would give, with the same codes.
+expect "policy explain: no approval needed, inside the window" "$("${D[@]}" policy explain docs --offline --json | jq -c '[.allowed, .reasons]')" '[true,[]]'
+expect "policy explain: --phone reads allowDeploy false" "$("${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
+expect "policy explain: approvals not checked offline" "$("${D[@]}" policy explain api --offline --json | jq -c '[.reasons[].code]')" '["approval.unreadable"]'
+expect "policy explain: outside the window" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain docs --offline --json | jq -c '[.reasons[].code]')" '["window.closed"]'
+expect "policy explain: a cancel is never held" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain api --action cancel --offline --json | jq -c .allowed)" "true"
+has "policy explain: in words" "$("${D[@]}" policy explain api --offline)" "approval.unreadable"
+expect "policy export: values only" "$("${D[@]}" policy export | jq -c '[.projects.api.approvals, (.observers | index("dev-watcher") != null)]')" '[2,true]'
 
 # --- the cache folder, and names that are not read ---
 chmod 777 "$DEPLOYS_CONFIG/team-cache"
@@ -543,6 +591,40 @@ GH2
   export DEPLOYS_CONFIG="$tmp/bare"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/bare > "$DEPLOYS_CONFIG/team-repos"
   : > "$CALLS"; o="$("${D[@]}" team refresh 2>&1)"
   expect "no file: two requests, and remembered as none" "$o:$(grep -c 'gh api' "$CALLS")" "acme/bare: no file:2"
+  exit "$fails"
+); fails=$?
+
+# --- freezeExempt and requireRollbackPlan (docs/CHANGE-MANAGEMENT.md) ---
+(
+  export DEPLOYS_CONFIG="$tmp/cm" DEPLOYS_JOURNAL="$tmp/cm/journal.jsonl"; mkdir -p "$DEPLOYS_CONFIG"; echo acme/freeze > "$DEPLOYS_CONFIG/team-repos"
+  cfg="$("${D[@]}" config --json 2>/dev/null)"
+  expect "freezeExempt: the top freeze of the file is lifted for that project" "$(q '.projects.site.freeze.value // [] | length')" "0"
+  expect "freezeExempt: others keep it" "$(q '.projects.app.freeze.value | map(.reason) | join(",")')" "Year end"
+  expect "freezeExempt: a freeze in the entry of the project still holds" "$(q '.projects.help.freeze.value | map(.reason) | join(",")')" "Own"
+  expect "requireRollbackPlan: the default of the file, a project may lower it" "$(q '[.projects.app.requireRollbackPlan.value, .projects.help.requireRollbackPlan.value] | map(tostring) | join(",")')" "30,false"
+  echo '{"requireRollbackPlan":false,"projects":{"help":{"requireRollbackPlan":7,"freezeExempt":true}}}' > "$DEPLOYS_CONFIG/overrides.json"
+  cfg="$("${D[@]}" config --json 2>/dev/null)"
+  expect "requireRollbackPlan: this Mac can tighten it, not turn it off" "$(q '[.projects.app.requireRollbackPlan.value, .projects.help.requireRollbackPlan.value] | map(tostring) | join(",")')" "30,7"
+  expect "freezeExempt: this Mac cannot lift a freeze" "$(q '.projects.app.freeze.value | length')" "1"
+  rm -f "$DEPLOYS_CONFIG/overrides.json"
+  # The gate itself, sourced: no deploy is started.
+  gate() { DEPLOYS_LIB=1 bash -c '. ./deploys; team_rollback_gate vercel "$1" "$(team_effective)"' _ "$1" 2>&1; }
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: no target in the history refuses" "$rc:$(echo "$out" | grep -c 'No rollback plan for app: no successful production deploy of app in the history to roll back to from the last 30 days')" "1:1"
+  printf '%s\n' '{"at":"2026-09-01T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' > "$DEPLOYS_JOURNAL"
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: a target older than the days refuses" "$rc" "1"
+  printf '%s\n' 'not json' '{"at":"2026-11-02T10:00:00Z","platform":"Vercel","name":"app","result":"live","detail":""}' >> "$DEPLOYS_JOURNAL"
+  out="$(gate app)"; rc=$?
+  expect "requireRollbackPlan: a young enough target lets it through (a broken line is skipped)" "$rc:$out" "0:"
+  out="$(gate site)"; rc=$?
+  expect "requireRollbackPlan: other projects still need their own" "$rc" "1"
+  out="$(DEPLOYS_FORCE_REASON="first deploy" gate site)"; rc=$?
+  expect "requireRollbackPlan: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.name)"')" "0:forced site"
+  expect "requireRollbackPlan: off for a project" "$(gate help; echo "rc=$?")" "rc=0"
+  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","changeNoteTemplate":"","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
+  out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
+  expect "validate: requireRollbackPlan, freezeExempt and changeNoteTemplate are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false\|changeNoteTemplate: a text')" "1:3"
   exit "$fails"
 ); fails=$?
 

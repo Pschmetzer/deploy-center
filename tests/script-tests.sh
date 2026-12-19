@@ -919,6 +919,7 @@ jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platfor
 CLOSEDPRS="[{\"number\":8,\"merged_at\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\",\"merge_commit_sha\":\"ffff999\",\"ref\":\"claude/autofix-web-aaaa111\"}]"
 afrun >/dev/null
 expect "autofix: a merged fix of a still-failed build is deployed at its merge commit" "$(grep '^deploy ' "$CALLS"):$(jq -r '.fires[0].mergedSha' "$AUTOFIX_STATE")" "deploy vercel web ffff999:ffff999"
+expect "autofix: the merged fix goes into the project's memory (deploys state), once" "$(grep -c 'autofix PR #8 ' "$CONFIG_DIR/state/web.md" 2>/dev/null)" "2"
 : > "$CALLS"; afrun >/dev/null
 expect "autofix: a merged fix stays undeployed on the next run" "$(grep -c '^deploy ' "$CALLS")" "0"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"ffff999"}]'

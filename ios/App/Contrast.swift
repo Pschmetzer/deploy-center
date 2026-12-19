@@ -10,6 +10,12 @@ enum Contrast {
     static let error = RGB(r: 0.75, g: 0.10, b: 0.10)
     static let success = RGB(r: 0, g: 0.45, b: 0.15)
     static let active = RGB(r: 0, g: 0.35, b: 0.85)
+    /// With "Increase Contrast" on: darker still, 7:1 on white (WCAG AAA) (IDEEN-74 ui 1212). In dark mode the system
+    /// colors brighten by themselves.
+    static let highWarning = RGB(r: 0.45, g: 0.21, b: 0)
+    static let highError = RGB(r: 0.56, g: 0.05, b: 0.05)
+    static let highSuccess = RGB(r: 0, g: 0.32, b: 0.1)
+    static let highActive = RGB(r: 0, g: 0.24, b: 0.62)
 
     private static func linear(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
     static func luminance(_ c: RGB) -> Double { 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b) }
@@ -26,6 +32,8 @@ enum Contrast {
     static let darkSuccess = RGB(r: 48 / 255, g: 209 / 255, b: 88 / 255)
     static let darkActive = RGB(r: 10 / 255, g: 132 / 255, b: 1)
     static let darkCell = RGB(r: 28 / 255, g: 28 / 255, b: 30 / 255)
+    /// The light grouped background (systemGroupedBackground), where the health card's grade sits.
+    static let groupedLight = RGB(r: 242 / 255, g: 242 / 255, b: 247 / 255)
     /// The eight avatar colours behind a white letter (`Avatar.colorIndex`); each keeps 4.5:1 with white.
     static let avatars: [RGB] = [
         RGB(r: 0.25, g: 0.28, b: 0.62), RGB(r: 0.0, g: 0.42, b: 0.45), RGB(r: 0.45, g: 0.30, b: 0.18),

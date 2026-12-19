@@ -13,16 +13,20 @@ struct ListSearch: Equatable {
     var notStates: [String] = []     // -is:failed
     var notPlatforms: [String] = []  // -platform:render
     var notRepos: [String] = []      // -repo:name
+    var owners: [String] = []        // owner:team-web (ideas 74 B108); owner:me is `mine`
+    var notOwners: [String] = []     // -owner:team-web
+    var mine = false                 // owner:me / owner:ich: the owner is this login or one of its teams (B109)
     /// Terms with a known key and an unknown value (`is:faild`): they stay words too, so the empty state can name them.
     var unknownTerms: [String] = []
 
     static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale",
-                             "auto", "paused", "never", "pr", "unknown"]
+                             "auto", "paused", "never", "pr", "unknown"] + Approvals.filterWords
     static let platformWords = ["vercel", "render"]
     /// German keys and values, mapped to the English terms ("ist:fehler" is "is:failed").
     static let germanKeys = ["ist:": "is:", "plattform:": "platform:"]
     static let germanStates = ["fehler": "failed", "fehlgeschlagen": "failed", "wartet": "waiting", "baut": "building",
-                               "aktuell": "live", "angeheftet": "pinned", "geändert": "changed", "heikel": "risky", "pausiert": "paused"]
+                               "aktuell": "live", "angeheftet": "pinned", "geändert": "changed", "heikel": "risky", "pausiert": "paused",
+                               "freigegeben": "approved", "braucht-freigabe": "needs-approval"]
 
     /// Splits at any white space (also a non-breaking space or a line break from a chat); "…" or “…” keep a group.
     static func tokens(_ text: String) -> [String] {
@@ -54,6 +58,11 @@ struct ListSearch: Equatable {
                 if Self.platformWords.contains(v) { if negated { notPlatforms.append(v) } else { platforms.append(v) }; continue }
                 if v.isEmpty { continue }
                 unknownTerms.append(raw)
+            } else if let v = Self.value(t, "owner:") ?? Self.value(t, "besitzer:") {
+                if v.isEmpty { continue }
+                if !negated && ["me", "ich", "mine", "meine"].contains(v.lowercased()) { mine = true; continue }
+                if negated { notOwners.append(v) } else { owners.append(v) }
+                continue
             } else if let v = Self.value(t, "repo:") {
                 if v.isEmpty { continue }    // "repo:" while typing: the list stays as it is
                 if negated { notRepos.append(v) } else { repos.append(v) }
@@ -68,13 +77,16 @@ struct ListSearch: Equatable {
 
     var isEmpty: Bool {
         words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty && notStates.isEmpty && notPlatforms.isEmpty && notRepos.isEmpty
+            && owners.isEmpty && notOwners.isEmpty && !mine
     }
     /// The words that remain for the plain text search.
     var text: String { words.joined(separator: " ") }
 
-    /// Whether the project has the state of an `is:` term.
-    static func has(_ s: String, _ p: PhoneProject, pinned: Bool) -> Bool {
+    /// Whether the project has the state of an `is:` term. <approval>: where its approvals stand (Approvals.Status), nil
+    /// when not known: is:approved and is:needs-approval then match nothing.
+    static func has(_ s: String, _ p: PhoneProject, pinned: Bool, approval: Approvals.Status? = nil) -> Bool {
         switch s {
+        case "approved", "needs-approval": return Approvals.matches(s, approval)
         case "failed": return p.failed
         case "building": return p.building
         case "waiting": return p.group == .waiting
@@ -93,9 +105,15 @@ struct ListSearch: Equatable {
         }
     }
 
-    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on) -> Bool {
-        if !states.allSatisfy({ Self.has($0, p, pinned: pinned) }) { return false }
-        if notStates.contains(where: { Self.has($0, p, pinned: pinned) }) { return false }
+    /// <owner>: the project's owner (Owners.swift, from the Mac); <me>: this login and its teams, for owner:me.
+    /// <approval>: where the project's approvals stand (Approvals.Status), nil when not known.
+    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil) -> Bool {
+        let o = owner?.lowercased()
+        if !owners.isEmpty && !owners.contains(where: { $0.lowercased() == o }) { return false }
+        if let o, notOwners.contains(where: { $0.lowercased() == o }) { return false }
+        if mine && !(o.map { me.map { $0.lowercased() }.contains($0) } ?? false) { return false }
+        if !states.allSatisfy({ Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
+        if notStates.contains(where: { Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
         // Several platforms mean "either".
         let platform = p.provider.rawValue.lowercased()
         if !platforms.isEmpty && !platforms.contains(platform) { return false }
@@ -117,7 +135,7 @@ struct ListSearch: Equatable {
         guard let last = parts.last, !last.isEmpty else { return [] }
         let low = last.lowercased()
         let used = Set(parts.dropLast().map { $0.lowercased() })
-        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:"]
+        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me"]
         if low.hasPrefix("repo:") && !masked {
             var seen = Set<String>()
             all = repos.filter { seen.insert($0.lowercased()).inserted }
@@ -159,6 +177,8 @@ struct ListSearch: Equatable {
         case "never": return L("never deployed", "noch nie deployt")
         case "pr": return L("pull requests waiting", "wartende Pull Requests")
         case "unknown": return L("state unknown", "Stand unbekannt")
+        case "approved": return L("approved, ready to deploy", "freigegeben, bereit zum Deploy")
+        case "needs-approval": return L("waiting for approval", "wartet auf Freigabe")
         default: return nil
         }
     }

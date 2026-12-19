@@ -1,43 +1,150 @@
 // Deploy Center for iPhone — Limits and age of the keys, from what the app has read so far. Reads nothing new.
+// The texts are in KeyHealth (KeyHealth.swift, CardRules.swift); IDEEN-74 B 952-980. No key is ever shown.
 
 import SwiftUI
+import UserNotifications
 
 struct KeyHealthView: View {
     @ObservedObject var store: PhoneStore
-    private let hosts = [("GitHub", "api.github.com"), ("Vercel", "api.vercel.com"), ("Render", "api.render.com")]
+    @Environment(\.dismiss) private var dismiss
+    @State private var reminded = UserDefaults.standard.object(forKey: KeyReminder.key) as? Date
 
     var body: some View {
-        List {
-            Section(L("API calls left", "Übrige API-Aufrufe")) {
-                ForEach(hosts, id: \.1) { h in
-                    let name: String = h.0
-                    if let l = KeyHealth.limit(host: h.1) {
-                        LabeledContent(name) {
-                            let t = L("\(l.remaining) of \(l.limit) left", "\(l.remaining) von \(l.limit) übrig")
-                            Text(t).foregroundStyle(KeyHealth.low(l) ? Color.warningText : Color.secondary)
-                        }
-                    } else { LabeledContent(LocalizedStringKey(name), value: L("no answer read yet", "noch keine Antwort gelesen")) }
-                }
+        // KeyHealth is no observable object: the values are read again every 10 seconds.
+        TimelineView(.periodic(from: .now, by: 10)) { ctx in
+            List {
+                limits(now: ctx.date)
+                keys(now: ctx.date)
+                // Rotation, inventory, end dates, "might be known", handing the device in (IDEEN-74 G, KeyCareView.swift).
+                Section { NavigationLink { KeyCareView(store: store) } label: { Label(L("Key care …", "Schlüsselpflege …"), systemImage: "key.horizontal") } }
             }
-            Section {
-                ForEach(PhoneStore.TokenKey.allCases.filter { $0 != .vercelTeam }, id: \.rawValue) { k in
-                    if store.ownToken(k) != nil {
-                        LabeledContent(k == .github ? "GitHub" : k.rawValue.capitalized) {
-                            let d = KeyHealth.ageDays(savedAt: KeyHealth.savedAt(k.rawValue))
-                            Text(d.map { (n: Int) -> String in n < 1 ? L("saved today", "heute gespeichert") : n == 1 ? L("saved yesterday", "gestern gespeichert") : L("saved \(n) days ago", "vor \(n) Tagen gespeichert") } ?? L("saved before this was tracked", "gespeichert, bevor das Alter gemerkt wurde"))
-                                .foregroundStyle((d ?? 0) >= KeyHealth.rotateAfterDays ? Color.warningText : .secondary)
-                        }
-                    }
-                }
-                if let e = KeyHealth.expires(host: "api.github.com") {
-                    switch KeyHealth.expiry(of: e) {
-                    case .over: Label(L("The GitHub token has expired.", "Das GitHub-Token ist abgelaufen."), systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText)
-                    case .soon(let d): Label(L("The GitHub token ends in ", "Das GitHub-Token endet in ") + plural(d, ("day.", "Tag."), ("days.", "Tagen.")), systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
-                    case .ok(let d): LabeledContent(L("GitHub token ends", "GitHub-Token endet"), value: "in " + plural(d, ("day", "Tag"), ("days", "Tagen")))
-                    }
-                }
-            } header: { Text(L("Keys", "Schlüssel")) } footer: { Text(L("A key older than \(KeyHealth.rotateAfterDays) days is worth replacing.", "Einen Schlüssel, der älter als \(KeyHealth.rotateAfterDays) Tage ist, erneuerst du besser.")) }
+            .labeledContentStyle(StackedWhenLarge())
         }
         .navigationTitle(L("Limits and keys", "Limits und Schlüssel"))
+    }
+
+    @ViewBuilder private func limits(now: Date) -> some View {
+        let hosts = KeyHealth.hosts(github: store.token(.github) != nil, vercel: store.token(.vercel) != nil, render: store.token(.render) != nil)
+        if !hosts.isEmpty {
+            Section {
+                ForEach(hosts, id: \.host) { h in
+                    if let l = KeyHealth.limit(host: h.host) {
+                        let low = KeyHealth.low(l)
+                        VStack(alignment: .leading, spacing: 4) {
+                            LabeledContent {
+                                HStack(spacing: 4) {
+                                    if low { Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true) }
+                                    Text(KeyHealth.limitLine(l, now: now))
+                                }
+                                .foregroundStyle(low ? Color.warningText : Color.secondary)
+                            } label: { Text(verbatim: h.name) }
+                            ProgressView(value: KeyHealth.fraction(l)).tint(low ? Color.warningText : Color.accentColor).accessibilityHidden(true)
+                            Text(KeyHealth.seenText(l, now: now)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue(low ? L("low", "knapp") : "")
+                    } else {
+                        LabeledContent { Text(L("no answer read yet", "noch keine Antwort gelesen")) } label: { Text(verbatim: h.name) }
+                    }
+                }
+            } header: { Text(L("API calls left", "Übrige API-Aufrufe")) } footer: {
+                Text(L("Updated as the app reads; this page reads nothing itself.", "Aktualisiert sich, während die App liest; diese Seite liest selbst nichts."))
+            }
+        }
+    }
+
+    @ViewBuilder private func keys(now: Date) -> some View {
+        let kinds = PhoneStore.TokenKey.allCases.filter { $0 != .vercelTeam && store.token($0) != nil }
+        Section {
+            if kinds.isEmpty {
+                // Back to Settings, where the keys are typed.
+                Button { dismiss() } label: { Label(L("No keys saved · Add one in Settings", "Keine Schlüssel gespeichert · In den Einstellungen hinzufügen"), systemImage: "key") }
+            }
+            ForEach(kinds, id: \.rawValue) { k in keyRow(k, now: now) }
+            if let team = store.vercelTeamToken(), !team.isEmpty {
+                LabeledContent(L("Vercel team", "Vercel-Team"), value: NameMask.on ? L("hidden", "verborgen") : team)
+            }
+            if let scopes = KeyHealth.scopes(host: "api.github.com") {
+                LabeledContent(L("GitHub token rights", "Rechte des GitHub-Tokens"), value: scopes.isEmpty ? L("none", "keine") : scopes.joined(separator: ", "))
+            }
+            if let e = KeyHealth.expires(host: "api.github.com") { expiry(e, now: now) }
+        } header: { Text(L("Keys", "Schlüssel")) } footer: {
+            Text(L("A key older than \(KeyHealth.rotateAfterDays) days is worth replacing.", "Einen Schlüssel, der älter als \(KeyHealth.rotateAfterDays) Tage ist, erneuerst du besser."))
+        }
+    }
+
+    @ViewBuilder private func keyRow(_ k: PhoneStore.TokenKey, now: Date) -> some View {
+        let name = k == .github ? "GitHub" : k.rawValue.capitalized
+        if store.ownToken(k) == nil {
+            // From the Mac (iPhone link): it is renewed there.
+            LabeledContent { Text(L("from your Mac · renew it there", "vom Mac · dort erneuern")).foregroundStyle(.secondary) } label: { Text(verbatim: name) }
+        } else {
+            let d = KeyHealth.ageDays(savedAt: KeyHealth.savedAt(k.rawValue), now: now)
+            let old = (d ?? 0) >= KeyHealth.rotateAfterDays
+            let age = d.map { n in n < 1 ? L("saved today", "heute gespeichert") : n == 1 ? L("saved yesterday", "gestern gespeichert") : L("saved \(n) days ago", "vor \(n) Tagen gespeichert") }
+                ?? L("saved before this was tracked", "gespeichert, bevor das Alter gemerkt wurde")
+            if old {
+                Button { dismiss() } label: {
+                    LabeledContent {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(age).foregroundStyle(Color.warningText)
+                            Text(L("Replace key …", "Schlüssel ersetzen …")).font(.footnote)
+                        }
+                    } label: { Text(verbatim: name) }
+                }
+                .foregroundStyle(.primary)
+                .accessibilityHint(L("Goes back to Settings, where the key is typed", "Geht zurück zu den Einstellungen, wo der Schlüssel eingegeben wird"))
+            } else {
+                LabeledContent { Text(age).foregroundStyle(.secondary) } label: { Text(verbatim: name) }
+            }
+        }
+    }
+
+    @ViewBuilder private func expiry(_ e: Date, now: Date) -> some View {
+        switch KeyHealth.expiry(of: e, now: now) {
+        case .over:
+            Label(L("The GitHub token has expired.", "Das GitHub-Token ist abgelaufen."), systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText)
+            Link(destination: URL(string: "https://github.com/settings/tokens")!) {
+                Label(L("Create a new token", "Neues Token erstellen"), systemImage: "arrow.up.right.square")
+            }
+        case .soon:
+            Label(L("The GitHub token ", "Das GitHub-Token ") + KeyHealth.expiryLine(e, now: now) + ".", systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
+            reminder(e, now: now)
+        case .ok:
+            LabeledContent(L("GitHub token", "GitHub-Token"), value: KeyHealth.expiryLine(e, now: now))
+            reminder(e, now: now)
+        }
+    }
+
+    /// A local note a week before the token ends; it names no key and no project.
+    @ViewBuilder private func reminder(_ end: Date, now: Date) -> some View {
+        if let at = KeyHealth.reminderDate(end, now: now) {
+            if let r = reminded, abs(r.timeIntervalSince(at)) < 60 {
+                Label(L("Reminder set", "Erinnerung gesetzt"), systemImage: "bell.fill").foregroundStyle(.secondary)
+            } else {
+                Button { Task { if await KeyReminder.schedule(at: at) { reminded = at } } } label: {
+                    Label(L("Remind me 7 days before", "7 Tage vorher erinnern"), systemImage: "bell")
+                }
+            }
+        }
+    }
+}
+
+/// The token reminder: one pending note, replaced when set again.
+enum KeyReminder {
+    static let id = "keyhealth.github-expiry"
+    static let key = "keyHealth.reminderAt"
+
+    @MainActor static func schedule(at: Date) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return false }
+        let c = UNMutableNotificationContent()
+        c.title = "Deploy Center"
+        c.body = L("Your GitHub token ends in 7 days. Create a new one and save it in the app.", "Dein GitHub-Token endet in 7 Tagen. Erstelle ein neues und speichere es in der App.")
+        let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        guard (try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))) != nil else { return false }
+        UserDefaults.standard.set(at, forKey: key)
+        return true
     }
 }

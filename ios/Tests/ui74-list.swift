@@ -45,6 +45,15 @@ func runUI74ListChecks() {
     // Risk kinds instead of text
     check(DeployWarnings.riskKinds(["Add migration for orders"]) == [.migration] && finds("is:migration", { var p = proj("m"); p.pendingTitles = ["Add migration"]; return p }()), "ui74 list: migration as a kind")
     check(DeployWarnings.risks(["Read a new env var"]) == [DeployWarnings.Risk.env.text], "ui74 list: risk texts from kinds")
+    // Item 170: is:approved and is:needs-approval read the approval status the list is given; not known matches neither.
+    let aq = ListSearch("is:approved -ist:braucht-freigabe")
+    check(aq.states == ["approved"] && aq.notStates == ["needs-approval"], "ui74 list 170: approval terms, German too")
+    check(ListSearch("is:approved").matches(proj("a"), pinned: false, masked: false, approval: .approved)
+          && !ListSearch("is:approved").matches(proj("a"), pinned: false, masked: false), "ui74 list 170: is:approved, unknown matches nothing")
+    check(ListSearch("is:needs-approval").matches(proj("n"), pinned: false, masked: false, approval: .needed(have: 1, need: 2))
+          && ListSearch("is:needs-approval").matches(proj("n"), pinned: false, masked: false, approval: .blocked)
+          && !ListSearch("is:needs-approval").matches(proj("n"), pinned: false, masked: false, approval: .notNeeded), "ui74 list 170: is:needs-approval")
+    check(ListSearch.suggestions(for: "is:ap") == ["is:approved"], "ui74 list 170: suggested")
     // Suggestions
     check(ListSearch.suggestions(for: "is:failed is:f") == [], "ui74 list: used terms not suggested")
     check(ListSearch.suggestions(for: "is:failed is:") .contains("is:failed") == false && ListSearch.suggestions(for: "is:").contains("is:failed"), "ui74 list: only the used one left out")
@@ -241,6 +250,13 @@ func runUI74ListChecks() {
     check(SelectionPlan([proj("same")], canDeploy: { _ in true }).note == L("All selected are up to date.", "Alle gewählten sind aktuell.")
           && SelectionPlan([], canDeploy: { _ in true }).title == L("Select projects", "Projekte auswählen"), "ui74 list: selection notes")
     check(ListToast.hiddenCount(2, .week) == L("2 hidden for 1 week", "2 für 1 Woche ausgeblendet") && ListToast.hiddenCount(2, .tomorrow) == ListToast.hiddenCount(2), "ui74 list: hide toasts per length")
+
+    // MARK: Pull requests (279, 281, 287)
+    let prs = [OpenPull(number: 3, title: "a", author: "sam"), OpenPull(number: 5, title: "b", author: "dependabot[bot]", checks: .failed),
+               OpenPull(number: 4, title: "c", author: "kim", checks: .running)]
+    check(PullOrder.arranged(prs, .newest, hideBots: false).map(\.number) == [5, 4, 3] && PullOrder.arranged(prs, .oldest, hideBots: true).map(\.number) == [3, 4]
+          && PullOrder.arranged(prs, .failedFirst, hideBots: false).map(\.number) == [5, 4, 3], "ui74 list: pull order and bots")
+    check(PullOrder.masked("Fix shop-web header", name: "Shop-Web", alias: "x7q") == "Fix x7q header" && PullOrder.masked("a", name: "", alias: "b") == "a", "ui74 list: pull title masked")
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }

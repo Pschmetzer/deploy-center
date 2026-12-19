@@ -43,13 +43,20 @@ your editor checks the file as you type.
 
 | Key | What it does |
 |---|---|
+| `$schema`, `version` | Where the editor finds the schema; `version` is always 1 |
 | `approvals`, `health`, `window`, `freeze` at the top | Defaults for every project that deploys from this repo |
 | `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
-| `iphone` | What the iPhone app may do: `allowDeploy`, `hours` (below); deploys on a Mac do not read it |
+| `iphone` | What the iPhone app may do: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
+| `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
+| `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
+| `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
+| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
+| `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
@@ -71,6 +78,18 @@ At the top it holds for every project of the repo, under `projects.<name>` for o
 deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
 through and is journaled, like a closed window. `deploys freeze-breaches` lists production deploys the journal shows
 inside a freeze without such a `--force` (from the host's dashboard, a git push or a Mac that did not read the file).
+
+`"freezeExempt": true` under `projects.<name>` lifts the freeze at the top of the same file for that project, for a page
+of docs that may go live in a freeze. A freeze in its own entry, in another file or in `overrides.json` still holds; on
+your Mac `freezeExempt` is ignored, so it cannot lift a freeze.
+
+### A way back before every production deploy
+
+`"requireRollbackPlan": true` (at the top, or under `projects.<name>`) refuses a production deploy when the history
+(journal) has no successful production deploy of that project to roll back to; a number (`30`) also asks it to be at
+most that many days old. The first deploy of a project goes through with `--force "first deploy"`, journaled. A project
+may set `false` to lower the default of its file; `overrides.json` on your Mac can only turn it on or ask for fewer days.
+See [Change management](CHANGE-MANAGEMENT.md) for the whole process.
 
 ### A release train
 
@@ -94,9 +113,31 @@ app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested
 ```
 
 `allowDeploy: false` refuses them; `hours` (a window, or a list of them) allows them only inside it. A rollback from the
-phone stays allowed: it is how a bad deploy is undone. A project's `allowDeploy` and `hours` replace the top's one by one.
+phone stays allowed, because it is how a bad deploy is undone, unless `allowRollback` is `false`. `biometricsOnly: true`
+asks for Face ID or Touch ID, not the device passcode. `maxBulk` caps a bulk deploy from the phone (1 to 100 projects), and
+`breakGlassPerDay` (0 to 10, not set: never) lets the phone deploy through a freeze or a closed window that many times a
+day, each time with a written reason that goes into its audit log as `deploy.breakglass` (`deploys audit list --action
+force` lists them with the Mac's `--force` deploys). Break glass never passes an observer, a broken file, `allowDeploy:
+false` or missing approvals. A project's keys replace the top's one by one. A team with an on-call phone might write
+(made-up names):
+
+```json
+{
+  "approvals": 1,
+  "observers": ["intern-one"],
+  "iphone": { "allowDeploy": false, "allowRollback": true, "biometricsOnly": true },
+  "projects": {
+    "shop-web": { "iphone": { "allowDeploy": true, "maxBulk": 3, "breakGlassPerDay": 1,
+                              "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "08:00", "to": "18:00", "tz": "Europe/Berlin" } } }
+  }
+}
+```
+
+The iPhone app decides with these rules (`ios/App/TeamRules.swift`, the same test cases as the CLI) once it reads the file
+from GitHub, which it does not do yet; its role and the MDM's limits apply already.
 Deploys on a Mac do not read the key; `deploys team validate` and the schema check it, and `deploys team ask` shows it.
-In `overrides.json` this Mac can only turn phone deploys off (`allowDeploy: false`), not on, and cannot change the hours.
+In `overrides.json` this Mac can only tighten it: turn phone deploys or rollbacks off and ask for biometrics, never the
+reverse, and it cannot change the hours, `maxBulk` or `breakGlassPerDay`.
 
 ### Which repos are read
 
@@ -148,6 +189,35 @@ Every value is shown as `{"value": …, "from": …}`. `from` is `owner/repo:dep
 `vercel-repos.json`, `ignored.json`, `window.json`, `overrides.json`, `platform` or `default`.
 The JSON also lists the files found (`sources`, with `stale` and `error`), the groups, the
 observers, who you are on GitHub (`me`) and whether this Mac is an observer (`readonly`).
+
+### Protect the file: CODEOWNERS
+
+Whoever can change `deploy-center.json` can change the rules. Protect the default branch (the file is read from there,
+never from another branch) and let the team admins own the file:
+
+```text
+# .github/CODEOWNERS
+/deploy-center.json   @your-org/deploy-admins
+```
+
+With "Require review from Code Owners" in the branch protection, no rule changes without an admin. `deploys team doctor`
+says when the default branch is not protected or no CODEOWNERS line covers the file (`--json` for scripts), and the
+iPhone app warns the same way. A pull request that changes the file can be checked with `deploys team validate` in CI
+([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
+shows what the change does for which project.
+
+### iPhone and Mac: who reads what
+
+| Rule | Mac (`deploys`, app) | iPhone app |
+| --- | --- | --- |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | yes | yes |
+| `freeze`, `window` | yes | yes |
+| `observers` | yes | yes (needs a GitHub token to know the login) |
+| `iphone.allowDeploy`, `iphone.hours` | no | yes |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
+| `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
+| The company's MDM settings | no | yes, and they only tighten |
 
 ## 2. Observer mode
 
@@ -235,6 +305,14 @@ no commit still counts). A `deploy-approved-by:` label on a pull request counts 
 commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
 names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
 
+### Approvals with a reason
+
+`"approvalComment": true` (at the top or per project) counts an approval only with a written reason, for the audit. A
+review needs a text (an empty "Approve" does not count). A `deploy-approved-by:` label needs a comment by the same person
+on that issue or pull request. Approvals without a reason are named ("Without a reason") in the refusal and in
+`deploys team ask`, and `unexplained` in its JSON lists them; they do not count. `overrides.json` on your Mac can turn
+it on, never off. The iPhone app does not read it yet.
+
 ### Asking for an approval from the chat
 
 `deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,
@@ -263,6 +341,73 @@ The reason is required. It goes into `~/.config/deploys/team-journal.jsonl` toge
 commit, who deployed and which approvals there were. Approved deploys are journaled too. See
 the journal with `deploys team journal` (`--json` for the raw lines). The journal is on this
 Mac. To tell the team, paste the line into the PR or your channel.
+
+### Who may force: `breakGlassTeams`
+
+```json
+{ "breakGlassTeams": ["@acme/oncall"] }
+```
+
+With this list, `--force` (and the iPhone's break glass) works only for an admin (see roles below) or a member of
+one of these GitHub teams. Anyone else gets a refusal and nothing starts. Without the list it is as before.
+
+## People, roles and the directory
+
+Deploy Center has no accounts of its own. Who someone is comes from the hosts: the GitHub login of `gh` (on a Mac)
+or of the GitHub token (on the iPhone). Which teams they are in comes from GitHub, and a company's directory sync
+(SCIM, from Entra ID, Okta or Google) keeps those teams up to date. Deploy Center only reads them; to take someone's
+rights away, remove them from the team in your directory.
+
+```json
+{
+  "identities": { "dev-one": { "vercel": "devone", "renderDomain": "example.com", "displayName": "Dev One" } },
+  "roles": { "@acme/release": "deployer", "@acme/all": "viewer", "dev-two": "admin" },
+  "phoneUsers": ["dev-one", "dev-two"],
+  "requireSignedCommits": true,
+  "allowedWebhookHosts": ["hooks.example.com"]
+}
+```
+
+- `identities`: who is who across the hosts, by GitHub login: the Vercel user name (so a deploy Vercel shows as
+  started by `devone` is dev-one's), the e-mail domain at Render, and a name to show. `deploys identity of devone`
+  answers `dev-one`; `deploys identity map` adds `byGithub` to journal lines.
+- `roles`: a role per GitHub team (`@org/team`) or login: `viewer`, `deployer` or `admin`. The highest that matches
+  counts. With a `roles` map, whoever matches nothing is a viewer; without one, everyone is a deployer, as before.
+  When the teams cannot be read (a token without `read:org`), only the login's own role counts: fail closed. The
+  iPhone app's device management (`role`) can lower the role, never raise it.
+- `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look.
+- `requireSignedCommits`: a production deploy waits while commits that GitHub does not show as verified wait to go
+  live.
+- `allowedWebhookHosts`: the hosts the repos' webhooks may send to; `deploys repo-access` names the others.
+
+`deploys team whoami` (or `deploys identity`) shows your login, your teams, the role they give, and whether you may
+deploy from a phone or force past a rule. Teams are kept an hour.
+
+### Who may do what
+
+| Action | Viewer | Deployer | Admin |
+| --- | --- | --- | --- |
+| See projects, builds and logs | yes | yes | yes |
+| Deploy a preview | no | yes | yes |
+| Deploy to production | no | yes | yes |
+| Roll back | no | yes | yes |
+| Cancel a build | no | yes | yes |
+| Deploy in a freeze or without approvals (break glass) | no | no | yes |
+| Change the team file | no | no | yes |
+
+A member of a `breakGlassTeams` team may break glass too. Observers are viewers whatever their role.
+`scripts/check-roles.py` checks that this table and the iPhone app's (`ios/App/Roles.swift`) agree.
+
+### Why each point of `deploys org-hygiene`
+
+| Point | Why |
+| --- | --- |
+| Two-factor sign-in required | A stolen password alone then opens nothing; without the requirement one member without 2FA is enough. |
+| Every member uses 2FA | Counts the members the requirement does not cover yet (an owner can see them). |
+| Base permission read or none | Otherwise every member can push to every repository, including the ones that deploy. |
+| At most three owners | Owners can delete the organization, change its settings and remove protection. |
+| No public repositories by members | A repository made public by mistake publishes code and sometimes secrets. |
+| No outside collaborators | People outside the organization are not covered by its directory, SSO or offboarding. |
 
 ## Groups
 

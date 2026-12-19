@@ -1,0 +1,1 @@
+- iPhone build log: search with hits, case and regular expressions, every error and warning line marked, line numbers, wrapping and text size, follow scrolls along and pauses, copy or share as a file, tidier toolbar.

@@ -209,6 +209,8 @@
 
 - [Turning auto-deploy off, and back on](https://deploycenter.app/docs/auto-deploy/)
 - [Autofix reference](https://deploycenter.app/docs/autofix/)
+- [Worklog of a pull request](https://deploycenter.app/docs/worklog/): deploys worklog, what sessions checked on a pull request (rebased on origin/main, type check, tests, model, time), next to the pull request in the app; never a gate.
+- [Project memory](https://deploycenter.app/docs/state/): deploys state, one Markdown file per project on your Mac with decisions, known errors and their fix, rules and a short log; Claude Code sessions get it at the start.
 - [MCP server for AI agents](https://deploycenter.app/docs/integrations/mcp/): Claude Code, Cursor, Codex setup.
 - [Questions and answers](https://deploycenter.app/faq/): the 13 most common questions, one link each.
 - [Roadmap](https://deploycenter.app/roadmap/): what is built, what is open and what is not planned.
@@ -217,8 +219,11 @@
 - [Safe deploys](https://deploycenter.app/docs/safe-deploy/)
 - [Bug scan and security check](https://deploycenter.app/docs/scan/): Claude Code looks for bugs and opens one fix PR; OSV-Scanner, gitleaks and Semgrep run locally.
 - [The iPhone app](https://deploycenter.app/docs/iphone/): connect it to the Mac, what it shows, deploy and roll back with Face ID, notifications, widgets and Siri.
+- [Control the Mac from the iPhone](https://deploycenter.app/docs/remote/): signed commands from the iPhone to the Mac, classes you switch on or off, live off by default.
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
+- [Change management](https://deploycenter.app/docs/change-management/): Class, approve, schedule, roll back and record changes to production with Deploy Center, as ITIL and SOC 2 read it.
+- [Policy: why a deploy goes ahead](https://deploycenter.app/docs/policy/)
 - [Savings](https://deploycenter.app/docs/savings/)
 - [Auto-deploy guard](https://deploycenter.app/docs/guard/)
 - [Pull request upkeep](https://deploycenter.app/docs/prs/)
@@ -261,7 +266,13 @@
 - [Set up a new Mac](https://deploycenter.app/docs/new-mac/): Move your settings in one file to a new Mac; keys never travel in an export, so you add them again. Nothing starts a build or a deploy.
 - [Moving from auto-deploy](https://deploycenter.app/docs/migrating/): A plan for moving from every-push deploys to one deploy a day: find what builds, agree a rule, turn it off, set up the daily deploy.
 - [Recipes](https://deploycenter.app/docs/recipes/): Short answers to how do I: one deploy a day when CI is green, no deploys on Fridays, is it safe to ship, go back, what did it save. Commands to copy.
+- [Answers for forums](https://deploycenter.app/docs/answers/): Short, sourced answers to common host questions for Reddit, Discord and Stack Overflow, each linking the guide that has the steps.
+- [Guides that are missing](https://deploycenter.app/docs/missing-guides/): A checklist of guides nobody has written yet, each a small contribution task.
 - [Security model](https://deploycenter.app/docs/security-model/): What Deploy Center reads, stores and sends: keys, config, journal, and every host it talks to, in plain language.
+- [iPhone app: data and network](https://deploycenter.app/docs/iphone-data/): For IT and data protection: what the iPhone app sends to whom, every API call, what stays on the device, and what a company network must allow.
+- [Data protection in a company](https://deploycenter.app/docs/privacy-enterprise/): GDPR templates for companies using the iPhone app: records of processing, a short DPIA, a deletion concept.
+- [Compliance (SOC 2, ISO 27001)](https://deploycenter.app/docs/compliance/): Which SOC 2, ISO 27001, NIS2 and DORA controls Deploy Center helps with, without a certification; policy templates and logs for a SIEM.
+- [Security questionnaire](https://deploycenter.app/docs/security-questionnaire/): Short answers for a vendor security review and the iPhone app's bill of materials.
 - [Numbers explained](https://deploycenter.app/docs/numbers/): How Deploy Center counts changed projects, commits waiting, PRs waiting and open pull requests.
 - [Glossary](https://deploycenter.app/docs/glossary/): Auto-deploy, Git connection, Ignored Build Step, Blueprint, deploy hook and the other words used in Deploy Center.
 - [Troubleshooting](https://deploycenter.app/docs/troubleshooting/): The error messages of Deploy Center and the deploys CLI, word for word, and what to do about each.

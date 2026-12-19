@@ -39,7 +39,7 @@ has "install without --yes: only says" "$out" "acme/shop: would open a PR that d
 
 out="$(./deploys agents install shop prepush-coach --yes)"
 has "install --yes: PR address" "$out" "acme/shop: https://github.com/acme/shop/pull/7"
-git -C "$tmp/origin.git" ls-tree -r --name-only refs/heads/$(git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-add-prepush-coach-*' | head -1) | grep -q prepush-coach.md \
+git -C "$tmp/origin.git" ls-tree -r --name-only "refs/heads/$(git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-add-prepush-coach-*' | head -1)" | grep -q prepush-coach.md \
   && ok "install --yes: branch with the file pushed" || fail "branch" "no file on the pushed branch"
 [ "$(git -C "$tmp/origin.git" ls-tree --name-only main .claude/agents/ | wc -l | tr -d ' ')" = 1 ] && ok "main untouched" || fail "main" "main changed"
 has "agents.json records it" "$(cat "$tmp/config/agents.json")" '"prepush-coach"'

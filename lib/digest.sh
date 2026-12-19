@@ -81,6 +81,7 @@ digest_print() {
        (if (.projects | length) > 0 then "  Projects:", (.projects[] | "    \(.name) (\(.platform)): \(plural(.deploys; "deploy")), \(.failures) failed") else empty end),
        (if (.lastFailures | length) > 0 then "  Latest failures:", (.lastFailures[] | "    \(if (.t | type) == "number" then (.t | strflocaltime("%Y-%m-%d %H:%M")) else (.at[0:16] | sub("T"; " ")) end) \(.name): \(.detail)") else empty end)
      end),
+    (if .claude then "  Claude Code: \(.claude.tokens | if . >= 1000000 then "\((. / 100000 | floor) / 10)M" elif . >= 1000 then "\(. / 1000 | floor)k" else tostring end) tokens\(if .claude.usd != null then ", about $\(.claude.usd) (estimate)" else "" end)  ->  deploys claude-usage --days \(.days)" else empty end),
     (if .savings == null then (if .savingsAsked then "  Savings: not available (no ledger yet: deploys ledger)" else empty end)
      else "  Savings (estimate, since auto-deploy went off\(if .savings.since then " on " + .savings.since else "" end)): \(.savings.skippedBuilds) builds skipped\(if .savings.usd != null then ", about $\(.savings.usd)" else ", price unknown (deploys price set)" end)" end)'
 }
@@ -156,6 +157,11 @@ digest_main() {
   if [ -s "$CONFIG_DIR/agent-builds.json" ]; then
     out="$(jq -c --slurpfile a "$CONFIG_DIR/agent-builds.json" --arg t "$(date +%Y-%m-%d)" \
       '. + (($a[0] // {}) | if type == "object" and .day == $t and (.builds | type) == "number" then {agentBuildsToday:.builds} else {} end)' <<<"$out" 2>/dev/null || printf '%s' "$out")"
+  fi
+  # The Claude Code tokens of those days (lib/x-claude-usage.sh), when there are transcripts.
+  if declare -F cu_records >/dev/null && [ -d "$(cu_projects)" ]; then
+    local cl; cl="$(cu_records "$days" | cu_report "$days" 0 "" "" 2>/dev/null | jq -c 'if .answers > 0 then {days, tokens: .total.tokens, usd: .total.usd} else null end' 2>/dev/null)" || cl=null
+    out="$(jq -c --argjson c "${cl:-null}" '. + {claude: $c}' <<<"$out")"
   fi
   local hl='[]'
   [ ! -s "$jf" ] || hl="$(digest_highlights "$now" "$days" < "$jf" 2>/dev/null)" || hl='[]'
