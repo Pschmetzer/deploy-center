@@ -32,7 +32,7 @@ MUTANTS = [
     ("widgets", "widgets/ProblemWidgets.swift", "Text(p.name).font(.caption).lineLimit(1).privacySensitive()", "Text(p.name).font(.caption).lineLimit(1)"),
     ("logs", "ios/App/StartTimer.swift", "Logger(subsystem:", "print(line); Logger(subsystem:"),
     ("share", "ios/App/PhoneStoreHistory.swift", "LogMask.mask(raw)", "Optional(raw)"),
-    ("share", "ios/App/DeployHistory.swift", "options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)]", "options: [:]"),
+    ("share", "ios/App/BuildLogView.swift", "options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)]", "options: [:]"),
     ("keys", "ios/App/Keychain.swift", "    static func get(_ key: String) -> String? {",
      "    static func leak() { UserDefaults.standard.set(Keychain.get(\"vercel\"), forKey: \"v\") }\n    static func get(_ key: String) -> String? {"),
     ("keys", "widgets/ProblemWidgets.swift", "Text(p.name).font(.caption).lineLimit(1).privacySensitive()",

@@ -14,7 +14,9 @@ final class LiveDeploy {
     /// Settings: running builds that were started elsewhere get an activity too.
     static let autoKey = "liveForForeignBuilds"
     /// Why iOS refused the last activity, for Settings.
-    static var lastError: String?
+    static var lastError: String? { didSet { lastErrorAt = lastError == nil ? nil : Date() } }
+    /// When it came: Settings shows it for a day only (IDEEN-74 ui 1166).
+    static var lastErrorAt: Date?
     static var enabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
     var started: Bool { activity != nil }
 

@@ -49,6 +49,11 @@ struct NoteInbox: Codable, Equatable {
     func save(_ d: UserDefaults = .standard) {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.defaultsKey) }
     }
+    /// The unread count, or nil when a saved history cannot be read: Settings shows "–" then, not 0 (IDEEN-74 ui 1249).
+    static func unreadIfReadable(_ d: UserDefaults = .standard) -> Int? {
+        guard let data = d.data(forKey: defaultsKey) else { return 0 }
+        return (try? JSONDecoder().decode(NoteInbox.self, from: data))?.unread
+    }
 }
 
 /// The evening note: what went live today, and what still waits or failed. Counts only, no project names.
