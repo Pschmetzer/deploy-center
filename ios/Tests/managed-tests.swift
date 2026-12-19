@@ -78,10 +78,14 @@ func runManagedConfigTests() {
     // Feedback to the MDM: state only
     let now = ISO8601DateFormatter().date(from: "2027-01-04T10:00:00Z")!
     let fb = ManagedConfig.feedback(config: strict, appVersion: "1.3.0", keysSet: ["Vercel", "github", "other"], oldestKeyDays: 120, now: now)
-    check(fb["versionOK"] as? Bool == false && fb["keyTooOld"] as? Bool == true && fb["oldestKeyDays"] as? Int == 120,
+    check(fb["versionOK"] as? Bool == false && fb["keyTooOld"] as? Bool == true && fb["keyAgeDaysMax"] as? Int == 120,
           "managed feedback: version and key age")
     check(fb["providersWithKey"] as? [String] == ["github", "vercel"], "managed feedback: only the providers, no keys")
     check(fb["reportedAt"] as? String == "2027-01-04T10:00:00Z", "managed feedback: when")
-    check(Set(fb.keys) == ["appVersion", "versionOK", "providersWithKey", "configProblems", "unknownKeys", "reportedAt", "oldestKeyDays", "keyTooOld"],
-          "managed feedback: nothing else")
+    check(Set(fb.keys) == ["appVersion", "versionOK", "providersWithKey", "configProblems", "unknownKeys", "reportedAt", "keyAgeDaysMax", "keyTooOld",
+                           "policyViolations"], "managed feedback: nothing else")
+    let fb2 = ManagedConfig.feedback(config: strict, appVersion: "1.4", keysSet: [], oldestKeyDays: nil, now: now, auditChainOK: false,
+                                     violations: ["DC-P003", "DC-P001", "DC-P003", "shop-web"])
+    check(fb2["auditChainOK"] as? Bool == false && fb2["policyViolations"] as? [String] == ["DC-P001", "DC-P003"] && fb2["keyAgeDaysMax"] == nil,
+          "managed feedback: the audit chain and the policy codes (codes only, once each)")
 }
