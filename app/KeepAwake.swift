@@ -25,6 +25,8 @@ import ServiceManagement
         static let on = "keepAwake", until = "keepAwakeUntil", app = "keepAwakeApp", appName = "keepAwakeAppName"
         static let file = "keepAwakeFile", displayOff = "keepAwakeAllowDisplayOff", saver = "keepAwakeScreenSaverMinutes"
         static let askedLogin = "keepAwakeAskedForLogin", since = "keepAwakeSince"
+        /// The app itself turned sleep off for the closed lid (pmset -a disablesleep 1): only then does it turn it back on.
+        static let lidByApp = "keepAwakeLidSetByApp"
     }
     private let d = UserDefaults.standard
 
@@ -61,7 +63,7 @@ import ServiceManagement
 
     func start() {
         apply()
-        readLid()
+        readLid(afterRead: { KeepAwake.shared.warnLidLeftOff() })
     }
 
     // MARK: Sessions
@@ -86,6 +88,7 @@ import ServiceManagement
         on = false
         d.set(false, forKey: K.on)
         apply()
+        endLid()
     }
 
     func setOn(_ v: Bool) { v ? begin(.forever) : end() }
@@ -224,26 +227,92 @@ import ServiceManagement
 
     // MARK: Lid closed
 
-    private func readLid() {
+    private func readLid(afterRead: (@MainActor @Sendable () -> Void)? = nil) {
         Task.detached {
-            let off = Self.run("/usr/bin/pmset", ["-g"]).out
-                .split(separator: "\n")
-                .contains { $0.split(whereSeparator: \.isWhitespace) == ["SleepDisabled", "1"] }
-            await MainActor.run { KeepAwake.shared.lidSleepOff = off }
+            let off = Self.lidOff(pmset: Self.run("/usr/bin/pmset", ["-g"]).out)
+            await MainActor.run {
+                KeepAwake.shared.lidSleepOff = off
+                // Turned back on outside the app (pmset by hand): nothing of ours to undo any more.
+                if !off { KeepAwake.shared.d.removeObject(forKey: K.lidByApp) }
+                afterRead?()
+            }
         }
     }
 
+    /// "SleepDisabled 1" in `pmset -g`.
+    nonisolated static func lidOff(pmset out: String) -> Bool {
+        out.split(separator: "\n").contains { $0.split(whereSeparator: \.isWhitespace) == ["SleepDisabled", "1"] }
+    }
+
+    /// What happens to sleep with the lid closed when keeping awake ends or the app quits.
+    enum LidEnd: Equatable {
+        /// Sleep is on: nothing to do.
+        case none
+        /// The app turned it off: turn it back on.
+        case restore
+        /// Turned off outside the app (pmset by hand, another tool): left alone, but said clearly.
+        case warn
+    }
+    nonisolated static func lidEnd(lidOff: Bool, setByApp: Bool) -> LidEnd {
+        guard lidOff else { return .none }
+        return setByApp ? .restore : .warn
+    }
+
+    /// Sleep with the lid closed is off and the app did it: quitting asks to turn it back on first.
+    var lidNeedsRestore: Bool { Self.lidEnd(lidOff: lidSleepOff, setByApp: d.bool(forKey: K.lidByApp)) == .restore }
+
     /// macOS shows its own password window; the app never sees the password.
-    func setLidSleepOff(_ off: Bool) {
+    func setLidSleepOff(_ off: Bool, done: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         let script = "do shell script \"/usr/bin/pmset -a disablesleep \(off ? 1 : 0)\" with administrator privileges"
         Task.detached {
             let r = Self.run("/usr/bin/osascript", ["-e", script])
             await MainActor.run {
+                let me = KeepAwake.shared
                 // -128: the password window was closed, which is not an error.
-                KeepAwake.shared.error = r.ok || r.err.contains("-128") ? nil : r.err
-                KeepAwake.shared.readLid()
+                me.error = r.ok || r.err.contains("-128") ? nil : r.err
+                if r.ok {
+                    if off { me.d.set(true, forKey: K.lidByApp) } else { me.d.removeObject(forKey: K.lidByApp) }
+                    me.lidSleepOff = off
+                }
+                me.readLid()
+                done?(r.ok)
             }
         }
+    }
+
+    /// Keeping awake ended (time, app, download or by hand): sleep with the lid closed goes back on if the app turned
+    /// it off. Turned off elsewhere, or the password window closed: a clear warning, the Mac would not sleep in a bag.
+    private func endLid() {
+        switch Self.lidEnd(lidOff: lidSleepOff, setByApp: d.bool(forKey: K.lidByApp)) {
+        case .none: return
+        case .warn: warnLid(setElsewhere: true)
+        case .restore: setLidSleepOff(false) { ok in if !ok { KeepAwake.shared.warnLid(setElsewhere: false) } }
+        }
+    }
+
+    /// Before the app quits: back on, then `done` (also when it could not be turned back on, after a warning).
+    func restoreLidBeforeQuit(_ done: @escaping @MainActor @Sendable () -> Void) {
+        setLidSleepOff(false) { ok in
+            if !ok { KeepAwake.shared.warnLid(setElsewhere: false) }
+            done()
+        }
+    }
+
+    /// At launch: still off from an earlier run that did not end cleanly, with nothing keeping the Mac awake now.
+    private func warnLidLeftOff() {
+        guard !on, lidSleepOff else { return }
+        warnLid(setElsewhere: !d.bool(forKey: K.lidByApp))
+    }
+
+    private func warnLid(setElsewhere: Bool) {
+        let why = setElsewhere
+            ? L("It was turned off outside Deploy Center, so the app leaves it alone.", "Er wurde außerhalb von Deploy Center abgeschaltet, deshalb lässt die App ihn so.")
+            : L("It could not be turned back on.", "Er ließ sich nicht wieder einschalten.")
+        let text = L("Sleep is still off for the whole Mac, even with the lid closed. ", "Der Ruhezustand ist für den ganzen Mac weiter aus, auch zugeklappt. ")
+            + why + " " + L("A closed MacBook gets warm: switch off “Stay awake with the lid closed” or run sudo pmset -a disablesleep 0.",
+                            "Ein zugeklapptes MacBook wird warm: „Auch zugeklappt wach bleiben“ ausschalten oder sudo pmset -a disablesleep 0 ausführen.")
+        error = text
+        Notify.remind(L("Mac still won't sleep", "Mac schläft weiterhin nicht"), text, id: "keep-awake-lid")
     }
 
     /// Picks the file whose download keeps the Mac awake.
@@ -295,8 +364,8 @@ struct KeepAwakeToggles: View {
         }
         Toggle(L("Stay awake with the lid closed (asks for your password)", "Auch zugeklappt wach bleiben (fragt nach dem Passwort)"),
                isOn: Binding(get: { awake.lidSleepOff }, set: { awake.setLidSleepOff($0) }))
-            .help(L("Turns sleep off for the whole Mac until you switch this off again, even after quitting the app. A closed MacBook gets warm: not in a bag.",
-                    "Schaltet den Ruhezustand des ganzen Macs ab, bis du es wieder ausschaltest, auch nach Beenden der App. Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
+            .help(L("Turns sleep off for the whole Mac. It goes back on when keeping awake ends and when you quit the app (asks for your password again). A closed MacBook gets warm: not in a bag.",
+                    "Schaltet den Ruhezustand des ganzen Macs ab. Er geht wieder an, wenn das Wachhalten endet und wenn du die App beendest (fragt erneut nach dem Passwort). Ein zugeklapptes MacBook wird warm: nicht in die Tasche."))
         if let error = awake.error { Text(error).font(.caption).foregroundStyle(Color.dangerText) }
     }
 }
