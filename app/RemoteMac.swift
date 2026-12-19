@@ -114,12 +114,15 @@ final class RemoteModel: ObservableObject {
     }
     func reject(_ p: Pair) { PhoneLink.deleteItem("pair." + p.dev); pending.removeAll { $0.dev == p.dev } }
     func unpair(_ d: Device) async { _ = try? await Tool.run(["remote", "unpair", d.id], timeout: 20); await refresh() }
-    func setClass(_ c: String, on v: Bool) async { _ = try? await Tool.run(["remote", "classes", "set", c, v ? "on" : "off"], timeout: 20); await refresh() }
+    func setClass(_ c: String, on v: Bool, confirmed: Bool = false) async {
+        _ = try? await Tool.run(["remote", "classes", "set", c, v ? "on" : "off"] + (confirmed ? ["--yes"] : []), timeout: 20); await refresh()
+    }
 }
 
 struct RemoteSettings: View {
     @ObservedObject private var m = RemoteModel.shared
-    private let order = ["read", "session", "ops", "live"]
+    private let order = ["read", "session", "ops", "live", "shell"]
+    @State private var askShell = false
 
     var body: some View {
         GroupBox {
@@ -147,13 +150,17 @@ struct RemoteSettings: View {
                 }
                 Text(L("What the iPhone may do", "Was das iPhone darf")).font(.subheadline.bold())
                 ForEach(order, id: \.self) { c in
-                    Toggle(isOn: Binding(get: { m.classes[c] ?? (c != "live") }, set: { v in Task { await m.setClass(c, on: v) } })) {
+                    Toggle(isOn: Binding(get: { m.classes[c] ?? (c != "live") }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
                         VStack(alignment: .leading) { Text(Self.title(c)); Text(Self.detail(c)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }.padding(6)
         } label: { Text(L("Remote control from the iPhone", "Fernsteuerung vom iPhone")).font(.headline) }
         .task { await m.refresh() }
+        .confirmationDialog(L("Allow free commands from the iPhone?", "Freie Befehle vom iPhone erlauben?"), isPresented: $askShell, titleVisibility: .visible) {
+            Button(L("Allow", "Erlauben"), role: .destructive) { Task { await m.setClass("shell", on: true, confirmed: true) } }
+        } message: { Text(L("The iPhone can then run any command on this Mac as you, after Face ID on the phone. Each one is in the journal. Turn this on only if you trust the iPhone.",
+                            "Das iPhone kann dann jeden Befehl auf diesem Mac als du ausführen, nach Face ID am iPhone. Jeder steht im Journal. Schalte das nur ein, wenn du dem iPhone traust.")) }
     }
 
     static func title(_ c: String) -> String {
@@ -161,11 +168,14 @@ struct RemoteSettings: View {
         case "read": return L("Look (status, lists)", "Ansehen (Status, Listen)")
         case "session": return L("Claude sessions (read, message, stop)", "Claude-Sessions (ansehen, Nachricht, stoppen)")
         case "ops": return L("Operations (merge PRs, speed mode, autofix)", "Betrieb (PRs mergen, Speed-Modus, Autofix)")
+        case "shell": return L("Free commands (a terminal on the iPhone)", "Freie Befehle (ein Terminal am iPhone)")
         default: return L("Live (deploy and roll back)", "Live (deployen und zurückrollen)")
         }
     }
     static func detail(_ c: String) -> String {
-        c == "live" ? L("Off unless you switch it on. Needs a pin, an open deploy window and no secret in the waiting lines.",
+        c == "shell" ? L("Off unless you switch it on. Runs as you, with a time limit; every command is in the journal. Face ID on the phone for each.",
+                         "Aus, bis du es einschaltest. Läuft als du, mit Zeitlimit; jeder Befehl steht im Journal. Face ID am iPhone für jeden.")
+        : c == "live" ? L("Off unless you switch it on. Needs a pin, an open deploy window and no secret in the waiting lines.",
                         "Aus, bis du es einschaltest. Braucht eine Pin, ein offenes Deploy-Fenster und kein Geheimnis in den wartenden Zeilen.")
                     : L("The iPhone asks for Face ID from sessions on.", "Das iPhone verlangt ab Sessions Face ID.")
     }

@@ -14,7 +14,7 @@ struct RemoteView: View {
             Section {
                 if let t = box.macSeen {
                     LabeledContent(L("Mac last seen", "Mac zuletzt gesehen")) { Text(t, style: .relative) }
-                    ForEach(["read", "session", "ops", "live"], id: \.self) { c in
+                    ForEach(["read", "session", "ops", "live", "shell"], id: \.self) { c in
                         LabeledContent(c) { Text((box.macClasses[c] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }
                     }
                 } else {
@@ -42,6 +42,7 @@ struct RemoteView: View {
                     Label(L("Diagnostic bundle (emergency)", "Diagnose-Paket (Notfall)"), systemImage: "stethoscope")
                 }
                 NavigationLink(L("All commands", "Alle Befehle")) { RemoteCommandsView() }
+                NavigationLink(L("Terminal", "Terminal")) { RemoteTerminalView() }
             }
             if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
             Section(L("Sent", "Gesendet")) {

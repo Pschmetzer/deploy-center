@@ -117,6 +117,9 @@ deploys window next [--json]              # wann das Fenster das nächste Mal sc
 deploys freeze                          # die gesperrten Zeiten aus window.json, nummeriert, und ob Deploys jetzt gesperrt sind (auch --json)
 deploys freeze add fri 15:00            # freitags ab 15 Uhr sperren (<Tage>: fri, fri,sat, mon-fri, weekend, weekdays, daily; <bis> ist 24:00, wenn es fehlt)
 deploys freeze add sat,sun 0 --reason "Wochenende"   # ein Grund steht in der Absage
+deploys holidays [<Jahr>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]   # die gesetzlichen Feiertage eines Jahres, hier berechnet (ohne Netz): Deutschland (--region: ein Bundesland, BW … TH), Österreich, Schweiz (die Tage der meisten Kantone), USA (Bundesfeiertage am eigenen Datum, ohne Ersatztag). --upcoming: ab heute (bis ins nächste Jahr); --dates: ein Datum je Zeile. Die iPhone-App nutzt dieselben Regeln
+deploys freeze add "$(deploys holidays 2027 --region BY --dates | paste -sd, -)" --reason "Feiertag"   # die Feiertage eines Jahres sperren
+deploys schedule skip $(deploys holidays --region BY --upcoming --dates)   # oder den täglichen Deploy an ihnen auslassen
 deploys freeze remove 2 | clear         # Regel 2 entfernen (die Nummern zeigt `freeze`), oder alle
 deploys deploy mein-projekt --force "hotfix"   # im geschlossenen Fenster; der Grund kommt ins Journal
 ```
@@ -168,6 +171,10 @@ deploys compliance evidence --dir <neuer Ordner> [--days 90] [--sample 10] [--se
 deploys project-hygiene [--days 90] [--failing-days 7] [--min-score <n>] [--json]   # die Projekte des letzten Jahres, die Aufräumen brauchen: seit --days kein Deploy (Aufräumkandidat), kein Besitzer in owners.json, in der Team-Konfiguration ohne Freigaberegel, der neueste Deploy schlug vor mehr als --failing-days fehl; eine Punktzahl (Anteil aufgeräumter Projekte). Aus Journal, owners.json und der zwischengespeicherten Team-Konfiguration, ohne Netz. --min-score: darunter Exit 1. Liest nur
 deploys readonly [on|off]               # Beobachter-Modus: jeder ändernde Befehl wird abgelehnt (auch DEPLOYS_READONLY=1; readonly --json: {readonly, from})
 deploys journal verify | export [--since D] [--project p] | report [--month YYYY-MM]   # siehe JOURNAL.de.md
+deploys audit verify <Datei> [--json]   # die Hash-Kette eines Journals oder eines iPhone-Audit-Logs (das Handy schreibt das Journal-Format); Exit 1 bei einer Lücke
+deploys audit import <Datei>            # ein iPhone-Audit-Log in <config>/audit aufbewahren (0700/0600): nur wenn die Kette hält und kein Text wie ein Schlüssel aussieht; ein schon bekanntes Log kommt nicht doppelt, eine längere Kopie ersetzt die kürzere
+deploys audit list [--days 30 | --since <Datum>] [--until <Datum>] [--by <Login>] [--project <p>] [--action deploy,rollback] [--source mac|iphone|team] [--json|--csv|--ecs]   # wer was getan hat, aus Journal, Team-Journal (Freigaben, --force) und importierten iPhone-Logs, älteste zuerst; --csv entschärft Formeln, --ecs ist eine JSON-Zeile je Eintrag mit Feldnamen des Elastic Common Schema für ein SIEM. `audit imports` listet die importierten Logs
+deploys audit summary [--month YYYY-MM] [--json]   # der Monat: Einträge je Aktion und Quelle, Abweisungen, --force-Deploys, wie viele Personen
 deploys journal-tail [--project shop] [--result failed] [--lines 20] [--no-follow]   # das Journal live mitlesen wie tail -f: eine farbige Zeile je Eintrag (Zeit, Ergebnis, Plattform/Projekt, Detail), gefiltert; für einen zweiten Bildschirm. Liest nur
 deploys journal backup [--keep 30]      # eine geprüfte Kopie des Journals in config/backups (0600); eine gebrochene Kette wird trotzdem kopiert, „-broken“ genannt und gemeldet (Exit 1)
 deploys journal restore latest [--yes]  # eine Kopie zurück an ihren Platz: ohne --yes nur, was sich ändern würde; mit --yes wird das Journal vorher gesichert
