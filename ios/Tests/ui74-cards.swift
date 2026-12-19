@@ -106,3 +106,32 @@ func runUI74EnvChecks() {
     check(EnvNameCache.get("Vercel/a", ud)?.names == names && EnvNameCache.get("Vercel/a", ud)?.at == now && EnvNameCache.get("x", ud) == nil, "ui74 env: names kept for offline")
     check(DemoData.envNames(a, now: now).count >= 5 && DemoData.envNames(b).allSatisfy { $0.targets.isEmpty }, "ui74 env: demo names")
 }
+
+func runUI74RecentChecks() {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    func d(_ day: Int, _ h: Int, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: h, minute: m))! }
+    let en = Locale(identifier: "en_GB")
+    let now = d(16, 18)
+    let web = DeployTimeline.Source(key: "Vercel/a", name: "shop-web", records: [
+        DeployRecord(id: "2", state: "ERROR", at: d(16, 14, 5), finishedAt: d(16, 14, 7), sha: "abcdef123456", title: "Fix login"),
+        DeployRecord(id: "1", state: "READY", at: d(15, 9), finishedAt: d(15, 9, 2), sha: "123456abcdef", title: "Add cart", current: true)], provider: .vercel)
+    let api = DeployTimeline.Source(key: "Render/b", name: "shop-api", records: [DeployRecord(id: "3", state: "live", at: d(14, 10), title: "Login fix")], provider: .render)
+    let failedOnly = RecentDeploys.narrow([web, api], filter: .failed, search: "")
+    check(failedOnly.flatMap(\.records).map(\.id) == ["2"], "ui74 recent: failed filter")
+    check(RecentDeploys.narrow([web, api], filter: .live, search: "").flatMap(\.records).map(\.id) == ["1", "3"], "ui74 recent: went-live filter")
+    check(RecentDeploys.narrow([web, api], filter: .all, search: "login").flatMap(\.records).map(\.id) == ["2", "3"], "ui74 recent: search in commit titles")
+    check(RecentDeploys.narrow([web, api], filter: .all, search: "API").flatMap(\.records).map(\.id) == ["3"], "ui74 recent: search in project names")
+    check(!RecentDeploys.glanceWorthShowing(live: 0, failed: 0, waiting: 0) && RecentDeploys.glanceWorthShowing(live: 0, failed: 1, waiting: 0), "ui74 recent: overview only with something in it")
+    let days = DeployTimeline.build([web, api], now: now, calendar: cal)
+    check(RecentDeploys.dayTitle(days[0], calendar: cal, locale: en) == "Today · 1 deploy · 1 failed" && RecentDeploys.dayTitle(days[1], calendar: cal, locale: en) == "Yesterday · 1 deploy", "ui74 recent: day titles with counts")
+    let older = RecentDeploys.dayTitle(days[2], calendar: cal, locale: en)
+    check(older.contains("Mon") && older.contains("14") && older.contains("Dec") && !older.contains("2026"), "ui74 recent: short date without the year")
+    check(RecentDeploys.duration(web.records[0]) == "2 min" && RecentDeploys.duration(api.records[0]) == nil, "ui74 recent: build time")
+    check(RecentDeploys.shortSha(web.records[0]) == "abcdef1", "ui74 recent: short SHA")
+    check(RecentDeploys.spoken(name: "shop-web", web.records[1], at: d(15, 9), calendar: cal, locale: en) == "shop-web went live at 09:00: Add cart, live now", "ui74 recent: spoken success")
+    check(RecentDeploys.spoken(name: "shop-web", web.records[0], at: d(16, 14, 5), calendar: cal, locale: en) == "shop-web failed at 14:05: Fix login", "ui74 recent: spoken failure")
+    check(RecentDeploys.unreadText([]) == nil && RecentDeploys.unreadText(["a", "b", "c", "d", "e"]) == "Could not read a, b, c +2: the list may be incomplete.", "ui74 recent: names that were not read")
+    check(RecentDeploys.chips(["a", "b", "c", "d", "e", "f", "g"]).names.count == 5 && RecentDeploys.chips(["a", "b", "c", "d", "e", "f", "g"]).more == 2, "ui74 recent: at most five waiting names")
+    let text = RecentDeploys.shareText(days, calendar: cal, locale: en)
+    check(text.contains("- shop-web · build failed · 14:05") && !text.contains("Fix login") && text.hasPrefix("Today"), "ui74 recent: share text without commit text")
+}
