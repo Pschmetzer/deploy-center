@@ -69,6 +69,7 @@ enum Review {
         let busiest: Date?          // the day with most deploys
         let busiestWeekday: Int?    // 1 = Sunday, as Calendar counts
         let cleanStreak: Int        // longest run of days with deploys and no failure
+        var busiestCount = 0        // deploys on the busiest day
         var failureRate: Double { deploys + failures == 0 ? 0 : Double(failures) / Double(deploys + failures) }
     }
     /// Only the records of `year` (finished, else started, in it): so recovery time and host rates under "This year" match the heading.
@@ -96,9 +97,11 @@ enum Review {
         }
         var weekdays = [Int: Int]()
         for (d, v) in perDay { weekdays[calendar.component(.weekday, from: d), default: 0] += v.good + v.failed }
+        let busiest = perDay.max { ($0.value.good + $0.value.failed, $1.key) < ($1.value.good + $1.value.failed, $0.key) }
         return Stats(deploys: perDay.values.reduce(0) { $0 + $1.good }, failures: perDay.values.reduce(0) { $0 + $1.failed },
-                     busiest: perDay.max { ($0.value.good + $0.value.failed, $1.key) < ($1.value.good + $1.value.failed, $0.key) }?.key,
-                     busiestWeekday: weekdays.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key, cleanStreak: best)
+                     busiest: busiest?.key,
+                     busiestWeekday: weekdays.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key, cleanStreak: best,
+                     busiestCount: busiest.map { $0.value.good + $0.value.failed } ?? 0)
     }
 }
 
@@ -180,6 +183,15 @@ enum Recovery {
         s < 5400 ? L("\(max(1, Int((s / 60).rounded()))) min", "\(max(1, Int((s / 60).rounded()))) Min.")
             : s < 172800 ? L("\(Int((s / 3600).rounded())) h", "\(Int((s / 3600).rounded())) Std.")
             : L("\(Int((s / 86400).rounded())) days", "\(Int((s / 86400).rounded())) Tage")
+    }
+    /// The years the histories reach into, newest first, always with `current`: the review's year picker.
+    static func years(_ records: [DeployRecord], current: Int, calendar: Calendar = .current) -> [Int] {
+        Array(Set(records.compactMap { ($0.finishedAt ?? $0.at).map { calendar.component(.year, from: $0) } } + [current])).sorted(by: >)
+    }
+    /// Failed and counted deploys of one host, for "3 of 25" next to the share.
+    static func counts(_ rs: [DeployRecord]) -> (failed: Int, all: Int) {
+        let f = rs.filter(\.failed).count, g = rs.filter { $0.reusable || $0.current }.count
+        return (f, f + g)
     }
     /// Failure share per host, 0...1; hosts without any deploy are left out.
     static func rates(_ byHost: [String: [DeployRecord]]) -> [(host: String, rate: Double)] {
