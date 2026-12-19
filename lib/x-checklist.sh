@@ -131,10 +131,11 @@ checklist_git_files() {
 
 # checklist_kind_main <args>: `deploys checklist kind`.
 checklist_kind_main() {
-  local text="" files='[]' fromin=0 git=0 base="" out list f usage='Usage: deploys checklist kind [<task text>] [--file <path>]... [--git [<base>]] [--stdin] [--json]'
+  local text="" files='[]' fromin=0 git=0 base="" out list f usage='Usage: deploys checklist kind [<task text>|--task <text>] [--file <path>]... [--git [<base>]] [--stdin] [--json]'
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --file) [ -n "${2:-}" ] || die_usage "--file takes a path"; files="$(jq -c --arg f "$2" '. + [$f]' <<<"$files")"; shift ;;
+      --task) [ -n "${2:-}" ] || die_usage "--task takes the text of the task"; text="${text:+$text }$2"; shift ;;   # a text that starts with - (the MCP tool)
       --git) git=1; case "${2:-}" in ""|-*) ;; *) base="$2"; shift ;; esac ;;
       --stdin|-) fromin=1 ;;
       -h|--help) echo "$usage"; return 0 ;;

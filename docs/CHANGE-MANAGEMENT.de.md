@@ -35,11 +35,26 @@ anderen als der Person, die deployt (ein Review am Pull Request oder ein Label).
   zeigt offline berechnete Feiertage für einen Freeze oder `deploys schedule skip`.
 - `releaseTrain`: feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die
   nächsten Abfahrten.
-- `deploys calendar --out deploys.ics` schreibt gesperrte Zeiten und geplante Läufe als Kalender zum Teilen.
+- `deploys calendar --out deploys.ics` schreibt gesperrte Zeiten und geplante Läufe als Kalender zum Teilen; die iPhone-App
+  erzeugt einen aus der Teamdatei (Fenster und Freezes) und sagt, wann das nächste Fenster öffnet, in ihrer Zeit und mit der
+  Teamzeit daneben, wenn beide sich unterscheiden.
 
 Außerhalb des Fensters oder im Freeze lehnen jeder Mac und die iPhone-App mit Grund ab; `--force "warum"` ist der Notfall-
 Weg (Break Glass) und landet im Journal. `deploys freeze-breaches` zeigt Produktions-Deploys, die ohne das im Freeze live
 gingen (aus dem Dashboard eines Anbieters oder von einem Mac, der die Datei nicht gelesen hat).
+
+## Eine Change-Notiz
+
+Vor einem Deploy kann die iPhone-App eine Change-Notiz teilen: Projekt und Commit, die Commits, die live gehen, Klasse und
+Risiko, wer freigegeben hat und das Ticket. `changeNoteTemplate` in `deploy-center.json` legt das eigene Format des Teams
+fest (höchstens 4096 Bytes), mit Platzhaltern in geschweiften Klammern: `{project}`, `{sha}`, `{commits}`, `{count}`,
+`{class}`, `{risk}`, `{approvers}`, `{ticket}`, `{when}`, `{by}`. Sie werden einmal ersetzt; nichts wird ausgeführt, und
+ein unbekannter Platzhalter bleibt stehen. Aus einem Deploy-Fenster entsteht auch der Text für eine Statusseite („Wartung
+Di, Do 10:00–12:00 (Europe/Berlin): …“).
+
+```json
+"changeNoteTemplate": "[{class}] {project} {sha} — {ticket}\nfreigegeben von {approvers}\n{commits}"
+```
 
 ## 4. Einen Weg zurück haben
 

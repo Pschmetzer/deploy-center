@@ -609,9 +609,9 @@ GH2
   out="$(DEPLOYS_FORCE_REASON="first deploy" gate site)"; rc=$?
   expect "requireRollbackPlan: --force goes past it, journaled" "$rc:$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -r '"\(.result) \(.name)"')" "0:forced site"
   expect "requireRollbackPlan: off for a project" "$(gate help; echo "rc=$?")" "rc=0"
-  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
+  printf '%s\n' '{"version":1,"requireRollbackPlan":"yes","changeNoteTemplate":"","projects":{"a":{"freezeExempt":1}}}' > "$tmp/cm-bad.json"
   out="$("${D[@]}" team validate "$tmp/cm-bad.json" 2>&1)"; rc=$?
-  expect "validate: requireRollbackPlan and freezeExempt are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false')" "1:2"
+  expect "validate: requireRollbackPlan, freezeExempt and changeNoteTemplate are checked" "$rc:$(echo "$out" | grep -c 'requireRollbackPlan: must be a whole number\|projects.a.freezeExempt: true or false\|changeNoteTemplate: a text')" "1:3"
   exit "$fails"
 ); fails=$?
 

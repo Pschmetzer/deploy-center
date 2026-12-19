@@ -96,6 +96,7 @@ has "kind: text output" "$(cli checklist kind "Add a column" --file db/migration
 has "kind: the reason" "$(cli checklist kind "Add a column" --file db/migrations/1.sql)" "files: db/migrations/1.sql"
 has "kind: small says so" "$(cli checklist kind "typo")" "No checklist: small tasks need none."
 expect "kind: --stdin" "$(echo "Login with passwords and sign out" | cli checklist kind --stdin --json | jq -r .kind)" "auth"
+expect "kind: --task keeps a text that starts with -" "$(cli checklist kind --task "--json lock the login" --json | jq -r .kind)" "auth"
 cli checklist kind >/dev/null 2>&1; expect "kind: nothing to go on exits 2" "$?" "2"
 cli checklist kind --bad >/dev/null 2>&1; expect "kind: an unknown option exits 2" "$?" "2"
 mkdir -p "$C/checklists"; printf '# My migrations\n\n- [ ] Ask the DBA\n- Run it on staging first\nnot a point\n' > "$C/checklists/migration.md"
