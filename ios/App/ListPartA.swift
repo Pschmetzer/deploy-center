@@ -105,3 +105,43 @@ enum EmptyHint {
         return hosts.isEmpty ? nil : L("Checked: ", "Geprüft: ") + hosts.joined(separator: ", ")
     }
 }
+
+// MARK: ui 170–205: the numbers above the list
+
+/// The four numbers above the list, without the projects hidden on this iPhone (ui 187).
+struct SummaryCounts: Equatable {
+    var prs = 0, waiting = 0, building = 0, failed = 0, total = 0
+    init(_ all: [PhoneProject], hidden: Set<String> = []) {
+        let shown = all.filter { !hidden.contains($0.key) }
+        prs = shown.waitingPRCount
+        waiting = shown.waitingOnly.count
+        building = shown.filter(\.building).count
+        failed = shown.filter(\.failed).count
+        total = all.count
+    }
+    /// Nothing waits, builds or failed: one good line instead of four zeros (ui 188).
+    var allGood: String? {
+        guard total > 0, prs == 0, waiting == 0, building == 0, failed == 0 else { return nil }
+        return total == 1 ? L("Your project is up to date", "Dein Projekt ist aktuell") : L("All \(total) projects up to date", "Alle \(total) Projekte aktuell")
+    }
+}
+
+/// What VoiceOver says for a number: "none building" rather than "0 building" (ui 192).
+enum SummaryWords {
+    enum Kind { case prs, waiting, building, failed }
+    static func said(_ n: Int, _ kind: Kind) -> String {
+        switch kind {
+        case .prs: return n == 0 ? L("no PRs waiting", "keine PRs warten") : n == 1 ? L("1 PR waiting", "1 PR wartet") : L("\(n) PRs waiting", "\(n) PRs warten")
+        case .waiting: return n == 0 ? L("no project waiting", "kein Projekt wartet") : n == 1 ? L("1 project waiting", "1 Projekt wartet") : L("\(n) projects waiting", "\(n) Projekte warten")
+        case .building: return n == 0 ? L("none building", "keins baut") : n == 1 ? L("1 building", "1 baut") : L("\(n) building", "\(n) bauen")
+        case .failed: return n == 0 ? L("no failures", "keine Fehler") : n == 1 ? L("1 failed", "1 Fehler") : L("\(n) failed", "\(n) Fehler")
+        }
+    }
+}
+
+/// A number in the app's language: "1.204" in German, "12K" from ten thousand on, so the row holds (ui 195, 196).
+enum StatNumber {
+    static func text(_ n: Int) -> String {
+        n >= 10_000 ? n.formatted(.number.notation(.compactName).locale(appLocale)) : n.formatted(.number.locale(appLocale))
+    }
+}
