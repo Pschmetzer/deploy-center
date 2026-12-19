@@ -79,6 +79,36 @@ while IFS= read -r r; do
   else echo "FAIL team approvals: $name: expected $(jq -c '[.want, .wantExpired]' <<<"$r"), got $(jq -c '[.have, .expired]' <<<"$r")"; fails=$((fails+1)); fi
 done <<<"$aout"
 
+echo "--- the shared window and freeze: lib/team.sh and ios/App/TeamRules.swift read ios/Tests/fixtures/team/time-cases.json alike"
+tcases=ios/Tests/fixtures/team/time-cases.json
+# Every case is a file deploys accepts: what an invalid file does is not the same on both sides (the phone refuses more).
+tfile="$(mktemp)"; jq '{projects: (to_entries | map({key: "case-\(.key)", value: (.value | {window, freeze} | with_entries(select(.value != null)))}) | from_entries)}' "$tcases" > "$tfile"
+if DEPLOYS_CONFIG="$(mktemp -d)" bash ./deploys team validate "$tfile" >/dev/null; then echo "ok   the time cases pass deploys team validate"
+else echo "FAIL ios/Tests/fixtures/team/time-cases.json: deploys team validate refuses a case"; fails=$((fails+1)); fi
+rm -f "$tfile"
+trules="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; jq -nc --arg w "$TEAM_WINDOW_RULE" --arg f "$TEAM_FREEZE_RULE" "{w:\$w, f:\$f}"')"
+twin="$(jq -r '.w' <<<"$trules")"; tfreeze="$(jq -r '.f' <<<"$trules")"
+[ -n "$twin" ] && [ -n "$tfreeze" ] || { echo "FAIL TEAM_WINDOW_RULE or TEAM_FREEZE_RULE not found in lib/team.sh"; exit 1; }
+tparts() {  # tparts <epoch> <zone>: {day, time, date} there (a zone left empty is UTC here; the app takes its own zone)
+  local z="${2:-UTC}" out
+  out="$(TZ="$z" LC_ALL=C date -r "$1" '+%a %H:%M %Y-%m-%d' 2>/dev/null || TZ="$z" LC_ALL=C date -d "@$1" '+%a %H:%M %Y-%m-%d')"
+  out="$(printf '%s' "$out" | tr '[:upper:]' '[:lower:]')"
+  jq -nc --arg d "${out%% *}" --arg t "$(echo "$out" | cut -d' ' -f2)" --arg dt "${out##* }" '{day:$d, time:$t, date:$dt}'
+}
+while IFS= read -r tc; do
+  name="$(jq -r '.case' <<<"$tc")"; want="$(jq -r '.want' <<<"$tc")"
+  t="$(jq -r '.now | fromdateiso8601' <<<"$tc")"
+  nows='{}'
+  while IFS= read -r z; do
+    nows="$(jq -c --arg z "$z" --argjson p "$(tparts "$t" "$z")" '. + {($z): $p}' <<<"$nows")"
+  done < <(jq -r '((.window // []) | if type == "array" then . else [.] end | .[] | (.tz // "")), ((.freeze // [])[] | (.tz // "UTC")), ""' <<<"$tc" | sort -u)
+  have=open
+  why="$(jq -c '.freeze // []' <<<"$tc" | jq -r --argjson nows "$nows" "$tfreeze")"
+  if [ -n "$why" ]; then have=freeze
+  elif [ "$(jq -c '.window // null' <<<"$tc")" != null ] && [ "$(jq -c '.window' <<<"$tc" | jq -r --argjson nows "$nows" "$twin"' | .denied')" = true ]; then have=window; fi
+  if [ "$have" = "$want" ]; then echo "ok   team time: $name"; else echo "FAIL team time: $name: expected $want, got $have"; fails=$((fails+1)); fi
+done < <(jq -c '.[]' "$tcases")
+
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"
 [ -n "$rule" ] || { echo "FAIL CHANGED_RULE not found in deploys"; exit 1; }
