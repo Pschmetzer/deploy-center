@@ -319,58 +319,58 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### LoadedList (Hilfsansicht, ios/App/ListExtras.swift)
 
-262. `ios/App/ListExtras.swift:48` — Bei Wegnavigieren/erneutem Ziehen bricht die Task ab und `explain(CancellationError)` erscheint kurz als Fehlertext; `CancellationError` und `URLError.cancelled` ignorieren. Nutzen: keine falschen Fehler. · S · Mac
-263. `ios/App/ListExtras.swift:37` — „Erneut versuchen“ ohne Ladezustand und mehrfach antippbar; während des Ladens deaktivieren, Spinner im Knopf. Nutzen: kein Doppelladen. · S · Mac
-264. `ios/App/ListExtras.swift:35` — Fehler steht über den alten Einträgen, die ohne Hinweis weiter gezeigt werden; Zeile EN „Showing the last result.“ / DE „Zeige das letzte Ergebnis.“. Nutzen: man weiß, dass die Daten alt sind. · S · Mac
-265. `ios/App/ListExtras.swift:36` — Fehlertext in `errorText` ohne Symbol; als `Label(…, systemImage: "exclamationmark.triangle")`. Nutzen: nicht nur Farbe. · S · Mac
-266. `ios/App/ListExtras.swift:40` — Leerer Zustand als graue Zeile; `ContentUnavailableView` mit Symbol und Text. Nutzen: einheitlich mit der Hauptliste. · S · Mac
-267. `ios/App/ListExtras.swift:42` — Spinner ohne Label; `ProgressView(L("Loading …", "Lädt …"))` bzw. `accessibilityLabel`. Nutzen: VoiceOver sagt, was passiert. · S · Mac
-268. `ios/App/ListExtras.swift:44` — Fertiges Laden wird VoiceOver nicht angesagt; Ansage EN „\(n) loaded“ / DE „\(n) geladen“ bzw. Leertext. Nutzen: Rückmeldung ohne Suchen. · S · Mac
-269. `ios/App/ListExtras.swift:44` — Offline wird trotzdem geladen und scheitert; offline sofort EN „Offline. Loads when you are back online.“ / DE „Offline. Lädt, sobald du wieder online bist.“ zeigen und bei Verbindung automatisch neu laden. Nutzen: kein unnötiger Fehler. · M · Mac
-270. `ios/App/ListExtras.swift:26` — Keine Anzahl im Titel; LoadedList könnte die Anzahl nach oben geben (Binding), Titel EN „Pull requests (4)“ / DE „Pull Requests (4)“. Nutzen: Überblick. · S · Mac
-271. `ios/App/ListExtras.swift:34` — Bei vielen Einträgen (50+ PRs) keine Suche; `.searchable` mit Filter auf Titel/Branch. Nutzen: schnell finden. · M · Mac
-272. `ios/App/ListExtras.swift:47` — Ergebnis wird nicht zwischengespeichert; beim Zurück und erneut Öffnen erst Spinner. Letztes Ergebnis je Projekt im Speicher halten und sofort zeigen, im Hintergrund aktualisieren. Nutzen: schneller. · M · Mac
-273. `ios/App/ListExtras.swift:45` — Nach Pull-to-Refresh kein Zeitstempel; Footer EN „Updated \(relative)“ / DE „Stand \(relative)“. Nutzen: Frische sichtbar. · S · Mac
+262. `ios/App/ListExtras.swift:48` — Bei Wegnavigieren/erneutem Ziehen bricht die Task ab und `explain(CancellationError)` erscheint kurz als Fehlertext; `CancellationError` und `URLError.cancelled` ignorieren. Nutzen: keine falschen Fehler. · S · Mac — ✅ ListPullsPreviews.swift
+263. `ios/App/ListExtras.swift:37` — „Erneut versuchen“ ohne Ladezustand und mehrfach antippbar; während des Ladens deaktivieren, Spinner im Knopf. Nutzen: kein Doppelladen. · S · Mac — ✅ ListPullsPreviews.swift
+264. `ios/App/ListExtras.swift:35` — Fehler steht über den alten Einträgen, die ohne Hinweis weiter gezeigt werden; Zeile EN „Showing the last result.“ / DE „Zeige das letzte Ergebnis.“. Nutzen: man weiß, dass die Daten alt sind. · S · Mac — ✅ ListPullsPreviews.swift
+265. `ios/App/ListExtras.swift:36` — Fehlertext in `errorText` ohne Symbol; als `Label(…, systemImage: "exclamationmark.triangle")`. Nutzen: nicht nur Farbe. · S · Mac — ✅ ListPullsPreviews.swift
+266. `ios/App/ListExtras.swift:40` — Leerer Zustand als graue Zeile; `ContentUnavailableView` mit Symbol und Text. Nutzen: einheitlich mit der Hauptliste. · S · Mac — ✅ ListPullsPreviews.swift
+267. `ios/App/ListExtras.swift:42` — Spinner ohne Label; `ProgressView(L("Loading …", "Lädt …"))` bzw. `accessibilityLabel`. Nutzen: VoiceOver sagt, was passiert. · S · Mac — ✅ ListPullsPreviews.swift
+268. `ios/App/ListExtras.swift:44` — Fertiges Laden wird VoiceOver nicht angesagt; Ansage EN „\(n) loaded“ / DE „\(n) geladen“ bzw. Leertext. Nutzen: Rückmeldung ohne Suchen. · S · Mac — ✅ ListPullsPreviews.swift
+269. `ios/App/ListExtras.swift:44` — Offline wird trotzdem geladen und scheitert; offline sofort EN „Offline. Loads when you are back online.“ / DE „Offline. Lädt, sobald du wieder online bist.“ zeigen und bei Verbindung automatisch neu laden. Nutzen: kein unnötiger Fehler. · M · Mac — ✅ ListPullsPreviews.swift
+270. `ios/App/ListExtras.swift:26` — Keine Anzahl im Titel; LoadedList könnte die Anzahl nach oben geben (Binding), Titel EN „Pull requests (4)“ / DE „Pull Requests (4)“. Nutzen: Überblick. · S · Mac — ✅ ListPullsPreviews.swift
+271. `ios/App/ListExtras.swift:34` — Bei vielen Einträgen (50+ PRs) keine Suche; `.searchable` mit Filter auf Titel/Branch. Nutzen: schnell finden. · M · Mac — ✅ ListPullsPreviews.swift
+272. `ios/App/ListExtras.swift:47` — Ergebnis wird nicht zwischengespeichert; beim Zurück und erneut Öffnen erst Spinner. Letztes Ergebnis je Projekt im Speicher halten und sofort zeigen, im Hintergrund aktualisieren. Nutzen: schneller. · M · Mac — ✅ ListPullsPreviews.swift
+273. `ios/App/ListExtras.swift:45` — Nach Pull-to-Refresh kein Zeitstempel; Footer EN „Updated \(relative)“ / DE „Stand \(relative)“. Nutzen: Frische sichtbar. · S · Mac — ✅ ListPullsPreviews.swift
 
 ### PullListView (ios/App/ListExtras.swift)
 
 274. ✅ `ios/App/ListExtras.swift:62` — „Checks grün“ / „Checks rot“ sind Farbwörter (ungünstig für Farbenblinde und VoiceOver); EN „checks passed“ / DE „Checks bestanden“ und EN „checks failed“ / DE „Checks fehlgeschlagen“. Nutzen: Bedeutung statt Farbe. · S · Cloud — erledigt: DE „Checks bestanden/fehlgeschlagen“ statt Farbwörter
-275. `ios/App/ListExtras.swift:64` — Bestandene Checks in `.secondary`; in `Color.successText`, laufende in Aktiv-Farbe. Nutzen: Status auf einen Blick. · S · Mac
-276. `ios/App/ListExtras.swift:68` — „Auf GitHub öffnen“ ist ein kleiner Link in `.caption` (Tap-Ziel < 44 pt), die Zeile selbst reagiert nicht; ganze Zeile als `Link` bzw. Button. Nutzen: großes Ziel. · S · Mac
-277. `ios/App/ListExtras.swift:57` — Zeile besteht für VoiceOver aus 3–4 Elementen; `.accessibilityElement(children: .combine)` und Öffnen als Standardaktion. Nutzen: ein Wisch je PR. · S · Mac
-278. `ios/App/ListExtras.swift:60` — „Entwurf“ nur als Text im Kleingedruckten; als Kapsel-Badge vor dem Titel und Titel in `.secondary`. Nutzen: Entwürfe sofort erkennbar. · S · Mac
-279. `ios/App/ListExtras.swift:60` — Bots („dependabot[bot]“) mit gleichem Gewicht wie Menschen; Schalter in der Toolbar EN „Hide bots“ / DE „Bots ausblenden“. Nutzen: echte PRs zuerst. · M · Mac
-280. `ios/App/ListExtras.swift:60` — Bei „Namen ausblenden“ werden Autorennamen (Personen) weiter gezeigt; dann ausblenden. Nutzen: Vorführmodus ohne Personennamen. · S · Mac
-281. `ios/App/ListExtras.swift:58` — PR-Titel können bei „Namen ausblenden“ den Projektnamen enthalten; Hinweis oder Titel maskieren wie Commit-Titel an anderer Stelle. Nutzen: Vorführmodus dicht. · S · Mac
-282. `ios/App/ListExtras.swift:57` — Kontextmenü je PR fehlt: EN „Copy link“ / DE „Link kopieren“, EN „Share“ / DE „Teilen“, EN „Copy number“ / DE „Nummer kopieren“. Nutzen: schnelles Weitergeben. · S · Mac
-283. `ios/App/ListExtras.swift:56` — Kein Hinweis, welche PRs schon im wartenden Stand enthalten (gemergt) sind und welche noch offen; offene PRs gehen nicht mit live — Kopfzeile EN „Open PRs are not part of the next deploy.“ / DE „Offene PRs gehen beim nächsten Deploy nicht mit.“. Nutzen: Missverständnis vermeiden. · S · Mac
-284. `ios/App/ListExtras.swift:71` — Titel nennt das Projekt nicht; auf dem iPad in der Detailspalte unklar, welches Projekt; `.navigationSubtitle(p.shownName)` bzw. Titel EN „Pull requests · \(name)“. Nutzen: Kontext. · S · Mac
-285. `ios/App/ListExtras.swift:58` — Kein Alter des PRs; `OpenPull` hat kein Datum. In ClientGitHub `created_at`/`updated_at` mitlesen (Cloud, mit Test) und hier EN „opened 3 days ago“ / DE „vor 3 Tagen eröffnet“ zeigen. Nutzen: alte PRs erkennbar. · M · Mac
+275. `ios/App/ListExtras.swift:64` — Bestandene Checks in `.secondary`; in `Color.successText`, laufende in Aktiv-Farbe. Nutzen: Status auf einen Blick. · S · Mac — ✅ ListPullsPreviews.swift
+276. `ios/App/ListExtras.swift:68` — „Auf GitHub öffnen“ ist ein kleiner Link in `.caption` (Tap-Ziel < 44 pt), die Zeile selbst reagiert nicht; ganze Zeile als `Link` bzw. Button. Nutzen: großes Ziel. · S · Mac — ✅ ListPullsPreviews.swift
+277. `ios/App/ListExtras.swift:57` — Zeile besteht für VoiceOver aus 3–4 Elementen; `.accessibilityElement(children: .combine)` und Öffnen als Standardaktion. Nutzen: ein Wisch je PR. · S · Mac — ✅ ListPullsPreviews.swift
+278. `ios/App/ListExtras.swift:60` — „Entwurf“ nur als Text im Kleingedruckten; als Kapsel-Badge vor dem Titel und Titel in `.secondary`. Nutzen: Entwürfe sofort erkennbar. · S · Mac — ✅ ListPullsPreviews.swift
+279. `ios/App/ListExtras.swift:60` — Bots („dependabot[bot]“) mit gleichem Gewicht wie Menschen; Schalter in der Toolbar EN „Hide bots“ / DE „Bots ausblenden“. Nutzen: echte PRs zuerst. · M · Mac — ✅ ListPullsPreviews.swift
+280. `ios/App/ListExtras.swift:60` — Bei „Namen ausblenden“ werden Autorennamen (Personen) weiter gezeigt; dann ausblenden. Nutzen: Vorführmodus ohne Personennamen. · S · Mac — ✅ ListPullsPreviews.swift
+281. `ios/App/ListExtras.swift:58` — PR-Titel können bei „Namen ausblenden“ den Projektnamen enthalten; Hinweis oder Titel maskieren wie Commit-Titel an anderer Stelle. Nutzen: Vorführmodus dicht. · S · Mac — ✅ ListPullsPreviews.swift
+282. `ios/App/ListExtras.swift:57` — Kontextmenü je PR fehlt: EN „Copy link“ / DE „Link kopieren“, EN „Share“ / DE „Teilen“, EN „Copy number“ / DE „Nummer kopieren“. Nutzen: schnelles Weitergeben. · S · Mac — ✅ ListPullsPreviews.swift
+283. `ios/App/ListExtras.swift:56` — Kein Hinweis, welche PRs schon im wartenden Stand enthalten (gemergt) sind und welche noch offen; offene PRs gehen nicht mit live — Kopfzeile EN „Open PRs are not part of the next deploy.“ / DE „Offene PRs gehen beim nächsten Deploy nicht mit.“. Nutzen: Missverständnis vermeiden. · S · Mac — ✅ ListPullsPreviews.swift
+284. `ios/App/ListExtras.swift:71` — Titel nennt das Projekt nicht; auf dem iPad in der Detailspalte unklar, welches Projekt; `.navigationSubtitle(p.shownName)` bzw. Titel EN „Pull requests · \(name)“. Nutzen: Kontext. · S · Mac — ✅ ListPullsPreviews.swift
+285. `ios/App/ListExtras.swift:58` — Kein Alter des PRs; `OpenPull` hat kein Datum. In ClientGitHub `created_at`/`updated_at` mitlesen (Cloud, mit Test) und hier EN „opened 3 days ago“ / DE „vor 3 Tagen eröffnet“ zeigen. Nutzen: alte PRs erkennbar. · M · Mac — ✅ ListPullsPreviews.swift
 286. ✅ `ios/App/Clients.swift:419` — `OpenPull` um `createdAt: Date?` erweitern und in ClientGitHub aus `created_at` füllen; Test mit Fixture in `ios/Tests`. Nutzen: Grundlage für Alter und Sortierung. · M · Cloud — erledigt: OpenPull.createdAt ergänzt, Parser als GitHub.pull(_:) aus created_at; Fixture-Check in ui74-detail.
-287. `ios/App/ListExtras.swift:56` — Sortierung fehlt (neueste, älteste, Checks rot zuerst); Menü in der Toolbar. Nutzen: rote Checks zuerst. · M · Mac
-288. `ios/App/ListExtras.swift:68` — GitHub-Link öffnet Safari; wenn die GitHub-App installiert ist, öffnet iOS per Universal Link ohnehin die App — aber In-App-Safari (`SFSafariViewController`) als Option für schnelles Zurück. Nutzen: kein App-Wechsel. · M · Mac
-289. `ios/App/ListExtras.swift:61` — Bei `checks == nil` steht nichts; EN „no checks“ / DE „keine Checks“ in `.tertiary` würde Lücke erklären. Nutzen: kein Rätseln. · S · Mac
-290. `ios/App/ListExtras.swift:58` — Titel `.callout` ohne `lineLimit`; sehr lange Titel auf 3 Zeilen begrenzen (bei AX ohne Grenze). Nutzen: ruhigere Liste. · S · Mac
-291. `ios/App/ListExtras.swift:56` — Hardware-Tastatur: Pfeiltasten wählen PR, Return öffnet (`List(selection:)` + `onKeyPress(.return)`). Nutzen: iPad-Tastatur. · M · Mac
+287. `ios/App/ListExtras.swift:56` — Sortierung fehlt (neueste, älteste, Checks rot zuerst); Menü in der Toolbar. Nutzen: rote Checks zuerst. · M · Mac — ✅ ListPullsPreviews.swift
+288. `ios/App/ListExtras.swift:68` — GitHub-Link öffnet Safari; wenn die GitHub-App installiert ist, öffnet iOS per Universal Link ohnehin die App — aber In-App-Safari (`SFSafariViewController`) als Option für schnelles Zurück. Nutzen: kein App-Wechsel. · M · Mac — ✅ ListPullsPreviews.swift
+289. `ios/App/ListExtras.swift:61` — Bei `checks == nil` steht nichts; EN „no checks“ / DE „keine Checks“ in `.tertiary` würde Lücke erklären. Nutzen: kein Rätseln. · S · Mac — ✅ ListPullsPreviews.swift
+290. `ios/App/ListExtras.swift:58` — Titel `.callout` ohne `lineLimit`; sehr lange Titel auf 3 Zeilen begrenzen (bei AX ohne Grenze). Nutzen: ruhigere Liste. · S · Mac — ✅ ListPullsPreviews.swift
+291. `ios/App/ListExtras.swift:56` — Hardware-Tastatur: Pfeiltasten wählen PR, Return öffnet (`List(selection:)` + `onKeyPress(.return)`). Nutzen: iPad-Tastatur. · M · Mac — ✅ ListPullsPreviews.swift
 292. ✅ `ios/App/ListExtras.swift:56` — Leertext „Keine offenen Pull Requests.“ → mit Symbol und EN „No open pull requests. Merged changes show under “Waiting”.“ / DE „Keine offenen Pull Requests. Gemergte Änderungen stehen unter „Wartet“.“. Nutzen: erklärt, wo die Änderungen sind. · S · Cloud — erledigt: Leertext: „Keine offenen Pull Requests. Gemergte Änderungen stehen in der Liste unter „Wartet“.“ (ohne Symbol, das wäre View-Code).
 
 ### PreviewListView (ios/App/ListExtras.swift)
 
-293. `ios/App/ListExtras.swift:81` — Ohne Titel steht der Branch doppelt (Titel und Unterzeile); Unterzeile dann nur die Zeit. Nutzen: keine Wiederholung. · S · Mac
-294. `ios/App/ListExtras.swift:84` — Nur der kleine Link „Vorschau öffnen“ reagiert; ganze Zeile als Link, Teilen als Kontextmenü. Nutzen: großes Ziel. · S · Mac
-295. `ios/App/ListExtras.swift:87` — Teilen-Symbol allein hat ein Tap-Ziel unter 44 pt; `.frame(minWidth: 44, minHeight: 44)`. Nutzen: treffbar. · S · Mac
-296. `ios/App/ListExtras.swift:87` — Neben Teilen EN „Copy link“ / DE „Link kopieren“ (Kontextmenü). Nutzen: häufigster Weg in Chat. · S · Mac
+293. `ios/App/ListExtras.swift:81` — Ohne Titel steht der Branch doppelt (Titel und Unterzeile); Unterzeile dann nur die Zeit. Nutzen: keine Wiederholung. · S · Mac — ✅ ListPullsPreviews.swift
+294. `ios/App/ListExtras.swift:84` — Nur der kleine Link „Vorschau öffnen“ reagiert; ganze Zeile als Link, Teilen als Kontextmenü. Nutzen: großes Ziel. · S · Mac — ✅ ListPullsPreviews.swift
+295. `ios/App/ListExtras.swift:87` — Teilen-Symbol allein hat ein Tap-Ziel unter 44 pt; `.frame(minWidth: 44, minHeight: 44)`. Nutzen: treffbar. · S · Mac — ✅ ListPullsPreviews.swift (Teilen jetzt im Kontextmenü der ganzen Zeile, 294)
+296. `ios/App/ListExtras.swift:87` — Neben Teilen EN „Copy link“ / DE „Link kopieren“ (Kontextmenü). Nutzen: häufigster Weg in Chat. · S · Mac — ✅ ListPullsPreviews.swift
 297. ⏭ `ios/App/ListExtras.swift:84` — Vorschau in In-App-Safari öffnen (`SFSafariViewController`), damit man schnell zurück ist. Nutzen: kein App-Wechsel. · M · Mac — doppelt zu IDEEN-73 55
-298. `ios/App/ListExtras.swift:87` — QR-Code der Vorschau-URL zeigen (EN „Show QR code“ / DE „QR-Code zeigen“), um sie auf einem anderen Gerät zu testen; bei „Namen ausblenden“ aus. Nutzen: Test auf Tablet/Desktop ohne Abtippen. · M · Mac
-299. `ios/App/ListExtras.swift:80` — VoiceOver: drei Elemente je Vorschau; `.accessibilityElement(children: .combine)` mit Aktionen „Öffnen“ und „Teilen“. Nutzen: ein Wisch je Vorschau. · S · Mac
-300. `ios/App/ListExtras.swift:82` — Lange Branch-Namen („feature/checkout-redesign-step-3“) hinten abgeschnitten; `truncationMode(.middle)`, `lineLimit(1)`. Nutzen: Anfang und Ende sichtbar. · S · Mac
+298. `ios/App/ListExtras.swift:87` — QR-Code der Vorschau-URL zeigen (EN „Show QR code“ / DE „QR-Code zeigen“), um sie auf einem anderen Gerät zu testen; bei „Namen ausblenden“ aus. Nutzen: Test auf Tablet/Desktop ohne Abtippen. · M · Mac — ✅ ListPullsPreviews.swift
+299. `ios/App/ListExtras.swift:80` — VoiceOver: drei Elemente je Vorschau; `.accessibilityElement(children: .combine)` mit Aktionen „Öffnen“ und „Teilen“. Nutzen: ein Wisch je Vorschau. · S · Mac — ✅ ListPullsPreviews.swift
+300. `ios/App/ListExtras.swift:82` — Lange Branch-Namen („feature/checkout-redesign-step-3“) hinten abgeschnitten; `truncationMode(.middle)`, `lineLimit(1)`. Nutzen: Anfang und Ende sichtbar. · S · Mac — ✅ ListPullsPreviews.swift
 301. ✅ `ios/App/ListExtras.swift:79` — Leertext „Keine Vorschauen.“ erklärt nicht, wie welche entstehen; EN „No previews. Pushes to branches other than the production branch create them.“ / DE „Keine Vorschauen. Pushes auf andere Branches als den Produktions-Branch erzeugen sie.“. Nutzen: Erwartung erklärt. · S · Cloud — erledigt: Leertext Vorschauen erklärt, wie sie entstehen
-302. `ios/App/ListExtras.swift:81` — Kein Zustand der Vorschau (bereit/fehlgeschlagen/baut); `PreviewDeploy` um Zustand erweitern und Symbol zeigen. Nutzen: kaputte Vorschau nicht erst nach Öffnen erkennen. · M · Mac
+302. `ios/App/ListExtras.swift:81` — Kein Zustand der Vorschau (bereit/fehlgeschlagen/baut); `PreviewDeploy` um Zustand erweitern und Symbol zeigen. Nutzen: kaputte Vorschau nicht erst nach Öffnen erkennen. · M · Mac — ✅ ListPullsPreviews.swift
 303. ⏭ `ios/App/Clients.swift:401` — `PreviewDeploy` um `state: String?` erweitern und in ClientVercel/ClientRender aus der Antwort füllen; Fixture-Test. Nutzen: Grundlage für das Zustandssymbol. · M · Cloud — übersprungen: Zweifelhaft: Vercel liest nur state=READY-Previews, Render hat keine Previews; das Feld wäre immer READY.
-304. `ios/App/ListExtras.swift:92` — Titel ohne Projekt; `.navigationSubtitle(p.shownName)` auf dem iPad. Nutzen: Kontext in der Detailspalte. · S · Mac
-305. `ios/App/ListExtras.swift:84` — Bei „Namen ausblenden“ ist Teilen aus, der Link „Vorschau öffnen“ zeigt die URL aber beim langen Drücken (Link-Vorschau) trotzdem; Link-Vorschau dann mit `.contextMenu {}` unterdrücken. Nutzen: Vorführmodus dicht. · S · Mac
-306. `ios/App/ListExtras.swift:82` — Zeit als „vor 3 Tagen“, aber kein Commit; wenn vorhanden SHA (7) ergänzen. Nutzen: Vorschau einem Stand zuordnen. · S · Mac
-307. `ios/App/ListExtras.swift:79` — Viele Vorschauen (100+ Branches): nach Branch gruppieren, nur die neueste je Branch, Rest per „Ältere zeigen“. Nutzen: übersichtlich. · M · Mac
+304. `ios/App/ListExtras.swift:92` — Titel ohne Projekt; `.navigationSubtitle(p.shownName)` auf dem iPad. Nutzen: Kontext in der Detailspalte. · S · Mac — ✅ ListPullsPreviews.swift
+305. `ios/App/ListExtras.swift:84` — Bei „Namen ausblenden“ ist Teilen aus, der Link „Vorschau öffnen“ zeigt die URL aber beim langen Drücken (Link-Vorschau) trotzdem; Link-Vorschau dann mit `.contextMenu {}` unterdrücken. Nutzen: Vorführmodus dicht. · S · Mac — ✅ ListPullsPreviews.swift
+306. `ios/App/ListExtras.swift:82` — Zeit als „vor 3 Tagen“, aber kein Commit; wenn vorhanden SHA (7) ergänzen. Nutzen: Vorschau einem Stand zuordnen. · S · Mac — ✅ ListPullsPreviews.swift
+307. `ios/App/ListExtras.swift:79` — Viele Vorschauen (100+ Branches): nach Branch gruppieren, nur die neueste je Branch, Rest per „Ältere zeigen“. Nutzen: übersichtlich. · M · Mac — ✅ ListPullsPreviews.swift
 
 ### SelectProjectsView (ios/App/ListExtras.swift)
 

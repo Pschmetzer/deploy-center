@@ -175,9 +175,9 @@ struct Vercel {
                                 sha: d.str("meta.githubCommitSha"), title: firstLine(d.str("meta.githubCommitMessage")), current: id == cur)
         }
     }
-    /// The newest ready preview of every branch, newest first (read only).
+    /// The newest preview of every branch, newest first, with its state: a broken or building one shows as such (read only).
     func previews(_ p: PhoneProject) async throws -> [PreviewDeploy] {
-        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60&state=READY")) as? JSON)?["deployments"] as? [JSON]) ?? []
+        let list = ((try await http.get(t("/v6/deployments?projectId=\(p.id)&limit=60")) as? JSON)?["deployments"] as? [JSON]) ?? []
         var seen = Set<String>()
         return list.compactMap { d in
             guard d.str("target") != "production", let id = d.str("uid"), let host = d.str("url"),
@@ -186,7 +186,8 @@ struct Vercel {
             guard seen.insert(branch.isEmpty ? id : branch).inserted else { return nil }
             return PreviewDeploy(id: id, url: url, branch: LogMask.mask(branch) ?? "",
                                  title: firstLine(d.str("meta.githubCommitMessage")).flatMap { LogMask.mask($0) },
-                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) })
+                                 at: d.int("created").map { Date(timeIntervalSince1970: Double($0) / 1000) },
+                                 state: d.str("state") ?? d.str("readyState"), sha: d.str("meta.githubCommitSha").map { String($0.prefix(7)) })
         }
     }
 
