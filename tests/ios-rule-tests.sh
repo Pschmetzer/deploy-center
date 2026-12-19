@@ -24,8 +24,20 @@ python3 -I ios/Tests/check-managed-config.py || fails=$((fails+1))
 echo "--- the team rules of the iPhone app (ios/App/TeamRules.swift): its fixture is a file deploys accepts, and its checks"
 if DEPLOYS_CONFIG="$(mktemp -d)" bash ./deploys team validate ios/Tests/fixtures/team/deploy-center.json >/dev/null; then echo "ok   the team fixture passes deploys team validate"
 else echo "FAIL ios/Tests/fixtures/team/deploy-center.json: deploys team validate refuses it"; fails=$((fails+1)); fi
-if team_out="$(bash ios/Tests/team-rules.sh 2>&1)"; then grep -v '^ok' <<<"$team_out" || true
+audit_out="$(mktemp)"; rm -f "$audit_out"
+if team_out="$(AUDIT_OUT="$audit_out" bash ios/Tests/team-rules.sh 2>&1)"; then grep -v '^ok' <<<"$team_out" || true
 else printf '%s\n' "$team_out" | grep -v '^ok' | tail -n 20; fails=$((fails+1)); fi
+echo "--- the audit log of the iPhone app (ios/App/AuditLog.swift): deploys journal verify checks a file the app wrote"
+if [ -s "$audit_out" ]; then
+  v="$(DEPLOYS_CONFIG="$(mktemp -d)" DEPLOYS_JOURNAL="$audit_out" bash ./deploys journal verify --json 2>/dev/null)" || true
+  if [ "$(jq -c '[.lines, .linked, (.broken | length)]' <<<"${v:-null}" 2>/dev/null)" = "[5,4,0]" ]; then echo "ok   deploys journal verify: the iPhone's chain holds"
+  else echo "FAIL deploys journal verify on the iPhone's audit log: ${v:-no answer}"; fails=$((fails+1)); fi
+  sed -i.bak '3s/shop-api/shop-apx/' "$audit_out"
+  v="$(DEPLOYS_CONFIG="$(mktemp -d)" DEPLOYS_JOURNAL="$audit_out" bash ./deploys journal verify --json 2>/dev/null)" || true
+  if [ "$(jq -c '.broken' <<<"${v:-null}" 2>/dev/null)" = "[4]" ]; then echo "ok   deploys journal verify: a changed iPhone line is found"
+  else echo "FAIL deploys journal verify missed a changed line: ${v:-no answer}"; fails=$((fails+1)); fi
+  rm -f "$audit_out" "$audit_out.bak"
+else echo "skip the audit log cross-check (no swiftc here)"; fi
 
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"
