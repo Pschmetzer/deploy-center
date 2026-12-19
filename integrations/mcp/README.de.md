@@ -197,6 +197,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_now()` | `deploys now --json` | Was wartet, was fehlschlägt, Speed-Modus und Festplatte auf einen Blick. |
 | `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | Was sich in der installierten Version geändert hat (oder seit einer älteren), aus dem CHANGELOG. |
 | `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude-Läufe und Tokens der Konflikt-Fixes je Repo. |
+| `deploys_claude_usage(days?, today?, project?, top?)` | `deploys claude-usage --json` | Tokens und geschätzte Kosten der Claude-Code-Sitzungen auf diesem Mac je Modell, Projekt, Tag und Sitzung, aus den lokalen Verläufen. |
 | `deploys_repo_match(project?)` | `deploys repo-match --all --json` | Das GitHub-Repo, aus dem ein Projekt ohne Git-Quelle wahrscheinlich deployt. |
 | `deploys_jobs()` | `deploys jobs --json` | Jeder Hintergrund-Job, an oder aus, und ob er deployen oder mergen kann. |
 | `deploys_evening()` | `deploys evening last --json` | Der neueste gespeicherte Abendbericht: die Zahlen des Tages. |
@@ -226,6 +227,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | Was in den letzten 1–168 Stunden passiert ist: deployt, fehlgeschlagen, gemergt, an Autofix übergeben, wartend, Bereitschaft. Keine Mitteilung, keine Datei. |
 | `deploys_codex_last(repo?, severity?)` | `deploys codex last --json` | Der neueste Codex-Bug-Scan: Funde nummeriert (n), mit Schwere, Datei, Zeile, Titel und Detail je Repo; noch kein Scan ergibt `{scan:null}`. Nichts wird gescannt oder behoben; den Fix-PR öffnet `deploys codex fix <n>` im Terminal. |
 | `deploys_prs()` | `deploys prs --json` | Deine offenen Pull Requests in allen Repos und was jeden blockiert. Nur lesend: nichts wird aufgelöst oder gemergt. |
+| `deploys_agents()` | `deploys agents --json` | Die Claude-Code-Subagents jedes Repos mit ihrem Stand und Agents, die in einem offenen PR warten. Nur lesend: Hinzufügen, Aktualisieren oder Entfernen ist `deploys agents … --yes`, die Entscheidung eines Menschen. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Zwei Projekte nebeneinander (Staging und Produktion): Plattform, Branch, Auto-Deploy, Live-Commit, Zustand, Alter und welche Zeilen sich unterscheiden. Nur lesend. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Hinzugefügte Zeilen in dem, was auf Live wartet, die wie ein Schlüssel oder Token aussehen: Datei und maskierte Zeile, nie das Secret. Exit 1 (gefunden) ist eine Antwort. Nur lesend. |
 | `deploys_shipped(project?, days?)` | `deploys shipped [<project>] --days N --json` | Welche Pull Requests jeder Deploy live gebracht hat (1–366 Tage, Standard 7), aus dem Journal. |

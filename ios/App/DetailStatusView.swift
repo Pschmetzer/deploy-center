@@ -1,12 +1,16 @@
-// The status section at the top of a project's detail (IDEEN-74 B, items 455-489). The rules are in DetailStatus.swift.
+// The status section at the top of a project's detail (IDEEN-74 B, items 455-497). The rules are in DetailStatus.swift.
 
 import SwiftUI
 
 struct DetailStatusSection: View {
     @ObservedObject var store: PhoneStore
     let project: PhoneProject
+    /// Jumps to the waiting commits; set by the detail (B488).
+    var showPending: (() -> Void)? = nil
     @State private var mutedNotes = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
     @State private var typical: TimeInterval?
+    @State private var records: [DeployRecord] = []
+    @State private var hiddenUntil: Date?
     @AppStorage("notify") private var notify = false
 
     var body: some View {
@@ -17,8 +21,14 @@ struct DetailStatusSection: View {
             .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
                 let now = UserDefaults.standard.stringArray(forKey: NoteChoice.mutedKey) ?? []
                 if now != mutedNotes { mutedNotes = now }
+                let until = Snooze.active()[p.key]
+                if until != hiddenUntil { hiddenUntil = until }
             }
-            .task(id: p.key) { typical = BuildTime.typical(HistoryCache.load(p.key) ?? []) }
+            .task(id: p.key) {
+                records = HistoryCache.load(p.key) ?? []
+                typical = BuildTime.typical(records)
+                hiddenUntil = Snooze.active()[p.key]
+            }
             LabeledContent(L("Platform", "Plattform")) {
                 iconText(p.provider.rawValue, DetailStatus.platformSymbol(p.provider))
             }
@@ -71,7 +81,8 @@ struct DetailStatusSection: View {
                 }
             }
             // One clock for the three times, so they move together.
-            if (p.oldestPendingAt != nil && p.changed) || p.liveAt != nil || ((p.building || p.failed) && p.latestAt != nil) {
+            let finished = p.building || p.failed ? nil : DetailCommits.lastFinished(records)
+            if (p.oldestPendingAt != nil && p.changed) || p.liveAt != nil || ((p.building || p.failed) && p.latestAt != nil) || finished != nil {
                 TimelineView(.periodic(from: .now, by: 30)) { ctx in
                     if let d = p.oldestPendingAt, p.changed {
                         timeRow(L("Waiting since", "Wartet seit"), d, now: ctx.date)
@@ -79,6 +90,12 @@ struct DetailStatusSection: View {
                     }
                     if let d = p.liveAt { timeRow(L("Live for", "Live seit"), d, now: ctx.date) }
                     if p.building || p.failed, let d = p.latestAt { timeRow(L("Last build began", "Letzter Build begann"), d, now: ctx.date) }
+                    // After a build that went through: when it ended and how long it took (B480).
+                    if let f = finished {
+                        let ago = ctx.date.timeIntervalSince(f.at) < 60 ? L("just now", "gerade eben") : L("\(DetailStatus.span(ctx.date.timeIntervalSince(f.at))) ago", "vor \(DetailStatus.span(ctx.date.timeIntervalSince(f.at)))")
+                        LabeledContent(L("Last build finished", "Letzter Build fertig")) { Text(ago + " · " + L("took \(DeployStats.duration(f.took))", "dauerte \(DeployStats.duration(f.took))")) }
+                            .contextMenu { Text(f.at.formatted(date: .abbreviated, time: .shortened)) }
+                    }
                 }
             }
             if notify {
@@ -91,37 +108,63 @@ struct DetailStatusSection: View {
             } else {
                 LabeledContent(L("Notifications", "Mitteilungen"), value: L("off (see Settings)", "aus (siehe Einstellungen)"))
             }
+            // Hide and mute for a while, as in the list (B484): it leaves the waiting list, widgets and notes until then.
+            Menu {
+                ForEach(SnoozeLength.available(), id: \.self) { l in
+                    Button(l.title) { Snooze.hide(p.key, for: l); hiddenUntil = Snooze.active()[p.key] }
+                }
+                if hiddenUntil != nil {
+                    Button(L("Show again", "Wieder zeigen")) { Snooze.show(p.key); hiddenUntil = nil }
+                }
+            } label: {
+                LabeledContent(L("Hide and mute", "Ausblenden und stumm")) {
+                    Text(hiddenUntil.map { L("until \($0.formatted(date: .omitted, time: .shortened))", "bis \($0.formatted(date: .omitted, time: .shortened))") } ?? L("off", "aus"))
+                }
+            }
+            .sensoryFeedback(.selection, trigger: hiddenUntil)
             // The Mac's rating of what waits (iPhone link); the phone cannot work it out itself.
             if p.changed, !store.demo, !store.ignoreLink, let s = store.autopilot,
                let rated = DetailStatus.risk(risks: s.autopilot.risks, key: DetailStatus.riskKey(provider: p.provider, name: p.name, id: p.id), noteAt: s.at, staleAfter: AutopilotCard.staleAfter) {
                 let high = rated.level == "red"
-                Label(L("From your Mac: ", "Vom Mac: ") + (high ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")) + (rated.reason.map { " · " + $0 } ?? ""),
-                      systemImage: high ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
+                let risk = Label(L("From your Mac: ", "Vom Mac: ") + (high ? L("Risk: high", "Risiko: hoch") : L("Risk: medium", "Risiko: mittel")) + (rated.reason.map { " · " + $0 } ?? ""),
+                                 systemImage: high ? "exclamationmark.octagon.fill" : "exclamationmark.triangle.fill")
                     .foregroundStyle(high ? Color.errorText : Color.warningText)
+                // A tap shows the commits the rating is about (B488).
+                if let showPending {
+                    Button(action: showPending) { risk }
+                        .accessibilityHint(L("Shows the waiting commits", "Zeigt die wartenden Commits"))
+                } else { risk }
             }
             if let e = p.fetchError {
-                Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.errorText)
+                Label(e, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.errorText).textSelection(.enabled)
+                // The same help as under a failed build's log (B490).
+                if let h = FailureHint.hint(for: e), let u = FailureHint.url(for: h, german: appIsGerman) {
+                    Link(L("Open the troubleshooting guide", "Fehlerhilfe öffnen"), destination: u).font(.footnote)
+                }
                 Button(L("Try again", "Erneut versuchen")) { Task { await store.refreshByHand() } }.font(.footnote)
             }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if p.autoDeploy && p.provider == .vercel {
-                    Text(L("To turn it off for Vercel use the Mac app or “deploys vercel off”: it disconnects Git and remembers the repository.",
-                           "Bei Vercel schaltest du es in der Mac-App oder mit „deploys vercel off“ ab: Das trennt Git und merkt sich das Repository."))
+                    // The command as code, not with its backticks (B491), and one tap copies it for the Mac (B493).
+                    Text(markdown(L("To turn it off for Vercel use the Mac app or `\(Self.vercelOff)`: it disconnects Git and remembers the repository.",
+                                    "Bei Vercel schaltest du es in der Mac-App oder mit `\(Self.vercelOff)` ab: Das trennt Git und merkt sich das Repository.")))
+                        .contextMenu { Button { UIPasteboard.general.string = Self.vercelOff } label: { Label(L("Copy command", "Befehl kopieren"), systemImage: "doc.on.doc") } }
+                    Button { UIPasteboard.general.string = Self.vercelOff } label: { Label(L("Copy command", "Befehl kopieren"), systemImage: "doc.on.doc") }
+                        .font(.footnote)
                 }
                 if p.autoDeploy && p.provider == .render {
-                    Text(L("Every push to \(p.branch ?? "the branch") builds and goes live, and each build can cost build minutes.",
-                           "Jeder Push auf \(p.branch ?? "den Branch") baut und geht live, und jeder Build kann Build-Minuten kosten."))
+                    Text(DetailCommits.renderAutoText(branch: p.branch, minutes: DetailCommits.buildMinutes(records, since: DetailCommits.monthStart())))
                 }
                 if p.openPRsCapped { Text(L("GitHub counts up to 100 open pull requests here.", "GitHub zählt hier bis zu 100 offene Pull Requests.")) }
-                if store.stale.contains(p.provider) {
-                    Text(L("\(p.provider.rawValue) could not be reached just now. Showing the last state read.",
-                           "\(p.provider.rawValue) war gerade nicht erreichbar. Gezeigt wird der zuletzt gelesene Stand."))
-                }
             }
         }
         .labeledContentStyle(StackedWhenLarge())
     }
+
+    static let vercelOff = "deploys vercel off"
+
+    private func markdown(_ s: String) -> AttributedString { (try? AttributedString(markdown: s)) ?? AttributedString(s) }
 
     /// A small icon before a value: Label would draw it large inside LabeledContent.
     private func iconText(_ text: String, _ symbol: String) -> some View {

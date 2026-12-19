@@ -398,3 +398,30 @@ extension ListToast {
     }
     static func unpinned(_ n: Int) -> String { L("\(n) unpinned", "\(n) nicht mehr angeheftet") }
 }
+
+/// The order and filter of a project's open pull requests (IDEEN-74 ui 279, 281, 287).
+enum PullOrder: String, CaseIterable {
+    case newest, oldest, failedFirst
+    var title: String {
+        switch self {
+        case .newest: L("Newest first", "Neueste zuerst")
+        case .oldest: L("Oldest first", "Älteste zuerst")
+        case .failedFirst: L("Failed checks first", "Rote Checks zuerst")
+        }
+    }
+    /// "dependabot[bot]", "renovate[bot]": GitHub marks app accounts this way.
+    static func isBot(_ author: String) -> Bool { author.lowercased().hasSuffix("[bot]") }
+    static func arranged(_ pulls: [OpenPull], _ order: PullOrder, hideBots: Bool) -> [OpenPull] {
+        let list = hideBots ? pulls.filter { !isBot($0.author) } : pulls
+        func rank(_ c: OpenPull.Checks?) -> Int { c == .failed ? 0 : c == .running ? 1 : 2 }
+        switch order {
+        case .newest: return list.sorted { $0.number > $1.number }
+        case .oldest: return list.sorted { $0.number < $1.number }
+        case .failedFirst: return list.sorted { rank($0.checks) != rank($1.checks) ? rank($0.checks) < rank($1.checks) : $0.number > $1.number }
+        }
+    }
+    /// A title with the project's name replaced by its stand-in, for "Hide names".
+    static func masked(_ title: String, name: String, alias: String) -> String {
+        name.isEmpty ? title : title.replacingOccurrences(of: name, with: alias, options: .caseInsensitive)
+    }
+}

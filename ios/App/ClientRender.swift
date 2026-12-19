@@ -31,8 +31,21 @@ struct Render {
 
     func whoami() async throws -> String {
         let owners = ((try await http.get("/owners?limit=20")) as? [JSON] ?? []).compactMap { $0.str("owner.name") ?? $0.str("owner.email") }
+        // The number of services too: a wrong account shows at once (IDEEN-74 ui 1245).
+        let n = ((try? await http.get("/services?limit=100")) as? [JSON])?.count
         return L("Workspaces: ", "Workspaces: ") + (owners.isEmpty ? "–" : owners.joined(separator: ", "))
+            + (n.map { " · " + plural($0, ("service", "Dienst"), ("services", "Dienste"), atLeast: $0 == 100) } ?? "")
     }
+
+    /// The workspaces of the key (ideas 74 A9), to pick one per account.
+    struct Owner: Equatable { var id: String; var name: String; var type: String? }
+    static func ownerList(_ list: [JSON]?) -> [Owner] {
+        (list ?? []).compactMap { o in
+            guard let id = o.str("owner.id") else { return nil }
+            return Owner(id: id, name: o.str("owner.name") ?? o.str("owner.email") ?? id, type: o.str("owner.type"))
+        }
+    }
+    func owners() async throws -> [Owner] { Self.ownerList(try await http.get("/owners?limit=100") as? [JSON]) }
 
     /// The services, and notes on what could not be read completely.
     func projects() async throws -> (list: [PhoneProject], notes: [String]) {
@@ -98,13 +111,15 @@ struct Render {
     }
 
     /// The commit the person saw is pinned (`commitId`); without a known head Render builds the branch head.
-    static func deployBody(_ p: PhoneProject) -> JSON {
+    /// `clearCache`: build without Render's build cache ("Build without cache" when nothing is new).
+    static func deployBody(_ p: PhoneProject, clearCache: Bool = false) -> JSON {
         var b = JSON()
         if let sha = p.headSha, !p.foreignRepo, !sha.isEmpty { b["commitId"] = sha }
+        if clearCache { b["clearCache"] = "clear" }
         return b
     }
-    func deploy(_ p: PhoneProject) async throws -> String {
-        let r = try await http.request("POST", "/services/\(p.id)/deploys", body: Self.deployBody(p)) as? JSON
+    func deploy(_ p: PhoneProject, clearCache: Bool = false) async throws -> String {
+        let r = try await http.request("POST", "/services/\(p.id)/deploys", body: Self.deployBody(p, clearCache: clearCache)) as? JSON
         guard let id = r?.str("id") else { throw APIError(status: 0, message: L("Render returned no deploy id.", "Render hat keine Deploy-ID geliefert.")) }
         return id
     }

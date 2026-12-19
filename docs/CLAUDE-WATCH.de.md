@@ -1,0 +1,30 @@
+# Claude-Code-Sitzungen im Blick
+
+> Gekürzte Fassung: Vollständig und maßgeblich ist die englische Seite [CLAUDE-WATCH.md](CLAUDE-WATCH.md).
+
+Was die Claude-Code-Sitzungen auf diesem Mac verbrauchen und welche davon einen Blick brauchen. Alles hier liest nur die
+lokalen Verläufe (`~/.claude/projects` oder `DEPLOYS_CLAUDE_PROJECTS`) und zeigt oder meldet: Nichts wird begrenzt,
+gesperrt, beendet oder archiviert. Kein Nachrichtentext wird gezeigt oder gespeichert, nur Zahlen, Modelle, Ordner und Zeiten.
+
+## Tokens und Kosten pro Sitzung
+
+```bash
+deploys claude-usage                 # die letzten 7 Tage: je Modell, Projekt, Tag und die teuersten Sitzungen
+deploys claude-usage --today         # seit Mitternacht (die Tagessumme der Menüleiste)
+deploys claude-usage --days 30 --project shop-web --top 5
+deploys claude-usage --session 3f2a  # eine Sitzung (ihre ID oder deren Anfang)
+deploys claude-usage --today --json
+```
+
+Jede Antwort von Claude trägt im Verlauf ihre Tokens: Eingabe, Ausgabe, Cache-Schreiben und Cache-Lesen. Eine Antwort
+über mehrere Zeilen (Streaming) zählt einmal, Subagenten zählen zu ihrer Sitzung. Die Zahlen sind so aktuell wie die
+Verläufe: Eine laufende Sitzung zeigt, was sie bisher verbraucht hat.
+
+Die Kosten sind eine **Schätzung zu API-Listenpreisen** in USD je Million Tokens. Ein Claude-Abo rechnet nicht pro Token
+ab: Lies sie als Gewicht einer Sitzung, nicht als Rechnung. Eigene Preise gehören nach
+`~/.config/deploys/claude-prices.json` (der längste Schlüssel, mit dem die Modell-ID beginnt, gilt). Ein Modell ohne
+Preis zeigt `-`.
+
+- **Mac-App:** im Menü „Menüleiste zeigt“ → „Claude-Tokens heute“ zeigt die Tagessumme neben dem
+  Symbol; das Menü hat eine Zeile mit Tokens und Schätzung.
+- **MCP:** `deploys_claude_usage(days?, today?, project?, top?)`.

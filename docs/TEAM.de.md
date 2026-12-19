@@ -52,6 +52,8 @@ prüft dein Editor die Datei beim Tippen.
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
 | `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
+| `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
+| `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
@@ -74,6 +76,19 @@ Freezes lehnen `deploys deploy`, `deploy-changed`, geplante Deploys und die App 
 geht durch und landet im Journal, wie bei einem geschlossenen Fenster. `deploys freeze-breaches` zeigt Produktions-Deploys,
 die das Journal während eines Freezes ohne ein solches `--force` zeigt (aus dem Dashboard des Anbieters, per git push oder
 von einem Mac, der die Datei nicht gelesen hat).
+
+`"freezeExempt": true` unter `projects.<name>` hebt den Freeze auf oberster Ebene derselben Datei für dieses Projekt auf,
+etwa für eine Doku-Seite, die auch im Freeze live gehen darf. Ein Freeze im eigenen Eintrag, in einer anderen Datei oder in
+`overrides.json` gilt weiter; auf deinem Mac wird `freezeExempt` nicht beachtet, er kann also keinen Freeze aufheben.
+
+### Ein Weg zurück vor jedem Produktions-Deploy
+
+`"requireRollbackPlan": true` (auf oberster Ebene oder unter `projects.<name>`) lehnt einen Produktions-Deploy ab, wenn
+das Journal keinen erfolgreichen Produktions-Deploy dieses Projekts zeigt, zu dem man zurückrollen kann; eine Zahl (`30`)
+verlangt zusätzlich, dass er höchstens so viele Tage alt ist. Der erste Deploy eines Projekts geht mit `--force "erster
+Deploy"` durch und landet im Journal. Ein Projekt kann mit `false` den Standard seiner Datei senken; `overrides.json` auf
+deinem Mac kann ihn nur einschalten oder weniger Tage verlangen. Den ganzen Ablauf beschreibt
+[Change-Management](CHANGE-MANAGEMENT.de.md).
 
 ### Ein Release-Zug
 
@@ -239,6 +254,14 @@ ein Review ohne Commit weiter). Ein Label `deploy-approved-by:` an einem Pull Re
 Commit an der Spitze gesetzt wurde: Wer nach einer Freigabe pusht, braucht eine neue. Ein Label an einem Issue, das den
 Commit nennt, bleibt, denn es nennt genau diesen Commit. `overrides.json` auf deinem Mac kann es einschalten, nie aus.
 Die iPhone-App liest es noch nicht.
+
+### Freigaben mit Begründung
+
+`"approvalComment": true` (oben oder pro Projekt) zählt eine Freigabe nur mit einer geschriebenen Begründung, für das
+Audit. Ein Review braucht einen Text (ein leeres „Approve“ zählt nicht). Ein Label `deploy-approved-by:` braucht einen
+Kommentar derselben Person an diesem Issue oder Pull Request. Freigaben ohne Begründung werden in der Ablehnung und in
+`deploys team ask` genannt („Without a reason“), `unexplained` im JSON listet sie; sie zählen nicht. `overrides.json`
+auf deinem Mac kann es einschalten, nie aus. Die iPhone-App liest es noch nicht.
 
 ### Eine Freigabe aus dem Chat anfragen
 
