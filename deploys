@@ -185,6 +185,7 @@
 #
 #   deploys autofix [--dry-run] [--only <platform> <p> [--again]]   a failed build goes to Claude on this Mac (or a cloud routine), which opens a fix PR; once merged, a still-failed build is deployed at the fix commit
 #   deploys autofix dismiss <platform> <project>   no more automatic hand-overs until it is green
+#   deploys autofix stats [--days N] [--json]   the balance: hand-overs per project, how many ended in a merged fix, how long, which kinds of error Claude solves
 #   deploys autofix main on|off|status [--json]   preview build of main after merges, red goes to autofix (on; off stops these builds)
 #   deploys autofix engine [local|cloud]   where the fix runs: local (default, the claude CLI) or cloud (needs routine and set-token)
 #   deploys autofix --preview --only <platform> <p> [--json]   what a fire would send (masked log, prompt, routine id); sends nothing
@@ -585,7 +586,7 @@ if [ -f "$LIB_DIR/http.sh" ]; then . "$LIB_DIR/http.sh" || . "$LIB_DIR/http.sh" 
 declare -F parallel_limit >/dev/null || parallel_limit() { printf '%s' "$1"; }
 # The risk rules and hook_run, watch and verify, and the completion scripts live in lib/ (the script is kept under its
 # line ceiling, scripts/check-size.sh). A command whose file is missing says so; the rest works.
-for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
+for _l in locking names cliout ghcache risk verify completion nightly selfupdate preview domains forecast envdiff groups prepare perf perfclean perfdocker perfshed perffinished perfmcp perfmaint loadguard sessions localsessions desktopsessions locks repos stranded prs prsfix prscloud prstypecheck prscheck claudeprofiles confirm vercellive autofixcfg autofixstats autofixhang autofixmain autofixbisect autofixroot autofixlocal schedule morning autoship disk diskworktrees diskhistory diskschedule diskmap diskdupes diskextra diskdedupe diskapps diskjunk diskcompress diskarchive disklarge diskidle diskcopies diskgitshare; do
   # shellcheck source=/dev/null
   if [ -f "$LIB_DIR/$_l.sh" ]; then . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh" || . "$LIB_DIR/$_l.sh"; fi
 done; unset _l
@@ -4722,6 +4723,7 @@ case "${1:-} ${2:-}" in
   "autofix prompt")
     af_prompt ;;
   "autofix persist"|"autofix dismiss"|"autofix main") declare -F af_cfg_persist >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = dismiss ]; then af_cfg_dismiss "${@:3}"; elif [ "$2" = main ]; then af_cfg_main "${@:3}"; else af_cfg_persist "${@:3}"; fi ;;
+  "autofix stats") declare -F af_cfg_stats >/dev/null || die "lib/autofixstats.sh is not next to deploys."; af_cfg_stats "${@:3}" ;;
   "autofix schedule"|"autofix limits") declare -F af_cfg_limits >/dev/null || die "lib/autofixcfg.sh is not next to deploys."; if [ "$2" = schedule ]; then af_cfg_schedule "${@:3}"; else af_cfg_limits "${@:3}"; fi ;;
   "autofix sync")
     # For the app: bring the fires up to date with their PRs (merged, closed, open) without firing,

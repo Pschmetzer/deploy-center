@@ -1407,6 +1407,27 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Auto-deploy on again for one project, by the button in its menu (docs/IDEEN.md 44): the CLI connects
+    /// the remembered repo again (Vercel) or sets Render back to "On Commit". Every push builds then, so the
+    /// message says it. Only ever called from a click.
+    @discardableResult
+    func turnOnAutoDeploy(_ item: Item) async -> String? {
+        guard !observer else { return nil }
+        busyMessage = L("Turning on auto-deploy …", "Schalte Auto-Deploy ein …")
+        defer { busyMessage = nil }
+        do {
+            _ = try await Tool.run([item.platform.cli, "autodeploy-on", item.id])
+            await load(item.platform, fresh: true)
+            say(L("Auto-deploy is on again for \(Demo.mask(item.name))", "Auto-Deploy ist wieder an bei \(Demo.mask(item.name))"),
+                L("Every push builds now (costs build minutes).", "Jeder Push baut jetzt (kostet Build-Minuten)."), ok: true)
+            return nil
+        } catch {
+            await load(item.platform, fresh: true)
+            say(L("Auto-deploy not turned on", "Auto-Deploy nicht eingeschaltet"), error.localizedDescription, ok: false)
+            return error.localizedDescription
+        }
+    }
+
     func saveRenderKey(_ key: String) async -> String? {
         // The same cleaning as for an account: no quotes, spaces or backslashes; the key never in the error text.
         guard let clean = Accounts.cleanKey(key) else {
