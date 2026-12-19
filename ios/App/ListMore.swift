@@ -307,6 +307,7 @@ enum ListToast {
         case .hour: return L("\(name) hidden for 1 hour", "\(name) 1 Stunde ausgeblendet")
         case .tomorrow: return L("\(name) hidden until tomorrow", "\(name) bis morgen ausgeblendet")
         case .week: return L("\(name) hidden for 1 week", "\(name) 1 Woche ausgeblendet")
+        case .monday: return L("\(name) hidden until Monday", "\(name) bis Montag ausgeblendet")
         }
     }
 }

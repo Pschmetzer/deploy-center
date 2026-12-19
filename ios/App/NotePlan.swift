@@ -61,12 +61,6 @@ enum Snooze {
     static func hide(_ key: String, now: Date = Date(), _ d: UserDefaults = .standard) {
         hide(key, for: .tomorrow, now: now, d)
     }
-    /// Brings one project back before its time.
-    static func show(_ key: String, now: Date = Date(), _ d: UserDefaults = .standard) {
-        var all = active(now: now, d)
-        all[key] = nil
-        d.set(all, forKey: defaultsKey)
-    }
     static func clear(_ d: UserDefaults = .standard) { d.removeObject(forKey: defaultsKey) }
 }
 
