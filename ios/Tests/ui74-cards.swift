@@ -75,3 +75,34 @@ func runUI74HealthKeyChecks() {
     check(KeyHealth.expiryLine(d(2026, 12, 17, 13), now: now, calendar: cal, locale: en).hasPrefix("ends tomorrow"), "ui74 keys: one day is tomorrow, never 1 days")
     check(KeyHealth.reminderDate(d(2027, 1, 30), now: now) == d(2027, 1, 23) && KeyHealth.reminderDate(d(2026, 12, 20), now: now) == nil, "ui74 keys: reminder a week before")
 }
+
+func runUI74EnvChecks() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func n(_ name: String, _ t: [String], _ daysAgo: Double?) -> EnvName { EnvName(name: name, targets: t, changed: daysAgo.map { now.addingTimeInterval(-$0 * 86_400) }) }
+    let names = [n("NEXT_PUBLIC_API_BASE", ["production", "preview"], 40), n("NEXT_PUBLIC_ANALYTICS_ID", ["production"], 2), n("DATABASE_URL", ["production", "preview"], nil),
+                 n("DATABASE_POOL", ["preview"], 10), n("SECRET", [], 1), n("PAYMENT_KEY", ["production"], 3)]
+    check(EnvList.search(names, "next").count == 2 && EnvList.search(names, " ").count == 6, "ui74 env: search in any case")
+    check(EnvList.sorted(names, by: .changed).map(\.name).prefix(3) == ["SECRET", "NEXT_PUBLIC_ANALYTICS_ID", "PAYMENT_KEY"] && EnvList.sorted(names, by: .changed).last?.name == "DATABASE_URL", "ui74 env: newest change first, unknown last")
+    check(EnvList.prefix("NEXT_PUBLIC_API_BASE") == "NEXT_PUBLIC_" && EnvList.prefix("DATABASE_URL") == "DATABASE_" && EnvList.prefix("SECRET") == nil && EnvList.prefix("_X") == nil, "ui74 env: prefixes")
+    let byPrefix = EnvList.groups(names, by: .prefix)
+    check(byPrefix.map(\.title) == ["DATABASE_…", "NEXT_PUBLIC_…", "Other"] && byPrefix.last?.names.count == 2, "ui74 env: groups by prefix, single ones in Other")
+    let byTarget = EnvList.groups(names, by: .target)
+    check(byTarget.map(\.title) == ["Production", "Preview", "All deploys"] && byTarget.first?.names.count == 4, "ui74 env: groups by target")
+    check(EnvList.spoken("DATABASE_URL") == "DATABASE URL" && EnvList.targetsText(names[4]) == "all deploys" && EnvList.targetsText(names[0]) == "Production, Preview", "ui74 env: spoken name and targets")
+    check(EnvList.fresh(names[1], now: now) && !EnvList.fresh(names[0], now: now) && !EnvList.fresh(names[2], now: now), "ui74 env: fresh changes")
+    let recs = [DeployRecord(id: "3", state: "ERROR", at: now.addingTimeInterval(-3600)), DeployRecord(id: "2", state: "READY", at: now.addingTimeInterval(-5 * 86_400), finishedAt: now.addingTimeInterval(-5 * 86_400 + 60))]
+    check(EnvList.changedAfterLastGood(names, records: recs).sorted() == ["NEXT_PUBLIC_ANALYTICS_ID", "PAYMENT_KEY", "SECRET"], "ui74 env: changed after the last good deploy")
+    check(EnvList.changedAfterLastGood(names, records: Array(recs.dropFirst())).isEmpty, "ui74 env: no cause while the newest deploy is good")
+    let share = EnvList.shareText(project: "shop-web", [names[2], names[4]])
+    check(share.contains("- DATABASE_URL (Production, Preview)") && share.contains("- SECRET\n") == false && share.hasSuffix("- SECRET"), "ui74 env: share names and targets only")
+    let c = EnvList.compare([names[0], names[2]], [names[2], names[3]])
+    check(c.onlyHere == ["NEXT_PUBLIC_API_BASE"] && c.onlyThere == ["DATABASE_POOL"], "ui74 env: compare two projects")
+    var a = PhoneProject(provider: .vercel, id: "a", name: "shop-web"); a.repo = "acme/shop"
+    var b = PhoneProject(provider: .render, id: "b", name: "shop-api"); b.repo = "Acme/Shop"
+    check(EnvList.compareCandidates(a, in: [a, b, PhoneProject(provider: .vercel, id: "c", name: "docs")]).map(\.key) == [b.key], "ui74 env: compare with the same repository")
+    check(EnvList.editURL(b)?.absoluteString == "https://dashboard.render.com/web/b/env", "ui74 env: Render's variables page")
+    let ud = UserDefaults(suiteName: "ui74-env-\(UUID().uuidString)")!
+    EnvNameCache.save(names, for: "Vercel/a", now: now, ud)
+    check(EnvNameCache.get("Vercel/a", ud)?.names == names && EnvNameCache.get("Vercel/a", ud)?.at == now && EnvNameCache.get("x", ud) == nil, "ui74 env: names kept for offline")
+    check(DemoData.envNames(a, now: now).count >= 5 && DemoData.envNames(b).allSatisfy { $0.targets.isEmpty }, "ui74 env: demo names")
+}
