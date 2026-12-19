@@ -24,7 +24,9 @@ struct SelectProjectsView: View {
         let hidden = Snooze.active()
         let search = ListSearch(query)
         let shown = store.projects.filter { search.matches($0, pinned: pins.contains($0.key)) }
-        let same = SameChanges.repeated(store.projects.filter { $0.group == .waiting })
+        // Each repeat with the name of the project it repeats, in the order the sheet shows (IDEEN-74 ui 227).
+        let names = Dictionary(store.projects.map { ($0.key, $0.shownName) }, uniquingKeysWith: { a, _ in a })
+        let same = SameChanges.firstOf(sections: PhoneProject.Group.allCases.map { g in shown.filter { $0.group == g } }).compactMapValues { names[$0] }
         NavigationStack {
             Group {
                 if store.projects.isEmpty {
@@ -38,7 +40,7 @@ struct SelectProjectsView: View {
                                 Section(g.title) {
                                     ForEach(rows, id: \.key) { p in
                                         HStack {
-                                            Row(p: p, running: store.running[p.key], same: same.contains(p.key), density: .compact)
+                                            Row(p: p, running: store.running[p.key], sameAs: same[p.key], density: .compact)
                                             Spacer(minLength: 0)
                                             if pins.contains(p.key) {
                                                 Image(systemName: "pin.fill").foregroundStyle(.secondary).accessibilityLabel(L("Pinned", "Angeheftet"))
