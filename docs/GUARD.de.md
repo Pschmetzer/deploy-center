@@ -19,6 +19,7 @@ deploys render autodeploy-on my-service       # Auto-Deploy wieder „On Commit�
 deploys autodeploy allow vercel my-project 4  # 4 Stunden an, dann schaltet der Wächter es aus
 deploys autodeploy allow render --all 1       # jeder Render-Dienst, 1 Stunde
 deploys autodeploy allow all --all 24         # alles, 24 Stunden
+deploys autodeploy allow vercel cheap-site forever   # dauerhafte Ausnahme: bleibt an, bis du sie zurücknimmst
 deploys autodeploy allowed [--json]           # laufende Freigaben
 deploys autodeploy revoke vercel my-project   # jetzt zurücknehmen (und ausschalten, was nichts anderes erlaubt)
 

@@ -1121,6 +1121,8 @@ out="$( ( allow_main vercel web 0 ) 2>&1)"; rc=$?
 expect "autodeploy allow: hours outside 1-168 are refused" "$rc:$(echo "$out" | grep -c 'between 1 and 168')" "1:1"
 out="$( ( allow_main heroku web 2 ) 2>&1)"; rc=$?
 expect "autodeploy allow: a wrong platform is refused" "$rc" "1"
+out="$( ( allow_main vercel web forever ) 2>&1)"; rc=$?
+expect "autodeploy allow: forever is a standing exception that never ends" "$rc:$(jq '."vercel:web" == 9999999999' "$ALLOW_FILE"):$(echo "$out" | grep -c 'until revoked'):$(allow_covers vercel web $(( $(date +%s) + 99999999 )) && echo covered)" "0:true:1:covered"
 # --all: only Vercel projects whose repo is remembered are connected again.
 echo '{"web":{"org":"me","repo":"web","ref":"main"}}' > "$REPOS"
 VLIST='[{"name":"web","id":"web","auto":false},{"name":"lost","id":"lost","auto":false},{"name":"on","id":"on","auto":true}]'

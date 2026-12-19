@@ -19,6 +19,7 @@ deploys render autodeploy-on my-service       # auto-deploy "On Commit" again (o
 deploys autodeploy allow vercel my-project 4  # on for 4 hours, then the guard turns it off
 deploys autodeploy allow render --all 1       # every Render service, 1 hour
 deploys autodeploy allow all --all 24         # everything, 24 hours
+deploys autodeploy allow vercel cheap-site forever   # a standing exception: stays on until you revoke it
 deploys autodeploy allowed [--json]           # running allowances
 deploys autodeploy revoke vercel my-project   # withdraw now (and turn off what nothing else allows)
 
