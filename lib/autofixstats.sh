@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Deploy Center — `deploys autofix stats [--days N] [--json]`: the balance of Autofix, from the file it already keeps
 # (autofix.json). Per project: hand-overs, how many ended in a merged fix, how long that took, and per kind of error
 # (af_classify: env, auth, quota, outage, dependency, code, unknown) which ones Claude solves reliably.
