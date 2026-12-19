@@ -19,11 +19,11 @@ struct DeployCenterApp: App {
                 await Background.run()
             }
             .onChange(of: phase) { _, p in
-                if p == .background { Background.schedule(); delegate.store.lockIfWanted() }
+                if p == .background { Background.schedule(); delegate.store.cancelUndoOnLeave(); delegate.store.lockIfWanted() }
                 if p == .active { Donations.waiting() }
             }
             // iPad with a keyboard: ⌘R reads everything again, ⌘D deploys the selected project, ⌘, opens Settings;
-            // ⌘1–4 filter, ⌘[ goes back, ⌘P pins (Shortcuts.swift).
+            // ⌘1–6 filter, ⌘[ goes back, ⇧⌘P pins (Shortcuts.swift).
             .commands { DeployCommands(); ListCommands() }
     }
 }

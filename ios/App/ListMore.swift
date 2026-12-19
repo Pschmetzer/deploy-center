@@ -341,3 +341,87 @@ enum DeployAllLabel {
         return L("Deploy all \(n) waiting …", "Alle \(n) wartenden deployen …")
     }
 }
+
+/// What the selection sheet's buttons say (IDEEN-74 ui 308, 317, 320–322, 325, 326). Up-to-date projects are left out of
+/// the deploy: building the same commit again costs build minutes and changes nothing.
+struct SelectionPlan {
+    let picked: [PhoneProject]
+    /// Can start now and has something new.
+    let ready: [PhoneProject]
+    /// Could start, but is up to date.
+    let current: Int
+    /// Cannot start now (offline, building, no Git source …).
+    let blocked: [PhoneProject]
+    let waiting: [PhoneProject]
+    private let reason: String?
+
+    init(_ picked: [PhoneProject], canDeploy: (PhoneProject) -> Bool, reason: (PhoneProject) -> String? = { _ in nil }) {
+        self.picked = picked
+        let can = picked.filter(canDeploy)
+        ready = can.filter { !$0.upToDate }
+        current = can.count - ready.count
+        blocked = picked.filter { !canDeploy($0) }
+        waiting = picked.filter { $0.group == .waiting }
+        self.reason = blocked.first.flatMap(reason)
+    }
+    /// The sheet's title: how many are chosen, once there are any.
+    var title: String { picked.isEmpty ? L("Select projects", "Projekte auswählen") : L("\(picked.count) selected", "\(picked.count) ausgewählt") }
+    var deployTitle: String {
+        current > 0 ? L("Deploy \(ready.count) … (\(current) up to date)", "\(ready.count) deployen … (\(current) aktuell)")
+            : L("Deploy \(ready.count) …", "\(ready.count) deployen …")
+    }
+    /// "Pin 3", or "Unpin 3" when every chosen one is pinned already.
+    func pinTitle(pinned: Set<String>) -> String {
+        allPinned(pinned) ? L("Unpin \(picked.count)", "\(picked.count) nicht mehr anheften") : L("Pin \(picked.count)", "\(picked.count) anheften")
+    }
+    func allPinned(_ pinned: Set<String>) -> Bool { !picked.isEmpty && picked.allSatisfy { pinned.contains($0.key) } }
+    var hideTitle: String { L("Hide \(waiting.count) waiting", "\(waiting.count) wartende ausblenden") }
+    /// Why fewer than chosen go live, in one line; nil when every chosen one can.
+    var note: String? {
+        if !blocked.isEmpty {
+            let n = L("\(blocked.count) can't be deployed", "\(blocked.count) nicht deploybar")
+            return reason.map { n + ": " + $0 } ?? n
+        }
+        if ready.isEmpty && current > 0 { return L("All selected are up to date.", "Alle gewählten sind aktuell.") }
+        return nil
+    }
+}
+extension ListToast {
+    /// "3 hidden for 1 week": the selection sheet's hide, for any length.
+    static func hiddenCount(_ n: Int, _ length: SnoozeLength) -> String {
+        switch length {
+        case .hour: return L("\(n) hidden for 1 hour", "\(n) für 1 Stunde ausgeblendet")
+        case .tomorrow: return hiddenCount(n)
+        case .week: return L("\(n) hidden for 1 week", "\(n) für 1 Woche ausgeblendet")
+        case .monday: return L("\(n) hidden until Monday", "\(n) bis Montag ausgeblendet")
+        }
+    }
+    static func unpinned(_ n: Int) -> String { L("\(n) unpinned", "\(n) nicht mehr angeheftet") }
+}
+
+/// The order and filter of a project's open pull requests (IDEEN-74 ui 279, 281, 287).
+enum PullOrder: String, CaseIterable {
+    case newest, oldest, failedFirst
+    var title: String {
+        switch self {
+        case .newest: L("Newest first", "Neueste zuerst")
+        case .oldest: L("Oldest first", "Älteste zuerst")
+        case .failedFirst: L("Failed checks first", "Rote Checks zuerst")
+        }
+    }
+    /// "dependabot[bot]", "renovate[bot]": GitHub marks app accounts this way.
+    static func isBot(_ author: String) -> Bool { author.lowercased().hasSuffix("[bot]") }
+    static func arranged(_ pulls: [OpenPull], _ order: PullOrder, hideBots: Bool) -> [OpenPull] {
+        let list = hideBots ? pulls.filter { !isBot($0.author) } : pulls
+        func rank(_ c: OpenPull.Checks?) -> Int { c == .failed ? 0 : c == .running ? 1 : 2 }
+        switch order {
+        case .newest: return list.sorted { $0.number > $1.number }
+        case .oldest: return list.sorted { $0.number < $1.number }
+        case .failedFirst: return list.sorted { rank($0.checks) != rank($1.checks) ? rank($0.checks) < rank($1.checks) : $0.number > $1.number }
+        }
+    }
+    /// A title with the project's name replaced by its stand-in, for "Hide names".
+    static func masked(_ title: String, name: String, alias: String) -> String {
+        name.isEmpty ? title : title.replacingOccurrences(of: name, with: alias, options: .caseInsensitive)
+    }
+}

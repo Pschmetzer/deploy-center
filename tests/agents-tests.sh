@@ -1,0 +1,55 @@
+#!/bin/bash
+# Tests for `deploys agents` (lib/x-agents.sh): a made-up GitHub repo (a bare origin) and a stand-in gh.
+# Run: bash tests/agents-tests.sh
+. "$(dirname "${BASH_SOURCE[0]}")/isolate.sh"
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+exec </dev/null
+fails=0
+ok()   { echo "ok   $1"; }
+fail() { echo "FAIL $1: $2"; fails=$((fails+1)); }
+has()  { case "$2" in *"$3"*) ok "$1" ;; *) fail "$1" "no [$3] in [$2]" ;; esac; }
+
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
+mkdir -p "$tmp/config" "$tmp/home" "$tmp/code" "$tmp/bin"
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"; echo https://github.com/acme/shop/pull/7\n' "$tmp" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+export PATH="$tmp/bin:$PATH"
+echo "{\"roots\":[\"$tmp/code\"]}" > "$tmp/config/repos.json"
+
+git init -q --bare -b main "$tmp/origin.git"
+git clone -q "$tmp/origin.git" "$tmp/code/shop" 2>/dev/null
+git -C "$tmp/code/shop" remote set-url origin "$tmp/origin.git"
+mkdir -p "$tmp/code/shop/.claude/agents"
+printf -- '---\nname: mine\nmodel: sonnet\n---\nown\n' > "$tmp/code/shop/.claude/agents/mine.md"
+git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm init && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+# The repo's origin is GitHub; git reaches the bare repo through insteadOf (the slug is read from the raw url).
+git -C "$tmp/code/shop" remote set-url origin https://github.com/acme/shop.git
+git config --global url."$tmp/origin.git".insteadOf https://github.com/acme/shop.git
+
+out="$(./deploys agents)"
+has "list: own agent with model" "$out" "acme/shop: mine (sonnet, own)"
+out="$(./deploys agents templates)"
+has "templates: shipped prepush-coach" "$out" "prepush-coach (shipped, haiku)"
+
+out="$(./deploys agents install --all prepush-coach)"
+has "install without --yes: only says" "$out" "acme/shop: would open a PR that does: add .claude/agents/prepush-coach.md"
+[ ! -f "$tmp/gh.log" ] && ok "install without --yes: no gh call" || fail "no gh" "gh ran"
+
+out="$(./deploys agents install shop prepush-coach --yes)"
+has "install --yes: PR address" "$out" "acme/shop: https://github.com/acme/shop/pull/7"
+git -C "$tmp/origin.git" ls-tree -r --name-only "refs/heads/$(git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-add-prepush-coach-*' | head -1)" | grep -q prepush-coach.md \
+  && ok "install --yes: branch with the file pushed" || fail "branch" "no file on the pushed branch"
+[ "$(git -C "$tmp/origin.git" ls-tree --name-only main .claude/agents/ | wc -l | tr -d ' ')" = 1 ] && ok "main untouched" || fail "main" "main changed"
+has "agents.json records it" "$(cat "$tmp/config/agents.json")" '"prepush-coach"'
+has "gh got base main" "$(cat "$tmp/gh.log")" "--base main"
+[ -z "$(git -C "$tmp/code/shop" worktree list | sed 1d)" ] && ok "worktree removed" || fail "worktree" "left behind"
+
+out="$(./deploys agents)"
+has "list: recorded but not merged is missing" "$out" "missing: prepush-coach"
+
+out="$(./deploys agents install shop 'x;y' 2>&1)"; has "bad name refused" "$out" "a-z, 0-9"
+out="$(./deploys agents remove --all mine 2>&1)"; has "remove --all refused" "$out" "one repo"
+
+echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }
