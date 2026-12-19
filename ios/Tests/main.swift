@@ -915,7 +915,7 @@ check(SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: f
 check(!SetupStep.isDue(pending: false, hasAccount: true, demo: false, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: false, demo: false, sheetOpen: false)
       && !SetupStep.isDue(pending: true, hasAccount: true, demo: true, sheetOpen: false) && !SetupStep.isDue(pending: true, hasAccount: true, demo: false, sheetOpen: true),
       "setup: not for existing users, without account, in the demo or over a sheet")
-check(ListShortcut.allCases.map(\.rawValue) == [1, 2, 3, 4] && ListShortcut(rawValue: 4) == .failed, "keyboard: ⌘1 to ⌘4")
+check(ListShortcut.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6] && ListShortcut(rawValue: 4) == .failed && ListShortcut(rawValue: 6) == .render, "keyboard: ⌘1 to ⌘6")
 check(Screenshots.running(["app", "-settings"]) && !Screenshots.running(["app"]), "demo tour: not in screenshot runs")
 check(Keychain.protection(strict: false) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
       && Keychain.protection(strict: true) == kSecAttrAccessibleWhenUnlockedThisDeviceOnly, "keychain: strict is for the unlocked device only")

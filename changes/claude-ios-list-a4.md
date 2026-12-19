@@ -1,0 +1,1 @@
+- iPhone/iPad list: keyboard shortcuts for only-changed (⌘⇧C), grouping (⌘⇧G), hide (⌘⇧H), copy domain (⌘C), Vercel/Render scopes (⌘5/⌘6) and Escape in the search; a "Hidden projects" sheet to bring back one project at a time; a toast with Undo after hiding; no false zeros under the loading placeholder, which now also hints at a slow connection.
