@@ -1,0 +1,1 @@
+- iPhone: the demo mode shows a made-up phone feed, notification history and review; certificates and domains that run out (14, 7, 1 days) and a budget gone over are reported from the Mac feed; Insights has a "From your Mac" section; at the largest text size the title moves into the bar so it is no longer cut.

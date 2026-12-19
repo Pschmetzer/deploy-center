@@ -4,7 +4,7 @@ import SwiftUI
 
 struct NoteInboxView: View {
     @ObservedObject var store: PhoneStore
-    @State private var box = NoteInbox.load()
+    @State private var box = NoteInbox()
     @State private var failuresOnly = false
     @State private var search = ""
 
@@ -47,6 +47,6 @@ struct NoteInboxView: View {
             } label: { Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel(L("More", "Mehr"))
         }
-        .onAppear { box = NoteInbox.load(); box.prune(); box.save() }
+        .onAppear { if store.demo { box = DemoData.inbox() } else { box = NoteInbox.load(); box.prune(); box.save() } }
     }
 }

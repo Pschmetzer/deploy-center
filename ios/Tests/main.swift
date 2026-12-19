@@ -1211,13 +1211,28 @@ do {
     let ls = FeedWords.lines(feed!, hideNames: false, now: now)
     check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
     check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
-    check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude sessions wait") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
+    check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude session waits") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
     let hidden = FeedWords.lines(feed!, hideNames: true, now: now)
     check(!hidden.contains { $0.text.contains("team-web") || $0.text.contains("shop.example.com") } && hidden.contains { $0.text.contains("Certificate") }, "feed: names are left out when hidden")
     check(FeedWords.lines(feed!, hideNames: false, now: feed!.atDate!.addingTimeInterval(90000)).isEmpty, "feed: older than a day shows nothing")
     check(FeedWords.lines(PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z"), hideNames: false, now: now).isEmpty, "feed: no parts, no lines")
     check(FeedWords.bars(feed!.deploys?.perDay)?.count == 14 && FeedWords.bars([0, 0]) == nil && FeedWords.bars(nil) == nil, "feed: sparkline bars")
     check(feed!.expiring(within: 14).count == 1 && feed!.expiring(within: 200).count == 2, "feed: expiring domains, unknown left out")
+}
+
+do {
+    let f = PhoneFeed.read(try! Data(contentsOf: fixture("phonefeed-v1.json")))!
+    let now = f.atDate!.addingTimeInterval(60)
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    let it = FeedNotes.items(f, hideNames: false, now: now, calendar: cal)
+    check(it.map(\.id) == ["cert:shop.example.com:14"] && it[0].text.contains("shop.example.com") && it[0].text.contains("12"), "feed notes: a certificate 12 days out is told at the 14-day step")
+    check(FeedNotes.items(f, hideNames: true, now: now, calendar: cal)[0].text.contains("shop") == false, "feed notes: no host when names are hidden")
+    var g = f; g.domains?.list = [.init(host: "a.example", kind: "tls", daysLeft: 1, state: "warn"), .init(host: "b.example", kind: "registration", daysLeft: 40, state: "ok")]; g.budget?.over = true
+    check(FeedNotes.items(g, hideNames: false, now: now, calendar: cal).map(\.id) == ["cert:a.example:1", "budget:2026-12"], "feed notes: 1-day step, a far domain stays quiet, budget once a month")
+    check(FeedNotes.items(f, hideNames: false, now: now.addingTimeInterval(90000), calendar: cal).isEmpty, "feed notes: a stale feed tells nothing")
+    let fd = UserDefaults(suiteName: "deploycenter-tests-feednotes")!; fd.removePersistentDomain(forName: "deploycenter-tests-feednotes")
+    check(FeedNotes.take("cert:x:7", fd) && !FeedNotes.take("cert:x:7", fd) && FeedNotes.take("cert:x:1", fd), "feed notes: once per id")
+    check(DemoData.feed().fresh() && !FeedWords.lines(DemoData.feed(), hideNames: false).isEmpty && DemoData.inbox().unread == 2, "demo: a feed and an inbox with content")
 }
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
