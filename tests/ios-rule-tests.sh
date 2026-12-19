@@ -19,6 +19,11 @@ echo "--- each of those rules catches a broken copy"
 python3 -I ios/Tests/check-security-mutants.py || fails=$((fails+1))
 echo "--- the QR code from the Mac: which codes the iPhone takes, and for how long"
 python3 -I ios/Tests/check-qr-rules.py || fails=$((fails+1))
+echo "--- the team rules of the iPhone app (ios/App/TeamRules.swift): its fixture is a file deploys accepts, and its checks"
+if DEPLOYS_CONFIG="$(mktemp -d)" bash ./deploys team validate ios/Tests/fixtures/team/deploy-center.json >/dev/null; then echo "ok   the team fixture passes deploys team validate"
+else echo "FAIL ios/Tests/fixtures/team/deploy-center.json: deploys team validate refuses it"; fails=$((fails+1)); fi
+if team_out="$(bash ios/Tests/team-rules.sh 2>&1)"; then grep -v '^ok' <<<"$team_out" || true
+else printf '%s\n' "$team_out" | grep -v '^ok' | tail -n 20; fails=$((fails+1)); fi
 
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"

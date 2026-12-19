@@ -1121,6 +1121,7 @@ do {
 }
 
 runListTests()
+runTeamRuleTests(fixtures: fixture("").path)
 do {
 
 do {
