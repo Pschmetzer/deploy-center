@@ -483,7 +483,7 @@ do {
     check(NotePlan.make(id: "deploy-a-123", project: "a", hideNames: false).relevance == 0.7, "note plan: a deploy's end ranks above news")
     let s = NotePlan.make(id: "summary", project: nil, hideNames: false)
     check(s.thread == "deploy-center" && s.summaryArgument == nil && s.level == .passive, "note plan: the summary has its own thread and no name")
-    check(NotePlan.make(id: "failed:site", project: "site", projectName: "Site", hideNames: true).summaryArgument == nil, "note plan: no project name with Unlock on open")
+    check(NotePlan.make(id: "failed:site", project: "site", projectName: "Site", hideNames: true).summaryArgument == nil, "note plan: no project name with Lock the app")
     check(NotePlan.make(id: nil, project: "a", projectName: "", hideNames: false).summaryArgument == nil, "note plan: an empty name is none")
     check(NotePlan.identifier(id: "failed:a", project: "a") == "failed:a" && NotePlan.identifier(id: nil, project: "a") == "deploy-a"
           && NotePlan.identifier(id: nil, project: nil) == "deploy-", "note plan: the same news has the same identifier")
@@ -974,8 +974,8 @@ do {
     check(ListSort.oldest.sorted([none, new, old]).map(\.id) == ["old", "new", "calm"], "sort: oldest change first")
     let d1 = proj("d1", live: now.addingTimeInterval(-500)), d2 = proj("d2", live: now)
     check(ListSort.deployed.sorted([d1, d2, proj("never")]).map(\.id) == ["d2", "d1", "never"], "sort: last deployed")
-    check(ListHeadline.line([]) == L("Everything is up to date.", "Alles ist aktuell."), "headline: calm")
-    check(ListSort.allCases.count == 6, "sort: six orders")
+    check(ListHeadline.line([]) == L("No projects yet.", "Noch keine Projekte."), "headline: no false all-clear without projects")
+    check(ListSort.allCases.count == 7, "sort: seven orders")
     let d0 = Date(timeIntervalSince1970: 1_000_000)
     func r(_ id: String, _ st: String, _ at: Double, _ dur: Double, title: String? = nil) -> DeployRecord {
         DeployRecord(id: id, state: st, at: d0.addingTimeInterval(at), finishedAt: d0.addingTimeInterval(at + dur), sha: "abc", title: title)
@@ -1131,11 +1131,12 @@ runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
 runOrgHygieneTests(fixtures: fixture("").path)
-runTeamIphoneTests(fixtures: fixture("").path)
+runOwnersTests(fixtures: fixture("").path)
 runBranchProtectionTests(fixtures: fixture("").path)
 runReleaseTrainTests(fixtures: fixture("").path)
 runSetupLinkTests(fixtures: fixture("").path)
 runFreezeBreachTests(fixtures: fixture("").path)
+runTeamIphoneTests(fixtures: fixture("").path)
 do {
 
 do {

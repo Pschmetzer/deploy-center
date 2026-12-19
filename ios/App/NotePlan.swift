@@ -51,7 +51,7 @@ enum NoteChoice {
     }
 }
 
-/// "Hide until tomorrow": a project leaves the waiting list of this iPhone until the next day starts.
+/// "Hide until tomorrow morning": a project leaves the waiting list of this iPhone until 7:00 the next day.
 enum Snooze {
     static let defaultsKey = "snoozedProjects"
     static func active(now: Date = Date(), _ d: UserDefaults = .standard) -> [String: Date] {

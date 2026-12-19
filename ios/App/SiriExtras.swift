@@ -27,8 +27,8 @@ struct SiriCard: View {
 
 /// For automations: reads the providers now (at most 10 seconds), then answers like "What waits".
 struct RefreshAndAskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Read now and say what waits"
-    static let description = IntentDescription("Reads your projects now, for at most 10 seconds, then says what waits and what failed.")
+    static let title: LocalizedStringResource = "Check now and say what waits"
+    static let description = IntentDescription("Reads your projects now, for at most 10 seconds, then says what waits and what failed. Returns the number of waiting pull requests.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let budget: Duration = .seconds(10)
 
@@ -68,7 +68,7 @@ struct RefreshAndAskIntent: AppIntent {
 /// "Is <project> live?" with a yes or no a Shortcut can branch on.
 struct IsLiveIntent: AppIntent {
     static let title: LocalizedStringResource = "Is a project live?"
-    static let description = IntentDescription("Says whether the newest version of a project is live, from the state Deploy Center read last.")
+    static let description = IntentDescription("Says whether the newest version of a project is live, from the state Deploy Center read last. It does not read the providers now.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     @Parameter(title: "Project") var project: ProjectEntity
 

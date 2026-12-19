@@ -267,9 +267,28 @@ enum TokenShape {
     static func problem(_ value: String, render: Bool) -> String? {
         let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
         if v.isEmpty { return nil }
+        // The Mac's connection code (the QR code's text) pasted here: it holds keys, but goes to "Connect to the Mac".
+        if v.contains("deploycenter-link:") {
+            return L("This is the Mac's connection code, not a key. Use “Connect to the Mac …” and paste it there.",
+                     "Das ist der Verbindungscode vom Mac, kein Schlüssel. Nimm „Mit dem Mac verbinden …“ und füge ihn dort ein.")
+        }
+        if v.lowercased().hasPrefix("bearer ") {
+            return L("Remove “Bearer ” before the key.", "Entferne „Bearer “ vor dem Schlüssel.")
+        }
+        let quotes: Set<Character> = ["\"", "'", "“", "”", "„", "‚", "‘", "’", "«", "»"]
+        if let f = v.first, let l = v.last, quotes.contains(f) || quotes.contains(l) {
+            return L("Remove the quotation marks around the key.", "Entferne die Anführungszeichen um den Schlüssel.")
+        }
         if v.contains(where: { $0.isWhitespace || $0.isNewline }) {
             return L("The key contains a space or a line break. Paste it again as one piece.",
                      "Der Schlüssel enthält ein Leerzeichen oder einen Zeilenumbruch. Füge ihn noch einmal als ein Stück ein.")
+        }
+        // The most common copy mistake: a key in the wrong field.
+        if render, v.hasPrefix("ghp_") || v.hasPrefix("github_pat_") {
+            return L("That looks like a GitHub token. It belongs in the GitHub field.", "Das sieht nach einem GitHub-Token aus. Es gehört ins GitHub-Feld.")
+        }
+        if !render, v.hasPrefix("rnd_") {
+            return L("That looks like a Render key. It belongs in the Render field.", "Das sieht nach einem Render-Schlüssel aus. Er gehört ins Render-Feld.")
         }
         if render, !v.hasPrefix("rnd_") {
             return L("A Render key starts with rnd_. Check that it is the whole key.",

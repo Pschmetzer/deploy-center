@@ -7,7 +7,7 @@
 #   deploys owners remove <project>
 #
 # The list lives in owners.json ({"owners": {"shop": "team-web", "vercel:api": "team-api", "shop-*": "team-web"}}). The most
-# exact entry wins: platform:name, then the name, then the longest prefix. Nothing is deployed. Sourced by deploys; uses
+# exact entry wins: platform:name, then the name, then the longest prefix (of two as long, the first in A–Z order). Nothing is deployed. Sourced by deploys; uses
 # CONFIG_DIR, journal_file, atomic_write, die, die_usage, json.
 # x-command: owners | who looks after which project (owners.json); digest --by-owner groups the digest by them | deploys owners [list] [--json] | set <project> <owner> | remove <project>
 
@@ -18,7 +18,7 @@ owners_load() { jq -c 'if (.owners | type) == "object" then .owners | with_entri
 OWNERS_JQ='def owner($o): . as $p | ((($p.platform // "") | tostring | ascii_downcase) + ":" + (($p.name // "") | tostring)) as $q
   | ($o[$q] // $o[($p.name // "") | tostring]
      // ([$o | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $k | ((($p.name // "") | tostring) | startswith($k)) or ($q | startswith($k)))]
-         | sort_by(-(.key | length)) | .[0].value)
+         | sort_by([-(.key | length), .key]) | .[0].value)
      // null);'
 
 # owners_digest_from <now> <days> <owners map>: stdin is the journal; [{owner, deploys, failures, projects}] busiest first.

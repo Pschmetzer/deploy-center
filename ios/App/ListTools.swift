@@ -5,7 +5,7 @@ import Foundation
 
 /// The order inside each section of the list. The sections themselves stay.
 enum ListSort: String, CaseIterable {
-    case standard, name, recent, waiting, oldest, deployed
+    case standard, name, recent, waiting, oldest, deployed, urgent
     static let defaultsKey = "listSort"
     var title: String {
         switch self {
@@ -15,6 +15,7 @@ enum ListSort: String, CaseIterable {
         case .waiting: L("Most waiting commits", "Meiste wartende Commits")
         case .oldest: L("Oldest change first", "Älteste Änderung zuerst")
         case .deployed: L("Last deployed", "Zuletzt deployt")
+        case .urgent: L("Needs attention first", "Dringendes zuerst")
         }
     }
     func sorted(_ all: [PhoneProject]) -> [PhoneProject] {
@@ -33,6 +34,14 @@ enum ListSort: String, CaseIterable {
                 case (nil, _?): return false
                 default: return PhoneProject.nameOrder(a, b)
                 }
+            }
+        case .urgent:
+            // For the repository view, which has no state sections: failed, then building, then the longest wait; the rest by name.
+            func rank(_ p: PhoneProject) -> Int { p.failed ? 0 : p.building ? 1 : p.oldestPendingAt != nil ? 2 : 3 }
+            return all.sorted { a, b in
+                if rank(a) != rank(b) { return rank(a) < rank(b) }
+                if let x = a.oldestPendingAt, let y = b.oldestPendingAt, x != y { return x < y }
+                return PhoneProject.nameOrder(a, b)
             }
         case .deployed:
             return all.sorted { a, b in
@@ -118,11 +127,14 @@ enum ProjectNotes {
 enum DeployWarnings {
     /// A time to think twice, in the shape of a `window.json` rule of the Mac (docs/SAFE-DEPLOY.md). The Mac's own
     /// rules do not reach the phone; these are the two everybody means.
+    /// From this hour on a Friday counts as late in the week: here and in the day's traffic light (`DayLight`).
+    static let fridayFromHour = 16
+
     static func window(now: Date = Date(), calendar: Calendar = .current) -> String? {
         if holiday(now: now, calendar: calendar) { return L("It is a public holiday.", "Es ist ein Feiertag.") }
         let day = calendar.component(.weekday, from: now)    // 1 = Sunday
         if day == 1 || day == 7 { return L("It is the weekend.", "Es ist Wochenende.") }
-        if day == 6 && calendar.component(.hour, from: now) >= 16 { return L("It is Friday after 4 pm.", "Es ist Freitag nach 16 Uhr.") }
+        if day == 6 && calendar.component(.hour, from: now) >= fridayFromHour { return L("It is Friday after 4 pm.", "Es ist Freitag nach 16 Uhr.") }
         return nil
     }
 
@@ -233,6 +245,8 @@ enum LogCache {
         return BuildLog(lines: e.lines, errorAt: e.errorAt, full: e.full, savedAt: e.at)
     }
     static func clear() { try? FileManager.default.removeItem(at: url) }
+    /// How many failure logs are saved (one per project, at most `limit`).
+    static var count: Int { all().count }
 }
 
 /// Counts for the "Today" card: numbers only, no names.

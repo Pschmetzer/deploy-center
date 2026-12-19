@@ -4,6 +4,16 @@
 import Foundation
 
 enum Spoken {
+    /// A commit SHA for VoiceOver and Siri: the first `length` characters one by one ("a 1 b 2 c 3 d"), so it is not
+    /// read as a word or a big number. With `digitWords` the digits are said as words ("a one b two").
+    static func sha(_ sha: String, length: Int = 7, digitWords: Bool = false) -> String {
+        let words = [L("zero", "null"), L("one", "eins"), L("two", "zwei"), L("three", "drei"), L("four", "vier"),
+                     L("five", "fünf"), L("six", "sechs"), L("seven", "sieben"), L("eight", "acht"), L("nine", "neun")]
+        return sha.trimmingCharacters(in: .whitespacesAndNewlines).prefix(max(length, 0)).map { c -> String in
+            if digitWords, let n = c.wholeNumberValue, (0...9).contains(n) { return words[n] }
+            return String(c).lowercased()
+        }.joined(separator: " ")
+    }
     /// One answer for "what waits": PRs and projects waiting, failures by name, and how old the state is.
     static func waiting(_ projects: [PhoneProject], at: Date?, now: Date = Date(), hideNames: Bool = false) -> String {
         // The same rule and count as the app and the widgets (PhoneStore.waitingPRs).
@@ -15,7 +25,7 @@ enum Spoken {
         if !failed.isEmpty { out += " " + failures(failed, hideNames: hideNames) }
         return out + age(at, now: now)
     }
-    /// With "Unlock on open" on, Siri and Shortcuts say numbers only: the names are behind the app lock.
+    /// With "Lock the app" on, Siri and Shortcuts say numbers only: the names are behind the app lock.
     static func failures(_ failed: [PhoneProject], hideNames: Bool = false) -> String {
         if hideNames, !failed.isEmpty {
             return L("\(plural(failed.count, ("project", "Projekt"), ("projects", "Projekte"))) failed. Open the app for the names.",

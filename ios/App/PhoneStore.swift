@@ -40,11 +40,11 @@ final class PhoneStore: ObservableObject {
         didSet { UserDefaults.standard.set(demo, forKey: "demo"); Task { await reload() } }
     }
     /// "Do not use the Mac's keys on this iPhone": a local choice, the Mac keeps sharing them.
-    /// Also set by "Remove all keys from this iPhone", until the person connects again.
+    /// Also set by "Remove all keys from this device", until the person connects again.
     @Published var ignoreLink: Bool {
         didSet { UserDefaults.standard.set(ignoreLink, forKey: "ignoreLink"); Task { await reload() } }
     }
-    /// Set from the switch "Unlock on open": the list stays covered until Face ID passes.
+    /// Set from the switch "Lock the app": the list stays covered until Face ID passes.
     @Published var locked = false
     /// No network path: loads are skipped instead of waiting for three time-outs.
     @Published var offline = false

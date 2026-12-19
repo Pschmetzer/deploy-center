@@ -193,7 +193,7 @@ does not make a copied key useless.
 - Every request that changes something (deploy, rollback, cancel, a Render service action, the auto-deploy switch)
   comes after Face ID, Touch ID or the device code; *Face ID or Touch ID only* drops the code. A widget, Siri, a note or a
   `deploycenter://deploy` link only opens the question.
-- With *Unlock on open* (or masked names) notifications, Siri, Spotlight and the Live Activity name no project; the
+- With *Lock the app* (or masked names) notifications, Siri, Spotlight and the Live Activity name no project; the
   morning and evening summaries hold numbers only; widgets mark names `.privacySensitive()`.
 - Build logs, pull request titles and commit texts pass through `LogMask` before they are shown; a copied log stays
   on the device (no Universal Clipboard) and expires after ten minutes. Keys go only to the three API hosts.

@@ -16,7 +16,7 @@ enum HealthGrade {
 }
 
 /// "Can I deploy today?" at a glance: red when something failed, yellow when a build runs or it is a bad time
-/// (Friday from 15:00, weekend), else green. It only advises; deploying stays a tap with Face ID.
+/// (Friday from 16:00 as in `DeployWarnings.fridayFromHour`, weekend), else green. It only advises; deploying stays a tap with Face ID.
 enum DayLight {
     enum Light: Int { case green, yellow, red }
     enum Reason: Equatable { case failed(Int), building(Int), lateWeek, weekend, night }
@@ -25,7 +25,7 @@ enum DayLight {
         if failed > 0 { reasons.append(.failed(failed)) }
         if building > 0 { reasons.append(.building(building)) }
         let wd = calendar.component(.weekday, from: now), hour = calendar.component(.hour, from: now)
-        if wd == 1 || wd == 7 { reasons.append(.weekend) } else if wd == 6 && hour >= 15 { reasons.append(.lateWeek) }
+        if wd == 1 || wd == 7 { reasons.append(.weekend) } else if wd == 6 && hour >= DeployWarnings.fridayFromHour { reasons.append(.lateWeek) }
         if wd != 1 && wd != 7 && (hour >= 20 || hour < 6) { reasons.append(.night) }
         let light: Light = failed > 0 ? .red : reasons.isEmpty ? .green : .yellow
         return (light, reasons)
@@ -110,7 +110,7 @@ enum HandoverNote {
         func line(_ title: String, _ names: [String]) -> String? {
             names.isEmpty ? nil : title + ": " + names.prefix(10).joined(separator: ", ") + (names.count > 10 ? " " + L("and \(names.count - 10) more", "und \(names.count - 10) weitere") : "")
         }
-        let parts = [line(L("Failed", "Fehlgeschlagen"), failed), line(L("Waiting", "Wartend"), waiting), line(L("Building", "Läuft"), building)].compactMap { $0 }
+        let parts = [line(L("Failed", "Fehlgeschlagen"), failed), line(L("Waiting", "Wartend"), waiting), line(L("Building", "Baut"), building)].compactMap { $0 }
         let each = causes.filter { !$0.cause.isEmpty }.map { "\($0.name): \($0.cause)" }
         let causeText = each.isEmpty ? (cause.map { "\n" + L("Likely cause: \($0)", "Wahrscheinliche Ursache: \($0)") } ?? "")
             : "\n" + L("Likely causes:", "Wahrscheinliche Ursachen:") + "\n" + each.joined(separator: "\n")

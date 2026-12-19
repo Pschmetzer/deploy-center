@@ -69,7 +69,7 @@ Mitteilung.
 
 - **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je
   Projekt („Mitteilungen“ im Projekt). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
-  Face ID deployen“, das die App öffnet und dort nach Face ID fragt. „Melden“ in den Einstellungen ist „Alles“ oder „Nur Fehler“. Ein
+  Face ID deployen“, das die App öffnet und dort nach Face ID fragt. „Mitteilen bei“ in den Einstellungen ist „Wartendem und Fehlern“ oder „Nur Fehler“. Ein
   Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
   einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
   entscheidet iOS.
@@ -80,13 +80,13 @@ Mitteilung.
 - **Siri und Kurzbefehle.** „Was wartet in Deploy Center“, „Fehlgeschlagene Deploys in Deploy Center“ und „Heute live in
   Deploy Center“ antworten aus dem zuletzt gespeicherten Stand, mit seinem Alter. Deployen per Sprache gibt es nicht.
 - **Ideen für Kurzbefehle.** In der Kurzbefehle-App heißen die Aktionen von Deploy Center „Was auf einen Deploy wartet“,
-  „Fehlgeschlagene Deploys“, „Heute live“, „Jetzt neu lesen und sagen, was wartet“ und „Einen Deploy vorbereiten“. Die ersten drei und „Jetzt neu lesen und sagen, was wartet“ geben auch eine
+  „Fehlgeschlagene Deploys“, „Heute live“, „Jetzt prüfen und sagen, was wartet“ und „Einen Deploy vorbereiten“. Die ersten drei und „Jetzt prüfen und sagen, was wartet“ geben auch eine
   Zahl zurück (wartende Pull Requests, fehlgeschlagene Projekte, heute live gegangene Projekte), die ein „Wenn“ prüfen
-  kann. Sie brauchen das entsperrte iPhone und antworten aus dem zuletzt gespeicherten Stand; „Jetzt neu lesen und sagen, was wartet“ liest
+  kann. Sie brauchen das entsperrte iPhone und antworten aus dem zuletzt gespeicherten Stand; „Jetzt prüfen und sagen, was wartet“ liest
   vorher deine Projekte (höchstens 10 Sekunden). Fünf zum Ausprobieren:
   1. *Fehler vorlesen, wenn ich nach Hause komme:* Persönliche Automation „Ankommen“ zu Hause, dann „Fehlgeschlagene
      Deploys“; davor „Wenn die Zahl größer als 0 ist“, damit das iPhone still bleibt, wenn nichts fehlschlug.
-  2. *Morgenliste:* Persönliche Automation „Tageszeit“ 8:00, dann „Jetzt neu lesen und sagen, was wartet“.
+  2. *Morgenliste:* Persönliche Automation „Tageszeit“ 8:00, dann „Jetzt prüfen und sagen, was wartet“.
   3. *Ein Projekt per Action-Taste deployen:* „Einen Deploy vorbereiten“ mit gewähltem Projekt. Das öffnet nur die Frage;
      nichts startet, bis du mit Face ID bestätigst.
   4. *Nur Fehler, während ich arbeite:* Einstellungen → Fokus → ein Fokus (Arbeit, Schlafen …) → Fokusfilter →
@@ -102,20 +102,21 @@ Mitteilung.
 
 Die Schlüssel bleiben im Schlüsselbund des iPhones. Ein am Telefon eingetragener Schlüssel geht vor dem vom Mac: Die
 Einstellungen schlagen ein feingranulares GitHub-Token mit Nur-Lese-Rechten vor, wenn das gh-Token des Macs schreiben
-darf. „Alle Schlüssel von diesem iPhone entfernen …“ löscht sie am Telefon; der Mac behält seine. Die App sammelt keine
+darf. „Alle Schlüssel von diesem Gerät entfernen …“ löscht sie am Telefon; der Mac behält seine. Gib jedem Schlüssel den kleinsten Bereich und eine kurze
+Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token. Die App sammelt keine
 Daten ([Datenschutz](https://deploycenter.app/datenschutz.html)). „Fehler melden …“ in den Einstellungen öffnet ein
 GitHub-Issue mit Version, System und dem, was verbunden ist, nie einem Schlüssel oder Projektnamen.
 „Schlüssel testen“ fragt Vercel, Render und GitHub, wem jeder Schlüssel gehört (bei Vercel auch das Team), damit sich
 ein Tippfehler oder ein abgelaufenes Token dort zeigt und nicht als leere Liste. Die App folgt der Sprache des iPhones;
 „Sprache …“ öffnet die iOS-Einstellungen, wo Deploy Center → Sprache eine andere nur für diese App wählt.
 
-„Beim Öffnen entsperren“ fragt nach Face ID, wenn die App wieder nach vorn kommt. „Sperren nach“ legt fest, wie lange sie
+„App sperren“ fragt nach Face ID, wenn die App wieder nach vorn kommt. „Sperren nach“ legt fest, wie lange sie
 weg sein darf, bevor sie wieder fragt: sofort, nach 1 oder 5 Minuten. Eine längere Wartezeit schützt weniger, darum fragt
 auch das Umstellen darauf nach Face ID.
 
 „Projektnamen verbergen“, um das Telefon anderen zu zeigen, setzt überall Platzhalter statt der Namen: in der Liste,
 in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellaktionen und Spotlight (das dann nichts
-enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
+enthält). Ist „App sperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
 zeigen fragt nach Face ID.
 
 ### Wofür jeder Schlüssel gebraucht wird

@@ -84,7 +84,7 @@ extension PhoneProject {
         if paused { return L("paused", "pausiert") }
         if rewritten { return L("history rewritten (force push)", "Verlauf neu geschrieben (Force-Push)") }
         if let h = otherHost { return L("on \(h) · not checked here", "auf \(h) · hier nicht geprüft") }
-        if unknown { return L("state unknown", "Stand unbekannt") }
+        if unknown { return L("state unknown · pull to reload", "Stand unbekannt · zum Neuladen ziehen") }
         if noGitSource { return L("no Git source · can't deploy here", "keine Git-Quelle · hier nicht deploybar") }
         if canceled { return L("up to date · last build canceled", "aktuell · letzter Build abgebrochen") }
         return L("up to date", "aktuell")

@@ -49,7 +49,7 @@ struct ListCommands: Commands {
                 .keyboardShortcut("c", modifiers: [.command, .shift]).disabled(list == nil)
             Button(L("Group by repository", "Nach Repository gruppieren")) { list?.toggleGroups() }
                 .keyboardShortcut("g", modifiers: [.command, .shift]).disabled(list == nil)
-            Button(L("Hide the selected project until tomorrow", "Ausgewähltes Projekt bis morgen ausblenden")) { list?.hide?() }
+            Button(L("Hide the selected project until tomorrow morning", "Ausgewähltes Projekt bis morgen früh ausblenden")) { list?.hide?() }
                 .keyboardShortcut("h", modifiers: [.command, .shift]).disabled(list?.hide == nil)
             Button(L("Copy the selected project's domain", "Domain des gewählten Projekts kopieren")) { list?.copy?() }
                 .keyboardShortcut("c").disabled(list?.copy == nil)
@@ -65,12 +65,12 @@ struct ShortcutsView: View {
     private var rows: [(String, String)] {
         [("⌘R", L("Reload", "Neu laden")), ("⌘F", L("Search", "Suchen")), ("⎋", L("Clear the search", "Suche leeren")),
          ("⌘⇧C", L("Only changed projects", "Nur geänderte Projekte")), ("⌘⇧G", L("Group by repository", "Nach Repository gruppieren")),
-         ("⌘⇧H", L("Hide the selected project until tomorrow", "Ausgewähltes Projekt bis morgen ausblenden")),
+         ("⌘⇧H", L("Hide the selected project until tomorrow morning", "Ausgewähltes Projekt bis morgen früh ausblenden")),
          ("⌘C", L("Copy the selected project's domain", "Domain des gewählten Projekts kopieren"))]
             + ListShortcut.allCases.map { ("⌘\($0.rawValue)", L("Filter: ", "Filter: ") + $0.title) }
             + [("⌘[", L("Back to the list", "Zurück zur Liste")),
                ("⌘P", L("Pin or unpin", "Anheften oder lösen")),
-               ("⌘D", L("Deploy the selected project (asks first)", "Ausgewähltes Projekt deployen (fragt vorher)")),
+               ("⌘D", L("Deploy the selected project (asks first, then Face ID, Touch ID or code)", "Ausgewähltes Projekt deployen (fragt vorher, dann Face ID, Touch ID oder Code)")),
                ("⌘,", L("Settings", "Einstellungen"))]
     }
     var body: some View {

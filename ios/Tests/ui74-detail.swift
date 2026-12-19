@@ -172,4 +172,10 @@ func runUI74DetailChecks() {
     check(LogMask.excerptDetail(log, before: 2, after: 3).lines.prefix(6) == ArraySlice(LogMask.excerpt(log, before: 2, after: 3).lines), "excerpt: the first block as before")
     let one = LogMask.excerptDetail(["a", "Error: x", "b"])
     check(one.errorAt == 1 && one.lastErrorAt == 1 && one.lines == ["a", "Error: x", "b"] && LogMask.excerptDetail(["ok"]).fullErrorAt == nil, "excerpt: one error, none")
+
+    // MARK: Rest of the cloud points (286): the age of a pull request
+    let pullJSON = (try? JSONSerialization.jsonObject(with: Data(#"{"number":12,"title":"New header","user":{"login":"sam"},"html_url":"https://github.com/o/r/pull/12","head":{"sha":"abc"},"created_at":"2026-12-01T10:00:00Z","draft":true}"#.utf8))) as? JSON ?? [:]
+    let pull = GitHub.pull(pullJSON)
+    check(pull?.number == 12 && pull?.draft == true && pull?.createdAt == utc.date(from: DateComponents(year: 2026, month: 12, day: 1, hour: 10)), "ui74 detail: pull request opened at")
+    check(GitHub.pull(["number": 13])?.createdAt == nil && GitHub.pull(["title": "x"]) == nil, "ui74 detail: pull request without a date or a number")
 }

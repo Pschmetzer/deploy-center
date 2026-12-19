@@ -9,7 +9,7 @@ extension PhoneStore {
         // A list, not one key: "Deploy all" and two quick deploys wait side by side, and none pushes another out.
         undoKeys.append(p.key)
         for _ in 0..<UndoWindow.steps(UndoWindow.seconds) where undoKeys.contains(p.key) { try? await Task.sleep(for: .milliseconds(250)) }
-        guard undoKeys.contains(p.key) else { say(L("Deploy of \(p.shownName) taken back.", "Deploy von \(p.shownName) zurückgenommen.")); return false }
+        guard undoKeys.contains(p.key) else { say(L("Deploy of \(p.shownName) cancelled. Nothing was started.", "Deploy von \(p.shownName) abgebrochen. Es wurde nichts gestartet.")); return false }
         undoKeys.removeAll { $0 == p.key }
         return true
     }
