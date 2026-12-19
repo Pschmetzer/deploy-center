@@ -1,0 +1,1 @@
+- iPhone: a slow key test that failed now names the error instead of "works, but slow"; a failed GitHub sign-in with a code keeps its reason. docs/KEYS.md says which MDM key rules are read but not yet enforced, and that the clipboard is not always cleared.

@@ -154,6 +154,8 @@ if [ -x "$wrap" ]; then
 else fail "bin/deploys exists and is executable" "$wrap"; fi
 check "hooks: SessionStart calls the hook script with --session-start" jq -e '.hooks.SessionStart[0].hooks[0].command | endswith("--session-start")' "$hooks"
 check "plugin: session_hint is off by default" jq -e '.userConfig.session_hint.default == false' "$man"
+check "hooks: SessionStart hands over the project memory (session-state.sh)" jq -e '[.hooks.SessionStart[].hooks[].command] | any(endswith("/scripts/session-state.sh\""))' "$hooks"
+check "plugin: state_hint is on by default (a local file, nothing online)" jq -e '.userConfig.state_hint.default == true' "$man"
 grep -qi 'never deploy without an explicit OK' "$plug/skills/deploy-center/SKILL.md" \
   && ok "deploy-center skill: never deploy without an explicit OK" || fail "deploy-center skill: never deploy without an explicit OK" "missing"
 

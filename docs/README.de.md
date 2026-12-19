@@ -30,13 +30,15 @@ sind mit *(englisch)* markiert.
 | [GUARD.de.md](GUARD.de.md) | Der Wächter, der Auto-Deploy wieder abschaltet, und Auto-Deploy für ein paar Stunden erlauben |
 | [PERF.de.md](PERF.de.md) | Der Leistungswächter: wie voll der Mac ist, schwere Prüfungen, die auf Platz warten, verwaiste Prozesse |
 | [EXTRAS.de.md](EXTRAS.de.md) | Die Zusatzbefehle in `lib/x-*.sh` (`deploys more`) und wie man einen dazulegt |
-| [CLAUDE-WATCH.de.md](CLAUDE-WATCH.de.md) | Claude-Code-Sitzungen im Blick: Tokens und geschätzte Kosten je Sitzung, Projekt, Modell und Tag |
+| [CLAUDE-WATCH.de.md](CLAUDE-WATCH.de.md) | Claude-Code-Sitzungen im Blick: Tokens und geschätzte Kosten je Sitzung, Projekt, Modell und Tag; passendes Modell, Schleifen, zu lange Sitzungen, Tagesbericht |
 | [LOCAL-SESSIONS.de.md](LOCAL-SESSIONS.de.md) | Der Zähler für lokale Claude-Code-Sitzungen auf diesem Mac |
 | [PRS.de.md](PRS.de.md) | Pull Requests pflegen: frei von Merge-Konflikten halten und mergen, sobald die Checks grün sind (`deploys prs`) |
 | [REPOS.de.md](REPOS.de.md) | Repos pflegen: lokale Checkouts auf dem Stand von origin/main, gemergte Branches zurück auf main |
 | [CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md) | Claude in der App mit deinem eigenen Schlüssel: Fehler erklären, Release Notes, Ship-Check |
 | [SCAN.de.md](SCAN.de.md) | Bug-Scan: Claude Code sieht ein Repo durch und öffnet einen Fix-PR; die Sicherheitsprüfung |
 | [AUTOFIX.de.md](AUTOFIX.de.md) | Ein fehlgeschlagener Build geht an eine Claude-Code-Routine, der Fix wird nach deinem Merge deployt |
+| [WORKLOG.de.md](WORKLOG.de.md) | Was Sitzungen an einem Pull Request geprüft haben: aufgesetzt, Typprüfung, Tests, Modell; neben dem Pull Request, nie eine Sperre |
+| [STATE.de.md](STATE.de.md) | Das Gedächtnis eines Projekts auf diesem Mac: Entscheidungen, bekannte Fehler mit Fix, Regeln; Claude-Code-Sitzungen bekommen es zum Start |
 | [TASKS.de.md](TASKS.de.md) | Aufgaben: eigene Prompts an eine Claude-Code-Routine, einmal, stündlich, täglich oder wöchentlich |
 | [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md) | Deploy Center mit Claude Code: das Plugin, ein CLAUDE.md-Block, das Sicherheitsmodell |
 | [ARCHITECTURE.de.md](ARCHITECTURE.de.md) | Wie die Teile zusammenpassen: App, CLI, Hosts, Schlüsselbund, iPhone, Widgets, MCP, auf einer Seite |

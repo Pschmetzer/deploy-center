@@ -59,6 +59,7 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Subagent | `build-doctor` | Read-only, Haiku: every project that fails right now, with the first error, its kind and the fix to make. Points to `/deploy-center:deploys-fix`. |
 | Subagent | `cost-watch` | Read-only, Haiku: the month's build cost and projection, team budgets, Actions minutes, the most expensive projects. Sets no limit. |
 | Subagent | `pr-queue` | Read-only, Haiku: open pull requests and what blocks each, green bot pull requests, previews to review, what waits to go live. Merges nothing. |
+| Hook | SubagentStop (option `agent_runs`) | After every subagent run, writes repo, agent, model, tokens, an API-price estimate and the start of the answer to `agent-runs.jsonl` in Deploy Center's config folder, in the background; `deploys agents runs` and the app's Agents card show them. Local only. Off: `agent_runs` false or `DEPLOYS_AGENT_RUNS=off`. |
 | Hook | Session heartbeat (option `session_control`) | Writes one small file per session to `~/.config/deploys/control`, and hands a message from `deploys control send` to the session at its next step. Off by default. [Details](#session-control) |
 | MCP | optional, not loaded | See [MCP server](#mcp-server). |
 
@@ -94,6 +95,22 @@ user says so".
   needs no PATH entry. A `deploys` you installed yourself is used when the app is not there.
 - After a push, the line names a project whose newest build failed (`/deploy-center:deploys-fix <project>`), and
   says so when auto-deploy is still on for one of the projects instead of claiming the push did not go live.
+
+## The worklog of a pull request
+
+The skill [`deploys-worklog`](skills/deploys-worklog/SKILL.md) tells a session to note what it checked on a pull request
+([deploys worklog](../../docs/WORKLOG.md)): rebased on `origin/main` (measured in the checkout), the type check, the tests,
+with its model. Deploy Center shows it next to the pull request; when no "type check green" entry is there, only a quiet
+line says so. No merge waits for it.
+
+## The project memory at session start
+
+[`scripts/session-state.sh`](scripts/session-state.sh) (SessionStart) hands Claude the memory of the project in the
+session's repository ([deploys state](../../docs/STATE.md)): decisions, known errors and what fixed them, your rules and
+the last log lines, at most about 40 lines (`DEPLOYS_STATE_LINES`). It reads one file on this Mac (the repository comes
+from `git remote get-url origin`) and asks nothing online. Information only: it allows and refuses nothing. Silent when
+the repository's projects have no memory. Turn it off with the plugin option `state_hint` or `DEPLOYS_STATE_HINT=off`.
+A session adds a line with `deploys state <project> add decision|error|rule "…"` (or the MCP tool `deploys_state_add`).
 
 ## Before a deploy and after a failure
 
@@ -197,10 +214,10 @@ after `npm ci` there. The skill and commands work without it: they call the CLI.
 ```text
 .claude-plugin/marketplace.json        (repo root) the marketplace: deploy-center
 integrations/claude-code/
-├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, deploy_gate, failure_hint, session_control)
+├── .claude-plugin/plugin.json         the manifest (name, version, the options push_reminder, session_hint, state_hint, deploy_gate, failure_hint, session_control)
 ├── .claude-plugin/icon.png
 ├── skills/deploy-center/SKILL.md      the skill Claude loads by itself
-├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos)
+├── skills/deploys-*/SKILL.md          the commands (waiting, status, precheck, diagnose, fix, ship, notes, rollback, sessions, incident, weekly, sites, repos, worklog)
 ├── agents/ship-reviewer.md            the read-only review subagent
 ├── agents/session-watch.md            the subagent that looks for stuck sessions
 ├── agents/build-doctor.md             the subagent that diagnoses failing builds
@@ -212,6 +229,7 @@ integrations/claude-code/
 ├── scripts/after-failure.sh           points to the read-only diagnosis after a failed deploy
 ├── scripts/deploys-call.sh            finds a deploy in a Bash command (sourced by the two above)
 ├── scripts/session-beacon.sh          the session heartbeat and inbox (option session_control)
+├── scripts/session-state.sh           the project memory at session start (option state_hint)
 └── mcp/deploys.mcp.json               optional MCP config (the app's bundled server), not loaded by the plugin
 ```
 

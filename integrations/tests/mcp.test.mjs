@@ -75,7 +75,7 @@ function start(env = {}, { elicit = null } = {}) {
   return s;
 }
 
-const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_agents", "deploys_allowed", "deploys_best_account", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_checklist_kind", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_claude_usage", "deploys_codex_last", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_deputies", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dispatch", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_follow", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_health_paths", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_redirect_check", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_start_day", "deploys_status", "deploys_streak", "deploys_stuck_checks", "deploys_sys_watch", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_waiting_sessions", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_wrapped", "deploys_zones"];
+const READ = ["deploys_access_check", "deploys_actions_audit", "deploys_actions_secrets", "deploys_agenda", "deploys_agent_runs", "deploys_agents", "deploys_allowed", "deploys_best_account", "deploys_bot_prs", "deploys_branch_protection", "deploys_cache_check", "deploys_certs", "deploys_changed", "deploys_changelog", "deploys_checklist", "deploys_checklist_kind", "deploys_ci", "deploys_ci_health", "deploys_ci_minutes", "deploys_claude_report", "deploys_claude_usage", "deploys_codex_last", "deploys_comments", "deploys_compare", "deploys_compress_check", "deploys_control_history", "deploys_control_list", "deploys_control_log", "deploys_control_loops", "deploys_cookie_check", "deploys_cost", "deploys_cost_per_pr", "deploys_costs", "deploys_creds", "deploys_crons", "deploys_deps_drift", "deploys_deputies", "deploys_desktop_sessions", "deploys_desktop_today", "deploys_diff", "deploys_digest", "deploys_disk", "deploys_dispatch", "deploys_dns_check", "deploys_doctor", "deploys_domains", "deploys_domains_expiry", "deploys_dora", "deploys_env_age", "deploys_env_check", "deploys_env_diff", "deploys_error_kind", "deploys_eta", "deploys_evening", "deploys_explain", "deploys_failing", "deploys_flaky", "deploys_follow", "deploys_forecast", "deploys_freeze", "deploys_guard_status", "deploys_handover", "deploys_headers_check", "deploys_health", "deploys_health_paths", "deploys_history", "deploys_idle", "deploys_image_check", "deploys_insight", "deploys_is_live", "deploys_jobs", "deploys_journal_check", "deploys_journal_report", "deploys_journal_search", "deploys_journal_verify", "deploys_ledger", "deploys_limits", "deploys_link_check", "deploys_list", "deploys_local_sessions", "deploys_locks", "deploys_logs", "deploys_long_sessions", "deploys_maintenance_status", "deploys_merges", "deploys_meta_check", "deploys_mixed_content", "deploys_model_check", "deploys_morning", "deploys_notes", "deploys_notfound_check", "deploys_now", "deploys_oncall", "deploys_outages", "deploys_owners", "deploys_page_weight", "deploys_perf", "deploys_plan", "deploys_pr_lead", "deploys_pr_size", "deploys_preview", "deploys_preview_links", "deploys_providers", "deploys_prs", "deploys_prs_usage", "deploys_recovery", "deploys_recurring", "deploys_redirect_check", "deploys_repo_check", "deploys_repo_hygiene", "deploys_repo_match", "deploys_report", "deploys_repos", "deploys_retention", "deploys_review_queue", "deploys_risk", "deploys_rollback_preview", "deploys_rollback_prs", "deploys_rules_check", "deploys_runtimes", "deploys_scan_alerts", "deploys_schedule", "deploys_secrets", "deploys_security_txt", "deploys_seo_check", "deploys_sessions", "deploys_share", "deploys_shipped", "deploys_simulate", "deploys_since", "deploys_site_check", "deploys_sitemap_check", "deploys_speed_status", "deploys_stale_branches", "deploys_stale_previews", "deploys_start_day", "deploys_state", "deploys_status", "deploys_streak", "deploys_stuck_checks", "deploys_sys_watch", "deploys_team_budgets", "deploys_timeline", "deploys_tips", "deploys_tls_check", "deploys_traffic", "deploys_unreleased", "deploys_vercel_budget", "deploys_vulns", "deploys_wait", "deploys_waiting", "deploys_waiting_sessions", "deploys_weeks", "deploys_whatsnew", "deploys_when", "deploys_why", "deploys_why_not_live", "deploys_window", "deploys_window_test", "deploys_worklog", "deploys_wrapped", "deploys_zones"];
 
 // --- read-only by default ---
 let s = start({ DEPLOYS_MCP_ALLOW_DEPLOY: "" });
@@ -393,6 +393,30 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     if (tool === "deploys_preview") { try { body = JSON.parse(inner(lk.text) ?? "null"); } catch { body = null; } }
     check(`${tool}: the JSON stays whole, harmless keys keep their values`, body?.tokenSource === "keychain" && body?.keyEnv?.[0] === "VERCEL_TOKEN" && body?.apiToken === "[masked]", lk.text);
   }
+  writeFileSync(calls, "");
+  const stp = await s.call("deploys_state", { project: "vercel:app-web", compact: true });
+  check("state: the memory of one project, as untrusted data, without the platform", !stp.error && /(^|\n)state app-web show --compact\n/.test(callLog()) && /autofix PR #8/.test(inner(stp.text) ?? ""), stp.text + callLog());
+  const stl = await s.call("deploys_state", {});
+  check("state: without a project, the list", !stl.error && /(^|\n)state list --json\n/.test(callLog()), stl.text);
+  const str = await s.call("deploys_state", { repo: "me/app" });
+  check("state: by repository", !str.error && /(^|\n)state --repo me\/app\n/.test(callLog()), str.text + callLog());
+  check("state: project and repo together are refused", (await s.call("deploys_state", { project: "app-web", repo: "me/app" })).error === true);
+  check("state: no add tool without session control", !names.includes("deploys_state_add"));
+  writeFileSync(calls, "");
+  const wl = await s.call("deploys_worklog", { repo: "me/app", pr: 12 });
+  check("worklog: one pull request, as JSON", !wl.error && /(^|\n)worklog 12 show --repo me\/app --json\n/.test(callLog()) && wl.structured?.typecheckOk === true, wl.text + callLog());
+  const wll = await s.call("deploys_worklog", {});
+  check("worklog: without pr, the list", !wll.error && /(^|\n)worklog list --json\n/.test(callLog()), wll.text);
+  check("worklog: pr needs a repo", (await s.call("deploys_worklog", { pr: 3 })).error === true);
+  check("worklog: pr and branch together are refused", (await s.call("deploys_worklog", { repo: "me/app", pr: 3, branch: "x" })).error === true);
+  check("worklog: no add tool without session control", !names.includes("deploys_worklog_add"));
+  writeFileSync(calls, "");
+  const rcu = await s.call("deploys_recurring", { project: "vercel:app-web", line: "error TS2322: x" });
+  check("recurring: the earlier fix, as untrusted data", !rcu.error && /(^|\n)recurring vercel:app-web --line error TS2322: x --json\n/.test(callLog()) && /typed it \(PR #8\)/.test(inner(rcu.text) ?? ""), rcu.text + callLog());
+  const rco = await s.call("deploys_recurring", { project: "app-web", offline: true });
+  check("recurring: offline, without a line", !rco.error && /(^|\n)recurring app-web --offline --json\n/.test(callLog()), rco.text + callLog());
+  check("recurring: a line starting with - is refused", (await s.call("deploys_recurring", { project: "app-web", line: "--yes" })).error === true);
+  check("recurring: a line with a hidden character is refused", (await s.call("deploys_recurring", { project: "app-web", line: "a\u202eb" })).error === true);
   const ho = await s.call("deploys_handover", { hours: 12 });
   check("handover: hours go to the CLI, as JSON", !ho.error && /handover --hours 12 --json/.test(callLog()) && ho.structured?.open?.[0]?.project === "vercel/app-web", ho.text);
   check("handover: hours out of range are refused", (await s.call("deploys_handover", { hours: 0 })).error === true && (await s.call("deploys_handover", { hours: 5000 })).error === true);
@@ -466,6 +490,7 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("why_not_live: the project, offline on request", await args("deploys_why_not_live", { project: "shop-web" }) === "why shop-web --json" && await args("deploys_why_not_live", { project: "shop-web", offline: true }) === "why shop-web --offline --json");
     check("changelog: the project, authors on request", await args("deploys_changelog", { project: "shop-web" }) === "changelog shop-web --json" && await args("deploys_changelog", { project: "shop-web", authors: true }) === "changelog shop-web --authors --json");
     check("agents: read-only, JSON", await args("deploys_agents") === "agents --json");
+    check("agent runs: days, JSON", await args("deploys_agent_runs", { days: 3 }) === "agents runs --days 3 --json");
     check("sys_watch and stuck_checks: read-only, JSON", await args("deploys_sys_watch") === "sys-watch --json" && await args("deploys_stuck_checks") === "stuck-checks --json" && await args("deploys_best_account") === "best-account --json" && await args("deploys_waiting_sessions") === "waiting-sessions --json" && await args("deploys_start_day") === "start-day --json");
     check("waiting_sessions: no way to archive or nudge", (await args("deploys_waiting_sessions", { archive: true })).startsWith("ERROR"));
     check("stuck_checks: no way to pass --yes", (await args("deploys_stuck_checks", { yes: true })).startsWith("ERROR"));
@@ -473,6 +498,10 @@ check("journal report passes the month", !r.error && /2026-03/.test(r.text) && c
     check("whatsnew: this version, another, or since one", await args("deploys_whatsnew") === "whatsnew --json" && await args("deploys_whatsnew", { version: "0.16.0" }) === "whatsnew 0.16.0 --json" && await args("deploys_whatsnew", { since: "v0.15.0" }) === "whatsnew --since v0.15.0 --json");
     check("claude_usage: 7 days and top 10 by default", await args("deploys_claude_usage") === "claude-usage --days 7 --top 10 --json");
     check("claude_usage: today, project and top reach the CLI", await args("deploys_claude_usage", { today: true, project: "shop-web", top: 3 }) === "claude-usage --today --project shop-web --top 3 --json");
+    check("model_check: today by default, --all on request", await args("deploys_model_check") === "model-check --days 1 --json" && await args("deploys_model_check", { days: 3, all: true }) === "model-check --days 3 --all --json");
+    check("control_loops: defaults, n and min reach the CLI", await args("deploys_control_loops") === "control loops --json" && await args("deploys_control_loops", { n: 4, min: 30 }) === "control loops --n 4 --min 30 --json");
+    check("claude_report: today by default, yesterday and offline on request", await args("deploys_claude_report") === "claude-report --json" && await args("deploys_claude_report", { yesterday: true, offline: true }) === "claude-report --yesterday --offline --json");
+    check("long_sessions: two days by default, --all on request", await args("deploys_long_sessions") === "long-sessions --days 2 --json" && await args("deploys_long_sessions", { days: 7, all: true }) === "long-sessions --days 7 --all --json");
     check("prs_usage: 7 days by default", await args("deploys_prs_usage") === "prs-usage --days 7 --json" && await args("deploys_prs_usage", { days: 30 }) === "prs-usage --days 30 --json");
     check("repo_match: every project without a repo, or one", await args("deploys_repo_match") === "repo-match --all --json" && await args("deploys_repo_match", { project: "shop-web" }) === "repo-match shop-web --json");
     check("checklist: every list, or one project's", await args("deploys_checklist") === "checklist --json" && await args("deploys_checklist", { project: "shop-web" }) === "checklist shop-web --json");
@@ -1491,10 +1520,33 @@ for (const [args, why] of [[{ session: "--all", text: "x" }, "a session that loo
   r = await s.call("deploys_control_send", args);
   check(`control send: ${why} is refused`, r.error === true && callLog() === "", r.text + callLog());
 }
+const askedBefore = s.asked.length;
 r = await s.call("deploys_control_abort", { session: "--yes" });
 check("control abort: a session that looks like an option is refused", r.error === true && callLog() === "", r.text + callLog());
 r = await s.call("deploys_control_send", { session: "s1-abcd", text: "please \u202estop" });
 check("control send: invisible or direction characters are refused", r.error === true && /invisible/.test(r.text) && callLog() === "", r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_state_add", { project: "app-web", section: "error", text: "error TS2322 in cart.ts", fix: "typed the total", pr: 12, commit: "abcdef1" });
+check("state add: one line, marked as a session's, no question to the human", !r.error && /(^|\n)state app-web add error session: error TS2322 in cart\.ts --fix typed the total --pr 12 --commit abcdef1 --json$/.test(callLog().trim()) && s.asked.length === askedBefore, r.text + callLog());
+writeFileSync(calls, "");
+for (const [args, why] of [[{ project: "app-web", section: "rule", text: "x", pr: 3 }, "a pr outside section error"], [{ project: "app-web", section: "rule", text: "a \u202eb" }, "direction characters"],
+  [{ project: "app-web", section: "boss", text: "x" }, "an unknown section"], [{ project: "--all", section: "log", text: "x" }, "a project like an option"]]) {
+  r = await s.call("deploys_state_add", args);
+  check(`state add: ${why} is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
+writeFileSync(calls, "");
+r = await s.call("deploys_worklog_add", { repo: "me/app", pr: 12, check: "typecheck", ok: true, text: "./build.sh --typecheck", model: "model-x" });
+check("worklog add: one entry, no question to the human", !r.error && /(^|\n)worklog 12 add typecheck ok \.\/build\.sh --typecheck --repo me\/app --model model-x --json$/.test(callLog().trim()) && s.asked.length === askedBefore, r.text + callLog());
+writeFileSync(calls, "");
+r = await s.call("deploys_worklog_add", { repo: "me/app", branch: "claude/x", check: "note", text: "looked at the cache" });
+check("worklog add: a note on a branch has no ok", !r.error && /(^|\n)worklog claude\/x add note looked at the cache --repo me\/app --json$/.test(callLog().trim()), r.text + callLog());
+writeFileSync(calls, "");
+for (const [args, why] of [[{ repo: "me/app", check: "tests", ok: true }, "neither pr nor branch"], [{ repo: "me/app", pr: 1, branch: "x", check: "tests" }, "both pr and branch"],
+  [{ repo: "me/app", pr: 1, check: "tests", text: "--only x" }, "a text like an option"], [{ repo: "me/app", pr: 1, check: "note" }, "a note without text"],
+  [{ repo: "me/app", branch: "a/../b", check: "tests" }, "a branch with .."], [{ repo: "me/app", pr: 1, check: "merge" }, "an unknown check"]]) {
+  r = await s.call("deploys_worklog_add", args);
+  check(`worklog add: ${why} is refused`, r.error === true && callLog() === "", r.text + callLog());
+}
 rmSync(join(dirname(calls), "grow.n"), { force: true });
 r = await s.call("deploys_control_abort", { session: "s1-abcd" });
 check("control abort: the listed command is one line and masked", !r.error && !/\u202e|abcdef123/.test(s.asked.at(-1)?.message ?? "") && /npm test/.test(s.asked.at(-1)?.message ?? "") && /--yes --json/.test(callLog()), (s.asked.at(-1)?.message ?? "") + r.text);

@@ -45,6 +45,12 @@
       "description": "At the start of a session, one line with what is waiting to go live for this folder's repo (read-only; asks GitHub, so it is off by default).",
       "default": false
     },
+    "state_hint": {
+      "type": "boolean",
+      "title": "Project memory at session start",
+      "description": "At the start of a session, hand Claude the memory of this repo's project (deploys state: decisions, known errors and their fix, rules; at most about 40 lines). A file on this Mac; nothing is asked online.",
+      "default": true
+    },
     "deploy_gate": {
       "type": "boolean",
       "title": "Ask before a deploy",
@@ -62,6 +68,12 @@
       "title": "Session control from Deploy Center",
       "description": "Every session writes a small heartbeat to ~/.config/deploys/control (folder, state, the Bash call that runs; nothing leaves this Mac), so Deploy Center can show stuck sessions, end a hung test and hand a session your message at its next step. Messages are plain text; nothing is ever allowed or approved for you.",
       "default": false
+    },
+    "agent_runs": {
+      "type": "boolean",
+      "title": "Record subagent runs",
+      "description": "After every subagent run, write repo, agent, model, tokens and an API-price estimate to a local file in Deploy Center config folder (deploys agents runs, the app Agents card). Nothing leaves this Mac.",
+      "default": true
     }
   }
 }

@@ -172,9 +172,11 @@ tests/localsessions-tests.sh tests/cli/*
 tests/localsessions-tests.sh tests/providers/*
 tests/control-tests.sh deploys
 tests/control-tests.sh lib/x-control.sh
+tests/control-tests.sh lib/x-control-loops.sh
 tests/dispatch-tests.sh lib/x-dispatch.sh
 tests/control-tests.sh integrations/claude-code/scripts/*
 tests/control-nudge-tests.sh lib/x-control.sh
+tests/control-nudge-tests.sh lib/x-control-loops.sh
 tests/control-nudge-tests.sh integrations/claude-code/scripts/session-beacon.sh
 tests/desktopsessions-tests.sh deploys
 tests/desktopsessions-tests.sh lib/*
@@ -430,6 +432,15 @@ tests/cli-r52-tests.sh deploys
 tests/cli-r52-tests.sh lib/*
 tests/cli-r53-tests.sh deploys
 tests/cli-r53-tests.sh lib/*
+tests/state-tests.sh deploys
+tests/state-tests.sh lib/x-state.sh
+tests/state-tests.sh integrations/claude-code/*
+tests/worklog-tests.sh deploys
+tests/worklog-tests.sh lib/x-worklog.sh
+tests/recurring-tests.sh deploys
+tests/recurring-tests.sh lib/x-recurring.sh
+tests/recurring-tests.sh lib/x-why.sh
+tests/recurring-tests.sh lib/x-state.sh
 tests/cli-r44-tests.sh deploys
 tests/cli-r44-tests.sh lib/*
 tests/cli-r44-tests.sh providers/*

@@ -9,6 +9,7 @@
 #   deploys agents templates [--json]                    the templates and where each comes from
 #   deploys agents health [--json]                       per repo: agents that differ from their template, recorded ones missing
 #   deploys agents sync [--yes]                          one PR per repo that brings them all back to the templates
+#   deploys agents runs [--days 7] [--json]              the subagent runs the plugin recorded: repo, agent, model, tokens, cost (estimate)
 #   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
 #
 # An agent is the standard Claude Code file .claude/agents/<name>.md in the repo, so every session uses it without
@@ -18,13 +19,16 @@
 # Without --yes nothing changes: it says what each PR would do. With --yes each repo gets a branch claude/agents-...,
 # one commit (git hooks off), a push and `gh pr create`; nothing is pushed to the default branch, nothing is merged.
 # agents.json in the config folder records what you installed: {"<owner/repo>": {"agents": ["<name>", ...]}}; the list
-# shows a recorded agent that is missing from the repo. Running an agent is a session's job (`deploys control send`).
+# shows a recorded agent that is missing from the repo. The Claude Code plugin's SubagentStop hook calls
+# `deploys agents record-run` after every subagent run (off: DEPLOYS_AGENT_RUNS=off or the plugin option agent_runs);
+# it appends repo, agent, model, tokens, the API-price estimate and the first 160 characters of the answer to
+# agent-runs.jsonl in the config folder. Nothing leaves this Mac. Running an agent is a session's job (`deploys control send`).
 # Sourced by deploys; uses die, die_usage, require_write, repos_list, repos_default, repos_fetch, CONFIG_DIR, LIB_DIR.
 # x-command: agents | the Claude Code subagents of every repo (.claude/agents), and PRs that add, update or remove one | deploys agents [diff|install|update|remove|templates] [<repo>|--all] [<name>] [--yes]
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 
-agents_usage="Usage: deploys agents [--json] | health | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -248,6 +252,62 @@ agents_suggest() {  # agents_suggest [<repo>]
   jq -r 'if any(.[]; .suggest | length > 0) then "Add one: deploys agents install <repo> <name> --yes" else "Nothing to suggest: every repo has the templates its files call for." end' <<<"$out"
 }
 
+# API list prices in USD per million tokens (input, cache write 5m, cache hit, output), from the Anthropic pricing page;
+# a run on a subscription is not billed this way, so the sum is an estimate of what it would cost on the API.
+agents_price() {  # agents_price <model id>: "in write hit out", or nothing for an unknown model
+  case "$1" in
+    *opus*) echo "4 5 0.20 20" ;;
+    *sonnet*) echo "2 2.50 0.10 10" ;;
+    *haiku*) echo "0.10 0.125 0.01 0.50" ;;
+  esac
+}
+
+agents_record_run() {  # stdin: the SubagentStop hook JSON; appends one line to agent-runs.jsonl
+  local in tp agent cwd top slug="" sum price row
+  in="$(cat)"
+  agent="$(jq -r '.agent_type // .subagent_type // empty' <<<"$in" 2>/dev/null)"
+  tp="$(jq -r '.agent_transcript_path // empty' <<<"$in" 2>/dev/null)"
+  cwd="$(jq -r '.cwd // empty' <<<"$in" 2>/dev/null)"
+  [ -n "$agent" ] || agent=unknown
+  top="$(git -C "${cwd:-.}" rev-parse --show-toplevel 2>/dev/null)" && slug="$(agents_slug "$top")" || slug=""
+  [ -n "$slug" ] || slug="${top##*/}"
+  sum='{}'
+  if [ -n "$tp" ] && [ -r "$tp" ]; then
+    # A message is written once per content block with the same usage: the last line of each message id counts.
+    sum="$(jq -cs '. as $all | [.[] | select(.type == "assistant" and .message.usage != null)] | group_by(.message.id) | map(last) as $m
+      | {model: ($m | last | .message.model // null),
+         in: ($m | map(.message.usage.input_tokens // 0) | add // 0),
+         write: ($m | map(.message.usage.cache_creation_input_tokens // 0) | add // 0),
+         hit: ($m | map(.message.usage.cache_read_input_tokens // 0) | add // 0),
+         out: ($m | map(.message.usage.output_tokens // 0) | add // 0),
+         result: ([$all[] | select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text] | last // "" | gsub("\\s+"; " ") | .[0:160])}' "$tp" 2>/dev/null)" || sum='{}'
+  fi
+  price="$(agents_price "$(jq -r '.model // ""' <<<"$sum")")"
+  row="$(jq -nc --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg r "$slug" --arg a "$agent" --arg p "$price" --argjson s "$sum" '
+    ($p | split(" ") | map(tonumber? // empty)) as $pr
+    | {at: $at, repo: $r, agent: $a, model: $s.model, in: $s.in, write: $s.write, hit: $s.hit, out: $s.out, result: $s.result,
+       usd: (if ($pr | length) == 4 and $s.in != null then ((($s.in * $pr[0]) + ($s.write * $pr[1]) + ($s.hit * $pr[2]) + ($s.out * $pr[3])) / 1000000 * 10000 | round / 10000) else null end)}')" || return 0
+  mkdir -p "$CONFIG_DIR" && printf '%s\n' "$row" >> "$CONFIG_DIR/agent-runs.jsonl"
+}
+
+agents_runs() {  # agents_runs [--days N]
+  local days=7 since f="$CONFIG_DIR/agent-runs.jsonl" out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in --days) days="${2:-}"; shift ;; *) die_usage "Usage: deploys agents runs [--days N] [--json]" ;; esac; shift
+  done
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a number" ;; esac
+  since="$(date -u -r $(( $(date +%s) - days * 86400 )) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$(( $(date +%s) - days * 86400 ))" +%Y-%m-%dT%H:%M:%SZ)"
+  [ -s "$f" ] || f=/dev/null
+  out="$(jq -cs --arg s "$since" --argjson d "$days" '[.[] | select(.at >= $s)] as $r
+    | {days: $d, runs: ($r | reverse | .[0:50]), count: ($r | length), usd: ($r | map(.usd // 0) | add // 0 | . * 10000 | round / 10000),
+       byAgent: ($r | group_by(.agent) | map({agent: .[0].agent, runs: length, usd: (map(.usd // 0) | add | . * 10000 | round / 10000)}) | sort_by(-.runs))}' "$f")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
+  jq -r '"\(.count) agent runs in \(.days) days, about $\(.usd) at API prices (an estimate).",
+    (.byAgent[] | "  \(.agent): \(.runs) runs, $\(.usd)"),
+    (if .count > 0 then "Newest:" else empty end),
+    (.runs[0:10][] | "  \(.at[0:16] | sub("T"; " ")) \(.repo) \(.agent) (\(.model // "-"), $\(.usd // "-")): \(.result // "")")' <<<"$out"
+}
+
 x_agents_main() {
   case "${1:-}" in
     ""|list) agents_list ;;
@@ -262,6 +322,8 @@ x_agents_main() {
         <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
     health) agents_health ;;
+    runs) shift; agents_runs "$@" ;;
+    record-run) agents_record_run ;;
     suggest) agents_suggest "${2:-}" ;;
     sync) shift; agents_sync "$@" ;;
     -h|--help|help) echo "$agents_usage" ;;
