@@ -163,11 +163,11 @@ rm_live_checks() {
 
 # rm_bundle: the diagnostic bundle: a fixed list of harmless reads, each cut to 3000 characters (the whole is masked once more by rm_result).
 rm_bundle() {
-  local line r
+  local line r words
   while IFS= read -r line; do
     printf '== deploys %s\n' "$line"
-    # shellcheck disable=SC2086  # the lines are fixed words below
-    r="$(DEPLOYS_CALLER=remote "$(rm_self)" $line </dev/null 2>&1)" || r="$r
+    read -r -a words <<<"$line"   # the fixed words below, one argument each
+    r="$(DEPLOYS_CALLER=remote "$(rm_self)" "${words[@]}" </dev/null 2>&1)" || r="$r
 (exit $?)"
     printf '%s\n' "${r:0:3000}"
   done <<'EOF_B'
