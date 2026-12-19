@@ -266,6 +266,7 @@ struct SettingsView: View {
                         NavigationLink(L("Keyboard shortcuts", "Tastaturkürzel")) { ShortcutsView() }
                     }
                     NavigationLink(L("Limits and keys", "Limits und Schlüssel")) { KeyHealthView(store: store) }
+                    NavigationLink(L("Mac remote", "Mac fernsteuern")) { RemoteView() }
                     NavigationLink(L("Data of this app", "Daten dieser App")) { AppDataView() }
                 }
                 Section {
