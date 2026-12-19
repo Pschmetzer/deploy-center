@@ -71,4 +71,49 @@ pj="$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"shop\",\"pla
 expect "preview_from: the checklist field" "$(jq -c .checklist <<<"$pj")" '["tell support"]'
 has "preview text: the points" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_print' <<<"$pj")" "    [ ] tell support"
 expect "preview_from without the argument: []" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; preview_from "{\"name\":\"shop\"}" "{}" "{}" "[]" "{}" null' | jq -c .checklist)" "[]"
+# checklists by kind of task: detection, the Markdown lists, your own file, the briefs (help, never a gate)
+kind() { cli checklist kind "$@" --json | jq -r .kind; }
+expect "kind: migration from text and file" "$(kind "Add a column for the invoice number" --file db/migrations/0042_invoice.sql)" "migration"
+expect "kind: a .sql file alone" "$(kind --file sql/0001_init.sql)" "migration"
+expect "kind: auth" "$(kind "Lock the account after five wrong passwords at login")" "auth"
+expect "kind: build-fix" "$(kind "Build fails with a type error in checkout.ts")" "build-fix"
+expect "kind: build-fix in German" "$(kind "Build kaputt: kompiliert nicht nach dem Update")" "build-fix"
+expect "kind: api" "$(kind "New endpoint for the order export, a webhook on status change")" "api"
+expect "kind: ui from files" "$(kind "Make it nicer" --file src/components/Cart.tsx --file src/styles/cart.css)" "ui"
+expect "kind: docs from files" "$(kind --file docs/GUIDE.md --file README.md)" "docs"
+expect "kind: a typo is small" "$(kind "Fix a typo in the footer")" "small"
+expect "kind: nothing known is small" "$(kind "Make the thing better")" "small"
+expect "kind: a strong kind beats a small word" "$(kind "Rename the users table column and migrate the database schema")" "migration"
+expect "kind: a tie goes to the kind named first" "$(cli checklist kind "the login api" --json | jq -c '[.kind, .scores.auth, .scores.api]')" '["auth",2,2]'
+expect "kind: small has no checklist" "$(cli checklist kind "typo" --json | jq -c .checklist)" "null"
+out="$(cli checklist kind "Add a column and backfill" --json)"
+expect "kind: the built-in list" "$(jq -r .checklist.source <<<"$out")" "builtin"
+n="$(jq '.checklist.points | length' <<<"$out")"; [ "$n" -ge 5 ] && [ "$n" -le 8 ] && ok "kind: 5 to 8 points" || fail "kind: 5 to 8 points" "$n"
+for k in migration auth build-fix api ui docs; do
+  n="$(grep -c '^- ' "lib/checklists/$k.md")"; [ "$n" -ge 5 ] && [ "$n" -le 8 ] && ok "lib/checklists/$k.md: 5 to 8 points" || fail "lib/checklists/$k.md: 5 to 8 points" "$n"
+done
+has "kind: text output" "$(cli checklist kind "Add a column" --file db/migrations/1.sql)" "Migration or database (help, not a gate):"
+has "kind: the reason" "$(cli checklist kind "Add a column" --file db/migrations/1.sql)" "files: db/migrations/1.sql"
+has "kind: small says so" "$(cli checklist kind "typo")" "No checklist: small tasks need none."
+expect "kind: --stdin" "$(echo "Login with passwords and sign out" | cli checklist kind --stdin --json | jq -r .kind)" "auth"
+cli checklist kind >/dev/null 2>&1; expect "kind: nothing to go on exits 2" "$?" "2"
+cli checklist kind --bad >/dev/null 2>&1; expect "kind: an unknown option exits 2" "$?" "2"
+mkdir -p "$C/checklists"; printf '# My migrations\n\n- [ ] Ask the DBA\n- Run it on staging first\nnot a point\n' > "$C/checklists/migration.md"
+out="$(cli checklist kind "migrate the schema" --json)"
+expect "kind: your own list replaces the built-in one" "$(jq -c '[.checklist.source, .checklist.title, .checklist.points]' <<<"$out")" '["own","My migrations",["Ask the DBA","Run it on staging first"]]'
+: > "$C/checklists/ui.md"
+has "kind: an empty own file switches the list off" "$(cli checklist kind "a button on the page")" "No checklist for ui (your file"
+expect "kinds: json" "$(cli checklist kinds --json | jq -c '[.[] | [.kind, .source]]')" '[["migration","own"],["auth","builtin"],["build-fix","builtin"],["api","builtin"],["ui","own"],["docs","builtin"]]'
+has "kinds: text" "$(cli checklist kinds)" "small: no checklist."
+rm -rf "$C/checklists"
+# --git: the files of the branch against its base, and the ones not committed yet
+g="$tmp/repo"; git init -q -b main "$g"; ( cd "$g" && git -c user.name=T -c user.email=t@example.com commit -q --allow-empty -m init && git checkout -q -b feat \
+  && mkdir -p db/migrations && echo x > db/migrations/1.sql && git add -A && git -c user.name=T -c user.email=t@example.com commit -qm m && echo y > notes.md )
+expect "kind --git: branch and new files" "$(cd "$g" && bash "$OLDPWD/deploys" checklist kind --git main --json | jq -c '[.kind, .files]')" '["migration",2]'
+# the briefs: the autofix prompts end with the build-fix list; a dispatch bundle gets the list of its kind, small none
+has "autofix prompt: the build-fix list" "$(cli autofix prompt)" "Checklist for this kind of task (Build fix; help, not a gate"
+has "local autofix prompt: the build-fix list" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; af_local_prompt')" "- [ ] Reproduce the failure first"
+has "dispatch brief: the migration list" "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_prompt acme/shop cloud "[{\"id\":\"1\",\"text\":\"Add a column for the invoice number and backfill\",\"file\":\"IDEEN.md\"}]"')" "Checklist for this kind of task (Migration or database"
+case "$(DEPLOYS_LIB=1 bash -c '. ./deploys; dispatch_prompt acme/shop cloud "[{\"id\":\"1\",\"text\":\"Fix a typo in the footer\",\"file\":\"IDEEN.md\"}]"')" in
+  *Checklist*) fail "dispatch brief: small gets no list" "a list" ;; *) ok "dispatch brief: small gets no list" ;; esac
 exit "$fails"
