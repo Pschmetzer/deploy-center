@@ -13,6 +13,7 @@ struct ProjectList: View {
     @Binding var settings: Bool
     /// Per window and kept when iPadOS restarts the app, like the selection (IDEEN-74 ui 1482).
     @SceneStorage("listQuery") private var query = ""
+    @State private var clientFor: PhoneProject?
     /// The search, parsed once per change instead of once per project and pass (IDEEN-74 ui 105).
     @State private var search = ListSearch("")
     @SceneStorage("listScope") private var scope = Scope.all
@@ -252,6 +253,7 @@ struct ProjectList: View {
             }
             ToolbarItem(placement: .topBarLeading) { options }
         }
+        .modifier(ClientLabelEditor(project: $clientFor))
         .sheet(item: $sheet, onDismiss: {
             hidden = Snooze.active(); pins = Pins.all()
             // One project gets its own question, with its summary and warnings.
@@ -349,6 +351,7 @@ struct ProjectList: View {
             }
             FeedCard(store: store)
             OpenIncidentsRow(store: store)
+            ClientOverview(store: store, query: $query)
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)
@@ -781,6 +784,7 @@ struct ProjectList: View {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
             Button { menuUsed(); Clip.copy(d) } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
+        Button { menuUsed(); clientFor = p } label: { Label(L("Client …", "Kunde …"), systemImage: "building.2") }
         Button { menuUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if hideable(p) {
             Menu {
@@ -816,7 +820,8 @@ struct ProjectList: View {
         case .render: if p.provider != .render { return false }
         }
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
-        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers))
+        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers),
+                                                client: search.clients.isEmpty && search.notClients.isEmpty ? nil : store.client(p, labels: Tenants.labels()))
     }
 }
 

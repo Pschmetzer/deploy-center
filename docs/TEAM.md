@@ -547,6 +547,27 @@ on call** in the iPhone's settings lets production failures through a muted proj
 and a Focus (as a time-sensitive notification), until the rota hands over. The Mac's health scores (`deploys health
 --no-ci`) come with the feed too.
 
+## Agencies and clients
+
+An agency keeps several clients apart with what is already there, and the iPhone groups by client:
+
+- **Accounts.** One Vercel team or Render workspace per client, each with its own key and label ("Client North"). A
+  client whose contract ended is marked ended: its account is not read any more and its audit lines stay. Deleting its
+  data removes its keys, history and client labels, and gives a short report of what went (never a key).
+- **Which client a project belongs to.** The cost center of `deploys cost-centers set <project> <client>` on the Mac is
+  the client; it comes to the iPhone with the feed. On the iPhone, **Client …** in a project's menu sets a label that
+  wins over it, for an account that holds several clients. The label stays on that iPhone.
+- **The list.** From two clients on, a row above the list counts each client's projects, failures and waiting changes,
+  with "Clients with failures" first. A tap shows that client only (`client:north`, German `kunde:nord`; `-client:north`
+  leaves it out). That is also the screen for a meeting with a client: nothing of another client shows. A client can
+  ask for Face ID before its projects show (hold its row). The row warns when the same project name is under two
+  clients. While names are hidden, the row is hidden too.
+- **Reports.** The report for one client holds only that client's deploys, without other clients' projects, owners,
+  cost centers or accounts. `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys).
+- **Freeze and approvals per client.** Each client's repo has its own `deploy-center.json`: its `freeze`, `window` and
+  `approvals` hold for its projects only, and approvals are reviews by people with access to that client's repo. The
+  client's contact goes into `contactUrl`.
+
 ## Checking the controls for an audit
 
 `deploys compliance` says how the deploy controls stand over the last 90 days (`--days`), one line each, with the SOC 2

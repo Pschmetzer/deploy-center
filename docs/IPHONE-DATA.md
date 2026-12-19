@@ -96,6 +96,8 @@ How the app talks to them:
 | Incidents (timeline, notes, impact, cause; masked), at most 50 | `incidents` | app preferences | the oldest ended first; "Remove all keys" |
 | Which incidents were reminded about today | `incidentsReminded` | app preferences | last 100 |
 | "I am on call" until | `onCallUntil` | app preferences | ends by itself |
+| Client label per project (only on this iPhone) | `clientLabels` | app preferences | by you; "Remove all keys" |
+| Clients that ask for Face ID first | `clientsFaceID` | app preferences | by you; "Remove all keys" |
 | Audit log of this iPhone (incidents started and ended), hash-chained, masked | `audit.jsonl` | Application Support, not in backups | last 5,000 lines |
 | Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Remove all keys" |
 | Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | deleting the app |
