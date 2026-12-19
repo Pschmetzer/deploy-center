@@ -7,6 +7,7 @@ cases=ios/Tests/fixtures/change-class/cases.json
 # The library of deploys (team_effective, die_usage); x_cab_main is called with SELF pointing at a fake `changed`.
 # shellcheck source=../../deploys
 DEPLOYS_LIB=1 . ./deploys >/dev/null 2>&1
+set +e   # deploys turns on -e; the checks below look at exit codes themselves
 json=0
 while IFS=$'\t' read -r name want have; do
   expect "class: $name" "$have" "$want"
