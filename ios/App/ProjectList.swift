@@ -349,7 +349,7 @@ struct ProjectList: View {
             case .select:
                 SelectProjectsView(store: store, asks: asks, deploy: { picked = $0 }) { text, undo in toast = (text, undo) }
             case .today: TodayCardView(store: store)
-            case .buildTime: BuildTimeView(store: store)
+            case .buildTime: BuildTimeView(store: store) { selection = $0 }
             case .hidden: HiddenProjectsView(store: store)
             }
         }

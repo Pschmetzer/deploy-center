@@ -192,8 +192,9 @@ struct Vercel {
 
     /// Time spent building since `since`, per project: every deploy (production and preview), from the start of
     /// the build to "ready". An estimate of build minutes, not a bill. Reads at most 10 pages of 100.
-    func buildTime(since: Date) async throws -> BuildUsage {
-        var u = BuildUsage(), until: Int? = nil, pages = 0
+    /// With `before` only deploys before then (last month, for the comparison).
+    func buildTime(since: Date, before: Date? = nil) async throws -> BuildUsage {
+        var u = BuildUsage(), until: Int? = before.map { Int($0.timeIntervalSince1970 * 1000) }, pages = 0
         let from = Int(since.timeIntervalSince1970 * 1000)
         repeat {
             let r = try await http.get(t("/v6/deployments?limit=100&since=\(from)" + (until.map { "&until=\($0)" } ?? ""))) as? JSON
@@ -201,6 +202,7 @@ struct Vercel {
                 guard let name = d.str("name"), let a = d.int("buildingAt"), let b = d.int("ready"), b > a else { continue }
                 u.seconds[name, default: 0] += Double(b - a) / 1000
                 u.builds += 1
+                if let state = d.str("state") ?? d.str("readyState"), state == "ERROR" || state == "CANCELED" { u.failed += 1 }
             }
             until = r?.int("pagination.next")
             pages += 1
