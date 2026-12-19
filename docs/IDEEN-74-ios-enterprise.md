@@ -381,96 +381,96 @@ diese Lücke zuerst.
 
 ## E. Managed App Configuration und MDM
 
-341. Verwaltete Konfiguration lesen (`UserDefaults` `com.apple.configuration.managed`). — neu `ios/App/ManagedConfig.swift` — IT steuert zentral — M — Cloud
-342. Reine Logik: Wörterbuch → typisierte Struktur mit Prüfung je Schlüssel (falsche Typen ignorieren, melden). — `ManagedConfig.swift` — robust — S — Cloud
-343. Schlüssel `role` (viewer/deployer/admin). — `ManagedConfig.swift` — zentrale Rolle — S — Cloud
-344. Schlüssel `requireAppLock` (Sperre beim Öffnen erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
-345. Schlüssel `maxLockGraceMinutes`. — `ManagedConfig.swift` — Policy — S — Cloud
-346. Schlüssel `biometricsOnly`. — `ManagedConfig.swift` — Policy — S — Cloud
-347. Schlüssel `strictKeyProtection`. — `ManagedConfig.swift` — Policy — S — Cloud
-348. Schlüssel `allowDeployFromPhone` (false: nur lesen). — `ManagedConfig.swift` — Policy — S — Cloud
-349. Schlüssel `allowRollbackFromPhone`. — `ManagedConfig.swift` — Notfallweg — S — Cloud
-350. Schlüssel `allowSettingsExport`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-351. Schlüssel `allowDiagnosticsShare`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-352. Schlüssel `allowShareSheet` (Teilen von Listen/Logs). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-353. Schlüssel `hideProjectNames` (erzwingen). — `ManagedConfig.swift` — Datenschutz — S — Cloud
-354. Schlüssel `allowSpotlight`. — `ManagedConfig.swift` — Datenschutz — S — Cloud
-355. Schlüssel `allowWidgetsDetails` (Widgets nur Zahlen). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
-356. Schlüssel `allowLiveActivities`. — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
-357. Schlüssel `notificationPreview` (none/counts/full). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
-358. Schlüssel `allowMacLink` (iCloud-Kopplung erlauben). — `ManagedConfig.swift` — keine Privat-Apple-ID-Brücke — S — Cloud
-359. Schlüssel `allowQRLink`. — `ManagedConfig.swift` — Policy — S — Cloud
-360. Schlüssel `allowedProviders` (Liste). — `ManagedConfig.swift` — nur freigegebene Anbieter — S — Cloud
-361. Schlüssel `vercelTeamIds` (nur diese Teams). — `ManagedConfig.swift` — keine Privatprojekte — S — Cloud
-362. Schlüssel `renderOwnerIds`. — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
-363. Schlüssel `githubOrgs` (nur Repos dieser Orgs). — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
-364. Schlüssel `teamFileRepo` (zentrale Teamdatei statt je Repo). — `ManagedConfig.swift` — eine Policy für alle — M — Cloud
-365. Schlüssel `auditRetentionDays`. — `ManagedConfig.swift` — Compliance — S — Cloud
-366. Schlüssel `auditLogLocked`. — `ManagedConfig.swift` — Compliance — S — Cloud
-367. Schlüssel `supportEmail` / `supportURL` (Hilfe-Link der IT). — `ManagedConfig.swift` — Firmen-Support — S — Cloud
-368. Schlüssel `organizationName` (Kopfzeile „Verwaltet von …“). — `ManagedConfig.swift` — Transparenz — S — Cloud
-369. Schlüssel `keyMaxAgeDays` (Rotation erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
-370. Schlüssel `requireFineGrainedGitHubToken`. — `ManagedConfig.swift` — Least Privilege — S — Cloud
-371. Schlüssel `githubHost` (GHES), nur hier. — `ManagedConfig.swift` — Enterprise-Server — S — Cloud
-372. Schlüssel `allowDemoMode`. — `ManagedConfig.swift` — Firmengeräte ohne Spielerei — S — Cloud
-373. Schlüssel `workHours` (Deploys nur werktags 8–18). — `ManagedConfig.swift`, `WorkHours.swift` — Policy — S — Cloud
-374. Schlüssel `maxBulkDeploy`. — `ManagedConfig.swift` — Schaden begrenzen — S — Cloud
-375. Schlüssel `undoWindowMinSeconds` (Undo-Fenster erzwingen). — `ManagedConfig.swift` — Schutz vor Fehltipp — S — Cloud
-376. Schlüssel `jailbreakPolicy` (warn/block). — `ManagedConfig.swift` — Gerätesicherheit — S — Cloud
-377. Schlüssel `minimumOSVersion` (Warnung/Sperre unter X). — `ManagedConfig.swift` — gepatchte Geräte — S — Cloud
-378. Reine Logik Versionsvergleich `17.4.1` vs `17.5`. — `ManagedConfig.swift` — testbar — S — Cloud
-379. Schlüssel `screenshotProtection` (Inhalt bei Aufnahme verbergen). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-380. Schlüssel `managedPasteboard` (Kopieren nur in verwaltete Apps; iOS regelt, App respektiert). — `ManagedConfig.swift` — Datenabfluss — S — Mac
-381. Schlüssel `feedbackDisabled` (kein Feedback-Link). — `ManagedConfig.swift` — Policy — S — Cloud
-382. Schlüssel `analyticsDisabled` (es gibt keine; Doku sagt es). — Doku — Klarheit — S — Cloud
+341. ✅ Verwaltete Konfiguration lesen (`UserDefaults` `com.apple.configuration.managed`). — neu `ios/App/ManagedConfig.swift` — IT steuert zentral — M — Cloud
+342. ✅ Reine Logik: Wörterbuch → typisierte Struktur mit Prüfung je Schlüssel (falsche Typen ignorieren, melden). — `ManagedConfig.swift` — robust — S — Cloud
+343. ✅ Schlüssel `role` (viewer/deployer/admin). — `ManagedConfig.swift` — zentrale Rolle — S — Cloud
+344. ✅ Schlüssel `requireAppLock` (Sperre beim Öffnen erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
+345. ✅ Schlüssel `maxLockGraceMinutes`. — `ManagedConfig.swift` — Policy — S — Cloud
+346. ✅ Schlüssel `biometricsOnly`. — `ManagedConfig.swift` — Policy — S — Cloud
+347. ✅ Schlüssel `strictKeyProtection`. — `ManagedConfig.swift` — Policy — S — Cloud
+348. ✅ Schlüssel `allowDeployFromPhone` (false: nur lesen). — `ManagedConfig.swift` — Policy — S — Cloud
+349. ✅ Schlüssel `allowRollbackFromPhone`. — `ManagedConfig.swift` — Notfallweg — S — Cloud
+350. ✅ Schlüssel `allowSettingsExport`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+351. ✅ Schlüssel `allowDiagnosticsShare`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+352. ✅ Schlüssel `allowShareSheet` (Teilen von Listen/Logs). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+353. ✅ Schlüssel `hideProjectNames` (erzwingen). — `ManagedConfig.swift` — Datenschutz — S — Cloud
+354. ✅ Schlüssel `allowSpotlight`. — `ManagedConfig.swift` — Datenschutz — S — Cloud
+355. ✅ Schlüssel `allowWidgetsDetails` (Widgets nur Zahlen). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
+356. ✅ Schlüssel `allowLiveActivities`. — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
+357. ✅ Schlüssel `notificationPreview` (none/counts/full). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
+358. ✅ Schlüssel `allowMacLink` (iCloud-Kopplung erlauben). — `ManagedConfig.swift` — keine Privat-Apple-ID-Brücke — S — Cloud
+359. ✅ Schlüssel `allowQRLink`. — `ManagedConfig.swift` — Policy — S — Cloud
+360. ✅ Schlüssel `allowedProviders` (Liste). — `ManagedConfig.swift` — nur freigegebene Anbieter — S — Cloud
+361. ✅ Schlüssel `vercelTeamIds` (nur diese Teams). — `ManagedConfig.swift` — keine Privatprojekte — S — Cloud
+362. ✅ Schlüssel `renderOwnerIds`. — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
+363. ✅ Schlüssel `githubOrgs` (nur Repos dieser Orgs). — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
+364. ✅ Schlüssel `teamFileRepo` (zentrale Teamdatei statt je Repo). — `ManagedConfig.swift` — eine Policy für alle — M — Cloud
+365. ✅ Schlüssel `auditRetentionDays`. — `ManagedConfig.swift` — Compliance — S — Cloud
+366. ✅ Schlüssel `auditLogLocked`. — `ManagedConfig.swift` — Compliance — S — Cloud
+367. ✅ Schlüssel `supportEmail` / `supportURL` (Hilfe-Link der IT). — `ManagedConfig.swift` — Firmen-Support — S — Cloud
+368. ✅ Schlüssel `organizationName` (Kopfzeile „Verwaltet von …“). — `ManagedConfig.swift` — Transparenz — S — Cloud
+369. ✅ Schlüssel `keyMaxAgeDays` (Rotation erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
+370. ✅ Schlüssel `requireFineGrainedGitHubToken`. — `ManagedConfig.swift` — Least Privilege — S — Cloud
+371. ⏭ Schlüssel `githubHost` (GHES), nur hier. — `ManagedConfig.swift` — Enterprise-Server — S — Cloud — ⏭ Die App spricht nur mit api.github.com (check-hosts.py); GitHub Enterprise Server bräuchte einen vierten, frei wählbaren Host und hebelt die Host-Regel aus.
+372. ✅ Schlüssel `allowDemoMode`. — `ManagedConfig.swift` — Firmengeräte ohne Spielerei — S — Cloud
+373. ✅ Schlüssel `workHours` (Deploys nur werktags 8–18). — `ManagedConfig.swift`, `WorkHours.swift` — Policy — S — Cloud
+374. ✅ Schlüssel `maxBulkDeploy`. — `ManagedConfig.swift` — Schaden begrenzen — S — Cloud
+375. ✅ Schlüssel `undoWindowMinSeconds` (Undo-Fenster erzwingen). — `ManagedConfig.swift` — Schutz vor Fehltipp — S — Cloud
+376. ✅ Schlüssel `jailbreakPolicy` (warn/block). — `ManagedConfig.swift` — Gerätesicherheit — S — Cloud
+377. ✅ Schlüssel `minimumOSVersion` (Warnung/Sperre unter X). — `ManagedConfig.swift` — gepatchte Geräte — S — Cloud
+378. ✅ Reine Logik Versionsvergleich `17.4.1` vs `17.5`. — `ManagedConfig.swift` — testbar — S — Cloud
+379. ✅ Schlüssel `screenshotProtection` (Inhalt bei Aufnahme verbergen). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+380. ✅ Schlüssel `managedPasteboard` (Kopieren nur in verwaltete Apps; iOS regelt, App respektiert). — `ManagedConfig.swift` — Datenabfluss — S — Mac
+381. ✅ Schlüssel `feedbackDisabled` (kein Feedback-Link). — `ManagedConfig.swift` — Policy — S — Cloud
+382. ✅ Schlüssel `analyticsDisabled` (es gibt keine; Doku sagt es). — Doku — Klarheit — S — Cloud
 383. Verwaltete Werte gewinnen gegen Nutzerwerte; Schalter in Einstellungen ausgegraut mit „Von deiner Organisation festgelegt“. — `SettingsView.swift` — klare UI — M — Mac
-384. Reine Logik: effektiver Wert = MDM ?? Nutzer ?? Standard, plus Quelle. — `ManagedConfig.swift` — eine Stelle — S — Cloud
-385. Test: MDM `requireAppLock=true` überschreibt Nutzer `false`. — Tests — korrekt — S — Cloud
-386. Test: MDM falscher Typ (`"yes"` statt Bool) → ignoriert, Fehlerliste. — Tests — robust — S — Cloud
+384. ✅ Reine Logik: effektiver Wert = MDM ?? Nutzer ?? Standard, plus Quelle. — `ManagedConfig.swift` — eine Stelle — S — Cloud
+385. ✅ Test: MDM `requireAppLock=true` überschreibt Nutzer `false`. — Tests — korrekt — S — Cloud
+386. ✅ Test: MDM falscher Typ (`"yes"` statt Bool) → ignoriert, Fehlerliste. — Tests — robust — S — Cloud
 387. Beobachtung von Änderungen (`UserDefaults.didChangeNotification`) und sofort anwenden. — `ManagedConfig.swift` — live — S — Mac
 388. Seite „Verwaltete Einstellungen“ listet alle aktiven Schlüssel und Werte (geheime ausgeblendet). — neu `ManagedView` — Transparenz für Nutzer — S — Mac
-389. AppConfig-Spezifikation (XML, appconfig.org-Format) im Repo. — neu `ios/Config/managed-app-config.xml` — IT importiert in Intune/Jamf — M — Cloud
-390. Prüfung (Python): Spezifikation und Swift-Schlüssel stimmen überein (Namen, Typen). — neu `ios/Tests/check-managed-config.py` — kein Auseinanderlaufen — S — Cloud
-391. Doku `docs/MDM.md` (en/de): Schlüssel-Tabelle, Beispiele Jamf, Intune, Kandji, Mosyle (allgemein). — Doku — IT richtet ein — M — Cloud
-392. Beispiel-Plist für verwaltete Konfiguration. — `docs/examples` — kopierbar — S — Cloud
-393. Prüfung: Beispiel-Plist parst und nutzt nur bekannte Schlüssel. — `check-managed-config.py` — korrekt — S — Cloud
-394. Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? — ⏭ Geheimnisse gehören nicht in AppConfig (lesbar für MDM-Admins, oft unverschlüsselt); Doku sagt das. — Doku — Sicherheit — S — Cloud
+389. ✅ AppConfig-Spezifikation (XML, appconfig.org-Format) im Repo. — neu `ios/Config/managed-app-config.xml` — IT importiert in Intune/Jamf — M — Cloud
+390. ✅ Prüfung (Python): Spezifikation und Swift-Schlüssel stimmen überein (Namen, Typen). — neu `ios/Tests/check-managed-config.py` — kein Auseinanderlaufen — S — Cloud
+391. ✅ Doku `docs/MDM.md` (en/de): Schlüssel-Tabelle, Beispiele Jamf, Intune, Kandji, Mosyle (allgemein). — Doku — IT richtet ein — M — Cloud
+392. ✅ Beispiel-Plist für verwaltete Konfiguration. — `docs/examples` — kopierbar — S — Cloud
+393. ✅ Prüfung: Beispiel-Plist parst und nutzt nur bekannte Schlüssel. — `check-managed-config.py` — korrekt — S — Cloud
+394. ✅ Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? — ⏭ Geheimnisse gehören nicht in AppConfig (lesbar für MDM-Admins, oft unverschlüsselt); Doku sagt das. — Doku — Sicherheit — S — Cloud
 395. Stattdessen: Einrichtungs-Link `deploycenter://setup?team=…&providers=…` ohne Schlüssel. — `DeployCenterApp.swift` — schnelle Einrichtung — M — Mac
-396. Reine Logik Einrichtungs-Link parsen (nur erlaubte Parameter, keine Schlüssel akzeptieren). — neu `SetupLink.swift` — sicher — S — Cloud
-397. Test: Link mit `token=` wird abgelehnt mit Hinweis. — Tests — Sicherheit — S — Cloud
+396. ✅ Reine Logik Einrichtungs-Link parsen (nur erlaubte Parameter, keine Schlüssel akzeptieren). — neu `SetupLink.swift` — sicher — S — Cloud
+397. ✅ Test: Link mit `token=` wird abgelehnt mit Hinweis. — Tests — Sicherheit — S — Cloud
 398. Managed-Feedback (`com.apple.feedback.managed`): Status an MDM melden (Schlüssel vorhanden ja/nein, Rolle, App-Version). — `ManagedConfig.swift` — IT sieht Compliance — M — Mac
-399. Reine Logik Feedback-Wörterbuch (nur erlaubte, nicht geheime Felder). — `ManagedConfig.swift` — testbar — S — Cloud
-400. Feedback-Feld `keyAgeDaysMax` (ältester Schlüssel). — Feedback — Rotation überwachen — S — Cloud
-401. Feedback-Feld `auditChainOK`. — Feedback — Integrität — S — Cloud
-402. Feedback-Feld `policyViolations` (Liste von Codes). — Feedback — Compliance — S — Cloud
-403. Erkennen, ob Gerät verwaltet ist (verwaltete Konfiguration vorhanden). — `ManagedConfig.swift` — UI-Hinweis — S — Cloud
+399. ✅ Reine Logik Feedback-Wörterbuch (nur erlaubte, nicht geheime Felder). — `ManagedConfig.swift` — testbar — S — Cloud
+400. ✅ Feedback-Feld `keyAgeDaysMax` (ältester Schlüssel). — Feedback — Rotation überwachen — S — Cloud
+401. ✅ Feedback-Feld `auditChainOK`. — Feedback — Integrität — S — Cloud
+402. ✅ Feedback-Feld `policyViolations` (Liste von Codes). — Feedback — Compliance — S — Cloud
+403. ✅ Erkennen, ob Gerät verwaltet ist (verwaltete Konfiguration vorhanden). — `ManagedConfig.swift` — UI-Hinweis — S — Cloud
 404. „Verwaltet von {organizationName}“-Zeile in Einstellungen. — `SettingsView.swift` — Transparenz — S — Mac
 405. Supportlink der IT statt Projekt-Issues, wenn gesetzt. — `SettingsView.swift` — richtiger Ansprechpartner — S — Mac
-406. Unbekannte MDM-Schlüssel in Diagnose nennen (nur Namen). — `Diagnostics.swift` — Tippfehler der IT finden — S — Cloud
+406. ✅ Unbekannte MDM-Schlüssel in Diagnose nennen (nur Namen). — `Diagnostics.swift` — Tippfehler der IT finden — S — Cloud
 407. Policy-Verstoß-Banner (z. B. Schlüssel älter als `keyMaxAgeDays`) mit Handlungsanweisung. — `ProjectList.swift` — Nutzer behebt — S — Mac
-408. Reine Logik: Policy-Prüfung liefert Liste von Verstößen mit Code, Text, Schwere. — neu `PolicyCheck.swift` — testbar — M — Cloud
-409. Verstoß-Schwere „block“ sperrt Deploy-Knöpfe. — `PolicyCheck.swift` — Durchsetzung — S — Cloud
-410. Verstoß-Codes dokumentiert (`DC-P001` …). — `docs/MDM.md` — Support — S — Cloud
-411. Prüfung: Codes in Swift und Doku gleich. — `check-managed-config.py` — Konsistenz — S — Cloud
+408. ✅ Reine Logik: Policy-Prüfung liefert Liste von Verstößen mit Code, Text, Schwere. — neu `PolicyCheck.swift` — testbar — M — Cloud
+409. ✅ Verstoß-Schwere „block“ sperrt Deploy-Knöpfe. — `PolicyCheck.swift` — Durchsetzung — S — Cloud
+410. ✅ Verstoß-Codes dokumentiert (`DC-P001` …). — `docs/MDM.md` — Support — S — Cloud
+411. ✅ Prüfung: Codes in Swift und Doku gleich. — `check-managed-config.py` — Konsistenz — S — Cloud
 412. MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht. — — — — —
-413. Konfiguration `allowedDeployTargets` (nur Preview vom Handy). — `ManagedConfig.swift` — Policy — S — Cloud
-414. Konfiguration `blockedProjects` (Muster, nie deployen vom Handy). — `ManagedConfig.swift` — Kritische Systeme schützen — S — Cloud
-415. Konfiguration `readOnlyProjects` (Muster). — `ManagedConfig.swift` — gleich — S — Cloud
-416. Reine Logik Muster wie Roles (`shop-*`). — `ManagedConfig.swift` — testbar — S — Cloud
-417. Konfiguration `requireApprovals` (Mindestzahl unabhängig von Teamdatei). — `ManagedConfig.swift` — Firmenpolicy — S — Cloud
-418. Konfiguration `freezeCalendar` (feste Freeze-Zeiträume, ISO-Daten). — `ManagedConfig.swift` — Jahresend-Freeze — S — Cloud
-419. Reine Logik Freeze-Zeiträume (Zeitzone, Überlappung, ganztägig). — neu `Freeze.swift` — testbar — S — Cloud
+413. ✅ Konfiguration `allowedDeployTargets` (nur Preview vom Handy). — `ManagedConfig.swift` — Policy — S — Cloud
+414. ✅ Konfiguration `blockedProjects` (Muster, nie deployen vom Handy). — `ManagedConfig.swift` — Kritische Systeme schützen — S — Cloud
+415. ✅ Konfiguration `readOnlyProjects` (Muster). — `ManagedConfig.swift` — gleich — S — Cloud
+416. ✅ Reine Logik Muster wie Roles (`shop-*`). — `ManagedConfig.swift` — testbar — S — Cloud
+417. ✅ Konfiguration `requireApprovals` (Mindestzahl unabhängig von Teamdatei). — `ManagedConfig.swift` — Firmenpolicy — S — Cloud
+418. ✅ Konfiguration `freezeCalendar` (feste Freeze-Zeiträume, ISO-Daten). — `ManagedConfig.swift` — Jahresend-Freeze — S — Cloud
+419. ✅ Reine Logik Freeze-Zeiträume (Zeitzone, Überlappung, ganztägig). — neu `Freeze.swift` — testbar — S — Cloud
 420. Freeze-Banner in der Liste mit Ende. — `ProjectList.swift` — klar — S — Mac
-421. Freeze vom Mac (`deploys freeze`) im Snapshot (`freezeUntil`). — `shared/DeploySnapshot.swift` — ein Freeze für alle — S — Cloud
-422. Freeze-Ausnahme nur Break-Glass. — `Freeze.swift` — Notfall — S — Cloud
+421. ✅ Freeze vom Mac (`deploys freeze`) im Snapshot (`freezeUntil`). — `shared/DeploySnapshot.swift` — ein Freeze für alle — S — Cloud
+422. ✅ Freeze-Ausnahme nur Break-Glass. — `Freeze.swift` — Notfall — S — Cloud
 423. AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen. — — — — Mac
-424. Doku: Empfehlung Per-App-VPN nicht nötig (öffentliche APIs), aber möglich. — `docs/MDM.md` — Klarheit — S — Cloud
-425. Doku: Domains für Firewall-Freigaben (die drei API-Hosts). — `docs/MDM.md` — Netzwerkteam — S — Cloud
-426. Prüfung: Hostliste in Doku = `check-hosts.py` API-Liste. — `check-managed-config.py` — Konsistenz — S — Cloud
-427. Doku: App über Apple Business Manager (Custom App) verteilen. — `docs/MDM.md` — Firmenverteilung — S — Cloud
-428. Doku: Managed Open In (Logs teilen nur in verwaltete Apps). — `docs/MDM.md` — Datenabfluss — S — Cloud
-429. Doku: Was passiert beim Entfernen der App durch MDM (Schlüsselbund-Einträge bleiben bis Gerät gelöscht? → beschreiben, Hinweis „Gerät abgeben“). — `docs/MDM.md` — Offboarding — S — Cloud
-430. Test-Fixture verschiedener MDM-Profile (streng, locker, kaputt). — `ios/Tests/fixtures/managed` — Abdeckung — S — Cloud
+424. ✅ Doku: Empfehlung Per-App-VPN nicht nötig (öffentliche APIs), aber möglich. — `docs/MDM.md` — Klarheit — S — Cloud
+425. ✅ Doku: Domains für Firewall-Freigaben (die drei API-Hosts). — `docs/MDM.md` — Netzwerkteam — S — Cloud
+426. ✅ Prüfung: Hostliste in Doku = `check-hosts.py` API-Liste. — `check-managed-config.py` — Konsistenz — S — Cloud
+427. ✅ Doku: App über Apple Business Manager (Custom App) verteilen. — `docs/MDM.md` — Firmenverteilung — S — Cloud
+428. ✅ Doku: Managed Open In (Logs teilen nur in verwaltete Apps). — `docs/MDM.md` — Datenabfluss — S — Cloud
+429. ✅ Doku: Was passiert beim Entfernen der App durch MDM (Schlüsselbund-Einträge bleiben bis Gerät gelöscht? → beschreiben, Hinweis „Gerät abgeben“). — `docs/MDM.md` — Offboarding — S — Cloud
+430. ✅ Test-Fixture verschiedener MDM-Profile (streng, locker, kaputt). — `ios/Tests/fixtures/managed` — Abdeckung — S — Cloud
 
 ## F. Gerätesicherheit und App-Härtung
 

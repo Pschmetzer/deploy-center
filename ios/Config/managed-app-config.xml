@@ -36,6 +36,26 @@
     <string keyName="githubOAuthClientId"/>
     <boolean keyName="allowKeyEdit"/>
     <stringArray keyName="allowedEmailDomains"/>
+    <boolean keyName="allowShareSheet"/>
+    <boolean keyName="allowWidgetsDetails"/>
+    <boolean keyName="allowLiveActivities"/>
+    <boolean keyName="allowQRLink"/>
+    <stringArray keyName="renderOwnerIds"/>
+    <string keyName="teamFileRepo"/>
+    <integer keyName="auditRetentionDays"/>
+    <boolean keyName="auditLogLocked"/>
+    <string keyName="supportEmail"/>
+    <string keyName="workHours"/>
+    <string keyName="timeZone"/>
+    <string keyName="jailbreakPolicy"/>
+    <string keyName="minimumOSVersion"/>
+    <boolean keyName="screenshotProtection"/>
+    <boolean keyName="managedPasteboard"/>
+    <boolean keyName="feedbackDisabled"/>
+    <stringArray keyName="allowedDeployTargets"/>
+    <stringArray keyName="readOnlyProjects"/>
+    <integer keyName="requireApprovals"/>
+    <stringArray keyName="freezeCalendar"/>
   </dict>
   <presentation defaultLocale="en-US">
     <fieldGroup>
@@ -331,6 +351,206 @@
         <description>
           <language value="en-US">Accounts at the hosts must use an address in one of these domains (example.com also allows eu.example.com).</language>
           <language value="de-DE">Konten bei den Hosts müssen eine Adresse in einer dieser Domains haben (example.com erlaubt auch eu.example.com).</language>
+        </description>
+      </field>
+      <field keyName="allowShareSheet" type="checkbox">
+        <label>
+          <language value="en-US">Allow sharing</language>
+          <language value="de-DE">Teilen erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">Off: no share sheet for lists, logs or the review.</language>
+          <language value="de-DE">Aus: kein Teilen-Blatt für Listen, Logs oder den Rückblick.</language>
+        </description>
+      </field>
+      <field keyName="allowWidgetsDetails" type="checkbox">
+        <label>
+          <language value="en-US">Details in widgets</language>
+          <language value="de-DE">Details in Widgets</language>
+        </label>
+        <description>
+          <language value="en-US">Off: widgets show numbers only, no project names or commit texts.</language>
+          <language value="de-DE">Aus: Widgets zeigen nur Zahlen, keine Projektnamen oder Commit-Texte.</language>
+        </description>
+      </field>
+      <field keyName="allowLiveActivities" type="checkbox">
+        <label>
+          <language value="en-US">Allow Live Activities</language>
+          <language value="de-DE">Live-Aktivitäten erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">Off: no build on the lock screen or in the Dynamic Island.</language>
+          <language value="de-DE">Aus: kein Build auf dem Sperrbildschirm oder in der Dynamic Island.</language>
+        </description>
+      </field>
+      <field keyName="allowQRLink" type="checkbox">
+        <label>
+          <language value="en-US">Allow the QR code link</language>
+          <language value="de-DE">QR-Code-Kopplung erlauben</language>
+        </label>
+        <description>
+          <language value="en-US">Off: keys are not taken from a Mac's QR code.</language>
+          <language value="de-DE">Aus: Schlüssel werden nicht vom QR-Code eines Macs übernommen.</language>
+        </description>
+      </field>
+      <field keyName="renderOwnerIds" type="input">
+        <label>
+          <language value="en-US">Render owners</language>
+          <language value="de-DE">Render-Owner</language>
+        </label>
+        <description>
+          <language value="en-US">Only these Render workspaces (tea-…), comma-separated. Empty: all.</language>
+          <language value="de-DE">Nur diese Render-Workspaces (tea-…), mit Komma getrennt. Leer: alle.</language>
+        </description>
+      </field>
+      <field keyName="teamFileRepo" type="input">
+        <label>
+          <language value="en-US">Central team file</language>
+          <language value="de-DE">Zentrale Teamdatei</language>
+        </label>
+        <description>
+          <language value="en-US">owner/name of the one repo whose deploy-center.json holds the team rules for every project.</language>
+          <language value="de-DE">owner/name des einen Repos, dessen deploy-center.json die Teamregeln für alle Projekte enthält.</language>
+        </description>
+      </field>
+      <field keyName="auditRetentionDays" type="input">
+        <label>
+          <language value="en-US">Keep the audit log (days)</language>
+          <language value="de-DE">Audit-Log aufbewahren (Tage)</language>
+        </label>
+        <description>
+          <language value="en-US">1 to 3650. The person can keep it longer, not shorter.</language>
+          <language value="de-DE">1 bis 3650. Die Person kann länger aufbewahren, nicht kürzer.</language>
+        </description>
+      </field>
+      <field keyName="auditLogLocked" type="checkbox">
+        <label>
+          <language value="en-US">Lock the audit log</language>
+          <language value="de-DE">Audit-Log sperren</language>
+        </label>
+        <description>
+          <language value="en-US">On: the audit log on the phone cannot be cleared.</language>
+          <language value="de-DE">An: das Audit-Log auf dem iPhone lässt sich nicht leeren.</language>
+        </description>
+      </field>
+      <field keyName="supportEmail" type="input">
+        <label>
+          <language value="en-US">Support e-mail</language>
+          <language value="de-DE">Support-E-Mail</language>
+        </label>
+        <description>
+          <language value="en-US">Your IT's e-mail address, used when no support address is set.</language>
+          <language value="de-DE">E-Mail-Adresse eurer IT, wenn keine Support-Adresse gesetzt ist.</language>
+        </description>
+      </field>
+      <field keyName="workHours" type="input">
+        <label>
+          <language value="en-US">Work hours for production</language>
+          <language value="de-DE">Arbeitszeit für Produktion</language>
+        </label>
+        <description>
+          <language value="en-US">Like mon-fri 08:00-18:00: production deploys from the phone only then.</language>
+          <language value="de-DE">Wie mon-fri 08:00-18:00: Produktions-Deploys vom iPhone nur dann.</language>
+        </description>
+      </field>
+      <field keyName="timeZone" type="input">
+        <label>
+          <language value="en-US">Time zone</language>
+          <language value="de-DE">Zeitzone</language>
+        </label>
+        <description>
+          <language value="en-US">Like Europe/Berlin, for the work hours and the freeze calendar. Empty: UTC for freezes, the phone's for work hours.</language>
+          <language value="de-DE">Wie Europe/Berlin, für Arbeitszeit und Freeze-Kalender. Leer: UTC für Freezes, die des iPhones für die Arbeitszeit.</language>
+        </description>
+      </field>
+      <field keyName="jailbreakPolicy" type="input">
+        <label>
+          <language value="en-US">Jailbroken devices</language>
+          <language value="de-DE">Geräte mit Jailbreak</language>
+        </label>
+        <description>
+          <language value="en-US">warn (a banner) or block (no deploys) when the phone shows signs of a jailbreak.</language>
+          <language value="de-DE">warn (Hinweis) oder block (keine Deploys), wenn das iPhone Anzeichen eines Jailbreaks zeigt.</language>
+        </description>
+      </field>
+      <field keyName="minimumOSVersion" type="input">
+        <label>
+          <language value="en-US">Minimum iOS version</language>
+          <language value="de-DE">Mindestversion von iOS</language>
+        </label>
+        <description>
+          <language value="en-US">Like 17.5. An older iOS does not deploy and says to update.</language>
+          <language value="de-DE">Wie 17.5. Ein älteres iOS deployt nicht und sagt, dass ein Update nötig ist.</language>
+        </description>
+      </field>
+      <field keyName="screenshotProtection" type="checkbox">
+        <label>
+          <language value="en-US">Hide content in recordings</language>
+          <language value="de-DE">Inhalt bei Aufnahmen verbergen</language>
+        </label>
+        <description>
+          <language value="en-US">On: names and logs are covered while the screen is recorded or mirrored.</language>
+          <language value="de-DE">An: Namen und Logs werden verdeckt, solange der Bildschirm aufgenommen oder gespiegelt wird.</language>
+        </description>
+      </field>
+      <field keyName="managedPasteboard" type="checkbox">
+        <label>
+          <language value="en-US">Managed pasteboard</language>
+          <language value="de-DE">Verwaltete Zwischenablage</language>
+        </label>
+        <description>
+          <language value="en-US">On: copies stay on this phone and expire after 2 minutes; set the iOS restriction for managed paste too.</language>
+          <language value="de-DE">An: Kopien bleiben auf diesem iPhone und laufen nach 2 Minuten ab; zusätzlich die iOS-Einschränkung für verwaltetes Einfügen setzen.</language>
+        </description>
+      </field>
+      <field keyName="feedbackDisabled" type="checkbox">
+        <label>
+          <language value="en-US">No feedback link</language>
+          <language value="de-DE">Kein Feedback-Link</language>
+        </label>
+        <description>
+          <language value="en-US">On: the app shows no link to send feedback to the project.</language>
+          <language value="de-DE">An: die App zeigt keinen Link für Feedback an das Projekt.</language>
+        </description>
+      </field>
+      <field keyName="allowedDeployTargets" type="input">
+        <label>
+          <language value="en-US">Allowed deploy targets</language>
+          <language value="de-DE">Erlaubte Deploy-Ziele</language>
+        </label>
+        <description>
+          <language value="en-US">preview, production. Only preview: production deploys stay on the Mac.</language>
+          <language value="de-DE">preview, production. Nur preview: Produktions-Deploys bleiben auf dem Mac.</language>
+        </description>
+      </field>
+      <field keyName="readOnlyProjects" type="input">
+        <label>
+          <language value="en-US">Look-only projects</language>
+          <language value="de-DE">Nur-Ansehen-Projekte</language>
+        </label>
+        <description>
+          <language value="en-US">Names or patterns (shop-*, *-prod): shown, never deployed or rolled back from the phone.</language>
+          <language value="de-DE">Namen oder Muster (shop-*, *-prod): sichtbar, nie vom iPhone deployt oder zurückgerollt.</language>
+        </description>
+      </field>
+      <field keyName="requireApprovals" type="input">
+        <label>
+          <language value="en-US">Required approvals</language>
+          <language value="de-DE">Nötige Freigaben</language>
+        </label>
+        <description>
+          <language value="en-US">0 to 5 approvals for a production deploy, at least; deploy-center.json can ask for more.</language>
+          <language value="de-DE">0 bis 5 Freigaben für einen Produktions-Deploy, mindestens; deploy-center.json kann mehr verlangen.</language>
+        </description>
+      </field>
+      <field keyName="freezeCalendar" type="input">
+        <label>
+          <language value="en-US">Freeze calendar</language>
+          <language value="de-DE">Freeze-Kalender</language>
+        </label>
+        <description>
+          <language value="en-US">Spans like 2026-12-20/2027-01-02 or 2026-12-20T18:00/2027-01-02T08:00: no production deploys then.</language>
+          <language value="de-DE">Zeiträume wie 2026-12-20/2027-01-02 oder 2026-12-20T18:00/2027-01-02T08:00: dann keine Produktions-Deploys.</language>
         </description>
       </field>
     </fieldGroup>
