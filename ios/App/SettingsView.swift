@@ -44,6 +44,7 @@ struct SettingsView: View {
     @State private var confirmDemo = false
     @State private var githubScopes: [String]?
     @State private var testing = false
+    @FocusState private var focus: Key?
 
     /// Typed but not saved: swiping the sheet away must not throw it away silently.
     private var dirty: Bool { Key.allCases.contains { (fields[$0] ?? "") != (saved[$0] ?? "") } }
@@ -58,7 +59,40 @@ struct SettingsView: View {
     }
     /// The placeholder says when the Mac's key is in use for an empty field.
     private func prompt(_ k: Key, _ en: String, _ de: String) -> String {
-        store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en, de) + L(" (from the Mac)", " (vom Mac)") : L(en, de)
+        store.linkedToken(k) != nil && (fields[k] ?? "").isEmpty ? L(en + " (from the Mac)", de + " (vom Mac)") : L(en, de)
+    }
+
+    /// The shape problem of a typed field, shown under it as soon as the field is left (IDEEN-74 ui 1069, 1070).
+    private func shapeProblem(_ k: Key) -> String? {
+        guard focus != k else { return nil }
+        let v = fields[k] ?? ""
+        return k == .vercelTeam ? TokenShape.teamProblem(v) : TokenShape.problem(v, render: k == .render)
+    }
+    private func hint(_ k: Key) -> some View {
+        Group {
+            if focus != k, let why = shapeProblem(k), !(fields[k] ?? "").isEmpty {
+                Text(why).font(.footnote).foregroundStyle(Color.errorText)
+            }
+        }
+    }
+    /// Return moves on to the next field; in the last one it saves (IDEEN-74 ui 1064).
+    private func next(after k: Key) {
+        switch k {
+        case .vercel: focus = .vercelTeam
+        case .vercelTeam: focus = .render
+        case .render: focus = .github
+        default: focus = nil
+        }
+    }
+    /// A small clear button, shown only when the field has text (IDEEN-74 ui 1066).
+    private func clearButton(_ k: Key) -> some View {
+        Group {
+            if !(fields[k] ?? "").isEmpty {
+                Button { fields[k] = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Clear the field", "Feld leeren"))
+            }
+        }
     }
 
     /// One line: where each key comes from right now ("Vercel: from the Mac · Render: typed · GitHub: none").
@@ -77,27 +111,64 @@ struct SettingsView: View {
                 if let m = store.message, store.messageIsError {
                     Section {
                         Label(m, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.errorText)
+                            .textSelection(.enabled)
+                            .contextMenu { Button(L("Copy", "Kopieren")) { UIPasteboard.general.string = m } }
                         Button(L("Dismiss the message", "Hinweis ausblenden")) { store.message = nil }
-                    }
+                    } header: { Text(L("Problem", "Problem")).accessibilityAddTraits(.isHeader) }
                 }
                 Section {
                     if store.linked != nil && !store.ignoreLink {
                         Label(L("Connected to the Mac (iCloud Keychain)", "Mit dem Mac verbunden (iCloud-Schlüsselbund)"), systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Color.successText)
+                        if let at = store.linked?.updated {
+                            Text(L("Keys synced ", "Schlüssel abgeglichen ") + at.formatted(.relative(presentation: .named).locale(appLocale))).font(.footnote).foregroundStyle(.secondary)
+                        }
+                    } else if store.linked != nil {
+                        Label(L("Mac keys paused on this iPhone", "Mac-Schlüssel auf diesem iPhone pausiert"), systemImage: "pause.circle").foregroundStyle(.secondary)
                     }
-                    Button(store.linked == nil || store.ignoreLink ? L("Connect to the Mac …", "Mit dem Mac verbinden …") : L("Mac connection …", "Verbindung zum Mac …")) { connect = true }
+                    Button {
+                        connect = true
+                    } label: {
+                        Label(store.linked == nil ? L("Connect to the Mac …", "Mit dem Mac verbinden …")
+                              : store.ignoreLink ? L("Use the Mac's keys again …", "Mac-Schlüssel wieder nutzen …")
+                              : L("Mac connection …", "Verbindung zum Mac …"), systemImage: "laptopcomputer.and.iphone")
+                    }
                 } header: { Text("Mac") } footer: {
                     Text(L("Keys from the Mac are used when a field below is empty. A key typed here wins. Clear a field to use the Mac's key again.",
                            "Schlüssel vom Mac gelten, wenn ein Feld unten leer ist. Ein hier eingetragener Schlüssel hat Vorrang. Leere ein Feld, um wieder den Schlüssel vom Mac zu nutzen."))
                 }
                 Section {
                     // No password content type: iOS would offer to save the tokens in iCloud Passwords, against "never synced".
-                    SecureField(prompt(.vercel, "Vercel token", "Vercel-Token"), text: field(.vercel)).textContentType(nil).privacySensitive()
-                    TextField(prompt(.vercelTeam, "Vercel team id (optional)", "Vercel-Team-ID (optional)"), text: field(.vercelTeam))
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                    SecureField(prompt(.render, "Render API key", "Render-API-Key"), text: field(.render)).textContentType(nil).privacySensitive()
-                    SecureField(prompt(.github, "GitHub token (optional)", "GitHub-Token (optional)"), text: field(.github))
-                        .textContentType(nil).privacySensitive()
+                    HStack {
+                        SecureField(prompt(.vercel, "Vercel token", "Vercel-Token"), text: field(.vercel)).textContentType(nil).privacySensitive()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .vercel).submitLabel(.next).onSubmit { next(after: .vercel) }
+                            .accessibilityLabel(L("Vercel token", "Vercel-Token"))
+                        clearButton(.vercel)
+                    }
+                    hint(.vercel)
+                    HStack {
+                        TextField(prompt(.vercelTeam, "Vercel team id (optional)", "Vercel-Team-ID (optional)"), text: field(.vercelTeam))
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .vercelTeam).submitLabel(.next).onSubmit { next(after: .vercelTeam) }
+                            .accessibilityLabel(L("Vercel team id", "Vercel-Team-ID"))
+                        clearButton(.vercelTeam)
+                    }
+                    hint(.vercelTeam)
+                    HStack {
+                        SecureField(prompt(.render, "Render API key", "Render-API-Schlüssel"), text: field(.render)).textContentType(nil).privacySensitive()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .render).submitLabel(.next).onSubmit { next(after: .render) }
+                            .accessibilityLabel(L("Render API key", "Render-API-Schlüssel"))
+                        clearButton(.render)
+                    }
+                    hint(.render)
+                    HStack {
+                        SecureField(prompt(.github, "GitHub token (optional)", "GitHub-Token (optional)"), text: field(.github))
+                            .textContentType(nil).privacySensitive()
+                            .keyboardType(.asciiCapable).focused($focus, equals: .github).submitLabel(.done).onSubmit { if save() { dismiss() } }
+                            .accessibilityLabel(L("GitHub token", "GitHub-Token"))
+                        clearButton(.github)
+                    }
+                    hint(.github)
                     if !writeScopes.isEmpty {
                         Label(L("This GitHub token can also write (\(writeScopes.joined(separator: ", "))). The app only reads: a fine-grained, read-only token for contents and pull requests is enough.",
                                 "Dieses GitHub-Token darf auch schreiben (\(writeScopes.joined(separator: ", "))). Die App liest nur: Ein fein granulares Nur-Lese-Token für Inhalte und Pull Requests genügt."),
@@ -433,6 +504,7 @@ struct SettingsView: View {
         // A token pasted into a field must not wait on the clipboard (Universal Clipboard, clipboard managers) (IDEEN-12 C39).
         if let c = UIPasteboard.general.string, !c.isEmpty, Key.allCases.contains(where: { fields[$0] == c }) { UIPasteboard.general.items = [] }
         saved = fields
+        store.message = nil    // an old error must not stay at the top (IDEEN-74 ui 1053)
         return true
     }
 }
