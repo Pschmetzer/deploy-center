@@ -5,6 +5,8 @@ import Foundation
 func runUI74ListPartAChecks() {
     let ud = UserDefaults(suiteName: "ios-tests-ui74-list-a-\(UUID().uuidString)")!
     runUI74ListPartA1(ud)
+    runUI74ListPartA2()
+    runUI74ListPartA3()
 }
 
 /// IDEEN-74 ui part A, 12–105: the first deploys named apart, pin order, the next snooze end, same changes as shown.
@@ -44,3 +46,48 @@ private func runUI74ListPartA1(_ ud: UserDefaults) {
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }
+
+/// IDEEN-74 ui part A, 124–168: stand-ins, the iPad's first pick, window title, placeholders, the empty state.
+func runUI74ListPartA2() {
+    let alias = NameMask.alias("acme/mono")
+    check(NameMask.repoAlias("acme/mono") == L("Repository ", "Repository ") + String(alias.suffix(3)), "ui74 a2: repository stand-in keeps the code")
+    func p(_ id: String, failed: Bool = false, waiting: Bool = false) -> PhoneProject {
+        var x = PhoneProject(provider: .vercel, id: id, name: id)
+        x.repo = "x/y"; x.branch = "main"; x.deployable = true; x.liveSha = "a"; x.headSha = waiting ? "b" : "a"
+        x.pendingCommits = waiting ? 1 : nil; x.liveState = "READY"; x.latestState = failed ? "ERROR" : "READY"
+        return x
+    }
+    let calm = p("calm"), wait = p("wait", waiting: true), bad = p("bad", failed: true)
+    check(ListPick.first([calm, wait, bad]) == bad.key, "ui74 a2: the iPad opens the failed one first")
+    check(ListPick.first([calm, wait]) == wait.key && ListPick.first([calm]) == nil, "ui74 a2: else the first waiting, else none")
+    check(ListPick.windowTitle(waiting: 3, failed: 0) == L("Deploy Center – 3 waiting", "Deploy Center – 3 warten")
+          && ListPick.windowTitle(waiting: 0, failed: 0) == "Deploy Center" && ListPick.windowTitle(waiting: 2, failed: 1).contains("1"), "ui74 a2: window title")
+    check(ListPick.shortSha("0123456789abcdef") == "0123456" && ListPick.shortSha("abc") == "abc", "ui74 a2: short SHA")
+    check(ListPick.placeholderRows(height: 640, density: .comfortable) == 10 && ListPick.placeholderRows(height: 100, density: .compact) == 3
+          && ListPick.placeholderRows(height: 5000, density: .compact) == 20, "ui74 a2: placeholder rows fill the height")
+    check(EmptyHint.keyProblem(["Vercel: HTTP 401 Unauthorized"], refused: false) && EmptyHint.keyProblem([], refused: true)
+          && !EmptyHint.keyProblem(["Render: HTTP 500"], refused: false) && !EmptyHint.keyProblem(["4010 items"], refused: false), "ui74 a2: key problems")
+    check(EmptyHint.checked(vercel: true, team: "acme-labs", render: true, masked: false) == L("Checked: Vercel (team acme-labs), Render", "Geprüft: Vercel (Team acme-labs), Render")
+          && EmptyHint.checked(vercel: false, team: nil, render: false, masked: false) == nil
+          && EmptyHint.checked(vercel: true, team: "acme-labs", render: false, masked: true)?.contains("acme") == false, "ui74 a2: checked accounts")
+}
+
+/// IDEEN-74 ui part A, 170–205: counts without hidden ones, the good line, spoken zeros, numbers.
+func runUI74ListPartA3() {
+    func p(_ id: String, failed: Bool = false, waiting: Bool = false, prs: Int? = nil) -> PhoneProject {
+        var x = PhoneProject(provider: .vercel, id: id, name: id)
+        x.repo = "x/" + id; x.branch = "main"; x.deployable = true; x.liveSha = "a"; x.headSha = waiting ? "b" : "a"
+        x.pendingCommits = waiting ? 1 : nil; x.pendingPRs = prs; x.liveState = "READY"; x.latestState = failed ? "ERROR" : "READY"
+        return x
+    }
+    let all = [p("calm"), p("w1", waiting: true, prs: 2), p("w2", waiting: true), p("bad", failed: true)]
+    let c = SummaryCounts(all)
+    check(c.waiting == 2 && c.prs == 2 && c.failed == 1 && c.total == 4 && c.allGood == nil, "ui74 a3: counts")
+    let h = SummaryCounts(all, hidden: [all[1].key, all[3].key])
+    check(h.waiting == 1 && h.prs == 0 && h.failed == 0, "ui74 a3: hidden projects are not counted")
+    check(SummaryCounts([p("a"), p("b")]).allGood == L("All 2 projects up to date", "Alle 2 Projekte aktuell")
+          && SummaryCounts([p("a")]).allGood == L("Your project is up to date", "Dein Projekt ist aktuell") && SummaryCounts([]).allGood == nil, "ui74 a3: one good line")
+    check(SummaryWords.said(0, .building) == L("none building", "keins baut") && SummaryWords.said(0, .failed) == L("no failures", "keine Fehler")
+          && SummaryWords.said(3, .waiting) == L("3 projects waiting", "3 Projekte warten") && SummaryWords.said(1, .prs) == L("1 PR waiting", "1 PR wartet"), "ui74 a3: spoken numbers")
+    check(StatNumber.text(5) == "5" && StatNumber.text(12_345).count < "12345".count + 2 && StatNumber.text(12_345) != "12345", "ui74 a3: big numbers are formatted")
+}

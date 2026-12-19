@@ -26,6 +26,8 @@ enum Contrast {
     static let darkSuccess = RGB(r: 48 / 255, g: 209 / 255, b: 88 / 255)
     static let darkActive = RGB(r: 10 / 255, g: 132 / 255, b: 1)
     static let darkCell = RGB(r: 28 / 255, g: 28 / 255, b: 30 / 255)
+    /// The light grouped background (systemGroupedBackground), where the health card's grade sits.
+    static let groupedLight = RGB(r: 242 / 255, g: 242 / 255, b: 247 / 255)
     /// The eight avatar colours behind a white letter (`Avatar.colorIndex`); each keeps 4.5:1 with white.
     static let avatars: [RGB] = [
         RGB(r: 0.25, g: 0.28, b: 0.62), RGB(r: 0.0, g: 0.42, b: 0.45), RGB(r: 0.45, g: 0.30, b: 0.18),
