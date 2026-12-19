@@ -45,18 +45,21 @@ pf_offset() {
 # pf_interval <part>: seconds between two refreshes of a part.
 pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets) echo 3600 ;; *) echo 86400 ;; esac; }
 
-# pf_local_from <now> <offset seconds> <rates JSON {"vercel": usd/min}>: stdin is the journal. Pure.
+# pf_local_from <now> <rates JSON {"vercel": usd/min}>: stdin is the journal. Pure but for the time zone (TZ).
 # {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds, minutes, usd, complete, priced}}
 # A deploy is a line that ended (live, forced, failed, cancelled), as `deploys fail-cost` counts; days are local, oldest first.
+# Each time gets the offset of its own date (strflocaltime), not that of now: across a change of summer time a deploy
+# just after midnight stays on its day.
 pf_local_from() {
-  jq -cRs --argjson now "$1" --argjson off "$2" --argjson rate "$3" '
+  jq -cRs --argjson now "$1" --argjson rate "$2" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
-    (($now + $off) / 86400 | floor) as $today | ($today - 13) as $start
+    def dayno: strflocaltime("%Y-%m-%d") + "T00:00:00Z" | fromdateiso8601 / 86400 | floor;
+    ($now | dayno) as $today | ($today - 13) as $start
     | [split("\n")[] | fromjson? | select(type == "object" and ended) | . + {t: ts}
-        | select(.t != null and .t <= $now and .t >= ($start * 86400 - $off))
-        | {d: ((.t + $off) / 86400 | floor), t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
+        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $start)
+        | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
            platform: ((.platform // "") | tostring | ascii_downcase),
            sec: (if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end)}] as $ev
     | [$ev[] | select(.d == $today)] as $day
@@ -223,7 +226,7 @@ pf_rates() {
 pf_build() {
   local now="$1" jf local_ parts="{}" p
   jf="$(journal_file)"
-  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_offset "$now")" "$(pf_rates)")" || local_=""
+  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)")" || local_=""
   [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \

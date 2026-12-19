@@ -164,4 +164,8 @@ has "status: text" "$(cli phone-feed status)" "budget   fresh"
 cli phone-feed --part claude >/dev/null 2>&1; expect "--part without a refresh: exit 2" "$?" "2"
 cli phone-feed --refresh --part nope >/dev/null 2>&1; expect "--part of no part: exit 2" "$?" "2"
 cli phone-feed status extra >/dev/null 2>&1; expect "status with an extra word: exit 2" "$?" "2"
+# Days across a change of summer time (US, 2026-03-08): now is Mon 00:30 EDT; a deploy at Sat 23:30 EST stays on Saturday
+lf() { ( DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e; TZ=EST5EDT,M3.2.0/2,M11.1.0/2 pf_local_from 1773030600 '{}' ) 2>/dev/null; }
+o="$(printf '%s\n' '{"at":"2026-03-08T04:30:00Z","platform":"vercel","name":"atlas","result":"live"}' '{"at":"2026-03-09T04:00:00Z","platform":"vercel","name":"atlas","result":"failed"}' | lf)"
+expect "days: each time with the offset of its own date (summer time)" "$(jq -c '[.deploys.day, .deploys.perDay[11:14], .deploys.failed]' <<<"$o")" '["2026-03-09",[1,0,1],1]'
 exit "$fails"
