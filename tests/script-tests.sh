@@ -1062,8 +1062,20 @@ jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platfor
 expect "autofix sync: a project that is green again is not deployed" \
   "$( ( st="$(af_state)"; all='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"READY","latestId":"d2","latestSha":"bbbb222"}]'; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null ); redeployed)" "0"
 OTHERPRS="$(echo "$CLOSEDPRS" | jq -c 'map(.ref = "fix-by-hand")')"
-expect "autofix sync: a fix PR on another branch is only announced" \
-  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; CLOSEDPRS="$OTHERPRS"; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.mergedSha, .redeployedSha]' ) ):$(redeployed)" '["ffff999",null]:0'
+expect "autofix sync: a PR on another branch is not the fire's PR (not merged, not deployed)" \
+  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; CLOSEDPRS="$OTHERPRS"; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.mergedSha, .redeployedSha, .prState]' ) ):$(redeployed)" '[null,null,null]:0'
+# Only the fire's own branch: a closed PR of another branch does not close the fire; of two merged PRs of its branch the newest wins.
+AT1="$(date -u -d "@$((now - 300))" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$((now - 300))" +%Y-%m-%dT%H:%M:%SZ)"; AT2="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+FOREIGN="[{\"number\":3,\"merged_at\":null,\"closed_at\":\"$AT2\",\"ref\":\"claude/autofix-web-bbbb222\",\"url\":\"u3\"}]"
+expect "autofix sync: a closed PR of another fire's branch is not this fire's" \
+  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; CLOSEDPRS="$FOREIGN"; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.prState, .prNumber]' ) )" '[null,null]'
+TWO="[{\"number\":4,\"merged_at\":\"$AT1\",\"closed_at\":\"$AT1\",\"merge_commit_sha\":\"aaaa444\",\"ref\":\"claude/autofix-web-aaaa111\"},{\"number\":2,\"merged_at\":\"$AT2\",\"closed_at\":\"$AT2\",\"merge_commit_sha\":\"cccc222\",\"ref\":\"claude/autofix-web-aaaa111\"},{\"number\":7,\"merged_at\":\"$AT2\",\"closed_at\":\"$AT2\",\"merge_commit_sha\":\"dddd777\",\"ref\":\"other\"}]"
+expect "autofix sync: of two merged PRs of the fire's branch, the newest; never a [0] of another branch" \
+  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; CLOSEDPRS="$TWO"; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.mergedSha, .prNumber]' ) )" '["cccc222",2]'
+expect "af_own_prs: the PR number recorded for the fire counts on any branch" \
+  "$(echo '[{"number":5,"ref":"fix-by-hand"},{"number":6,"ref":"x"}]' | af_own_prs claude/autofix-web-aaaa111 web 5 | jq -c 'map(.number)')" "[5]"
+expect "af_own_prs: without a branch, only this project's autofix branches" \
+  "$(echo '[{"number":5,"ref":"claude/autofix-web-app-1"},{"number":6,"ref":"claude/autofix-web-abcdef1"},{"number":7,"ref":"fix"}]' | af_own_prs "" web "" | jq -c 'map(.number)')" "[6]"
 af_reset
 jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
 expect "autofix --only: syncs that project's PR first (merged, so not handed over again)" \
