@@ -1,0 +1,1 @@
+- Docs: how to start Azure Static Web Apps (and other workflow-built hosts) with the GitHub Pages provider: add the workflow as a site and give it `workflow_dispatch`. English and German.

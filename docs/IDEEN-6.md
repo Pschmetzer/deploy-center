@@ -573,7 +573,7 @@ Stand: origin/main aa128e9. Bereits bekannte Ideen (IDEEN 1–5, CHANGELOG) sind
 362. ✅ [Feature] **Koyeb.** Auto-Deploy auf Push ist ein Dienst-Flag (`git.no_deploy_on_push`); Redeploy per API mit Commit.
 363. [Feature] **Dokploy.** Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon.
 364. [Feature] **Google Cloud Build/Cloud Run.** Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro Build-Minute.
-365. [Feature] **Azure Static Web Apps.** Sie bauen über einen GitHub-Workflow; ein Provider könnte den Workflow-Trigger (`on: push`) erkennen und per `workflow_dispatch` starten.
+365. ✅ [Feature] **Azure Static Web Apps.** Sie bauen über einen GitHub-Workflow; ein Provider könnte den Workflow-Trigger (`on: push`) erkennen und per `workflow_dispatch` starten.
 366. ✅ [Feature] **GitHub Pages (Workflow-Builds).** `build_type: workflow` baut bei jedem Push und verbraucht Actions-Minuten; abschalten über die Pages-API bzw. den Workflow, starten per `workflow_dispatch`.
 367. ✅ [Feature] **Deno Deploy.** Projekte mit GitHub-Link bauen bei jedem Push; Deployments per API mit Commit.
 368. ✅ [Feature] **Northflank.** Build-Regeln je Branch per API abschaltbar, Builds mit SHA per API startbar.
