@@ -219,6 +219,26 @@ fresh
   expect "approvalComment on: no helper field leaks" "$(w true | jq -c '[.have[], .unexplained[] | has("nr")] | any')" "false"
   expect "approvalComment and dismissStale together" "$(team_approvals acme/shop ffff666ffff666ffff666ffff666ffff666ffff dev-one true true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[["dev-five","dev-four"],[]]'
   expect "approvalComment on: a label without any comments file does not count" "$(team_approvals acme/shop dddd444dddd444dddd444dddd444dddd444dddd dev-one false true | jq -c '[[.have[].user], [.unexplained[].user]]')" '[[],["dev-two"]]'
+  # IDEEN-74 items 222, 224, 225, 227 on a pull request of their own (#16 at eeee555, in a copy of the fixtures):
+  # an outside contributor, one person with two reviews, an approval later dismissed, a bot, and an approval of an
+  # older head (the branch was pushed to, or force-pushed, after it).
+  ( cp -R "$FIX" "$tmp/fixe"; export FIX="$tmp/fixe"; E=eeee555eeee555eeee555eeee555eeee555eeee
+    jq -n --arg h "$E" '[{number:16, html_url:"https://github.com/acme/shop/pull/16", head:{sha:$h}, labels:[]}]' > "$FIX/api/repos_acme_shop_commits_${E}_pulls.json"
+    jq -n --arg h "$E" '[
+      {user:{login:"dev-ext"}, state:"APPROVED", author_association:"CONTRIBUTOR", commit_id:$h, submitted_at:"2026-11-09T10:00:00Z"},
+      {user:{login:"dev-twice"}, state:"APPROVED", author_association:"MEMBER", commit_id:$h, submitted_at:"2026-11-09T10:01:00Z"},
+      {user:{login:"dev-twice"}, state:"APPROVED", author_association:"MEMBER", commit_id:$h, submitted_at:"2026-11-09T10:05:00Z"},
+      {user:{login:"dev-gone"}, state:"APPROVED", author_association:"MEMBER", commit_id:$h, submitted_at:"2026-11-09T10:02:00Z"},
+      {user:{login:"dev-gone"}, state:"DISMISSED", author_association:"MEMBER", commit_id:$h, submitted_at:"2026-11-09T11:00:00Z"},
+      {user:{login:"helper[bot]"}, state:"APPROVED", author_association:"MEMBER", commit_id:$h, submitted_at:"2026-11-09T10:03:00Z"},
+      {user:{login:"dev-old"}, state:"APPROVED", author_association:"OWNER", commit_id:"9999999999999999999999999999999999999999", submitted_at:"2026-11-08T10:00:00Z"},
+      {user:{login:"dev-own"}, state:"APPROVED", author_association:"OWNER", commit_id:$h, submitted_at:"2026-11-09T10:04:00Z"}]' > "$FIX/api/repos_acme_shop_pulls_16_reviews.json"
+    u() { team_approvals acme/shop "$E" dev-one false false "$1" | jq -r '[.have[].user] | join(",")'; }
+    expect "edge: one person with two approving reviews counts once; dismissed, bot and older-head approvals do not" "$(u false)" "dev-ext,dev-own,dev-twice"
+    expect "edge: with membersOnly an outside contributor's review does not count" "$(u true)" "dev-own,dev-twice"
+    echo '[]' > "$FIX/api/repos_acme_shop_commits_ffff000ffff000ffff000ffff000ffff000ffff_pulls.json"
+    expect "edge: a commit in no pull request (pushed past it) has no review approvals" "$(team_approvals acme/shop ffff000ffff000ffff000ffff000ffff000ffff dev-one | jq -c '[.have, .prs]')" "[[],[]]"
+    exit "$fails" ); fails=$?
   out="$(team_gate render api acme/shop main aaaa111aaaa111aaaa111aaaa111aaaa111aaaa 2>&1)"; rc=$?
   expect "two needed, one there: refused" "$rc:$(echo "$out" | grep -c 'needs 2 approval')" "1:1"
   # 290: GitHub not readable is not "no approvals" (there is no fixture for this commit: a 404).

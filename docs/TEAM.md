@@ -308,6 +308,29 @@ The same check runs wherever production deploys start: `deploys deploy`, `deploy
 `vercel deploy`, `render deploy` and the app's buttons. The app shows the end of the message;
 the whole message is in its log (Settings → Help → Open the error log).
 
+### From approval to deploy, step by step
+
+What `deploys deploy <project>` checks before a production deploy, in this order (`team_gate` in `lib/team.sh`). The
+first step that says no stops it; nothing has been started by then.
+
+```text
+1. Observer?                    you may look, not deploy                         stop
+2. breakGlassTeams, signed commits, requireTicket, cooldownMinutes               stop (--force where it says so)
+3. Freeze or deploy window      closed now                                       stop, or --force "reason"
+4. requireRollbackPlan          no earlier production deploy to go back to       stop, or --force "reason"
+5. Stricter rules (POLICY.md)   may hold it back, or change what it needs
+6. How many approvals           approvals, approvalsByDay                        0: deploy, nothing more to check
+7. Read GitHub                  reviews and deploy-approved-by labels            unreadable: stop (never "no approvals")
+8. Count                        not yours, not a bot, may push; approvalsValidHours,
+                                dismissStale, membersOnly, approvalComment
+9. Changes requested?           blockOnChangesRequested                          stop, or --force "reason"
+10. Enough?                     yes: the approved commit goes live, journaled
+                                no: refused, "Waiting for approval: n of m" in the journal, or --force "reason"
+```
+
+The commit that was approved is the commit that goes live: the deploy is pinned to it. A preview deploy follows
+`previewPolicy`, a rollback `rollbackPolicy`.
+
 ### Approvals that expire
 
 `"approvalsValidHours": 24` (at the top or per project) makes an approval count for 24 hours after it was given:
