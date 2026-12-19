@@ -143,6 +143,33 @@ If Autofix already opened a PR for the failure, the skill tells Claude to look f
 `autofix(<project>)` PR instead of fixing the same thing twice. Either way, the last step is the
 same: you say yes, then it goes live.
 
+## How the sessions' pull requests fare: `deploys claude-quality`
+
+Which model gets merged, and which kind of task goes wrong afterwards? `deploys claude-quality` looks at the pull
+requests of Claude Code sessions (branches under the prefix of `deploys sessions`, `claude/`) of the last 30 days in the
+repos `deploys sessions` watches, and sums them up by model and by kind of task:
+
+```bash
+deploys claude-quality                          # by model and by kind of task
+deploys claude-quality --days 7 --repo acme/web # another window, another repo (also one that is not watched)
+deploys claude-quality --prs                    # and each pull request with its marks
+deploys claude-quality --json                   # {days, repos, total, models, tasks, modelTasks, prs, errors}
+```
+
+| Column | Where it comes from |
+| --- | --- |
+| model | the `Co-Authored-By: Claude <model> <noreply@anthropic.com>` line of its commits ("Opus 5.5"); `Claude` without a name, `unknown` without such a line |
+| kind of task | its title: fix, feature, docs, test, refactor, chore, revert or other |
+| merged | merged, closed without a merge, or open; the share counts only the decided ones |
+| red after | the checks of its merge commit failed (check runs and commit statuses), or a build in the journal that took it live failed |
+| reverted | a commit on the default branch says `This reverts commit <its merge commit>`, or a pull request is titled `Revert "<its title>"` or says `Reverts <repo>#<n>` |
+| Autofix | Deploy Center's Autofix was handed a failed build of its merge commit or of a deploy that took it live |
+| follow-up commits | commits pushed more than two minutes after the pull request was opened: fixes after red checks or a review |
+
+The model of a closed pull request and the result of checks that ended are kept in `claude-quality-cache.json` in the
+config folder, so a second run asks GitHub only about what can still change. It reads only: nothing is merged, reverted
+or started. The test (`tests/x/claude-quality.sh`) runs on a made-up `gh`, journal and Autofix state.
+
 ## The state as context at the start of a session
 
 [examples/claude-session-start.sh](../examples/claude-session-start.sh) is a `SessionStart` hook that gives a new session a few lines of context: the branch and how far it is behind `origin/main` (from the last fetch; `DEPLOYS_SESSION_FETCH=1` fetches first), the first lines of `deploys perf status`, and with `DEPLOYS_SESSION_CONFLICTS=1` the number of your pull requests with merge conflicts (`deploys prs --json`, which asks GitHub). It only reads: it changes no file, git state or setting, starts no build and always exits 0. Nothing is installed for you. Copy it to `~/.claude/hooks/session-start.sh`, `chmod +x` it, and add it to `~/.claude/settings.json` yourself:
