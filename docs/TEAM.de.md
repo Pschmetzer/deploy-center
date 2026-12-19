@@ -56,7 +56,7 @@ prüft dein Editor die Datei beim Tippen.
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
 | `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
-| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
+| `approvalsValidHours`, `approvalsFromGroups`, `approverGroups`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
 | `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
 | `cooldownMinutes` | Ein Produktions-Deploy wartet, bis der neueste Commit so viele Minuten alt ist; `--force` mit Grund geht daran vorbei (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | Was Previews, Rollbacks und viele Projekte auf einmal brauchen, ein Ticket in der Änderung und Ausnahmen mit Ende ([POLICY.de.md](POLICY.de.md)) |
@@ -320,6 +320,30 @@ des Reviews oder wann die Person das Label gesetzt hat. Eine ältere wird in der
 count for 24 h): dev-two (review on PR #12, 30 h ago). Ask again.“) und zählt nicht. `overrides.json` auf deinem Mac
 kann die Stunden verkürzen, nie verlängern. Das Team-Journal hält fest, wann jede Freigabe gegeben wurde, wie lange
 sie zählten und welche abgelaufen waren. Eine Freigabe ohne Zeit (eine ältere Antwort von GitHub) zählt weiter.
+
+### Freigaben aus verschiedenen Gruppen
+
+`"approverGroups"` (oben in der Datei) nennt Gruppen von Personen mit ihren GitHub-Logins, und
+`"approvalsFromGroups": 2` (oben oder pro Projekt) verlangt Freigaben aus so vielen verschiedenen Gruppen. Jede Gruppe
+braucht eine Freigabe, also braucht es auch mindestens so viele Freigaben:
+
+```json
+{
+  "version": 1,
+  "approvals": 1,
+  "approverGroups": { "dev": ["dev-one", "dev-two"], "ops": ["ops-one"] },
+  "projects": { "shop-api": { "approvalsFromGroups": 2 } }
+}
+```
+
+Vier Freigaben aus `dev` werden trotzdem abgelehnt: „Groups (approvalsFromGroups): approvals from 2 different groups
+of approverGroups count; found 1 (dev). Still open: ops.“ Eine Freigabe von jemandem ohne Gruppe zählt für
+`approvals`, nicht für eine Gruppe. Logins passen unabhängig von Groß- und Kleinschreibung; ein GitHub-Team
+(`@org/team`) wird hier nicht gelesen. `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
+und keine eigenen Gruppen mitbringen. Eine Datei, die mehr Gruppen verlangt, als sie nennt, ist nie erfüllbar: das
+Deploy bleibt zu, bis die Datei behoben ist. `--force "Grund"` geht darüber hinweg; das Team-Journal nennt die Gruppen,
+die freigegeben haben. `deploys team ask --json` hat `groups` (`need`, `have`, `missing`), und die iPhone-App lehnt
+dasselbe Deploy ab (`approvals.groups`).
 
 ### Angeforderte Änderungen halten ein Deploy auf
 

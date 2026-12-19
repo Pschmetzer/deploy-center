@@ -415,6 +415,38 @@ merge_hours() {  # merge_hours <shared hours> <local hours>
 }
 expect "expiry: this Mac can shorten the shared hours" "$(merge_hours 48 12)" "12 overrides.json"
 expect "expiry: this Mac cannot lengthen them" "$(merge_hours 48 500)" "48 acme/shop:deploy-center.json"
+# approvalsFromGroups (IDEEN-74 item 189): approvals from different groups of approverGroups, read from the team's file.
+# ffff666 is approved by dev-two, dev-three, dev-four and dev-five (PR #15).
+( cp -R "$FIX" "$tmp/fixg"; export FIX="$tmp/fixg"; f="$FIX/files/acme/shop/deploy-center.json"; cp "$f" "$tmp/shop.keep"
+  setg() { jq -c ". + {approverGroups:$1} | .projects.web += {approvalsFromGroups:$2}" "$tmp/shop.keep" > "$f"; rm -rf "$DEPLOYS_CONFIG/team-cache" "$DEPLOYS_CONFIG/locks"; }
+  setg '{"dev":["Dev-Two","dev-three"],"ops":["dev-five"]}' 2
+  j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
+  expect "groups: two groups approved it, ready (logins in any case)" "$(jq -c '[.ready, .need, .groups]' <<< "$j")" '[true,2,{"need":2,"have":["dev","ops"],"missing":[]}]'
+  setg '{"dev":["dev-two","dev-three"],"ops":["ops-one"]}' 2
+  j="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" team ask web --json 2>/dev/null)"
+  expect "groups: four approvals from one group are not ready" "$(jq -c '[.ready, (.have | length), .groups.missing]' <<< "$j")" '[false,4,["ops"]]'
+  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
+  expect "groups: the deploy is refused, nothing started" "$rc:$(grep -c 'vercel POST' "$CALLS")" "1:0"
+  has "groups: it names the groups found and still open" "$out" "Groups (approvalsFromGroups): approvals from 2 different groups of approverGroups count; found 1 (dev). Still open: ops."
+  has "groups: the verdict says groups" "$out" "Error: web needs approvals from 2 different groups (approvalsFromGroups)"
+  : > "$CALLS"; out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web --force "ops is away" 2>&1)"; rc=$?
+  expect "groups: --force goes past it and journals the groups" "$rc:$(tail -n 1 "$DEPLOYS_CONFIG/team-journal.jsonl" | jq -c '[.kind, .groups]')" '0:["forced",["dev"]]'
+  setg '{"dev":["dev-two"]}' 2
+  out="$(GH_HEAD=ffff666ffff666ffff666ffff666ffff666ffff "${D[@]}" deploy web 2>&1)"; rc=$?
+  expect "groups: more groups asked for than named shuts it" "$rc:$(echo "$out" | grep -c 'names 1 group(s): it can never be met')" "1:1"
+  # overrides.json can raise approvalsFromGroups, never lower it or bring its own groups.
+  setg '{"dev":["dev-two"],"ops":["dev-five"]}' 1
+  cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/ov.g" 2>/dev/null || echo '{}' > "$tmp/ov.g"
+  jq -c '. + {approvalsFromGroups:2, approverGroups:{"x":["dev-three"],"y":["dev-four"]}}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"
+  expect "groups: overrides.json raises it, its own groups are ignored" "$("${D[@]}" config --json | jq -c '.projects.web | [.approvalsFromGroups.value, .approvalsFromGroups.from, (.approverGroups.value | keys)]')" '[2,"overrides.json",["dev","ops"]]'
+  jq -c '. + {approvalsFromGroups:0}' "$tmp/ov.g" > "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
+  expect "groups: overrides.json cannot lower it" "$("${D[@]}" config --json | jq -r '.projects.web.approvalsFromGroups.value')" "1"
+  cp "$tmp/ov.g" "$DEPLOYS_CONFIG/overrides.json"
+  printf '%s\n' '{"version":1,"approverGroups":{"ops":["@acme/ops", 3]},"projects":{"a":{"approvalsFromGroups":11}}}' > "$tmp/grp-bad.json"
+  out="$("${D[@]}" team validate "$tmp/grp-bad.json" 2>&1)"; rc=$?
+  expect "validate: approverGroups takes logins, approvalsFromGroups 0 to 10" "$rc:$(echo "$out" | grep -c 'is not a GitHub login\|approvalsFromGroups: must be a whole number')" "1:3"
+  exit "$fails"
+); fails=$?
 
 fresh
 out="$(GH_HEAD=cccc333cccc333cccc333cccc333cccc333cccc "${D[@]}" deploy web 2>&1)"; rc=$?
