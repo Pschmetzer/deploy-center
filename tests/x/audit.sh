@@ -18,6 +18,13 @@ has "verify: the phone's chain" "$(cli audit verify "$fx")" "No broken link"
 sed '3s/shop-api/shop-apx/' "$fx" > "$tmp/changed.jsonl"
 cli audit verify "$tmp/changed.jsonl" >/dev/null; expect "verify: a changed line, exit 1" "$?" "1"
 expect "verify --json" "$(cli audit verify "$fx" --json | jq -c '[.lines, .linked, .broken]')" '[5,4,[]]'
+# IDEEN-74 315, 316: the same chain files as the iPhone app's tests (ios/Tests/audit-tests.swift), the same answers.
+chain=ios/Tests/fixtures/audit/chain
+expect "verify, shared with the app: cases.json has cases" "$(jq -e 'type == "array" and length > 0' "$chain/cases.json" >/dev/null 2>&1 && echo yes)" "yes"
+while IFS= read -r c; do
+  f="$(jq -r .file <<<"$c")"
+  expect "verify, shared with the app: $f" "$(cli audit verify "$chain/$f" --json 2>/dev/null | jq -c '{lines, linked, unlinked, broken}')" "$(jq -c .want <<<"$c")"
+done < <(jq -c '.[]' "$chain/cases.json")
 
 # import: refused when broken, not JSON, or a key in it; then once, again (no copy), grown (replaced).
 cli audit import "$tmp/changed.jsonl" >/dev/null 2>&1; expect "import: a broken chain is refused" "$?" "1"
