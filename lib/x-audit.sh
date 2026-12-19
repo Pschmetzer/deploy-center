@@ -115,9 +115,20 @@ audit_imports() {
 }
 
 # The texts of the journals as they leave in a list or an export: a key someone typed into a --force reason is masked.
+# Only the decoded detail goes through af_mask, one line per entry (so who did it stays as it is and the JSON stays whole);
+# a private key block is replaced here first, as af_mask would drop the lines after its start.
 audit_masked() {
-  local m; m="$(jq -c '.[]' | af_mask)" || die "Masking is not available here (perl), so nothing is listed."
-  printf '%s\n' "$m" | jq -cs '.'
+  local tmp m n; tmp="$(mktemp)"
+  jq -c 'map(.detail |= (tostring | gsub("[\r\n]+"; " ")
+                         | if test("-----BEGIN [A-Z0-9 ]*PRIVATE KEY") then "[masked private key]" else .[0:3900] end))' > "$tmp"
+  m="$(jq -r '.[].detail' "$tmp" | af_mask)" || { rm -f "$tmp"; die "Masking is not available here (perl), so nothing is listed."; }
+  n="$(jq length "$tmp")"
+  if [ "$n" = 0 ]; then echo '[]'
+  else jq -c --arg m "$m" '($m | split("\n")) as $d | if ($d | length) != length then error("masking changed the number of lines")
+         else to_entries | map(.value + {detail: ($d[.key] | .[0:1000])}) end' "$tmp" \
+         || { rm -f "$tmp"; die "The details could not be masked, so nothing is listed."; }
+  fi
+  rm -f "$tmp"
 }
 
 audit_list() {
@@ -147,7 +158,7 @@ audit_list() {
     map(select(.t >= $from and .t <= $to)
         | select($by == "" or .by == $by) | select($p == "" or .project == $p)
         | select($a == "" or (.action as $x | $a | split(",") | index($x)))
-        | select($s == "" or .source == $s) | del(.t) | .detail |= (tostring | .[0:1000]))' \
+        | select($s == "" or .source == $s) | del(.t))' \
   | audit_masked \
   | case "$fmt" in
       json) cat ;;
