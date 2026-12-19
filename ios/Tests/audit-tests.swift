@@ -79,6 +79,29 @@ func runAuditLogTests(writeTo out: String? = nil) {
     let back = AuditLog.verify(log)
     check(back.ok && back.backwards == [3], "audit 282: the line whose time is before the one above is named, the chain still holds")
     check(AuditLog.summary(back).contains("The time goes back at line 3"), "audit 282: the summary says the clock went back")
+    // 281: a count next to the time; a missing line shows as a jump even where the chain is shortened from the front.
+    check(lines.enumerated().allSatisfy { AuditLog.seq(of: $0.element) == $0.offset + 1 }, "audit 281: seq counts 1, 2, 3 …")
+    check(ok.seqGaps.isEmpty, "audit 281: no jump in an untouched log")
+    var swapped = lines; swapped.swapAt(1, 2)
+    check(!AuditLog.verify(swapped.joined(separator: "\n") + "\n").seqGaps.isEmpty, "audit 281: two lines swapped show as a jump")
+    check(AuditLog.verify(trimmed).seqGaps.isEmpty && AuditLog.seq(of: AuditLog.lastLine(trimmed)) == 5, "audit 281: shortened from the front, the count goes on")
+    let old = #"{"at":"2026-01-01T00:00:00Z","event":"note","prevHash":null}"#
+    if let next = AuditLog.appending(entries[0], to: old + "\n") {
+        check(AuditLog.seq(of: AuditLog.lastLine(next)) == 1 && AuditLog.verify(next).seqGaps.isEmpty, "audit 281: after a line without seq the count starts at 1")
+    } else { check(false, "audit 281: appending after an older line") }
+    let jump = AuditLog.verify(removed.joined(separator: "\n") + "\n")
+    check(jump.seqGaps == [2] && AuditLog.summary(jump).contains("The link before line 2"), "audit 281: a removed line is also a jump in the count")
+    // 266: what travels with an export.
+    let m = AuditLog.manifest(text, device: "a1b2c3d4e5f6", appVersion: "1.2.3")
+    check(m.lines == 5 && m.from == "2026-12-23T04:26:40Z" && m.to == "2026-12-23T04:30:40Z" && m.firstSeq == 1 && m.lastSeq == 5 && m.chainOK,
+          "audit 266: the manifest has the span, the count and the chain")
+    check(m.firstHash == SHA256.hex(lines[0] + "\n") && m.lastHash == SHA256.hex(lines[4] + "\n"), "audit 266: the chain's first and last hash")
+    let mj = (try? JSONSerialization.jsonObject(with: Data(AuditLog.manifestJSON(m, exportedAt: t0).utf8))) as? [String: Any] ?? [:]
+    check(mj["kind"] as? String == "deploy-center-audit-export" && mj["device"] as? String == "a1b2c3d4e5f6" && mj["chainOK"] as? Bool == true
+          && mj["appVersion"] as? String == "1.2.3" && mj["source"] as? String == "iphone", "audit 266: the manifest as JSON")
+    check(!AuditLog.manifest(changed.joined(separator: "\n") + "\n", device: "x", appVersion: "1").chainOK, "audit 266: a broken chain says so")
+    let empty = AuditLog.manifest("", device: "x", appVersion: "1")
+    check(empty.lines == 0 && empty.from == nil && empty.firstHash == nil, "audit 266: an empty log")
 
     let long = AuditLog.line(.init(at: t0, event: .note, platform: "iPhone", name: "", detail: String(repeating: "w", count: 2000)), prevLine: nil) ?? ""
     check(long.count < 800, "audit: a long detail is cut")

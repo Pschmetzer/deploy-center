@@ -5,7 +5,7 @@ Keys go only to the three API hosts: every `HTTP(base: ...)` must name one of th
 in the app's sources is a page that opens in the browser and must be on the list below. A new host fails here
 until it is added on purpose (and the privacy policy says so). The GitHub sign-in with a code (device flow) is the one
 exception that talks to github.com: only ios/App/ClientDeviceFlow.swift, and only /login/device/code and
-/login/oauth/access_token. The privacy manifest must still declare no
+/login/oauth/access_token. Ticket and change hosts (Jira, ServiceNow, Linear) come from the MDM only. The privacy manifest must still declare no
 tracking and no collected data.
 
     python3 -I ios/Tests/check-hosts.py [repo root]
@@ -34,6 +34,11 @@ def main():
                 # typed in: HostRule.validate is called from ManagedConfig.swift alone (ideas 74 A66).
                 if "HostRule.validate(" in line and path.name not in ("HostRule.swift", "ManagedConfig.swift"):
                     bad.append(f"{where}: HostRule.validate outside ManagedConfig.swift: an API host must come from the MDM")
+                # Ticket and change links (IDEEN-74 P 1088): their base address comes from the MDM, never from the code.
+                if "TicketLinks.base(" in line and path.name not in ("TicketLinks.swift", "ManagedConfig.swift"):
+                    bad.append(f"{where}: TicketLinks.base outside ManagedConfig.swift: a ticket host must come from the MDM")
+                if re.search(r'atlassian\.net|service-now\.com|servicenowservices\.com|linear\.app', line) and ".example.com" not in line:
+                    bad.append(f"{where}: a ticket host written into the app: it comes from the MDM (ticketBaseUrl, changeBaseUrl)")
                 for base in re.findall(r'\bHTTP\(base:\s*"([^"]*)"', line):
                     if not any(base == f"https://{host}" or base.startswith(f"https://{host}/") for host in API):
                         bad.append(f"{where}: keys would go to {base}")

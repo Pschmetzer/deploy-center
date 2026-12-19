@@ -186,3 +186,22 @@ enum Spotlight {
         return a.userInfo?["project"] as? String
     }
 }
+
+/// The state as JSON for a company's automations (IDEEN-74 P 1089): docs/status-export.schema.json, version 1.
+/// From the state read last; nothing is fetched and nothing is started. With hidden names the names are left out.
+struct StatusJSONIntent: AppIntent {
+    static let title: LocalizedStringResource = "Deploy status as JSON"
+    static let description = IntentDescription("The projects, failures and waiting changes as JSON text for an automation, from the state Deploy Center read last.")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        guard let l = Spoken.last() else { throw IntentRejected(text: L("Nothing read yet: open Deploy Center once.", "Noch nichts gelesen: öffne Deploy Center einmal.")) }
+        let open = Dictionary(IncidentStore.open().map { ($0.project, $0.startedAt) }, uniquingKeysWith: { a, b in min(a, b) })
+        let rows = l.projects.map { p in
+            StatusExport.Row(name: p.name, platform: p.provider.rawValue, state: p.latestState ?? p.liveState ?? "", failed: p.failed,
+                             waitingCommits: p.pendingCommits ?? 0, waitingPRs: p.pendingPRs ?? 0, liveAt: p.liveAt, incidentSince: open[p.key])
+        }
+        let doc = StatusExport.make(rows, readAt: l.at, demo: UserDefaults.standard.bool(forKey: "demo"), hideNames: PhoneStore.hideNames)
+        return .result(value: StatusExport.json(doc))
+    }
+}

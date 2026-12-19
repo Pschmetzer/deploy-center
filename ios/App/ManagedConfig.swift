@@ -47,6 +47,11 @@ struct ManagedConfig: Equatable {
     var allowKeyEdit: Bool?
     /// Hosts the links of deploy-center.json (runbook, monitoring, incident, contact) may point to; nil: any https host.
     var allowedLinkHosts: [String]?
+    /// Where ticket keys (OPS-123) and change numbers (CHG0012345) of commits link to: the id is appended (IDEEN-74 P 1084).
+    var ticketBaseUrl: String?
+    var changeBaseUrl: String?
+    var ticketBase: URL? { TicketLinks.base(ticketBaseUrl) }
+    var changeBase: URL? { TicketLinks.base(changeBaseUrl) }
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
     /// false: build costs, budgets and savings are not shown on this device (IDEEN-74 M 959).
@@ -99,7 +104,7 @@ struct ManagedConfig: Equatable {
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
-        ("allowedLinkHosts", "string[]"),
+        ("allowedLinkHosts", "string[]"), ("ticketBaseUrl", "string"), ("changeBaseUrl", "string"),
         ("allowedEmailDomains", "string[]"),
         ("allowShareSheet", "boolean"), ("allowWidgetsDetails", "boolean"), ("allowLiveActivities", "boolean"), ("allowQRLink", "boolean"),
         ("renderOwnerIds", "string[]"), ("teamFileRepo", "string"), ("auditRetentionDays", "integer"), ("auditLogLocked", "boolean"),
@@ -210,6 +215,11 @@ struct ManagedConfig: Equatable {
             let bad = hosts.filter { !TeamLinks.isHostPattern($0) }
             if bad.isEmpty { c.allowedLinkHosts = hosts.map { $0.lowercased() } }
             else { c.problems.append("allowedLinkHosts: \(bad.joined(separator: ", ")) is not a host name (example.com or *.example.com)") }
+        }
+        for k in ["ticketBaseUrl", "changeBaseUrl"] {
+            guard let u = text(k, max: 300) else { continue }
+            if TicketLinks.base(u) == nil { c.problems.append("\(k): must be an https:// address without a user or password") }
+            else if k == "ticketBaseUrl" { c.ticketBaseUrl = u } else { c.changeBaseUrl = u }
         }
         if let l = list("allowedEmailDomains") {
             let bad = l.filter { AccountIdentity.domain(ofEmail: "x@" + $0) == nil }
