@@ -44,23 +44,27 @@ cu_family() {
   case "$1" in *opus*) echo opus ;; *sonnet*) echo sonnet ;; *haiku*) echo haiku ;; *fable*|*mythos*) echo fable ;; *) echo other ;; esac
 }
 
-# cu_records <days>: one compact line per answer of the last <days> days (1 = since local midnight):
-# {s: session, p: project, m: model, t: epoch, d: local day, i, o, cw, cr: tokens}. Transcripts older than that are not opened.
+# cu_since <days>: local midnight <days - 1> days back, in epoch seconds (1 = since midnight today).
+cu_since() {
+  jq -n --argjson n "$(cu_now)" --argjson d "${1:-1}" '($n | strflocaltime("%Y-%m-%dT00:00:00") | strptime("%Y-%m-%dT%H:%M:%S") | mktime) as $u
+    | ($n | localtime | mktime) as $l | ($n - $l + $u) - (($d - 1) * 86400)'
+}
+
+# cu_records <days> [<until epoch>]: one compact line per answer of the last <days> days (1 = since local midnight),
+# before <until> when given: {s: session, p: project, m: model, t: epoch, d: local day, i, o, cw, cr: tokens}.
+# Transcripts older than that are not opened.
 cu_records() {
-  local root days="${1:-7}" now since
+  local root days="${1:-7}" until="${2:-0}" since
   root="$(cu_projects)"; [ -d "$root" ] || return 0
-  now="$(cu_now)"
-  # Local midnight <days - 1> days back: --today is everything since midnight, --days 7 is today and the six days before.
-  since="$(jq -n --argjson n "$now" --argjson d "$days" '($n | strflocaltime("%Y-%m-%dT00:00:00")) as $m
-    | ($m | strptime("%Y-%m-%dT%H:%M:%S") | mktime) as $u | ($n | localtime | mktime) as $l | ($n - $l + $u) - (($d - 1) * 86400)')" || return 0
+  since="$(cu_since "$days")" || return 0
   # mtime filter: a file last written before the window holds nothing for it (one extra day for the time zone).
   find "$root" -name '*.jsonl' -type f -mtime "-$((days + 1))" -print0 2>/dev/null \
     | xargs -0 grep -h '"output_tokens"' 2>/dev/null \
-    | jq -Rc --argjson since "$since" '
+    | jq -Rc --argjson since "$since" --argjson until "$until" '
         fromjson? | objects | select(.type == "assistant") | .message as $m | select(($m.usage | type) == "object")
         | select(($m.model // "") != "<synthetic>")
         | ((.timestamp // "") | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null)) as $t
-        | select($t != null and $t >= $since)
+        | select($t != null and $t >= $since and ($until == 0 or $t < $until))
         | {k: (($m.id // .uuid // "") + "/" + (.requestId // "")), s: (.sessionId // ""),
            p: ((.cwd // "") | sub("/+$"; "") | split("/") | last // ""), m: ($m.model // "unknown"), t: $t,
            d: ($t | strflocaltime("%Y-%m-%d")),
