@@ -27,7 +27,7 @@ expect "today: ended deploys, live (forced counts), failed" "$(jq -c '.deploys |
 expect "14 days, oldest first; a line in the future and one of last month left out" "$(jq -c '.deploys.perDay' <<<"$o")" '[1,0,0,0,0,1,0,0,0,1,0,0,1,3]'
 expect "failed a day" "$(jq -c '.deploys.failedPerDay' <<<"$o")" '[1,0,0,0,0,0,0,0,0,0,0,0,0,1]'
 expect "costs: 7 days of build minutes, no price set" "$(jq -c '.costs | [.builds, .minutes, .usd, .complete, .priced]' <<<"$o")" '[5,7.5,null,false,false]'
-expect "network parts unknown before a refresh" "$(jq -c '[.budget, .savings, .domains, .claude]' <<<"$o")" '[null,null,null,null]'
+expect "network parts unknown before a refresh" "$(jq -c '[.budget, .savings, .domains, .claude, .secrets]' <<<"$o")" '[null,null,null,null,null]'
 expect "no window, nobody on call" "$(jq -c '[.freeze.configured, .freeze.closedNow, .oncall]' <<<"$o")" '[false,false,null]'
 has "text: a short summary" "$(cli phone-feed)" "Deploys today: 3 (1 failed)"
 has "text: how to read the unknown parts" "$(cli phone-feed)" "deploys phone-feed --refresh"
@@ -61,6 +61,12 @@ case "$1" in
   domains) echo '{"warnDays":30,"problems":1,"domains":[{"platform":"vercel","name":"atlas","host":"shop.example.com","daysLeft":12,"kind":"custom","state":"warn"},{"platform":"vercel","name":"atlas","host":"atlas.vercel.app","daysLeft":50,"kind":"platform","state":"ok"}]}'; exit 1 ;;
   domains-expiry) echo '{"warnDays":30,"problems":0,"domains":[{"domain":"example.com","expires":"2027-06-01T00:00:00Z","daysLeft":164,"projects":["vercel:atlas"],"hosts":["shop.example.com"],"state":"ok"},{"domain":"example.org","expires":null,"daysLeft":null,"projects":[],"hosts":[],"state":"unknown"}]}' ;;
   desktop-sessions) echo '{"totals":{"accounts":2,"open":7,"done":3,"waiting":1,"running":2,"stopped":1,"closable":0},"accounts":[{"label":"secret title","sessions":[{"title":"do not leak"}]}],"cloud":{"totals":{"done":4,"open":5,"nopr":0}}}' ;;
+  changed) echo '[{"platform":"vercel","name":"atlas","id":"prj_demo1","changed":true},{"platform":"render","name":"api-demo","id":"srv-demo2","changed":true},{"platform":"vercel","name":"blog-demo","id":"prj_demo3","changed":true}]' ;;
+  secrets) case "$2" in
+      vercel:atlas) echo '{"found":2,"hits":[{"file":"config/app.env","masked":"API_KEY=sk_live_PARTLYSHOWN"},{"file":"config/app.env","masked":"x"}],"partial":false,"notScanned":[]}'; exit 1 ;;
+      render:api-demo) echo '{"found":0,"hits":[],"partial":true,"notScanned":["big.bin"]}'; exit 3 ;;
+      *) echo "GitHub could not compare" >&2; exit 1 ;;
+    esac ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 SH
@@ -72,7 +78,11 @@ expect "domains: custom TLS and registrations, soonest first, the platform's own
   "$(jq -c '.domains | [.problems, .total, [.list[] | "\(.kind):\(.host):\(.daysLeft)"]]' <<<"$o")" '[1,3,["tls:shop.example.com:12","registration:example.com:164","registration:example.org:null"]]'
 expect "claude: counts only" "$(jq -c '.claude | del(.asOf)' <<<"$o")" '{"running":2,"waiting":1,"done":3,"stopped":1,"open":7,"cloudOpen":5,"cloudDone":4}'
 case "$o" in *"secret title"*|*"do not leak"*) fail "claude: no session title or account label" "$o" ;; *) ok "claude: no session title or account label" ;; esac
-expect "kept in the config folder, private" "$(ls "$DEPLOYS_CONFIG/phone-feed" | tr '\n' ' ')" "budget.json claude.json domains.json savings.json "
+expect "secrets: count and file names of the waiting changes, most found first; an unreadable scan is unknown" \
+  "$(jq -c '.secrets | [.scanned, .found, [.projects[] | [.platform, .name, .id, .found, .files, .partial]]]' <<<"$o")" \
+  '[2,2,[["vercel","atlas","prj_demo1",2,["config/app.env"],false],["render","api-demo","srv-demo2",0,[],true],["vercel","blog-demo","prj_demo3",null,[],false]]]'
+case "$o" in *PARTLYSHOWN*) fail "secrets: never the masked line" "$o" ;; *) ok "secrets: never the masked line" ;; esac
+expect "kept in the config folder, private" "$(ls "$DEPLOYS_CONFIG/phone-feed" | tr '\n' ' ')" "budget.json claude.json domains.json savings.json secrets.json "
 case "$(stat -c %a "$DEPLOYS_CONFIG/phone-feed" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/phone-feed")" in 700) ok "folder 700" ;; *) fail "folder 700" "$(ls -ld "$DEPLOYS_CONFIG/phone-feed")" ;; esac
 
 # The golden file the iPhone tests decode (ios/Tests/main.swift) is what this CLI writes.
@@ -89,7 +99,7 @@ expect "after 15 min only the Claude counts are due" "$(tr '\n' ' ' < "$tmp/aske
 expect "a failed read keeps the old part" "$(jq -c '.claude.running' <<<"$o")" "2"
 : > "$tmp/asked"
 DEPLOYS_PHONE_FEED_SELF="$tmp/broken" cli phone-feed --refresh-all --json >/dev/null
-expect "--refresh-all asks for every part" "$(sort "$tmp/asked" | tr '\n' ' ')" "asked budget asked desktop-sessions asked domains asked domains-expiry asked ledger "
+expect "--refresh-all asks for every part" "$(sort "$tmp/asked" | tr '\n' ' ')" "asked budget asked changed asked desktop-sessions asked domains asked domains-expiry asked ledger "
 
 # --- too old: unknown again (Claude counts after an hour, budget after 12 h) ---
 o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 4000)) cli phone-feed --json)"
@@ -98,6 +108,13 @@ o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 13 * 3600)) cli phone-feed --json)"
 expect "an old budget is unknown, savings still known" "$(jq -c '[.budget, .savings.usd]' <<<"$o")" '[null,36.4]'
 printf 'not json' > "$DEPLOYS_CONFIG/phone-feed/savings.json"
 expect "a damaged part is unknown" "$(cli phone-feed --json | jq -c .savings)" "null"
+
+# --- nothing waits: scanned 0, found 0 (known, not unknown) ---
+cat > "$tmp/nothing" <<'SH'
+case "$1" in changed) echo '[]' ;; *) exit 1 ;; esac
+SH
+o="$(DEPLOYS_PHONE_FEED_SELF="$tmp/nothing" cli phone-feed --refresh-all --json)"
+expect "secrets: nothing waits" "$(jq -c '.secrets | [.scanned, .found, .projects]' <<<"$o")" '[0,0,[]]'
 
 # --- no budget: configured false, not unknown ---
 cat > "$tmp/nobudget" <<'SH'
