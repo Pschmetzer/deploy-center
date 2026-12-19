@@ -29,6 +29,8 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ## A. Liste, Zeilen, Auswahl (ProjectList, ProjectRow, ListExtras, ListTools, ListMore, ListQuery)
 
+> Übergabe (A-Session, 19.12.2026): PRs 2184 und 2195 erledigen Kürzel, Sheet „Ausgeblendete“, Toasts, Skeleton, „Alle deployen“ nach Filter, Leerzustand. Offen: Mehrfachauswahl direkt in der Liste (96, 312), Suchvorschläge erklären, Wisch-/Pin-Reihenfolge, Zeilen-Ansichten (ProjectRow), 12, 16, 17, 48, 187, 260, dann alle übrigen Punkte ohne ✅ mit „Mac“. Kürzel am iPad mit Hardware-Tastatur noch nicht am Gerät geprüft.
+
 
 ### ProjectList (ios/App/ProjectList.swift)
 
