@@ -1409,7 +1409,7 @@ do {
 runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()
 runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
-runUI74SettingsC1Checks()
+runUI74SettingsC1Checks(); runUI74AppDataC1Checks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
