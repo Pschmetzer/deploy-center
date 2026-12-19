@@ -371,6 +371,21 @@ for p, pg in pages.items():
         elif r.startswith(prefix) and r.endswith("index.html") and f'href="{feed}"' not in pg.raw:
             problems.append(f"{r}: the feed link does not point to {feed}")
 
+# the security feed (built by build-docs, linked from docs/MDM.md): valid Atom, every entry a release with a version and a date
+sec = os.path.join(ROOT, "security.xml")
+if os.path.isfile(sec):
+    import xml.etree.ElementTree as _ET
+    try:
+        _feed = _ET.parse(sec).getroot()
+        _ns = "{http://www.w3.org/2005/Atom}"
+        if _feed.tag != _ns + "feed":
+            problems.append("security.xml: not an Atom feed")
+        for _e in _feed.findall(_ns + "entry"):
+            if not re.match(r"Deploy Center \d+\.\d+\.\d+$", (_e.findtext(_ns + "title") or "")) or not _e.findtext(_ns + "updated"):
+                problems.append("security.xml: an entry without a version or a date")
+    except _ET.ParseError as e:
+        problems.append(f"security.xml: {e}")
+
 # the iPhone app links sections of the troubleshooting page by anchor (ios/App/FailureHint.swift): each one is on both pages
 hints = os.path.join(os.path.dirname(ROOT), "ios", "App", "FailureHint.swift")
 if os.path.isfile(hints):

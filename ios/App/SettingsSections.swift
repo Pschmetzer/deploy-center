@@ -351,6 +351,7 @@ extension SettingsView {
     @ViewBuilder var quietSection: some View {
         Section {
             OnCallToggle(store: store)
+            WallModeToggle()
             Toggle(L("Quiet hours", "Ruhezeiten"), isOn: $quietOn).id(SettingsSection.quiet)
             if quietOn {
                 clockPicker(L("Quiet from", "Ruhe ab"), $quietFrom)

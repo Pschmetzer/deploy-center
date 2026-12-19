@@ -1457,6 +1457,7 @@ def main():
     sync_blog_feed()
     sync_blog_feed("de/blog", "Deploy Center Blog (Deutsch)", "de")
     sync_changelog_feed()
+    sync_changelog_feed(security=True)
     sync_schema_copy()
     sync_csp()
     print(f"build-docs: {len(pages) + 1} pages in site/docs/, {len(de_pages) + 1} in site/de/docs/")
@@ -1626,11 +1627,16 @@ def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
     print(f"build-docs: {sub}/feed.xml with {len(posts)} post(s)")
 
 
-def sync_changelog_feed(limit=20):
+SECURITY_RE = re.compile(r"\b(security|secur\w*|keychain|secret\w*|token\w*|vulnerab\w*|CVE-\d+|leak\w*|mask\w*|passcode|Face ID|jailbr\w*|signature|signed)\b", re.I)
+
+
+def sync_changelog_feed(limit=20, security=False):
     """site/docs/changelog/feed.xml (Atom): one entry per release of CHANGELOG.md, newest first, with its first lines.
-    Watching the repo tells of every commit; this feed tells of releases only. Built, not committed."""
+    Watching the repo tells of every commit; this feed tells of releases only. Built, not committed.
+    With security=True: site/security.xml, only the releases with a security-relevant line and only those lines, for
+    IT teams that watch security fixes (IDEEN-74 Q). MDM.md links it."""
     src = os.path.join(ROOT, "CHANGELOG.md")
-    out_dir = os.path.join(SITE, "docs", "changelog")
+    out_dir = SITE if security else os.path.join(SITE, "docs", "changelog")
     if not os.path.isfile(src) or not os.path.isdir(out_dir):
         return
     releases, cur = [], None
@@ -1644,7 +1650,10 @@ def sync_changelog_feed(limit=20):
         elif cur is not None and line.startswith("- "):
             # Markdown to plain text: links keep their words, code keeps its text.
             t = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", line[2:].strip()).replace("`", "").replace("**", "")
-            cur["items"].append(t)
+            if not security or SECURITY_RE.search(t):
+                cur["items"].append(t)
+    if security:
+        releases = [r for r in releases if r["items"]]
     releases = releases[:limit]
     if not releases:
         return
@@ -1655,6 +1664,16 @@ def sync_changelog_feed(limit=20):
         return (f"  <entry>\n    <title>Deploy Center {r['version']}</title>\n    <link href=\"{url}\"/>\n    <id>{url}</id>\n"
                 f"    <updated>{r['date']}T00:00:00Z</updated>\n"
                 f"    <content type=\"html\">{html.escape('<ul>' + body + '</ul>' + more)}</content>\n  </entry>\n")
+    if security:
+        feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+                f'  <title>Deploy Center security releases</title>\n  <link href="{BASE}/security.xml" rel="self"/>\n'
+                f'  <link href="{BASE}/docs/changelog/"/>\n  <id>{BASE}/security.xml</id>\n'
+                f'  <updated>{releases[0]["date"]}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n'
+                + "".join(entry(r) for r in releases) + "</feed>\n")
+        with open(os.path.join(SITE, "security.xml"), "w", encoding="utf-8") as f:
+            f.write(feed)
+        print(f"build-docs: security.xml with {len(releases)} release(s)")
+        return
     feed = ('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
             f'  <title>Deploy Center releases</title>\n  <link href="{BASE}/docs/changelog/feed.xml" rel="self"/>\n  <link href="{BASE}/docs/changelog/"/>\n'
             f'  <id>{BASE}/docs/changelog/</id>\n  <updated>{releases[0]["date"]}T00:00:00Z</updated>\n  <author><name>Deploy Center</name></author>\n'
