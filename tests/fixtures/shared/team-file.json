@@ -18,5 +18,12 @@
                    "rollbackPolicy": { "allow": false }, "window": [{ "days": ["sat"] }, { "days": ["sun"] }] }
   },
   "ignored": ["shop-playground"],
-  "exceptions": [{ "project": "shop-web", "rule": "window", "until": "2099-01-01", "reason": "Launch" }]
+  "exceptions": [
+    { "project": "shop-web", "rule": "window", "until": "2099-01-01", "reason": "Launch" },
+    { "project": "shop-web", "rule": "ticket", "until": "2028-02-29", "reason": "Leap day" },
+    { "project": "*", "rule": "hours", "until": "2099-01-01T10:00:00.5Z", "reason": "Night shift" },
+    { "project": "shop-api", "rule": "window", "until": "2027-02-29", "reason": "Not a day: does not count" },
+    { "project": "shop-api", "rule": "freeze", "until": "2099-01-01", "reason": "A freeze cannot be lifted" },
+    { "project": "shop-api", "rule": "ticket", "until": "2099-01-01", "reason": "  " }
+  ]
 }

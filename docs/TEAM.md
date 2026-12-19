@@ -455,6 +455,47 @@ A member of a `breakGlassTeams` team may break glass too. Observers are viewers 
 | No public repositories by members | A repository made public by mistake publishes code and sometimes secrets. |
 | No outside collaborators | People outside the organization are not covered by its directory, SSO or offboarding. |
 
+## More rules
+
+Each of these is off until `deploy-center.json` names it, at the top or per project (`docs/deploy-center.schema.json`
+has them all). Each only holds a production deploy back, and each is checked by `deploys deploy` before anything starts
+(`lib/teampolicy.sh`). `--force "why"` goes past every one of them and writes the rule and the reason to the team journal;
+a refusal is in the journal as `skipped`. What a rule cannot read (GitHub down, no access to the alerts) counts as not
+met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` ones on, never off.
+
+| Key | Holds a production deploy back when |
+|---|---|
+| `blockOnCriticalAlerts: true` | the repo has an open critical Dependabot alert (`deploys vulns` lists them) |
+| `requireGreenMain: true` | the checks of the newest commit of the production branch failed, or are still running |
+| `requireNoOpenIncident: true` | an issue labelled `incident` is open in the repo (a `sev1`/`SEV-1`/`P1` label says how bad) |
+| `lockWhileBuilding: true` | a GitHub deployment of `Production` (or the environment you name instead of `true`) is still queued or building |
+| `requireStaging: true` | the same commit has no successful GitHub deployment of `Staging` (or the name you give) yet |
+| `bakeMinutes: 30` | with `requireStaging`: the commit has been on staging for less than that |
+| `maxDeploysPerDay: 4` | there were that many deploys of the project today (UTC), counted in this Mac's journal |
+| `minMinutesBetweenDeploys: 15` | the last deploy started less than that ago |
+| `noDeployAfterFailureMinutes: 15` | a deploy failed less than that ago (a rollback is never held back) |
+| `quietDays: ["2026-12-24"]` | today is one of these days: a short form of a freeze of the whole day |
+
+Vercel and Render write GitHub deployments for a connected repo (Production, Preview, and your own environments such
+as Staging); that is what `requireStaging` and `lockWhileBuilding` read, so they work for both.
+
+Three keys change the approvals instead:
+
+- `sensitivePaths: ["migrations/**", "/infra/", ".github/workflows/"]`: a change to one of these paths (CODEOWNERS
+  style: `/x` from the repo root, `dir/` everything below, `**` across folders) needs one approval more. The paths are
+  those of the pull requests the commit belongs to, else of the commit itself.
+- `revertsNeedApproval: false`: a revert commit (`Revert "…"`, `This reverts commit …`) needs no approval, the fast way
+  back. `"incident"`: only while an incident labelled `sev1` is open. A rollback on the platform never needs one.
+- `version`: the format of the file. A file with a higher version than this `deploys` knows is refused, also with
+  `--force`, until you update (it may hold rules this script cannot check). The iPhone app does the same.
+
+Two are only for people: `escalation: ["team-web", "platform"]` (who to call, in order) and `sbomUrl` (where the
+software bill of materials is). `deploys changes <project>` shows the escalation chain with the history.
+
+Before you commit the file: `deploys team validate deploy-center.json`. An unknown key is a problem there; the app and
+`deploys` ignore it, so a newer file does not lock an older copy out, while `version` is the switch for a rule that must
+not be ignored.
+
 ## Groups
 
 ```bash
@@ -471,6 +512,12 @@ Every line `deploys` writes to the journal names who ran it, in `by`: `DEPLOYS_B
 the GitHub actor there), else your GitHub login as `gh` gave it last (from the cache, no network), else the account
 on this Mac. `deploys timeline` shows it ("– by dev-one"), and `integrations/notify/watch.sh` puts it into the
 message as "Started by".
+
+When no plain name can be told, it says `unknown`: every line says who, even when that is not known. When team rules
+apply to a project, each line has the first 16 characters of the SHA-256 of those rules in `policy`, so you can show
+later which rules held for a deploy (`deploys policy export` prints them). `DEPLOYS_CHANGE_CLASS` (`emergency`, `normal`
+or `standard`, as `deploys cab` sorts them) goes into `class`, `DEPLOYS_TICKET` (letters, digits and `# . _ / -`, such
+as `CHG-1234`) into `ticket`.
 
 Where a start came from is in `source`: `DEPLOYS_SOURCE` when it is set, one short word in lower case. The MCP
 server sets `mcp`, the VS Code extension `vscode`, Raycast `raycast` and the GitHub Action `action`; a script of

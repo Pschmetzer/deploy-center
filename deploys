@@ -178,7 +178,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>]   shared repos; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>] | ack <at|last> "note"   shared repos; ack: a follow-up to a forced deploy; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
@@ -915,7 +915,7 @@ start_lock() {
   # noclobber makes creating the file the check: two starts at the same moment cannot both pass.
   if ! ( set -C; : > "$f" ) 2>/dev/null; then
     age=$(( $(date +%s) - $(mtime "$f" 2>/dev/null || date +%s) )); [ "$age" -ge 0 ] || age=0
-    die "$1 is being started already (try again in $(( 60 - age > 0 ? 60 - age : 1 )) s)"
+    ! declare -F start_busy_mark >/dev/null || start_busy_mark "$1 is being started already"; die "$1 is being started already (try again in $(( 60 - age > 0 ? 60 - age : 1 )) s)"   # a skip, not a failure (journal_start_failed)
   fi
   echo "$f"
 }
@@ -1473,8 +1473,8 @@ journal_add() {  # journal_add <platform> <name> <result> <detail> [<extra JSON 
     [ -z "$det" ] || det="$(printf '%s' "$det" | af_mask 2>/dev/null)" || det="[detail not stored: it could not be masked]"
     name="$(printf '%s' "$name" | af_mask 2>/dev/null)" || name="[name not stored]"
   fi
-  local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" \
-    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' 2>/dev/null)" \
+  local jline="" hasher; jline="$(jq -nc --arg p "$p" --arg n "$name" --arg r "$3" --arg d "$det" --arg h "$prev" --arg by "$(! declare -F journal_by >/dev/null || journal_by)" --arg src "$(! declare -F journal_source >/dev/null || journal_source)" --argjson ex "$ex" --argjson tx "$( { declare -F team_journal_extra >/dev/null && team_journal_extra "$name"; } || echo '{}')" \
+    '{at:(now | floor | todate), platform:$p, name:$n, result:$r, seconds:null, detail:$d} + (if $by == "" then {} else {by:$by} end) + (if $src == "" then {} else {source:$src} end) + ($tx | if type == "object" then . else {} end) + ($ex | del(.at, .platform, .name, .result, .detail, .by, .source, .prevHash)) + {prevHash:(if $h == "" then null else $h end)}' 2>/dev/null)" \
     && printf '%s\n' "$jline" >> "$f" 2>/dev/null \
     || { jline=""; echo "Warning: could not write the history ($f): the disk may be full or the file read-only; this action is not in it" >&2
          # DEPLOYS_JOURNAL_STRICT=1: an action that cannot be recorded ends the command (a history that must be complete).
@@ -1525,7 +1525,7 @@ deploy_one() {  # deploy_one <platform> <name> [<sha>] [<id>]: the start as JSON
   # By its id when known (Render: srv-…): a name may hold characters an API path cannot (safe_arg refuses them).
   local id="${4:--}" out; [ "$id" != "-" ] || id="$2"
   hook_run pre-deploy "$1" "$2" "${3:-}" || { echo "A pre-deploy hook refused $2: nothing was started." >&2; return 1; }
-  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { hook_run on-failure "$1" "$2" "${3:-}" failed || true; team_refused_take 2>/dev/null || journal_cli "$1" "$2" failed "deploy-changed: the start failed${3:+ (${3:0:7})}"; return 1; }
+  out="$( "${1}_deploy_json" "$id" ${3:+--sha "$3"} )" || { local busy=""; ! declare -F start_busy_is >/dev/null || ! start_busy_is || busy=1; [ -n "$busy" ] || hook_run on-failure "$1" "$2" "${3:-}" failed || true; team_refused_take 2>/dev/null || journal_start_failed "$1" "$2" "deploy-changed: the start failed${3:+ (${3:0:7})}" || true; [ -z "$busy" ] || return 75; return 1; }
   local ex=""; ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(ship_for "$1" "$2" "${3:-}" 2>/dev/null)"   # the PRs it takes live (lib/x-shipped.sh)
   journal_cli "$1" "$2" other "Started by deploy-changed from the terminal${3:+ at ${3:0:7}} ($(printf '%s' "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(printf '%s' "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
   printf '%s\n' "$out"
@@ -2216,6 +2216,18 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:"autofix works with GitHub repos only"}]')"
       [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
     fi
+    text="$(mktemp)"
+    trap_fn exit_rm "$text"
+    af_payload "$c" > "$text"
+    # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
+    # for this build, and its commit is not built again by itself (lib/shafail.sh); a later commit is looked at again.
+    local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
+      rm -f "$text"; echo "autofix: $p needs you, code cannot fix it: $human"; [ -z "$dry" ] || continue
+      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg l "${human:0:200}" --argjson t "$now" --arg s "$sha" --arg fx "$(! declare -F error_kind_fix >/dev/null || error_kind_fix database-state)" \
+        '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, sha:$s, at:$t, status:"unsupported", needsHuman:true, errorKind:"database-state", fix:(if $fx == "" then null else $fx end), reason:("needs a person (database): " + $l)}]')"
+      echo "$st" | af_save; ! declare -F shafail_note >/dev/null || shafail_note "$plat" "$p" "$sha"; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
+      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
+    fi
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --arg d "$did" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ((.deployId != $d or $eng == "cloud") and .at > ($t - (if .bisect then 21600 else 5400 end))) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
@@ -2230,19 +2242,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       if [ -n "$brake" ]; then echo "autofix: $p waits, the Mac is busy ($brake)."; [ -z "$oname" ] || out=1; break; fi
     fi
     [ "$eng" = local ] || [ -n "$trig" ] || { echo "autofix: no routine set. Run: deploys autofix routine <trig_id>" >&2; rc=1; [ -z "$oname" ] || out="$AF_NO_ROUTINE"; break; }
-    text="$(mktemp)"
-    trap_fn exit_rm "$text"
-    local att; att="$(echo "$st" | af_attempt "$plat" "$p")"
-    af_payload "$c" > "$text"
-    # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
-    # for this build, and a later build is looked at again.
-    local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
-      rm -f "$text"; echo "autofix: $p needs you, code cannot fix it: $human"
-      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg l "${human:0:200}" --argjson t "$now" \
-        '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:("needs a person (database): " + $l)}]')"
-      echo "$st" | af_save; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
-      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
-    fi; local akind; akind="$(af_kind_of "$text")"; if [ -z "$oname" ] && [ -n "$akind" ] && [ "$(echo "$st" | af_kind_streak "$plat" "$p" "$akind")" -ge 2 ]; then rm -f "$text"; [ -n "$dry" ] || { st="$(echo "$st" | af_kind_pause "$plat" "$p" "$did" "$sha" "$akind" "$now")"; echo "$st" | af_save; af_notify "Autofix: $p failed with the same kind of error ($akind) a third time; paused, it needs you (deploys error-kind $p). deploys autofix --only $plat $p hands it over anyway."; }; echo "autofix: $p: $akind a third time in a row; paused for you, no new Claude run."; continue; fi   # the third same kind: a person (lib/autofixdedup.sh)
+    local att; att="$(echo "$st" | af_attempt "$plat" "$p")"; local akind; akind="$(af_kind_of "$text")"; if [ -z "$oname" ] && [ -n "$akind" ] && [ "$(echo "$st" | af_kind_streak "$plat" "$p" "$akind")" -ge 2 ]; then rm -f "$text"; [ -n "$dry" ] || { st="$(echo "$st" | af_kind_pause "$plat" "$p" "$did" "$sha" "$akind" "$now")"; echo "$st" | af_save; af_notify "Autofix: $p failed with the same kind of error ($akind) a third time; paused, it needs you (deploys error-kind $p). deploys autofix --only $plat $p hands it over anyway."; }; echo "autofix: $p: $akind a third time in a row; paused for you, no new Claude run."; continue; fi   # the third same kind: a person (lib/autofixdedup.sh)
     att="$(af_level "$att" "$text" "$c")"; { printf '%s\n' "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"; } 2>/dev/null || true
     af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
     eng="$(af_bisect_engine "$eng" "$plat" "$att")"
@@ -3335,7 +3335,7 @@ provider_cmd() {
         set +e; ( set -e; "$fn" "$@" ); src=$?; set -e
         if [ "$src" = 0 ]; then journal_forced "$p" "$name"; else journal_forced "$p" "$name" failed; fi
         return "$src"
-      fi; if [ "$verb" = deploy_json ] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; [ -z "$dout" ] || printf '%s\n' "$dout"; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_cli "$p" "$name" failed "deploy: the start failed"; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
+      fi; if [ "$verb" = deploy_json ] && [[ " $* " != *" --preview "* ]]; then local dout drc=0; dout="$("$fn" "$@")" || drc=$?; [ -z "$dout" ] || printf '%s\n' "$dout"; if [ "$drc" = 0 ]; then journal_cli "$p" "$name" other "Started from the terminal ($(printf '%s' "$dout" | jq -r '.id // "no id"' 2>/dev/null || echo "no id"))"; else journal_start_failed "$p" "$name" "deploy: the start failed" || true; fi; return "$drc"; fi ;; # deploy-json (Raycast, VS Code) is journaled like `deploy`
   esac
   case "$verb" in
     rollback|cancel)
@@ -3438,7 +3438,7 @@ case "${1:-} ${2:-}" in
         continue
       fi
       ! declare -F shafail_gate >/dev/null || shafail_gate "$plat" "${p#*:}" "$sha" "$pv" || group_stop "$p" "$count"; hook_run pre-deploy "$plat" "${p#*:}" "$sha" || { echo "A pre-deploy hook refused ${p#*:}: nothing was started." >&2; group_stop "$p" "$count"; }
-      out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_cli "$plat" "${p#*:}" failed "deploy: the start failed${sha:+ (${sha:0:7})}"; group_stop "$p" "$count"; }
+      out="$(DEPLOYS_FORCE_REASON="$force" "${plat}_deploy_json" "$pid" ${pv:+--preview} ${sha:+--sha "$sha"})" || { journal_forced "$plat" "${p#*:}" failed; team_refused_take 2>/dev/null || journal_start_failed "$plat" "${p#*:}" "deploy: the start failed${sha:+ (${sha:0:7})}" || true; group_stop "$p" "$count"; }
       ex=""; [ -n "$pv" ] || ! declare -F ship_for >/dev/null || [ "${DEPLOYS_CALLER:-}" = app ] || ex="$(list="" ship_for "$plat" "${p#*:}" "$sha" 2>/dev/null)"
       journal_cli "$plat" "${p#*:}" "$([ -n "$pv" ] && echo preview || echo other)" "Started from the terminal${sha:+ at ${sha:0:7}} ($(echo "$out" | jq -r '.id // "no id"' 2>/dev/null))$(ship_note "$ex" 2>/dev/null)" "$(printf '%s' "$ex" | jq -c --arg d "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" '. + (if $d == "" then {} else {deployId:$d} end)' 2>/dev/null)"
       hook_run post-deploy "$plat" "${p#*:}" "$sha" "$(echo "$out" | jq -r '.state // empty' 2>/dev/null)" "$(echo "$out" | jq -r '.id // empty' 2>/dev/null)" || true
@@ -3647,7 +3647,7 @@ case "${1:-} ${2:-}" in
       list) if [ "$json" = 1 ]; then team_repo_list | jq -R -s -c 'split("\n") | map(select(. != ""))'; else team_repo_list; fi ;;
       refresh) DEPLOYS_TEAM_REFRESH=1 team_sources | jq -r '.[] | "\(.repo): \(if .config then .path else .error // .note // "no file" end)"' ;;
       journal) if [ "$json" = 1 ]; then jq -s . "$TEAM_JOURNAL" 2>/dev/null || echo '[]'
-               else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
+               else jq -r '[(.at | strftime("%Y-%m-%d %H:%M")), .kind, .project, ((.sha // "")[0:7]), .by, ([.approvals[]?.user] | join(",") | if . == "" then "-" else . end), (.reason // .note // .rule // "-")] | @tsv' "$TEAM_JOURNAL" 2>/dev/null \
                  | (printf 'WHEN (UTC)\tKIND\tPROJECT\tCOMMIT\tBY\tAPPROVED BY\tREASON\n'; cat) | table; fi ;;
       init)
         # FEA-112: a deploy-center.json for one repo from this Mac's settings (repos, branches,
@@ -3660,7 +3660,7 @@ case "${1:-} ${2:-}" in
           | {"$schema":"https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/docs/deploy-center.schema.json", version:1,
              projects:($mine | map(select(.value.ignored.value != true) | {key, value:(.value
                | {platform:(.platform.value // (if .repo.from == "vercel-repos.json" then "vercel" else null end)),
-                  branch:(.branch.value // null), health:(.health.value // null), window:(.window.value // null),
+                  branch:(.branch.value // null), health:(.health.value // null), window:(.window.value // null | if type == "object" and has("deny") then null else . end),
                   approvals:(if (.approvals.value // 0) > 0 then .approvals.value else null end)}
                | with_entries(select(.value != null)))}) | from_entries),
              ignored:($mine | map(select(.value.ignored.value == true) | .key)),
@@ -3668,7 +3668,7 @@ case "${1:-} ${2:-}" in
                | select(($m | length) > 0 and ($m | all(. as $x | $names | index($x))))) | map_values(.value))}
           | if (.ignored | length) == 0 then del(.ignored) else . end
           | if (.groups | length) == 0 then del(.groups) else . end' ;;
-      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami" ;;
+      validate) [ -n "${3:-}" ] || die "Usage: deploys team validate <file>"; team_validate "$3" ;; doctor) team_doctor ;; whoami) identity_whoami "${@:3}" ;; invite) team_invite "${3:-}" ;; ask) team_ask "${3:-}" "$( [ "$json" = 1 ] && echo 1)" ;; ack) team_ack "${3:-}" "${4:-}" ;; *) die "Usage: deploys team add|remove <owner/repo> | init <owner/repo> | invite [<owner/repo>] | ask <project> | list | refresh | journal | validate <file> | doctor | whoami | ack <at|last> \"note\"" ;;
     esac ;;
 
   "hooks "*)
@@ -4552,7 +4552,7 @@ case "${1:-} ${2:-}" in
         [ "$json" = 1 ] || echo "Note: $2: $note." >&2
       fi
       if st="$(deploy_one "$1" "$2" "$sha" "${5:-}" </dev/null)"; then ok=$((ok+1)); say "$1" "$2" started "$why" "$(echo "$st" | jq -c .)"; journal_forced "$1" "$2"
-        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi
+        if [ -n "${budget_over:-}" ] && [ "${DEPLOYS_CALLER:-}" != app ]; then journal_add "$1" "$2" forced "Deployed $budget_over: $force_reason"; fi; elif [ $? = 75 ]; then skip=$((skip+1)); say "$1" "$2" skipped "another start of it is under way (start lock), not a build failure"
       else bad=$((bad+1)); say "$1" "$2" failed "$why"; journal_forced "$1" "$2" failed; [ -z "${budget_over:-}" ] || [ "${DEPLOYS_CALLER:-}" = app ] || journal_add "$1" "$2" forced "Tried to deploy $budget_over and it did not start: $force_reason"; fi
     }
     # Held by a rule: named and counted as skipped, never started.

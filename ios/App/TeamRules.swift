@@ -131,7 +131,7 @@ enum TeamRules {
         f.defaults = entry(top, at: "", problems: &f.problems)
         if let p = top["projects"] {
             if let projects = p as? [String: Any] {
-                for (name, value) in projects {
+                for (name, value) in projects.sorted(by: { $0.key < $1.key }) {   // sorted: the problems come in the same order every time
                     guard let o = value as? [String: Any] else { f.problems.append("projects.\(name): must be an object"); continue }
                     f.projects[name] = entry(o, at: "projects.\(name).", problems: &f.problems)
                 }
@@ -362,7 +362,9 @@ enum TeamRules {
             let s = until.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)
             return f.date(from: s)
         }
-        return f.date(from: until + "T23:59:59Z").map { $0.addingTimeInterval(1) }
+        // Foundation reads 2027-02-29 as 1 March: a day that does not exist is not read at all (nil, which fails closed).
+        guard let d = f.date(from: until + "T23:59:59Z"), f.string(from: d).hasPrefix(until) else { return nil }
+        return d.addingTimeInterval(1)
     }
 
     // MARK: Freeze and window

@@ -65,6 +65,7 @@ The codes are stable: the audit log, support and scripts use them. `deploys poli
 | Code | Stage | Source | Meaning | What to do |
 | --- | --- | --- | --- | --- |
 | `device.passcode` | device | device | This iPhone has no passcode. | Set a passcode in Settings › Face ID & Passcode. |
+| `device.audit` | device | device | The audit log cannot be written on this iPhone. | Free some storage, then try again; cancelling a build still works. |
 | `mdm.deploy.off` | mdm | mdm | Your organization does not allow deploys from this iPhone. | Deploy from a Mac, or ask your IT. |
 | `mdm.rollback.off` | mdm | mdm | Your organization does not allow rollbacks from this iPhone. | Roll back from a Mac, or ask your IT. |
 | `mdm.project.blocked` | mdm | mdm | Your organization blocks this project on an iPhone. | Use a Mac for this project. |
@@ -88,6 +89,10 @@ The codes are stable: the audit log, support and scripts use them. `deploys poli
 
 Every refusal on the iPhone goes into the audit log (`policy.refused`) with its codes and the policy version: the first
 12 hex digits of the SHA-256 of the facts the decision rested on.
+
+When the audit log cannot be written (a full disk, a broken file), changes stop with `device.audit`: a deploy without
+its record could not be shown later, so the app fails closed. Cancelling a build still works, since stopping is always
+safe. Device management cannot lift this, because a managed value only tightens.
 
 ## On the Mac
 

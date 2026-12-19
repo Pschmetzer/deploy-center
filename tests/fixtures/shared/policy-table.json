@@ -58,6 +58,46 @@
    ]
   },
   {
+   "case": "an audit log that cannot be written refuses a deploy (fail closed)",
+   "facts": {
+    "kind": "deploy",
+    "auditUnwritable": true
+   },
+   "want": [
+    "device.audit"
+   ]
+  },
+  {
+   "case": "an audit log that cannot be written refuses a rollback",
+   "facts": {
+    "kind": "rollback",
+    "auditUnwritable": true
+   },
+   "want": [
+    "device.audit"
+   ]
+  },
+  {
+   "case": "an audit log that cannot be written still lets a cancel through",
+   "facts": {
+    "kind": "cancel",
+    "auditUnwritable": true
+   },
+   "want": []
+  },
+  {
+   "case": "no passcode and no audit log: both, in the device stage",
+   "facts": {
+    "kind": "preview",
+    "passcode": false,
+    "auditUnwritable": true
+   },
+   "want": [
+    "device.passcode",
+    "device.audit"
+   ]
+  },
+  {
    "case": "passcode set",
    "facts": {
     "kind": "deploy",
@@ -582,6 +622,17 @@
     "freeze.active",
     "window.closed",
     "approval.missing",
+    "ticket.missing"
+   ]
+  },
+  {
+   "case": "a bulk deploy needs the ticket too",
+   "facts": {
+    "kind": "bulk",
+    "count": 3,
+    "ticketRequired": true
+   },
+   "want": [
     "ticket.missing"
    ]
   },

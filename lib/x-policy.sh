@@ -20,6 +20,7 @@ POLICY_ORDER="device mdm role projects freeze window approval ticket"
 
 # code|stage|source|text|what to do — the same table as Policy.codes (scripts/check-policy-codes.py holds them together).
 POLICY_CODES='device.passcode|device|device|This iPhone has no passcode.|Set a passcode in Settings › Face ID & Passcode.
+device.audit|device|device|The audit log cannot be written on this iPhone.|Free some storage, then try again; cancelling a build still works.
 mdm.deploy.off|mdm|mdm|Your organization does not allow deploys from this iPhone.|Deploy from a Mac, or ask your IT.
 mdm.rollback.off|mdm|mdm|Your organization does not allow rollbacks from this iPhone.|Roll back from a Mac, or ask your IT.
 mdm.project.blocked|mdm|mdm|Your organization blocks this project on an iPhone.|Use a Mac for this project.
@@ -47,7 +48,7 @@ policy_codes_json() {
 
 # The decision table, as Policy.combine: facts in, the reason codes in order out. Unknown keys are refused.
 POLICY_DECIDE_JQ='
-def known: ["kind","count","passcode","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown",
+def known: ["kind","count","passcode","auditUnwritable","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown",
   "fileProblems","teamStale","phoneOff","rollbackAllowed","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
   "rollbackNeed","bulkNeed","have","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
 def decide:
@@ -56,7 +57,8 @@ def decide:
   | . as $f | $f.kind as $k | (($k == "deploy") or ($k == "bulk")) as $ships | ($f.excepted // []) as $ex
   | [ $order[] as $s
       | if (($f.failed // []) | index($s)) then "check.failed"
-        elif $s == "device" then (if $f.passcode == false then "device.passcode" else empty end)
+        elif $s == "device" then (if $f.passcode == false then "device.passcode" else empty end),
+          (if $f.auditUnwritable == true and $k != "cancel" then "device.audit" else empty end)
         elif $s == "mdm" then
           (if $f.mdmDeployOff and ($k | IN("deploy","bulk","preview")) then "mdm.deploy.off" else empty end),
           (if $f.mdmRollbackOff and $k == "rollback" then "mdm.rollback.off" else empty end),
@@ -107,7 +109,7 @@ POLICY_EXTRAS_JQ='def ext($n; $now):
   # The value of the project wins, false included: the alternative operator of jq would skip a false.
   | def pick($k): if ($p | has($k)) then $p[$k] else $c[$k] end;
   def flag($o; $k; $d): if ($o | type) == "object" and ($o | has($k)) then $o[$k] else $d end;
-  def end_of: tostring | if test("T") then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null) else ((. + "T23:59:59Z") | try fromdateiso8601 catch null | if . then . + 1 else null end) end;
+  def end_of: tostring | if test("T") then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null) else (. as $d | ($d + "T23:59:59Z") | try fromdateiso8601 catch null | if . and (todate[0:10] == $d) then . + 1 else null end) end;
   {previewApprovals:(pick("previewPolicy").approvals // 0), previewWindow:flag(pick("previewPolicy"); "window"; false),
    rollbackAllow:flag(pick("rollbackPolicy"); "allow"; true), rollbackApprovals:(pick("rollbackPolicy").approvals // 0),
    bulkMax:(pick("bulkPolicy").max // null), bulkApprovals:(pick("bulkPolicy").approvals // 0),
@@ -241,7 +243,12 @@ policy_diff() {
 policy_rules() {
   local f="${1:-}"; [ -n "$f" ] || die_usage "Usage: deploys policy rules <deploy-center.json>"
   [ -f "$f" ] || die "No file $f"
+  # Only exceptions that count, as the iPhone app reads them (Policy.extras): a reason, a rule that can be lifted, a real day.
   jq -S "$POLICY_FILE_JQ"'
+    def real_day: tostring | if test("T") then (sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null) != null)
+      else (. as $d | ($d + "T23:59:59Z") | try (fromdateiso8601 | todate[0:10] == $d) catch false) end;
+    def ok_exception: type == "object" and ((.project // "") | type == "string" and . != "") and ((.rule // "") | IN("window","hours","ticket"))
+      and ((.reason // "") | type == "string" and gsub("\\s"; "") != "") and ((.until // "") | type == "string" and real_day);
     . as $c | [names[] as $n | ($c | rules($n)) as $r | {key:$n, value:{
       approvals:$r.approvals, approvalsValidHours:($r.approvalsValidHours // null), freeze:($r.freeze // [] | length),
       window:($r.window // [] | if type == "array" then length else 1 end), blockOnChangesRequested:$r.blockOnChangesRequested,
@@ -250,7 +257,8 @@ policy_rules() {
       previewApprovals:($r.previewPolicy.approvals // 0), previewWindow:($r.previewPolicy.window == true),
       rollbackAllow:($r.rollbackPolicy.allow != false), rollbackApprovals:($r.rollbackPolicy.approvals // 0),
       bulkMax:($r.bulkPolicy.max // null), bulkApprovals:($r.bulkPolicy.approvals // 0), requireTicket:$r.requireTicket,
-      exceptions:(($r.exceptions // []) | map(.rule) | sort)}}] | from_entries' "$f" || die "$f is not a JSON object"
+      exceptions:($c.exceptions // [] | if type == "array" then . else [] end
+        | map(select(ok_exception and (.project == $n or .project == "*")) | .rule) | sort)}}] | from_entries' "$f" || die "$f is not a JSON object"
 }
 
 policy_exceptions() {
@@ -268,7 +276,7 @@ policy_exceptions() {
   if [ -n "$file" ]; then [ -f "$file" ] || die "No file $file"; cfgs="$(jq -c '[{repo:"(file)", config:.}]' "$file")" || die "$file is not JSON"
   else cfgs="$(team_sources 2>/dev/null | jq -c '[.[] | select(.config)]')"; fi
   local out; out="$(jq -c --argjson now "$now" --argjson soon "$((10#$days * 86400))" '
-    def end_of: tostring | if test("T") then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null) else ((. + "T23:59:59Z") | try fromdateiso8601 catch null | if . then . + 1 else null end) end;
+    def end_of: tostring | if test("T") then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null) else (. as $d | ($d + "T23:59:59Z") | try fromdateiso8601 catch null | if . and (todate[0:10] == $d) then . + 1 else null end) end;
     [.[] | .repo as $r | (.config.exceptions // [])[] | select(type == "object")
      | (.until | end_of) as $e
      | {repo:$r, project, rule, until, reason:(.reason // ""),

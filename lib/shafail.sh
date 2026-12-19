@@ -45,6 +45,14 @@ shafail_hit() {
     | (.[$k] // {}) | keys | map(select(ascii_downcase as $x | ($x | startswith($h)) or ($h | startswith($x)))) | .[0] // empty' 2>/dev/null
 }
 
+# shafail_note <platform> <name> <sha>: remember one commit as failed by hand (autofix: a build that needs a person, such as a
+# failed database migration, is not built again by itself either).
+shafail_note() {
+  [[ "${3:-}" =~ ^[0-9a-fA-F]{7,40}$ ]] || return 0
+  local new; new="$(shafail_load | jq -c --arg k "$1/$2" --arg s "$3" --argjson now "$(date +%s)" '.[$k] = ((.[$k] // {}) + {($s): ((.[$k] // {})[$s] // $now)})' 2>/dev/null)" || return 0
+  printf '%s\n' "$new" | atomic_write "$(shafail_file)" 2>/dev/null || true
+}
+
 # shafail_known <platform> <name>: true when a failed commit of that project is remembered at all (a cheap test before
 # the head of its branch is read).
 shafail_known() { shafail_load | jq -e --arg k "$1/$2" '(.[$k] // {}) != {}' >/dev/null 2>&1; }

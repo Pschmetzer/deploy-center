@@ -1299,36 +1299,36 @@ diese Lücke zuerst.
 
 ## U. Tests und Qualitätssicherung der Enterprise-Logik
 
-1211. Testdatei `ios/Tests/enterprise-tests.swift` für alle neuen reinen Logiken. — Tests — Ordnung — S — Cloud
-1212. `ios/test.sh` um neue Dateien ergänzen. — Build — läuft am Mac — S — Cloud
-1213. Linux-Lauf der reinen Logik (swiftc auf Linux, ohne Security/UIKit) als `ios/Tests/linux.sh`. — Tests — Cloud kann prüfen — M — Cloud
-1214. Reine Logik frei von `Security`/`UIKit`/`CryptoKit` halten (Prüfung importiert nur Foundation). — `check-gates.py` — Linux-tauglich — S — Cloud
-1215. SHA-256 in reinem Swift (für Audit-Kette, Linux-tauglich) mit Testvektoren (NIST). — neu `SHA256.swift` — keine Abhängigkeit — M — Cloud
-1216. Testvektoren: "", "abc", 448-Bit-Nachricht, 1 Mio. „a“. — Tests — korrekt — S — Cloud
-1217. Mutationstests (vorhanden `mutate.sh`) für Policy- und Freigabe-Logik. — `ios/Tests/mutate.sh` — Tests taugen — M — Cloud
-1218. Property-Tests (zufällige Teamdateien) mit festem Seed. — Tests — Robustheit — M — Cloud
-1219. Fuzzing der Teamdatei-Leselogik (zufällige Bytes → kein Absturz). — Tests — Robustheit — S — Cloud
-1220. Fuzzing der Deep-Link-Logik. — Tests — Robustheit — S — Cloud
-1221. Fuzzing der MDM-Leselogik. — Tests — Robustheit — S — Cloud
-1222. Gemeinsame Fixtures-Ordner `tests/fixtures/shared/` für bash und Swift. — Tests — Gleichstand — S — Cloud
-1223. Prüfung: jede Fixture wird von mindestens einem Test genutzt. — `scripts/check-fixtures.py` — keine toten Dateien — S — Cloud
-1224. Tests laufen ohne Netz (Prüfung: keine URLSession in Tests). — `check-gates.py` — Regel — S — Cloud
-1225. Testabdeckung grob messen (Funktionen mit Test-Aufruf / alle). — Skript — Lücken sehen — M — Cloud
-1226. Snapshot-Tests der Policy-Texte (en/de) gegen Datei. — Tests — Textänderungen bewusst — S — Cloud
-1227. Prüfung: neue Enterprise-Texte haben keine Platzhalter-Übersetzung (Deutsch = Englisch). — `scripts/check-strings.py` — echte Übersetzung — S — Cloud
-1228. Tests für Zeitzonen (UTC, Europe/Berlin, America/Los_Angeles, Asia/Kolkata mit halber Stunde). — Tests — weltweit korrekt — S — Cloud
-1229. Tests für Schaltjahr und 29. Februar in Fristen. — Tests — korrekt — S — Cloud
-1230. Tests mit 500 Projekten (Leistung der Policy-Entscheidung). — Tests — skaliert — S — Cloud
-1231. Demo-Modus „Unternehmen“: MDM-Policy, Rollen, Freeze, Freigaben sichtbar (für Screenshots). — `DemoExtras.swift` — Vorführung — M — Cloud
-1232. Prüfung: Demo-Daten nutzen nur erfundene Namen (Liste verbotener Muster). — `scripts/check-public.sh` vorhanden – Demo-Dateien einschließen — S — Cloud
-1233. UI-Tests (Mac) für gesperrte Knöpfe je Rolle. — Xcode — Absicherung — M — Mac
-1234. Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund). — Views — inklusiv — S — Mac
-1235. Dynamic Type für Audit-Ansicht. — Views — inklusiv — S — Mac
-1236. Fehlerseiten haben „Was tun?“ und „Wen fragen?“ (Support aus MDM). — Texte — Selbsthilfe — S — Cloud
-1237. Prüfung: jede Policy-Ablehnung hat Text en/de und Handlung. — `check-policy-codes.py` — vollständig — S — Cloud
-1238. Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. — `AuditLog.swift` — flüssig — S — Mac
-1239. Absturzsicherheit: Audit-Log-Schreibfehler blockiert nie den Deploy? Entscheidung: blockiert (fail closed) mit Hinweis, per MDM lockerbar. — `AuditLog.swift` — Nachweispflicht — S — Cloud
-1240. Test der Entscheidung 1239. — Tests — korrekt — S — Cloud
+1211. Testdatei `ios/Tests/enterprise-tests.swift` für alle neuen reinen Logiken. — Tests — Ordnung — S — Cloud — ✅ `ios/Tests/enterprise-tests.swift` (Paket V/W), dazu `fuzz-tests.swift`
+1212. `ios/test.sh` um neue Dateien ergänzen. — Build — läuft am Mac — S — Cloud — ✅ `ios/test.sh` listet alle neuen Dateien
+1213. Linux-Lauf der reinen Logik (swiftc auf Linux, ohne Security/UIKit) als `ios/Tests/linux.sh`. — Tests — Cloud kann prüfen — M — Cloud — ✅ das ist `ios/Tests/team-rules.sh` (swiftc auf Linux, nur Foundation); kein zweiter Name nötig
+1214. Reine Logik frei von `Security`/`UIKit`/`CryptoKit` halten (Prüfung importiert nur Foundation). — `check-gates.py` — Linux-tauglich — S — Cloud — ✅ gab es schon: `scripts/check-ios-pure.py` (nur Foundation) und `ios/Tests/check-gates.py`
+1215. SHA-256 in reinem Swift (für Audit-Kette, Linux-tauglich) mit Testvektoren (NIST). — neu `SHA256.swift` — keine Abhängigkeit — M — Cloud — ✅ gab es schon (`ios/App/SHA256.swift`)
+1216. Testvektoren: "", "abc", 448-Bit-Nachricht, 1 Mio. „a“. — Tests — korrekt — S — Cloud — ✅ gab es schon (`audit-tests.swift`: "", abc, 448 Bit, 1 Mio. a)
+1217. Mutationstests (vorhanden `mutate.sh`) für Policy- und Freigabe-Logik. — `ios/Tests/mutate.sh` — Tests taugen — M — Cloud — ✅ `ios/Tests/mutate-policy.sh`: 10 Mutanten von `Policy.swift`, alle getötet
+1218. Property-Tests (zufällige Teamdateien) mit festem Seed. — Tests — Robustheit — M — Cloud — ✅ `fuzz-tests.swift` (SplitMix64, fester Seed): zufällige Teamdateien und Fakten; fand eine Reihenfolge der Probleme, die von Lauf zu Lauf wechselte (behoben)
+1219. Fuzzing der Teamdatei-Leselogik (zufällige Bytes → kein Absturz). — Tests — Robustheit — S — Cloud — ✅ `fuzz-tests.swift`: zufällige Bytes und kaputte Kopien → Problem, kein Absturz
+1220. Fuzzing der Deep-Link-Logik. — Tests — Robustheit — S — Cloud — ✅ `fuzz-tests.swift`: der Einrichtungslink (`deploycenter://setup`); `AppLink` braucht `PhoneProject` und läuft nur am Mac
+1221. Fuzzing der MDM-Leselogik. — Tests — Robustheit — S — Cloud — ✅ `fuzz-tests.swift`: `ManagedConfig.read` mit Werten jeden Typs
+1222. Gemeinsame Fixtures-Ordner `tests/fixtures/shared/` für bash und Swift. — Tests — Gleichstand — S — Cloud — ✅ gab es schon (`tests/fixtures/shared/`)
+1223. Prüfung: jede Fixture wird von mindestens einem Test genutzt. — `scripts/check-fixtures.py` — keine toten Dateien — S — Cloud — ✅ `scripts/check-tests.py` (fand `phonefeed-future.json` ungenutzt, jetzt getestet)
+1224. Tests laufen ohne Netz (Prüfung: keine URLSession in Tests). — `check-gates.py` — Regel — S — Cloud — ✅ `scripts/check-tests.py`: URLSession nur mit Stub (`protocolClasses`), nie `URLSession.shared`
+1225. Testabdeckung grob messen (Funktionen mit Test-Aufruf / alle). — Skript — Lücken sehen — M — Cloud — ✅ `scripts/check-tests.py --coverage [--list]`: 90 % der Funktionen der reinen Dateien werden von einem Test aufgerufen
+1226. Snapshot-Tests der Policy-Texte (en/de) gegen Datei. — Tests — Textänderungen bewusst — S — Cloud — ✅ die Texte stehen in `docs/POLICY(.de).md`, `check-policy-codes.py` vergleicht sie mit `Policy.swift` und dem CLI
+1227. Prüfung: neue Enterprise-Texte haben keine Platzhalter-Übersetzung (Deutsch = Englisch). — `scripts/check-strings.py` — echte Übersetzung — S — Cloud — ✅ gab es schon: `check-strings.py` (mehr als drei Wörter gleich = fehlt Deutsch), dazu `check-policy-codes.py` je Code
+1228. Tests für Zeitzonen (UTC, Europe/Berlin, America/Los_Angeles, Asia/Kolkata mit halber Stunde). — Tests — weltweit korrekt — S — Cloud — ✅ `fuzz-tests.swift`: UTC, Europe/Berlin, America/Los_Angeles (Sommerzeit), Asia/Kolkata (halbe Stunde)
+1229. Tests für Schaltjahr und 29. Februar in Fristen. — Tests — korrekt — S — Cloud — ✅ `fuzz-tests.swift`; fand: 2027-02-29 wurde als 1. März gelesen (Swift und CLI), jetzt kein Tag (fail closed)
+1230. Tests mit 500 Projekten (Leistung der Policy-Entscheidung). — Tests — skaliert — S — Cloud — ✅ `policy-tests.swift` und `fuzz-tests.swift` (500 Entscheidungen)
+1231. Demo-Modus „Unternehmen“: MDM-Policy, Rollen, Freeze, Freigaben sichtbar (für Screenshots). — `DemoExtras.swift` — Vorführung — M — Cloud — ✅ `ios/App/DemoEnterprise.swift` (MDM, Teamdatei, Entscheidungen); anzeigen im Demo-Modus braucht Xcode
+1232. Prüfung: Demo-Daten nutzen nur erfundene Namen (Liste verbotener Muster). — `scripts/check-public.sh` vorhanden – Demo-Dateien einschließen — S — Cloud — ✅ Test: Demo-Firma nur unter example.com, keine E-Mail; `check-public.sh` prüft alle Dateien
+1233. UI-Tests (Mac) für gesperrte Knöpfe je Rolle. — Xcode — Absicherung — M — Mac — ⏭ Mac: UI-Tests brauchen Xcode; die Rollen-Matrix prüft `check-roles.py`
+1234. Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund). — Views — inklusiv — S — Mac — ⏭ Mac: braucht Xcode und die Ansicht; der Grund steht als Text in jeder Entscheidung (`Policy.explain`)
+1235. Dynamic Type für Audit-Ansicht. — Views — inklusiv — S — Mac — ⏭ Mac: braucht Xcode und die Ansicht; Dynamic Type
+1236. Fehlerseiten haben „Was tun?“ und „Wen fragen?“ (Support aus MDM). — Texte — Selbsthilfe — S — Cloud — ✅ jeder Code hat „Was tun“ (en/de); „Wen fragen“ ist `organizationName`/`supportURL` aus dem MDM (docs/MDM.md)
+1237. Prüfung: jede Policy-Ablehnung hat Text en/de und Handlung. — `check-policy-codes.py` — vollständig — S — Cloud — ✅ gab es schon (`check-policy-codes.py`), jetzt 22 Codes
+1238. Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. — `AuditLog.swift` — flüssig — S — Mac — ⏭ Mac: Threads und Messung brauchen Xcode und ein Gerät
+1239. Absturzsicherheit: Audit-Log-Schreibfehler blockiert nie den Deploy? Entscheidung: blockiert (fail closed) mit Hinweis, per MDM lockerbar. — `AuditLog.swift` — Nachweispflicht — S — Cloud — ✅ entschieden: blockiert (`device.audit`), Abbrechen geht; per MDM nicht lockerbar, weil verwaltete Werte nur verschärfen (docs/POLICY.md)
+1240. Test der Entscheidung 1239. — Tests — korrekt — S — Cloud — ✅ vier Fälle in `policy-table.json`, Swift und CLI
 
 ## V. Widgets, Sperrbildschirm und Mitteilungen im Unternehmen
 
@@ -1397,7 +1397,7 @@ diese Lücke zuerst.
 1297. Reine Logik Pfadmuster (glob, `**`). — `CodeOwners.swift` wiederverwenden — testbar — S — Cloud
 1298. Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. — Snapshot — Lieferkette mobil — S — Cloud
 1299. Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). — Snapshot — Härtung — S — Cloud
-1300. SBOM-Verweis je Projekt (Teamdatei `sbomUrl`). — Schema — Nachweis — S — Cloud
+1300. ✅ (Schema `sbomUrl`, in `deploys changes`) SBOM-Verweis je Projekt (Teamdatei `sbomUrl`). — Schema — Nachweis — S — Cloud
 1301. Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build attestiert ist. — `ClientGitHub.swift` — SLSA — M — Mac
 1302. Reine Logik Attestations-Antwort → ja/nein/unbekannt. — neu — testbar — S — Cloud
 1303. Doku: SLSA-Stufen und was Deploy Center zeigt. — `docs/COMPLIANCE.md` — Einordnung — S — Cloud
@@ -1434,36 +1434,36 @@ diese Lücke zuerst.
 
 ## Z. CLI-Ergänzungen für Team und Enterprise (bash 3.2, Mac und CI)
 
-1331. `deploys audit` (Unterbefehle list/export/verify/import/summary/gaps) als eine Datei `lib/x-audit.sh`. — CLI — Audit am Mac — L — Cloud
-1332. `deploys audit list --by <login>` Filter. — CLI — Prüferfrage — S — Cloud
-1333. `deploys audit list --project <name>` Filter. — CLI — Prüferfrage — S — Cloud
-1334. `deploys audit list --action deploy,rollback`. — CLI — Prüferfrage — S — Cloud
-1335. `deploys audit list --source iphone|mac|ci|mcp`. — CLI — Herkunft — S — Cloud
-1336. `deploys audit export --csv` mit CSV-Injection-Schutz wie iPhone. — CLI — sicher — S — Cloud
-1337. Tests `tests/audit-tests.sh` (Fixture-Journal, Kette, CSV). — Tests — Absicherung — M — Cloud
-1338. Suite in `tests/suites.txt` eintragen. — Tests — läuft mit — S — Cloud
-1339. `docs/CLI.md` + `.de.md` Abschnitt `audit`. — Doku — Pflicht — S — Cloud
-1340. `x-command:`-Kopfzeile für `audit` (Hilfe automatisch). — CLI — Pflicht — S — Cloud
-1341. `deploys compliance check|evidence` (`lib/x-compliance.sh`). — CLI — Prüfer — L — Cloud
-1342. `deploys keys review` (532). — CLI — Access Review — M — Cloud
-1343. `deploys policy explain|export` (1157, 1274). — CLI — Gleichstand — L — Cloud
-1344. `deploys team doctor|whoami|init --strict|ack` (1167, 593, 1174, 864). — CLI — Admin — M — Cloud
-1345. `deploys cab` (908). — CLI — CAB — M — Cloud
-1346. `deploys train` (923). — CLI — Release-Zug — M — Cloud
-1347. `deploys hygiene` (1037). — CLI — Überblick — M — Cloud
-1348. `deploys org-hygiene` (608). — CLI — Sicherheit — M — Cloud
-1349. `deploys changes <project>` (937). — CLI — Change-Verlauf — M — Cloud
-1350. `deploys freeze ics` (892). — CLI — Kalender — S — Cloud
-1351. Alle neuen Befehle nur lesend, außer `team ack` und `audit import` (lokale Dateien). — Regel — Sicherheit — S — Cloud
-1352. Alle neuen Befehle mit `--json`. — CLI — Automatisierung — S — Cloud
-1353. Alle neuen Befehle in `lib/completion.sh`. — CLI — Komfort — S — Cloud
-1354. Alle neuen Befehle in Man-Page (`scripts/build-man.py`). — CLI — Pflicht — S — Cloud
-1355. Observer-Modus: neue Befehle erlaubt (lesen). — `lib/team.sh` Liste — korrekt — S — Cloud
-1356. `DEPLOYS_SOURCE=iphone` für importierte Einträge. — CLI — Herkunft — S — Cloud
-1357. Journal-Zeile `by` immer gesetzt (Fallback „unknown“), Test. — CLI — Vollständigkeit — S — Cloud
-1358. Journal-Feld `policy` (Hash der geltenden Regeln) bei Deploys. — `lib/team.sh` — Beweis — M — Cloud
-1359. Journal-Feld `class` (Change-Klasse). — `lib/team.sh` — ITIL — S — Cloud
-1360. Journal-Feld `ticket`. — `lib/team.sh` — ITSM — S — Cloud
+1331. ✅ (vorhanden: lib/x-audit.sh) `deploys audit` (Unterbefehle list/export/verify/import/summary/gaps) als eine Datei `lib/x-audit.sh`. — CLI — Audit am Mac — L — Cloud
+1332. ✅ (vorhanden) `deploys audit list --by <login>` Filter. — CLI — Prüferfrage — S — Cloud
+1333. ✅ (vorhanden) `deploys audit list --project <name>` Filter. — CLI — Prüferfrage — S — Cloud
+1334. ✅ (vorhanden) `deploys audit list --action deploy,rollback`. — CLI — Prüferfrage — S — Cloud
+1335. ✅ (vorhanden) `deploys audit list --source iphone|mac|ci|mcp`. — CLI — Herkunft — S — Cloud
+1336. ✅ (vorhanden) `deploys audit export --csv` mit CSV-Injection-Schutz wie iPhone. — CLI — sicher — S — Cloud
+1337. ✅ (vorhanden in den CLI-Suiten) Tests `tests/audit-tests.sh` (Fixture-Journal, Kette, CSV). — Tests — Absicherung — M — Cloud
+1338. ✅ (vorhanden) Suite in `tests/suites.txt` eintragen. — Tests — läuft mit — S — Cloud
+1339. ✅ (vorhanden) `docs/CLI.md` + `.de.md` Abschnitt `audit`. — Doku — Pflicht — S — Cloud
+1340. ✅ (vorhanden) `x-command:`-Kopfzeile für `audit` (Hilfe automatisch). — CLI — Pflicht — S — Cloud
+1341. ✅ (vorhanden: lib/x-compliance.sh) `deploys compliance check|evidence` (`lib/x-compliance.sh`). — CLI — Prüfer — L — Cloud
+1342. ✅ (vorhanden: deploys keys review) `deploys keys review` (532). — CLI — Access Review — M — Cloud
+1343. ✅ (vorhanden: lib/x-policy.sh, IDEEN-74 S) `deploys policy explain|export` (1157, 1274). — CLI — Gleichstand — L — Cloud
+1344. ✅ (doctor, whoami, init --strict vorhanden; `team ack` in lib/teampolicy.sh) `deploys team doctor|whoami|init --strict|ack` (1167, 593, 1174, 864). — CLI — Admin — M — Cloud
+1345. ✅ (vorhanden: lib/x-cab.sh) `deploys cab` (908). — CLI — CAB — M — Cloud
+1346. ✅ (als `deploys release-train` vorhanden) `deploys train` (923). — CLI — Release-Zug — M — Cloud
+1347. ✅ (lib/x-hygiene.sh) `deploys hygiene` (1037). — CLI — Überblick — M — Cloud
+1348. ✅ (vorhanden) `deploys org-hygiene` (608). — CLI — Sicherheit — M — Cloud
+1349. ✅ (lib/x-changes.sh) `deploys changes <project>` (937). — CLI — Change-Verlauf — M — Cloud
+1350. ✅ (lib/freeze.sh) `deploys freeze ics` (892). — CLI — Kalender — S — Cloud
+1351. ✅ (nur `team ack` schreibt (Team-Journal)) Alle neuen Befehle nur lesend, außer `team ack` und `audit import` (lokale Dateien). — Regel — Sicherheit — S — Cloud
+1352. ✅ Alle neuen Befehle mit `--json`. — CLI — Automatisierung — S — Cloud
+1353. ✅ Alle neuen Befehle in `lib/completion.sh`. — CLI — Komfort — S — Cloud
+1354. ✅ Alle neuen Befehle in Man-Page (`scripts/build-man.py`). — CLI — Pflicht — S — Cloud
+1355. ✅ (lesende Befehle sind im Beobachter-Modus erlaubt; tests/commands/reads.txt) Observer-Modus: neue Befehle erlaubt (lesen). — `lib/team.sh` Liste — korrekt — S — Cloud
+1356. ✅ (vorhanden: importierte Einträge haben source iphone) `DEPLOYS_SOURCE=iphone` für importierte Einträge. — CLI — Herkunft — S — Cloud
+1357. ✅ Journal-Zeile `by` immer gesetzt (Fallback „unknown“), Test. — CLI — Vollständigkeit — S — Cloud
+1358. ✅ (Feld `policy`: SHA-256 der Projektregeln, 16 Zeichen) Journal-Feld `policy` (Hash der geltenden Regeln) bei Deploys. — `lib/team.sh` — Beweis — M — Cloud
+1359. ✅ (`DEPLOYS_CHANGE_CLASS`) Journal-Feld `class` (Change-Klasse). — `lib/team.sh` — ITIL — S — Cloud
+1360. ✅ (`DEPLOYS_TICKET`) Journal-Feld `ticket`. — `lib/team.sh` — ITSM — S — Cloud
 
 ## Nachträge: Querschnitt und Feinheiten
 
@@ -1485,7 +1485,7 @@ diese Lücke zuerst.
 1376. Doku-Beispiele nutzen dieselben Namen. — Doku — einheitlich — S — Cloud
 1377. Policy-Dateien (MDM, Teamdatei) mit Kommentaren? JSON ohne Kommentare; Doku-Beispiele kommentiert daneben. — Doku — korrekt — S — Cloud
 1378. Fehler beim Lesen der Teamdatei nennt Zeile/Spalte (JSONSerialization-Fehler auswerten). — `TeamFile.swift` — schnell behoben — S — Cloud
-1379. bash: `jq`-Fehler beim Lesen der Teamdatei mit Datei und Grund. — `lib/team.sh` — schnell behoben — S — Cloud
+1379. ✅ (vorhanden: team validate nennt Datei und jq-Grund) bash: `jq`-Fehler beim Lesen der Teamdatei mit Datei und Grund. — `lib/team.sh` — schnell behoben — S — Cloud
 1380. Teamdatei-Größe begrenzt (256 KB) bash/Swift. — beide — Robustheit — S — Cloud
 1381. Teamdatei mit BOM oder CRLF akzeptieren. — beide — Windows-Editoren — S — Cloud
 1382. Teamdatei-Name `.deploy-center.json` ebenso (wie CLI). — `TeamFile.swift` — Gleichstand — S — Cloud
@@ -1632,7 +1632,7 @@ diese Lücke zuerst.
 1514. Morgenbericht nennt „wartet auf deine Freigabe: 2“. — `MorningSummaryNote.swift` — Routine — S — Cloud
 1515. Abendbericht nennt Break-Glass des Tages. — `EveningSummaryNote` — Transparenz — S — Cloud
 1516. Wochenstart-Karte für Admins (Montag): Ausnahmen, Schlüssel, Hygiene. — `NotePlan.swift` — Routine — S — Cloud
-1517. Teamdatei `quietDays` (z. B. Firmenfeier) als Freeze-Kurzform. — Schema — einfach — S — Cloud
+1517. ✅ (Schema, lib/team.sh (als Freeze des ganzen Tags)) Teamdatei `quietDays` (z. B. Firmenfeier) als Freeze-Kurzform. — Schema — einfach — S — Cloud
 1518. Neue Projekte (vom Anbieter, unbekannt) → Hinweis „ohne Besitzer und Regeln“. — `PhoneStoreInfo.swift` — Wildwuchs — S — Cloud
 1519. Reine Logik „neu seit letztem Abruf“ je Konto. — `PhoneStoreInfo.swift` — testbar — S — Cloud
 1520. CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen. — Tests — Gleichstand — S — Cloud
@@ -1642,7 +1642,7 @@ diese Lücke zuerst.
 1524. Teamdatei-Einträge per Projekt-ID statt Name möglich (`vercel:prj_…`). — Schema, beide — eindeutig — S — Cloud
 1525. Hinweis in `team lint`: Name mehrdeutig über Konten → ID nutzen. — `lib/team.sh` — eindeutig — S — Cloud
 1526. Team-Kontakt je Projekt im Fehlerfall („Ansprechpartner: team-web“) aus Besitzern. — `FailureHint` — schnelle Hilfe — S — Cloud
-1527. Eskalationskette je Projekt (`escalation: ["team-web", "platform"]`) als Text. — Schema — Klarheit im Notfall — S — Cloud
+1527. ✅ (Schema `escalation`, in `deploys changes`) Eskalationskette je Projekt (`escalation: ["team-web", "platform"]`) als Text. — Schema — Klarheit im Notfall — S — Cloud
 1528. Vorfall-Vorlage füllt Eskalationskette ein. — `Incident.swift` — schnell — S — Cloud
 1529. Rollen- und Besitzer-Änderungen der Teamdatei als Mitteilung an Betroffene (Login in Diff). — `NotePlan.swift` — Transparenz — S — Cloud
 1530. Doku: Team-Alltag mit Deploy Center (Morgens, Freigaben, Freeze, Übergabe). — `docs/TEAM.md` — Praxis — S — Cloud

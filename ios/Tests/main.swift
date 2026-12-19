@@ -1184,6 +1184,8 @@ runRolesTests()
 runPrivacyNetTests()
 runPolicyTests(fixtures: fixture("").path)
 runEnterpriseTests(fixtures: fixture("").path)
+runFuzzTests()
+runDemoEnterpriseTests()
 do {
 
 do {
@@ -1304,6 +1306,10 @@ do {
     check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
           || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")
+    // A feed of a newer Mac (version 2, fields renamed and added): known fields are kept, a renamed one is unknown (nil), never 0.
+    let future = PhoneFeed.read(try! Data(contentsOf: fixture("phonefeed-future.json")))
+    check(future?.version == 2 && future?.deploys?.total == 4 && future?.domains?.list?.first?.host == "shop.example.com" && future?.freeze?.closedNow == false
+          && future?.secrets?.found == nil && future?.costs == nil, "feed: a newer feed keeps what this app knows, the rest stays unknown")
     let now = feed!.atDate!.addingTimeInterval(3600)
     let ls = FeedWords.lines(feed!, hideNames: false, now: now)
     check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
