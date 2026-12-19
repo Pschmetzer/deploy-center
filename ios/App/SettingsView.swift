@@ -420,7 +420,14 @@ struct SettingsView: View {
                 Text(L("The device's keychain refused it. The keys that were there before are kept.",
                        "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
             }
-            .onAppear { loadFields(); unreadNotes = NoteInbox.load().unread }
+            .onAppear {
+                loadFields(); unreadNotes = NoteInbox.load().unread
+                // From the list's empty state: straight to the Vercel team ID (IDEEN-74 ui 159).
+                if SettingsJump.vercelTeam {
+                    SettingsJump.vercelTeam = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { focus = .vercelTeam }
+                }
+            }
             // Back from the history after "Mark all as read", or a new note: the number is right at once.
             .onReceive(NotificationCenter.default.publisher(for: .noteInboxChanged)) { _ in unreadNotes = NoteInbox.load().unread }
             .task { await checkNotes() }
