@@ -1,0 +1,26 @@
+{
+ "today": "2026-12-18",
+ "owners": {"shop": "team-web", "vercel:api": "team-api", "render:api": "team-ops", "shop-*": "team-shop", "shop-admin-*": "sam",
+            "vercel:docs-*": "team-docs", "verc*": "kim", "tie-*": "lee"},
+ "deputies": {"team-web": {"deputy": "alex", "from": "2026-12-15", "until": "2026-12-31"},
+              "team-api": {"deputy": "robin", "from": "2026-12-19"},
+              "team-ops": {"deputy": "kai", "until": "2026-12-17"},
+              "sam": {"deputy": "jo", "from": "2026-12-18", "until": "2026-12-18"},
+              "team-shop": {"deputy": "mo"}},
+ "cases": [
+  {"case": "the name", "project": "shop", "owner": "team-web", "deputy": "alex", "until": "2026-12-31"},
+  {"case": "the name on any platform", "project": "vercel:shop", "owner": "team-web", "deputy": "alex", "until": "2026-12-31"},
+  {"case": "platform:name before the name", "project": "vercel:api", "owner": "team-api", "deputy": null, "until": null},
+  {"case": "another platform, another owner", "project": "render:api", "owner": "team-ops", "deputy": null, "until": null},
+  {"case": "the platform in any case", "project": "Vercel:api", "owner": "team-api", "deputy": null, "until": null},
+  {"case": "no platform: the bare name has no owner", "project": "api", "owner": null, "deputy": null, "until": null},
+  {"case": "a prefix", "project": "shop-api", "owner": "team-shop", "deputy": "mo", "until": null},
+  {"case": "the longest prefix", "project": "shop-admin-eu", "owner": "sam", "deputy": "jo", "until": "2026-12-18"},
+  {"case": "a prefix with the platform", "project": "vercel:docs-site", "owner": "team-docs", "deputy": null, "until": null},
+  {"case": "a prefix with the platform, another platform", "project": "render:docs-site", "owner": null, "deputy": null, "until": null},
+  {"case": "two prefixes as long: the first A–Z, not the first in the file", "project": "vercel:tie-1", "owner": "lee", "deputy": null, "until": null},
+  {"case": "a prefix of platform:name", "project": "vercel:zzz", "owner": "kim", "deputy": null, "until": null},
+  {"case": "no owner", "project": "wiki", "owner": null, "deputy": null, "until": null},
+  {"case": "the name is exact, not a prefix", "project": "shopx", "owner": null, "deputy": null, "until": null}
+ ]
+}

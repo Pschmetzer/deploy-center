@@ -30,4 +30,13 @@ expect "prune: the ended ones go" "$(DEPLOYS_NOW="mon 09:00 2027-01-04" cli depu
 expect "prune: the file is empty after" "$(jq -c . "$DEPLOYS_CONFIG/deputies.json")" '{"deputies":{}}'
 echo '{"deputies":' > "$DEPLOYS_CONFIG/deputies.json"
 cli deputies set x y >/dev/null 2>&1; expect "a damaged file is not written over" "$?:$(cat "$DEPLOYS_CONFIG/deputies.json")" '1:{"deputies":'
+# The owner and the stand-in the iPhone's Owners.swift finds for the same files (ios/Tests/fixtures/owners/cases.json).
+oc=ios/Tests/fixtures/owners/cases.json
+jq '{owners}' "$oc" > "$DEPLOYS_CONFIG/owners.json"; jq '{deputies}' "$oc" > "$DEPLOYS_CONFIG/deputies.json"
+expect "fixture: 14 projects" "$(jq '.cases | length' "$oc")" "14"
+while IFS= read -r c; do
+  expect "same as the iPhone: $(jq -r .case <<<"$c")" \
+    "$(DEPLOYS_NOW="fri 10:00 $(jq -r .today "$oc")" cli deputies who "$(jq -r .project <<<"$c")" --json | jq -c '[.owner, .deputy, .until]')" \
+    "$(jq -c '[.owner, .deputy, .until]' <<<"$c")"
+done < <(jq -c '.cases[]' "$oc")
 exit "$fails"
