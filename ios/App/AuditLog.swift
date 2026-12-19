@@ -1,0 +1,168 @@
+// Deploy Center for iPhone — the audit log: what was done on this phone, one JSON line per action, in the format of the
+// Mac journal (`deploys journal`), so the same tools read it: each line carries the SHA-256 of the line before it
+// (prevHash), and `DEPLOYS_JOURNAL=<file> deploys journal verify` checks the chain of a file exported from the phone.
+// Details pass through LogMask first; a detail that cannot be masked is not stored. Never a key, never a token.
+// Foundation only: ios/Tests checks it, and tests/ios-rule-tests.sh lets the CLI verify a file this code wrote.
+
+import Foundation
+
+enum AuditLog {
+    /// What happened. The code is stable (filters, exports, MDM reports); the result is the journal's word for it.
+    enum Event: String, CaseIterable {
+        case deployStarted = "deploy.started"
+        case rollbackStarted = "rollback.started"
+        case cancelled = "deploy.cancelled"
+        case refused = "policy.refused"
+        case keyAdded = "key.added"
+        case keyRemoved = "key.removed"
+        case keyChecked = "key.checked"
+        case settingsImported = "settings.imported"
+        case settingsExported = "settings.exported"
+        case managedChanged = "managed.changed"
+        case lockChanged = "lock.changed"
+        case unlockFailed = "unlock.failed"
+        case exported = "audit.exported"
+        case note = "note"
+
+        /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,
+        /// cancelled, other, note …). A start is "other", as the Mac writes it: the outcome comes from the host.
+        var result: String {
+            switch self {
+            case .deployStarted: return "other"
+            case .rollbackStarted: return "rollback"
+            case .cancelled: return "cancelled"
+            case .refused: return "skipped"
+            default: return "note"
+            }
+        }
+    }
+
+    struct Entry: Equatable {
+        var at: Date
+        var event: Event
+        var platform: String   // the host's label (Vercel, Render, GitHub) or "iPhone" for the app itself
+        var name: String       // the project, or "" for the app
+        var detail: String
+        var by: String = ""    // the host login that acted, when known
+    }
+
+    static let source = "iphone"
+    /// A detail longer than this is cut: the log is for who did what, not for build logs.
+    static let maxDetail = 500
+
+    static func stamp(_ d: Date) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        f.timeZone = TimeZone(identifier: "UTC")
+        return f.string(from: Date(timeIntervalSince1970: d.timeIntervalSince1970.rounded(.down)))
+    }
+
+    /// The masked detail; nil when masking is unavailable (the line is then written with a placeholder, never raw).
+    static func clean(_ s: String) -> String? {
+        let one = s.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
+        guard let m = LogMask.mask(one) else { return nil }
+        return m.count > maxDetail ? String(m.prefix(maxDetail)) + "…" : m
+    }
+
+    static let notStored = "[detail not stored: it could not be masked]"
+
+    static func hash(ofLine line: String) -> String { SHA256.hex(line + "\n") }
+
+    /// One line, without its newline. prevLine: the last line of the file as written (nil for the first line).
+    static func line(_ e: Entry, prevLine: String?) -> String? {
+        var o: [String: Any] = [
+            "at": stamp(e.at), "platform": e.platform, "name": clean(e.name) ?? "[name not stored]",
+            "result": e.event.result, "seconds": NSNull(), "detail": e.detail.isEmpty ? "" : (clean(e.detail) ?? notStored),
+            "source": source, "event": e.event.rawValue,
+            "prevHash": prevLine.map { hash(ofLine: $0) as Any } ?? NSNull(),
+        ]
+        if !e.by.isEmpty { o["by"] = clean(e.by) ?? "" }
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
+        return String(data: d, encoding: .utf8)
+    }
+
+    /// The last complete line of a file's text (a cut last line without its newline is still a line: the Mac ends it first).
+    static func lastLine(_ text: String) -> String? {
+        let ls = text.split(separator: "\n", omittingEmptySubsequences: true)
+        return ls.last.map(String.init)
+    }
+
+    /// The text with the entry added. A cut last line gets its newline first, as journal_add does.
+    static func appending(_ e: Entry, to text: String) -> String? {
+        var t = text
+        if !t.isEmpty && !t.hasSuffix("\n") { t += "\n" }
+        guard let l = line(e, prevLine: lastLine(t)) else { return nil }
+        return t + l + "\n"
+    }
+
+    /// Keeps the last `keep` lines. The first line left is not checked (as on the Mac, which shortens from the front).
+    static func trimmed(_ text: String, keep: Int) -> String {
+        let ls = text.split(separator: "\n", omittingEmptySubsequences: true)
+        guard ls.count > keep, keep > 0 else { return text }
+        return ls.suffix(keep).joined(separator: "\n") + "\n"
+    }
+
+    struct Check: Equatable {
+        var lines = 0, linked = 0, unlinked = 0
+        var broken: [Int] = []      // line numbers (from 1) whose link to the line before does not match
+        var unreadable: [Int] = []  // lines that are no JSON object
+        var ok: Bool { broken.isEmpty }
+    }
+
+    /// The same check as `deploys journal verify`: the first line is not checked.
+    static func verify(_ text: String) -> Check {
+        var c = Check(), prev: String?
+        if text.isEmpty { return c }
+        for (i, sub) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+            let l = String(sub)
+            if l.isEmpty && i > 0 && sub.endIndex == text.endIndex { break }
+            c.lines += 1
+            let obj = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any]
+            if obj == nil { c.unreadable.append(c.lines) }
+            if let p = prev {
+                if let ph = obj?["prevHash"] as? String, !ph.isEmpty {
+                    if ph == hash(ofLine: p) { c.linked += 1 } else { c.broken.append(c.lines) }
+                } else { c.unlinked += 1 }
+            }
+            prev = l
+        }
+        return c
+    }
+
+    struct Row: Equatable { var at, event, result, platform, name, by, detail: String }
+
+    static func rows(_ text: String) -> [Row] {
+        text.split(separator: "\n").compactMap { l in
+            guard let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any] else { return nil }
+            func s(_ k: String) -> String { o[k] as? String ?? "" }
+            return Row(at: s("at"), event: s("event"), result: s("result"), platform: s("platform"), name: s("name"), by: s("by"), detail: s("detail"))
+        }
+    }
+
+    /// A field for a spreadsheet: quoted, and a leading = + - @ (or tab/CR) gets a ' so no formula runs.
+    static func csvField(_ s: String) -> String {
+        var v = s
+        if let f = v.first, "=+-@\t\r".contains(f) { v = "'" + v }
+        return "\"" + v.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+    }
+
+    static func csv(_ text: String) -> String {
+        var out = "at,event,result,platform,name,by,detail\n"
+        for r in rows(text) {
+            out += [r.at, r.event, r.result, r.platform, r.name, r.by, r.detail].map(csvField).joined(separator: ",") + "\n"
+        }
+        return out
+    }
+
+    /// The sentence for the screen: how the chain stands.
+    static func summary(_ c: Check) -> String {
+        if c.lines == 0 { return L("No entries yet.", "Noch keine Einträge.") }
+        if c.ok {
+            return L("\(c.lines) entries, \(c.linked) linked to the one before. No broken link.",
+                     "\(c.lines) Einträge, \(c.linked) mit dem vorigen verkettet. Keine Lücke.")
+        }
+        let at = c.broken.map(String.init).joined(separator: ", ")
+        return L("The link before line \(at) does not match: an entry there was changed or removed.",
+                 "Die Verkettung vor Zeile \(at) stimmt nicht: Dort wurde ein Eintrag geändert oder entfernt.")
+    }
+}
