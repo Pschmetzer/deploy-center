@@ -202,7 +202,7 @@ def common($at):
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain"]; ""),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
@@ -224,7 +224,14 @@ if type != "object" then "the file must be a JSON object" else
        else "\($at): a list of projects, or {order, checks, stopOnFail}" end end),
   (select(has("observers")) | .observers | list("observers"; if type == "string" then empty
      elif type == "object" and (.login | type) == "string" then unknown(["login","until"]; "observers.")
-     else "observers: a GitHub login, or {login, until}" end))
+     else "observers: a GitHub login, or {login, until}" end)),
+  (select(has("releaseTrain")) | .releaseTrain | if type != "object" then "releaseTrain: must be an object" else
+     unknown(["days","at","tz","projects"]; "releaseTrain."),
+     (.days | if type == "array" and length > 0 then .[] | select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "releaseTrain.days: \(.) is not mon, tue, wed, thu, fri, sat or sun"
+       else "releaseTrain.days: needed, a list of days" end),
+     (.at | time("releaseTrain.at")),
+     (select(has("tz")) | .tz | str("releaseTrain.tz")),
+     (select(has("projects")) | .projects | list("releaseTrain.projects"; str("releaseTrain.projects"))) end)
 end'
 
 # team_validate <file>: the problems of a deploy-center.json, before it is committed. Exit 1 when there are any.
