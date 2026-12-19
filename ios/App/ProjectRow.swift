@@ -113,7 +113,8 @@ struct Row: View {
     let running: String?
     /// Waits for the same commits as the project above (same repository).
     var same = false
-    @AppStorage(RowDensity.defaultsKey) private var density = RowDensity.comfortable
+    /// Handed in by the list (one setting read there, not one per row); the selection sheet is always compact.
+    var density = RowDensity.comfortable
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
     /// Dark enough for white letters (4.5:1).
     private static let palette: [Color] = [

@@ -296,8 +296,8 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 242. `ios/App/ProjectRow.swift:138` — Im Modus „Kompakt“ zeigen fehlgeschlagene/bauende Zeilen trotzdem die lange Zeile; dort `lineLimit(2)`. Nutzen: Kompakt bleibt kompakt. · S · Mac
 243. `ios/App/ProjectRow.swift:141` — Kompakt: Zustand ohne Anbieter; bei gemischten Konten kleines Anbieterkürzel „V“/„R“ oder Symbol rechts. Nutzen: Anbieter erkennbar ohne „Ausführlich“. · S · Mac
 244. `ios/App/ProjectRow.swift:123` — Rechte Seite der Zeile leer; auf dem iPad (reguläre Breite) Alter/Zeit rechtsbündig als eigene Spalte (`timeBesideName` aus AdaptiveLayout). Nutzen: Tabellenartiger Überblick auf großem Bildschirm. · M · Mac
-245. `ios/App/ProjectRow.swift:115` — `same` wird in SelectProjectsView nicht übergeben (immer false); dort ebenso berechnen oder ausdrücklich weglassen. Nutzen: gleiche Zeile in beiden Ansichten. · S · Mac
-246. `ios/App/ProjectRow.swift:116` — `@AppStorage(density)` in jeder Zeile: 200 Beobachter; Dichte von der Liste als Parameter übergeben. Nutzen: weniger Neuberechnungen. · S · Mac
+245. `ios/App/ProjectRow.swift:115` — `same` wird in SelectProjectsView nicht übergeben (immer false); dort ebenso berechnen oder ausdrücklich weglassen. Nutzen: gleiche Zeile in beiden Ansichten. · S · Mac — ✅ ListSelect.swift
+246. `ios/App/ProjectRow.swift:116` — `@AppStorage(density)` in jeder Zeile: 200 Beobachter; Dichte von der Liste als Parameter übergeben. Nutzen: weniger Neuberechnungen. · S · Mac — ✅ ProjectRow.swift, ProjectList.swift
 247. ✅ `ios/App/Contrast.swift:12` — Die acht Avatarfarben aus `Row.palette` (ProjectRow.swift:119) als `RGB`-Werte in Contrast.swift anlegen und in `ios/Tests` prüfen, dass weiße Schrift auf jeder ≥ 4,5:1 hat (der Kommentar behauptet es nur). Nutzen: Behauptung getestet; Row nutzt die Werte danach. · S · Cloud — erledigt: Contrast.avatars (8 RGB aus Row.palette), Test 4,5:1 mit Weiß; Row nutzt sie noch nicht (View)
 
 ### NoteSection (ios/App/ListExtras.swift)
@@ -374,35 +374,35 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### SelectProjectsView (ios/App/ListExtras.swift)
 
-308. `ios/App/ListExtras.swift:106` — `ready` nimmt alle deploybaren gewählten Projekte, auch aktuelle (`upToDate`); „3 deployen“ baut dann denselben Stand neu und kostet Build-Minuten. Aktuelle ausschließen oder im Knopf getrennt nennen: EN „Deploy 2 … (1 is up to date)“ / DE „2 deployen … (1 ist aktuell)“. Nutzen: keine unnötigen Builds. · M · Mac
-309. `ios/App/ListExtras.swift:109` — Liste in Ladereihenfolge ohne Abschnitte; dieselbe Sortierung und Gruppen (Baut/Fehler, Wartet, Aktuell) wie die Hauptliste. Nutzen: man findet Projekte dort, wo man sie kennt. · M · Mac
-310. `ios/App/ListExtras.swift:109` — Keine Suche in einer Auswahl aus 200 Projekten; `.searchable` mit `ListSearch`. Nutzen: schnell auswählen. · S · Mac
-311. `ios/App/ListExtras.swift:109` — Kein „Alle wartenden auswählen“ / „Keine“; Toolbar-Knopf EN „Select all waiting“ / DE „Alle wartenden auswählen“ und EN „Select none“ / DE „Keine auswählen“. Nutzen: häufigster Fall in einem Tipp. · S · Mac
-312. `ios/App/ListExtras.swift:109` — Systemeigene Mehrfachauswahl (`List(selection: $chosen)` mit `.environment(\.editMode, .constant(.active))`) statt eigener Häkchen-Buttons; bringt Zwei-Finger-Wisch, ⇧-Klick am iPad und korrekte VoiceOver-Traits. Nutzen: Standardverhalten. · M · Mac
-313. `ios/App/ListExtras.swift:114` — Unausgewählter Kreis in Akzentfarbe wirkt wie ausgewählt; leerer Kreis in `.secondary`. Nutzen: Zustand eindeutig. · S · Mac
-314. `ios/App/ListExtras.swift:114` — Häkchen-Symbol wird von VoiceOver zusätzlich zum `.isSelected`-Trait gelesen; Symbol `accessibilityHidden(true)`. Nutzen: kein doppeltes „ausgewählt“. · S · Mac
-315. `ios/App/ListExtras.swift:118` — `.plain`-Button reagiert nur auf den Inhalt, nicht auf die leere rechte Seite der Zeile; `.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())`. Nutzen: ganze Zeile tippbar. · S · Mac
-316. `ios/App/ListExtras.swift:111` — Auswahl ohne Haptik; `.sensoryFeedback(.selection, trigger: chosen)`. Nutzen: spürbares Antippen. · S · Mac
-317. `ios/App/ListExtras.swift:121` — Titel zeigt keine Anzahl; EN „\(n) selected“ / DE „\(n) ausgewählt“ sobald ≥ 1. Nutzen: Überblick. · S · Mac
-318. `ios/App/ListExtras.swift:124` — „Abbrechen“ verwirft eine große Auswahl ohne Rückfrage; ab 5 gewählten `confirmationDialog` EN „Discard selection?“ / DE „Auswahl verwerfen?“. Nutzen: kein versehentlicher Verlust. · S · Mac
-319. `ios/App/ListExtras.swift:124` — Sheet lässt sich per Wischen schließen, auch mit Auswahl; `.interactiveDismissDisabled(!chosen.isEmpty)`. Nutzen: dito. · S · Mac
-320. `ios/App/ListExtras.swift:126` — „Anheften“ heftet nur an; sind alle gewählten schon angeheftet, EN „Unpin“ / DE „Nicht mehr anheften“ zeigen. Nutzen: Umkehr möglich. · S · Mac
-321. `ios/App/ListExtras.swift:126` — Knopf nennt keine Anzahl; EN „Pin \(n)“ / DE „\(n) anheften“. Nutzen: klar, was passiert. · S · Mac
-322. `ios/App/ListExtras.swift:132` — „Heute ausblenden“ nimmt nur wartende, das Label verrät es nicht; EN „Hide \(n) waiting today“ / DE „\(n) wartende heute ausblenden“. Nutzen: Erwartung stimmt. · S · Mac
-323. `ios/App/ListExtras.swift:132` — Nur „bis morgen“; als Menü mit allen `SnoozeLength` (1 Stunde, bis morgen, 1 Woche) wie im Kontextmenü. Nutzen: gleiche Wahl wie in der Liste. · S · Mac
-324. `ios/App/ListExtras.swift:134` — Deploy-Knopf in der unteren Leiste sieht aus wie die anderen; `.buttonStyle(.borderedProminent)`. Nutzen: Hauptaktion erkennbar. · S · Mac
-325. `ios/App/ListExtras.swift:134` — Deaktiviertes „0 deployen …“ ohne Grund (offline, baut schon, keine Git-Quelle); Zeile über der Leiste mit dem Grund (`deployBlocked`). Nutzen: man versteht die 0. · S · Mac
-326. `ios/App/ListExtras.swift:134` — Wenn von 5 gewählten nur 3 deploybar sind, sagt der Knopf „3 deployen“ ohne Erklärung; Untertitel EN „2 can't be deployed“ / DE „2 nicht deploybar“. Nutzen: keine Überraschung. · S · Mac
-327. `ios/App/ListExtras.swift:125` — Drei Textknöpfe in der unteren Leiste passen bei AX5 und DE nicht; ab AX1 ein Menü EN „Actions“ / DE „Aktionen“ mit allen drei. Nutzen: bedienbar bei großer Schrift. · M · Mac
-328. `ios/App/ListExtras.swift:125` — Auf dem iPad sitzt `.bottomBar` in einem Form-Sheet unten weit weg; dort als `.primaryAction`/`.secondaryAction` oben. Nutzen: kurze Wege. · S · Mac
+308. `ios/App/ListExtras.swift:106` — `ready` nimmt alle deploybaren gewählten Projekte, auch aktuelle (`upToDate`); „3 deployen“ baut dann denselben Stand neu und kostet Build-Minuten. Aktuelle ausschließen oder im Knopf getrennt nennen: EN „Deploy 2 … (1 is up to date)“ / DE „2 deployen … (1 ist aktuell)“. Nutzen: keine unnötigen Builds. · M · Mac — ✅ ListSelect.swift
+309. `ios/App/ListExtras.swift:109` — Liste in Ladereihenfolge ohne Abschnitte; dieselbe Sortierung und Gruppen (Baut/Fehler, Wartet, Aktuell) wie die Hauptliste. Nutzen: man findet Projekte dort, wo man sie kennt. · M · Mac — ✅ ListSelect.swift
+310. `ios/App/ListExtras.swift:109` — Keine Suche in einer Auswahl aus 200 Projekten; `.searchable` mit `ListSearch`. Nutzen: schnell auswählen. · S · Mac — ✅ ListSelect.swift
+311. `ios/App/ListExtras.swift:109` — Kein „Alle wartenden auswählen“ / „Keine“; Toolbar-Knopf EN „Select all waiting“ / DE „Alle wartenden auswählen“ und EN „Select none“ / DE „Keine auswählen“. Nutzen: häufigster Fall in einem Tipp. · S · Mac — ✅ ListSelect.swift
+312. `ios/App/ListExtras.swift:109` — Systemeigene Mehrfachauswahl (`List(selection: $chosen)` mit `.environment(\.editMode, .constant(.active))`) statt eigener Häkchen-Buttons; bringt Zwei-Finger-Wisch, ⇧-Klick am iPad und korrekte VoiceOver-Traits. Nutzen: Standardverhalten. · M · Mac — ✅ ListSelect.swift
+313. `ios/App/ListExtras.swift:114` — Unausgewählter Kreis in Akzentfarbe wirkt wie ausgewählt; leerer Kreis in `.secondary`. Nutzen: Zustand eindeutig. · S · Mac — ✅ ListSelect.swift (durch die systemeigene Auswahl aus 312)
+314. `ios/App/ListExtras.swift:114` — Häkchen-Symbol wird von VoiceOver zusätzlich zum `.isSelected`-Trait gelesen; Symbol `accessibilityHidden(true)`. Nutzen: kein doppeltes „ausgewählt“. · S · Mac — ✅ ListSelect.swift (durch die systemeigene Auswahl aus 312)
+315. `ios/App/ListExtras.swift:118` — `.plain`-Button reagiert nur auf den Inhalt, nicht auf die leere rechte Seite der Zeile; `.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())`. Nutzen: ganze Zeile tippbar. · S · Mac — ✅ ListSelect.swift (durch die systemeigene Auswahl aus 312)
+316. `ios/App/ListExtras.swift:111` — Auswahl ohne Haptik; `.sensoryFeedback(.selection, trigger: chosen)`. Nutzen: spürbares Antippen. · S · Mac — ✅ ListSelect.swift
+317. `ios/App/ListExtras.swift:121` — Titel zeigt keine Anzahl; EN „\(n) selected“ / DE „\(n) ausgewählt“ sobald ≥ 1. Nutzen: Überblick. · S · Mac — ✅ ListSelect.swift
+318. `ios/App/ListExtras.swift:124` — „Abbrechen“ verwirft eine große Auswahl ohne Rückfrage; ab 5 gewählten `confirmationDialog` EN „Discard selection?“ / DE „Auswahl verwerfen?“. Nutzen: kein versehentlicher Verlust. · S · Mac — ✅ ListSelect.swift
+319. `ios/App/ListExtras.swift:124` — Sheet lässt sich per Wischen schließen, auch mit Auswahl; `.interactiveDismissDisabled(!chosen.isEmpty)`. Nutzen: dito. · S · Mac — ✅ ListSelect.swift
+320. `ios/App/ListExtras.swift:126` — „Anheften“ heftet nur an; sind alle gewählten schon angeheftet, EN „Unpin“ / DE „Nicht mehr anheften“ zeigen. Nutzen: Umkehr möglich. · S · Mac — ✅ ListSelect.swift
+321. `ios/App/ListExtras.swift:126` — Knopf nennt keine Anzahl; EN „Pin \(n)“ / DE „\(n) anheften“. Nutzen: klar, was passiert. · S · Mac — ✅ ListSelect.swift
+322. `ios/App/ListExtras.swift:132` — „Heute ausblenden“ nimmt nur wartende, das Label verrät es nicht; EN „Hide \(n) waiting today“ / DE „\(n) wartende heute ausblenden“. Nutzen: Erwartung stimmt. · S · Mac — ✅ ListSelect.swift
+323. `ios/App/ListExtras.swift:132` — Nur „bis morgen“; als Menü mit allen `SnoozeLength` (1 Stunde, bis morgen, 1 Woche) wie im Kontextmenü. Nutzen: gleiche Wahl wie in der Liste. · S · Mac — ✅ ListSelect.swift
+324. `ios/App/ListExtras.swift:134` — Deploy-Knopf in der unteren Leiste sieht aus wie die anderen; `.buttonStyle(.borderedProminent)`. Nutzen: Hauptaktion erkennbar. · S · Mac — ✅ ListSelect.swift
+325. `ios/App/ListExtras.swift:134` — Deaktiviertes „0 deployen …“ ohne Grund (offline, baut schon, keine Git-Quelle); Zeile über der Leiste mit dem Grund (`deployBlocked`). Nutzen: man versteht die 0. · S · Mac — ✅ ListSelect.swift
+326. `ios/App/ListExtras.swift:134` — Wenn von 5 gewählten nur 3 deploybar sind, sagt der Knopf „3 deployen“ ohne Erklärung; Untertitel EN „2 can't be deployed“ / DE „2 nicht deploybar“. Nutzen: keine Überraschung. · S · Mac — ✅ ListSelect.swift
+327. `ios/App/ListExtras.swift:125` — Drei Textknöpfe in der unteren Leiste passen bei AX5 und DE nicht; ab AX1 ein Menü EN „Actions“ / DE „Aktionen“ mit allen drei. Nutzen: bedienbar bei großer Schrift. · M · Mac — ✅ ListSelect.swift
+328. `ios/App/ListExtras.swift:125` — Auf dem iPad sitzt `.bottomBar` in einem Form-Sheet unten weit weg; dort als `.primaryAction`/`.secondaryAction` oben. Nutzen: kurze Wege. · S · Mac — ✅ ListSelect.swift
 329. ✅ `ios/App/ListExtras.swift:104` — Tastatur: ⌘A wählt alle sichtbaren, Esc bricht ab, ⌘Return deployt (fragt). Nutzen: iPad-Tastatur. · S · Mac — erledigt: ProjectList.swift, ListExtras.swift
-330. `ios/App/ListExtras.swift:115` — `Row` im Sheet liest Dichte aus `@AppStorage`; im Sheet immer „Kompakt“ verwenden, damit mehr Projekte passen. Nutzen: schneller wählen. · S · Mac
-331. `ios/App/ListExtras.swift:105` — Gewählte Projekte, die während des Sheets verschwinden (Reload), bleiben in `chosen`; beim Reload bereinigen. Nutzen: Zahl stimmt. · S · Mac
-332. `ios/App/ListExtras.swift:109` — Bei leerer Projektliste ist das Sheet leer; ContentUnavailableView EN „No projects to select.“ / DE „Keine Projekte zum Auswählen.“. Nutzen: kein leerer Bildschirm. · S · Mac
-333. `ios/App/ListExtras.swift:109` — Angeheftete und ausgeblendete Projekte im Sheet nicht markiert; Symbole `pin.fill`/`moon.zzz` in der Zeile. Nutzen: Kontext bei Mehrfachaktionen. · S · Mac
-334. `ios/App/ListExtras.swift:121` — VoiceOver-Ansage beim Öffnen EN „Select projects. Double-tap to select.“ ist Standard; zusätzlich nach jeder Auswahl die Anzahl als Ansage (EN „3 selected“ / DE „3 ausgewählt“). Nutzen: VoiceOver kennt den Stand. · S · Mac
+330. `ios/App/ListExtras.swift:115` — `Row` im Sheet liest Dichte aus `@AppStorage`; im Sheet immer „Kompakt“ verwenden, damit mehr Projekte passen. Nutzen: schneller wählen. · S · Mac — ✅ ListSelect.swift
+331. `ios/App/ListExtras.swift:105` — Gewählte Projekte, die während des Sheets verschwinden (Reload), bleiben in `chosen`; beim Reload bereinigen. Nutzen: Zahl stimmt. · S · Mac — ✅ ListSelect.swift
+332. `ios/App/ListExtras.swift:109` — Bei leerer Projektliste ist das Sheet leer; ContentUnavailableView EN „No projects to select.“ / DE „Keine Projekte zum Auswählen.“. Nutzen: kein leerer Bildschirm. · S · Mac — ✅ ListSelect.swift
+333. `ios/App/ListExtras.swift:109` — Angeheftete und ausgeblendete Projekte im Sheet nicht markiert; Symbole `pin.fill`/`moon.zzz` in der Zeile. Nutzen: Kontext bei Mehrfachaktionen. · S · Mac — ✅ ListSelect.swift
+334. `ios/App/ListExtras.swift:121` — VoiceOver-Ansage beim Öffnen EN „Select projects. Double-tap to select.“ ist Standard; zusätzlich nach jeder Auswahl die Anzahl als Ansage (EN „3 selected“ / DE „3 ausgewählt“). Nutzen: VoiceOver kennt den Stand. · S · Mac — ✅ ListSelect.swift
 335. ✅ `ios/App/ListExtras.swift:132` — Nach „Heute ausblenden“ kein Rückgängig; Toast in der Liste (siehe ProjectList). Nutzen: Fehlgriff korrigierbar. · S · Mac — erledigt: ListHidden.swift, Shortcuts.swift, ProjectList.swift
-336. `ios/App/ListExtras.swift:111` — Langes Drücken auf eine Zeile wählt ab dort bis hier aus (Bereichsauswahl) — nur falls nicht EditMode; mit EditMode systemseitig. Nutzen: schnelle Auswahl vieler. · M · Mac
+336. `ios/App/ListExtras.swift:111` — Langes Drücken auf eine Zeile wählt ab dort bis hier aus (Bereichsauswahl) — nur falls nicht EditMode; mit EditMode systemseitig. Nutzen: schnelle Auswahl vieler. · M · Mac — ✅ ListSelect.swift
 
 ### TodayCardView (ios/App/ListExtras.swift)
 

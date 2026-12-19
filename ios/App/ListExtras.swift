@@ -1,4 +1,4 @@
-// The note of a project, pull requests, previews and the selection sheet. The "Today" card and the build time: ListTodayBuild.swift.
+// The note of a project, pull requests and previews. The selection sheet: ListSelect.swift. The "Today" card and the build time: ListTodayBuild.swift.
 
 import SwiftUI
 
@@ -90,63 +90,5 @@ struct PreviewListView: View {
             }
         }
         .navigationTitle(L("Previews", "Vorschauen"))
-    }
-}
-
-/// Several projects at once: pin, hide until tomorrow or deploy. Deploying asks once, as "Deploy all" does.
-struct SelectProjectsView: View {
-    @ObservedObject var store: PhoneStore
-    @ObservedObject var asks: Asks
-    let deploy: ([PhoneProject]) -> Void
-    /// Told to the list after the sheet: the toast text and its undo.
-    var feedback: (String, @escaping () -> Void) -> Void = { _, _ in }
-    @State private var chosen: Set<String> = []
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        let picked = store.projects.filter { chosen.contains($0.key) }
-        let ready = picked.filter { asks.canDeploy($0, store) }
-        let waiting = picked.filter { $0.group == .waiting }
-        NavigationStack {
-            List(store.projects) { p in
-                Button {
-                    if chosen.remove(p.key) == nil { chosen.insert(p.key) }
-                } label: {
-                    HStack {
-                        Image(systemName: chosen.contains(p.key) ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.accentColor)
-                        Row(p: p, running: store.running[p.key])
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(chosen.contains(p.key) ? .isSelected : [])
-            }
-            // iPad keyboard: ⌘A selects all, ⌘Return deploys (asks first).
-            .background {
-                Button("") { chosen = Set(store.projects.map(\.key)) }.keyboardShortcut("a").opacity(0).accessibilityHidden(true)
-                Button("") { if !ready.isEmpty { deploy(ready); dismiss() } }.keyboardShortcut(.return).opacity(0).accessibilityHidden(true)
-            }
-            .navigationTitle(L("Select projects", "Projekte auswählen"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(L("Cancel", "Abbrechen")) { dismiss() } }
-                ToolbarItemGroup(placement: .bottomBar) {
-                    Button(L("Pin", "Anheften")) {
-                        let pins = Pins.all()
-                        for p in picked where !pins.contains(p.key) { Pins.toggle(p.key) }
-                        feedback(ListToast.pinned(picked.count)) { Pins.restore(pins) }
-                        dismiss()
-                    }.disabled(picked.isEmpty)
-                    Spacer()
-                    Button(L("Hide today", "Heute ausblenden")) {
-                        let before = Snooze.active()
-                        waiting.forEach { Snooze.hide($0.key) }
-                        feedback(ListToast.hiddenCount(waiting.count)) { Snooze.restore(before) }
-                        dismiss()
-                    }.disabled(waiting.isEmpty)
-                    Spacer()
-                    Button(L("Deploy \(ready.count) …", "\(ready.count) deployen …")) { deploy(ready); dismiss() }.disabled(ready.isEmpty)
-                }
-            }
-        }
     }
 }
