@@ -45,6 +45,8 @@ struct ManagedConfig: Equatable {
     var allowLinkedKeys: Bool?
     var githubOAuthClientId: String?
     var allowKeyEdit: Bool?
+    /// Hosts the links of deploy-center.json (runbook, monitoring, incident, contact) may point to; nil: any https host.
+    var allowedLinkHosts: [String]?
     /// Keys that were set but could not be used, with why (for the settings page and the MDM feedback).
     var problems: [String] = []
     /// Keys this version does not know (a newer profile, or a typo).
@@ -61,11 +63,14 @@ struct ManagedConfig: Equatable {
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
+        ("allowedLinkHosts", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
 
     var isManaged: Bool { self != ManagedConfig() }
+    /// What the MDM set for this app now (UserDefaults; changes arrive while the app runs).
+    static var current: ManagedConfig { read(UserDefaults.standard.dictionary(forKey: defaultsKey)) }
 
     // MARK: Reading
 
@@ -144,6 +149,11 @@ struct ManagedConfig: Equatable {
             if DeviceFlow.validClientId(id) { c.githubOAuthClientId = id } else { c.problems.append("githubOAuthClientId: letters, digits and dots only") }
         }
         c.allowKeyEdit = bool("allowKeyEdit")
+        if let hosts = list("allowedLinkHosts") {
+            let bad = hosts.filter { !TeamLinks.isHostPattern($0) }
+            if bad.isEmpty { c.allowedLinkHosts = hosts.map { $0.lowercased() } }
+            else { c.problems.append("allowedLinkHosts: \(bad.joined(separator: ", ")) is not a host name (example.com or *.example.com)") }
+        }
         c.problems.sort()
         return c
     }

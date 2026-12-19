@@ -31,9 +31,11 @@ runFreezeBreachTests(fixtures: CommandLine.arguments[1])
 runTeamIphoneTests(fixtures: CommandLine.arguments[1])
 runApprovalsTests()
 runKeyPolicyTests()
+runIncidentTests(fixtures: CommandLine.arguments[1])
+runTeamLinksTests(fixtures: CommandLine.arguments[1])
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
 SWIFT
-swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/AccessReview.swift ios/App/Holidays.swift ios/App/OrgHygiene.swift ios/App/ReleaseTrain.swift ios/App/BranchProtection.swift ios/App/SetupLink.swift ios/App/FreezeBreach.swift ios/App/Owners.swift ios/App/KeyPolicy.swift ios/App/GitHubSSO.swift ios/App/DeviceFlow.swift ios/App/KeyCalendar.swift ios/App/Approvals.swift \
-  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/access-review-tests.swift ios/Tests/holidays-tests.swift ios/Tests/team-time-tests.swift ios/Tests/team-approval-tests.swift ios/Tests/org-hygiene-tests.swift ios/Tests/release-train-tests.swift ios/Tests/branch-protection-tests.swift ios/Tests/setup-link-tests.swift ios/Tests/freeze-breach-tests.swift ios/Tests/owners-tests.swift ios/Tests/team-iphone-tests.swift ios/Tests/approvals-tests.swift ios/Tests/key-policy-tests.swift "$out/main.swift"
+swiftc -swift-version 5 -o "$out/team-tests" ios/App/TeamRules.swift ios/App/ManagedConfig.swift ios/App/LogMask.swift ios/App/SHA256.swift ios/App/AuditLog.swift ios/App/ChangeClass.swift ios/App/AccessReview.swift ios/App/Holidays.swift ios/App/OrgHygiene.swift ios/App/ReleaseTrain.swift ios/App/BranchProtection.swift ios/App/SetupLink.swift ios/App/FreezeBreach.swift ios/App/Owners.swift ios/App/Incident.swift ios/App/TeamLinks.swift ios/App/KeyPolicy.swift ios/App/GitHubSSO.swift ios/App/DeviceFlow.swift ios/App/KeyCalendar.swift ios/App/Approvals.swift \
+  ios/Tests/team-tests.swift ios/Tests/managed-tests.swift ios/Tests/audit-tests.swift ios/Tests/change-class-tests.swift ios/Tests/access-review-tests.swift ios/Tests/holidays-tests.swift ios/Tests/team-time-tests.swift ios/Tests/team-approval-tests.swift ios/Tests/org-hygiene-tests.swift ios/Tests/release-train-tests.swift ios/Tests/branch-protection-tests.swift ios/Tests/setup-link-tests.swift ios/Tests/freeze-breach-tests.swift ios/Tests/owners-tests.swift ios/Tests/team-iphone-tests.swift ios/Tests/approvals-tests.swift ios/Tests/key-policy-tests.swift ios/Tests/incident-tests.swift "$out/main.swift"
 "$out/team-tests" ios/Tests/fixtures

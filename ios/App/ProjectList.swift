@@ -346,6 +346,7 @@ struct ProjectList: View {
                 if let p = store.projects.first(where: { $0.key == key }) { hide(p, for: .hour) }
             }
             FeedCard(store: store)
+            OpenIncidentsRow(store: store)
             AutopilotCard(store: store) { query = "is:pr" }
         }
         deployAll(shown)

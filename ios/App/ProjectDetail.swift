@@ -64,6 +64,7 @@ struct ProjectDetail: View {
                     }
                 }
             }
+            IncidentSection(store: store, asks: asks, project: p).id("incident-" + p.key)
             NoteSection(key: p.key).id(p.key)
             if !store.demo, let links = links(p), !links.isEmpty {
                 Section(L("Open", "Öffnen")) { ForEach(links, id: \.1) { Link($0.0, destination: $0.1) } }

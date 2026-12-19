@@ -244,6 +244,13 @@ struct RootView: View {
         .onContinueUserActivity(CSSearchableItemActionType) { a in if let k = Spotlight.key(a) { show(key: k) } }
         .onContinueUserActivity(Spotlight.activity) { a in if let k = Spotlight.key(a) { show(key: k) } }
         .onChange(of: store.openKey, initial: true) { _, _ in takeIncoming() }
+        // "Roll back …" on a failure note: the project and its rollback question, which still asks for Face ID.
+        .onChange(of: store.rollbackKey, initial: true) { _, k in
+            guard let k, !store.locked, let p = store.projects.first(where: { $0.key == k }) else { return }
+            store.rollbackKey = nil
+            select(k)
+            if asks.canRollBack(p, store) { asks.askRollback(p, store) }
+        }
         // The key stays until its project is listed: a link that started the app must not get lost before the first load.
         .onChange(of: store.confirmDeployKey, initial: true) { _, _ in takeIncoming() }
         .onChange(of: keyWindow) { _, _ in takeIncoming() }

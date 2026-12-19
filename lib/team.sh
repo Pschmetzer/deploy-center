@@ -195,6 +195,10 @@ def freeze($at): one_or_list | if type != "object" then "\($at): must be an obje
     unknown(["from","to","reason","tz"]; "\($at)."),
     (("from","to") as $k | .[$k] | select((type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}([ T]([01][0-9]|2[0-3]):[0-5][0-9])?$")) | not)
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
+# A link of the team file (runbook, monitoring, dashboard, incident tool, contact): https, no user or password, a host, 500 characters at most.
+def link($at): if type == "string" and length <= 500 and test("^https://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(:[0-9]+)?([/?#][^\\s]*)?$") then empty
+    else "\($at): must be an https:// address of at most 500 characters, without a user or password" end;
+def links($at): (("runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl") as $k | select(has($k)) | .[$k] | link("\($at)\($k)"));
 # "iphone": what the iPhone app may do (ios/App/TeamRules.swift); deploys on a Mac do not read it.
 def iphone($at): if type != "object" then "\($at): must be an object" else
     unknown(["allowDeploy","hours"]; "\($at)."),
@@ -210,14 +214,18 @@ def common($at):
     (select(has("requireRollbackPlan")) | .requireRollbackPlan | if type == "boolean" then empty else int(1; 3650; "\($at)requireRollbackPlan") end),
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
-    (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
+    (select(has("freeze")) | .freeze | freeze("\($at)freeze")),
+    links($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"]; ""),
+  (select(has("severities")) | .severities | if type != "object" then "severities: must be an object" else
+     unknown(["sev1","sev2","sev3","sev4"]; "severities."),
+     (to_entries[] | select((.value | type == "string" and length > 0 and length <= 200) | not) | "severities.\(.key): a text of 1 to 200 characters") end),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"]; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -244,6 +252,15 @@ if type != "object" then "the file must be a JSON object" else
      (select(has("tz")) | .tz | str("releaseTrain.tz")),
      (select(has("projects")) | .projects | list("releaseTrain.projects"; str("releaseTrain.projects"))) end)
 end'
+
+# team_link <project> <runbook|monitoring|dashboard|incident|contact>: the project's link of deploy-center.json (its own, else the
+# file's), https only: a team file is written by anyone who may push. Exit 1 with a message when there is none.
+team_link() {
+  local u
+  u="$(team_effective | jq -r --arg p "$1" --arg k "${2}Url" '.projects[$p][$k].value // empty | strings')"
+  [ -n "$u" ] || { echo "No ${2}Url for $1 in deploy-center.json (docs/TEAM.md, Links)" >&2; return 1; }
+  case "$u" in https://*) printf '%s\n' "$u" ;; *) echo "Not opened: the ${2}Url of $1 is not https://" >&2; return 1 ;; esac
+}
 
 # team_validate <file>: the problems of a deploy-center.json, before it is committed. Exit 1 when there are any.
 team_validate() {
@@ -297,11 +314,12 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","requireRollbackPlan","freezeExempt"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, requireRollbackPlan}
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, requireRollbackPlan,
+      runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl}
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(

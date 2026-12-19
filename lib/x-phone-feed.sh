@@ -3,7 +3,7 @@
 # Mac app hands to the phone (iCloud Keychain item "phonefeed", docs/IDEEN-72-ios.md "Offen für Mac (Brücke)").
 #
 #   deploys phone-feed [--json]                    from this Mac's files and the parts kept from the last refresh
-#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude, secrets)
+#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude, secrets, health)
 #   deploys phone-feed --refresh-all [--json]      asks again for every part (--part <name>: only that one)
 #   deploys phone-feed status [--json]             each kept part: fresh, due, too old, never read; the feed's size
 #
@@ -16,7 +16,8 @@
 # auto-deploy went off (`deploys ledger --json`, daily), certificate and registration expiry of the custom domains
 # (`deploys domains --json`, `deploys domains-expiry --json`, daily) and the Claude session counts (`deploys
 # desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
-# lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line). A part that was never read, failed or is too old (2 × its interval, at least
+# lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line), and the health scores
+# of `deploys health --no-ci --json` (hourly: the average, the worst 20 projects, open failures). A part that was never read, failed or is too old (2 × its interval, at least
 # an hour) is null: unknown, never 0. Only counts, dates, names of projects and domains and the window's own reasons go
 # in: no key, no token, no env value, no commit text, no session title. Starts nothing. Every field: the golden file
 # ios/Tests/fixtures/phonefeed-v1.json (a newer version only adds fields; a change that breaks must raise "version").
@@ -26,7 +27,7 @@
 
 PF_FORMAT="deploy-center-phone-feed"
 PF_VERSION=1
-PF_PARTS="budget savings domains claude secrets"
+PF_PARTS="budget savings domains claude secrets health"
 
 pf_dir() { echo "$CONFIG_DIR/phone-feed"; }
 pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
@@ -45,7 +46,7 @@ pf_offset() {
 }
 
 # pf_interval <part>: seconds between two refreshes of a part.
-pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets) echo 3600 ;; *) echo 86400 ;; esac; }
+pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|health) echo 3600 ;; *) echo 86400 ;; esac; }
 
 # pf_local_from <now> <rates JSON {"vercel": usd/min}>: stdin is the journal. Pure but for the time zone (TZ).
 # {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds, minutes, usd, complete, priced}}
@@ -117,11 +118,11 @@ pf_freeze_next() {
     | if $x == null then null else {at: ($x.t | todate), reason: (if $x.denied then $x.reason else null end)} end'
 }
 
-# pf_oncall: {name, since, swap} of today, or null (nobody, or no lib/x-oncall.sh).
+# pf_oncall: {name, since, until, swap} of today (until: the day the next person takes over, or null), or null (nobody, or no lib/x-oncall.sh).
 pf_oncall() {
   declare -F x_oncall_main >/dev/null || { echo null; return 0; }
   local o; o="$( (json=1; x_oncall_main now) 2>/dev/null)" || o=""
-  jq -c 'if (.name | type) == "string" then {name: .name, since: .since, swap: (.swap // false)} else null end' <<<"${o:-null}" 2>/dev/null || echo null
+  jq -c 'if (.name | type) == "string" then {name: .name, since: .since, until: (.until // null), swap: (.swap // false)} else null end' <<<"${o:-null}" 2>/dev/null || echo null
 }
 
 # pf_shape <part>: stdin is the command's JSON (several documents for domains); out the part as the feed carries it, or
@@ -170,6 +171,14 @@ pf_shape() {
            partial: (.scan.partial // false)}]
       | {scanned: (map(select(.found != null)) | length), found: (map(.found // 0) | add // 0),
          projects: (sort_by([-(.found // -1), .name]) | .[0:20])}' ;;
+    # `deploys health --no-ci --json`: the average and the worst 20 projects with their score, rating and an open failure.
+    health) jq -c '
+      def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      if (.projects | type) == "array" then
+        {average: (.average // null), days: (.days // null), openOutages: ([.projects[] | select(.openOutage == true)] | length),
+         projects: [.projects[0:20][] | {platform: (.platform // "" | clean), name: (.name // "" | clean), score: (.score // null),
+                                         rating: (.rating // null), openOutage: (.openOutage // false)}]}
+      else error("no health") end' ;;
   esac
 }
 
@@ -199,6 +208,7 @@ pf_fetch() {
     domains) bash "$s" domains --json 2>/dev/null; bash "$s" domains-expiry --json --exit-zero 2>/dev/null ;;
     claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
     secrets) pf_secrets_rows "$s" ;;
+    health) bash "$s" health --no-ci --json 2>/dev/null ;;
   esac | pf_shape "$1" 2>/dev/null
 }
 

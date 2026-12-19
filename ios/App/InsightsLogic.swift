@@ -109,7 +109,7 @@ enum Review {
 enum HandoverNote {
     /// `causes` gives one likely cause per failed project (name, cause); when it holds any, it replaces the single `cause`.
     static func text(failed: [String], waiting: [String], building: [String], asOf: String, cause: String? = nil,
-                     causes: [(name: String, cause: String)] = []) -> String {
+                     causes: [(name: String, cause: String)] = [], incidents: [String] = []) -> String {
         func line(_ title: String, _ names: [String]) -> String? {
             names.isEmpty ? nil : title + ": " + names.prefix(10).joined(separator: ", ") + (names.count > 10 ? " " + L("and \(names.count - 10) more", "und \(names.count - 10) weitere") : "")
         }
@@ -117,8 +117,13 @@ enum HandoverNote {
         let each = causes.filter { !$0.cause.isEmpty }.map { "\($0.name): \($0.cause)" }
         let causeText = each.isEmpty ? (cause.map { "\n" + L("Likely cause: \($0)", "Wahrscheinliche Ursache: \($0)") } ?? "")
             : "\n" + L("Likely causes:", "Wahrscheinliche Ursachen:") + "\n" + each.joined(separator: "\n")
-        let body = parts.isEmpty ? L("Nothing is open.", "Nichts ist offen.") : parts.joined(separator: "\n") + causeText
+        var body = parts.isEmpty && incidents.isEmpty ? L("Nothing is open.", "Nichts ist offen.") : parts.joined(separator: "\n") + causeText
+        if !incidents.isEmpty { body = L("Open incidents:", "Offene Vorfälle:") + "\n" + incidents.map { "- " + $0 }.joined(separator: "\n") + (parts.isEmpty ? "" : "\n" + body) }
         return L("Hand-over (as of \(asOf))", "Übergabe (Stand \(asOf))") + "\n" + body
+    }
+    /// "shop · SEV2 · 25 min" per open incident, for the next person on call; no names when they are hidden.
+    static func incidentLines(_ open: [Incident], hideNames: Bool, now: Date = Date()) -> [String] {
+        open.map { i in [hideNames ? L("a project", "ein Projekt") : i.name, i.severity?.label, Incident.minutes(i.duration(now: now))].compactMap { $0 }.joined(separator: " · ") }
     }
 }
 

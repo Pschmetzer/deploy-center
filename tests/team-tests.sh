@@ -528,6 +528,21 @@ has "validate: names the unknown key" "$out" "aprovals: unknown key"
 has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
 printf '{"approvalComment":"yes","projects":{"web":{"approvalComment":1}}}' > "$tmp/bad-why.json"
 expect "validate: approvalComment must be true or false" "$("${D[@]}" team validate "$tmp/bad-why.json" 2>&1 | grep -c 'approvalComment: true or false')" "2"
+# Links and severities (IDEEN-74 1069, 1077, 1102): the same fixture the iPhone reads (ios/Tests/fixtures/team-links.json).
+expect "validate: the iPhone's links fixture is fine" "$("${D[@]}" team validate ios/Tests/fixtures/team-links.json 2>&1)" "ios/Tests/fixtures/team-links.json: ok"
+printf '{"runbookUrl":"http://wiki.example.com","severities":{"p1":"x","sev2":""},"projects":{"web":{"contactUrl":"https://u:p@crm.example.com"}}}' > "$tmp/links.json"
+out="$("${D[@]}" team validate "$tmp/links.json" 2>&1)"
+has "validate: a link must be https" "$out" "runbookUrl: must be an https:// address"
+has "validate: no user or password in a link" "$out" "projects.web.contactUrl: must be an https:// address"
+has "validate: severities are sev1 to sev4" "$out" "severities.p1: unknown key"
+has "validate: a severity needs words" "$out" "severities.sev2: a text of 1 to 200 characters"
+# deploys open <project> runbook (IDEEN-74 1104): the team file's link, this Mac's overrides.json counting as one more layer.
+cp "$DEPLOYS_CONFIG/overrides.json" "$tmp/ov.keep" 2>/dev/null || true
+echo '{"projects":{"web":{"runbookUrl":"https://wiki.example.com/runbooks/web","contactUrl":"http://crm.example.com/x"}}}' > "$DEPLOYS_CONFIG/overrides.json"
+expect "open runbook --print: the project's runbook" "$("${D[@]}" open web runbook --print 2>&1)" "https://wiki.example.com/runbooks/web"
+has "open contact: only https is opened" "$("${D[@]}" open web contact --print 2>&1)" "is not https://"
+has "open monitoring: none set says so" "$("${D[@]}" open web monitoring --print 2>&1)" "No monitoringUrl for web"
+if [ -f "$tmp/ov.keep" ]; then cp "$tmp/ov.keep" "$DEPLOYS_CONFIG/overrides.json"; else rm -f "$DEPLOYS_CONFIG/overrides.json"; fi
 printf '{"a":' > "$tmp/broken.json"
 has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
 # The keys the check knows are the schema's.

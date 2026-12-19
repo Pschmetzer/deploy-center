@@ -27,7 +27,7 @@ expect "today: ended deploys, live (forced counts), failed" "$(jq -c '.deploys |
 expect "14 days, oldest first; a line in the future and one of last month left out" "$(jq -c '.deploys.perDay' <<<"$o")" '[1,0,0,0,0,1,0,0,0,1,0,0,1,3]'
 expect "failed a day" "$(jq -c '.deploys.failedPerDay' <<<"$o")" '[1,0,0,0,0,0,0,0,0,0,0,0,0,1]'
 expect "costs: 7 days of build minutes, no price set" "$(jq -c '.costs | [.builds, .minutes, .usd, .complete, .priced]' <<<"$o")" '[5,7.5,null,false,false]'
-expect "network parts unknown before a refresh" "$(jq -c '[.budget, .savings, .domains, .claude, .secrets]' <<<"$o")" '[null,null,null,null,null]'
+expect "network parts unknown before a refresh" "$(jq -c '[.budget, .savings, .domains, .claude, .secrets, .health]' <<<"$o")" '[null,null,null,null,null,null]'
 expect "no window, nobody on call" "$(jq -c '[.freeze.configured, .freeze.closedNow, .oncall]' <<<"$o")" '[false,false,null]'
 expect "observer mode off" "$(jq -c '.readonly' <<<"$o")" '{"on":false,"by":null}'
 expect "observer mode from the environment" "$(DEPLOYS_READONLY=1 cli phone-feed --json | jq -c '.readonly')" '{"on":true,"by":"env"}'
@@ -73,7 +73,7 @@ o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --json)"
 expect "window: a dated rule for one project" "$(jq -c '.freeze.rules[1] | [.dates, .from, .to, .projects, .reason]' <<<"$o")" '[["2026-12-24"],"00:00","24:00",["atlas"],null]'
 o="$(DEPLOYS_NOW="thu 15:00 2026-12-17" cli phone-feed --json)"
 expect "window: open on another day" "$(jq -c '[.freeze.closedNow, .freeze.reason]' <<<"$o")" '[false,null]'
-expect "on call" "$(jq -c '.oncall' <<<"$o")" '{"name":"team-web","since":"2026-12-01","swap":false}'
+expect "on call" "$(jq -c '.oncall' <<<"$o")" '{"name":"team-web","since":"2026-12-01","until":null,"swap":false}'
 
 # --- --refresh: the parts read through deploys (a stand-in here) and kept ---
 fake="$tmp/fake-deploys"
@@ -92,6 +92,8 @@ case "$1" in
       render:api-demo) echo '{"found":0,"hits":[],"partial":true,"notScanned":["big.bin"]}'; exit 3 ;;
       *) echo "GitHub could not compare" >&2; exit 1 ;;
     esac ;;
+  health) [ "$2 $3" = "--no-ci --json" ] || exit 8
+    echo '{"days":30,"average":71,"projects":[{"platform":"vercel","name":"atlas","score":40,"rating":"poor","openOutage":true,"deploys":4},{"platform":"render","name":"api-demo","score":null,"rating":null,"openOutage":false}]}' ;;
   *) echo "unexpected: $*" >&2; exit 9 ;;
 esac
 SH
@@ -117,7 +119,9 @@ expect "domains: a list with a host that could not be read is no reading (the ke
   "$(echo '{"warnDays":30,"problems":0,"complete":false,"domains":[]}' | sh domains | wc -c | tr -d ' ')" "0"
 expect "domains: a whole list reads" "$(echo '{"warnDays":30,"problems":0,"complete":true,"domains":[]}' | sh domains | jq -c '.total')" "0"
 case "$o" in *PARTLYSHOWN*) fail "secrets: never the masked line" "$o" ;; *) ok "secrets: never the masked line" ;; esac
-expect "kept in the config folder, private" "$(ls "$DEPLOYS_CONFIG/phone-feed" | tr '\n' ' ')" "budget.json claude.json domains.json savings.json secrets.json "
+expect "health: the average, open failures, the projects with their score (IDEEN-74 1080)" \
+  "$(jq -c '.health | [.average, .openOutages, [.projects[] | [.name, .score, .rating, .openOutage]]]' <<<"$o")" '[71,1,[["atlas",40,"poor",true],["api-demo",null,null,false]]]'
+expect "kept in the config folder, private" "$(ls "$DEPLOYS_CONFIG/phone-feed" | tr '\n' ' ')" "budget.json claude.json domains.json health.json savings.json secrets.json "
 case "$(stat -c %a "$DEPLOYS_CONFIG/phone-feed" 2>/dev/null || stat -f %Lp "$DEPLOYS_CONFIG/phone-feed")" in 700) ok "folder 700" ;; *) fail "folder 700" "$(ls -ld "$DEPLOYS_CONFIG/phone-feed")" ;; esac
 
 # The golden file the iPhone tests decode (ios/Tests/main.swift) is what this CLI writes.
@@ -134,7 +138,7 @@ expect "after 15 min only the Claude counts are due" "$(tr '\n' ' ' < "$tmp/aske
 expect "a failed read keeps the old part" "$(jq -c '.claude.running' <<<"$o")" "2"
 : > "$tmp/asked"
 DEPLOYS_PHONE_FEED_SELF="$tmp/broken" cli phone-feed --refresh-all --json >/dev/null
-expect "--refresh-all asks for every part" "$(sort "$tmp/asked" | tr '\n' ' ')" "asked budget asked changed asked desktop-sessions asked domains asked domains-expiry asked ledger asked project-budget asked team-budget "
+expect "--refresh-all asks for every part" "$(sort "$tmp/asked" | tr '\n' ' ')" "asked budget asked changed asked desktop-sessions asked domains asked domains-expiry asked health asked ledger asked project-budget asked team-budget "
 
 # --- too old: unknown again (Claude counts after an hour, budget after 12 h) ---
 o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 4000)) cli phone-feed --json)"
@@ -170,7 +174,7 @@ cli phone-feed --bogus >/dev/null 2>&1; expect "an unknown option: exit 2" "$?" 
 rm -rf "$DEPLOYS_CONFIG/phone-feed"
 DEPLOYS_PHONE_FEED_SELF="$fake" cli phone-feed --refresh-all --part budget --json >/dev/null
 o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 7 * 3600)) cli phone-feed status --json)"
-expect "status: --part read only that part; due after its interval" "$(jq -c '[.parts[] | "\(.part):\(.state):\(.ageMinutes)"]' <<<"$o")" '["budget:due:420","savings:never:null","domains:never:null","claude:never:null","secrets:never:null"]'
+expect "status: --part read only that part; due after its interval" "$(jq -c '[.parts[] | "\(.part):\(.state):\(.ageMinutes)"]' <<<"$o")" '["budget:due:420","savings:never:null","domains:never:null","claude:never:null","secrets:never:null","health:never:null"]'
 o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 13 * 3600)) cli phone-feed status --json)"
 expect "status: too old" "$(jq -r '.parts[0].state' <<<"$o")" "too old"
 expect "status: the feed's size" "$(jq '.bytes > 300 and .bytes < 4000' <<<"$o")" "true"

@@ -25,6 +25,8 @@ struct DeploySnapshot: Codable, Equatable {
         var autofix: Bool? = nil
         /// The label of the account the project belongs to, when the Mac reads more than one (ideas 74 A20). Last and optional.
         var account: String? = nil
+        /// iPhone: an incident on this project is open since then (IDEEN-74 1066). Last and optional.
+        var incidentSince: Date? = nil
         var id: String { key ?? (platform + "/" + name) }
     }
 

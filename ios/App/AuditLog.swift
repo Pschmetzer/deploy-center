@@ -28,6 +28,8 @@ enum AuditLog {
         case lockChanged = "lock.changed"
         case unlockFailed = "unlock.failed"
         case exported = "audit.exported"
+        case incidentStarted = "incident.started"
+        case incidentEnded = "incident.ended"
         case note = "note"
 
         /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,

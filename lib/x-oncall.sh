@@ -52,7 +52,8 @@ x_oncall_main() {
       [ "$#" = 0 ] || die_usage "Usage: deploys oncall [now] [--json] | at <YYYY-MM-DD> [--json]"
       l="$(oncall_load | jq -c --arg t "$t" --argjson s "$(oncall_swaps)" '([.[] | select(.from <= $t)] | last) as $r
         | if $s[$t] then {name:$s[$t], from:$t, swap:true, instead:($r.name // null)} else $r end')"
-      if [ "${json:-0}" = 1 ]; then jq -c --arg t "$t" --arg k "$([ "$sub" = at ] && echo date || echo today)" '{($k):$t, name:(.name // null), since:(.from // null), swap:(.swap // false), instead:(.instead // null)}' <<<"$l"
+      if [ "${json:-0}" = 1 ]; then jq -c --arg t "$t" --arg k "$([ "$sub" = at ] && echo date || echo today)" --argjson u "$(oncall_load | jq -c --arg t "$t" '[.[] | select(.from > $t)][0].from // null')" '{($k):$t, name:(.name // null), since:(.from // null), swap:(.swap // false), instead:(.instead // null),
+        until:(if .name == null then null elif .swap then (($t + "T12:00:00Z") | fromdateiso8601 + 86400 | strftime("%Y-%m-%d")) else $u end)}' <<<"$l"
       elif [ "$l" = null ]; then if [ "$sub" = at ]; then echo "Nobody is on call on $t."; else echo "Nobody is on call (deploys oncall set <name>)."; fi
       else jq -r --arg on "$([ "$sub" = at ] && echo "On call on $t" || echo "On call")" --arg d "$([ "$sub" = at ] && echo "that day" || echo today)" 'if .swap then "\($on): \(.name) (\($d) only\(if .instead then ", instead of \(.instead)" else "" end))" else "\($on): \(.name) (since \(.from))" end' <<<"$l"; fi ;;
     list)

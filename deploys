@@ -59,7 +59,7 @@
 #   deploys prs-usage [--days 7] [--json]     Claude runs and tokens of the conflict fixes per repo
 #   deploys waiting [--out <file>]            all that is merged but not live as one Markdown report (riskiest first)
 #   deploys notes <project> [--format slack|markdown|html] [--json]   the same as release notes (Markdown; --json: author as a field)
-#   deploys open <p> [--dashboard|--repo] [--print]   the site, its page at the platform or its repository (--print: the address)
+#   deploys open <p> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]   the site, its page, its repo or a team link
 #   deploys ignore <p> [--undo] | --list      leave a project out of changed and deploy-changed
 #   deploys snooze <p> <2d|6h|30m> | --undo   the same for a while; it comes back by itself (--list)
 #   deploys certs [--days 14] [--json]        TLS certificate of every project's address (also the platform's own domain); exit 1 when one runs out soon
@@ -3201,7 +3201,7 @@ usage_if_short() {  # `deploy --force web`: the word after --force is the reason
 case "${1:-} ${2:-}" in
   "watch "*)       usage_if_short $# 2 "watch <project>" ;;
   "logs "*)        usage_if_short $# 2 "logs <project> [lines] [--id <deploy>] [--follow]" ;;
-  "open "*)        usage_if_short $# 2 "open <project> [--dashboard|--repo] [--print]" ;;
+  "open "*)        usage_if_short $# 2 "open <project> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]" ;;
   "explain "*)     usage_if_short $# 2 "explain <project>" ;;
   "diff "*)        usage_if_short $# 2 "diff <project>" ;;
   "notes "*)       usage_if_short $# 2 "notes <project>" ;;
@@ -3902,10 +3902,10 @@ case "${1:-} ${2:-}" in
   "open "*)
     # The site, or with --dashboard the project's page at its platform.
     p="${2:?project}"; odash=""; oprint=""; orepo=""
-    for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; --repo) orepo=1;; *) die "Unknown option $a. Usage: deploys open <project> [--dashboard|--repo] [--print]";; esac; done
+    olink=""; for a in "${@:3}"; do case "$a" in --dashboard) odash=--dashboard;; --print) oprint=1;; --repo) orepo=1;; runbook|monitoring|dashboard|incident|contact) olink="$a";; *) die "Unknown option $a. Usage: deploys open <project> [runbook|monitoring|dashboard|incident|contact] [--dashboard|--repo] [--print]";; esac; done
     [ -z "$orepo" ] || [ -z "$odash" ] || die "Give --dashboard or --repo, not both"
-    resolve "$p"
-    if [ -n "$orepo" ]; then url="$(project_repo_url "$PLAT" "$PID" "$PNAME")" || exit 1
+    if [ -n "$olink" ]; then url="$(team_link "$p" "$olink")" || exit 1   # a link of deploy-center.json (https only)
+    elif resolve "$p" && [ -n "$orepo" ]; then url="$(project_repo_url "$PLAT" "$PID" "$PNAME")" || exit 1
     else url="$("${PLAT}_url" "$PID" ${odash:+"$odash"})"; fi
     [ -n "$url" ] || die "No address known for $p"
     # The address comes from a platform's answer: only a web address is opened, never file:// or

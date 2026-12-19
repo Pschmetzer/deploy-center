@@ -86,6 +86,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             await MainActor.run { store.logKey = key }
             return
         }
+        // Only opens the rollback question; its button and Face ID start it.
+        if response.actionIdentifier == Notes.rollbackAction, let key {
+            await MainActor.run { store.rollbackKey = key }
+            return
+        }
         if response.actionIdentifier == Notes.deployAction, let key {
             await MainActor.run { Task { await store.deployFromNote(key: key) } }
             return

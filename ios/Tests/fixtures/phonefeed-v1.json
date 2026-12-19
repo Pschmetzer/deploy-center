@@ -143,7 +143,8 @@
   "oncall": {
     "name": "team-web",
     "since": "2026-12-01",
-    "swap": false
+    "swap": false,
+    "until": null
   },
   "readonly": {
     "by": null,
@@ -189,5 +190,27 @@
     ],
     "scanned": 2
   },
-  "version": 1
+  "version": 1,
+  "health": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "average": 71,
+    "days": 30,
+    "openOutages": 1,
+    "projects": [
+      {
+        "platform": "vercel",
+        "name": "atlas",
+        "score": 40,
+        "rating": "poor",
+        "openOutage": true
+      },
+      {
+        "platform": "render",
+        "name": "api-demo",
+        "score": null,
+        "rating": null,
+        "openOutage": false
+      }
+    ]
+  }
 }

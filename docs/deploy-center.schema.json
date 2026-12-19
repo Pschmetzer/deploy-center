@@ -203,6 +203,53 @@
           "description": "The projects that ride along (default: every project of the file that is not ignored)."
         }
       }
+    },
+    "runbookUrl": {
+      "$ref": "#/$defs/link",
+      "description": "What to do when this breaks: shown first on a failed project (iPhone app; deploys open <p> runbook). Default for every project of this repo."
+    },
+    "monitoringUrl": {
+      "$ref": "#/$defs/link",
+      "description": "Monitoring (Datadog, Sentry …) of the project. Default for every project of this repo."
+    },
+    "dashboardUrl": {
+      "$ref": "#/$defs/link",
+      "description": "A dashboard (Grafana …) of the project. Default for every project of this repo."
+    },
+    "incidentUrl": {
+      "$ref": "#/$defs/link",
+      "description": "The incident tool (PagerDuty, Opsgenie …): opened from an incident on the iPhone. Default for every project of this repo."
+    },
+    "contactUrl": {
+      "$ref": "#/$defs/link",
+      "description": "The customer's contact (CRM, ticket form): for agencies with one project per customer. Default for every project of this repo."
+    },
+    "severities": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What SEV1 to SEV4 mean in this team: the iPhone app shows these words when an incident gets a severity.",
+      "properties": {
+        "sev1": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sev2": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sev3": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sev4": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
     }
   },
   "$defs": {
@@ -321,6 +368,26 @@
               }
             ]
           }
+        },
+        "runbookUrl": {
+          "$ref": "#/$defs/link",
+          "description": "What to do when this breaks: shown first on a failed project (iPhone app; deploys open <p> runbook)."
+        },
+        "monitoringUrl": {
+          "$ref": "#/$defs/link",
+          "description": "Monitoring (Datadog, Sentry …) of the project."
+        },
+        "dashboardUrl": {
+          "$ref": "#/$defs/link",
+          "description": "A dashboard (Grafana …) of the project."
+        },
+        "incidentUrl": {
+          "$ref": "#/$defs/link",
+          "description": "The incident tool (PagerDuty, Opsgenie …): opened from an incident on the iPhone."
+        },
+        "contactUrl": {
+          "$ref": "#/$defs/link",
+          "description": "The customer's contact (CRM, ticket form): for agencies with one project per customer."
         }
       }
     },
@@ -451,6 +518,12 @@
           "description": "When production deploys from the iPhone app are allowed, as a window (days, from, to, tz)."
         }
       }
+    },
+    "link": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^https://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(:[0-9]+)?([/?#][^\\s]*)?$",
+      "description": "An https:// address without a user or password. Only opened (iPhone app, deploys open); an MDM can limit the hosts (allowedLinkHosts)."
     }
   }
 }

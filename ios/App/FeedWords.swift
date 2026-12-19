@@ -7,6 +7,15 @@ import Foundation
 enum FeedWords {
     struct Line: Equatable { enum Tone { case info, warning, alert }; let tone: Tone; let symbol: String; let text: String }
 
+    /// "Mon 14 Dec" for the day the next person takes over (YYYY-MM-DD); nil for anything else.
+    static func onCallUntil(_ day: String, locale: Locale) -> String? {
+        let p = day.split(separator: "-").compactMap { Int($0) }
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = .current
+        guard day.count == 10, p.count == 3, let d = cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: 12)) else { return nil }
+        let f = DateFormatter(); f.locale = locale; f.timeZone = .current; f.setLocalizedDateFormatFromTemplate("EEEdMMM")
+        return f.string(from: d)
+    }
+
     static func lines(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), locale: Locale = .current) -> [Line] {
         guard f.fresh(now: now) else { return [] }
         var out: [Line] = []
@@ -21,7 +30,15 @@ enum FeedWords {
                                   + (t.failed > 0 ? L(", \(t.failed) failed", ", \(t.failed) fehlgeschlagen") : "")))
         }
         if let name = f.oncall?.name, !name.isEmpty, !hideNames {
-            out.append(.init(tone: .info, symbol: "person.fill", text: L("On call: \(name)", "Bereitschaft: \(name)")))
+            let until = f.oncall?.until.flatMap { onCallUntil($0, locale: locale) }
+            out.append(.init(tone: .info, symbol: "person.fill", text: L("On call: \(name)", "Bereitschaft: \(name)")
+                             + (until.map { L(" until \($0)", " bis \($0)") } ?? "")))
+        }
+        if let a = f.health?.average {
+            let open = f.health?.openOutages ?? 0
+            out.append(.init(tone: a < 50 || open > 0 ? .warning : .info, symbol: "heart.text.square",
+                             text: L("Health on the Mac: \(a) of 100", "Gesundheit am Mac: \(a) von 100")
+                                  + (open == 0 ? "" : open == 1 ? L(", 1 failure still open", ", 1 Fehler noch offen") : L(", \(open) failures still open", ", \(open) Fehler noch offen"))))
         }
         if f.budget?.over == true {
             out.append(.init(tone: .alert, symbol: "dollarsign.circle", text: L("Over the monthly budget", "Über dem Monatsbudget")))

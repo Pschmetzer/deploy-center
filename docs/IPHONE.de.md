@@ -65,6 +65,14 @@ Der nächste Start nimmt ihn wieder auf, mit seiner Live-Aktivität. Im Hintergr
 iOS 26 eine Aufgabe, deren Fortschritt das System zeigt); zugesagt ist beides nicht, darum kommt das Ende auch als
 Mitteilung.
 
+### Vorfälle und Bereitschaft
+
+Ein fehlgeschlagenes Projekt bietet in seinen Details **Vorfall starten**: eine Zeitachse (Rollbacks, Deploys, Notizen,
+Schweregrad, Anbieter-Ausfall), Texte zum Teilen (Eskalation, Statusseiten-Entwurf, Zusammenfassung, Postmortem) und ein
+Ende mit Auswirkung und Ursache. Daneben stehen die Runbook-, Monitoring- und Vorfall-Links der Teamdatei.
+**Zurückrollen …** an einer Fehler-Mitteilung öffnet die Rollback-Frage. **Ich habe Bereitschaft** in den Einstellungen
+lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus](TEAM.de.md), Abschnitt „Vorfälle“.
+
 ## Mitteilungen, Widgets und Siri
 
 - **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je

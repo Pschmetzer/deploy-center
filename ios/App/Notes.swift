@@ -11,6 +11,8 @@ enum Notes {
     static let failedCategory = "deploy-center.failed", generalCategory = "deploy-center.general"
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
     static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour"
+    /// Opens the rollback question in the app; the rollback itself still needs its button and Face ID there.
+    static let rollbackAction = "roll-back"
     static let mutedKey = "notesMutedUntil"
     static let keyCategory = "deploy-center.key", settingsAction = "open-settings"
 
@@ -26,6 +28,7 @@ enum Notes {
         let log = UNNotificationAction(identifier: logAction, title: L("View log", "Log ansehen"), options: [.foreground, .authenticationRequired])
         // "A key was refused": straight to the key settings (IDEEN-74 ui 1593).
         let settings = UNNotificationAction(identifier: settingsAction, title: L("Open Settings", "Einstellungen öffnen"), options: [.foreground])
+        let rollback = UNNotificationAction(identifier: rollbackAction, title: L("Roll back …", "Zurückrollen …"), options: [.foreground, .authenticationRequired])
         let muteHour = UNNotificationAction(identifier: muteHourAction, title: L("Mute for an hour", "Eine Stunde stumm"), options: [])
         let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
@@ -35,7 +38,7 @@ enum Notes {
         UNUserNotificationCenter.current().setNotificationCategories([
             category(self.category, [open, muteProject, mute], news),
             category(generalCategory, [open, mute], news),
-            category(failedCategory, [log, redeploy, open, muteHour, muteProject, mute], news),
+            category(failedCategory, [log, rollback, redeploy, open, muteHour, muteProject, mute], news),
             category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
             category(keyCategory, [settings, mute], news)
         ])
@@ -69,7 +72,8 @@ enum Notes {
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
                      detail: String? = nil, category: String? = nil) async {
-        if news && muted { return }
+        let onCallFailure = (id ?? "").hasPrefix("failed:") && OnCallMode.active()
+        if news && muted && !onCallFailure { return }
         // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
         let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
         let plan = NotePlan.make(id: id, project: project, projectName: projectName, hideNames: hide)
@@ -81,6 +85,8 @@ enum Notes {
         c.relevanceScore = plan.relevance
         // A failure may interrupt a Focus that allows it; news that something waits or is live does not (IDEEN-12 C24).
         c.interruptionLevel = plan.level == .active ? .active : .passive
+        // On call: a production failure breaks through a Focus (needs the time-sensitive entitlement; without it iOS treats it as active).
+        if onCallFailure { c.interruptionLevel = .timeSensitive }
         c.categoryIdentifier = category ?? (project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? failedCategory : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }

@@ -35,6 +35,7 @@
     <boolean keyName="allowLinkedKeys"/>
     <string keyName="githubOAuthClientId"/>
     <boolean keyName="allowKeyEdit"/>
+    <stringArray keyName="allowedLinkHosts"/>
   </dict>
   <presentation defaultLocale="en-US">
     <fieldGroup>
@@ -260,6 +261,16 @@
         <description>
           <language value="en-US">0 to 30 before a deploy really starts. The person can choose longer.</language>
           <language value="de-DE">0 bis 30, bevor ein Deploy wirklich startet. Die Person kann länger wählen.</language>
+        </description>
+      </field>
+      <field keyName="allowedLinkHosts" type="input">
+        <label>
+          <language value="en-US">Allowed link hosts</language>
+          <language value="de-DE">Erlaubte Link-Hosts</language>
+        </label>
+        <description>
+          <language value="en-US">Runbook, monitoring, incident and contact links of the team file open only on these hosts (example.com or *.example.com). Empty: any https host.</language>
+          <language value="de-DE">Runbook-, Monitoring-, Vorfall- und Kontakt-Links der Teamdatei öffnen nur auf diesen Hosts (example.com oder *.example.com). Leer: jeder https-Host.</language>
         </description>
       </field>
       <field keyName="minimumAppVersion" type="input">

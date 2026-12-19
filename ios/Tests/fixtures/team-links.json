@@ -1,0 +1,18 @@
+{
+  "runbookUrl": "https://wiki.example.com/runbooks/web",
+  "incidentUrl": "https://example.pagerduty.com/services/P123",
+  "monitoringUrl": "https://app.datadoghq.com/dashboard/abc",
+  "severities": {
+    "sev1": "Down for every customer",
+    "sev2": "Checkout or sign-in broken",
+    "sev3": "Slow, or a workaround exists",
+    "sev4": "Cosmetic"
+  },
+  "projects": {
+    "shop-web": {
+      "runbookUrl": "https://wiki.example.com/runbooks/shop",
+      "dashboardUrl": "https://grafana.example.com/d/shop",
+      "contactUrl": "https://crm.example.com/customers/nord"
+    }
+  }
+}
