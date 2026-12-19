@@ -17,7 +17,21 @@ struct ProjectList: View {
     @Environment(\.openURL) private var openURL
     static let collapseAbove = 15, collapseTo = 10
     /// What the search covers besides the text (the scope bar under the search field).
-    enum Scope: Hashable { case all, waiting, building, failed, vercel, render }
+    enum Scope: Hashable {
+        case all, waiting, building, failed, vercel, render
+        /// One name for the button, the bar and VoiceOver.
+        var title: String {
+            switch self {
+            case .all: return L("All", "Alle")
+            case .waiting: return L("Waiting", "Wartend")
+            case .building: return L("Building", "Im Bau")
+            case .failed: return L("Failed", "Fehler")
+            case .vercel: return "Vercel"
+            case .render: return "Render"
+            }
+        }
+    }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
@@ -48,23 +62,30 @@ struct ProjectList: View {
         List(selection: $selection) {
             Section {
                 if store.offline {
-                    Label(L("Offline\(store.loadedAt.map { " (read " + relative($0) + ")" } ?? ""). Deploying and rolling back are off.",
-                            "Offline\(store.loadedAt.map { " (Stand " + relative($0) + ")" } ?? ""). Deployen und Zurückrollen sind aus."),
-                          systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
+                    HStack {
+                        Label(L("Offline\(store.loadedAt.map { " (read " + relative($0) + ")" } ?? ""). Deploying and rolling back are off.",
+                                "Offline\(store.loadedAt.map { " (Stand " + relative($0) + ")" } ?? ""). Deployen und Zurückrollen sind aus."),
+                              systemImage: "wifi.slash").font(.footnote).foregroundStyle(Color.warningText)
+                        Spacer()
+                        Button(L("Check again", "Erneut prüfen")) { Task { await store.reload() } }.font(.footnote).buttonStyle(.borderless)
+                    }
                 }
                 if let s = since, let news = SinceVisit.line(store.projects, since: s) {
                     HStack {
-                        Label(news, systemImage: "sparkles").font(.footnote)
+                        // A tap on the news shows what failed.
+                        Button { query = "is:failed" } label: { Label(news, systemImage: "sparkles").font(.footnote) }.buttonStyle(.plain)
                         Spacer()
-                        Button { since = nil } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
+                        Button { withAnimation(reduceMotion ? nil : .default) { since = nil } } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(L("Dismiss", "Ausblenden"))
                     }
                 }
                 Text(ListHeadline.line(store.projects)).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
                 // A filter picked on a number is visible and undone here: the scope bar shows only while searching.
                 if scope != .all {
-                    Button { scope = .all } label: { Label(L("Show all projects", "Alle Projekte zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
+                    Button { scope = .all } label: { Label(L("Filter: \(scope.title) · Show all", "Filter: \(scope.title) · Alle zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
                 }
                 PhoneHealthCard(store: store)
                 FeedCard(store: store)
@@ -75,6 +96,7 @@ struct ProjectList: View {
                     Button { asks.deployAll = ready } label: {
                         Label(L("Deploy all \(ready.count) waiting …", "Alle \(ready.count) wartenden deployen …"), systemImage: "paperplane.fill")
                     }
+                    .buttonStyle(.borderedProminent)
                 }
                 let auto = store.projects.filter(\.autoDeploy).count
                 if auto > 0 {
