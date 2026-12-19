@@ -195,11 +195,16 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_now()` | `deploys now --json` | What waits, what fails, speed mode and the disk in one look. |
 | `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | What changed in the installed version (or since an older one), from the CHANGELOG. |
 | `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude runs and tokens of the conflict fixes per repo. |
+| `deploys_claude_report(yesterday?, offline?)` | `deploys claude-report --json` | One day of Claude Code: tokens and estimated cost, linked and merged pull requests, failed builds, time waiting for you, the top 3 wasters with their hints. Read-only. |
 | `deploys_claude_usage(days?, today?, project?, top?)` | `deploys claude-usage --json` | Tokens and estimated cost of the Claude Code sessions on this Mac per model, project, day and session, from the local transcripts. |
+| `deploys_model_check(days?, all?)` | `deploys model-check --json` | Claude Code sessions whose model does not fit the task by the rule in model-rule.json, with a suggested model. A hint only. |
+| `deploys_long_sessions(days?, all?)` | `deploys long-sessions --json` | Claude Code sessions that grew too long or took on several tasks, with the reasons and the hint to archive and start anew. A hint only. |
 | `deploys_repo_match(project?)` | `deploys repo-match --all --json` | The GitHub repo a project without a Git source most likely deploys from. |
 | `deploys_jobs()` | `deploys jobs --json` | Every background job, on or off, and whether it can deploy or merge. |
 | `deploys_evening()` | `deploys evening last --json` | The newest saved evening report: the figures of the day. |
 | `deploys_checklist(project?)` | `deploys checklist --json` | Your own points to look at before deploying. |
+| `deploys_checklist_kind(task?, files?)` | `deploys checklist kind --json` | The kind of a task (migration, auth, build-fix, api, ui, docs or small) from its text and files, and the short checklist for it. Help, never a gate. Read-only. |
+| `deploys_dispatch(tasks, repo?, bundles?)` | `deploys dispatch plan --task … --json` | A list of tasks as 1 to 3 bundles, each with a suggested model and a ready session brief (markers, start from origin/main, full type check before each push, a pull request, the checklists). Starts nothing. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |
@@ -254,6 +259,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_local_sessions()` | `deploys local-sessions --json` | The Claude Code sessions on this Mac: tasks started together on one repo that belong in one to three sessions, the same task twice, two in one folder, idle ones. Read-only. |
 | `deploys_desktop_sessions(idleHours?)` | `deploys desktop-sessions --json` | Finished, idle Claude desktop sessions across every account (done or no PR and no process, idle 4 h by default; never running, waiting, pinned or with an open PR): account label, title, folder, PRs, last activity, pid. Read-only. |
 | `deploys_control_list(stuckMin?, stuckOnly?, waitingOnly?)` | `deploys control list --json` | The Claude Code sessions on this Mac as they report through the plugin option session_control: state, the Bash call that runs, `stuck` with a reason, a waiting message. Read-only. |
+| `deploys_control_loops(n?, min?)` | `deploys control loops --json` | Sessions that turn in circles: the same error or tool call 3 times within 10 minutes, from the transcripts, with or without the plugin. Read-only. |
 | `deploys_control_log(session, last?)` | `deploys control log --json` | What Deploy Center handed one session, when and at which step: did a message arrive? Read-only, masked. |
 | `deploys_control_history(last?, folder?)` | `deploys control history --json` | The sessions that ended and were cleaned: folder, start, how long, tool calls and prompts. Read-only. |
 | `deploys_control_send(session, text?, stop?)` | `deploys control send` | Only with `DEPLOYS_MCP_SESSION_CONTROL=1`. Hands one session the human's message at its next step; `stop` asks it to stop and report. The server shows the human the exact text and sends only after their yes (MCP elicitation). Approves nothing. Text with invisible, direction or control characters is refused. |

@@ -599,10 +599,18 @@ final class PhoneStore: ObservableObject {
         confirmDeployKey = key
     }
 
+    /// The role of this iPhone and the MDM's limits (Roles.swift, ideas 74 B): a refused action says why and starts
+    /// nothing. Asked before Face ID, so nobody confirms what will not happen. ios/Tests/check-role-gates.py checks every write asks it.
+    func refusedByRole(_ a: Roles.Action, _ p: PhoneProject? = nil, bulk: Int? = nil) -> Bool {
+        guard let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) else { return false }
+        say(why, error: true); return true
+    }
+
     /// Several at once with one Face ID question (IDEEN-12 C54); each still follows its own build.
     func deployMany(_ ps: [PhoneProject]) async {
         let todo = ps.filter { running[$0.key] == nil }
         guard !todo.isEmpty else { return }
+        guard !refusedByRole(.bulkDeploy, bulk: todo.count) else { return }
         if !demo {
             guard requireOnline() else { return }
             guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen")) else { return }
@@ -687,6 +695,7 @@ final class PhoneStore: ObservableObject {
     func deploy(_ p: PhoneProject, authenticated: Bool = false, clearCache: Bool = false) async {
         // Taken before Face ID: a second tap meanwhile must not start a second build.
         guard running[p.key] == nil else { return }
+        guard !refusedByRole(.deploy, p) else { return }
         running[p.key] = "starting"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // The demo deploys nothing: no device code needed (App Review devices may have none).
         // It waits out the undo window too, so "Undo" can be tried without risk.
@@ -771,6 +780,7 @@ final class PhoneStore: ObservableObject {
 
     func cancelBuild(_ p: PhoneProject) async {
         guard let id = buildId(p) else { return }
+        guard !refusedByRole(.cancel, p) else { return }
         if demo { say(L("Build of \(p.shownName) canceled (demo).", "Build von \(p.shownName) abgebrochen (Demo).")); return }
         guard requireOnline() else { return }
         guard await authenticate(L("Cancel the build of \(p.shownName)", "Build von \(p.shownName) abbrechen")) else { return }
@@ -801,6 +811,7 @@ final class PhoneStore: ObservableObject {
 
     func rollback(_ p: PhoneProject, to target: RollbackTarget) async {
         guard running[p.key] == nil else { return }
+        guard !refusedByRole(.rollback, p) else { return }
         running[p.key] = "rollback"; defer { running[p.key] = nil; deployIds[p.key] = nil }
         // A rollback weighs at least as much as a deploy: it waits out the undo window too.
         if demo {
@@ -847,6 +858,7 @@ final class PhoneStore: ObservableObject {
     /// Render: pause, resume or restart, after Face ID.
     func serviceAction(_ p: PhoneProject, _ a: RenderAction) async {
         guard p.provider == .render, running[p.key] == nil else { return }
+        guard !refusedByRole(.deploy, p) else { return }
         running[p.key] = "service"; defer { running[p.key] = nil }
         if demo { say("\(p.shownName): \(a.done) (demo)."); return }
         guard requireOnline() else { return }
@@ -862,6 +874,7 @@ final class PhoneStore: ObservableObject {
     /// Vercel is not offered here: switching it off there disconnects Git, which the Mac app does and remembers the repo for.
     func setAutoDeploy(_ p: PhoneProject, on: Bool) async {
         guard p.provider == .render, running[p.key] == nil else { return }
+        guard !refusedByRole(.deploy, p) else { return }
         running[p.key] = "service"; defer { running[p.key] = nil }
         let word = on ? L("on", "an") : L("off", "aus")
         if demo { say(L("\(p.shownName): auto-deploy \(word) (demo).", "\(p.shownName): Auto-Deploy \(word) (Demo).")); return }

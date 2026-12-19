@@ -5,6 +5,7 @@ actions-secrets
 after-hours
 agenda
 ai
+approvals
 asof
 autofix-stale
 badge
@@ -29,7 +30,9 @@ ci
 ci-health
 ci-minutes
 claim
-claude-usage
+claude-report
+claude-quality
+>claude-usage
 clean
 cloud-fit
 cloud-move
@@ -90,6 +93,7 @@ health
 health-paths
 heatmap
 history
+hook-stats
 hooks
 host-compare
 idle
@@ -108,6 +112,7 @@ list
 local-sessions
 lock
 logs
+long-sessions
 main-check
 mcp-policy
 mcp-shared
@@ -116,6 +121,7 @@ merges
 meta-check
 metrics
 mixed-content
+model-check
 more
 morning
 new-projects
@@ -131,6 +137,7 @@ open
 opus-saver
 outages
 overdue
+overlap
 overview
 owners
 page-weight

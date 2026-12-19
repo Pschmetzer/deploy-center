@@ -150,6 +150,22 @@ code first.
   failing check run can be missed. The settings warn when a classic token has a scope that writes (`repo`,
   `public_repo`, `workflow` and the like).
 
+## Company phones (MDM, Managed Apple Accounts, BYOD)
+
+A company sets the app up with its device management (Intune, Jamf, Kandji …) through managed app configuration; the
+keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-config.xml`.
+
+- **Managed Apple Accounts** often have no iCloud Keychain, so the Mac link over iCloud brings nothing. Use the QR code
+  of the Mac instead (it works without iCloud), or a key of the phone's own, which is better anyway: one key per
+  device.
+- **User Enrollment (BYOD)**: a personal phone keeps company apps and their data in a separate volume that the company
+  can erase without touching the person's data. The app's keys are in its keychain, "this device only", so they stay
+  with the managed app and go when the company removes it. They are never in a backup.
+- On a personal phone, a link to a personal Mac mixes private and company keys. Turn it off for managed devices:
+  `allowMacLink = false` (and `allowLinkedKeys = false` so a key from an earlier link is not used).
+- `allowedEmailDomains` lets only accounts with a company address in; a private Vercel or Render account is named in
+  Settings and not used.
+
 ## Accounts and teams
 
 The app reads one key per host. A Vercel key reads the team set next to it (or the only team of the key); the Mac
@@ -175,6 +191,19 @@ Pins, mutes and notes stay on the device: a second iPhone with the same keys has
 | Vercel | any team role, Viewer included | Member, Developer (previews only) or Owner; Viewer and Billing cannot |
 | Render | Viewer | Developer or Admin |
 | GitHub | read access to Contents, Pull requests, Commit statuses and Checks | the same (the phone never pushes) |
+
+### Roles on the phone
+
+The phone knows six roles: Observer (looks only), Emergency (rolls back and cancels), Developer (previews), Release
+manager (production, one project at a time), Deployer (everything but the policy) and Admin. Today the role comes from
+your organization's MDM (`role`: `viewer`, `deployer` or `admin`); without one the phone deploys as before. Every deploy,
+rollback, cancel and Render service action asks it before Face ID, and a refusal says which role and where it came from.
+When the phone reads `deploy-center.json` and offers a role in its settings, the strictest of them will win: each can
+only take rights away.
+
+The role is no access control: the key can do what its role at the host allows. A phone that should only look gets a
+key of a Viewer role there. Vercel has no read-only token, so make the key with a team member who has the Viewer role;
+Render's Viewer and a GitHub token with read access are enough to look.
 
 The host's role is the real limit: the phone hides a deploy button that would only get a 403. A GitHub token that does
 not see an organization leaves its pull requests empty; the app names the organization.

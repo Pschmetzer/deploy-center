@@ -23,11 +23,59 @@ enum JournalStats {
         return g
     }
 
-    /// Deploys that went somewhere since 00:00 `now` is in, and how many of them failed.
-    nonisolated static func today(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> (all: Int, failed: Int) {
+    /// A pull request's merge attempt ("github", "owner/repo#12", lib/prsfix.sh): not a build of a project.
+    nonisolated static func isPRMerge(_ e: JournalEntry) -> Bool {
+        e.platform.lowercased() == "github" && e.name.contains("#")
+    }
+
+    /// A start the script refused because the same project was being started already: no build ran.
+    nonisolated static func isLockRefusal(_ e: JournalEntry) -> Bool {
+        guard let d = e.detail else { return false }
+        return d.contains("being started already") || d.contains("wird schon gestartet")
+    }
+
+    /// Today's figures, honest: builds only (no pull request merges, no refused double starts); failed builds
+    /// counted once per project and commit, and the pull requests whose last merge attempt today failed apart.
+    struct Today: Equatable {
+        var builds = 0
+        var failedBuilds = 0
+        var failedProjects = 0
+        var stuckPRs = 0
+    }
+
+    nonisolated static func todaySummary(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> Today {
         let start = calendar.startOfDay(for: now)
         let o = outcomes(list).filter { $0.at >= start && $0.at <= now }
-        return (o.count, o.filter { $0.kind == .failed }.count)
+        var t = Today()
+        // Builds: one per project and commit, so the same broken commit tried five times is one failure.
+        // Without a known commit, the project's failures count once.
+        var tried = Set<String>(), failed: [String: String] = [:], good = Set<String>()
+        for e in o where !isPRMerge(e) && !isLockRefusal(e) {
+            let project = e.platform.lowercased() + "|" + e.name
+            let key = project + "|" + (e.sha ?? "")
+            tried.insert(key)
+            if e.kind == .failed { failed[key] = project }
+            // A commit that failed but also went live today is not a failed build any more.
+            if (e.kind == .live || e.kind == .forced), e.sha != nil { good.insert(key) }
+        }
+        for k in good { failed[k] = nil }
+        t.builds = tried.count
+        t.failedBuilds = failed.count
+        t.failedProjects = Set(failed.values).count
+        // Pull requests: stuck when today's last attempt failed (a later "merged", "updated" ... clears it).
+        var last: [String: JournalEntry] = [:]
+        for e in list where isPRMerge(e) && e.at >= start && e.at <= now {
+            if let old = last[e.name], old.at > e.at { continue }
+            last[e.name] = e
+        }
+        t.stuckPRs = last.values.filter { $0.kind == .failed }.count
+        return t
+    }
+
+    /// Builds since 00:00 `now` is in, and how many of them failed (see `todaySummary`).
+    nonisolated static func today(_ list: [JournalEntry], now: Date = Date(), calendar: Calendar = .current) -> (all: Int, failed: Int) {
+        let t = todaySummary(list, now: now, calendar: calendar)
+        return (t.builds, t.failedBuilds)
     }
 
     /// The share of good deploys (live or forced) among all that went somewhere; nil with none.

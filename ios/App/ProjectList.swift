@@ -695,7 +695,7 @@ struct ProjectList: View {
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject, same: [String: String]) -> some View {
         Row(p: p, running: store.running[p.key], sameAs: same[p.key], stale: store.stale.contains(p.provider),
-            hiddenUntil: hidden[p.key], showHost: Set(store.projects.map(\.provider)).count > 1, density: density)
+            hiddenUntil: hidden[p.key], density: density, showHost: Set(store.projects.map(\.provider)).count > 1, pinned: pins.contains(p.key))
             .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
@@ -818,10 +818,6 @@ struct ProjectList: View {
     }
 }
 
-/// "5 minutes ago" in the app's language.
-func relative(_ d: Date) -> String {
-    d.formatted(Date.RelativeFormatStyle(presentation: .named, locale: appLocale))
-}
 
 /// A row can be dragged as the project's address into Notes or Mail beside the app (iPad); nothing without a domain.
 private struct DomainDrag: ViewModifier {

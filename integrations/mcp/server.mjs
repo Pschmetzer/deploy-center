@@ -1417,6 +1417,60 @@ const tools = [
       ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 999)), "--json"])),
   },
   {
+    name: "deploys_claude_report",
+    description:
+      "One day of Claude Code on this Mac (deploys claude-report --json): tokens and the estimated cost (API list prices) by model, the pull requests the sessions linked " +
+      "and how many are merged (asked with gh unless offline), the builds that failed (the journal), `waitedMin` (how long sessions waited for the user, each pause up to 4 hours) " +
+      "and the top 3 `wasters` with their hints (model does not fit the task, too long, no edit and no pull request). From the local transcripts; no message text. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        yesterday: { type: "boolean", description: "Yesterday instead of today." },
+        offline: { type: "boolean", description: "Do not ask GitHub whether the pull requests are merged." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Claude daily report", ...READ, openWorldHint: true },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["claude-report", ...(a.yesterday === true ? ["--yesterday"] : []), ...(a.offline === true ? ["--offline"] : []), "--json"])),
+  },
+  {
+    name: "deploys_long_sessions",
+    description:
+      "Claude Code sessions on this Mac that grew too long or took on several tasks (deploys long-sessions --json): the context of the last answer, all tokens, answers, prompts, " +
+      "compactions, and signs of more than one task (git branches, linked pull requests, a long prompt after a pause). Each with `reasons`, `tasks` and `long`; the advice is to archive it " +
+      "and start a new session (one task = one session). From the local transcripts; no message text. Read-only: nothing is archived or ended.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 999, description: "How many days back, today included (default 2)." },
+        all: { type: "boolean", description: "Also the sessions within the limits." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Long sessions", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["long-sessions", "--days", String(checkRange(a.days, "days", 2, 999)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
+    name: "deploys_model_check",
+    description:
+      "Claude Code sessions on this Mac whose model does not fit their task by the human's rule (deploys model-check --json): Opus for small things, Haiku for large implementation. " +
+      "Each with size (small, normal, large, hard), why, verdict (hint, info, ok) and the suggested model. From the local transcripts; no message text. " +
+      "Read-only and only a hint: this tool switches no model.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        days: { type: "integer", minimum: 1, maximum: 999, description: "How many days back, today included (default 1)." },
+        all: { type: "boolean", description: "Also the sessions that fit." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Model rule check", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["model-check", "--days", String(checkRange(a.days, "days", 1, 999)), ...(a.all === true ? ["--all"] : []), "--json"])),
+  },
+  {
     name: "deploys_repo_match",
     description:
       "The GitHub repo a project without a Git source most likely deploys from, by name (deploys repo-match --json): the best three of your repos and your organisations', scored 40 to 100. " +
@@ -1454,6 +1508,66 @@ const tools = [
     annotations: { title: "Deploy checklist", ...READ },
     json: true,
     run: async (a) => JSON.stringify(await jsonOf(["checklist", ...(a.project !== undefined && a.project !== null ? [checkProject(a.project)] : []), "--json"])),
+  },
+  {
+    name: "deploys_checklist_kind",
+    description:
+      "The kind of a task (deploys checklist kind --json): migration, auth, build-fix, api, ui, docs or small, from its text and the files it changes, with why, " +
+      "and the short checklist for that kind ({kind, why, also, scores, files, checklist: {title, source, points} or null for small}). Help for the work, never a gate. " +
+      "Read-only. The lists are Markdown files the user can replace.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        task: { type: "string", minLength: 1, maxLength: 4000, description: "The task as text." },
+        files: { type: "array", maxItems: 100, items: { type: "string", minLength: 1, maxLength: 300 }, description: "Paths the task changes (optional)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Checklist for a task", ...READ },
+    json: true,
+    run: async (a) => {
+      const task = typeof a.task === "string" ? a.task.trim() : "";
+      const files = Array.isArray(a.files) ? a.files : [];
+      if (!task && files.length === 0) throw new ToolError("Give the task as text, or the files it changes.");
+      if (files.some((f) => typeof f !== "string" || !f || f.startsWith("-") || f.length > 300)) throw new ToolError("files are paths: not empty, not starting with -, at most 300 characters each.");
+      return JSON.stringify(await jsonOf(["checklist", "kind", "--json", ...files.flatMap((f) => ["--file", f]), ...(task ? ["--task", task] : [])]));
+    },
+  },
+  {
+    name: "deploys_dispatch",
+    description:
+      "A list of tasks as 1 to 3 bundles, each with a suggested model (haiku for small tasks, sonnet for implementation, opus for architecture or hard bugs) " +
+      "and a ready session brief: the tasks with [dc-task:<id>] markers, the rule to start from origin/main, run the full type check before each push and open a pull request, " +
+      "and the checklist of each kind (deploys dispatch plan --json). Nothing is started, sent or saved: hand a brief to a session yourself, or show it to the human. " +
+      "The pull requests that come of it carry the markers: deploys_prs, deploys_sessions. Returns {repo, tasks, bundles: [{n, title, model, modelWhy, kinds, tasks: [{id, text, kind}], brief}], follow}.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        tasks: { type: "array", minItems: 1, maxItems: 30, items: { type: "string", minLength: 3, maxLength: 2000 }, description: "The tasks, one text each." },
+        repo: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$", description: "owner/name the sessions work in (optional; it goes into the briefs and the ids)." },
+        bundles: { type: "integer", minimum: 1, maximum: 3, description: "At most this many bundles (default 3)." },
+      },
+      required: ["tasks"],
+      additionalProperties: false,
+    },
+    annotations: { title: "Plan session briefs", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => {
+      const tasks = Array.isArray(a.tasks) ? a.tasks : [];
+      if (tasks.length === 0 || tasks.length > 30 || tasks.some((t) => typeof t !== "string" || t.trim().length < 3 || t.length > 2000)) {
+        throw new ToolError("tasks: 1 to 30 texts, each 3 to 2000 characters.");
+      }
+      const extra = [];
+      if (a.repo !== undefined && a.repo !== null) {
+        if (typeof a.repo !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(a.repo)) throw new ToolError("repo is owner/name.");
+        extra.push("--repo", a.repo);
+      }
+      if (a.bundles !== undefined && a.bundles !== null) {
+        if (![1, 2, 3].includes(a.bundles)) throw new ToolError("bundles is 1, 2 or 3.");
+        extra.push("--bundles", String(a.bundles));
+      }
+      return JSON.stringify(await jsonOf(["dispatch", "plan", ...tasks.flatMap((t) => ["--task", t]), ...extra, "--json"]));
+    },
   },
   {
     name: "deploys_notfound_check",
@@ -2106,12 +2220,32 @@ const tools = [
     },
   },
   {
+    name: "deploys_control_loops",
+    description:
+      "Claude Code sessions on this Mac that turn in circles (deploys control loops --json), with or without the plugin: the same error text (numbers aside) " +
+      "or the same tool call `n` times (default 3) within the last `min` minutes (default 10), from the local transcripts. Each {session, folder, kind, count, what, since}; " +
+      "`what` is cut and keys are masked. Read-only: nothing is stopped; telling a session to change course is for the human (deploys control send).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        n: { type: "integer", minimum: 2, maximum: 50, description: "How often the same error or call (default 3)." },
+        min: { type: "integer", minimum: 1, maximum: 1440, description: "Within how many minutes (default 10)." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Session control: sessions in circles", ...READ, openWorldHint: false },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["control", "loops", ...(a.n !== undefined && a.n !== null ? ["--n", String(checkRange(a.n, "n", 3, 50))] : []),
+      ...(a.min !== undefined && a.min !== null ? ["--min", String(checkRange(a.min, "min", 10, 1440))] : []), "--json"])),
+  },
+  {
     name: "deploys_control_list",
     description:
       "The Claude Code sessions on this Mac as they report themselves through the deploy-center plugin (option session_control; deploys control list --json): " +
       "per session id, folder (the last part of cwd), cwd, state (working, waiting = turn ended, ended, gone = process gone), lastAt, the Bash call that runs (bash.command, bashS seconds), " +
       "`calls` (its running Bash shells: pid, ageS, procs, command), `pending` (a message waits), `waitingS` (how long a session that ended its turn has waited for the human), `cpu` and `mb` (its processes), " +
       "and `stuck` with a `reason` (a Bash call over its `stuckAfterMin`, a per-command limit from deploys control limit, or no step for over stuckMin minutes, default 20). " +
+      "`loop` ({kind: error|call, count, what}) when it turns in circles (the same error or call 3 times within 10 minutes). " +
       "A Bash call that runs long can also be an approval nobody gave: say so instead of guessing. Read-only. Empty when the option is off.",
     inputSchema: {
       type: "object",

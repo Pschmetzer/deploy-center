@@ -15,6 +15,9 @@
 #                                                   sessions on this Mac (default 2); ttlHours: a handed-out item counts as
 #                                                   running that long (default 6), then it may go out again
 #   deploys dispatch schedule on|off|status         `tick --yes` every 10 minutes (launchd); turning it on is the consent
+#   deploys dispatch plan [<file>|-] [--task "text"]... [--repo <owner/name>] [--bundles 1|2|3] [--out <dir>]
+#                                                   a list of tasks as 1 to 3 bundles, each with a suggested model and a
+#                                                   ready session brief; starts nothing (lib/dispatchplan.sh)
 #
 # Where an item comes from: in each repo of `deploys repos` (or dispatch.json "repos": [dirs]) the files IDEEN*.md,
 # IDEAS*.md, BACKLOG*.md and TODO*.md at the top and in docs/, read from origin's default branch (fetched first), so
@@ -34,7 +37,10 @@
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
-# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room | deploys dispatch [list|tick|status|set|schedule] [--json]
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|status|set|schedule|plan] [--json]
+
+# shellcheck source=lib/dispatchplan.sh
+declare -F dispatch_plan_main >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/dispatchplan.sh" ] || . "${BASH_SOURCE[0]%/*}/dispatchplan.sh"
 
 DISPATCH_FILE="$CONFIG_DIR/dispatch.json"
 DISPATCH_STATE="$CONFIG_DIR/dispatch-state.json"
@@ -357,6 +363,7 @@ x_dispatch_main() {
         (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
       ;;
     set) dispatch_set "$@" ;;
+    plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
     schedule)
       case "${1:-status}" in
         on) require_write "dispatch schedule"; job_on "$DISPATCH_LABEL" 600 DeployCenter-dispatch dispatch tick --yes
@@ -367,6 +374,6 @@ x_dispatch_main() {
           if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
         *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
       esac ;;
-    *) die_usage "Usage: deploys dispatch [list|tick|status|set|schedule] [--json]" ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|status|set|schedule|plan] [--json]" ;;
   esac
 }

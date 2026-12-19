@@ -52,8 +52,8 @@ nachprüfen.
 ## Software-Stückliste (iPhone-App)
 
 Keine Fremdbibliotheken, keine Swift-Pakete, kein CocoaPods oder Carthage. App und Widgets nutzen nur Apples
-Frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (Kamera für den QR-Code), `BackgroundTasks`, `CoreImage` (zeichnet einen QR-Code), `CoreSpotlight`, `CoreTransferable` (ein Log oder eine Tabelle als Datei teilen),
-`CryptoKit`, `Foundation`, `GameController` (ist eine Hardware-Tastatur verbunden), `LocalAuthentication` (Face ID), `Network` (Netzzustand),
+Frameworks: `ActivityKit`, `AppIntents`, `AVFoundation` (Kamera für den QR-Code), `BackgroundTasks`, `Charts` (zeichnet das Diagramm der Deploy-Historie), `CoreImage` (zeichnet einen QR-Code), `CoreSpotlight`,
+`CoreTransferable` (teilt ein Protokoll als Datei), `CryptoKit`, `Foundation`, `GameController` (ist eine Hardware-Tastatur verbunden), `LocalAuthentication` (Face ID), `Network` (Netzzustand),
 `os` (Protokoll ohne Geheimnisse), `SafariServices` (öffnet eine Vorschau in der App), `Security` (Schlüsselbund), `SwiftUI`, `TipKit`, `UIKit`, `UniformTypeIdentifiers`,
 `UserNotifications`, `WidgetKit`. `ios/Tests/check-deps.py` hält diese Liste und den Code zusammen.
 

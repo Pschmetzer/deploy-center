@@ -36,6 +36,7 @@
     <string keyName="githubOAuthClientId"/>
     <boolean keyName="allowKeyEdit"/>
     <stringArray keyName="allowedLinkHosts"/>
+    <stringArray keyName="allowedEmailDomains"/>
   </dict>
   <presentation defaultLocale="en-US">
     <fieldGroup>
@@ -331,6 +332,16 @@
         <description>
           <language value="en-US">false: after set-up the keys cannot be replaced on the device; deleting them stays possible.</language>
           <language value="de-DE">false: nach der Einrichtung lassen sich die Schlüssel am Gerät nicht ersetzen; Löschen bleibt möglich.</language>
+        </description>
+      </field>
+      <field keyName="allowedEmailDomains" type="input">
+        <label>
+          <language value="en-US">Company e-mail domains</language>
+          <language value="de-DE">E-Mail-Domains der Firma</language>
+        </label>
+        <description>
+          <language value="en-US">Accounts at the hosts must use an address in one of these domains (example.com also allows eu.example.com).</language>
+          <language value="de-DE">Konten bei den Hosts müssen eine Adresse in einer dieser Domains haben (example.com erlaubt auch eu.example.com).</language>
         </description>
       </field>
     </fieldGroup>

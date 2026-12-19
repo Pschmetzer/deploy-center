@@ -112,86 +112,86 @@ diese Lücke zuerst.
 
 ## B. Rollen, Beobachter und Rechte auf dem iPhone
 
-81. Beobachter-Modus auf dem iPhone: keine Deploy-, Rollback-, Abbruch-Knöpfe. — `SettingsView.swift`, `ProjectDetail.swift` — Leute, die nur schauen sollen — S — Mac
-82. Reine Logik `Role {viewer, deployer, admin}` mit `may(_ action)`. — neu `ios/App/Roles.swift` — eine Stelle entscheidet — S — Cloud
-83. Aktionen-Liste als Enum (`deploy`, `rollback`, `cancel`, `promote`, `redeploy`, `bulkDeploy`, `exportData`). — `Roles.swift` — vollständig prüfbar — S — Cloud
-84. Test: Beobachter darf nichts davon, Deployer alles außer Policy ändern. — `ios/Tests` — Absicherung — S — Cloud
-85. Beobachter-Schalter mit Face ID ausschalten, Einschalten ohne. — `SettingsView.swift` — wie beim Mac: Lockern braucht Bestätigung — S — Mac
-86. Fußzeile „Beobachter“ wie auf dem Mac. — `ListExtras.swift` — sichtbarer Zustand — S — Mac
-87. Beobachter aus `deploy-center.json` (`observers` enthält den GitHub-Login des Tokens). — neu `TeamFile.swift` — gleiche Regel wie CLI — M — Cloud
-88. Reine Logik: `deploy-center.json` lesen (defaults, projects, observers, approvals, approvalsValidHours, freeze). — `TeamFile.swift` — iPhone kennt Teamregeln — M — Cloud
-89. Zusammenführung wie `lib/team.sh`: Plattform < Repo-Defaults < Projekt-Eintrag; lokal nur verschärfen. — `TeamFile.swift` — identisch zur CLI — M — Cloud
-90. Gemeinsame Test-Fixtures für CLI und iPhone (`tests/fixtures/team/*.json`, erwartete Ergebnisse). — `ios/Tests/fixtures` — beide Seiten gleich — S — Cloud
-91. Teamdatei über `api.github.com/repos/<r>/contents/deploy-center.json` laden (ETag, 10 min Cache). — `ClientGitHub.swift` — kein neuer Host — M — Mac
-92. Teamdatei-Cache mit Ablauf und „veraltet“-Markierung. — `HistoryCache.swift` — offline sicher — S — Cloud
-93. Teamdatei fehlerhaft → Deploy-Knopf gesperrt mit Erklärung (fail closed), Einstellung „lockern“ nur per MDM. — `TeamFile.swift` — kein stilles Umgehen — S — Cloud
-94. Anzeige der geltenden Teamregeln je Projekt im Detail („2 Freigaben nötig, Freeze Fr 14–Mo 8“). — `ProjectDetail.swift` — Transparenz — S — Mac
-95. Quelle der Regel nennen (Repo-Datei, MDM, lokal). — `TeamFile.swift` — nachvollziehbar — S — Cloud
-96. Rolle aus MDM (`role=viewer`) gewinnt gegen lokale Einstellung. — `ManagedConfig.swift` (E) — zentral steuerbar — S — Cloud
-97. Strengste Rolle gewinnt (MDM, Teamdatei, lokal). — `Roles.swift` — nur verschärfen — S — Cloud
-98. Siri und Kurzbefehle respektieren die Rolle (PrepareDeployIntent sagt „nur Beobachter“). — `Intents.swift` — keine Hintertür — S — Mac
-99. Mitteilungsaktion „Erneut deployen“ entfällt für Beobachter. — `NotePlan.swift` — keine Hintertür — S — Cloud
-100. Widget-Steuerelemente ohne Deploy-Aktion für Beobachter. — `widgets/WidgetControls.swift` — keine Hintertür — S — Mac
-101. Deep-Link `deploycenter://deploy` prüft die Rolle (heute nur anzeigen; Regel festschreiben). — `DeployCenterApp.swift` — keine Hintertür — S — Mac
-102. Prüfung (Python): jede Stelle, die `deploy(`/`rollback(`/`cancelBuild(` aufruft, geht über `Roles.may`. — neu `ios/Tests/check-gates.py` — keine vergessene Stelle — M — Cloud
-103. Rolle „Release-Manager“: darf Produktions-Deploys, andere nur Previews. — `Roles.swift` — feinere Trennung — S — Cloud
-104. Projektbezogene Rollen (Deployer für `shop-*`, Beobachter sonst) mit Präfix-Muster wie `x-owners`. — `Roles.swift` — Team-Zuständigkeit — M — Cloud
-105. Reine Logik Muster-Abgleich wie CLI: exakter Name > `platform:name` > längstes Präfix. — `Roles.swift` — gleiches Verhalten wie `owners` — S — Cloud
-106. Besitzer (`owners.json` vom Mac) auf dem iPhone anzeigen. — Snapshot/Link — wer ist zuständig — S — Mac
-107. DeploySnapshot.Project bekommt optional `owner`. — `shared/DeploySnapshot.swift` — Weitergabe vom Mac — S — Cloud
-108. Filter `owner:team-web` in der Suche. — `ListQuery.swift` — eigene Projekte finden — S — Cloud
-109. „Meine Projekte“ = Besitzer passt zum Login. — `ListQuery.swift` — Fokus — S — Cloud
-110. Rolle in der Diagnose (nur Rollenname). — `Diagnostics.swift` — Support — S — Cloud
-111. Rollenwechsel ins Audit-Log (D). — `AuditLog.swift` — nachvollziehbar — S — Cloud
-112. Admin-PIN für Policy-Änderungen am Gerät (zusätzlich zu Face ID), optional per MDM. — `SettingsView.swift` — geteilte Geräte — M — Mac
-113. Reine Logik PIN-Prüfung mit Sperre nach 5 Fehlversuchen und wachsender Wartezeit. — neu `AdminPin.swift` — kein Durchprobieren — S — Cloud
-114. PIN nur als gesalzener Hash im Schlüsselbund. — `Keychain.swift` — kein Klartext — S — Cloud
-115. Geteiltes Gerät (Bereitschafts-iPhone): Modus „Schicht“, Nutzer meldet sich mit eigenem Token an, Abmelden am Schichtende. — `Accounts.swift` — Bereitschaftsgeräte — L — Mac
-116. Reine Logik Schichtende: automatische Abmeldung zu fester Zeit. — `WorkHours.swift` — kein vergessenes Abmelden — S — Cloud
-117. Doku: Rollenmodell des iPhones und Verhältnis zu Anbieter-Rollen (Anbieter bleibt die echte Grenze). — `docs/IPHONE.md`, `docs/TEAM.md` — ehrliche Erwartung — S — Cloud
-118. Hinweis „Rolle hier ist keine Zugriffskontrolle; der Schlüssel kann mehr“ wie beim Mac. — `SettingsView.swift` — Ehrlichkeit — S — Mac
-119. Empfehlung: Lese-Token für Beobachter (Vercel „read-only“ gibt es nicht → Hinweis auf Viewer-Rolle). — Doku — minimale Rechte — S — Cloud
-120. Erkennen, dass der Schlüssel mehr darf als die Rolle braucht (Deployer-Token bei Beobachter). — `KeyHealth.swift` — Least Privilege — M — Mac
-121. Reine Logik: Rolle vs. Token-Rechte → Hinweis-Text. — `KeyHealth.swift` — testbar — S — Cloud
-122. Teamdatei-Feld `iphone: {allowDeploy: false}` (neu, CLI ignoriert unbekannt). — `lib/team.sh` Doku, `TeamFile.swift` — Team sperrt Handy-Deploys — S — Cloud
-123. CLI `deploys team show <project>` zeigt auch iPhone-Regeln. — `lib/team.sh` — eine Wahrheit — S — Cloud
-124. Schema `docs/deploy-center.schema.json` um `iphone`-Block ergänzen. — Schema — Editor-Hilfe — S — Cloud
-125. Teamdatei-Feld `allowRollbackFromPhone`. — Schema, `TeamFile.swift` — Rollback als Notfallweg erlauben, Deploy nicht — S — Cloud
-126. Teamdatei-Feld `requireBiometricsOnly` (kein Gerätecode). — Schema — strengere Bestätigung — S — Cloud
-127. Teamdatei-Feld `phoneMaxBulk` (höchstens N Projekte auf einmal). — Schema, `Roles.swift` — begrenzt Schaden — S — Cloud
-128. Reine Logik Bulk-Grenze in `deployMany`. — `LiveDeploy.swift` → Logik — testbar — S — Cloud
-129. Teamdatei-Feld `phoneHours` (Deploys vom Handy nur in Arbeitszeit). — Schema, `WorkHours.swift` — nachts kein Daumen-Deploy — S — Cloud
-130. Hinweis im Deploy-Dialog, welche Teamregel greift. — `Asks.swift` — keine Überraschung — S — Mac
-131. Rolle „Notfall“: Rollback ja, Deploy nein. — `Roles.swift` — Bereitschaft — S — Cloud
-132. Break-Glass: Notfall-Deploy trotz Sperre mit Pflicht-Grund, ins Team-Journal und Audit-Log. — `Asks.swift`, `AuditLog.swift` — wie `--force` — M — Mac
-133. Reine Logik Break-Glass-Grund (mind. 10 Zeichen, kein reiner Platzhalter wie „test“). — neu — sinnvolle Gründe — S — Cloud
-134. Break-Glass erzeugt Ticket-Text zum Teilen (Commit, Grund, Zeit, wer). — Logik — Nachbereitung — S — Cloud
-135. Break-Glass nur n-mal pro Tag (Teamdatei). — Schema — kein Dauer-Umgehen — S — Cloud
-136. CLI liest iPhone-Break-Glass aus Team-Journal-Exports (siehe D) in `deploys team journal`. — `lib/team.sh` — eine Liste — M — Cloud
-137. Rolle sichtbar im Kopf der Einstellungen („Rolle: Beobachter · aus MDM“). — `SettingsView.swift` — klar — S — Mac
-138. VoiceOver-Text für Rolle und Sperrgrund. — Views — barrierefrei — S — Mac
-139. Leerer Zustand „Keine Projekte mit Deploy-Recht“ im Mehrfachauswahl-Modus. — `ListTools.swift` — klar — S — Mac
-140. Mehrfachauswahl blendet Projekte ohne Recht aus und zählt sie. — `ListTools.swift` — keine halben Läufe — S — Cloud
-141. Reine Logik: Auswahl filtern nach `Roles.may` und Teamregeln, mit Begründung je Projekt. — `ListTools.swift` — testbar — S — Cloud
-142. Prüfung: kein neuer Deploy-Pfad ohne Test in `ios/Tests` (Python sucht Aufrufe). — `check-gates.py` — Regel erzwingen — S — Cloud
-143. Doku-Abschnitt in `SECURITY-MODEL.md`: „iPhone und Teamregeln“. — Doku — Prüfer finden es — S — Cloud
-144. GitHub-Environments lesen (`/repos/<r>/environments`): Required Reviewers anzeigen. — `ClientGitHub.swift` — GitHub-eigene Freigaben sichtbar — M — Mac
-145. Reine Logik: Environment-Schutzregeln (reviewers, wait_timer, branch policy) → Text. — neu `EnvProtection.swift` — testbar — S — Cloud
-146. Wartende GitHub-Deployments mit „Review pending“ als Zustand. — `ClientGitHub.swift` — sieht blockierte Deploys — M — Mac
-147. Vercel Deployment Protection (Passwort/SSO für Previews) anzeigen. — `ClientVercel.swift` — weiß, warum ein Preview-Link fragt — S — Mac
-148. Reine Logik: Vercel `ssoProtection`/`passwordProtection` Felder deuten. — `ClientVercel.swift` Logik — testbar — S — Cloud
-149. Hinweis „Preview öffentlich“ als Risiko, wenn keine Protection. — `RiskHint` — Datenschutz — S — Cloud
-150. Render-Service „suspended“ vs. „no permission“ unterscheiden. — `ClientRender.swift` — klare Ursache — S — Cloud
-151. Teamdatei-Validierung in der App mit Zeilenhinweis (welches Feld falsch). — `TeamFile.swift` — schnell behoben — S — Cloud
-152. CLI `deploys team lint` prüft auch die iPhone-Felder. — `lib/team.sh` — gleiche Prüfung — S — Cloud
-153. Teamdatei-Signatur: optional nur Dateien vom Default-Branch mit geschütztem Branch akzeptieren (Branch-Protection lesen). — `TeamFile.swift` — keine Regeln aus Feature-Branches — M — Mac
-154. Reine Logik: Branch-Schutz-Antwort deuten (required reviews ≥1). — neu — testbar — S — Cloud
-155. Warnung, wenn Teamdatei kürzlich geändert (letzte 24 h) und von wem. — `ClientGitHub.swift` — Manipulation sichtbar — S — Mac
-156. Doku: Beispiel `deploy-center.json` mit iPhone-Block (erfundene Namen). — `docs/TEAM.md` — kopierbar — S — Cloud
-157. Test-Fixture: Teamdatei mit unbekannten Feldern bleibt gültig. — `ios/Tests` — vorwärtskompatibel — S — Cloud
-158. Test-Fixture: Teamdatei mit falschen Typen → fail closed. — `ios/Tests` — sicher — S — Cloud
-159. Rolle im Widget-Snapshot (Widget zeigt Schloss statt Deploy-Knopf). — `shared/DeploySnapshot.swift` — konsistent — S — Cloud
-160. Kurzer Hilfe-Text je Rolle (was darf ich, wer gibt mehr Rechte). — `Roles.swift` (Texte) — Selbsthilfe — S — Cloud
+81. Beobachter-Modus auf dem iPhone: keine Deploy-, Rollback-, Abbruch-Knöpfe. — `SettingsView.swift`, `ProjectDetail.swift` — Leute, die nur schauen sollen — S — Mac — ⏭ Mac: Knöpfe ausblenden ist SwiftUI; das Gate `refusedByRole` in `PhoneStore` lehnt jeden Deploy, Rollback und Abbruch eines Beobachters schon ab
+82. Reine Logik `Role {viewer, deployer, admin}` mit `may(_ action)`. — neu `ios/App/Roles.swift` — eine Stelle entscheidet — S — Cloud — ✅ `ios/App/Roles.swift` (`Roles.may`, `refusal`)
+83. Aktionen-Liste als Enum (`deploy`, `rollback`, `cancel`, `promote`, `redeploy`, `bulkDeploy`, `exportData`). — `Roles.swift` — vollständig prüfbar — S — Cloud — ✅ `Roles.Action` (deploy, preview, rollback, cancel, promote, redeploy, bulkDeploy, exportData, changePolicy)
+84. Test: Beobachter darf nichts davon, Deployer alles außer Policy ändern. — `ios/Tests` — Absicherung — S — Cloud — ✅ `ios/Tests/roles-tests.swift`
+85. Beobachter-Schalter mit Face ID ausschalten, Einschalten ohne. — `SettingsView.swift` — wie beim Mac: Lockern braucht Bestätigung — S — Mac — ⏭ Mac: Schalter in SwiftUI; Regel `Roles.needsConfirmation` (lockern braucht Face ID)
+86. Fußzeile „Beobachter“ wie auf dem Mac. — `ListExtras.swift` — sichtbarer Zustand — S — Mac — ⏭ Mac: Fußzeile ist SwiftUI; Text `Roles.header`
+87. Beobachter aus `deploy-center.json` (`observers` enthält den GitHub-Login des Tokens). — neu `TeamFile.swift` — gleiche Regel wie CLI — M — Cloud — ✅ Beobachter-Regel in `TeamRules.isObserver`/`decide` (Bestand), Rolle über `Roles.fromTeam`
+88. Reine Logik: `deploy-center.json` lesen (defaults, projects, observers, approvals, approvalsValidHours, freeze). — `TeamFile.swift` — iPhone kennt Teamregeln — M — Cloud — ✅ `TeamRules.parse` (Bestand), jetzt mit allen `iphone`-Feldern
+89. Zusammenführung wie `lib/team.sh`: Plattform < Repo-Defaults < Projekt-Eintrag; lokal nur verschärfen. — `TeamFile.swift` — identisch zur CLI — M — Cloud — ✅ `TeamRules.rules(for:)` (Bestand); das iPhone hat keine lokale Teamdatei, verschärft wird über MDM und Rolle
+90. Gemeinsame Test-Fixtures für CLI und iPhone (`tests/fixtures/team/*.json`, erwartete Ergebnisse). — `ios/Tests/fixtures` — beide Seiten gleich — S — Cloud — ✅ `ios/Tests/fixtures/team/*.json` (Bestand), `iphone-cases.json` um die neuen Felder ergänzt; CLI (`tests/ios-rule-tests.sh`) und Swift prüfen dieselben Fälle
+91. Teamdatei über `api.github.com/repos/<r>/contents/deploy-center.json` laden (ETag, 10 min Cache). — `ClientGitHub.swift` — kein neuer Host — M — Mac — ⏭ Mac: Abruf in `PhoneStore` braucht Xcode; Cache `TeamFileCache` (B92) und Regeln `TeamRules` stehen
+92. Teamdatei-Cache mit Ablauf und „veraltet“-Markierung. — `HistoryCache.swift` — offline sicher — S — Cloud — ✅ `TeamFileCache` in `EnvProtection.swift` (frisch 10 min, veraltet, nach 7 Tagen fail closed)
+93. Teamdatei fehlerhaft → Deploy-Knopf gesperrt mit Erklärung (fail closed), Einstellung „lockern“ nur per MDM. — `TeamFile.swift` — kein stilles Umgehen — S — Cloud — ✅ `TeamRules.decide` (Code `file`, Bestand) und Test mit falschen Typen; lockern gibt es gar nicht
+94. Anzeige der geltenden Teamregeln je Projekt im Detail („2 Freigaben nötig, Freeze Fr 14–Mo 8“). — `ProjectDetail.swift` — Transparenz — S — Mac — ⏭ Mac: Anzeige im Detail ist SwiftUI; Texte aus `TeamRules.says`, `Roles.header`
+95. Quelle der Regel nennen (Repo-Datei, MDM, lokal). — `TeamFile.swift` — nachvollziehbar — S — Cloud — ✅ `Roles.Source`, `Effective.source`
+96. Rolle aus MDM (`role=viewer`) gewinnt gegen lokale Einstellung. — `ManagedConfig.swift` (E) — zentral steuerbar — S — Cloud — ✅ `Roles.current`: MDM zuerst, bei gleicher Strenge genannt
+97. Strengste Rolle gewinnt (MDM, Teamdatei, lokal). — `Roles.swift` — nur verschärfen — S — Cloud — ✅ `Roles.effective` (Schnittmenge der Rechte)
+98. Siri und Kurzbefehle respektieren die Rolle (PrepareDeployIntent sagt „nur Beobachter“). — `Intents.swift` — keine Hintertür — S — Mac — ✅ jeder Kurzbefehl endet in `PhoneStore.deploy`, und dort fragt `refusedByRole` die Rolle; die Ablehnung nennt Rolle und Quelle
+99. Mitteilungsaktion „Erneut deployen“ entfällt für Beobachter. — `NotePlan.swift` — keine Hintertür — S — Cloud — ✅ `Roles.noteActions`; die Mitteilungsaktion läuft zudem durch `refusedByRole`
+100. Widget-Steuerelemente ohne Deploy-Aktion für Beobachter. — `widgets/WidgetControls.swift` — keine Hintertür — S — Mac — ✅ Widget-Steuerelemente öffnen nur die Frage der App, die durch `refusedByRole` geht; dazu `DeploySnapshot.role`/`widgetMayDeploy` (B159)
+101. Deep-Link `deploycenter://deploy` prüft die Rolle (heute nur anzeigen; Regel festschreiben). — `DeployCenterApp.swift` — keine Hintertür — S — Mac — ✅ der Deep-Link zeigt nur an (check-security.py); jeder Deploy-Weg geht durch `refusedByRole` (`check-role-gates.py`)
+102. Prüfung (Python): jede Stelle, die `deploy(`/`rollback(`/`cancelBuild(` aufruft, geht über `Roles.may`. — neu `ios/Tests/check-gates.py` — keine vergessene Stelle — M — Cloud — ✅ `ios/Tests/check-role-gates.py` (in `ios/test.sh`)
+103. Rolle „Release-Manager“: darf Produktions-Deploys, andere nur Previews. — `Roles.swift` — feinere Trennung — S — Cloud — ✅ `Roles.Role.releaseManager`, `.developer` (nur Previews)
+104. Projektbezogene Rollen (Deployer für `shop-*`, Beobachter sonst) mit Präfix-Muster wie `x-owners`. — `Roles.swift` — Team-Zuständigkeit — M — Cloud — ✅ `Roles.projectRole` (Muster wie `x-owners`)
+105. Reine Logik Muster-Abgleich wie CLI: exakter Name > `platform:name` > längstes Präfix. — `Roles.swift` — gleiches Verhalten wie `owners` — S — Cloud — ✅ `Roles.projectRole` über `Owners.owner`: platform:name, Name, längstes Präfix; unbekannte Rolle = Beobachter
+106. Besitzer (`owners.json` vom Mac) auf dem iPhone anzeigen. — Snapshot/Link — wer ist zuständig — S — Mac — ⏭ Mac: Anzeige ist SwiftUI; Feld `DeploySnapshot.Project.owner` (B107)
+107. DeploySnapshot.Project bekommt optional `owner`. — `shared/DeploySnapshot.swift` — Weitergabe vom Mac — S — Cloud — ✅ `DeploySnapshot.Project.owner`
+108. Filter `owner:team-web` in der Suche. — `ListQuery.swift` — eigene Projekte finden — S — Cloud — ✅ `ListSearch` `owner:` und `-owner:`
+109. „Meine Projekte“ = Besitzer passt zum Login. — `ListQuery.swift` — Fokus — S — Cloud — ✅ `ListSearch` `owner:me`/`besitzer:ich`
+110. Rolle in der Diagnose (nur Rollenname). — `Diagnostics.swift` — Support — S — Cloud — ✅ `Roles.diagnosis` (nur Rollen-Code und Quelle)
+111. Rollenwechsel ins Audit-Log (D). — `AuditLog.swift` — nachvollziehbar — S — Cloud — ✅ `AuditLog.Event.roleChanged`, `Roles.auditDetail`; `deploys audit` liest es
+112. Admin-PIN für Policy-Änderungen am Gerät (zusätzlich zu Face ID), optional per MDM. — `SettingsView.swift` — geteilte Geräte — M — Mac — ⏭ Mac: PIN-Eingabe ist SwiftUI; Logik `AdminPin` (B113, B114)
+113. Reine Logik PIN-Prüfung mit Sperre nach 5 Fehlversuchen und wachsender Wartezeit. — neu `AdminPin.swift` — kein Durchprobieren — S — Cloud — ✅ `ios/App/AdminPin.swift` (5 Fehlversuche, 1/5/15/60 min)
+114. PIN nur als gesalzener Hash im Schlüsselbund. — `Keychain.swift` — kein Klartext — S — Cloud — ✅ `AdminPin.stored`: gesalzener, gestreckter SHA-256, Eintrag `adminPin` (in `Wipe`)
+115. Geteiltes Gerät (Bereitschafts-iPhone): Modus „Schicht“, Nutzer meldet sich mit eigenem Token an, Abmelden am Schichtende. — `Accounts.swift` — Bereitschaftsgeräte — L — Mac — ⏭ Mac, L: Schichtmodus mit An- und Abmelden braucht Xcode und ein Gerät; Schichtende `WorkHours` (B116)
+116. Reine Logik Schichtende: automatische Abmeldung zu fester Zeit. — `WorkHours.swift` — kein vergessenes Abmelden — S — Cloud — ✅ `WorkHours.end`, `WorkHours.shiftOver`
+117. Doku: Rollenmodell des iPhones und Verhältnis zu Anbieter-Rollen (Anbieter bleibt die echte Grenze). — `docs/IPHONE.md`, `docs/TEAM.md` — ehrliche Erwartung — S — Cloud — ✅ `docs/IPHONE.md` „Roles on the phone“ (en/de), `docs/TEAM.md`
+118. Hinweis „Rolle hier ist keine Zugriffskontrolle; der Schlüssel kann mehr“ wie beim Mac. — `SettingsView.swift` — Ehrlichkeit — S — Mac — ⏭ Mac: Hinweis in den Einstellungen ist SwiftUI; Text `Roles.notAccessControl`, in der Doku schon
+119. Empfehlung: Lese-Token für Beobachter (Vercel „read-only“ gibt es nicht → Hinweis auf Viewer-Rolle). — Doku — minimale Rechte — S — Cloud — ✅ `docs/IPHONE.md` (Viewer-Rolle, Vercel ohne Lese-Token)
+120. Erkennen, dass der Schlüssel mehr darf als die Rolle braucht (Deployer-Token bei Beobachter). — `KeyHealth.swift` — Least Privilege — M — Mac — ⏭ Mac: Anzeige in „Limits und Schlüssel“; Rolle je Team aus `Vercel.teamDetails`, Hinweis `ProviderRole.excessHint`
+121. Reine Logik: Rolle vs. Token-Rechte → Hinweis-Text. — `KeyHealth.swift` — testbar — S — Cloud — ✅ `ProviderRole.excessHint`
+122. Teamdatei-Feld `iphone: {allowDeploy: false}` (neu, CLI ignoriert unbekannt). — `lib/team.sh` Doku, `TeamFile.swift` — Team sperrt Handy-Deploys — S — Cloud — ✅ Bestand (`iphone.allowDeploy`), jetzt mit `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay`
+123. CLI `deploys team show <project>` zeigt auch iPhone-Regeln. — `lib/team.sh` — eine Wahrheit — S — Cloud — ✅ `deploys team ask` (ein `team show` gibt es nicht) zeigt alle iPhone-Regeln, auch `--json`
+124. Schema `docs/deploy-center.schema.json` um `iphone`-Block ergänzen. — Schema — Editor-Hilfe — S — Cloud — ✅ `docs/deploy-center.schema.json` `iphone` mit allen Feldern
+125. Teamdatei-Feld `allowRollbackFromPhone`. — Schema, `TeamFile.swift` — Rollback als Notfallweg erlauben, Deploy nicht — S — Cloud — ✅ `iphone.allowRollback` (TeamRules, CLI, Schema, Fixture; Code `phone.rollback`)
+126. Teamdatei-Feld `requireBiometricsOnly` (kein Gerätecode). — Schema — strengere Bestätigung — S — Cloud — ✅ `iphone.biometricsOnly` (TeamRules, CLI, Schema, Fixture)
+127. Teamdatei-Feld `phoneMaxBulk` (höchstens N Projekte auf einmal). — Schema, `Roles.swift` — begrenzt Schaden — S — Cloud — ✅ `iphone.maxBulk` (TeamRules, CLI, Schema, Fixture)
+128. Reine Logik Bulk-Grenze in `deployMany`. — `LiveDeploy.swift` → Logik — testbar — S — Cloud — ✅ `Roles.bulkLimit`, `Roles.refusal(.bulkDeploy)`; `PhoneStore.deployMany` fragt es
+129. Teamdatei-Feld `phoneHours` (Deploys vom Handy nur in Arbeitszeit). — Schema, `WorkHours.swift` — nachts kein Daumen-Deploy — S — Cloud — ✅ Bestand (`iphone.hours`), Zeitfenster-Logik auch in `WorkHours`
+130. Hinweis im Deploy-Dialog, welche Teamregel greift. — `Asks.swift` — keine Überraschung — S — Mac — ⏭ Mac: Hinweis im Deploy-Dialog (`Asks.swift`) ist SwiftUI; Gründe aus `TeamRules.decide`
+131. Rolle „Notfall“: Rollback ja, Deploy nein. — `Roles.swift` — Bereitschaft — S — Cloud — ✅ `Roles.Role.emergency`
+132. Break-Glass: Notfall-Deploy trotz Sperre mit Pflicht-Grund, ins Team-Journal und Audit-Log. — `Asks.swift`, `AuditLog.swift` — wie `--force` — M — Mac — ⏭ Mac: Dialog mit Pflichtgrund ist SwiftUI; Logik `BreakGlass`, Audit-Ereignis `deploy.breakglass`
+133. Reine Logik Break-Glass-Grund (mind. 10 Zeichen, kein reiner Platzhalter wie „test“). — neu — sinnvolle Gründe — S — Cloud — ✅ `BreakGlass.problem`
+134. Break-Glass erzeugt Ticket-Text zum Teilen (Commit, Grund, Zeit, wer). — Logik — Nachbereitung — S — Cloud — ✅ `BreakGlass.ticket`
+135. Break-Glass nur n-mal pro Tag (Teamdatei). — Schema — kein Dauer-Umgehen — S — Cloud — ✅ `iphone.breakGlassPerDay`, `BreakGlass.allowed`/`usedToday`
+136. CLI liest iPhone-Break-Glass aus Team-Journal-Exports (siehe D) in `deploys team journal`. — `lib/team.sh` — eine Liste — M — Cloud — ✅ `deploys audit list --action force` zeigt `deploy.breakglass` des iPhones neben den `--force`-Deploys
+137. Rolle sichtbar im Kopf der Einstellungen („Rolle: Beobachter · aus MDM“). — `SettingsView.swift` — klar — S — Mac — ⏭ Mac: Kopf der Einstellungen ist SwiftUI; Text `Roles.header`
+138. VoiceOver-Text für Rolle und Sperrgrund. — Views — barrierefrei — S — Mac — ⏭ Mac: VoiceOver-Labels sind SwiftUI; Text `Roles.spoken`
+139. Leerer Zustand „Keine Projekte mit Deploy-Recht“ im Mehrfachauswahl-Modus. — `ListTools.swift` — klar — S — Mac — ⏭ Mac: leerer Zustand ist SwiftUI; Zählung `Roles.skippedText`
+140. Mehrfachauswahl blendet Projekte ohne Recht aus und zählt sie. — `ListTools.swift` — keine halben Läufe — S — Cloud — ✅ `Roles.selectable` (zählt und begründet die ausgelassenen)
+141. Reine Logik: Auswahl filtern nach `Roles.may` und Teamregeln, mit Begründung je Projekt. — `ListTools.swift` — testbar — S — Cloud — ✅ `Roles.selectable` mit Teamregel-Ablehnung je Projekt
+142. Prüfung: kein neuer Deploy-Pfad ohne Test in `ios/Tests` (Python sucht Aufrufe). — `check-gates.py` — Regel erzwingen — S — Cloud — ✅ `check-role-gates.py`: jede Aktion, die `refusedByRole` nennt, braucht einen Test in `ios/Tests`
+143. Doku-Abschnitt in `SECURITY-MODEL.md`: „iPhone und Teamregeln“. — Doku — Prüfer finden es — S — Cloud — ✅ `docs/SECURITY-MODEL.md` „The iPhone app and team rules“ (en/de)
+144. GitHub-Environments lesen (`/repos/<r>/environments`): Required Reviewers anzeigen. — `ClientGitHub.swift` — GitHub-eigene Freigaben sichtbar — M — Mac — ⏭ Mac: Abruf in `ClientGitHub` und Anzeige; Deutung `EnvProtection.environment` (B145)
+145. Reine Logik: Environment-Schutzregeln (reviewers, wait_timer, branch policy) → Text. — neu `EnvProtection.swift` — testbar — S — Cloud — ✅ `EnvProtection.environment`, `text`
+146. Wartende GitHub-Deployments mit „Review pending“ als Zustand. — `ClientGitHub.swift` — sieht blockierte Deploys — M — Mac — ⏭ Mac: Abruf der Deployments und Zustand in der Liste; Deutung `EnvProtection.waitingForReview`
+147. Vercel Deployment Protection (Passwort/SSO für Previews) anzeigen. — `ClientVercel.swift` — weiß, warum ein Preview-Link fragt — S — Mac — ⏭ Mac: Anzeige im Detail; Deutung `EnvProtection.vercel` (B148)
+148. Reine Logik: Vercel `ssoProtection`/`passwordProtection` Felder deuten. — `ClientVercel.swift` Logik — testbar — S — Cloud — ✅ `EnvProtection.vercel`
+149. Hinweis „Preview öffentlich“ als Risiko, wenn keine Protection. — `RiskHint` — Datenschutz — S — Cloud — ✅ `EnvProtection.previewRisk`
+150. Render-Service „suspended“ vs. „no permission“ unterscheiden. — `ClientRender.swift` — klare Ursache — S — Cloud — ✅ `AccountScope.render` (`.suspended` gegen `.role`/`.workspace`)
+151. Teamdatei-Validierung in der App mit Zeilenhinweis (welches Feld falsch). — `TeamFile.swift` — schnell behoben — S — Cloud — ✅ Bestand: Probleme nennen den Feldpfad (`projects.shop.iphone.maxBulk: …`), mit Test
+152. CLI `deploys team lint` prüft auch die iPhone-Felder. — `lib/team.sh` — gleiche Prüfung — S — Cloud — ✅ `deploys team validate` (ein `team lint` gibt es nicht) prüft alle `iphone`-Felder; Test in `tests/team-tests.sh`
+153. Teamdatei-Signatur: optional nur Dateien vom Default-Branch mit geschütztem Branch akzeptieren (Branch-Protection lesen). — `TeamFile.swift` — keine Regeln aus Feature-Branches — M — Mac — ⏭ Mac: Branch-Schutz lesen braucht `PhoneStore`; Regel `EnvProtection.fileTrusted` (B154)
+154. Reine Logik: Branch-Schutz-Antwort deuten (required reviews ≥1). — neu — testbar — S — Cloud — ✅ `EnvProtection.requiredReviews`, `fileTrusted`
+155. Warnung, wenn Teamdatei kürzlich geändert (letzte 24 h) und von wem. — `ClientGitHub.swift` — Manipulation sichtbar — S — Mac — ⏭ Mac: Abruf in `ClientGitHub`; Text `EnvProtection.recentChange`
+156. Doku: Beispiel `deploy-center.json` mit iPhone-Block (erfundene Namen). — `docs/TEAM.md` — kopierbar — S — Cloud — ✅ `docs/TEAM.md` Beispiel mit `iphone`-Block (en/de)
+157. Test-Fixture: Teamdatei mit unbekannten Feldern bleibt gültig. — `ios/Tests` — vorwärtskompatibel — S — Cloud — ✅ `roles-tests.swift`
+158. Test-Fixture: Teamdatei mit falschen Typen → fail closed. — `ios/Tests` — sicher — S — Cloud — ✅ `roles-tests.swift` (fail closed)
+159. Rolle im Widget-Snapshot (Widget zeigt Schloss statt Deploy-Knopf). — `shared/DeploySnapshot.swift` — konsistent — S — Cloud — ✅ `DeploySnapshot.role`, `widgetMayDeploy`
+160. Kurzer Hilfe-Text je Rolle (was darf ich, wer gibt mehr Rechte). — `Roles.swift` (Texte) — Selbsthilfe — S — Cloud — ✅ `Roles.Role.help`
 
 ## C. Freigaben und Vier-Augen-Prinzip auf dem iPhone
 
@@ -550,32 +550,32 @@ diese Lücke zuerst.
 501. ✅ GitHub-Token-Art erkennen (`ghp_` klassisch, `github_pat_` fein granular, `gho_` OAuth) und anzeigen. — `KeyHealth.swift` — Policy „nur fein granular“ prüfbar — S — Cloud — KeyPolicy.kind, MDM githubFineGrainedOnly
 502. ✅ Reine Logik Token-Art aus Präfix (ohne den Rest zu speichern). — `KeyHealth.swift` — testbar — S — Cloud
 503. ✅ Fein granulares Token: Ablaufdatum aus `github-authentication-token-expiration` (vorhanden) plus Warnung 14/7/1 Tage vorher. — `KeyHealth.swift`, `NotePlan.swift` — kein Ausfall am Montagmorgen — S — Cloud — KeyPolicy.warnStep/shouldNotify
-504. Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). — `ClientGitHub.swift` — erklärt fehlende Daten — M — Mac
-505. Klassisches Token mit `repo`-Scope → Hinweis „schreibt alles; fein granular nur lesen reicht“ (vorhanden für Schreib-Scopes) + Link zur Anleitung. — `SettingsView.swift` — Least Privilege — S — Mac
-506. Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. — `ClientVercel.swift` — weiß, was das Token darf — M — Mac
-507. Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. — `KeyHealth.swift` — kein stiller Ausfall — S — Mac
+504. ⏭ Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). — `ClientGitHub.swift` — erklärt fehlende Daten — M — Mac — Logik fehlt nicht, aber hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden; die Fußzeile nennt Orgs ohne Zugriff schon
+505. ✅ Klassisches Token mit `repo`-Scope → Hinweis „schreibt alles; fein granular nur lesen reicht“ (vorhanden für Schreib-Scopes) + Link zur Anleitung. — `SettingsView.swift` — Least Privilege — S — Mac — schon da: SettingsKeys warnt bei Schreib-Scopes und verlinkt das Nur-Lese-Token
+506. ⏭ Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. — `ClientVercel.swift` — weiß, was das Token darf — M — Mac — hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden (KeyPolicy.vercelScope steht)
+507. ⏭ Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. — `KeyHealth.swift` — kein stiller Ausfall — S — Mac — hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden (KeyPolicy.vercelExpiry steht); GitHub-Ablauf wird schon gezeigt
 508. ✅ Reine Logik Ablauf-Stufen (abgelaufen, < 7 Tage, < 30 Tage, ok). — `KeyHealth.swift` — testbar — S — Cloud
 509. ✅ Render-Schlüssel: Alter aus eigener Notiz (Render nennt keinen Ablauf) – vorhanden; Policy `keyMaxAgeDays` anwenden. — `KeyHealth.swift` — Rotation — S — Cloud — KeyPolicy.maxAge/tooOld
-510. Schlüssel-Rotation geführt: Schritt 1 neuen Schlüssel beim Anbieter erzeugen (Link), 2 einfügen und testen, 3 alten widerrufen (Link), Häkchen je Schritt. — neu `RotationGuide` — saubere Rotation — M — Mac
+510. ✅ Schlüssel-Rotation geführt: Schritt 1 neuen Schlüssel beim Anbieter erzeugen (Link), 2 einfügen und testen, 3 alten widerrufen (Link), Häkchen je Schritt. — neu `RotationGuide` — saubere Rotation — M — Mac — KeyCareView (Limits und Schlüssel → Schlüsselpflege), KeyPolicy.Rotation
 511. ✅ Reine Logik Rotations-Zustand (Schritte, gespeichert, abbrechbar). — neu `Rotation.swift` — testbar — S — Cloud — KeyPolicy.Rotation
 512. ✅ Nach Rotation: alter Fingerabdruck im Audit-Log als „ersetzt“. — `AuditLog.swift` — Nachweis — S — Cloud — AuditLog key.replaced, Rotation.auditDetail
-513. ✅ Test vor dem Speichern: neuer Schlüssel muss `whoami` bestehen, sonst nicht ersetzen. — `SettingsView.swift` Logik — kein Aussperren — S — Cloud — KeyPolicy.mayReplace, Rotation.pasted
+513. ✅ Test vor dem Speichern: neuer Schlüssel muss `whoami` bestehen, sonst nicht ersetzen. — `SettingsView.swift` Logik — kein Aussperren — S — Cloud — KeyPolicy.mayReplace, Rotation.pasted (nur Logik und Test; in der App noch nicht verdrahtet)
 514. ✅ Schlüssel gleicher Herkunft auf Mac und iPhone erkennen (gleicher Fingerabdruck) und empfehlen: eigener Schlüssel je Gerät. — `KeyHealth.swift` — Widerruf je Gerät möglich — S — Cloud — KeyPolicy.fingerprint/sharedWithMac
-515. Token-Name-Vorschlag beim Anlegen („deploy-center-iphone-<Gerätetyp>-<Monat>“) zum Kopieren. — `SettingsView.swift` — Inventar beim Anbieter lesbar — S — Mac
+515. ✅ Token-Name-Vorschlag beim Anlegen („deploy-center-iphone-<Gerätetyp>-<Monat>“) zum Kopieren. — `SettingsView.swift` — Inventar beim Anbieter lesbar — S — Mac — KeyCareView, KeyPolicy.suggestedName
 516. ✅ Reine Logik Namensvorschlag ohne Personendaten (kein Gerätename, nur Modelltyp). — `Rotation.swift` — Datenschutz — S — Cloud — KeyPolicy.suggestedName
 517. ✅ Empfohlene Rechte je Anbieter als Kopiertext (GitHub fein granular: Contents read, Pull requests read, Checks read, Metadata read). — `SettingsView.swift`, Doku — richtig eingerichtet — S — Cloud — KeyPolicy.recommendedScopes, docs/KEYS.md
 518. ✅ Prüfung (Python): Rechte-Liste in Doku und App gleich. — `scripts/check-token-scopes.py` — Konsistenz — S — Cloud
-519. Schlüssel nur im Arbeitsspeicher, solange nötig (`defer` Nullen von Data-Puffern, soweit Swift erlaubt). — `Keychain.swift` — weniger Spuren — S — Mac
+519. ⏭ Schlüssel nur im Arbeitsspeicher, solange nötig (`defer` Nullen von Data-Puffern, soweit Swift erlaubt). — `Keychain.swift` — weniger Spuren — S — Mac — Swift-Strings sind unveränderlich und werden kopiert; Nullen von Puffern gäbe nur Scheinsicherheit
 520. ✅ Schlüssel nie in `UserDefaults` (Prüfung im Quelltext). — `check-gates.py` — Regel — S — Cloud — check-security.py Regel 11
 521. ✅ Schlüssel nie in Einstellungsdatei, Diagnose, Audit-Log (Test mit Fixture-Schlüssel). — Tests — Regel — S — Cloud — SettingsFile-Test, check-security (Diagnose), key-policy-tests (Audit)
-522. Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). — `SettingsView.swift` — kein Liegenlassen — S — Mac
-523. Schlüssel-Anzeige nur maskiert mit „Zeigen“ hinter Face ID, 10 s. — `SettingsView.swift` — Schulterblick — S — Mac
+522. ⏭ Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). — `SettingsView.swift` — kein Liegenlassen — S — Mac — iOS kann die Zwischenablage nicht gezielt leeren; Leeren löschte auch Fremdes. Device-Flow und QR vermeiden sie
+523. ⏭ Schlüssel-Anzeige nur maskiert mit „Zeigen“ hinter Face ID, 10 s. — `SettingsView.swift` — Schulterblick — S — Mac — Schlüssel werden bewusst nie angezeigt (SecureField, bei Aufnahme verdeckt); nur Fingerabdruck in der Schlüsselpflege
 524. ✅ Schlüssel-Feld erkennt Leerzeichen/Zeilenumbruch und entfernt sie (vorhanden TokenShape?) – plus Hinweis auf vertauschte Anbieter (Vercel-Token im Render-Feld). — `TokenShape` — weniger Fehler — S — Cloud — KeyPolicy.wrongField
 525. ✅ Reine Logik Anbieter-Erkennung aus Form (`rnd_` Render, `ghp_`/`github_pat_` GitHub, 24 Zeichen Vercel). — `TokenShape` — testbar — S — Cloud — KeyPolicy.kind
-526. Kompromittierungs-Verdacht: Knopf „Schlüssel könnte bekannt sein“ → löscht ihn, öffnet Widerruf-Seite, Audit-Eintrag. — `SettingsView.swift` — schnelle Reaktion — S — Mac
+526. ✅ Kompromittierungs-Verdacht: Knopf „Schlüssel könnte bekannt sein“ → löscht ihn, öffnet Widerruf-Seite, Audit-Eintrag. — `SettingsView.swift` — schnelle Reaktion — S — Mac — KeyCareView: löscht, öffnet die Widerruf-Seite
 527. ✅ Secret-Scanning-Hinweis: GitHub meldet geleakte Tokens; Doku erklärt, was dann zu tun ist. — Doku — Vorbereitung — S — Cloud — docs/KEYS.md
 528. ✅ Schlüssel-Inventar-Text (Anbieter, Art, Alter, Ablauf, Fingerabdruck) zum Teilen mit der IT. — `KeyHealth.swift` — Zugriffsprüfung (SOC2 CC6.2) — S — Cloud — KeyPolicy.inventory
-529. Quartalsweise Erinnerung „Zugriffe prüfen“ (Liste der Schlüssel bestätigen). — `NotePlan.swift` — Access Review — S — Cloud
+529. ✅ Quartalsweise Erinnerung „Zugriffe prüfen“ (Liste der Schlüssel bestätigen). — `NotePlan.swift` — Access Review — S — Cloud — KeyCareView: Zugriffsprüfung mit Bestätigung und Erinnerung nach 90 Tagen (AccessReview)
 530. ✅ Reine Logik Access-Review-Fälligkeit (90 Tage seit letzter Bestätigung). — neu `AccessReview.swift` — testbar — S — Cloud — AccessReview.swift
 531. ✅ Access-Review-Bestätigung ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud — AuditLog access.reviewed
 532. ✅ CLI `deploys keys review` am Mac: gleiche Fälligkeit, gleiche Liste. — neu `lib/x-keys-review.sh` — Mac und Handy gleich — M — Cloud — lib/x-keys.sh
@@ -584,23 +584,23 @@ diese Lücke zuerst.
 535. ✅ Schlüssel der Mac-Kopplung als „geliehen“ markiert; Policy kann geliehene verbieten (`allowLinkedKeys`). — `ManagedConfig.swift` — eigener Schlüssel je Gerät — S — Cloud — ManagedConfig allowLinkedKeys, refusal(.linkedKeys)
 536. ⏭ Hinweis bei gleichem Schlüssel auf vielen Geräten? ⏭ nicht feststellbar ohne Server. — — — — —
 537. ✅ GitHub-App-Installation statt Token (kurzlebige Tokens)? ⏭ braucht Server für JWT; Doku begründet. — Doku — Entscheidung — S — Cloud — Begründung in docs/KEYS.md
-538. OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). — neu `GitHubDeviceFlow.swift` — kein Token in der Zwischenablage — L — Mac
+538. ⏭ OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). — neu `GitHubDeviceFlow.swift` — kein Token in der Zwischenablage — L — Mac — Logik und Client stehen (DeviceFlow, ClientDeviceFlow); die Anmeldung braucht eine registrierte OAuth-App (MDM githubOAuthClientId) und einen Test am Gerät
 539. ✅ Reine Logik Device-Flow-Zustandsmaschine (Code, Intervall, slow_down, expired). — `GitHubDeviceFlow.swift` — testbar — M — Cloud — DeviceFlow.swift
 540. ✅ Device-Flow braucht eine OAuth-App-Client-ID (öffentlich) – Doku, wer sie besitzt, und MDM-Schlüssel `githubOAuthClientId` für eigene Firmen-App. — `ManagedConfig.swift`, Doku — Firmen nutzen eigene App — S — Cloud — ManagedConfig githubOAuthClientId, docs/KEYS.md
 541. ✅ Prüfung: Device-Flow spricht nur `github.com/login/device/code` und `/login/oauth/access_token` – Host-Liste ergänzen. — `check-hosts.py` — Regel — S — Cloud — check-hosts.py, ClientDeviceFlow.swift
 542. ✅ Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret → ⏭; stattdessen Link). — Doku — ehrlich — S — Cloud — Link und Begründung in docs/KEYS.md
 543. ⏭ Vercel-OAuth („Sign in with Vercel“) für Integrationen? ⏭ braucht Integration mit Server-Redirect. — — — — —
-544. Schlüssel-Sperre: falsches Token dreimal → Feld gesperrt 1 min (gegen Durchprobieren per Gerät). — `SettingsView.swift` — gering, aber sauber — S — Mac
-545. Schlüssel-Anzeige in „Limits und Schlüssel“ mit Herkunft (getippt, vom Mac, QR) und Datum. — `KeyHealthView.swift` — Transparenz — S — Mac
-546. Ablauf-Kalender: alle Schlüssel-Abläufe als .ics teilen. — neu `KeyCalendar.swift` — Erinnerung im Firmenkalender — S — Cloud
+544. ⏭ Schlüssel-Sperre: falsches Token dreimal → Feld gesperrt 1 min (gegen Durchprobieren per Gerät). — `SettingsView.swift` — gering, aber sauber — S — Mac — KeyPolicy.Attempts steht; das Feld in SettingsKeys ändern gerade mehrere Sitzungen, Verdrahtung mit Xcode-Test
+545. ✅ Schlüssel-Anzeige in „Limits und Schlüssel“ mit Herkunft (getippt, vom Mac, QR) und Datum. — `KeyHealthView.swift` — Transparenz — S — Mac — KeyCareView: Herkunft (getippt/Mac), Alter, Fingerabdruck, Inventar kopieren
+546. ✅ Ablauf-Kalender: alle Schlüssel-Abläufe als .ics teilen. — neu `KeyCalendar.swift` — Erinnerung im Firmenkalender — S — Cloud — KeyCareView: Enddaten als .ics teilen (KeyCalendar)
 547. ✅ Reine Logik ICS-Erzeugung (RFC 5545, Zeilen falten, Escaping). — `KeyCalendar.swift` — testbar — S — Cloud — KeyCalendar.swift
 548. ⏭ Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? ⏭ App kennt keine HR-Daten. — — — — —
-549. Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. — `ClientGitHub.swift` — häufiger Firmen-Fehler — S — Mac
+549. ⏭ Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. — `ClientGitHub.swift` — häufiger Firmen-Fehler — S — Mac — GitHubSSO.parse/safeLink und FailureHint stehen; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
 550. ✅ Reine Logik `X-GitHub-SSO`-Header parsen (required, partial-results, organizations=…). — neu `GitHubSSO.swift` — testbar — S — Cloud — GitHubSSO.swift
-551. Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. — `ListExtras.swift` — keine stillen Lücken — S — Mac
+551. ⏭ Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. — `ListExtras.swift` — keine stillen Lücken — S — Mac — GitHubSSO.partial steht; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
 552. ✅ SSO-Link nur öffnen, wenn Host `github.com` (SafeLink). — `GitHubSSO.swift` — Phishing — S — Cloud — GitHubSSO.safeLink
 553. ✅ Test: SSO-Header mit fremdem Host wird verworfen. — Tests — Sicherheit — S — Cloud
-554. Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. — `ClientVercel.swift` — Firmenregel — S — Mac
+554. ⏭ Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. — `ClientVercel.swift` — Firmenregel — S — Mac — hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden; FailureHint nennt die SSO-Pflicht schon
 555. ✅ Vercel-Fehler `saml_required`/`SAML_REQUIRED` übersetzen. — `FailureHint.swift` — klare Ursache — S — Cloud — FailureHint
 556. ✅ Render-SSO-Fehler übersetzen (soweit API sie nennt). — `FailureHint.swift` — klare Ursache — S — Cloud — FailureHint (SSO required)
 557. ✅ Schlüssel per AirDrop vom Kollegen? ⏭ nie: Schlüssel sind persönlich; Doku sagt es. — Doku — Regel — S — Cloud — docs/KEYS.md
@@ -610,91 +610,91 @@ diese Lücke zuerst.
 561. ✅ Widgets lesen keine Schlüssel (Prüfung: kein `Keychain.get` in `widgets/`). — `check-gates.py` — weniger Angriffsfläche — S — Cloud — check-security.py
 562. ✅ Extension-Daten ohne Schlüssel (App Group nur Snapshot). — Prüfung — Regel — S — Cloud — check-security.py, docs/KEYS.md
 563. ⏭ Schlüssel in Erinnerungen/Notizen erkannt? ⏭ außerhalb der App. — — — — —
-564. Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. Schlüsselprobleme). — `KeyHealth.swift` — Diagnose — S — Mac
+564. ⏭ Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. Schlüsselprobleme). — `KeyHealth.swift` — Diagnose — S — Mac — KeyPolicy.diagnosis steht; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
 565. ✅ Doku: Token je Umgebung trennen (Preview-Token, Prod-Token) und warum das bei Vercel nicht geht (Team-weit). — `docs/KEYS.md` — ehrlich — S — Cloud
 566. ✅ GitHub-Token-Rate-Limit je Stunde in Bericht (Verbrauch über Zeit). — `KeyHealth.swift` — Planung — S — Cloud — KeyPolicy.usePerHour
-567. Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). — `widgets/` — sofort sichtbar — S — Mac
-568. ✅ Mitteilung „Schlüssel abgelaufen“ einmal, nicht bei jedem Abruf. — `NotePlan.swift` — keine Flut — S — Cloud — KeyPolicy.shouldNotify
+567. ⏭ Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). — `widgets/` — sofort sichtbar — S — Mac — Widgets lesen keinen Schlüssel (Regel 11); ein Zustand für die App-Gruppe braucht Widget-Build mit Xcode
+568. ✅ Mitteilung „Schlüssel abgelaufen“ einmal, nicht bei jedem Abruf. — `NotePlan.swift` — keine Flut — S — Cloud — KeyPolicy.shouldNotify (nur Logik und Test; in der App noch nicht verdrahtet)
 569. ✅ Fehlerseite „Schlüssel widerrufen?“ bei 401 nach vorher gültigem Schlüssel. — `FailureHint.swift` — schnelle Ursache — S — Cloud — KeyPolicy.refusalText
 570. ✅ Reine Logik: 401 nach Erfolg vs. 401 beim ersten Test unterscheiden. — `KeyHealth.swift` — testbar — S — Cloud — KeyPolicy.refusal
 571. ✅ Schlüssel-Ablauf in der Admin-Feedback-Struktur (MDM). — `ManagedConfig.swift` — IT sieht es — S — Cloud — ManagedConfig.feedback keyEndsInDays
 572. ✅ CLI `deploys keys age --json` für Inventar-Skripte. — `lib/x-keys-review.sh` — Automatisierung — S — Cloud — deploys keys age --json
 573. ✅ Doku: Anbieter-Seiten für Token-Verwaltung (Pfadbeschreibung ohne fremde Hosts im Code). — `docs/KEYS.md` — Hilfe — S — Cloud
-574. ✅ Schlüssel-Felder per MDM sperren (`allowKeyEdit=false`) für vorkonfigurierte Geräte nach Einrichtung. — `ManagedConfig.swift` — kein Austausch durch Nutzer — S — Cloud — ManagedConfig allowKeyEdit
+574. ✅ Schlüssel-Felder per MDM sperren (`allowKeyEdit=false`) für vorkonfigurierte Geräte nach Einrichtung. — `ManagedConfig.swift` — kein Austausch durch Nutzer — S — Cloud — ManagedConfig allowKeyEdit (nur Logik und Test; in der App noch nicht verdrahtet)
 575. ✅ Test: `allowKeyEdit=false` verhindert Speichern, erlaubt Löschen (Notfall). — Tests — korrekt — S — Cloud
-576. ✅ Hinweis, wenn Schlüssel ohne Face-ID-Bindung gespeichert (älter als strenger Schutz). — `KeyHealth.swift` — Migration — S — Cloud — KeyPolicy.needsRewrite
-577. ✅ Schlüssel-Neuschreiben beim Umschalten des strengen Schutzes protokollieren. — `AuditLog.swift` — Nachweis — S — Cloud — AuditLog key.rewritten
+576. ✅ Hinweis, wenn Schlüssel ohne Face-ID-Bindung gespeichert (älter als strenger Schutz). — `KeyHealth.swift` — Migration — S — Cloud — KeyPolicy.needsRewrite (nur Logik und Test; in der App noch nicht verdrahtet)
+577. ✅ Schlüssel-Neuschreiben beim Umschalten des strengen Schutzes protokollieren. — `AuditLog.swift` — Nachweis — S — Cloud — AuditLog key.rewritten (nur Logik und Test; in der App noch nicht verdrahtet)
 578. ✅ Doku-Abschnitt SOC2 CC6.1: logische Zugriffe, Schlüsselverwaltung. — `docs/COMPLIANCE.md` — Prüfer — S — Cloud — in docs/KEYS.md (kein eigenes COMPLIANCE.md)
 579. ✅ Doku: was bei Mitarbeiter-Austritt zu tun ist (Anbieter-Mitgliedschaft entfernen, Tokens erlöschen; Gerät abgeben). — `docs/KEYS.md` — Offboarding — S — Cloud
-580. Offboarding-Checkliste in der App (Gerät abgeben) mit Abhaken. — `Wipe.swift` — vollständig — S — Mac
+580. ✅ Offboarding-Checkliste in der App (Gerät abgeben) mit Abhaken. — `Wipe.swift` — vollständig — S — Mac — KeyCareView: Checkliste Gerät abgeben
 
 ## H. Identität, SSO und Verzeichnisse
 
-581. „Angemeldet als“ je Anbieter mit Login, E-Mail-Domain (nicht volle Adresse) und Team. — `AccountsView` — richtige Identität — S — Mac
-582. Reine Logik E-Mail auf Domain kürzen. — `Accounts.swift` — Datenminimierung — S — Cloud
-583. Policy `allowedEmailDomains`: Konto mit privater Adresse → Warnung/Sperre. — `ManagedConfig.swift` — nur Firmenidentitäten — S — Cloud
-584. Test: `user@firma.example` erlaubt, `user@privat.example` gesperrt. — Tests — korrekt — S — Cloud
-585. Identität gleich über Anbieter? (GitHub-Login ↔ Vercel-Benutzer) Zuordnung anzeigen. — `Accounts.swift` — Audit „wer ist wer“ — S — Cloud
-586. Zuordnungstabelle `identities` in Teamdatei (GitHub-Login → Vercel-Benutzername → Render-E-Mail-Domain). — Schema — Auswertungen über Anbieter — M — Cloud
-587. CLI liest `identities` für `by`-Feld im Journal (Vercel-Deploy von X = GitHub Y). — `lib/team.sh` — einheitliche Namen — M — Cloud
-588. GitHub-Teams des Logins lesen (`/user/teams`) für Rollen aus Teamzugehörigkeit. — `ClientGitHub.swift` — Rollen per Verzeichnis — M — Mac
-589. Teamdatei `roles: {"@org/release": "deployer", "@org/all": "viewer"}`. — Schema, `Roles.swift`, `lib/team.sh` — SCIM-gepflegte Teams steuern Rechte — M — Cloud
-590. Reine Logik Rolle aus Teamzugehörigkeit (höchste passende Rolle, MDM begrenzt nach oben). — `Roles.swift` — testbar — S — Cloud
-591. Cache der Teamzugehörigkeit 1 h, Ablauf sichtbar. — `HistoryCache.swift` — API schonen — S — Cloud
-592. Hinweis, wenn Teamzugehörigkeit nicht lesbar (Token ohne `read:org`). — `Roles.swift` — fail closed + Erklärung — S — Cloud
-593. CLI `deploys team whoami`: Login, Teams, effektive Rolle je Projekt. — `lib/team.sh` — Selbstauskunft — S — Cloud
-594. App: „Meine Rolle je Projekt“ Liste. — Views — Selbstauskunft — S — Mac
-595. Doku: SCIM/Directory-Sync des Anbieters steuert Mitgliedschaft; Deploy Center liest nur. — `docs/TEAM.md` — Rollen klar — S — Cloud
-596. Vercel Access Groups lesen (`/v1/access-groups`) und je Projekt anzeigen. — `ClientVercel.swift` — wer darf hier — M — Mac
-597. Reine Logik Access-Group-Antwort → Projekt → Gruppen. — `ProviderRole.swift` — testbar — S — Cloud
-598. Render-Projekt-Umgebungen mit Schutz („protected environment“) lesen, wenn API es bietet. — `ClientRender.swift` — Schutz sichtbar — M — Mac
-599. Mitglieder eines Vercel-Teams mit Rolle (nur Admins sehen, App zeigt nur Zahl je Rolle). — `ClientVercel.swift` — Überblick ohne Personendaten — S — Mac
-600. Hinweis „zu viele Owner“ (mehr als 3 Owner im Team). — `ProviderRole.swift` — Least Privilege — S — Cloud
-601. Hinweis „Mitglieder ohne 2FA“ (GitHub Org `filter=2fa_disabled`, nur Admins). — `ClientGitHub.swift` — Sicherheitslücke — M — Mac
-602. Reine Logik Zählung ohne Namen. — `ProviderRole.swift` — Datenschutz — S — Cloud
-603. Org-Einstellung „2FA erforderlich“ lesen und anzeigen. — `ClientGitHub.swift` — Compliance — S — Mac
-604. Org-Einstellung „Basisrechte der Mitglieder“ (read/write/admin) anzeigen, Warnung bei write/admin. — `ClientGitHub.swift` — Least Privilege — S — Mac
-605. Externe Mitarbeiter (outside collaborators) mit Zugriff auf Deploy-Repos zählen. — `ClientGitHub.swift` — Risiko — M — Mac
-606. Sicherheits-Übersicht „Org-Hygiene“ (2FA, Basisrechte, Owner-Zahl, externe). — neu `OrgHygieneView` — Admin auf dem Sprung — M — Mac
-607. Reine Logik Org-Hygiene-Bewertung mit Punkten. — neu `OrgHygiene.swift` — testbar — S — Cloud
-608. CLI `deploys org-hygiene` (gh api) mit gleicher Bewertung. — neu `lib/x-org-hygiene.sh` — Mac und Handy gleich — M — Cloud
-609. Fixtures für Org-Hygiene (JSON-Antworten erfunden). — `tests/fixtures` — Tests ohne Netz — S — Cloud
-610. Doku zu Org-Hygiene mit Begründung je Punkt. — Doku — Verständnis — S — Cloud
-611. Deploy-Schlüssel (Deploy Keys) der Repos zählen und Alter zeigen. — `ClientGitHub.swift` — vergessene Schlüssel — M — Mac
-612. Repo-Webhooks zählen, unbekannte Ziele hervorheben (nur Hostnamen). — `ClientGitHub.swift` — Datenabfluss-Risiko — M — Mac
-613. Reine Logik Webhook-Host-Liste gegen erlaubte (Teamdatei `allowedWebhookHosts`). — neu — testbar — S — Cloud
-614. CLI `deploys repo-check` um Webhooks/Deploy-Keys erweitern (falls nicht vorhanden). — `lib/x-repo-check.sh` — gleich — S — Cloud
-615. Installierte GitHub-Apps mit Repo-Zugriff zählen. — `ClientGitHub.swift` — Lieferketten-Risiko — S — Mac
-616. Branch-Schutz des Produktionszweigs je Repo anzeigen (Reviews, Status-Checks, Force-Push verboten). — `ClientGitHub.swift` — Change-Kontrolle — M — Mac
-617. Reine Logik Branch-Schutz-Bewertung (grün: ≥1 Review, Checks, kein Force-Push, Admins eingeschlossen). — neu `BranchProtection.swift` — testbar — S — Cloud
-618. CLI `deploys branch-protection` existiert (x-branch-protection): gleiche Bewertung in Swift spiegeln, gemeinsame Fixtures. — `ios/Tests/fixtures` — Gleichstand — S — Cloud
-619. Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. — `ClientGitHub.swift` — moderne Repos — M — Mac
-620. Reine Logik Ruleset-Antwort → gleiche Bewertung. — `BranchProtection.swift` — testbar — S — Cloud
-621. Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). — `PendingInfo.swift` — Herkunft — S — Mac
-622. Reine Logik Zählung unsignierter Commits im wartenden Stand. — `PendingInfo.swift` — testbar — S — Cloud
-623. Teamdatei `requireSignedCommits`: Deploy-Sperre bei unsignierten. — Schema, `Approvals.swift`, `lib/team.sh` — Lieferkette — M — Cloud
-624. Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). — `PendingInfo.swift` — Risiko — S — Mac
-625. Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme. — — — — —
+581. ⏭ „Angemeldet als“ je Anbieter mit Login, E-Mail-Domain (nicht volle Adresse) und Team. — `AccountsView` — richtige Identität — S — Mac — AccountIdentity.text steht; der Login je Anbieter wird im Test nicht behalten, hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+582. ✅ Reine Logik E-Mail auf Domain kürzen. — `Accounts.swift` — Datenminimierung — S — Cloud — AccountIdentity.domain
+583. ✅ Policy `allowedEmailDomains`: Konto mit privater Adresse → Warnung/Sperre. — `ManagedConfig.swift` — nur Firmenidentitäten — S — Cloud — ManagedConfig allowedEmailDomains, AccountIdentity.domainProblem
+584. ✅ Test: `user@firma.example` erlaubt, `user@privat.example` gesperrt. — Tests — korrekt — S — Cloud — roles-tests.swift
+585. ✅ Identität gleich über Anbieter? (GitHub-Login ↔ Vercel-Benutzer) Zuordnung anzeigen. — `Accounts.swift` — Audit „wer ist wer“ — S — Cloud — Roles.github(forVercel:), Roles.shown
+586. ✅ Zuordnungstabelle `identities` in Teamdatei (GitHub-Login → Vercel-Benutzername → Render-E-Mail-Domain). — Schema — Auswertungen über Anbieter — M — Cloud — Schema, TEAM_VALIDATE, Roles.parse
+587. ✅ CLI liest `identities` für `by`-Feld im Journal (Vercel-Deploy von X = GitHub Y). — `lib/team.sh` — einheitliche Namen — M — Cloud — deploys identity of / map
+588. ⏭ GitHub-Teams des Logins lesen (`/user/teams`) für Rollen aus Teamzugehörigkeit. — `ClientGitHub.swift` — Rollen per Verzeichnis — M — Mac — die CLI liest /user/teams (deploys identity); hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+589. ✅ Teamdatei `roles: {"@org/release": "deployer", "@org/all": "viewer"}`. — Schema, `Roles.swift`, `lib/team.sh` — SCIM-gepflegte Teams steuern Rechte — M — Cloud — Roles.swift, Schema, lib/x-identity.sh
+590. ✅ Reine Logik Rolle aus Teamzugehörigkeit (höchste passende Rolle, MDM begrenzt nach oben). — `Roles.swift` — testbar — S — Cloud — Roles.effective, gleiche Fixture wie die CLI
+591. ✅ Cache der Teamzugehörigkeit 1 h, Ablauf sichtbar. — `HistoryCache.swift` — API schonen — S — Cloud — Roles.TeamCache; CLI behält Teams 1 h
+592. ✅ Hinweis, wenn Teamzugehörigkeit nicht lesbar (Token ohne `read:org`). — `Roles.swift` — fail closed + Erklärung — S — Cloud — Roles.effective: Betrachter mit Begründung
+593. ✅ CLI `deploys team whoami`: Login, Teams, effektive Rolle je Projekt. — `lib/team.sh` — Selbstauskunft — S — Cloud — deploys team whoami (lib/x-identity.sh)
+594. ⏭ App: „Meine Rolle je Projekt“ Liste. — Views — Selbstauskunft — S — Mac — Rollen-Anzeige baut #2285 (Ideen 74 B), nicht doppelt
+595. ✅ Doku: SCIM/Directory-Sync des Anbieters steuert Mitgliedschaft; Deploy Center liest nur. — `docs/TEAM.md` — Rollen klar — S — Cloud — docs/TEAM.md
+596. ⏭ Vercel Access Groups lesen (`/v1/access-groups`) und je Projekt anzeigen. — `ClientVercel.swift` — wer darf hier — M — Mac — ProviderAccess.groupsByProject steht; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+597. ✅ Reine Logik Access-Group-Antwort → Projekt → Gruppen. — `ProviderRole.swift` — testbar — S — Cloud — ProviderAccess.groupsByProject
+598. ⏭ Render-Projekt-Umgebungen mit Schutz („protected environment“) lesen, wenn API es bietet. — `ClientRender.swift` — Schutz sichtbar — M — Mac — Renders API nennt keinen Umgebungsschutz verlässlich; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+599. ⏭ Mitglieder eines Vercel-Teams mit Rolle (nur Admins sehen, App zeigt nur Zahl je Rolle). — `ClientVercel.swift` — Überblick ohne Personendaten — S — Mac — ProviderAccess.countByRole steht; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+600. ✅ Hinweis „zu viele Owner“ (mehr als 3 Owner im Team). — `ProviderRole.swift` — Least Privilege — S — Cloud — OrgHygiene (GitHub), ProviderAccess.tooManyOwners (Vercel)
+601. ⏭ Hinweis „Mitglieder ohne 2FA“ (GitHub Org `filter=2fa_disabled`, nur Admins). — `ClientGitHub.swift` — Sicherheitslücke — M — Mac — OrgHygiene und deploys org-hygiene decken es ab; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+602. ✅ Reine Logik Zählung ohne Namen. — `ProviderRole.swift` — Datenschutz — S — Cloud — OrgHygiene, ProviderAccess.countByRole
+603. ⏭ Org-Einstellung „2FA erforderlich“ lesen und anzeigen. — `ClientGitHub.swift` — Compliance — S — Mac — deploys org-hygiene zeigt es; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+604. ⏭ Org-Einstellung „Basisrechte der Mitglieder“ (read/write/admin) anzeigen, Warnung bei write/admin. — `ClientGitHub.swift` — Least Privilege — S — Mac — deploys org-hygiene zeigt es; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+605. ⏭ Externe Mitarbeiter (outside collaborators) mit Zugriff auf Deploy-Repos zählen. — `ClientGitHub.swift` — Risiko — M — Mac — deploys org-hygiene zählt sie; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+606. ⏭ Sicherheits-Übersicht „Org-Hygiene“ (2FA, Basisrechte, Owner-Zahl, externe). — neu `OrgHygieneView` — Admin auf dem Sprung — M — Mac — die Übersicht ist deploys org-hygiene; eine iPhone-Ansicht braucht hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+607. ✅ Reine Logik Org-Hygiene-Bewertung mit Punkten. — neu `OrgHygiene.swift` — testbar — S — Cloud — OrgHygiene.swift
+608. ✅ CLI `deploys org-hygiene` (gh api) mit gleicher Bewertung. — neu `lib/x-org-hygiene.sh` — Mac und Handy gleich — M — Cloud — deploys org-hygiene
+609. ✅ Fixtures für Org-Hygiene (JSON-Antworten erfunden). — `tests/fixtures` — Tests ohne Netz — S — Cloud — ios/Tests/fixtures/org-hygiene
+610. ✅ Doku zu Org-Hygiene mit Begründung je Punkt. — Doku — Verständnis — S — Cloud — docs/TEAM.md (Warum jeder Punkt)
+611. ⏭ Deploy-Schlüssel (Deploy Keys) der Repos zählen und Alter zeigen. — `ClientGitHub.swift` — vergessene Schlüssel — M — Mac — deploys repo-access zählt sie (ProviderAccess.deployKeys); hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+612. ⏭ Repo-Webhooks zählen, unbekannte Ziele hervorheben (nur Hostnamen). — `ClientGitHub.swift` — Datenabfluss-Risiko — M — Mac — deploys repo-access zeigt sie (ProviderAccess.foreignHosts); hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+613. ✅ Reine Logik Webhook-Host-Liste gegen erlaubte (Teamdatei `allowedWebhookHosts`). — neu — testbar — S — Cloud — ProviderAccess.foreignHosts, allowedWebhookHosts
+614. ✅ CLI `deploys repo-check` um Webhooks/Deploy-Keys erweitern (falls nicht vorhanden). — `lib/x-repo-check.sh` — gleich — S — Cloud — als eigener Befehl deploys repo-access (Deploy-Schlüssel, Webhook-Hosts, Apps)
+615. ⏭ Installierte GitHub-Apps mit Repo-Zugriff zählen. — `ClientGitHub.swift` — Lieferketten-Risiko — S — Mac — deploys repo-access zählt sie (ProviderAccess.appCounts); hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+616. ⏭ Branch-Schutz des Produktionszweigs je Repo anzeigen (Reviews, Status-Checks, Force-Push verboten). — `ClientGitHub.swift` — Change-Kontrolle — M — Mac — BranchProtection und deploys branch-protection decken es ab; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+617. ✅ Reine Logik Branch-Schutz-Bewertung (grün: ≥1 Review, Checks, kein Force-Push, Admins eingeschlossen). — neu `BranchProtection.swift` — testbar — S — Cloud — BranchProtection.swift
+618. ✅ CLI `deploys branch-protection` existiert (x-branch-protection): gleiche Bewertung in Swift spiegeln, gemeinsame Fixtures. — `ios/Tests/fixtures` — Gleichstand — S — Cloud — ios/Tests/fixtures/branch-protection
+619. ⏭ Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. — `ClientGitHub.swift` — moderne Repos — M — Mac — hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden; die CLI prüft Branch-Schutz
+620. ✅ Reine Logik Ruleset-Antwort → gleiche Bewertung. — `BranchProtection.swift` — testbar — S — Cloud — BranchProtection.swift liest rules/branches
+621. ⏭ Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). — `PendingInfo.swift` — Herkunft — S — Mac — ProviderAccess.unsignedCount steht, die CLI sperrt (requireSignedCommits); hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+622. ✅ Reine Logik Zählung unsignierter Commits im wartenden Stand. — `PendingInfo.swift` — testbar — S — Cloud — ProviderAccess.unsignedCount
+623. ✅ Teamdatei `requireSignedCommits`: Deploy-Sperre bei unsignierten. — Schema, `Approvals.swift`, `lib/team.sh` — Lieferkette — M — Cloud — Schema, ProviderAccess.signedRefusal, lib/team.sh über identity_signed_ok
+624. ⏭ Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). — `PendingInfo.swift` — Risiko — S — Mac — ProviderAccess.outsideAuthors steht; hier kein swiftc, der Abruf muss gegen echte Antworten auf einem Mac mit Xcode geprüft werden
+625. ⏭ Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme. — — — — —
 626. ✅ Doku: SSO-Sitzungen gelten nicht für API-Tokens; was Firmen tun müssen. — `docs/KEYS.md` — Klarheit — S — Cloud — docs/KEYS.md
-627. Identitäts-Wechsel erkennen (anderes Login als beim letzten Mal) → Hinweis + Audit. — `KeyHealth.swift` — Kontoverwechslung — S — Cloud
-628. Login-Anzeige im Deploy-Dialog („als dev-one“). — `Asks.swift` — richtige Identität — S — Mac
-629. „by“ im Audit-Log = Login zum Zeitpunkt der Aktion (nicht später nachgeschlagen). — `AuditLog.swift` — korrekt — S — Cloud
-630. Teamdatei `phoneUsers` (nur diese Logins dürfen vom Handy deployen). — Schema — kleiner Kreis — S — Cloud
-631. Test: Login nicht in `phoneUsers` → Beobachter. — Tests — korrekt — S — Cloud
-632. Passkeys für App-Sperre? ⏭ Face ID/Gerätecode reichen; Passkeys gehören zu Websites. — — — — —
-633. Mitglied gerade entfernt (403 nach Erfolg) → „Zugang entzogen?“-Hinweis und Daten-Cache leeren. — `KeyHealth.swift` — Offboarding wirkt sofort — S — Cloud
-634. Reine Logik: Cache-Löschung bei Zugangsverlust je Konto. — `HistoryCache.swift` — testbar — S — Cloud
-635. Doku: Managed Apple ID und iCloud-Keychain-Kopplung (verwaltete IDs haben ggf. kein iCloud Keychain) – Alternative QR. — `docs/MDM.md` — Firmengeräte — S — Cloud
-636. Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. — `ConnectMac.swift` — Firmengeräte — S — Mac
-637. Benutzer-Einschreibung (BYOD, User Enrollment): verwaltete App in getrenntem Volume – Doku, was das für Schlüssel heißt. — `docs/MDM.md` — BYOD — S — Cloud
-638. Hinweis im BYOD-Fall: private Kopplung zum privaten Mac unterbinden (`allowMacLink=false` empfehlen). — Doku — Datentrennung — S — Cloud
-639. Konto-Etikett aus Teamdatei (`displayName`) statt manuell. — Schema — einheitlich — S — Cloud
-640. Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten. — — — — —
-641. Rollenanzeige je Projekt im Detail mit Quelle (Team @org/release). — `ProjectDetail.swift` — Transparenz — S — Mac
-642. Notfall-Zugang (Break-Glass) nur für Rolle `admin` oder Team in `breakGlassTeams`. — Schema, `Roles.swift` — kontrolliert — S — Cloud
-643. CLI `--force` ebenso an `breakGlassTeams` binden (optional). — `lib/team.sh` — Gleichstand — M — Cloud
-644. Doku: Rollen-Matrix (Aktion × Rolle) als Tabelle. — `docs/TEAM.md` — Prüfer — S — Cloud
-645. Prüfung: Rollen-Matrix in Doku = `Roles.swift`-Tabelle. — `scripts/check-roles.py` — Konsistenz — S — Cloud
+627. ✅ Identitäts-Wechsel erkennen (anderes Login als beim letzten Mal) → Hinweis + Audit. — `KeyHealth.swift` — Kontoverwechslung — S — Cloud — AccountIdentity.changed, AuditLog identity.changed
+628. ⏭ Login-Anzeige im Deploy-Dialog („als dev-one“). — `Asks.swift` — richtige Identität — S — Mac — Rollen und Login im Deploy-Dialog baut #2285 (Ideen 74 B), nicht doppelt
+629. ✅ „by“ im Audit-Log = Login zum Zeitpunkt der Aktion (nicht später nachgeschlagen). — `AuditLog.swift` — korrekt — S — Cloud — AuditLog.Entry.by beim Schreiben
+630. ✅ Teamdatei `phoneUsers` (nur diese Logins dürfen vom Handy deployen). — Schema — kleiner Kreis — S — Cloud — Roles.phoneAllowed
+631. ✅ Test: Login nicht in `phoneUsers` → Beobachter. — Tests — korrekt — S — Cloud — roles-tests.swift
+632. ⏭ Passkeys für App-Sperre? ⏭ Face ID/Gerätecode reichen; Passkeys gehören zu Websites. — — — — —
+633. ✅ Mitglied gerade entfernt (403 nach Erfolg) → „Zugang entzogen?“-Hinweis und Daten-Cache leeren. — `KeyHealth.swift` — Offboarding wirkt sofort — S — Cloud — AccountIdentity.accessLost, AuditLog access.lost
+634. ✅ Reine Logik: Cache-Löschung bei Zugangsverlust je Konto. — `HistoryCache.swift` — testbar — S — Cloud — AccountIdentity.cacheKeysToClear
+635. ✅ Doku: Managed Apple ID und iCloud-Keychain-Kopplung (verwaltete IDs haben ggf. kein iCloud Keychain) – Alternative QR. — `docs/MDM.md` — Firmengeräte — S — Cloud — docs/IPHONE.md (Firmen-iPhones)
+636. ⏭ Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. — `ConnectMac.swift` — Firmengeräte — S — Mac — iOS meldet nicht verlässlich, ob der iCloud-Schlüsselbund an ist; docs/IPHONE.md empfiehlt dafür den QR-Code
+637. ✅ Benutzer-Einschreibung (BYOD, User Enrollment): verwaltete App in getrenntem Volume – Doku, was das für Schlüssel heißt. — `docs/MDM.md` — BYOD — S — Cloud — docs/IPHONE.md
+638. ✅ Hinweis im BYOD-Fall: private Kopplung zum privaten Mac unterbinden (`allowMacLink=false` empfehlen). — Doku — Datentrennung — S — Cloud — docs/IPHONE.md
+639. ✅ Konto-Etikett aus Teamdatei (`displayName`) statt manuell. — Schema — einheitlich — S — Cloud — identities.displayName, Roles.shown
+640. ⏭ Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten. — — — — —
+641. ⏭ Rollenanzeige je Projekt im Detail mit Quelle (Team @org/release). — `ProjectDetail.swift` — Transparenz — S — Mac — Rollenanzeige je Projekt baut #2285 (Ideen 74 B), nicht doppelt
+642. ✅ Notfall-Zugang (Break-Glass) nur für Rolle `admin` oder Team in `breakGlassTeams`. — Schema, `Roles.swift` — kontrolliert — S — Cloud — breakGlassTeams, Roles.mayBreakGlass
+643. ✅ CLI `--force` ebenso an `breakGlassTeams` binden (optional). — `lib/team.sh` — Gleichstand — M — Cloud — identity_force_ok in team_gate
+644. ✅ Doku: Rollen-Matrix (Aktion × Rolle) als Tabelle. — `docs/TEAM.md` — Prüfer — S — Cloud — docs/TEAM.md
+645. ✅ Prüfung: Rollen-Matrix in Doku = `Roles.swift`-Tabelle. — `scripts/check-roles.py` — Konsistenz — S — Cloud — scripts/check-roles.py
 646. Rollen-Matrix als JSON (`docs/roles.json`) als gemeinsame Quelle für CLI, App und Doku. — neu — eine Wahrheit — M — Cloud
 647. Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. — `ios/Tests` — Konsistenz — S — Cloud
 648. Bash liest `docs/roles.json` mit jq für `deploys team whoami`. — `lib/team.sh` — Konsistenz — S — Cloud
@@ -947,12 +947,12 @@ diese Lücke zuerst.
 883. ✅ Gemeinsame Freeze-Fixtures bash/Swift. — Tests — Gleichstand — S — Cloud (ios/Tests/fixtures/team/time-cases.json)
 884. Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. — `ProjectDetail.swift` — klar — S — Mac
 885. Freeze-Countdown im Widget. — `widgets/` — Planung — S — Mac
-886. Freeze beginnt in 1 h → Mitteilung „noch eine Stunde zum Deployen“. — `NotePlan.swift` — Planung — S — Cloud
-887. Freeze endet → Mitteilung mit Zahl wartender Projekte. — `NotePlan.swift` — Planung — S — Cloud
+886. ✅ Freeze beginnt in 1 h → Mitteilung „noch eine Stunde zum Deployen“. — `NotePlan.swift` — Planung — S — Cloud (ChangeWindow.startingSoon/noteStarting; Auslösen in der App braucht Xcode)
+887. ✅ Freeze endet → Mitteilung mit Zahl wartender Projekte. — `NotePlan.swift` — Planung — S — Cloud (ChangeWindow.endedSince/noteEnded)
 888. ✅ Wartungsfenster (Deploys nur Di/Do 10–12) aus Teamdatei `windows`. — `Freeze.swift`, `lib/team.sh` — kontrollierte Zeiten — M — Cloud (TeamRules.swift `window`)
-889. Nächstes Fenster anzeigen („nächstes Fenster Do 10:00“). — `Freeze.swift` — Planung — S — Cloud
+889. ✅ Nächstes Fenster anzeigen („nächstes Fenster Do 10:00“). — `Freeze.swift` — Planung — S — Cloud (ChangeWindow.nextOpen/saysNext)
 890. ✅ Deploy außerhalb des Fensters nur Break-Glass. — `Freeze.swift` — Regel — S — Cloud (TeamRules.decide, `--force` am Mac)
-891. Kalender-Export der Fenster und Freezes (.ics). — `KeyCalendar.swift`-Logik — Team plant — S — Cloud
+891. ✅ Kalender-Export der Fenster und Freezes (.ics). — `KeyCalendar.swift`-Logik — Team plant — S — Cloud (ChangeWindow.ics)
 892. ✅ CLI `deploys freeze ics` (gleiche Ausgabe). — `lib/freeze.sh` — Gleichstand — S — Cloud (als `deploys calendar` vorhanden)
 893. ✅ Feiertage je Land als Freeze-Vorlage (fest eingebaute Regeln für DE/AT/CH/US, berechnet, keine Datei aus dem Netz). — neu `Holidays.swift` + bash — weniger Pflege — M — Cloud (Holidays.swift, `deploys holidays`)
 894. ✅ Reine Logik Osterdatum (Gauß) und abhängige Feiertage. — `Holidays.swift` — testbar — S — Cloud (Holidays.swift)
@@ -980,18 +980,18 @@ diese Lücke zuerst.
 916. ✅ Freeze-Ausnahme je Projekt (`freezeExempt: true` für Doku-Seiten). — Schema — sinnvoll — S — Cloud (`freezeExempt`)
 917. ✅ Freeze nur für Produktion, Previews frei (dokumentiert, getestet). — Tests — korrekt — S — Cloud (FreezeBreach, Freigaben nur Produktion)
 918. ✅ Freeze-Grund anzeigen (Text aus Teamdatei). — `Freeze.swift` — Verständnis — S — Cloud (TeamRules.decide nennt den Grund)
-919. Freeze-Quelle anzeigen (MDM, Team, Mac). — `Freeze.swift` — Verständnis — S — Cloud
-920. Zeitzonen-Handling: Freeze in Teamzeit, Anzeige in Gerätezeit mit Hinweis bei Unterschied. — `Freeze.swift` — weltweite Teams — S — Cloud
+919. ✅ Freeze-Quelle anzeigen (MDM, Team, Mac). — `Freeze.swift` — Verständnis — S — Cloud (ChangeWindow.Source)
+920. ✅ Zeitzonen-Handling: Freeze in Teamzeit, Anzeige in Gerätezeit mit Hinweis bei Unterschied. — `Freeze.swift` — weltweite Teams — S — Cloud (ChangeWindow.zoneHint/endText)
 921. ✅ Test: Freeze über Sommerzeitwechsel. — Tests — korrekt — S — Cloud (time-cases „summer time in Berlin“)
 922. ✅ Release-Zug (Release Train): feste Termine, Projekte sammeln sich – Anzeige „nächster Zug Mi 14:00, 5 Projekte“. — neu `ReleaseTrain.swift` — planbare Releases — M — Cloud (ReleaseTrain.swift)
 923. ✅ CLI `deploys train` mit gleicher Logik. — neu `lib/x-train.sh` — Gleichstand — M — Cloud (`deploys release-train`)
 924. ✅ Release-Zug startet nie selbst; zeigt nur, Knopf mit Face ID. — Regel — Sicherheit — S — Cloud (ReleaseTrain zeigt nur)
 925. ✅ Teamdatei `train: {days: ["Wed"], time: "14:00"}`. — Schema — Konfiguration — S — Cloud (`releaseTrain` (Format days/at/tz))
-926. Change-Notiz automatisch (Commits, Risiko, Freigaben, Ticket) zum Teilen vor dem Deploy. — `Approvals.swift` + Notes — Kommunikation — S — Cloud
-927. Change-Notiz-Vorlage per Teamdatei (`changeNoteTemplate` mit Platzhaltern). — Schema — Firmenformat — S — Cloud
-928. Reine Logik Platzhalter-Ersetzung ({project}, {sha}, {ticket}, {approvers}) ohne Codeausführung. — neu `Template.swift` — sicher — S — Cloud
-929. Test: unbekannter Platzhalter bleibt sichtbar, kein Absturz. — Tests — robust — S — Cloud
-930. Kommunikation an Stakeholder: Text für Statusseite („Wartung 10–11 Uhr“) aus Fenster. — `Template.swift` — Kommunikation — S — Cloud
+926. ✅ Change-Notiz automatisch (Commits, Risiko, Freigaben, Ticket) zum Teilen vor dem Deploy. — `Approvals.swift` + Notes — Kommunikation — S — Cloud (ChangeNote.note)
+927. ✅ Change-Notiz-Vorlage per Teamdatei (`changeNoteTemplate` mit Platzhaltern). — Schema — Firmenformat — S — Cloud (`changeNoteTemplate` in deploy-center.json)
+928. ✅ Reine Logik Platzhalter-Ersetzung ({project}, {sha}, {ticket}, {approvers}) ohne Codeausführung. — neu `Template.swift` — sicher — S — Cloud (ChangeNote.fill)
+929. ✅ Test: unbekannter Platzhalter bleibt sichtbar, kein Absturz. — Tests — robust — S — Cloud (ios/Tests/change-window-tests.swift)
+930. ✅ Kommunikation an Stakeholder: Text für Statusseite („Wartung 10–11 Uhr“) aus Fenster. — `Template.swift` — Kommunikation — S — Cloud (ChangeNote.maintenance)
 931. Change-Statistik: Anteil Notfall-Changes je Monat (Ziel < 10 %). — `InsightsLogic.swift` — Prozessreife — S — Cloud
 932. Change-Fehlerquote (Change Failure Rate, DORA) je Klasse. — `InsightsLogic.swift` — DORA — S — Cloud
 933. Änderungen an Produktions-Env-Variablen als eigener Change (Hinweis, wer, wann). — `EnvNames.swift` — Konfig-Changes sichtbar — S — Cloud
@@ -999,7 +999,7 @@ diese Lücke zuerst.
 935. Auto-Deploy-Umschaltungen als Change (vom Guard). — Snapshot — sichtbar — S — Cloud
 936. Change-Verlauf je Projekt vereint (Deploys, Env, Domains, Schalter). — neu `ChangeLog.swift` — ein Blick — M — Cloud
 937. CLI `deploys changes <project>` vereint dieselben Quellen. — neu `lib/x-changes.sh` — Gleichstand — M — Cloud
-938. Freeze-Verstöße als Mitteilung (Deploy während Freeze durch Dritte im Dashboard). — `NotePlan.swift` — Kontrolle — S — Cloud
+938. ✅ Freeze-Verstöße als Mitteilung (Deploy während Freeze durch Dritte im Dashboard). — `NotePlan.swift` — Kontrolle — S — Cloud (ChangeWindow.noteBreach aus FreezeBreach)
 939. ✅ Reine Logik: Deploy-Zeit ∈ Freeze und Quelle ≠ Break-Glass → Verstoß. — `Freeze.swift` — testbar — S — Cloud (FreezeBreach.swift)
 940. ✅ Doku: Change-Management mit Deploy Center (Ablauf, Rollen, Belege). — `docs/CHANGE-MANAGEMENT.md` (neu, en/de) — Firmenprozess — M — Cloud (docs/CHANGE-MANAGEMENT.md (en/de))
 
@@ -1233,46 +1233,46 @@ diese Lücke zuerst.
 
 ## S. Admin-Policy, Durchsetzung und Prüfungen
 
-1151. Policy-Engine: eine Funktion `Policy.decide(action, project, context) -> Decision{allowed, reasons, source}`. — neu `ios/App/Policy.swift` — eine Stelle für Rolle, Freeze, Freigabe, MDM, Arbeitszeit — M — Cloud
-1152. Entscheidungsgründe als Liste (alle, nicht nur der erste). — `Policy.swift` — vollständige Erklärung — S — Cloud
-1153. Reihenfolge der Prüfungen fest und dokumentiert (Gerät → MDM → Rolle → Projektliste → Freeze → Fenster → Freigabe → Ticket). — `Policy.swift`, Doku — nachvollziehbar — S — Cloud
-1154. Policy-Entscheidung im Audit-Log bei jeder Ablehnung. — `AuditLog.swift` — Nachweis — S — Cloud
-1155. Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. — Views — Selbsthilfe — S — Mac
-1156. Policy-Tabelle-Tests (Entscheidungstabelle als Fixture mit 50 Fällen). — `ios/Tests/fixtures/policy` — Absicherung — M — Cloud
-1157. Gleiche Entscheidungstabelle gegen CLI (`deploys policy explain <project> --json`). — neu `lib/x-policy.sh` — Gleichstand — L — Cloud
-1158. CLI `deploys policy explain` zeigt dieselben Gründe. — `lib/x-policy.sh` — Mac-Nutzer — M — Cloud
-1159. Prüfung: Policy-Gründe-Codes in Swift, bash und Doku gleich. — `scripts/check-policy-codes.py` — Konsistenz — S — Cloud
-1160. Gründe-Codes stabil (`role.viewer`, `freeze.active`, `approval.missing`, `mdm.deploy.off`, `hours.outside`, `ticket.missing`, `device.passcode`). — `Policy.swift` — Support — S — Cloud
-1161. Fail-closed-Grundsatz als Test: jeder Fehler in einer Prüfung → nicht erlaubt. — Tests — Sicherheit — S — Cloud
-1162. Policy-Version im Audit-Log (Hash aller Eingaben). — `Policy.swift` — Beweis — S — Cloud
-1163. Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). — Views — Transparenz — M — Mac
-1164. Text der geltenden Policy teilen. — `Policy.swift` — an IT — S — Cloud
-1165. Policy-Drift: Gerät weicht von Teamdatei ab (lokal verschärft) – anzeigen. — `Policy.swift` — Klarheit — S — Cloud
-1166. Admin-Prüfliste „Firmenstart“ (MDM gesetzt? Teamdatei? Rollen? Freigaben? Audit?). — neu `AdminChecklist.swift` — Einführung — S — Cloud
-1167. CLI `deploys team doctor` prüft Teamdatei, Branch-Schutz, Observer, Freigaben je Repo. — `lib/team.sh` — Einführung — M — Cloud
-1168. `team doctor --json`. — `lib/team.sh` — Automatisierung — S — Cloud
-1169. Tests für `team doctor`. — `tests/` — Absicherung — S — Cloud
-1170. Teamdatei-Schema mit Beschreibungen in en (Editor zeigt Hilfe). — `docs/deploy-center.schema.json` — Komfort — S — Cloud
-1171. Prüfung: jedes Schema-Feld in `docs/TEAM.md` erwähnt. — `scripts/check-team-schema.py` — Doku vollständig — S — Cloud
-1172. Prüfung: Beispiele in `docs/TEAM.md` (JSON-Blöcke) validieren gegen Schema. — `check-team-schema.py` — korrekte Beispiele — M — Cloud
-1173. Schema-Validator ohne Fremdpaket (eigener Mini-Validator für genutzte Teilmenge). — Python — keine Abhängigkeit — M — Cloud
-1174. Teamdatei-Generator `deploys team init --strict` (Vorlage mit Freigaben, Freeze, Rollen). — `lib/team.sh` — schneller Start — S — Cloud
-1175. Vorlagen „klein“, „regulierte Branche“, „Agentur“. — `lib/team.sh` — passend — S — Cloud
-1176. Teamdatei-Änderungs-Vorschau: was ändert sich für welches Projekt (diff der effektiven Regeln). — `lib/x-policy.sh` — sichere Änderung — M — Cloud
-1177. GitHub-Action prüft Teamdatei-Änderungen im PR (`team lint`). — `integrations/action` — kaputte Regeln verhindern — S — Cloud
-1178. CODEOWNERS-Empfehlung für `deploy-center.json` (Admins). — Doku — Regeln geschützt — S — Cloud
-1179. App warnt, wenn Teamdatei nicht durch CODEOWNERS geschützt ist. — `TeamFile.swift` — Härtung — S — Cloud
-1180. CLI `deploys team doctor` prüft auch, ob die Teamdatei auf dem Default-Branch liegt (nicht nur in einem Zweig). — `lib/team.sh` — Regel wirkt wirklich — S — Cloud
-1181. Policy-Ausnahmen mit Ablaufdatum (`exceptions: [{project, rule, until, reason}]`). — Schema, `Policy.swift`, `lib/team.sh` — kontrollierte Ausnahmen — M — Cloud
-1182. Ablaufende Ausnahmen → Erinnerung 7 Tage vorher. — `NotePlan.swift`, CLI — keine Dauer-Ausnahmen — S — Cloud
-1183. Ausnahmen im Bericht. — `WeeklyReport.swift` — Transparenz — S — Cloud
-1184. Ausnahmen ohne Grund ungültig. — `Policy.swift` — Disziplin — S — Cloud
-1185. Test: abgelaufene Ausnahme greift nicht. — Tests — korrekt — S — Cloud
-1186. Policy für Previews getrennt (`previewPolicy`). — Schema — Previews frei, Prod streng — S — Cloud
-1187. Policy für Rollback getrennt (`rollbackPolicy`). — Schema — Notfall — S — Cloud
-1188. Policy für Abbruch (immer erlaubt, dokumentiert). — Doku — klar — S — Cloud
-1189. Policy für Massenaktionen (`bulkPolicy`). — Schema — Schaden begrenzen — S — Cloud
-1190. Policy-Prüfungen messen (Dauer) – Ziel < 50 ms ohne Netz. — Tests — flüssig — S — Cloud
+1151. ✅ (`ios/App/Policy.swift` (`Policy.decide`, `facts` + `combine`)) Policy-Engine: eine Funktion `Policy.decide(action, project, context) -> Decision{allowed, reasons, source}`. — neu `ios/App/Policy.swift` — eine Stelle für Rolle, Freeze, Freigabe, MDM, Arbeitszeit — M — Cloud
+1152. ✅ (alle Gründe in `Decision.reasons`) Entscheidungsgründe als Liste (alle, nicht nur der erste). — `Policy.swift` — vollständige Erklärung — S — Cloud
+1153. ✅ (`Policy.order`, docs/POLICY.md) Reihenfolge der Prüfungen fest und dokumentiert (Gerät → MDM → Rolle → Projektliste → Freeze → Fenster → Freigabe → Ticket). — `Policy.swift`, Doku — nachvollziehbar — S — Cloud
+1154. ✅ (`Policy.auditEntry` (`policy.refused` mit Codes und Version)) Policy-Entscheidung im Audit-Log bei jeder Ablehnung. — `AuditLog.swift` — Nachweis — S — Cloud
+1155. ⏭ (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. — Views — Selbsthilfe — S — Mac
+1156. ✅ (tests/fixtures/shared/policy-table.json (63 Fälle), ios/Tests/policy-tests.swift) Policy-Tabelle-Tests (Entscheidungstabelle als Fixture mit 50 Fällen). — `ios/Tests/fixtures/policy` — Absicherung — M — Cloud
+1157. ✅ (`deploys policy decide` beantwortet dieselbe Tabelle (tests/ios-rule-tests.sh)) Gleiche Entscheidungstabelle gegen CLI (`deploys policy explain <project> --json`). — neu `lib/x-policy.sh` — Gleichstand — L — Cloud
+1158. ✅ (`deploys policy explain <project> [--json]` (lib/x-policy.sh)) CLI `deploys policy explain` zeigt dieselben Gründe. — `lib/x-policy.sh` — Mac-Nutzer — M — Cloud
+1159. ✅ (scripts/check-policy-codes.py (Swift, bash, docs/POLICY*.md)) Prüfung: Policy-Gründe-Codes in Swift, bash und Doku gleich. — `scripts/check-policy-codes.py` — Konsistenz — S — Cloud
+1160. ✅ (`Policy.codes` (21 Codes)) Gründe-Codes stabil (`role.viewer`, `freeze.active`, `approval.missing`, `mdm.deploy.off`, `hours.outside`, `ticket.missing`, `device.passcode`). — `Policy.swift` — Support — S — Cloud
+1161. ✅ (`facts.failed` → `check.failed`, Test über alle Stufen) Fail-closed-Grundsatz als Test: jeder Fehler in einer Prüfung → nicht erlaubt. — Tests — Sicherheit — S — Cloud
+1162. ✅ (`Decision.version` (SHA-256 der Fakten)) Policy-Version im Audit-Log (Hash aller Eingaben). — `Policy.swift` — Beweis — S — Cloud
+1163. ⏭ (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). — Views — Transparenz — M — Mac
+1164. ✅ (`Policy.describe` (ohne Logins)) Text der geltenden Policy teilen. — `Policy.swift` — an IT — S — Cloud
+1165. ✅ (`Policy.drift`) Policy-Drift: Gerät weicht von Teamdatei ab (lokal verschärft) – anzeigen. — `Policy.swift` — Klarheit — S — Cloud
+1166. ✅ (`ios/App/AdminChecklist.swift`) Admin-Prüfliste „Firmenstart“ (MDM gesetzt? Teamdatei? Rollen? Freigaben? Audit?). — neu `AdminChecklist.swift` — Einführung — S — Cloud
+1167. ✅ (`deploys team doctor`: Default-Branch, Schutz, CODEOWNERS, Freigaben, Beobachter) CLI `deploys team doctor` prüft Teamdatei, Branch-Schutz, Observer, Freigaben je Repo. — `lib/team.sh` — Einführung — M — Cloud
+1168. ✅ (`deploys team doctor --json`) `team doctor --json`. — `lib/team.sh` — Automatisierung — S — Cloud
+1169. ✅ (tests/team-tests.sh) Tests für `team doctor`. — `tests/` — Absicherung — S — Cloud
+1170. ✅ (Beschreibungen für alle Felder in docs/deploy-center.schema.json) Teamdatei-Schema mit Beschreibungen in en (Editor zeigt Hilfe). — `docs/deploy-center.schema.json` — Komfort — S — Cloud
+1171. ✅ (scripts/check-team-schema.py) Prüfung: jedes Schema-Feld in `docs/TEAM.md` erwähnt. — `scripts/check-team-schema.py` — Doku vollständig — S — Cloud
+1172. ✅ (scripts/check-team-schema.py (ganze JSON-Blöcke aus TEAM/POLICY)) Prüfung: Beispiele in `docs/TEAM.md` (JSON-Blöcke) validieren gegen Schema. — `check-team-schema.py` — korrekte Beispiele — M — Cloud
+1173. ✅ (scripts/check-schema.py (schon da), von check-team-schema.py genutzt) Schema-Validator ohne Fremdpaket (eigener Mini-Validator für genutzte Teilmenge). — Python — keine Abhängigkeit — M — Cloud
+1174. ✅ (`deploys team init --strict`) Teamdatei-Generator `deploys team init --strict` (Vorlage mit Freigaben, Freeze, Rollen). — `lib/team.sh` — schneller Start — S — Cloud
+1175. ✅ (`deploys policy template small|regulated|agency` (= `team init --template`)) Vorlagen „klein“, „regulierte Branche“, „Agentur“. — `lib/team.sh` — passend — S — Cloud
+1176. ✅ (`deploys policy diff <alt> <neu>`) Teamdatei-Änderungs-Vorschau: was ändert sich für welches Projekt (diff der effektiven Regeln). — `lib/x-policy.sh` — sichere Änderung — M — Cloud
+1177. ✅ (integrations/action/examples/team-lint.yml (validate + diff in der Job-Zusammenfassung)) GitHub-Action prüft Teamdatei-Änderungen im PR (`team lint`). — `integrations/action` — kaputte Regeln verhindern — S — Cloud
+1178. ✅ (docs/TEAM.md „Protect the file: CODEOWNERS“) CODEOWNERS-Empfehlung für `deploy-center.json` (Admins). — Doku — Regeln geschützt — S — Cloud
+1179. ✅ (`AdminChecklist.warning` / `owners` (Logik; Anzeige braucht den Mac)) App warnt, wenn Teamdatei nicht durch CODEOWNERS geschützt ist. — `TeamFile.swift` — Härtung — S — Cloud
+1180. ✅ (Teamdatei wird nur vom Default-Branch gelesen; `team doctor` nennt ihn) CLI `deploys team doctor` prüft auch, ob die Teamdatei auf dem Default-Branch liegt (nicht nur in einem Zweig). — `lib/team.sh` — Regel wirkt wirklich — S — Cloud
+1181. ✅ (`exceptions` in Schema, `team validate`, `Policy.extras`, CLI) Policy-Ausnahmen mit Ablaufdatum (`exceptions: [{project, rule, until, reason}]`). — Schema, `Policy.swift`, `lib/team.sh` — kontrollierte Ausnahmen — M — Cloud
+1182. ✅ (`Policy.expiring`, `deploys policy exceptions` („ends soon“)) Ablaufende Ausnahmen → Erinnerung 7 Tage vorher. — `NotePlan.swift`, CLI — keine Dauer-Ausnahmen — S — Cloud
+1183. ✅ (`Policy.reportLines`, `deploys policy exceptions`) Ausnahmen im Bericht. — `WeeklyReport.swift` — Transparenz — S — Cloud
+1184. ✅ (ohne Grund ungültig (Swift, jq, Schema)) Ausnahmen ohne Grund ungültig. — `Policy.swift` — Disziplin — S — Cloud
+1185. ✅ (Test „an ended exception does not count“) Test: abgelaufene Ausnahme greift nicht. — Tests — korrekt — S — Cloud
+1186. ✅ (`previewPolicy`) Policy für Previews getrennt (`previewPolicy`). — Schema — Previews frei, Prod streng — S — Cloud
+1187. ✅ (`rollbackPolicy`) Policy für Rollback getrennt (`rollbackPolicy`). — Schema — Notfall — S — Cloud
+1188. ✅ (docs/POLICY.md „Cancel is always allowed“) Policy für Abbruch (immer erlaubt, dokumentiert). — Doku — klar — S — Cloud
+1189. ✅ (`bulkPolicy`) Policy für Massenaktionen (`bulkPolicy`). — Schema — Schaden begrenzen — S — Cloud
+1190. ✅ (Test: eine Entscheidung < 50 ms, 500 Projekte) Policy-Prüfungen messen (Dauer) – Ziel < 50 ms ohne Netz. — Tests — flüssig — S — Cloud
 
 ## T. Doku und Website für Unternehmen
 

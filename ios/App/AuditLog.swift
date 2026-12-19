@@ -30,6 +30,10 @@ enum AuditLog {
         case exported = "audit.exported"
         case incidentStarted = "incident.started"
         case incidentEnded = "incident.ended"
+        /// The role on this phone changed (ideas 74 B111).
+        case roleChanged = "role.changed"
+        /// A production deploy through a freeze or a closed window, with a reason (B132).
+        case breakGlass = "deploy.breakglass"
         case note = "note"
 
         /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,
@@ -40,6 +44,7 @@ enum AuditLog {
             case .rollbackStarted: return "rollback"
             case .cancelled: return "cancelled"
             case .refused: return "skipped"
+            case .breakGlass: return "forced"
             default: return "note"
             }
         }

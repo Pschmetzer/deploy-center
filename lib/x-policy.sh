@@ -1,0 +1,322 @@
+# shellcheck shell=bash
+# lib/x-policy.sh — `deploys policy`: the same policy decision the iPhone app makes (ios/App/Policy.swift), with the same
+# reason codes, in the same order (device → mdm → role → projects → freeze → window → approval → ticket; docs/POLICY.md).
+#
+#   deploys policy explain <project> [--action deploy|preview|rollback|cancel|bulk] [--phone] [--ticket <text>] [--offline] [--json]
+#                                              whether that would go ahead now, and every reason why not (starts nothing)
+#   deploys policy decide <facts.json>         the decision table: a facts object, or {"cases": [...]} (tests/fixtures/shared)
+#   deploys policy codes [--json]              the reason codes, with what to do
+#   deploys policy export [--json]             the team rules each project gets here, as JSON (for tests and comparisons)
+#   deploys policy diff <old.json> <new.json>  what a change of deploy-center.json changes for which project
+#   deploys policy exceptions [--file <f>] [--days 7] [--json]   the exceptions, and which end soon
+#   deploys policy template small|regulated|agency               a deploy-center.json to start from (printed only)
+#
+# Nothing here deploys, writes the team file or asks GitHub for more than `deploys team ask` does. Sourced by deploys; uses
+# team_effective, team_sources, team_window_denied, team_ask, team_now, die, die_usage, json.
+# x-command: policy | the policy decision of the iPhone app on the Mac: explain why a deploy would be refused, the decision table, reason codes, export, diff of team files, exceptions, templates | deploys policy explain <project> [--action a] [--phone] [--ticket t] [--offline] [--json] | decide <facts.json> | codes | export | diff <old> <new> | exceptions [--days 7] | template small|regulated|agency
+
+POLICY_ORDER="device mdm role projects freeze window approval ticket"
+
+# code|stage|source|text|what to do — the same table as Policy.codes (scripts/check-policy-codes.py holds them together).
+POLICY_CODES='device.passcode|device|device|This iPhone has no passcode.|Set a passcode in Settings › Face ID & Passcode.
+mdm.deploy.off|mdm|mdm|Your organization does not allow deploys from this iPhone.|Deploy from a Mac, or ask your IT.
+mdm.rollback.off|mdm|mdm|Your organization does not allow rollbacks from this iPhone.|Roll back from a Mac, or ask your IT.
+mdm.project.blocked|mdm|mdm|Your organization blocks this project on an iPhone.|Use a Mac for this project.
+mdm.bulk.max|mdm|mdm|More projects at once than your organization allows.|Pick fewer projects.
+role.viewer|role|mdm|This iPhone is set to look only.|Ask your IT for the deployer role.
+role.observer|role|team|You are an observer in deploy-center.json.|Ask a team admin to take you off the observers.
+login.unknown|role|team|The team lists observers, and this iPhone does not know your GitHub login.|Add a GitHub token.
+team.file|projects|team|deploy-center.json has errors.|Fix the file (deploys team validate).
+team.stale|projects|team|The team rules from the Mac are older than an hour.|Pull to refresh, so the phone reads them itself.
+phone.off|projects|team|deploy-center.json does not allow production deploys from the iPhone.|Deploy from a Mac.
+rollback.off|projects|team|deploy-center.json does not allow rollbacks from the iPhone (rollbackPolicy).|Roll back from a Mac.
+bulk.max|projects|team|More projects at once than the team allows (bulkPolicy).|Pick fewer projects.
+freeze.active|freeze|team|Deploys are frozen.|Wait until the freeze ends, or ask a team admin.
+window.closed|window|team|Outside the shared deploy window.|Wait for the window, or ask for an exception.
+hours.outside|window|team|Outside the hours for deploys from the iPhone.|Wait for the hours, or deploy from a Mac.
+approval.unreadable|approval|team|The approvals could not be checked.|Check the connection and the GitHub token, then try again.
+approval.blocked|approval|team|Changes were requested.|Resolve the review first.
+approval.missing|approval|team|Not enough approvals.|Ask a teammate to approve.
+ticket.missing|ticket|team|No ticket named in the change.|Name the ticket (like OPS-123) in the commit or pull request.
+check.failed||app|A check could not be made, so nothing goes ahead.|Try again; if it stays, send the diagnostics to your admin.'
+
+policy_codes_json() {
+  printf '%s\n' "$POLICY_CODES" | jq -Rnc '[inputs | split("|") | {code:.[0], stage:.[1], source:.[2], text:.[3], todo:.[4]}]'
+}
+
+# The decision table, as Policy.combine: facts in, the reason codes in order out. Unknown keys are refused.
+POLICY_DECIDE_JQ='
+def known: ["kind","count","passcode","mdmViewer","mdmDeployOff","mdmRollbackOff","mdmBlocked","mdmBulkMax","observer","loginUnknown",
+  "fileProblems","teamStale","phoneOff","rollbackAllowed","bulkMax","freeze","windowOpen","hoursOpen","previewWindow","need","previewNeed",
+  "rollbackNeed","bulkNeed","have","approvalsUnreadable","approvalsBlocked","ticketRequired","ticketPresent","excepted","failed"];
+def decide:
+  if (type != "object") or ((keys - known) | length > 0) or ((.kind // "") | IN("deploy","preview","rollback","cancel","bulk") | not)
+  then error("facts: unknown key or kind") else . end
+  | . as $f | $f.kind as $k | (($k == "deploy") or ($k == "bulk")) as $ships | ($f.excepted // []) as $ex
+  | [ $order[] as $s
+      | if (($f.failed // []) | index($s)) then "check.failed"
+        elif $s == "device" then (if $f.passcode == false then "device.passcode" else empty end)
+        elif $s == "mdm" then
+          (if $f.mdmDeployOff and ($k | IN("deploy","bulk","preview")) then "mdm.deploy.off" else empty end),
+          (if $f.mdmRollbackOff and $k == "rollback" then "mdm.rollback.off" else empty end),
+          (if $f.mdmBlocked and $k != "cancel" then "mdm.project.blocked" else empty end),
+          (if $k == "bulk" and $f.mdmBulkMax != null and ($f.count // 1) > $f.mdmBulkMax then "mdm.bulk.max" else empty end)
+        elif $s == "role" then
+          (if $f.mdmViewer then "role.viewer" else empty end),
+          (if $f.observer then "role.observer" elif $f.loginUnknown then "login.unknown" else empty end)
+        elif $s == "projects" then
+          (if ($ships or $k == "rollback") and $f.fileProblems then "team.file" else empty end),
+          (if ($ships or $k == "rollback") and $f.teamStale then "team.stale" else empty end),
+          (if $ships and $f.phoneOff then "phone.off" else empty end),
+          (if $k == "rollback" and $f.rollbackAllowed == false then "rollback.off" else empty end),
+          (if $k == "bulk" and $f.bulkMax != null and ($f.count // 1) > $f.bulkMax then "bulk.max" else empty end)
+        elif $s == "freeze" then (if $ships and $f.freeze then "freeze.active" else empty end)
+        elif $s == "window" then
+          (if ($ships or ($k == "preview" and $f.previewWindow)) and $f.windowOpen == false and ($ex | index("window") | not) then "window.closed" else empty end),
+          (if $ships and $f.hoursOpen == false and ($ex | index("hours") | not) then "hours.outside" else empty end)
+        elif $s == "approval" then
+          ({deploy:($f.need // 0), bulk:([($f.need // 0), ($f.bulkNeed // 0)] | max), preview:($f.previewNeed // 0),
+            rollback:($f.rollbackNeed // 0), cancel:0}[$k]) as $need
+          | if $need <= 0 then empty elif $f.approvalsUnreadable then "approval.unreadable" elif $f.approvalsBlocked then "approval.blocked"
+            elif ($f.have // 0) < $need then "approval.missing" else empty end
+        elif $s == "ticket" then (if $ships and $f.ticketRequired and ($f.ticketPresent | not) and ($ex | index("ticket") | not) then "ticket.missing" else empty end)
+        else empty end ]
+  | reduce .[] as $c ([]; if index($c) then . else . + [$c] end)
+  | {allowed:(length == 0), codes:.};'
+
+policy_decide_facts() { jq -c --argjson order "$(printf '%s\n' $POLICY_ORDER | jq -Rnc '[inputs]')" "$POLICY_DECIDE_JQ decide"; }
+
+policy_decide() {
+  local f="${1:-}"; [ -n "$f" ] || die_usage "Usage: deploys policy decide <facts.json>"
+  [ -f "$f" ] || die "No file $f"
+  local order; order="$(printf '%s\n' $POLICY_ORDER | jq -Rnc '[inputs]')"
+  jq -c --argjson order "$order" "$POLICY_DECIDE_JQ"'
+    if type == "object" and has("cases") then [.cases[] | (.facts | decide) as $d | {case, codes:$d.codes, want, ok:($d.codes == .want)}]
+    else decide end' "$f" || die "$f: the facts could not be read (deploys policy codes lists what they decide)"
+}
+
+# A ticket like OPS-123 or #42 (UTF-8, ISO-8601 and the like are no tickets), as Policy.hasTicket.
+policy_has_ticket() {
+  jq -nr --arg t "$1" '($t | test("#[0-9]+\\b")) or ([$t | scan("\\b([A-Z][A-Z0-9]{1,9})-[0-9]+\\b")[]] - ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | length > 0)'
+}
+
+# The policy parts of one team file for one project: the project's entry replaces the top one (Policy.extras).
+POLICY_EXTRAS_JQ='def ext($n; $now):
+  . as $c | (($c.projects // {})[$n] // {}) as $p
+  | def pick($k): ($p[$k] // $c[$k]);
+  def end_of: tostring | if test("T") then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null) else ((. + "T23:59:59Z") | try fromdateiso8601 catch null | if . then . + 1 else null end) end;
+  {previewApprovals:(pick("previewPolicy").approvals // 0), previewWindow:(pick("previewPolicy").window // false),
+   rollbackAllow:(pick("rollbackPolicy").allow // true), rollbackApprovals:(pick("rollbackPolicy").approvals // 0),
+   bulkMax:(pick("bulkPolicy").max // null), bulkApprovals:(pick("bulkPolicy").approvals // 0),
+   requireTicket:(pick("requireTicket") // false),
+   exceptions:[($c.exceptions // [])[] | select(type == "object" and ((.reason // "") | tostring | gsub("\\s"; "") != "") and (.rule | IN("window","hours","ticket")))
+               | select(.project == $n or .project == "*") | . + {end:(.until | end_of)}],
+   excepted:[($c.exceptions // [])[] | select(type == "object" and ((.reason // "") | tostring | gsub("\\s"; "") != "") and (.rule | IN("window","hours","ticket")))
+             | select((.project == $n or .project == "*") and ((.until | end_of) // 0) > $now) | .rule] | unique};'
+
+policy_config_for() {   # policy_config_for <project> <eff>: the team file that speaks for it (the one in its repo, else the first)
+  local repo; repo="$(jq -r --arg p "$1" '.projects[$p].repo.value // ""' <<< "$2")"
+  team_sources 2>/dev/null | jq -c --arg r "$repo" '[.[] | select(.config)] | ((map(select(.repo == $r))[0]) // .[0]) | .config // {}'
+}
+
+# Whether a window (deploy-center.json "window" or "iphone.hours") is open now, in each window's own zone: true, false or "".
+policy_window_open() {
+  local w="$1" nows='{}' z now
+  [ -n "$w" ] && [ "$w" != null ] || { echo true; return 0; }
+  while IFS= read -r z; do
+    if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ] || [ -z "$z" ]; then now="$(now_parts)"
+    elif [ -f "/usr/share/zoneinfo/$z" ]; then now="$(TZ="$z" LC_ALL=C date '+%a %H:%M %Y-%m-%d' | tr '[:upper:]' '[:lower:]')"
+    else echo ""; return 0; fi
+    nows="$(jq -c --arg z "$z" --arg d "${now%% *}" --arg t "$(echo "$now" | cut -d' ' -f2)" --arg dt "${now##* }" '. + {($z): {day:$d, time:$t, date:$dt}}' <<<"$nows")"
+  done < <(echo "$w" | jq -r '(if type == "array" then . else [.] end)[] | (.tz // "")' | sort -u)
+  echo "$w" | jq -r --argjson nows "$nows" "$TEAM_WINDOW_RULE"' | (.denied | not)' 2>/dev/null || echo ""
+}
+
+policy_explain() {
+  local p="" kind=deploy phone="" ticket="" offline="" count=1
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --action) kind="${2:-}"; shift ;;
+      --phone) phone=1 ;;
+      --ticket) ticket="${2:-}"; shift ;;
+      --count) count="${2:-}"; shift ;;
+      --offline) offline=1 ;;
+      -*) die_usage "Usage: deploys policy explain <project> [--action deploy|preview|rollback|cancel|bulk] [--phone] [--ticket <text>] [--offline] [--json]" ;;
+      *) p="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$p" ] || die_usage "Usage: deploys policy explain <project> [--action deploy|preview|rollback|cancel|bulk] [--phone] [--ticket <text>] [--offline] [--json]"
+  case "$kind" in deploy|preview|rollback|cancel|bulk) ;; *) die_usage "--action is deploy, preview, rollback, cancel or bulk" ;; esac
+  case "$count" in ''|*[!0-9]*) die_usage "--count takes a whole number" ;; esac
+  local eff cfg failed='[]' shut now facts a
+  now="$(team_now)"
+  if ! eff="$(team_effective 2>/dev/null)"; then eff='{}'; failed='["projects"]'; fi
+  cfg="$(policy_config_for "$p" "$eff")"; [ -n "$cfg" ] || cfg='{}'
+  facts="$(jq -c --arg p "$p" --arg k "$kind" --argjson n "$count" --argjson failed "$failed" --argjson now "$now" --argjson cfg "$cfg" "$POLICY_EXTRAS_JQ"'
+    ($cfg | ext($p; $now)) as $x
+    | {kind:$k, count:$n, failed:$failed,
+       observer:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers in"))),
+       loginUnknown:((.readonly.source // "") == "team" and ((.readonly.from // "") | startswith("observers listed"))),
+       need:(.projects[$p].approvals.value // 0 | if type == "number" then . else 0 end),
+       fileProblems:((.projects[$p].approvals.value // 0 | type) != "number"),
+       previewNeed:$x.previewApprovals, previewWindow:$x.previewWindow, rollbackAllowed:$x.rollbackAllow, rollbackNeed:$x.rollbackApprovals,
+       bulkNeed:$x.bulkApprovals, ticketRequired:$x.requireTicket, excepted:$x.excepted}
+      + (if $x.bulkMax != null then {bulkMax:$x.bulkMax} else {} end)' <<< "$eff")"
+  # The team file's errors (as deploys team validate finds them).
+  if [ "$cfg" != '{}' ] && [ -n "$(jq -r "$TEAM_VALIDATE" <<< "$cfg" 2>/dev/null)" ]; then facts="$(jq -c '.fileProblems = true' <<< "$facts")"; fi
+  shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"
+  case "$shut" in
+    "") ;;
+    "the shared deploy freeze"*) facts="$(jq -c '.freeze = true' <<< "$facts")" ;;
+    "outside the shared deploy window"*) facts="$(jq -c '.windowOpen = false' <<< "$facts")" ;;
+    *) facts="$(jq -c '.failed += ["window"]' <<< "$facts")" ;;
+  esac
+  if [ -n "$phone" ]; then
+    local h o; h="$(jq -c --arg p "$p" '.projects[$p].iphone.value.hours // null' <<< "$eff")"
+    o="$(policy_window_open "$h")"
+    facts="$(jq -c --arg p "$p" --arg o "$o" --argjson eff "$eff" '.phoneOff = ($eff.projects[$p].iphone.value.allowDeploy == false)
+      | if $o == "" then .failed += ["window"] else .hoursOpen = ($o == "true") end' <<< "$facts")"
+  fi
+  [ -z "$ticket" ] || facts="$(jq -c --argjson t "$(policy_has_ticket "$ticket")" '.ticketPresent = $t' <<< "$facts")"
+  # Approvals: asked of GitHub as `deploys team ask` does, unless --offline (then they count as not checked).
+  if [ "$(jq -r --arg k "$kind" '{deploy:.need, bulk:([.need, .bulkNeed] | max), preview:.previewNeed, rollback:.rollbackNeed, cancel:0}[$k]' <<< "$facts")" -gt 0 ]; then
+    if [ -z "$offline" ] && a="$(team_ask "$p" 1 2>/dev/null)" && [ -n "$a" ]; then
+      facts="$(jq -c --argjson a "$a" '.have = ($a.have // [] | length) | .approvalsBlocked = (($a.changesRequested // []) | length > 0)' <<< "$facts")"
+    else facts="$(jq -c '.approvalsUnreadable = true' <<< "$facts")"; fi
+  fi
+  local d; d="$(policy_decide_facts <<< "$facts")" || die "The decision could not be made for $p"
+  local out; out="$(jq -c --arg p "$p" --argjson f "$facts" --argjson codes "$(policy_codes_json)" \
+    '{project:$p, action:$f.kind, allowed, reasons:[.codes[] as $c | $codes[] | select(.code == $c)], facts:$f}' <<< "$d")"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  jq -r '"\(.project), \(.action): " + (if .allowed then "would go ahead." else "refused." end),
+    (.reasons[] | "  \(.code)  \(.text) \(.todo)"),
+    (if (.facts.approvalsUnreadable // false) then "  (approvals were not checked; without --offline they are asked of GitHub)" else empty end)' <<< "$out"
+}
+
+# The team rules each project gets here, values only (for tests, and to compare with the iPhone app).
+policy_export() {
+  local eff; eff="$(team_effective)" || die "Could not work out the team config (see above)"
+  jq -c '{observers:(.observers.value // []),
+          projects:(.projects | map_values(with_entries(select(.key | IN("approvals","approvalsValidHours","window","freeze","iphone","blockOnChangesRequested","ignored","repo","branch"))) | map_values(.value)
+                    | (.freeze |= (if . then map(del(.source)) else . end))))}' <<< "$eff"
+}
+
+# The rules one team file gives each project, offline (the same merge for a file alone: defaults, then the project's entry).
+POLICY_FILE_JQ='def rules($n): . as $c | (($c.projects // {})[$n] // {}) as $p
+  | {approvals:($p.approvals // $c.approvals // 0), approvalsValidHours:($p.approvalsValidHours // $c.approvalsValidHours),
+     window:($p.window // $c.window), freeze:([($c.freeze // []) | if type == "array" then .[] else . end] + [($p.freeze // []) | if type == "array" then .[] else . end]),
+     iphone:(($c.iphone // {}) + ($p.iphone // {})), blockOnChangesRequested:($p.blockOnChangesRequested // $c.blockOnChangesRequested // false),
+     ignored:(($p.ignored // false) or ((($c.ignored // []) | index($n)) != null)),
+     previewPolicy:($p.previewPolicy // $c.previewPolicy), rollbackPolicy:($p.rollbackPolicy // $c.rollbackPolicy),
+     bulkPolicy:($p.bulkPolicy // $c.bulkPolicy), requireTicket:($p.requireTicket // $c.requireTicket // false),
+     exceptions:[($c.exceptions // [])[] | select(.project == $n or .project == "*") | {rule, until}]}
+  | with_entries(select(.value != null and .value != [] and .value != {}));
+def names: [(.projects // {} | keys[]), (.ignored // [])[]] | unique;'
+
+policy_diff() {
+  local a="${1:-}" b="${2:-}"
+  [ -n "$a" ] && [ -n "$b" ] || die_usage "Usage: deploys policy diff <old deploy-center.json> <new deploy-center.json>"
+  [ -f "$a" ] || die "No file $a"; [ -f "$b" ] || die "No file $b"
+  local out; out="$(jq -n -c --slurpfile o "$a" --slurpfile n "$b" "$POLICY_FILE_JQ"'
+    ($o[0]) as $old | ($n[0]) as $new
+    | ((["*"] + ($old | names) + ($new | names)) | unique) as $all
+    | [$all[] as $p | ($old | rules($p)) as $x | ($new | rules($p)) as $y
+       | ((($x | keys) + ($y | keys)) | unique) as $ks
+       | [$ks[] | select($x[.] != $y[.]) | {key:., old:$x[.], new:$y[.]}] | select(length > 0) | {project:(if $p == "*" then "(every other project)" else $p end), changes:.}]' 2>/dev/null)" \
+    || die "$a or $b is not a JSON object"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  jq -r 'if length == 0 then "No project gets other rules." else
+    (.[] | "\(.project):", (.changes[] | "  \(.key): \(.old | tojson) → \(.new | tojson)")) end' <<< "$out"
+}
+
+policy_exceptions() {
+  local file="" days=7 now cfgs
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --file) file="${2:-}"; shift ;;
+      --days) days="${2:-}"; shift ;;
+      *) die_usage "Usage: deploys policy exceptions [--file <deploy-center.json>] [--days 7] [--json]" ;;
+    esac
+    shift
+  done
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a whole number" ;; esac
+  now="$(team_now)"
+  if [ -n "$file" ]; then [ -f "$file" ] || die "No file $file"; cfgs="$(jq -c '[{repo:"(file)", config:.}]' "$file")" || die "$file is not JSON"
+  else cfgs="$(team_sources 2>/dev/null | jq -c '[.[] | select(.config)]')"; fi
+  local out; out="$(jq -c --argjson now "$now" --argjson soon "$((10#$days * 86400))" '
+    def end_of: tostring | if test("T") then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null) else ((. + "T23:59:59Z") | try fromdateiso8601 catch null | if . then . + 1 else null end) end;
+    [.[] | .repo as $r | (.config.exceptions // [])[] | select(type == "object")
+     | (.until | end_of) as $e
+     | {repo:$r, project, rule, until, reason:(.reason // ""),
+        state:(if ((.reason // "") | tostring | gsub("\\s"; "")) == "" then "invalid: no reason"
+               elif (.rule | IN("window","hours","ticket")) | not then "invalid: \(.rule) cannot be excepted"
+               elif $e == null then "invalid: until"
+               elif $e <= $now then "ended" elif $e - $now <= $soon then "ends soon" else "active" end)}]' <<< "$cfgs")"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  jq -r 'if length == 0 then "No exceptions in the team files." else (.[] | "\(.project)  \(.rule)  until \(.until)  [\(.state)]  \(.reason)  (\(.repo))") end' <<< "$out"
+}
+
+# A deploy-center.json to start from (1174, 1175). Printed only: you commit it yourself, after deploys team validate.
+policy_template() {
+  local s='"$schema":"https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/docs/deploy-center.schema.json","version":1'
+  case "${1:-}" in
+    small) jq -n "{$s, approvals:0, window:{days:[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"], from:\"08:00\", to:\"18:00\"}, rollbackPolicy:{allow:true}}" ;;
+    regulated|strict) jq -n "{$s, approvals:1, approvalsValidHours:24, blockOnChangesRequested:true, dismissStale:true, requireTicket:true,
+        window:{days:[\"mon\",\"tue\",\"wed\",\"thu\"], from:\"09:00\", to:\"16:00\", tz:\"Europe/Berlin\"},
+        freeze:[{from:\"2026-12-22\", to:\"2027-01-02\", reason:\"Year-end freeze\"}],
+        iphone:{allowDeploy:true, hours:{days:[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"], from:\"09:00\", to:\"17:00\", tz:\"Europe/Berlin\"}},
+        previewPolicy:{approvals:0}, rollbackPolicy:{allow:true, approvals:0}, bulkPolicy:{max:5, approvals:2},
+        observers:[\"auditor-login\"], exceptions:[]}" ;;
+    agency) jq -n "{$s, approvals:1, approvalsValidHours:72, window:{days:[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"], from:\"09:00\", to:\"17:00\"},
+        projects:{\"client-a-web\":{approvals:2}, \"client-b-shop\":{iphone:{allowDeploy:false}}}, bulkPolicy:{max:10},
+        groups:{\"client-a\":[\"client-a-web\"]}}" ;;
+    *) die_usage "Usage: deploys policy template small|regulated|agency  (prints a deploy-center.json; writes nothing)" ;;
+  esac
+}
+
+# The extra checks of `deploys team doctor` for one repo with a team file (1167, 1179, 1180): branch protection of the
+# default branch, CODEOWNERS for the team file, and what the file asks for. Prints one JSON object.
+policy_doctor_repo() {
+  local repo="$1" path="$2" cfg="$3" branch prot code owners="" f
+  branch="$(gh api "repos/$repo" --jq '.default_branch // empty' 2>/dev/null)"; [ -n "$branch" ] || branch=main
+  if gh api "repos/$repo/branches/$branch/protection" >/dev/null 2>&1; then prot=true; else prot=false; fi
+  for f in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
+    code="$(gh api "repos/$repo/contents/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
+    [ -z "$code" ] || { owners="$(policy_codeowners "$code" "$path")"; break; }
+  done
+  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --arg o "$owners" --argjson c "$cfg" '
+    {repo:$r, path:$p, defaultBranch:$b, readFrom:$b, protected:$prot, codeowners:(if $o == "" then null else ($o | split(" ")) end),
+     approvals:([$c.approvals // 0] + [($c.projects // {})[] | .approvals // 0] | max), observers:(($c.observers // []) | length)}
+    | .problems = [(if .protected | not then "the default branch \($b) is not protected: anyone who can push can change the rules" else empty end),
+                   (if .codeowners == null then "no CODEOWNERS entry covers \($p): add one for the team admins (docs/TEAM.md)" else empty end),
+                   (if .approvals == 0 then "no project needs an approval (approvals: 0)" else empty end)]'
+}
+
+# The owners CODEOWNERS gives <path> (the last matching line wins), or nothing. Patterns: a leading / anchors at the root,
+# * and ** match as in .gitignore for a file at the root; a pattern ending in / names a folder (no match for a root file).
+policy_codeowners() {
+  local text="$1" path="$2" line pat rest owners=""
+  while IFS= read -r line; do
+    line="${line%%#*}"; read -r pat rest <<< "$line" || true
+    [ -n "$pat" ] || continue
+    case "$pat" in */) continue ;; esac
+    pat="${pat#/}"; pat="${pat#\*\*/}"
+    case "$path" in $pat) owners="$rest" ;; esac   # a glob on purpose (CODEOWNERS)
+  done <<< "$text"
+  printf '%s' "$owners"
+}
+
+x_policy_main() {
+  local sub="${1:-}"; [ "$#" = 0 ] || shift
+  case "$sub" in
+    explain) policy_explain "$@" ;;
+    decide) policy_decide "$@" ;;
+    codes) if [ "${json:-0}" = 1 ]; then policy_codes_json; else printf '%s\n' "$POLICY_CODES" | awk -F'|' '{printf "%-20s %-9s %s %s\n", $1, $2, $4, $5}'; fi ;;
+    export) policy_export ;;
+    diff) policy_diff "$@" ;;
+    exceptions) policy_exceptions "$@" ;;
+    template) policy_template "$@" ;;
+    *) die_usage "Usage: deploys policy explain <project> [--action a] [--phone] [--ticket t] [--offline] | decide <facts.json> | codes | export | diff <old> <new> | exceptions [--days 7] | template small|regulated|agency" ;;
+  esac
+}
