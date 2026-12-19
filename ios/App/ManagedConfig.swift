@@ -45,6 +45,8 @@ struct ManagedConfig: Equatable {
     var allowLinkedKeys: Bool?
     var githubOAuthClientId: String?
     var allowKeyEdit: Bool?
+    /// Hosts the links of deploy-center.json (runbook, monitoring, incident, contact) may point to; nil: any https host.
+    var allowedLinkHosts: [String]?
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
     /// false: build costs, budgets and savings are not shown on this device (IDEEN-74 M 959).
@@ -97,6 +99,7 @@ struct ManagedConfig: Equatable {
         ("keyMaxAgeDays", "integer"), ("maxBulkDeploy", "integer"), ("undoWindowMinSeconds", "integer"),
         ("minimumAppVersion", "string"), ("notificationPreview", "string"),
         ("githubFineGrainedOnly", "boolean"), ("allowLinkedKeys", "boolean"), ("githubOAuthClientId", "string"), ("allowKeyEdit", "boolean"),
+        ("allowedLinkHosts", "string[]"),
         ("allowedEmailDomains", "string[]"),
         ("allowShareSheet", "boolean"), ("allowWidgetsDetails", "boolean"), ("allowLiveActivities", "boolean"), ("allowQRLink", "boolean"),
         ("renderOwnerIds", "string[]"), ("teamFileRepo", "string"), ("auditRetentionDays", "integer"), ("auditLogLocked", "boolean"),
@@ -203,6 +206,11 @@ struct ManagedConfig: Equatable {
             if DeviceFlow.validClientId(id) { c.githubOAuthClientId = id } else { c.problems.append("githubOAuthClientId: letters, digits and dots only") }
         }
         c.allowKeyEdit = bool("allowKeyEdit")
+        if let hosts = list("allowedLinkHosts") {
+            let bad = hosts.filter { !TeamLinks.isHostPattern($0) }
+            if bad.isEmpty { c.allowedLinkHosts = hosts.map { $0.lowercased() } }
+            else { c.problems.append("allowedLinkHosts: \(bad.joined(separator: ", ")) is not a host name (example.com or *.example.com)") }
+        }
         if let l = list("allowedEmailDomains") {
             let bad = l.filter { AccountIdentity.domain(ofEmail: "x@" + $0) == nil }
             if bad.isEmpty { c.allowedEmailDomains = l.map { $0.lowercased() } } else { c.problems.append("allowedEmailDomains: \(bad.joined(separator: ", ")) is not a domain") }

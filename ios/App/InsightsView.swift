@@ -178,6 +178,7 @@ struct InsightsView: View {
                     }
                 }
             }
+            incidentStats
             handover(failed: failed, waiting: waiting, building: building)
             if !tipHidden {
                 Section {
@@ -249,13 +250,26 @@ struct InsightsView: View {
         .onAppear { WhatsNew.markSeen(version) }
     }
 
+    /// MTTA and MTTR of this iPhone's incidents, last 30 days (IDEEN-74 1073); nothing without any.
+    @ViewBuilder private var incidentStats: some View {
+        if let line = IncidentStats.line(IncidentStats.of(IncidentStore.all(), since: Date().addingTimeInterval(-30 * 86_400))) {
+            Section {
+                Text(line)
+            } header: { Text(L("Incidents, last 30 days", "Vorfälle, letzte 30 Tage")) } footer: {
+                Text(L("MTTA: from the failure note to \"incident started\". MTTR: from the failure to the end. Medians, this iPhone only.",
+                       "MTTA: von der Fehler-Mitteilung bis „Vorfall gestartet“. MTTR: vom Fehler bis zum Ende. Mediane, nur dieses iPhone."))
+            }
+        }
+    }
+
     @ViewBuilder private func handover(failed: [PhoneProject], waiting: [PhoneProject], building: [PhoneProject]) -> some View {
         let at = store.loadedAt ?? Date()
         // With the date when the list is not from today: "as of 9:05" the next morning would mislead.
         let asOf = at.formatted(Calendar.current.isDateInToday(at) ? Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale)
                                                                     : Date.FormatStyle(date: .abbreviated, time: .shortened).locale(appLocale))
         let note = HandoverNote.text(failed: failed.map(\.shownName), waiting: waiting.map(\.shownName), building: building.map(\.shownName), asOf: asOf,
-                                     cause: PhoneStore.hideNames ? nil : failed.first.flatMap { CauseMemo.get($0.key) })
+                                     cause: PhoneStore.hideNames ? nil : failed.first.flatMap { CauseMemo.get($0.key) },
+                                     incidents: HandoverNote.incidentLines(IncidentStore.open(), hideNames: PhoneStore.hideNames))
         let age = Date().timeIntervalSince(at)
         Section {
             if store.loadedAt != nil && age > 3600 {

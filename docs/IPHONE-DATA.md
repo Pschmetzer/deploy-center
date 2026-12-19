@@ -61,6 +61,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | open pull requests of the branch | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json: runbook, monitoring and incident links, severities | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |
 
@@ -92,6 +93,10 @@ How the app talks to them:
 | Deploy history (metadata, no log text), up to 40 projects | `historyCache.v1` | app preferences | oldest dropped; after 30 days (7/30/90 in Settings, MDM retentionDays); "Remove all keys" |
 | Names of environment variables per project (never a value), for offline | `envNameCache.v1` | app preferences | replaced at the next read; "Remove all keys" |
 | Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
+| Incidents (timeline, notes, impact, cause; masked), at most 50 | `incidents` | app preferences | the oldest ended first; "Remove all keys" |
+| Which incidents were reminded about today | `incidentsReminded` | app preferences | last 100 |
+| "I am on call" until | `onCallUntil` | app preferences | ends by itself |
+| Audit log of this iPhone (incidents started and ended), hash-chained, masked | `audit.jsonl` | Application Support, not in backups | last 5,000 lines |
 | Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Remove all keys" |
 | Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | deleting the app |
 | Followed builds | `followedRuns` | app preferences | when the build ends |

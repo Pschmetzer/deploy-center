@@ -6,6 +6,7 @@ has "nobody yet" "$(cli oncall)" "Nobody is on call"
 has "set from today" "$(cli oncall set team-web)" "On call from 2026-12-09: team-web"
 has "now" "$(cli oncall now)" "On call: team-web (since 2026-12-09)"
 cli oncall set "team api" --from 2026-12-14 >/dev/null
+expect "until: the day the next entry takes over" "$(cli oncall --json | jq -c '[.name, .until]')" '["team-web","2026-12-14"]'
 expect "list: now and to come" "$(cli oncall list --json | jq -c 'map([.from, .name, .now])')" '[["2026-12-09","team-web",true],["2026-12-14","team api",false]]'
 export DEPLOYS_NOW="mon 09:00 2026-12-14"
 expect "the next entry takes over on its day" "$(cli oncall --json | jq -r .name)" "team api"
@@ -27,6 +28,7 @@ expect "digest without anyone on call" "$(cli digest --no-savings --json | jq -c
 export DEPLOYS_NOW="mon 09:00 2026-12-14"
 cli oncall set team-web --from 2026-12-01 >/dev/null
 has "swap a day to come" "$(cli oncall swap 2026-12-16 sam)" "On call on 2026-12-16: sam (that day only"
+expect "a swap lasts one day" "$(cli oncall at 2026-12-16 --json | jq -c '[.name, .until]')" '["sam","2026-12-17"]'
 expect "the rota is kept" "$(jq -c '[(.oncall | length), .swaps]' "$DEPLOYS_CONFIG/oncall.json")" '[1,{"2026-12-16":"sam"}]'
 expect "list: the swap as a day of its own" "$(cli oncall list --json | jq -c 'map([.from, .name, (.swap // false)])')" '[["2026-12-01","team-web",false],["2026-12-16","sam",true]]'
 has "list text" "$(cli oncall list)" "2026-12-16  sam   (that day only)"

@@ -1121,36 +1121,36 @@ diese Lücke zuerst.
 
 ## O. Bereitschaft und Vorfälle (Incident)
 
-1051. Bereitschaft vom Mac (`deploys oncall`) im Snapshot (`oncall: {name, until}`), Name maskierbar. — `shared/DeploySnapshot.swift` — löst 72-H120 — S — Cloud
-1052. Anzeige „Bereitschaft: dev-two bis Mo 08:00“ in der Kopfzeile. — `ListExtras.swift` — wer ist dran — S — Mac
-1053. „Ich habe Bereitschaft“-Modus: Mitteilungen zeitkritisch? (braucht Time-Sensitive-Berechtigung → Mac). — `NotePlan.swift` — Bereitschaft hört es — S — Mac
-1054. Bereitschafts-Modus hebt Ruhezeiten für Prod-Fehler auf. — `NoteRules.swift` — kein verpasster Ausfall — S — Cloud
-1055. Reine Logik Ruhezeit-Ausnahme bei Bereitschaft. — `NoteRules.swift` — testbar — S — Cloud
-1056. Vorfall starten: „Incident“-Knopf am fehlgeschlagenen Projekt → Vorfall-Notiz mit Zeit, Projekt, letzter guter Deploy. — neu `Incident.swift` — strukturiert — M — Cloud
-1057. Vorfall-Zeitachse (Ereignisse: erkannt, Rollback, behoben) automatisch aus Aktionen. — `Incident.swift` — Nachbereitung — M — Cloud
-1058. Vorfall-Notizen manuell ergänzen. — Views — vollständig — S — Mac
-1059. Vorfall beenden → Zusammenfassung (Dauer, Auswirkung, Ursache-Vermutung) zum Teilen. — `Incident.swift` — Post-Mortem-Start — S — Cloud
-1060. CLI `deploys incident` (vorhanden) – Format teilen, gemeinsame Felder. — Doku/Tests — Gleichstand — S — Cloud
-1061. Vorfall ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
-1062. Vorfall-Vorlage für Post-Mortem (Markdown, blameless). — `Template.swift` — Kultur — S — Cloud
-1063. Schnell-Rollback aus Mitteilung → App öffnet Rollback-Dialog (Face ID). — `NotePlan.swift` — Minuten sparen — S — Cloud
-1064. „Letzter guter Stand“ hervorgehoben im Verlauf. — `DeployHistory.swift` — schnelle Wahl — S — Mac
-1065. Reine Logik letzter guter Deploy (READY, nicht der aktuelle, nicht älter als Policy). — `HistoryInsight.swift` — testbar — S — Cloud
-1066. Vorfall-Status im Widget (rot, Dauer). — `widgets/` — sichtbar — S — Mac
-1067. Live Activity für offenen Vorfall (Dauer läuft). — `DeployActivity.swift` — im Blick — M — Mac
-1068. Anbieter-Ausfall vs. eigener Fehler unterscheiden (Statusseiten-Banner vorhanden) – im Vorfall vermerken. — `Incident.swift` — richtige Ursache — S — Cloud
-1069. PagerDuty/Opsgenie-Link je Projekt (Teamdatei `incidentUrl`), nur öffnen. — Schema, Views — Weg zum Werkzeug — S — Cloud
-1070. Prüfung: `incidentUrl` nur https; Host-Liste per MDM `allowedLinkHosts`. — `SafeLink` — Phishing — S — Cloud
-1071. Eskalations-Text kopieren („shop seit 25 min down, Rollback läuft“). — `Incident.swift` — Kommunikation — S — Cloud
-1072. Statusseiten-Text-Vorschlag (Kunde): „Wir untersuchen …“, en/de. — `Template.swift` — Kommunikation — S — Cloud
-1073. Vorfall-Statistik (MTTA/MTTR) in Bericht. — `WeeklyReport.swift` — Reife — S — Cloud
-1074. MTTA = Zeit bis „Incident gestartet“ nach Fehler-Mitteilung. — `Incident.swift` — Kennzahl — S — Cloud
-1075. Vorfall-Übergabe an nächste Bereitschaft (Handover vorhanden) inkl. offener Vorfälle. — `Handover` — Kontinuität — S — Cloud
-1076. Offene Vorfälle älter als 24 h → Erinnerung. — `NotePlan.swift` — Abschluss — S — Cloud
-1077. Vorfall-Schweregrad (SEV1–4) mit Definition aus Teamdatei. — Schema, `Incident.swift` — Sprache des Teams — S — Cloud
-1078. Freeze automatisch bei SEV1 vorschlagen (nur Vorschlag). — `Incident.swift` — Stabilisieren — S — Cloud
-1079. Doku `docs/INCIDENTS.md`? In `TEAM.md` „Vorfälle“ (iPhone + CLI). — Doku — Prozess — S — Cloud
-1080. Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. — Snapshot — Verfügbarkeit sichtbar — S — Cloud
+1051. ✅ Bereitschaft vom Mac (`deploys oncall`) im Snapshot (`oncall: {name, until}`), Name maskierbar. — `shared/DeploySnapshot.swift` — löst 72-H120 — S — Cloud (im Phone-Feed statt Snapshot: `oncall.until`)
+1052. ✅ Anzeige „Bereitschaft: dev-two bis Mo 08:00“ in der Kopfzeile. — `ListExtras.swift` — wer ist dran — S — Mac
+1053. ✅ „Ich habe Bereitschaft“-Modus: Mitteilungen zeitkritisch? (braucht Time-Sensitive-Berechtigung → Mac). — `NotePlan.swift` — Bereitschaft hört es — S — Mac (zeitkritisch nur bei Bereitschaft (Entitlement gesetzt, Gerät prüft))
+1054. ✅ Bereitschafts-Modus hebt Ruhezeiten für Prod-Fehler auf. — `NoteRules.swift` — kein verpasster Ausfall — S — Cloud
+1055. ✅ Reine Logik Ruhezeit-Ausnahme bei Bereitschaft. — `NoteRules.swift` — testbar — S — Cloud
+1056. ✅ Vorfall starten: „Incident“-Knopf am fehlgeschlagenen Projekt → Vorfall-Notiz mit Zeit, Projekt, letzter guter Deploy. — neu `Incident.swift` — strukturiert — M — Cloud
+1057. ✅ Vorfall-Zeitachse (Ereignisse: erkannt, Rollback, behoben) automatisch aus Aktionen. — `Incident.swift` — Nachbereitung — M — Cloud
+1058. ✅ Vorfall-Notizen manuell ergänzen. — Views — vollständig — S — Mac
+1059. ✅ Vorfall beenden → Zusammenfassung (Dauer, Auswirkung, Ursache-Vermutung) zum Teilen. — `Incident.swift` — Post-Mortem-Start — S — Cloud
+1060. ✅ CLI `deploys incident` (vorhanden) – Format teilen, gemeinsame Felder. — Doku/Tests — Gleichstand — S — Cloud (gleiche Überschriften, Test)
+1061. ✅ Vorfall ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
+1062. ✅ Vorfall-Vorlage für Post-Mortem (Markdown, blameless). — `Template.swift` — Kultur — S — Cloud
+1063. ✅ Schnell-Rollback aus Mitteilung → App öffnet Rollback-Dialog (Face ID). — `NotePlan.swift` — Minuten sparen — S — Cloud
+1064. ✅ „Letzter guter Stand“ hervorgehoben im Verlauf. — `DeployHistory.swift` — schnelle Wahl — S — Mac
+1065. ✅ Reine Logik letzter guter Deploy (READY, nicht der aktuelle, nicht älter als Policy). — `HistoryInsight.swift` — testbar — S — Cloud
+1066. ✅ Vorfall-Status im Widget (rot, Dauer). — `widgets/` — sichtbar — S — Mac (Widget „Ausfälle“)
+1067. ⏭ Live Activity für offenen Vorfall (Dauer läuft). — `DeployActivity.swift` — im Blick — M — Mac — eine zweite Live Activity braucht eigene ActivityAttributes und Gerätetests; der offene Vorfall steht im Widget und oben in der Liste
+1068. ✅ Anbieter-Ausfall vs. eigener Fehler unterscheiden (Statusseiten-Banner vorhanden) – im Vorfall vermerken. — `Incident.swift` — richtige Ursache — S — Cloud (als Schalter im Vorfall (die App liest keine Statusseiten))
+1069. ✅ PagerDuty/Opsgenie-Link je Projekt (Teamdatei `incidentUrl`), nur öffnen. — Schema, Views — Weg zum Werkzeug — S — Cloud
+1070. ✅ Prüfung: `incidentUrl` nur https; Host-Liste per MDM `allowedLinkHosts`. — `SafeLink` — Phishing — S — Cloud
+1071. ✅ Eskalations-Text kopieren („shop seit 25 min down, Rollback läuft“). — `Incident.swift` — Kommunikation — S — Cloud
+1072. ✅ Statusseiten-Text-Vorschlag (Kunde): „Wir untersuchen …“, en/de. — `Template.swift` — Kommunikation — S — Cloud (im Vorfall statt `Template.swift`)
+1073. ✅ Vorfall-Statistik (MTTA/MTTR) in Bericht. — `WeeklyReport.swift` — Reife — S — Cloud (in Insights (30 Tage))
+1074. ✅ MTTA = Zeit bis „Incident gestartet“ nach Fehler-Mitteilung. — `Incident.swift` — Kennzahl — S — Cloud
+1075. ✅ Vorfall-Übergabe an nächste Bereitschaft (Handover vorhanden) inkl. offener Vorfälle. — `Handover` — Kontinuität — S — Cloud
+1076. ✅ Offene Vorfälle älter als 24 h → Erinnerung. — `NotePlan.swift` — Abschluss — S — Cloud
+1077. ✅ Vorfall-Schweregrad (SEV1–4) mit Definition aus Teamdatei. — Schema, `Incident.swift` — Sprache des Teams — S — Cloud
+1078. ✅ Freeze automatisch bei SEV1 vorschlagen (nur Vorschlag). — `Incident.swift` — Stabilisieren — S — Cloud (nur Hinweis)
+1079. ✅ Doku `docs/INCIDENTS.md`? In `TEAM.md` „Vorfälle“ (iPhone + CLI). — Doku — Prozess — S — Cloud (in `TEAM.md` „Incidents“)
+1080. ✅ Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. — Snapshot — Verfügbarkeit sichtbar — S — Cloud (im Phone-Feed (`health`))
 
 ## P. Integrationen (Chat, ITSM, Tickets) ohne neuen Server
 
@@ -1172,13 +1172,13 @@ diese Lücke zuerst.
 1096. Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch). — Views — Planung — M — Mac
 1097. Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit). — Views — Arbeitsliste — S — Mac
 1098. Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). — `docs/IPHONE.md` — Inspiration — S — Cloud
-1099. Datadog/Sentry-Link je Projekt (Teamdatei `monitoringUrl`). — Schema, Views — schneller Kontext — S — Cloud
-1100. Grafana-Link je Projekt (`dashboardUrl`). — Schema — Kontext — S — Cloud
-1101. Runbook-Link je Projekt (`runbookUrl`) im Fehlerfall prominent. — Schema, `FailureHint` — schnelle Hilfe — S — Cloud
-1102. Teamdatei-Links validieren (https, Länge). — `TeamFile.swift`, `lib/team.sh` — sicher — S — Cloud
-1103. Links-Abschnitt im Detail („Runbook, Monitoring, Incident“). — `ProjectDetail.swift` — ein Ort — S — Mac
-1104. CLI `deploys open <project> runbook` öffnet dieselben Links. — `deploys` — Gleichstand — S — Cloud
-1105. Doku: Teamdatei-Links. — `docs/TEAM.md` — Konfiguration — S — Cloud
+1099. ✅ Datadog/Sentry-Link je Projekt (Teamdatei `monitoringUrl`). — Schema, Views — schneller Kontext — S — Cloud
+1100. ✅ Grafana-Link je Projekt (`dashboardUrl`). — Schema — Kontext — S — Cloud
+1101. ✅ Runbook-Link je Projekt (`runbookUrl`) im Fehlerfall prominent. — Schema, `FailureHint` — schnelle Hilfe — S — Cloud (im Vorfall-Abschnitt zuerst)
+1102. ✅ Teamdatei-Links validieren (https, Länge). — `TeamFile.swift`, `lib/team.sh` — sicher — S — Cloud
+1103. ✅ Links-Abschnitt im Detail („Runbook, Monitoring, Incident“). — `ProjectDetail.swift` — ein Ort — S — Mac (im Abschnitt „Vorfall“/„Team-Links“)
+1104. ✅ CLI `deploys open <project> runbook` öffnet dieselben Links. — `deploys` — Gleichstand — S — Cloud
+1105. ✅ Doku: Teamdatei-Links. — `docs/TEAM.md` — Konfiguration — S — Cloud
 1106. MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). — `integrations/mcp` — Agenten fragen „wer hat deployt“ — M — Cloud
 1107. MCP-Server: Freigabe-Status-Tool (`approval_status`). — `integrations/mcp` — Agenten bereiten vor — M — Cloud
 1108. GitHub-Action: Freigabe-Prüfung als Job (`deploys team ask --json` → Kommentar). — `integrations/action` — sichtbar im PR — M — Cloud
@@ -1219,7 +1219,7 @@ diese Lücke zuerst.
 1137. Screenshot-Modus „nur Kunde A“ (alle anderen ausgeblendet). — Views — Kundentermine — S — Mac
 1138. Kundenspezifische Freeze-Zeiten (Teamdatei je Repo). — `Freeze.swift` — passt — S — Cloud
 1139. Kundenspezifische Freigeber (Kunde gibt frei). — `Approvals.swift` — Agentur-Abläufe — S — Cloud
-1140. Kunden-Kontakt-Link (Teamdatei `contactUrl`). — Schema — schneller Kontakt — S — Cloud
+1140. ✅ Kunden-Kontakt-Link (Teamdatei `contactUrl`). — Schema — schneller Kontakt — S — Cloud
 1141. Mandanten-Wechsel mit Face ID (Option für sensible Kunden). — `LockGrace.swift` — Schutz — S — Mac
 1142. Kostenaufstellung je Kunde (aus Kostenstellen). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud
 1143. Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. — `Accounts.swift` — Vertragsende — S — Cloud

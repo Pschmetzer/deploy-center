@@ -62,6 +62,7 @@ nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-securit
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | offene Pull Requests des Branches | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | die deploy-center.json des Repos: Runbook-, Monitoring- und Vorfall-Links, Schweregrade | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |
 
@@ -96,6 +97,10 @@ Wie die App mit ihnen spricht:
 | Deploy-Verlauf (Metadaten, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; nach 30 Tagen (7/30/90 in den Einstellungen, MDM retentionDays); „Alle Schlüssel entfernen“ |
 | Namen der Umgebungsvariablen je Projekt (nie ein Wert), für offline | `envNameCache.v1` | App-Einstellungen | ersetzt beim nächsten Lesen; „Alle Schlüssel entfernen“ |
 | Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
+| Vorfälle (Zeitachse, Notizen, Auswirkung, Ursache; maskiert), höchstens 50 | `incidents` | App-Einstellungen | die ältesten beendeten zuerst; „Alle Schlüssel entfernen“ |
+| Welche Vorfälle heute erinnert wurden | `incidentsReminded` | App-Einstellungen | letzte 100 |
+| „Ich habe Bereitschaft“ bis | `onCallUntil` | App-Einstellungen | endet von selbst |
+| Audit-Log dieses iPhones (Vorfälle gestartet und beendet), mit Hash-Kette, maskiert | `audit.jsonl` | Application Support, nicht im Backup | letzte 5.000 Zeilen |
 | Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
 | Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |
 | Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |

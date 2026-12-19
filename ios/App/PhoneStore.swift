@@ -44,6 +44,8 @@ final class PhoneStore: ObservableObject {
     @Published var confirmDeployKey: String?
     /// A note asked for the build log of this project.
     @Published var logKey: String?
+    /// A failure note asked to roll this project back: the window opens the rollback question (never the rollback itself).
+    @Published var rollbackKey: String?
     /// The window that shows the log of `logKey`: with two Stage Manager windows only one opens it.
     @Published var logWindow: UUID?
     /// Nil outside "Deploy all"; false until the batch has vibrated once, then true.
@@ -310,7 +312,7 @@ final class PhoneStore: ObservableObject {
         try? FileManager.default.removeItem(at: Background.lastURL)
         if let url = DeploySnapshot.groupURL { try? FileManager.default.removeItem(at: url) }
         let d = UserDefaults.standard
-        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey,
+        for k in [Background.providerTimesKey, Background.lastRunKey, RateGate.key, FollowedRuns.defaultsKey, "widgetReloadAt", Notes.mutedKey, "usedQRCodes", NoteChoice.mutedKey, Snooze.defaultsKey, Pins.defaultsKey, ProjectNotes.defaultsKey, SinceVisit.defaultsKey, QueueAlarm.notedKey, RefreshPlan.changedKey, FocusNotes.key, NoteInbox.defaultsKey, StaleWaiting.notedKey, CauseMemo.key, FailureReminder.notedKey, FeedNotes.notedKey, IncidentStore.key, IncidentStore.remindedKey, OnCallMode.untilKey,
                   EnvNameCache.key, HealthTrend.defaultsKey, HealthCardRules.seenKey, KeyReminder.key] { d.removeObject(forKey: k) }
         WidgetCenter.shared.reloadAllTimelines()
         QuickActions.update([]); Spotlight.index([], demo: demo)
@@ -745,6 +747,7 @@ final class PhoneStore: ObservableObject {
             case .render: id = try await Render(key: token(.render) ?? "").deploy(p, clearCache: clearCache)
             }
             say(L("Deploy of \(p.shownName) started.", "Deploy von \(p.shownName) gestartet."))
+            IncidentStore.record(.redeploy, project: p.key, text: L("Started from the iPhone", "Vom iPhone gestartet"))
             await follow(p, id)
         } catch let e where deployMayHaveStarted(e) {
             // The request may have arrived although its answer did not (a lost connection, a 502 or 504 from a gateway):
@@ -848,6 +851,7 @@ final class PhoneStore: ObservableObject {
         guard await authenticate(L("Roll back \(p.shownName)", "\(p.shownName) zurückrollen")) else { return }
         guard await waitOutUndo(p) else { return }
         Haptics.play(.rollback)
+        IncidentStore.record(.rollback, project: p.key, text: L("To \(target.sha.map { String($0.prefix(7)) } ?? target.id)", "Auf \(target.sha.map { String($0.prefix(7)) } ?? target.id)"))
         do {
             switch p.provider {
             case .vercel:

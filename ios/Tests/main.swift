@@ -798,6 +798,11 @@ do {
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
     f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
     check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+    var g = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    g.oncall = PhoneFeed.OnCall(name: "team-web", until: "2027-01-18")
+    check(FeedWords.lines(g, hideNames: false, now: now, locale: Locale(identifier: "en_US")).first?.text.hasPrefix("On call: team-web until ") == true,
+          "feed words: who is on call and until when (IDEEN-74 1052)")
+    check(FeedWords.onCallUntil("2027-02-30x", locale: Locale(identifier: "en_US")) == nil, "feed words: a bad day says no 'until'")
 }
 // Siri: "is it live?" and the rows of the card under an answer.
 var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
@@ -1151,6 +1156,8 @@ runManagedMoreTests(fixtures: fixture("").path)
 runManagedPolicyEngineTests()
 runHardeningTests()
 runAuditLogTests()
+runIncidentTests(fixtures: fixture("").path)
+runTeamLinksTests(fixtures: fixture("").path)
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
 runKeyPolicyTests()
@@ -1292,6 +1299,7 @@ do {
     let golden = try! Data(contentsOf: fixture("phonefeed-v1.json"))
     let feed = PhoneFeed.read(golden)
     check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
+    check(feed?.health?.average == 71 && feed?.health?.projects?.first?.openOutage == true, "feed: the Mac's health scores read (IDEEN-74 1080)")
     check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
           || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")

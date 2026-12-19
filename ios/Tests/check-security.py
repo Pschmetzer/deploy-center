@@ -35,7 +35,9 @@ import sys
 FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
 MUTATING_CLIENT = ("deploy", "cancel", "rollback", "service", "setAutoDeploy", "promote", "redeploy", "restart", "suspend", "resume")
 ENTITLEMENTS = {
-    "ios/Config/DeployCenter.entitlements": {"com.apple.security.application-groups", "keychain-access-groups"},
+    # time-sensitive: "I am on call" lets a production failure through a Focus (IDEEN-74 1053); it reads and sends nothing.
+    "ios/Config/DeployCenter.entitlements": {"com.apple.security.application-groups", "keychain-access-groups",
+                                             "com.apple.developer.usernotifications.time-sensitive"},
     "ios/Config/DeployCenterWidgets.entitlements": {"com.apple.security.application-groups"},
 }
 # Control Center labels cannot be redacted; the control shows a name the person picked themselves.

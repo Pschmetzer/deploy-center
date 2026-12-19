@@ -130,6 +130,17 @@ struct GitHub {
         return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
     }
 
+    /// deploy-center.json (or .deploy-center.json) of a repo's default branch: its bytes, or nil when there is none.
+    /// Only read: links and words for SEV1–4 (TeamLinks.swift); the file is never written from here.
+    func teamFile(repo: String) async -> Data? {
+        for name in TeamRules.fileNames {
+            guard let d = try? await http.get("/repos/\(repo)/contents/\(name)") as? JSON, d.str("encoding") == "base64",
+                  let b64 = d.str("content") else { continue }
+            if let data = Data(base64Encoded: b64.replacingOccurrences(of: "\n", with: ""), options: .ignoreUnknownCharacters) { return data }
+        }
+        return nil
+    }
+
     /// The open pull requests against the deployed branch, newest first. With a token, the checks of the first ten.
     func openPulls(repo: String, branch: String) async throws -> [OpenPull] {
         let list = (try await http.get("/repos/\(repo)/pulls?state=open&per_page=50&base=\(Self.queryValue(branch))") as? [JSON]) ?? []

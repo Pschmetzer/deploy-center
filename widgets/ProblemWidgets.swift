@@ -89,6 +89,10 @@ struct OutagesView: View {
                                 } else {
                                     Text(p.platform).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                 }
+                                if let i = p.incidentSince {
+                                    Label("\(w("Incident", "Vorfall")) \(i, style: .relative)", systemImage: "light.beacon.max")
+                                        .font(.caption2).foregroundStyle(.red).lineLimit(1)
+                                }
                                 if p.autofix == true {
                                     Label(w("Autofix is on it", "Autofix ist dran"), systemImage: "wrench.and.screwdriver").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                                 }

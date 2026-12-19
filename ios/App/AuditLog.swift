@@ -29,6 +29,8 @@ enum AuditLog {
         case lockChanged = "lock.changed"
         case unlockFailed = "unlock.failed"
         case exported = "audit.exported"
+        case incidentStarted = "incident.started"
+        case incidentEnded = "incident.ended"
         /// The role on this phone changed (ideas 74 B111).
         case roleChanged = "role.changed"
         /// A production deploy through a freeze or a closed window, with a reason (B132).

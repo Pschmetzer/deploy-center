@@ -56,6 +56,7 @@ Menu names change between versions of the consoles; the key is always the manage
 | `githubOAuthClientId` | text | The client ID of your organization's GitHub App or OAuth app (public, not a secret). Turns on the sign-in with a code. |
 | `allowKeyEdit` | true/false | false: after set-up the keys cannot be replaced on the device; deleting them stays possible. |
 | `allowedEmailDomains` | list | Accounts at the hosts must use an address in one of these domains (example.com also allows eu.example.com). |
+| `allowedLinkHosts` | list | The links of deploy-center.json (runbook, monitoring, incident tool, contact) may only point to these hosts (`example.com` or `*.example.com`); others are not shown. |
 | `allowShareSheet` | true/false | Off: no share sheet for lists, logs or the review. |
 | `allowWidgetsDetails` | true/false | Off: widgets show numbers only, no project names or commit texts. |
 | `allowLiveActivities` | true/false | Off: no build on the lock screen or in the Dynamic Island. |
