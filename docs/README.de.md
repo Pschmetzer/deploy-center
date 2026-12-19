@@ -14,6 +14,8 @@ sind mit *(englisch)* markiert.
 | [MIGRATING.de.md](MIGRATING.de.md) | Von Auto-Deploy zu einem Deploy am Tag: finden, was baut, eine Regel vereinbaren, abschalten, Sicherheitsnetze |
 | [RECIPES.de.md](RECIPES.de.md) | Kurze Antworten auf „wie mache ich …“: ein Deploy am Tag, keine Deploys am Freitag, kann das raus, zurück, was hat es gespart |
 | [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md) | Was die App liest, speichert und sendet, in einfacher Sprache |
+| [COMPLIANCE.de.md](COMPLIANCE.de.md) | SOC 2, ISO 27001, NIS2, DORA: bei welchen Kontrollen die App hilft, Richtlinien-Vorlagen, Logs für ein SIEM |
+| [SECURITY-QUESTIONNAIRE.de.md](SECURITY-QUESTIONNAIRE.de.md) | Kurze Antworten für eine Lieferantenprüfung, die Software-Stückliste der iPhone-App |
 | [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md) | Deploys, die sich bündeln lassen: grüne CI, Health-Check mit Rollback, Deploy-Fenster, Risiko-Ampel |
 | [AUTO-DEPLOY.de.md](AUTO-DEPLOY.de.md) | Was das Abschalten von Auto-Deploy ändert und wie du es wieder einschaltest |
 | [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md) | Die Fehlermeldungen der App und was zu tun ist |
@@ -41,6 +43,8 @@ sind mit *(englisch)* markiert.
 | [GITLAB.de.md](GITLAB.de.md) | GitLab als Quelle neben GitHub: `glab` oder `GITLAB_TOKEN`, dein eigenes GitLab |
 | [providers/README.de.md](providers/README.de.md) | Welcher Hoster was kann: eine Tabelle, dann eine Seite je Hoster, etwa [Vercel](providers/vercel.de.md) und [Render](providers/render.de.md) |
 | [IPHONE.de.md](IPHONE.de.md) | Die iPhone-App: mit dem Mac verbinden, mit Face ID deployen und zurückrollen, Mitteilungen, Widgets |
+| [IPHONE-DATA.de.md](IPHONE-DATA.de.md) | Die iPhone-App für IT und Datenschutz: Datenfluss, jeder API-Aufruf, was auf dem Gerät bleibt, Netze und MDM |
+| [PRIVACY-ENTERPRISE.de.md](PRIVACY-ENTERPRISE.de.md) | DSGVO-Vorlagen für Firmen mit der iPhone-App: Verzeichnis der Verarbeitungstätigkeiten, DSFA, Löschkonzept |
 | [REMOTE.de.md](REMOTE.de.md) | Den Mac vom iPhone steuern: signierte Befehle, Klassen ein- oder ausschaltbar, live standardmäßig aus |
 | [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md) | Die Mac-Widgets und die iPhone-App: woher sie ihre Daten haben, wie man sie baut |
 | [PROVIDERS.de.md](PROVIDERS.de.md) | Eine Plattform hinzufügen: eine Datei in `providers/`, der Vertrag, die Tests |

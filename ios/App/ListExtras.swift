@@ -3,21 +3,78 @@
 import SwiftUI
 
 /// The person's own note about a project; repeated in the question before a deploy.
+/// Saved half a second after the last key and when the field is left (IDEEN-74 ui 248–260).
 struct NoteSection: View {
     let key: String
     @State private var text: String
-    init(key: String) { self.key = key; _text = State(initialValue: ProjectNotes.get(key)) }
+    @State private var saved = false
+    @State private var editedText: String?
+    @FocusState private var focused: Bool
+    init(key: String) {
+        self.key = key
+        _text = State(initialValue: ProjectNotes.get(key))
+        _editedText = State(initialValue: ProjectNotes.editedText(key))
+    }
     var body: some View {
-        Section {
-            // With "Hide names" on a note could name the project: not shown.
-            if NameMask.on {
-                Text(L("Hidden while “Hide names” is on.", "Ausgeblendet, solange „Namen ausblenden“ an ist.")).foregroundStyle(.secondary)
-            } else {
-                TextField(L("e.g. not on Fridays", "z. B. nicht freitags"), text: $text, axis: .vertical)
-                    .onChange(of: text) { _, t in ProjectNotes.set(t, for: key) }
+        // With "Hide names" on a note could name the project: not shown, and only said when there is one.
+        if NameMask.on {
+            if !ProjectNotes.get(key).isEmpty {
+                Section(L("Note", "Notiz")) {
+                    Text(L("A note exists; hidden while “Hide names” is on.", "Es gibt eine Notiz; ausgeblendet, solange „Namen ausblenden“ an ist.")).foregroundStyle(.secondary)
+                }
             }
-        } header: { Text(L("Note", "Notiz")) } footer: {
-            Text(L("Stays on this device (and in a settings file you export) and is shown before a deploy.", "Bleibt auf diesem Gerät (und in einer exportierten Einstellungsdatei) und wird vor einem Deploy gezeigt."))
+        } else {
+            Section {
+                HStack(alignment: .firstTextBaseline) {
+                    TextField(L("e.g. not on Fridays", "z. B. nicht freitags"), text: $text, axis: .vertical)
+                        .lineLimit(2...8)
+                        .focused($focused)
+                        .accessibilityLabel(L("Note", "Notiz"))
+                        // iPad keyboard: ⌘Return saves and leaves the field (Return alone is a new line).
+                        .onKeyPress(.return, phases: .down) { press in
+                            guard press.modifiers.contains(.command) else { return .ignored }
+                            save(); focused = false
+                            return .handled
+                        }
+                    if !text.isEmpty {
+                        Button { text = ""; save() } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(L("Delete note", "Notiz löschen"))
+                    }
+                }
+                .toolbar {
+                    if focused {
+                        ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(L("Done", "Fertig")) { save(); focused = false } }
+                    }
+                }
+            } header: { Text(L("Note", "Notiz")) } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if text.count >= 250 { Text(L("\(min(text.count, ProjectNotes.limit))/300", "\(min(text.count, ProjectNotes.limit))/300")).monospacedDigit() }
+                    if saved { Text(L("Saved", "Gespeichert")) } else if let editedText { Text(editedText) }
+                    Text(L("e.g. ask Kim first, runs migrations.", "z. B. erst Kim fragen, hat Migrationen."))
+                    Text(L("Stays on this device (and in a settings file you export) and is shown before a deploy.", "Bleibt auf diesem Gerät (und in einer exportierten Einstellungsdatei) und wird vor einem Deploy gezeigt."))
+                }
+            }
+            // Written half a second after the last key, not on every one.
+            .task(id: text) {
+                guard text != ProjectNotes.get(key) else { return }
+                saved = false
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                save()
+            }
+            .onChange(of: focused) { _, now in if !now { save() } }
+            .onDisappear { save() }
+            // A settings file read while the project is open brings its own notes: shown, not overwritten.
+            .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in
+                text = ProjectNotes.get(key); editedText = ProjectNotes.editedText(key); saved = false
+            }
         }
+    }
+    private func save() {
+        guard text != ProjectNotes.get(key) else { return }
+        ProjectNotes.set(text, for: key)
+        editedText = ProjectNotes.editedText(key)
+        saved = true
     }
 }
