@@ -45,9 +45,9 @@ Jede ist am Mac ein- oder ausschaltbar (`deploys remote classes set <klasse> on|
 
 | Klasse | Standard | Was |
 | --- | --- | --- |
-| `read` | an | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs` |
+| `read` | an | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs`; Fehlersuche: `doctor`, `perf.status`, `failing`, `sim.status`, `local-sessions`, `remote.journal`, `why`, `explain`, `error-kind`, `logs` (50, 100 oder 200 Zeilen) und `diagnose`, das Paket der harmlosen Abfragen in einer maskierten Antwort (24000 Zeichen) |
 | `session` | an | `session.list`, `session.show`, `session.send` (Text über stdin), `session.stop`. Ab hier verlangt das iPhone Face ID. |
-| `ops` | an | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `autofix.dismiss`, `jobs.set` (nur prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
+| `ops` | an | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (Phone-Feed jetzt schreiben), `control.abort` (hängenden Test einer Session beenden), `autofix.dismiss`, `jobs.set` (nur prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
 | `live` | **aus** | `deploy <projekt> <sha>`, `rollback <projekt> <id>` |
 
 Ein `live`-Befehl trägt `pin: {project, sha}` (beim Rollback ist die sha die Deploy-ID), das seinen Argumenten entsprechen muss.

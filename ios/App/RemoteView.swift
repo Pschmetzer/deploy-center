@@ -37,6 +37,12 @@ struct RemoteView: View {
             Section(L("Claude sessions", "Claude-Sessions")) {
                 NavigationLink(L("Sessions on the Mac", "Sessions auf dem Mac")) { RemoteSessionsView() }
             }
+            Section(L("Troubleshooting and more", "Fehlersuche und mehr")) {
+                Button { Task { await box.send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } } label: {
+                    Label(L("Diagnostic bundle (emergency)", "Diagnose-Paket (Notfall)"), systemImage: "stethoscope")
+                }
+                NavigationLink(L("All commands", "Alle Befehle")) { RemoteCommandsView() }
+            }
             if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
             Section(L("Sent", "Gesendet")) {
                 if box.log.entries.isEmpty { Text(L("Nothing sent yet.", "Noch nichts gesendet.")).foregroundStyle(.secondary) }

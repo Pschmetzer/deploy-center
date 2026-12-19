@@ -18,7 +18,7 @@
 # an open deploy window and no secret in the waiting lines. Then a fixed argv for `deploys` runs (no shell). Never over the
 # channel, whatever is sent: `speed set deploy on`, `autoship on`, `readonly off`, anything not in `verbs`.
 # The exit code is 0 whenever a result was printed (the state says the rest), so a caller reads the JSON, not the code.
-# Result (JSON): {id, state: done|failed|rejected|dry-run, reason, exit, argv, output} — output masked and cut at 4000 characters.
+# Result (JSON): {id, state: done|failed|rejected|dry-run, reason, exit, argv, output} — output masked and cut at 4000 characters (24000 for `diagnose`, the bundle of harmless reads).
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_REMOTE_NOW (epoch), DEPLOYS_REMOTE_SELF (a stand-in for deploys).
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
 # x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
@@ -38,10 +38,14 @@ rm_self() { if rm_testing && [ -n "${DEPLOYS_REMOTE_SELF:-}" ]; then echo "$DEPL
 rm_verb_info() {
   case "$1" in
     status|list|changed|prs|speed.status|freeze.status|phone-feed|jobs) echo "read -" ;;
+    doctor|perf.status|failing|sim.status|local-sessions|remote.journal|diagnose) echo "read -" ;;
+    why|explain|error-kind) echo "read project" ;;
+    logs) echo "read project,lines" ;;
     session.list) echo "session -" ;;
     session.show|session.stop) echo "session session" ;;
     session.send) echo "session session,text" ;;
-    prs.run|speed.on|speed.off|sim.test) echo "ops -" ;;
+    prs.run|speed.on|speed.off|sim.test|feed.refresh) echo "ops -" ;;
+    control.abort) echo "ops session" ;;
     autofix.dismiss) echo "ops platform,project" ;;
     jobs.set) echo "ops name,state" ;;
     deploy) echo "live project,sha" ;;
@@ -49,7 +53,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test autofix.dismiss jobs.set deploy rollback"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set deploy rollback"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -64,6 +68,19 @@ rm_argv() {
     freeze.status) printf '%s\n' freeze status --json ;;
     phone-feed) printf '%s\n' phone-feed --json ;;
     jobs) printf '%s\n' jobs --json ;;
+    doctor) printf '%s\n' doctor ;;
+    perf.status) printf '%s\n' perf status --json ;;
+    failing) printf '%s\n' failing ;;
+    sim.status) printf '%s\n' sim status --json ;;
+    local-sessions) printf '%s\n' local-sessions --json ;;
+    remote.journal) printf '%s\n' remote journal --last 30 --json ;;
+    diagnose) printf '%s\n' diagnose ;;
+    why) printf '%s\n' why "$p" --json ;;
+    explain) printf '%s\n' explain "$p" ;;
+    error-kind) printf '%s\n' error-kind "$p" --json ;;
+    logs) printf '%s\n' logs "$p" "$(jq -r '.lines' <<<"$a")" ;;
+    control.abort) printf '%s\n' control abort "$s" --yes ;;
+    feed.refresh) printf '%s\n' phone-feed --refresh-all --json ;;
     session.list) printf '%s\n' control list --json ;;
     session.show) printf '%s\n' control show "$s" --json ;;
     session.send) printf '%s\n' control send "$s" --stdin ;;
@@ -87,6 +104,7 @@ rm_arg_ok() {
     sha) [[ "$2" =~ ^[0-9a-f]{7,40}$ ]] ;;
     id) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] ;;
     name) case " $RM_JOBS " in *" $2 "*) true ;; *) false ;; esac ;;
+    lines) [ "$2" = 50 ] || [ "$2" = 100 ] || [ "$2" = 200 ] ;;
     state) [ "$2" = on ] || [ "$2" = off ] ;;
     text) [ -n "$2" ] && [ "$(jq -rn --arg t "$2" '$t | length')" -le 2000 ] ;;
     *) false ;;
@@ -129,7 +147,7 @@ rm_seen() { [ -f "$(rm_dir)/journal.jsonl" ] && jq -e --arg id "$1" 'select(.id 
 # rm_result <id> <state> <reason> [<exit>] [<argv JSON>] [<output>]: prints the result JSON.
 rm_result() {
   local out="${6:-}"
-  [ -z "$out" ] || { out="${out:0:4000}"; out="$(err_mask "$out" 2>/dev/null)" || out="(output withheld: it could not be masked)"; }
+  [ -z "$out" ] || { out="${out:0:${RM_OUT_MAX:-4000}}"; out="$(err_mask "$out" 2>/dev/null)" || out="(output withheld: it could not be masked)"; }
   jq -cn --arg id "$1" --arg st "$2" --arg why "$3" --argjson ex "${4:-null}" --argjson argv "${5:-null}" --arg out "$out" \
     '{id: $id, state: $st, reason: (if $why == "" then null else $why end), exit: $ex, argv: $argv, output: (if $out == "" then null else $out end)}'
 }
@@ -141,6 +159,26 @@ rm_live_checks() {
   if [ "$(jq -r '.closedNow // false' <<<"$o" 2>/dev/null)" = true ]; then echo "the deploy window is closed now"; return 1; fi
   if [ "$1" = deploy ]; then "$self" secrets "$p" --json </dev/null >/dev/null 2>&1 || { echo "the waiting lines of $p look like a secret"; return 1; }; fi
   return 0
+}
+
+# rm_bundle: the diagnostic bundle: a fixed list of harmless reads, each cut to 3000 characters (the whole is masked once more by rm_result).
+rm_bundle() {
+  local line r
+  while IFS= read -r line; do
+    printf '== deploys %s\n' "$line"
+    # shellcheck disable=SC2086  # the lines are fixed words below
+    r="$(DEPLOYS_CALLER=remote "$(rm_self)" $line </dev/null 2>&1)" || r="$r
+(exit $?)"
+    printf '%s\n' "${r:0:3000}"
+  done <<'EOF_B'
+doctor
+perf status --json
+failing
+status --json --no-github
+local-sessions --json
+sim status --json
+remote journal --last 30 --json
+EOF_B
 }
 
 x_remote_exec() {
@@ -196,6 +234,9 @@ x_remote_exec() {
   if [ "$dry" = 1 ]; then rm_result "$id" dry-run "" null "$argv"; return 0; fi
   case "$verb" in session.send) text="$(jq -r '.text' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
   local -a av=(); while IFS= read -r x; do av+=("$x"); done < <(rm_argv "$verb" "$args")
+  if [ "$verb" = diagnose ]; then
+    out="$(rm_bundle)"; rm_journal "$id" "$dev" "$verb" "done" ""; RM_OUT_MAX=24000 rm_result "$id" "done" "" 0 "$argv" "$out"; return 0
+  fi
   out="$(printf '%s' "$text" | DEPLOYS_CALLER=remote "$(rm_self)" "${av[@]}" 2>&1)" || rc=$?
   if [ "$rc" = 0 ]; then rm_journal "$id" "$dev" "$verb" "done" ""; rm_result "$id" "done" "" 0 "$argv" "$out"
   else rm_journal "$id" "$dev" "$verb" failed "exit $rc"; rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; return 0; fi
