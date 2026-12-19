@@ -1,0 +1,1 @@
+- `deploys audit`: verify and import the iPhone's audit log, and list who did what from this Mac's journal, the team journal and the imported logs together, with filters, CSV (formulas defused) and ECS lines for a SIEM; `audit summary` counts a month.
