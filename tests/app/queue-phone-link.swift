@@ -64,9 +64,9 @@ import AppKit
     }
 
     // Review fixes: one summary line, window.json never overwritten unread, hover hold per toast.
-    expect("waiting summary: projects and PRs", waitingSummary(Store.Waiting(projects: 7, commits: 9, prs: 44, openPRs: 0), saved: 41),
-           L("7 projects · 44 merged PRs not live · \(usd0(41)) saved", "7 Projekte · 44 gemergte PRs nicht live · \(usd0(41)) gespart"))
-    expect("waiting summary: one project, no PRs", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0), saved: nil),
+    expect("waiting summary: projects and PRs", waitingSummary(Store.Waiting(projects: 7, commits: 9, prs: 44, openPRs: 0)),
+           L("7 projects waiting · 44 merged PRs not live", "7 Projekte warten · 44 gemergte PRs nicht live"))
+    expect("waiting summary: one project, no PRs", waitingSummary(Store.Waiting(projects: 1, commits: 2, prs: 0, openPRs: 0)),
            L("1 project waiting", "1 Projekt wartet"))
     expect("window.json with a typo is not written over", DeployWindowConfig.unreadable(Data("{\"deny\": [".utf8)), true)
     expect("missing window.json may be written", DeployWindowConfig.unreadable(nil), false)
@@ -157,7 +157,7 @@ import AppKit
     expect("autofix list: a closed PR is said",
            AutofixSettings.label(F(at: 1, project: "a", platform: "vercel", status: "fired", prNumber: 3, prState: "closed")), L("fix PR closed unmerged", "Fix-PR ungemergt geschlossen"))
     expect("an empty tab names what waits elsewhere",
-           waitingSummary(Store.Waiting(), saved: nil, elsewhere: 7, here: "Render"),
+           waitingSummary(Store.Waiting(), elsewhere: 7, here: "Render"),
            L("Nothing waits on Render · 7 projects on other platforms", "Auf Render wartet nichts · 7 Projekte auf anderen Plattformen"))
     let now0 = Date()
     expect("ledger: due without a last run", SavingsModel.ledgerDue(at: nil, budget: nil, now: now0), true)
