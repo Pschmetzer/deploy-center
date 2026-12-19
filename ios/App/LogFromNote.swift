@@ -11,7 +11,7 @@ struct LogFromNote: ViewModifier {
                                     set: { if $0 == nil { store.logKey = nil } })) { p in
             NavigationStack {
                 BuildLogView(store: store, project: p, record: nil)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Done", "Fertig")) { store.logKey = nil } } }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Close", "Schließen")) { store.logKey = nil } } }
             }
         }
     }

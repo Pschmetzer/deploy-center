@@ -23,7 +23,7 @@ final class Asks: ObservableObject {
             defer { finding = nil }
             store.message = nil
             if let t = await store.rollbackTarget(p) { rollback = (p, t) }
-            else if store.message == nil { store.say(L("Nothing to roll back to.", "Nichts zum Zurückrollen.")) }
+            else if store.message == nil { store.say(L("No earlier successful deploy found to roll back to.", "Kein früherer erfolgreicher Deploy zum Zurückrollen gefunden.")) }
         }
     }
     /// Offline: off, and the list says why (a banner), instead of a deploy that fails after the question.
@@ -49,7 +49,7 @@ struct DeployCommands: Commands {
         CommandGroup(after: .newItem) {
             Button(L("Reload", "Neu laden")) { actions?.reload() }
                 .keyboardShortcut("r").disabled(actions == nil)
-            Button(L("Deploy the selected project …", "Ausgewähltes Projekt deployen …")) { actions?.deploy?() }
+            Button(L("Deploy …", "Deployen …")) { actions?.deploy?() }
                 .keyboardShortcut("d").disabled(actions?.deploy == nil)
         }
         CommandGroup(replacing: .appSettings) {
@@ -81,8 +81,8 @@ struct DeployQuestions: ViewModifier {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { p in
                 if nothingNew {
-                    Text(L("\(p.shownName) is already on the newest commit. A build costs build minutes and changes nothing.",
-                           "\(p.shownName) ist schon auf dem neuesten Stand. Ein Build kostet Build-Minuten und ändert nichts."))
+                    Text(L("\(p.shownName) is already on the newest commit. A new build uses build minutes and changes nothing that is live.",
+                           "\(p.shownName) ist schon auf dem neuesten Stand. Ein neuer Build verbraucht Build-Minuten und ändert nichts am Live-Stand."))
                 } else {
                     Text(p.deploySummary)
                 }

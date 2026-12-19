@@ -210,7 +210,7 @@ von „Daten werden nicht erhoben“.
   den Rest brauchst du zum Scannen und für leicht abweichende Uhren). Ein Foto des Bildschirms ist danach für diese App nutzlos. Die Schlüssel
   darin bleiben gültig, solange der Anbieter sie behält.
 - **Wie du widerrufst:** lösche das Token bei Vercel (Account → Tokens), den Schlüssel bei Render (Account
-  Settings → API Keys) oder das GitHub-Token. Auf dem Handy entfernt „Schlüssel auf diesem iPhone löschen“
+  Settings → API Keys) oder das GitHub-Token. Auf dem Handy entfernt „Eingetippte und gescannte Schlüssel löschen“
   die Kopien dort.
 - **Nicht gemacht:** den Code mit einer kurzen, am Handy getippten Zahl zu verschlüsseln. Das würde jeden einen
   Schritt kosten; die 90-Sekunden-Grenze verhindert nur, dass ein alter Code in diese App importiert wird: Ein Foto des Codes enthält die Keys weiter unverschlüsselt, und sie gelten, bis du sie widerrufst.

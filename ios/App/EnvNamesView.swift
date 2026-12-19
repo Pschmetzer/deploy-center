@@ -18,8 +18,8 @@ struct EnvNamesView: View {
                 let d = EnvName.differences(names)
                 if !d.productionOnly.isEmpty || !d.previewOnly.isEmpty {
                     Section(L("Differences", "Unterschiede")) {
-                        if !d.productionOnly.isEmpty { Text(L("Only in production: ", "Nur in Production: ") + d.productionOnly.joined(separator: ", ")).font(.footnote) }
-                        if !d.previewOnly.isEmpty { Text(L("Only in preview: ", "Nur in Preview: ") + d.previewOnly.joined(separator: ", ")).font(.footnote) }
+                        if !d.productionOnly.isEmpty { Text(L("Only in Production: ", "Nur in Production: ") + d.productionOnly.joined(separator: ", ")).font(.footnote) }
+                        if !d.previewOnly.isEmpty { Text(L("Only in Preview: ", "Nur in Preview: ") + d.previewOnly.joined(separator: ", ")).font(.footnote) }
                     }
                 }
                 Section(L("Names (values are never shown)", "Namen (Werte werden nie gezeigt)")) {

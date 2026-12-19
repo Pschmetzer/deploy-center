@@ -12,7 +12,7 @@ struct PhoneHealthCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 if let avg {
                     Label(L("Health \(HealthGrade.letter(avg.score)) · \(avg.score) of 100", "Zustand \(HealthGrade.letter(avg.score)) · \(avg.score) von 100")
-                          + " (" + (avg.score >= 80 ? L("good", "gut") : (avg.score >= 50 ? L("watch", "beobachten") : L("poor", "schlecht"))) + ") · "
+                          + " (" + (avg.score >= 80 ? L("good", "gut") : (avg.score >= 50 ? L("fair", "mittel") : L("poor", "schlecht"))) + ") · "
                           + (avg.projects == 1 ? L("1 project read", "1 Projekt gelesen") : L("\(avg.projects) projects read", "\(avg.projects) Projekte gelesen")),
                           systemImage: avg.score >= 80 ? "heart.fill" : (avg.score >= 50 ? "heart" : "heart.slash"))
                         .font(.subheadline.weight(.semibold))
@@ -35,7 +35,7 @@ struct PhoneHealthCard: View {
                 // Is it the host? Its status page, once per host with an outage.
                 ForEach(PhoneHealth.statusPages(outages), id: \.0) { kind, url in
                     Link(destination: url) {
-                        Label(L("Status page of \(kind.rawValue)", "Statusseite von \(kind.rawValue)"), systemImage: "antenna.radiowaves.left.and.right")
+                        Label(L("Is \(kind.rawValue) down? Status page", "Ist \(kind.rawValue) gestört? Statusseite"), systemImage: "antenna.radiowaves.left.and.right")
                             .font(.footnote)
                     }
                 }

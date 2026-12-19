@@ -107,7 +107,7 @@
     "name": "Kann jemand deployen, der meinen Code gesehen hat?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Face ID fällt standardmäßig auf den Gerätecode zurück. Schalte in den Einstellungen der App „Zum Deployen nur Face ID oder Touch ID (kein Code)“ ein, dann braucht ein Deploy, Rollback oder Abbruch dein Gesicht oder deinen Finger; den Code wieder zu erlauben fragt nach Face ID."
+     "text": "Face ID fällt standardmäßig auf den Gerätecode zurück. Schalte in den Einstellungen der App „Zum Deployen und Entsperren nur Face ID oder Touch ID (kein Code)“ ein, dann braucht ein Deploy, Rollback oder Abbruch dein Gesicht oder deinen Finger; den Code wieder zu erlauben fragt nach Face ID."
     }
    }
   ]
@@ -204,7 +204,7 @@
 <h2 id="deploy">3. Deployen oder zurückrollen</h2>
 <ul>
   <li><b>Deployen …</b> bei einem wartenden Projekt deployt seinen neuesten Commit; <b>Alle … wartenden deployen …</b> nennt jedes und fragt einmal.</li>
-  <li><b>Wieder live schalten …</b> bei einem gebauten Deploy im Verlauf rollt dorthin zurück; <b>Zurückrollen …</b> geht zum Deploy davor.</li>
+  <li><b>Wieder live …</b> bei einem gebauten Deploy im Verlauf rollt dorthin zurück; <b>Zurückrollen …</b> geht zum Deploy davor.</li>
   <li>Bei Render: einen Dienst pausieren, fortsetzen und neu starten.</li>
 </ul>
 <p>Jedes fragt vorher nach Face ID oder dem Gerätecode.</p>
@@ -220,7 +220,7 @@
   <details><summary>Braucht es ein Konto oder einen Server?</summary><p>Nein. Die Schlüssel bleiben im Schlüsselbund des iPhones, und die App spricht direkt mit Vercel, Render und GitHub. Sie sammelt keine Daten.</p></details>
   <details><summary>Welche Hosts deckt sie ab?</summary><p>Vercel und Render. Andere Hosts gibt es in der Mac-App und der CLI.</p></details>
   <details><summary>Kann ein Widget oder Siri einen Deploy starten?</summary><p>Nein. Der Deploy-Knopf eines Widgets öffnet nur die Frage der App; der Deploy startet nach einem Tipp dort und Face ID. Siri antwortet nur.</p></details>
-  <details><summary>Kann jemand deployen, der meinen Code gesehen hat?</summary><p>Face ID fällt standardmäßig auf den Gerätecode zurück. Schalte in den Einstellungen der App „Zum Deployen nur Face ID oder Touch ID (kein Code)“ ein, dann braucht ein Deploy, Rollback oder Abbruch dein Gesicht oder deinen Finger; den Code wieder zu erlauben fragt nach Face ID.</p></details>
+  <details><summary>Kann jemand deployen, der meinen Code gesehen hat?</summary><p>Face ID fällt standardmäßig auf den Gerätecode zurück. Schalte in den Einstellungen der App „Zum Deployen und Entsperren nur Face ID oder Touch ID (kein Code)“ ein, dann braucht ein Deploy, Rollback oder Abbruch dein Gesicht oder deinen Finger; den Code wieder zu erlauben fragt nach Face ID.</p></details>
 
 <div class="ctabox">
   <h2>Du nutzt Vercel oder Render?</h2>

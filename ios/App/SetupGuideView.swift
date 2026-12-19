@@ -31,7 +31,7 @@ struct SetupGuideView: View {
                     }
                 }
             }
-            .navigationTitle(L("Set up", "Einrichten"))
+            .navigationTitle(L("Getting started", "Erste Schritte"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Skip", "Überspringen")) { dismiss() } } }
         }
@@ -56,18 +56,18 @@ struct SetupGuideView: View {
             }
         } header: { Text(L("Connection", "Verbindung")) } footer: {
             Text(L("Nothing is deployed. If keys from the Mac are missing: Passwords (iCloud Keychain) must be on for this Apple ID on both devices.",
-                   "Es wird nichts deployt. Fehlen Schlüssel vom Mac: Passwörter (iCloud-Schlüsselbund) muss auf beiden Geräten für diese Apple-ID an sein."))
+                   "Es wird nichts deployt. Fehlen Schlüssel vom Mac: Auf beiden Geräten müssen Passwörter (iCloud-Schlüsselbund) für diese Apple-ID eingeschaltet sein."))
         }
     }
 
     private var widgets: some View {
         Section {
-            Label(L("Touch and hold an empty spot on the Home Screen.", "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt."), systemImage: "1.circle")
+            Label(L("Touch and hold an empty spot on the Home Screen until the apps jiggle.", "Halte eine freie Stelle auf dem Home-Bildschirm gedrückt, bis die Apps wackeln."), systemImage: "1.circle")
             Label(L("Tap \"Edit\", then \"Add Widget\".", "Tippe auf „Bearbeiten“, dann „Widget hinzufügen“."), systemImage: "2.circle")
-            Label(L("Search for \"Deploy Center\" and pick a size.", "Suche „Deploy Center“ und wähle eine Größe."), systemImage: "3.circle")
+            Label(L("Search for \"Deploy Center\" and pick a kind and size.", "Suche „Deploy Center“ und wähle Art und Größe."), systemImage: "3.circle")
         } header: { Text(L("Add a widget", "Widget hinzufügen")) } footer: {
-            Text(L("Widgets show what the app last read: open the app once after adding one.",
-                   "Widgets zeigen, was die App zuletzt gelesen hat: die App nach dem Hinzufügen einmal öffnen."))
+            Text(L("Widgets show what the app last read: open the app once after adding one; they then update themselves as often as iOS allows.",
+                   "Widgets zeigen, was die App zuletzt gelesen hat: die App nach dem Hinzufügen einmal öffnen; danach aktualisieren sie sich selbst, so oft iOS es erlaubt."))
         }
     }
 
@@ -85,12 +85,12 @@ struct SetupGuideView: View {
                 }
             }
             if denied {
-                Text(L("Notifications are off for Deploy Center in the iOS Settings.", "Mitteilungen sind für Deploy Center in den iOS-Einstellungen aus."))
+                Text(L("Notifications are off for Deploy Center in the iOS Settings. Turn them on in Settings → Notifications → Deploy Center.", "Mitteilungen sind für Deploy Center in den iOS-Einstellungen aus. Einschalten unter Einstellungen → Mitteilungen → Deploy Center."))
                     .foregroundStyle(Color.warningText)
             }
         } header: { Text(L("Notifications", "Mitteilungen")) } footer: {
-            Text(L("Tells you when something waits or fails. Checked only when iOS allows it, so a note can come late.",
-                   "Meldet, wenn etwas wartet oder fehlschlägt. Geprüft nur, wenn iOS es erlaubt, ein Hinweis kann also spät kommen."))
+            Text(L("Tells you when something waits or fails. Checked only when iOS allows it, so a note can come late. Low Power Mode or a turned-off Background App Refresh stops the checks.",
+                   "Meldet, wenn etwas wartet oder fehlschlägt. Geprüft nur, wenn iOS es erlaubt, ein Hinweis kann also spät kommen. Stromsparmodus und ausgeschaltete Hintergrundaktualisierung verhindern die Prüfung."))
         }
     }
 }

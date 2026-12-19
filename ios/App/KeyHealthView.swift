@@ -8,7 +8,7 @@ struct KeyHealthView: View {
 
     var body: some View {
         List {
-            Section(L("Limits seen in the last answers", "Limits aus den letzten Antworten")) {
+            Section(L("API calls left", "Übrige API-Aufrufe")) {
                 ForEach(hosts, id: \.1) { h in
                     let name: String = h.0
                     if let l = KeyHealth.limit(host: h.1) {
@@ -16,7 +16,7 @@ struct KeyHealthView: View {
                             let t = L("\(l.remaining) of \(l.limit) left", "\(l.remaining) von \(l.limit) übrig")
                             Text(t).foregroundStyle(KeyHealth.low(l) ? Color.warningText : Color.secondary)
                         }
-                    } else { LabeledContent(LocalizedStringKey(name), value: L("not seen yet", "noch nicht gesehen")) }
+                    } else { LabeledContent(LocalizedStringKey(name), value: L("no answer read yet", "noch keine Antwort gelesen")) }
                 }
             }
             Section {
@@ -24,7 +24,7 @@ struct KeyHealthView: View {
                     if store.ownToken(k) != nil {
                         LabeledContent(k == .github ? "GitHub" : k.rawValue.capitalized) {
                             let d = KeyHealth.ageDays(savedAt: KeyHealth.savedAt(k.rawValue))
-                            Text(d.map { (n: Int) -> String in n < 1 ? L("saved today", "heute gespeichert") : n == 1 ? L("saved yesterday", "gestern gespeichert") : L("saved \(n) days ago", "vor \(n) Tagen gespeichert") } ?? L("saved earlier", "früher gespeichert"))
+                            Text(d.map { (n: Int) -> String in n < 1 ? L("saved today", "heute gespeichert") : n == 1 ? L("saved yesterday", "gestern gespeichert") : L("saved \(n) days ago", "vor \(n) Tagen gespeichert") } ?? L("saved before this was tracked", "gespeichert, bevor das Alter gemerkt wurde"))
                                 .foregroundStyle((d ?? 0) >= KeyHealth.rotateAfterDays ? Color.warningText : .secondary)
                         }
                     }
@@ -36,7 +36,7 @@ struct KeyHealthView: View {
                     case .ok(let d): LabeledContent(L("GitHub token ends", "GitHub-Token endet"), value: "in " + plural(d, ("day", "Tag"), ("days", "Tagen")))
                     }
                 }
-            } header: { Text(L("Keys", "Schlüssel")) } footer: { Text(L("A key older than \(KeyHealth.rotateAfterDays) days is worth replacing.", "Ein Schlüssel, der älter als \(KeyHealth.rotateAfterDays) Tage ist, sollte erneuert werden.")) }
+            } header: { Text(L("Keys", "Schlüssel")) } footer: { Text(L("A key older than \(KeyHealth.rotateAfterDays) days is worth replacing.", "Einen Schlüssel, der älter als \(KeyHealth.rotateAfterDays) Tage ist, erneuerst du besser.")) }
         }
         .navigationTitle(L("Limits and keys", "Limits und Schlüssel"))
     }

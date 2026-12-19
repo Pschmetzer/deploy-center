@@ -99,7 +99,7 @@ enum QuickActions {
             UIApplicationShortcutItem(type: open, localizedTitle: p.shownName, localizedSubtitle: p.stateText,
                                       icon: UIApplicationShortcutIcon(systemImageName: p.failed ? "exclamationmark.triangle" : "clock"),
                                       userInfo: ["project": p.key as NSString])
-        } + [UIApplicationShortcutItem(type: reload, localizedTitle: L("Refresh", "Aktualisieren"), localizedSubtitle: nil,
+        } + [UIApplicationShortcutItem(type: reload, localizedTitle: L("Reload", "Neu laden"), localizedSubtitle: nil,
                                        icon: UIApplicationShortcutIcon(systemImageName: "arrow.clockwise"), userInfo: nil)]
     }
 
@@ -131,8 +131,8 @@ enum Background {
             .map { Date().addingTimeInterval($0) }
         do { try BGTaskScheduler.shared.submit(r); scheduleError = nil }
         catch let e as BGTaskScheduler.Error where e.code == .unavailable {
-            scheduleError = L("Background App Refresh is off for Deploy Center (or Low Power Mode is on).",
-                              "Hintergrundaktualisierung ist für Deploy Center aus (oder der Stromsparmodus ist an).")
+            scheduleError = L("Background App Refresh is off for Deploy Center (or Low Power Mode is on). Turn it on in Settings › General › Background App Refresh.",
+                              "Hintergrundaktualisierung ist für Deploy Center aus (oder der Stromsparmodus ist an). Einschalten unter Einstellungen › Allgemein › Hintergrundaktualisierung.")
         } catch { scheduleError = error.localizedDescription }
     }
 

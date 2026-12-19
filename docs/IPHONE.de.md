@@ -27,8 +27,8 @@ Projekt öffnet seine Details: den Live-Commit, was wartet, die letzten 15 Produ
 fehlgeschlagenen Build das Build-Log ab kurz vor dem ersten Fehler, mit maskierten Schlüsseln. „Fehlerhilfe öffnen“
 öffnet den passenden Abschnitt von [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md). „Zum Fehler springen“ scrollt zur
 ersten Fehlerzeile; „Fehler teilen“ teilt das Projekt, die wahrscheinliche Ursache und die Zeilen um den Fehler (das
-maskierte Log, nie einen Schlüssel). Die Links öffnen die Seite, das Dashboard des Hosts, das Repository und „Idee als
-GitHub-Issue notieren“, das GitHubs eigenes Formular ist: Die App selbst sendet nichts.
+maskierte Log, nie einen Schlüssel). Die Links öffnen die Seite, das Dashboard des Hosts, das Repository und „Neues
+GitHub-Issue“, das GitHubs eigenes Formular ist: Die App selbst sendet nichts.
 
 „Letzte Deploys“ (die Uhr oben) ist die Zeitleiste aller Projekte. Sie beginnt mit „Heute im Überblick“: wie viele
 Deploys heute live gingen und fehlschlugen und welche Projekte warten.
@@ -49,14 +49,14 @@ Nichts startet ohne Face ID (oder den Gerätecode):
 
 - **Deployen …** bei einem wartenden Projekt deployt seinen neuesten Commit; „Alle … wartenden deployen …“ nennt jedes
   wartende Projekt und deployt alle nach einer Bestätigung und einer Face-ID-Frage.
-- **Wieder live schalten …** bei einem gebauten Deploy im Verlauf ist ein Rollback dorthin; **Zurückrollen …** geht
+- **Wieder live …** bei einem gebauten Deploy im Verlauf ist ein Rollback dorthin; **Zurückrollen …** geht
   zum Deploy davor zurück.
 - **Render:** „Dienst pausieren …“, „Dienst fortsetzen …“ und „Dienst neu starten …“, jeweils mit Face ID.
 
 Ein hier gestarteter Deploy oder Rollback steht auf dem Sperrbildschirm und in der Dynamic Island, solange die App läuft.
 „Build abbrechen …“ bei einem laufenden Deploy öffnet die App, die genau wie ihr eigener Abbrechen-Knopf nach Face ID fragt.
 
-Face ID fällt auf den Gerätecode zurück. „Zum Deployen nur Face ID oder Touch ID (kein Code)“ in den Einstellungen
+Face ID fällt auf den Gerätecode zurück. „Zum Deployen und Entsperren nur Face ID oder Touch ID (kein Code)“ in den Einstellungen
 nimmt diesen Rückweg weg, damit niemand deployen kann, der dir beim Eingeben des Codes zugesehen hat; den Code wieder
 zu erlauben fragt nach Face ID. Ist weder Face ID noch Touch ID eingerichtet, bleibt der Code der Weg hinein.
 
@@ -68,7 +68,7 @@ Mitteilung.
 ## Mitteilungen, Widgets und Siri
 
 - **Mitteilungen.** Eine Aktualisierung im Hintergrund sagt, wenn etwas Neues wartet oder ein Build fehlschlug, je
-  Projekt („Mitteilungen für dieses Projekt“). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
+  Projekt („Mitteilungen“ im Projekt). Die Mitteilung hat „Heute stumm“ und bei einem wartenden Projekt „Mit
   Face ID deployen“, das die App öffnet und dort nach Face ID fragt. „Melden“ in den Einstellungen ist „Alles“ oder „Nur Fehler“. Ein
   Fehler kommt mit Ton; die Nachricht, dass etwas wartet oder live ging, kommt leise, ohne Ton und ohne den Bildschirm
   einzuschalten. Die Einstellungen zeigen auch, wann iOS die Prüfung im Hintergrund zuletzt laufen ließ, denn wie oft,
