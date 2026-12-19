@@ -131,6 +131,50 @@
         ]
       },
       "uniqueItems": true
+    },
+    "releaseTrain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "days",
+        "at"
+      ],
+      "description": "A release train: fixed days and one time when the listed projects are deployed together. Deploy Center only shows the next departures (a departure inside a top-level freeze is skipped); nothing starts on its own.",
+      "properties": {
+        "days": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "at": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "tz": {
+          "type": "string",
+          "minLength": 1,
+          "description": "IANA time zone of \"at\" (default UTC)."
+        },
+        "projects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "uniqueItems": true,
+          "description": "The projects that ride along (default: every project of the file that is not ignored)."
+        }
+      }
     }
   },
   "$defs": {
