@@ -49,11 +49,10 @@ approvals_print() {
 
 # approvals_marks: the waiting marks of hook-log.sh as one JSON array.
 approvals_marks() {
-  local d="$CONFIG_DIR/hooks/waiting" files
-  files="$(ls -1 "$d"/*.json 2>/dev/null)"
-  [ -n "$files" ] || { echo '[]'; return 0; }
-  # shellcheck disable=SC2086  # the mark files: session ids, no spaces
-  jq -sc 'map(select(type == "object"))' $files 2>/dev/null || echo '[]'
+  local d="$CONFIG_DIR/hooks/waiting"
+  set -- "$d"/*.json
+  [ -e "$1" ] || { echo '[]'; return 0; }
+  jq -sc 'map(select(type == "object"))' "$@" 2>/dev/null || echo '[]'
 }
 
 # approvals_tell <report>: each due wait not told before; prints the report with "told".
