@@ -328,8 +328,9 @@ struct ProjectList: View {
             // The first heading of the screen looks like one (ui 134).
             Text(ListHeadline.line(store.projects)).font(.headline).accessibilityAddTraits(.isHeader)
         }
-        Summary(store: store, active: scope) { scope = scope == $0 ? .all : $0 }
-            .accessibilityElement(children: .contain).accessibilityLabel(L("Summary", "Übersicht"))
+        // Hidden projects are not counted; the PR number has a filter of its own (IDEEN-74 ui 170, 171, 187).
+        Summary(store: store, active: scope, hidden: Set(store.projects.filter(away).map(\.key)), prsActive: query == "is:pr",
+                onPRs: { query = query == "is:pr" ? "" : "is:pr" }) { scope = scope == $0 ? .all : $0 }
         if onlyChanged {
             Button { onlyChanged = false } label: { Label(L("Only changed projects are shown · Show all", "Nur geänderte Projekte sichtbar · Alle zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
         }
