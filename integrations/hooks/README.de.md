@@ -41,3 +41,12 @@ die in den `pre-push`-Hook dieses Werkzeugs gehört. Von Hand, ohne einen frühe
 Fehlt `deploys` oder `jq`, liegt das Remote nicht auf GitHub oder schlägt etwas fehl, geht der Push ohne ein Wort
 durch. Die Prüfung liest beide Plattformen (ohne GitHub-Aufrufe), rechne also mit ein paar Sekunden. Nach
 `DEPLOYS_PREPUSH_TIMEOUT` Sekunden (Standard 20) gibt sie auf und lässt den Push durch.
+
+## hook-log.sh: eine Zeile je Hook-Entscheidung, und Sitzungen, die auf dich warten
+
+[`hook-log.sh`](hook-log.sh) ist für Claude-Code-Hooks, nicht für git. Von einem eigenen Hook eingebunden
+(`. "$HOME/.claude/hooks/hook-log.sh"`, dann `dc_hook_log <hook> <entscheidung> "<grund>" "$input"`) hängt es eine Zeile an
+`~/.config/deploys/hook-events.jsonl` an, für [`deploys hook-stats`](../../docs/CLAUDE-CODE.de.md). Als Claude-Code-Hook für
+Notification, UserPromptSubmit, PreToolUse und SessionEnd markiert es eine Sitzung, die auf deine Erlaubnis oder Eingabe
+wartet, und nimmt die Marke weg, wenn sie weitermacht, für `deploys approvals` (mit `--notify` ein Push aufs Telefon).
+`deploys hook-stats --setup` zeigt die Einträge für die Einstellungen. Es blockiert und erlaubt nie etwas und endet immer mit 0.

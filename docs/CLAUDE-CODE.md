@@ -95,6 +95,40 @@ Other coding agents (Codex, Cursor, Copilot, Windsurf) have their rule files on 
   and at most `DEPLOYS_MCP_MAX_DEPLOYS` (default 3) per run; see
   [integrations/mcp](../integrations/mcp/README.md#safety).
 
+## Hook statistics and sessions that wait for you
+
+Your hooks hold and block on their own: `perf-gate` waits while the Mac is overloaded, a `stale-guard` of yours stops a
+push of a branch far behind `main`. `integrations/hooks/hook-log.sh` gives them one line each in
+`~/.config/deploys/hook-events.jsonl` (`{at, hook, decision, session, folder, reason}`: the folder's last part only, no
+command line), and `deploys hook-stats` counts them:
+
+```bash
+deploys hook-stats                  # last 7 days: per hook blocked, waited, asked; the most frequent reasons; per day
+deploys hook-stats --days 30 --hook perf-gate --json
+deploys hook-stats --setup          # the lines for ~/.claude/settings.json and for a hook of your own
+```
+
+In a hook of your own: `. "$HOME/.claude/hooks/hook-log.sh"` and then `dc_hook_log stale-guard blocked "<reason>"
+"$input"` (the decision is a word such as blocked, held, waited, asked or passed). `perf-gate.sh` writes "blocked" and
+"waited" (5 s or more) by itself when `hook-log.sh` lies next to it. The log is cut to its last 5000 lines at 2 MB.
+
+`deploys approvals` names the sessions on this Mac that wait for your approval or answer right now, from two sources:
+the heartbeats of the plugin (option `session_control`, `deploys control`) and `hook-log.sh` as a Notification hook
+(it marks a session when Claude Code says it needs your permission or waits for input, and removes the mark at the next
+prompt or tool call). `--notify` tells about each wait once when it is `--min` minutes old (2): the Mac notification,
+`DEPLOYS_NOTIFY_CMD` and the push webhook of `deploys notify`, which is the way to your phone. `deploys notify check`
+tells about them as well. For a look every minute, switch on `approvals-watch.sh` in
+[examples/scheduled/](../examples/scheduled/README.md) (off by default).
+
+```bash
+deploys approvals                   # who waits, for what, how long
+deploys approvals --notify --min 5  # a push for each wait of 5 min or more, once
+```
+
+Both only read and tell. Nothing is approved, answered or sent to a session; no hook is changed. The tests
+(`tests/x/hook-stats.sh`, `tests/x/approvals.sh`, the perf-gate part of `integrations/tests/r15.sh`) run on made-up logs,
+heartbeats and marks.
+
 ## node_modules in new worktrees without an install
 
 `deploys worktree-deps <worktree>` gives a linked git worktree the main checkout's `node_modules` as an APFS clone
