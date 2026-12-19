@@ -12,57 +12,29 @@ struct ProjectDetail: View {
     @State private var confirmCancel = false
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
-    @State private var cardImage: Image?
 
     var body: some View {
         let p = project
         let busy = store.running[p.key] != nil
+        // Worked out once per drawing, not in the footer of each pass (B531).
+        let titles = p.changed ? (p.pendingTitles ?? []) : []
+        let risks = titles.isEmpty ? [] : RiskHint.hints(titles: titles, pending: p.pendingCommits, info: p.pendingInfo)
+        ScrollViewReader { proxy in
         List {
-            DetailStatusSection(store: store, project: p)
-            Section(L("Commits", "Commits")) {
-                if let m = p.headMsg { LabeledContent(L("Newest", "Neuester"), value: m) }
-                if let m = p.liveMsg { LabeledContent(L("Live", "Live"), value: m) }
-                // Both commits, so "SHA" is never ambiguous; long press copies the whole one.
-                if let s = p.liveSha { ShaRow(label: L("Live commit", "Live-Commit"), sha: s) }
-                if let s = p.headSha, s != p.liveSha { ShaRow(label: L("Newest commit", "Neuester Commit"), sha: s) }
-            }
-            .textSelection(.enabled)
-            if !store.demo, let img = cardImage {
-                Section { ShareLink(item: img, preview: SharePreview(p.shownName, image: img)) { Label(L("Share the status as a picture", "Status als Bild teilen"), systemImage: "photo") } }
-            }
-            if let why = p.whyNotLive { Section { Label(why, systemImage: "questionmark.circle").font(.callout) } header: { Text(L("Why not live?", "Warum nicht live?")) } }
-            if p.changed, let titles = p.pendingTitles, !titles.isEmpty {
+            // An old state is a banner on top, with the time it was read, not a line in a footer (B496, B497).
+            if store.stale.contains(p.provider) {
                 Section {
-                    if let a = p.pendingInfo?.authors, a.count > 1 { Label(L("\(a.count) authors", "\(a.count) Autoren") + ": " + a.prefix(3).joined(separator: ", "), systemImage: "person.2").font(.footnote).foregroundStyle(.secondary) }
-                    if let d = p.pendingInfo?.diffText { Label(d, systemImage: "plus.forwardslash.minus").font(.footnote).foregroundStyle(.secondary) }
-                    if let info = p.pendingInfo, !info.commits.isEmpty {
-                        ForEach(Array(info.commits.enumerated()), id: \.offset) { _, c in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(c.title).font(.callout)
-                                Text(c.author + (c.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    } else {
-                        ForEach(Array(titles.enumerated()), id: \.offset) { Text($0.element).font(.callout) }
-                    }
-                } header: {
-                    HStack {
-                        Text(L("Goes live with the next deploy", "Geht mit dem nächsten Deploy live"))
-                        Spacer()
-                        // The waiting commits as release notes, newest first.
-                        ShareLink(item: p.shownName + "\n" + titles.map { "- " + $0 }.joined(separator: "\n")) { Image(systemName: "square.and.arrow.up") }
-                            .accessibilityLabel(L("Share the release notes", "Release-Notes teilen"))
-                    }
-                } footer: {
-                    let risks = RiskHint.hints(titles: titles, pending: p.pendingCommits, info: p.pendingInfo)
-                    if !risks.isEmpty {
-                        Label(risks.map(\.text).joined(separator: " "), systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
-                    }
-                    if let n = p.pendingCommits, n > titles.count {
-                        Text(L("Newest first; \(n - titles.count) older not shown.", "Neueste zuerst; \(n - titles.count) ältere nicht gezeigt."))
-                    }
+                    Label(DetailCommits.staleText(provider: p.provider.rawValue, readAt: Background.providerTimes[p.provider.rawValue]), systemImage: "wifi.exclamationmark")
+                        .font(.callout).foregroundStyle(Color.warningText)
                 }
             }
+            DetailStatusSection(store: store, project: p, showPending: {
+                withAnimation { proxy.scrollTo(PendingSection.anchor, anchor: .top) }
+            })
+            // The answer to the most important question comes first (B508).
+            WhyNotLiveSection(store: store, asks: asks, project: p) { renderAction = .resume }
+            CommitPairSection(project: p)
+            if !titles.isEmpty { PendingSection(project: p, titles: titles, risks: risks) }
             Section(L("Deploys", "Deploys")) {
                 if let o = store.lastOwn[p.key] {
                     Label(L("Last own deploy: ", "Letzter eigener Deploy: ") + o.text + " · "
@@ -145,6 +117,11 @@ struct ProjectDetail: View {
             }
         }
         .navigationTitle(p.shownName)
+        // Sharing lives where iOS keeps it (B505), in the demo too: its data is made up (B506), with the state as text beside the picture (B507).
+        .toolbar {
+            // The picture is made when the button is tapped, not on every change (IDEEN-74 B 587, 1047).
+            ToolbarItem(placement: .primaryAction) { StatusCardShare(project: p) }
+        }
         .refreshable { await store.refreshByHand() }
         // With the app lock on, the project's name does not leave for other devices through Handoff.
         .userActivity(Spotlight.activity, isActive: !store.demo && !PhoneStore.hideNames && asks.deploy?.key != p.key) { a in
@@ -160,7 +137,6 @@ struct ProjectDetail: View {
             // A device without this type (the Mac today) still gets the dashboard in its browser.
             a.webpageURL = p.dashboardURL
         }
-        .task(id: p.stateText + String(p.pendingCommits ?? -1)) { cardImage = StatusCard.image(p) }
         .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
                             isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
             Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {
@@ -186,6 +162,7 @@ struct ProjectDetail: View {
             Button(L("Keep building", "Weiterbauen"), role: .cancel) {}
         } message: {
             Text(L("What is live stays live. Build minutes used so far still count.", "Was live ist, bleibt live. Bisher verbrauchte Build-Minuten zählen trotzdem."))
+        }
         }
     }
 

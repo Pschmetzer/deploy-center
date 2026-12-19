@@ -367,6 +367,20 @@ Eine selbst gebaute (ad hoc signierte) App hat keine Schlüsselbund-Gruppe, die 
 
 Der Schlüsselbund des Macs hat den Eintrag abgelehnt. Die Zahl ist der Fehlercode des Schlüsselbunds (`security error <number>` im Terminal erklärt sie); dieselbe Zeile steht im Fehlerprotokoll. Prüfe, ob der iCloud-Schlüsselbund an ist (Systemeinstellungen → dein Name → iCloud → Passwörter) oder nimm stattdessen den QR-Code.
 
+### iPhone im Firmennetz
+
+- **„Dem Zertifikat … wird nicht vertraut“ oder ein TLS-Fehler**: das Netz prüft TLS mit einem Firmenzertifikat. Bitte die
+  IT, dessen Stammzertifikat auf dem iPhone zu installieren und ihm zu vertrauen (MDM), oder nimm ein anderes Netz. Die
+  App macht dafür keine Ausnahme.
+- **Zeitüberschreitungen hinter einem Proxy**: das iPhone nutzt den Proxy, den iOS eingestellt hat; prüfe, ob
+  `api.vercel.com`, `api.render.com` und `api.github.com` auf Port 443 erlaubt sind.
+- **„Anmeldung im WLAN nötig“ oder HTML statt Daten**: ein Captive Portal (Hotel, Zug, Gäste-WLAN) antwortet, bevor du
+  angemeldet bist. Öffne Safari, melde dich an und aktualisiere dann.
+- **Nichts lädt, kein Fehler**: der Datensparmodus oder eine ausgeschaltete Hintergrundaktualisierung hält den Abruf im
+  Hintergrund zurück; in der App nach unten ziehen.
+
+Hosts, Daten und Netzregeln für die IT stehen in [IPHONE-DATA.de.md](IPHONE-DATA.de.md#für-die-it-netze-vpn-und-geräteverwaltung).
+
 ## Deployen
 
 ### "<project> is being started already (wait a minute)"

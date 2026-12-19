@@ -19,6 +19,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-bash32.sh` | The CLI must run on the bash that macOS ships (3.2). |
 | `check-build.py` | Package.swift (the editor's view) and build.sh / scripts/sparkle.sh (the release build) must agree: the same minimum macOS and the same pinned Sparkle. |
 | `check-cli-docs.py` | Checks that docs/CLI.md and `deploys help` name the same commands. |
+| `check-device-data.py` | Every place the iPhone app keeps data is in the table "Data on the iPhone" of docs/IPHONE-DATA.md (and its German twin), so a data protection impact assessment built on that table misses nothing. |
 | `check-disables.sh` | A `# shellcheck disable=` silences a warning for good. |
 | `check-docs.py` | Checks that the docs agree with each other, without a network: - every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once - README.md and README.de.md have the same number of "##"... |
 | `check-fixture-age.py` | Names the recorded host answers (tests/fixtures/<provider>/) that are older than six months. |
@@ -34,6 +35,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-site.py` | Checks the static website in site/ without a network: - every internal link (href/src) resolves to a file, and #anchors exist on the target page - every JSON-LD block is valid JSON with @context and @type - every indexable... |
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
+| `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518). |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
 | `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |
 | `ci-mac-needed.sh` | Does a pull request need the macOS jobs? |

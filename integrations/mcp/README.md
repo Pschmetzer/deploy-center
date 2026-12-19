@@ -195,6 +195,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_now()` | `deploys now --json` | What waits, what fails, speed mode and the disk in one look. |
 | `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | What changed in the installed version (or since an older one), from the CHANGELOG. |
 | `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude runs and tokens of the conflict fixes per repo. |
+| `deploys_claude_usage(days?, today?, project?, top?)` | `deploys claude-usage --json` | Tokens and estimated cost of the Claude Code sessions on this Mac per model, project, day and session, from the local transcripts. |
 | `deploys_repo_match(project?)` | `deploys repo-match --all --json` | The GitHub repo a project without a Git source most likely deploys from. |
 | `deploys_jobs()` | `deploys jobs --json` | Every background job, on or off, and whether it can deploy or merge. |
 | `deploys_evening()` | `deploys evening last --json` | The newest saved evening report: the figures of the day. |
@@ -226,6 +227,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_morning(hours?, offline?)` | `deploys morning --hours N --json --no-notify --no-file` | What happened in the last 1–168 hours: deployed, failed, merged, handed to Autofix, waiting, on call. No notification, no file. |
 | `deploys_codex_last(repo?, severity?)` | `deploys codex last --json` | The newest Codex bug scan: findings numbered (n) with severity, file, line, title and detail per repo; no scan yet is `{scan:null}`. Nothing is scanned or fixed; the fix PR is `deploys codex fix <n>` in a terminal. |
 | `deploys_prs()` | `deploys prs --json` | Your open pull requests in every repo and what blocks each. Read-only: nothing is resolved or merged. |
+| `deploys_agents()` | `deploys agents --json` | The Claude Code subagents of every repo and their state, and agents waiting in an open PR. Read-only: adding, updating or removing one is `deploys agents … --yes`, a human's call. |
 | `deploys_compare(a, b)` | `deploys compare <a> <b> --json` | Two projects side by side (staging and production): platform, branch, auto-deploy, live commit, state, age, and which rows differ. Read-only. |
 | `deploys_secrets(project)` | `deploys secrets <project> --json` | Added lines in what waits to go live that look like a key or token: file and masked line, never the secret. Exit 1 (found) is an answer. Read-only. |
 | `deploys_shipped(project?, days?)` | `deploys shipped [<project>] --days N --json` | Which pull requests each deploy took live (1–366 days, default 7), from the journal. |
