@@ -1,0 +1,1 @@
+- iPhone: one change history per project (deploys, rollbacks, production variables by name, domains, auto-deploy), monthly share of emergency changes and change failure rate per class, a reminder for deploys not confirmed after 30 min; new `deploys change-log` lists the same journal changes.
