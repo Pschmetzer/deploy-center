@@ -39,6 +39,46 @@ if [ -s "$audit_out" ]; then
   rm -f "$audit_out" "$audit_out.bak"
 else echo "skip the audit log cross-check (no swiftc here)"; fi
 
+echo "--- the two-person rule: lib/team.sh and ios/App/TeamRules.swift count ios/Tests/fixtures/team/approval-cases.json alike"
+acases=ios/Tests/fixtures/team/approval-cases.json
+abin="$(mktemp -d)"
+# gh: answers `gh api <path>` from the case in $APC, as GitHub would (reviews, labels, issues, events, write access).
+cat > "$abin/gh" <<'GH'
+#!/bin/bash
+[ "${1:-}" = api ] || exit 1; shift
+path=""; jqx=""
+while [ $# -gt 0 ]; do case "$1" in --jq) jqx="$2"; shift ;; -*) ;; *) path="$1" ;; esac; shift; done
+answer() { if [ -n "$jqx" ]; then jq -r "$jqx"; else cat; fi; }
+case "$path" in
+  repos/acme/shop/commits/*/pulls) jq -c '.prs | map(del(.reviews))' "$APC" | answer ;;
+  repos/acme/shop/pulls/*/reviews) n="${path#repos/acme/shop/pulls/}"; n="${n%/reviews}"; jq -c --argjson n "$n" '[.prs[] | select(.number == $n) | .reviews[]]' "$APC" | answer ;;
+  "repos/acme/shop/issues?state=open&per_page=100") jq -c '.issues' "$APC" | answer ;;
+  repos/acme/shop/issues/*/events) n="${path#repos/acme/shop/issues/}"; n="${n%/events}"; jq -c --arg n "$n" '.events[$n] // []' "$APC" | answer ;;
+  repos/acme/shop/collaborators/*/permission) u="${path#*/collaborators/}"; u="${u%/permission}"
+    jq -c --arg u "$u" 'if (.writers | index($u)) then {role_name:"write"} else {role_name:"read"} end' "$APC" | answer ;;
+  *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+esac
+GH
+chmod +x "$abin/gh"
+aout="$(PATH="$abin:$PATH" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 DEPLOYS_NOW="fri 10:00 2026-12-18" DEPLOYS_CONFIG="$(mktemp -d)" ACASES="$acases" bash -c '
+  . ./deploys >/dev/null 2>&1; set +e
+  n="$(jq length "$ACASES")"; i=0
+  while [ "$i" -lt "$n" ]; do
+    APC="$(mktemp)"; export APC; jq -c ".[$i]" "$ACASES" > "$APC"
+    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")")"
+    eff="$(jq -c "if .validHours then {projects:{shop:{approvalsValidHours:{value:.validHours}}}} else {} end" "$APC")"
+    a="$(team_expire "$eff" shop "$a")"
+    jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort)}" <<<"$a"
+    rm -f "$APC"; i=$((i + 1))
+  done')"
+rm -rf "$abin"
+[ "$(wc -l <<<"$aout" | tr -d ' ')" = "$(jq length "$acases")" ] || { echo "FAIL the approval cases did not all run through lib/team.sh"; fails=$((fails+1)); }
+while IFS= read -r r; do
+  name="$(jq -r '.case' <<<"$r")"
+  if [ "$(jq -c '[.have, .expired]' <<<"$r")" = "$(jq -c '[.want, .wantExpired]' <<<"$r")" ]; then echo "ok   team approvals: $name"
+  else echo "FAIL team approvals: $name: expected $(jq -c '[.want, .wantExpired]' <<<"$r"), got $(jq -c '[.have, .expired]' <<<"$r")"; fails=$((fails+1)); fi
+done <<<"$aout"
+
 echo "--- the script's rule"
 rule="$(DEPLOYS_LIB=1 DEPLOYS_CONFIG="$(mktemp -d)" bash -c '. ./deploys >/dev/null 2>&1; printf "%s" "$CHANGED_RULE"')"
 [ -n "$rule" ] || { echo "FAIL CHANGED_RULE not found in deploys"; exit 1; }
