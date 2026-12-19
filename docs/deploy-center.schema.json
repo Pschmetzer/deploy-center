@@ -32,6 +32,19 @@
       "type": "boolean",
       "description": "true: a person who may push and whose newest review on a pull request of the commit asks for changes holds the production deploy back, however many approvals there are (only with approvals of 1 or more; --force goes past it and is journaled). overrides.json can only turn it on."
     },
+    "requireRollbackPlan": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        }
+      ],
+      "description": "A production deploy needs a way back: a successful production deploy of the same project in the history (journal) to roll back to. A number also asks it to be at most that many days old. Without one the deploy is refused (--force goes past it and is journaled). overrides.json can only tighten it. See docs/CHANGE-MANAGEMENT.md."
+    },
     "health": {
       "$ref": "#/$defs/health",
       "description": "Default health path for every project that deploys from this repo."
@@ -254,6 +267,23 @@
         "dismissStale": {
           "type": "boolean",
           "description": "As at the top, for this project."
+        },
+        "requireRollbackPlan": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            }
+          ],
+          "description": "As at the top, for this project."
+        },
+        "freezeExempt": {
+          "type": "boolean",
+          "description": "true: the freeze at the top of this file does not hold for this project (a docs page that may go live in a freeze). A freeze in its own entry, in another file or on a Mac still holds."
         },
         "approvalComment": {
           "type": "boolean",

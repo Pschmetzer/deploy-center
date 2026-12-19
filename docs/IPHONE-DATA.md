@@ -56,6 +56,7 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `PATCH` | api.render.com | `/services/{}` | turn auto-deploy off or on | tap and Face ID |
 | `GET` | api.github.com | `/user` | who the token belongs to | - |
 | `GET` | api.github.com | `/rate_limit` | how much of the hourly limit is left | - |
+| `GET` | api.github.com | `/user/orgs` | the organizations the token sees, to name the one a repository needs | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}` | the newest commit of the branch | - |
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |

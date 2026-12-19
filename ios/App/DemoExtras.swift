@@ -38,3 +38,23 @@ extension DemoData {
         return b
     }
 }
+
+/// Three made-up accounts for the demo and screenshots (ideas 74 A42): two of them have a project named "shop", so the
+/// separation by key is visible. No real names.
+enum DemoAccounts {
+    static func accounts(now: Date = Date()) -> [Account] {
+        [Account(provider: "vercel", id: "demoa001", label: "Client North", team: "team_demoNorth", color: "#2F6FDB",
+                 lastUsed: now, login: "demo-dev", role: "MEMBER", keySavedAt: now.addingTimeInterval(-20 * 86_400)),
+         Account(provider: "vercel", id: "demob002", label: "Client South", team: "team_demoSouth", color: "#C2410C", company: true,
+                 lastUsed: now.addingTimeInterval(-3 * 86_400), login: "demo-dev", role: "VIEWER", keySavedAt: now.addingTimeInterval(-70 * 86_400)),
+         Account(provider: "render", id: "democ003", label: "Own", color: "#15803D", lastUsed: now.addingTimeInterval(-61 * 86_400),
+                 login: "demo-dev", role: "admin", keySavedAt: now.addingTimeInterval(-100 * 86_400))]
+    }
+
+    /// Two "shop" projects in two teams, and one service of the own account.
+    static func projects() -> [(account: String, project: PhoneProject)] {
+        [("demoa001", PhoneProject(provider: .vercel, id: "prj_demoNorthShop", name: "shop")),
+         ("demob002", PhoneProject(provider: .vercel, id: "prj_demoSouthShop", name: "shop")),
+         ("democ003", PhoneProject(provider: .render, id: "srv-demoapi", name: "api"))]
+    }
+}

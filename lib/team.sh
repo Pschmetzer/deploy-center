@@ -207,17 +207,19 @@ def common($at):
     (select(has("dismissStale")) | select(.dismissStale | type != "boolean") | "\($at)dismissStale: true or false"),
     (select(has("approvalComment")) | select(.approvalComment | type != "boolean") | "\($at)approvalComment: true or false"),
     (select(has("approvalsValidHours")) | .approvalsValidHours | int(1; 1000000; "\($at)approvalsValidHours")),
+    (select(has("requireRollbackPlan")) | .requireRollbackPlan | if type == "boolean" then empty else int(1; 3650; "\($at)requireRollbackPlan") end),
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan"]; ""),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt"]; $at),
        common($at),
+       (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
        (select(has("repo")) | select((.repo | type == "string" and test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")) | not) | "\($at)repo: must be owner/name"),
        (select(has("branch")) | .branch | str("\($at)branch")),
@@ -295,17 +297,20 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","requireRollbackPlan","freezeExempt"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment} | with_entries(select(.value != null)))} else empty end),
+  # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, requireRollbackPlan}
+      | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
+      | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
       (if (($f.config.ignored // []) | index($n)) then {ignored:true} else {} end)
       + (if ($f.config.projects // {})[$n] then {repo:$f.repo} + ($f.config.projects[$n] | keep) else {} end))} else empty end),
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, requireRollbackPlan} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -322,6 +327,14 @@ def resolve($n):
       elif $e.key == "dismissStale" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .dismissStale = {value:true, from:$l.from} else . end)
+      elif $e.key == "freezeExempt" and ($l.from | userfile) then .
+      elif $e.key == "requireRollbackPlan" and ($l.from | userfile) then
+        # This Mac can only tighten it: turn it on, or ask for a younger rollback target.
+        (.requireRollbackPlan.value // false) as $c
+        | (if $e.value == false or $e.value == null then .
+           elif $c == false or $c == null or ($c == true and ($e.value | type) == "number")
+             or (($c | type) == "number" and ($e.value | type) == "number" and $e.value < $c)
+           then .requireRollbackPlan = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "approvalComment" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .approvalComment = {value:true, from:$l.from} else . end)
@@ -657,6 +670,7 @@ team_gate() {
       journal_add "$plat" "$p" forced "Deployed in the window \"$p: $shut\": ${DEPLOYS_FORCE_REASON:-${force_reason:-}}"
     fi
   fi
+  team_rollback_gate "$plat" "$p" "$eff"
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   local from; from="$(jq -r --arg p "$p" '.projects[$p].approvals.from' <<< "$eff")"
   # Only a whole number counts. "two", true or 1.5 must not read as "no approval needed": the rule
@@ -733,6 +747,25 @@ team_gate() {
     fi
   } >&2
   exit 1
+}
+
+# requireRollbackPlan (docs/CHANGE-MANAGEMENT.md): a production deploy needs a successful production deploy of the project
+# in the journal to roll back to (no older than N days with a number). team_rollback_target <project> [<days>]: its time.
+team_rollback_target() {
+  local f; f="$(journal_file 2>/dev/null)"; [ -s "$f" ] || return 0
+  jq -Rrn --arg n "$1" --arg d "${2:-}" --argjson now "$(team_now)" '[inputs | fromjson? | select(type == "object" and .name == $n
+      and (.result == "live" or .result == "rollback")) | .at | strings | select(test("^[0-9]{4}-"))] | sort | last // empty
+    | select($d == "" or (((sub("\\.[0-9]+"; "") | fromdateiso8601? // 0)) >= $now - (($d | tonumber) * 86400)))' "$f" 2>/dev/null
+}
+# team_rollback_gate <platform> <project> <effective JSON>: refuses (exit) without a rollback target; --force goes past it, journaled.
+team_rollback_gate() {
+  local need days="" why
+  need="$(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.value // false' <<< "$3")"
+  case "$need" in false|null|'') return 0 ;; true) ;; *[!0-9]*) die "\"requireRollbackPlan\" for $2 is \"$need\": true, false or a number of days. Fix the file; until then $2 is not deployed." ;; *) days="$need" ;; esac
+  [ -z "$(team_rollback_target "$2" "$days")" ] || return 0
+  why="no successful production deploy of $2 in the history to roll back to$([ -z "$days" ] || echo " from the last $days days") (requireRollbackPlan, $(jq -r --arg p "$2" '.projects[$p].requireRollbackPlan.from' <<< "$3"))"
+  if [ "${forced:-}" != 1 ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then die "No rollback plan for $2: $why. A first deploy, deliberately: --force \"why\""; fi
+  ! declare -F journal_add >/dev/null || journal_add "$1" "$2" forced "Deployed without a rollback target ($why): ${DEPLOYS_FORCE_REASON:-${force_reason:-}}"
 }
 
 # The shared window of deploy-center.json (docs/TEAM.md) is the other way round: when deploys

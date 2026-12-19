@@ -12,6 +12,7 @@ enum Notes {
     static let openAction = "open", muteAction = "mute-today", deployAction = "deploy-now"
     static let logAction = "view-log", muteProjectAction = "mute-project", muteHourAction = "mute-hour"
     static let mutedKey = "notesMutedUntil"
+    static let keyCategory = "deploy-center.key", settingsAction = "open-settings"
 
     static func registerActions() {
         let open = UNNotificationAction(identifier: openAction, title: L("Open", "Öffnen"), options: [.foreground])
@@ -23,6 +24,8 @@ enum Notes {
         let redeploy = UNNotificationAction(identifier: deployAction, title: L("Deploy again with Face ID", "Erneut mit Face ID deployen"),
                                             options: [.foreground, .authenticationRequired])
         let log = UNNotificationAction(identifier: logAction, title: L("View log", "Log ansehen"), options: [.foreground, .authenticationRequired])
+        // "A key was refused": straight to the key settings (IDEEN-74 ui 1593).
+        let settings = UNNotificationAction(identifier: settingsAction, title: L("Open Settings", "Einstellungen öffnen"), options: [.foreground])
         let muteHour = UNNotificationAction(identifier: muteHourAction, title: L("Mute for an hour", "Eine Stunde stumm"), options: [])
         let muteProject = UNNotificationAction(identifier: muteProjectAction, title: L("Mute this project", "Dieses Projekt stumm"), options: [])
         func category(_ id: String, _ actions: [UNNotificationAction], _ placeholder: String) -> UNNotificationCategory {
@@ -33,7 +36,8 @@ enum Notes {
             category(self.category, [open, muteProject, mute], news),
             category(generalCategory, [open, mute], news),
             category(failedCategory, [log, redeploy, open, muteHour, muteProject, mute], news),
-            category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet"))
+            category(waitingCategory, [deploy, open, muteProject, mute], L("A project is waiting", "Ein Projekt wartet")),
+            category(keyCategory, [settings, mute], news)
         ])
     }
     /// The same switch as "Notify for this project" in the project's detail, where it is undone.
@@ -64,7 +68,7 @@ enum Notes {
     }
 
     static func post(_ body: String, project: String?, projectName: String? = nil, id: String? = nil, news: Bool = false,
-                     detail: String? = nil) async {
+                     detail: String? = nil, category: String? = nil) async {
         if news && muted { return }
         // With "Unlock on open" the lock screen must not name projects either (IDEEN-12 C23).
         let hide = UserDefaults.standard.bool(forKey: "lockOnOpen") || NameMask.on
@@ -77,7 +81,7 @@ enum Notes {
         c.relevanceScore = plan.relevance
         // A failure may interrupt a Focus that allows it; news that something waits or is live does not (IDEEN-12 C24).
         c.interruptionLevel = plan.level == .active ? .active : .passive
-        c.categoryIdentifier = project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? failedCategory : category
+        c.categoryIdentifier = category ?? (project == nil ? generalCategory : plan.waiting ? waitingCategory : plan.level == .active ? failedCategory : Self.category)
         // The stack's summary line: "3 more notifications from <project>".
         if let name = plan.summaryArgument { c.summaryArgument = name }
         if let project { c.userInfo = ["project": project] }
