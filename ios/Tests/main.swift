@@ -1124,6 +1124,7 @@ do {
 runListTests()
 runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
+runAuditLogTests()
 do {
 
 do {
