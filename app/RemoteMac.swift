@@ -58,11 +58,23 @@ final class RemoteModel: ObservableObject {
         }
         do {
             let out = try await Tool.run(["remote", "exec", "--json"], stdin: text, timeout: 300)
-            if let o = try? JSONSerialization.jsonObject(with: out) as? [String: Any] { writeAck(id, o) }
+            if let o = try? JSONSerialization.jsonObject(with: out) as? [String: Any] {
+                writeAck(id, o)
+                if o["state"] as? String == "done", let v = Self.verb(of: text) {
+                    if v.verb == "screen.open" { await RemoteScreen.shared.open(dev: v.dev) } else if v.verb == "screen.close" { await RemoteScreen.shared.stop("ended from the iPhone") }
+                }
+            }
             else { writeAck(id, ["id": id, "state": "failed", "reason": "no answer"]) }
         } catch {
             writeAck(id, ["id": id, "state": "failed", "reason": String((error as? ToolError)?.message ?? "error").prefix(300)])
         }
+    }
+
+    /// The verb and device named in an envelope that `deploys remote exec` has just accepted (its signature was checked there).
+    nonisolated static func verb(of envelope: String) -> (verb: String, dev: String)? {
+        guard let e = try? JSONSerialization.jsonObject(with: Data(envelope.utf8)) as? [String: Any], let c = e["c"] as? String,
+              let o = try? JSONSerialization.jsonObject(with: Data(c.utf8)) as? [String: Any], let v = o["verb"] as? String, let d = o["dev"] as? String else { return nil }
+        return (v, d)
     }
 
     private func writeAck(_ id: String, _ o: [String: Any]) {
@@ -121,7 +133,7 @@ final class RemoteModel: ObservableObject {
 
 struct RemoteSettings: View {
     @ObservedObject private var m = RemoteModel.shared
-    private let order = ["read", "session", "ops", "live", "shell"]
+    private let order = ["read", "session", "ops", "live", "shell", "screen", "control"]
     @State private var askShell = false
 
     var body: some View {
@@ -150,7 +162,7 @@ struct RemoteSettings: View {
                 }
                 Text(L("What the iPhone may do", "Was das iPhone darf")).font(.subheadline.bold())
                 ForEach(order, id: \.self) { c in
-                    Toggle(isOn: Binding(get: { m.classes[c] ?? (c != "live") }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
+                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "shell", "screen", "control"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
                         VStack(alignment: .leading) { Text(Self.title(c)); Text(Self.detail(c)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
@@ -169,11 +181,17 @@ struct RemoteSettings: View {
         case "session": return L("Claude sessions (read, message, stop)", "Claude-Sessions (ansehen, Nachricht, stoppen)")
         case "ops": return L("Operations (merge PRs, speed mode, autofix)", "Betrieb (PRs mergen, Speed-Modus, Autofix)")
         case "shell": return L("Free commands (a terminal on the iPhone)", "Freie Befehle (ein Terminal am iPhone)")
+        case "screen": return L("Share the screen (the iPhone watches this Mac)", "Bildschirm teilen (das iPhone sieht diesen Mac)")
+        case "control": return L("Control the screen from the iPhone (mouse, keys)", "Bildschirm vom iPhone steuern (Maus, Tasten)")
         default: return L("Live (deploy and roll back)", "Live (deployen und zurückrollen)")
         }
     }
     static func detail(_ c: String) -> String {
-        c == "shell" ? L("Off unless you switch it on. Runs as you, with a time limit; every command is in the journal. Face ID on the phone for each.",
+        c == "screen" ? L("Off unless you switch it on. Only the paired phone, after Face ID, on your network or Tailscale; 30 minutes at most; a notice in the menu bar. macOS asks for Screen Recording.",
+                          "Aus, bis du es einschaltest. Nur das gekoppelte iPhone, nach Face ID, im eigenen Netz oder Tailscale; höchstens 30 Minuten; Hinweis in der Menüleiste. macOS fragt nach Bildschirmaufnahme.")
+        : c == "control" ? L("Off unless you switch it on, and only with the screen on. Needs Accessibility for Deploy Center in System Settings.",
+                           "Aus, bis du es einschaltest, und nur mit eingeschaltetem Bildschirm. Braucht Bedienungshilfen für Deploy Center in den Systemeinstellungen.")
+        : c == "shell" ? L("Off unless you switch it on. Runs as you, with a time limit; every command is in the journal. Face ID on the phone for each.",
                          "Aus, bis du es einschaltest. Läuft als du, mit Zeitlimit; jeder Befehl steht im Journal. Face ID am iPhone für jeden.")
         : c == "live" ? L("Off unless you switch it on. Needs a pin, an open deploy window and no secret in the waiting lines.",
                         "Aus, bis du es einschaltest. Braucht eine Pin, ein offenes Deploy-Fenster und kein Geheimnis in den wartenden Zeilen.")
