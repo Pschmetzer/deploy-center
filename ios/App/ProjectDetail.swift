@@ -12,7 +12,6 @@ struct ProjectDetail: View {
     @State private var confirmCancel = false
     @State private var renderAction: RenderAction?
     @State private var confirmAuto = false
-    @State private var cardImage: Image?
 
     var body: some View {
         let p = project
@@ -27,9 +26,8 @@ struct ProjectDetail: View {
                 if let s = p.headSha, s != p.liveSha { ShaRow(label: L("Newest commit", "Neuester Commit"), sha: s) }
             }
             .textSelection(.enabled)
-            if !store.demo, let img = cardImage {
-                Section { ShareLink(item: img, preview: SharePreview(p.shownName, image: img)) { Label(L("Share the status as a picture", "Status als Bild teilen"), systemImage: "photo") } }
-            }
+            // The picture is made when the button is tapped, not on every change (IDEEN-74 B 587, 1047).
+            if !store.demo { Section { StatusCardShare(project: p) } }
             if let why = p.whyNotLive { Section { Label(why, systemImage: "questionmark.circle").font(.callout) } header: { Text(L("Why not live?", "Warum nicht live?")) } }
             if p.changed, let titles = p.pendingTitles, !titles.isEmpty {
                 Section {
@@ -160,7 +158,6 @@ struct ProjectDetail: View {
             // A device without this type (the Mac today) still gets the dashboard in its browser.
             a.webpageURL = p.dashboardURL
         }
-        .task(id: p.stateText + String(p.pendingCommits ?? -1)) { cardImage = StatusCard.image(p) }
         .confirmationDialog(renderAction.map { $0.title.replacingOccurrences(of: " …", with: "?") } ?? "",
                             isPresented: Binding(get: { renderAction != nil }, set: { if !$0 { renderAction = nil } }), titleVisibility: .visible) {
             Button(renderAction?.title.replacingOccurrences(of: " …", with: "") ?? "", role: renderAction == .suspend ? .destructive : nil) {

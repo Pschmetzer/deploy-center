@@ -115,7 +115,7 @@ struct ProjectList: View {
                 PhoneHealthCard(store: store)
                 FeedCard(store: store)
                 GuideCards(store: store, selection: $selection)
-                AutopilotCard(store: store)
+                AutopilotCard(store: store) { query = "is:pr" }
                 // Only what the list shows now (scope and search), and the host named when one is picked.
                 let waitingShown = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && matches($0) }
                 let ready = waitingShown.filter { asks.canDeploy($0, store) }
