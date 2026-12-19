@@ -1,0 +1,1 @@
+- Repo groups can be marked as favourite (right-click the repo header): a favourite is always open and sits at the top of the list. "Rename …" gives a repo header an alias name; the real repo name stays in the tooltip.
