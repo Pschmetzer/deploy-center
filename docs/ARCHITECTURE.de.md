@@ -37,6 +37,25 @@ Ein Build, ein Deploy oder ein Rollback startet nur nach einem Klick in der App 
 
 Sie bekommt ihre Schlüssel vom Mac (iCloud-Schlüsselbund oder QR-Code) und spricht dann selbst mit den Hosts. Sie zeigt nur Vercel und Render. Widgets lesen den zuletzt gespeicherten Stand und halten keine Schlüssel: [IPHONE.de.md](IPHONE.de.md), [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).
 
+```text
+ iPhone-App                     Anbieter                       Mac-App und deploys-CLI
+ ──────────                     ────────                       ───────────────────────
+ Schlüssel im Schlüsselbund ─HTTPS─▶ Vercel-, Render-API ◀─HTTPS─ Schlüssel im Schlüsselbund
+ Audit-Log (Hash-Kette)          GitHub-API          ◀──HTTPS── Journal (Hash-Kette)
+ liest deploy-center.json ◀──────  (Teamdatei in     ──────▶ liest deploy-center.json
+   selbst                           jedem Repo)
+        ▲                                                       │
+        │ MDM: AppConfig (Regeln, die nur verschärfen)           │ Snapshot für Widgets (App Group,
+        │                                                       │ nur derselbe Mac; Teamblock < 1 h)
+   Ihre Geräteverwaltung                                        ▼
+                                                           Mac-Widgets
+ Audit-Log-Datei ── AirDrop oder Dateien ──▶ deploys audit import (am Mac, von Hand)
+```
+
+Kein Server von Deploy Center sitzt dazwischen: Jeder Pfeil zu einem Anbieter ist eine eigene Anfrage der App mit dem
+eigenen Schlüssel der Person. iPhone und Mac teilen nur Schlüssel, über den iCloud-Schlüsselbund oder einen QR-Code,
+nie Teamdaten. Mehr: [ENTERPRISE.de.md](ENTERPRISE.de.md), [IPHONE-DATA.de.md](IPHONE-DATA.de.md).
+
 ## Agenten
 
 Der [MCP-Server](../integrations/mcp/README.de.md) verpackt die CLI für Coding-Agenten. Er ist nur lesend, bis du das Deployen einschaltest, und ein Deploy braucht dein Ja: [CLAUDE-CODE.de.md](CLAUDE-CODE.de.md).

@@ -180,3 +180,15 @@ Yes. Every command ends with 0 when done, 2 on a wrong call and 1 on an error; `
 
 ## Which editors and launchers can show it?
 VS Code, Cursor and Windsurf (an extension), Neovim (a plugin), Emacs (a package), JetBrains IDEs and Zed (External Tools and tasks), Raycast and Alfred, SwiftBar or xbar in the menu bar, and your shell prompt or tmux. Each one calls the same `deploys` CLI, holds no keys, and deploys only after you confirm; JetBrains, Zed, Alfred, SwiftBar and the prompt only read. [Integrations](../integrations/README.md)
+
+## Can a company hand out the iPhone app with an MDM?
+Yes. Through Apple Business Manager the MDM installs, updates and removes the app and sends its configuration: the role, blocked projects, whether phone deploys are allowed, the app lock. Without an MDM, a setup link fills in the hosts, the Vercel team and the team file repo once per phone; the rules then come from the team file. [MDM](MDM.md)
+
+## Is there single sign-on?
+Not in Deploy Center itself: it has no accounts. You sign in at the hosts (GitHub, Vercel, Render), and their single sign-on applies; a GitHub token has to be authorized once for each organization that uses SAML, and the app shows the link. Roles come from GitHub teams, which your directory can keep in sync. [Keys](KEYS.md), [Teams](TEAM.md)
+
+## Where is the data kept?
+On each device: keys in the Keychain, settings and the journal on the Mac, the audit log on the iPhone. There is no Deploy Center server; the apps talk straight to the hosts. [Security model](SECURITY-MODEL.md), [iPhone data flow](IPHONE-DATA.md)
+
+## Is there a central audit log?
+No. Each Mac keeps its deploy journal and each iPhone its own audit log, both with a hash chain. Collect them on one Mac with `deploys audit import`, or send them as JSON lines to your SIEM. [Compliance](COMPLIANCE.md), [In a company](ENTERPRISE.md)

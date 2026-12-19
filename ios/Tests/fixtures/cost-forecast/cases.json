@@ -1,0 +1,11 @@
+{
+  "about": "The month-end forecast of `deploys forecast` (lib/forecast.sh forecast_from) and the iPhone app (CostLogic.forecast): the same cases, checked by tests/x/cost-forecast.sh and ios/Tests/cost-tests.swift. Days are UTC; warn is 80 %.",
+  "cases": [
+    {"now": "2026-12-10T12:00:00Z", "spent": 30, "limit": 100, "day": 10, "daysInMonth": 31, "projected": 93, "uncertain": false, "warning": "near", "reachedOn": null},
+    {"now": "2026-02-02T08:00:00Z", "spent": 5, "limit": 50, "day": 2, "daysInMonth": 28, "projected": 70, "uncertain": true, "warning": "over", "reachedOn": "2026-02-20"},
+    {"now": "2028-02-15T23:59:00Z", "spent": 14.5, "limit": null, "day": 15, "daysInMonth": 29, "projected": 28.03, "uncertain": false, "warning": null, "reachedOn": null},
+    {"now": "2026-11-30T10:00:00Z", "spent": 61, "limit": 60, "day": 30, "daysInMonth": 30, "projected": 61, "uncertain": false, "warning": "over", "reachedOn": "2026-11-30"},
+    {"now": "2026-12-03T10:00:00Z", "spent": null, "limit": 50, "day": 3, "daysInMonth": 31, "projected": null, "uncertain": true, "warning": null, "reachedOn": null},
+    {"now": "2026-12-20T10:00:00Z", "spent": 0, "limit": 50, "day": 20, "daysInMonth": 31, "projected": 0, "uncertain": false, "warning": null, "reachedOn": null}
+  ]
+}

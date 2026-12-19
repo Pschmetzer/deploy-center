@@ -1,0 +1,1 @@
+- iPhone reports (logic and tests, the share screen follows): week, month, quarter or any span against the one before with the sections of `deploys report`, DORA over all projects with the bands of `deploys dora`, three templates, names hidden, CSV, hygiene score; new MDM key `reportRecipients`.

@@ -129,6 +129,24 @@ zwischengespeicherte Liste, kein Build-Log und keinen Widget-Stand (alles vom Ba
 aus einem Backup kommen Einstellungen, Notizen und Mitteilungsverlauf zurück; die Schlüssel trägst du neu ein oder
 übergibst sie neu (iPhone-Kopplung des Macs, QR-Code oder Tippen).
 
+### Teamdaten vom Mac (Snapshot-Version 2)
+
+Die Mac-App schreibt für ihre Widgets eine kleine Snapshot-Datei. Version 2 kann einen optionalen Block `team` tragen
+(Rolle, Freeze, Änderungsfenster, Bereitschaft, Budgets, Freigaben je wartendem Projekt, Besitzer und Kostenstellen,
+Ersparnis, Hygiene-Punktzahl) und eine `widgetPolicy` (Namen, Commits oder Kosten ausblenden). Leser der Version 1
+überspringen beide Blöcke; eine Datei der Version 1 liest sich als `team == nil`. Die Datei bleibt unter 64 KB:
+gekappt werden Projekte, der Teamblock bleibt.
+
+- Das iPhone ruft die Teamdatei selbst ab (`deploy-center.json` im Wurzelordner des Repos); das ist der Hauptweg. Das Kopplungs-Item im
+  Schlüsselbund trägt nur Schlüssel, nie Teamdaten, und für den Snapshot gibt es keinen iCloud-Container; der
+  Teamblock des Macs ist nur eine Ergänzung.
+- Ein Teamblock, der älter als eine Stunde ist, wird nicht verwendet. Ohne frische Quelle lehnt die App ab (fail
+  closed), mit Grund.
+- Weichen die Regeln des Macs und des iPhones ab (unterschiedliche Abrufzeiten), zeigt die App den Unterschied je
+  Projekt.
+- `deploys policy rules <Datei>` gibt die Regeln aus, die eine Teamdatei jedem Projekt gibt; ein Test prüft, dass die
+  iPhone-App dieselbe Datei zu denselben Regeln liest.
+
 ## Lokale Funktionen: Mitteilungen, Live Activities, Siri, Spotlight, Handoff
 
 - **Mitteilungen** sind lokal: die App plant sie selbst nach einem Abruf im Hintergrund. Es gibt keinen Push-Dienst und

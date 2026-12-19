@@ -16,7 +16,8 @@ enum FeedWords {
         return f.string(from: d)
     }
 
-    static func lines(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), locale: Locale = .current) -> [Line] {
+    /// <showCosts>: false hides every cost, budget and saving line (MDM `showCosts`, IDEEN-74 M 959).
+    static func lines(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), locale: Locale = .current, showCosts: Bool = true) -> [Line] {
         guard f.fresh(now: now) else { return [] }
         var out: [Line] = []
         if f.freeze?.closedNow == true {
@@ -40,7 +41,8 @@ enum FeedWords {
                              text: L("Health on the Mac: \(a) of 100", "Gesundheit am Mac: \(a) von 100")
                                   + (open == 0 ? "" : open == 1 ? L(", 1 failure still open", ", 1 Fehler noch offen") : L(", \(open) failures still open", ", \(open) Fehler noch offen"))))
         }
-        if f.budget?.over == true {
+        if !showCosts {
+        } else if f.budget?.over == true {
             out.append(.init(tone: .alert, symbol: "dollarsign.circle", text: L("Over the monthly budget", "Über dem Monatsbudget")))
         } else if let p = f.budget?.percent, p >= 80 {
             out.append(.init(tone: .warning, symbol: "dollarsign.circle", text: L("\(Int(p.rounded())) % of the monthly budget", "\(Int(p.rounded())) % des Monatsbudgets")))
@@ -57,8 +59,35 @@ enum FeedWords {
         if let c = f.claude?.waiting, c > 0 {
             out.append(.init(tone: .info, symbol: "bubble.left", text: c == 1 ? L("1 Claude session waits for you", "1 Claude-Sitzung wartet auf dich") : L("\(c) Claude sessions wait for you", "\(c) Claude-Sitzungen warten auf dich")))
         }
-        if let u = f.savings?.usd, u >= 1, f.savings?.complete == true {
+        if showCosts { out += costLines(f, hideNames: hideNames, locale: locale) }
+        if showCosts, let u = f.savings?.usd, u >= 1, f.savings?.complete == true {
             out.append(.init(tone: .info, symbol: "leaf", text: L("Saved about $\(Int(u.rounded())) since auto-deploy went off", "Etwa \(Int(u.rounded())) $ gespart, seit Auto-Deploy aus ist")))
+        }
+        return out
+    }
+
+    /// The week's build cost with its trend, a day far above the usual, the dearest failure and the project lines over
+    /// their budget (IDEEN-74 M 942, 944, 955, 975, 984). Nothing for what the Mac did not price.
+    static func costLines(_ f: PhoneFeed, hideNames: Bool, locale: Locale = .current) -> [Line] {
+        var out: [Line] = []
+        let cur = f.costs?.currency
+        if let usd = CostLogic.clean(f.costs?.usd), usd > 0, f.costs?.complete == true {
+            let m = CostLogic.money(usd, currency: cur, locale: locale)
+            let t = CostLogic.week(f.costs?.perDayUsd).flatMap { CostLogic.trend(now: $0.now, before: $0.before) }.map { " (" + CostLogic.says($0) + ")" } ?? ""
+            out.append(.init(tone: .info, symbol: "dollarsign.circle", text: L("Builds, 7 days: \(m)\(t)", "Builds, 7 Tage: \(m)\(t)")))
+        }
+        if let r = CostLogic.spike(f.costs?.perDayUsd) {
+            out.append(.init(tone: .warning, symbol: "chart.line.uptrend.xyaxis", text: CostLogic.spikeNote(r)))
+        }
+        if let d = CostLogic.dearestFailure(f.costs?.top), let u = d.failedUsd {
+            let m = CostLogic.money(u, currency: cur, locale: locale), who = hideNames ? "" : " " + (d.name ?? "")
+            out.append(.init(tone: .warning, symbol: "xmark.octagon", text: L("Dearest failure this week:\(who) \(m)", "Teuerster Fehler diese Woche:\(who) \(m)")))
+        }
+        let over = (f.budget?.lines ?? []).filter { CostLogic.light(percent: $0.percent) == .red }
+        if !over.isEmpty {
+            let n = over.count, names = hideNames ? "" : ": " + over.compactMap(\.name).joined(separator: ", ")
+            out.append(.init(tone: .alert, symbol: "dollarsign.circle",
+                             text: n == 1 ? L("1 budget line over\(names)", "1 Budgetlinie überschritten\(names)") : L("\(n) budget lines over\(names)", "\(n) Budgetlinien überschritten\(names)")))
         }
         return out
     }
@@ -76,7 +105,9 @@ enum FeedNotes {
     static let notedKey = "feedNoted", thresholds = [14, 7, 1]
     struct Item: Equatable { let id: String; let text: String }
 
-    static func items(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+    /// <showCosts>: false leaves out the budget, a day far above the usual and the month-end reminder (MDM `showCosts`).
+    /// <admin>: the month-end reminder to check the bills is only for admins (MDM role admin, or no role set).
+    static func items(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), calendar: Calendar = .current, showCosts: Bool = true, admin: Bool = false) -> [Item] {
         guard f.fresh(now: now) else { return [] }
         var out: [Item] = []
         for d in f.domains?.list ?? [] {
@@ -86,9 +117,18 @@ enum FeedNotes {
             let when = left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
             out.append(Item(id: "cert:\(host):\(t)", text: "\(what)\(who) \(when)"))
         }
+        guard showCosts else { return out }
+        let c = calendar.dateComponents([.year, .month], from: now)
         if f.budget?.over == true {
-            let c = calendar.dateComponents([.year, .month], from: now)
             out.append(Item(id: "budget:\(c.year ?? 0)-\(c.month ?? 0)", text: L("Over the monthly budget", "Über dem Monatsbudget")))
+        } else if let id = CostLogic.budgetNoteId(percent: f.budget?.percent, now: now, calendar: calendar), let t = CostLogic.budgetNote(percent: f.budget?.percent) {
+            out.append(Item(id: id, text: t))   // 50 and 80 %, each once a month (IDEEN-74 M 950)
+        }
+        if let r = CostLogic.spike(f.costs?.perDayUsd), let day = f.deploys?.day {
+            out.append(Item(id: "cost-spike:\(day)", text: CostLogic.spikeNote(r)))
+        }
+        if admin, CostLogic.monthEnd(now, calendar: calendar) {
+            out.append(Item(id: String(format: "month-end:%04d-%02d", c.year ?? 0, c.month ?? 0), text: CostLogic.monthEndNote))
         }
         return out
     }

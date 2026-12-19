@@ -6,8 +6,14 @@ import Foundation
 
 struct PhoneFeed: Codable, Equatable {
     struct Deploys: Codable, Equatable { var day: String?; var total: Int?; var live: Int?; var failed: Int?; var perDay: [Int]?; var failedPerDay: [Int]? }
-    struct Costs: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double?; var priced: Bool?; var complete: Bool?; var days: Int? }
-    struct Budget: Codable, Equatable { var configured: Bool?; var monthlyUsd: Double?; var spentUsd: Double?; var percent: Double?; var over: Bool?; var asOf: String? }
+    /// Costs of 7 days (and 30), from the journal's build minutes and the price per minute (IDEEN-74 M). A sum over a platform
+    /// without a price is nil, never 0; `perDayUsd` has 14 days, oldest first; `top` the five dearest projects of 7 days.
+    struct Costs: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double?; var priced: Bool?; var complete: Bool?; var days: Int?; var currency: String?; var failedMinutes: Double?; var failedUsd: Double?; var perDayUsd: [Double?]?; var days30: Period?; var top: [CostTop]?; var centers: [String: String]? }
+    struct Period: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double? }
+    struct CostTop: Codable, Equatable { var name: String?; var center: String?; var builds: Int?; var failed: Int?; var minutes: Double?; var usd: Double?; var failedUsd: Double? }
+    struct Budget: Codable, Equatable { var configured: Bool?; var monthlyUsd: Double?; var spentUsd: Double?; var percent: Double?; var over: Bool?; var asOf: String?; var lines: [BudgetLine]?; var linesTotal: Int? }
+    /// A project's or a Vercel team's monthly line that is near or over (`deploys project-budget`, `team-budget`).
+    struct BudgetLine: Codable, Equatable { var kind: String?; var name: String?; var monthlyUsd: Double?; var projectedUsd: Double?; var percent: Double?; var warning: String? }
     struct Savings: Codable, Equatable { var usd: Double?; var skipped: Int?; var since: String?; var complete: Bool?; var asOf: String? }
     struct Freeze: Codable, Equatable { var configured: Bool?; var closedNow: Bool?; var reason: String?; var changesAt: String?; var nextReason: String? }
     /// `until`: the day (YYYY-MM-DD) the next person takes over; nil when nobody follows or an older Mac.

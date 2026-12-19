@@ -30,8 +30,8 @@ struct CostPerPRReport: Decodable, Equatable {
 
     /// "12.5 min · $0.10". Pure.
     static func amount(minutes: Double?, usd: Double?) -> String {
-        let m = minutes.map { "\($0.formatted(.number.precision(.fractionLength(0...1)))) min" } ?? "–"
-        return usd.map { m + " · " + $0.formatted(.currency(code: "USD")) } ?? m
+        let m = minutes.map { "\(uiNumber($0, digits: 0...1)) min" } ?? "–"
+        return usd.map { m + " · " + uiMoney($0) } ?? m
     }
 
     /// The headline. Pure.

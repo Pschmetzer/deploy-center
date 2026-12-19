@@ -124,6 +124,21 @@ An iCloud or Finder backup holds the app preferences. It holds no key (`ThisDevi
 and no widget snapshot (all left out of backups). On a new iPhone from a backup you get your settings, notes and
 notification inbox back, and enter or hand over your keys again (the Mac's iPhone link, a QR code or typing).
 
+### Team data from the Mac (snapshot version 2)
+
+The Mac app writes a small snapshot file for its widgets. Version 2 can carry an optional `team` block (role, freeze,
+change window, on-call, budgets, approvals per waiting project, owners and cost centers, savings, hygiene score) and a
+`widgetPolicy` (hide names, commits or costs). Readers of version 1 skip both blocks; a version-1 file reads as
+`team == nil`. The file stays under 64 KB: projects are cut, the team block is kept.
+
+- The iPhone fetches the team file itself (`deploy-center.json` at the root of the repo); that is the main way. The pairing item in the
+  keychain carries keys only, never team data, and there is no iCloud container for the snapshot, so the Mac's team
+  block is only a supplement.
+- A team block older than one hour is not used. Without a fresh source the app refuses (fail closed), with the reason.
+- When the Mac's rules and the iPhone's rules differ (different fetch times), the app shows the difference per project.
+- `deploys policy rules <file>` prints the rules a team file gives each project; a test checks that the iPhone app
+  reads the same file to the same rules.
+
 ## Local features: notifications, Live Activities, Siri, Spotlight, Handoff
 
 - **Notifications** are local: the app schedules them itself after a background refresh. There is no push service and no

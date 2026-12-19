@@ -48,34 +48,51 @@ pf_offset() {
 # pf_interval <part>: seconds between two refreshes of a part.
 pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|health) echo 3600 ;; *) echo 86400 ;; esac; }
 
-# pf_local_from <now> <rates JSON {"vercel": usd/min}>: stdin is the journal. Pure but for the time zone (TZ).
-# {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds, minutes, usd, complete, priced}}
+# pf_local_from <now> <rates JSON {"vercel": usd/min}> [<cost centers JSON {"shop-*": "marketing"}>]: stdin is the journal.
+# Pure but for the time zone (TZ). {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds,
+# minutes, usd, complete, priced, currency, failedMinutes, failedUsd, perDayUsd[14], days30:{builds, minutes, usd},
+# top:[{name, center, builds, failed, minutes, usd, failedUsd}] (5, dearest first), centers}} (IDEEN-74 M). A sum over a
+# platform without a price is null (unknown), never 0; the centers are the map of cost-centers.json (at most 100).
 # A deploy is a line that ended (live, forced, failed, cancelled), as `deploys fail-cost` counts; days are local, oldest first.
 # Each time gets the offset of its own date (strflocaltime), not that of now: across a change of summer time a deploy
 # just after midnight stays on its day.
 pf_local_from() {
-  jq -cRs --argjson now "$1" --argjson rate "$2" '
+  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "${3:-{\}}" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
     def dayno: strflocaltime("%Y-%m-%d") + "T00:00:00Z" | fromdateiso8601 / 86400 | floor;
+    # The price of a list of events: null when one of them built on a platform without a price.
+    def usd: if any(.[]; .sec > 0 and $rate[.platform] == null) then null else (map(.sec / 60 * ($rate[.platform] // 0)) | add // 0 | r2) end;
+    def center($n): $cc[$n] // ([$cc | to_entries[] | select(.key | endswith("*")) | select(.key[:-1] as $p | $n | startswith($p))]
+      | max_by(.key | length) | .value?) // null;
     ($now | dayno) as $today | ($today - 13) as $start
     | [split("\n")[] | fromjson? | select(type == "object" and ended) | . + {t: ts}
-        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $start)
+        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $today - 29)
         | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
-           platform: ((.platform // "") | tostring | ascii_downcase),
-           sec: (if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end)}] as $ev
+           name: ((.name // "") | tostring | .[0:80]), platform: ((.platform // "") | tostring | ascii_downcase),
+           sec: (if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end)}] as $all
+    | [$all[] | select(.d >= $start)] as $ev
     | [$ev[] | select(.d == $today)] as $day
     | [$ev[] | select(.t >= $now - 7 * 86400)] as $week
     | ($week | map(select(.sec > 0)) | group_by(.platform) | map({p: .[0].platform, sec: (map(.sec) | add)})) as $byp
     | ($byp | map(select($rate[.p] != null) | .sec / 60 * $rate[.p]) | add) as $usd
+    | [$all[] | select(.t >= $now - 30 * 86400)] as $month
     | {deploys: {day: ($today * 86400 | strftime("%Y-%m-%d")), total: ($day | length),
                  live: ($day | map(select(.ok)) | length), failed: ($day | map(select(.failed)) | length),
                  perDay: [range($start; $today + 1) as $d | $ev | map(select(.d == $d)) | length],
                  failedPerDay: [range($start; $today + 1) as $d | $ev | map(select(.d == $d and .failed)) | length]},
        costs: {days: 7, builds: ($week | length), minutes: (($week | map(.sec) | add // 0) / 60 | r2),
                usd: (if $usd == null then null else ($usd | r2) end),
-               complete: all($byp[]; $rate[.p] != null), priced: (($rate | length) > 0)}}'
+               complete: all($byp[]; $rate[.p] != null), priced: (($rate | length) > 0), currency: "USD",
+               failedMinutes: ($week | map(select(.failed) | .sec) | add // 0 | . / 60 | r2), failedUsd: ($week | map(select(.failed)) | usd),
+               perDayUsd: [range($start; $today + 1) as $d | $ev | map(select(.d == $d)) | usd],
+               days30: {builds: ($month | length), minutes: (($month | map(.sec) | add // 0) / 60 | r2), usd: ($month | usd)},
+               top: ($week | map(select(.name != "")) | group_by(.name)
+                 | map({name: .[0].name, center: center(.[0].name), builds: length, failed: (map(select(.failed)) | length),
+                        minutes: ((map(.sec) | add // 0) / 60 | r2), usd: usd, failedUsd: (map(select(.failed)) | usd)})
+                 | sort_by([-(.usd // -1), -.minutes, .name]) | .[0:5]),
+               centers: ($cc | to_entries | .[0:100] | from_entries)}}'
 }
 
 # pf_freeze <now>: {configured, closedNow, reason, changesAt, nextReason, rules:[{days, dates, from, to, reason, projects}]} of
@@ -258,9 +275,11 @@ pf_readonly() {
 
 # pf_build <now>: the whole feed.
 pf_build() {
-  local now="$1" jf local_ parts="{}" p
+  local now="$1" jf local_ parts="{}" p cc
   jf="$(journal_file)"
-  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)")" || local_=""
+  cc="$(jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string" and (.key | length) <= 80) | .value |= .[0:60]) else {} end' \
+    "$CONFIG_DIR/cost-centers.json" 2>/dev/null)" || cc=""
+  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)" "${cc:-{\}}")" || local_=""
   [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \

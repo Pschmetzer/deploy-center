@@ -814,7 +814,7 @@ struct ProjectList: View {
         case .render: if p.provider != .render { return false }
         }
         if onlyChanged && p.group == .live && !pins.contains(p.key) { return false }
-        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key))
+        return search.isEmpty || search.matches(p, pinned: pins.contains(p.key), center: CostLogic.center(p.name, in: store.feed?.costs?.centers))
     }
 }
 

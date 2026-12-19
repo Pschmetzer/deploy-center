@@ -113,7 +113,8 @@ extension PhoneStore {
             IncidentStore.markReminded(i)
         }
         // From the Mac's phone feed: a certificate or domain that runs out, the budget gone over. Not about one project.
-        if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames) { events.append((i.id, "feed", i.text)) } }
+        if let f = feed, !demo { for i in FeedNotes.items(f, hideNames: PhoneStore.hideNames, showCosts: ManagedConfig.current.costs(user: true),
+                                                                   admin: [nil, .admin].contains(ManagedConfig.current.role)) { events.append((i.id, "feed", i.text)) } }
         let d = UserDefaults.standard
         if !events.isEmpty { d.set(Date(), forKey: RefreshPlan.changedKey) }
         let failuresOnly = d.bool(forKey: NoteChoice.failuresOnlyKey) || FocusNotes.failuresOnly()

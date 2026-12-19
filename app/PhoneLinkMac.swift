@@ -282,7 +282,7 @@ struct PhoneLinkSettings: View {
             else if on, let t = link.lastPush {
                 // A clock of its own: "5 minutes ago" ages while the pane stays open.
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    Text(L("Handed over ", "Übergeben ") + t.formatted(.relative(presentation: .named))).foregroundStyle(.secondary)
+                    Text(L("Handed over ", "Übergeben ") + uiRelative(t)).foregroundStyle(.secondary)
                 }
             }
         } header: { Text("iPhone") } footer: {
