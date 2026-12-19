@@ -1,0 +1,1 @@
+- Locks no longer wait forever or free someone else's: the scan state lock gives up after 2 minutes and the repo lock after an hour (`DEPLOYS_SCAN_LOCK_WAIT`, `DEPLOYS_REPO_LOCK_WAIT`), the auto-deploy lock records its owner and is only given back by it, and a folder lock whose owner process is gone is taken over at once.

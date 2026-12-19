@@ -2313,11 +2313,11 @@ sc_slug() { local s; s="$(echo "$1" | tr '/' '-' | tr -cd 'A-Za-z0-9._-')"; case
 # Every read-change-write of scan.json under one lock: the app reads status while scans write.
 sc_lock() {
   local d="$CONFIG_DIR/locks/scan-state"; mkdir -p "$CONFIG_DIR/locks"
-  while ! job_lock "$d"; do sleep 0.1; done   # only a holder that died loses it
+  job_lock_wait "$d" "${DEPLOYS_SCAN_LOCK_WAIT:-120}" || { echo "The scan state is locked by a running process (pid $(cat "$d/pid" 2>/dev/null || echo ?), $d)" >&2; return 1; }   # a dead holder loses it at once
 }
 sc_unlock() { job_unlock "$CONFIG_DIR/locks/scan-state"; }
 sc_edit() {  # sc_edit <jq filter> [jq args...]: change scan.json under the lock
-  local f="$1" st; shift; sc_lock
+  local f="$1" st; shift; sc_lock || { echo "Warning: the scan state ($SCAN_STATE) could not be updated" >&2; return 1; }
   # A jq that fails leaves the state as it was, and never the lock held.
   # A change that is lost (jq error, full disk) is said on stderr: a run would otherwise stay "running" without a trace.
   { st="$(sc_state | jq "$@" "$f")" && echo "$st" | sc_save; } || echo "Warning: the scan state ($SCAN_STATE) could not be updated" >&2
@@ -2358,7 +2358,7 @@ sc_pr() { gh pr create --repo "$1" --head "$2" --base "$3" --title "$4" --body-f
 # One clone per repo is shared by scans and checks: fetch and worktree add/remove under a lock.
 sc_repo_lock() {
   local d; d="$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; mkdir -p "$CONFIG_DIR/locks"
-  while ! job_lock "$d"; do sleep 0.1; done   # a big clone takes longer than any time limit: only a dead holder loses it
+  job_lock_wait "$d" "${DEPLOYS_REPO_LOCK_WAIT:-3600}" || { echo "$1 is locked by a running process (pid $(cat "$d/pid" 2>/dev/null || echo ?), $d): waited ${DEPLOYS_REPO_LOCK_WAIT:-3600}s" >&2; return 1; }   # a big clone takes long: an hour, a dead holder loses it at once
 }
 sc_repo_unlock() { job_unlock "$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; }
 # sc_checkout <owner/repo> <branch> <worktree> [<new branch>]: the commit on stdout, or an error
@@ -2366,7 +2366,7 @@ sc_repo_unlock() { job_unlock "$CONFIG_DIR/locks/repo-$(sc_slug "$1")"; }
 sc_checkout() {
   local repo="$1" br="$2" work="$3" nb="${4:-}" cache sha rc=0
   cache="$SCAN_DIR/repos/$(sc_slug "$repo")"; mkdir -p "$SCAN_DIR/repos" "$SCAN_DIR/work"
-  sc_repo_lock "$repo"
+  sc_repo_lock "$repo" || return 1
   if [ -d "$cache/.git" ]; then
     local fe; fe="$(git -C "$cache" fetch -q origin "$br" 2>&1 >/dev/null)" || {
       # The reason (login, network, a deleted branch): the last line of git's message, masked like a log.
@@ -2395,7 +2395,7 @@ sc_checkout() {
 }
 sc_checkin() {  # sc_checkin <owner/repo> <worktree>
   local cache; cache="$SCAN_DIR/repos/$(sc_slug "$1")"
-  sc_repo_lock "$1"; git -C "$cache" worktree remove --force "$2" 2>/dev/null || true; sc_repo_unlock "$1"
+  sc_repo_lock "$1" || return 1; git -C "$cache" worktree remove --force "$2" 2>/dev/null || true; sc_repo_unlock "$1"
 }
 
 sc_prompt() {
@@ -2666,12 +2666,12 @@ ad_lock() {
     lock_clear_stale "$d" 300
     # mkdir alone is not enough (Rust coreutils can answer two at once with success, see file_lock): the
     # owner file is made by the shell with O_EXCL, so only one of them holds it.
-    mkdir "$d" 2>/dev/null && ( set -C; : > "$d/owner" ) 2>/dev/null && return 0
+    mkdir "$d" 2>/dev/null && ( set -C; echo "$$" > "$d/owner" ) 2>/dev/null && return 0
     i=$((i + 1)); sleep 1
   done
   echo "Another auto-deploy change is running (lock $d)" >&2; return 1
 }
-ad_unlock() { rm -f "$CONFIG_DIR/locks/autodeploy/owner"; rmdir "$CONFIG_DIR/locks/autodeploy" 2>/dev/null || true; }
+ad_unlock() { local d="$CONFIG_DIR/locks/autodeploy"; case "$(cat "$d/owner" 2>/dev/null || true)" in "$$"|"") rm -f "$d/owner"; rmdir "$d" 2>/dev/null || true ;; esac; return 0; }   # only its own lock (or one without an owner, from an older version)
 
 # Seams the tests replace: what each platform has ([{name, id, auto}]) and the switches.
 ad_list_vercel() { vercel_projects | jq '[.[] | {name, id:.name, auto:(.link != null)}]'; }
