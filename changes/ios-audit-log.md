@@ -1,0 +1,1 @@
+- iPhone app (groundwork): an audit log in the format of the Mac journal, one JSON line per action with the SHA-256 of the line before it, details masked, CSV export without formulas. `DEPLOYS_JOURNAL=<file> deploys journal verify` checks a file the phone wrote; the tests make sure of it.
