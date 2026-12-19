@@ -110,6 +110,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { jumpTo in
             Form {
                 // The toast lies under this sheet: an error is shown here as text, not only said to VoiceOver (IDEEN-12 C11).
                 if let m = store.message, store.messageIsError {
@@ -149,6 +150,7 @@ struct SettingsView: View {
                             .accessibilityLabel(L("Vercel token", "Vercel-Token"))
                         clearButton(.vercel)
                     }
+                    .id(SettingsPart.keys)
                     hint(.vercel)
                     HStack {
                         TextField(prompt(.vercelTeam, "Vercel team id (optional)", "Vercel-Team-ID (optional)"), text: field(.vercelTeam))
@@ -257,6 +259,7 @@ struct SettingsView: View {
                                if on && store.hasAccount { confirmDemo = true } else { store.demo = on }
                            }))
                     Toggle(L("Notify when something waits or fails", "Melden, wenn etwas wartet oder fehlschlägt"), isOn: $notify)
+                        .id(SettingsPart.notifications)
                         .onChange(of: notify) { _, on in
                             // Switched back off when iOS says no; the system settings can change that later.
                             Task {
@@ -401,6 +404,15 @@ struct SettingsView: View {
                            "Deploy Center steht in keiner Verbindung zu Vercel, Render oder GitHub."))
                 }
             }
+            // deploycenter://settings/keys and …/notifications, the welcome page and the note "key refused" (IDEEN-74 ui 1531, 1648).
+            .task {
+                guard let to = store.settingsSection else { return }
+                store.settingsSection = nil
+                try? await Task.sleep(for: .milliseconds(350))
+                withAnimation { jumpTo.scrollTo(to, anchor: .top) }
+                if to == SettingsPart.keys && store.ownToken(.vercel) == nil && store.ownToken(.render) == nil { focus = .vercel }
+            }
+            }
             .navigationTitle(L("Settings", "Einstellungen"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -422,8 +434,9 @@ struct SettingsView: View {
                 Text(L("The device's keychain refused it. The keys that were there before are kept.",
                        "Der Schlüsselbund des Geräts hat abgelehnt. Die vorherigen Schlüssel bleiben erhalten."))
             }
+            // Back from a page of these settings: typed, unsaved keys stay in their fields (IDEEN-74 ui, bugs).
             .onAppear {
-                loadFields(); unreadNotes = NoteInbox.load().unread
+                if !dirty { loadFields() }; unreadNotes = NoteInbox.load().unread
                 // From the list's empty state: straight to the Vercel team ID (IDEEN-74 ui 159).
                 if SettingsJump.vercelTeam {
                     SettingsJump.vercelTeam = false

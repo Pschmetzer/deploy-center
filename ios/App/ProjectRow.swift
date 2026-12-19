@@ -65,11 +65,16 @@ struct Stat: View {
 }
 
 extension PhoneProject {
+    /// A paused or never deployed project gets no green check: nothing of it is live (IDEEN-74 ui, bugs).
     var icon: String {
         building ? "hammer.fill" : failed ? "xmark.octagon.fill" : changed ? "arrow.up.circle.fill"
+            : neverDeployed ? "circle.dashed" : paused ? "pause.circle"
             : unknown ? "questionmark.circle" : foreignRepo || noGitSource ? "minus.circle" : "checkmark.circle.fill"
     }
-    var tint: Color { building ? .blue : failed ? .red : changed ? .accentColor : unknown ? .orange : foreignRepo || noGitSource ? .secondary : .green }
+    var tint: Color {
+        building ? .blue : failed ? .red : changed ? .accentColor : neverDeployed || paused ? .secondary
+            : unknown ? .orange : foreignRepo || noGitSource ? .secondary : .green
+    }
     var stateText: String {
         if building { return L("building", "baut") }
         if failed { return latestState.map(Self.stateWord) ?? L("failed", "fehlgeschlagen") }

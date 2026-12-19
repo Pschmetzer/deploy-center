@@ -1395,7 +1395,7 @@ do {
 }
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
-runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74RootChecks()
+runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()
 runUI74CardChecks(); runUI74HealthKeyChecks()
 runUI74ListPartAChecks()
 

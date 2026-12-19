@@ -106,7 +106,16 @@ struct ConnectMacView: View {
             .onDisappear { if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false } }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Done", "Fertig")) { dismiss() } } }
             .confirmationDialog(L("Delete the keys on this iPhone?", "Schlüssel auf diesem iPhone löschen?"), isPresented: $confirmForget, titleVisibility: .visible) {
-                Button(L("Delete", "Löschen"), role: .destructive) { store.forgetOwnKeys() }
+                Button(L("Delete", "Löschen"), role: .destructive) {
+                    // As "Remove all keys" in Settings: with the lock or "Face ID only" on, the holder of an unlocked phone must prove it first (IDEEN-74 ui, bugs).
+                    Task {
+                        let d = UserDefaults.standard
+                        var allowed = !(d.bool(forKey: "lockOnOpen") || d.bool(forKey: "biometricsOnly"))
+                        if !allowed { allowed = await store.authenticate(L("Delete the keys on this iPhone", "Schlüssel auf diesem iPhone löschen")) }
+                        if allowed { store.forgetOwnKeys() }
+                        else { AccessibilityNotification.Announcement(L("Nothing deleted", "Nichts gelöscht")).post() }
+                    }
+                }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             }
             // While nothing came from the Mac, look again every five seconds.
