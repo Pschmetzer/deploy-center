@@ -4,7 +4,13 @@
 import Foundation
 
 struct PendingInfo: Codable, Equatable {
-    struct Commit: Codable, Equatable { let author: String; let at: Date?; let title: String }
+    struct Commit: Codable, Equatable {
+        let author: String; let at: Date?; let title: String
+        /// The full commit id, when GitHub gave one: for links and stable row ids.
+        var sha: String? = nil
+        /// Names from "Co-authored-by:" lines of the message (pair commits); nil in answers cached before.
+        var coAuthors: [String]? = nil
+    }
     /// Newest first, at most 20.
     var commits: [Commit]
     var files: Int
@@ -17,10 +23,29 @@ struct PendingInfo: Codable, Equatable {
         guard let compare else { return nil }
         let list = (compare["files"] as? [JSON]) ?? []
         let commits = newest.suffix(20).reversed().map {
-            Commit(author: $0.str("commit.author.name") ?? $0.str("author.login") ?? "?", at: isoDate($0.str("commit.committer.date")), title: firstLine($0.str("commit.message")) ?? "")
+            Commit(author: $0.str("commit.author.name") ?? $0.str("author.login") ?? unknownAuthor, at: isoDate($0.str("commit.committer.date")),
+                   title: firstLine($0.str("commit.message")) ?? "", sha: $0.str("sha"), coAuthors: coAuthors($0.str("commit.message")))
         }
         return PendingInfo(commits: commits, files: list.count, additions: list.reduce(0) { $0 + ($1.int("additions") ?? 0) },
                            deletions: list.reduce(0) { $0 + ($1.int("deletions") ?? 0) }, filesCapped: list.count >= 300)
+    }
+
+    /// The name shown for a commit whose author GitHub does not know.
+    static var unknownAuthor: String { L("unknown", "unbekannt") }
+
+    /// The names in the "Co-authored-by: Name <mail>" trailers of a commit message, each once, in order; nil when there are none.
+    static func coAuthors(_ message: String?) -> [String]? {
+        guard let message else { return nil }
+        var out: [String] = []
+        for line in message.split(whereSeparator: \.isNewline) {
+            let t = line.trimmingCharacters(in: .whitespaces)
+            guard t.lowercased().hasPrefix("co-authored-by:") else { continue }
+            var name = String(t.dropFirst("co-authored-by:".count))
+            if let lt = name.firstIndex(of: "<") { name = String(name[..<lt]) }
+            name = name.trimmingCharacters(in: .whitespaces)
+            if !name.isEmpty && !out.contains(name) { out.append(name) }
+        }
+        return out.isEmpty ? nil : out
     }
 
     /// "12 files, +340 −58"; a minimum when GitHub cut the list.
@@ -28,6 +53,13 @@ struct PendingInfo: Codable, Equatable {
         guard files > 0 else { return nil }
         let n = "\(files)\(filesCapped ? "+" : "")"
         return L("\(n) files, +\(additions) −\(deletions)", "\(n) Dateien, +\(additions) −\(deletions)")
+    }
+    /// The same for VoiceOver: "12 files, 340 lines added, 58 removed" instead of signs read out as "plus" and "minus".
+    var diffSpoken: String? {
+        guard files > 0 else { return nil }
+        let f = filesCapped ? L("more than \(files) files", "mehr als \(files) Dateien") : plural(files, ("file", "Datei"), ("files", "Dateien"))
+        let added = plural(additions, ("line added", "Zeile hinzugefügt"), ("lines added", "Zeilen hinzugefügt"))
+        return f + ", " + added + ", " + L("\(deletions) removed", "\(deletions) entfernt")
     }
     /// A change this large is worth a second look before it goes live.
     var big: Bool { files >= 50 || additions + deletions >= 2000 }

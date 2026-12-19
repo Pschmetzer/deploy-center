@@ -8,8 +8,13 @@ enum FailureHint {
         let en: String, de: String
         /// The section of docs/TROUBLESHOOTING.md that explains it, when there is one.
         let anchor: String?
+        /// Where the fix is made, when the app can lead there.
+        var action: Action? = nil
         func text(german: Bool) -> String { german ? de : en }
     }
+
+    /// The next step a hint points to: the project's variable names, or its page on the host.
+    enum Action: String, Equatable { case envNames, dashboard }
 
     /// A phrase of the message (lowercase) and the anchor of its section on the troubleshooting page (both languages
     /// have it; scripts/check-site.py checks the built pages).
@@ -30,11 +35,20 @@ enum FailureHint {
     /// Typical causes in a build log: phrases (lowercase) and the hint. The first matching entry wins, so the narrow ones come first.
     static let causes: [(needles: [String], en: String, de: String)] = [
         (["heap out of memory", "out of memory", "oomkilled", "exit code 137", "exited with 137"],
-         "The build ran out of memory. Try a bigger build machine, or fewer tasks at the same time.",
-         "Dem Build ging der Speicher aus. Eine größere Build-Maschine oder weniger parallele Aufgaben helfen."),
+         "The build ran out of memory. Try a bigger build machine, or fewer tasks at the same time. On Vercel, set NODE_OPTIONS=--max-old-space-size=4096.",
+         "Dem Build ging der Speicher aus. Eine größere Build-Maschine oder weniger parallele Aufgaben helfen. Bei Vercel NODE_OPTIONS=--max-old-space-size=4096 setzen."),
         (["enospc", "no space left on device"],
-         "The build machine ran out of disk space. Clear the build cache and try again.",
-         "Auf der Build-Maschine ist kein Platz mehr. Build-Cache leeren und erneut versuchen."),
+         "The build machine ran out of disk space. Redeploy without cache in the dashboard.",
+         "Auf der Build-Maschine ist kein Platz mehr. Im Dashboard ohne Cache neu deployen."),
+        (["could not read from remote repository", "authentication failed"],
+         "The platform could not read the repository. Check its Git connection.",
+         "Die Plattform konnte das Repository nicht lesen. Git-Verbindung prüfen."),
+        (["frozen-lockfile", "lockfile needs to be updated", "npm ci can only install"],
+         "The lockfile does not match package.json. Update it and push.",
+         "Die Lock-Datei passt nicht zu package.json. Aktualisieren und pushen."),
+        (["unsupported engine", "requires node", "engine \"node\" is incompatible"],
+         "The build uses a Node version the project does not support. Set it in package.json (engines) or the platform settings.",
+         "Der Build nutzt eine Node-Version, die das Projekt nicht unterstützt. In package.json (engines) oder den Plattform-Einstellungen festlegen."),
         (["eresolve", "unable to resolve dependency tree"],
          "Two packages ask for versions that do not fit together. Check the versions in package.json.",
          "Zwei Pakete verlangen Versionen, die nicht zusammenpassen. Versionen in package.json prüfen."),
@@ -53,12 +67,48 @@ enum FailureHint {
         (["permission denied", "eacces"],
          "A file or folder could not be used (permission). Check file modes and the build command.",
          "Eine Datei oder ein Ordner ließ sich nicht verwenden (Berechtigung). Dateirechte und Build-Befehl prüfen."),
-        (["type error", "error ts", "typescript error"],
-         "The code has a type error. It fails on the platform because the build checks types; fix it, or run the build on your machine first.",
-         "Im Code steckt ein Typfehler. Der Build prüft Typen und scheitert deshalb; beheben oder den Build erst auf dem eigenen Rechner laufen lassen."),
+        (["type error", #"error ts\d"#, "typescript error"],
+         "The code has a type error. It fails on the platform because the build checks types; fix it, or run “tsc --noEmit” on your machine first.",
+         "Im Code steckt ein Typfehler. Der Build prüft Typen und scheitert deshalb; beheben oder erst lokal „tsc --noEmit“ laufen lassen."),
+        (["lint failed", "linting failed", "failed to lint", "eslint found", "@typescript-eslint/", "prettier --check", "code style issues found"],
+         "The lint step failed. Run the linter on your machine and fix the findings.",
+         "Der Lint-Schritt ist fehlgeschlagen. Linter lokal laufen lassen und Funde beheben."),
+        (["no open ports detected"],
+         "The service did not listen on a port. Bind to 0.0.0.0 and the PORT variable.",
+         "Der Dienst hört auf keinem Port. An 0.0.0.0 und die Variable PORT binden."),
+        (["health check fail", "failed health check", "health checks fail", "timed out waiting for"],
+         "The service started but did not answer its health check. Check the path and the start time.",
+         "Der Dienst startete, beantwortete aber den Health-Check nicht. Pfad und Startzeit prüfen."),
         (["etimedout", "timed out", "build timeout", "exceeded the maximum"],
          "Something took too long (the build or a download). Try again; if it repeats, look for the slow step.",
          "Etwas dauerte zu lange (der Build oder ein Download). Erneut versuchen; wiederholt es sich, den langsamen Schritt suchen."),
+    ]
+
+    /// A needle with a backslash is a regular expression ("error ts\d": a TypeScript code, not "error tsconfig").
+    static func matches(_ text: String, _ needle: String) -> Bool {
+        needle.contains("\\") ? text.range(of: needle, options: .regularExpression) != nil : text.contains(needle)
+    }
+
+    /// The step a cause points to, by the cause's first phrase.
+    static let actions: [String: Action] = [
+        "environment variable": .envNames, "heap out of memory": .dashboard, "enospc": .dashboard,
+        "could not read from remote repository": .dashboard, "unsupported engine": .dashboard,
+        "no open ports detected": .dashboard, "health check fail": .dashboard,
+    ]
+
+    /// One sentence per documented topic, by its phrase, so the hint says something before the guide is opened.
+    static let topicTexts: [String: (en: String, de: String)] = [
+        "install the vercel cli": ("The Vercel CLI is missing on your Mac: install it, then log in once.", "Auf dem Mac fehlt die Vercel CLI: installieren, dann einmal anmelden."),
+        "log in once in terminal": ("Log in to Vercel once in Terminal on your Mac.", "Einmal im Terminal am Mac bei Vercel anmelden."),
+        "several vercel teams": ("Several Vercel teams: choose one.", "Mehrere Vercel-Teams: eines auswählen."),
+        "ignored build step": ("Vercel's ignored build step skipped or canceled this build.", "Vercels „Ignored Build Step“ hat diesen Build übersprungen oder abgebrochen."),
+        "github cli is not logged in": ("The GitHub CLI on your Mac is not logged in: run “gh auth login”.", "Die GitHub CLI am Mac ist nicht angemeldet: „gh auth login“ ausführen."),
+        "hourly budget": ("GitHub's hourly budget is nearly spent: wait for the next hour.", "GitHubs Kontingent für diese Stunde ist fast aufgebraucht: bis zur nächsten Stunde warten."),
+        "the render key is wrong": ("The Render key is wrong or expired: save a new one.", "Der Render-Schlüssel ist falsch oder abgelaufen: einen neuen speichern."),
+        "rate limit: try again": ("Too many requests: try again in a minute.", "Zu viele Anfragen: in einer Minute erneut versuchen."),
+        "deploy window closed": ("Deploys are outside the allowed time window right now.", "Deploys liegen gerade außerhalb des erlaubten Zeitfensters."),
+        "no anthropic api key": ("No Anthropic API key is saved on the Mac.", "Auf dem Mac ist kein Anthropic-API-Schlüssel gespeichert."),
+        "is being started already": ("The project is being started already: wait a minute.", "Das Projekt wird schon gestartet: eine Minute warten."),
     ]
 
     /// The troubleshooting page on the website: easier to read on a phone than the Markdown on GitHub.
@@ -69,10 +119,12 @@ enum FailureHint {
         let m = text.lowercased()
         guard !m.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         if let t = topics.first(where: { m.contains($0.needle) }) {
-            return Hint(en: "This is explained in the troubleshooting guide.", de: "Das ist in der Fehlerhilfe erklärt.", anchor: t.anchor)
+            let s = topicTexts[t.needle]
+            return Hint(en: (s.map { $0.en + " " } ?? "") + "More in the troubleshooting guide.",
+                        de: (s.map { $0.de + " " } ?? "") + "Mehr dazu in der Fehlerhilfe.", anchor: t.anchor)
         }
-        if let cause = causes.first(where: { c in c.needles.contains(where: { n in m.contains(n) }) }) {
-            return Hint(en: cause.en, de: cause.de, anchor: nil)
+        if let cause = causes.first(where: { c in c.needles.contains(where: { n in matches(m, n) }) }) {
+            return Hint(en: cause.en, de: cause.de, anchor: nil, action: cause.needles.first.flatMap { actions[$0] })
         }
         return nil
     }
@@ -84,15 +136,25 @@ enum FailureHint {
         return nil
     }
 
-    /// What "Share the error" sends: the project, the likely cause and the lines around the first error.
-    /// `lines` are the log's masked lines.
-    static func shareText(project: String, platform: String, lines: [String], errorAt: Int?, german: Bool) -> String {
-        var out = [project + " (" + platform + ")"]
-        if let h = hint(lines: lines, errorAt: errorAt) { out.append((german ? "Wahrscheinliche Ursache: " : "Likely cause: ") + h.text(german: german)) }
+    /// What "Share the error" sends: the project, when and which commit, the likely cause and the lines around the
+    /// first error, in a code block so Slack and GitHub keep them as they are. `lines` are the log's masked lines.
+    static func shareText(project: String, platform: String, lines: [String], errorAt: Int?, german: Bool,
+                          at: Date? = nil, sha: String? = nil, timeZone: TimeZone = .current) -> String {
+        var head = [project + " (" + platform + ")"]
+        if let at {
+            var cal = Calendar(identifier: .gregorian); cal.timeZone = timeZone
+            let c = cal.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            head.append(String(format: "%04d-%02d-%02d %02d:%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0))
+        }
+        if let sha, !sha.isEmpty { head.append(String(sha.prefix(7))) }
+        var out = [head.joined(separator: " · ")]
+        if let h = hint(lines: lines, errorAt: errorAt) { out.append((german ? "Mögliche Ursache: " : "Likely cause: ") + h.text(german: german)) }
         let i = errorAt.flatMap { lines.indices.contains($0) ? $0 : nil }
         let excerpt = i.map { lines[max(0, $0 - 3)..<min(lines.count, $0 + 12)] } ?? lines.suffix(15)
         out.append("")
+        out.append("```")
         out.append(contentsOf: excerpt)
+        out.append("```")
         return out.joined(separator: "\n")
     }
 

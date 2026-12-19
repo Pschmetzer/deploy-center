@@ -1346,5 +1346,8 @@ do {
     check(RemoteRows.filter("one\nTwo\nthree", "TW") == "Two" && RemoteRows.filter("a\nb", " ") == "a\nb", "remote rows: the search keeps the lines that hold the text")
 }
 
+// IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
+runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
