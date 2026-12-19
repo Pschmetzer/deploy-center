@@ -66,6 +66,10 @@ enum AuditLog {
         var ticket: String? = nil             // the change ticket, as `deploys deploy --ticket` writes it (K857)
         /// This install's device hash (deviceHash), so a Mac that imports logs of several phones can tell them apart (1279).
         var device: String = ""
+        /// The commit of a deploy or rollback (IDEEN-74 308): its SHA is always written, its title only when the
+        /// setting "Log commit titles" is on (`line(_:prevLine:titles:)`): a title can name a customer or a plan.
+        var sha: String? = nil
+        var commitTitle: String? = nil
     }
 
     /// A stable, anonymous id of this install: the first 12 hex digits of the SHA-256 of a random id kept on the phone.
@@ -93,14 +97,30 @@ enum AuditLog {
     }
 
     static let notStored = "[detail not stored: it could not be masked]"
+    static let titleNotLogged = "[commit title not logged]"
+    /// The UserDefaults key of the setting "Log commit titles" (off unless switched on).
+    static let titlesKey = "auditLogCommitTitles"
+
+    /// A commit SHA as written: 7 to 40 hex digits, lower case; anything else is not written.
+    static func commitSHA(_ s: String) -> String? {
+        let t = s.trimmingCharacters(in: .whitespaces).lowercased()
+        guard (7...40).contains(t.count), t.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return t
+    }
 
     static func hash(ofLine line: String) -> String { SHA256.hex(line + "\n") }
 
     /// One line, without its newline. prevLine: the last line of the file as written (nil for the first line).
-    static func line(_ e: Entry, prevLine: String?) -> String? {
+    /// titles: the setting "Log commit titles" (`titlesKey`, off by default): without it a commit title is not written,
+    /// and a detail that quotes it has the title replaced.
+    static func line(_ e: Entry, prevLine: String?, titles: Bool = false) -> String? {
+        var detail = e.detail
+        let title = (e.commitTitle ?? "").split(whereSeparator: \.isNewline).first.map(String.init)?
+            .trimmingCharacters(in: .whitespaces) ?? ""
+        if !titles, title.count >= 3 { detail = detail.replacingOccurrences(of: title, with: titleNotLogged) }
         var o: [String: Any] = [
             "at": stamp(e.at), "platform": e.platform, "name": clean(e.name) ?? "[name not stored]",
-            "result": e.event.result, "seconds": NSNull(), "detail": e.detail.isEmpty ? "" : (clean(e.detail) ?? notStored),
+            "result": e.event.result, "seconds": NSNull(), "detail": detail.isEmpty ? "" : (clean(detail) ?? notStored),
             "source": source, "event": e.event.rawValue,
             "prevHash": prevLine.map { hash(ofLine: $0) as Any } ?? NSNull(),
             // IDEEN-74 281: a count that only goes up, next to the time (which the phone's clock can move).
@@ -112,6 +132,8 @@ enum AuditLog {
         if let c = e.changeClass { o["changeClass"] = c.rawValue }
         if let t = e.ticket.flatMap({ Ticket.find(in: $0) }) { o["ticket"] = t }
         if !e.device.isEmpty { o["device"] = String(e.device.prefix(32)) }
+        if let h = e.sha.flatMap(commitSHA) { o["sha"] = h }
+        if titles, !title.isEmpty { o["commitTitle"] = clean(String(title.prefix(200))) ?? notStored }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
     }
