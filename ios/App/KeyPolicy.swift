@@ -242,7 +242,7 @@ enum KeyPolicy {
     static func diagnosis(status: Int?, milliseconds: Int?) -> String {
         guard let s = status else { return L("No answer: check the network.", "Keine Antwort: Netzwerk prüfen.") }
         if s == 401 || s == 403 { return L("The key is refused.", "Der Schlüssel wird abgelehnt.") }
-        if let ms = milliseconds, ms >= 3000 { return L("Works, but slow (\(ms) ms): the network, not the key.", "Geht, aber langsam (\(ms) ms): das Netzwerk, nicht der Schlüssel.") }
+        if (200..<300).contains(s), let ms = milliseconds, ms >= 3000 { return L("Works, but slow (\(ms) ms): the network, not the key.", "Geht, aber langsam (\(ms) ms): das Netzwerk, nicht der Schlüssel.") }
         if (200..<300).contains(s) { return L("Works (\(milliseconds ?? 0) ms).", "Geht (\(milliseconds ?? 0) ms).") }
         return L("The host answered \(s).", "Der Host antwortete \(s).")
     }
