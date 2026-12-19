@@ -33,7 +33,7 @@ failing_print() {
   jq -r '
     def dur: if . < 48 then "\(.) h" else "\((. / 24 * 10 | floor) / 10) days" end;
     if .failing == 0 then "Nothing fails (the newest start or failure of every project in the journal worked)."
-    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | strflocaltime("%H:%M")))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
+    else "\(.failing) project(s) fail now:", (.projects[] | "  \(.project)  for \(.sinceHours | dur)\(if .needsHuman == true then "  NEEDS YOU: \(.fix)" else "" end)\(if .detail != "" then "  (\(.detail))" else "" end)\(if .owner then "  owner: \(.owner)\(if .deputy then " (away: ask \(.deputy))" else "" end)" else "" end)\(if .claim then "  claimed: \(.claim.note) (until \(.claim.until | strflocaltime("%H:%M")))" else "" end)\(if .ack != null then "  acknowledged: \(.ack.text)" else "" end)"),
       (if .onCall then "On call today: \(.onCall)" else empty end) end'
 }
 
@@ -53,6 +53,26 @@ failing_people() {
       claim: (($c[.name] // $c[((.platform // "") | ascii_downcase) + ":" + (.name // "")]) | if . then {note: (.note // ""), until} else null end)}
       | . + {deputy: (if .owner and ($d[.owner] | type) == "object" and ($d[.owner] | dstate($t)) == "now" then $d[.owner].deputy else null end)})
     | . + {onCall: (if $oc == "" then null else $oc end)}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
+}
+
+# failing_human <failing JSON>: each project gets needsHuman (and, when true, needsHumanKind, fix and reason) from autofix.json:
+# its newest hand-over says a person is needed (a database step such as Prisma P3009, or the same kind of failure a third
+# time) and the project has not turned green since. The app shows those as "needs you"; autofix and deploy-changed start
+# nothing for that commit (lib/shafail.sh).
+failing_human() {
+  local st='{"fires":[]}' f="${AUTOFIX_STATE:-$CONFIG_DIR/autofix.json}" dbfix=""
+  [ ! -s "$f" ] || st="$(jq -c 'if type == "object" then . else {fires:[]} end' "$f" 2>/dev/null)" || st='{"fires":[]}'
+  ! declare -F error_kind_fix >/dev/null || dbfix="$(error_kind_fix database-state)"
+  jq -c --argjson st "$st" --arg dbfix "$dbfix" '
+    def pl: (. // "") | ascii_downcase | gsub("[^a-z0-9]"; "");
+    .projects |= map(. as $r
+      | ([$st.fires[]? | select(.project == $r.name and (((.platform // "") | pl) as $fp | ($r.platform | pl) as $rp
+            | $fp == $rp or ($fp != "" and ($rp | startswith($fp)))))] | sort_by(.at // 0) | last) as $f
+      | if $f != null and $f.green != true and ($f.needsHuman == true or ((($f.reason // "") | startswith("needs a person"))))
+        then . + {needsHuman: true, needsHumanKind: ($f.errorKind // "database-state"),
+                  fix: ($f.fix // (if ($f.errorKind // "database-state") == "database-state" and $dbfix != "" then $dbfix else "Look at it yourself: deploys error-kind \($r.name)" end)),
+                  needsHumanReason: ($f.reason // null), needsHumanSha: ($f.sha // null)}
+        else . + {needsHuman: false} end)' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
 }
 
 # A pull request merged or closed elsewhere leaves nothing in the journal: GitHub is asked, only for the pull requests
@@ -88,6 +108,7 @@ x_failing_main() {
   fi
   out="$(failing_open_prs "$out")"
   out="$(failing_people "$out")"
+  out="$(failing_human "$out")"
   if [ "${json:-0}" = 1 ]; then jq . <<<"$out"; else failing_print <<<"$out"; fi
   [ "$(jq -r .failing <<<"$out")" = 0 ]
 }
