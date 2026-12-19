@@ -84,3 +84,60 @@ func runUI74RootChecks() {
           "ui74 root: SHA said character by character")
     check(Spoken.sha("a10", digitWords: true) == L("a one zero", "a eins null"), "ui74 root: SHA digits as words")
 }
+
+/// Section D of docs/IDEEN-74-ios-ui.md: links, the first shown project, the undo bar.
+func runUI74FrameChecks() {
+    func link(_ s: String) -> AppLink? { AppLink.parse(URL(string: s)!) }
+    check(link("deploycenter://settings") == .settings(nil) && link("deploycenter://settings/keys") == .settings(SettingsPart.keys)
+          && link("deploycenter://settings/notifications") == .settings(SettingsPart.notifications) && link("deploycenter://settings/nope") == .settings(nil),
+          "ui74 frame: settings and their parts")
+    check(link("deploycenter://inbox") == .history && link("deploycenter://history") == .history && link("deploycenter://recent") == .recent
+          && link("deploycenter://insights") == .insights && link("deploycenter://reload") == .reload, "ui74 frame: harmless pages")
+    check(link("deploycenter://deploy?key=vercel:prj_a") == .deploy("vercel:prj_a") && link("deploycenter://deploy") == .deploy(nil)
+          && link("deploycenter://deploy?key=") == .deploy(nil), "ui74 frame: a deploy link without a project names none")
+    check(link("deploycenter://search?q=is:failed") == .search("is:failed"), "ui74 frame: search link")
+    check(link("deploycenter://select?project=vercel:shop-web") == .showName("vercel:shop-web", platform: nil)
+          && link("deploycenter://select?key=k") == .show(key: "k") && link("deploycenter://") == .home && link("deploycenter://sessions") == .home,
+          "ui74 frame: show a project, or only open the app")
+    check(link("deploycenter://teleport") == .unsupported("teleport") && link("https://example.com") == nil, "ui74 frame: unknown links")
+
+    var a = PhoneProject(provider: .vercel, id: "a", name: "shop-web"); a.domain = "shop-web.example.app"
+    var b = PhoneProject(provider: .render, id: "b", name: "api-core"); b.domain = "https://api-core.example.app"
+    check(AppLink.dropped("https://shop-web.example.app/cart", in: [a, b])?.id == "a" && AppLink.dropped("api-core.example.app", in: [a, b])?.id == "b"
+          && AppLink.dropped("API-CORE", in: [a, b])?.id == "b" && AppLink.dropped("nothing", in: [a, b]) == nil && AppLink.dropped(" ", in: [a, b]) == nil,
+          "ui74 frame: a dropped domain or name finds its project")
+
+    var live = PhoneProject(provider: .vercel, id: "l", name: "live-one")
+    live.deployable = true; live.liveState = "READY"; live.latestState = "READY"; live.liveSha = "x"; live.headSha = "x"; live.liveAt = Date(timeIntervalSince1970: 1)
+    var pinned = PhoneProject(provider: .vercel, id: "p", name: "pinned-one")
+    pinned.deployable = true; pinned.liveState = "READY"; pinned.latestState = "READY"; pinned.liveSha = "x"; pinned.headSha = "x"; pinned.liveAt = Date(timeIntervalSince1970: 1)
+    check(FirstShown.pick([live, pinned], pins: [pinned.key])?.id == "p" && FirstShown.pick([live, pinned], pins: [])?.id == "l"
+          && FirstShown.pick([], pins: []) == nil, "ui74 frame: a pinned project, else the first")
+
+    check(UndoWords.text(["a"]) == L("a starts in a moment …", "a startet gleich …") && UndoWords.text(["a", "b", "c"]) == L("3 projects start in a moment …", "3 Projekte starten gleich …")
+          && UndoWords.text([]).isEmpty, "ui74 frame: undo bar words")
+    check(UndoWords.announcement(["a"], seconds: 5).contains("5"), "ui74 frame: undo announcement says the seconds")
+}
+
+func runUI74ToastChecks() {
+    check(ToastTiming.seconds(characters: 10) == 5 && ToastTiming.seconds(characters: 60) == 8 && ToastTiming.seconds(characters: 1000) == 12,
+          "ui74 toast: longer notes stay longer, at most 12 s")
+    check(ToastTiming.seconds(characters: 10, slow: true) == 20 && ToastTiming.seconds(characters: 10, voiceOver: true) == 30
+          && ToastTiming.seconds(characters: -5) == 5, "ui74 toast: Switch Control and VoiceOver get longer")
+}
+
+func runUI74AppChecks() {
+    check(AppPage.forNote(AppPage.keyNote) == AppPage.keys && AppPage.forNote("evening-summary") == AppPage.insights
+          && AppPage.forNote("morning-summary") == AppPage.insights && AppPage.forNote("grouped") == AppPage.history, "ui74 app: a note without a project leads somewhere")
+    check(QuickWords.counts(waiting: 3, failed: 1) == L("3 waiting · 1 failed", "3 warten · 1 Fehler") && QuickWords.counts(waiting: 0, failed: 0) == nil
+          && QuickWords.counts(waiting: 0, failed: 2) == L("2 failed", "2 Fehler"), "ui74 app: quick action counts without names")
+    check(QuickWords.refused(by: ["Vercel"]).hasPrefix("Vercel") && QuickWords.refused(by: []).contains(L("A key", "Ein Schlüssel"))
+          && QuickWords.refused(by: ["Vercel", "Render"]).contains("Render"), "ui74 app: the refused note names the host")
+    var box = NoteInbox()
+    box.add(noteId: "failed:vercel:a-1", text: "a", project: "vercel:a", at: Date(timeIntervalSince1970: 100))
+    box.add(noteId: nil, text: "b", project: "vercel:b", at: Date(timeIntervalSince1970: 200))
+    box.add(noteId: "x", text: "c", project: nil, at: Date(timeIntervalSince1970: 300))
+    box.markRead(noteIdentifier: "failed:vercel:a-1", project: "vercel:a")
+    box.markRead(noteIdentifier: "deploy-vercel:b", project: "vercel:b")
+    check(box.unread == 1 && box.entries.first(where: { $0.text == "c" })?.read == false, "ui74 app: a tapped note is read in the history")
+}

@@ -118,7 +118,15 @@ struct SettingsView: View {
                 .background(Color(.systemGroupedBackground))
                 .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .automatic), prompt: L("Search settings", "Einstellungen durchsuchen"))
                 .onAppear {
-                    if let jump { Task { try? await Task.sleep(for: .milliseconds(350)); withAnimation { proxy.scrollTo(jump, anchor: .top) } } }
+                    // Also deploycenter://settings/keys and …/notifications, the welcome page and the note "key refused" (IDEEN-74 ui 1531, 1648).
+                    let to = jump ?? store.settingsSection.flatMap { SettingsSection(rawValue: $0) }
+                    store.settingsSection = nil
+                    if let to {
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(350)); withAnimation { proxy.scrollTo(to, anchor: .top) }
+                            if to == .keys && store.ownToken(.vercel) == nil && store.ownToken(.render) == nil { focus = .vercel }
+                        }
+                    }
                 }
             }
             .navigationTitle(L("Settings", "Einstellungen"))

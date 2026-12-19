@@ -5,6 +5,7 @@ actions-secrets
 after-hours
 agenda
 ai
+approvals
 asof
 autofix-stale
 badge
@@ -30,7 +31,8 @@ ci-health
 ci-minutes
 claim
 claude-report
-claude-usage
+claude-quality
+>claude-usage
 clean
 cloud-fit
 cloud-move
@@ -91,6 +93,7 @@ health
 health-paths
 heatmap
 history
+hook-stats
 hooks
 host-compare
 idle
@@ -134,6 +137,7 @@ open
 opus-saver
 outages
 overdue
+overlap
 overview
 owners
 page-weight

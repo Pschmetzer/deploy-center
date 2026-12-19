@@ -1,0 +1,1 @@
+- iPhone history: filter as segments with a period and kept per project, a pinned "live now" row, build-time chart and clearer numbers, load more, CSV as a file, a clearer rollback question, the live deploy marked after a rollback.

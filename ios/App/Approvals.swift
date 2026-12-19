@@ -116,4 +116,117 @@ enum Approvals {
         let h = Int(left / 3600)
         return L("Counts \(h) h more", "Gilt noch \(h) Std.")
     }
+
+    // MARK: Sharing an ask (items 192, 193)
+
+    /// What `deploys team ask <project> --json` answers (only what the shared text reads).
+    struct Ask: Equatable {
+        var project: String
+        var platform: String?
+        var repo = ""
+        var branch = ""
+        var sha = ""
+        var by = ""
+        var need = 0
+        var have = 0
+        var pullNumber: Int?
+        var approveUrl: String?
+        var ready = false
+        var changesRequested: [String] = []
+
+        /// From the JSON object of `deploys team ask --json`; nil when it names no project.
+        init?(json: [String: Any]) {
+            guard let p = json["project"] as? String, !p.isEmpty else { return nil }
+            project = p
+            platform = json["platform"] as? String
+            repo = json["repo"] as? String ?? ""
+            branch = json["branch"] as? String ?? ""
+            sha = json["sha"] as? String ?? ""
+            by = json["by"] as? String ?? ""
+            need = (json["need"] as? NSNumber)?.intValue ?? 0
+            have = (json["have"] as? [Any])?.count ?? 0
+            pullNumber = ((json["prs"] as? [[String: Any]])?.first?["number"] as? NSNumber)?.intValue
+            approveUrl = json["approveUrl"] as? String
+            ready = (json["ready"] as? NSNumber)?.boolValue ?? false
+            changesRequested = (json["changesRequested"] as? [[String: Any]] ?? []).compactMap { $0["user"] as? String }
+        }
+    }
+
+    enum Share: Equatable {
+        /// The text to share and the page that approves it (the pull request, else the commit).
+        case text(String, link: String?)
+        /// Approved already: nothing to ask for.
+        case ready
+        /// Item 193: the text would carry something LogMask masks (a key in a name, a URL with a password), or masking is
+        /// not available: nothing is shared.
+        case refused
+    }
+
+    private static func matches(_ s: String, _ pattern: String) -> Bool {
+        s.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    /// The link of the message: GitHub's own page, the pull request, else the commit (names checked, so no odd URL is built).
+    static func link(_ a: Ask) -> String? {
+        if let u = a.approveUrl, matches(u, "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/pull/[0-9]+$") { return u }
+        if matches(a.repo, "^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"), matches(a.sha, "^[0-9a-f]{7,40}$") { return "https://github.com/\(a.repo)/commit/\(a.sha)" }
+        return nil
+    }
+
+    /// Item 192: the same text as integrations/notify/notify.sh --ask (its tests compare both with
+    /// ios/Tests/fixtures/team/ask-texts.json), unescaped as a share sheet wants it, with the link as its last line. It asks;
+    /// a person approves on GitHub and a person deploys. Item 193: refused when LogMask would change a character of it.
+    static func share(_ a: Ask, german: Bool) -> Share {
+        if a.ready { return .ready }
+        let s7 = String(a.sha.prefix(7)), s12 = String(a.sha.prefix(12)), pf = a.platform ?? "?"
+        var t: String
+        if german {
+            t = "Deploy Center: Freigabe gesucht für \(a.project) (\(pf)), Commit \(s7) auf \(a.repo) \(a.branch). \(a.have) von \(a.need) Freigabe(n), angefragt von \(a.by).\n"
+                + (a.pullNumber.map { "Freigeben: ein zustimmendes Review auf PR #\($0)" } ?? "Freigeben: das Label deploy-approved-by:dein-login auf einem offenen Issue, das \(s12) nennt")
+                + " (eigene Reviews zählen nicht). Deployt wird danach von einer Person, nicht von dieser Nachricht."
+            if !a.changesRequested.isEmpty { t += "\nÄnderungen angefordert von \(a.changesRequested.joined(separator: ", ")): erst klären, dann geht es live." }
+        } else {
+            t = "Deploy Center: approval wanted for \(a.project) (\(pf)), commit \(s7) on \(a.repo) \(a.branch). \(a.have) of \(a.need) approval(s), asked by \(a.by).\n"
+                + (a.pullNumber.map { "Approve: an approving review on PR #\($0)" } ?? "Approve: the label deploy-approved-by:your-login on an open issue that names \(s12)")
+                + " (your own reviews do not count). A person deploys it afterwards, not this message."
+            if !a.changesRequested.isEmpty { t += "\nChanges requested by \(a.changesRequested.joined(separator: ", ")): resolve them first, then it goes live." }
+        }
+        let l = link(a)
+        if let l { t += "\n\(german ? "Freigeben" : "Approve"): \(l)" }
+        guard let masked = LogMask.mask(t), masked == t else { return .refused }
+        return .text(t, link: l)
+    }
+
+    // MARK: The list filters is:approved and is:needs-approval (item 170)
+
+    /// Where a project's production deploy stands with its approvals.
+    enum Status: Equatable {
+        /// approvals 0 (or no team file): nothing to approve.
+        case notNeeded
+        case approved
+        case needed(have: Int, need: Int)
+        /// Enough approvals, but changes requested hold it back (blockOnChangesRequested).
+        case blocked
+        /// GitHub could not be read: neither approved nor waiting.
+        case unknown
+    }
+
+    /// The status from what `deploys team ask --json` (or the phone's own count) found.
+    static func status(need: Int, have: Int, changesRequested: Int = 0, readable: Bool = true) -> Status {
+        if need < 1 { return .notNeeded }
+        if !readable { return .unknown }
+        if have < need { return .needed(have: max(0, have), need: need) }
+        return changesRequested > 0 ? .blocked : .approved
+    }
+
+    /// The `is:` words of the list (ListQuery.swift). Not known (nil) matches neither: the list does not guess.
+    static let filterWords = ["approved", "needs-approval"]
+
+    static func matches(_ word: String, _ s: Status?) -> Bool {
+        switch (word, s) {
+        case ("approved", .approved?): return true
+        case ("needs-approval", .needed?), ("needs-approval", .blocked?): return true
+        default: return false
+        }
+    }
 }

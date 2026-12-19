@@ -1,0 +1,106 @@
+# Regeln: warum ein Deploy losgeht oder nicht
+
+Eine Entscheidung, auf dem iPhone und dem Mac gleich: Darf dieser Deploy, diese Preview, dieser Rollback, dieser
+Abbruch oder Deploy vieler Projekte jetzt laufen, und wenn nicht, aus welchen Gründen. Die iPhone-App entscheidet in
+`ios/App/Policy.swift`; `deploys policy` (lib/x-policy.sh) beantwortet dieselbe Entscheidungstabelle mit denselben
+Codes, so lässt sich eine Support-Frage mit einem Code klären, egal welches Gerät abgelehnt hat.
+
+Hier startet nichts. `deploys policy explain` sagt nur, was passieren würde.
+
+## Die Reihenfolge der Prüfungen
+
+Die Prüfungen laufen immer in dieser Reihenfolge, und alle laufen: Eine Ablehnung nennt jeden Grund, nicht nur den ersten.
+
+    device → mdm → role → projects → freeze → window → approval → ticket
+
+| Stufe | Was sie prüft | Quelle |
+| --- | --- | --- |
+| device | ein Code auf dem iPhone | das Gerät |
+| mdm | Deploys oder Rollbacks aus, gesperrte Projekte, höchstens N Projekte auf einmal | die Geräteverwaltung der Firma ([MDM](IPHONE.de.md)) |
+| role | die Rolle „nur ansehen“, Beobachter, ein GitHub-Login | MDM und `deploy-center.json` |
+| projects | Fehler in der Teamdatei, Teamregeln älter als eine Stunde, `iphone.allowDeploy`, `rollbackPolicy`, `bulkPolicy` | `deploy-center.json` |
+| freeze | ein gemeinsamer Freeze | `deploy-center.json` |
+| window | das gemeinsame Fenster, die iPhone-Zeiten | `deploy-center.json` |
+| approval | die Zwei-Personen-Regel ([TEAM.de.md](TEAM.de.md)) | GitHub-Reviews und -Labels |
+| ticket | eine Ticketnummer in der Änderung (`requireTicket`) | Commit oder Pull Request |
+
+**Im Zweifel nein.** Eine Prüfung, die sich nicht machen lässt (Datei nicht lesbar, Zeitzone unbekannt, GitHub antwortet
+nicht), lehnt mit `check.failed` oder `approval.unreadable` ab. Teamregeln vom Mac gelten eine Stunde; danach liest das
+iPhone die Teamdatei selbst oder lehnt mit `team.stale` ab.
+
+**Abbrechen geht immer.** Freeze, Fenster, Freigaben, Ticket oder ausgeschaltete Deploys halten einen Abbruch nie auf:
+Er stoppt nur etwas. „Nur ansehen“ und Beobachter können trotzdem nicht abbrechen, ein Gerät ohne Code auch nicht.
+
+**Previews** brauchen keine Freigabe und kein Fenster, außer `previewPolicy` sagt es. **Rollbacks** gehen auch im Freeze
+und außerhalb des Fensters (sie machen einen schlechten Deploy rückgängig); `rollbackPolicy` kann sie auf dem iPhone
+abschalten oder Freigaben verlangen.
+
+## Die Regel-Teile von deploy-center.json
+
+```json
+{
+  "requireTicket": true,
+  "previewPolicy": { "approvals": 0, "window": false },
+  "rollbackPolicy": { "allow": true, "approvals": 0 },
+  "bulkPolicy": { "max": 5, "approvals": 2 },
+  "exceptions": [
+    { "project": "shop-web", "rule": "window", "until": "2026-12-20", "reason": "Launch-Woche, im Change Board abgestimmt" }
+  ]
+}
+```
+
+`requireTicket`, `previewPolicy`, `rollbackPolicy` und `bulkPolicy` dürfen auch im Eintrag eines Projekts stehen und
+ersetzen dort den oberen Wert. `deploys team validate` und [das Schema](deploy-center.schema.json) kennen sie.
+
+**Ausnahmen** heben das Fenster (`window`), die iPhone-Zeiten (`hours`) oder die Ticket-Regel (`ticket`) für ein Projekt
+oder `*` (alle) auf, bis zum Ende eines Tages (UTC) oder einer ISO-Zeit. Freeze und Freigaben lassen sich nicht aufheben:
+Dafür gibt es `--force "Grund"` am Mac, im Team-Journal vermerkt. Eine Ausnahme ohne Grund gilt nicht.
+`deploys policy exceptions` listet sie und markiert die, die in 7 Tagen enden.
+
+## Gründe-Codes
+
+Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys policy codes` zeigt die Tabelle;
+`scripts/check-policy-codes.py` hält App, CLI und diese Seite zusammen.
+
+| Code | Stufe | Quelle | Bedeutung | Was tun |
+| --- | --- | --- | --- | --- |
+| `device.passcode` | device | device | Dieses iPhone hat keinen Code. | In Einstellungen › Face ID & Code einen Code festlegen. |
+| `mdm.deploy.off` | mdm | mdm | Deine Organisation erlaubt keine Deploys von diesem iPhone. | Vom Mac deployen oder die IT fragen. |
+| `mdm.rollback.off` | mdm | mdm | Deine Organisation erlaubt keine Rollbacks von diesem iPhone. | Vom Mac zurückrollen oder die IT fragen. |
+| `mdm.project.blocked` | mdm | mdm | Deine Organisation sperrt dieses Projekt auf dem iPhone. | Für dieses Projekt einen Mac nutzen. |
+| `mdm.bulk.max` | mdm | mdm | Mehr Projekte auf einmal, als deine Organisation erlaubt. | Weniger Projekte wählen. |
+| `role.viewer` | role | mdm | Dieses iPhone ist auf „nur ansehen“ gestellt. | Die IT um die Rolle „Deployer“ bitten. |
+| `role.observer` | role | team | Du bist Beobachter in deploy-center.json. | Einen Team-Admin bitten, dich von den Beobachtern zu nehmen. |
+| `login.unknown` | role | team | Das Team nennt Beobachter, und dieses iPhone kennt deinen GitHub-Login nicht. | Einen GitHub-Token hinzufügen. |
+| `team.file` | projects | team | deploy-center.json hat Fehler. | Die Datei reparieren (deploys team validate). |
+| `team.stale` | projects | team | Die Teamregeln vom Mac sind älter als eine Stunde. | Zum Aktualisieren ziehen, damit das iPhone sie selbst liest. |
+| `phone.off` | projects | team | deploy-center.json erlaubt keine Produktions-Deploys vom iPhone. | Vom Mac deployen. |
+| `rollback.off` | projects | team | deploy-center.json erlaubt keine Rollbacks vom iPhone (rollbackPolicy). | Vom Mac zurückrollen. |
+| `bulk.max` | projects | team | Mehr Projekte auf einmal, als das Team erlaubt (bulkPolicy). | Weniger Projekte wählen. |
+| `freeze.active` | freeze | team | Deploys sind eingefroren. | Bis zum Ende des Freeze warten oder einen Team-Admin fragen. |
+| `window.closed` | window | team | Außerhalb des gemeinsamen Deploy-Fensters. | Auf das Fenster warten oder um eine Ausnahme bitten. |
+| `hours.outside` | window | team | Außerhalb der Zeiten für Deploys vom iPhone. | Auf die Zeiten warten oder vom Mac deployen. |
+| `approval.unreadable` | approval | team | Die Freigaben ließen sich nicht prüfen. | Verbindung und GitHub-Token prüfen, dann erneut versuchen. |
+| `approval.blocked` | approval | team | Es wurden Änderungen angefordert. | Erst das Review klären. |
+| `approval.missing` | approval | team | Zu wenige Freigaben. | Jemanden im Team um Freigabe bitten. |
+| `ticket.missing` | ticket | team | Keine Ticketnummer in der Änderung. | Das Ticket (z. B. OPS-123) im Commit oder Pull Request nennen. |
+| `check.failed` | (jede) | app | Eine Prüfung ließ sich nicht durchführen, deshalb geht nichts weiter. | Erneut versuchen; bleibt es, die Diagnose an den Admin schicken. |
+
+Jede Ablehnung auf dem iPhone kommt ins Audit-Log (`policy.refused`), mit ihren Codes und der Regel-Version: den ersten
+12 Hex-Ziffern des SHA-256 der Fakten, auf denen die Entscheidung beruhte.
+
+## Am Mac
+
+```bash
+deploys policy explain shop-web                    # ginge ein Produktions-Deploy jetzt? jeder Grund
+deploys policy explain shop-web --phone --json     # wie die iPhone-App entscheiden würde (allowDeploy, Zeiten)
+deploys policy explain shop-web --action rollback  # deploy, preview, rollback, cancel oder bulk
+deploys policy diff alt.json deploy-center.json    # was eine Änderung der Teamdatei für welches Projekt ändert
+deploys policy export                              # die Teamregeln je Projekt hier, als JSON
+deploys policy exceptions --days 7                 # die Ausnahmen, und welche bald enden
+deploys policy template regulated                  # eine strenge deploy-center.json als Start (auch: small, agency)
+deploys policy decide tests/fixtures/shared/policy-table.json   # die Entscheidungstabelle, Fall für Fall
+```
+
+`deploys team init --strict` gibt die Vorlage `regulated` aus; `deploys team doctor [--json]` prüft auch, ob der
+Default-Branch, von dem die Datei gelesen wird, geschützt ist und CODEOWNERS die Datei abdeckt ([TEAM.de.md](TEAM.de.md)).

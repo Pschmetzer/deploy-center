@@ -7,6 +7,9 @@
 #   deploys agents update <repo>|--all <name> [--yes]    a PR per repo that replaces the file with the template
 #   deploys agents remove <repo> <name> [--yes]          a PR that deletes the file
 #   deploys agents templates [--json]                    the templates and where each comes from
+#   deploys agents health [--json]                       per repo: agents that differ from their template, recorded ones missing
+#   deploys agents sync [--yes]                          one PR per repo that brings them all back to the templates
+#   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
 #
 # An agent is the standard Claude Code file .claude/agents/<name>.md in the repo, so every session uses it without
 # Deploy Center. Templates: agents/<name>.md in the config folder (your own) before lib/agent-templates/<name>.md (shipped).
@@ -21,7 +24,7 @@
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 
-agents_usage="Usage: deploys agents [--json] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -42,7 +45,7 @@ agents_front() {  # stdin: an agent file; out: {name, model, tools, description}
 
 agents_repos() {  # one "slug<TAB>dir" per GitHub repo of `deploys repos`
   local d s
-  repos_list | while IFS= read -r d; do s="$(agents_slug "$d")" && printf '%s\t%s\n' "$s" "$d"; done
+  repos_list | while IFS= read -r d; do s="$(agents_slug "$d")" && printf '%s\t%s\n' "$s" "$d"; done | awk -F '\t' '!seen[tolower($1)]++'   # two checkouts of one repo: the first
 }
 
 agents_find() {  # agents_find <owner/name or folder name>: "slug<TAB>dir"
@@ -107,21 +110,32 @@ agents_templates() {
   if [ "${json:-0}" = 1 ]; then echo "$out"; else jq -r '.[] | "\(.name) (\(.source), \(.model // "-")): \(.description // "")"' <<<"$out"; fi
 }
 
-agents_pr() {  # agents_pr <slug> <dir> <add|update|remove> <name> <template>: prints the PR's address
-  local slug="$1" d="$2" act="$3" name="$4" tpl="$5" base wt br f=".claude/agents/$4.md" url
+agents_pr() {  # agents_pr <slug> <dir> <branch tag> <title> <op>...: one PR; an op is put:<path>:<source file> or rm:<path>. Prints its address
+  local slug="$1" d="$2" tag="$3" title="$4" base wt br url op path src files=""
+  shift 4
   base="$(repos_default "$d")"
-  br="claude/agents-$act-$name-$(date +%Y%m%d%H%M%S)"
+  br="claude/agents-$tag-$(date +%Y%m%d%H%M%S)"
   wt="$(mktemp -d)"; rmdir "$wt"
-  repos_git -C "$d" worktree add -q -b "$br" "$wt" "origin/$base" >/dev/null 2>&1 || { echo "could not make a worktree" >&2; return 1; }
-  if [ "$act" = remove ]; then repos_git -C "$wt" rm -q "$f"
-  else mkdir -p "$wt/.claude/agents" && cp "$tpl" "$wt/$f" && repos_git -C "$wt" add "$f"; fi
-  if repos_git -C "$wt" commit -q -m "agents: $act $name" && repos_git -C "$wt" push -q -u origin "$br" >/dev/null 2>&1; then
-    url="$(cd "$wt" && gh pr create --repo "$slug" --base "$base" --head "$br" --title "agents: $act $name" \
-      --body "$act \`$f\` (a Claude Code subagent). Opened by \`deploys agents $act\`; nothing is merged or deployed by it." 2>&1 | tail -1)"
+  repos_git -C "$d" worktree add -q -b "$br" "$wt" "origin/$base" >/dev/null 2>&1 || { echo "could not make a worktree"; return 1; }
+  for op in "$@"; do
+    path="${op#*:}"; path="${path%%:*}"; src="${op#*:*:}"
+    case "$op" in
+      rm:*) repos_git -C "$wt" rm -q "$path" ;;
+      put:*) mkdir -p "$wt/$(dirname "$path")" && cp "$src" "$wt/$path" && repos_git -C "$wt" add "$path" ;;
+    esac
+    files+="- \`$path\`"$'\n'
+  done
+  if repos_git -C "$wt" commit -q -m "$title" && repos_git -C "$wt" push -q -u origin "$br" >/dev/null 2>&1; then
+    url="$(cd "$wt" && gh pr create --repo "$slug" --base "$base" --head "$br" --title "$title" \
+      --body "$title"$'\n\n'"$files"$'\n'"Opened by \`deploys agents\` (Claude Code subagents). Nothing is merged or deployed by it." 2>&1 | tail -1)"
   else url="commit or push failed"; fi
   repos_git -C "$d" worktree remove --force "$wt" >/dev/null 2>&1; repos_git -C "$d" branch -q -D "$br" >/dev/null 2>&1
   echo "$url"
   case "$url" in https://*) return 0 ;; *) return 1 ;; esac
+}
+
+agents_pending() {  # agents_pending <dir> <name>: a branch of an earlier agents PR for <name> is still on origin
+  [ -n "$(repos_remote 30 "$1" ls-remote --heads origin "claude/agents-*-$2-*" 2>/dev/null)" ]
 }
 
 agents_change() {  # agents_change install|update|remove <args>
@@ -153,13 +167,85 @@ agents_change() {  # agents_change install|update|remove <args>
       remove)  if [ -z "$have" ]; then echo "$slug: no $name, nothing to remove"; agents_record "$slug" "$name" del; continue; fi; set -- remove ;;
     esac
     if [ -z "$yes" ]; then echo "$slug: would open a PR that does: $1 .claude/agents/$name.md"; continue; fi
-    if c="$(agents_pr "$slug" "$d" "$1" "$name" "$tpl")"; then
+    if [ "$1" = add ] && agents_pending "$d" "$name"; then echo "$slug: a PR for $name is open already"; continue; fi
+    if [ "$1" = remove ]; then set -- remove "rm:.claude/agents/$name.md"; else set -- "$1" "put:.claude/agents/$name.md:$tpl"; fi
+    if c="$(agents_pr "$slug" "$d" "$1-$name" "agents: $1 $name" "$2")"; then
       echo "$slug: $c"
       if [ "$1" = remove ]; then agents_record "$slug" "$name" del; else agents_record "$slug" "$name" add; fi
     else echo "$slug: $c"; rc=1; fi
   done <<<"$targets"
   [ -n "$yes" ] || echo "Nothing changed. Add --yes to open these pull requests."
   return "$rc"
+}
+
+agents_health() {  # per repo: agents that differ from their template, recorded agents missing on the default branch
+  local slug d out="[]"
+  while IFS=$'\t' read -r slug d; do out="$(jq -c --argjson r "$(agents_one "$slug" "$d")" '. + [$r]' <<<"$out")"; done < <(agents_repos)
+  out="$(jq -c 'map({repo, outdated: [.agents[] | select(.state == "changed") | .name], missing, own: [.agents[] | select(.state == "own") | .name]}
+    | .ok = ((.outdated | length) == 0 and (.missing | length) == 0))' <<<"$out")"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
+  jq -r '.[] | select((.outdated + .missing + .own | length) > 0) | "\(.repo): " + ([
+      (if (.outdated | length) > 0 then "differ from template: " + (.outdated | join(", ")) else empty end),
+      (if (.missing | length) > 0 then "missing: " + (.missing | join(", ")) else empty end),
+      (if (.own | length) > 0 then "own (no template): " + (.own | join(", ")) else empty end)] | join("; "))' <<<"$out"
+  jq -r 'if all(.ok) then "All recorded agents are there and match their templates." else "\(map(select(.ok | not)) | length) repos to match: deploys agents sync --yes" end' <<<"$out"
+}
+
+agents_sync() {  # one PR per repo that brings every changed agent back to its template and adds recorded missing ones
+  local yes="" slug d row ops name tpl rc=0
+  case "${1:-}" in --yes) yes=1 ;; "") ;; *) die_usage "Usage: deploys agents sync [--yes]" ;; esac
+  [ -z "$yes" ] || require_write "agents sync"
+  while IFS=$'\t' read -r slug d; do
+    [ -z "$yes" ] || repos_fetch "$d" >/dev/null || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+    row="$(agents_one "$slug" "$d")"; ops=()
+    while IFS= read -r name; do
+      [ -n "$name" ] && tpl="$(agents_tpl "$name")" || continue
+      ops+=("put:.claude/agents/$name.md:$tpl")
+    done < <(jq -r '.agents[] | select(.state == "changed") | .name' <<<"$row")
+    while IFS= read -r name; do
+      [ -n "$name" ] && tpl="$(agents_tpl "$name")" || continue
+      if [ -n "$yes" ] && agents_pending "$d" "$name"; then continue; fi
+      ops+=("put:.claude/agents/$name.md:$tpl")
+    done < <(jq -r '.missing[]' <<<"$row")
+    [ "${#ops[@]}" -gt 0 ] || continue
+    if [ -z "$yes" ]; then printf '%s: would open one PR for: %s\n' "$slug" "$(printf '%s\n' "${ops[@]}" | sed 's/^put:\.claude\/agents\/\([^:]*\)\.md:.*/\1/' | paste -sd, - | sed 's/,/, /g')"; continue; fi
+    if row="$(agents_pr "$slug" "$d" "sync" "agents: match the templates" "${ops[@]}")"; then echo "$slug: $row"; else echo "$slug: $row"; rc=1; fi
+  done < <(agents_repos)
+  [ -n "$yes" ] || echo "Nothing changed. Add --yes to open these pull requests."
+  return "$rc"
+}
+
+# What a repo's files say about which templates help it: <template> <extended regex on the file list> <why>.
+AGENTS_SUGGEST_RULES='migration-check	(^|/)(prisma/schema\.prisma|drizzle\.config\.[a-z]+|migrations/[^/]+\.sql|supabase/migrations/|db/migrate/|alembic/)	schema and migrations
+copy-check	(^|/)(locales?|i18n|messages|translations|lang)/[^/]+\.(json|ya?ml|po|ts|js)$	translation files
+route-check	(^|/)(next\.config\.[a-z]+|svelte\.config\.[a-z]+|astro\.config\.[a-z]+|remix\.config\.[a-z]+|app/(.*/)?page\.(t|j)sx?|pages/[^/]+\.(t|j)sx?|src/routes/)	a web app with routes
+prepush-coach	(^|/)(tsconfig\.json|Package\.swift|go\.mod|Cargo\.toml|pyproject\.toml)$	a type check that parallel merges break
+build-learner	(^|/)(package\.json|Package\.swift|go\.mod|Cargo\.toml|pyproject\.toml|Gemfile|Dockerfile)$	builds whose failures repeat'
+
+agents_suggest_one() {  # agents_suggest_one <slug> <dir>: {repo, suggest: [{name, why}]} for templates the repo lacks
+  local slug="$1" d="$2" ref files have out="[]" name re why
+  ref="origin/$(repos_default "$d")"
+  files="$(git -C "$d" ls-tree -r --name-only "$ref" 2>/dev/null | grep -v -E '(^|/)(node_modules|vendor|\.git)/')"
+  have=" $(git -C "$d" ls-tree --name-only "$ref" .claude/agents/ 2>/dev/null | sed 's|.*/||; s|\.md$||' | tr '\n' ' ') "
+  while IFS=$'\t' read -r name re why; do
+    case "$have" in *" $name "*) continue ;; esac
+    agents_tpl "$name" >/dev/null || continue
+    grep -q -E "$re" <<<"$files" || continue
+    out="$(jq -c --arg n "$name" --arg w "$why" '. + [{name: $n, why: $w}]' <<<"$out")"
+  done <<<"$AGENTS_SUGGEST_RULES"
+  jq -nc --arg r "$slug" --argjson s "$out" '{repo: $r, suggest: $s}'
+}
+
+agents_suggest() {  # agents_suggest [<repo>]
+  local slug d out="[]" targets
+  if [ -n "${1:-}" ]; then targets="$(agents_find "$1")" || return 1; else targets="$(agents_repos)"; fi
+  while IFS=$'\t' read -r slug d; do
+    [ -n "$slug" ] || continue
+    out="$(jq -c --argjson r "$(agents_suggest_one "$slug" "$d")" '. + [$r]' <<<"$out")"
+  done <<<"$targets"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
+  jq -r '.[] | select(.suggest | length > 0) | "\(.repo): " + (.suggest | map("\(.name) (\(.why))") | join(", "))' <<<"$out"
+  jq -r 'if any(.[]; .suggest | length > 0) then "Add one: deploys agents install <repo> <name> --yes" else "Nothing to suggest: every repo has the templates its files call for." end' <<<"$out"
 }
 
 x_agents_main() {
@@ -175,6 +261,9 @@ x_agents_main() {
       diff -u --label "template/$3.md" --label "${hit%%$'\t'*}/.claude/agents/$3.md" "$tpl" \
         <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
+    health) agents_health ;;
+    suggest) agents_suggest "${2:-}" ;;
+    sync) shift; agents_sync "$@" ;;
     -h|--help|help) echo "$agents_usage" ;;
     *) die_usage "$agents_usage" ;;
   esac
