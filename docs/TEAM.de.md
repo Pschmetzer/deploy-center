@@ -51,7 +51,7 @@ prüft dein Editor die Datei beim Tippen.
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
 | `groups.<name>` | Projekte, die zusammen deployt werden, in Reihenfolge. `deploys deploy shop` startet `shop-web`, sobald `shop-api` live ist |
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
-| `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
+| `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
 | `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
@@ -117,10 +117,32 @@ denselben Schlüssel mit denselben Regeln (`ios/App/ReleaseTrain.swift`, gegen d
 ```
 
 `allowDeploy: false` lehnt sie ab; `hours` (ein Fenster oder eine Liste davon) erlaubt sie nur darin. Ein Rollback vom
-iPhone bleibt erlaubt: Damit wird ein schlechter Deploy rückgängig gemacht. `allowDeploy` und `hours` eines Projekts
-ersetzen die der obersten Ebene einzeln. Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema
-prüfen ihn, und `deploys team ask` zeigt ihn. In `overrides.json` kann dieser Mac Deploys vom Handy nur abschalten
-(`allowDeploy: false`), nicht einschalten, und die Zeiten nicht ändern.
+iPhone bleibt erlaubt, weil damit ein schlechter Deploy rückgängig gemacht wird, außer `allowRollback` ist `false`.
+`biometricsOnly: true` verlangt Face ID oder Touch ID statt des Gerätecodes. `maxBulk` begrenzt einen Sammel-Deploy vom
+iPhone (1 bis 100 Projekte), und `breakGlassPerDay` (0 bis 10, nicht gesetzt: nie) erlaubt dem iPhone so oft am Tag einen
+Deploy durch einen Freeze oder ein geschlossenes Fenster, jedes Mal mit einem geschriebenen Grund, der als
+`deploy.breakglass` in sein Audit-Log geht (`deploys audit list --action force` zeigt sie neben den `--force`-Deploys des
+Macs). Break Glass übergeht nie einen Beobachter, eine fehlerhafte Datei, `allowDeploy: false` oder fehlende Freigaben. Die
+Schlüssel eines Projekts ersetzen die der obersten Ebene einzeln. Ein Team mit Bereitschafts-iPhone könnte schreiben
+(erfundene Namen):
+
+```json
+{
+  "approvals": 1,
+  "observers": ["intern-one"],
+  "iphone": { "allowDeploy": false, "allowRollback": true, "biometricsOnly": true },
+  "projects": {
+    "shop-web": { "iphone": { "allowDeploy": true, "maxBulk": 3, "breakGlassPerDay": 1,
+                              "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "08:00", "to": "18:00", "tz": "Europe/Berlin" } } }
+  }
+}
+```
+
+Die iPhone-App entscheidet nach diesen Regeln (`ios/App/TeamRules.swift`, dieselben Testfälle wie die CLI), sobald sie die
+Datei von GitHub liest, was sie noch nicht tut; ihre Rolle und die Grenzen des MDM gelten schon.
+Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema prüfen ihn, und `deploys team ask` zeigt
+ihn. In `overrides.json` kann dieser Mac nur verschärfen: Deploys oder Rollbacks vom Handy abschalten und Biometrie
+verlangen, nie umgekehrt, und Zeiten, `maxBulk` oder `breakGlassPerDay` nicht ändern.
 
 ### Welche Repos gelesen werden
 
