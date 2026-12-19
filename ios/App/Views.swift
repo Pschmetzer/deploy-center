@@ -184,6 +184,8 @@ struct RootView: View {
             }
             #if DEBUG
             if args.contains("-settings") { try? await Task.sleep(for: .seconds(1)); settings = true }
+            if args.contains("-insights") { try? await Task.sleep(for: .seconds(1)); insightsPage = true }
+            if args.contains("-history") { try? await Task.sleep(for: .seconds(1)); historyPage = true }
             // -keepalive: runs the background-time helper once, without a deploy (a check that it does not crash).
             if args.contains("-keepalive") {
                 let k = KeepAlive.start(title: "Test", subtitle: "Deploy Center")
