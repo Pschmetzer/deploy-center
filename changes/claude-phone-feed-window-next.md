@@ -1,0 +1,1 @@
+- `deploys phone-feed` says when the deploy window next opens or closes (`changesAt`, within 8 days, in the window's own time zone) and why it closes then, so the iPhone app can warn correctly at deploy time even with a feed that is a few minutes old.

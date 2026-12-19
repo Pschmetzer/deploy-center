@@ -47,6 +47,22 @@ printf '{"deny":[{"days":["fri"],"from":"14:00","to":"18:00","reason":"Friday af
 cli oncall set team-web --from 2026-12-01 >/dev/null 2>&1
 o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --json)"
 expect "window: closed now, with its reason" "$(jq -c '.freeze | [.configured, .closedNow, .reason, (.rules | length)]' <<<"$o")" '[true,true,"Friday afternoon",2]'
+expect "window: opens again at the end of the rule" "$(jq -c '.freeze | [.changesAt, .nextReason]' <<<"$o")" '["2026-12-18T18:00:00Z",null]'
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now - 4 * 3600)) DEPLOYS_NOW="fri 11:00 2026-12-18" cli phone-feed --json)"
+expect "window: open now, closes at 14:00 and says why" "$(jq -c '.freeze | [.closedNow, .changesAt, .nextReason]' <<<"$o")" '[false,"2026-12-18T14:00:00Z","Friday afternoon"]'
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 2 * 86400)) DEPLOYS_NOW="sun 15:00 2026-12-20" cli phone-feed --json)"
+expect "window: a rule for one project does not close it for all" "$(jq -c '.freeze | [.changesAt, .nextReason]' <<<"$o")" '["2026-12-25T14:00:00Z","Friday afternoon"]'
+printf '{"tz":"Etc/GMT-1","deny":[{"days":["fri"],"from":"14:00","to":"18:00","reason":"Friday afternoon"}]}' > "$DEPLOYS_CONFIG/window.json"
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now - 4 * 3600)) DEPLOYS_NOW="fri 12:00 2026-12-18" cli phone-feed --json)"
+expect "window: in the window's own time zone (UTC+1)" "$(jq -c '.freeze.changesAt' <<<"$o")" '"2026-12-18T13:00:00Z"'
+printf '{"deny":[{"from":"22:00","to":"06:00","reason":"night"}]}' > "$DEPLOYS_CONFIG/window.json"
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 8 * 3600)) DEPLOYS_NOW="fri 23:00 2026-12-18" cli phone-feed --json)"
+expect "window: over midnight, open again in the morning" "$(jq -c '.freeze | [.closedNow, .changesAt]' <<<"$o")" '[true,"2026-12-19T06:00:00Z"]'
+printf '{"deny":[{"days":["sat"],"reason":"weekend"}]}' > "$DEPLOYS_CONFIG/window.json"
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now - 4 * 3600)) DEPLOYS_NOW="fri 11:00 2026-12-18" cli phone-feed --json)"
+expect "window: a whole day starts at midnight" "$(jq -c '.freeze | [.changesAt, .nextReason]' <<<"$o")" '["2026-12-19T00:00:00Z","weekend"]'
+printf '{"deny":[{"days":["fri"],"from":"14:00","to":"18:00","reason":"Friday afternoon"},{"dates":["2026-12-24"],"projects":["atlas"]}]}' > "$DEPLOYS_CONFIG/window.json"
+o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --json)"
 expect "window: a dated rule for one project" "$(jq -c '.freeze.rules[1] | [.dates, .from, .to, .projects, .reason]' <<<"$o")" '[["2026-12-24"],"00:00","24:00",["atlas"],null]'
 o="$(DEPLOYS_NOW="thu 15:00 2026-12-17" cli phone-feed --json)"
 expect "window: open on another day" "$(jq -c '[.freeze.closedNow, .freeze.reason]' <<<"$o")" '[false,null]'
@@ -71,7 +87,7 @@ case "$1" in
 esac
 SH
 export DEPLOYS_PHONE_FEED_SELF="$fake"
-o="$(DEPLOYS_NOW="thu 15:00 2026-12-17" cli phone-feed --refresh --json)"
+o="$(DEPLOYS_NOW="fri 15:00 2026-12-18" cli phone-feed --refresh --json)"
 expect "budget: spent, percent, not over" "$(jq -c '.budget | [.configured, .monthlyUsd, .spentUsd, .percent, .over, .asOf]' <<<"$o")" '[true,50,42.5,85,false,"2026-12-18T15:00:00Z"]'
 expect "savings: since, skipped, dollars" "$(jq -c '.savings | [.since, .skipped, .usd, .complete]' <<<"$o")" '["2026-10-01",120,36.4,true]'
 expect "domains: custom TLS and registrations, soonest first, the platform's own address left out" \
