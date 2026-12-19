@@ -3,7 +3,7 @@
 # Mac app hands to the phone (iCloud Keychain item "phonefeed", docs/IDEEN-72-ios.md "Offen für Mac (Brücke)").
 #
 #   deploys phone-feed [--json]                    from this Mac's files and the parts kept from the last refresh
-#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude)
+#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude, secrets)
 #   deploys phone-feed --refresh-all [--json]      asks again for every part
 #
 # Read from local files every time (fast, no network): deploys today and failed (local day), deploys a day for 14 days
@@ -12,17 +12,18 @@
 # <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, every 6 h), the savings since
 # auto-deploy went off (`deploys ledger --json`, daily), certificate and registration expiry of the custom domains
 # (`deploys domains --json`, `deploys domains-expiry --json`, daily) and the Claude session counts (`deploys
-# desktop-sessions --json`, every 10 min). A part that was never read, failed or is too old (2 × its interval, at least
+# desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
+# lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line). A part that was never read, failed or is too old (2 × its interval, at least
 # an hour) is null: unknown, never 0. Only counts, dates, names of projects and domains and the window's own reasons go
 # in: no key, no token, no env value, no commit text, no session title. Starts nothing. Every field: the golden file
 # ios/Tests/fixtures/phonefeed-v1.json (a newer version only adds fields; a change that breaks must raise "version").
 # Sourced by deploys; uses SELF, CONFIG_DIR, WINDOW, window_json, journal_file, load_savings, sv_rate, atomic_write, die_usage, json.
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_PHONE_FEED_NOW (epoch), DEPLOYS_PHONE_FEED_SELF (a stand-in for deploys).
-# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, Claude) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--json]
+# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, Claude, secrets in waiting changes) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--json]
 
 PF_FORMAT="deploy-center-phone-feed"
 PF_VERSION=1
-PF_PARTS="budget savings domains claude"
+PF_PARTS="budget savings domains claude secrets"
 
 pf_dir() { echo "$CONFIG_DIR/phone-feed"; }
 pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
@@ -39,7 +40,7 @@ pf_offset() {
 }
 
 # pf_interval <part>: seconds between two refreshes of a part.
-pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; *) echo 86400 ;; esac; }
+pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets) echo 3600 ;; *) echo 86400 ;; esac; }
 
 # pf_local_from <now> <offset seconds> <rates JSON {"vercel": usd/min}>: stdin is the journal. Pure.
 # {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds, minutes, usd, complete, priced}}
@@ -110,7 +111,33 @@ pf_shape() {
     claude) jq -c 'if (.totals | type) == "object" then
         {running: .totals.running, waiting: .totals.waiting, done: .totals.done, stopped: .totals.stopped, open: .totals.open,
          cloudOpen: (.cloud.totals.open // null), cloudDone: (.cloud.totals.done // null)} else error("no sessions") end' ;;
+    # One document per waiting project: {platform, name, id, scan: <deploys secrets --json> or null}. Only the count and the
+    # file names go on: the masked line itself stays on the Mac.
+    secrets) jq -cs '
+      def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      [.[] | objects | select((.name | type) == "string")
+        | {platform: (.platform // "" | clean), name: (.name | clean), id: (.id // null),
+           found: (if (.scan.found | type) == "number" then .scan.found else null end),
+           files: (if (.scan.hits | type) == "array" then [.scan.hits[] | .file // empty | clean] | unique | .[0:5] else [] end),
+           partial: (.scan.partial // false)}]
+      | {scanned: (map(select(.found != null)) | length), found: (map(.found // 0) | add // 0),
+         projects: (sort_by([-(.found // -1), .name]) | .[0:20])}' ;;
   esac
+}
+
+# pf_secrets_rows <deploys>: the waiting projects (`deploys changed --json`, at most 20) with the scan of each
+# (`deploys secrets <platform>:<name> --json`, which reads GitHub's compare of live and the branch). Nothing when the list
+# does not read.
+pf_secrets_rows() {
+  local rows pl nm id sc
+  rows="$(bash "$1" changed --json 2>/dev/null | jq -r 'if type == "array" then .[0:20][] | [(.platform // ""), (.name // ""), (.id // "")] | @tsv else error("no list") end' 2>/dev/null)" || return 0
+  while IFS=$'\t' read -r pl nm id; do
+    [ -n "$nm" ] || continue
+    sc="$(bash "$1" secrets "${pl:+$pl:}$nm" --json 2>/dev/null)" || true
+    jq -e 'type == "object"' <<<"${sc:-null}" >/dev/null 2>&1 || sc=null
+    jq -nc --arg p "$pl" --arg n "$nm" --arg i "$id" --argjson s "$sc" '{platform: $p, name: $n, id: (if $i == "" then null else $i end), scan: $s}'
+  done <<<"$rows"
+  [ -n "$rows" ] || echo '{}'
 }
 
 # pf_fetch <part>: the part read anew through deploys itself (the network for all but claude), shaped; nothing on failure.
@@ -121,6 +148,7 @@ pf_fetch() {
     savings) bash "$s" ledger --json 2>/dev/null ;;
     domains) bash "$s" domains --json 2>/dev/null; bash "$s" domains-expiry --json --exit-zero 2>/dev/null ;;
     claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
+    secrets) pf_secrets_rows "$s" ;;
   esac | pf_shape "$1" 2>/dev/null
 }
 
@@ -182,7 +210,8 @@ pf_print() {
     "  Savings: \(if .savings == null then "unknown" else "\(.savings.usd | money), \(.savings.skipped) builds skipped since \(.savings.since // "?")" end)",
     "  Domains: \(if .domains == null then "unknown" else "\(.domains.total) checked, \(.domains.problems) to renew soon" end)",
     "  Claude: \(if .claude == null then "unknown" else "\(.claude.running) running, \(.claude.waiting) waiting on you, \(.claude.done) done" end)",
-    (if [.budget, .savings, .domains, .claude] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
+    "  Secrets in waiting changes: \(if .secrets == null then "unknown" elif .secrets.found == 0 then "none found in \(.secrets.scanned) project(s)" else "\(.secrets.found) line(s) look like a secret: deploys secrets <project>" end)",
+    (if [.budget, .savings, .domains, .claude, .secrets] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
 }
 
 x_phone_feed_main() {

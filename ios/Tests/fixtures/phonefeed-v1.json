@@ -131,5 +131,38 @@
     "skipped": 120,
     "usd": 36.4
   },
+  "secrets": {
+    "asOf": "2026-12-18T15:00:00Z",
+    "found": 2,
+    "projects": [
+      {
+        "files": [
+          "config/app.env"
+        ],
+        "found": 2,
+        "id": "prj_demo1",
+        "name": "atlas",
+        "partial": false,
+        "platform": "vercel"
+      },
+      {
+        "files": [],
+        "found": 0,
+        "id": "srv-demo2",
+        "name": "api-demo",
+        "partial": true,
+        "platform": "render"
+      },
+      {
+        "files": [],
+        "found": null,
+        "id": "prj_demo3",
+        "name": "blog-demo",
+        "partial": false,
+        "platform": "vercel"
+      }
+    ],
+    "scanned": 2
+  },
   "version": 1
 }
