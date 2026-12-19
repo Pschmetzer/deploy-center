@@ -33,7 +33,8 @@ enum SetupStep: Int, CaseIterable {
 enum ListShortcut: Int, CaseIterable { case all = 1, waiting, building, failed, vercel, render }
 
 /// Which haptic a confirmed action gets. A rollback feels different from a deploy.
-enum HapticEvent { case deploy, rollback }
+/// `undo`: a deploy taken back in the undo window (a light tap).
+enum HapticEvent { case deploy, rollback, undo }
 
 /// The demo tour is left out of screenshot and smoke runs, which pass these arguments to a Debug build.
 enum Screenshots {

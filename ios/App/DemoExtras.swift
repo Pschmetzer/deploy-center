@@ -11,7 +11,8 @@ extension DemoData {
         [PreviewDeploy(id: "demo-preview", url: URL(string: "https://preview.example.com")!, branch: "new-header",
                        title: "New header", at: now.addingTimeInterval(-3600))]
     }
-    static func usage() -> BuildUsage { BuildUsage(seconds: ["Atlas-214": 1260, "Harbor-307": 780, "Nova-820": 240], builds: 19) }
+    static func usage() -> BuildUsage { BuildUsage(seconds: ["Atlas-214": 1260, "Harbor-307": 780, "Nova-820": 240], builds: 19, failed: 2) }
+    static func usageLastMonth() -> BuildUsage { BuildUsage(seconds: ["Atlas-214": 1800, "Harbor-307": 960], builds: 24, failed: 3) }
 }
 
 extension DemoData {
