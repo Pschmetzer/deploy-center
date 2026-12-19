@@ -697,7 +697,7 @@ while [ $# -gt 0 ]; do
     # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
     --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1 ;;
-    --force=*) forced=1; force_reason="${1#--force=}" ;;
+    --force=*) forced=1; force_reason="${1#--force=}" ;; --ticket) [ -n "${2:-}" ] || die_usage "--ticket takes a ticket, like OPS-123"; export DEPLOYS_TICKET="$2"; shift ;;   # lib/x-change.sh
     # Options with a value: that value is never a flag (VALUE_FLAGS, one list for this loop and for args_has).
     *) case " $VALUE_FLAGS " in *" $1 "*) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;; *) args+=("$1") ;; esac ;;
   esac
@@ -1768,7 +1768,7 @@ af_mask() {
       s/(?<![A-Za-z0-9+\/=_-])(?![0-9a-f]{40}(?![A-Za-z0-9]))(?=[A-Za-z0-9+\/=_-]*[0-9])(?=[A-Za-z0-9+\/=_-]*[A-Za-z])[A-Za-z0-9+\/=_-]{40,}(?![A-Za-z0-9+\/=_-])/[masked]/g;
     }
     # An email address (not a secret: deploys secrets keeps them).
-    s/\b(?!git@)(?![A-Za-z0-9._%+-]*\@users\.noreply\.github\.com)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/[email]/g unless $ENV{AF_MASK_SCAN};
+    s/\b(?!git@)(?![A-Za-z0-9._%+-]*\@users\.noreply\.github\.com)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/[email]/g unless $ENV{AF_MASK_SCAN}; if ($ENV{DEPLOYS_MASK_IPS} && !$ENV{AF_MASK_SCAN}) { s/(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d)/[ip]/g; s/(?<![\w:])(?=[0-9A-Fa-f:]*(?:[A-Fa-f]|::))(?:[0-9A-Fa-f]{1,4}:|:){2,7}(?:[0-9A-Fa-f]{1,4}|:)(?![\w:])/[ip]/g }   # IP addresses: an option (docs/PRIVACY-ENTERPRISE.md)
     if ($tail ne "") { chomp; $_ .= $tail }'
 }
 
