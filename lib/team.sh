@@ -15,6 +15,9 @@ TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=6
 TEAM_REPOS="$CONFIG_DIR/team-repos"
 TEAM_OVERRIDES="$CONFIG_DIR/overrides.json"
 TEAM_JOURNAL="$CONFIG_DIR/team-journal.jsonl"
+# The stricter rules (blockOnCriticalAlerts, requireStaging, maxDeploysPerDay …): lib/teampolicy.sh.
+# shellcheck source=lib/teampolicy.sh
+. "$(dirname "${BASH_SOURCE[0]}")/teampolicy.sh"
 
 # Reads one repo's shared file into the cache. Runs under xargs, so it uses nothing but its
 # arguments: <owner/repo> <cache dir> <ttl seconds> [cache-only].
@@ -151,7 +154,7 @@ team_me() {
 
 # Who runs this, for the journal ("who deployed what"): DEPLOYS_BY (a CI job sets the actor), else the GitHub login
 # team_me keeps (read from its cache: no network while a line is written), else the account on this computer.
-# Prints nothing when that is no plain name.
+# Prints "unknown" when that is no plain name.
 journal_by() {
   local b="${DEPLOYS_BY:-}" f best=""
   if [ -z "$b" ]; then
@@ -163,8 +166,9 @@ journal_by() {
   fi
   [ -n "$b" ] || b="${USER:-$(id -un 2>/dev/null)}"
   # One line of letters, digits and . _ @ + - or a space, starting with a letter or digit, at most 64 characters.
-  case "$b" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._@+\ -]*) return 0 ;; esac
-  [ "${#b}" -le 64 ] || return 0
+  # Anything else is written as "unknown": every line says who, even when that cannot be told.
+  case "$b" in ''|[!A-Za-z0-9]*|*[!A-Za-z0-9._@+\ -]*) printf unknown; return 0 ;; esac
+  [ "${#b}" -le 64 ] || { printf unknown; return 0; }
   printf '%s' "$b"
 }
 
@@ -203,6 +207,7 @@ def iphone($at): if type != "object" then "\($at): must be an object" else
     (("allowDeploy","allowRollback","biometricsOnly") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at).\($k): true or false"),
     (select(has("maxBulk")) | .maxBulk | int(1; 100; "\($at).maxBulk")), (select(has("breakGlassPerDay")) | .breakGlassPerDay | int(0; 10; "\($at).breakGlassPerDay")),
     (select(has("hours")) | .hours | window("\($at).hours")) end;
+'"$TEAM_POLICY_VALIDATE"'
 def common($at):
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
     (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
@@ -215,9 +220,10 @@ def common($at):
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze")),
-    links($at);
+    links($at),
+    pol($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"]; ""), severities,
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"] + '"$TEAM_POLICY_KEYS"'; ""), severities,
   (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
      unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
      (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
@@ -228,7 +234,7 @@ if type != "object" then "the file must be a JSON object" else
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"'; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -296,11 +302,11 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] | index($k)));
+def keep: with_entries(select(.key as $k | (["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] + '"$TEAM_POLICY_KEYS"') | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl}
+  (if $f then {from:($f | src), v:($f.config | ({window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null))
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
@@ -309,7 +315,7 @@ def layers($n): fileof($n) as $f | [
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | ({window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} + with_entries(select(.key as $k | '"$TEAM_POLICY_KEYS"' | index($k)))) | with_entries(select(.value != null)) | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -340,6 +346,15 @@ def resolve($n):
       elif $e.key == "approvalComment" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .approvalComment = {value:true, from:$l.from} else . end)
+      elif $e.key == "quietDays" then
+        # A quiet day is a freeze of that whole day: it adds up like one, and no layer lifts another one.
+        .quietDays = {value:((.quietDays.value // []) + ($e.value | if type == "array" then . else [] end) | unique), from:$l.from}
+        | .freeze = {value:((.freeze.value // []) + [($e.value | if type == "array" then .[] else empty end) | select(type == "string")
+                      | {from:., to:., reason:"quiet day", source:$l.from}]),
+                     from:(if .freeze then "\(.freeze.from), \($l.from)" else $l.from end)}
+      elif ($e.key | IN("blockOnCriticalAlerts","requireGreenMain","requireNoOpenIncident","lockWhileBuilding","requireStaging")) and ($l.from | userfile) then
+        # This Mac can only turn these on, never off.
+        (if $e.value != false and $e.value != null then .[$e.key] = {value:$e.value, from:$l.from} else . end)
       elif $e.key == "blockOnChangesRequested" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .blockOnChangesRequested = {value:true, from:$l.from} else . end)
@@ -369,6 +384,8 @@ def resolve($n):
      ({}; if .[$o.login] then . else .[$o.login] = $o.from end)) as $obs
 | ($obs | to_entries | map(select((.key | ascii_downcase) == ($me | ascii_downcase))) | .[0].value // null) as $meObs
 | {me:(if $me == "" then null else $me end),
+   # The highest format version of the files read (lib/teampolicy.sh refuses one it does not know).
+   version:{value:([cf[] | .config.version | numbers] | max // 1), from:"deploy-center.json"},
     # source: env, file or team, for the app (the from text is for people and may change).
     readonly:(if $ro != "" then {value:true, from:$ro, source:(if ($ro | startswith("DEPLOYS_READONLY")) then "env" else "file" end)}
               elif $meObs then {value:true, from:"observers in \($meObs)", source:"team"}
@@ -583,8 +600,14 @@ team_gate() {
     fi
   fi
   team_rollback_gate "$plat" "$p" "$eff"
+  # The stricter rules (lib/teampolicy.sh): they may hold it back, pin the commit they looked at, or change the approvals.
+  team_policy_gate "$plat" "$p" "$repo" "$ref" "$sha" "$eff"
+  [ -z "$TEAM_POLICY_SHA" ] || sha="$TEAM_POLICY_SHA"
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   local from; from="$(jq -r --arg p "$p" '.projects[$p].approvals.from' <<< "$eff")"
+  if [ -n "$TEAM_POLICY_NEED" ]; then
+    case "$need" in ''|*[!0-9]*) ;; *) need="$TEAM_POLICY_NEED"; from="$from, $([ "$need" = 0 ] && echo revertsNeedApproval || echo sensitivePaths)" ;; esac
+  fi
   # Only a whole number counts. "two", true or 1.5 must not read as "no approval needed": the rule
   # stays shut until the file says what it means (--force does not get past a broken file either).
   case "$need" in

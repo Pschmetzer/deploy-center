@@ -111,7 +111,10 @@ autoship:on off status run
 project-budget:set off status
 completion:zsh bash fish install
 hooks:install uninstall status
-team:add remove list refresh journal init ask
+team:add remove list refresh journal init ask whoami ack validate doctor invite
+policy:explain decide codes export diff exceptions template
+changes:--days --json
+hygiene:--online --min-score --json
 scan:start status list log
 check:start show
 autofix:set-token routine list forget-token prompt status sync schedule engine stats
@@ -136,7 +139,7 @@ ignore:--list --undo --json
 readonly:on off
 config:--refresh export import
 doctor:--text --fix --json
-freeze:status add import remove clear --json
+freeze:status add import remove clear ics --json
 lock:list --json
 digest:--days --json --no-savings --format
 morning:--hours --json --no-notify --no-file --offline

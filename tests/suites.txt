@@ -11,6 +11,7 @@ tests/savings-tests.sh tag:cli
 tests/source-retry-tests.sh tag:cli
 tests/cli12-unit.sh tag:cli
 tests/team-tests.sh slow tag:cli
+tests/policy-rules-tests.sh tag:cli
 tests/install-tests.sh tag:release
 tests/release-tests.sh tag:release
 tests/checks-tests.sh tag:cli

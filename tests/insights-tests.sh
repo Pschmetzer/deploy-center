@@ -183,7 +183,7 @@ USER=local-acct cli note web x >/dev/null
 expect "journal by: else the account" "$(jq -r .by "$tmp/journal.jsonl" | tail -n 1)" "local-acct"
 : > "$tmp/journal.jsonl"
 DEPLOYS_BY=$'two\nlines' cli note web x >/dev/null
-expect "journal by: no plain name, no by" "$(jq -c 'has("by")' "$tmp/journal.jsonl")" "false"
+expect "journal by: no plain name: unknown, never missing" "$(jq -r .by "$tmp/journal.jsonl")" "unknown"
 expect "cli streak --json" "$(cli streak --json | jq -c '[.projects[].name]')" "[]"
 expect "cli streak: an empty window says so" "$(cli streak | tail -n 1)" "  No deploys in the journal for this time."
 

@@ -125,6 +125,8 @@ jobs:
         run: /bin/bash tests/cli12-unit.sh
       - name: Team mode tests
         run: /bin/bash tests/team-tests.sh
+      - name: Policy rules tests
+        run: /bin/bash tests/policy-rules-tests.sh
       - name: Install tests (install.sh, release tarball, Homebrew formula)
         run: /bin/bash tests/install-tests.sh
       - name: Release tests (release gate, bump.sh, site checks, check-public, Homebrew cask)
@@ -519,6 +521,8 @@ jobs:
         run: bash tests/cli12-unit.sh
       - name: Team mode tests
         run: bash tests/team-tests.sh
+      - name: Policy rules tests
+        run: bash tests/policy-rules-tests.sh
       - name: Release tests
         run: bash tests/release-tests.sh
       - name: Check script tests
