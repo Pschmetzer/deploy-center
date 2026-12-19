@@ -14,6 +14,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `bump.sh` | Starts a release: sets VERSION and turns "## Unreleased" in CHANGELOG.md into "## <version>", with a new empty "## Unreleased" above it. |
 | `changelog.py` | Moves the changelog fragments (changes/*.md, without README.md) under "## Unreleased" and removes the files. |
 | `check-a11y.py` | Accessibility checks for the static website in site/ (WCAG 2.2 AA), no network, standard library only: - colors: every text/background pair of the tokens in css/tokens.css (dark, light) keeps its contrast (4.5:1 for text, 3:1... |
+| `check-approval-texts.py` | The CLI and the iPhone app say the same things about approvals (IDEEN-74 item 214). |
 | `check-appstore.py` | The App Store texts of the iPhone app (ios/AppStore/en.md and de.md) fit Apple's limits: every section headed "## <field> (<limit>)" holds at most that many characters (name 30, subtitle 30, promotional text 170, keywords 100,... |
 | `check-audit-events.py` | The events of the iPhone audit log are named the same everywhere (IDEEN-74 items 288-290): |
 | `check-bash32.py` | Bash 3.2 compatibility: the CLI runs on the bash macOS ships (3.2), so deploys, lib/, providers/ and the integration scripts must not use bash 4+ features. |

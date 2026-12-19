@@ -14,6 +14,11 @@
 #                                               "approvals") with no approval near them in the team journal: started in
 #                                               the host dashboard, on another Mac or from an iPhone. A --force is listed
 #                                               apart (deliberate, with its reason). Exit 1 when there is a gap.
+#   deploys audit approvals [--days 90] [--names] [--json|--csv]
+#                                               approvals from the team journal: per project how many and how long the
+#                                               wait was (from the first "Waiting for approval" of a commit in the journal
+#                                               to its approval), and how many each person gave (numbered unless --names);
+#                                               --csv lists each approval, for an auditor
 #   deploys audit retention [--days 365] [--json] [--prune --yes]
 #                                               the imported logs by the age of their newest entry; --prune --yes deletes
 #                                               the ones older than --days (the same period as the team's journal policy)
@@ -24,7 +29,7 @@
 # Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
 # Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
 # die_usage, json, file_lock, file_unlock, team_effective.
-# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] [--exit-zero] | retention [--days 365] [--prune --yes]
+# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] [--exit-zero] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes]
 
 audit_dir() { echo "$CONFIG_DIR/audit"; }
 audit_lines() { grep -c '' "$1" 2>/dev/null || echo 0; }   # also counts a last line without a newline
@@ -307,6 +312,59 @@ audit_gaps() {
   [ "$zero" = 1 ] || [ "$(jq .gaps <<<"$out")" = 0 ] || exit 1
 }
 
+# The wait of an approval: from the first refusal "Waiting for approval: … for <sha>" of that project and commit in this Mac's
+# journal to the team journal's `approved` line. An approval with no refusal before it (approved before anyone tried) has no
+# wait and is not in the median. The app has the same rule in ios/App/ApprovalStats.swift.
+audit_approvals() {
+  local days=90 names=0 fmt=text now jf tj out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) days="${2:-}"; shift ;;
+      --names) names=1 ;;
+      --csv) fmt=csv ;;
+      *) die_usage "Usage: deploys audit approvals [--days 90] [--names] [--json|--csv]" ;;
+    esac
+    shift
+  done
+  case "$days" in ''|*[!0-9]*|0) die_usage "--days takes a number of days, 1 or more" ;; esac
+  now="$(date +%s)"; jf="$(journal_file)"
+  tj='[]'; [ ! -s "$TEAM_JOURNAL" ] || tj="$(jq -cs '[.[] | select(type == "object")]' "$TEAM_JOURNAL" 2>/dev/null)" || tj='[]'
+  out="$( { [ ! -s "$jf" ] || cat "$jf"; } | jq -cRs --argjson now "$now" --argjson days "$((10#$days))" --argjson tj "$tj" --argjson names "$names" '
+    def ts: (.at // "" | if type == "number" then . else tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null end);
+    def median: sort | if length == 0 then null elif length % 2 == 1 then .[length / 2 | floor] else (.[length / 2 - 1] + .[length / 2]) / 2 end;
+    ($now - $days * 86400) as $from
+    | [ split("\n")[] | fromjson? | select(type == "object" and .result == "skipped") | . + {t: ts}
+        | select(.t != null) | ((.detail // "") | tostring | capture("^Waiting for approval: .* for (?<sha>[0-9a-f]{7,40})")?) as $m
+        | select($m != null) | {project:(.name // ""), sha:$m.sha, t} ] as $asked
+    | [ $tj[] | select(.kind == "approved" and (.at | type) == "number" and .at >= $from and .at <= $now) ] as $ok
+    | [ $ok[] | . as $a
+        | ([ $asked[] | select(.project == $a.project and .t <= $a.at and ((.sha | ascii_downcase) as $s | ($a.sha // "") | ascii_downcase | startswith($s))) ] | map(.t) | min) as $first
+        | {at:($a.at | todate), project:($a.project // ""), sha:(($a.sha // "") | .[0:12]), by:($a.by // ""), need:($a.need // null),
+           approvers:[ $a.approvals[]? | .user // empty ], waitMinutes:(if $first == null then null else (($a.at - $first) / 60 | floor) end)} ] as $rows
+    | ([ $rows[].approvers[] ] | group_by(.) | map({login:.[0], count:length}) | sort_by(-.count, .login)) as $who
+    | {days:$days, approvals:($rows | length),
+       projects:($rows | group_by(.project) | map({project:.[0].project, approvals:length,
+                 measured:(map(.waitMinutes | select(. != null)) | length),
+                 medianWaitMinutes:(map(.waitMinutes | select(. != null)) | median),
+                 maxWaitMinutes:(map(.waitMinutes | select(. != null)) | max)})),
+       approvers:(if $names == 1 then $who else ($who | to_entries | map({login:"approver \(.key + 1)", count:.value.count})) end),
+       rows:(if $names == 1 then $rows else
+               ($who | to_entries | map({key:.value.login, value:"approver \(.key + 1)"}) | from_entries) as $alias
+               | $rows | map(.approvers |= map($alias[.] // "approver") | .by = (if .by == "" then "" else "deployer" end)) end)}')" \
+    || die "The journals could not be read, so no approval figures are shown."
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  if [ "$fmt" = csv ]; then
+    jq -r 'def f: tostring | gsub("[\r\n]+"; " ") | (if test("^[=+@\t\r-]") then "\u0027" + . else . end) | "\"" + gsub("\""; "\"\"") + "\"";
+           "at,project,sha,by,need,approvers,wait_minutes",
+           (.rows[] | [.at, .project, .sha, .by, (.need // ""), (.approvers | join(" ")), (.waitMinutes // "")] | map(f) | join(","))' <<<"$out"
+    return 0
+  fi
+  jq -r 'if .approvals == 0 then "No approval in the team journal in the last \(.days) days." else
+      "Approvals in the last \(.days) days: \(.approvals)",
+      (.projects[] | "  \(.project): \(.approvals) approved\(if .medianWaitMinutes != null then ", median wait \(.medianWaitMinutes | floor) min, longest \(.maxWaitMinutes) min (\(.measured) measured)" else ", no wait measured" end)"),
+      "By person: \(.approvers | map("\(.login) \(.count)") | join(", "))" end' <<<"$out"
+}
+
 x_audit_main() {
   local sub="${1:-list}"; [ "$#" = 0 ] || shift
   case "$sub" in
@@ -316,8 +374,9 @@ x_audit_main() {
     list) audit_list "$@" ;;
     summary) audit_summary "$@" ;;
     gaps) audit_gaps "$@" ;;
+    approvals) audit_approvals "$@" ;;
     retention) audit_retention "$@" ;;
     -*) audit_list "$sub" "$@" ;;
-    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] | retention [--days 365] [--prune --yes]" ;;
+    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] | approvals [--days 90] [--names] [--csv] | retention [--days 365] [--prune --yes]" ;;
   esac
 }
