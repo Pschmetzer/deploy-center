@@ -496,7 +496,13 @@ final class PhoneStore: ObservableObject {
     /// True while a Face ID question of a deploy is open: the app is inactive then, but nothing needs covering.
     @Published var authenticating = false
 
+    var lockout = AuthLockout()
+
     func authenticate(_ reason: String) async -> Bool {
+        if let s = lockout.remaining() {
+            say(L("Too many tries. Deploying is paused for \(s) s.", "Zu viele Versuche. Deployen ist noch \(s) s pausiert."), error: true)
+            return false
+        }
         authenticating = true
         defer { authenticating = false }
         let ctx = LAContext()
@@ -511,7 +517,7 @@ final class PhoneStore: ObservableObject {
             fail(L("Set a passcode on this device to deploy from it.", "Lege einen Code für dieses Gerät fest, um von hier zu deployen."))
             return false
         }
-        do { return try await ctx.evaluatePolicy(policy, localizedReason: reason) }
+        do { let ok = try await ctx.evaluatePolicy(policy, localizedReason: reason); if ok { lockout.succeeded() }; return ok }
         catch let e as LAError {
             switch e.code {
             case .userCancel, .systemCancel, .appCancel, .userFallback:
@@ -520,6 +526,7 @@ final class PhoneStore: ObservableObject {
                 say(L("Face ID is locked after too many tries. Unlock the device with its code, then try again.",
                       "Face ID ist nach zu vielen Versuchen gesperrt. Entsperre das Gerät mit dem Code und versuch es dann noch einmal."), error: true)
             case .authenticationFailed:
+                lockout.failed()
                 say(L("Not recognized. Nothing was started.", "Nicht erkannt. Es wurde nichts gestartet."), error: true)
             default: say(e.localizedDescription, error: true)
             }
@@ -550,6 +557,10 @@ final class PhoneStore: ObservableObject {
         if !demo {
             guard requireOnline() else { return }
             guard await authenticate(L("Deploy \(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte")))", "\(plural(todo.count, ("project", "Projekt"), ("projects", "Projekte"))) deployen")) else { return }
+            // Many at once: a second question, so that one tap and one glance cannot start a whole fleet.
+            if BatchGuard.needsSecondConfirm(count: todo.count) {
+                guard await authenticate(L("Really deploy \(todo.count) projects?", "Wirklich \(todo.count) Projekte deployen?")) else { return }
+            }
         }
         // One Live Activity for the batch; each project still follows its own build.
         if todo.count > 1 { bundle(Set(todo.map(\.key)), title: L("Deploy all", "Alle deployen")) }

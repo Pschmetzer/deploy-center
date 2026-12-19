@@ -98,13 +98,13 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 44. [Cloud·S] Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar). Ort: `ios/App/DeployTimeline.swift`.
 45. [Mac·S] Badge „schon zurückgerollt“ an einem fehlgeschlagenen Deploy. Ort: `DeployHistory.swift`.
 46. [Mac·M] Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen). Ort: `ClientGitHub.swift`. Nutzen: 72-H124.
-47. [Mac·S] „Zuletzt grün“ mit Zeit und Commit oben im Verlauf. Ort: `DeployHistory.swift`.
+47. [Mac·S] „Zuletzt grün“ mit Zeit und Commit oben im Verlauf. Ort: `DeployHistory.swift`. — ✅ „Zuletzt grün“ im Verlauf (HistoryTrend.lastGreen)
 48. [Mac·S] Build-Log: Zeilen falten (Abhängigkeiten installieren). Ort: `DeployHistory.swift` BuildLogView.
 49. [Cloud·S] Logik: Log-Abschnitte erkennen (install, build, deploy) aus Zeilenmustern. Ort: `ios/App/HistoryInsight.swift`.
 50. [Mac·S] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. Ort: `DeployHistory.swift`.
 51. [Mac·M] Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt). Ort: `ProjectDetail.swift`.
 52. [Mac·S] Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt). Ort: `ProjectDetail.swift`.
-53. [Mac·S] Bauzeit-Trend der letzten 15 Deploys als Mini-Diagramm. Ort: `HistoryInsight.swift`, `DeployHistory.swift`.
+53. [Mac·S] Bauzeit-Trend der letzten 15 Deploys als Mini-Diagramm. Ort: `HistoryInsight.swift`, `DeployHistory.swift`. — ✅ Bauzeit-Richtung schneller/langsamer im Verlauf (HistoryTrend); kein Mini-Diagramm
 54. [Mac·S] „Wer hat zuletzt deployt“ (Ersteller des Deploys, wenn der Anbieter ihn nennt). Ort: `ClientVercel.swift`.
 55. [Mac·M] PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App). Ort: `PreviewListView`.
 56. [Mac·S] Teilen des Status-Bilds mit Dunkel-Variante. Ort: `StatusCard.swift`.
@@ -126,11 +126,11 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 69. [Mac·M] Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server). Ort: `ClientVercel.deployBody` (meta-Feld).
 70. [Cloud·S] CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta). Ort: `lib/x-journal-tail.sh`.
 71. [Mac·S] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). Ort: `PhoneStore.swift`.
-72. [Mac·S] Doppel-Bestätigung bei mehr als 5 Projekten auf einmal. Ort: `deployMany`.
+72. [Mac·S] Doppel-Bestätigung bei mehr als 5 Projekten auf einmal. Ort: `deployMany`. — ✅ BatchGuard: zweite Face-ID-Frage über 5 Projekte (PhoneStore.deployMany)
 73. [Mac·S] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. Ort: `UndoWait.swift`, `LiveDeploy.swift`.
-74. [Mac·S] Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. Ort: `Clients.swift`.
+74. [Mac·S] Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. Ort: `Clients.swift`. — ⏭ teilweise: ScopeHint (Guards.swift) fertig, APIError kennt den Anbieter nicht; offen
 75. [Cloud·S] Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
-76. [Mac·S] Biometrie-Sperre nach drei Fehlversuchen für 1 min in der App. Ort: `PhoneStore.authenticate`.
+76. [Mac·S] Biometrie-Sperre nach drei Fehlversuchen für 1 min in der App. Ort: `PhoneStore.authenticate`. — ✅ AuthLockout (ios/App/Guards.swift, PhoneStore.authenticate)
 77. [Mac·S] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). Ort: `SetupGuideView.swift`.
 78. [Mac·M] Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID). Ort: `ClientVercel.swift`.
 79. [Mac·S] „Erneut deployen“ für den letzten fehlgeschlagenen Commit (Face ID). Ort: `ProjectDetail.swift`.
@@ -150,7 +150,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 90. [Cloud·S] Regel: Fehler einer Produktions-Domain → `.timeSensitive`, nur wenn die Berechtigung da ist (Logik). Ort: `ios/App/NotePlan.swift`. Nutzen: 72-D73 vorbereitet.
 91. [Mac·S] Mitteilung nennt bei „Namen verbergen“ nur die Zahl („2 Projekte fehlgeschlagen“). Ort: `Notes.swift`.
 92. [Mac·S] Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`.
-93. [Mac·S] Inbox durchsuchen. Ort: `NoteInboxView.swift`.
+93. [Mac·S] Inbox durchsuchen. Ort: `NoteInboxView.swift`. — ✅ Suche im Mitteilungsverlauf (NoteInboxView)
 94. [Cloud·S] Inbox-Suche als reine Funktion mit Test. Ort: `ios/App/NoteExtras.swift`.
 95. [Mac·S] Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
 96. [Mac·S] Morgenbericht nennt Bereitschaft und Freeze des Tages. Ort: `MorningSummaryNote.swift`.
