@@ -107,6 +107,9 @@ rollback question. **I am on call** in Settings lets production failures through
   "Share the summary in a chat". Nothing is posted by the app itself. A ticket key in a commit (`OPS-123`), a ServiceNow
   change (`CHG0012345`) and an issue (`#42`) open from the commit's menu when your MDM sets `ticketBaseUrl` and
   `changeBaseUrl` ([MDM.md](MDM.md)); issues link to the repo on GitHub. No tracker address is built into the app.
+- **Clients.** **Client …** in a project's menu gives it a client (or the Mac's cost center is its client). From two
+  clients on, a row above the list counts each one, with the clients that failed first; a tap or `client:north` shows
+  one client only, and a client can ask for Face ID first. See [Agencies and clients](TEAM.md#agencies-and-clients).
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added.
 

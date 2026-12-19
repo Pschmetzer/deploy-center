@@ -112,6 +112,9 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   (`OPS-123`), ein ServiceNow-Change (`CHG0012345`) und ein Issue (`#42`) öffnen sich aus dem Menü des Commits, wenn dein
   MDM `ticketBaseUrl` und `changeBaseUrl` setzt ([MDM.de.md](MDM.de.md)); Issues verlinken auf das Repo bei GitHub. Keine
   Tracker-Adresse ist in die App eingebaut.
+- **Kunden.** **Kunde …** im Menü eines Projekts gibt ihm einen Kunden (sonst ist die Kostenstelle vom Mac der Kunde).
+  Ab zwei Kunden zählt eine Zeile über der Liste jeden Kunden, die mit Fehlern zuerst; ein Tipp oder `kunde:nord` zeigt
+  nur einen Kunden, und ein Kunde kann erst nach Face ID erscheinen. Siehe [Agenturen und Kunden](TEAM.de.md#agenturen-und-kunden).
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
   Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
 

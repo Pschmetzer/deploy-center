@@ -18,6 +18,8 @@ struct Account: Codable, Equatable, Identifiable {
     var color: String? = nil
     /// Not read while paused; the key stays.
     var paused: Bool = false
+    /// The client's contract ended (IDEEN-74 1143): never read again, its audit lines stay; Tenants.removal deletes the rest.
+    var ended: Date? = nil
     /// Belongs to the company: never in an export or a shared text with its label.
     var company: Bool = false
     var lastUsed: Date? = nil
@@ -131,7 +133,7 @@ enum Accounts {
         var lines = [L("Provider\tLabel\tRole\tKey age (days)\tState", "Anbieter\tEtikett\tRolle\tSchlüsselalter (Tage)\tZustand")]
         for a in list {
             let age = KeyHealth.ageDays(savedAt: a.keySavedAt, now: now).map(String.init) ?? "–"
-            let state = a.paused ? L("paused", "pausiert") : readOnly(a) ? L("read-only", "nur lesen") : L("active", "aktiv")
+            let state = a.ended != nil ? L("ended", "beendet") : a.paused ? L("paused", "pausiert") : readOnly(a) ? L("read-only", "nur lesen") : L("active", "aktiv")
             lines.append([a.provider, shown(a, in: list, masked: masked), a.role ?? "–", age, state].joined(separator: "\t"))
         }
         return lines.joined(separator: "\n")
@@ -165,7 +167,7 @@ enum Accounts {
     /// Accounts unused for 60 days or more (and not paused): offer to remove them, so no key lies around.
     static func stale(_ list: [Account], now: Date) -> [Account] {
         list.filter { a in
-            guard !a.paused, let d = a.lastUsed ?? a.keySavedAt else { return false }
+            guard !a.paused, a.ended == nil, let d = a.lastUsed ?? a.keySavedAt else { return false }
             return now.timeIntervalSince(d) >= Double(staleDays) * 86_400
         }
     }
@@ -244,7 +246,7 @@ enum Accounts {
     /// The order to read accounts in: the active one first, then by remaining limit (most first); paused ones and those
     /// with no remaining limit are left out. At most <parallel> per round.
     static func schedule(_ list: [Account], active: String?, remaining: [String: Int], parallel: Int) -> [[String]] {
-        let ready = list.filter { !$0.paused && !readOnly($0) && (remaining[$0.id] ?? 1) > 0 }
+        let ready = list.filter { Tenants.reads($0) && !readOnly($0) && (remaining[$0.id] ?? 1) > 0 }
         let sorted = ready.sorted { a, b in
             if (a.id == active) != (b.id == active) { return a.id == active }
             let ra = remaining[a.id] ?? Int.max, rb = remaining[b.id] ?? Int.max
