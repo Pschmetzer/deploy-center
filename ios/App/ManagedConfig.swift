@@ -47,6 +47,8 @@ struct ManagedConfig: Equatable {
     var allowKeyEdit: Bool?
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
+    /// Addresses the shared deploy report is addressed to (IDEEN-74 N 1026): the mail draft fills them in; at most 20.
+    var reportRecipients: [String]?
     var allowShareSheet: Bool?
     var allowWidgetsDetails: Bool?
     var allowLiveActivities: Bool?
@@ -93,7 +95,7 @@ struct ManagedConfig: Equatable {
         ("supportEmail", "string"), ("workHours", "string"), ("timeZone", "string"),
         ("jailbreakPolicy", "string"), ("minimumOSVersion", "string"), ("screenshotProtection", "boolean"), ("managedPasteboard", "boolean"),
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
-        ("freezeCalendar", "string[]"),
+        ("freezeCalendar", "string[]"), ("reportRecipients", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -234,6 +236,12 @@ struct ManagedConfig: Equatable {
                 } else { c.problems.append("freezeCalendar: \(f) must look like 2026-12-20/2027-01-02 or 2026-12-20T18:00/2027-01-02T08:00") }
             }
             c.freezeCalendar = spans
+        }
+        if let l = list("reportRecipients") {
+            let bad = l.filter { AccountIdentity.domain(ofEmail: $0) == nil }
+            if !bad.isEmpty { c.problems.append("reportRecipients: \(bad.joined(separator: ", ")) is not an e-mail address") }
+            else if l.count > 20 { c.problems.append("reportRecipients: at most 20 addresses") }
+            else { c.reportRecipients = l.map { $0.lowercased() } }
         }
         c.problems.sort()
         return c

@@ -166,6 +166,7 @@ ein; die Schlüssel und was sie bewirken stehen in [KEYS.de.md](KEYS.de.md) und 
   Verbindung nicht benutzt wird).
 - `allowedEmailDomains` lässt nur Konten mit Firmenadresse zu; ein privates Vercel- oder Render-Konto wird in den
   Einstellungen genannt und nicht benutzt.
+- `reportRecipients` (bis zu 20 E-Mail-Adressen) trägt ein, an wen ein geteilter Deploy-Bericht geht.
 
 ## Konten und Teams
 

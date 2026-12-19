@@ -37,6 +37,7 @@ step "docs/CLI.md and deploys help agree, every setting documented" python3 -I s
 step "docs and man page up to date" python3 -I scripts/check-docs.py
 step "English and German texts" python3 -I scripts/check-strings.py
 step "the phone feed's Swift model reads only fields the CLI sends" python3 -I scripts/check-phone-feed.py
+step "the iPhone report has the sections of deploys report" python3 -I scripts/check-report-sections.py
 step "VERSION, website and appcast agree" python3 -I scripts/check-release.py
 step "workflows pinned, scripts set -e or -u" bash -c 'python3 -I scripts/check-workflows.py && python3 -I scripts/check-script-flags.py'
 step "App Store texts fit, What's New matches the iPhone version" python3 -I scripts/check-appstore.py

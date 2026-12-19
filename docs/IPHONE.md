@@ -157,6 +157,7 @@ keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-conf
   `allowMacLink = false` (and `allowLinkedKeys = false` so a key from an earlier link is not used).
 - `allowedEmailDomains` lets only accounts with a company address in; a private Vercel or Render account is named in
   Settings and not used.
+- `reportRecipients` (up to 20 e-mail addresses) fills in who a shared deploy report is addressed to.
 
 ## Accounts and teams
 
