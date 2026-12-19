@@ -1,140 +1,329 @@
 # shellcheck shell=bash
-# lib/x-phone-feed.sh — `deploys phone-feed`: what the iPhone app cannot read itself, as one small versioned JSON. The Mac
-# app hands it to the phone with the autopilot state (iCloud Keychain, shared/PhoneLink.swift). Sourced by deploys.
-# Reads only; starts nothing. The format: docs/phone-feed.schema.json and shared/DeploySnapshotPhoneFeed.swift.
-# x-command: phone-feed | deploys of today and the week, freeze, on call, Claude sessions, savings and TLS for the iPhone app (reads only) | deploys phone-feed [--json] [--mask] [--refresh]
+# lib/x-phone-feed.sh — `deploys phone-feed`: what the iPhone app cannot read itself, in one small versioned JSON document the
+# Mac app hands to the phone (iCloud Keychain item "phonefeed", docs/IDEEN-72-ios.md "Offen für Mac (Brücke)").
+#
+#   deploys phone-feed [--json]                    from this Mac's files and the parts kept from the last refresh
+#   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude, secrets)
+#   deploys phone-feed --refresh-all [--json]      asks again for every part (--part <name>: only that one)
+#   deploys phone-feed status [--json]             each kept part: fresh, due, too old, never read; the feed's size
+#
+# Read from local files every time (fast, no network): deploys today and failed (local day), deploys a day for 14 days
+# (a sparkline), build minutes and cost of the last 7 days (the journal, priced with `deploys price`), the deploy window
+# (window.json: closed now, why, the rules), who is on call (`deploys oncall`) and observer mode (`readonly`: on, and by env,
+# file or team). Kept between refreshes in
+# <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, and the project and team lines of
+# `deploys project-budget` and `deploys team-budget` that are near or over, every 6 h), the savings since
+# auto-deploy went off (`deploys ledger --json`, daily), certificate and registration expiry of the custom domains
+# (`deploys domains --json`, `deploys domains-expiry --json`, daily) and the Claude session counts (`deploys
+# desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
+# lines look like a secret (`deploys secrets <project> --json`, hourly; the count and file names, never the line). A part that was never read, failed or is too old (2 × its interval, at least
+# an hour) is null: unknown, never 0. Only counts, dates, names of projects and domains and the window's own reasons go
+# in: no key, no token, no env value, no commit text, no session title. Starts nothing. Every field: the golden file
+# ios/Tests/fixtures/phonefeed-v1.json (a newer version only adds fields; a change that breaks must raise "version").
+# Sourced by deploys; uses SELF, CONFIG_DIR, WINDOW, window_json, journal_file, load_savings, sv_rate, atomic_write, die_usage, json.
+# Tests (DEPLOYS_TESTING=1 only): DEPLOYS_PHONE_FEED_NOW (epoch), DEPLOYS_PHONE_FEED_SELF (a stand-in for deploys).
+# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, Claude, secrets in waiting changes) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]
 
-# Version of the format. A reader takes any version: every field is optional, unknown is null (never 0), and a change
-# that a reader of minReader could misread renames the field instead. minReader goes up only then.
-PHONE_FEED_VERSION=1
-PHONE_FEED_MIN_READER=1
-# The parts that need the network (savings, certificates) are kept this long; older ones are unknown (null).
-PHONE_FEED_KEEP=$((48 * 3600))
-# iCloud Keychain carries small items well: the feed stays under 4 KB (tests/phone-feed-tests.sh checks it).
+PF_FORMAT="deploy-center-phone-feed"
+PF_VERSION=1
+PF_PARTS="budget savings domains claude secrets"
 
-phone_feed_cache() { echo "$CONFIG_DIR/phone-feed-cache.json"; }
+pf_dir() { echo "$CONFIG_DIR/phone-feed"; }
+pf_testing() { [ "${DEPLOYS_TESTING:-}" = 1 ]; }
+pf_now() { if pf_testing && [ -n "${DEPLOYS_PHONE_FEED_NOW:-}" ]; then echo "$DEPLOYS_PHONE_FEED_NOW"; else date +%s; fi; }
+pf_self() { if pf_testing && [ -n "${DEPLOYS_PHONE_FEED_SELF:-}" ]; then echo "$DEPLOYS_PHONE_FEED_SELF"; else echo "$SELF"; fi; }
 
-# phone_feed_from <now epoch> <window JSON> <on call JSON> <control count JSON or null> <cache JSON> <readonly true|false> <mask true|false>;
-# stdin: the journal. Prints the feed. Pure: the tests feed it directly. Days are local days (TZ).
-phone_feed_from() {
-  jq -cRs --argjson now "$1" --argjson w "$2" --argjson oc "$3" --argjson ctl "$4" --argjson cache "$5" \
-     --argjson ro "$6" --argjson mask "$7" --argjson keep "$PHONE_FEED_KEEP" \
-     --argjson v "$PHONE_FEED_VERSION" --argjson minr "$PHONE_FEED_MIN_READER" '
+# pf_offset <epoch> [<time zone>]: the offset from UTC at that moment, in seconds (+0100 → 3600), of the local or the named
+# time zone. GNU and BSD date.
+pf_offset() {
+  local z s h m
+  z="$( [ -z "${2:-}" ] || export TZ="$2"
+    case "$(uname)" in Darwin|*BSD) date -r "$1" +%z ;; *) date -d "@$1" +%z ;; esac 2>/dev/null)" || z=""
+  [[ "$z" =~ ^[+-][0-9]{4}$ ]] || { echo 0; return 0; }
+  s="${z:0:1}"; h=$((10#${z:1:2})); m=$((10#${z:3:2}))
+  if [ "$s" = - ]; then echo $(( -(h * 3600 + m * 60) )); else echo $(( h * 3600 + m * 60 )); fi
+}
+
+# pf_interval <part>: seconds between two refreshes of a part.
+pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets) echo 3600 ;; *) echo 86400 ;; esac; }
+
+# pf_local_from <now> <rates JSON {"vercel": usd/min}>: stdin is the journal. Pure but for the time zone (TZ).
+# {deploys:{day, total, live, failed, perDay[14], failedPerDay[14]}, costs:{days, builds, minutes, usd, complete, priced}}
+# A deploy is a line that ended (live, forced, failed, cancelled), as `deploys fail-cost` counts; days are local, oldest first.
+# Each time gets the offset of its own date (strflocaltime), not that of now: across a change of summer time a deploy
+# just after midnight stays on its day.
+pf_local_from() {
+  jq -cRs --argjson now "$1" --argjson rate "$2" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
-    def day: strflocaltime("%Y-%m-%d");
-    def int: if type == "number" then floor else null end;
-    def fresh($at): ($at | type) == "number" and ($now - $at) <= $keep and ($now - $at) >= -300;
-    def iso: todate;
-    ($now | day) as $today
-    # Calendar days from the local date of today (noon UTC of it, minus whole days): a change of summer time skips none.
-    | [($today + "T12:00:00Z" | fromdateiso8601) as $noon | range(6; -1; -1) | ($noon - . * 86400) | strftime("%Y-%m-%d")] as $days
-    | [split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t <= $now)
-        | . + {d: (.t | day)} | select(.d >= $days[0])] as $l
-    | def count($d; $r): [$l[] | select(.d == $d and .result == $r)] | length;
-    {version: $v, minReader: $minr, at: ($now | iso),
-     deploys: {day: $today, live: count($today; "live"), failed: count($today; "failed"),
-               week: [$days[] | {day: ., live: count(.; "live"), failed: count(.; "failed")}]},
-     freeze: (if ($w.configured // false) | not then null
-              else {active: ($w.denied // false), reason: (if $w.denied == true and ($mask | not) then ($w.reason // null | if . == null then null else tostring | .[0:80] end) else null end),
-                    until: (if $w.denied == true and ($w.untilAt | type) == "number" then ($w.untilAt | floor | iso) else null end),
-                    rules: ($w.rules // null | int)} end),
-     oncall: (if ($oc.now // null) == null and ($oc.next // null) == null then null
-              else {now: (if $mask and $oc.now != null then "someone" else $oc.now end),
-                    next: (if $mask and $oc.next != null then "someone" else $oc.next end), nextFrom: ($oc.nextFrom // null)} end),
-     claude: (if $ctl == null then null
-              else {live: ($ctl.live | int), stuck: ($ctl.stuck | int), asking: ($ctl.asking | int), waiting: ($ctl.waiting | int)} end),
-     cost: (if fresh($cache.costAt) and ($cache.cost | type) == "object" then
-              # 0 of an incomplete total means no saving had a price: unknown, not $0. A partial sum above 0 stays,
-              # complete false says it is too low.
-              ($cache.cost | {savedUsd: (if .total.usd == 0 and .total.usdComplete == false then null else (.total.usd // null) end),
-                              skipped: (.total.skipped | int), since: (.since // null),
-                              days: (.days // null), complete: .total.usdComplete, asOf: ($cache.costAt | iso)})
-            else null end),
-     tls: (if fresh($cache.tlsAt) and ($cache.tls | type) == "object" then
-             ($cache.tls | {warnDays: (.warnDays | int), problems: (.problems | int),
-               soonest: ([(.domains // [])[] | select(.kind == "custom" and (.daysLeft | type) == "number")] | sort_by(.daysLeft) | .[0:3]
-                         | to_entries | map(.key as $i | .value
-                         | {host: (if $mask then "domain \($i + 1)" else (.host | tostring | .[0:80]) end),
-                            project: (if $mask then "project \($i + 1)" else (.name | tostring | .[0:60]) end),
-                            daysLeft: (.daysLeft | int)})),
-               asOf: ($cache.tlsAt | iso)})
-           else null end),
-     readonly: $ro}'
+    def r2: . * 100 | round / 100;
+    def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
+    def dayno: strflocaltime("%Y-%m-%d") + "T00:00:00Z" | fromdateiso8601 / 86400 | floor;
+    ($now | dayno) as $today | ($today - 13) as $start
+    | [split("\n")[] | fromjson? | select(type == "object" and ended) | . + {t: ts}
+        | select(.t != null and .t <= $now) | . + {d: (.t | dayno)} | select(.d >= $start)
+        | {d, t, ok: (.result == "live" or .result == "forced"), failed: (.result == "failed"),
+           platform: ((.platform // "") | tostring | ascii_downcase),
+           sec: (if (.seconds | type) == "number" and .seconds > 0 then .seconds else 0 end)}] as $ev
+    | [$ev[] | select(.d == $today)] as $day
+    | [$ev[] | select(.t >= $now - 7 * 86400)] as $week
+    | ($week | map(select(.sec > 0)) | group_by(.platform) | map({p: .[0].platform, sec: (map(.sec) | add)})) as $byp
+    | ($byp | map(select($rate[.p] != null) | .sec / 60 * $rate[.p]) | add) as $usd
+    | {deploys: {day: ($today * 86400 | strftime("%Y-%m-%d")), total: ($day | length),
+                 live: ($day | map(select(.ok)) | length), failed: ($day | map(select(.failed)) | length),
+                 perDay: [range($start; $today + 1) as $d | $ev | map(select(.d == $d)) | length],
+                 failedPerDay: [range($start; $today + 1) as $d | $ev | map(select(.d == $d and .failed)) | length]},
+       costs: {days: 7, builds: ($week | length), minutes: (($week | map(.sec) | add // 0) / 60 | r2),
+               usd: (if $usd == null then null else ($usd | r2) end),
+               complete: all($byp[]; $rate[.p] != null), priced: (($rate | length) > 0)}}'
 }
 
-# phone_feed_oncall: {now, next, nextFrom} from the rota, a swap of today counted; {} without a rota.
-phone_feed_oncall() {
-  local t; t="$(oncall_today)"
-  oncall_load | jq -c --arg t "$t" --argjson s "$(oncall_swaps)" '
-    {now: ($s[$t] // ([.[] | select(.from <= $t)] | last | .name) // null),
-     next: ([.[] | select(.from > $t)] | first | .name // null), nextFrom: ([.[] | select(.from > $t)] | first | .from // null)}' 2>/dev/null || echo '{}'
+# pf_freeze <now>: {configured, closedNow, reason, changesAt, nextReason, rules:[{days, dates, from, to, reason, projects}]} of
+# window.json (at most 30 rules, 20 dates and 20 projects each), or {configured:false}. changesAt: when the window for all
+# projects next opens (closed now) or closes (open now), within 8 days, else null; nextReason: why it closes then. Reads only.
+pf_freeze() {
+  [ -n "${WINDOW:-}" ] && [ -f "$WINDOW" ] || { echo '{"configured":false,"closedNow":false,"reason":null,"changesAt":null,"nextReason":null,"rules":[]}'; return 0; }
+  local w tz next; w="$( (window_json) 2>/dev/null)" || w=""
+  tz="$(jq -r '.tz // empty | strings' "$WINDOW" 2>/dev/null)" || tz=""
+  [[ -z "$tz" || "$tz" =~ ^[A-Za-z0-9_+/-]+$ ]] && case "$tz" in /*|*..*) false ;; esac || tz=""
+  next="$(pf_freeze_next "$1" "$(pf_offset "$1" "$tz")" < "$WINDOW" 2>/dev/null)" || next=""
+  jq -c --argjson w "${w:-null}" --argjson n "${next:-null}" '
+    def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:120];
+    def list($n): if type == "array" then map(clean) | .[0:$n] else null end;
+    {configured: true, closedNow: (if ($w | type) == "object" then $w.denied else null end), reason: (if $w.denied == true then ($w.reason | clean) else null end),
+     changesAt: ($n.at // null), nextReason: (if $n.reason == null then null else ($n.reason | clean) end),
+     rules: [(.deny // [])[] | objects | {days: (.days | list(7)), dates: (.dates | list(20)), from: (.from // "00:00" | clean),
+             to: (.to // "24:00" | clean), reason: (if .reason == null then null else (.reason | clean) end), projects: (.projects | list(20))}] | .[0:30]}' \
+    "$WINDOW" 2>/dev/null || echo '{"configured":true,"closedNow":null,"reason":null,"changesAt":null,"nextReason":null,"rules":[]}'
 }
 
-# phone_feed_refresh: the parts that need the network, into the cache (savings ledger, certificates). A part that
-# fails keeps its older copy. Only the parts read here are written, onto the cache as it is then: a refresh that ran
-# at the same time and finished first keeps what it read.
-phone_feed_refresh() {
-  local f c now cost tls up='{}'; f="$(phone_feed_cache)"; now="$(date +%s)"
-  cost="$("$SELF" ledger --json 2>/dev/null)" || cost=""
-  if printf '%s' "$cost" | jq -e 'type == "object" and (.total | type) == "object"' >/dev/null 2>&1; then
-    up="$(jq -c --argjson x "$cost" --argjson at "$now" '. + {cost: ($x | {since, days, total: (.total | {usd, skipped, usdComplete})}), costAt: $at}' <<<"$up")"
-  fi
-  # deploys domains exits 1 when a certificate is close to its end, and when a host could not be listed: complete tells
-  # them apart. A part of the hosts is no answer (an expiring certificate of the missing host would drop out).
-  tls="$("$SELF" domains --json 2>/dev/null)" || true
-  if printf '%s' "$tls" | jq -e 'type == "object" and (.domains | type) == "array" and .complete == true' >/dev/null 2>&1; then
-    up="$(jq -c --argjson x "$tls" --argjson at "$now" '. + {tls: ($x | {warnDays, problems, domains: [.domains[] | {name, host, kind, daysLeft}]}), tlsAt: $at}' <<<"$up")"
-  fi
-  [ "$up" != '{}' ] || return 0
-  c="$(jq -c 'if type == "object" then . else {} end' "$f" 2>/dev/null)" || c='{}'
-  [ -n "$c" ] || c='{}'
-  jq -c --argjson up "$up" '. + $up' <<<"$c" | atomic_write "$f" || echo "Warning: could not keep the network parts in $f" >&2
+# pf_freeze_next <now> <offset of the window's time zone>: stdin is window.json. {at, reason} of the first moment within 8 days
+# at which the deploy window (all projects, as `deploys freeze` reads it: WINDOW_RULE) is not as it is now, or null. Only the
+# rules' own times are looked at (and midnight): the window can change at no other minute. A daylight saving change inside
+# the 8 days is not followed (the times may then be an hour off).
+pf_freeze_next() {
+  jq -c --argjson now "$1" --argjson off "$2" --arg proj "" '
+    def hm: split(":") | (.[0] | tonumber) * 60 + ((.[1] // "0") | tonumber);
+    def ok: type == "string" and test("^([01][0-9]|2[0-3]):[0-5][0-9]$");
+    . as $doc | (($now + $off) / 86400 | floor) as $lday
+    | ((["00:00"] + [(.deny // [])[] | objects | .from, .to | select(ok)]) | unique) as $times
+    | ($now + $off | strftime("%H:%M")) as $nowtime
+    | [ {t: $now, local: ($now + $off), time: $nowtime},
+        (range(0; 9) as $d | (($lday + $d) * 86400) as $b | $times[] | ($b + hm * 60) as $l
+          | select($l - $off > $now) | {t: ($l - $off), local: $l, time: .}) ]
+    | sort_by(.t)
+    | map(. as $c | ($c.local | strftime("%Y-%m-%d")) as $date | ($c.local | strftime("%a") | ascii_downcase) as $day | $c.time as $time
+          | $doc | ('"$WINDOW_RULE"') | {t: $c.t, denied, reason})
+    | .[0] as $first | (.[1:] | map(select(.denied != $first.denied)) | .[0]) as $x
+    | if $x == null then null else {at: ($x.t | todate), reason: (if $x.denied then $x.reason else null end)} end'
 }
 
-# phone_feed_until <now epoch> <now parts "fri 16:00 2026-12-18"> <next change JSON or null>: when a closed window opens
-# again, as epoch seconds, or nothing. The next change (handover_next, every rule and the rules past midnight counted)
-# is wall-clock time in the window's zone: its distance from now is added to now.
-phone_feed_until() {
-  jq -rn --argjson now "$1" --arg p "$2" --argjson nx "$3" '
-    def wall($s): ($s | split(" ")) as $x | ($x[2] + "T" + $x[1] + ":00Z") | fromdateiso8601;
-    if ($nx | type) == "object" and $nx.closes == false then ($now - ($now % 60)) + (wall($nx.at) - wall($p)) else empty end' 2>/dev/null
+# pf_oncall: {name, since, swap} of today, or null (nobody, or no lib/x-oncall.sh).
+pf_oncall() {
+  declare -F x_oncall_main >/dev/null || { echo null; return 0; }
+  local o; o="$( (json=1; x_oncall_main now) 2>/dev/null)" || o=""
+  jq -c 'if (.name | type) == "string" then {name: .name, since: .since, swap: (.swap // false)} else null end' <<<"${o:-null}" 2>/dev/null || echo null
+}
+
+# pf_shape <part>: stdin is the command's JSON (several documents for domains); out the part as the feed carries it, or
+# nothing when it does not read. Pure.
+pf_shape() {
+  case "$1" in
+    # The shared budget ({shared: <deploys budget --json>}), then the lines per project and per Vercel team when they exist:
+    # only the ones near or over their line go on.
+    budget) jq -cs '
+      ([.[] | objects | select(has("shared"))][0] // error("no budget")).shared as $b
+      | ([.[] | objects | (.projects? // empty) | arrays | .[] | objects | {kind: "project", name: (.project // "" | tostring)} + .]
+         + [.[] | objects | (.teams? // empty) | arrays | .[] | objects | {kind: "team", name: (.name // .team // "" | tostring)} + .]
+         | map({kind, name: (.name | .[0:80]), monthlyUsd, projectedUsd: (.projectedUsd // null), percent: (.percent // null), warning: (.warning // null)})) as $lines
+      | (if $b == null then {configured: false}
+         elif ($b.monthlyUsd | type) == "number" then {configured: true, monthlyUsd: $b.monthlyUsd, spentUsd: ($b.spentUsd // null),
+           percent: (if ($b.spentUsd | type) == "number" and $b.monthlyUsd > 0 then ($b.spentUsd * 100 / $b.monthlyUsd | round) else null end),
+           over: (if ($b.spentUsd | type) == "number" then $b.spentUsd > $b.monthlyUsd else null end)}
+         else error("no budget") end)
+      + {lines: ($lines | map(select(.warning == "over" or .warning == "near")) | sort_by([(if .warning == "over" then 0 else 1 end), -(.percent // 0), .name]) | .[0:10]),
+         linesTotal: ($lines | length)}' ;;
+    # 0 of an incomplete total means no saving had a price: unknown, not $0. A partial sum above 0 stays (complete false).
+    savings) jq -c 'if (.total | type) == "object" then {since: (.since // null), skipped: (.total.skipped // 0),
+        usd: (if .total.usd == 0 and .total.usdComplete == false then null else (.total.usd // null) end),
+        complete: (.total.usdComplete // false)} else error("no ledger") end' ;;
+    # A certificate list with a host that could not be listed (complete false) is no reading: the missing host would drop
+    # its warning. The kept part stays until a whole list comes.
+    domains) jq -cs '
+      ([.[] | select(type == "object" and (.domains | type) == "array")]
+       | if length == 0 then error("no domains") elif any(.[]; .complete == false) then error("a partial list") else . end) as $docs
+      | [ $docs[] | .domains[] | objects
+          | if has("host") and (has("domain") | not) then select(.kind == "custom") | {host, kind: "tls", daysLeft, state}
+            else {host: .domain, kind: "registration", daysLeft, state} end ]
+      | unique_by([.kind, .host]) | sort_by([(.daysLeft // 999999), .host])
+      | {problems: ([.[] | select(.state == "warn" or .state == "expired")] | length), total: length, list: .[0:10]}' ;;
+    claude) jq -c 'if (.totals | type) == "object" then
+        {running: .totals.running, waiting: .totals.waiting, done: .totals.done, stopped: .totals.stopped, open: .totals.open,
+         cloudOpen: (.cloud.totals.open // null), cloudDone: (.cloud.totals.done // null)} else error("no sessions") end' ;;
+    # One document per waiting project: {platform, name, id, scan: <deploys secrets --json> or null}. Only the count and the
+    # file names go on: the masked line itself stays on the Mac.
+    secrets) jq -cs '
+      def clean: tostring | gsub("[\\x00-\\x1f\\x7f]"; " ") | .[0:160];
+      [.[] | objects | select((.name | type) == "string")
+        | {platform: (.platform // "" | clean), name: (.name | clean), id: (.id // null),
+           found: (if (.scan.found | type) == "number" then .scan.found else null end),
+           files: (if (.scan.hits | type) == "array" then [.scan.hits[] | .file // empty | clean] | unique | .[0:5] else [] end),
+           partial: (.scan.partial // false)}]
+      | {scanned: (map(select(.found != null)) | length), found: (map(.found // 0) | add // 0),
+         projects: (sort_by([-(.found // -1), .name]) | .[0:20])}' ;;
+  esac
+}
+
+# pf_secrets_rows <deploys>: the waiting projects (`deploys changed --json`, at most 20) with the scan of each
+# (`deploys secrets <platform>:<name> --json`, which reads GitHub's compare of live and the branch). Nothing when the list
+# does not read.
+pf_secrets_rows() {
+  local rows pl nm id sc
+  rows="$(bash "$1" changed --json 2>/dev/null | jq -r 'if type == "array" then .[0:20][] | [(.platform // ""), (.name // ""), (.id // "")] | @tsv else error("no list") end' 2>/dev/null)" || return 0
+  while IFS=$'\t' read -r pl nm id; do
+    [ -n "$nm" ] || continue
+    sc="$(bash "$1" secrets "${pl:+$pl:}$nm" --json 2>/dev/null)" || true
+    jq -e 'type == "object"' <<<"${sc:-null}" >/dev/null 2>&1 || sc=null
+    jq -nc --arg p "$pl" --arg n "$nm" --arg i "$id" --argjson s "$sc" '{platform: $p, name: $n, id: (if $i == "" then null else $i end), scan: $s}'
+  done <<<"$rows"
+  [ -n "$rows" ] || echo '{}'
+}
+
+# pf_fetch <part>: the part read anew through deploys itself (the network for all but claude), shaped; nothing on failure.
+pf_fetch() {
+  local s; s="$(pf_self)"
+  case "$1" in
+    budget) bash "$s" budget --json 2>/dev/null | jq -c '{shared: .}' 2>/dev/null
+      [ ! -s "$CONFIG_DIR/project-budgets.json" ] || bash "$s" project-budget --json 2>/dev/null
+      [ ! -s "$CONFIG_DIR/team-budgets.json" ] || bash "$s" team-budget --json 2>/dev/null ;;
+    savings) bash "$s" ledger --json 2>/dev/null ;;
+    domains) bash "$s" domains --json 2>/dev/null; bash "$s" domains-expiry --json --exit-zero 2>/dev/null ;;
+    claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
+    secrets) pf_secrets_rows "$s" ;;
+  esac | pf_shape "$1" 2>/dev/null
+}
+
+# pf_refresh <now> <force 0|1>: reads again the parts that are due (or all); a failed read keeps the old file.
+pf_refresh() {
+  local p f at d
+  mkdir -p "$(pf_dir)" 2>/dev/null && chmod 700 "$(pf_dir)" 2>/dev/null || return 0
+  for p in $PF_PARTS; do
+    f="$(pf_dir)/$p.json"
+    at="$(jq -r '.at // 0 | numbers' "$f" 2>/dev/null)" || at=0; [[ "${at:-}" =~ ^[0-9]+$ ]] || at=0
+    [ "$2" = 1 ] || [ $(( $1 - at )) -ge "$(pf_interval "$p")" ] || continue
+    d="$(pf_fetch "$p")" || d=""
+    [ -n "$d" ] || continue
+    jq -c --argjson at "$1" '{at: $at, data: .}' <<<"$d" 2>/dev/null | atomic_write "$f" 2>/dev/null || true
+  done
+}
+
+# pf_cached <part> <now>: the kept part with its time ({asOf} added), or null when missing, unreadable or too old.
+pf_cached() {
+  local max; max=$(( $(pf_interval "$1") * 2 )); [ "$max" -ge 3600 ] || max=3600
+  jq -c --argjson now "$2" --argjson max "$max" 'if (.at | type) == "number" and (.data | type) == "object" and ($now - .at) <= $max and .at <= $now + 300
+    then .data + {asOf: (.at | todate)} else null end' "$(pf_dir)/$1.json" 2>/dev/null || echo null
+}
+
+pf_rates() {
+  local rates="{}" pl r
+  declare -F sv_rate >/dev/null || ! declare -F load_savings >/dev/null || load_savings 2>/dev/null
+  declare -F sv_rate >/dev/null || { echo "$rates"; return 0; }
+  for pl in vercel render; do
+    r="$(sv_rate "$pl")"
+    [[ "$r" =~ ^[0-9]+([.][0-9]+)?$ ]] || continue
+    rates="$(jq -c --arg p "$pl" --argjson r "$r" '. + {($p): $r}' <<<"$rates")"
+  done
+  echo "$rates"
+}
+
+# pf_readonly: observer mode as `deploys` enforces it (require_write): {on, by} with by "env" (DEPLOYS_READONLY), "file"
+# (`deploys readonly on`) or "team" (the shared observers list), so the iPhone can say why it should not deploy either.
+# Where it comes from, never the path or the list.
+pf_readonly() {
+  local by="" w
+  w="$(readonly_from)"
+  case "$w" in "") ;; DEPLOYS_READONLY*) by="env" ;; *) by="file" ;; esac
+  if [ -z "$by" ] && team_on && [ -n "$(team_observer_from 2>/dev/null)" ]; then by=team; fi
+  if [ -n "$by" ]; then printf '{"on":true,"by":"%s"}' "$by"; else printf '{"on":false,"by":null}'; fi
+}
+
+# pf_build <now>: the whole feed.
+pf_build() {
+  local now="$1" jf local_ parts="{}" p
+  jf="$(journal_file)"
+  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)")" || local_=""
+  [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
+  for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
+  jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \
+    --argjson ro "$(pf_readonly)" --argjson parts "$parts" \
+    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro} + $parts' <<<"$local_"
+}
+
+pf_print() {
+  jq -r '
+    def money: if . == null then "?" else "$\(. * 100 | round / 100)" end;
+    def bar: . as $a | ($a | max) as $m | [$a[] | if . == 0 then "·" elif $m == 0 then "·"
+      else ["▁","▂","▃","▄","▅","▆","▇","█"][((. * 8 / $m) | ceil) - 1 | if . < 0 then 0 elif . > 7 then 7 else . end] end] | join("");
+    "For the iPhone (\(.at)):",
+    (if .deploys then "  Deploys today: \(.deploys.total) (\(.deploys.failed) failed)  14 days: \(.deploys.perDay | bar)" else "  Deploys: unknown" end),
+    (if .costs then "  Builds, 7 days: \(.costs.minutes) min, \(.costs.usd | money)\(if .costs.complete | not then " (not every platform has a price: deploys price)" else "" end)" else empty end),
+    "  Deploy window: \(if .freeze.configured | not then "none" elif .freeze.closedNow then "closed now (\(.freeze.reason))" else "open now, \(.freeze.rules | length) rule(s)" end)",
+    "  On call: \(.oncall.name // "nobody")",
+    "  Observer mode: \(if .readonly.on then "on (\(.readonly.by)): the iPhone should not deploy either" else "off" end)",
+    "  Budget: \(if .budget == null then "unknown" elif .budget.configured | not then "none" else "\(.budget.spentUsd | money) of \(.budget.monthlyUsd | money)" end)\(if (.budget.lines // []) | length > 0 then ", near or over a line: \(.budget.lines | map(.name) | join(", "))" else "" end)",
+    "  Savings: \(if .savings == null then "unknown" else "\(.savings.usd | money), \(.savings.skipped) builds skipped since \(.savings.since // "?")" end)",
+    "  Domains: \(if .domains == null then "unknown" else "\(.domains.total) checked, \(.domains.problems) to renew soon" end)",
+    "  Claude: \(if .claude == null then "unknown" else "\(.claude.running) running, \(.claude.waiting) waiting on you, \(.claude.done) done" end)",
+    "  Secrets in waiting changes: \(if .secrets == null then "unknown" elif .secrets.found == 0 then "none found in \(.secrets.scanned) project(s)" else "\(.secrets.found) line(s) look like a secret: deploys secrets <project>" end)",
+    (if [.budget, .savings, .domains, .claude, .secrets] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
+}
+
+# pf_status <now>: each kept part with its time, its interval and whether it is fresh, due, too old (shown as unknown),
+# never read or damaged, and the size of the whole feed in bytes. Reads only.
+pf_status() {
+  local p f max rows="[]" at
+  for p in $PF_PARTS; do
+    f="$(pf_dir)/$p.json"; max=$(( $(pf_interval "$p") * 2 )); [ "$max" -ge 3600 ] || max=3600
+    if [ ! -e "$f" ]; then at=never
+    else at="$(jq -r 'if (.at | type) == "number" and (.data | type) == "object" then .at else "damaged" end' "$f" 2>/dev/null)" || at=damaged; fi
+    rows="$(jq -c --arg p "$p" --arg at "${at:-damaged}" --argjson now "$1" --argjson iv "$(pf_interval "$p")" --argjson max "$max" '. + [
+      ($at | tonumber? // null) as $t
+      | {part: $p, intervalMinutes: ($iv / 60), at: (if $t == null then null else ($t | todate) end),
+         ageMinutes: (if $t == null then null else (($now - $t) / 60 | floor) end),
+         state: (if $at == "never" then "never" elif $t == null then "damaged" elif ($now - $t) > $max then "too old"
+                 elif ($now - $t) >= $iv then "due" else "fresh" end)}]' <<<"$rows")"
+  done
+  jq -c --argjson b "$(pf_build "$1" | wc -c | tr -d ' ')" '{bytes: $b, parts: .}' <<<"$rows"
+}
+
+pf_status_print() {
+  jq -r 'def age: if . == null then "" elif . < 120 then "\(.) min ago" elif . < 2880 then "\(. / 60 | floor) h ago" else "\(. / 1440 | floor) d ago" end;
+    def pad($n): . + (" " * ([$n - length, 1] | max));
+    "Parts kept for the iPhone (deploys phone-feed --refresh reads the due ones):",
+    (.parts[] | "  \(.part | pad(9))\(.state | pad(9))\(.ageMinutes | age | pad(12))every \(if .intervalMinutes < 60 then "\(.intervalMinutes) min" else "\(.intervalMinutes / 60) h" end)"),
+    "The whole feed: \(.bytes) bytes."'
 }
 
 x_phone_feed_main() {
-  local mask=false refresh="" w ctl ro=false cache out
+  local refresh="" now only="" usage="Usage: deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]"
+  if [ "${1:-}" = status ]; then
+    shift; [ "$#" = 0 ] || [ "$*" = --json ] || die_usage "Usage: deploys phone-feed status [--json]"
+    [ "$#" = 0 ] || json=1
+    if [ "${json:-0}" = 1 ]; then pf_status "$(pf_now)"; else pf_status "$(pf_now)" | pf_status_print; fi
+    return 0
+  fi
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --mask) mask=true ;;
-      --refresh) refresh=1 ;;
-      *) die_usage "Usage: deploys phone-feed [--json] [--mask] [--refresh]" ;;
+      --refresh) refresh="${refresh:-0}" ;;
+      --refresh-all) refresh=1 ;;
+      --part) case " $PF_PARTS " in *" ${2:-} "*) [ -n "${2:-}" ] ;; *) false ;; esac || die_usage "--part takes one of: $PF_PARTS"; only="$2"; shift ;;
+      --json) json=1 ;;
+      -h|--help) echo "$usage"; return 0 ;;
+      *) die_usage "Unknown option $1. $usage" ;;
     esac
     shift
   done
-  [ -z "$refresh" ] || phone_feed_refresh
-  w="$(window_json 2>/dev/null)" || w='{}'
-  nonblank "$w" || w='{}'
-  # The number of deny rules, for "2 freeze rules" on the phone.
-  [ ! -f "$WINDOW" ] || w="$(jq -c --argjson n "$(jq '(.deny // []) | length' "$WINDOW" 2>/dev/null || echo null)" '. + {rules: $n}' <<<"$w")"
-  # Closed: when it opens again (the latest end of the rules that hold now, lib/x-handover.sh), as a point in time.
-  if [ "$(jq -r '.denied // false' <<<"$w")" = true ] && declare -F handover_next >/dev/null; then
-    local p u; p="$(now_parts "$(jq -r '.tz // empty' "$WINDOW" 2>/dev/null)")"
-    u="$(phone_feed_until "$(date +%s)" "$p" "$(handover_next "$WINDOW" "$p")")"
-    [ -z "$u" ] || w="$(jq -c --argjson u "$u" '. + {untilAt: $u}' <<<"$w")"
-  fi
-  ctl="$("$SELF" control count --json 2>/dev/null)" || ctl=""
-  printf '%s' "$ctl" | jq -e 'type == "object" and (.live | type) == "number"' >/dev/null 2>&1 || ctl=null
-  [ ! -e "$CONFIG_DIR/readonly" ] || ro=true
-  cache="$(jq -c 'if type == "object" then . else {} end' "$(phone_feed_cache)" 2>/dev/null)" || cache='{}'
-  nonblank "$cache" || cache='{}'
-  out="$( { cat "$(journal_file)" 2>/dev/null || true; } | phone_feed_from "$(date +%s)" "$w" "$(phone_feed_oncall)" "$ctl" "$cache" "$ro" "$mask")" \
-    || die "The feed could not be put together."
-  if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
-  jq -r 'def n: if . == null then "unknown" else tostring end;
-    "Deploys today:  \(.deploys.live) live, \(.deploys.failed) failed (week: \([.deploys.week[] | .live + .failed] | map(tostring) | join(" ")))",
-    "Freeze:         \(if .freeze == null then "no deploy window set" elif .freeze.active then "closed until \(if .freeze.until then (.freeze.until | fromdateiso8601 | strflocaltime("%a %H:%M")) else "unknown" end)\(if .freeze.reason then " (\(.freeze.reason))" else "" end)" else "open" end)",
-    "On call:        \(if .oncall == null then "nobody set" else "\(.oncall.now | n)\(if .oncall.next then ", then \(.oncall.next) from \(.oncall.nextFrom)" else "" end)" end)",
-    "Claude:         \(if .claude == null then "unknown" else "\(.claude.live | n) live, \(.claude.waiting | n) waiting, \(.claude.asking | n) asking, \(.claude.stuck | n) stuck" end)",
-    "Saved:          \(if .cost == null then "unknown (deploys phone-feed --refresh)" else "$\(.cost.savedUsd | n)\(if .cost.complete == false and .cost.savedUsd != null then " at least (not every saving has a price)" else "" end) since \(.cost.since | n), \(.cost.skipped | n) builds skipped" end)",
-    "Certificates:   \(if .tls == null then "unknown (deploys phone-feed --refresh)" elif (.tls.soonest | length) == 0 then "no known custom-domain expiry" else (.tls.soonest | map("\(.host) \(.daysLeft) d") | join(", ")) end)",
-    "Mode:           \(if .readonly then "observer (the phone cannot deploy through this Mac)" else "normal" end)"' <<<"$out"
+  [ -z "$only" ] || [ -n "$refresh" ] || die_usage "--part goes with --refresh or --refresh-all. $usage"
+  now="$(pf_now)"
+  [ -z "$refresh" ] || PF_PARTS="${only:-$PF_PARTS}" pf_refresh "$now" "$refresh"
+  if [ "${json:-0}" = 1 ]; then pf_build "$now"; else pf_build "$now" | pf_print; fi
 }

@@ -3,7 +3,8 @@
 "## <field> (<limit>)" holds at most that many characters (name 30, subtitle 30, promotional text 170, keywords 100,
 description 4000). Both languages have the same limited fields, the name, subtitle and keywords leave out third-party
 names (see "Note on names" in en.md), and ios/AppStore/whatsnew.<lang>.md is written for the MARKETING_VERSION of
-ios/DeployCenter.xcodeproj and fits the 4000 characters of "What's New". Run before pasting the texts into App Store
+ios/DeployCenter.xcodeproj and fits the 4000 characters of "What's New", and a feature the texts name (a freeze, on call,
+certificates, the budget) is one the iPhone app shows (BUILT below). Run before pasting the texts into App Store
 Connect; scripts/precheck.sh runs it too.
   python3 -I scripts/check-appstore.py"""
 import re, sys
@@ -80,6 +81,26 @@ for lang in ("en", "de"):
         problems.append(f"whatsnew.{lang}.md is empty")
     if len(body) > 4000:
         problems.append(f"whatsnew.{lang}.md has {len(body)} characters, at most 4000")
+
+# Features the texts may name only once the iPhone app has them: (words in the texts, file, what it must hold).
+# The phone feed's parts reach the screen through FeedWords.lines, which FeedViews.swift shows.
+BUILT = [
+    (r"\bfreeze\b|deploy-sperre|gesperrt", "ios/App/FeedWords.swift", "f.freeze?.closedNow"),
+    (r"\bon call\b|bereitschaft", "ios/App/FeedWords.swift", "f.oncall?.name"),
+    (r"\bcertificates?\b|zertifikat", "ios/App/FeedWords.swift", 'd.kind == "tls"'),
+    (r"\bbudget\b|monatsbudget", "ios/App/FeedWords.swift", "f.budget?"),
+    (r"\bsecrets? in waiting\b|geheimnisse? in wartenden", "ios/App/FeedWords.swift", "f.secrets?.found"),
+    (r"\binsights\b|rückblick", "ios/App/InsightsView.swift", "FeedWords.lines"),
+    (r"\bfreeze\b|deploy-sperre|bereitschaft|\bon call\b|zertifikat|\bcertificates?\b", "ios/App/FeedViews.swift", "FeedWords.lines"),
+]
+texts = {p.name: p.read_text(encoding="utf-8") for p in sorted(store.glob("*.md"))}
+for words, path, marker in BUILT:
+    hit = next(((name, m.group(0)) for name, t in texts.items() for m in [re.search(words, t, re.I)] if m), None)
+    if not hit:
+        continue
+    f = root / path
+    if not f.exists() or marker not in f.read_text(encoding="utf-8"):
+        problems.append(f"{hit[0]} names \"{hit[1]}\", but {path} does not hold {marker!r}: name it once it is built")
 
 for p in problems:
     print(f"FAIL {p}")

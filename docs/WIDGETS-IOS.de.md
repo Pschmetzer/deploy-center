@@ -260,37 +260,6 @@ von „Daten werden nicht erhoben“.
   Unter iOS 18 zeigt ein Steuerelement für das Kontrollzentrum, den Sperrbildschirm und die Aktionstaste die wartenden PRs
   und öffnet die App; es liest nur den Snapshot, die Erweiterung hält keine Schlüssel.
 
-### Der Phone-Feed: was nur der Mac weiß
-
-Die iPhone-App liest Vercel, Render und GitHub selbst, aber manche Zahlen gibt es nur auf dem Mac: die Deploys des
-Tages (das Journal), das Freeze-Fenster, wer Bereitschaft hat, die Claude-Code-Sessions, die Ersparnis und die
-Zertifikate der eigenen Domains. `deploys phone-feed --json` fasst sie in ein kleines JSON-Objekt; die Mac-App soll
-es im Autopilot-Eintrag mitgeben, den sie schon in den iCloud-Schlüsselbund schreibt (`PhoneLink.AutopilotState.feed`).
-Es gibt keinen neuen Weg und keinen Server.
-
-- **Versioniert, rückwärtskompatibel.** `version` ist das Format, `minReader` der älteste Leser, der es richtig liest.
-  Jedes Feld ist optional: eine ältere iPhone-App liest einen neueren Feed und zeigt, was sie kennt; eine neuere App
-  liest den Autopilot-Eintrag eines älteren Macs ohne Feed. Eine Änderung, die ein alter Leser falsch verstünde,
-  bekommt einen neuen Feldnamen, und nur dann steigt `minReader` (das iPhone bittet dann um ein Update, statt falsche
-  Zahlen zu zeigen).
-- **Unbekannt ist null, nie 0.** Kein Deploy-Fenster, kein Bereitschaftsplan, keine Messung von Ersparnis oder
-  Zertifikaten: null. Ein Tag ohne Deploys ist 0, und die Tage sind Kalendertage (eine Zeitumstellung lässt keinen
-  aus). Eine Ersparnis von 0, solange keine Ersparnis einen Preis hat, ist null; eine Teilsumme behält `complete: false`.
-- **Zeiten als Zeitpunkte.** `freeze.until` ist, wann ein geschlossenes Fenster wieder öffnet, in UTC, mit jeder Regel,
-  die gerade gilt (das späteste Ende zählt, auch eine Regel über Mitternacht), und der Zeitzone des Fensters (`tz`).
-- **Eine halbe Messung ist keine.** Konnte `deploys domains` nicht jeden Host lesen (`complete: false`), behält
-  `--refresh` die älteren Zertifikate: ein fehlender Host verlöre sonst seine Warnung. Zwei Läufe zugleich schreiben
-  nur, was jeder gelesen hat, auf den Cache, wie er dann ist.
-- **Netz nur auf Wunsch.** Ohne Optionen liest der Feed nur lokale Dateien, die Mac-App kann ihn also in jeder Runde
-  aufrufen. `--refresh` liest Ersparnis und Zertifikate (Netz) nach `phone-feed-cache.json`; was älter als zwei Tage
-  ist, gilt als unbekannt.
-- **Klein und maskierbar.** Unter 4 KB (iCloud-Schlüsselbund); die Woche hat sieben Tage, von den Zertifikaten kommen
-  die drei, die zuerst ablaufen. `--mask` („Namen verbergen“ auf dem Mac) setzt „someone“, „domain 1“, „project 1“
-  statt Personen, Hosts und Projekten ein und lässt den Freeze-Grund weg.
-- **Ein Format an drei Stellen.** `lib/x-phone-feed.sh` schreibt es, `docs/phone-feed.schema.json` beschreibt es,
-  `shared/DeploySnapshotPhoneFeed.swift` liest es. `scripts/check-phone-feed.py` prüft, dass die drei übereinstimmen
-  und die Antwort der CLI zum Schema passt; `tests/x/phone-feed.sh` prüft die Zahlen.
-
 ### Privacy-Manifest (IOS-114)
 
 `ios/App/PrivacyInfo.xcprivacy` erklärt die APIs mit Pflichtgrund, die die App nutzt: `UserDefaults`

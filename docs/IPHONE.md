@@ -81,12 +81,16 @@ task whose progress the system shows); neither is promised, so the end also come
 - **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",
   "Live today", "Read now and say what waits" and "Prepare a deploy". The first three and "Read now and say what waits" also return a number (waiting pull requests,
   failed projects, projects live today) that an "If" can test. They need the phone unlocked and answer from the last
-  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Three to try:
+  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Five to try:
   1. *Read the failures when I get home:* Personal Automation "Arrive" at home, then "Failed deploys"; add "If the
      number is greater than 0" before it so the phone stays quiet when nothing failed.
   2. *Morning list:* Personal Automation "Time of day" 8:00, then "Read now and say what waits".
   3. *Deploy one project from the Action button:* "Prepare a deploy" with a project chosen. It only opens the question;
      nothing starts until you confirm with Face ID.
+  4. *Only failures while I work:* Settings → Focus → a Focus (Work, Sleep …) → Focus filters → "Deploy Center
+     notifications" → "Only failures". While that Focus is on, the background check reports failed builds only.
+  5. *An NFC tag at the desk:* Personal Automation "NFC" with the tag, then "Is a project live?" for one project; it
+     returns yes or no, so "If … is false" can follow with "Open a project". It needs the phone unlocked.
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added.
 
@@ -108,12 +112,34 @@ before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, 
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
 "Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
-## What the Mac adds
+### What each key is used for
 
-Some numbers live only on the Mac: deploys of the day and the week, the freeze window, who is on call, Claude Code
-sessions, the savings and the certificates that end first. `deploys phone-feed` shows them in the terminal; the Mac
-app is to hand them to the phone with its autopilot state through iCloud Keychain, where the phone only shows them.
-Nothing in it is a key, and "hide names" on the Mac leaves names out. How it works: [WIDGETS-IOS.md](WIDGETS-IOS.md).
+The phone calls the hosts' own APIs with the keys in its keychain; there is no server in between. Changes go
+through `ios/App/Client*.swift` only (`ios/Tests/check-security.py` checks this), and each asks for Face ID or the
+code first.
+
+| Action on the iPhone | Key | What it calls |
+| --- | --- | --- |
+| List, status, history, build log, previews, build minutes | Vercel | reads projects and deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
+| Deploy, redeploy | Vercel | `POST /v13/deployments` |
+| Cancel a build | Vercel | `PATCH /v12/deployments/…/cancel` |
+| Roll back | Vercel | `POST /v1/projects/…/rollback/…` |
+| List, status, history, build log | Render | reads services, deploys and logs (`GET /services`, `/services/…/deploys`, `/logs`) |
+| Deploy, cancel, roll back | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
+| Pause, resume, restart a service | Render | `POST /services/…/suspend`, `resume`, `restart` |
+| Auto-deploy on or off | Render | `PATCH /services/…` |
+| What waits, open pull requests, their checks | GitHub | reads only: commits, compare, pull requests, check runs, commit status |
+
+- **Vercel tokens cannot be limited to reading.** A Vercel token is limited to the team you choose when you create
+  it. Give the phone a token of its own with an end date, so it can be revoked without touching the Mac.
+- **Render keys: as much as the phone does.** Render's own key settings ([API keys](https://render.com/docs/api-keys))
+  decide what a key may do and which workspace it reaches. Watching only needs reading services, deploys and logs;
+  deploy, cancel, roll back, pause, resume, restart and auto-deploy need the rights to change them. The phone holds
+  one Render key, so it lists the services that key reaches.
+- **GitHub needs reading only.** A fine-grained token with read access to Contents, Pull requests, Commit statuses
+  and Checks, for the repositories of your projects, is enough. Without Checks only the commit statuses count, so a
+  failing check run can be missed. The settings warn when a classic token has a scope that writes (`repo`,
+  `public_repo`, `workflow` and the like).
 
 ## What the iPhone app does not do
 

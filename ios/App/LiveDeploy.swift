@@ -58,9 +58,9 @@ final class LiveDeploy {
         return l
     }
 
-    /// The batch in words: how many are live, how many failed.
+    /// The batch in words: how many are live, how many failed (ActivityWords.batch, tested in ios/Tests).
     static func batchWords(live: Int, failed: Int, total: Int) -> String {
-        L("\(live) of \(total) live", "\(live) von \(total) live") + (failed > 0 ? L(", \(failed) failed", ", \(failed) fehlgeschlagen") : "")
+        ActivityWords.batch(live: live, failed: failed, total: total)
     }
 
     /// At launch nothing is followed yet: an activity that is still on the lock screen belongs to a run that

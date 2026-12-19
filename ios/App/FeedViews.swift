@@ -7,7 +7,7 @@ struct FeedCard: View {
     @ObservedObject var store: PhoneStore
 
     var body: some View {
-        if !store.demo, !store.ignoreLink, let f = store.feed {
+        if let f = store.demo ? DemoData.feed() : (store.ignoreLink ? nil : store.feed) {
             let lines = FeedWords.lines(f, hideNames: PhoneStore.hideNames)
             if !lines.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {

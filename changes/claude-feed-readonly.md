@@ -1,0 +1,1 @@
+- `deploys phone-feed` now says whether this Mac is in observer mode (`readonly: {on, by}`, by `env`, `file` or `team`, never a path), and the iPhone app reads it, so it can later refuse to deploy from a Mac that only watches.

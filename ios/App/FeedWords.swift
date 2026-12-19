@@ -17,8 +17,8 @@ enum FeedWords {
         }
         if let t = f.today, t.total > 0 || t.failed > 0 {
             out.append(.init(tone: t.failed > 0 ? .warning : .info, symbol: "chart.bar",
-                             text: t.failed > 0 ? L("\(t.total) deploys today, \(t.failed) failed", "\(t.total) Deploys heute, \(t.failed) fehlgeschlagen")
-                                                : L("\(t.total) deploys today", "\(t.total) Deploys heute")))
+                             text: (t.total == 1 ? L("1 deploy today", "1 Deploy heute") : L("\(t.total) deploys today", "\(t.total) Deploys heute"))
+                                  + (t.failed > 0 ? L(", \(t.failed) failed", ", \(t.failed) fehlgeschlagen") : "")))
         }
         if let name = f.oncall?.name, !name.isEmpty, !hideNames {
             out.append(.init(tone: .info, symbol: "person.fill", text: L("On call: \(name)", "Bereitschaft: \(name)")))
@@ -35,10 +35,10 @@ enum FeedWords {
                              text: L("\(what)\(who) runs out in \(left) days", "\(what)\(who) läuft in \(left) Tagen ab")))
         }
         if let s = f.secrets?.found, s > 0 {
-            out.append(.init(tone: .alert, symbol: "key.fill", text: L("\(s) possible secrets in waiting changes", "\(s) mögliche Geheimnisse in wartenden Änderungen")))
+            out.append(.init(tone: .alert, symbol: "key.fill", text: s == 1 ? L("1 possible secret in waiting changes", "1 mögliches Geheimnis in wartenden Änderungen") : L("\(s) possible secrets in waiting changes", "\(s) mögliche Geheimnisse in wartenden Änderungen")))
         }
         if let c = f.claude?.waiting, c > 0 {
-            out.append(.init(tone: .info, symbol: "bubble.left", text: L("\(c) Claude sessions wait for you", "\(c) Claude-Sitzungen warten auf dich")))
+            out.append(.init(tone: .info, symbol: "bubble.left", text: c == 1 ? L("1 Claude session waits for you", "1 Claude-Sitzung wartet auf dich") : L("\(c) Claude sessions wait for you", "\(c) Claude-Sitzungen warten auf dich")))
         }
         if let u = f.savings?.usd, u >= 1, f.savings?.complete == true {
             out.append(.init(tone: .info, symbol: "leaf", text: L("Saved about $\(Int(u.rounded())) since auto-deploy went off", "Etwa \(Int(u.rounded())) $ gespart, seit Auto-Deploy aus ist")))
@@ -50,5 +50,37 @@ enum FeedWords {
     static func bars(_ perDay: [Int]?) -> [Double]? {
         guard let v = perDay, v.count >= 2, let m = v.max(), m > 0 else { return nil }
         return v.map { Double($0) / Double(m) }
+    }
+}
+
+/// Notes from the Mac's phone feed: a certificate or domain that runs out (14, 7 and 1 days before), the monthly budget gone over.
+/// `items` only says what is due; `take` marks one as told, once per id (a domain and a limit, a month and the budget).
+enum FeedNotes {
+    static let notedKey = "feedNoted", thresholds = [14, 7, 1]
+    struct Item: Equatable { let id: String; let text: String }
+
+    static func items(_ f: PhoneFeed, hideNames: Bool, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+        guard f.fresh(now: now) else { return [] }
+        var out: [Item] = []
+        for d in f.domains?.list ?? [] {
+            guard let host = d.host, let left = d.daysLeft, let t = thresholds.filter({ left <= $0 }).min() else { continue }
+            let what = d.kind == "tls" ? L("Certificate", "Zertifikat") : L("Domain", "Domain")
+            let who = hideNames ? "" : " " + host
+            let when = left <= 0 ? L("has run out", "ist abgelaufen") : left == 1 ? L("runs out tomorrow", "läuft morgen ab") : L("runs out in \(left) days", "läuft in \(left) Tagen ab")
+            out.append(Item(id: "cert:\(host):\(t)", text: "\(what)\(who) \(when)"))
+        }
+        if f.budget?.over == true {
+            let c = calendar.dateComponents([.year, .month], from: now)
+            out.append(Item(id: "budget:\(c.year ?? 0)-\(c.month ?? 0)", text: L("Over the monthly budget", "Über dem Monatsbudget")))
+        }
+        return out
+    }
+    /// True the first time for this id.
+    static func take(_ id: String, _ d: UserDefaults = .standard) -> Bool {
+        var seen = d.stringArray(forKey: notedKey) ?? []
+        if seen.contains(id) { return false }
+        seen.append(id)
+        d.set(Array(seen.suffix(100)), forKey: notedKey)
+        return true
     }
 }

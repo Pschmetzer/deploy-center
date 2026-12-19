@@ -30,6 +30,7 @@ WHAT IT DOES
 • Optional notes when something newly waits, fails or goes live (checked in the background when iOS allows it)
 • Deploy all waiting projects with one Face ID question
 • Reads your last history offline
+• From the Mac app: a deploy freeze, who is on call, certificates and domains that run out, the monthly budget and possible secrets in waiting changes, on the list and in Insights
 
 PRIVATE BY DESIGN
 • No account and no server of ours: the app talks directly to api.vercel.com, api.render.com and api.github.com

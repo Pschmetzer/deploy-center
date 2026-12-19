@@ -2,6 +2,7 @@
 • Rückblick-Seite: Tagesampel, Zustandsnote, Deploy-Kalender, Jahresrückblick, Übergabe-Notiz
 • Mitteilungsverlauf, Abendbericht und ein Hinweis, wenn ein Projekt über einen Tag wartet
 • Autopilot-Karte: was dein Mac meldet, von offenen Pull Requests bis zum Claude-Limit
+• Vom Mac: eine Deploy-Sperre, wer Bereitschaft hat, Zertifikate und Domains, die ablaufen, das Monatsbudget
 • Einen laufenden Build in der Live-Aktivität abbrechen, mit Face ID
 • „Alle deployen“ zeigt eine Live-Aktivität für den ganzen Stapel
 • Zur Fehlerzeile eines Build-Logs springen und sie mit der wahrscheinlichen Ursache teilen

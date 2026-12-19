@@ -24,7 +24,6 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-fixture-age.py` | Names the recorded host answers (tests/fixtures/<provider>/) that are older than six months. |
 | `check-ios-pure.py` | A file in ios/App that imports only Foundation holds logic ios/test.sh can run on a Mac: it must be in the list there, so new pure code is not left untested. |
 | `check-links.py` | Check every link in site/: pages, files and #anchors. |
-| `check-phone-feed.py` | The phone feed is written in three places that must agree: `deploys phone-feed --json` (lib/x-phone-feed.sh), its schema (docs/phone-feed.schema.json) and the Swift model the Mac and the iPhone decode it with... |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
 | `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |

@@ -52,9 +52,6 @@ enum PhoneLink {
     struct AutopilotState: Codable, Equatable {
         var at: Date
         var autopilot: DeploySnapshot.Autopilot
-        /// What only the Mac knows (`deploys phone-feed --json`): today's deploys, freeze, on call, Claude, savings,
-        /// certificates. Last and optional: older apps on either side leave it out and still decode.
-        var feed: DeploySnapshot.PhoneFeed? = nil
     }
 
     private static func base(_ group: String, account: String = PhoneLink.account) -> [String: Any] {

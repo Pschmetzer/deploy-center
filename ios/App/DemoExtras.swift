@@ -13,3 +13,27 @@ extension DemoData {
     }
     static func usage() -> BuildUsage { BuildUsage(seconds: ["Atlas-214": 1260, "Harbor-307": 780, "Nova-820": 240], builds: 19) }
 }
+
+extension DemoData {
+    /// A made-up phone feed (made-up names and numbers), so the list card has something to show.
+    static func feed(now: Date = Date()) -> PhoneFeed {
+        var f = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now))
+        f.deploys = .init(day: nil, total: 6, live: 5, failed: 1, perDay: [1, 0, 2, 3, 1, 0, 0, 2, 4, 1, 3, 2, 5, 6], failedPerDay: nil)
+        f.freeze = .init(configured: true, closedNow: false, reason: nil, changesAt: nil, nextReason: "Friday afternoon")
+        f.oncall = .init(name: "team-web", since: nil, swap: false)
+        f.budget = .init(configured: true, monthlyUsd: 50, spentUsd: 42.5, percent: 85, over: false, asOf: nil)
+        f.domains = .init(problems: 1, total: 2, list: [.init(host: "atlas.example.com", kind: "tls", daysLeft: 6, state: "warn")])
+        f.claude = .init(waiting: 1, running: 2, open: 3, done: 4, stopped: 0)
+        f.savings = .init(usd: 36.4, skipped: 120, since: nil, complete: true, asOf: nil)
+        return f
+    }
+    /// Made-up notification history for the demo mode: never written to the device.
+    static func inbox(now: Date = Date()) -> NoteInbox {
+        var b = NoteInbox()
+        b.add(noteId: "failed:render/Cedar-551", text: "Cedar-551 failed", project: "render/Cedar-551", at: now.addingTimeInterval(-3600))
+        b.add(noteId: "live:vercel/Nova-820", text: "Nova-820 is live", project: "vercel/Nova-820", at: now.addingTimeInterval(-7200))
+        b.add(noteId: "waiting:vercel/Harbor-307", text: "Harbor-307 is waiting", project: "vercel/Harbor-307", at: now.addingTimeInterval(-90000))
+        b.entries[2].read = true
+        return b
+    }
+}

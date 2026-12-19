@@ -15,6 +15,7 @@ struct RootView: View {
     /// Per window: with Stage Manager two windows can show two projects.
     @SceneStorage("selection") private var selection: String?
     @State private var settings = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var insightsPage = false
     @State private var historyPage = false
     @State private var connect = false
@@ -53,6 +54,8 @@ struct RootView: View {
                 else { ProjectList(store: store, asks: asks, selection: $selection, settings: $settings) }
             }
             .navigationTitle("Deploy Center")
+            // At the largest text sizes the large title is cut ("Deploy Cent…"): the small one fits in the bar.
+            .navigationBarTitleDisplayMode(typeSize.isAccessibilitySize ? .inline : .automatic)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { recent = true } label: { Image(systemName: "clock.arrow.circlepath") }
