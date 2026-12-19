@@ -124,7 +124,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 67. [Mac·S] Rollback-Frage zeigt „im Freeze-Fenster“ deutlich rot. Ort: `Asks.swift`.
 68. [Mac·S] Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
 69. [Mac·M] Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server). Ort: `ClientVercel.deployBody` (meta-Feld).
-70. [Cloud·S] CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta). Ort: `lib/x-journal-tail.sh`.
+70. [Cloud·S] ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta). Ort: `lib/x-journal-tail.sh`.
 71. [Mac·S] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). Ort: `PhoneStore.swift`.
 72. [Mac·S] Doppel-Bestätigung bei mehr als 5 Projekten auf einmal. Ort: `deployMany`. — ✅ BatchGuard: zweite Face-ID-Frage über 5 Projekte (PhoneStore.deployMany)
 73. [Mac·S] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. Ort: `UndoWait.swift`, `LiveDeploy.swift`.
@@ -151,7 +151,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 91. [Mac·S] Mitteilung nennt bei „Namen verbergen“ nur die Zahl („2 Projekte fehlgeschlagen“). Ort: `Notes.swift`.
 92. [Mac·S] Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`.
 93. [Mac·S] Inbox durchsuchen. Ort: `NoteInboxView.swift`. — ✅ Suche im Mitteilungsverlauf (NoteInboxView)
-94. [Cloud·S] Inbox-Suche als reine Funktion mit Test. Ort: `ios/App/NoteExtras.swift`.
+94. [Cloud·S] ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test. Ort: `ios/App/NoteExtras.swift`.
 95. [Mac·S] Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
 96. [Mac·S] Morgenbericht nennt Bereitschaft und Freeze des Tages. Ort: `MorningSummaryNote.swift`.
 97. [Cloud·S] Morgenbericht-Text mit Bereitschaft/Freeze (rein, Zahlen und Rollen, keine Projektnamen). Ort: `ios/App/NoteRules.swift`.
@@ -174,8 +174,8 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 111. [Mac·S] Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac). Ort: Prüfung im Simulator.
 112. [Mac·S] Activity zeigt bei „Namen verbergen“ keinen Domain-Link (gibt es) und keinen Commit-Titel. Ort: `LiveDeploy.swift`.
 113. [Mac·S] Knopf „Folgen beenden“ in der Activity. Ort: `ios/Common`.
-114. [Mac·S] Gebündelte Activity zeigt „3 von 5 live“. Ort: `PhoneStore` Batch.
-115. [Cloud·S] Text „3 von 5 live“ als reine Funktion mit Test. Ort: `shared/Words.swift`.
+114. [Mac·S] ✅ (schon da: `LiveDeploy.batchWords`, „3 von 7 live“) Gebündelte Activity zeigt „3 von 5 live“. Ort: `PhoneStore` Batch.
+115. [Cloud·S] ✅ (`ActivityWords.batch` in `ios/App/NoteRules.swift`, Test in `ios/Tests/main.swift`) Text „3 von 5 live“ als reine Funktion mit Test. Ort: `shared/Words.swift`.
 
 ## G. Widgets, Steuerelemente, StandBy
 
@@ -300,7 +300,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 ## N. Barrierefreiheit und Sprache
 
 215. [Mac·S] Feed-Zahlen mit `accessibilityLabel` als ganzer Satz. Ort: `ListExtras.swift`.
-216. [Cloud·S] Texte für Feed-Werte in beiden Sprachen als reine Funktionen (Plural, null = „unbekannt“). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
+216. [Cloud·S] ✅ (schon da: `ios/App/FeedWords.swift`, Plural, fehlender Teil gibt keine Zeile; Tests in `ios/Tests/main.swift`) Texte für Feed-Werte in beiden Sprachen als reine Funktionen (Plural, null = „unbekannt“). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
 217. [Mac·S] Kontrast des Freeze-Banners 4,5:1 (Contrast.swift). Ort: `Contrast.swift`.
 218. [Mac·S] Reduzierte Bewegung: keine Sparkline-Animation. Ort: `ListExtras.swift`.
 219. [Mac·S] Sprachsteuerung: Namen der Knöpfe eindeutig („Deploy Projekt A“). Ort: `ProjectRow.swift`.
