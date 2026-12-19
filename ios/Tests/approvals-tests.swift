@@ -30,6 +30,14 @@ func runApprovalsTests() {
     check(Approvals.refusal(prs[2], login: "dev-one") == .draft, "approvals 178: a draft is refused")
     check(Approvals.Refusal.ownPull.code == "approve.own" && !Approvals.Refusal.ownPull.text.isEmpty, "approvals 178: code and text")
 
+    // 170: the status behind is:approved and is:needs-approval.
+    check(Approvals.status(need: 0, have: 0) == .notNeeded && Approvals.status(need: 2, have: 1) == .needed(have: 1, need: 2)
+          && Approvals.status(need: 1, have: 1) == .approved && Approvals.status(need: 1, have: 2, changesRequested: 1) == .blocked
+          && Approvals.status(need: 1, have: 0, readable: false) == .unknown && Approvals.status(need: 0, have: 0, readable: false) == .notNeeded,
+          "approvals 170: status from need, have, changes requested and readable")
+    check(Approvals.matches("approved", .approved) && !Approvals.matches("approved", .blocked) && !Approvals.matches("approved", nil)
+          && Approvals.matches("needs-approval", .blocked) && Approvals.matches("needs-approval", .needed(have: 0, need: 1))
+          && !Approvals.matches("needs-approval", .unknown) && !Approvals.matches("needs-approval", .notNeeded), "approvals 170: which status each word finds")
     let now = ISO8601DateFormatter().date(from: "2026-11-09T12:00:00Z")!
     check(Approvals.remaining(at: "2026-11-09T07:00:00Z", validHours: 10, now: now) == 5 * 3600, "approvals 181: 5 h left")
     check(Approvals.remaining(at: "2026-11-09T07:00:00.123Z", validHours: 10, now: now) == 5 * 3600, "approvals 181: fractions of a second are read")

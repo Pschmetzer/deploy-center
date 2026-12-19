@@ -93,7 +93,7 @@ expect "a branch with a PR is one row" "$(jq '[.sessions[] | select(.branch == "
 expect "old branch left out"         "$(st claude/ancient)" ""
 expect "session link from the trailer" "$(jq -r '.sessions[] | select(.branch == "claude/one") | .session' <<<"$j")" https://claude.ai/code/session_01ABCdef
 expect "minutes from the first authored commit to the merge" "$(jq -r '.sessions[] | select(.branch == "claude/one") | .minutes' <<<"$j")" 42
-expect "summary" "$(jq -c '.summary' <<<"$j")" '{"merged":2,"mergedLastHour":1,"open":2,"waiting":1,"stuck":2,"closed":1}'
+expect "summary" "$(jq -c '.summary' <<<"$j")" '{"merged":2,"mergedLastHour":1,"open":2,"waiting":1,"stuck":2,"closed":1,"orphaned":0,"cloudOnly":5}'
 expect "newest first" "$(jq -r '.sessions[0].branch' <<<"$j")" claude/fresh
 expect "--hours 12 takes the old one in" "$(cli sessions --json --hours 12 | jq '[.sessions[] | select(.branch == "claude/old")] | length')" 1
 expect "the query asks for the claude/ branches" "$(grep -c 'refs=refs/heads/claude/' "$tmp/gh.log")" 2
@@ -134,6 +134,32 @@ expect "--repo reads only that one" "$(cli sessions --json --repo acme/web | jq 
 cli sessions remove acme/broken >/dev/null
 expect "remove" "$(jq -c .repos "$DEPLOYS_CONFIG/sessions.json")" '["acme/web"]'
 cli sessions --nope >/dev/null 2>&1; expect "unknown option: exit 2" "$?" 2
+
+# --- cloud sessions: orphaned branches, the last activity, sessions on this Mac ---
+# A branch that never had a pull request (GitHub counts 0) and no commit for 30 h is orphaned, also before the window;
+# one with a pull request outside the window, or without the count (an older answer), is not; 3 h without a commit is too new.
+jq --arg o30 "$(iso 1800)" --arg o3 "$(iso 180)" --arg o40d "$(iso 57600)" '.data.repository.refs.nodes += [
+  {name: "gone", associatedPullRequests: {totalCount: 0}, target: {committedDate: $o30, authoredDate: $o30, message: "wip: gone\n\nClaude-Session: https://claude.ai/code/session_01Gone"}},
+  {name: "done", associatedPullRequests: {totalCount: 1}, target: {committedDate: $o30, authoredDate: $o30, message: "done"}},
+  {name: "young", associatedPullRequests: {totalCount: 0}, target: {committedDate: $o3, authoredDate: $o3, message: "young"}},
+  {name: "older", associatedPullRequests: {totalCount: 0}, target: {committedDate: $o40d, authoredDate: $o40d, message: "older"}}]' "$tmp/answer.json" > "$tmp/a2" && mv "$tmp/a2" "$tmp/answer.json"
+j="$(DEPLOYS_SESSIONS_LOCAL='["acme/web#claude/waits"]' cli sessions --json --repo acme/web)"
+expect "orphaned: never a pull request, no commit for 24 h" "$(jq -c '[.sessions[] | select(.state == "orphaned") | .branch]' <<<"$j")" '["claude/gone","claude/older"]'
+expect "a branch that had a pull request is not listed; one of 3 h is stuck, in the window" "$(jq -c '[.sessions[] | select(.branch == "claude/done" or .branch == "claude/young") | .state]' <<<"$j")" '["stuck"]'
+expect "orphaned: idle minutes and the session link" "$(jq -c '.sessions[] | select(.branch == "claude/gone") | [.idleMinutes, .session]' <<<"$j")" '[1800,"https://claude.ai/code/session_01Gone"]'
+expect "orphaned in the summary" "$(jq '.summary.orphaned' <<<"$j")" 2
+expect "lastActivity of a pull request" "$(jq -r '.sessions[] | select(.pr == 13) | .lastActivity' <<<"$j")" "$(iso 10)"
+expect "lastActivity of a branch" "$(jq -r '.sessions[] | select(.branch == "claude/gone") | .lastActivity' <<<"$j")" "$(iso 1800)"
+expect "a session on this Mac is local" "$(jq -c '[.sessions[] | select(.local) | .branch]' <<<"$j")" '["claude/waits"]'
+expect "running only in the cloud: the others" "$(jq '.summary.cloudOnly' <<<"$j")" 5
+cli sessions set orphan 48 >/dev/null
+expect "set orphan 48: the 30 h one is not orphaned any more" "$(cli sessions --json --repo acme/web | jq -c '[.sessions[] | select(.state == "orphaned") | .branch]')" '["claude/older"]'
+expect "repos names it" "$(cli sessions repos | grep -c 'orphaned after 48 h')" 1
+cli sessions set orphan 0 >/dev/null 2>&1; expect "set orphan 0 is refused" "$?" 2
+out="$(DEPLOYS_SESSIONS_LOCAL='["acme/web#claude/waits"]' cli sessions --repo acme/web)"
+expect "text: cloud only and orphaned in the summary line" "$(grep -c '5 running only in the cloud, 1 orphaned (no pull request, no commit for 48 h)' <<<"$out")" 1
+expect "text: an orphaned row in days" "$(grep -c 'orphaned  claude/older  , quiet 40 days' <<<"$out")" 1
+expect "text: a local row" "$(grep -c 'claude/waits  #13.*(on this Mac)' <<<"$out")" 1
 
 [ "$fails" = 0 ] && echo "sessions-tests: all passed" || echo "sessions-tests: $fails failed"
 [ "$fails" = 0 ]

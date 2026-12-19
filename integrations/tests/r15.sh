@@ -252,6 +252,15 @@ ls
 cat Makefile
 LIST
 expect "perf-gate: DEPLOYS_PERF_HEAVY_EXTRA" "$(PG_ENV=DEPLOYS_PERF_HEAVY_EXTRA='terraform[[:space:]]+apply' pg 'terraform apply')" 2
+# perf-gate writes a line for `deploys hook-stats` through integrations/hooks/hook-log.sh: blocked (red the whole wait),
+# waited (held 5 s or more); a quick pass writes nothing.
+pgd="$(mktemp -d)"; printf '#!/bin/bash\nexit 75\n' > "$pgd/red.sh"; printf '#!/bin/bash\nsleep 6\n' > "$pgd/slow.sh"; printf '#!/bin/bash\nexit 0\n' > "$pgd/ok.sh"
+pgl() { printf '{"session_id":"s-1","cwd":"/work/shop","tool_input":{"command":"npm test"}}' | DEPLOYS_PERF_LIB="$pgd/$1.sh" HOME="$pgd" DEPLOYS_CONFIG="$pgd/cfg" bash "$cc/hooks/perf-gate.sh" >/dev/null 2>&1; }
+pgl ok; expect "perf-gate: a quick pass writes no line" "$(cat "$pgd/cfg/hook-events.jsonl" 2>/dev/null | wc -l | tr -d ' ')" 0
+pgl red; expect "perf-gate: a block is one line" "$(jq -c '[.hook, .decision, .session, .folder]' "$pgd/cfg/hook-events.jsonl")" '["perf-gate","blocked","s-1","shop"]'
+pgl slow; expect "perf-gate: a wait of 5 s or more is one line" "$(tail -n 1 "$pgd/cfg/hook-events.jsonl" | jq -r .decision)" waited
+expect "perf-gate: the command is not in the log" "$(grep -c 'npm test' "$pgd/cfg/hook-events.jsonl")" 0
+rm -rf "$pgd"
 
 # --- docker scheduler: sub-commands and flags, SIGTERM during a job, heartbeat ticker, ping ---
 sch="integrations/docker/scheduler.sh"

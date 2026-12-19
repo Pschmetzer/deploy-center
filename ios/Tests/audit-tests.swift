@@ -39,7 +39,7 @@ func runAuditLogTests(writeTo out: String? = nil) {
     check(second["result"] as? String == "other" && second["by"] as? String == "dev-one", "audit: a start is 'other', with who")
     check(!lines[3].contains("abcd1234efgh5678ijkl9012"), "audit: a token in a detail is masked")
     check(!lines[4].contains("\\n") && lines[4].contains("line one line two"), "audit: a detail stays on one line")
-    check(AuditLog.Event.allCases.allSatisfy { ["other", "rollback", "cancelled", "skipped", "note"].contains($0.result) },
+    check(AuditLog.Event.allCases.allSatisfy { ["other", "rollback", "cancelled", "skipped", "forced", "note"].contains($0.result) },
           "audit: every result is a word deploys journal knows")
     check(Set(AuditLog.Event.allCases.map(\.rawValue)).count == AuditLog.Event.allCases.count, "audit: event codes are unique")
 
