@@ -423,31 +423,31 @@ diese Lücke zuerst.
 380. ✅ Schlüssel `managedPasteboard` (Kopieren nur in verwaltete Apps; iOS regelt, App respektiert). — `ManagedConfig.swift` — Datenabfluss — S — Mac
 381. ✅ Schlüssel `feedbackDisabled` (kein Feedback-Link). — `ManagedConfig.swift` — Policy — S — Cloud
 382. ✅ Schlüssel `analyticsDisabled` (es gibt keine; Doku sagt es). — Doku — Klarheit — S — Cloud
-383. Verwaltete Werte gewinnen gegen Nutzerwerte; Schalter in Einstellungen ausgegraut mit „Von deiner Organisation festgelegt“. — `SettingsView.swift` — klare UI — M — Mac
+383. ✅ Verwaltete Werte gewinnen gegen Nutzerwerte; Schalter in Einstellungen ausgegraut mit „Von deiner Organisation festgelegt“. — `SettingsView.swift` — klare UI — M — Mac
 384. ✅ Reine Logik: effektiver Wert = MDM ?? Nutzer ?? Standard, plus Quelle. — `ManagedConfig.swift` — eine Stelle — S — Cloud
 385. ✅ Test: MDM `requireAppLock=true` überschreibt Nutzer `false`. — Tests — korrekt — S — Cloud
 386. ✅ Test: MDM falscher Typ (`"yes"` statt Bool) → ignoriert, Fehlerliste. — Tests — robust — S — Cloud
-387. Beobachtung von Änderungen (`UserDefaults.didChangeNotification`) und sofort anwenden. — `ManagedConfig.swift` — live — S — Mac
-388. Seite „Verwaltete Einstellungen“ listet alle aktiven Schlüssel und Werte (geheime ausgeblendet). — neu `ManagedView` — Transparenz für Nutzer — S — Mac
+387. ✅ Beobachtung von Änderungen (`UserDefaults.didChangeNotification`) und sofort anwenden. — `ManagedConfig.swift` — live — S — Mac
+388. ✅ Seite „Verwaltete Einstellungen“ listet alle aktiven Schlüssel und Werte (geheime ausgeblendet). — neu `ManagedView` — Transparenz für Nutzer — S — Mac
 389. ✅ AppConfig-Spezifikation (XML, appconfig.org-Format) im Repo. — neu `ios/Config/managed-app-config.xml` — IT importiert in Intune/Jamf — M — Cloud
 390. ✅ Prüfung (Python): Spezifikation und Swift-Schlüssel stimmen überein (Namen, Typen). — neu `ios/Tests/check-managed-config.py` — kein Auseinanderlaufen — S — Cloud
 391. ✅ Doku `docs/MDM.md` (en/de): Schlüssel-Tabelle, Beispiele Jamf, Intune, Kandji, Mosyle (allgemein). — Doku — IT richtet ein — M — Cloud
 392. ✅ Beispiel-Plist für verwaltete Konfiguration. — `docs/examples` — kopierbar — S — Cloud
 393. ✅ Prüfung: Beispiel-Plist parst und nutzt nur bekannte Schlüssel. — `check-managed-config.py` — korrekt — S — Cloud
 394. ✅ Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? — ⏭ Geheimnisse gehören nicht in AppConfig (lesbar für MDM-Admins, oft unverschlüsselt); Doku sagt das. — Doku — Sicherheit — S — Cloud
-395. Stattdessen: Einrichtungs-Link `deploycenter://setup?team=…&providers=…` ohne Schlüssel. — `DeployCenterApp.swift` — schnelle Einrichtung — M — Mac
+395. ✅ Stattdessen: Einrichtungs-Link `deploycenter://setup?team=…&providers=…` ohne Schlüssel. — `DeployCenterApp.swift` — schnelle Einrichtung — M — Mac
 396. ✅ Reine Logik Einrichtungs-Link parsen (nur erlaubte Parameter, keine Schlüssel akzeptieren). — neu `SetupLink.swift` — sicher — S — Cloud
 397. ✅ Test: Link mit `token=` wird abgelehnt mit Hinweis. — Tests — Sicherheit — S — Cloud
-398. Managed-Feedback (`com.apple.feedback.managed`): Status an MDM melden (Schlüssel vorhanden ja/nein, Rolle, App-Version). — `ManagedConfig.swift` — IT sieht Compliance — M — Mac
+398. ✅ Managed-Feedback (`com.apple.feedback.managed`): Status an MDM melden (Schlüssel vorhanden ja/nein, Rolle, App-Version). — `ManagedConfig.swift` — IT sieht Compliance — M — Mac
 399. ✅ Reine Logik Feedback-Wörterbuch (nur erlaubte, nicht geheime Felder). — `ManagedConfig.swift` — testbar — S — Cloud
 400. ✅ Feedback-Feld `keyAgeDaysMax` (ältester Schlüssel). — Feedback — Rotation überwachen — S — Cloud
 401. ✅ Feedback-Feld `auditChainOK`. — Feedback — Integrität — S — Cloud
 402. ✅ Feedback-Feld `policyViolations` (Liste von Codes). — Feedback — Compliance — S — Cloud
 403. ✅ Erkennen, ob Gerät verwaltet ist (verwaltete Konfiguration vorhanden). — `ManagedConfig.swift` — UI-Hinweis — S — Cloud
-404. „Verwaltet von {organizationName}“-Zeile in Einstellungen. — `SettingsView.swift` — Transparenz — S — Mac
-405. Supportlink der IT statt Projekt-Issues, wenn gesetzt. — `SettingsView.swift` — richtiger Ansprechpartner — S — Mac
+404. ✅ „Verwaltet von {organizationName}“-Zeile in Einstellungen. — `SettingsView.swift` — Transparenz — S — Mac
+405. ✅ Supportlink der IT statt Projekt-Issues, wenn gesetzt. — `SettingsView.swift` — richtiger Ansprechpartner — S — Mac
 406. ✅ Unbekannte MDM-Schlüssel in Diagnose nennen (nur Namen). — `Diagnostics.swift` — Tippfehler der IT finden — S — Cloud
-407. Policy-Verstoß-Banner (z. B. Schlüssel älter als `keyMaxAgeDays`) mit Handlungsanweisung. — `ProjectList.swift` — Nutzer behebt — S — Mac
+407. ✅ Policy-Verstoß-Banner (z. B. Schlüssel älter als `keyMaxAgeDays`) mit Handlungsanweisung. — `ProjectList.swift` — Nutzer behebt — S — Mac
 408. ✅ Reine Logik: Policy-Prüfung liefert Liste von Verstößen mit Code, Text, Schwere. — neu `PolicyCheck.swift` — testbar — M — Cloud
 409. ✅ Verstoß-Schwere „block“ sperrt Deploy-Knöpfe. — `PolicyCheck.swift` — Durchsetzung — S — Cloud
 410. ✅ Verstoß-Codes dokumentiert (`DC-P001` …). — `docs/MDM.md` — Support — S — Cloud
@@ -460,7 +460,7 @@ diese Lücke zuerst.
 417. ✅ Konfiguration `requireApprovals` (Mindestzahl unabhängig von Teamdatei). — `ManagedConfig.swift` — Firmenpolicy — S — Cloud
 418. ✅ Konfiguration `freezeCalendar` (feste Freeze-Zeiträume, ISO-Daten). — `ManagedConfig.swift` — Jahresend-Freeze — S — Cloud
 419. ✅ Reine Logik Freeze-Zeiträume (Zeitzone, Überlappung, ganztägig). — neu `Freeze.swift` — testbar — S — Cloud
-420. Freeze-Banner in der Liste mit Ende. — `ProjectList.swift` — klar — S — Mac
+420. ✅ Freeze-Banner in der Liste mit Ende. — `ProjectList.swift` — klar — S — Mac
 421. ✅ Freeze vom Mac (`deploys freeze`) im Snapshot (`freezeUntil`). — `shared/DeploySnapshot.swift` — ein Freeze für alle — S — Cloud
 422. ✅ Freeze-Ausnahme nur Break-Glass. — `Freeze.swift` — Notfall — S — Cloud
 423. AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen. — — — — Mac
@@ -475,42 +475,42 @@ diese Lücke zuerst.
 ## F. Gerätesicherheit und App-Härtung
 
 431. ✅ Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Projektnamen/Logs verdecken. — Views — kein Abfluss über Aufnahme — S — Mac
-432. Screenshot-Hinweis: nach Screenshot fragen „Namen verbergen?“. — Views — Bewusstsein — S — Mac
-433. Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). — `BuildLogView` — Datenabfluss — M — Mac
-434. Jailbreak-Anzeichen prüfen (Schreibzugriff außerhalb Sandbox, bekannte Pfade) — nur Warnung. — neu `DeviceIntegrity.swift` — Risiko sichtbar — S — Mac
+432. ✅ Screenshot-Hinweis: nach Screenshot fragen „Namen verbergen?“. — Views — Bewusstsein — S — Mac
+433. ⏭ Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). — `BuildLogView` — Datenabfluss — M — Mac — ⏭ Aufnahme deckt CapturedCover schon ab; der Trick mit dem Layer eines sicheren Textfelds ist undokumentiertes Verhalten, das mit iOS-Versionen bricht
+434. ✅ Jailbreak-Anzeichen prüfen (Schreibzugriff außerhalb Sandbox, bekannte Pfade) — nur Warnung. — neu `DeviceIntegrity.swift` — Risiko sichtbar — S — Mac
 435. ✅ Reine Logik: Auswertung der Prüf-Ergebnisse → Stufe none/suspect. — `DeviceIntegrity.swift` — testbar — S — Cloud
-436. Gerätecode nicht gesetzt (`LAContext.canEvaluatePolicy(.deviceOwnerAuthentication)` false) → Deploy sperren. — `LockGrace.swift` — ohne Code kein Schutz — S — Mac
+436. ✅ Gerätecode nicht gesetzt (`LAContext.canEvaluatePolicy(.deviceOwnerAuthentication)` false) → Deploy sperren. — `LockGrace.swift` — ohne Code kein Schutz — S — Mac
 437. ✅ Biometrie-Änderung erkennen (`evaluatedPolicyDomainState`) → Schlüssel neu bestätigen. — `Keychain.swift` — neuer Fingerabdruck = Risiko — M — Mac
 438. ✅ Reine Logik: Domain-State-Vergleich und Folge (erneut bestätigen). — neu — testbar — S — Cloud
-439. Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). — `Keychain.swift` — Schlüssel nur mit aktueller Biometrie — M — Mac
+439. ⏭ Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). — `Keychain.swift` — Schlüssel nur mit aktueller Biometrie — M — Mac — ⏭ BiometryState deckt neue Gesichter ab, ohne Schlüssel zu verlieren; mit .biometryCurrentSet würde ein neues Gesicht jeden Schlüssel unlesbar machen, und die Prüfung im Hintergrund könnte sie nicht mehr lesen
 440. ✅ Zwischenablage: kopierte Logs nach 2 Minuten löschen (`expirationDate`). — Views — kein Liegenlassen — S — Mac
 441. ✅ Zwischenablage `localOnly` (kein Universal Clipboard). — Views — nicht auf andere Geräte — S — Mac
 442. ✅ Prüfung (Python): jede `UIPasteboard`-Nutzung setzt `localOnly` und Ablauf. — neu `ios/Tests/check-pasteboard.py` — Regel — S — Cloud
 443. ✅ Teilen-Blatt: Inhalte durch `LogMask` — Prüfung, dass jeder `ShareLink` maskierte Daten erhält. — `check-gates.py` — Regel — S — Cloud
 444. ✅ Tastatur: Token-Felder `textContentType(.password)` und keine Autokorrektur/Vorschläge. — `SettingsView.swift` — Tastatur lernt keine Schlüssel — S — Mac
 445. ✅ Prüfung: alle `SecureField`/Token-Felder ohne Autokorrektur. — `check-gates.py` — Regel — S — Cloud
-446. Drittanbieter-Tastaturen in Token-Feldern verbieten (`shouldAllowExtensionPointIdentifier`). — `DeployCenterApp.swift` — Keylogger-Schutz — S — Mac
+446. ✅ Drittanbieter-Tastaturen in Token-Feldern verbieten (`shouldAllowExtensionPointIdentifier`). — `DeployCenterApp.swift` — Keylogger-Schutz — S — Mac
 447. ✅ Netzwerk: nur TLS 1.2+, ATS ohne Ausnahmen (Prüfung Info.plist). — neu `ios/Tests/check-ats.py` — Regel — S — Cloud
 448. Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet. — Doku — Entscheidung festgehalten — S — Cloud
-449. Erkennen eines Proxys mit eigener CA (Firmen-TLS-Inspektion) und Hinweis (nicht blockieren). — `Clients.swift` — Transparenz — M — Mac
-450. Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager. — Views — Datenschutz — S — Mac
+449. ⏭ Erkennen eines Proxys mit eigener CA (Firmen-TLS-Inspektion) und Hinweis (nicht blockieren). — `Clients.swift` — Transparenz — M — Mac — ⏭ iOS sagt einer App nicht, ob ein Vertrauensanker aus einem Profil kommt, ohne die Kette jeder Anfrage selbst zu prüfen; ein falscher Verdacht würde verunsichern. SECURITY-MODEL nennt den Fall (Netzwerk)
+450. ⏭ Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager. — Views — Datenschutz — S — Mac — ⏭ das Teilen-Blatt gehört dem System und trägt kein Deckblatt der App; Sheets der App haben PrivacyCovers, Stage Manager prüft WindowProbe je Fenster — ein Test braucht ein iPad
 451. ✅ Sperre nach Inaktivität im Vordergrund (5 min ohne Berührung). — `LockGrace.swift` — liegengelassenes Gerät — S — Mac
 452. ✅ Reine Logik Inaktivitäts-Timer. — `LockGrace.swift` — testbar — S — Cloud
-453. Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). — `Asks.swift` — kein Hosentaschen-Deploy — S — Mac
-454. Face-ID-Begründungstexte nennen Projekt und Aktion („shop in Produktion deployen“). — `Asks.swift` — bewusste Bestätigung — S — Mac
+453. ⏭ Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). — `Asks.swift` — kein Hosentaschen-Deploy — S — Mac — ⏭ die Deploy-Frage ist ein Systemdialog mit Face ID danach; Face ID ist schon der bewusste zweite Schritt, ein Halte-Knopf davor brächte keinen Schutz
+454. ✅ Face-ID-Begründungstexte nennen Projekt und Aktion („shop in Produktion deployen“). — `Asks.swift` — bewusste Bestätigung — S — Mac
 455. ✅ Prüfung: jeder `authenticate(`-Aufruf hat einen Grundtext mit L(). — `check-gates.py` — Regel — S — Cloud
 456. ✅ Kein Face ID → Gerätecode erlaubt nur, wenn nicht `biometricsOnly`. — vorhanden; Policy-Quelle MDM — S — Cloud
 457. ✅ Fehlversuche bei Face ID im Audit-Log (siehe 271) und Sperre der Deploy-Knöpfe für 5 Minuten nach 3 Fehlschlägen. — `LockGrace.swift` — Missbrauch — S — Cloud
 458. ✅ Speicher: Caches mit `NSFileProtectionComplete`, wenn strenger Schutz an. — `HistoryCache.swift` — Daten im Ruhezustand — S — Mac
 459. ✅ Prüfung: jede Datei-Schreibstelle setzt eine Schutzklasse. — `check-gates.py` — Regel — S — Cloud
-460. Widget-Daten (App Group) ohne Commit-Texte, wenn `allowWidgetsDetails` aus. — `PhoneStoreNotes.swift` — Sperrbildschirm — S — Cloud
-461. Mitteilungen ohne Projektnamen, wenn „Namen verbergen“ (vorhanden?) – auf Mitteilungsvorschau-Policy ausweiten. — `NotePlan.swift` — Sperrbildschirm — S — Cloud
-462. Live Activities ohne Namen bei Policy. — `ios/Common/DeployActivity.swift` — Sperrbildschirm — S — Mac
-463. Spotlight-Index löschen, wenn Policy es verbietet (beim Wechsel). — `PhoneStore.swift` — Datenschutz — S — Mac
-464. Siri-Antworten ohne Namen, wenn gesperrtes Gerät (`requiresAuthentication`). — `Intents.swift` — Datenschutz — S — Mac
-465. App-Intents mit Deploy-Bezug nur bei entsperrtem Gerät. — `Intents.swift` — Sicherheit — S — Mac
+460. ✅ Widget-Daten (App Group) ohne Commit-Texte, wenn `allowWidgetsDetails` aus. — `PhoneStoreNotes.swift` — Sperrbildschirm — S — Cloud
+461. ✅ Mitteilungen ohne Projektnamen, wenn „Namen verbergen“ (vorhanden?) – auf Mitteilungsvorschau-Policy ausweiten. — `NotePlan.swift` — Sperrbildschirm — S — Cloud
+462. ✅ Live Activities ohne Namen bei Policy. — `ios/Common/DeployActivity.swift` — Sperrbildschirm — S — Mac
+463. ✅ Spotlight-Index löschen, wenn Policy es verbietet (beim Wechsel). — `PhoneStore.swift` — Datenschutz — S — Mac
+464. ✅ Siri-Antworten ohne Namen, wenn gesperrtes Gerät (`requiresAuthentication`). — `Intents.swift` — Datenschutz — S — Mac
+465. ✅ App-Intents mit Deploy-Bezug nur bei entsperrtem Gerät. — `Intents.swift` — Sicherheit — S — Mac
 466. ✅ Prüfung: Intents mit Daten haben `authenticationPolicy = .requiresAuthentication`. — `check-gates.py` — Regel — S — Cloud
-467. Handoff-Aktivität ohne Projektnamen bei Policy. — `userActivity` — Datenschutz — S — Mac
+467. ✅ Handoff-Aktivität ohne Projektnamen bei Policy. — `userActivity` — Datenschutz — S — Mac
 468. ✅ Keine Projektnamen in `os_log` (privat markieren). — alle — Logs am Mac lesbar — S — Cloud
 469. ✅ Prüfung: `Logger`/`os_log` Interpolationen mit `privacy: .private` außer Zahlen. — neu `ios/Tests/check-logging.py` — Regel — S — Cloud
 470. ✅ Absturzberichte enthalten keine Schlüssel (kein Schlüssel in Fehlermeldungen). — `Clients.swift` — Sicherheit — S — Cloud
@@ -518,7 +518,7 @@ diese Lücke zuerst.
 472. ✅ URL-Fehler enthalten keine Query-Parameter mit Schlüsseln (Clients nutzen Header; Prüfung). — `check-hosts.py` erweitern — Regel — S — Cloud
 473. ✅ Prüfung: Authorization nur im Header, nie in URL. — `check-hosts.py` — Regel — S — Cloud
 474. ✅ Schlüssel-Speicher: `kSecAttrSynchronizable` niemals true für eigene Schlüssel (Prüfung). — `check-gates.py` — keine iCloud-Kopie — S — Cloud
-475. Kopplung vom Mac nur mit Bestätigung auf dem iPhone, Herkunft (Mac-Name) angezeigt. — `ConnectMac.swift` — kein stilles Übernehmen — S — Mac
+475. ✅ Kopplung vom Mac nur mit Bestätigung auf dem iPhone, Herkunft (Mac-Name) angezeigt. — `ConnectMac.swift` — kein stilles Übernehmen — S — Mac
 476. ✅ QR-Code-Kopplung: einmalig (vorhanden `once`), Ablauf 60 s im Code prüfen. — `PhoneLink.swift` — Wiedereinspielen verhindern — S — Cloud
 477. ✅ Reine Logik: QR abgelaufen, wenn `updated` > 60 s alt. — `PhoneLink.swift` — testbar — S — Cloud
 478. ✅ QR-Kopplung zeigt Prüfwort (z. B. 4 Wörter aus Hash) auf Mac und iPhone zum Vergleich. — `PhoneLink.swift`, `ConnectMac.swift` — Schutz vor fremdem Code — M — Cloud
@@ -527,7 +527,7 @@ diese Lücke zuerst.
 481. ✅ Schlüssel vom Mac überschreiben eigene nie ohne Nachfrage. — `PhoneStore.swift` — Kontrolle — S — Mac
 482. App-Integrität: App Attest? ⏭ braucht Server. — — — — —
 483. Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung. — — — — —
-484. Sicherheits-Selbsttest-Seite: Gerätecode, Biometrie, strenger Schutz, Schlüsselalter, OS-Version, Jailbreak-Verdacht. — neu `SecurityCheckView` — Nutzer sieht Lage — M — Mac
+484. ✅ Sicherheits-Selbsttest-Seite: Gerätecode, Biometrie, strenger Schutz, Schlüsselalter, OS-Version, Jailbreak-Verdacht. — neu `SecurityCheckView` — Nutzer sieht Lage — M — Mac
 485. ✅ Reine Logik Selbsttest → Ampel und Liste. — neu `SecurityCheck.swift` — testbar — S — Cloud
 486. ✅ Selbsttest als Text teilbar (ohne Namen). — `SecurityCheck.swift` — an IT senden — S — Cloud
 487. ✅ OS-Version veraltet (mehr als ein Hauptrelease oder bekannte Sicherheitsupdates fehlen nach X Tagen) → Hinweis. — `SecurityCheck.swift` — Patch-Stand — S — Cloud
@@ -543,7 +543,7 @@ diese Lücke zuerst.
 497. ✅ Unicode-Täuschung in Projektnamen (Bidi-Steuerzeichen) entfernen. — `Project.swift` — Täuschung — S — Cloud
 498. ✅ Reine Logik: Bidi- und unsichtbare Zeichen entfernen (U+202A–202E, U+2066–2069, U+200B). — neu `TextSafety.swift` — testbar — S — Cloud
 499. ✅ Commit-Titel ebenfalls bereinigt anzeigen. — `PendingInfo.swift` — Täuschung — S — Cloud
-500. Sicherheitsrelevante Einstellungen in einem eigenen Abschnitt „Sicherheit“ gebündelt. — `SettingsView.swift` — Übersicht — S — Mac
+500. ✅ Sicherheitsrelevante Einstellungen in einem eigenen Abschnitt „Sicherheit“ gebündelt. — `SettingsView.swift` — Übersicht — S — Mac
 
 ## G. Schlüssel und Tokens im Unternehmen (Keychain, KeyHealth, Clients)
 

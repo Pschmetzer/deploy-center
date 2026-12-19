@@ -112,6 +112,8 @@ struct ProjectList: View {
         let sameNames = same.compactMapValues { names[$0] }
         return List(selection: $selection) {
             // No "all up to date" and zeros under the grey rows of the first read.
+            // What the company's rules say about this phone now, and a freeze they set (IDEEN-74 E407, E420).
+            PolicyBanner(store: store)
             if !firstRead {
                 Section { top(shown) } footer: { footer }
             }

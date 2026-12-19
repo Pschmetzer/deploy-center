@@ -186,6 +186,9 @@ struct ConnectMacView: View {
                     .foregroundStyle(item.given ? Color.successText : .secondary)
                     .accessibilityLabel(item.given ? item.name : L("\(item.name): not in the code", "\(item.name): nicht im Code"))
             }
+            if let mac = k.from.map(TextSafety.clean), !mac.isEmpty {
+                Label(L("From the Mac “\(mac)”", "Vom Mac „\(mac)“"), systemImage: "laptopcomputer")
+            }
             Text(LinkWords.describe(k)).font(.footnote).foregroundStyle(.secondary)
             // The Mac shows the same four words under its code: other words, the scanned code is not the one on your Mac.
             if !foundCode.isEmpty {

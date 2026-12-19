@@ -181,7 +181,13 @@ let appLocale: Locale = {
 /// Settings → "Hide names": the screen can be shown to others. Every project gets a stable stand-in
 /// ("Project K7Q") on every screen, in notifications, Siri answers and widgets; the real names stay on the phone.
 enum NameMask {
-    static var on: Bool { UserDefaults.standard.bool(forKey: "maskNames") }
+    /// The switch in Settings, or the company's MDM (hideProjectNames, IDEEN-74 F461, F463, F467): names stay out of the
+    /// list, notifications, Spotlight, Handoff and widgets. Read straight from the managed dictionary (ManagedConfig.defaultsKey;
+    /// a literal, as tests/ios-rule-tests.sh compiles this file alone): called per row.
+    static var on: Bool {
+        let d = UserDefaults.standard
+        return d.bool(forKey: "maskNames") || (d.dictionary(forKey: "com.apple.configuration.managed")?["hideProjectNames"] as? Bool) == true
+    }
     /// The same key always gives the same stand-in (FNV-1a, three base-36 letters), so rows stay apart.
     static func alias(_ key: String) -> String {
         var h: UInt64 = 0xcbf29ce484222325

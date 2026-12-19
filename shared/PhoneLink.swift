@@ -23,6 +23,9 @@ struct LinkedKeys: Codable, Equatable {
     /// Every Vercel team the Mac reads (team_…), when there is more than the one in `vercelTeam` (ideas 74 A21).
     /// Last and optional: older apps on either side leave it out and still decode.
     var vercelTeams: [String]? = nil
+    /// QR code only: the name of the Mac that shows it, so the iPhone says where the keys come from (IDEEN-74 F475).
+    /// Last and optional, like the two above.
+    var from: String? = nil
 
     /// The teams to read: `vercelTeams`, else the one `vercelTeam`; each once, in order.
     var allVercelTeams: [String] {
@@ -34,7 +37,7 @@ struct LinkedKeys: Codable, Equatable {
     /// The same keys and figures; when they were written (and a QR code's id) do not count.
     func sameContent(as o: LinkedKeys) -> Bool {
         var a = self, b = o
-        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil
+        a.updated = .distantPast; b.updated = .distantPast; a.once = nil; b.once = nil; a.from = nil; b.from = nil
         // To the cent: a figure that moves in the decimals must not rewrite the item (every write syncs to every device).
         func cents(_ v: Double?) -> Double? { v.map { ($0 * 100).rounded() / 100 } }
         a.savingPerMonth = cents(a.savingPerMonth); b.savingPerMonth = cents(b.savingPerMonth)

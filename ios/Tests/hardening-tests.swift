@@ -1,5 +1,5 @@
 // Checks of the device and app hardening of IDEEN-74 F: DeviceIntegrity, SessionGuard, BiometryState, TextSafety,
-// SafeLink, SecurityCheck, the QR check words (shared/CheckWords.swift) and LogMask on error texts of the clients.
+// SafeLink, SecurityCheck, ManagedRows, the QR check words (shared/CheckWords.swift) and LogMask on error texts of the clients.
 // Called from main.swift and ios/Tests/team-rules.sh (Foundation only, also on Linux).
 
 import Foundation
@@ -80,4 +80,26 @@ func runHardeningTests() {
     let err = "The request to https://api.vercel.com/v6/deployments?token=Bearer abc failed: Authorization: Bearer vcp_1234567890abcdefghijklmnop"
     let masked = LogMask.mask(err) ?? ""
     check(!masked.contains("vcp_1234567890abcdefghijklmnop"), "log mask: a key in an error text is masked (\(masked))")
+
+    // E383, E388: the page of managed settings and the switches the MDM holds
+    let raw: [String: Any] = ["organizationName": "Example Co", "requireAppLock": true, "allowedProviders": ["vercel", "render"],
+                              "keyMaxAgeDays": 90, "typoKey": 1, "supportURL": String(repeating: "x", count: 300) + "\u{202E}"]
+    let rows = ManagedRows.rows(raw)
+    check(rows.map(\.name) == ["requireAppLock", "organizationName", "supportURL", "allowedProviders", "keyMaxAgeDays", "typoKey"].sorted { a, b in
+              let k = ManagedConfig.keys.map(\.name); return (k.firstIndex(of: a) ?? 999, a) < (k.firstIndex(of: b) ?? 999, b) },
+          "managed rows: in the form's order, unknown keys last (\(rows.map(\.name)))")
+    check(rows.first { $0.name == "requireAppLock" }?.value == "on" && rows.first { $0.name == "allowedProviders" }?.value == "vercel, render"
+          && rows.first { $0.name == "keyMaxAgeDays" }?.value == "90", "managed rows: values as text")
+    check(rows.first { $0.name == "supportURL" }.map { $0.value.count == 160 && !$0.value.contains("\u{202E}") } == true, "managed rows: long values cut, hidden characters gone")
+    check(rows.last == ManagedRows.Row(name: "typoKey", value: "", unknown: true) && ManagedRows.rows(nil).isEmpty, "managed rows: an unknown key by name only")
+    let mc = ManagedConfig.read(raw)
+    check(ManagedRows.held(mc) == [.lock] && ManagedRows.held(ManagedConfig()).isEmpty && ManagedRows.note(mc) == "Set by Example Co"
+          && ManagedRows.note(ManagedConfig()) == "Set by your organization", "managed rows: the switches the MDM holds")
+
+    // E395: what a setup link sets, shown before it is used
+    if case .success(let f) = SetupLink.parse("deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_abc&githubOrg=example-org&label=Example%20Co") {
+        let sum = SetupLink.summary(f)
+        check(sum.first == "Hosts: vercel, github" && sum.contains("Vercel team: team_abc") && sum.contains("GitHub organizations: example-org")
+              && sum.last == "From: Example Co", "setup link: the summary names every part (\(sum))")
+    } else { check(false, "setup link: a good link parses") }
 }

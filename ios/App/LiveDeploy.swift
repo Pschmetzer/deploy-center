@@ -21,6 +21,8 @@ final class LiveDeploy {
     var started: Bool { activity != nil }
 
     private static func request(_ attrs: DeployActivity, _ words: String) -> Activity<DeployActivity>? {
+        // The MDM's allowLiveActivities off: no deploy on the lock screen or in the Dynamic Island (IDEEN-74 F462).
+        guard ManagedConfig.current.liveActivities(user: true) else { return nil }
         do {
             let a = try Activity.request(attributes: attrs, content: content(.running, words), pushType: nil)
             lastError = nil

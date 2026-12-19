@@ -226,7 +226,12 @@ final class PhoneStore: ObservableObject {
 
     // MARK: App lock (optional)
 
-    static var lockOnOpen: Bool { UserDefaults.standard.bool(forKey: "lockOnOpen") }
+    /// The switch in Settings, or the MDM's requireAppLock (IDEEN-74 E383).
+    static var lockOnOpen: Bool { UserDefaults.standard.bool(forKey: "lockOnOpen") || managedFlag("requireAppLock") }
+    /// "Biometrics only" in Settings, or the MDM's biometricsOnly.
+    static var biometricsOnly: Bool { UserDefaults.standard.bool(forKey: "biometricsOnly") || managedFlag("biometricsOnly") }
+    /// A yes/no the MDM set, read straight from the managed dictionary (cheap enough to ask per view update).
+    static func managedFlag(_ k: String) -> Bool { (UserDefaults.standard.dictionary(forKey: ManagedConfig.defaultsKey)?[k] as? Bool) == true }
     /// Names stay off the lock screen, Siri, Spotlight and Live Activities: behind the app lock, or hidden altogether.
     static var hideNames: Bool { lockOnOpen || NameMask.on }
 
@@ -238,7 +243,7 @@ final class PhoneStore: ObservableObject {
         // "Face ID or Touch ID only" (Settings) also holds for the lock: no code on the way in. Only a locked-out
         // biometry (iOS asks for the device code to reset it anyway) or one that is not set up falls back to the code.
         var policy: LAPolicy = .deviceOwnerAuthentication
-        if UserDefaults.standard.bool(forKey: "biometricsOnly"), LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
+        if Self.biometricsOnly, LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) {
             policy = .deviceOwnerAuthenticationWithBiometrics
         }
         let reason = L("Unlock Deploy Center", "Deploy Center entsperren")
@@ -261,6 +266,8 @@ final class PhoneStore: ObservableObject {
     var awaySince: Date?
     /// The last touch on a window of the app; not published, a touch must not redraw anything (RootParts, TouchSeen).
     var lastTouch = Date()
+    /// What PolicyCheck found at the last look (DeviceFacts.refresh): the banner over the list, and "block" rests deploys.
+    @Published var policyViolations: [PolicyCheck.Violation] = []
     /// True once that period is over: the cover stays up until `lockIfAway` has locked.
     var graceExpired: Bool { awaySince.map { LockGrace.expired(since: $0, now: Date(), minutes: LockGrace.minutes) } ?? false }
     /// Back in the foreground: locks when the app was away longer than the grace period.
@@ -565,7 +572,7 @@ final class PhoneStore: ObservableObject {
         var err: NSError?
         // Face ID or Touch ID, with the passcode as a fallback; "Biometrics only" in Settings drops the
         // fallback (someone who watched the passcode could otherwise deploy to production).
-        var policy: LAPolicy = UserDefaults.standard.bool(forKey: "biometricsOnly") ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
+        var policy: LAPolicy = Self.biometricsOnly ? .deviceOwnerAuthenticationWithBiometrics : .deviceOwnerAuthentication
         // No Face ID set up (or locked out): "biometrics only" cannot be met, so the passcode stays the way in
         // instead of a message about a passcode that exists.
         if policy == .deviceOwnerAuthenticationWithBiometrics, !ctx.canEvaluatePolicy(policy, error: nil) { policy = .deviceOwnerAuthentication }
@@ -619,8 +626,11 @@ final class PhoneStore: ObservableObject {
     /// The role of this iPhone and the MDM's limits (Roles.swift, ideas 74 B): a refused action says why and starts
     /// nothing. Asked before Face ID, so nobody confirms what will not happen. ios/Tests/check-role-gates.py checks every write asks it.
     func refusedByRole(_ a: Roles.Action, _ p: PhoneProject? = nil, bulk: Int? = nil) -> Bool {
-        guard let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) else { return false }
-        say(why, error: true); return true
+        if let why = Roles.refusal(a, Roles.current(), managed: .current, project: p?.name, bulk: bulk) { say(why, error: true); return true }
+        // A violation of the MDM's rules with severity "block" (PolicyCheck, IDEEN-74 E407) rests what changes a host.
+        if !demo, [.deploy, .rollback, .bulkDeploy, .redeploy, .promote].contains(a),
+           let b = PolicyCheck.banner(policyViolations.filter { $0.severity == .block }) { say(b.text, error: true); return true }
+        return false
     }
 
     /// Several at once with one Face ID question (IDEEN-12 C54); each still follows its own build.
