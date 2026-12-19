@@ -42,3 +42,67 @@ func runUI74CardChecks() {
     check(AutopilotFacts.text(.claude(until: d(2026, 12, 16, 18)), now: now, calendar: cal, locale: en) == "Claude limit reached until 18:00", "ui74 cards: Claude limit today is a time")
     check(AutopilotFacts.symbol(.claude(until: nil)) == "hourglass", "ui74 cards: Claude limit has an hourglass")
 }
+
+func runUI74HealthKeyChecks() {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    func d(_ y: Int, _ m: Int, _ day: Int, _ h: Int = 12) -> Date { cal.date(from: DateComponents(year: y, month: m, day: day, hour: h))! }
+    let en = Locale(identifier: "en_GB")
+    let now = d(2026, 12, 16, 12)
+
+    // Health: the trend against a week ago, one point per day, 14 days kept.
+    var pts = HealthTrend.record(70, now: d(2026, 12, 8), into: [], calendar: cal)
+    pts = HealthTrend.record(75, now: d(2026, 12, 9), into: pts, calendar: cal)
+    pts = HealthTrend.record(76, now: d(2026, 12, 9, 18), into: pts, calendar: cal)
+    check(pts.count == 2 && pts.last?.score == 76, "ui74 health: one point per day")
+    check(HealthTrend.delta(80, points: pts, now: now, calendar: cal) == 4, "ui74 health: change against a week ago")
+    check(HealthTrend.delta(80, points: [HealthTrend.Point(day: d(2026, 12, 14), score: 60)], now: now, calendar: cal) == nil, "ui74 health: no trend without a week")
+    check(HealthTrend.text(4) == "↑ 4 since last week" && HealthTrend.text(-2) == "↓ 2 since last week" && HealthTrend.text(0) == nil, "ui74 health: trend text")
+    check(HealthTrend.record(1, now: now, into: [HealthTrend.Point(day: d(2026, 11, 1), score: 9)], calendar: cal).count == 1, "ui74 health: old points dropped")
+    let v = HealthCardRules.visible(Array(1...20))
+    check(v.items == [1, 2, 3] && v.more == 17 && HealthCardRules.visible([1]).more == 0, "ui74 health: three outages and how many more")
+    check(HealthCardRules.fresh(["a", "b"], seen: ["a"]) == ["b"] && HealthCardRules.fresh(["a"], seen: nil).isEmpty, "ui74 health: new outages, none on the first look")
+    check(HealthCardRules.allGood(score: 95, outages: 0) && !HealthCardRules.allGood(score: 95, outages: 1) && !HealthCardRules.allGood(score: nil, outages: 0), "ui74 health: all good")
+    check(HealthCardRules.unreadText(3) == "3 projects without history yet" && HealthCardRules.unreadText(0) == nil, "ui74 health: projects without history")
+    check(Contrast.ratio(Contrast.success, Contrast.groupedLight) >= 4.5 && Contrast.ratio(Contrast.darkSuccess, Contrast.RGB(r: 0, g: 0, b: 0)) >= 4.5, "ui74 health: grade colour on the grouped background")
+
+    // Keys: grouped numbers, the reset time, age of the value, only hosts with a key, the end date.
+    let l = KeyHealth.Limit(remaining: 4500, limit: 5000, resetAt: d(2026, 12, 16, 14), seen: now.addingTimeInterval(-180))
+    check(KeyHealth.limitLine(l, now: now, calendar: cal, locale: en) == "4,500 of 5,000 left · resets 14:00", "ui74 keys: grouped numbers and reset time")
+    check(KeyHealth.limitLine(KeyHealth.Limit(remaining: 1, limit: 2, resetAt: d(2026, 12, 16, 11), seen: now), now: now, calendar: cal, locale: en) == "1 of 2 left", "ui74 keys: no past reset")
+    check(KeyHealth.seenText(l, now: now) == "seen 3 min ago" && abs(KeyHealth.fraction(l) - 0.9) < 0.001, "ui74 keys: seen and share")
+    check(KeyHealth.hosts(github: false, vercel: true, render: false).map(\.host) == ["api.vercel.com"], "ui74 keys: only hosts with a key")
+    check(KeyHealth.expiryLine(d(2027, 1, 30), now: now, calendar: cal, locale: en) == "ends in 45 days (30 Jan)", "ui74 keys: end with its date")
+    check(KeyHealth.expiryLine(d(2026, 12, 17, 13), now: now, calendar: cal, locale: en).hasPrefix("ends tomorrow"), "ui74 keys: one day is tomorrow, never 1 days")
+    check(KeyHealth.reminderDate(d(2027, 1, 30), now: now) == d(2027, 1, 23) && KeyHealth.reminderDate(d(2026, 12, 20), now: now) == nil, "ui74 keys: reminder a week before")
+}
+
+func runUI74EnvChecks() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func n(_ name: String, _ t: [String], _ daysAgo: Double?) -> EnvName { EnvName(name: name, targets: t, changed: daysAgo.map { now.addingTimeInterval(-$0 * 86_400) }) }
+    let names = [n("NEXT_PUBLIC_API_BASE", ["production", "preview"], 40), n("NEXT_PUBLIC_ANALYTICS_ID", ["production"], 2), n("DATABASE_URL", ["production", "preview"], nil),
+                 n("DATABASE_POOL", ["preview"], 10), n("SECRET", [], 1), n("PAYMENT_KEY", ["production"], 3)]
+    check(EnvList.search(names, "next").count == 2 && EnvList.search(names, " ").count == 6, "ui74 env: search in any case")
+    check(EnvList.sorted(names, by: .changed).map(\.name).prefix(3) == ["SECRET", "NEXT_PUBLIC_ANALYTICS_ID", "PAYMENT_KEY"] && EnvList.sorted(names, by: .changed).last?.name == "DATABASE_URL", "ui74 env: newest change first, unknown last")
+    check(EnvList.prefix("NEXT_PUBLIC_API_BASE") == "NEXT_PUBLIC_" && EnvList.prefix("DATABASE_URL") == "DATABASE_" && EnvList.prefix("SECRET") == nil && EnvList.prefix("_X") == nil, "ui74 env: prefixes")
+    let byPrefix = EnvList.groups(names, by: .prefix)
+    check(byPrefix.map(\.title) == ["DATABASE_…", "NEXT_PUBLIC_…", "Other"] && byPrefix.last?.names.count == 2, "ui74 env: groups by prefix, single ones in Other")
+    let byTarget = EnvList.groups(names, by: .target)
+    check(byTarget.map(\.title) == ["Production", "Preview", "All deploys"] && byTarget.first?.names.count == 4, "ui74 env: groups by target")
+    check(EnvList.spoken("DATABASE_URL") == "DATABASE URL" && EnvList.targetsText(names[4]) == "all deploys" && EnvList.targetsText(names[0]) == "Production, Preview", "ui74 env: spoken name and targets")
+    check(EnvList.fresh(names[1], now: now) && !EnvList.fresh(names[0], now: now) && !EnvList.fresh(names[2], now: now), "ui74 env: fresh changes")
+    let recs = [DeployRecord(id: "3", state: "ERROR", at: now.addingTimeInterval(-3600)), DeployRecord(id: "2", state: "READY", at: now.addingTimeInterval(-5 * 86_400), finishedAt: now.addingTimeInterval(-5 * 86_400 + 60))]
+    check(EnvList.changedAfterLastGood(names, records: recs).sorted() == ["NEXT_PUBLIC_ANALYTICS_ID", "PAYMENT_KEY", "SECRET"], "ui74 env: changed after the last good deploy")
+    check(EnvList.changedAfterLastGood(names, records: Array(recs.dropFirst())).isEmpty, "ui74 env: no cause while the newest deploy is good")
+    let share = EnvList.shareText(project: "shop-web", [names[2], names[4]])
+    check(share.contains("- DATABASE_URL (Production, Preview)") && share.contains("- SECRET\n") == false && share.hasSuffix("- SECRET"), "ui74 env: share names and targets only")
+    let c = EnvList.compare([names[0], names[2]], [names[2], names[3]])
+    check(c.onlyHere == ["NEXT_PUBLIC_API_BASE"] && c.onlyThere == ["DATABASE_POOL"], "ui74 env: compare two projects")
+    var a = PhoneProject(provider: .vercel, id: "a", name: "shop-web"); a.repo = "acme/shop"
+    var b = PhoneProject(provider: .render, id: "b", name: "shop-api"); b.repo = "Acme/Shop"
+    check(EnvList.compareCandidates(a, in: [a, b, PhoneProject(provider: .vercel, id: "c", name: "docs")]).map(\.key) == [b.key], "ui74 env: compare with the same repository")
+    check(EnvList.editURL(b)?.absoluteString == "https://dashboard.render.com/web/b/env", "ui74 env: Render's variables page")
+    let ud = UserDefaults(suiteName: "ui74-env-\(UUID().uuidString)")!
+    EnvNameCache.save(names, for: "Vercel/a", now: now, ud)
+    check(EnvNameCache.get("Vercel/a", ud)?.names == names && EnvNameCache.get("Vercel/a", ud)?.at == now && EnvNameCache.get("x", ud) == nil, "ui74 env: names kept for offline")
+    check(DemoData.envNames(a, now: now).count >= 5 && DemoData.envNames(b).allSatisfy { $0.targets.isEmpty }, "ui74 env: demo names")
+}

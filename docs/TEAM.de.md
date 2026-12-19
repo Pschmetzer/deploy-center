@@ -240,6 +240,14 @@ Commit an der Spitze gesetzt wurde: Wer nach einer Freigabe pusht, braucht eine 
 Commit nennt, bleibt, denn es nennt genau diesen Commit. `overrides.json` auf deinem Mac kann es einschalten, nie aus.
 Die iPhone-App liest es noch nicht.
 
+### Freigaben mit Begründung
+
+`"approvalComment": true` (oben oder pro Projekt) zählt eine Freigabe nur mit einer geschriebenen Begründung, für das
+Audit. Ein Review braucht einen Text (ein leeres „Approve“ zählt nicht). Ein Label `deploy-approved-by:` braucht einen
+Kommentar derselben Person an diesem Issue oder Pull Request. Freigaben ohne Begründung werden in der Ablehnung und in
+`deploys team ask` genannt („Without a reason“), `unexplained` im JSON listet sie; sie zählen nicht. `overrides.json`
+auf deinem Mac kann es einschalten, nie aus. Die iPhone-App liest es noch nicht.
+
 ### Eine Freigabe aus dem Chat anfragen
 
 `deploys team ask shop-web` sagt, was ein Produktions-Deploy von `shop-web` noch braucht: den Commit an der Spitze

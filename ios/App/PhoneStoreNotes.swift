@@ -62,7 +62,9 @@ extension PhoneStore {
     func updateBadge() async {
         let on = UserDefaults.standard.bool(forKey: "notify")
         let n = UserDefaults.standard.bool(forKey: "badgeFailed") ? projects.filter(\.failed).count : waitingPRs
-        try? await UNUserNotificationCenter.current().setBadgeCount(on && !demo ? n : 0)
+        // "None" in Settings: no number on the icon at all (IDEEN-74 ui 1134).
+        let off = UserDefaults.standard.bool(forKey: SettingsLogic.badgeOffKey)
+        try? await UNUserNotificationCenter.current().setBadgeCount(on && !demo && !off ? n : 0)
     }
 
     /// After a background refresh: a note for what newly failed or newly waits. Only local notifications.

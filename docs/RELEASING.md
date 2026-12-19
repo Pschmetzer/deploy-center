@@ -37,6 +37,21 @@ and what to do when a step fails. Checking a release as a user: [integrations/VE
 7. **Check.** `python3 -I scripts/check-release.py` (VERSION, website and appcast agree), then the three checks of
    [VERIFY.md](../integrations/VERIFY.md) on the downloaded zip.
 
+## Privacy check before an iPhone release
+
+Before an App Store build of the iPhone app, answer these; a "yes" means a change in the same release:
+
+1. Does the app keep a new kind of data (a new `UserDefaults` key, a new file)? Add it to the table in
+   [IPHONE-DATA.md](IPHONE-DATA.md#data-on-the-iphone) and its German twin; `scripts/check-device-data.py` fails until then.
+2. Does it call a new API path or host? The tables of [IPHONE-DATA.md](IPHONE-DATA.md#api-calls) (`ios/Tests/check-gates.py`)
+   and `ios/Tests/check-hosts.py`; a new host also needs the privacy policy (`site/datenschutz.html`, `site/privacy.html`).
+3. Does it use a new required-reason API (file timestamps, disk space, boot time, keyboards)? Add the reason to
+   `ios/App/PrivacyInfo.xcprivacy` (`ios/Tests/check-privacy.py`).
+4. Does anything leave the device that did not before? Then the App Store answer "Data Not Collected" ([APP-STORE.md](APP-STORE.md))
+   and [PRIVACY-ENTERPRISE.md](PRIVACY-ENTERPRISE.md) need a look before the release, not after.
+5. Is a new framework linked? `ios/Tests/check-deps.py` and the bill of materials in
+   [SECURITY-QUESTIONNAIRE.md](SECURITY-QUESTIONNAIRE.md).
+
 ## Backing up and changing the Sparkle key
 
 The private EdDSA key exists once: in the login keychain of the releasing Mac, account `deploy-center`. If that Mac is lost

@@ -1,0 +1,167 @@
+# Die iPhone-App: Datenfluss, Netzwerk und was auf dem Gerät bleibt
+
+Für Datenschutzbeauftragte, die IT-Abteilung oder eine Sicherheitsprüfung: was die iPhone- und iPad-App von Deploy
+Center sendet, an wen, was sie auf dem Gerät behält, wie lange, und was ein Firmennetz erlauben muss. Das Modell des
+ganzen Produkts in einfacher Sprache steht in [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md); eine Vorlage für die
+DSGVO-Unterlagen in [PRIVACY-ENTERPRISE.de.md](PRIVACY-ENTERPRISE.de.md).
+
+Kurz: Die App spricht mit drei API-Hosts, mit den Schlüsseln, die du eingetragen hast, und mit nichts anderem. Es gibt
+keinen Server von uns, kein Konto, keine Analyse, keinen Absturzmelder und keinen Push-Dienst. `ios/Tests/check-hosts.py`
+und `ios/Tests/check-gates.py` halten das im Code fest: ein neuer Host oder ein API-Aufruf, der in den Tabellen unten
+fehlt, lässt die Prüfungen scheitern.
+
+## Datenfluss
+
+| Quelle | Ziel | Daten | Zweck | Schutz |
+|---|---|---|---|---|
+| iPhone-App | Vercel-API (`api.vercel.com`) | dein Vercel-Schlüssel; Abfragen zu Projekten, Deployments und Namen von Umgebungsvariablen | Liste, Verlauf, Build-Logs, Deploy, Abbruch, Rollback | TLS (App Transport Security ohne Ausnahmen), Schlüssel nur im `Authorization`-Header |
+| iPhone-App | Render-API (`api.render.com`) | dein Render-Schlüssel; Abfragen zu Diensten und Deploys | dasselbe für Render | wie oben |
+| iPhone-App | GitHub-API (`api.github.com`) | dein GitHub-Token; Abfragen zu Commits, Vergleichen, Pull Requests und Checks | was wartet, CI-Stand | wie oben |
+| Mac (Deploy Center) | iPhone, über den iCloud-Schlüsselbund oder einen QR-Code | die Schlüssel, die du übergeben willst | Einrichtung des iPhones | Ende-zu-Ende-Verschlüsselung des iCloud-Schlüsselbunds; der QR-Code ist nicht verschlüsselt ([SECURITY.md](../SECURITY.md#iphone-link)) |
+| Mac | iPhone, über den iCloud-Schlüsselbund (Kopplungs-Eintrag) | ein kleiner Stand: Projekte, Zustände, Team-Regeln | die Sicht des Macs auf dem iPhone | wie oben; nur bekannte Felder werden gelesen (`shared/PhoneLink.swift`) |
+| iPhone-App | Widgets, Live Activities (App Group) | ein Stand mit Projektnamen und Zuständen | Home- und Sperrbildschirm | nur auf dem Gerät, `snapshot.json` in der App Group, nicht im Backup |
+| iPhone-App | iOS (lokale Mitteilungen, Spotlight, Siri, Handoff) | Projektnamen, Zustände, der Projektschlüssel | Mitteilungen, Suche, Kurzbefehle | auf dem Gerät; siehe unten |
+| iPhone-App | Safari / dein Browser oder eine Safari-Ansicht in der App (Vorschauen, Pull Requests) | ein Link, den du angetippt hast (Dashboard, Domain, Vorschau, Statusseite, Hilfe) | Seite öffnen | die App ruft diese Seiten nicht selbst ab; die Safari-Ansicht hat eigene Daten, getrennt von denen der App |
+
+Vom iPhone geht nichts an Deploy Center, an Anthropic oder an sonst jemanden.
+
+## API-Aufrufe
+
+Jeder Aufruf der App. `{}` steht für eine ID, ein Repo oder einen Commit. Aufrufe, die etwas ändern (POST, PATCH), laufen
+nur nach einem Tipp und Face ID (oder dem Gerätecode); `ios/Tests/check-security.py` prüft, dass jeder davon hinter
+`authenticate(` liegt, und `ios/Tests/check-gates.py`, dass diese Tabelle und der Code übereinstimmen.
+
+| Methode | Host | Pfad | Was | Fragt vorher |
+|---|---|---|---|---|
+| `GET` | api.vercel.com | `/v2/user` | wem der Schlüssel gehört | - |
+| `GET` | api.vercel.com | `/v2/teams/{}` | der Name des Teams | - |
+| `GET` | api.vercel.com | `/v10/projects` | die Projekte | - |
+| `GET` | api.vercel.com | `/v9/projects/{}` | das Live-Deployment der Produktion | - |
+| `GET` | api.vercel.com | `/v10/projects/{}/env` | Namen der Umgebungsvariablen (`decrypt=false`, nie Werte) | - |
+| `GET` | api.vercel.com | `/v6/deployments` | Deployments und Verlauf | - |
+| `GET` | api.vercel.com | `/v13/deployments/{}` | Zustand eines Deployments | - |
+| `GET` | api.vercel.com | `/v3/deployments/{}/events` | das Build-Log (maskiert, bevor es gezeigt oder behalten wird) | - |
+| `POST` | api.vercel.com | `/v13/deployments` | Produktions-Deploy starten | Tipp, Bestätigung und Face ID |
+| `PATCH` | api.vercel.com | `/v12/deployments/{}/cancel` | laufenden Build abbrechen | Tipp, Bestätigung und Face ID |
+| `POST` | api.vercel.com | `/v1/projects/{}/rollback/{}` | auf ein früheres Deployment zurückrollen | Tipp, Bestätigung und Face ID |
+| `GET` | api.render.com | `/owners` | die Namen der Workspaces | - |
+| `GET` | api.render.com | `/services` | die Dienste | - |
+| `GET` | api.render.com | `/services/{}` | ein Dienst | - |
+| `GET` | api.render.com | `/services/{}/env-vars` | Namen der Umgebungsvariablen (Werte werden weder gezeigt noch behalten) | - |
+| `GET` | api.render.com | `/services/{}/deploys` | Deploys und Verlauf | - |
+| `GET` | api.render.com | `/services/{}/deploys/{}` | Zustand eines Deploys | - |
+| `POST` | api.render.com | `/services/{}/deploys` | Deploy starten | Tipp, Bestätigung und Face ID |
+| `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | laufenden Deploy abbrechen | Tipp, Bestätigung und Face ID |
+| `POST` | api.render.com | `/services/{}/rollback` | zurückrollen | Tipp, Bestätigung und Face ID |
+| `POST` | api.render.com | `/services/{}/{}` | Dienst pausieren, fortsetzen oder neu starten | Tipp, Bestätigung und Face ID |
+| `PATCH` | api.render.com | `/services/{}` | Auto-Deploy aus- oder einschalten | Tipp und Face ID |
+| `GET` | api.github.com | `/user` | wem das Token gehört | - |
+| `GET` | api.github.com | `/rate_limit` | wie viel vom Stundenlimit übrig ist | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}` | der neueste Commit des Branches | - |
+| `GET` | api.github.com | `/repos/{}/compare/{}...{}` | die Commits, die seit dem Live-Stand warten | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | der Pull Request eines Commits | - |
+| `GET` | api.github.com | `/repos/{}/pulls` | offene Pull Requests des Branches | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI-Checks | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}/status` | Commit-Status | - |
+
+Die vollständige Antwort auf „was kann die App ändern“: einen Deploy starten, abbrechen und zurückrollen, einen
+Render-Dienst pausieren, fortsetzen und neu starten, und Renders Auto-Deploy schalten. Sie kann keine Projekte anlegen
+oder löschen, keine Umgebungsvariablen, Domains, Mitglieder oder Schlüssel ändern, und sie erzeugt nie einen
+Vercel-Share-Link oder einen Protection-Bypass.
+
+Wie die App mit ihnen spricht:
+
+- Eine Sitzung mit `URLSessionConfiguration.ephemeral`: kein Cookie-Speicher, kein URL-Cache auf der Platte. Keine
+  Hintergrund-URLSession (die gäbe die Daten an einen System-Dienst); der Abruf im Hintergrund nutzt `BGTaskScheduler`
+  und dieselbe Sitzung.
+- User-Agent `DeployCenter-iOS/<Version>`, kein Gerätemodell, keine Systemversion.
+- Ein Lese-Aufruf (GET), der an einer Zeitüberschreitung oder einer verlorenen Verbindung scheitert, wird bis zu dreimal
+  wiederholt; ein schreibender Aufruf nie automatisch (er hat vielleicht schon einen Build gestartet). `Retry-After` und
+  GitHubs `x-ratelimit-reset` werden beachtet.
+- GitHub-Antworten mit ETag werden nur im Arbeitsspeicher gehalten, damit eine wiederholte Abfrage kein Limit kostet.
+- Abfragen beginnen erst, wenn der erste Schlüssel gespeichert ist: ohne Schlüssel stellt die App keine einzige Anfrage.
+- Keine IP-Literale, die App funktioniert also in reinen IPv6-Netzen. Kein Zertifikats-Pinning: die Hosts wechseln
+  Zertifikate ohne Ankündigung, und eine App mit Pinning würde dann ausfallen.
+
+## Daten auf dem iPhone
+
+| Was | Wo | Schutz | Gelöscht |
+|---|---|---|---|
+| Deine API-Schlüssel | Schlüsselbund, Dienst `app.deploycenter.ios` | `…ThisDeviceOnly` (nicht in iCloud, nicht im Backup); mit `strictKeys` nur lesbar, solange das Gerät entsperrt ist | Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“, App löschen |
+| Die Kopplung mit dem Mac (übergebene Schlüssel und Stand) | Eintrag des Macs im iCloud-Schlüsselbund | Ende-zu-Ende-verschlüsselt durch Apple | am Mac (iPhone-Kopplung ausschalten) |
+| Letzte Projektliste für einen Start ohne Netz | `last-projects.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt; „Alle Schlüssel entfernen“ |
+| Letztes fehlgeschlagenes Build-Log von bis zu 8 Projekten, maskiert | `failed-logs.json` (Application Support) | bis zur ersten Entsperrung, nicht im Backup | ältestes fällt weg; „Alle Schlüssel entfernen“ |
+| Stand für die Widgets | `snapshot.json` (App Group) | bis zur ersten Entsperrung, nicht im Backup | bei jedem Abruf ersetzt |
+| Deploy-Verlauf (Metadaten, kein Log-Text), bis zu 40 Projekte | `historyCache.v1` | App-Einstellungen | ältestes fällt weg; „Alle Schlüssel entfernen“ |
+| Mitteilungsverlauf, höchstens 100 Einträge | `noteInbox` | App-Einstellungen | nach 30 Tagen; „Alle Schlüssel entfernen“ |
+| Notizen je Projekt und ihre Daten | `projectNotes`, `projectNotesAt` | App-Einstellungen | durch dich; „Alle Schlüssel entfernen“ |
+| Mac-Fernsteuerung: Ausgang, ausgeführte Befehle, Favoriten | `remoteLog`, `remoteShellHistory`, `remoteFavs` | App-Einstellungen | App löschen |
+| Verfolgte Builds | `followedRuns` | App-Einstellungen | wenn der Build endet |
+| Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
+| Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `undoSeconds` | App-Einstellungen | App löschen |
+| Mitteilungen | `notify`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined` | App-Einstellungen | App löschen |
+| Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
+| Listen-Einstellungen | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
+| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
+| Einrichtung und Rundgang | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
+| Zeitpunkte für Hintergrund und Widgets | `backgroundLastRun`, `widgetReloadAt` | App-Einstellungen | überschrieben |
+| Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
+
+„Alle Schlüssel entfernen“ ist Einstellungen → „Alle Schlüssel von diesem Gerät entfernen“: das leert auch die Liste, die
+Caches, den Widget-Stand, die Mitteilungen und die Notizen. Einstellungen bleiben, bis die App gelöscht wird.
+„App-Einstellungen“ ist die eigene UserDefaults-Datei der App. iOS schützt sie mit der Standard-Schutzklasse der App
+(lesbar nach der ersten Entsperrung seit dem Start des iPhones). `scripts/check-device-data.py` prüft, dass jeder
+Schlüssel und jede Datei aus dem Code eine Zeile dieser Tabelle hat.
+
+Was in der App Group liegt: nur `snapshot.json` (Projektnamen, Zustände, die nächsten Schritte einiger Builds) und der
+Filter der Widgets. Widgets und Live Activities lesen ihn; sie haben keine Schlüssel und stellen keine Anfragen.
+
+### Backups und ein neues iPhone
+
+Ein iCloud- oder Finder-Backup enthält die App-Einstellungen. Es enthält keinen Schlüssel (`ThisDeviceOnly`), keine
+zwischengespeicherte Liste, kein Build-Log und keinen Widget-Stand (alles vom Backup ausgenommen). Auf einem neuen iPhone
+aus einem Backup kommen Einstellungen, Notizen und Mitteilungsverlauf zurück; die Schlüssel trägst du neu ein oder
+übergibst sie neu (iPhone-Kopplung des Macs, QR-Code oder Tippen).
+
+## Lokale Funktionen: Mitteilungen, Live Activities, Siri, Spotlight, Handoff
+
+- **Mitteilungen** sind lokal: die App plant sie selbst nach einem Abruf im Hintergrund. Es gibt keinen Push-Dienst und
+  kein Geräte-Token; `registerForRemoteNotifications` steht nicht im Code (`check-gates.py`). Mit „Beim Öffnen
+  entsperren“ oder verborgenen Namen tragen sie keinen Projektnamen.
+- **Live Activities** werden mit `pushType: nil` gestartet und von der App aktualisiert; kein Push-Token verlässt das
+  Gerät.
+- **Siri und Kurzbefehle** antworten auf dem Gerät aus den Daten der App. iOS verarbeitet womöglich, was du zu Siri
+  sagst; die App gibt dafür nichts weiter.
+- **Spotlight**: der Index liegt auf dem Gerät (nicht in iCloud) und enthält Projektname, Plattform und Domain, keinen
+  Commit-Text. Abschalten unter Einstellungen → Datenschutz (`noSpotlight`) oder per MDM; verborgene Namen entfernen ihn.
+- **Handoff** und das Antippen einer Mitteilung tragen nur den Projektschlüssel (`userInfo` = `project`), geprüft von
+  `check-gates.py`.
+
+## Für die IT: Netze, VPN und Geräteverwaltung
+
+- **Firewall und Proxy**: `api.vercel.com`, `api.render.com` und `api.github.com` über HTTPS (443) erlauben. Links, die
+  jemand antippt, öffnen im Browser (`vercel.com`, `dashboard.render.com`, `github.com`, Statusseiten,
+  `deploycenter.app`). Die Mac-Seite braucht mehr Hosts (CLI, Update-Prüfung, zusätzliche Anbieter): siehe
+  [SECURITY.md](../SECURITY.md); die Regeln getrennt halten.
+- **TLS-Inspektion**: ein Firmen-Proxy, der TLS neu signiert, braucht sein Stammzertifikat installiert und als
+  vertrauenswürdig markiert (per MDM). Ohne das zeigt die App einen Zertifikatsfehler; eine Ausnahme dafür hat sie nicht.
+- **Per-App-VPN**: die App nutzt das normale URL-Ladesystem von iOS, ein Per-App-VPN oder ein Always-on-VPN greift also
+  ohne Sonderbehandlung.
+- **DNS über HTTPS / TLS-Profile** per MDM greifen ebenso; die App macht nirgends eigenes DNS.
+- **WLAN und Mobilfunk**: dieselben Anfragen über beide. Den Abruf im Hintergrund steuert iOS (Hintergrundaktualisierung,
+  Datensparmodus); ein typischer Abruf von 20 Projekten sind einige Dutzend Anfragen und einige hundert Kilobyte, ein Tag
+  Hintergrundabrufe deutlich unter 10 MB. Build-Logs sind die großen Antworten (bis einige MB) und laden nur beim Öffnen.
+- **Managed Open In**: Teilen nutzt das normale Teilen-Blatt; eine „Managed Open In“-Regel deines MDM gilt also für
+  exportierte Dateien und geteilte Logs.
+- **iCloud-Schlüsselbund**: die iPhone-Kopplung des Macs nutzt einen Eintrag im iCloud-Schlüsselbund, Ende-zu-Ende
+  verschlüsselt durch Apple. Eine Firma, die den iCloud-Schlüsselbund auf verwalteten Geräten verbietet, übergibt
+  Schlüssel per QR-Code oder lässt sie eintippen.
+- **Datenresidenz**: die App speichert nichts außerhalb des Geräts. Wo Vercel, Render und GitHub deine Projektdaten
+  halten, stellst du in deinen Konten dort ein; die App ändert daran nichts.
+- **Statusseiten und Dashboards** öffnen nur im Browser, wenn du sie antippst; die App ruft sie nie ab.
+- **Captive Portals und offline**: ohne Netz zeigt die App ihre letzte Liste mit deren Alter und einen Offline-Hinweis,
+  nicht einen Fehler je Projekt.
+
+Die Vorgaben, die ein MDM für die App setzen kann (Rolle, Sperre, verborgene Namen, was vom iPhone aus erlaubt ist),
+beschreibt `ios/Config/managed-app-config.xml`. Netzprobleme im Firmennetz:
+[TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md#iphone-im-firmennetz).
