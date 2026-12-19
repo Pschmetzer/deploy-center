@@ -1,0 +1,1 @@
+- Today's failure count in the main window counts real builds only: pull request merges and refused double starts ("being started already") no longer count, the same commit failing again counts once, and the text reads "3 failed builds in 2 projects" with stuck pull requests shown apart ("2 PRs stuck").

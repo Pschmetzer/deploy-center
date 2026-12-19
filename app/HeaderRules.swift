@@ -12,8 +12,31 @@ enum HeaderRules {
     /// "Awake" shows only when the Mac is kept awake (a deviation from macOS); the menu bar item stays for starting it.
     static func awakePillVisible(on: Bool) -> Bool { on }
 
-    /// Today's failure rate is an alarm from 4 deploys on when half or more failed: shown red, as a button.
+    /// Today's failure rate is an alarm from 4 builds on when half or more failed: shown red, as a button.
+    /// The figures are builds only (JournalStats.todaySummary): no pull request merges, no refused double starts.
     static func failureAlarm(all: Int, failed: Int) -> Bool { all >= 4 && failed * 2 >= all }
+
+    /// "3 failed builds in 2 projects": today's failed builds; empty without any.
+    static func failedBuildsText(_ t: JournalStats.Today) -> String {
+        guard t.failedBuilds > 0 else { return "" }
+        return L("\(plural(t.failedBuilds, "failed build", "failed builds")) in \(plural(t.failedProjects, "project", "projects"))",
+                 "\(plural(t.failedBuilds, "fehlgeschlagener Build", "fehlgeschlagene Builds")) in \(plural(t.failedProjects, "Projekt", "Projekten"))")
+    }
+
+    /// "2 PRs stuck": pull requests whose last merge attempt today failed; empty without any.
+    static func stuckPRsText(_ t: JournalStats.Today) -> String {
+        guard t.stuckPRs > 0 else { return "" }
+        return L("\(plural(t.stuckPRs, "PR", "PRs")) stuck", "\(plural(t.stuckPRs, "PR hängt", "PRs hängen"))")
+    }
+
+    /// The window subtitle's part about today: "12 builds today · 3 failed builds in 2 projects · 2 PRs stuck".
+    static func todayText(_ t: JournalStats.Today) -> String {
+        var parts: [String] = []
+        if t.builds > 0 { parts.append(L("\(plural(t.builds, "build", "builds")) today", "heute \(plural(t.builds, "Build", "Builds"))")) }
+        parts.append(failedBuildsText(t))
+        parts.append(stuckPRsText(t))
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     /// "load 3.2 · 41 % free": the pill's extra figures (load average of one minute, free memory).
     static func loadText(load: Double, freePct: Double?) -> String {
@@ -56,15 +79,15 @@ enum HeaderRules {
 
 import SwiftUI
 
-/// Red button in the top bar when half or more of today's deploys failed; a click sorts failed projects first.
+/// Red button in the top bar when half or more of today's builds failed; a click sorts failed projects first.
 struct FailureAlarm: View {
     @Binding var sortOrder: String
 
     var body: some View {
-        let today = JournalStats.today(SearchJournal.recent())
-        if HeaderRules.failureAlarm(all: today.all, failed: today.failed) {
+        let today = JournalStats.todaySummary(SearchJournal.recent())
+        if HeaderRules.failureAlarm(all: today.builds, failed: today.failedBuilds) {
             Button { sortOrder = "failed" } label: {
-                Label(L("\(today.failed) of \(today.all) deploys failed today", "\(today.failed) von \(today.all) Deploys heute fehlgeschlagen"),
+                Label(HeaderRules.failedBuildsText(today) + L(" today", " heute"),
                       systemImage: "exclamationmark.triangle.fill")
                     .font(.callout.weight(.semibold)).foregroundStyle(Color.dangerText).lineLimit(1)
             }
