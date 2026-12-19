@@ -61,6 +61,13 @@ struct ProjectList: View {
     private var list: some View {
         List(selection: $selection) {
             Section {
+                // The most important state first: a refused key, not a small line under all projects.
+                if store.keyRefused {
+                    Button { settings = true } label: {
+                        Label(L("A key was refused. Check the keys in Settings.", "Ein Schlüssel wurde abgelehnt. Schlüssel in den Einstellungen prüfen."), systemImage: "key.slash")
+                            .foregroundStyle(Color.warningText)
+                    }
+                }
                 if store.offline {
                     HStack {
                         Label(L("Offline\(store.loadedAt.map { " (read " + relative($0) + ")" } ?? ""). Deploying and rolling back are off.",
@@ -123,17 +130,17 @@ struct ProjectList: View {
                     if !store.stale.isEmpty {
                         Text(L("Could not read just now, showing the last state: ", "Gerade nicht lesbar, zeige den letzten Stand: ") + store.stale.map(\.rawValue).sorted().joined(separator: ", "))
                     }
-                    if store.keyRefused {
-                        Button(L("Check the keys in Settings", "Schlüssel in den Einstellungen prüfen")) { settings = true }
-                            .font(.footnote)
-                    }
                 }
             }
             // A search shows hidden ones too.
             let visible = store.projects.filter { matches($0) && !($0.group == .waiting && query.isEmpty && hidden[$0.key] != nil) }
             let pinned = sort.sorted(visible.filter { pins.contains($0.key) })
             if !pinned.isEmpty {
-                Section { ForEach(pinned) { row($0) } } header: { Text(L("Pinned", "Angeheftet")) }
+                let behind = pins.filter { k in store.projects.contains { $0.key == k } && !visible.contains { $0.key == k } }.count
+                Section { ForEach(pinned) { row($0) } } header: {
+                    Text(L("Pinned (\(pinned.count))", "Angeheftet (\(pinned.count))")
+                         + (behind > 0 ? L(" · \(behind) hidden by the filter", " · \(behind) durch Filter verborgen") : ""))
+                }
             }
             if byRepo {
                 ForEach(RepoGroups.groups(sort.sorted(visible.filter { !pins.contains($0.key) })), id: \.repo) { g in
@@ -141,17 +148,18 @@ struct ProjectList: View {
                     Section {
                         if open { ForEach(g.projects) { row($0) } }
                     } header: {
-                        Button { RepoGroups.toggle(g.repo); collapsedRepos = RepoGroups.collapsed() } label: {
+                        Button { withAnimation(reduceMotion ? nil : .default) { RepoGroups.toggle(g.repo); collapsedRepos = RepoGroups.collapsed() } } label: {
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(g.repo == RepoGroups.noRepo ? L("No repository", "Kein Repository") : (NameMask.on ? NameMask.alias(g.repo) : g.repo)).font(.subheadline.weight(.semibold))
+                                    Text(g.repo == RepoGroups.noRepo ? L("No repository", "Kein Repository") : (NameMask.on ? NameMask.alias(g.repo) : g.repo)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                                     Text(g.line).font(.caption)
                                 }
                                 Spacer()
-                                Image(systemName: open ? "chevron.down" : "chevron.right")
+                                Image(systemName: "chevron.right").rotationEffect(.degrees(open ? 90 : 0)).accessibilityHidden(true)
                             }
                         }
                         .buttonStyle(.plain).accessibilityHint(open ? L("Collapses the group", "Klappt die Gruppe zu") : L("Expands the group", "Klappt die Gruppe auf"))
+                        .accessibilityValue(open ? L("expanded", "aufgeklappt") : L("collapsed", "zugeklappt")).accessibilityAddTraits(.isHeader)
                     }
                 }
             }
@@ -164,36 +172,44 @@ struct ProjectList: View {
                     Section {
                         ForEach(rows) { row($0) }
                         if cut {
-                            Button(L("Show all \(all.count)", "Alle \(all.count) zeigen")) { showAllLive = true }
+                            let more = all.count - rows.count
+                            Button(L("Show \(more) more", "\(more) weitere zeigen")) { showAllLive = true }
+                        } else if g == .live && showAllLive && all.count > Self.collapseAbove && query.isEmpty {
+                            Button(L("Show fewer", "Weniger zeigen")) { showAllLive = false }
                         }
-                    } header: { Text(g.title) }
+                    } header: { Text("\(g.title) (\(all.count))") }
                 }
             }
             // A search or a picked number with no hit says so instead of an empty list.
-            if !store.projects.isEmpty && !store.projects.contains(where: matches) {
-                if query.isEmpty {
+            if !store.projects.isEmpty && visible.isEmpty {
+                if store.projects.contains(where: matches) && query.isEmpty {
+                    Text(L("All matching projects are hidden.", "Alle passenden Projekte sind ausgeblendet.")).foregroundStyle(.secondary)
+                } else if query.isEmpty {
                     Text(onlyChanged && scope == .all ? L("Nothing has changed. Everything is up to date.", "Nichts hat sich geändert. Alles ist aktuell.")
                                                       : L("No project matches this filter right now.", "Zu diesem Filter passt gerade kein Projekt."))
                         .foregroundStyle(.secondary)
-                    Button(L("Reset filter", "Filter zurücksetzen")) { scope = .all; onlyChanged = false }
+                    Button { scope = .all; onlyChanged = false } label: { Label(L("Reset filter", "Filter zurücksetzen"), systemImage: "line.3.horizontal.decrease.circle") }.buttonStyle(.borderless)
                 } else {
                     ContentUnavailableView {
                         Label(L("No results", "Keine Treffer"), systemImage: "magnifyingglass")
                     } description: {
                         Text(L("Nothing matches ", "Nichts passt zu ") + QueryDescription.text(ListSearch(query))
                                + L(". Try is:failed, platform:render or repo:name.", ". Versuche is:failed, platform:render oder repo:name."))
+                    } actions: {
+                        Button(L("Clear search", "Suche löschen")) { query = "" }
+                        if scope != .all { Button(L("Search all projects", "In allen Projekten suchen")) { scope = .all } }
                     }
                 }
             }
             let away = store.projects.filter { $0.group == .waiting && hidden[$0.key] != nil }.count
             if away > 0 {
-                Button(L("Show \(away) hidden", "\(away) ausgeblendete zeigen")) { Snooze.clear(); hidden = [:] }
+                Button(away == 1 ? L("Show 1 hidden project", "1 ausgeblendetes Projekt zeigen") : L("Show \(away) hidden projects", "\(away) ausgeblendete Projekte zeigen")) { Snooze.clear(); hidden = [:] }
                     .font(.footnote)
                 if let sum = Snooze.summary(hidden) { Text(sum).font(.caption2).foregroundStyle(.secondary) }
             }
         }
         .onAppear { StartTimer.listShown(); hidden = Snooze.active(); pins = Pins.all() }
-        .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all() }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all(); hidden = Snooze.active(); collapsedRepos = RepoGroups.collapsed() }
         .searchable(text: $query, prompt: L("Name or is:failed", "Name oder is:failed"))
         .searchScopes($scope) {
             Text(L("All", "Alle")).tag(Scope.all)
@@ -208,11 +224,13 @@ struct ProjectList: View {
             ForEach(ListSearch.suggestions(for: query), id: \.self) { s in
                 Text(s).searchCompletion(ListSearch.completing(query, with: s))
             }
-            if query.isEmpty {
+            // Recent searches can hold real names: not while names are hidden.
+            if query.isEmpty && !NameMask.on {
                 ForEach(RecentSearches.all(), id: \.self) { r in Label(r, systemImage: "clock").searchCompletion(r) }
+                if !RecentSearches.all().isEmpty { Button(L("Clear recent searches", "Letzte Suchen löschen")) { RecentSearches.clear() } }
             }
         }
-        .onSubmit(of: .search) { RecentSearches.add(query) }
+        .onSubmit(of: .search) { if store.projects.contains(where: matches) { RecentSearches.add(query) } }
         // ⌘1–4 and ⌘P (Shortcuts.swift).
         .focusedSceneValue(\.listActions, ListActions(filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } }))
         // VoiceOver's rotor: from one failed project to the next.
