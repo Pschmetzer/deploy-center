@@ -1199,5 +1199,26 @@ do {
     check(box.searched("cafe").count == 1 && box.searched("  ").count == 2 && box.searched("live", kind: "live").count == 1 && box.searched("zzz").isEmpty, "inbox: search")
 }
 
+// MARK: Phone feed (IDEEN-72 bridge, IDEEN-73 Mac points)
+do {
+    let golden = try! Data(contentsOf: fixture("phonefeed-v1.json"))
+    let feed = PhoneFeed.read(golden)
+    check(feed != nil && feed?.deploys?.total == 3 && feed?.freeze?.closedNow == true && feed?.oncall?.name == "team-web", "feed: the golden file reads")
+    check(PhoneFeed.read(Data("{}".utf8)) == nil && PhoneFeed.read(Data("nonsense".utf8)) == nil && PhoneFeed.read(Data(#"{"format":"other"}"#.utf8)) == nil, "feed: not ours or damaged is nil")
+    check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1},"deploys":{"total":"x"}}"#.utf8)) == nil
+          || PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":9,"newThing":{"a":1}}"#.utf8))?.version == 9, "feed: a newer version still reads")
+    let now = feed!.atDate!.addingTimeInterval(3600)
+    let ls = FeedWords.lines(feed!, hideNames: false, now: now)
+    check(ls.first?.tone == .alert && ls.first?.text.contains("Friday afternoon") == true, "feed: the freeze comes first")
+    check(ls.contains { $0.text.contains("3 deploys today, 1 failed") } && ls.contains { $0.text.contains("team-web") } && ls.contains { $0.text.contains("shop.example.com") && $0.text.contains("12") }, "feed: deploys, on call, expiring domain")
+    check(ls.contains { $0.text.contains("2 possible secrets") } && ls.contains { $0.text.contains("1 Claude sessions wait") } && ls.contains { $0.text.contains("$36") }, "feed: secrets, Claude, savings")
+    let hidden = FeedWords.lines(feed!, hideNames: true, now: now)
+    check(!hidden.contains { $0.text.contains("team-web") || $0.text.contains("shop.example.com") } && hidden.contains { $0.text.contains("Certificate") }, "feed: names are left out when hidden")
+    check(FeedWords.lines(feed!, hideNames: false, now: feed!.atDate!.addingTimeInterval(90000)).isEmpty, "feed: older than a day shows nothing")
+    check(FeedWords.lines(PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z"), hideNames: false, now: now).isEmpty, "feed: no parts, no lines")
+    check(FeedWords.bars(feed!.deploys?.perDay)?.count == 14 && FeedWords.bars([0, 0]) == nil && FeedWords.bars(nil) == nil, "feed: sparkline bars")
+    check(feed!.expiring(within: 14).count == 1 && feed!.expiring(within: 200).count == 2, "feed: expiring domains, unknown left out")
+}
+
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
 exit(failures == 0 ? 0 : 1)
