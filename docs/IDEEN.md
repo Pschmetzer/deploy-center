@@ -57,7 +57,7 @@ Durchgesehen: `deploys` (Skript), `app/DeployCenter.swift`, `build.sh`, README.
 40. ★ **Andere Auslöser finden:** GitHub-Actions mit `vercel --prod`, Deploy-Hooks bei Vercel und Render, Blueprint-Auto-Sync. Alles, was weiter Builds startet, anzeigen.
 41. **Render-Blueprints mit Auto-Sync** erkennen und ein Abschalten anbieten.
 42. **Previews bei Vercel behalten, nur Production abschalten:** als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen.
-43. **Ausnahmen:** einzelne Projekte bewusst auf Auto-Deploy lassen (z. B. sehr billige).
+43. ✅ **Ausnahmen:** einzelne Projekte bewusst auf Auto-Deploy lassen (z. B. sehr billige). — `deploys autodeploy allow <p> <Projekt> forever` [dc-task:3578478819]
 44. ✅ **Auto-Deploy wieder einschalten** per Knopf (Repo wieder verbinden, Render auf „On Commit"): Zeilenmenü „Auto-Deploy wieder einschalten“.
 
 ## D. Oberfläche

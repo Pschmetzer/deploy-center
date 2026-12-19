@@ -1126,7 +1126,11 @@ runTeamRuleTests(fixtures: fixture("").path)
 runManagedConfigTests()
 runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
+runAccessReviewTests()
 runHolidayTests(fixtures: fixture("").path)
+runTeamTimeTests(fixtures: fixture("").path)
+runTeamApprovalTests(fixtures: fixture("").path)
+runOrgHygieneTests(fixtures: fixture("").path)
 do {
 
 do {

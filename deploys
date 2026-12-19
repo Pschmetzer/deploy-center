@@ -169,7 +169,7 @@
 #   deploys render set-key | forget-key       the Render API key in the keychain (set-key reads stdin)
 #   deploys gitlab set-token | forget-token   a GitLab token in the keychain (read from stdin; docs/GITLAB.md)
 #
-#   deploys autodeploy allow <platform|all> <p>|--all <hours>   auto-deploy on for a while (1-168 h)
+#   deploys autodeploy allow <platform|all> <p>|--all <hours|forever>   auto-deploy on for a while (1-168 h) or until revoked
 #   deploys autodeploy allowed [--json] | revoke <platform|all> <p>|--all
 #   deploys guard [--dry-run]                 auto-deploy off wherever it is on without an allowance
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
@@ -2626,6 +2626,7 @@ ck_findings_prompt() {
 # vercel_on_one and render_on_one (auto-deploy back on) are in providers/vercel.sh and render.sh.
 
 ALLOW_FILE="$CONFIG_DIR/autodeploy-allow.json"
+ALLOW_FOREVER=9999999999   # the expiry of an allowance that never ends (shown as "until revoked")
 GUARD_STATE="$CONFIG_DIR/guard.json"
 GUARD_LABEL="app.deploycenter.guard"
 
@@ -2817,14 +2818,18 @@ ad_scope() {
 # allow_main <vercel|render|all> <project>|--all <hours>
 allow_main() {
   local scope key plat name hours until bad=0 skipped=0 list p id
-  hours="${3:-}"; case "$hours" in ''|*[!0-9]*) die "Hours must be a whole number (1 to 168)";; esac
-  hours="$((10#$hours))"
-  [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168"
+  hours="${3:-}"
+  # "forever": a standing exception for a project that is cheap enough to build on every push; revoke ends it.
+  if [ "$hours" = forever ]; then hours=0; else
+    case "$hours" in ''|*[!0-9]*) die "Hours must be a whole number (1 to 168) or forever";; esac
+    hours="$((10#$hours))"
+    [ "$hours" -ge 1 ] && [ "$hours" -le 168 ] || die "Hours must be between 1 and 168 (or forever)"
+  fi
   scope="$(ad_scope "$1" "${2:-}")" || exit 1
   IFS=$'\t' read -r key plat name <<< "$scope"
   # Netlify cannot switch auto-deploy on again from here: no allowance that would do nothing.
   [ "$plat" = all ] || ad_can_on "$plat" || die "$(meta_str "$plat" label) cannot turn auto-deploy on again from here (do it in its dashboard); nothing changed"
-  until=$(( $(date +%s) + hours * 3600 ))
+  if [ "$hours" = 0 ]; then until="$ALLOW_FOREVER"; else until=$(( $(date +%s) + hours * 3600 )); fi
   # Written before switching on: a guard run in between must already see it.
   ad_lock || die "Could not take the auto-deploy lock; nothing changed"
   local before; before="$(allow_read | jq -c --arg k "$key" '.[$k] // null')"
@@ -2856,7 +2861,11 @@ allow_main() {
     done
     [ "$skipped" = 0 ] || echo "$skipped Vercel project$([ "$skipped" = 1 ] || echo s) left manual: their repo is not known (deploys vercel map)."
   fi
-  echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
+  if [ "$until" = "$ALLOW_FOREVER" ]; then
+    echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until revoked."
+  else
+    echo "Auto-deploy allowed for $( [ "$key" = "*" ] && echo everything || echo "$key") until $(date -u -r "$until" '+%Y-%m-%d %H:%M UTC' 2>/dev/null || date -u -d "@$until" '+%Y-%m-%d %H:%M UTC')."
+  fi
   echo "Every push (and every merged fix PR) now builds and costs money. Undo: deploys autodeploy revoke $1 ${2}"
   [ "$bad" = 0 ] || die "$bad could not be turned on (see above)"
 }
@@ -4608,18 +4617,18 @@ case "${1:-} ${2:-}" in
     [ -z "$strict" ] || [ "$skip" = 0 ] || exit 2 ;;
 
   "autodeploy allow")
-    # autodeploy allow <vercel|render|all> <project>|--all <hours>
+    # autodeploy allow <vercel|render|all> <project>|--all <hours|forever>
     allow_main "${3:-}" "${4:-}" "${5:-}" ;;
   "autodeploy revoke")
     revoke_main "${3:-}" "${4:-}" ;;
   "autodeploy allowed")
     if [ "$json" = 1 ]; then allow_list
     else
-      allow_list | jq -r '.[] | [.platform, .project, (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")), "\(((.expiresAt - now) / 60) | floor) min left"] | @tsv' \
+      allow_list | jq -r '.[] | [.platform, .project, (if .expiresAt >= 9999999999 then "until revoked" else (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")) end), (if .expiresAt >= 9999999999 then "-" else "\(((.expiresAt - now) / 60) | floor) min left" end)] | @tsv' \
         | (printf 'PLATFORM\tPROJECT\tUNTIL\tLEFT\n'; cat) | table
     fi ;;
   "autodeploy "*)
-    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
+    die "Usage: deploys autodeploy allow <vercel|render|all> <project>|--all <hours|forever> | allowed [--json] | revoke <vercel|render|all> <project>|--all" ;;
 
   "guard schedule")
     case "${3:-}" in
@@ -4639,7 +4648,7 @@ case "${1:-} ${2:-}" in
         "last run     \(if .lastRun then (.lastRun | strftime("%Y-%m-%d %H:%M UTC")) + (if .lastDry then " (dry run)" else "" end) else "never" end)",
         (.lastActions[] | "  \(.action)  \(.platform) \(.project // "")\(if .error then ": " + .error else "" end)"),
         "allowances   \(.allowances | length)",
-        (.allowances[] | "  \(.platform) \(.project) until \(.expiresAt | strftime("%Y-%m-%d %H:%M UTC"))"),
+        (.allowances[] | "  \(.platform) \(.project) until \(if .expiresAt >= 9999999999 then "revoked" else (.expiresAt | strftime("%Y-%m-%d %H:%M UTC")) end)"),
         (if (.pathMissing | length) > 0 then "warning      the job no longer finds \(.pathMissing | join(", ")) on its PATH; run: deploys guard schedule on" else empty end)'
     fi ;;
   "guard "*)

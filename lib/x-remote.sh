@@ -166,11 +166,11 @@ rm_live_checks() {
 
 # rm_bundle: the diagnostic bundle: a fixed list of harmless reads, each cut to 3000 characters (the whole is masked once more by rm_result).
 rm_bundle() {
-  local line r
+  local line r words
   while IFS= read -r line; do
     printf '== deploys %s\n' "$line"
-    # shellcheck disable=SC2086  # the lines are fixed words below
-    r="$(DEPLOYS_CALLER=remote "$(rm_self)" $line </dev/null 2>&1)" || r="$r
+    read -r -a words <<<"$line"   # the fixed words below, one argument each
+    r="$(DEPLOYS_CALLER=remote "$(rm_self)" "${words[@]}" </dev/null 2>&1)" || r="$r
 (exit $?)"
     printf '%s\n' "${r:0:3000}"
   done <<'EOF_B'
@@ -198,7 +198,7 @@ rm_shell_check() {  # rm_shell_check <command>: prints why and fails when it is 
 }
 rm_shell_run() {  # rm_shell_run <command>
   local f pid wd rc=0; f="$(mktemp)" || return 1
-  ( cd "$HOME" 2>/dev/null; exec env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LANG="${LANG:-C}" TERM=dumb /bin/bash -c "$1" ) </dev/null >"$f" 2>&1 &
+  ( cd "$HOME" 2>/dev/null || cd /; exec env -i HOME="$HOME" PATH="$PATH" USER="${USER:-}" LANG="${LANG:-C}" TERM=dumb /bin/bash -c "$1" ) </dev/null >"$f" 2>&1 &
   pid=$!
   ( sleep "$RM_SHELL_TIMEOUT"; kill -TERM "$pid" 2>/dev/null; sleep 2; kill -KILL "$pid" 2>/dev/null ) >/dev/null 2>&1 &
   wd=$!
@@ -268,7 +268,7 @@ x_remote_exec() {
   if [ "$verb" = shell.run ]; then
     out="$(rm_shell_run "$(jq -r '.command' <<<"$args")")" || rc=$?
     # the journal of this class names the command (masked): that is the point of a journal here
-    rm_journal "$id" "$dev" "shell.run: $(err_mask "$(jq -r '.command' <<<"$args")" 2>/dev/null | head -c 300)" "$([ "$rc" = 0 ] && echo done || echo failed)" "$([ "$rc" = 0 ] || echo "exit $rc")"
+    rm_journal "$id" "$dev" "shell.run: $(err_mask "$(jq -r '.command' <<<"$args")" 2>/dev/null | head -c 300)" "$([ "$rc" = 0 ] && echo "done" || echo failed)" "$([ "$rc" = 0 ] || echo "exit $rc")"
     if [ "$rc" = 0 ]; then rm_result "$id" "done" "" 0 "$argv" "$out"; else rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; fi
     return 0
   fi
