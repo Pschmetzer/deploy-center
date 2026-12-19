@@ -28,6 +28,7 @@ WAS ES KANN
 • Optionale Hinweise, wenn etwas neu wartet, fehlschlägt oder live geht (geprüft im Hintergrund, wenn iOS es erlaubt)
 • Alle wartenden Projekte mit einer Face-ID-Frage deployen
 • Liest den letzten Verlauf auch offline
+• Von der Mac-App: eine Deploy-Sperre, wer Bereitschaft hat, Zertifikate und Domains, die ablaufen, das Monatsbudget und mögliche Geheimnisse in wartenden Änderungen, in der Liste und im Rückblick
 
 PRIVAT VON ANFANG AN
 • Kein Konto und kein Server von uns: Die App spricht direkt mit api.vercel.com, api.render.com und api.github.com
