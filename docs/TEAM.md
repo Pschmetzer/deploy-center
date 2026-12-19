@@ -235,6 +235,14 @@ no commit still counts). A `deploy-approved-by:` label on a pull request counts 
 commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
 names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
 
+### Approvals with a reason
+
+`"approvalComment": true` (at the top or per project) counts an approval only with a written reason, for the audit. A
+review needs a text (an empty "Approve" does not count). A `deploy-approved-by:` label needs a comment by the same person
+on that issue or pull request. Approvals without a reason are named ("Without a reason") in the refusal and in
+`deploys team ask`, and `unexplained` in its JSON lists them; they do not count. `overrides.json` on your Mac can turn
+it on, never off. The iPhone app does not read it yet.
+
 ### Asking for an approval from the chat
 
 `deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,

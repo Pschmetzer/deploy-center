@@ -5,7 +5,8 @@
     },
     "state": "APPROVED",
     "submitted_at": "2026-11-09T09:00:00Z",
-    "html_url": "https://github.com/acme/shop/pull/15#r1"
+    "html_url": "https://github.com/acme/shop/pull/15#r1",
+    "body": "  "
   },
   {
     "user": {
@@ -14,6 +15,7 @@
     "state": "APPROVED",
     "commit_id": "ffff666ffff666ffff666ffff666ffff666ffff",
     "submitted_at": "2026-11-09T12:30:00Z",
-    "html_url": "https://github.com/acme/shop/pull/15#r2"
+    "html_url": "https://github.com/acme/shop/pull/15#r2",
+    "body": "Checked the new checkout page on the preview."
   }
 ]
