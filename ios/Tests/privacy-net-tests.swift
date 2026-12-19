@@ -121,8 +121,24 @@ func runPrivacyNetTests() {
     check(mine.author("Ada Lovelace") == "AL" && PrivacyMode().author("Ada") == "Ada", "privacy: authors as initials")
     check(PrivacyMode(hideCommitTexts: true).commitText("fix") == nil && PrivacyMode().commitText("fix") == "fix", "privacy: commit texts hidden")
     check(PrivacyMode().diagnosisLine == "Privacy: no switch on", "privacy: diagnosis with nothing on")
+    let ud = UserDefaults(suiteName: "privacy-net-tests")!
+    ud.set(true, forKey: PrivacyMode.hideAuthorsKey)
+    check(PrivacyMode.shownAuthor("Ada Lovelace", defaults: ud) == "AL", "privacy: the setting shows initials")
+    ud.removePersistentDomain(forName: "privacy-net-tests")
     check(KAnon.perPerson(["a": 1, "b": 2, "c": 3, "d": 1]) == nil, "k-anon: four people show only the total")
     check(KAnon.perPerson(["a": 1, "b": 2, "c": 3, "d": 1, "e": 1])?.count == 5 && KAnon.total(["a": 1, "b": 2]) == 3, "k-anon: five people show per person")
+
+    // Proxy, background on a costly network, the deletion report, a diagnosis without logins (I670, I672, I737, J750, J755).
+    check(NetGuard.proxyOn(["HTTPEnable": NSNumber(value: 1)]) && NetGuard.proxyOn(["ProxyAutoConfigEnable": 1]) && !NetGuard.proxyOn(["HTTPEnable": 0])
+          && !NetGuard.proxyOn(nil), "proxy: manual or PAC, else none")
+    check(NetGuard.backgroundAllowed(expensive: true, constrained: false, wifiOnly: false) && !NetGuard.backgroundAllowed(expensive: true, constrained: false, wifiOnly: true)
+          && !NetGuard.backgroundAllowed(expensive: false, constrained: true, wifiOnly: false), "background: not in Low Data Mode, Wi-Fi only when asked")
+    check(DataInventory.deletedText(counts: ["keys": 2, "history": 0, "inbox": 5], german: false) == "Removed: 2 keys, 5 notifications. Settings stay.", "deletion report")
+    check(DataInventory.deletedText(counts: [:], german: true).hasPrefix("Entfernt."), "deletion report: nothing stored")
+    check(DataInventory.shortInfo.contains("Vercel") && !DataInventory.shortInfo.contains("Deploy Center server"), "short info: one central text")
+    var g = f; g.errors = ["GitHub: dev-one has no access to acme/shop"]; g.proxy = true
+    let gd = Diagnostics.report(g)
+    check(!gd.contains("dev-one") && !gd.contains("acme") && gd.contains("GitHub 1") && gd.contains("Proxy on the device: yes"), "diagnosis: no login, no repo, only counts")
 
     // Change records (K855, K857, K862, K864, K869, K871).
     check(Ticket.find(in: "UTF-8 fix for OPS-77 and ABC-1") == "OPS-77" && Ticket.find(in: "closes #42") == "#42" && Ticket.find(in: "ISO-8601 dates") == nil,

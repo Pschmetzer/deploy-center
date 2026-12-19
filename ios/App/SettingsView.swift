@@ -37,6 +37,9 @@ struct SettingsView: View {
     @AppStorage("noSpotlight") var noSpotlight = false
     @AppStorage(LogMask.ipsKey) var maskIPs = false
     @AppStorage(Retention.historyDaysKey) var historyDays = 30
+    @AppStorage(PhoneStore.wifiOnlyKey) var backgroundWifiOnly = false
+    @AppStorage(PrivacyShield.key) var alwaysCover = false
+    @AppStorage(PrivacyMode.hideAuthorsKey) var hideAuthors = false
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("showTips") var showTips = true
     @State var guide = false

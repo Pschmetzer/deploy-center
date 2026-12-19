@@ -29,6 +29,8 @@ enum Diagnostics {
         var network: [String] = []
         /// PrivacyMode.diagnosisLine (J796).
         var privacy = ""
+        /// Whether a proxy is set on the device (I672); nil: not known.
+        var proxy: Bool? = nil
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -60,6 +62,7 @@ enum Diagnostics {
             lines.append(m)
         }
         if !f.privacy.isEmpty { lines.append(f.privacy) }
+        if let p = f.proxy { lines.append("Proxy on the device: \(yes(p))") }
         lines += f.network
         return lines.joined(separator: "\n")
     }

@@ -19,7 +19,7 @@ import sys
 
 FOLDERS = ["ios/App", "ios/Common", "shared", "widgets"]
 PATTERNS = [
-    r'forKey:\s*"([^"\\]+)"',
+    r'(?<!removeValue\()forKey:\s*"([^"\\]+)"',
     r'AppStorage\("([^"\\]+)"',
     r'\b\w*(?:Key|key)\s*(?::\s*String\s*)?=\s*"([^"\\]+)"',
     r'appendingPathComponent\("([^"\\]+\.\w+)"\)',

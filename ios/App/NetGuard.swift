@@ -92,6 +92,24 @@ enum NetGuard {
         }
     }
 
+    // MARK: A proxy set on the device
+
+    /// Whether the system settings (CFNetworkCopySystemProxySettings) route through a proxy: a manual HTTP(S) proxy or a
+    /// proxy configuration file (PAC). For the diagnosis only: yes or no, never the host (IDEEN-74 I672).
+    static func proxyOn(_ settings: [String: Any]?) -> Bool {
+        guard let s = settings else { return false }
+        func on(_ k: String) -> Bool { (s[k] as? NSNumber)?.intValue == 1 || (s[k] as? Bool) == true || (s[k] as? Int) == 1 }
+        return on("HTTPEnable") || on("HTTPSEnable") || on("ProxyAutoConfigEnable") || on("ProxyAutoDiscoveryEnable")
+    }
+
+    // MARK: Background refresh on a costly network
+
+    /// Whether the background refresh may run now (IDEEN-74 I670, I737): not in Low Data Mode (constrained), and not on
+    /// a costly network (cellular, a personal hotspot) when the person or the company asked for Wi-Fi only.
+    static func backgroundAllowed(expensive: Bool, constrained: Bool, wifiOnly: Bool) -> Bool {
+        !constrained && !(wifiOnly && expensive)
+    }
+
     // MARK: Limits a company sets (MDM)
 
     /// The timeout of one call: the company's (10–120 s) when it set one, for slow proxies; else the app's own.

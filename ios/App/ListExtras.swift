@@ -53,6 +53,8 @@ struct NoteSection: View {
                     if saved { Text(L("Saved", "Gespeichert")) } else if let editedText { Text(editedText) }
                     Text(L("e.g. ask Kim first, runs migrations.", "z. B. erst Kim fragen, hat Migrationen."))
                     Text(L("Stays on this device (and in a settings file you export) and is shown before a deploy.", "Bleibt auf diesem Gerät (und in einer exportierten Einstellungsdatei) und wird vor einem Deploy gezeigt."))
+                    // Data minimisation (IDEEN-74 J753): the note is for the project, not about people.
+                    Text(L("No personal details of others here (customers, health, private matters).", "Hier keine persönlichen Daten anderer eintragen (Kunden, Gesundheit, Privates)."))
                 }
             }
             // Written half a second after the last key, not on every one.

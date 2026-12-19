@@ -175,7 +175,7 @@ struct PullListView: View {
         // With "Hide names" the title may carry the project's name, and authors are people: both held back.
         let title = NameMask.on ? PullOrder.masked(pr.title, name: project.name, alias: project.shownName) : pr.title
         var meta = "#\(pr.number)"
-        if !NameMask.on { meta += " · " + pr.author }
+        if !NameMask.on { meta += " · " + PrivacyMode.shownAuthor(pr.author) }
         if let at = pr.createdAt { meta += " · " + L("opened \(relative(at))", "\(relative(at)) eröffnet") }
         let content = VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {

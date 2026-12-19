@@ -54,4 +54,20 @@ enum DataInventory {
                             : "None of it goes to Deploy Center; requests go only to Vercel, Render and GitHub.")
         return lines.joined(separator: "\n")
     }
+
+    /// The privacy short info shown once at the first start (K766/767): one place for the text, English and German.
+    static var shortInfo: String {
+        L("Stays on this device: keys in the keychain, lists and notes in the app. Requests go only to Vercel, Render and GitHub; no tracking.",
+          "Bleibt auf diesem Gerät: Schlüssel im Schlüsselbund, Listen und Notizen in der App. Anfragen gehen nur an Vercel, Render und GitHub; kein Tracking.")
+    }
+
+    /// What "Remove all keys from this device" took away, as one sentence (Art. 17, J750): counts by kind, none with 0.
+    static func deletedText(counts: [String: Int], german: Bool) -> String {
+        let names: [(String, String, String)] = [("keys", "keys", "Schlüssel"), ("history", "deploy histories", "Deploy-Verläufe"),
+                                                 ("logs", "build logs", "Build-Logs"), ("notes", "notes", "Notizen"),
+                                                 ("inbox", "notifications", "Mitteilungen")]
+        let parts = names.compactMap { k, en, de in (counts[k] ?? 0) > 0 ? "\(counts[k] ?? 0) \(german ? de : en)" : nil }
+        if parts.isEmpty { return german ? "Entfernt. Es war nichts gespeichert." : "Removed. Nothing was stored." }
+        return (german ? "Entfernt: " : "Removed: ") + parts.joined(separator: ", ") + (german ? ". Einstellungen bleiben." : ". Settings stay.")
+    }
 }

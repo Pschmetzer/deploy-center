@@ -101,6 +101,12 @@ final class PhoneStore: ObservableObject {
     /// One store for the app and the background refresh, so what the background read shows up on return.
     static let shared = PhoneStore()
     let path = NWPathMonitor()
+    static let wifiOnlyKey = "backgroundWifiOnly"
+    /// The background refresh skips Low Data Mode, and a costly network (cellular, hotspot) when "Wi-Fi only" is on (IDEEN-74 I670, I737).
+    var backgroundAllowed: Bool {
+        let p = path.currentPath
+        return NetGuard.backgroundAllowed(expensive: p.isExpensive, constrained: p.isConstrained, wifiOnly: UserDefaults.standard.bool(forKey: Self.wifiOnlyKey))
+    }
 
     private init() {
         #if DEBUG
