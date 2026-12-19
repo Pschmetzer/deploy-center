@@ -88,7 +88,7 @@ struct MainRedNote: View {
     }
 
     @ViewBuilder private func row(_ i: Item, _ p: MainWatch.Project) -> some View {
-        let when = p.since.map { Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) } ?? String((p.redSince ?? "").prefix(7))
+        let when = p.since.map { uiDate(Date(timeIntervalSince1970: $0), date: .abbreviated, time: .shortened) } ?? String((p.redSince ?? "").prefix(7))
         Label(L("\(Demo.mask(i.name)): main red since \(when)", "\(Demo.mask(i.name)): main ist rot seit \(when)"), systemImage: "exclamationmark.triangle.fill")
             .foregroundStyle(.red).font(.callout)
         if let green = p.green, let onLastGreen {

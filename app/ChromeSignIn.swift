@@ -51,7 +51,7 @@ struct ChromeSignInFile: Codable, Equatable {
             switch kind {
             case .signedOut: return L("\(name): signed out – take over again from Chrome", "\(name): abgemeldet – aus Chrome neu übernehmen")
             case .expiring(let d):
-                let f = d.formatted(date: .abbreviated, time: .omitted)
+                let f = uiDate(d)
                 return L("\(name): sign-in ends \(f) – renew from Chrome", "\(name): Anmeldung endet \(f) – aus Chrome erneuern")
             }
         }
