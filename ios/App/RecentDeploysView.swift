@@ -16,8 +16,26 @@ struct RecentDeploysView: View {
         NavigationStack {
             List {
                 if days.isEmpty {
-                    if loading { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
-                    else { Text(L("No deploys in the last 7 days.", "Keine Deploys in den letzten 7 Tagen.")).foregroundStyle(.secondary) }
+                    if loading {
+                        // Rows in the shape of the real ones while the first lists are read.
+                        Section {
+                            ForEach(0..<5, id: \.self) { _ in
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(verbatim: "shop-web").font(.headline)
+                                    Text(verbatim: "Ready · Fix the login form").font(.caption)
+                                }
+                                .redacted(reason: .placeholder)
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(L("Loading history", "Verlauf wird geladen"))
+                    } else {
+                        ContentUnavailableView {
+                            Label(L("No deploys in the last 7 days", "Keine Deploys in den letzten 7 Tagen"), systemImage: "clock")
+                        } description: {
+                            Text(L("Deploys appear after a history was loaded.", "Deploys erscheinen, sobald ein Verlauf geladen wurde."))
+                        }
+                    }
                 }
                 if !loading || !days.isEmpty { todaySection }
                 ForEach(days) { day in
@@ -51,6 +69,9 @@ struct RecentDeploysView: View {
             .task { await load() }
             .refreshable { await load() }
         }
+        // Room for a log opened from here: a half sheet that grows, and a page-sized one on iPad.
+        .presentationDetents([.medium, .large])
+        .presentationSizing(.page)
     }
 
     private func open(_ p: PhoneProject) {

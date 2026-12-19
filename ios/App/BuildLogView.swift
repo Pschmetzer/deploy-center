@@ -22,6 +22,8 @@ struct BuildLogView: View {
     /// The excerpt is shorter than the whole masked log: only then is there a choice of scope.
     @State private var excerptOnly = false
     @State private var hint: FailureHint.Hint?
+    /// The hint card closed for this log.
+    @State private var hintClosed = false
     @State private var copied = false
     /// Read the log again every few seconds while the build runs (IDEEN-72 B37); off by default, stops with the view.
     @State private var following = false
@@ -264,7 +266,11 @@ struct BuildLogView: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal)
             .accessibilityHint(L("Goes to the next error line", "Springt zur nächsten Fehlerzeile"))
         }
-        if let hint { HintCard(hint: hint) }
+        if let sha = record?.sha, !sha.isEmpty {
+            ShaRow(label: L("Commit", "Commit"), sha: sha, repo: project.repo, at: record?.at)
+                .font(.footnote).padding(.horizontal)
+        }
+        if let hint, !hintClosed { HintCard(hint: hint, store: store, project: current, onClose: { hintClosed = true }) }
     }
 
     private func lineRow(_ v: LogLines, _ i: Int) -> some View {
