@@ -1581,36 +1581,36 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 ### GuideCards (ios/App/GuideCards.swift)
 
 1451. ✅ `ios/App/GuideCards.swift:8` — „Nach rechts heftet an, nach links deployt (die App fragt vorher).“ holprig; „Nach rechts: anheften. Nach links: deployen (mit Rückfrage).“ / "Right: pin. Left: deploy (the app asks first)." Nutzen: schneller erfasst. · S · Cloud — erledigt: Wisch-Tipp kürzer
-1452. `ios/App/GuideCards.swift:8` — Mit VoiceOver ist Wischen anders belegt; dann Text „Aktionen: mit einem Finger nach oben oder unten wischen“ / "Actions: swipe up or down with one finger" zeigen. Nutzen: Tipp passt zur Bedienart. · S · Mac
+1452. ✅ `ios/App/GuideCards.swift:8` — Mit VoiceOver ist Wischen anders belegt; dann Text „Aktionen: mit einem Finger nach oben oder unten wischen“ / "Actions: swipe up or down with one finger" zeigen. Nutzen: Tipp passt zur Bedienart. · S · Mac
 1453. ✅ `ios/App/GuideCards.swift:13` — „Gedrückt halten“ ohne Objekt; „Ein Projekt gedrückt halten“ / "Touch and hold a project". Nutzen: klar, wo. · S · Cloud — erledigt: „Ein Projekt gedrückt halten“
 1454. ✅ `ios/App/GuideCards.swift:14` — „Das Menü hat Deployen, Zurückrollen, Domain und Dashboard.“ → „Im Menü: Deployen, Zurückrollen, Domain öffnen, Dashboard.“ / "In the menu: deploy, roll back, open the domain, dashboard." Nutzen: natürlicher Satz. · S · Cloud — erledigt: Menü-Tipp natürlicher
-1455. `ios/App/GuideCards.swift:13` — Auf dem iPad mit Zeiger/Trackpad zusätzlich „oder Rechtsklick“ / "or right-click" zeigen. Nutzen: passt zur Eingabe. · S · Mac
+1455. ✅ `ios/App/GuideCards.swift:13` — Auf dem iPad mit Zeiger/Trackpad zusätzlich „oder Rechtsklick“ / "or right-click" zeigen. Nutzen: passt zur Eingabe. · S · Mac
 1456. ✅ `ios/App/GuideCards.swift:20` — „Was wartet oder fehlschlug, auf dem Home-Bildschirm“ ist ein Satzfragment; „Sieh auf dem Home-Bildschirm, was wartet oder fehlschlug: …“ / "See what waits or failed on your Home Screen: …". Nutzen: vollständiger Satz. · S · Cloud — erledigt: Widget-Tipp als ganzer Satz
 1457. ✅ `ios/App/GuideCards.swift:20` — „touch and hold it“ bezieht sich unklar auf den Home-Bildschirm; „eine freie Stelle gedrückt halten“ / "touch and hold an empty spot". Nutzen: richtige Geste. · S · Cloud — erledigt: „eine freie Stelle“
-1458. `ios/App/GuideCards.swift:22` — WidgetTip nicht zeigen, wenn schon ein Widget da ist (TipKit-Regel mit Parameter aus `WidgetCenter`). Nutzen: kein überflüssiger Tipp. · M · Mac
-1459. `ios/App/GuideCards.swift:30` — Tipps erledigen, sobald die Aktion genutzt wurde (`SwipeTip().invalidate(reason: .actionPerformed)` beim ersten Wischen, `MenuTip` beim ersten Kontextmenü). Nutzen: keine Tipps zu Bekanntem. · M · Mac
-1460. `ios/App/GuideCards.swift:10` — SwipeTip erst ab dem zweiten Öffnen bzw. ab 3 Projekten zeigen (TipKit-Regel/Event). Nutzen: erster Eindruck nicht überladen. · M · Mac
-1461. `ios/App/GuideCards.swift:9` — Symbol „hand.draw“ (Zeichnen) passt nicht zum Wischen; „hand.point.left“ bzw. „arrow.left.and.right“. Nutzen: Bild entspricht der Geste. · S · Mac
-1462. `ios/App/GuideCards.swift:30` — Vierter Tipp für die Suchsyntax („Tipp `is:failed` oder `platform:render` ins Suchfeld“). Nutzen: starke Funktion wird entdeckt. · S · Mac
-1463. `ios/App/GuideCards.swift:30` — Tastatur-Tipp nur bei angeschlossener Hardware-Tastatur: „⌘R lädt neu, ⌘F sucht, ⌘1–4 filtern“. Nutzen: Kürzel werden gefunden. · S · Mac
-1464. `ios/App/GuideCards.swift:44` — Demo-Rundgang ohne Fortschritt; Schritte abhaken, wenn das Projekt bzw. das Build-Log geöffnet wurde. Nutzen: Rundgang führt sichtbar weiter. · M · Mac
-1465. `ios/App/GuideCards.swift:55` — „Demo-Rundgang“ mit `.accessibilityAddTraits(.isHeader)`. Nutzen: Sprungziel im Überschriften-Rotor. · S · Mac
-1466. `ios/App/GuideCards.swift:56` — Kreis-Ziffern-Symbole für VoiceOver ausblenden und „Schritt 1: …“ als Label. Nutzen: saubere Ansage. · S · Mac
-1467. `ios/App/GuideCards.swift:59` — HStack mit „\(Name) öffnen“ und „Rundgang schließen“ läuft bei AX5 oder langem Projektnamen über; `ViewThatFits` mit VStack-Ausweich. Nutzen: Knöpfe bleiben lesbar und tippbar. · S · Mac
-1468. `ios/App/GuideCards.swift:60` — Knopf „\(Name) öffnen“ mit langem Namen: Name auf eine Zeile mit `.lineLimit(1).truncationMode(.middle)`, voller Name im `accessibilityLabel`. Nutzen: ordentliches Layout. · S · Mac
-1469. `ios/App/GuideCards.swift:64` — Knöpfe in `.footnote` und `.borderless` sind unter 44 pt hoch; `.frame(minHeight: 44)` bzw. `.contentShape`. Nutzen: Tippziele nach Richtlinie. · S · Mac
-1470. `ios/App/GuideCards.swift:62` — „Rundgang schließen“ ist endgültig; Hinweis „Später wieder unter Einstellungen → Tipps erneut zeigen“ bzw. Rückgängig-Möglichkeit. Nutzen: kein versehentliches Verlieren. · S · Mac
-1471. `ios/App/GuideCards.swift:53` — Rundgangskarte hebt sich nicht ab; `.listRowBackground` in Akzentfarbe (leicht) und Abstand. Nutzen: als Hilfe erkennbar, nicht als Projekt. · S · Mac
-1472. `ios/App/GuideCards.swift:66` — Ganze Karte in `.footnote`; Schritte in `.subheadline`, damit sie bei Standardgröße gut lesbar sind. Nutzen: Lesbarkeit. · S · Mac
+1458. ✅ `ios/App/GuideCards.swift:22` — WidgetTip nicht zeigen, wenn schon ein Widget da ist (TipKit-Regel mit Parameter aus `WidgetCenter`). Nutzen: kein überflüssiger Tipp. · M · Mac
+1459. ✅ `ios/App/GuideCards.swift:30` — Tipps erledigen, sobald die Aktion genutzt wurde (`SwipeTip().invalidate(reason: .actionPerformed)` beim ersten Wischen, `MenuTip` beim ersten Kontextmenü). Nutzen: keine Tipps zu Bekanntem. · M · Mac
+1460. ✅ `ios/App/GuideCards.swift:10` — SwipeTip erst ab dem zweiten Öffnen bzw. ab 3 Projekten zeigen (TipKit-Regel/Event). Nutzen: erster Eindruck nicht überladen. · M · Mac
+1461. ✅ `ios/App/GuideCards.swift:9` — Symbol „hand.draw“ (Zeichnen) passt nicht zum Wischen; „hand.point.left“ bzw. „arrow.left.and.right“. Nutzen: Bild entspricht der Geste. · S · Mac
+1462. ✅ `ios/App/GuideCards.swift:30` — Vierter Tipp für die Suchsyntax („Tipp `is:failed` oder `platform:render` ins Suchfeld“). Nutzen: starke Funktion wird entdeckt. · S · Mac
+1463. ✅ `ios/App/GuideCards.swift:30` — Tastatur-Tipp nur bei angeschlossener Hardware-Tastatur: „⌘R lädt neu, ⌘F sucht, ⌘1–4 filtern“. Nutzen: Kürzel werden gefunden. · S · Mac
+1464. ✅ `ios/App/GuideCards.swift:44` — Demo-Rundgang ohne Fortschritt; Schritte abhaken, wenn das Projekt bzw. das Build-Log geöffnet wurde. Nutzen: Rundgang führt sichtbar weiter. · M · Mac
+1465. ✅ `ios/App/GuideCards.swift:55` — „Demo-Rundgang“ mit `.accessibilityAddTraits(.isHeader)`. Nutzen: Sprungziel im Überschriften-Rotor. · S · Mac
+1466. ✅ `ios/App/GuideCards.swift:56` — Kreis-Ziffern-Symbole für VoiceOver ausblenden und „Schritt 1: …“ als Label. Nutzen: saubere Ansage. · S · Mac
+1467. ✅ `ios/App/GuideCards.swift:59` — HStack mit „\(Name) öffnen“ und „Rundgang schließen“ läuft bei AX5 oder langem Projektnamen über; `ViewThatFits` mit VStack-Ausweich. Nutzen: Knöpfe bleiben lesbar und tippbar. · S · Mac
+1468. ✅ `ios/App/GuideCards.swift:60` — Knopf „\(Name) öffnen“ mit langem Namen: Name auf eine Zeile mit `.lineLimit(1).truncationMode(.middle)`, voller Name im `accessibilityLabel`. Nutzen: ordentliches Layout. · S · Mac
+1469. ✅ `ios/App/GuideCards.swift:64` — Knöpfe in `.footnote` und `.borderless` sind unter 44 pt hoch; `.frame(minHeight: 44)` bzw. `.contentShape`. Nutzen: Tippziele nach Richtlinie. · S · Mac
+1470. ✅ `ios/App/GuideCards.swift:62` — „Rundgang schließen“ ist endgültig; Hinweis „Später wieder unter Einstellungen → Tipps erneut zeigen“ bzw. Rückgängig-Möglichkeit. Nutzen: kein versehentliches Verlieren. · S · Mac — Hinweis im Rundgang; „Tipps in der Liste“ wieder an setzt den Rundgang zurück
+1471. ✅ `ios/App/GuideCards.swift:53` — Rundgangskarte hebt sich nicht ab; `.listRowBackground` in Akzentfarbe (leicht) und Abstand. Nutzen: als Hilfe erkennbar, nicht als Projekt. · S · Mac
+1472. ✅ `ios/App/GuideCards.swift:66` — Ganze Karte in `.footnote`; Schritte in `.subheadline`, damit sie bei Standardgröße gut lesbar sind. Nutzen: Lesbarkeit. · S · Mac
 1473. ✅ `ios/App/GuideCards.swift:57` — „Öffne das Build-Log“ → genauer Knopfname: „Tippe auf „Build-Log““ / "Tap "Build log"" (so heißt die Seite). Nutzen: Nutzer findet den Knopf. · S · Cloud — erledigt: Knopfname „Warum es fehlschlug (Log)“
-1474. `ios/App/GuideCards.swift:56` — Rundgang greift, wenn ein Projekt fehlgeschlagen ist; ist keins fehlgeschlagen (nach Demo-Deploy), verschwindet er kommentarlos. Dann Abschluss „Rundgang fertig“ mit Schließen. Nutzen: kein plötzliches Verschwinden. · S · Mac
-1475. `ios/App/GuideCards.swift:60` — Auf dem iPad (Split View) öffnet `selection` das Detail rechts; Fokus/VoiceOver dorthin lenken. Nutzen: man merkt, dass etwas aufging. · S · Mac
-1476. `ios/App/GuideCards.swift:47` — TipView ohne Aktionsknopf; SwipeTip mit Aktion „Zeigen“, die die erste Zeile kurz anschiebt (nicht bei „Bewegung reduzieren“). Nutzen: Geste wird sichtbar. · M · Mac
-1477. `ios/App/GuideCards.swift:45` — Tipps auch im Demo-Modus nach dem Rundgang zeigen (heute nie); dort lernen Neue die Gesten am gefahrlosesten. Nutzen: Lernen ohne Risiko. · S · Mac
+1474. ✅ `ios/App/GuideCards.swift:56` — Rundgang greift, wenn ein Projekt fehlgeschlagen ist; ist keins fehlgeschlagen (nach Demo-Deploy), verschwindet er kommentarlos. Dann Abschluss „Rundgang fertig“ mit Schließen. Nutzen: kein plötzliches Verschwinden. · S · Mac
+1475. ✅ `ios/App/GuideCards.swift:60` — Auf dem iPad (Split View) öffnet `selection` das Detail rechts; Fokus/VoiceOver dorthin lenken. Nutzen: man merkt, dass etwas aufging. · S · Mac
+1476. ✅ `ios/App/GuideCards.swift:47` — TipView ohne Aktionsknopf; SwipeTip mit Aktion „Zeigen“, die die erste Zeile kurz anschiebt (nicht bei „Bewegung reduzieren“). Nutzen: Geste wird sichtbar. · M · Mac — Aktion „Zeig es mir“ schiebt die erste Zeile kurz an
+1477. ✅ `ios/App/GuideCards.swift:45` — Tipps auch im Demo-Modus nach dem Rundgang zeigen (heute nie); dort lernen Neue die Gesten am gefahrlosesten. Nutzen: Lernen ohne Risiko. · S · Mac
 1478. ✅ `ios/App/GuideCards.swift:58` — „Geh zurück und deploye ein wartendes Projekt.“ → „Deploye dann ein wartendes Projekt: nach links wischen.“ / "Then deploy a waiting project: swipe left." Nutzen: Geste wird gleich mitgelernt. · S · Cloud — erledigt: Wischgeste im Rundgang
-1479. `ios/App/GuideCards.swift:47` — TipViews auf dem iPad in der schmalen Seitenleiste: `TipView(…, arrowEdge: nil)` mit `.tipImageSize` kleiner, damit sie nicht die halbe Leiste füllen. Nutzen: Liste bleibt sichtbar. · S · Mac
-1480. `ios/App/GuideCards.swift:41` — Während „Projektnamen verbergen“ an ist, Rundgang mit Platzhalternamen zeigen (`shownName` tut das) – prüfen und für Screenshots den Rundgang aus. Nutzen: keine Namen in Bildschirmfotos. · S · Mac
-1481. `ios/App/GuideCards.swift:56` — Bei Dunkelmodus haben die Kreis-Symbole Akzentfarbe auf dunkelgrau; mit `Color.activeText` für Kontrast 4,5:1 einfärben. Nutzen: Kontrast. · S · Mac
+1479. ✅ `ios/App/GuideCards.swift:47` — TipViews auf dem iPad in der schmalen Seitenleiste: `TipView(…, arrowEdge: nil)` mit `.tipImageSize` kleiner, damit sie nicht die halbe Leiste füllen. Nutzen: Liste bleibt sichtbar. · S · Mac
+1480. ✅ `ios/App/GuideCards.swift:41` — Während „Projektnamen verbergen“ an ist, Rundgang mit Platzhalternamen zeigen (`shownName` tut das) – prüfen und für Screenshots den Rundgang aus. Nutzen: keine Namen in Bildschirmfotos. · S · Mac — geprüft: shownName nutzt Platzhalter, Screenshots zeigen keinen Rundgang
+1481. ✅ `ios/App/GuideCards.swift:56` — Bei Dunkelmodus haben die Kreis-Symbole Akzentfarbe auf dunkelgrau; mit `Color.activeText` für Kontrast 4,5:1 einfärben. Nutzen: Kontrast. · S · Mac
 
 ## D. Rahmen, Überlagerungen, Fragen, Insights, Verlauf, Kurzbefehle (Views, DeployCenterApp, Overlays, Asks, LogFromNote, Insights, NoteInbox, Shortcuts, Siri, Undo)
 

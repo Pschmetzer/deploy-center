@@ -357,6 +357,8 @@ struct SettingsView: View {
                 }
                 Section {
                     Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips)
+                        // On again: the demo tour starts over too (GuideCards).
+                        .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
                     Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
                     if UIDevice.current.userInterfaceIdiom == .pad {
                         NavigationLink { ShortcutsView() } label: { Label(L("Keyboard shortcuts", "Tastaturkürzel"), systemImage: "keyboard") }

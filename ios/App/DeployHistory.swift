@@ -290,6 +290,8 @@ struct BuildLogView: View {
             copied = false
         }
         .task { await load() }
+        // The demo tour ticks its second step once a build log was open.
+        .onAppear { if store.demo { UserDefaults.standard.set(true, forKey: DemoTour.logKey) } }
     }
 }
 
