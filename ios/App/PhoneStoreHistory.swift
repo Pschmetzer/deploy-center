@@ -13,13 +13,14 @@ extension PhoneStore {
 
     /// `quiet`: a failure is not shown as a toast (the caller only wants the numbers, e.g. the typical build time).
     /// Offline or failing, the last list read is returned (metadata only: ids, states, times, commit titles), not nothing.
-    func history(_ p: PhoneProject, quiet: Bool = false, failed: (() -> Void)? = nil) async -> [DeployRecord]? {
+    /// `limit`: how many deploys are asked for ("Load more" in the history asks for more than the usual 15).
+    func history(_ p: PhoneProject, quiet: Bool = false, limit: Int = 15, failed: (() -> Void)? = nil) async -> [DeployRecord]? {
         if demo { return DemoData.history(p) }
         do {
             let r: [DeployRecord]
             switch p.provider {
-            case .vercel: r = try await vercel().history(p)
-            case .render: r = try await Render(key: token(.render) ?? "").history(p)
+            case .vercel: r = try await vercel().history(p, limit: limit)
+            case .render: r = try await Render(key: token(.render) ?? "").history(p, limit: limit)
             }
             HistoryCache.save(r, for: p.key)
             return r
