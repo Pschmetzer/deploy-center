@@ -1,0 +1,276 @@
+{
+ "build": [
+  {
+   "case": "one host",
+   "args": [
+    "--provider",
+    "vercel"
+   ],
+   "link": "deploycenter://setup?v=1&providers=vercel",
+   "fields": {
+    "providers": [
+     "vercel"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [],
+    "teamRepos": [],
+    "label": null
+   }
+  },
+  {
+   "case": "hosts in a fixed order, no doubles",
+   "args": [
+    "--provider",
+    "github",
+    "--provider",
+    "vercel",
+    "--provider",
+    "github"
+   ],
+   "link": "deploycenter://setup?v=1&providers=vercel,github",
+   "fields": {
+    "providers": [
+     "vercel",
+     "github"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [],
+    "teamRepos": [],
+    "label": null
+   }
+  },
+  {
+   "case": "everything",
+   "args": [
+    "--provider",
+    "render",
+    "--provider",
+    "vercel",
+    "--vercel-team",
+    "team_x1y2z3",
+    "--github-org",
+    "acme-web",
+    "--team-repo",
+    "acme-web/shop",
+    "--team-repo",
+    "acme-web/docs",
+    "--label",
+    "Acme web (Team A)"
+   ],
+   "link": "deploycenter://setup?v=1&providers=vercel,render&vercelTeam=team_x1y2z3&githubOrg=acme-web&teamRepo=acme-web%2Fshop&teamRepo=acme-web%2Fdocs&label=Acme%20web%20%28Team%20A%29",
+   "fields": {
+    "providers": [
+     "vercel",
+     "render"
+    ],
+    "vercelTeam": "team_x1y2z3",
+    "githubOrgs": [
+     "acme-web"
+    ],
+    "teamRepos": [
+     "acme-web/shop",
+     "acme-web/docs"
+    ],
+    "label": "Acme web (Team A)"
+   }
+  },
+  {
+   "case": "a label with umlauts",
+   "args": [
+    "--provider",
+    "render",
+    "--label",
+    "Müller & Söhne"
+   ],
+   "link": "deploycenter://setup?v=1&providers=render&label=M%C3%BCller%20%26%20S%C3%B6hne",
+   "fields": {
+    "providers": [
+     "render"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [],
+    "teamRepos": [],
+    "label": "Müller & Söhne"
+   }
+  }
+ ],
+ "parse": [
+  {
+   "case": "a link the Mac wrote",
+   "link": "deploycenter://setup?v=1&providers=vercel,render&vercelTeam=team_x1y2z3&githubOrg=acme-web&teamRepo=acme-web%2Fshop&label=Acme%20web",
+   "fields": {
+    "providers": [
+     "vercel",
+     "render"
+    ],
+    "vercelTeam": "team_x1y2z3",
+    "githubOrgs": [
+     "acme-web"
+    ],
+    "teamRepos": [
+     "acme-web/shop"
+    ],
+    "label": "Acme web"
+   }
+  },
+  {
+   "case": "names in any order, hosts in a fixed one",
+   "link": "deploycenter://setup?label=Ops&providers=github,render&v=1",
+   "fields": {
+    "providers": [
+     "render",
+     "github"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [],
+    "teamRepos": [],
+    "label": "Ops"
+   }
+  },
+  {
+   "case": "a slash need not be escaped",
+   "link": "deploycenter://setup?v=1&providers=github&teamRepo=acme-web/shop",
+   "fields": {
+    "providers": [
+     "github"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [],
+    "teamRepos": [
+     "acme-web/shop"
+    ],
+    "label": null
+   }
+  },
+  {
+   "case": "doubles count once",
+   "link": "deploycenter://setup?v=1&providers=vercel&providers=vercel&githubOrg=acme-web&githubOrg=acme-web",
+   "fields": {
+    "providers": [
+     "vercel"
+    ],
+    "vercelTeam": null,
+    "githubOrgs": [
+     "acme-web"
+    ],
+    "teamRepos": [],
+    "label": null
+   }
+  },
+  {
+   "case": "a token",
+   "link": "deploycenter://setup?v=1&providers=vercel&token=abc",
+   "refused": "key"
+  },
+  {
+   "case": "a name with key in it",
+   "link": "deploycenter://setup?v=1&providers=vercel&vercelApiKey=abc",
+   "refused": "key"
+  },
+  {
+   "case": "an escaped name with key in it",
+   "link": "deploycenter://setup?v=1&providers=vercel&api%4Bey=abc",
+   "refused": "key"
+  },
+  {
+   "case": "a GitHub token as a label",
+   "link": "deploycenter://setup?v=1&providers=github&label=ghp_abc",
+   "refused": "key"
+  },
+  {
+   "case": "a Vercel key as the team",
+   "link": "deploycenter://setup?v=1&providers=vercel&vercelTeam=vercel_abc",
+   "refused": "key"
+  },
+  {
+   "case": "a long run of key letters",
+   "link": "deploycenter://setup?v=1&providers=render&label=x%20a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2",
+   "refused": "key"
+  },
+  {
+   "case": "a key wins over an unknown name",
+   "link": "deploycenter://setup?v=1&colour=red&providers=render&secret=1",
+   "refused": "key"
+  },
+  {
+   "case": "an unknown name",
+   "link": "deploycenter://setup?v=1&providers=render&colour=red",
+   "refused": "unknown:colour"
+  },
+  {
+   "case": "no version",
+   "link": "deploycenter://setup?providers=render",
+   "refused": "version"
+  },
+  {
+   "case": "version 2",
+   "link": "deploycenter://setup?v=2&providers=render",
+   "refused": "version"
+  },
+  {
+   "case": "no host",
+   "link": "deploycenter://setup?v=1",
+   "refused": "providers"
+  },
+  {
+   "case": "an empty host",
+   "link": "deploycenter://setup?v=1&providers=vercel,",
+   "refused": "providers"
+  },
+  {
+   "case": "an unknown host",
+   "link": "deploycenter://setup?v=1&providers=vercel,netlify",
+   "refused": "providers"
+  },
+  {
+   "case": "two teams",
+   "link": "deploycenter://setup?v=1&providers=vercel&vercelTeam=a&vercelTeam=b",
+   "refused": "vercelTeam"
+  },
+  {
+   "case": "a team with a space",
+   "link": "deploycenter://setup?v=1&providers=vercel&vercelTeam=a%20b",
+   "refused": "vercelTeam"
+  },
+  {
+   "case": "an org with a dot",
+   "link": "deploycenter://setup?v=1&providers=github&githubOrg=acme.web",
+   "refused": "githubOrg"
+  },
+  {
+   "case": "a repo without owner",
+   "link": "deploycenter://setup?v=1&providers=github&teamRepo=shop",
+   "refused": "teamRepo"
+  },
+  {
+   "case": "a label too long",
+   "link": "deploycenter://setup?v=1&providers=render&label=abcdefg%20abcdefg%20abcdefg%20abcdefg%20abcdefg%20abcdefg",
+   "refused": "label"
+  },
+  {
+   "case": "a label with a line break",
+   "link": "deploycenter://setup?v=1&providers=render&label=a%0Ab",
+   "refused": "label"
+  },
+  {
+   "case": "an empty label",
+   "link": "deploycenter://setup?v=1&providers=render&label=",
+   "refused": "label"
+  },
+  {
+   "case": "another scheme",
+   "link": "https://example.com/setup?v=1&providers=render",
+   "refused": "scheme"
+  },
+  {
+   "case": "another page of the app",
+   "link": "deploycenter://settings?v=1&providers=render",
+   "refused": "scheme"
+  },
+  {
+   "case": "too long",
+   "link": "deploycenter://setup?v=1&providers=render&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a&githubOrg=a",
+   "refused": "length"
+  }
+ ]
+}
