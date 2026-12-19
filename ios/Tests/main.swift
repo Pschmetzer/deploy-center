@@ -1393,7 +1393,7 @@ do {
 }
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
-runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
+runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks()
 runUI74CardChecks()
 
 print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
