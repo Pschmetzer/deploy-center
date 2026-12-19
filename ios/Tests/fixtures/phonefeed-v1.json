@@ -3,6 +3,25 @@
   "budget": {
     "asOf": "2026-12-18T15:00:00Z",
     "configured": true,
+    "lines": [
+      {
+        "kind": "project",
+        "monthlyUsd": 10,
+        "name": "atlas",
+        "percent": 142,
+        "projectedUsd": 14.2,
+        "warning": "over"
+      },
+      {
+        "kind": "team",
+        "monthlyUsd": 30,
+        "name": "Shop team",
+        "percent": 90,
+        "projectedUsd": 27,
+        "warning": "near"
+      }
+    ],
+    "linesTotal": 3,
     "monthlyUsd": 50,
     "over": false,
     "percent": 85,

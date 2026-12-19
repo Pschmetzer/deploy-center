@@ -10,7 +10,8 @@
 # Read from local files every time (fast, no network): deploys today and failed (local day), deploys a day for 14 days
 # (a sparkline), build minutes and cost of the last 7 days (the journal, priced with `deploys price`), the deploy window
 # (window.json: closed now, why, the rules) and who is on call (`deploys oncall`). Kept between refreshes in
-# <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, every 6 h), the savings since
+# <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, and the project and team lines of
+# `deploys project-budget` and `deploys team-budget` that are near or over, every 6 h), the savings since
 # auto-deploy went off (`deploys ledger --json`, daily), certificate and registration expiry of the custom domains
 # (`deploys domains --json`, `deploys domains-expiry --json`, daily) and the Claude session counts (`deploys
 # desktop-sessions --json`, every 10 min) and, for each waiting project (`deploys changed --json`, at most 20), how many added
@@ -123,11 +124,20 @@ pf_oncall() {
 # nothing when it does not read. Pure.
 pf_shape() {
   case "$1" in
-    budget) jq -c 'if . == null then {configured: false}
-      elif (.monthlyUsd | type) == "number" then {configured: true, monthlyUsd, spentUsd: (.spentUsd // null),
-        percent: (if (.spentUsd | type) == "number" and .monthlyUsd > 0 then (.spentUsd * 100 / .monthlyUsd | round) else null end),
-        over: (if (.spentUsd | type) == "number" then .spentUsd > .monthlyUsd else null end)}
-      else error("no budget") end' ;;
+    # The shared budget ({shared: <deploys budget --json>}), then the lines per project and per Vercel team when they exist:
+    # only the ones near or over their line go on.
+    budget) jq -cs '
+      ([.[] | objects | select(has("shared"))][0] // error("no budget")).shared as $b
+      | ([.[] | objects | (.projects? // empty) | arrays | .[] | objects | {kind: "project", name: (.project // "" | tostring)} + .]
+         + [.[] | objects | (.teams? // empty) | arrays | .[] | objects | {kind: "team", name: (.name // .team // "" | tostring)} + .]
+         | map({kind, name: (.name | .[0:80]), monthlyUsd, projectedUsd: (.projectedUsd // null), percent: (.percent // null), warning: (.warning // null)})) as $lines
+      | (if $b == null then {configured: false}
+         elif ($b.monthlyUsd | type) == "number" then {configured: true, monthlyUsd: $b.monthlyUsd, spentUsd: ($b.spentUsd // null),
+           percent: (if ($b.spentUsd | type) == "number" and $b.monthlyUsd > 0 then ($b.spentUsd * 100 / $b.monthlyUsd | round) else null end),
+           over: (if ($b.spentUsd | type) == "number" then $b.spentUsd > $b.monthlyUsd else null end)}
+         else error("no budget") end)
+      + {lines: ($lines | map(select(.warning == "over" or .warning == "near")) | sort_by([(if .warning == "over" then 0 else 1 end), -(.percent // 0), .name]) | .[0:10]),
+         linesTotal: ($lines | length)}' ;;
     savings) jq -c 'if (.total | type) == "object" then {since: (.since // null), skipped: (.total.skipped // 0), usd: (.total.usd // null),
         complete: (.total.usdComplete // false)} else error("no ledger") end' ;;
     domains) jq -cs '
@@ -173,7 +183,9 @@ pf_secrets_rows() {
 pf_fetch() {
   local s; s="$(pf_self)"
   case "$1" in
-    budget) bash "$s" budget --json 2>/dev/null ;;
+    budget) bash "$s" budget --json 2>/dev/null | jq -c '{shared: .}' 2>/dev/null
+      [ ! -s "$CONFIG_DIR/project-budgets.json" ] || bash "$s" project-budget --json 2>/dev/null
+      [ ! -s "$CONFIG_DIR/team-budgets.json" ] || bash "$s" team-budget --json 2>/dev/null ;;
     savings) bash "$s" ledger --json 2>/dev/null ;;
     domains) bash "$s" domains --json 2>/dev/null; bash "$s" domains-expiry --json --exit-zero 2>/dev/null ;;
     claude) bash "$s" desktop-sessions --json 2>/dev/null ;;
@@ -235,7 +247,7 @@ pf_print() {
     (if .costs then "  Builds, 7 days: \(.costs.minutes) min, \(.costs.usd | money)\(if .costs.complete | not then " (not every platform has a price: deploys price)" else "" end)" else empty end),
     "  Deploy window: \(if .freeze.configured | not then "none" elif .freeze.closedNow then "closed now (\(.freeze.reason))" else "open now, \(.freeze.rules | length) rule(s)" end)",
     "  On call: \(.oncall.name // "nobody")",
-    "  Budget: \(if .budget == null then "unknown" elif .budget.configured | not then "none" else "\(.budget.spentUsd | money) of \(.budget.monthlyUsd | money)" end)",
+    "  Budget: \(if .budget == null then "unknown" elif .budget.configured | not then "none" else "\(.budget.spentUsd | money) of \(.budget.monthlyUsd | money)" end)\(if (.budget.lines // []) | length > 0 then ", near or over a line: \(.budget.lines | map(.name) | join(", "))" else "" end)",
     "  Savings: \(if .savings == null then "unknown" else "\(.savings.usd | money), \(.savings.skipped) builds skipped since \(.savings.since // "?")" end)",
     "  Domains: \(if .domains == null then "unknown" else "\(.domains.total) checked, \(.domains.problems) to renew soon" end)",
     "  Claude: \(if .claude == null then "unknown" else "\(.claude.running) running, \(.claude.waiting) waiting on you, \(.claude.done) done" end)",
