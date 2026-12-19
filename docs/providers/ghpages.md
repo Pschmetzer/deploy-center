@@ -53,6 +53,24 @@ This is `POST /repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches` wit
 
 Run `queued`, `waiting`, `requested`, `pending` is queued; `in_progress` building; `success` (or `neutral`) ready; `cancelled` and `skipped` canceled; everything else failed. `lastSha` and `lastMsg` come from the newest successful run. A site whose Pages settings cannot be read is listed with a warning, not an error. The doctor's `rateLimit` comes from `GET /rate_limit` (core); `expiresAt` is `null`. Not checked against a live account.
 
+## Azure Static Web Apps (and other workflow-built hosts)
+
+Azure Static Web Apps build through a GitHub workflow too, so the same provider can start them. Add the workflow Azure created for you (often named like `azure-static-web-apps-<name>.yml`) as a site. Its `on:` block needs `workflow_dispatch` next to `push`:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+```
+
+```bash
+deploys ghpages add example/webapp azure-static-web-apps-example.yml main
+deploys ghpages deploy example/webapp --yes
+```
+
+The list then shows the newest run of that workflow. The Pages address shown for the site is that of GitHub Pages and may be empty for Azure: open the site in the Azure portal. Deploy Center does not read the workflow's triggers, so it cannot tell whether `workflow_dispatch` is there; a missing one shows as "GitHub did not start the workflow". A dedicated Azure provider is not needed for this.
+
 ## Undo
 
 A dispatch is an ordinary workflow run; to go back to an older version, re-run an older successful run in GitHub (Actions). Remove sites with `deploys ghpages remove`, delete the keychain item `deploy-center-ghpages` and revoke the token in GitHub.

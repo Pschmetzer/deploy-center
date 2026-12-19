@@ -53,6 +53,24 @@ Das ist `POST /repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches` mit
 
 Ein Lauf mit `queued`, `waiting`, `requested` oder `pending` wartet; `in_progress` baut; `success` (oder `neutral`) ist fertig; `cancelled` und `skipped` sind abgebrochen; alles andere ist fehlgeschlagen. `lastSha` und `lastMsg` kommen vom neuesten erfolgreichen Lauf. Eine Site, deren Pages-Einstellungen sich nicht lesen lassen, wird mit einer Warnung gelistet, nicht mit einem Fehler. `rateLimit` im Doctor kommt von `GET /rate_limit` (core); `expiresAt` ist `null`. Nicht an einem echten Konto geprüft.
 
+## Azure Static Web Apps (und andere Hosts mit Workflow-Build)
+
+Auch Azure Static Web Apps bauen über einen GitHub-Workflow, darum kann derselbe Provider sie starten. Nimm den Workflow, den Azure dir angelegt hat (oft `azure-static-web-apps-<name>.yml`), als Site auf. In seinem `on:`-Block muss neben `push` auch `workflow_dispatch` stehen:
+
+```yaml
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+```
+
+```bash
+deploys ghpages add example/webapp azure-static-web-apps-example.yml main
+deploys ghpages deploy example/webapp --yes
+```
+
+Die Liste zeigt dann den neuesten Lauf dieses Workflows. Die angezeigte Pages-Adresse gehört zu GitHub Pages und kann bei Azure leer sein: Öffne die Site im Azure-Portal. Deploy Center liest die Auslöser des Workflows nicht und kann daher nicht sagen, ob `workflow_dispatch` fehlt; fehlt er, erscheint "GitHub did not start the workflow". Einen eigenen Azure-Provider braucht es dafür nicht.
+
 ## Rückgängig machen
 
 Ein Dispatch ist ein gewöhnlicher Workflow-Lauf; um zu einer älteren Version zurückzugehen, starte einen älteren erfolgreichen Lauf in GitHub (Actions) neu. Nimm Sites mit `deploys ghpages remove` heraus, lösch den Schlüsselbund-Eintrag `deploy-center-ghpages` und widerrufe das Token bei GitHub.
