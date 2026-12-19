@@ -62,6 +62,9 @@ struct LogLines: Equatable {
         return fallback
     }
 
+    /// A commit for VoiceOver, sign by sign: "a 1 b 2 c 3 d" instead of a word it cannot say.
+    static func spelled(_ s: String) -> String { s.map(String.init).joined(separator: " ") }
+
     /// A line of dashes, box lines or dots only: nothing VoiceOver should read.
     static func decorative(_ line: String) -> Bool {
         !line.isEmpty && !line.unicodeScalars.contains { CharacterSet.alphanumerics.contains($0) }
@@ -192,5 +195,28 @@ struct LogPiece: Equatable {
             i = j
         }
         return out
+    }
+}
+
+/// "Was this helpful?" under a guessed cause, counted on this phone only (nothing is sent): one line per hint,
+/// "key<TAB>yes<TAB>no", kept in a string so it fits UserDefaults.
+enum HintFeedback {
+    static func parse(_ s: String) -> [String: (yes: Int, no: Int)] {
+        var out: [String: (yes: Int, no: Int)] = [:]
+        for line in s.split(separator: "\n") {
+            let f = line.split(separator: "\t", omittingEmptySubsequences: false)
+            guard f.count == 3, let y = Int(f[1]), let n = Int(f[2]) else { continue }
+            out[String(f[0])] = (y, n)
+        }
+        return out
+    }
+
+    static func add(_ s: String, key: String, good: Bool) -> String {
+        let k = key.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ")
+        var all = parse(s)
+        var c = all[k] ?? (0, 0)
+        if good { c.yes += 1 } else { c.no += 1 }
+        all[k] = c
+        return all.keys.sorted().map { "\($0)\t\(all[$0]!.yes)\t\(all[$0]!.no)" }.joined(separator: "\n")
     }
 }

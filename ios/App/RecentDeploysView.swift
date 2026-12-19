@@ -54,6 +54,9 @@ struct RecentDeploysView: View {
             }
         }
         .task { await load() }
+        // Room for a log opened from here: a half sheet that grows, and a page-sized one on iPad.
+        .presentationDetents([.medium, .large])
+        .presentationSizing(.page)
     }
 
     // MARK: The list
@@ -70,9 +73,27 @@ struct RecentDeploysView: View {
                 Label(L("Offline: saved lists only", "Offline: nur gespeicherte Listen"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(.secondary)
             }
             if days.isEmpty {
-                if loading { HStack { Spacer(); ProgressView().accessibilityLabel(L("Loading history", "Verlauf wird geladen")); Spacer() } }
-                else if !search.isEmpty { ContentUnavailableView.search(text: search) }
-                else { Text(L("No deploys in the last \(period) days.", "Keine Deploys in den letzten \(period) Tagen.")).foregroundStyle(.secondary) }
+                if loading {
+                    // Rows in the shape of the real ones while the first lists are read.
+                    Section {
+                        ForEach(0..<5, id: \.self) { _ in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: "shop-web").font(.headline)
+                                Text(verbatim: "Ready · Fix the login form").font(.caption)
+                            }
+                            .redacted(reason: .placeholder)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(L("Loading history", "Verlauf wird geladen"))
+                } else if !search.isEmpty { ContentUnavailableView.search(text: search) }
+                else {
+                    ContentUnavailableView {
+                        Label(L("No deploys in the last \(period) days", "Keine Deploys in den letzten \(period) Tagen"), systemImage: "clock")
+                    } description: {
+                        Text(L("Deploys appear after a history was loaded.", "Deploys erscheinen, sobald ein Verlauf geladen wurde."))
+                    }
+                }
             }
             // The overview heads today's section; without a deploy today it stands alone (when there is something to say).
             if !days.contains(where: { $0.label == .today }), !loading || !days.isEmpty, glanceWorth(days) {

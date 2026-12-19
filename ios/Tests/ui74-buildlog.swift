@@ -65,4 +65,14 @@ func runUI74BuildLogChecks() {
     check(p == [LogPiece(text: "12:01:02 ", kind: .time), LogPiece(text: "npm ", kind: .plain), LogPiece(text: "ERR", kind: .hit), LogPiece(text: "! boom", kind: .plain)],
           "buildlog: a line in pieces")
     check(LogPiece.pieces("plain", timeEnd: nil, hits: []) == [LogPiece(text: "plain", kind: .plain)], "buildlog: a plain line is one piece")
+
+    // Commit spelled for VoiceOver; hint feedback counted locally.
+    check(LogLines.spelled("a1b2") == "a 1 b 2" && LogLines.spelled("") == "", "buildlog: a commit spelled sign by sign")
+    var fb = HintFeedback.add("", key: "env-missing", good: true)
+    fb = HintFeedback.add(fb, key: "env-missing", good: false)
+    fb = HintFeedback.add(fb, key: "out\tof\nmemory", good: true)
+    let parsed = HintFeedback.parse(fb)
+    check(parsed["env-missing"].map { $0.yes == 1 && $0.no == 1 } == true && parsed["out of memory"].map { $0.yes == 1 && $0.no == 0 } == true && parsed.count == 2,
+          "buildlog: hint feedback counted per hint, tabs and line breaks kept out of the key")
+    check(HintFeedback.parse("broken\nx\t1").isEmpty, "buildlog: unreadable feedback lines are skipped")
 }

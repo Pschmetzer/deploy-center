@@ -918,46 +918,46 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 
 ### ShaRow (ios/App/DeployHistory.swift)
 
-828. `ios/App/DeployHistory.swift:306` — Nur 7 Zeichen sichtbar, Textauswahl wählt nur diese 7, „Kopieren“ gibt alle 40: unterschiedliches Ergebnis je Weg. Ganze SHA in `.help`/Kontextmenü zeigen und Menüpunkt „Copy full SHA“ / „Ganze SHA kopieren“ nennen. Nutzen: kein Überraschungseffekt. · S · Mac
-829. `ios/App/DeployHistory.swift:306` — `.textSelection` entfernen (Konflikt mit Kontextmenü) und Tipp kopiert direkt. Nutzen: ein Weg, der funktioniert. · S · Mac
-830. `ios/App/DeployHistory.swift:309` — Kopieren ohne Rückmeldung; Haptik und Ansage „Copied“ / „Kopiert“ (wie im Log). Nutzen: Bestätigung. · S · Mac
-831. `ios/App/DeployHistory.swift:309` — Zusätzlicher Menüpunkt „Copy short SHA“ / „Kurze SHA kopieren“. Nutzen: für Chat. · S · Mac
-832. `ios/App/DeployHistory.swift:309` — Menüpunkt „Open on GitHub“ / „Auf GitHub öffnen“, wenn Repo bekannt (Repo als optionaler Parameter). Nutzen: Commit ansehen. · S · Mac
-833. `ios/App/DeployHistory.swift:309` — Menüpunkt „Share“ / „Teilen“ (`ShareLink` mit SHA). Nutzen: weitergeben. · S · Mac
-834. `ios/App/DeployHistory.swift:305` — VoiceOver liest „a1b2c3d“ als Wort; `accessibilityValue` buchstabiert mit Leerzeichen („a 1 b 2 c 3 d“). Nutzen: verständlich. · S · Mac
+828. ✅ `ios/App/DeployHistory.swift:306` — Nur 7 Zeichen sichtbar, Textauswahl wählt nur diese 7, „Kopieren“ gibt alle 40: unterschiedliches Ergebnis je Weg. Ganze SHA in `.help`/Kontextmenü zeigen und Menüpunkt „Copy full SHA“ / „Ganze SHA kopieren“ nennen. Nutzen: kein Überraschungseffekt. · S · Mac — erledigt: Tipp und „Ganze SHA kopieren“ geben dieselben 40 Zeichen, ganze SHA in .help
+829. ✅ `ios/App/DeployHistory.swift:306` — `.textSelection` entfernen (Konflikt mit Kontextmenü) und Tipp kopiert direkt. Nutzen: ein Weg, der funktioniert. · S · Mac — erledigt: textSelection entfernt, Tipp kopiert
+830. ✅ `ios/App/DeployHistory.swift:309` — Kopieren ohne Rückmeldung; Haptik und Ansage „Copied“ / „Kopiert“ (wie im Log). Nutzen: Bestätigung. · S · Mac — erledigt: Haptik, Ansage „Kopiert“ und kurzes Häkchen
+831. ✅ `ios/App/DeployHistory.swift:309` — Zusätzlicher Menüpunkt „Copy short SHA“ / „Kurze SHA kopieren“. Nutzen: für Chat. · S · Mac — erledigt: Menüpunkt „Kurze SHA kopieren“
+832. ✅ `ios/App/DeployHistory.swift:309` — Menüpunkt „Open on GitHub“ / „Auf GitHub öffnen“, wenn Repo bekannt (Repo als optionaler Parameter). Nutzen: Commit ansehen. · S · Mac — erledigt: „Auf GitHub öffnen“ mit optionalem repo (DetailCommits.commitURL)
+833. ✅ `ios/App/DeployHistory.swift:309` — Menüpunkt „Share“ / „Teilen“ (`ShareLink` mit SHA). Nutzen: weitergeben. · S · Mac — erledigt: Menüpunkt „Teilen“
+834. ✅ `ios/App/DeployHistory.swift:305` — VoiceOver liest „a1b2c3d“ als Wort; `accessibilityValue` buchstabiert mit Leerzeichen („a 1 b 2 c 3 d“). Nutzen: verständlich. · S · Mac — erledigt: accessibilityValue buchstabiert (LogLines.spelled)
 835. ✅ `ios/App/Spoken.swift:1` — Hilfsfunktion `Spoken.sha(_:)` (Zeichen mit Leerzeichen, Ziffern als Zahlwort optional) mit Test. Nutzen: Grundlage, ohne Xcode testbar. · S · Cloud — erledigt: Spoken.sha(_:length:digitWords:) (Zeichen mit Leerzeichen, Ziffern optional als Zahlwort EN/DE); Check in ui74-root.
-836. `ios/App/DeployHistory.swift:311` — `accessibilityAction` „Kopieren“ vorhanden, „Auf GitHub öffnen“ fehlt als zweite Aktion. Nutzen: VoiceOver gleichwertig. · S · Mac
-837. `ios/App/DeployHistory.swift:305` — Bei AX5 steht Label und SHA nebeneinander gequetscht; ab Accessibility-Größe VStack. Nutzen: kein Abschneiden. · S · Mac
-838. `ios/App/DeployHistory.swift:306` — Monospace in `.body` wirkt größer als die Nachbarwerte; `.callout.monospaced()`. Nutzen: ruhiges Schriftbild. · S · Mac
-839. `ios/App/DeployHistory.swift:301` — ShaRow kennt die Commit-Zeit nicht; optionaler Parameter `at` zeigt „· vor 2 Std.“. Nutzen: Alter sichtbar. · S · Mac
-840. `ios/App/DeployHistory.swift:309` — Kein ⌘C bei markierter Zeile auf iPad; `.onCopyCommand` liefert die SHA. Nutzen: Tastatur. · S · Mac
+836. ✅ `ios/App/DeployHistory.swift:311` — `accessibilityAction` „Kopieren“ vorhanden, „Auf GitHub öffnen“ fehlt als zweite Aktion. Nutzen: VoiceOver gleichwertig. · S · Mac — erledigt: zweite VoiceOver-Aktion „Auf GitHub öffnen“
+837. ✅ `ios/App/DeployHistory.swift:305` — Bei AX5 steht Label und SHA nebeneinander gequetscht; ab Accessibility-Größe VStack. Nutzen: kein Abschneiden. · S · Mac — erledigt: ab Bedienungshilfe-Größen untereinander
+838. ✅ `ios/App/DeployHistory.swift:306` — Monospace in `.body` wirkt größer als die Nachbarwerte; `.callout.monospaced()`. Nutzen: ruhiges Schriftbild. · S · Mac — erledigt: .callout.monospaced()
+839. ✅ `ios/App/DeployHistory.swift:301` — ShaRow kennt die Commit-Zeit nicht; optionaler Parameter `at` zeigt „· vor 2 Std.“. Nutzen: Alter sichtbar. · S · Mac — erledigt: optionaler Parameter at zeigt „· vor 2 Std.“; ShaRow steht jetzt über dem Build-Log
+840. ⏭ `ios/App/DeployHistory.swift:309` — Kein ⌘C bei markierter Zeile auf iPad; `.onCopyCommand` liefert die SHA. Nutzen: Tastatur. · S · Mac — übersprungen: onCopyCommand/copyable gibt es in SwiftUI nur auf macOS; ⌘C bleibt dem Kontextmenü überlassen
 
 ### HintCard (ios/App/DeployHistory.swift)
 
 841. ✅ `ios/App/DeployHistory.swift:322` — Überschrift „Likely cause“ / „Mögliche Ursache“: Englisch sagt „wahrscheinlich“, Deutsch „möglich“; angleichen auf „Possible cause“ / „Mögliche Ursache“. Nutzen: gleiche Gewissheit in beiden Sprachen. · S · Cloud — erledigt: Englisch an Deutsch angeglichen (Possible cause)
-842. `ios/App/DeployHistory.swift:322` — Überschrift ohne `.isHeader`-Trait; `accessibilityAddTraits(.isHeader)` auf das Label. Nutzen: per Überschriften-Rotor erreichbar. · S · Mac
-843. `ios/App/DeployHistory.swift:323` — Kein Hinweis, dass die Ursache erraten ist; kleine Fußzeile „Guessed from the log“ / „Aus dem Log abgeleitet“. Nutzen: ehrlich. · S · Mac
-844. `ios/App/DeployHistory.swift:325` — „Fehlerhilfe öffnen“ verlässt die App in Safari; `SFSafariViewController`-Sheet. Nutzen: Rückweg ins Log einfach. · M · Mac
-845. `ios/App/DeployHistory.swift:325` — Knopf als `.buttonStyle(.bordered)` statt Textlink; Tap-Ziel 44 pt. Nutzen: treffsicher. · S · Mac
-846. `ios/App/DeployHistory.swift:325` — Knopf ohne Icon „book“; `Label(…, systemImage: "book")`. Nutzen: erkennbar. · S · Mac
-847. `ios/App/DeployHistory.swift:330` — `.background(.quaternary)` hat im Dunkelmodus kaum Abstand zum Hintergrund; `Color.yellow.opacity(0.15)` mit Rand. Nutzen: sticht als Hinweis hervor. · S · Mac
-848. `ios/App/DeployHistory.swift:321` — Karte nicht schließbar; „×“ zum Ausblenden für dieses Log. Nutzen: mehr Platz. · S · Mac
-849. `ios/App/DeployHistory.swift:321` — Kontextmenü „Copy hint“ / „Hinweis kopieren“. Nutzen: in Ticket übernehmen. · S · Mac
-850. `ios/App/DeployHistory.swift:321` — Rückmeldung „Was this helpful?“ / „War das hilfreich?“ (nur lokal gezählt, nichts gesendet) um Hinweise zu verbessern. Nutzen: Qualität der Regeln messen. · M · Mac
-851. `ios/App/DeployHistory.swift:323` — Bei passendem Fehler Handlung anbieten: Variablen-Fehler → Link „Show environment variables“ / „Umgebungsvariablen zeigen“ (EnvNamesView). Nutzen: direkter Weg zur Ursache. · M · Mac
+842. ✅ `ios/App/DeployHistory.swift:322` — Überschrift ohne `.isHeader`-Trait; `accessibilityAddTraits(.isHeader)` auf das Label. Nutzen: per Überschriften-Rotor erreichbar. · S · Mac — erledigt: Überschrift mit isHeader
+843. ✅ `ios/App/DeployHistory.swift:323` — Kein Hinweis, dass die Ursache erraten ist; kleine Fußzeile „Guessed from the log“ / „Aus dem Log abgeleitet“. Nutzen: ehrlich. · S · Mac — erledigt: Fußzeile „Aus dem Log abgeleitet“
+844. ✅ `ios/App/DeployHistory.swift:325` — „Fehlerhilfe öffnen“ verlässt die App in Safari; `SFSafariViewController`-Sheet. Nutzen: Rückweg ins Log einfach. · M · Mac — erledigt: Fehlerhilfe öffnet in SFSafariViewController-Sheet
+845. ✅ `ios/App/DeployHistory.swift:325` — Knopf als `.buttonStyle(.bordered)` statt Textlink; Tap-Ziel 44 pt. Nutzen: treffsicher. · S · Mac — erledigt: bordered, große Steuergröße
+846. ✅ `ios/App/DeployHistory.swift:325` — Knopf ohne Icon „book“; `Label(…, systemImage: "book")`. Nutzen: erkennbar. · S · Mac — erledigt: Icon book
+847. ✅ `ios/App/DeployHistory.swift:330` — `.background(.quaternary)` hat im Dunkelmodus kaum Abstand zum Hintergrund; `Color.yellow.opacity(0.15)` mit Rand. Nutzen: sticht als Hinweis hervor. · S · Mac — erledigt: gelb hinterlegt mit Rand
+848. ✅ `ios/App/DeployHistory.swift:321` — Karte nicht schließbar; „×“ zum Ausblenden für dieses Log. Nutzen: mehr Platz. · S · Mac — erledigt: × blendet die Karte für dieses Log aus
+849. ✅ `ios/App/DeployHistory.swift:321` — Kontextmenü „Copy hint“ / „Hinweis kopieren“. Nutzen: in Ticket übernehmen. · S · Mac — erledigt: Kontextmenü „Hinweis kopieren“
+850. ✅ `ios/App/DeployHistory.swift:321` — Rückmeldung „Was this helpful?“ / „War das hilfreich?“ (nur lokal gezählt, nichts gesendet) um Hinweise zu verbessern. Nutzen: Qualität der Regeln messen. · M · Mac — erledigt: „War das hilfreich?“ nur lokal gezählt (HintFeedback)
+851. ✅ `ios/App/DeployHistory.swift:323` — Bei passendem Fehler Handlung anbieten: Variablen-Fehler → Link „Show environment variables“ / „Umgebungsvariablen zeigen“ (EnvNamesView). Nutzen: direkter Weg zur Ursache. · M · Mac — erledigt: Variablen-Fehler → „Umgebungsvariablen zeigen“, Dashboard-Fehler → „Im Dashboard öffnen“
 852. ✅ `ios/App/FailureHint.swift:7` — `Hint` um `action: Action?` (z. B. `.envNames`, `.dashboard`) erweitern, gesetzt je Ursache; testbar. Nutzen: Grundlage für den Punkt davor. · S · Cloud — erledigt: FailureHint.Hint.action + Action (.envNames, .dashboard), Test
-853. `ios/App/DeployHistory.swift:331` — `.padding([.horizontal, .top])` drückt die Karte bei Querformat iPhone eng; `.contentMargins`/maximale Breite 600. Nutzen: lesbare Zeilen auf iPad. · S · Mac
-854. `ios/App/DeployHistory.swift:332` — `.contain` lässt Überschrift, Text, Knopf getrennt; Überschrift+Text `.combine`, Knopf separat. Nutzen: weniger Wischen. · S · Mac
-855. `ios/App/DeployHistory.swift:322` — Icon `lightbulb` gelb färben (`.symbolRenderingMode(.multicolor)`). Nutzen: visuelle Kennung. · S · Mac
+853. ✅ `ios/App/DeployHistory.swift:331` — `.padding([.horizontal, .top])` drückt die Karte bei Querformat iPhone eng; `.contentMargins`/maximale Breite 600. Nutzen: lesbare Zeilen auf iPad. · S · Mac — erledigt: Karte höchstens 600 pt breit
+854. ✅ `ios/App/DeployHistory.swift:332` — `.contain` lässt Überschrift, Text, Knopf getrennt; Überschrift+Text `.combine`, Knopf separat. Nutzen: weniger Wischen. · S · Mac — erledigt: Überschrift und Text zusammen, Knöpfe einzeln
+855. ✅ `ios/App/DeployHistory.swift:322` — Icon `lightbulb` gelb färben (`.symbolRenderingMode(.multicolor)`). Nutzen: visuelle Kennung. · S · Mac — erledigt: Glühbirne gelb (lightbulb.fill)
 856. ✅ `ios/App/FailureHint.swift:33` — Out-of-memory-Text nennt keine Option bei Vercel/Render; „On Vercel, set NODE_OPTIONS=--max-old-space-size=4096.“ / „Bei Vercel NODE_OPTIONS=--max-old-space-size=4096 setzen.“ anhängen. Nutzen: konkreter Schritt. · S · Cloud — erledigt: OOM-Text mit NODE_OPTIONS, Test
 857. ✅ `ios/App/FailureHint.swift:58` — Typfehler-Text: „run the build on your machine first“ → „run `tsc --noEmit` on your machine first“ / „erst lokal `tsc --noEmit` laufen lassen“. Nutzen: konkreter Befehl. · S · Cloud — erledigt: Typfehler-Text mit tsc --noEmit, Test
 858. ✅ `ios/App/FailureHint.swift:37` — Platz-Text „Clear the build cache“ ohne Wo; „Redeploy without cache in the dashboard.“ / „Im Dashboard ohne Cache neu deployen.“ Nutzen: Ort genannt. · S · Cloud — erledigt: Platz-Text: im Dashboard ohne Cache neu deployen, Test
 
 ### RecentDeploysView (ios/App/RecentDeploysView.swift)
 
-859. `ios/App/RecentDeploysView.swift:16` — Eigenes `NavigationStack` im Sheet: auf iPad öffnet das Log im kleinen Formblatt; `.presentationDetents([.medium, .large])` und auf iPad `.presentationSizing(.page)`. Nutzen: genug Platz für Logs. · S · Mac
-860. `ios/App/RecentDeploysView.swift:19` — Erstes Laden mit Kreisel; Skelettzeilen wie in der Liste. Nutzen: ruhiger. · S · Mac
-861. `ios/App/RecentDeploysView.swift:20` — Leerzustand als Text; `ContentUnavailableView` mit Icon `clock` und Hinweis „Deploys appear after a history was loaded“ / „Deploys erscheinen, sobald ein Verlauf geladen wurde“. Nutzen: erklärt warum leer. · S · Mac
+859. ✅ `ios/App/RecentDeploysView.swift:16` — Eigenes `NavigationStack` im Sheet: auf iPad öffnet das Log im kleinen Formblatt; `.presentationDetents([.medium, .large])` und auf iPad `.presentationSizing(.page)`. Nutzen: genug Platz für Logs. · S · Mac — erledigt: presentationDetents [.medium, .large] und auf iPad presentationSizing(.page)
+860. ✅ `ios/App/RecentDeploysView.swift:19` — Erstes Laden mit Kreisel; Skelettzeilen wie in der Liste. Nutzen: ruhiger. · S · Mac — erledigt: 5 Skelettzeilen beim ersten Laden
+861. ✅ `ios/App/RecentDeploysView.swift:20` — Leerzustand als Text; `ContentUnavailableView` mit Icon `clock` und Hinweis „Deploys appear after a history was loaded“ / „Deploys erscheinen, sobald ein Verlauf geladen wurde“. Nutzen: erklärt warum leer. · S · Mac — erledigt: ContentUnavailableView mit clock und Erklärung
 862. `ios/App/RecentDeploysView.swift:20` — Ohne Projekte (keine Schlüssel) sagt die Ansicht „Keine Deploys“; stattdessen „No projects yet – add a key in Settings“ / „Noch keine Projekte – Schlüssel in den Einstellungen hinzufügen“. Nutzen: richtiger Grund. · S · Mac
 863. ✅ `ios/App/RecentDeploysView.swift:22` — „Heute im Überblick“ mit „0 / 0 / 0“ bei leerer Liste ist Rauschen; nur zeigen, wenn mindestens eine Zahl > 0. Nutzen: ruhiger Leerzustand. · S · Mac — erledigt: Überblick nur, wenn eine Zahl > 0
 864. ✅ `ios/App/RecentDeploysView.swift:26` — `store.projects.first(where:)` je Zeile (60 × n); Dictionary einmal je body. Nutzen: Leistung. · S · Mac — erledigt: Dictionary einmal je body
