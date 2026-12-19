@@ -43,6 +43,7 @@ your editor checks the file as you type.
 
 | Key | What it does |
 |---|---|
+| `$schema`, `version` | Where the editor finds the schema; `version` is always 1 |
 | `approvals`, `health`, `window`, `freeze` at the top | Defaults for every project that deploys from this repo |
 | `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
@@ -53,6 +54,9 @@ your editor checks the file as you type.
 | `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
 | `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
+| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
+| `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
@@ -163,6 +167,35 @@ Every value is shown as `{"value": …, "from": …}`. `from` is `owner/repo:dep
 `vercel-repos.json`, `ignored.json`, `window.json`, `overrides.json`, `platform` or `default`.
 The JSON also lists the files found (`sources`, with `stale` and `error`), the groups, the
 observers, who you are on GitHub (`me`) and whether this Mac is an observer (`readonly`).
+
+### Protect the file: CODEOWNERS
+
+Whoever can change `deploy-center.json` can change the rules. Protect the default branch (the file is read from there,
+never from another branch) and let the team admins own the file:
+
+```text
+# .github/CODEOWNERS
+/deploy-center.json   @your-org/deploy-admins
+```
+
+With "Require review from Code Owners" in the branch protection, no rule changes without an admin. `deploys team doctor`
+says when the default branch is not protected or no CODEOWNERS line covers the file (`--json` for scripts), and the
+iPhone app warns the same way. A pull request that changes the file can be checked with `deploys team validate` in CI
+([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
+shows what the change does for which project.
+
+### iPhone and Mac: who reads what
+
+| Rule | Mac (`deploys`, app) | iPhone app |
+| --- | --- | --- |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | yes | yes |
+| `freeze`, `window` | yes | yes |
+| `observers` | yes | yes (needs a GitHub token to know the login) |
+| `iphone.allowDeploy`, `iphone.hours` | no | yes |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
+| `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
+| The company's MDM settings | no | yes, and they only tighten |
 
 ## 2. Observer mode
 

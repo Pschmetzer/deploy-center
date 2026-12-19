@@ -1233,46 +1233,46 @@ diese Lücke zuerst.
 
 ## S. Admin-Policy, Durchsetzung und Prüfungen
 
-1151. Policy-Engine: eine Funktion `Policy.decide(action, project, context) -> Decision{allowed, reasons, source}`. — neu `ios/App/Policy.swift` — eine Stelle für Rolle, Freeze, Freigabe, MDM, Arbeitszeit — M — Cloud
-1152. Entscheidungsgründe als Liste (alle, nicht nur der erste). — `Policy.swift` — vollständige Erklärung — S — Cloud
-1153. Reihenfolge der Prüfungen fest und dokumentiert (Gerät → MDM → Rolle → Projektliste → Freeze → Fenster → Freigabe → Ticket). — `Policy.swift`, Doku — nachvollziehbar — S — Cloud
-1154. Policy-Entscheidung im Audit-Log bei jeder Ablehnung. — `AuditLog.swift` — Nachweis — S — Cloud
-1155. Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. — Views — Selbsthilfe — S — Mac
-1156. Policy-Tabelle-Tests (Entscheidungstabelle als Fixture mit 50 Fällen). — `ios/Tests/fixtures/policy` — Absicherung — M — Cloud
-1157. Gleiche Entscheidungstabelle gegen CLI (`deploys policy explain <project> --json`). — neu `lib/x-policy.sh` — Gleichstand — L — Cloud
-1158. CLI `deploys policy explain` zeigt dieselben Gründe. — `lib/x-policy.sh` — Mac-Nutzer — M — Cloud
-1159. Prüfung: Policy-Gründe-Codes in Swift, bash und Doku gleich. — `scripts/check-policy-codes.py` — Konsistenz — S — Cloud
-1160. Gründe-Codes stabil (`role.viewer`, `freeze.active`, `approval.missing`, `mdm.deploy.off`, `hours.outside`, `ticket.missing`, `device.passcode`). — `Policy.swift` — Support — S — Cloud
-1161. Fail-closed-Grundsatz als Test: jeder Fehler in einer Prüfung → nicht erlaubt. — Tests — Sicherheit — S — Cloud
-1162. Policy-Version im Audit-Log (Hash aller Eingaben). — `Policy.swift` — Beweis — S — Cloud
-1163. Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). — Views — Transparenz — M — Mac
-1164. Text der geltenden Policy teilen. — `Policy.swift` — an IT — S — Cloud
-1165. Policy-Drift: Gerät weicht von Teamdatei ab (lokal verschärft) – anzeigen. — `Policy.swift` — Klarheit — S — Cloud
-1166. Admin-Prüfliste „Firmenstart“ (MDM gesetzt? Teamdatei? Rollen? Freigaben? Audit?). — neu `AdminChecklist.swift` — Einführung — S — Cloud
-1167. CLI `deploys team doctor` prüft Teamdatei, Branch-Schutz, Observer, Freigaben je Repo. — `lib/team.sh` — Einführung — M — Cloud
-1168. `team doctor --json`. — `lib/team.sh` — Automatisierung — S — Cloud
-1169. Tests für `team doctor`. — `tests/` — Absicherung — S — Cloud
-1170. Teamdatei-Schema mit Beschreibungen in en (Editor zeigt Hilfe). — `docs/deploy-center.schema.json` — Komfort — S — Cloud
-1171. Prüfung: jedes Schema-Feld in `docs/TEAM.md` erwähnt. — `scripts/check-team-schema.py` — Doku vollständig — S — Cloud
-1172. Prüfung: Beispiele in `docs/TEAM.md` (JSON-Blöcke) validieren gegen Schema. — `check-team-schema.py` — korrekte Beispiele — M — Cloud
-1173. Schema-Validator ohne Fremdpaket (eigener Mini-Validator für genutzte Teilmenge). — Python — keine Abhängigkeit — M — Cloud
-1174. Teamdatei-Generator `deploys team init --strict` (Vorlage mit Freigaben, Freeze, Rollen). — `lib/team.sh` — schneller Start — S — Cloud
-1175. Vorlagen „klein“, „regulierte Branche“, „Agentur“. — `lib/team.sh` — passend — S — Cloud
-1176. Teamdatei-Änderungs-Vorschau: was ändert sich für welches Projekt (diff der effektiven Regeln). — `lib/x-policy.sh` — sichere Änderung — M — Cloud
-1177. GitHub-Action prüft Teamdatei-Änderungen im PR (`team lint`). — `integrations/action` — kaputte Regeln verhindern — S — Cloud
-1178. CODEOWNERS-Empfehlung für `deploy-center.json` (Admins). — Doku — Regeln geschützt — S — Cloud
-1179. App warnt, wenn Teamdatei nicht durch CODEOWNERS geschützt ist. — `TeamFile.swift` — Härtung — S — Cloud
-1180. CLI `deploys team doctor` prüft auch, ob die Teamdatei auf dem Default-Branch liegt (nicht nur in einem Zweig). — `lib/team.sh` — Regel wirkt wirklich — S — Cloud
-1181. Policy-Ausnahmen mit Ablaufdatum (`exceptions: [{project, rule, until, reason}]`). — Schema, `Policy.swift`, `lib/team.sh` — kontrollierte Ausnahmen — M — Cloud
-1182. Ablaufende Ausnahmen → Erinnerung 7 Tage vorher. — `NotePlan.swift`, CLI — keine Dauer-Ausnahmen — S — Cloud
-1183. Ausnahmen im Bericht. — `WeeklyReport.swift` — Transparenz — S — Cloud
-1184. Ausnahmen ohne Grund ungültig. — `Policy.swift` — Disziplin — S — Cloud
-1185. Test: abgelaufene Ausnahme greift nicht. — Tests — korrekt — S — Cloud
-1186. Policy für Previews getrennt (`previewPolicy`). — Schema — Previews frei, Prod streng — S — Cloud
-1187. Policy für Rollback getrennt (`rollbackPolicy`). — Schema — Notfall — S — Cloud
-1188. Policy für Abbruch (immer erlaubt, dokumentiert). — Doku — klar — S — Cloud
-1189. Policy für Massenaktionen (`bulkPolicy`). — Schema — Schaden begrenzen — S — Cloud
-1190. Policy-Prüfungen messen (Dauer) – Ziel < 50 ms ohne Netz. — Tests — flüssig — S — Cloud
+1151. ✅ (`ios/App/Policy.swift` (`Policy.decide`, `facts` + `combine`)) Policy-Engine: eine Funktion `Policy.decide(action, project, context) -> Decision{allowed, reasons, source}`. — neu `ios/App/Policy.swift` — eine Stelle für Rolle, Freeze, Freigabe, MDM, Arbeitszeit — M — Cloud
+1152. ✅ (alle Gründe in `Decision.reasons`) Entscheidungsgründe als Liste (alle, nicht nur der erste). — `Policy.swift` — vollständige Erklärung — S — Cloud
+1153. ✅ (`Policy.order`, docs/POLICY.md) Reihenfolge der Prüfungen fest und dokumentiert (Gerät → MDM → Rolle → Projektliste → Freeze → Fenster → Freigabe → Ticket). — `Policy.swift`, Doku — nachvollziehbar — S — Cloud
+1154. ✅ (`Policy.auditEntry` (`policy.refused` mit Codes und Version)) Policy-Entscheidung im Audit-Log bei jeder Ablehnung. — `AuditLog.swift` — Nachweis — S — Cloud
+1155. ⏭ (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion. — Views — Selbsthilfe — S — Mac
+1156. ✅ (tests/fixtures/shared/policy-table.json (63 Fälle), ios/Tests/policy-tests.swift) Policy-Tabelle-Tests (Entscheidungstabelle als Fixture mit 50 Fällen). — `ios/Tests/fixtures/policy` — Absicherung — M — Cloud
+1157. ✅ (`deploys policy decide` beantwortet dieselbe Tabelle (tests/ios-rule-tests.sh)) Gleiche Entscheidungstabelle gegen CLI (`deploys policy explain <project> --json`). — neu `lib/x-policy.sh` — Gleichstand — L — Cloud
+1158. ✅ (`deploys policy explain <project> [--json]` (lib/x-policy.sh)) CLI `deploys policy explain` zeigt dieselben Gründe. — `lib/x-policy.sh` — Mac-Nutzer — M — Cloud
+1159. ✅ (scripts/check-policy-codes.py (Swift, bash, docs/POLICY*.md)) Prüfung: Policy-Gründe-Codes in Swift, bash und Doku gleich. — `scripts/check-policy-codes.py` — Konsistenz — S — Cloud
+1160. ✅ (`Policy.codes` (21 Codes)) Gründe-Codes stabil (`role.viewer`, `freeze.active`, `approval.missing`, `mdm.deploy.off`, `hours.outside`, `ticket.missing`, `device.passcode`). — `Policy.swift` — Support — S — Cloud
+1161. ✅ (`facts.failed` → `check.failed`, Test über alle Stufen) Fail-closed-Grundsatz als Test: jeder Fehler in einer Prüfung → nicht erlaubt. — Tests — Sicherheit — S — Cloud
+1162. ✅ (`Decision.version` (SHA-256 der Fakten)) Policy-Version im Audit-Log (Hash aller Eingaben). — `Policy.swift` — Beweis — S — Cloud
+1163. ⏭ (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen). — Views — Transparenz — M — Mac
+1164. ✅ (`Policy.describe` (ohne Logins)) Text der geltenden Policy teilen. — `Policy.swift` — an IT — S — Cloud
+1165. ✅ (`Policy.drift`) Policy-Drift: Gerät weicht von Teamdatei ab (lokal verschärft) – anzeigen. — `Policy.swift` — Klarheit — S — Cloud
+1166. ✅ (`ios/App/AdminChecklist.swift`) Admin-Prüfliste „Firmenstart“ (MDM gesetzt? Teamdatei? Rollen? Freigaben? Audit?). — neu `AdminChecklist.swift` — Einführung — S — Cloud
+1167. ✅ (`deploys team doctor`: Default-Branch, Schutz, CODEOWNERS, Freigaben, Beobachter) CLI `deploys team doctor` prüft Teamdatei, Branch-Schutz, Observer, Freigaben je Repo. — `lib/team.sh` — Einführung — M — Cloud
+1168. ✅ (`deploys team doctor --json`) `team doctor --json`. — `lib/team.sh` — Automatisierung — S — Cloud
+1169. ✅ (tests/team-tests.sh) Tests für `team doctor`. — `tests/` — Absicherung — S — Cloud
+1170. ✅ (Beschreibungen für alle Felder in docs/deploy-center.schema.json) Teamdatei-Schema mit Beschreibungen in en (Editor zeigt Hilfe). — `docs/deploy-center.schema.json` — Komfort — S — Cloud
+1171. ✅ (scripts/check-team-schema.py) Prüfung: jedes Schema-Feld in `docs/TEAM.md` erwähnt. — `scripts/check-team-schema.py` — Doku vollständig — S — Cloud
+1172. ✅ (scripts/check-team-schema.py (ganze JSON-Blöcke aus TEAM/POLICY)) Prüfung: Beispiele in `docs/TEAM.md` (JSON-Blöcke) validieren gegen Schema. — `check-team-schema.py` — korrekte Beispiele — M — Cloud
+1173. ✅ (scripts/check-schema.py (schon da), von check-team-schema.py genutzt) Schema-Validator ohne Fremdpaket (eigener Mini-Validator für genutzte Teilmenge). — Python — keine Abhängigkeit — M — Cloud
+1174. ✅ (`deploys team init --strict`) Teamdatei-Generator `deploys team init --strict` (Vorlage mit Freigaben, Freeze, Rollen). — `lib/team.sh` — schneller Start — S — Cloud
+1175. ✅ (`deploys policy template small|regulated|agency` (= `team init --template`)) Vorlagen „klein“, „regulierte Branche“, „Agentur“. — `lib/team.sh` — passend — S — Cloud
+1176. ✅ (`deploys policy diff <alt> <neu>`) Teamdatei-Änderungs-Vorschau: was ändert sich für welches Projekt (diff der effektiven Regeln). — `lib/x-policy.sh` — sichere Änderung — M — Cloud
+1177. ✅ (integrations/action/examples/team-lint.yml (validate + diff in der Job-Zusammenfassung)) GitHub-Action prüft Teamdatei-Änderungen im PR (`team lint`). — `integrations/action` — kaputte Regeln verhindern — S — Cloud
+1178. ✅ (docs/TEAM.md „Protect the file: CODEOWNERS“) CODEOWNERS-Empfehlung für `deploy-center.json` (Admins). — Doku — Regeln geschützt — S — Cloud
+1179. ✅ (`AdminChecklist.warning` / `owners` (Logik; Anzeige braucht den Mac)) App warnt, wenn Teamdatei nicht durch CODEOWNERS geschützt ist. — `TeamFile.swift` — Härtung — S — Cloud
+1180. ✅ (Teamdatei wird nur vom Default-Branch gelesen; `team doctor` nennt ihn) CLI `deploys team doctor` prüft auch, ob die Teamdatei auf dem Default-Branch liegt (nicht nur in einem Zweig). — `lib/team.sh` — Regel wirkt wirklich — S — Cloud
+1181. ✅ (`exceptions` in Schema, `team validate`, `Policy.extras`, CLI) Policy-Ausnahmen mit Ablaufdatum (`exceptions: [{project, rule, until, reason}]`). — Schema, `Policy.swift`, `lib/team.sh` — kontrollierte Ausnahmen — M — Cloud
+1182. ✅ (`Policy.expiring`, `deploys policy exceptions` („ends soon“)) Ablaufende Ausnahmen → Erinnerung 7 Tage vorher. — `NotePlan.swift`, CLI — keine Dauer-Ausnahmen — S — Cloud
+1183. ✅ (`Policy.reportLines`, `deploys policy exceptions`) Ausnahmen im Bericht. — `WeeklyReport.swift` — Transparenz — S — Cloud
+1184. ✅ (ohne Grund ungültig (Swift, jq, Schema)) Ausnahmen ohne Grund ungültig. — `Policy.swift` — Disziplin — S — Cloud
+1185. ✅ (Test „an ended exception does not count“) Test: abgelaufene Ausnahme greift nicht. — Tests — korrekt — S — Cloud
+1186. ✅ (`previewPolicy`) Policy für Previews getrennt (`previewPolicy`). — Schema — Previews frei, Prod streng — S — Cloud
+1187. ✅ (`rollbackPolicy`) Policy für Rollback getrennt (`rollbackPolicy`). — Schema — Notfall — S — Cloud
+1188. ✅ (docs/POLICY.md „Cancel is always allowed“) Policy für Abbruch (immer erlaubt, dokumentiert). — Doku — klar — S — Cloud
+1189. ✅ (`bulkPolicy`) Policy für Massenaktionen (`bulkPolicy`). — Schema — Schaden begrenzen — S — Cloud
+1190. ✅ (Test: eine Entscheidung < 50 ms, 500 Projekte) Policy-Prüfungen messen (Dauer) – Ziel < 50 ms ohne Netz. — Tests — flüssig — S — Cloud
 
 ## T. Doku und Website für Unternehmen
 

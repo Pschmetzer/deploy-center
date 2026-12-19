@@ -537,6 +537,21 @@ expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.
   "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
 out="$("${D[@]}" team doctor 2>&1)"
 has "doctor: says who you are" "$out" "signed in as dev-one"
+# 1167, 1179, 1180: the default branch the file is read from, its protection, CODEOWNERS (tests/fixtures/team/files/acme/shop/.github).
+has "doctor: the default branch and its protection" "$out" "acme/shop: read from the default branch main (protected), CODEOWNERS: @acme/admins"
+has "doctor: a repo without CODEOWNERS for its file is named" "$out" "no CODEOWNERS entry covers .deploy-center.json"
+dj="$("${D[@]}" team doctor --json 2>/dev/null)"
+expect "doctor --json: one object per repo" "$(jq -c '[.repos[] | select(.repo == "acme/shop") | .protected, .codeowners[0], .approvals, .observers]' <<< "$dj")" '[true,"@acme/admins",2,1]'
+expect "doctor --json: the login" "$(jq -r .login <<< "$dj")" "dev-one"
+expect "doctor --json: problems are listed" "$(jq '[.repos[] | select(.repo == "acme/tools") | .problems | length] | .[0] > 0' <<< "$dj")" "true"
+# deploys policy explain (lib/x-policy.sh): the reasons the iPhone app would give, with the same codes.
+expect "policy explain: no approval needed, inside the window" "$("${D[@]}" policy explain docs --offline --json | jq -c '[.allowed, .reasons]')" '[true,[]]'
+expect "policy explain: --phone reads allowDeploy false" "$("${D[@]}" policy explain docs --phone --offline --json | jq -c '[.reasons[].code]')" '["phone.off"]'
+expect "policy explain: approvals not checked offline" "$("${D[@]}" policy explain api --offline --json | jq -c '[.reasons[].code]')" '["approval.unreadable"]'
+expect "policy explain: outside the window" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain docs --offline --json | jq -c '[.reasons[].code]')" '["window.closed"]'
+expect "policy explain: a cancel is never held" "$(DEPLOYS_NOW="sat 10:00 2026-11-14" "${D[@]}" policy explain api --action cancel --offline --json | jq -c .allowed)" "true"
+has "policy explain: in words" "$("${D[@]}" policy explain api --offline)" "approval.unreadable"
+expect "policy export: values only" "$("${D[@]}" policy export | jq -c '[.projects.api.approvals, (.observers | index("dev-watcher") != null)]')" '[2,true]'
 
 # --- the cache folder, and names that are not read ---
 chmod 777 "$DEPLOYS_CONFIG/team-cache"
