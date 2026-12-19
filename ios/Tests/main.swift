@@ -757,6 +757,16 @@ check(causeLine?.hasPrefix("Error: Cannot find module x") == true && causeLine?.
 check(NoteCause.line(lines: ["all fine"], errorAt: nil, german: false) == nil, "failure note: nothing to say")
 check(ActivityWords.usual(nil) == "" && ActivityWords.usual(41).hasSuffix("40 s") && ActivityWords.usual(200).hasSuffix("3 min"), "usual build time")
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
+// Build log parts (IDEEN-73 49): Vercel and Render lines, each part once, up to the next one.
+let vLog = ["Cloning github.com/example/app (branch main)", "Cloning completed: 412ms", "Running \"install\" command: `npm install`...",
+            "added 812 packages", "Running \"npm run build\"", "> next build", "Deploying outputs...", "Done"]
+check(LogSections.sections(vLog) == [.init(kind: .clone, start: 0, end: 2), .init(kind: .install, start: 2, end: 4),
+                                      .init(kind: .build, start: 4, end: 6), .init(kind: .deploy, start: 6, end: 8)], "log parts: Vercel")
+let rLog = ["==> Cloning from https://github.com/example/app", "==> Running build command 'npm ci; npm run build'...", "npm ERR! missing script: build",
+            "==> Running build command 'npm run build'..."]
+check(LogSections.sections(rLog) == [.init(kind: .clone, start: 0, end: 1), .init(kind: .build, start: 1, end: 4)], "log parts: Render, a part named once")
+check(LogSections.sections(["npm ERR! missing script: build", "  error: cloning failed"]).isEmpty && LogSections.sections([]).isEmpty, "log parts: none without their lines")
+check(LogSections.sections(DemoData.log(DemoData.projects()[0])).map(\.kind) == [.clone, .install, .build], "log parts: the demo log")
 check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
       && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
 check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")

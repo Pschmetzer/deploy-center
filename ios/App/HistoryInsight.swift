@@ -100,6 +100,33 @@ enum HistoryInsight {
     }
 }
 
+/// The parts of a build log (IDEEN-73 49): where cloning, installing, building and deploying start, from the lines
+/// Vercel and Render print. Each part is named once, at its first line, and runs to the next part; a log with none of
+/// these lines has no parts.
+enum LogSections {
+    enum Kind: String, Equatable { case clone, install, build, deploy }
+    struct Section: Equatable { let kind: Kind; let start: Int; let end: Int }   // end: the first line after it
+
+    static func kind(of line: String) -> Kind? {
+        let t = line.trimmingCharacters(in: .whitespaces).lowercased()
+        if t.hasPrefix("cloning ") || t.hasPrefix("==> cloning ") { return .clone }
+        if t.hasPrefix("running \"install\"") || t.hasPrefix("installing dependencies") { return .install }
+        if t.hasPrefix("running \"") || t.hasPrefix("==> running build command") { return .build }
+        if t.hasPrefix("deploying outputs") || t.hasPrefix("==> uploading build") || t.hasPrefix("==> deploying") { return .deploy }
+        return nil
+    }
+
+    static func sections(_ lines: [String]) -> [Section] {
+        var starts: [(kind: Kind, at: Int)] = []
+        for (i, l) in lines.enumerated() {
+            if let k = kind(of: l), !starts.contains(where: { $0.kind == k }) { starts.append((k, i)) }
+        }
+        return starts.indices.map { j in
+            Section(kind: starts[j].kind, start: starts[j].at, end: j + 1 < starts.count ? starts[j + 1].at : lines.count)
+        }
+    }
+}
+
 extension PendingInfo {
     /// The people behind the waiting commits, by number of commits.
     var authors: [String] {

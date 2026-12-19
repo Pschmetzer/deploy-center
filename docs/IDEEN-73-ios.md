@@ -74,7 +74,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 23. [Mac·S] Ersparnis-Zeile „seit … gespart“ aus `cost`. Ort: `ListExtras.swift`. — ✅ FeedWords: Ersparnis-Zeile
 24. [Mac·S] Freeze-Banner über der Liste mit Grund und Ende. Ort: `ProjectList.swift`. — ✅ FeedWords: Sperrzeile mit Grund (nur Text, kein eigenes Banner)
 25. [Mac·S] Chip „Bereitschaft: <Name>“ (maskiert bei Namen verbergen). Ort: `ListExtras.swift`. — ✅ FeedWords: Bereitschaft, bei verborgenen Namen weggelassen
-26. [Cloud·S] Suchbegriff `is:frozen` in der Syntax (Logik). Ort: `ios/App/ListQuery.swift`. Nutzen: wie Mac.
+26. [Cloud·S] ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) Suchbegriff `is:frozen` in der Syntax (Logik). Ort: `ios/App/ListQuery.swift`. Nutzen: wie Mac.
 27. [Mac·M] Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen). Ort: `ProjectRow.swift`, Einstellung.
 28. [Mac·S] Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text. Ort: `ListExtras.swift`.
 29. [Mac·M] „Seit dem letzten Öffnen neu“-Trenner in der Liste. Ort: `ProjectList.swift`, `ListMore.swift`.
@@ -100,7 +100,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 46. [Mac·M] Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen). Ort: `ClientGitHub.swift`. Nutzen: 72-H124.
 47. [Mac·S] „Zuletzt grün“ mit Zeit und Commit oben im Verlauf. Ort: `DeployHistory.swift`. — ✅ „Zuletzt grün“ im Verlauf (HistoryTrend.lastGreen)
 48. [Mac·S] Build-Log: Zeilen falten (Abhängigkeiten installieren). Ort: `DeployHistory.swift` BuildLogView.
-49. [Cloud·S] Logik: Log-Abschnitte erkennen (install, build, deploy) aus Zeilenmustern. Ort: `ios/App/HistoryInsight.swift`.
+49. [Cloud·S] ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build, deploy) aus Zeilenmustern. Ort: `ios/App/HistoryInsight.swift`.
 50. [Mac·S] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. Ort: `DeployHistory.swift`.
 51. [Mac·M] Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt). Ort: `ProjectDetail.swift`.
 52. [Mac·S] Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt). Ort: `ProjectDetail.swift`.
@@ -167,8 +167,8 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 104. [Mac·S] Ende-Zustand „live“ bleibt 15 min, „fehlgeschlagen“ 1 h mit Knopf „Log“. Ort: `LiveDeploy.swift`.
 105. [Mac·S] Rollback-Activity in Orange statt Blau. Ort: `LiveActivityWidget.swift`.
 106. [Mac·S] Live Activity zeigt die Zahl der Commits, die live gehen. Ort: `DeployActivity.swift`.
-107. [Mac·S] Stale-Date setzen, damit eine hängende Activity nicht ewig läuft. Ort: `LiveDeploy.swift`.
-108. [Cloud·S] Logik: Stale-Date aus üblicher Bauzeit × 3 (rein). Ort: `ios/App/HistoryInsight.swift`.
+107. [Mac·S] ✅ (schon da: `LiveDeploy.content` setzt `staleDate` 90 s nach jeder Aktualisierung, `DeployActivity.staleAfter`) Stale-Date setzen, damit eine hängende Activity nicht ewig läuft. Ort: `LiveDeploy.swift`.
+108. [Cloud·S] ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr verfolgte Activity länger frisch) Logik: Stale-Date aus üblicher Bauzeit × 3 (rein). Ort: `ios/App/HistoryInsight.swift`.
 109. [Mac·M] Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack). Ort: `LiveDeploy.swift`.
 110. [Mac·S] Smart-Stack-Relevanz der Activity bei Fehler höher. Ort: `LiveDeploy.swift`.
 111. [Mac·S] Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac). Ort: Prüfung im Simulator.
