@@ -1,0 +1,1 @@
+- iPhone list: the offline note is orange and has "Check again", a tap on "Since your last visit" shows the failed projects, the close button is a full 44 pt target, the filter line names the filter, and "Deploy all" is a prominent button.
