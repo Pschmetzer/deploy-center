@@ -236,17 +236,7 @@ if type != "object" then "the file must be a JSON object" else
   (select(has("observers")) | .observers | list("observers"; if type == "string" then empty
      elif type == "object" and (.login | type) == "string" then unknown(["login","until"]; "observers.")
      else "observers: a GitHub login, or {login, until}" end)),
-  # People (lib/x-identity.sh, ios/App/Roles.swift): logins, @org/team, roles.
-  (select(has("identities")) | .identities | if type != "object" then "identities: must be an object" else to_entries[] | "identities.\(.key)" as $at
-     | (.key | select(test("^[A-Za-z0-9][A-Za-z0-9-]{0,38}$") | not) | "\($at): must be a GitHub login"),
-       (.value | if type != "object" then "\($at): must be an object" else unknown(["vercel","renderDomain","displayName"]; "\($at).") end) end),
-  (select(has("roles")) | .roles | if type != "object" then "roles: must be an object" else to_entries[]
-     | (select(.key | test("^(@[A-Za-z0-9-]+/[A-Za-z0-9_-]+|[A-Za-z0-9][A-Za-z0-9-]{0,38})$") | not) | "roles.\(.key): an @org/team or a login"),
-       (select(.value | IN("viewer","deployer","admin") | not) | "roles.\(.key): viewer, deployer or admin") end),
-  (select(has("phoneUsers")) | .phoneUsers | list("phoneUsers"; select(type != "string" or (test("^[A-Za-z0-9][A-Za-z0-9-]{0,38}$") | not)) | "phoneUsers: \(.) is no GitHub login")),
-  (select(has("breakGlassTeams")) | .breakGlassTeams | list("breakGlassTeams"; select(type != "string" or (test("^@[A-Za-z0-9-]+/[A-Za-z0-9_-]+$") | not)) | "breakGlassTeams: \(.) is no @org/team")),
-  (select(has("requireSignedCommits")) | select(.requireSignedCommits | type != "boolean") | "requireSignedCommits: true or false"),
-  (select(has("allowedWebhookHosts")) | .allowedWebhookHosts | list("allowedWebhookHosts"; select(type != "string" or (test("^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$") | not)) | "allowedWebhookHosts: \(.) is no host name")),
+  # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)
   (select(has("releaseTrain")) | .releaseTrain | if type != "object" then "releaseTrain: must be an object" else
      unknown(["days","at","tz","projects"]; "releaseTrain."),
      (.days | if type == "array" and length > 0 then .[] | select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "releaseTrain.days: \(.) is not mon, tue, wed, thu, fri, sat or sun"
@@ -671,9 +661,7 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
-  # breakGlassTeams: --force only for an admin or a member of those teams (lib/x-identity.sh).
-  if [ -n "${DEPLOYS_FORCE_REASON:-}" ] && [ -n "$me" ] && declare -F identity_force_ok >/dev/null; then identity_force_ok "$me"; fi
-  ! declare -F identity_signed_ok >/dev/null || identity_signed_ok "$p" "$repo" "${sha:-${ref:-main}}"
+  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
   local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"

@@ -57,7 +57,7 @@ func runRolesTests(fixtures: String) {
     check(Roles.matrix.allSatisfy { $0.admin || !$0.deployer }, "roles: an admin may all a deployer may")
 
     // Accounts (581–584, 627, 633, 634)
-    check(AccountIdentity.domain(ofEmail: " Dev@Example.COM ") == "example.com" && AccountIdentity.domain(ofEmail: "nope") == nil
+    check(AccountIdentity.domain(ofEmail: " Dev@example.TEST ") == "example.test" && AccountIdentity.domain(ofEmail: "nope") == nil
           && AccountIdentity.domain(ofEmail: "a@b@example.com") == nil && AccountIdentity.domain(ofEmail: "x@localhost") == nil, "accounts: only the domain")
     check(AccountIdentity.domainAllowed("firma.example", allowed: ["firma.example"]) && AccountIdentity.domainAllowed("eu.firma.example", allowed: ["Firma.example"])
           && !AccountIdentity.domainAllowed("privat.example", allowed: ["firma.example"]) && !AccountIdentity.domainAllowed("notfirma.example", allowed: ["firma.example"])

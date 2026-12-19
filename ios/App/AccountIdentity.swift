@@ -13,7 +13,7 @@ enum AccountIdentity {
         var team: String?
     }
 
-    /// "dev@Example.COM" → "example.com"; nil when it is no address.
+    /// "dev@example.TEST" → "example.test"; nil when it is no address.
     static func domain(ofEmail e: String?) -> String? {
         guard let e = e?.trimmingCharacters(in: .whitespacesAndNewlines), let at = e.lastIndex(of: "@") else { return nil }
         let d = e[e.index(after: at)...].lowercased()

@@ -19,6 +19,23 @@
 # Reads only. Sourced by deploys; uses CONFIG_DIR, TEAM_CACHE, team_me, team_sources, die, die_usage, json.
 # x-command: identity | who you are for deploy-center.json: GitHub login, teams, the role they give, phone and break-glass rights; Vercel user to GitHub login | deploys identity [whoami] [--file f] [--login l] [--teams list] [--json] | of <vercel user> | map
 
+# The checks of `deploys team validate` for the keys above, put into TEAM_VALIDATE (lib/team.sh) where it says so.
+IDENTITY_VALIDATE='
+  (select(has("identities")) | .identities | if type != "object" then "identities: must be an object" else to_entries[] | "identities.\(.key)" as $at
+     | (.key | select(test("^[A-Za-z0-9][A-Za-z0-9-]{0,38}$") | not) | "\($at): must be a GitHub login"),
+       (.value | if type != "object" then "\($at): must be an object" else unknown(["vercel","renderDomain","displayName"]; "\($at).") end) end),
+  (select(has("roles")) | .roles | if type != "object" then "roles: must be an object" else to_entries[]
+     | (select(.key | test("^(@[A-Za-z0-9-]+/[A-Za-z0-9_-]+|[A-Za-z0-9][A-Za-z0-9-]{0,38})$") | not) | "roles.\(.key): an @org/team or a login"),
+       (select(.value | IN("viewer","deployer","admin") | not) | "roles.\(.key): viewer, deployer or admin") end),
+  (select(has("phoneUsers")) | .phoneUsers | list("phoneUsers"; select(type != "string" or (test("^[A-Za-z0-9][A-Za-z0-9-]{0,38}$") | not)) | "phoneUsers: \(.) is no GitHub login")),
+  (select(has("breakGlassTeams")) | .breakGlassTeams | list("breakGlassTeams"; select(type != "string" or (test("^@[A-Za-z0-9-]+/[A-Za-z0-9_-]+$") | not)) | "breakGlassTeams: \(.) is no @org/team")),
+  (select(has("requireSignedCommits")) | select(.requireSignedCommits | type != "boolean") | "requireSignedCommits: true or false"),
+  (select(has("allowedWebhookHosts")) | .allowedWebhookHosts | list("allowedWebhookHosts"; select(type != "string" or (test("^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$") | not)) | "allowedWebhookHosts: \(.) is no host name")),
+'
+_mark='  # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)'
+if [ -n "${TEAM_VALIDATE:-}" ]; then TEAM_VALIDATE="${TEAM_VALIDATE/"$_mark"/"$IDENTITY_VALIDATE"}"; fi
+unset _mark
+
 # The role from a login and its teams ($login, $teams: a list or null when not readable). Shared by the tests.
 IDENTITY_ROLE_JQ='
 def rank: if . == "admin" then 2 elif . == "deployer" then 1 else 0 end;
@@ -104,6 +121,12 @@ identity_whoami() {
     "Break glass:  \(if .breakGlass then "may force past a freeze or missing approvals" else "may not force" end)",
     (if (.projects | length) > 0 then "Per project:", (.projects[] | "  \(.name): \(.role)") else empty end)' <<<"$a"
   echo "Read only. Roles come from your GitHub teams; your directory sync keeps them, Deploy Center only reads."
+}
+
+# identity_gate <login> <project> <owner/repo> <sha or branch>: team_gate's call for breakGlassTeams and signed commits.
+identity_gate() {
+  if [ -n "${DEPLOYS_FORCE_REASON:-}" ] && [ -n "$1" ]; then identity_force_ok "$1"; fi
+  identity_signed_ok "$2" "$3" "$4"
 }
 
 # identity_force_ok <login>: called by team_gate before --force counts. Refuses (exit 1 with the reason) when the team
