@@ -63,7 +63,9 @@ launch_check() {
 }
 # A crashed app has no pid any more.
 alive() {
-  if within 60 xcrun simctl spawn "$udid" launchctl list | grep -q "UIKitApplication:$bundle"; then
+  # Read the list first: grep -q closes the pipe at the first hit, and with pipefail that SIGPIPE looked like "not running".
+  local procs; procs="$(within 60 xcrun simctl spawn "$udid" launchctl list || true)"
+  if grep -q "UIKitApplication:$bundle" <<<"$procs"; then
     echo "ok   $kind, $1: running"
   else
     echo "FAIL $kind, $1: the app is not running"; fail=1

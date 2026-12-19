@@ -1,0 +1,1 @@
+- The iOS smoke check no longer reports a running app as "not running" (a closed pipe was read as a crash).
