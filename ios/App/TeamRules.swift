@@ -44,6 +44,10 @@ enum TeamRules {
         var iphone: Phone?
         var blockOnChangesRequested: Bool?
         var dismissStale: Bool?
+        /// freezeExempt (only in a project's entry): the freeze at the top of the same file does not hold for it.
+        var freezeExempt: Bool?
+        /// requireRollbackPlan: -1 for false (a project may lower its file's default), 0 for true (any age), else days.
+        var requireRollbackPlan: Int?
     }
 
     /// "iphone" in deploy-center.json: what this app may do. allowDeploy false: no production deploy from the phone;
@@ -51,12 +55,23 @@ enum TeamRules {
     struct Phone: Equatable {
         var allowDeploy: Bool?
         var hours: [Window]?
+        /// false: no rollback from the phone either (default true: the way back stays open).
+        var allowRollback: Bool?
+        /// true: Face ID or Touch ID only, not the device passcode.
+        var biometricsOnly: Bool?
+        /// At most this many projects in one bulk deploy from the phone.
+        var maxBulk: Int?
+        /// How often a day the phone may break the glass (deploy through a freeze or a closed window with a reason); 0: never.
+        var breakGlassPerDay: Int?
+        static let keys = ["allowDeploy", "hours", "allowRollback", "biometricsOnly", "maxBulk", "breakGlassPerDay"]
     }
 
     struct File: Equatable {
         var defaults = Entry()
         var projects: [String: Entry] = [:]
         var observers: [Observer] = []
+        /// "changeNoteTemplate": the team's format of a change note (ChangeNote.fill); nil: the default.
+        var changeNoteTemplate: String?
         /// What is wrong in the file. Any problem refuses a production deploy until the file is fixed.
         var problems: [String] = []
     }
@@ -77,6 +92,14 @@ enum TeamRules {
         /// From "iphone": false refuses a production deploy from this phone; hours limit when it may happen.
         var phoneDeploy = true
         var phoneHours: [Window]?
+        /// requireRollbackPlan: a production deploy needs a successful one before it to roll back to (lib/team.sh).
+        var requireRollbackPlan = false
+        /// …at most that many days old; nil: any age.
+        var rollbackMaxDays: Int?
+        var phoneRollback = true
+        var phoneBiometricsOnly = false
+        var phoneMaxBulk: Int?
+        var phoneBreakGlassPerDay: Int?
     }
 
     // MARK: Reading the file
@@ -102,6 +125,10 @@ enum TeamRules {
             if let list = i as? [Any], list.allSatisfy({ $0 is String }) {
                 for case let n as String in list { f.projects[n, default: Entry()].ignored = true }
             } else { f.problems.append("ignored: must be a list of names") }
+        }
+        if let t = top["changeNoteTemplate"] {
+            if let s = t as? String, !s.isEmpty, s.utf8.count <= 4096 { f.changeNoteTemplate = s }
+            else { f.problems.append("changeNoteTemplate: a text of at most 4096 bytes") }
         }
         if let o = top["observers"] {
             if let list = o as? [Any] {
@@ -155,16 +182,34 @@ enum TeamRules {
             else if let v = b as? Bool { e.dismissStale = v }
             else { problems.append(at + "dismissStale: true or false") }
         }
+        if let r = o["requireRollbackPlan"] {
+            if let n = r as? NSNumber, String(cString: n.objCType) == "c" { e.requireRollbackPlan = n.boolValue ? 0 : -1 }
+            else if let b = r as? Bool { e.requireRollbackPlan = b ? 0 : -1 }
+            // A wrong value asks for a way back of any age (fail closed) and is a problem of the file.
+            else { e.requireRollbackPlan = int(r, 1...3650, at + "requireRollbackPlan", problems: &problems) ?? 0 }
+        }
+        if !at.isEmpty, let x = o["freezeExempt"] {
+            if let n = x as? NSNumber, String(cString: n.objCType) == "c" { e.freezeExempt = n.boolValue }
+            else if let b = x as? Bool { e.freezeExempt = b }
+            else { problems.append(at + "freezeExempt: true or false") }
+        }
         if let w = o["window"] { e.window = windows(w, at: at + "window", problems: &problems) }
         if let i = o["iphone"] {
             if let d = i as? [String: Any] {
                 var ph = Phone()
-                for k in d.keys.sorted() where !["allowDeploy", "hours"].contains(k) { problems.append("\(at)iphone.\(k): unknown key") }
-                if let a = d["allowDeploy"] {
-                    if let n = a as? NSNumber, String(cString: n.objCType) == "c" { ph.allowDeploy = n.boolValue }
-                    else if let b = a as? Bool { ph.allowDeploy = b }
-                    else { problems.append("\(at)iphone.allowDeploy: true or false") }
+                for k in d.keys.sorted() where !Phone.keys.contains(k) { problems.append("\(at)iphone.\(k): unknown key") }
+                func flag(_ k: String) -> Bool? {
+                    guard let a = d[k] else { return nil }
+                    // Only true or false: a number would bridge to Bool (0 as false), so the type is asked first.
+                    if type(of: a) == Bool.self, let b = a as? Bool { return b }
+                    if let n = a as? NSNumber, String(cString: n.objCType) == "c" { return n.boolValue }
+                    problems.append("\(at)iphone.\(k): true or false"); return nil
                 }
+                ph.allowDeploy = flag("allowDeploy")
+                ph.allowRollback = flag("allowRollback")
+                ph.biometricsOnly = flag("biometricsOnly")
+                ph.maxBulk = int(d["maxBulk"], 1...100, at + "iphone.maxBulk", problems: &problems)
+                ph.breakGlassPerDay = int(d["breakGlassPerDay"], 0...10, at + "iphone.breakGlassPerDay", problems: &problems)
                 if let h = d["hours"] { ph.hours = windows(h, at: at + "iphone.hours", problems: &problems) }
                 e.iphone = ph
             } else { problems.append("\(at)iphone: must be an object") }
@@ -207,7 +252,7 @@ enum TeamRules {
         let p = f.projects[project]
         r.approvals = p?.approvals ?? f.defaults.approvals ?? 0
         r.approvalsValidHours = p?.approvalsValidHours ?? f.defaults.approvalsValidHours
-        r.freeze = f.defaults.freeze + (p?.freeze ?? [])
+        r.freeze = (p?.freezeExempt == true ? [] : f.defaults.freeze) + (p?.freeze ?? [])
         r.window = p?.window ?? f.defaults.window
         r.ignored = p?.ignored ?? false
         r.observers = f.observers
@@ -216,7 +261,22 @@ enum TeamRules {
         r.dismissStale = p?.dismissStale ?? f.defaults.dismissStale ?? false
         r.phoneDeploy = p?.iphone?.allowDeploy ?? f.defaults.iphone?.allowDeploy ?? true
         r.phoneHours = p?.iphone?.hours ?? f.defaults.iphone?.hours
+        let need = p?.requireRollbackPlan ?? f.defaults.requireRollbackPlan ?? -1
+        r.requireRollbackPlan = need >= 0
+        r.rollbackMaxDays = need > 0 ? need : nil
+        r.phoneRollback = p?.iphone?.allowRollback ?? f.defaults.iphone?.allowRollback ?? true
+        r.phoneBiometricsOnly = p?.iphone?.biometricsOnly ?? f.defaults.iphone?.biometricsOnly ?? false
+        r.phoneMaxBulk = p?.iphone?.maxBulk ?? f.defaults.iphone?.maxBulk
+        r.phoneBreakGlassPerDay = p?.iphone?.breakGlassPerDay ?? f.defaults.iphone?.breakGlassPerDay
         return r
+    }
+
+    /// requireRollbackPlan: nil when there is a way back (or none is asked for), else why not. <lastLive>: the newest
+    /// successful production deploy of the project (live or rollback), as the history says.
+    static func rollbackMissing(_ r: Rules, lastLive: Date?, now: Date) -> String? {
+        guard r.requireRollbackPlan else { return nil }
+        if let t = lastLive, r.rollbackMaxDays.map({ t >= now.addingTimeInterval(-Double($0) * 86400) }) ?? true { return nil }
+        return "no successful production deploy in the history to roll back to" + (r.rollbackMaxDays.map { " from the last \($0) days" } ?? "")
     }
 
     // MARK: Clock
@@ -431,7 +491,7 @@ enum TeamRules {
 
     struct Decision: Equatable {
         var allowed: Bool
-        /// Stable codes for the audit log and support: observer, file, phone, phone.hours, freeze, window, approvals.unreadable,
+        /// Stable codes for the audit log and support: observer, file, phone, phone.hours, phone.rollback, freeze, window, approvals.unreadable,
         /// approvals.blocked, approvals.missing, login.unknown.
         var codes: [String]
         var reasons: [String]
@@ -455,6 +515,11 @@ enum TeamRules {
         if login == nil, !rules.observers.isEmpty {
             refuse("login.unknown", L("deploy-center.json lists observers, and this phone does not know its GitHub login: add a GitHub token.",
                                       "deploy-center.json nennt Beobachter, und dieses iPhone kennt seinen GitHub-Login nicht: GitHub-Token hinzufügen."))
+            return d
+        }
+        if case .rollback = action, !rules.phoneRollback {
+            refuse("phone.rollback", L("deploy-center.json does not allow rollbacks of \(project) from the iPhone app (\"iphone\": allowRollback false). Roll back from a Mac.",
+                                       "deploy-center.json erlaubt keine Rollbacks von \(project) aus der iPhone-App (\"iphone\": allowRollback false). Vom Mac zurückrollen."))
             return d
         }
         guard case .deploy(production: true) = action else { return d }

@@ -9,6 +9,7 @@ extension PhoneStore {
         guard UndoWindow.seconds > 0 else { return true }
         // A list, not one key: "Deploy all" and two quick deploys wait side by side, and none pushes another out.
         undoKeys.append(p.key)
+        undoUntil = Date().addingTimeInterval(Double(UndoWindow.seconds))
         Haptics.prepare(.undo)
         for _ in 0..<UndoWindow.steps(UndoWindow.seconds) where undoKeys.contains(p.key) && !locked {
             try? await Task.sleep(for: .milliseconds(250))

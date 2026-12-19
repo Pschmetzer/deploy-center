@@ -1,0 +1,22 @@
+{
+  "comment": "Made-up team file and logins. Checked by ios/Tests/roles-tests.swift (Roles.swift) and tests/x/identity.sh (lib/x-identity.sh): the same role, source, phone and break-glass answer on both sides.",
+  "file": {
+    "identities": {
+      "dev-one": {"vercel": "devone", "renderDomain": "example.com", "displayName": "Dev One"},
+      "dev-two": {"vercel": "dtwo"}
+    },
+    "roles": {"@acme/release": "deployer", "@acme/all": "viewer", "dev-two": "admin"},
+    "phoneUsers": ["dev-one", "dev-two", "dev-four"],
+    "breakGlassTeams": ["@acme/oncall"],
+    "requireSignedCommits": true,
+    "allowedWebhookHosts": ["hooks.example.com"]
+  },
+  "cases": [
+    {"login": "dev-one", "teams": ["@acme/release", "@acme/all"], "role": "deployer", "source": "@acme/release", "phone": true, "breakGlass": false},
+    {"login": "dev-two", "teams": ["@acme/all"], "role": "admin", "source": "dev-two", "phone": true, "breakGlass": true},
+    {"login": "dev-three", "teams": ["@acme/all"], "role": "viewer", "source": "@acme/all", "phone": false, "breakGlass": false},
+    {"login": "dev-four", "teams": ["@acme/release", "@acme/oncall"], "role": "deployer", "source": "@acme/release", "phone": true, "breakGlass": true},
+    {"login": "stranger", "teams": [], "role": "viewer", "source": null, "phone": false, "breakGlass": false}
+  ],
+  "vercel": {"devone": "dev-one", "dtwo": "dev-two", "nobody": null}
+}

@@ -45,6 +45,15 @@ func runUI74ListChecks() {
     // Risk kinds instead of text
     check(DeployWarnings.riskKinds(["Add migration for orders"]) == [.migration] && finds("is:migration", { var p = proj("m"); p.pendingTitles = ["Add migration"]; return p }()), "ui74 list: migration as a kind")
     check(DeployWarnings.risks(["Read a new env var"]) == [DeployWarnings.Risk.env.text], "ui74 list: risk texts from kinds")
+    // Item 170: is:approved and is:needs-approval read the approval status the list is given; not known matches neither.
+    let aq = ListSearch("is:approved -ist:braucht-freigabe")
+    check(aq.states == ["approved"] && aq.notStates == ["needs-approval"], "ui74 list 170: approval terms, German too")
+    check(ListSearch("is:approved").matches(proj("a"), pinned: false, masked: false, approval: .approved)
+          && !ListSearch("is:approved").matches(proj("a"), pinned: false, masked: false), "ui74 list 170: is:approved, unknown matches nothing")
+    check(ListSearch("is:needs-approval").matches(proj("n"), pinned: false, masked: false, approval: .needed(have: 1, need: 2))
+          && ListSearch("is:needs-approval").matches(proj("n"), pinned: false, masked: false, approval: .blocked)
+          && !ListSearch("is:needs-approval").matches(proj("n"), pinned: false, masked: false, approval: .notNeeded), "ui74 list 170: is:needs-approval")
+    check(ListSearch.suggestions(for: "is:ap") == ["is:approved"], "ui74 list 170: suggested")
     // Suggestions
     check(ListSearch.suggestions(for: "is:failed is:f") == [], "ui74 list: used terms not suggested")
     check(ListSearch.suggestions(for: "is:failed is:") .contains("is:failed") == false && ListSearch.suggestions(for: "is:").contains("is:failed"), "ui74 list: only the used one left out")

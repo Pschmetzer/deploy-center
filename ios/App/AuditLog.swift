@@ -16,12 +16,22 @@ enum AuditLog {
         case keyAdded = "key.added"
         case keyRemoved = "key.removed"
         case keyChecked = "key.checked"
+        case keyReplaced = "key.replaced"         // a rotation: the old fingerprint replaced by the new one
+        case keysRewritten = "key.rewritten"      // strict protection switched: every key written again
+        case keySuspected = "key.suspected"       // "this key might be known": deleted, revocation page opened
+        case accessReviewed = "access.reviewed"   // the list of keys was looked at and confirmed (access review)
+        case identityChanged = "identity.changed" // another login than last time on a host
+        case accessLost = "access.lost"           // a host refused a key that worked before: cache cleared
         case settingsImported = "settings.imported"
         case settingsExported = "settings.exported"
         case managedChanged = "managed.changed"
         case lockChanged = "lock.changed"
         case unlockFailed = "unlock.failed"
         case exported = "audit.exported"
+        /// The role on this phone changed (ideas 74 B111).
+        case roleChanged = "role.changed"
+        /// A production deploy through a freeze or a closed window, with a reason (B132).
+        case breakGlass = "deploy.breakglass"
         case note = "note"
 
         /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,
@@ -32,6 +42,7 @@ enum AuditLog {
             case .rollbackStarted: return "rollback"
             case .cancelled: return "cancelled"
             case .refused: return "skipped"
+            case .breakGlass: return "forced"
             default: return "note"
             }
         }

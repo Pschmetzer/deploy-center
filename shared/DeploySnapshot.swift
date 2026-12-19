@@ -23,6 +23,10 @@ struct DeploySnapshot: Codable, Equatable {
         var key: String? = nil
         /// A failed row an autofix is already working on (Mac only). Last and optional.
         var autofix: Bool? = nil
+        /// The label of the account the project belongs to, when the Mac reads more than one (ideas 74 A20). Last and optional.
+        var account: String? = nil
+        /// Who looks after the project (the Mac's owners.json, ideas 74 B107). Last and optional.
+        var owner: String? = nil
         var id: String { key ?? (platform + "/" + name) }
     }
 
@@ -80,6 +84,11 @@ struct DeploySnapshot: Codable, Equatable {
     var upToDate: Int? = nil
     /// When the most recent project went live ("Last deployed 2 h ago"). Nil when unknown. Last and optional.
     var liveAt: Date? = nil
+    /// The iPhone's role code (Roles.Role: viewer, emergency …), so a widget shows a lock instead of a deploy button
+    /// (ideas 74 B159). Nil from the Mac and older apps: no limit known. Last and optional.
+    var role: String? = nil
+    /// Whether a widget may offer deploying (it still only opens the app's question).
+    var widgetMayDeploy: Bool { role.map { ["releaseManager", "deployer", "admin"].contains($0) } ?? true }
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String

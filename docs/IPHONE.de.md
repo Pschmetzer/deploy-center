@@ -149,6 +149,69 @@ vorher nach Face ID oder dem Code.
   Check-Run kann dann fehlen. Die Einstellungen warnen, wenn ein klassisches Token einen schreibenden Scope hat (`repo`,
   `public_repo`, `workflow` und ähnliche).
 
+## Firmen-iPhones (MDM, verwaltete Apple-Accounts, BYOD)
+
+Eine Firma richtet die App mit ihrer Geräteverwaltung (Intune, Jamf, Kandji …) über die verwaltete App-Konfiguration
+ein; die Schlüssel und was sie bewirken stehen in [KEYS.de.md](KEYS.de.md) und `ios/Config/managed-app-config.xml`.
+
+- **Verwaltete Apple-Accounts** haben oft keinen iCloud-Schlüsselbund, die Verbindung zum Mac über iCloud bringt also
+  nichts. Stattdessen den QR-Code des Macs nehmen (er geht ohne iCloud) oder einen eigenen Schlüssel für das iPhone, was
+  ohnehin besser ist: ein Schlüssel je Gerät.
+- **Benutzerregistrierung (BYOD)**: ein privates iPhone hält Firmen-Apps und ihre Daten in einem eigenen Volume, das die
+  Firma löschen kann, ohne die Daten der Person anzufassen. Die Schlüssel der App liegen in ihrem Schlüsselbund, „nur
+  dieses Gerät“, bleiben also bei der verwalteten App und gehen mit ihr, wenn die Firma sie entfernt. Sie sind nie in
+  einem Backup.
+- Auf einem privaten iPhone mischt eine Verbindung zu einem privaten Mac private und Firmen-Schlüssel. Für verwaltete
+  Geräte ausschalten: `allowMacLink = false` (und `allowLinkedKeys = false`, damit ein Schlüssel aus einer früheren
+  Verbindung nicht benutzt wird).
+- `allowedEmailDomains` lässt nur Konten mit Firmenadresse zu; ein privates Vercel- oder Render-Konto wird in den
+  Einstellungen genannt und nicht benutzt.
+
+## Konten und Teams
+
+Die App liest einen Schlüssel je Anbieter. Ein Vercel-Schlüssel liest das daneben eingetragene Team (oder das einzige
+Team des Schlüssels); der Mac gibt sein Team mit, und ein Mac, der mehrere Teams liest, kann die Liste mitgeben. Ein
+Projekt wird an der ID des Anbieters erkannt (`Vercel/prj_…`), darum teilen sich zwei Projekte namens `shop` in zwei
+Teams nie eine Anheftung, eine Stummschaltung oder eine Notiz.
+
+Mehrere Konten je Anbieter (ein Etikett wie „Kunde Nord“, eine Farbe, pausieren, entfernen) sind in der Logik der App
+vorbereitet und kommen in einer späteren Version in die Einstellungen. Was dafür schon feststeht:
+
+- höchstens 20 Konten, jedes mit eigenem Etikett; zwei Konten mit gleichem Etikett werden genannt;
+- jeder Kontoschlüssel hat einen eigenen Schlüsselbund-Eintrag, und der Schlüssel einer älteren Version zieht ohne
+  Verlust dorthin um;
+- ein Konto entfernen löscht nur dessen Schlüssel und Cache; „Gerät abgeben“ löscht alle Schlüssel, Einstellungen und Dateien;
+- eine exportierte Einstellungsdatei trägt Etiketten, nie Schlüssel, und kein Etikett eines als Firmenkonto markierten
+  Kontos; ein Import legt Konten pausiert an, damit nichts gelesen wird, bevor du einen Schlüssel eintippst;
+- ein Konto, das 60 Tage nicht benutzt wurde, wird zum Entfernen angeboten, und die Diagnose zählt Konten je Anbieter,
+  ohne Namen.
+
+Anheftungen, Stummschaltungen und Notizen bleiben auf dem Gerät: ein zweites iPhone mit denselben Schlüsseln hat eigene.
+
+### Welche Rolle jeder Anbieter braucht
+
+| Anbieter | Zum Ansehen | Zum Deployen und Zurückrollen |
+|---|---|---|
+| Vercel | jede Team-Rolle, auch Viewer | Member, Developer (nur Previews) oder Owner; Viewer und Billing nicht |
+| Render | Viewer | Developer oder Admin |
+| GitHub | Lesezugriff auf Contents, Pull requests, Commit statuses und Checks | dasselbe (das iPhone pusht nie) |
+
+### Rollen auf dem iPhone
+
+Das iPhone kennt sechs Rollen: Beobachter (schaut nur), Notfall (rollt zurück und bricht ab), Entwickler (Previews),
+Release-Manager (Produktion, ein Projekt nach dem anderen), Deployer (alles außer den Regeln) und Admin. Heute kommt die
+Rolle vom MDM deiner Organisation (`role`: `viewer`, `deployer` oder `admin`); ohne MDM deployt das iPhone wie bisher.
+Jeder Deploy, Rollback, Abbruch und jede Render-Dienstaktion fragt sie vor Face ID, und eine Ablehnung nennt Rolle und
+Herkunft. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
+davon: jede kann nur Rechte wegnehmen.
+
+Die Rolle ist keine Zugriffskontrolle: der Schlüssel kann, was seine Rolle beim Anbieter erlaubt. Ein iPhone, das nur
+schauen soll, bekommt dort einen Schlüssel mit Viewer-Rolle. Vercel hat kein Lese-Token, darum den Schlüssel mit einem
+Team-Mitglied in der Viewer-Rolle erstellen; bei Render reicht Viewer, bei GitHub ein Token mit Lesezugriff.
+
+Die Rolle beim Anbieter ist die echte Grenze: das iPhone blendet einen Deploy-Knopf aus, der nur ein 403 bekäme. Ein
+GitHub-Token, das eine Organisation nicht sieht, lässt deren Pull Requests leer; die App nennt die Organisation.
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

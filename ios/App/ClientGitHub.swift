@@ -18,6 +18,18 @@ struct GitHub {
         return L("Signed in as \(u?.str("login") ?? "?")", "Angemeldet als \(u?.str("login") ?? "?")")
     }
 
+    /// The organizations the token sees (ideas 74 A10); with AccountScope.missingOrgs they explain missing repositories.
+    func orgs() async throws -> [String] {
+        Self.orgLogins(try await http.get("/user/orgs?per_page=100") as? [JSON])
+    }
+    static func orgLogins(_ list: [JSON]?) -> [String] { (list ?? []).compactMap { $0.str("login") } }
+
+    /// Whether the token may push to a repository (ideas 74 A36), from `permissions` of /repos/<r>; nil when not sent.
+    static func mayPush(_ repo: JSON?) -> Bool? {
+        guard let p = repo?["permissions"] as? [String: Any] else { return nil }
+        return ProviderRole.githubMayPush(p.compactMapValues { $0 as? Bool })
+    }
+
     /// The scopes of a classic token (`X-OAuth-Scopes`); nil for fine-grained tokens, which send none.
     /// `/rate_limit` does not count against the limit.
     func scopes() async -> [String]? {

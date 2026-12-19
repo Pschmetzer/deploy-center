@@ -127,6 +127,8 @@ case "\$*" in
   "tips --json") echo '[{"name":"window","command":"deploys freeze add fri 15:00","text":"Close deploys on Friday afternoons."}]' ;;
   "team-budget status --warn 80 --json") echo '{"month":"2026-12","teams":[{"team":"team_example","name":"Shop team","monthlyUsd":20,"spentUsd":18,"projectedUsd":46.5,"percent":233,"warning":"over"}]}'; exit 1 ;;
   "team-budget status --warn 50 --json") echo '{"month":"2026-12","teams":[]}' ;;
+  # The cases the iPhone app shares the same text for (ios/Tests/fixtures/team/ask-texts.json, ios/App/Approvals.swift).
+  "team ask case-"*" --json") jq -c --argjson i "\${3#case-}" '.[\$i].ask' "\$FAKE_ASK_CASES" ;;
   "team ask web --json") echo '{"project":"web","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false}' ;;
   "team ask solo --json") echo '{"project":"solo","platform":"render","repo":"acme/shop","branch":"main","sha":"cccc333cccc333cccc333cccc333cccc333cccc","by":"dev-one","need":2,"have":[{"user":"dev-two"}],"prs":[],"approveUrl":null,"ready":false}' ;;
   "team ask held --json") echo '{"project":"held","platform":"vercel","repo":"acme/shop","branch":"main","sha":"bbbb222bbbb222bbbb222bbbb222bbbb222bbbb","by":"dev-one","need":1,"have":[{"user":"dev-two"}],"prs":[{"number":13,"url":"https://github.com/acme/shop/pull/13"}],"approveUrl":"https://github.com/acme/shop/pull/13","ready":false,"blockOnChangesRequested":true,"changesRequested":[{"user":"dev-three","via":"changes requested on PR #13"}]}' ;;
@@ -148,7 +150,7 @@ case "\$*" in
     printf '{"args":"%s","note":"%s"}\n' "\$*" 'pushed by someone\u001b[2J'; [ -n "\${FAKE_FOUND:-}" ] && exit 1; exit 0 ;;
   # deploys_dora, deploys_pr_lead, deploys_cost_per_pr: the arguments back as JSON.
   "ci-minutes "*|"desktop-sessions today --json") printf '{"args":"%s","note":"ghp_abcdefghijklmnop1234"}\n' "\$*" ;;
-  "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"actions-audit"*|"branch-protection"*|"link-check "*|"mixed-content "*|"cookie-check "*|"compress-check "*|"meta-check "*|"tls-check "*|"access-check "*|"sitemap-check "*|"image-check "*|"repo-hygiene"*|"scan-alerts "*|"repo-check "*|"pr-size "*|"bot-prs "*|"notfound-check "*|"security-txt "*|"why "*|"changelog "*|"now "*|"jobs "*|"evening "*|"whatsnew "*|"prs-usage "*|"claude-usage "*|"model-check "*|"control loops"*|"long-sessions "*|"repo-match "*|"checklist "*|"cache-check "*|"page-weight "*|"runtimes "*|"vulns "*|"deps-drift"*|"eta "*|"wrapped"*|"since "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*|"sys-watch "*|"stuck-checks "*|"best-account "*|"waiting-sessions "*|"start-day "*) printf '{"args":"%s"}\n' "\$*" ;;
+  "is-live "*|"domains-expiry "*|"env-age"*|"site-check "*|"actions-audit"*|"branch-protection"*|"link-check "*|"mixed-content "*|"cookie-check "*|"compress-check "*|"meta-check "*|"tls-check "*|"access-check "*|"sitemap-check "*|"image-check "*|"repo-hygiene"*|"scan-alerts "*|"repo-check "*|"pr-size "*|"bot-prs "*|"notfound-check "*|"security-txt "*|"why "*|"changelog "*|"now "*|"jobs "*|"evening "*|"whatsnew "*|"prs-usage "*|"claude-usage "*|"model-check "*|"control loops"*|"long-sessions "*|"repo-match "*|"checklist "*|"dispatch plan "*|"cache-check "*|"page-weight "*|"runtimes "*|"vulns "*|"deps-drift"*|"eta "*|"wrapped"*|"since "*|"seo-check "*|"dns-check "*|"redirect-check "*|"headers-check "*|"unreleased "*|"ci-health "*|"actions-secrets "*|"stale-branches "*|"sys-watch "*|"stuck-checks "*|"best-account "*|"waiting-sessions "*|"start-day "*) printf '{"args":"%s"}\n' "\$*" ;;
   "review-queue"*|"preview-links"*|"stale-previews"*) printf '[{"args":"%s","title":"token ghp_abcdefghijklmnop1234"}]\n' "\$*" ;;
   "dora --days "*|"pr-lead "*|"cost-per-pr --days "*) printf '{"args":"%s"}\n' "\$*" ;;
   "doctor") [ -n "\${FAKE_ENV_DUMP:-}" ] && { env | cut -d= -f1; exit 0; }
@@ -513,6 +515,16 @@ contains "notify ask: changes requested are named" "$(notify/notify.sh --dry-run
 expect "notify ask: approved already, nothing posted" "$(notify/notify.sh --dry-run --ask docs)" "docs needs no more approvals (dev-two); nothing posted."
 expect "notify ask: a link that is no GitHub pull request is not used" "$(notify/notify.sh --dry-run --ask odd | grep -c javascript)" 0
 contains "notify ask: German" "$(DEPLOYS_LANG=de notify/notify.sh --dry-run --ask web | sed -n 2p | jq -r .text)" "Freigabe gesucht für web"
+# The iPhone app shares the same text (ios/App/Approvals.swift): each case of the shared fixture, in English and German.
+askf="$(cd .. && pwd)/ios/Tests/fixtures/team/ask-texts.json"
+for i in $(seq 0 $(($(jq length "$askf") - 1))); do
+  for l in en de; do
+    out="$(FAKE_ASK_CASES="$askf" DEPLOYS_LANG=$l notify/notify.sh --dry-run --ask "case-$i" | sed -n 2p)"
+    expect "notify ask = iPhone share text ($l): $(jq -r --argjson i "$i" '.[$i].case' "$askf")" \
+      "$(jq -c '[.text, ([.blocks[]? | .elements? // [] | .[] | .url // empty][0] // null)]' <<<"${out:-null}" 2>/dev/null)" \
+      "$(jq -c --argjson i "$i" --arg l "$l" '.[$i] | if .[$l] then [.[$l], .link] else [null, null] end' "$askf")"
+  done
+done
 expect "notify ask: an unknown project posts nothing, exit 1" "$(notify/notify.sh --dry-run --ask nope >/dev/null 2>&1; echo $?)" 1
 expect "notify digest: a CLI that fails posts nothing, exit 1" "$(FAKE_DIGEST_FAIL=1 notify/notify.sh --dry-run --digest >/dev/null 2>&1; echo $?)" 1
 expect "notify digest: Discord by host" "$(DEPLOYS_NOTIFY_URL=https://discord.com/api/webhooks/1/x notify/notify.sh --dry-run --digest | sed -n 2p | jq -r '.content | split("\n")[0]')" "Deploy Center: Digest of the last 7 days (2026-11-03 to 2026-11-10)"

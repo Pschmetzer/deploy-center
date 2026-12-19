@@ -10,5 +10,12 @@
   {"case": "a wrong day", "file": {"iphone": {"hours": {"days": ["monday"]}}}, "valid": false, "decide": []},
   {"case": "a wrong time", "file": {"iphone": {"hours": {"from": "9am"}}}, "valid": false, "decide": []},
   {"case": "not an object", "file": {"iphone": false}, "valid": false, "decide": []},
-  {"case": "under a project, not an object", "file": {"projects": {"shop-web": {"iphone": []}}}, "valid": false, "decide": []}
+  {"case": "under a project, not an object", "file": {"projects": {"shop-web": {"iphone": []}}}, "valid": false, "decide": []},
+  {"case": "rollbacks from the phone switched off", "file": {"iphone": {"allowRollback": false}}, "valid": true, "decide": [{"project": "shop-web", "action": "rollback", "now": "2026-12-16T10:00:00Z", "want": "phone.rollback"}, {"project": "shop-web", "action": "deploy", "now": "2026-12-16T10:00:00Z", "want": "allowed"}]},
+  {"case": "a project may roll back when the file may not", "file": {"iphone": {"allowRollback": false}, "projects": {"shop-docs": {"iphone": {"allowRollback": true}}}}, "valid": true, "decide": [{"project": "shop-docs", "action": "rollback", "now": "2026-12-16T10:00:00Z", "want": "allowed"}]},
+  {"case": "biometrics, bulk limit and break glass", "file": {"iphone": {"biometricsOnly": true, "maxBulk": 3, "breakGlassPerDay": 1}}, "valid": true, "decide": [{"project": "shop-web", "action": "deploy", "now": "2026-12-16T10:00:00Z", "want": "allowed"}]},
+  {"case": "maxBulk of 0 is refused", "file": {"iphone": {"maxBulk": 0}}, "valid": false},
+  {"case": "breakGlassPerDay of 11 is refused", "file": {"iphone": {"breakGlassPerDay": 11}}, "valid": false},
+  {"case": "biometricsOnly as text is refused", "file": {"iphone": {"biometricsOnly": "yes"}}, "valid": false},
+  {"case": "allowRollback as a number is refused", "file": {"iphone": {"allowRollback": 0}}, "valid": false}
 ]

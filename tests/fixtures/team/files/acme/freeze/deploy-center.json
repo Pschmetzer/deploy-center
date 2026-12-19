@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "freeze": { "from": "2026-11-09", "to": "2026-11-11", "reason": "Year end" },
+  "requireRollbackPlan": 30,
+  "projects": {
+    "site": { "platform": "vercel", "freezeExempt": true },
+    "app": { "platform": "vercel" },
+    "help": { "platform": "vercel", "freezeExempt": true, "freeze": { "from": "2026-11-10", "to": "2026-11-10", "reason": "Own" }, "requireRollbackPlan": false }
+  }
+}
