@@ -8,7 +8,10 @@ Collected from ios/App, shared and widgets (full-line comments left out):
 Each must be written in backticks in the table (a row may name several). A key in the table that is no longer in the
 code is named too, so the table does not grow stale.
 
-    python3 -I scripts/check-device-data.py [repo root]
+    python3 -I scripts/check-device-data.py [--warn] [repo root]
+
+--warn prints the gaps as warnings and exits 0: scripts/precheck.sh uses it, so a new setting in another pull request
+does not turn main red before its row is written; ios/test.sh runs it strictly.
 """
 import pathlib
 import re
@@ -52,7 +55,10 @@ def table_names(text):
 
 
 def main():
-    root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parents[1])
+    args = sys.argv[1:]
+    warn = "--warn" in args
+    args = [a for a in args if a != "--warn"]
+    root = pathlib.Path(args[0] if args else pathlib.Path(__file__).resolve().parents[1])
     code = collect(root)
     bad = []
     for doc in ("docs/IPHONE-DATA.md", "docs/IPHONE-DATA.de.md"):
@@ -69,10 +75,10 @@ def main():
             if re.fullmatch(r"[a-z][A-Za-z0-9]*(?:\.v[0-9]+|\.limits)?|[a-z0-9-]+\.json", name) and name not in code and name not in APPLE:
                 bad.append(f"{doc}: {name} is in the table but not in the code")
     for problem in bad:
-        print("FAIL", problem)
+        print("warning:" if warn else "FAIL", problem)
     if not bad:
         print(f"ok   every place the iPhone app keeps data is in docs/IPHONE-DATA.md ({len(code)} keys and files)")
-    return 1 if bad else 0
+    return 1 if bad and not warn else 0
 
 
 if __name__ == "__main__":

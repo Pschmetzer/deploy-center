@@ -20,7 +20,7 @@ ours, no account, no analytics, no crash reporter and no push service. `ios/Test
 | Mac | iPhone, through iCloud Keychain (the link item) | a small snapshot: projects, states, team rules | the Mac's view on the phone | as above; only known fields are decoded (`shared/PhoneLink.swift`) |
 | iPhone app | widgets, Live Activities (App Group) | a snapshot of project names and states | Home and Lock Screen | on the device only, `snapshot.json` in the App Group, left out of backups |
 | iPhone app | iOS (local notifications, Spotlight, Siri, Handoff) | project names, states, the project key | notifications, search, shortcuts | on the device; see below |
-| iPhone app | Safari / your browser | a link you tapped (dashboard, domain, status page, help) | opening a page | the app does not fetch these pages itself |
+| iPhone app | Safari / your browser, or a Safari view inside the app (previews, pull requests) | a link you tapped (dashboard, domain, preview, status page, help) | opening a page | the app does not fetch these pages itself; the Safari view has its own data, apart from the app's |
 
 Nothing goes to Deploy Center, to Anthropic or to any other party from the phone.
 
@@ -96,10 +96,10 @@ How the app talks to them:
 | Recent searches | `recentSearches` | app preferences | by you |
 | Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `undoSeconds` | app preferences | deleting the app |
 | Notification settings | `notify`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined` | app preferences | deleting the app |
-| What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt` | app preferences | overwritten; "Remove all keys" |
-| List settings | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips` | app preferences | deleting the app |
-| Key and limit health | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt` | app preferences | with the key; "Remove all keys" |
-| Setup and tour state | `setupPending`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
+| What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | app preferences | overwritten; "Remove all keys" |
+| List settings | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | app preferences | deleting the app |
+| Key and limit health | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | app preferences | with the key; "Remove all keys" |
+| Setup and tour state | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
 | Background and widget timing | `backgroundLastRun`, `widgetReloadAt` | app preferences | overwritten |
 | Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings) | app preferences, set by iOS | with the MDM profile |
 

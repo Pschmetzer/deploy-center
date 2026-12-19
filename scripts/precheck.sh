@@ -42,7 +42,7 @@ step "workflows pinned, scripts set -e or -u" bash -c 'python3 -I scripts/check-
 step "App Store texts fit, What's New matches the iPhone version" python3 -I scripts/check-appstore.py
 step "Package.swift and build.sh agree" python3 -I scripts/check-build.py
 step "no visible text without an L() pair" python3 -I scripts/export-strings.py --check --strict
-step "iPhone data flow and device data documented, no third-party code" bash -c 'python3 -I ios/Tests/check-gates.py && python3 -I ios/Tests/check-deps.py && python3 -I scripts/check-device-data.py'
+step "iPhone data flow and device data documented, no third-party code" bash -c 'python3 -I ios/Tests/check-gates.py && python3 -I ios/Tests/check-deps.py && python3 -I scripts/check-device-data.py --warn'
 report
 if [ "$bad" = 0 ]; then echo "precheck: ok"; else
   hint=""

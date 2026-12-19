@@ -21,7 +21,7 @@ fehlt, lässt die Prüfungen scheitern.
 | Mac | iPhone, über den iCloud-Schlüsselbund (Kopplungs-Eintrag) | ein kleiner Stand: Projekte, Zustände, Team-Regeln | die Sicht des Macs auf dem iPhone | wie oben; nur bekannte Felder werden gelesen (`shared/PhoneLink.swift`) |
 | iPhone-App | Widgets, Live Activities (App Group) | ein Stand mit Projektnamen und Zuständen | Home- und Sperrbildschirm | nur auf dem Gerät, `snapshot.json` in der App Group, nicht im Backup |
 | iPhone-App | iOS (lokale Mitteilungen, Spotlight, Siri, Handoff) | Projektnamen, Zustände, der Projektschlüssel | Mitteilungen, Suche, Kurzbefehle | auf dem Gerät; siehe unten |
-| iPhone-App | Safari / dein Browser | ein Link, den du angetippt hast (Dashboard, Domain, Statusseite, Hilfe) | Seite öffnen | die App ruft diese Seiten nicht selbst ab |
+| iPhone-App | Safari / dein Browser oder eine Safari-Ansicht in der App (Vorschauen, Pull Requests) | ein Link, den du angetippt hast (Dashboard, Domain, Vorschau, Statusseite, Hilfe) | Seite öffnen | die App ruft diese Seiten nicht selbst ab; die Safari-Ansicht hat eigene Daten, getrennt von denen der App |
 
 Vom iPhone geht nichts an Deploy Center, an Anthropic oder an sonst jemanden.
 
@@ -100,10 +100,10 @@ Wie die App mit ihnen spricht:
 | Letzte Suchen | `recentSearches` | App-Einstellungen | durch dich |
 | Sperre und Datenschutz | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `undoSeconds` | App-Einstellungen | App löschen |
 | Mitteilungen | `notify`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined` | App-Einstellungen | App löschen |
-| Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
-| Listen-Einstellungen | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips` | App-Einstellungen | App löschen |
-| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
-| Einrichtung und Rundgang | `setupPending`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
+| Was schon gemeldet wurde (damit nichts doppelt kommt) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt`, `healthSeenOutages`, `healthTrend` | App-Einstellungen | überschrieben; „Alle Schlüssel entfernen“ |
+| Listen-Einstellungen | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips`, `showHealthCard`, `liveSectionCollapsed`, `autopilotCollapsed`, `insightsTipHidden`, `pullsHideBots`, `pullsOrder`, `autoHintDismissedCount` | App-Einstellungen | App löschen |
+| Zustand von Schlüsseln und Limits | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt`, `keyHealth.reminderAt` | App-Einstellungen | mit dem Schlüssel; „Alle Schlüssel entfernen“ |
+| Einrichtung und Rundgang | `setupPending`, `setupLaterNoted`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (IDs der letzten 20 QR-Codes, keine Schlüssel) | App-Einstellungen | App löschen |
 | Zeitpunkte für Hintergrund und Widgets | `backgroundLastRun`, `widgetReloadAt` | App-Einstellungen | überschrieben |
 | Vorgaben deiner Firma (MDM) | `com.apple.configuration.managed` (gelesen), `com.apple.feedback.managed` (geschrieben: Probleme mit diesen Vorgaben) | App-Einstellungen, von iOS gesetzt | mit dem MDM-Profil |
 
