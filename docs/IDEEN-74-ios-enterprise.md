@@ -972,7 +972,7 @@ diese Lücke zuerst.
 908. ✅ CLI `deploys cab --week` mit wartenden Normal-Changes, Risiko, Freigabestand. — neu `lib/x-cab.sh` — Meeting-Vorbereitung — M — Cloud (lib/x-cab.sh)
 909. ✅ Tests für `cab`. — `tests/` — Absicherung — S — Cloud (fixtures/change-class)
 910. ✅ Rückfallplan-Pflicht (Teamdatei `requireRollbackPlan`): Rollback-Ziel muss existieren (vorheriger erfolgreicher Deploy). — `Approvals.swift`, `lib/team.sh` — Sicherheit — S — Cloud (`requireRollbackPlan` in lib/team.sh)
-911. Reine Logik Rollback-Ziel vorhanden und jünger als N Tage. — `HistoryInsight.swift` — testbar — S — Cloud
+911. ✅ Reine Logik Rollback-Ziel vorhanden und jünger als N Tage. — `HistoryInsight.swift` — testbar — S — Cloud (TeamRules.rollbackMissing, gegen tests/fixtures/team/files/acme/freeze)
 912. Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. — `ProjectDetail.swift` — Abschluss des Changes — S — Mac
 913. Erinnerung „Deploy nicht bestätigt“ nach 30 min. — `NotePlan.swift` — Prozess — S — Cloud
 914. Bestätigung ins Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud

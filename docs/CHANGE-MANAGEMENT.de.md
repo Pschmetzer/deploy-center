@@ -66,5 +66,6 @@ wurde, im Audit-Log der App.
 
 ## Auf dem iPhone
 
-Die iPhone-App liest dieselbe `deploy-center.json` (`ios/App/TeamRules.swift`): Beobachter, Freeze (das Lesen von
-`freezeExempt` folgt), Fenster und Freigaben lehnen einen Produktions-Deploy vom Telefon so ab wie am Mac, und `iphone` begrenzt, was das Telefon überhaupt darf. Sie deployt nie von selbst: Jeder Deploy ist ein Tipp und Face ID.
+Die iPhone-App liest dieselbe `deploy-center.json` (`ios/App/TeamRules.swift`): Beobachter, Freeze (mit
+`freezeExempt`), Fenster und Freigaben lehnen einen Produktions-Deploy vom Telefon so ab wie am Mac, `requireRollbackPlan`
+liest sie nach denselben Regeln (`TeamRules.rollbackMissing`, gegen die Datei der CLI getestet), und `iphone` begrenzt, was das Telefon überhaupt darf. Sie deployt nie von selbst: Jeder Deploy ist ein Tipp und Face ID.
