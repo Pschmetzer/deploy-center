@@ -38,8 +38,8 @@ struct AppDataView: View {
                 LabeledContent(L("Size", "Größe"), value: Diagnostics.size(cacheBytes))
                 LabeledContent(L("Recent searches", "Letzte Suchen"), value: "\(recent)")
             } header: { Text(L("Cache", "Zwischenspeicher")) } footer: {
-                Text(L("Names, domains, states and commit titles, so the list reads offline. No log text and no key.",
-                       "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist. Kein Log-Text und kein Schlüssel."))
+                Text(L("Names, domains, states and commit titles, so the list reads offline, and the masked logs of the last failed builds. No key.",
+                       "Namen, Domains, Zustände und Commit-Titel, damit die Liste offline lesbar ist, und die maskierten Logs der letzten fehlgeschlagenen Builds. Kein Schlüssel."))
             }
             Section {
                 LabeledContent(L("Pinned projects", "Angeheftete Projekte"), value: "\(pins)")
@@ -71,7 +71,7 @@ struct AppDataView: View {
             }
             Section {
                 Button(L("Clear the cache …", "Zwischenspeicher leeren …"), role: .destructive) { confirm = true }
-                    .disabled(histories == 0 && listAt == nil && recent == 0)
+                    .disabled(histories == 0 && listAt == nil && recent == 0 && cacheBytes == 0)
             }
         }
         .navigationTitle(L("Data of this app", "Daten dieser App"))
@@ -86,7 +86,7 @@ struct AppDataView: View {
         }
         .confirmationDialog(L("Clear the cache?", "Zwischenspeicher leeren?"), isPresented: $confirm, titleVisibility: .visible) {
             Button(L("Clear", "Leeren"), role: .destructive) {
-                HistoryCache.clear(); RecentSearches.clear()
+                HistoryCache.clear(); RecentSearches.clear(); LogCache.clear()
                 try? FileManager.default.removeItem(at: Background.lastURL)
                 read()
             }
@@ -128,7 +128,7 @@ struct AppDataView: View {
         NotificationCenter.default.post(name: SettingsFile.imported, object: nil)
         let store = PhoneStore.shared
         Spotlight.index(store.projects, demo: store.demo)
-        Task { await store.updateBadge(); await MorningSummaryNote.schedule(store.projects, demo: store.demo) }
+        Task { await store.updateBadge(); await MorningSummaryNote.schedule(store.projects, demo: store.demo); await EveningSummaryNote.schedule(store.projects, demo: store.demo) }
         read()
         outcome = L("Settings imported.", "Einstellungen importiert.")
     }

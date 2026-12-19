@@ -94,7 +94,7 @@ struct DeployQuestions: ViewModifier {
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { all in
                 Text(PhoneProject.nameList(all.map(\.shownName)) + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
-                                                                  ". Jeder Build kann Build-Minuten kosten. Eine \(store.unlockName)-Frage für alle.")
+                                                                  ". Jeder Build kann Build-Minuten kosten. Eine Bestätigung mit \(store.unlockName) für alle.")
                      + [DeployWarnings.window(), DeployWarnings.many(all)].compactMap { $0 }.map { "\n⚠️ " + $0 }.joined())
             }
             .confirmationDialog(L("Roll back \(asks.rollback?.project.shownName ?? "")?", "\(asks.rollback?.project.shownName ?? "") zurückrollen?"),

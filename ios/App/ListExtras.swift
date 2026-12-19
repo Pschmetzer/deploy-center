@@ -17,7 +17,7 @@ struct NoteSection: View {
                     .onChange(of: text) { _, t in ProjectNotes.set(t, for: key) }
             }
         } header: { Text(L("Note", "Notiz")) } footer: {
-            Text(L("Stays on this device and is shown before a deploy.", "Bleibt auf diesem Gerät und wird vor einem Deploy gezeigt."))
+            Text(L("Stays on this device (and in a settings file you export) and is shown before a deploy.", "Bleibt auf diesem Gerät (und in einer exportierten Einstellungsdatei) und wird vor einem Deploy gezeigt."))
         }
     }
 }

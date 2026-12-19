@@ -85,7 +85,7 @@ struct DeployHistoryView: View {
             let span = records.flatMap { HistoryInsight.rollbackSpan($0, target: r.id) }
             Text((r.title.map { L("\"\($0)\"", "„\($0)“") } ?? L("This deploy", "Dieser Deploy"))
                  + L(" goes live again. Asks for \(store.unlockName).", " geht wieder live. Fragt nach \(store.unlockName).")
-                 + (span.map { $0 > 0 ? L(" \($0) newer deploys stay behind.", " \($0) neuere Deploys bleiben zurück.") : "" } ?? "")
+                 + (span.map { (n: Int) -> String in n > 0 ? " " + plural(n, ("newer deploy is then no longer live.", "neuerer Deploy ist dann nicht mehr live."), ("newer deploys are then no longer live.", "neuere Deploys sind dann nicht mehr live.")) : "" } ?? "")
                  + (HistoryInsight.oldTarget(r) ? L(" It is more than 30 days old: check the database and the APIs it uses.", " Er ist über 30 Tage alt: Datenbank und genutzte Schnittstellen prüfen.") : ""))
         }
     }
@@ -185,7 +185,7 @@ struct BuildLogView: View {
                         }
                         let counts = HistoryInsight.logCounts(log.lines)
                         if counts.errors + counts.warnings > 0 {
-                            Text(L("\(counts.errors) error lines, \(counts.warnings) warning lines", "\(counts.errors) Fehlerzeilen, \(counts.warnings) Warnzeilen")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
+                            Text(plural(counts.errors, ("error line", "Fehlerzeile"), ("error lines", "Fehlerzeilen")) + ", " + plural(counts.warnings, ("warning line", "Warnzeile"), ("warning lines", "Warnzeilen"))).font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
                         }
                         if let hint = FailureHint.hint(lines: log.lines, errorAt: log.errorAt) {
                             HintCard(hint: hint)

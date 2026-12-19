@@ -22,9 +22,9 @@ struct KeyHealthView: View {
             Section {
                 ForEach(PhoneStore.TokenKey.allCases.filter { $0 != .vercelTeam }, id: \.rawValue) { k in
                     if store.ownToken(k) != nil {
-                        LabeledContent(k.rawValue.capitalized) {
+                        LabeledContent(k == .github ? "GitHub" : k.rawValue.capitalized) {
                             let d = KeyHealth.ageDays(savedAt: KeyHealth.savedAt(k.rawValue))
-                            Text(d.map { L("saved \($0) days ago", "vor \($0) Tagen gespeichert") } ?? L("saved earlier", "früher gespeichert"))
+                            Text(d.map { (n: Int) -> String in n < 1 ? L("saved today", "heute gespeichert") : n == 1 ? L("saved yesterday", "gestern gespeichert") : L("saved \(n) days ago", "vor \(n) Tagen gespeichert") } ?? L("saved earlier", "früher gespeichert"))
                                 .foregroundStyle((d ?? 0) >= KeyHealth.rotateAfterDays ? Color.warningText : .secondary)
                         }
                     }
@@ -32,8 +32,8 @@ struct KeyHealthView: View {
                 if let e = KeyHealth.expires(host: "api.github.com") {
                     switch KeyHealth.expiry(of: e) {
                     case .over: Label(L("The GitHub token has expired.", "Das GitHub-Token ist abgelaufen."), systemImage: "exclamationmark.triangle").foregroundStyle(Color.errorText)
-                    case .soon(let d): Label(L("The GitHub token ends in \(d) days.", "Das GitHub-Token endet in \(d) Tagen."), systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
-                    case .ok(let d): LabeledContent(L("GitHub token ends", "GitHub-Token endet"), value: L("in \(d) days", "in \(d) Tagen"))
+                    case .soon(let d): Label(L("The GitHub token ends in ", "Das GitHub-Token endet in ") + plural(d, ("day.", "Tag."), ("days.", "Tagen.")), systemImage: "exclamationmark.triangle").foregroundStyle(Color.warningText)
+                    case .ok(let d): LabeledContent(L("GitHub token ends", "GitHub-Token endet"), value: "in " + plural(d, ("day", "Tag"), ("days", "Tagen")))
                     }
                 }
             } header: { Text(L("Keys", "Schlüssel")) } footer: { Text(L("A key older than \(KeyHealth.rotateAfterDays) days is worth replacing.", "Ein Schlüssel, der älter als \(KeyHealth.rotateAfterDays) Tage ist, sollte erneuert werden.")) }
