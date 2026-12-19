@@ -111,8 +111,12 @@ extension PhoneProject {
 struct Row: View {
     let p: PhoneProject
     let running: String?
-    /// Waits for the same commits as the project above (same repository).
-    var same = false
+    /// Waits for the same commits as this project, shown above it (same repository): its name (IDEEN-74 ui 227).
+    var sameAs: String?
+    /// Its host could not be read just now: the row shows the last state (ui 34).
+    var stale = false
+    /// Hidden on this iPhone until then, shown because a search found it (ui 36).
+    var hiddenUntil: Date?
     /// Handed in by the list (one setting read there, not one per row); the selection sheet is always compact.
     var density = RowDensity.comfortable
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
@@ -135,7 +139,17 @@ struct Row: View {
                     .background(Self.palette[Avatar.colorIndex(p.key)], in: Circle()).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text(p.shownName).font(.body.weight(.semibold))
+                HStack(spacing: 4) {
+                    Text(p.shownName).font(.body.weight(.semibold))
+                    if stale {
+                        Image(systemName: "clock.badge.exclamationmark").font(.caption).foregroundStyle(Color.warningText)
+                            .accessibilityLabel(L("last known state", "letzter bekannter Stand"))
+                    }
+                    if let h = hiddenUntil {
+                        Image(systemName: "moon.zzz").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel(L("hidden until \(Self.until(h))", "ausgeblendet bis \(Self.until(h))"))
+                    }
+                }
                 if density == .comfortable || p.building || p.failed {
                     Text(line).font(.caption).foregroundStyle(.secondary)
                 } else {
@@ -144,12 +158,18 @@ struct Row: View {
                 if density == .comfortable, let d = DomainChip.text(p.shownDomain) {
                     Label(d, systemImage: "link").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                 }
-                if same {
-                    Text(L("Same changes as above", "Gleiche Änderungen wie oben")).font(.caption2).foregroundStyle(.tertiary)
+                if let other = sameAs {
+                    Label(L("Same changes as \(other)", "Gleiche Änderungen wie \(other)"), systemImage: "equal.circle").font(.caption2).foregroundStyle(.secondary)
                 }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+    /// "18:00" today, "Mon 07:00" on another day.
+    static func until(_ d: Date) -> String {
+        let style = Calendar.current.isDateInToday(d) ? Date.FormatStyle(date: .omitted, time: .shortened)
+                                                       : Date.FormatStyle(date: .omitted, time: .shortened).weekday(.abbreviated)
+        return d.formatted(style.locale(appLocale))
     }
     /// How long it has been so: since the failed or running build started, or how old the oldest waiting commit is.
     private var age: String {
