@@ -184,6 +184,19 @@ Pins, mutes and notes stay on the device: a second iPhone with the same keys has
 | Render | Viewer | Developer or Admin |
 | GitHub | read access to Contents, Pull requests, Commit statuses and Checks | the same (the phone never pushes) |
 
+### Roles on the phone
+
+The phone knows six roles: Observer (looks only), Emergency (rolls back and cancels), Developer (previews), Release
+manager (production, one project at a time), Deployer (everything but the policy) and Admin. Today the role comes from
+your organization's MDM (`role`: `viewer`, `deployer` or `admin`); without one the phone deploys as before. Every deploy,
+rollback, cancel and Render service action asks it before Face ID, and a refusal says which role and where it came from.
+When the phone reads `deploy-center.json` and offers a role in its settings, the strictest of them will win: each can
+only take rights away.
+
+The role is no access control: the key can do what its role at the host allows. A phone that should only look gets a
+key of a Viewer role there. Vercel has no read-only token, so make the key with a team member who has the Viewer role;
+Render's Viewer and a GitHub token with read access are enough to look.
+
 The host's role is the real limit: the phone hides a deploy button that would only get a 403. A GitHub token that does
 not see an organization leaves its pull requests empty; the app names the organization.
 

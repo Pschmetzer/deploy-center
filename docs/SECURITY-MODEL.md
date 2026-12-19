@@ -50,6 +50,18 @@ Also the GitHub and GitLab calls of `deploys prs` and `deploys repos rescue` (wh
 - Deploy from an AI agent: the MCP server is read-only unless you start it with `DEPLOYS_MCP_ALLOW_DEPLOY=1`, and then it asks you for each one by default (with `DEPLOYS_MCP_CONFIRM=client` the client's own approval is the only yes) ([integrations/mcp](../integrations/mcp/README.md#safety)).
 - Switch auto-deploy back on: only you can, and the [guard](GUARD.md) turns it off again.
 
+## The iPhone app and team rules
+
+The iPhone app calls the hosts' APIs itself, so it checks before every write itself. Every deploy, rollback, cancel and
+Render service action in the app's store first asks the phone's role and the MDM's limits (`ManagedConfig`: `role`,
+`allowDeployFromPhone`, `blockedProjects`, `maxBulkDeploy` …), and `ios/Tests/check-role-gates.py` fails when a write does not.
+The rules of `deploy-center.json` (the `iphone` block, observers, freeze, window, approvals) are decided on the phone by
+the same logic and test cases as the CLI (`ios/App/TeamRules.swift`); they take effect on the phone once it reads the file
+from GitHub, which it does not do yet, so a Mac remains the place they are enforced. A file that cannot be read, or a
+value of the wrong type, refuses a production deploy (fail closed). None of this is access control: the key can do what
+its role at the host allows, so give a phone that only looks a key with a Viewer role there
+([IPHONE.md](IPHONE.md#which-role-each-host-needs)).
+
 ## What to do to keep it tight
 
 - Make keys just for this app and revoke them when you uninstall ([UNINSTALL.md](UNINSTALL.md)).

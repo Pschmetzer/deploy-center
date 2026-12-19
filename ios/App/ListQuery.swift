@@ -13,6 +13,9 @@ struct ListSearch: Equatable {
     var notStates: [String] = []     // -is:failed
     var notPlatforms: [String] = []  // -platform:render
     var notRepos: [String] = []      // -repo:name
+    var owners: [String] = []        // owner:team-web (ideas 74 B108); owner:me is `mine`
+    var notOwners: [String] = []     // -owner:team-web
+    var mine = false                 // owner:me / owner:ich: the owner is this login or one of its teams (B109)
     /// Terms with a known key and an unknown value (`is:faild`): they stay words too, so the empty state can name them.
     var unknownTerms: [String] = []
 
@@ -55,6 +58,11 @@ struct ListSearch: Equatable {
                 if Self.platformWords.contains(v) { if negated { notPlatforms.append(v) } else { platforms.append(v) }; continue }
                 if v.isEmpty { continue }
                 unknownTerms.append(raw)
+            } else if let v = Self.value(t, "owner:") ?? Self.value(t, "besitzer:") {
+                if v.isEmpty { continue }
+                if !negated && ["me", "ich", "mine", "meine"].contains(v.lowercased()) { mine = true; continue }
+                if negated { notOwners.append(v) } else { owners.append(v) }
+                continue
             } else if let v = Self.value(t, "repo:") {
                 if v.isEmpty { continue }    // "repo:" while typing: the list stays as it is
                 if negated { notRepos.append(v) } else { repos.append(v) }
@@ -69,6 +77,7 @@ struct ListSearch: Equatable {
 
     var isEmpty: Bool {
         words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty && notStates.isEmpty && notPlatforms.isEmpty && notRepos.isEmpty
+            && owners.isEmpty && notOwners.isEmpty && !mine
     }
     /// The words that remain for the plain text search.
     var text: String { words.joined(separator: " ") }
@@ -96,7 +105,13 @@ struct ListSearch: Equatable {
         }
     }
 
-    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, approval: Approvals.Status? = nil) -> Bool {
+    /// <owner>: the project's owner (Owners.swift, from the Mac); <me>: this login and its teams, for owner:me.
+    /// <approval>: where the project's approvals stand (Approvals.Status), nil when not known.
+    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil) -> Bool {
+        let o = owner?.lowercased()
+        if !owners.isEmpty && !owners.contains(where: { $0.lowercased() == o }) { return false }
+        if let o, notOwners.contains(where: { $0.lowercased() == o }) { return false }
+        if mine && !(o.map { me.map { $0.lowercased() }.contains($0) } ?? false) { return false }
         if !states.allSatisfy({ Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
         if notStates.contains(where: { Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
         // Several platforms mean "either".
@@ -120,7 +135,7 @@ struct ListSearch: Equatable {
         guard let last = parts.last, !last.isEmpty else { return [] }
         let low = last.lowercased()
         let used = Set(parts.dropLast().map { $0.lowercased() })
-        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:"]
+        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me"]
         if low.hasPrefix("repo:") && !masked {
             var seen = Set<String>()
             all = repos.filter { seen.insert($0.lowercased()).inserted }
