@@ -456,6 +456,50 @@ Notfall-Zugang ebenfalls nutzen. Beobachter sind unabhängig von ihrer Rolle Beo
 | Keine öffentlichen Repos durch Mitglieder | Ein versehentlich öffentliches Repository veröffentlicht Code und manchmal Geheimnisse. |
 | Keine externen Mitarbeiter | Personen außerhalb der Organisation erfasst weder ihr Verzeichnis noch SSO noch das Offboarding. |
 
+## Weitere Regeln
+
+Jede davon ist aus, bis `deploy-center.json` sie nennt, oben oder je Projekt (`docs/deploy-center.schema.json` hat
+alle). Jede hält nur einen Produktions-Deploy auf, und `deploys deploy` prüft jede, bevor etwas startet
+(`lib/teampolicy.sh`). `--force "warum"` geht an jeder vorbei und schreibt Regel und Grund ins Team-Journal; eine
+Ablehnung steht als `skipped` im Journal. Was eine Regel nicht lesen kann (GitHub nicht erreichbar, kein Zugriff auf die
+Alerts), gilt als nicht erfüllt: sie sperrt. Die `overrides.json` dieses Macs kann die `true`/`false`-Regeln nur
+einschalten, nie aus.
+
+| Schlüssel | Hält einen Produktions-Deploy auf, wenn |
+|---|---|
+| `blockOnCriticalAlerts: true` | das Repo einen offenen kritischen Dependabot-Alert hat (`deploys vulns` listet sie) |
+| `requireGreenMain: true` | die Checks des neuesten Commits des Produktionszweigs fehlgeschlagen sind oder noch laufen |
+| `requireNoOpenIncident: true` | ein Issue mit dem Label `incident` im Repo offen ist (ein Label `sev1`/`SEV-1`/`P1` sagt, wie schlimm) |
+| `lockWhileBuilding: true` | ein GitHub-Deployment von `Production` (oder der Umgebung, die statt `true` steht) noch wartet oder baut |
+| `requireStaging: true` | derselbe Commit noch kein erfolgreiches GitHub-Deployment auf `Staging` (oder dem genannten Namen) hat |
+| `bakeMinutes: 30` | mit `requireStaging`: der Commit kürzer als das auf Staging ist |
+| `maxDeploysPerDay: 4` | es heute (UTC) schon so viele Deploys des Projekts gab, gezählt im Journal dieses Macs |
+| `minMinutesBetweenDeploys: 15` | der letzte Deploy vor weniger als dieser Zeit startete |
+| `noDeployAfterFailureMinutes: 15` | ein Deploy vor weniger als dieser Zeit fehlschlug (ein Rollback wird nie aufgehalten) |
+| `quietDays: ["2026-12-24"]` | heute einer dieser Tage ist: die Kurzform eines Freeze für den ganzen Tag |
+
+Vercel und Render schreiben für ein verbundenes Repo GitHub-Deployments (Production, Preview und eigene Umgebungen wie
+Staging); die liest `requireStaging` und `lockWhileBuilding`, deshalb gelten sie für beide.
+
+Drei Schlüssel ändern stattdessen die Freigaben:
+
+- `sensitivePaths: ["migrations/**", "/infra/", ".github/workflows/"]`: eine Änderung an einem dieser Pfade (wie in
+  CODEOWNERS: `/x` ab der Repo-Wurzel, `ordner/` alles darunter, `**` über Ordner hinweg) braucht eine Freigabe mehr.
+  Die Pfade sind die der Pull Requests, zu denen der Commit gehört, sonst die des Commits selbst.
+- `revertsNeedApproval: false`: ein Revert-Commit (`Revert "…"`, `This reverts commit …`) braucht keine Freigabe, der
+  schnelle Weg zurück. `"incident"`: nur solange ein Vorfall mit Label `sev1` offen ist. Ein Rollback auf der Plattform
+  braucht nie eine.
+- `version`: das Format der Datei. Eine Datei mit höherer Version, als dieses `deploys` kennt, wird abgelehnt, auch mit
+  `--force`, bis du aktualisierst (sie kann Regeln enthalten, die dieses Skript nicht prüfen kann). Die iPhone-App tut
+  dasselbe.
+
+Zwei sind nur für Menschen: `escalation: ["team-web", "platform"]` (wen man anruft, der Reihe nach) und `sbomUrl` (wo
+die Software-Stückliste liegt). `deploys changes <projekt>` zeigt die Eskalationskette mit dem Verlauf.
+
+Vor dem Commit: `deploys team validate deploy-center.json`. Ein unbekannter Schlüssel ist dort ein Fehler; App und
+`deploys` ignorieren ihn, damit eine neuere Datei eine ältere Kopie nicht aussperrt, während `version` der Schalter für
+eine Regel ist, die nicht ignoriert werden darf.
+
 ## Gruppen
 
 ```bash
@@ -472,6 +516,12 @@ Jede Zeile, die `deploys` ins Journal schreibt, nennt in `by`, wer sie ausgelös
 (ein CI-Job trägt dort den GitHub-Actor ein), sonst dein GitHub-Login, wie `gh` ihn zuletzt nannte (aus dem Cache,
 ohne Netz), sonst das Konto auf diesem Mac. `deploys timeline` zeigt es („– by dev-one“), und
 `integrations/notify/watch.sh` schreibt es als „Started by“ / „Gestartet von“ in die Nachricht.
+
+Lässt sich niemand sauber benennen, steht dort `unknown`: jede Zeile sagt, wer, auch wenn es nicht bekannt ist.
+Gelten für ein Projekt Teamregeln, trägt jede Zeile in `policy` die ersten 16 Zeichen des SHA-256 dieser Regeln: so
+lässt sich später zeigen, welche Regeln bei einem Deploy galten (`deploys policy export` gibt sie aus).
+`DEPLOYS_CHANGE_CLASS` (`emergency`, `normal` oder `standard`, wie `deploys cab`) landet in `class`, `DEPLOYS_TICKET`
+(Buchstaben, Ziffern und `# . _ / -`, z. B. `CHG-1234`) in `ticket`.
 
 Woher ein Start kam, steht in `source`: `DEPLOYS_SOURCE`, wenn gesetzt, ein kurzes Wort in Kleinbuchstaben. Der
 MCP-Server setzt `mcp`, die VS-Code-Erweiterung `vscode`, Raycast `raycast` und die GitHub-Action `action`; ein

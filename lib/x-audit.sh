@@ -43,7 +43,7 @@ AUDIT_NORM_JQ='
     if $origin == "team" then
       {t: ts, source:"team", by:(.by // ""), project:(.project // ""), platform:(.platform // ""),
        action:(if .kind == "forced" then "force" elif .kind == "approved" then "approval" else (.kind // "other") end),
-       outcome:(.kind // ""), detail:(.reason // (if .approvals then "approvals: \([.approvals[]? | .user // empty] | join(", "))" else "" end)),
+       outcome:(.kind // ""), detail:(.reason // .note // (if .approvals then "approvals: \([.approvals[]? | .user // empty] | join(", "))" else "" end)),
        event:"", origin:"team-journal"}
     else
       {t: ts, source:(.source // (if $origin == "mac" then "mac" else "iphone" end)), by:(.by // ""), project:(.name // ""),
@@ -164,7 +164,9 @@ audit_masked() {
   local tmp m n; tmp="$(mktemp)"
   jq -c 'map(.detail |= (tostring | gsub("[\r\n]+"; " ")
                          | if test("-----BEGIN [A-Z0-9 ]*PRIVATE KEY") then "[masked private key]" else .[0:3900] end))' > "$tmp"
-  m="$(jq -r '.[].detail' "$tmp" | af_mask)" || { rm -f "$tmp"; die "Masking is not available here (perl), so nothing is listed."; }
+  # A closing "." keeps empty details at the end: $(...) would drop their newlines and the count would not match.
+  m="$( { jq -r '.[].detail' "$tmp"; echo .; } | af_mask)" || { rm -f "$tmp"; die "Masking is not available here (perl), so nothing is listed."; }
+  m="${m%.}"; m="${m%$'\n'}"
   n="$(jq length "$tmp")"
   if [ "$n" = 0 ]; then echo '[]'
   else jq -c --arg m "$m" '($m | split("\n")) as $d | if ($d | length) != length then error("masking changed the number of lines")

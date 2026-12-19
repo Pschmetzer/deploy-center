@@ -567,11 +567,12 @@ has "open monitoring: none set says so" "$("${D[@]}" open web monitoring --print
 if [ -f "$tmp/ov.keep" ]; then cp "$tmp/ov.keep" "$DEPLOYS_CONFIG/overrides.json"; else rm -f "$DEPLOYS_CONFIG/overrides.json"; fi
 printf '{"a":' > "$tmp/broken.json"
 has "validate: broken JSON is said" "$("${D[@]}" team validate "$tmp/broken.json" 2>&1)" "is not valid JSON"
-# The keys the check knows are the schema's.
+# The keys the check knows are the schema's (lib/teampolicy.sh adds its keys to both lists).
+pk="$(sed -n "s/^TEAM_POLICY_KEYS='\\(.*\\)'$/\\1/p" lib/teampolicy.sh)"
 expect "validate: the top keys are the schema's" "$(jq -c '.properties | keys' docs/deploy-center.schema.json)" \
-  "$(grep -o 'unknown(\["\$schema"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+  "$(grep -o 'unknown(\["\$schema"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c --argjson p "$pk" '. + $p | sort')"
 expect "validate: the project keys are the schema's" "$(jq -c '."$defs".project.properties | keys' docs/deploy-center.schema.json)" \
-  "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c sort)"
+  "$(grep -o 'unknown(\["platform"[^]]*]' lib/team.sh | sed 's/^unknown(//' | jq -c --argjson p "$pk" '. + $p | sort')"
 out="$("${D[@]}" team doctor 2>&1)"
 has "doctor: says who you are" "$out" "signed in as dev-one"
 # 1167, 1179, 1180: the default branch the file is read from, its protection, CODEOWNERS (tests/fixtures/team/files/acme/shop/.github).
