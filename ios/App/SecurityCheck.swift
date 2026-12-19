@@ -1,0 +1,88 @@
+// Deploy Center for iPhone — The security self-test: device passcode, Face ID, the app lock, strict key protection, the
+// age of the keys, the iOS version and signs of a jailbreak, as a traffic light and a list with what to do. The text to
+// share (with the IT) holds no project, team or account name and no key. Pure logic: the views hand in the facts.
+
+import Foundation
+
+enum SecurityCheck {
+    enum Light: Int, Comparable, Equatable {
+        case green, yellow, red
+        static func < (a: Light, b: Light) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    struct Item: Equatable {
+        var id: String
+        var light: Light
+        var title: String
+        var detail: String
+    }
+
+    struct Facts: Equatable {
+        var passcode: Bool?
+        var biometrics: Bool?
+        var appLock: Bool
+        var strictKeys: Bool
+        /// Age in days of each provider's key ("vercel": 40).
+        var keyAgeDays: [String: Int] = [:]
+        var keyMaxAgeDays = 90
+        /// "17.4.1"
+        var osVersion: String
+        /// The newest major iOS version the app knows of (it does not ask the internet); one behind is fine.
+        var newestMajor: Int
+        var jailbreak: DeviceIntegrity.Level = .none
+        var biometryChanged = false
+    }
+
+    static func run(_ f: Facts) -> [Item] {
+        var out: [Item] = []
+        func add(_ id: String, _ l: Light, _ t: (String, String), _ d: (String, String)) { out.append(Item(id: id, light: l, title: L(t.0, t.1), detail: L(d.0, d.1))) }
+        switch f.passcode {
+        case false?: add("passcode", .red, ("No device passcode", "Kein Gerätecode"), ("Without one nothing protects the keys. Settings › Face ID & Passcode.", "Ohne ihn schützt nichts die Schlüssel. Einstellungen › Face ID & Code."))
+        case true?: add("passcode", .green, ("Device passcode set", "Gerätecode gesetzt"), ("The keychain is protected by it.", "Der Schlüsselbund ist damit geschützt."))
+        case nil: add("passcode", .yellow, ("Passcode unknown", "Gerätecode unbekannt"), ("The app could not ask iOS.", "Die App konnte iOS nicht fragen."))
+        }
+        if f.biometryChanged {
+            add("biometrics", .yellow, ("Face ID changed", "Face ID geändert"), ("A face or finger was added. The next deploy asks for the passcode.", "Ein Gesicht oder Finger kam hinzu. Der nächste Deploy fragt nach dem Code."))
+        } else if f.biometrics == true {
+            add("biometrics", .green, ("Face ID or Touch ID on", "Face ID oder Touch ID an"), ("Deploys are confirmed with it.", "Deploys werden damit bestätigt."))
+        } else {
+            add("biometrics", .yellow, ("No Face ID or Touch ID", "Kein Face ID oder Touch ID"), ("Deploys are confirmed with the passcode.", "Deploys werden mit dem Code bestätigt."))
+        }
+        add("lock", f.appLock ? .green : .yellow, f.appLock ? ("App lock on", "App-Sperre an") : ("App lock off", "App-Sperre aus"),
+            f.appLock ? ("Face ID when the app opens.", "Face ID beim Öffnen der App.") : ("Anyone with the unlocked phone sees the projects. Settings › Lock the app.", "Wer das entsperrte iPhone hat, sieht die Projekte. Einstellungen › App sperren."))
+        add("strict", f.strictKeys ? .green : .yellow, f.strictKeys ? ("Strict key protection on", "Strenger Schlüsselschutz an") : ("Strict key protection off", "Strenger Schlüsselschutz aus"),
+            f.strictKeys ? ("Keys are read only with Face ID.", "Schlüssel werden nur mit Face ID gelesen.") : ("Keys are readable after the first unlock (needed for background checks).", "Schlüssel sind nach dem ersten Entsperren lesbar (für Hintergrundprüfungen nötig)."))
+        let old = f.keyAgeDays.filter { $0.value > f.keyMaxAgeDays }.keys.sorted()
+        if f.keyAgeDays.isEmpty {
+            add("keys", .yellow, ("No keys", "Keine Schlüssel"), ("Add a key in Settings.", "Füge in den Einstellungen einen Schlüssel hinzu."))
+        } else if old.isEmpty {
+            add("keys", .green, ("Keys younger than \(f.keyMaxAgeDays) days", "Schlüssel jünger als \(f.keyMaxAgeDays) Tage"), ("Oldest: \(f.keyAgeDays.values.max() ?? 0) days.", "Ältester: \(f.keyAgeDays.values.max() ?? 0) Tage."))
+        } else {
+            add("keys", .yellow, ("Old keys: \(old.joined(separator: ", "))", "Alte Schlüssel: \(old.joined(separator: ", "))"), ("Older than \(f.keyMaxAgeDays) days. Make new ones and replace them.", "Älter als \(f.keyMaxAgeDays) Tage. Neue erstellen und ersetzen."))
+        }
+        let major = Int(f.osVersion.split(separator: ".").first ?? "") ?? 0
+        if major > 0, major < f.newestMajor - 1 {
+            add("os", .red, ("iOS \(f.osVersion) is old", "iOS \(f.osVersion) ist alt"), ("More than one major version behind; security fixes are missing. Update in Settings › General.", "Mehr als eine Hauptversion zurück; Sicherheitsupdates fehlen. Aktualisieren unter Einstellungen › Allgemein."))
+        } else if major > 0, major < f.newestMajor {
+            add("os", .yellow, ("iOS \(f.osVersion)", "iOS \(f.osVersion)"), ("One major version behind. Install updates when they come.", "Eine Hauptversion zurück. Updates installieren, wenn sie kommen."))
+        } else {
+            add("os", .green, ("iOS \(f.osVersion)", "iOS \(f.osVersion)"), ("Current.", "Aktuell."))
+        }
+        if f.jailbreak == .suspect {
+            add("integrity", .red, ("Signs of a jailbreak", "Anzeichen eines Jailbreaks"), ("Other apps may read the keys. Remove the keys or use another device.", "Andere Apps könnten die Schlüssel lesen. Schlüssel entfernen oder ein anderes Gerät nehmen."))
+        } else {
+            add("integrity", .green, ("No signs of a jailbreak", "Keine Anzeichen eines Jailbreaks"), ("Checked at the start of the app.", "Beim Start der App geprüft."))
+        }
+        return out
+    }
+
+    static func light(_ items: [Item]) -> Light { items.map(\.light).max() ?? .green }
+
+    /// The text to send to the IT: the lights and titles, never a name or a key.
+    static func shareText(_ items: [Item], appVersion: String, now: Date) -> String {
+        let mark: [Light: String] = [.green: "OK  ", .yellow: "WARN", .red: "FAIL"]
+        let day = ISO8601DateFormatter.string(from: now, timeZone: TimeZone(identifier: "UTC")!, formatOptions: [.withFullDate])
+        return ([L("Deploy Center security check, \(day), app \(appVersion)", "Deploy Center Sicherheits-Check, \(day), App \(appVersion)")]
+                + items.map { "\(mark[$0.light] ?? "") \($0.title)" }).joined(separator: "\n")
+    }
+}

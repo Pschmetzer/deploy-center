@@ -202,7 +202,7 @@ struct ProjectList: View {
             filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } },
             search: { searchFocus = true }, toggleChanged: { onlyChanged.toggle() }, toggleGroups: { byRepo.toggle() },
             hide: selected.flatMap { p in hideable(p) ? { hide(p) } : nil },
-            copy: selected.flatMap { p in p.shownDomain.map { d in { UIPasteboard.general.string = d } } },
+            copy: selected.flatMap { p in p.shownDomain.map { d in { Clip.copy(d) } } },
             twoHosts: Set(store.projects.map(\.provider)).count > 1,
             current: ListShortcut.allCases.first { Self.scope(for: $0) == scope },
             pinned: selected.map { pins.contains($0.key) } ?? false,
@@ -421,10 +421,10 @@ struct ProjectList: View {
     private func errorLine(_ text: String) -> some View {
         Text(text).foregroundStyle(Color.errorText)
             .contextMenu {
-                Button { UIPasteboard.general.string = text } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
+                Button { Clip.copy(text, log: true) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
                 Button { Task { await store.refreshByHand() } } label: { Label(L("Try again", "Erneut versuchen"), systemImage: "arrow.clockwise") }
             }
-            .accessibilityAction(named: L("Copy", "Kopieren")) { UIPasteboard.general.string = text }
+            .accessibilityAction(named: L("Copy", "Kopieren")) { Clip.copy(text, log: true) }
     }
 
     /// Put away and remembered at once: after a crash or a quit from the switcher the old news does not come back (ui 102).
@@ -736,7 +736,7 @@ struct ProjectList: View {
 
     /// Copied, and said so: a tick to feel and to hear (ui 127).
     private func copy(_ text: String) {
-        UIPasteboard.general.string = text
+        Clip.copy(text, log: true)
         if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.success) }
         AccessibilityNotification.Announcement(L("Copied", "Kopiert")).post()
     }
@@ -776,7 +776,7 @@ struct ProjectList: View {
         }
         if let d = p.shownDomain, let url = URL(string: "https://" + d) {
             Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
-            Button { menuUsed(); UIPasteboard.general.string = d } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
+            Button { menuUsed(); Clip.copy(d) } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
         Button { menuUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if hideable(p) {

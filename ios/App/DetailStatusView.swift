@@ -53,7 +53,7 @@ struct DetailStatusSection: View {
                         } else { Text(rb.repo) }
                     }
                     .contextMenu {
-                        Button { UIPasteboard.general.string = rb.repo } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
+                        Button { Clip.copy(rb.repo) } label: { Label(L("Copy", "Kopieren"), systemImage: "doc.on.doc") }
                         if let u = DetailStatus.repoURL(rb.repo) { Link(destination: u) { Label(L("Open on GitHub", "Auf GitHub öffnen"), systemImage: "arrow.up.right.square") } }
                     }
                     if let b = rb.branch { LabeledContent("Branch", value: b) }
@@ -65,8 +65,8 @@ struct DetailStatusSection: View {
                     if let u = URL(string: "https://" + d) { Link(d, destination: u).lineLimit(1).truncationMode(.middle) } else { Text(d).lineLimit(1).truncationMode(.middle) }
                 }
                 .contextMenu {
-                    Button { UIPasteboard.general.string = "https://" + d } label: { Label(L("Copy URL", "URL kopieren"), systemImage: "doc.on.doc") }
-                    Button { UIPasteboard.general.string = d } label: { Label(L("Copy the name", "Namen kopieren"), systemImage: "textformat") }
+                    Button { Clip.copy("https://" + d) } label: { Label(L("Copy URL", "URL kopieren"), systemImage: "doc.on.doc") }
+                    Button { Clip.copy(d) } label: { Label(L("Copy the name", "Namen kopieren"), systemImage: "textformat") }
                 }
             }
             if let n = p.openPRs {
@@ -149,8 +149,8 @@ struct DetailStatusSection: View {
                     // The command as code, not with its backticks (B491), and one tap copies it for the Mac (B493).
                     Text(markdown(L("To turn it off for Vercel use the Mac app or `\(Self.vercelOff)`: it disconnects Git and remembers the repository.",
                                     "Bei Vercel schaltest du es in der Mac-App oder mit `\(Self.vercelOff)` ab: Das trennt Git und merkt sich das Repository.")))
-                        .contextMenu { Button { UIPasteboard.general.string = Self.vercelOff } label: { Label(L("Copy command", "Befehl kopieren"), systemImage: "doc.on.doc") } }
-                    Button { UIPasteboard.general.string = Self.vercelOff } label: { Label(L("Copy command", "Befehl kopieren"), systemImage: "doc.on.doc") }
+                        .contextMenu { Button { Clip.copy(Self.vercelOff) } label: { Label(L("Copy command", "Befehl kopieren"), systemImage: "doc.on.doc") } }
+                    Button { Clip.copy(Self.vercelOff) } label: { Label(L("Copy command", "Befehl kopieren"), systemImage: "doc.on.doc") }
                         .font(.footnote)
                 }
                 if p.autoDeploy && p.provider == .render {

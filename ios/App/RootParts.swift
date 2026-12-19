@@ -29,6 +29,30 @@ struct WindowProbe: UIViewRepresentable {
     }
 }
 
+/// Notes every touch on the window without taking it: it never begins, so buttons, lists and scrolling get the touch as
+/// before. Feeds the lock after a time without a touch (IDEEN-74 F451).
+final class TouchSeen: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    var seen: @MainActor () -> Void = {}
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false; delaysTouchesBegan = false; delaysTouchesEnded = false
+        delegate = self
+    }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        seen()
+        state = .failed
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+    /// One per window.
+    static func install(on window: UIWindow?, seen: @escaping @MainActor () -> Void) {
+        guard let window else { return }
+        if let t = window.gestureRecognizers?.compactMap({ $0 as? TouchSeen }).first { t.seen = seen; return }
+        let t = TouchSeen(target: nil, action: nil); t.seen = seen
+        window.addGestureRecognizer(t)
+    }
+}
+
 /// A weak handle on the window, for "is this the window in front?".
 final class WindowRef {
     weak var window: UIWindow?
@@ -57,7 +81,26 @@ struct PrivacyCovers: ViewModifier {
                 // Screen recording or mirroring: the names stay out of it (IDEEN-12 C41).
                 else if captureShown { CapturedCover(store: store) }
             }
-            .background(WindowProbe { _, c in if captured != c { captured = c; if !c { store.showWhileCaptured = false } } }.allowsHitTesting(false))
+            .background(WindowProbe { w, c in
+                TouchSeen.install(on: w) { [weak s = store] in s?.lastTouch = Date() }
+                if captured != c { captured = c; if !c { store.showWhileCaptured = false } }
+            }.allowsHitTesting(false))
+            // The lock comes back after a time without a touch while the app is in front (IDEEN-74 F451, F452).
+            .task(id: phase == .active) {
+                guard phase == .active else { return }
+                store.lastTouch = Date()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(20))
+                    if idleDue { store.locked = true }
+                }
+            }
+    }
+
+    private var idleDue: Bool {
+        guard PhoneStore.lockOnOpen, !store.demo, !store.locked, !store.authenticating else { return false }
+        let d = UserDefaults.standard
+        let minutes = d.object(forKey: SessionGuard.idleKey) == nil ? SessionGuard.idleStandard : d.integer(forKey: SessionGuard.idleKey)
+        return SessionGuard.idleLocked(lastTouch: store.lastTouch, now: Date(), minutes: minutes, managedMax: ManagedConfig.current.maxLockGraceMinutes)
     }
 }
 

@@ -22,6 +22,8 @@ struct ConnectMacView: View {
     @State private var pollStopped = false
     @State private var showHelp = false
     @State private var found: LinkedKeys?
+    /// The text of the code in `found`, for the check words the Mac shows next to it (IDEEN-74 F478, F480).
+    @State private var foundCode = ""
     /// The code came from the clipboard: it is cleared once the keys are taken (a code holds keys).
     @State private var foundByPaste = false
     @State private var confirmForget = false
@@ -185,6 +187,14 @@ struct ConnectMacView: View {
                     .accessibilityLabel(item.given ? item.name : L("\(item.name): not in the code", "\(item.name): nicht im Code"))
             }
             Text(LinkWords.describe(k)).font(.footnote).foregroundStyle(.secondary)
+            // The Mac shows the same four words under its code: other words, the scanned code is not the one on your Mac.
+            if !foundCode.isEmpty {
+                Label(L("Check words: ", "Prüfwörter: ") + CheckWords.text(digest: SHA256.digest(Data(foundCode.utf8))), systemImage: "checkmark.shield")
+                    .font(.callout.monospaced())
+                Text(L("The Mac shows the same words under the code. Other words: discard and scan the code on your own Mac.",
+                       "Der Mac zeigt unter dem Code dieselben Wörter. Andere Wörter: verwerfen und den Code vom eigenen Mac scannen."))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
             let replaced = replaces(k)
             if !replaced.isEmpty {
                 Label(L("Replaces: \(replaced)", "Ersetzt: \(replaced)"), systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Color.warningText)
@@ -335,13 +345,13 @@ struct ConnectMacView: View {
         let n = LinkWords.items(k).filter(\.given).count
         Haptics.success()
         AccessibilityNotification.Announcement(plural(n, ("key taken", "Schlüssel übernommen"), ("keys taken", "Schlüssel übernommen"))).post()
-        found = nil
+        found = nil; foundCode = ""
         closeSoon()
     }
 
     private func discard() {
         if foundByPaste { UIPasteboard.general.items = []; foundByPaste = false }
-        found = nil
+        found = nil; foundCode = ""
     }
 
     /// The success is heard (and felt) before the sheet goes.
@@ -449,6 +459,7 @@ struct ConnectMacView: View {
                 return L("This code was already used. Show a new one on the Mac (Settings → iPhone).", "Dieser Code wurde schon benutzt. Zeig auf dem Mac einen neuen (Einstellungen → iPhone).")
             }
             found = k; scanError = nil
+            foundCode = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if Haptics.on { UINotificationFeedbackGenerator().notificationOccurred(.success) }
             return nil
         case .notOurs: return L("That is not a Deploy Center code. Scan the code in the Mac app under Settings → iPhone.", "Das ist kein Deploy-Center-Code. Scanne den Code aus der Mac-App unter Einstellungen → iPhone.")
