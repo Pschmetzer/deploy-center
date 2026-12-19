@@ -77,6 +77,7 @@ Menünamen ändern sich zwischen Versionen der Konsolen; gemeint ist immer die v
 | `requireApprovals` | Zahl | 0 bis 5 Freigaben für einen Produktions-Deploy, mindestens; deploy-center.json kann mehr verlangen. |
 | `freezeCalendar` | Liste | Zeiträume wie 2026-12-20/2027-01-02 oder 2026-12-20T18:00/2027-01-02T08:00: dann keine Produktions-Deploys. |
 | `showCosts` | true/false | false: Build-Kosten, Budgets und Ersparnis werden am Gerät nicht gezeigt. |
+| `reportRecipients` | Liste | E-Mail-Adressen, an die der geteilte Deploy-Bericht geht (höchstens 20). |
 
 Listen können echte Listen sein oder ein Text mit Kommas (manche Konsolen kennen keine Listen). Muster in `blockedProjects` und `readOnlyProjects` wirken wie die Rollen in deploy-center.json: der genaue Name in beliebiger Schreibung, `shop-*` (beginnt mit), `*-prod` (endet mit) oder `*` (alle).
 

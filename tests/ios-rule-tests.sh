@@ -60,6 +60,7 @@ case "$path" in
   repos/acme/shop/issues/*/events) n="${path#repos/acme/shop/issues/}"; n="${n%/events}"; jq -c --arg n "$n" '.events[$n] // []' "$APC" | answer ;;
   repos/acme/shop/collaborators/*/permission) u="${path#*/collaborators/}"; u="${u%/permission}"
     jq -c --arg u "$u" 'if (.writers | index($u)) then {role_name:"write"} else {role_name:"read"} end' "$APC" | answer ;;
+  orgs/acme/members/*) u="${path#orgs/acme/members/}"; jq -e --arg u "$u" '(.orgMembers // []) | index($u)' "$APC" >/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
 esac
 GH
@@ -69,7 +70,7 @@ aout="$(PATH="$abin:$PATH" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 DEPLOYS_NOW="fri 10:0
   n="$(jq length "$ACASES")"; i=0
   while [ "$i" -lt "$n" ]; do
     APC="$(mktemp)"; export APC; jq -c ".[$i]" "$ACASES" > "$APC"
-    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")")"
+    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")" false "$(jq -r ".membersOnly // false" "$APC")")"
     eff="$(jq -c "if .validHours then {projects:{shop:{approvalsValidHours:{value:.validHours}}}} else {} end" "$APC")"
     a="$(team_expire "$eff" shop "$a")"
     jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort), blocked:([(.blocked // [])[].user] | sort), wantBlocked:((\$c[0].changesRequested // []) | sort)}" <<<"$a"

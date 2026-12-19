@@ -1151,6 +1151,7 @@ runAccessReviewTests()
 runKeyPolicyTests()
 runChangeWindowTests()
 runChangeLogTests()
+runReportTests(fixtures: fixture("").path)
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
@@ -1428,6 +1429,14 @@ do {
     check(ScreenInput.parse(Data(#"{"k":"tap","x":1.5,"y":0}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"key","t":"x"}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"scroll","dy":99999}"#.utf8)) == nil && ScreenInput.parse(Data("x".utf8)) == nil, "screen: a position outside the screen or an unknown input is dropped")
     let info = ScreenInfo(dev: "ph", hosts: ["192.168.1.5"], port: 50000, fp: fp, token: "t", exp: 100, control: false)
     check(info.usable(now: 99) && !info.usable(now: 100) && !ScreenInfo(dev: "ph", hosts: ["8.8.8.8"], port: 50000, fp: fp, token: "t", exp: 100, control: false).usable(now: 1) && !ScreenInfo(dev: "ph", hosts: [], port: 1, fp: fp, token: "t", exp: 100, control: false).usable(now: 1), "screen: the connection data holds 60 s and only own-network addresses")
+    // Before the sign-in: one auth message only; anything else closes that connection (the Mac never ends the session for it)
+    func gate(_ parts: [(ScreenMsg, Data)], raw: Data = Data()) -> ScreenGate { var b = raw; for (t, d) in parts { b.append(ScreenMsg.encode(t, d)) }; return ScreenGate.beforeSignIn(&b) }
+    check(gate([(.auth, Data("{}".utf8))]) == .auth(Data("{}".utf8)), "screen gate: a single sign-in is checked")
+    check(gate([]) == .wait && gate([], raw: Data([0, 0, 0, 9])) == .wait, "screen gate: half a message waits")
+    check(gate([(.bye, Data("{}".utf8))]) == .close && gate([(.input, ScreenInput.tap(x: 0.5, y: 0.5).json)]) == .close, "screen gate: bye or input before the sign-in closes the connection")
+    check(gate([(.auth, Data("{}".utf8)), (.input, Data("{}".utf8))]) == .close, "screen gate: more than the sign-in closes the connection")
+    check(gate([], raw: Data([0, 0, 0, 0, 2])) == .close && gate([], raw: Data("GET / HTTP/1.1\r\n\r\n".utf8)) == .close, "screen gate: bytes that are no message close the connection")
+    check(gate([(.auth, Data(repeating: 65, count: ScreenGate.maxBytes))]) == .close, "screen gate: a big sign-in closes the connection")
     check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
 }
 

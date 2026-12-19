@@ -221,3 +221,53 @@
     if (e.key === '/' && tag !== 'input' && tag !== 'textarea' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); q.focus(); }
   });
 })();
+
+// The changelog page: show every line, or only those for admins (Admin:) or about security (Security:). Headings of
+// releases with no such line are hidden while a filter is on. Nothing is kept; a reload shows everything again.
+(function () {
+  'use strict';
+  if (!/\/docs\/changelog\/$/.test(location.pathname)) return;
+  var main = document.querySelector('main'), first = main && main.querySelector('h2');
+  if (!first) return;
+  var box = document.createElement('p');
+  box.className = 'changelog-filter';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Show lines');
+  var live = document.createElement('span');
+  live.className = 'sr'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
+  function apply(prefix) {
+    var shown = 0;
+    main.querySelectorAll('li').forEach(function (li) {
+      var t = li.textContent.replace(/^\s+/, '');
+      li.hidden = !!prefix && t.indexOf(prefix) !== 0;
+      if (!li.hidden && prefix) shown++;
+    });
+    // a release (h2 up to the next h2): its headings and lists go when nothing in it is shown
+    var heads = main.querySelectorAll('h2');
+    heads.forEach(function (h) {
+      var part = [], n = h.nextElementSibling;
+      while (n && n.tagName !== 'H2') { part.push(n); n = n.nextElementSibling; }
+      var any = !prefix || part.some(function (e) { return e.querySelector && e.querySelector('li:not([hidden])'); });
+      h.hidden = !any;
+      var has = function (e) { return !!(e && e.tagName === 'UL' && e.querySelector('li:not([hidden])')); };
+      part.forEach(function (e) {
+        if (!prefix) e.hidden = false;
+        else if (e.tagName === 'H3') e.hidden = !has(e.nextElementSibling);   // "Added", "Fixed" …: only over a list that shows lines
+        else e.hidden = !has(e);                                             // a list shows when a line in it does; text goes
+      });
+    });
+    live.textContent = prefix ? shown + ' lines with ' + prefix : 'All lines';
+  }
+  [['All', ''], ['Admin', 'Admin:'], ['Security', 'Security:']].forEach(function (o, i) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = o[0];
+    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', function () {
+      box.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      apply(o[1]);
+    });
+    box.appendChild(b);
+  });
+  box.appendChild(live);
+  first.parentNode.insertBefore(box, first);
+})();
