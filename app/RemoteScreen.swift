@@ -2,6 +2,8 @@
 // after `screen.open` from a paired phone (signed, Face ID on the phone) was accepted by `deploys remote exec`: then this file opens a TLS 1.3
 // listener with a certificate made for this session, writes where to connect into the Keychain channel (`screen.info`, valid 60 s, one token),
 // and only the phone that signs token + challenge + certificate with its key gets frames. Peers outside the own network are refused.
+// Until a connection has signed in it holds no place: each gets its own challenge and 15 s, may send one `auth` and nothing else
+// (ScreenGate), and whatever it does wrong closes that connection only, never the session. A session nobody signs in to ends by itself.
 // A menu bar item says "iPhone is watching" and ends it; a session ends after 30 minutes, on revoke or when the phone goes.
 
 import AppKit
@@ -15,6 +17,8 @@ import Security
 final class RemoteScreen: NSObject, ObservableObject {
     static let shared = RemoteScreen()
     static let limit: TimeInterval = 1800
+    /// screen.info holds 60 s, an answer may take 15 s more: a session nobody signed in to by then ends.
+    static let signInLimit: TimeInterval = 75
 
     @Published var watching: String?
     private var listener: NWListener?
@@ -23,7 +27,17 @@ final class RemoteScreen: NSObject, ObservableObject {
     private var output: FrameOut?
     private var item: NSStatusItem?
     private var timer: Timer?
-    private var token = "", dev = "", control = false, nonce = Data(), fp = "", buffer = Data(), authed = false, deadline = Date.distantPast
+    private var token = "", dev = "", control = false, fp = "", buffer = Data(), authed = false, deadline = Date.distantPast, signInBy = Date.distantPast
+    /// This session: a timer of an earlier one never touches a later one.
+    private var session = UUID()
+    /// Connections that have not signed in yet, each with its own challenge and buffer. None of them is `conn`.
+    private var pending: [ObjectIdentifier: Pending] = [:]
+    private var refusals = 0
+
+    @MainActor private final class Pending {
+        let c: NWConnection; let nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255) }); var buffer = Data()
+        init(_ c: NWConnection) { self.c = c }
+    }
 
     /// `screen.open` was accepted for this phone. Everything that can fail ends in `stop` with its reason in the journal.
     func open(dev: String) async {
@@ -32,18 +46,19 @@ final class RemoteScreen: NSObject, ObservableObject {
         guard st["dev"] as? String == dev, let exp = st["exp"] as? Int, exp > Int(Date().timeIntervalSince1970) else { return }
         guard CGPreflightScreenCaptureAccess() else { CGRequestScreenCaptureAccess(); await note("refused: Screen Recording is not allowed for Deploy Center"); return }
         control = (st["control"] as? Bool ?? false) && AXIsProcessTrusted()
-        self.dev = dev; token = ScreenAuth.newToken(); authed = false; buffer = Data()
+        self.dev = dev; token = ScreenAuth.newToken(); authed = false; buffer = Data(); pending = [:]; refusals = 0; session = UUID()
         do {
             let (identity, certDER) = try Self.makeIdentity()
             fp = ScreenAuth.fingerprint(certDER: certDER)
+            guard let secIdentity = sec_identity_create(identity) else { throw NSError(domain: "screen", code: 2, userInfo: [NSLocalizedDescriptionKey: "identity"]) }
             let tls = NWProtocolTLS.Options()
             sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
-            sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sec_identity_create(identity)!)
+            sec_protocol_options_set_local_identity(tls.securityProtocolOptions, secIdentity)
             let l = try NWListener(using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
             l.stateUpdateHandler = { [weak self] s in Task { @MainActor in self?.listenerState(s) } }
             l.newConnectionHandler = { [weak self] c in Task { @MainActor in self?.accept(c) } }
             listener = l; l.start(queue: .main)
-            deadline = Date().addingTimeInterval(Self.limit)
+            deadline = Date().addingTimeInterval(Self.limit); signInBy = Date().addingTimeInterval(Self.signInLimit)
             timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in Task { @MainActor in self?.tick() } }
             await note("opened for \(dev), waiting for the phone (control \(control ? "on" : "off"))")
         } catch { await stop("could not start: \(error.localizedDescription)") }
@@ -61,40 +76,88 @@ final class RemoteScreen: NSObject, ObservableObject {
         }
     }
 
+    /// A new connection gets a challenge and 15 s of its own. It takes the session only once it has signed in.
     private func accept(_ c: NWConnection) {
-        guard conn == nil, case let .hostPort(host, _) = c.endpoint, ScreenNet.allowed(host: "\(host)".split(separator: "%").first.map(String.init) ?? "") else { c.cancel(); return }
-        conn = c; listener?.newConnectionHandler = nil
-        c.stateUpdateHandler = { [weak self] s in if case .failed = s { Task { @MainActor in await self?.stop("the phone went") } }; if case .cancelled = s { Task { @MainActor in await self?.stop("the phone went") } } }
+        guard listener != nil, conn == nil, pending.count < ScreenGate.maxPending, case let .hostPort(host, _) = c.endpoint,
+              ScreenNet.allowed(host: "\(host)".split(separator: "%").first.map(String.init) ?? "") else { c.cancel(); return }
+        let p = Pending(c), key = ObjectIdentifier(c), sid = session
+        pending[key] = p
+        c.stateUpdateHandler = { [weak self, weak c] s in
+            switch s {
+            case .failed, .cancelled: if let c { Task { @MainActor in await self?.gone(c) } }
+            default: break
+            }
+        }
         c.start(queue: .main)
-        nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
-        send(.challenge, nonce)
+        c.send(content: ScreenMsg.encode(.challenge, p.nonce), completion: .contentProcessed { _ in })
         receive(c)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in if self?.authed == false { Task { @MainActor in await self?.stop("no valid answer in 15 s") } } }
+        // Bound to this session and this connection: it closes only this one, and only if it is still waiting.
+        DispatchQueue.main.asyncAfter(deadline: .now() + ScreenGate.answerSeconds) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.session == sid, self.pending[key]?.c === c else { return }
+                self.drop(c, "no valid answer in 15 s")
+            }
+        }
+    }
+
+    /// A connection ended: the phone's ends the session, a waiting one is only forgotten.
+    private func gone(_ c: NWConnection) async {
+        if c === conn { await stop("the phone went") } else if pending[ObjectIdentifier(c)]?.c === c { pending[ObjectIdentifier(c)] = nil }
+    }
+
+    /// Closes a connection that has not signed in. The session goes on; the journal names the first few refusals.
+    private func drop(_ c: NWConnection, _ reason: String?) {
+        let key = ObjectIdentifier(c)
+        guard pending[key]?.c === c else { return }
+        pending[key] = nil; c.cancel()
+        if let reason, refusals < 5 { refusals += 1; Task { await note("refused a connection: \(reason)") } }
     }
 
     private func receive(_ c: NWConnection) {
         c.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, done, err in
             Task { @MainActor in
-                guard let self, c === self.conn else { return }
-                if let data { self.buffer.append(data); await self.handle() }
-                if done || err != nil { await self.stop("the phone went") } else { self.receive(c) }
+                guard let self else { return }
+                if c === self.conn {
+                    if let data { self.buffer.append(data); await self.handle() }
+                } else if let p = self.pending[ObjectIdentifier(c)], p.c === c {
+                    if let data { p.buffer.append(data); await self.handlePending(p) }
+                } else { return }   // closed in the meantime
+                if c === self.conn {
+                    if done || err != nil { await self.stop("the phone went") } else { self.receive(c) }
+                } else if self.pending[ObjectIdentifier(c)]?.c === c {
+                    if done || err != nil { self.drop(c, nil) } else { self.receive(c) }
+                }
             }
         }
     }
 
+    /// Before the sign-in: one `auth` and nothing else. A wrong one closes this connection, not the session.
+    private func handlePending(_ p: Pending) async {
+        switch ScreenGate.beforeSignIn(&p.buffer) {
+        case .wait: return
+        case .close: drop(p.c, "data other than the sign-in")
+        case .auth(let payload):
+            guard signedIn(payload, nonce: p.nonce) else { drop(p.c, "a sign-in that does not fit"); return }
+            pending[ObjectIdentifier(p.c)] = nil
+            for o in pending.values { o.c.cancel() }; pending = [:]   // the place is taken: the others go
+            conn = p.c; buffer = Data(); authed = true; token = ""   // one use: the token is gone
+            PhoneLink.deleteItem("screen.info")
+            await startCapture()
+        }
+    }
+
+    private func signedIn(_ payload: Data, nonce: Data) -> Bool {
+        guard !authed, !token.isEmpty, let o = try? JSONSerialization.jsonObject(with: payload) as? [String: String],
+              let pem = try? String(contentsOfFile: Self.devicePEM(dev), encoding: .utf8), let key = try? RemoteKey.publicKey(pem: pem) else { return false }
+        return ScreenAuth.verify(dev: o["dev"] ?? "", token: o["token"] ?? "", sig: o["sig"] ?? "", nonce: nonce, certFingerprint: fp, expectDev: dev, expectToken: token, key: key)
+    }
+
+    /// After the sign-in: the phone's own messages. Only the signed-in phone gets here.
     private func handle() async {
         guard let msgs = ScreenMsg.decode(&buffer) else { await stop("bad data from the phone"); return }
         for (t, p) in msgs {
             switch t {
-            case .auth where !authed:
-                guard let o = try? JSONSerialization.jsonObject(with: p) as? [String: String], let pem = try? String(contentsOfFile: Self.devicePEM(dev), encoding: .utf8),
-                      let key = try? RemoteKey.publicKey(pem: pem),
-                      ScreenAuth.verify(dev: o["dev"] ?? "", token: o["token"] ?? "", sig: o["sig"] ?? "", nonce: nonce, certFingerprint: fp, expectDev: dev, expectToken: token, key: key)
-                else { await stop("the phone could not prove itself"); return }
-                authed = true; token = ""   // one use: the token is gone
-                PhoneLink.deleteItem("screen.info")
-                await startCapture()
-            case .input where authed && control: perform(ScreenInput.parse(p))
+            case .input where control: perform(ScreenInput.parse(p))
             case .bye: await stop("the phone ended it"); return
             default: break
             }
@@ -160,13 +223,15 @@ final class RemoteScreen: NSObject, ObservableObject {
 
     private func tick() {
         if Date() > deadline { Task { await stop("the 30 minutes are over") } }
+        if !authed, Date() > signInBy { Task { await stop("no phone signed in in time") } }
         if FileManager.default.fileExists(atPath: Self.dir + "/screen.stop") { try? FileManager.default.removeItem(atPath: Self.dir + "/screen.stop"); Task { await stop("ended from the iPhone or the Mac") } }
         if !FileManager.default.fileExists(atPath: Self.devicePEM(dev)) { Task { await stop("the phone was removed") } }
     }
 
     func stop(_ reason: String) async {
-        guard listener != nil || conn != nil || stream != nil else { return }
-        listener?.cancel(); listener = nil
+        guard listener != nil || conn != nil || stream != nil || !pending.isEmpty else { return }
+        listener?.cancel(); listener = nil; session = UUID()
+        for p in pending.values { p.c.cancel() }; pending = [:]
         if let c = conn { send(.bye, Data(#"{"reason":"ended"}"#.utf8)); c.cancel() }; conn = nil
         try? await stream?.stopCapture(); stream = nil; output = nil
         timer?.invalidate(); timer = nil
@@ -228,10 +293,15 @@ final class RemoteScreen: NSObject, ObservableObject {
         try openssl(["req", "-new", "-x509", "-key", k, "-sha256", "-days", "1", "-subj", "/CN=deploy-center-screen", "-out", c])
         try openssl(["pkcs12", "-export", "-inkey", k, "-in", c, "-out", x, "-passout", "env:DCP"])
         var items: CFArray?
+        let fail = NSError(domain: "screen", code: 1, userInfo: [NSLocalizedDescriptionKey: "identity"])
+        // No force cast: the item is checked to be a SecIdentity before it is used as one.
         guard SecPKCS12Import(try Data(contentsOf: URL(fileURLWithPath: x)) as CFData, [kSecImportExportPassphrase as String: pass] as CFDictionary, &items) == errSecSuccess,
-              let d = (items as? [[String: Any]])?.first, let id = d[kSecImportItemIdentity as String] else { throw NSError(domain: "screen", code: 1, userInfo: [NSLocalizedDescriptionKey: "identity"]) }
-        let identity = id as! SecIdentity
-        var cert: SecCertificate?; SecIdentityCopyCertificate(identity, &cert)
-        return (identity, SecCertificateCopyData(cert!) as Data)
+              let d = (items as? [[String: Any]])?.first, let item = d[kSecImportItemIdentity as String] else { throw fail }
+        let ref = item as AnyObject
+        guard CFGetTypeID(ref) == SecIdentityGetTypeID() else { throw fail }
+        let identity = unsafeDowncast(ref, to: SecIdentity.self)
+        var cert: SecCertificate?
+        guard SecIdentityCopyCertificate(identity, &cert) == errSecSuccess, let cert else { throw fail }
+        return (identity, SecCertificateCopyData(cert) as Data)
     }
 }
