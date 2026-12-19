@@ -1,0 +1,20 @@
+{
+  "about": "Shared by tests/policy-rules-tests.sh (lib/teampolicy.sh) and ios/Tests/team-policy-tests.swift (TeamPolicy.swift): the same globs match the same paths, the same messages are reverts.",
+  "globs": [
+    { "globs": ["migrations/"], "paths": ["migrations/001.sql", "app/migrations/002.sql", "src/app.ts"], "match": ["app/migrations/002.sql", "migrations/001.sql"] },
+    { "globs": ["/migrations/"], "paths": ["migrations/001.sql", "app/migrations/002.sql"], "match": ["migrations/001.sql"] },
+    { "globs": ["*.sql"], "paths": ["a.sql", "db/b.sql", "c.sqlx"], "match": ["a.sql", "db/b.sql"] },
+    { "globs": ["src/**/auth.ts"], "paths": ["src/auth.ts", "src/lib/deep/auth.ts", "lib/auth.ts"], "match": ["src/auth.ts", "src/lib/deep/auth.ts"] },
+    { "globs": ["infra/*.tf"], "paths": ["infra/main.tf", "infra/mod/x.tf", "other/infra/main.tf"], "match": ["infra/main.tf"] },
+    { "globs": ["file?.txt"], "paths": ["file1.txt", "file12.txt", "a/file2.txt"], "match": ["a/file2.txt", "file1.txt"] },
+    { "globs": ["vercel.json", "render.yaml"], "paths": ["vercel.json", "apps/shop/vercel.json", "render.yml"], "match": ["apps/shop/vercel.json", "vercel.json"] },
+    { "globs": ["a.b"], "paths": ["a.b", "axb"], "match": ["a.b"] }
+  ],
+  "reverts": [
+    { "message": "Revert \"Add checkout\"\n\nThis reverts commit 0123456789abcdef0123456789abcdef01234567.", "revert": true },
+    { "message": "fix: undo the flag\n\nThis reverts commit abcdef1.", "revert": true },
+    { "message": "Reverting is hard", "revert": false },
+    { "message": "revert \"lower case is not git's\"", "revert": false },
+    { "message": "Add a revert button", "revert": false }
+  ]
+}

@@ -1378,59 +1378,59 @@ diese Lücke zuerst.
 
 ## X. Lieferkette und Repository-Sicherheit (lesend, mobil sichtbar)
 
-1281. Dependabot-/Security-Alerts je Repo zählen (`/repos/<r>/dependabot/alerts?state=open`) und vor dem Deploy zeigen. — `ClientGitHub.swift` — bekannte Lücken vor dem Live-Gang — M — Mac
-1282. Reine Logik Alert-Schwere zählen (critical/high/medium/low). — neu `SecurityAlerts.swift` — testbar — S — Cloud
-1283. Teamdatei `blockOnCriticalAlerts`: Deploy gesperrt bei offenem kritischem Alert, der im wartenden Stand nicht behoben ist. — Schema, `Policy.swift`, `lib/team.sh` — Lieferkette — M — Cloud
-1284. CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. — Tests — Gleichstand — S — Cloud
-1285. Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. — `ClientGitHub.swift` — Leak sichtbar — S — Mac
-1286. Code-Scanning-Alerts zählen. — `ClientGitHub.swift` — Qualität — S — Mac
-1287. Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). — `ProjectDetail.swift` — Blick vor Deploy — S — Mac
-1288. Filter `is:vulnerable`. — `ListQuery.swift` — Liste abarbeiten — S — Cloud
-1289. Mitteilung neuer kritischer Alert (einmal). — `NotePlan.swift` — schnell reagieren — S — Cloud
-1290. Wartende Commits ändern Lockfiles → Hinweis „Abhängigkeiten geändert“. — `RiskHint` — Lieferketten-Risiko — S — Cloud
-1291. Reine Logik Lockfile-Erkennung (package-lock, yarn.lock, pnpm-lock, Gemfile.lock, poetry.lock, go.sum, Cargo.lock). — `RiskHint` — testbar — S — Cloud
-1292. Wartende Commits ändern CI-Workflows → Hinweis „Pipeline geändert“. — `RiskHint` — Angriffsweg — S — Cloud
-1293. Wartende Commits ändern `deploy-center.json` → Hinweis „Teamregeln geändert“. — `RiskHint` — Manipulation — S — Cloud
-1294. Wartende Commits ändern `CODEOWNERS` → Hinweis. — `RiskHint` — Manipulation — S — Cloud
-1295. Wartende Commits ändern `vercel.json`/`render.yaml` (Build-Befehl) → Hinweis. — `RiskHint` — Konfig-Change — S — Cloud
-1296. Teamdatei `sensitivePaths` mit eigenen Mustern → zusätzliche Freigabe. — Schema, `Approvals.swift`, `lib/team.sh` — fachlich — M — Cloud
-1297. Reine Logik Pfadmuster (glob, `**`). — `CodeOwners.swift` wiederverwenden — testbar — S — Cloud
-1298. Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. — Snapshot — Lieferkette mobil — S — Cloud
-1299. Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). — Snapshot — Härtung — S — Cloud
+1281. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen (`/repos/<r>/dependabot/alerts?state=open`) und vor dem Deploy zeigen. — `ClientGitHub.swift` — bekannte Lücken vor dem Live-Gang — M — Mac
+1282. ✅ (`SupplyChain.count`) Reine Logik Alert-Schwere zählen (critical/high/medium/low). — neu `SecurityAlerts.swift` — testbar — S — Cloud
+1283. ✅ (CLI `lib/teampolicy.sh`, App `TeamPolicy.swift`) Teamdatei `blockOnCriticalAlerts`: Deploy gesperrt bei offenem kritischem Alert, der im wartenden Stand nicht behoben ist. — Schema, `Policy.swift`, `lib/team.sh` — Lieferkette — M — Cloud
+1284. ⏭ (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen. — Tests — Gleichstand — S — Cloud
+1285. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. — `ClientGitHub.swift` — Leak sichtbar — S — Mac
+1286. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. — `ClientGitHub.swift` — Qualität — S — Mac
+1287. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `SupplyChain.line`) Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). — `ProjectDetail.swift` — Blick vor Deploy — S — Mac
+1288. ⏭ (ListQuery nur mit Xcode testbar; Prädikat `SupplyChain.matchesVulnerable`) Filter `is:vulnerable`. — `ListQuery.swift` — Liste abarbeiten — S — Cloud
+1289. ✅ (`SupplyChain.newCritical`; Einbau in NotePlan mit Xcode) Mitteilung neuer kritischer Alert (einmal). — `NotePlan.swift` — schnell reagieren — S — Cloud
+1290. ✅ (`SupplyChain.hints`) Wartende Commits ändern Lockfiles → Hinweis „Abhängigkeiten geändert“. — `RiskHint` — Lieferketten-Risiko — S — Cloud
+1291. ✅ (`SupplyChain.isLockfile`) Reine Logik Lockfile-Erkennung (package-lock, yarn.lock, pnpm-lock, Gemfile.lock, poetry.lock, go.sum, Cargo.lock). — `RiskHint` — testbar — S — Cloud
+1292. ✅ (`SupplyChain.hints`) Wartende Commits ändern CI-Workflows → Hinweis „Pipeline geändert“. — `RiskHint` — Angriffsweg — S — Cloud
+1293. ✅ (`SupplyChain.hints`) Wartende Commits ändern `deploy-center.json` → Hinweis „Teamregeln geändert“. — `RiskHint` — Manipulation — S — Cloud
+1294. ✅ (`SupplyChain.hints`) Wartende Commits ändern `CODEOWNERS` → Hinweis. — `RiskHint` — Manipulation — S — Cloud
+1295. ✅ (`SupplyChain.hints`) Wartende Commits ändern `vercel.json`/`render.yaml` (Build-Befehl) → Hinweis. — `RiskHint` — Konfig-Change — S — Cloud
+1296. ✅ (CLI und `TeamPolicy.evaluate`) Teamdatei `sensitivePaths` mit eigenen Mustern → zusätzliche Freigabe. — Schema, `Approvals.swift`, `lib/team.sh` — fachlich — M — Cloud
+1297. ✅ (`TeamPolicy.globPattern`, Fixture geteilt mit bash) Reine Logik Pfadmuster (glob, `**`). — `CodeOwners.swift` wiederverwenden — testbar — S — Cloud
+1298. ⏭ (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot. — Snapshot — Lieferkette mobil — S — Cloud
+1299. ⏭ (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis). — Snapshot — Härtung — S — Cloud
 1300. ✅ (Schema `sbomUrl`, in `deploys changes`) SBOM-Verweis je Projekt (Teamdatei `sbomUrl`). — Schema — Nachweis — S — Cloud
-1301. Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build attestiert ist. — `ClientGitHub.swift` — SLSA — M — Mac
-1302. Reine Logik Attestations-Antwort → ja/nein/unbekannt. — neu — testbar — S — Cloud
-1303. Doku: SLSA-Stufen und was Deploy Center zeigt. — `docs/COMPLIANCE.md` — Einordnung — S — Cloud
-1304. Commits mit `[skip ci]` im wartenden Stand → Hinweis (ungeprüft). — `RiskHint` — Qualität — S — Cloud
-1305. Force-Push auf Produktionszweig erkannt (Vergleich mit letztem bekannten Stand) → Warnung. — `PendingInfo.swift` — Manipulation — M — Cloud
-1306. Reine Logik: letzter deployter SHA nicht Vorfahr des Kopfes → Force-Push-Verdacht. — `PendingInfo.swift` (compare `status: diverged`) — testbar — S — Cloud
-1307. CLI gleicher Hinweis in `deploys status`. — `deploys` — Gleichstand — S — Cloud
-1308. Tags signiert? Anzeige bei Release-Tags. — `ClientGitHub.swift` — Herkunft — S — Mac
-1309. Bot-Commits (Dependabot, Renovate) zählen getrennt. — `PendingInfo.swift` — Einordnung — S — Cloud
-1310. Hinweis „nur Bot-Änderungen“ → niedriges Risiko, aber Lockfiles geändert. — `RiskHint` — differenziert — S — Cloud
+1301. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build attestiert ist. — `ClientGitHub.swift` — SLSA — M — Mac
+1302. ✅ (`SupplyChain.attested`) Reine Logik Attestations-Antwort → ja/nein/unbekannt. — neu — testbar — S — Cloud
+1303. ✅ (docs/COMPLIANCE.md „Supply chain (SLSA)“) Doku: SLSA-Stufen und was Deploy Center zeigt. — `docs/COMPLIANCE.md` — Einordnung — S — Cloud
+1304. ✅ (`SupplyChain.skipsCI`) Commits mit `[skip ci]` im wartenden Stand → Hinweis (ungeprüft). — `RiskHint` — Qualität — S — Cloud
+1305. ✅ (`SupplyChain.forcePushSuspected`, Text; Anzeige mit Xcode) Force-Push auf Produktionszweig erkannt (Vergleich mit letztem bekannten Stand) → Warnung. — `PendingInfo.swift` — Manipulation — M — Cloud
+1306. ✅ (`SupplyChain.forcePushSuspected`) Reine Logik: letzter deployter SHA nicht Vorfahr des Kopfes → Force-Push-Verdacht. — `PendingInfo.swift` (compare `status: diverged`) — testbar — S — Cloud
+1307. ⏭ (`deploys` ist an der Größengrenze, und `status` bräuchte einen GitHub-Abruf je Projekt) CLI gleicher Hinweis in `deploys status`. — `deploys` — Gleichstand — S — Cloud
+1308. ⏭ (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? Anzeige bei Release-Tags. — `ClientGitHub.swift` — Herkunft — S — Mac
+1309. ✅ (`SupplyChain.authors`) Bot-Commits (Dependabot, Renovate) zählen getrennt. — `PendingInfo.swift` — Einordnung — S — Cloud
+1310. ✅ (`SupplyChain.botsOnlyLine`) Hinweis „nur Bot-Änderungen“ → niedriges Risiko, aber Lockfiles geändert. — `RiskHint` — differenziert — S — Cloud
 
 ## Y. Admin-Überblick auf iPad und iPhone
 
-1311. Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. — neu `AdminView` — eine Stelle — L — Mac
-1312. Reine Logik Admin-Kacheln (Zahlen und Ampeln) aus vorhandenen Logiken. — neu `AdminSummary.swift` — testbar — S — Cloud
-1313. Admin-Kachel „Projekte ohne Regeln“. — `AdminSummary.swift` — Lücken — S — Cloud
-1314. Admin-Kachel „Ausnahmen laufen ab“. — `AdminSummary.swift` — Pflege — S — Cloud
-1315. Admin-Kachel „Break-Glass offen“. — `AdminSummary.swift` — Nachbereitung — S — Cloud
-1316. Admin-Kachel „Schlüssel älter als Policy“. — `AdminSummary.swift` — Rotation — S — Cloud
-1317. Admin-Kachel „Freigaben warten länger als 1 Tag“. — `AdminSummary.swift` — Fluss — S — Cloud
-1318. Admin-Kachel „Deploys außerhalb Regeln (7 Tage)“. — `AdminSummary.swift` — Kontrolle — S — Cloud
-1319. Admin-Kachel „Org-Hygiene-Punkte“. — `AdminSummary.swift` — Sicherheit — S — Cloud
-1320. Admin-Bericht als Text teilen. — `AdminSummary.swift` — Management — S — Cloud
-1321. Admin-Tab per MDM ausblendbar. — `ManagedConfig.swift` — schlank — S — Cloud
-1322. iPad: Admin-Tab mit Drei-Spalten (Kachel → Liste → Detail). — Views — Arbeitsplatz — M — Mac
-1323. Tastaturkürzel im Admin-Tab (⌘⇧A). — `Shortcuts.swift` — schnell — S — Mac
-1324. Admin-Tab Daten-Aktualität je Kachel. — Views — Ehrlichkeit — S — Mac
-1325. Admin-Tab Demo-Daten. — `DemoExtras.swift` — Vorführung — S — Cloud
-1326. Leerer Admin-Zustand mit Einstiegs-Checkliste (1166). — Views — Einführung — S — Mac
-1327. Admin-Kachel „Repos ohne Teamdatei“ (aus Snapshot-Repos). — `AdminSummary.swift` — Abdeckung — S — Cloud
-1328. Admin-Kachel „Mitglieder ohne 2FA“ (601). — `AdminSummary.swift` — Sicherheit — S — Cloud
-1329. Admin-Kachel „Kosten über Budget“. — `AdminSummary.swift` — Finanzen — S — Cloud
-1330. Admin-Kachel „Offene kritische Alerts“. — `AdminSummary.swift` — Lieferkette — S — Cloud
+1311. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Kacheln `AdminSummary.tiles`) Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. — neu `AdminView` — eine Stelle — L — Mac
+1312. ✅ (`AdminSummary.tiles`) Reine Logik Admin-Kacheln (Zahlen und Ampeln) aus vorhandenen Logiken. — neu `AdminSummary.swift` — testbar — S — Cloud
+1313. ✅ (`AdminSummary`) Admin-Kachel „Projekte ohne Regeln“. — `AdminSummary.swift` — Lücken — S — Cloud
+1314. ✅ (`AdminSummary`) Admin-Kachel „Ausnahmen laufen ab“. — `AdminSummary.swift` — Pflege — S — Cloud
+1315. ✅ (`AdminSummary`) Admin-Kachel „Break-Glass offen“. — `AdminSummary.swift` — Nachbereitung — S — Cloud
+1316. ✅ (`AdminSummary`) Admin-Kachel „Schlüssel älter als Policy“. — `AdminSummary.swift` — Rotation — S — Cloud
+1317. ✅ (`AdminSummary`) Admin-Kachel „Freigaben warten länger als 1 Tag“. — `AdminSummary.swift` — Fluss — S — Cloud
+1318. ✅ (`AdminSummary`) Admin-Kachel „Deploys außerhalb Regeln (7 Tage)“. — `AdminSummary.swift` — Kontrolle — S — Cloud
+1319. ✅ (`AdminSummary`) Admin-Kachel „Org-Hygiene-Punkte“. — `AdminSummary.swift` — Sicherheit — S — Cloud
+1320. ✅ (`AdminSummary.report`) Admin-Bericht als Text teilen. — `AdminSummary.swift` — Management — S — Cloud
+1321. ⏭ (den Admin-Tab gibt es noch nicht (1311); der MDM-Schlüssel kommt mit ihm) Admin-Tab per MDM ausblendbar. — `ManagedConfig.swift` — schlank — S — Cloud
+1322. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) iPad: Admin-Tab mit Drei-Spalten (Kachel → Liste → Detail). — Views — Arbeitsplatz — M — Mac
+1323. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Tastaturkürzel im Admin-Tab (⌘⇧A). — `Shortcuts.swift` — schnell — S — Mac
+1324. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Tile.asOf` liegt bereit) Admin-Tab Daten-Aktualität je Kachel. — Views — Ehrlichkeit — S — Mac
+1325. ✅ (`AdminSummary.demo`) Admin-Tab Demo-Daten. — `DemoExtras.swift` — Vorführung — S — Cloud
+1326. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Leerer Admin-Zustand mit Einstiegs-Checkliste (1166). — Views — Einführung — S — Mac
+1327. ✅ (`AdminSummary`) Admin-Kachel „Repos ohne Teamdatei“ (aus Snapshot-Repos). — `AdminSummary.swift` — Abdeckung — S — Cloud
+1328. ✅ (`AdminSummary`) Admin-Kachel „Mitglieder ohne 2FA“ (601). — `AdminSummary.swift` — Sicherheit — S — Cloud
+1329. ✅ (`AdminSummary`) Admin-Kachel „Kosten über Budget“. — `AdminSummary.swift` — Finanzen — S — Cloud
+1330. ✅ (`AdminSummary`) Admin-Kachel „Offene kritische Alerts“. — `AdminSummary.swift` — Lieferkette — S — Cloud
 
 ## Z. CLI-Ergänzungen für Team und Enterprise (bash 3.2, Mac und CI)
 
@@ -1467,185 +1467,185 @@ diese Lücke zuerst.
 
 ## Nachträge: Querschnitt und Feinheiten
 
-1361. Zeit-Anzeige in Audit/Freigabe immer absolut + relativ („14:02 · vor 5 min“). — Views — eindeutig — S — Mac
-1362. Reine Logik Zeitformat en/de mit Zeitzonenkürzel bei Abweichung von Teamzeit. — neu — testbar — S — Cloud
-1363. Teamzeit vs. Gerätezeit-Hinweis global einmalig („Team: Europe/Berlin“). — Views — Klarheit — S — Mac
-1364. Policy-Gründe in Siri gesprochen („Freeze bis Montag“). — `Spoken.swift` — Sprachnutzer — S — Cloud
-1365. Policy-Gründe in Kurzbefehl-Fehlern. — `Intents.swift` — Automationen — S — Mac
-1366. Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). — `NotePlan.swift` — keine Sackgasse — S — Cloud
-1367. Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer. — Views — Verständnis — S — Mac
-1368. Grund-Text maximal 2 Zeilen, Details auf Tipp. — Views — lesbar — S — Mac
-1369. Sprachregel: „gesperrt, weil …“ statt Fachcodes. — Texte — verständlich — S — Cloud
-1370. Codes nur in Diagnose und Audit. — Texte — Support — S — Cloud
-1371. Freigabe- und Freeze-Logik ohne Netz testbar über Fake-Clients (Protokolle). — Tests — Absicherung — S — Cloud
-1372. Fake-GitHub für Reviews, Events, Teams, Contents in Tests. — `ios/Tests` — wiederverwendbar — M — Cloud
-1373. Fake-Antworten aus Fixture-Dateien (JSON), nicht Strings im Code. — Tests — lesbar — S — Cloud
-1374. Prüfung, dass Fixtures keine echten Logins/Orgs enthalten (Wortliste erlaubter erfundener Namen). — `scripts/check-public.sh` — Regel — S — Cloud
-1375. Erfundene Namen fest: `acme`, `dev-one`, `dev-two`, `shop-web`, `team-web` (wie Doku). — Tests — einheitlich — S — Cloud
-1376. Doku-Beispiele nutzen dieselben Namen. — Doku — einheitlich — S — Cloud
-1377. Policy-Dateien (MDM, Teamdatei) mit Kommentaren? JSON ohne Kommentare; Doku-Beispiele kommentiert daneben. — Doku — korrekt — S — Cloud
-1378. Fehler beim Lesen der Teamdatei nennt Zeile/Spalte (JSONSerialization-Fehler auswerten). — `TeamFile.swift` — schnell behoben — S — Cloud
+1361. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.when`) Zeit-Anzeige in Audit/Freigabe immer absolut + relativ („14:02 · vor 5 min“). — Views — eindeutig — S — Mac
+1362. ✅ (`TeamDaily.when`) Reine Logik Zeitformat en/de mit Zeitzonenkürzel bei Abweichung von Teamzeit. — neu — testbar — S — Cloud
+1363. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Teamzeit vs. Gerätezeit-Hinweis global einmalig („Team: Europe/Berlin“). — Views — Klarheit — S — Mac
+1364. ⏭ (Spoken.swift nur mit Xcode testbar; Gründe als Text in `TeamPolicy.Refusal`) Policy-Gründe in Siri gesprochen („Freeze bis Montag“). — `Spoken.swift` — Sprachnutzer — S — Cloud
+1365. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Gründe in Kurzbefehl-Fehlern. — `Intents.swift` — Automationen — S — Mac
+1366. ⏭ (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). — `NotePlan.swift` — keine Sackgasse — S — Cloud
+1367. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer. — Views — Verständnis — S — Mac
+1368. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Grund-Text maximal 2 Zeilen, Details auf Tipp. — Views — lesbar — S — Mac
+1369. ✅ (Gründe in `TeamPolicy` als Sätze) Sprachregel: „gesperrt, weil …“ statt Fachcodes. — Texte — verständlich — S — Cloud
+1370. ✅ (vorhanden: `Policy.Code` trennt Code und Text) Codes nur in Diagnose und Audit. — Texte — Support — S — Cloud
+1371. ✅ (`TeamPolicy.Inputs` ohne Netz) Freigabe- und Freeze-Logik ohne Netz testbar über Fake-Clients (Protokolle). — Tests — Absicherung — S — Cloud
+1372. ⏭ (ein Fake-GitHub-Client braucht die Netz-Schicht (Xcode)) Fake-GitHub für Reviews, Events, Teams, Contents in Tests. — `ios/Tests` — wiederverwendbar — M — Cloud
+1373. ✅ (`tests/fixtures/shared/team-policy-paths.json`) Fake-Antworten aus Fixture-Dateien (JSON), nicht Strings im Code. — Tests — lesbar — S — Cloud
+1374. ⏭ (eine Wortliste erkennt echte Namen nicht sicher; der Push-Hook prüft persönliche Daten) Prüfung, dass Fixtures keine echten Logins/Orgs enthalten (Wortliste erlaubter erfundener Namen). — `scripts/check-public.sh` — Regel — S — Cloud
+1375. ✅ (in den neuen Tests) Erfundene Namen fest: `acme`, `dev-one`, `dev-two`, `shop-web`, `team-web` (wie Doku). — Tests — einheitlich — S — Cloud
+1376. ✅ (in den neuen Doku-Abschnitten) Doku-Beispiele nutzen dieselben Namen. — Doku — einheitlich — S — Cloud
+1377. ⏭ (nichts zu bauen: die Teamdatei ist reines JSON, die Doku erklärt Felder im Text) Policy-Dateien (MDM, Teamdatei) mit Kommentaren? JSON ohne Kommentare; Doku-Beispiele kommentiert daneben. — Doku — korrekt — S — Cloud
+1378. ✅ (`TeamFileText.problem`) Fehler beim Lesen der Teamdatei nennt Zeile/Spalte (JSONSerialization-Fehler auswerten). — `TeamFile.swift` — schnell behoben — S — Cloud
 1379. ✅ (vorhanden: team validate nennt Datei und jq-Grund) bash: `jq`-Fehler beim Lesen der Teamdatei mit Datei und Grund. — `lib/team.sh` — schnell behoben — S — Cloud
-1380. Teamdatei-Größe begrenzt (256 KB) bash/Swift. — beide — Robustheit — S — Cloud
-1381. Teamdatei mit BOM oder CRLF akzeptieren. — beide — Windows-Editoren — S — Cloud
-1382. Teamdatei-Name `.deploy-center.json` ebenso (wie CLI). — `TeamFile.swift` — Gleichstand — S — Cloud
-1383. Teamdatei aus Unterordner (Monorepo, `apps/shop/deploy-center.json`) je Projekt `rootDirectory`. — beide — Monorepos — M — Cloud
-1384. Reine Logik Suchpfad (Projektordner, dann Repo-Wurzel). — beide — testbar — S — Cloud
-1385. Vercel `rootDirectory` als Projektordner nutzen. — `ClientVercel.swift` — Monorepos — S — Cloud
-1386. Render `rootDir` als Projektordner nutzen. — `ClientRender.swift` — Monorepos — S — Cloud
-1387. Freigabe in Monorepos: nur Commits, die den Projektordner berühren, zählen als wartend. — `PendingInfo.swift` — richtige Freigabe — M — Cloud
-1388. Reine Logik Pfad-Präfix-Filter der Commits. — `PendingInfo.swift` — testbar — S — Cloud
-1389. CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen). — `lib/team.sh` — Gleichstand — M — Cloud
-1390. Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod. — Schema — feiner — M — Cloud
-1391. Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. — `ClientVercel.swift` — moderne Vercel-Teams — M — Mac
-1392. Reine Logik Umgebung → Regel-Block. — `Policy.swift` — testbar — S — Cloud
-1393. Render-Preview-Umgebungen (PR-Previews) als Preview behandeln. — `ClientRender.swift` — korrekt — S — Cloud
-1394. Freigaben gelten je Umgebung getrennt. — `Approvals.swift` — korrekt — S — Cloud
-1395. Promotion Staging → Prod nur, wenn Staging-Deploy desselben SHA erfolgreich war (`requireStaging`). — Schema, `Policy.swift`, `lib/team.sh` — gestufter Release — M — Cloud
-1396. Reine Logik Staging-Nachweis (gleicher SHA, READY, nicht älter als N h). — `Policy.swift` — testbar — S — Cloud
-1397. Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. — `ProjectDetail.swift` — Vertrauen — S — Mac
-1398. Bake-Time: Prod erst X min nach Staging (`bakeMinutes`). — Schema — Stabilität — S — Cloud
-1399. Bake-Countdown im Detail. — Views — Planung — S — Mac
-1400. CLI `deploys deploy` respektiert `requireStaging`/`bakeMinutes`. — `lib/team.sh` — Gleichstand — M — Cloud
-1401. Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. — `ClientVercel.swift` — Zustand verstehen — M — Mac
-1402. Reine Logik Rolling-Release-Stufe → Text. — neu — testbar — S — Cloud
-1403. Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. — `ClientVercel.swift` — sicher — M — Mac
-1404. Doku: gestufte Releases mit Deploy Center. — `docs/SAFE-DEPLOY.md` — Anleitung — S — Cloud
-1405. Policy `maxDeploysPerDay` je Projekt (gegen Hektik). — Schema — Stabilität — S — Cloud
-1406. Policy `minMinutesBetweenDeploys`. — Schema — Stabilität — S — Cloud
-1407. Reine Logik Zähler aus Verlauf. — `Policy.swift` — testbar — S — Cloud
-1408. CLI gleiche Regeln. — `lib/team.sh` — Gleichstand — M — Cloud
-1409. Policy `noDeployAfterFailureMinutes` (nach Fehlschlag kurze Pause, außer Rollback). — Schema — Besonnenheit — S — Cloud
-1410. Policy `requireGreenMain` (letzter Commit auf Default-Branch grün). — Schema — Qualität — S — Cloud
-1411. Policy `requireNoOpenIncident` (kein offener SEV1/2). — Schema — Stabilität — S — Cloud
-1412. Policy-Feld unbekannt → Warnung in `team lint`, App ignoriert, Audit vermerkt. — beide — vorwärtskompatibel — S — Cloud
-1413. Policy-Version `policyVersion: 1` in Teamdatei. — Schema — Migration — S — Cloud
-1414. Höhere Policy-Version als App kennt → fail closed mit „App aktualisieren“. — `Policy.swift` — sicher — S — Cloud
-1415. CLI gleiche Regel. — `lib/team.sh` — Gleichstand — S — Cloud
-1416. Test: `policyVersion: 99` → gesperrt. — Tests — korrekt — S — Cloud
-1417. Doku: Migrationshinweise je Policy-Version. — `docs/TEAM.md` — Pflege — S — Cloud
-1418. MDM `policyVersionMax` für kontrollierte Einführung. — `ManagedConfig.swift` — IT steuert — S — Cloud
-1419. Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). — Skript — eine Quelle — M — Cloud
-1420. Prüfung: jede Schema-Beschreibung hat en/de. — `check-team-schema.py` — zweisprachig — S — Cloud
-1421. Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende). — `team lint`, App — Beratung — S — Cloud
-1422. Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. — `team doctor --profile regulated` — Orientierung — S — Cloud
-1423. Profil-Definitionen als JSON im Repo. — `docs/` — pflegbar — S — Cloud
-1424. App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). — `PolicyCheck.swift` — Ziel sichtbar — S — Cloud
-1425. Profil per MDM gesetzt (`complianceProfile`). — `ManagedConfig.swift` — Firmenziel — S — Cloud
-1426. Doku der Profile. — Doku — Transparenz — S — Cloud
-1427. Hinweis: Profile sind Empfehlungen, keine Zertifizierung. — Doku — Ehrlichkeit — S — Cloud
-1428. Bericht „Profil-Erfüllung über Zeit“ (monatlich). — `WeeklyReport.swift` — Fortschritt — S — Cloud
-1429. CLI `deploys compliance check --profile`. — CLI — Gleichstand — S — Cloud
-1430. Tests der Profile (bash/Swift). — Tests — Absicherung — S — Cloud
-1431. Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). — `AuditLog.swift` — Speicher — S — Cloud
-1432. Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). — `ProjectDetail.swift` — flüssig — S — Mac
-1433. Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. — `Policy.swift` — Leistung — S — Cloud
-1434. Reine Logik nächster Zeitpunkt, an dem sich die Entscheidung ändert (Freeze-Ende, Fenster-Beginn). — `Policy.swift` — genaue Neuprüfung — S — Cloud
-1435. Timer im Detail, der zum Änderungszeitpunkt neu prüft. — Views — korrekt — S — Mac
-1436. Policy-Debug-Ansicht (Eingaben, Zwischenschritte) hinter Entwickler-Schalter. — Views — Support — S — Mac
-1437. Debug-Text teilbar (ohne Namen). — `Policy.swift` — Support — S — Cloud
-1438. Entwickler-Schalter per MDM gesperrt. — `ManagedConfig.swift` — Firmengeräte — S — Cloud
-1439. Unterstützung für mehrere Teamdateien in einem Repo verboten (eindeutig) – Fehler bei beiden Namen. — beide — eindeutig — S — Cloud
-1440. Test: beide Dateinamen vorhanden → Fehler, fail closed. — Tests — korrekt — S — Cloud
+1380. ✅ (`TeamFileText.maxBytes`) Teamdatei-Größe begrenzt (256 KB) bash/Swift. — beide — Robustheit — S — Cloud
+1381. ✅ (`TeamFileText.clean`) Teamdatei mit BOM oder CRLF akzeptieren. — beide — Windows-Editoren — S — Cloud
+1382. ✅ (vorhanden: `TeamRules.fileNames`) Teamdatei-Name `.deploy-center.json` ebenso (wie CLI). — `TeamFile.swift` — Gleichstand — S — Cloud
+1383. ✅ (`TeamFileText.searchPaths`/`pick` (App)) Teamdatei aus Unterordner (Monorepo, `apps/shop/deploy-center.json`) je Projekt `rootDirectory`. — beide — Monorepos — M — Cloud
+1384. ✅ (`TeamFileText.searchPaths`) Reine Logik Suchpfad (Projektordner, dann Repo-Wurzel). — beide — testbar — S — Cloud
+1385. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDirectory`) Vercel `rootDirectory` als Projektordner nutzen. — `ClientVercel.swift` — Monorepos — S — Cloud
+1386. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. — `ClientRender.swift` — Monorepos — S — Cloud
+1387. ✅ (`TeamFileText.touching`) Freigabe in Monorepos: nur Commits, die den Projektordner berühren, zählen als wartend. — `PendingInfo.swift` — richtige Freigabe — M — Cloud
+1388. ✅ (`TeamFileText.touching`) Reine Logik Pfad-Präfix-Filter der Commits. — `PendingInfo.swift` — testbar — S — Cloud
+1389. ⏭ (die CLI liest die Teamdatei aus der Repo-Wurzel; Unterordner wären ein eigenes Paket in lib/team.sh) CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen). — `lib/team.sh` — Gleichstand — M — Cloud
+1390. ⏭ (eigene Schema-Erweiterung; `requireStaging`/`lockWhileBuilding` nennen schon die Umgebung) Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod. — Schema — feiner — M — Cloud
+1391. ⏭ (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. — `ClientVercel.swift` — moderne Vercel-Teams — M — Mac
+1392. ✅ (`TeamDaily.env`) Reine Logik Umgebung → Regel-Block. — `Policy.swift` — testbar — S — Cloud
+1393. ✅ (`TeamDaily.env(prPreview:)`) Render-Preview-Umgebungen (PR-Previews) als Preview behandeln. — `ClientRender.swift` — korrekt — S — Cloud
+1394. ⏭ (Freigaben hängen am Commit, nicht an der Umgebung; Trennung bräuchte ein neues Freigabe-Format) Freigaben gelten je Umgebung getrennt. — `Approvals.swift` — korrekt — S — Cloud
+1395. ✅ (CLI und `TeamPolicy`) Promotion Staging → Prod nur, wenn Staging-Deploy desselben SHA erfolgreich war (`requireStaging`). — Schema, `Policy.swift`, `lib/team.sh` — gestufter Release — M — Cloud
+1396. ✅ (`TeamPolicy.stagingProof`) Reine Logik Staging-Nachweis (gleicher SHA, READY, nicht älter als N h). — `Policy.swift` — testbar — S — Cloud
+1397. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. — `ProjectDetail.swift` — Vertrauen — S — Mac
+1398. ✅ (CLI und `TeamPolicy`) Bake-Time: Prod erst X min nach Staging (`bakeMinutes`). — Schema — Stabilität — S — Cloud
+1399. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Result.recheckAt`) Bake-Countdown im Detail. — Views — Planung — S — Mac
+1400. ✅ (lib/teampolicy.sh) CLI `deploys deploy` respektiert `requireStaging`/`bakeMinutes`. — `lib/team.sh` — Gleichstand — M — Cloud
+1401. ⏭ (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. — `ClientVercel.swift` — Zustand verstehen — M — Mac
+1402. ✅ (`TeamDaily.rolling`) Reine Logik Rolling-Release-Stufe → Text. — neu — testbar — S — Cloud
+1403. ⏭ (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. — `ClientVercel.swift` — sicher — M — Mac
+1404. ✅ (docs/SAFE-DEPLOY.md „Staged releases“) Doku: gestufte Releases mit Deploy Center. — `docs/SAFE-DEPLOY.md` — Anleitung — S — Cloud
+1405. ✅ (CLI und `TeamPolicy`) Policy `maxDeploysPerDay` je Projekt (gegen Hektik). — Schema — Stabilität — S — Cloud
+1406. ✅ (CLI und `TeamPolicy`) Policy `minMinutesBetweenDeploys`. — Schema — Stabilität — S — Cloud
+1407. ✅ (`TeamPolicy.counts`) Reine Logik Zähler aus Verlauf. — `Policy.swift` — testbar — S — Cloud
+1408. ✅ (lib/teampolicy.sh) CLI gleiche Regeln. — `lib/team.sh` — Gleichstand — M — Cloud
+1409. ✅ (CLI und `TeamPolicy`) Policy `noDeployAfterFailureMinutes` (nach Fehlschlag kurze Pause, außer Rollback). — Schema — Besonnenheit — S — Cloud
+1410. ✅ (CLI und `TeamPolicy`) Policy `requireGreenMain` (letzter Commit auf Default-Branch grün). — Schema — Qualität — S — Cloud
+1411. ✅ (CLI und `TeamPolicy`) Policy `requireNoOpenIncident` (kein offener SEV1/2). — Schema — Stabilität — S — Cloud
+1412. ✅ (vorhanden: unbekannte Schlüssel in `team validate`) Policy-Feld unbekannt → Warnung in `team lint`, App ignoriert, Audit vermerkt. — beide — vorwärtskompatibel — S — Cloud
+1413. ✅ (als `version`) Policy-Version `policyVersion: 1` in Teamdatei. — Schema — Migration — S — Cloud
+1414. ✅ (`TeamPolicy.evaluate`) Höhere Policy-Version als App kennt → fail closed mit „App aktualisieren“. — `Policy.swift` — sicher — S — Cloud
+1415. ✅ (lib/teampolicy.sh) CLI gleiche Regel. — `lib/team.sh` — Gleichstand — S — Cloud
+1416. ✅ (Swift- und bash-Test) Test: `policyVersion: 99` → gesperrt. — Tests — korrekt — S — Cloud
+1417. ✅ (docs/TEAM.md „Version of the rules“) Doku: Migrationshinweise je Policy-Version. — `docs/TEAM.md` — Pflege — S — Cloud
+1418. ⏭ (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. — `ManagedConfig.swift` — IT steuert — S — Cloud
+1419. ⏭ (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt). — Skript — eine Quelle — M — Cloud
+1420. ⏭ (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. — `check-team-schema.py` — zweisprachig — S — Cloud
+1421. ⏭ (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende). — `team lint`, App — Beratung — S — Cloud
+1422. ⏭ (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. — `team doctor --profile regulated` — Orientierung — S — Cloud
+1423. ⏭ (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. — `docs/` — pflegbar — S — Cloud
+1424. ⏭ (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). — `PolicyCheck.swift` — Ziel sichtbar — S — Cloud
+1425. ⏭ (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). — `ManagedConfig.swift` — Firmenziel — S — Cloud
+1426. ⏭ (Profil-Erfüllung braucht 1423 als Datei) Doku der Profile. — Doku — Transparenz — S — Cloud
+1427. ⏭ (Profil-Erfüllung braucht 1423 als Datei) Hinweis: Profile sind Empfehlungen, keine Zertifizierung. — Doku — Ehrlichkeit — S — Cloud
+1428. ⏭ (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). — `WeeklyReport.swift` — Fortschritt — S — Cloud
+1429. ⏭ (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`. — CLI — Gleichstand — S — Cloud
+1430. ⏭ (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift). — Tests — Absicherung — S — Cloud
+1431. ⏭ (das Audit-Log wird als Ganzes gekürzt (AuditTrail, keep)) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). — `AuditLog.swift` — Speicher — S — Cloud
+1432. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). — `ProjectDetail.swift` — flüssig — S — Mac
+1433. ⏭ (die Entscheidung ist rein und billig; ein Cache wäre nur eine Fehlerquelle) Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. — `Policy.swift` — Leistung — S — Cloud
+1434. ✅ (`TeamPolicy.Result.recheckAt`) Reine Logik nächster Zeitpunkt, an dem sich die Entscheidung ändert (Freeze-Ende, Fenster-Beginn). — `Policy.swift` — genaue Neuprüfung — S — Cloud
+1435. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Timer im Detail, der zum Änderungszeitpunkt neu prüft. — Views — korrekt — S — Mac
+1436. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Debug-Ansicht (Eingaben, Zwischenschritte) hinter Entwickler-Schalter. — Views — Support — S — Mac
+1437. ⏭ (hängt an der Debug-Ansicht (1436); `Policy.describe` liegt bereit) Debug-Text teilbar (ohne Namen). — `Policy.swift` — Support — S — Cloud
+1438. ⏭ (hängt an der Debug-Ansicht (1436)) Entwickler-Schalter per MDM gesperrt. — `ManagedConfig.swift` — Firmengeräte — S — Cloud
+1439. ✅ (`TeamFileText.pick`) Unterstützung für mehrere Teamdateien in einem Repo verboten (eindeutig) – Fehler bei beiden Namen. — beide — eindeutig — S — Cloud
+1440. ✅ (Swift-Test) Test: beide Dateinamen vorhanden → Fehler, fail closed. — Tests — korrekt — S — Cloud
 
 ## Nachträge: Konten, Freigaben und Audit im Alltag
 
-1441. Freigabe-Liste sortiert nach Alter und Risiko. — `ApprovalsView` — wichtiges zuerst — S — Mac
-1442. Reine Logik Sortierung (Risiko × Alter). — `Approvals.swift` — testbar — S — Cloud
-1443. Freigabe-Liste zeigt Change-Klasse. — Views — Einordnung — S — Mac
-1444. Freigabe-Liste filtert „nur meine Kunden/Teams“. — Views — Fokus — S — Mac
-1445. Freigabe-Zähler als Badge (Option statt Fehler-Zähler). — `PhoneStoreNotes.swift` — Freigeber-Fokus — S — Cloud
-1446. Freigabe-Widget (klein): Zahl offener Anfragen an mich. — `widgets/` — Überblick — S — Mac
+1441. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. — `ApprovalsView` — wichtiges zuerst — S — Mac
+1442. ✅ (`TeamDaily.sorted`) Reine Logik Sortierung (Risiko × Alter). — `Approvals.swift` — testbar — S — Cloud
+1443. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse. — Views — Einordnung — S — Mac
+1444. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“. — Views — Fokus — S — Mac
+1445. ⏭ (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). — `PhoneStoreNotes.swift` — Freigeber-Fokus — S — Cloud
+1446. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. — `widgets/` — Überblick — S — Mac
 1447. Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID. — — — — —
-1448. Kurzbefehl „Meine Freigaben“ (Liste als Text). — `Intents.swift` — Automationen — S — Mac
-1449. Audit-Ansicht „Heute“ als Standard. — `AuditLogView` — schnell — S — Mac
-1450. Audit-Ansicht gruppiert nach Tag (wie Verlauf). — Views — lesbar — S — Mac
-1451. Audit-Eintrag antippen → Projekt öffnen. — Views — Navigation — S — Mac
-1452. Audit-Eintrag mit Policy-Gründen aufklappbar. — Views — Details — S — Mac
-1453. Konto-Etikett im Audit-Eintrag. — `AuditLog.swift` — Mandanten — S — Cloud
-1454. Audit-Export je Konto (Kunde erhält nur seine Einträge). — `AuditLog.swift` — Datentrennung — S — Cloud
-1455. Test: Export Konto A enthält keine Einträge Konto B. — Tests — korrekt — S — Cloud
-1456. Konto-Löschung behält Audit-Einträge mit Etikett, nicht mit Schlüsselbezug. — `AuditLog.swift` — Nachweis — S — Cloud
-1457. Konto-Etikett geändert → Audit vermerkt alt/neu. — `AuditLog.swift` — Nachvollziehbar — S — Cloud
-1458. Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. — `SetupGuideView.swift` — weniger Fehler — M — Mac
-1459. Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. — `SetupPlan.swift` — testbar — S — Cloud
-1460. Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. — `SetupPlan.swift` — keine verbotenen Konten — S — Cloud
-1461. Test: Vercel-Team nicht in `vercelTeamIds` → Speichern abgelehnt mit Grund. — Tests — korrekt — S — Cloud
-1462. Einrichtung per Link (395) füllt Anbieter und Team vor. — `SetupLink.swift` — schnell — S — Cloud
-1463. Link-Erzeugung am Mac (`deploys phone-setup-link`), ohne Schlüssel. — neu CLI — IT verteilt Links — S — Cloud
-1464. QR für den Einrichtungs-Link (CLI gibt Text aus, QR über vorhandenes Mac-Werkzeug). — Doku — schnell — S — Cloud
-1465. Test bash: Link enthält nie `token`. — Tests — Regel — S — Cloud
-1466. Freigabe-Logik-Dokument mit Beispielen (5 typische Fälle). — `docs/TEAM.md` — Verständnis — S — Cloud
-1467. Freigaben bei Revert-Commits (Rückgängig eines freigegebenen Deploys) – optional ohne Freigabe (`revertsNeedApproval: false`). — Schema — schneller Rückweg — S — Cloud
-1468. Reine Logik Revert-Erkennung („Revert "…"“, `This reverts commit <sha>`). — beide — testbar — S — Cloud
-1469. Rollback vs. Revert in Doku erklärt (Plattform-Rollback ohne Code). — Doku — Klarheit — S — Cloud
-1470. Freigabe-Pflicht ausgesetzt während SEV1 für Rollbacks (immer) und Reverts (Option). — `Policy.swift` — Notfall — S — Cloud
+1448. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). — `Intents.swift` — Automationen — S — Mac
+1449. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht „Heute“ als Standard. — `AuditLogView` — schnell — S — Mac
+1450. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht gruppiert nach Tag (wie Verlauf). — Views — lesbar — S — Mac
+1451. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen → Projekt öffnen. — Views — Navigation — S — Mac
+1452. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar. — Views — Details — S — Mac
+1453. ✅ (`AuditLog.Entry.account`) Konto-Etikett im Audit-Eintrag. — `AuditLog.swift` — Mandanten — S — Cloud
+1454. ✅ (`AuditLog.only(account:)`) Audit-Export je Konto (Kunde erhält nur seine Einträge). — `AuditLog.swift` — Datentrennung — S — Cloud
+1455. ✅ (Swift-Test) Test: Export Konto A enthält keine Einträge Konto B. — Tests — korrekt — S — Cloud
+1456. ✅ (nur das Etikett, nie ein Schlüsselbezug) Konto-Löschung behält Audit-Einträge mit Etikett, nicht mit Schlüsselbezug. — `AuditLog.swift` — Nachweis — S — Cloud
+1457. ✅ (`AuditLog.relabeled`) Konto-Etikett geändert → Audit vermerkt alt/neu. — `AuditLog.swift` — Nachvollziehbar — S — Cloud
+1458. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. — `SetupGuideView.swift` — weniger Fehler — M — Mac
+1459. ⏭ (SetupPlan.swift nur mit Xcode testbar) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern. — `SetupPlan.swift` — testbar — S — Cloud
+1460. ⏭ (SetupPlan.swift nur mit Xcode testbar) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern. — `SetupPlan.swift` — keine verbotenen Konten — S — Cloud
+1461. ⏭ (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds` → Speichern abgelehnt mit Grund. — Tests — korrekt — S — Cloud
+1462. ✅ (vorhanden: SetupLink.swift) Einrichtung per Link (395) füllt Anbieter und Team vor. — `SetupLink.swift` — schnell — S — Cloud
+1463. ✅ (vorhanden: `deploys phone-setup-link`) Link-Erzeugung am Mac (`deploys phone-setup-link`), ohne Schlüssel. — neu CLI — IT verteilt Links — S — Cloud
+1464. ✅ (vorhanden: qrencode-Hinweis) QR für den Einrichtungs-Link (CLI gibt Text aus, QR über vorhandenes Mac-Werkzeug). — Doku — schnell — S — Cloud
+1465. ✅ (vorhanden: tests/x/phone-setup-link.sh) Test bash: Link enthält nie `token`. — Tests — Regel — S — Cloud
+1466. ✅ (docs/TEAM.md „Approvals: five typical cases“) Freigabe-Logik-Dokument mit Beispielen (5 typische Fälle). — `docs/TEAM.md` — Verständnis — S — Cloud
+1467. ✅ (CLI und `TeamPolicy`) Freigaben bei Revert-Commits (Rückgängig eines freigegebenen Deploys) – optional ohne Freigabe (`revertsNeedApproval: false`). — Schema — schneller Rückweg — S — Cloud
+1468. ✅ (`TeamPolicy.isRevert`, `team_is_revert`, geteilte Fixture) Reine Logik Revert-Erkennung („Revert "…"“, `This reverts commit <sha>`). — beide — testbar — S — Cloud
+1469. ✅ (docs/TEAM.md, docs/SAFE-DEPLOY.md) Rollback vs. Revert in Doku erklärt (Plattform-Rollback ohne Code). — Doku — Klarheit — S — Cloud
+1470. ✅ (`TeamPolicy.approvalWaived`) Freigabe-Pflicht ausgesetzt während SEV1 für Rollbacks (immer) und Reverts (Option). — `Policy.swift` — Notfall — S — Cloud
 
 ## Nachträge: Sicherheit im Detail
 
-1471. Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). — `Asks.swift` — kein Verwechseln — S — Mac
-1472. Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). — `Asks.swift` — bewusst — S — Mac
-1473. Reine Logik Vergleich (Groß/Klein egal, Leerzeichen getrimmt). — `Asks`-Logik — testbar — S — Cloud
-1474. Massen-Deploy verlangt Eintippen der Anzahl. — `Asks.swift` — bewusst — S — Mac
-1475. Doppelte Bestätigung bei Deploy außerhalb Arbeitszeit. — `Asks.swift` — bewusst — S — Mac
-1476. Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. — `Asks.swift` — Rücksicht — S — Mac
-1477. Rollback anderer Personen-Deploys: gleicher Hinweis. — `Asks.swift` — Rücksicht — S — Mac
+1471. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). — `Asks.swift` — kein Verwechseln — S — Mac
+1472. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). — `Asks.swift` — bewusst — S — Mac
+1473. ✅ (`TeamDaily.confirms`) Reine Logik Vergleich (Groß/Klein egal, Leerzeichen getrimmt). — `Asks`-Logik — testbar — S — Cloud
+1474. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. — `Asks.swift` — bewusst — S — Mac
+1475. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Doppelte Bestätigung bei Deploy außerhalb Arbeitszeit. — `Asks.swift` — bewusst — S — Mac
+1476. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. — `Asks.swift` — Rücksicht — S — Mac
+1477. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Rollback anderer Personen-Deploys: gleicher Hinweis. — `Asks.swift` — Rücksicht — S — Mac
 1478. Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen. — — — — —
-1479. Kein Deploy bei Akku < 5 %? Hinweis statt Sperre (Bestätigung kann abbrechen, Deploy läuft serverseitig weiter). — Doku — Klarheit — S — Cloud
-1480. Netzwerkabbruch während POST: Ergebnis prüfen (vorhanden `deployMayHaveStarted`) + Audit „unklar“. — `AuditLog.swift` — ehrlicher Nachweis — S — Cloud
-1481. Audit-Ergebnis „unklar“ wird nach Klärung ergänzt (zweiter Eintrag mit Verweis). — `AuditLog.swift` — vollständig — S — Cloud
-1482. Idempotenz-Schlüssel je Deploy-Versuch im Audit (lokal erzeugt). — `AuditLog.swift` — Zuordnung — S — Cloud
-1483. Schutz vor Wiedereinspielen alter Mitteilungsaktionen (Aktion trägt SHA; neuer SHA → nicht ausführen, nur öffnen). — `NotePlan.swift` — kein veralteter Deploy — S — Cloud
-1484. Test: Mitteilung für SHA a, Projekt jetzt bei b → keine Deploy-Aktion. — Tests — korrekt — S — Cloud
-1485. Deep-Link mit SHA ebenso geprüft. — `DeepLink.swift` — korrekt — S — Cloud
-1486. Handoff mit veraltetem Zustand → nur öffnen. — Views — korrekt — S — Mac
-1487. Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden Text) – Policy-Abgleich. — `KeepAlive.swift` — konsistent — S — Cloud
-1488. Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. — Tests — Regel — S — Cloud
-1489. Kein Speichern von Antworten mit personenbezogenen Feldern, die nicht gebraucht werden (Vercel `creator.email` verwerfen). — `ClientVercel.swift` — Datenminimierung — S — Cloud
-1490. Test: decodierte Strukturen enthalten keine E-Mail-Felder. — Tests — Regel — S — Cloud
-1491. GitHub-Antworten: `author.email` verwerfen (nur Login/Name). — `ClientGitHub.swift` — Datenminimierung — S — Cloud
-1492. Render-Antworten: Besitzer-E-Mail verwerfen. — `ClientRender.swift` — Datenminimierung — S — Cloud
-1493. Prüfung (Python): `"email"` als Decodier-Schlüssel nur an erlaubten Stellen. — `check-gates.py` — Regel — S — Cloud
-1494. Sicherheits-Changelog der iPhone-App (Abschnitt in What's New). — `ios/AppStore` — Transparenz — S — Cloud
-1495. Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden. — Views — Meldeweg — S — Mac
-1496. Sicherheitsrelevante Defaults dokumentiert (was ist ab Werk an/aus). — `docs/SECURITY-MODEL.md` — Prüfer — S — Cloud
-1497. Prüfung: Default-Tabelle in Doku = Swift-Defaults (Python liest `register(defaults:)`/Standardwerte). — `scripts/check-defaults.py` — Konsistenz — M — Cloud
-1498. „Sicher ab Werk“-Ziel: strenger Schutz für neue Installationen auf verwalteten Geräten automatisch. — `ManagedConfig.swift` — Härtung — S — Cloud
-1499. Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). — `SecurityCheck.swift` — Regression sehen — S — Cloud
-1500. Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. — `ManagedConfig.swift` — IT sieht Lage — S — Cloud
-1501. Policy und Sicherheit als eigenes Kapitel in `docs/IPHONE.md` mit Verweis auf ENTERPRISE.md. — Doku — auffindbar — S — Cloud
-1502. Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. — `GuideCards.swift` — Orientierung — S — Mac
-1503. Text dieser Karte en/de. — `GuideCards.swift` — Pflicht — S — Cloud
-1504. Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung. — `Diagnostics.swift` — Support — S — Cloud
-1505. Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt. — `Diagnostics.swift` — Support — S — Cloud
+1479. ✅ (docs/IPHONE.md „Policy and security“) Kein Deploy bei Akku < 5 %? Hinweis statt Sperre (Bestätigung kann abbrechen, Deploy läuft serverseitig weiter). — Doku — Klarheit — S — Cloud
+1480. ✅ (Ereignis `deploy.unclear`) Netzwerkabbruch während POST: Ergebnis prüfen (vorhanden `deployMayHaveStarted`) + Audit „unklar“. — `AuditLog.swift` — ehrlicher Nachweis — S — Cloud
+1481. ✅ (`AuditLog.clarifying`) Audit-Ergebnis „unklar“ wird nach Klärung ergänzt (zweiter Eintrag mit Verweis). — `AuditLog.swift` — vollständig — S — Cloud
+1482. ✅ (`AuditLog.Entry.attempt`) Idempotenz-Schlüssel je Deploy-Versuch im Audit (lokal erzeugt). — `AuditLog.swift` — Zuordnung — S — Cloud
+1483. ✅ (`TeamDaily.action`; Einbau mit Xcode) Schutz vor Wiedereinspielen alter Mitteilungsaktionen (Aktion trägt SHA; neuer SHA → nicht ausführen, nur öffnen). — `NotePlan.swift` — kein veralteter Deploy — S — Cloud
+1484. ✅ (Swift-Test) Test: Mitteilung für SHA a, Projekt jetzt bei b → keine Deploy-Aktion. — Tests — korrekt — S — Cloud
+1485. ✅ (`TeamDaily.action`; Einbau mit Xcode) Deep-Link mit SHA ebenso geprüft. — `DeepLink.swift` — korrekt — S — Cloud
+1486. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand → nur öffnen. — Views — korrekt — S — Mac
+1487. ⏭ (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden Text) – Policy-Abgleich. — `KeepAlive.swift` — konsistent — S — Cloud
+1488. ⏭ (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt. — Tests — Regel — S — Cloud
+1489. ✅ (ClientVercel liest keine E-Mail mehr) Kein Speichern von Antworten mit personenbezogenen Feldern, die nicht gebraucht werden (Vercel `creator.email` verwerfen). — `ClientVercel.swift` — Datenminimierung — S — Cloud
+1490. ✅ (accounts-tests, check-gates) Test: decodierte Strukturen enthalten keine E-Mail-Felder. — Tests — Regel — S — Cloud
+1491. ✅ (ClientGitHub liest keine E-Mail (check-gates)) GitHub-Antworten: `author.email` verwerfen (nur Login/Name). — `ClientGitHub.swift` — Datenminimierung — S — Cloud
+1492. ✅ (ClientRender liest keine E-Mail mehr) Render-Antworten: Besitzer-E-Mail verwerfen. — `ClientRender.swift` — Datenminimierung — S — Cloud
+1493. ✅ (ios/Tests/check-gates.py Regel 10) Prüfung (Python): `"email"` als Decodier-Schlüssel nur an erlaubten Stellen. — `check-gates.py` — Regel — S — Cloud
+1494. ⏭ (App-Store-Texte pflegt der Release (scripts/bump.sh)) Sicherheits-Changelog der iPhone-App (Abschnitt in What's New). — `ios/AppStore` — Transparenz — S — Cloud
+1495. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden. — Views — Meldeweg — S — Mac
+1496. ✅ (docs/SECURITY-MODEL.md „iPhone defaults“) Sicherheitsrelevante Defaults dokumentiert (was ist ab Werk an/aus). — `docs/SECURITY-MODEL.md` — Prüfer — S — Cloud
+1497. ✅ (scripts/check-defaults.py) Prüfung: Default-Tabelle in Doku = Swift-Defaults (Python liest `register(defaults:)`/Standardwerte). — `scripts/check-defaults.py` — Konsistenz — M — Cloud
+1498. ⏭ („verwaltet“ ist nur auf dem Gerät lesbar: Xcode) „Sicher ab Werk“-Ziel: strenger Schutz für neue Installationen auf verwalteten Geräten automatisch. — `ManagedConfig.swift` — Härtung — S — Cloud
+1499. ⏭ (SecurityCheck-Anzeige: Xcode) Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). — `SecurityCheck.swift` — Regression sehen — S — Cloud
+1500. ⏭ (MDM-Feedback: nur auf dem Gerät) Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. — `ManagedConfig.swift` — IT sieht Lage — S — Cloud
+1501. ✅ (docs/IPHONE.md „Policy and security“) Policy und Sicherheit als eigenes Kapitel in `docs/IPHONE.md` mit Verweis auf ENTERPRISE.md. — Doku — auffindbar — S — Cloud
+1502. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. — `GuideCards.swift` — Orientierung — S — Mac
+1503. ⏭ (hängt an der Karte (1502)) Text dieser Karte en/de. — `GuideCards.swift` — Pflicht — S — Cloud
+1504. ⏭ (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung. — `Diagnostics.swift` — Support — S — Cloud
+1505. ⏭ (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt. — `Diagnostics.swift` — Support — S — Cloud
 
 ## Nachträge: Team-Alltag
 
-1506. „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. — `RecentDeploysView.swift` — Absprache im Team — S — Mac
-1507. Reine Logik Gruppierung laufender Builds nach Starter. — `DeployInsight.swift` — testbar — S — Cloud
-1508. Hinweis „dev-two deployt gerade dasselbe Projekt“ im Deploy-Dialog. — `Asks.swift` — keine Doppel-Deploys im Team — S — Mac
-1509. Reine Logik Konflikt: laufender Build desselben Projekts von anderer Person. — `Policy.swift` — testbar — S — Cloud
-1510. Teamdatei `lockWhileBuilding: true` (kein zweiter Prod-Deploy, solange einer läuft). — Schema, `Policy.swift`, `lib/team.sh` — Ordnung — S — Cloud
-1511. Deploy-Reservierung („ich deploye shop in 10 min“) als Notiz im Team-Chat-Text. — `Template.swift` — Absprache — S — Cloud
-1512. Übergabe-Notiz (vorhanden) nennt offene Freigaben und Ausnahmen. — `Handover` — vollständige Übergabe — S — Cloud
-1513. Übergabe-Notiz nennt laufenden Freeze und nächstes Fenster. — `Handover` — Planung — S — Cloud
-1514. Morgenbericht nennt „wartet auf deine Freigabe: 2“. — `MorningSummaryNote.swift` — Routine — S — Cloud
-1515. Abendbericht nennt Break-Glass des Tages. — `EveningSummaryNote` — Transparenz — S — Cloud
-1516. Wochenstart-Karte für Admins (Montag): Ausnahmen, Schlüssel, Hygiene. — `NotePlan.swift` — Routine — S — Cloud
+1506. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Gruppierung `TeamDaily.byStarter`) „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. — `RecentDeploysView.swift` — Absprache im Team — S — Mac
+1507. ✅ (`TeamDaily.byStarter`) Reine Logik Gruppierung laufender Builds nach Starter. — `DeployInsight.swift` — testbar — S — Cloud
+1508. ⏭ (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.conflict`) Hinweis „dev-two deployt gerade dasselbe Projekt“ im Deploy-Dialog. — `Asks.swift` — keine Doppel-Deploys im Team — S — Mac
+1509. ✅ (`TeamDaily.conflict`) Reine Logik Konflikt: laufender Build desselben Projekts von anderer Person. — `Policy.swift` — testbar — S — Cloud
+1510. ✅ (CLI und `TeamPolicy`) Teamdatei `lockWhileBuilding: true` (kein zweiter Prod-Deploy, solange einer läuft). — Schema, `Policy.swift`, `lib/team.sh` — Ordnung — S — Cloud
+1511. ✅ (`TeamDaily.reservation`) Deploy-Reservierung („ich deploye shop in 10 min“) als Notiz im Team-Chat-Text. — `Template.swift` — Absprache — S — Cloud
+1512. ✅ (`TeamDaily.handoverLines`) Übergabe-Notiz (vorhanden) nennt offene Freigaben und Ausnahmen. — `Handover` — vollständige Übergabe — S — Cloud
+1513. ✅ (`TeamDaily.handoverLines`) Übergabe-Notiz nennt laufenden Freeze und nächstes Fenster. — `Handover` — Planung — S — Cloud
+1514. ✅ (`TeamDaily.morningLine`) Morgenbericht nennt „wartet auf deine Freigabe: 2“. — `MorningSummaryNote.swift` — Routine — S — Cloud
+1515. ✅ (`TeamDaily.eveningLine`) Abendbericht nennt Break-Glass des Tages. — `EveningSummaryNote` — Transparenz — S — Cloud
+1516. ✅ (`TeamDaily.mondayCard`) Wochenstart-Karte für Admins (Montag): Ausnahmen, Schlüssel, Hygiene. — `NotePlan.swift` — Routine — S — Cloud
 1517. ✅ (Schema, lib/team.sh (als Freeze des ganzen Tags)) Teamdatei `quietDays` (z. B. Firmenfeier) als Freeze-Kurzform. — Schema — einfach — S — Cloud
-1518. Neue Projekte (vom Anbieter, unbekannt) → Hinweis „ohne Besitzer und Regeln“. — `PhoneStoreInfo.swift` — Wildwuchs — S — Cloud
-1519. Reine Logik „neu seit letztem Abruf“ je Konto. — `PhoneStoreInfo.swift` — testbar — S — Cloud
-1520. CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen. — Tests — Gleichstand — S — Cloud
-1521. Archivierte/gelöschte Projekte beim Anbieter → Pins/Notizen/Regeln aufräumen (Angebot). — `SettingsFile.swift` — sauber — S — Cloud
-1522. Projekt umbenannt beim Anbieter (gleiche ID) → Regeln folgen der ID, nicht dem Namen. — `Project.swift` — robust — S — Cloud
-1523. Test: Umbenennung behält Pin und Rolle. — Tests — korrekt — S — Cloud
-1524. Teamdatei-Einträge per Projekt-ID statt Name möglich (`vercel:prj_…`). — Schema, beide — eindeutig — S — Cloud
-1525. Hinweis in `team lint`: Name mehrdeutig über Konten → ID nutzen. — `lib/team.sh` — eindeutig — S — Cloud
-1526. Team-Kontakt je Projekt im Fehlerfall („Ansprechpartner: team-web“) aus Besitzern. — `FailureHint` — schnelle Hilfe — S — Cloud
+1518. ✅ (`TeamDaily.newSince`) Neue Projekte (vom Anbieter, unbekannt) → Hinweis „ohne Besitzer und Regeln“. — `PhoneStoreInfo.swift` — Wildwuchs — S — Cloud
+1519. ✅ (`TeamDaily.newSince`) Reine Logik „neu seit letztem Abruf“ je Konto. — `PhoneStoreInfo.swift` — testbar — S — Cloud
+1520. ⏭ (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen. — Tests — Gleichstand — S — Cloud
+1521. ✅ (`TeamDaily.gone` (nur Angebot)) Archivierte/gelöschte Projekte beim Anbieter → Pins/Notizen/Regeln aufräumen (Angebot). — `SettingsFile.swift` — sauber — S — Cloud
+1522. ✅ (`TeamDaily.renamed`/`carried`) Projekt umbenannt beim Anbieter (gleiche ID) → Regeln folgen der ID, nicht dem Namen. — `Project.swift` — robust — S — Cloud
+1523. ✅ (Swift-Test) Test: Umbenennung behält Pin und Rolle. — Tests — korrekt — S — Cloud
+1524. ✅ (App: `TeamDaily.entryKey`; die CLI liest weiter Namen) Teamdatei-Einträge per Projekt-ID statt Name möglich (`vercel:prj_…`). — Schema, beide — eindeutig — S — Cloud
+1525. ⏭ (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten → ID nutzen. — `lib/team.sh` — eindeutig — S — Cloud
+1526. ✅ (`TeamDaily.contact`) Team-Kontakt je Projekt im Fehlerfall („Ansprechpartner: team-web“) aus Besitzern. — `FailureHint` — schnelle Hilfe — S — Cloud
 1527. ✅ (Schema `escalation`, in `deploys changes`) Eskalationskette je Projekt (`escalation: ["team-web", "platform"]`) als Text. — Schema — Klarheit im Notfall — S — Cloud
-1528. Vorfall-Vorlage füllt Eskalationskette ein. — `Incident.swift` — schnell — S — Cloud
-1529. Rollen- und Besitzer-Änderungen der Teamdatei als Mitteilung an Betroffene (Login in Diff). — `NotePlan.swift` — Transparenz — S — Cloud
-1530. Doku: Team-Alltag mit Deploy Center (Morgens, Freigaben, Freeze, Übergabe). — `docs/TEAM.md` — Praxis — S — Cloud
+1528. ⏭ (Incident.swift hat schon `escalation`; die Kette aus der Teamdatei bräuchte TeamSync (Xcode)) Vorfall-Vorlage füllt Eskalationskette ein. — `Incident.swift` — schnell — S — Cloud
+1529. ✅ (`TeamDaily.roleChanges`) Rollen- und Besitzer-Änderungen der Teamdatei als Mitteilung an Betroffene (Login in Diff). — `NotePlan.swift` — Transparenz — S — Cloud
+1530. ✅ (docs/TEAM.md „A day with Deploy Center“) Doku: Team-Alltag mit Deploy Center (Morgens, Freigaben, Freeze, Übergabe). — `docs/TEAM.md` — Praxis — S — Cloud
 
 ## Umsetzungsplan
 

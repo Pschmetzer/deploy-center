@@ -160,6 +160,23 @@ zwischen dem letzten Commit und einem Produktions-Deploy warten (Zeit, es noch e
 deployen (`--when-green`), Freezes halten und das Journal führen. Das als Kontrolle aufschreiben und der Prüferin so
 sagen; das ist ehrlich und wird bei sehr kleinen Teams meist akzeptiert.
 
+## Lieferkette (SLSA)
+
+[SLSA](https://slsa.dev) beschreibt, wie weit man der Herkunft eines Builds trauen kann. Deploy Center baut selbst nichts,
+erreicht also keine SLSA-Stufe; es zeigt, was Host und GitHub ohnehin festhalten:
+
+| Was | Woher | Was Deploy Center zeigt |
+| --- | --- | --- |
+| Herkunft eines Builds | GitHub-Attestations (`actions/attest-build-provenance`) | bescheinigt, nicht bescheinigt oder unbekannt |
+| Gepinnte Actions | `deploys actions-audit` | Actions, die nicht auf einen Commit festgelegt sind |
+| Offene Alerts | Dependabot, Secret Scanning, Code Scanning | Anzahl nach Schwere, nie der Inhalt |
+| Was sich ändert | die wartenden Commits | Lock-Dateien, CI-Workflows, die Teamdatei, CODEOWNERS, `vercel.json`/`render.yaml`, `[skip ci]` |
+| Ein umgeschriebener Zweig | Vergleich des Live-Commits mit dem Zweig | „womöglich per Force-Push überschrieben“ |
+| Stückliste (SBOM) | `sbomUrl` in `deploy-center.json` | der Link, in `deploys changes` |
+
+`blockOnCriticalAlerts` in der Teamdatei hält Produktions-Deploys an, solange ein kritischer Alert offen ist. Eine
+Build-Stufe (SLSA Build L2 oder L3) ist eine Eigenschaft deiner CI und deines Hosts, nicht von Deploy Center.
+
 ## Was man nicht behaupten sollte
 
 Nicht „SOC 2 zertifiziert“ oder „ISO 27001 zertifiziert“ über Deploy Center schreiben und kein Abzeichen dafür auf eine

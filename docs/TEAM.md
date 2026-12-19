@@ -496,6 +496,37 @@ Before you commit the file: `deploys team validate deploy-center.json`. An unkno
 `deploys` ignore it, so a newer file does not lock an older copy out, while `version` is the switch for a rule that must
 not be ignored.
 
+## Version of the rules
+
+`"version": 1` at the top of `deploy-center.json` says which rules the file uses. A Mac or iPhone that knows a lower
+version refuses deploys of the file's projects (also with `--force`) and asks for an update: the file may hold a rule it
+cannot check. Raise it only when you use a rule that needs it; the release notes say which version a rule came with.
+
+| Version | What changed | What to do |
+| --- | --- | --- |
+| 1 | The first version (all rules on this page). | Nothing; a file without `version` is version 1. |
+
+## Approvals: five typical cases
+
+1. **A normal change.** `"approvals": 1`: one teammate approves the pull request (or labels it), then anyone may deploy.
+2. **A migration.** `"sensitivePaths": ["migrations/"]`: a commit that touches them needs one approval more.
+3. **A revert during an outage.** `"revertsNeedApproval": "incident"`: while a SEV1 is open, a commit that is git's
+   revert needs no approval. With `false` it never does.
+4. **A rollback.** A platform rollback puts the previous build back; it needs `rollbackPolicy.approvals` (none by
+   default), and during a SEV1 none on the iPhone.
+5. **A freeze.** Nothing goes out; only `--force` with a reason (break-glass), which is written to the team journal.
+
+A *rollback* changes no code: the host serves an earlier build again. A *revert* is a new commit; it is built and goes
+through every rule like any other, except the approval when the file allows it.
+
+## A day with Deploy Center
+
+- **Morning:** the morning note says what waits for your approval; the admin overview shows rules, keys and alerts.
+- **Deploying:** the dialog names the environment and who else is deploying the same project right now.
+- **Freeze:** `deploys freeze ics` puts the freezes and quiet days into everyone's calendar.
+- **Handover:** the handover note lists open approvals, exceptions, the running freeze and the next window.
+- **Evening:** the evening note names any break-glass of the day; `deploys team ack` closes it with a note.
+
 ## Groups
 
 ```bash
