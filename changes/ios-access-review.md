@@ -1,0 +1,1 @@
+- `deploys keys`: an access review of this Mac's keys (where each comes from, how old; never a value, offline), `keys review` says when it is due, `keys confirm --yes` records who confirmed it (also in the journal). The iPhone app gets the same rule as tested logic. The `deploys cab` test now runs all its checks.
