@@ -9,7 +9,7 @@ S="$ROOT/examples/scheduled"
 for f in "$S"/*.plist; do
   grep -q '<key>Disabled</key><true/>' "$f" && ok "$(basename "$f"): Disabled" || bad "$(basename "$f") is not disabled"
 done
-[ "$(ls "$S"/*.plist | wc -l | tr -d ' ')" = 3 ] && ok "three launchd templates" || bad "plist count"
+[ "$(ls "$S"/*.plist | wc -l | tr -d ' ')" -ge 4 ] && ok "the launchd templates" || bad "plist count"
 for f in "$S"/*.sh "$ROOT/examples/claude-session-start.sh"; do bash -n "$f" && ok "$(basename "$f"): syntax" || bad "$(basename "$f"): syntax"; done
 # nothing in them can delete, end or deploy: no rm, kill, --yes, deploy, rollback outside comments
 code="$(cat "$S"/*.sh "$ROOT/examples/claude-session-start.sh" | grep -v '^[[:space:]]*#')"
@@ -34,6 +34,7 @@ grep -q '^notify check' "$T/calls" && ok "notify check is called" || bad "no not
 ! grep -q -- '--yes' "$T/calls" && ok "no --yes anywhere" || bad "--yes was passed"
 : > "$T/calls"; bash "$S/cleanup-proposal.sh"; grep -q '^notify Cleanup proposal: 1 suggestion' "$T/calls" && ok "cleanup-proposal: a proposal, one notice" || bad "cleanup: $(cat "$T/calls")"
 : > "$T/calls"; bash "$S/daily-report.sh"; grep -q '^evening' "$T/calls" && ls "$T/cfg/reports"/day-*.txt >/dev/null 2>&1 && ok "daily-report: report file" || bad "daily-report"
+: > "$T/calls"; bash "$S/overlap-watch.sh"; grep -qx 'overlap --notify' "$T/calls" && ok "overlap-watch: overlap --notify, nothing else" || bad "overlap-watch: $(cat "$T/calls")"
 # the session-start hook
 H="$ROOT/examples/claude-session-start.sh"
 git init -q "$T/up" && git -C "$T/up" -c user.email=a@users.noreply.github.com -c user.name=a commit -q --allow-empty -m one

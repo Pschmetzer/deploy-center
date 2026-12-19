@@ -217,6 +217,38 @@ Die Status-API ist kostenlos. Damit Sitzungen und Menschen nicht am Check vorbei
 `deploy-center/verify` auf dem Basis-Branch (Settings > Rules > Rulesets, „Require status checks to pass“, ohne „up to
 date“). Es braucht `set autoMerge on` und den Zeitplan, und es pausiert mit der Lastbremse wie der Rest.
 
+## Doppelarbeit: `deploys overlap`
+
+Viele Claude-Code-Sitzungen in einem Repo erledigen manchmal dieselbe Aufgabe zweimal. `deploys overlap` vergleicht, was
+offen ist, und nennt jedes Paar, das dieselbe Arbeit sein könnte:
+
+```bash
+deploys overlap                      # Paare je Repo: gemeinsame Dateien, ähnliche Titel
+deploys overlap --json               # {items, byKind, pairs: [{repo, a, b, files, sharedFiles, similarity, why}], errors}
+deploys overlap --similar 0.7        # Titel müssen sich mehr ähneln (0 bis 1, Standard 0,5)
+deploys overlap --hours 24           # Sitzungs-Branches mit einem Commit in den letzten 24 Stunden (Standard 72)
+deploys overlap --notify             # jedes neue Paar einmal melden: Mac-Mitteilung, DEPLOYS_NOTIFY_CMD, der Push-Webhook
+```
+
+Verglichen wird je Repo: deine offenen Pull Requests (die ersten 100 Dateien von jedem), Branches unter dem Präfix von
+`deploys sessions` (`claude/`) in dessen beobachteten Repos, die keinen offenen Pull Request haben (ihre Dateien gegen den
+Standard-Branch, höchstens 30 je Repo), und die Claude-Code-Sitzungen, die auf diesem Mac laufen (`deploys
+local-sessions`: die geänderten Dateien in ihrem Ordner und ihr Titel). Zwei überschneiden sich, wenn sie eine Datei
+teilen oder ihre Titel sich ähneln: die Wörter ab drei Buchstaben ohne allgemeine wie „fix“ oder „update“, als
+Jaccard-Index von mindestens `--similar` und mit zwei gemeinsamen Wörtern. Eine lokale Sitzung auf dem Branch eines Pull
+Requests ist dessen Arbeit und wird nicht mit ihm verglichen. `deploys conflicts` ist die engere Sicht: nur Pull
+Requests, nur Dateien, mit einer Merge-Reihenfolge.
+
+`--notify` merkt sich das Gemeldete in `overlap-state.json` im Konfigurationsordner; ein Paar, das verschwindet, fällt
+heraus und wird wieder gemeldet, wenn es zurückkommt. Der Push-Webhook von `deploys notify` ist der Weg aufs Telefon. Für
+einen Blick alle 30 Minuten schalte die Vorlage in [examples/scheduled/](../examples/scheduled/README.de.md) ein
+(`overlap-watch.sh`, ab Werk aus). Die Mac-App zeigt die Paare unter Einstellungen → Claude, „Doppelarbeit“, nach einem
+Klick auf „Prüfen“.
+
+Nur Anzeige und Mitteilung: nichts wird zurückgehalten, geschlossen, gemergt oder gestoppt. Der Test
+(`tests/x/overlap.sh`) läuft mit einem erfundenen `gh` und liest die lokalen Sitzungen aus einer JSON-Datei, die
+`DEPLOYS_OVERLAP_LOCAL` nennt (nur mit `DEPLOYS_TESTING=1`).
+
 ## Warum merged mein Pull Request nicht?
 
 `deploys prs` zeigt den Zustand jedes einzelnen, und `deploys prs run --yes` endet mit einer Zeile „skipped“ und dem

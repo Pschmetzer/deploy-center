@@ -11,6 +11,7 @@ you switch it on**, and none of it deletes, ends or deploys anything: the script
 | Nightly check, 03:10: `sys-watch`, `stuck-checks` (list only), `notify check` | [nightly-check.sh](nightly-check.sh) | [app.deploycenter.example.nightly-check.plist](app.deploycenter.example.nightly-check.plist) | [claude-tasks/dc-nightly-check.md](claude-tasks/dc-nightly-check.md) |
 | Cleanup proposal, Sunday 18:20: the suggestions of `sys-watch` as a file and one notice | [cleanup-proposal.sh](cleanup-proposal.sh) | [app.deploycenter.example.cleanup-proposal.plist](app.deploycenter.example.cleanup-proposal.plist) | [claude-tasks/dc-cleanup-proposal.md](claude-tasks/dc-cleanup-proposal.md) |
 | Day report, 18:40: `evening` and `sys-watch` in one file | [daily-report.sh](daily-report.sh) | [app.deploycenter.example.daily-report.plist](app.deploycenter.example.daily-report.plist) | [claude-tasks/dc-daily-report.md](claude-tasks/dc-daily-report.md) |
+| Double work, every 30 min: `overlap --notify`, each new pair of pull requests, session branches and local sessions with the same files or a similar title once | [overlap-watch.sh](overlap-watch.sh) | [app.deploycenter.example.overlap-watch.plist](app.deploycenter.example.overlap-watch.plist) | – |
 
 ## Switch one on with launchd
 
