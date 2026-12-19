@@ -59,4 +59,13 @@ j="$(run 1 --repo acme/shop --repo acme/shop)"
 expect "--repo, once each" "$(jq -c '[.repos[].repo]' <<<"$j")" '["acme/shop"]'
 run 1 --repo nope >/dev/null 2>&1; expect "a bad --repo" "$?" "2"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+# The verdicts the iPhone's BranchProtection.swift is checked with too (ios/Tests/fixtures/branch-protection/cases.json).
+. lib/x-branch-protection.sh
+bcases=ios/Tests/fixtures/branch-protection/cases.json
+expect "fixture: 12 cases" "$(jq length "$bcases")" "12"
+while IFS= read -r c; do
+  expect "same verdict as the iPhone: $(jq -r .case <<<"$c")" \
+    "$(bpr_from "[$(jq -c '.row + {projects: []}' <<<"$c")]" | jq -c '.repos[0] | {state, protected, pullRequest, statusChecks, forcePushBlocked, deletionBlocked, notes}')" \
+    "$(jq -c .want <<<"$c")"
+done < <(jq -c '.[]' "$bcases")
 exit "$fails"
