@@ -96,7 +96,15 @@ Numbers per person (who deployed how often, who broke builds) can be read as per
 council has a say in technical systems suited to monitor behaviour or performance (§ 87(1) no. 6 BetrVG), whether or not
 anyone means to. Deploy Center therefore shows team numbers, not ranking lists, and keeps evaluations per person off by
 default. Before turning them on in a company, involve the works council; a works agreement can name what is evaluated and
-who sees it.
+who sees it. On the Mac, `deploys digest --by-owner --min-group 5` (or `DEPLOYS_MIN_GROUP=5`) shows only the totals
+while fewer than five owners are named, so no number points at one person.
+
+## Masking email and IP addresses
+
+Texts that leave the Mac (a build log for Claude, the evidence folder, `deploys audit list`) are masked: keys always,
+email addresses always (`[email]`, except GitHub no-reply addresses and `git@`). IP addresses are masked as well with
+`DEPLOYS_MASK_IPS=1` (IPv4 and IPv6 as `[ip]`), for a company that counts them as personal data. The test fixture
+`ios/Tests/fixtures/pii-in.txt` shows what is caught.
 
 ## Screenshots and support
 

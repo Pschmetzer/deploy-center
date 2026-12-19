@@ -223,6 +223,9 @@
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
 - [Change management](https://deploycenter.app/docs/change-management/): Class, approve, schedule, roll back and record changes to production with Deploy Center, as ITIL and SOC 2 read it.
+- [Deploy Center in a company](https://deploycenter.app/docs/enterprise/): For teams and companies: every page in one place, roles, a 30-minute rollout, a checklist before production, known limits.
+- [Keys and tokens](https://deploycenter.app/docs/keys/): Which permissions to give the Vercel, Render and GitHub keys, one key per device, end dates, rotation, single sign-on and what a company sets.
+- [Managed iPhones (MDM)](https://deploycenter.app/docs/mdm/): Managed app configuration for the iPhone app: every key, policy codes, feedback, hosts for the firewall and offboarding.
 - [Policy: why a deploy goes ahead](https://deploycenter.app/docs/policy/)
 - [Savings](https://deploycenter.app/docs/savings/)
 - [Auto-deploy guard](https://deploycenter.app/docs/guard/)

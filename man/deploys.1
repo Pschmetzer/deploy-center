@@ -321,6 +321,15 @@ the deploy journal file (default: the app's, on Linux in the config folder)
 .B DEPLOYS_NOTIFY
 0: no macOS notifications from autofix and guard
 .TP
+.B DEPLOYS_TICKET
+the change ticket of a deploy (as \-\-ticket OPS\-123): written into the team journal, needed when requireTicket is set
+.TP
+.B DEPLOYS_MASK_IPS
+1: masked texts (logs to Claude, evidence, audit lists) also hide IPv4 and IPv6 addresses as [ip]; email addresses are always hidden
+.TP
+.B DEPLOYS_MIN_GROUP
+deploys digest \-\-by\-owner with fewer owners than this shows only the totals (as \-\-min\-group)
+.TP
 .B DEPLOYS_TEAM_TTL
 seconds a shared deploy\-center.json is cached (default 600)
 .TP

@@ -127,6 +127,42 @@ struct DeployWindowConfig: Equatable {
     }
 
     static func load() -> DeployWindowConfig { parse(try? Data(contentsOf: url)) }
+
+    /// Whether a rule for every project (no "projects" key) closes deploys at <at>, in the rule's "tz" or this Mac's zone.
+    func closed(at: Date, local: TimeZone = .current) -> Bool {
+        deny.contains { r in
+            guard r.extra["projects"] == nil else { return false }
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = (r.extra["tz"] as? String).flatMap(TimeZone.init(identifier:)) ?? local
+            func mins(_ s: String?, _ d: Int) -> Int {
+                guard let s else { return d }
+                let p = s.split(separator: ":").compactMap { Int($0) }
+                return p.count == 2 ? p[0] * 60 + p[1] : d
+            }
+            func on(_ d: Date) -> Bool {
+                let c = cal.dateComponents([.year, .month, .day, .weekday], from: d)
+                let day = Self.weekdays[(c.weekday! + 5) % 7]
+                let date = String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+                return (r.days.isEmpty || r.days.contains(day)) && (r.dates.isEmpty || r.dates.contains(date))
+            }
+            let c = cal.dateComponents([.hour, .minute], from: at)
+            let t = c.hour! * 60 + c.minute!, f = mins(r.from, 0), u = mins(r.to, 1440)
+            if f <= u { return on(at) && t >= f && t < u }
+            return (on(at) && t >= f) || (on(at.addingTimeInterval(-86400)) && t < u)
+        }
+    }
+
+    /// The end of the freeze that holds at <now> (the first open minute, at most 14 days ahead), or nil when open.
+    /// The snapshot hands it to the iPhone (freezeUntil), so a freeze set with `deploys freeze` holds there too.
+    func closedUntil(now: Date = Date(), local: TimeZone = .current) -> Date? {
+        guard closed(at: now, local: local) else { return nil }
+        let start = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / 60).rounded(.down) * 60)
+        for m in 1...(14 * 1440) {
+            let t = start.addingTimeInterval(Double(m) * 60)
+            if !closed(at: t, local: local) { return t }
+        }
+        return start.addingTimeInterval(14 * 86400)   // closed for two weeks and more: say so much
+    }
     /// Writes the rules (none: `"deny": []`, other keys stay). An error text when it failed.
     func save() -> String? {
         if let p = problem { return p }

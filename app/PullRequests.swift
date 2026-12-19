@@ -726,7 +726,7 @@ struct ClaudePlanView: View {
         var text: String = a.name == "default" ? L("Default", "Standard") : a.name
         if let w = a.week { text += " · \(Int(w * 100)) %" }
         if let r = a.resetsAt {
-            let when: String = Date(timeIntervalSince1970: r).formatted(date: .abbreviated, time: .shortened)
+            let when: String = uiDate(Date(timeIntervalSince1970: r), date: .abbreviated, time: .shortened)
             text += " · " + L("resets \(when)", "neu ab \(when)")
         }
         if a.name == plan?.next { text += " · " + L("next", "als Nächstes") }

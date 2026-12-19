@@ -2,17 +2,22 @@
 """The managed app configuration: ios/Config/managed-app-config.xml (the form an MDM console shows) and
 ios/App/ManagedConfig.swift (what the app reads) name the same keys with the same types, every key is read, every form
 field has an English and a German label and description, and no key is meant for a secret (an MDM admin can read every
-value, so API keys are never set this way).
+value, so API keys are never set this way). Also: docs/MDM.md and MDM.de.md list every key and every policy code of
+ios/App/PolicyCheck.swift, the hosts for the firewall are the API hosts of ios/Tests/check-hosts.py, and the example plist
+(docs/examples/managed-app-config.plist) and the test profiles (ios/Tests/fixtures/managed) use only known keys.
 
     python3 -I ios/Tests/check-managed-config.py [repo root]
 """
 import pathlib
+import plistlib
 import re
 import sys
 import xml.etree.ElementTree as ET
 
 TYPES = {"string": "string", "boolean": "boolean", "integer": "integer", "stringArray": "string[]"}
 SECRET = re.compile(r"token|secret|password|passwd|apikey|api_key|credential", re.I)
+# Rules about keys, not keys: their value is true or false.
+NOT_SECRET = {"githubFineGrainedOnly"}
 
 
 def main():
@@ -37,7 +42,7 @@ def main():
             problems.append(f"{k}: in managed-app-config.xml, not read by the app")
         elif xml_keys[k] != swift_keys[k]:
             problems.append(f"{k}: {xml_keys[k]} in the XML, {swift_keys[k]} in the app")
-        if SECRET.search(k):
+        if SECRET.search(k) and k not in NOT_SECRET:
             problems.append(f"{k}: looks meant for a secret; keys are typed on the device, never set by MDM")
     body = swift.split("static func read(", 1)[-1]
     for k in swift_keys:
@@ -57,11 +62,50 @@ def main():
                     problems.append(f"{k}: no {lang} {part}")
             if langs.get("en-US") and langs.get("en-US") == langs.get("de-DE"):
                 problems.append(f"{k}: the German {part} is the English one")
+    # The example plist and the test profiles: known keys with the right types ("broken" is broken on purpose).
+    def kind(v):
+        if isinstance(v, bool): return "boolean"
+        if isinstance(v, int): return "integer"
+        if isinstance(v, str): return "string"
+        if isinstance(v, list) and all(isinstance(x, str) for x in v): return "string[]"
+        return type(v).__name__
+    samples = [root / "docs/examples/managed-app-config.plist"] + sorted((root / "ios/Tests/fixtures/managed").glob("*.plist"))
+    for path in samples:
+        rel = path.relative_to(root)
+        try:
+            data = plistlib.loads(path.read_bytes())
+        except Exception as e:  # noqa: BLE001 - any parse error is the finding
+            problems.append(f"{rel}: does not parse ({e})"); continue
+        if path.name == "broken.plist":
+            continue
+        for k, v in data.items():
+            if k not in swift_keys:
+                problems.append(f"{rel}: {k} is not a key the app reads")
+            elif kind(v) != swift_keys[k] and not (swift_keys[k] == "string[]" and isinstance(v, str)):
+                problems.append(f"{rel}: {k} is {kind(v)}, the app reads {swift_keys[k]}")
+    # The docs: every key and every policy code, the same hosts as check-hosts.py.
+    policy = (root / "ios/App/PolicyCheck.swift").read_text(encoding="utf-8")
+    codes = re.findall(r'\("(DC-P\d{3})", "', policy)
+    for c in set(re.findall(r'add\("(DC-P\d{3})"', policy)) - set(codes):
+        problems.append(f"PolicyCheck.swift: {c} is used but not in PolicyCheck.codes")
+    hosts_py = (root / "ios/Tests/check-hosts.py").read_text(encoding="utf-8")
+    api = set(re.findall(r'"(api\.[a-z]+\.com)"', re.search(r"^API = \{(.*)\}", hosts_py, re.M).group(1)))
+    for doc in ("docs/MDM.md", "docs/MDM.de.md"):
+        text = (root / doc).read_text(encoding="utf-8")
+        for k in swift_keys:
+            if f"| `{k}` |" not in text:
+                problems.append(f"{doc}: no row for the key {k}")
+        listed = set(re.findall(r"`(DC-P\d{3})`", text))
+        for c in sorted(set(codes) ^ listed):
+            problems.append(f"{doc}: policy code {c} " + ("missing" if c in codes else "is not in PolicyCheck.swift"))
+        named = set(re.findall(r"^- `(api\.[a-z.]+)`$", text, re.M))
+        if named != api:
+            problems.append(f"{doc}: the hosts {sorted(named)} are not check-hosts.py's {sorted(api)}")
     if tree.findtext("bundleId") != "app.deploycenter.ios":
         problems.append("managed-app-config.xml: bundleId is not app.deploycenter.ios")
     for p in problems:
         print("FAIL", p)
-    print(f"managed config: {len(swift_keys)} keys, {len(problems)} problems")
+    print(f"managed config: {len(swift_keys)} keys, {len(codes)} policy codes, {len(samples)} sample profiles, {len(problems)} problems")
     return 1 if problems else 0
 
 

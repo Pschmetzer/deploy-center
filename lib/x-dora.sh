@@ -15,9 +15,17 @@
 # journal_file, CONFIG_DIR, atomic_write, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: dora | the four DORA metrics from the journal: deploy frequency, lead time, change failure rate, time to restore | deploys dora [--days 30] [--project <p>] [--offline] [--markdown] [--json]
 
+# DORA_BANDS: the band of each metric of {deploys, days, leadTime, changeFailureRate, timeToRestore}, as the DORA report
+# sets them; the iPhone app (WeeklyReport.bands) uses the same, both checked against ios/Tests/fixtures/dora-bands/cases.json.
+DORA_BANDS='def dora_bands: {
+  frequency: ((.deploys / .days) as $f | if .deploys == 0 then null elif $f >= 1 then "elite" elif $f >= (1 / 7) then "high" elif $f >= (1 / 30) then "medium" else "low" end),
+  leadTime: (if .leadTime == null then null elif .leadTime < 86400 then "elite" elif .leadTime < 7 * 86400 then "high" elif .leadTime < 30 * 86400 then "medium" else "low" end),
+  changeFailureRate: (if .changeFailureRate == null then null elif .changeFailureRate <= 5 then "elite" elif .changeFailureRate <= 10 then "high" elif .changeFailureRate <= 15 then "medium" else "low" end),
+  timeToRestore: (if .timeToRestore == null then null elif .timeToRestore < 3600 then "elite" elif .timeToRestore < 86400 then "high" elif .timeToRestore < 7 * 86400 then "medium" else "low" end)};'
+
 # dora_from <now> <days> <project> <merge times JSON {"repo#n": epoch}>: stdin is the journal; one JSON object. Pure.
 dora_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson merged "$4" '
+  jq -cRs --argjson now "$1" --argjson days "$2" --arg p "$3" --argjson merged "$4" "$DORA_BANDS"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def median: sort as $s | ($s | length) as $n | if $n == 0 then null elif $n % 2 == 1 then $s[($n - 1) / 2] else (($s[$n / 2 - 1] + $s[$n / 2]) / 2) end;
     def islive: .result == "live" or .result == "forced";
@@ -43,11 +51,7 @@ dora_from() {
        leadTime: ($leads | median | if . == null then null else round end), leadSamples: ($leads | length),
        changeFailureRate: (if $nl == 0 then null else (($rolled / $nl) * 1000 | round / 10) end), rolledBack: $rolled,
        timeToRestore: ($restores | median | if . == null then null else round end), restores: ($restores | length)}
-    | . + {bands: {
-        frequency: ((.deploys / .days) as $f | if .deploys == 0 then null elif $f >= 1 then "elite" elif $f >= (1 / 7) then "high" elif $f >= (1 / 30) then "medium" else "low" end),
-        leadTime: (if .leadTime == null then null elif .leadTime < 86400 then "elite" elif .leadTime < 7 * 86400 then "high" elif .leadTime < 30 * 86400 then "medium" else "low" end),
-        changeFailureRate: (if .changeFailureRate == null then null elif .changeFailureRate <= 5 then "elite" elif .changeFailureRate <= 10 then "high" elif .changeFailureRate <= 15 then "medium" else "low" end),
-        timeToRestore: (if .timeToRestore == null then null elif .timeToRestore < 3600 then "elite" elif .timeToRestore < 86400 then "high" elif .timeToRestore < 7 * 86400 then "medium" else "low" end)}}'
+    | . + {bands: dora_bands}'
 }
 
 # dora_dur <seconds>: "42m", "5.5h", "3.2d". Pure.

@@ -58,6 +58,7 @@ prüft dein Editor die Datei beim Tippen.
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 | `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
 | `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
+| `cooldownMinutes` | Ein Produktions-Deploy wartet, bis der neueste Commit so viele Minuten alt ist; `--force` mit Grund geht daran vorbei (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | Was Previews, Rollbacks und viele Projekte auf einmal brauchen, ein Ticket in der Änderung und Ausnahmen mit Ende ([POLICY.de.md](POLICY.de.md)) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
@@ -219,7 +220,8 @@ zeigt, was die Änderung für welches Projekt bedeutet.
 | `freeze`, `window` | ja | ja |
 | `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
 | `iphone.allowDeploy`, `iphone.hours` | nein | ja |
-| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
+| `requireTicket`, `cooldownMinutes` | ja, bei einem Produktions-Deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: ja |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
 | `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
 | `health`, `checks`, `groups`, `releaseTrain` | ja | angezeigt, wo die App sie zeigt |
 | MDM-Einstellungen der Firma | nein | ja, und sie verschärfen nur |
@@ -310,6 +312,15 @@ ein Review ohne Commit weiter). Ein Label `deploy-approved-by:` an einem Pull Re
 Commit an der Spitze gesetzt wurde: Wer nach einer Freigabe pusht, braucht eine neue. Ein Label an einem Issue, das den
 Commit nennt, bleibt, denn es nennt genau diesen Commit. `overrides.json` auf deinem Mac kann es einschalten, nie aus.
 Die iPhone-App liest es noch nicht.
+
+### Freigaben von Menschen, und nur aus deiner Organisation
+
+Ein Bot gibt nie frei: Ein Review oder ein Label `deploy-approved-by:` von einem Konto, dessen Login auf `[bot]` endet, zählt
+nicht, egal was es pushen darf. `"membersOnly": true` (oben oder pro Projekt) zählt nur Mitglieder der Organisation des
+Repos: ein Review, wenn GitHub seinen Autor `OWNER` oder `MEMBER` nennt, ein Label, wenn seine Person Mitglied ist (Deploy
+Center fragt `orgs/<owner>/members/<login>`; eine Antwort, die es nicht lesen kann, zählt als nein). Ein externer
+Mitarbeiter mit Schreibrecht gibt dann nicht mehr frei. In einem Repo einer Person statt einer Organisation zählt damit kein
+Label. `overrides.json` auf deinem Mac kann es einschalten, nie aus. Die iPhone-App zählt genauso (`ios/App/TeamRules.swift`).
 
 ### Freigaben mit Begründung
 

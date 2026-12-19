@@ -58,6 +58,7 @@ case "$path" in
   repos/acme/shop/issues/*/events) n="${path#repos/acme/shop/issues/}"; n="${n%/events}"; jq -c --arg n "$n" '.events[$n] // []' "$APC" | answer ;;
   repos/acme/shop/collaborators/*/permission) u="${path#*/collaborators/}"; u="${u%/permission}"
     jq -c --arg u "$u" 'if (.writers | index($u)) then {role_name:"write"} else {role_name:"read"} end' "$APC" | answer ;;
+  orgs/acme/members/*) u="${path#orgs/acme/members/}"; jq -e --arg u "$u" '(.orgMembers // []) | index($u)' "$APC" >/dev/null || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; } ;;
   *) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
 esac
 GH
@@ -67,7 +68,7 @@ aout="$(PATH="$abin:$PATH" DEPLOYS_LIB=1 DEPLOYS_TESTING=1 DEPLOYS_NOW="fri 10:0
   n="$(jq length "$ACASES")"; i=0
   while [ "$i" -lt "$n" ]; do
     APC="$(mktemp)"; export APC; jq -c ".[$i]" "$ACASES" > "$APC"
-    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")")"
+    a="$(team_approvals acme/shop "$(jq -r .sha "$APC")" "$(jq -r .me "$APC")" "$(jq -r ".dismissStale // false" "$APC")" false "$(jq -r ".membersOnly // false" "$APC")")"
     eff="$(jq -c "if .validHours then {projects:{shop:{approvalsValidHours:{value:.validHours}}}} else {} end" "$APC")"
     a="$(team_expire "$eff" shop "$a")"
     jq -c --slurpfile c "$APC" "{case:\$c[0].case, have:([.have[].user] | sort), expired:([(.expired // [])[].user] | sort), want:(\$c[0].want | sort), wantExpired:(\$c[0].expired | sort), blocked:([(.blocked // [])[].user] | sort), wantBlocked:((\$c[0].changesRequested // []) | sort)}" <<<"$a"
@@ -142,6 +143,24 @@ pd_got="$(jq -c 'map({project, keys:[.changes[].key]})' <<< "$pd" 2>/dev/null)"
 if [ "$pd_got" = "$pd_want" ]; then echo "ok   deploys policy diff names what changes for which project"; else echo "FAIL deploys policy diff: got $pd_got"; fails=$((fails+1)); fi
 pe="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy exceptions --file "$pol_cfg/new.json" --json | jq -c '[.[].state]')"
 if [ "$pe" = '["active","ended","invalid: no reason"]' ]; then echo "ok   deploys policy exceptions: active, ended, and one without a reason"; else echo "FAIL deploys policy exceptions: $pe"; fails=$((fails+1)); fi
+# 1275: the same team file gives the same rules in the iPhone app (TeamRules + Policy.extras) and in deploys.
+if command -v swiftc >/dev/null; then
+  cat > "$pol_cfg/main.swift" <<'SWIFT'
+import Foundation
+func L(_ en: String, _ de: String) -> String { en }
+let d = FileManager.default.contents(atPath: CommandLine.arguments[1]) ?? Data()
+let o = try! JSONSerialization.data(withJSONObject: Policy.export(d), options: [.sortedKeys])
+print(String(data: o, encoding: .utf8)!)
+SWIFT
+  pol_src="$(sed -n 's/^swiftc -swift-version 5 -o "$out\/team-tests" \(.*\) \\$/\1/p' ios/Tests/team-rules.sh)"
+  read -r -a pol_files <<< "$pol_src"   # the file list of ios/Tests/team-rules.sh, word by word
+  if swiftc -swift-version 5 -o "$pol_cfg/rules" "${pol_files[@]}" "$pol_cfg/main.swift" 2>"$pol_cfg/err"; then
+    swift_rules="$("$pol_cfg/rules" tests/fixtures/shared/team-file.json | jq -S .)"
+    cli_rules="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy rules tests/fixtures/shared/team-file.json | jq -S .)"
+    if [ "$swift_rules" = "$cli_rules" ]; then echo "ok   tests/fixtures/shared/team-file.json gives the same rules in the iPhone app and in deploys policy rules"
+    else echo "FAIL the rules of tests/fixtures/shared/team-file.json differ:"; diff <(echo "$swift_rules") <(echo "$cli_rules") | head -20; fails=$((fails+1)); fi
+  else echo "FAIL the rules check did not compile: $(head -n 5 "$pol_cfg/err")"; fails=$((fails+1)); fi
+else echo "skip the rules of the iPhone app against deploys policy rules (needs swiftc)"; fi
 rm -rf "$pol_cfg"
 
 echo "--- the script's rule"

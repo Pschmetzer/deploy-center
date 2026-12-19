@@ -44,6 +44,17 @@ o="$(DEPLOYS_VERCEL_USD_PER_MIN=0.5 cli phone-feed --json)"
 expect "costs: Vercel priced, Render not" "$(jq -c '.costs | [.usd, .complete, .priced]' <<<"$o")" '[3,false,true]'
 o="$(DEPLOYS_VERCEL_USD_PER_MIN=0.5 DEPLOYS_RENDER_USD_PER_MIN=1 cli phone-feed --json)"
 expect "costs: both priced" "$(jq -c '.costs | [.usd, .complete]' <<<"$o")" '[4.5,true]'
+# IDEEN-74 M: failed builds, a price a day, 30 days, the dearest projects with their cost center
+expect "costs: failed builds of 7 days" "$(jq -c '.costs | [.failedMinutes, .failedUsd, .currency]' <<<"$o")" '[1,1,"USD"]'
+expect "costs: a price a day, 14 days" "$(jq -c '.costs.perDayUsd' <<<"$o")" '[0.5,0,0,0,0,5,0,0,0,0.5,0,0,0.5,3.5]'
+expect "costs: 30 days" "$(jq -c '.costs.days30' <<<"$o")" '{"builds":7,"minutes":18.5,"usd":10}'
+expect "costs: the dearest projects, no center set" "$(jq -c '[.costs.top[] | [.name, .center, .builds, .failed, .minutes, .usd, .failedUsd]]' <<<"$o")" \
+  '[["atlas",null,3,0,6,3,0],["api-demo",null,2,1,1.5,1.5,1]]'
+o="$(DEPLOYS_VERCEL_USD_PER_MIN=0.5 cli phone-feed --json)"
+expect "costs: unknown, never 0, without a price" "$(jq -c '.costs | [.failedUsd, .perDayUsd[13], .perDayUsd[5], .days30.usd, .top[1].usd]' <<<"$o")" '[null,null,5,null,null]'
+echo '{"centers":{"atlas":"marketing","api-*":"platform","bad":1}}' > "$DEPLOYS_CONFIG/cost-centers.json"
+o="$(cli phone-feed --json)"; rm -f "$DEPLOYS_CONFIG/cost-centers.json"
+expect "costs: cost centers, exact name and prefix" "$(jq -c '[.costs.top[].center], .costs.centers' <<<"$o" | tr -d '\n')" '["marketing","platform"]{"atlas":"marketing","api-*":"platform"}'
 
 # --- the local day: two hours east of UTC, 23:30 UTC is already the next day ---
 o="$(TZ=Etc/GMT-2 cli phone-feed --json)"

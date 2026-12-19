@@ -153,11 +153,11 @@ for i in 0 1; do
   expect "test vector $i: the phone's bytes and signature pass" "$(printf '%s' "$e" | cli remote exec --json --dry-run | jq -r .state)" "dry-run"
 done
 cli remote unpair phone-a >/dev/null
-missing=""; for v in $(cli remote verbs --json | jq -r '.[].verb'); do grep -q "\"$v\":" ios/App/RemoteCommandsView.swift || missing="$missing $v"; done
-expect "every verb has its words in the phone's list" "$missing" ""
-exit "$fails"
 
 # --- class screen (package 7): off by default; the verb only leaves a 60-second request, nothing listens from here ---
+cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
+# screen.open becomes `deploys remote screen grant`: the real one here (it only writes a request file), not the stand-in
+export DEPLOYS_REMOTE_SELF="$PWD/deploys"
 expect "screen is off by default" "$(mk id-000301 $((now+30)) screen.open '{}' | run | st)" "rejected:the class screen is switched off on this Mac"
 o="$(cli remote classes set control on 2>&1)"; has "control needs the screen on first" "$o" "screen on first"
 cli remote classes set screen on >/dev/null
@@ -176,3 +176,30 @@ cli remote classes set screen off >/dev/null
 expect "screen off again: refused" "$(mk id-000305 $((now+34)) screen.open '{}' | run | st)" "rejected:the class screen is switched off on this Mac"
 o="$(cli remote screen grant 2>&1)"; has "grant outside a command is refused" "$o" "opened from the iPhone"
 cli remote classes set control off >/dev/null
+export DEPLOYS_REMOTE_SELF="$fake"
+# --- class shell, the check and the run (audit 12/2026): resolved like the shell, output cut while read, the process group ended ---
+cli remote devices --json | jq -e 'map(.id) | index("phone-a")' >/dev/null || cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
+cli remote classes set shell on --yes >/dev/null
+# the line is resolved like the shell before the check: quotes, backslashes, $'…', case and blanks do not hide autoship
+i=1000
+for c in "deploys auto''ship on" 'deploys "auto"ship on' 'deploys auto\ship on' "deploys \$'auto'ship on" 'deploys AUTOSHIP on' 'deploys "speed set"   deploy on'; do
+  i=$((i+1)); expect "refused: $c" "$(mk "id-sh$i" $((now+i)) shell.run "$(sh_cmd "$c")" | run | st)" "rejected:a command that turns on automatic deploys is never sent over this channel"
+done
+for c in 'a=auto; deploys ${a}ship on' 'b=ship; deploys auto$b on' 'deploys $(printf %s auto ship) on' 'echo ZGVwbG95cw== | base64 -d | sh' 'eval "x"' '$(echo deploys) status' 'echo x | bash' "bash -c 'x'" '. ./x' "printf '\\x64eploys'" 'deploy{s,} status' '/usr/local/bin/deplo* status' 'echo `id`'; do
+  i=$((i+1)); expect "refused: $c" "$(mk "id-sh$i" $((now+i)) shell.run "$(sh_cmd "$c")" | run | jq -r .state)" "rejected"
+done
+for c in 'git rev-parse --short HEAD' 'echo $HOME' 'ls -la | head -3' "awk '{print \$1}' /dev/null" "printf '%s\\n' a b"; do
+  i=$((i+1)); expect "allowed: $c" "$(mk "id-sh$i" $((now+i)) shell.run "$(sh_cmd "$c")" | run | jq -r 'if .state == "rejected" then .reason else "ran" end')" "ran"
+done
+# output is cut while it is read (yes would fill the disk), and that is not a failure
+i=$((i+1)); o="$(mk "id-sh$i" $((now+i)) shell.run "$(sh_cmd 'yes')" | run)"
+expect "yes: output cut while read" "$(jq -r '.state' <<<"$o"):$(jq -r '.output' <<<"$o" | grep -c 'output cut at 8000')" "done:1"
+# the time limit ends the whole process group: no sleep is left behind, and what was written before is kept
+i=$((i+1)); start=$SECONDS
+o="$(DEPLOYS_REMOTE_SHELL_TIMEOUT=1 mk "id-sh$i" $((now+i)) shell.run "$(sh_cmd 'echo first; sleep 47 & sleep 48; echo late')" | DEPLOYS_REMOTE_SHELL_TIMEOUT=1 run)"
+expect "time limit: quick, output kept, said so" "$([ $((SECONDS - start)) -lt 12 ] && echo quick):$(jq -r .output <<<"$o" | head -1):$(jq -r .output <<<"$o" | grep -c 'ended after 1 seconds')" "quick:first:1"
+sleep 0.3; expect "time limit: no child left running" "$(pgrep -f 'sleep 4[78]' >/dev/null && echo left || echo none)" "none"
+cli remote classes set shell off >/dev/null
+missing=""; for v in $(cli remote verbs --json | jq -r '.[].verb'); do grep -q "\"$v\":" ios/App/RemoteCommandsView.swift || missing="$missing $v"; done
+expect "every verb has its words in the phone's list" "$missing" ""
+exit "$fails"

@@ -40,7 +40,8 @@ struct DeploySnapshot: Codable, Equatable {
         var commits: Int? = nil
     }
 
-    static let version = 1
+    /// 2: the optional `team` and `widgetPolicy` blocks (shared/DeploySnapshotTeam.swift). A reader of 1 decodes 2 (it skips them).
+    static let version = 2
     var version = Self.version
     var at: Date
     let demo: Bool
@@ -92,6 +93,13 @@ struct DeploySnapshot: Codable, Equatable {
     var role: String? = nil
     /// Whether a widget may offer deploying (it still only opens the app's question).
     var widgetMayDeploy: Bool { role.map { ["releaseManager", "deployer", "admin"].contains($0) } ?? true }
+    /// The team's rules as the Mac read them (role, freeze, window, on call, budgets, approvals …), with their age. Last and optional.
+    var team: Team? = nil
+    /// What widgets may show (names, commits, costs), set by the app from its own and the MDM's settings. Last and optional.
+    var widgetPolicy: WidgetPolicy? = nil
+    /// Mac: until when `deploys freeze` (window.json) closes production deploys, so the iPhone keeps the same freeze.
+    /// Nil: open, or an older app. Last and optional; the iPhone only shows it and refuses, nothing here starts a deploy.
+    var freezeUntil: Date? = nil
 
     struct Ref: Codable, Equatable {
         let key: String, name: String, platform: String
@@ -232,7 +240,11 @@ struct DeploySnapshot: Codable, Equatable {
     }
     static var groupURL: URL? {
         guard let g = appGroup else { return nil }
+        #if os(Linux)
+        _ = g; return nil   // no App Groups: ios/Tests/team-rules.sh compiles this file on Linux
+        #else
         return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: g)?.appendingPathComponent(fileName)
+        #endif
     }
 
     static let encoder: JSONEncoder = {

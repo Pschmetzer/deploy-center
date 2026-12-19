@@ -68,7 +68,7 @@ Each is switched on or off on the Mac (`deploys remote classes set <class> on|of
 | `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`. The phone asks for Face ID from here on. |
 | `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (write the phone feed now), `control.abort` (end a session's hung test), `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
 | `live` | **off** | `deploy <project> <sha>`, `rollback <project> <id>` |
-| `shell` | **off** | `shell.run <command>`: any command, as you, in the home folder, 60 seconds at most, no input, output masked and cut at 8000 characters; every command is in the journal with its text. Switched on on the Mac only on purpose (`deploys remote classes set shell on --yes`, a warning in the app). The phone asks for Face ID for each one. A command that names autoship or `speed set deploy` is refused: a best-effort rule, not a wall, because a free command has your rights. |
+| `shell` | **off** | `shell.run <command>`: any command, as you, in the home folder, 60 seconds at most, no input, output cut at 8000 characters while it is read (so `yes` fills nothing) and masked; at the time limit the whole process group ends, children included; every command is in the journal with its text. Switched on on the Mac only on purpose (`deploys remote classes set shell on --yes`, a warning in the app). The phone asks for Face ID for each one. A command that names autoship or `speed set deploy` is refused, after the line is resolved the way the shell reads it (`auto''ship`, `"auto"ship`, `auto\ship` and `AUTOSHIP` are all autoship). So is a line that builds words while it runs (`eval`, `source`, `xargs`, a decoder such as `base64 -d`, a shell reading a pipe or `-c`, escapes such as `$'\x61'`, brace lists, `${…}` operations, an expansion glued to letters), and a `deploys` command with `$`, a backtick or a wildcard in it. Still a best-effort rule, not a wall: a free command has your rights, and two commands in a row (a script written first, run next) get past any check of one line. |
 
 A `live` command carries `pin: {project, sha}` (for a rollback the sha is the deploy id) that must equal its arguments. The Mac asks
 again, never trusting the phone: is the deploy window open (`deploys freeze status`), and do the waiting lines look like a
@@ -138,7 +138,10 @@ Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verb
    dropped on connect.
 3. The phone connects and trusts exactly that fingerprint (no CA). The Mac sends 16 random bytes; the phone signs
    `token + challenge + fingerprint` with its Secure Enclave key; the Mac checks it against the stored public key. The token works once.
-   No answer in 15 seconds ends it.
+   Until a connection has signed in it holds no place: each gets its own challenge and 15 seconds (at most 4 wait at a time), may send
+   one sign-in message and nothing else, and a wrong message, a bad answer or silence closes that connection only, never the session.
+   Someone else on the same network can neither end the session nor take the phone's place. If no phone signs in within 75 seconds,
+   the session ends.
 4. Then JPEG frames. A tap, drag, scroll or typed text comes back only when `control` is on and Accessibility is granted; positions are
    fractions of the screen, text is cut at 200 characters.
 5. The menu bar shows "iPhone is watching" with Disconnect now. A session ends after 30 minutes, when the phone goes or is removed, or on

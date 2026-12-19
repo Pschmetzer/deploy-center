@@ -56,6 +56,7 @@ your editor checks the file as you type.
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
 | `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
 | `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `cooldownMinutes` | A production deploy waits until the newest commit is that many minutes old; `--force` with a reason goes past it (`deploys change`) |
 | `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
@@ -214,7 +215,8 @@ shows what the change does for which project.
 | `freeze`, `window` | yes | yes |
 | `observers` | yes | yes (needs a GitHub token to know the login) |
 | `iphone.allowDeploy`, `iphone.hours` | no | yes |
-| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes |
+| `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
 | `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
 | The company's MDM settings | no | yes, and they only tighten |
@@ -304,6 +306,15 @@ A review counts only when GitHub names the commit it saw and that is the head (w
 no commit still counts). A `deploy-approved-by:` label on a pull request counts only when it was added after the head
 commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
 names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
+
+### Approvals from people, and only from your organization
+
+A bot never approves: a review or a `deploy-approved-by:` label from an account whose login ends in `[bot]` does not count,
+whatever it may push. `"membersOnly": true` (at the top or per project) counts only members of the repository's
+organization: a review when GitHub names its author `OWNER` or `MEMBER`, a label when its person is a member (Deploy Center
+asks `orgs/<owner>/members/<login>`; an answer it cannot read counts as no). An outside collaborator with write access then
+no longer approves. In a repository of a person, not an organization, no label counts with it. `overrides.json` on your Mac
+can turn it on, never off. The iPhone app counts it the same way (`ios/App/TeamRules.swift`).
 
 ### Approvals with a reason
 

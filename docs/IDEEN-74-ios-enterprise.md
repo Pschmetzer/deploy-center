@@ -381,96 +381,96 @@ diese Lücke zuerst.
 
 ## E. Managed App Configuration und MDM
 
-341. Verwaltete Konfiguration lesen (`UserDefaults` `com.apple.configuration.managed`). — neu `ios/App/ManagedConfig.swift` — IT steuert zentral — M — Cloud
-342. Reine Logik: Wörterbuch → typisierte Struktur mit Prüfung je Schlüssel (falsche Typen ignorieren, melden). — `ManagedConfig.swift` — robust — S — Cloud
-343. Schlüssel `role` (viewer/deployer/admin). — `ManagedConfig.swift` — zentrale Rolle — S — Cloud
-344. Schlüssel `requireAppLock` (Sperre beim Öffnen erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
-345. Schlüssel `maxLockGraceMinutes`. — `ManagedConfig.swift` — Policy — S — Cloud
-346. Schlüssel `biometricsOnly`. — `ManagedConfig.swift` — Policy — S — Cloud
-347. Schlüssel `strictKeyProtection`. — `ManagedConfig.swift` — Policy — S — Cloud
-348. Schlüssel `allowDeployFromPhone` (false: nur lesen). — `ManagedConfig.swift` — Policy — S — Cloud
-349. Schlüssel `allowRollbackFromPhone`. — `ManagedConfig.swift` — Notfallweg — S — Cloud
-350. Schlüssel `allowSettingsExport`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-351. Schlüssel `allowDiagnosticsShare`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-352. Schlüssel `allowShareSheet` (Teilen von Listen/Logs). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-353. Schlüssel `hideProjectNames` (erzwingen). — `ManagedConfig.swift` — Datenschutz — S — Cloud
-354. Schlüssel `allowSpotlight`. — `ManagedConfig.swift` — Datenschutz — S — Cloud
-355. Schlüssel `allowWidgetsDetails` (Widgets nur Zahlen). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
-356. Schlüssel `allowLiveActivities`. — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
-357. Schlüssel `notificationPreview` (none/counts/full). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
-358. Schlüssel `allowMacLink` (iCloud-Kopplung erlauben). — `ManagedConfig.swift` — keine Privat-Apple-ID-Brücke — S — Cloud
-359. Schlüssel `allowQRLink`. — `ManagedConfig.swift` — Policy — S — Cloud
-360. Schlüssel `allowedProviders` (Liste). — `ManagedConfig.swift` — nur freigegebene Anbieter — S — Cloud
-361. Schlüssel `vercelTeamIds` (nur diese Teams). — `ManagedConfig.swift` — keine Privatprojekte — S — Cloud
-362. Schlüssel `renderOwnerIds`. — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
-363. Schlüssel `githubOrgs` (nur Repos dieser Orgs). — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
-364. Schlüssel `teamFileRepo` (zentrale Teamdatei statt je Repo). — `ManagedConfig.swift` — eine Policy für alle — M — Cloud
-365. Schlüssel `auditRetentionDays`. — `ManagedConfig.swift` — Compliance — S — Cloud
-366. Schlüssel `auditLogLocked`. — `ManagedConfig.swift` — Compliance — S — Cloud
-367. Schlüssel `supportEmail` / `supportURL` (Hilfe-Link der IT). — `ManagedConfig.swift` — Firmen-Support — S — Cloud
-368. Schlüssel `organizationName` (Kopfzeile „Verwaltet von …“). — `ManagedConfig.swift` — Transparenz — S — Cloud
-369. Schlüssel `keyMaxAgeDays` (Rotation erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
-370. Schlüssel `requireFineGrainedGitHubToken`. — `ManagedConfig.swift` — Least Privilege — S — Cloud
-371. Schlüssel `githubHost` (GHES), nur hier. — `ManagedConfig.swift` — Enterprise-Server — S — Cloud
-372. Schlüssel `allowDemoMode`. — `ManagedConfig.swift` — Firmengeräte ohne Spielerei — S — Cloud
-373. Schlüssel `workHours` (Deploys nur werktags 8–18). — `ManagedConfig.swift`, `WorkHours.swift` — Policy — S — Cloud
-374. Schlüssel `maxBulkDeploy`. — `ManagedConfig.swift` — Schaden begrenzen — S — Cloud
-375. Schlüssel `undoWindowMinSeconds` (Undo-Fenster erzwingen). — `ManagedConfig.swift` — Schutz vor Fehltipp — S — Cloud
-376. Schlüssel `jailbreakPolicy` (warn/block). — `ManagedConfig.swift` — Gerätesicherheit — S — Cloud
-377. Schlüssel `minimumOSVersion` (Warnung/Sperre unter X). — `ManagedConfig.swift` — gepatchte Geräte — S — Cloud
-378. Reine Logik Versionsvergleich `17.4.1` vs `17.5`. — `ManagedConfig.swift` — testbar — S — Cloud
-379. Schlüssel `screenshotProtection` (Inhalt bei Aufnahme verbergen). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
-380. Schlüssel `managedPasteboard` (Kopieren nur in verwaltete Apps; iOS regelt, App respektiert). — `ManagedConfig.swift` — Datenabfluss — S — Mac
-381. Schlüssel `feedbackDisabled` (kein Feedback-Link). — `ManagedConfig.swift` — Policy — S — Cloud
-382. Schlüssel `analyticsDisabled` (es gibt keine; Doku sagt es). — Doku — Klarheit — S — Cloud
+341. ✅ Verwaltete Konfiguration lesen (`UserDefaults` `com.apple.configuration.managed`). — neu `ios/App/ManagedConfig.swift` — IT steuert zentral — M — Cloud
+342. ✅ Reine Logik: Wörterbuch → typisierte Struktur mit Prüfung je Schlüssel (falsche Typen ignorieren, melden). — `ManagedConfig.swift` — robust — S — Cloud
+343. ✅ Schlüssel `role` (viewer/deployer/admin). — `ManagedConfig.swift` — zentrale Rolle — S — Cloud
+344. ✅ Schlüssel `requireAppLock` (Sperre beim Öffnen erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
+345. ✅ Schlüssel `maxLockGraceMinutes`. — `ManagedConfig.swift` — Policy — S — Cloud
+346. ✅ Schlüssel `biometricsOnly`. — `ManagedConfig.swift` — Policy — S — Cloud
+347. ✅ Schlüssel `strictKeyProtection`. — `ManagedConfig.swift` — Policy — S — Cloud
+348. ✅ Schlüssel `allowDeployFromPhone` (false: nur lesen). — `ManagedConfig.swift` — Policy — S — Cloud
+349. ✅ Schlüssel `allowRollbackFromPhone`. — `ManagedConfig.swift` — Notfallweg — S — Cloud
+350. ✅ Schlüssel `allowSettingsExport`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+351. ✅ Schlüssel `allowDiagnosticsShare`. — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+352. ✅ Schlüssel `allowShareSheet` (Teilen von Listen/Logs). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+353. ✅ Schlüssel `hideProjectNames` (erzwingen). — `ManagedConfig.swift` — Datenschutz — S — Cloud
+354. ✅ Schlüssel `allowSpotlight`. — `ManagedConfig.swift` — Datenschutz — S — Cloud
+355. ✅ Schlüssel `allowWidgetsDetails` (Widgets nur Zahlen). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
+356. ✅ Schlüssel `allowLiveActivities`. — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
+357. ✅ Schlüssel `notificationPreview` (none/counts/full). — `ManagedConfig.swift` — Sperrbildschirm — S — Cloud
+358. ✅ Schlüssel `allowMacLink` (iCloud-Kopplung erlauben). — `ManagedConfig.swift` — keine Privat-Apple-ID-Brücke — S — Cloud
+359. ✅ Schlüssel `allowQRLink`. — `ManagedConfig.swift` — Policy — S — Cloud
+360. ✅ Schlüssel `allowedProviders` (Liste). — `ManagedConfig.swift` — nur freigegebene Anbieter — S — Cloud
+361. ✅ Schlüssel `vercelTeamIds` (nur diese Teams). — `ManagedConfig.swift` — keine Privatprojekte — S — Cloud
+362. ✅ Schlüssel `renderOwnerIds`. — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
+363. ✅ Schlüssel `githubOrgs` (nur Repos dieser Orgs). — `ManagedConfig.swift` — gleiche Begrenzung — S — Cloud
+364. ✅ Schlüssel `teamFileRepo` (zentrale Teamdatei statt je Repo). — `ManagedConfig.swift` — eine Policy für alle — M — Cloud
+365. ✅ Schlüssel `auditRetentionDays`. — `ManagedConfig.swift` — Compliance — S — Cloud
+366. ✅ Schlüssel `auditLogLocked`. — `ManagedConfig.swift` — Compliance — S — Cloud
+367. ✅ Schlüssel `supportEmail` / `supportURL` (Hilfe-Link der IT). — `ManagedConfig.swift` — Firmen-Support — S — Cloud
+368. ✅ Schlüssel `organizationName` (Kopfzeile „Verwaltet von …“). — `ManagedConfig.swift` — Transparenz — S — Cloud
+369. ✅ Schlüssel `keyMaxAgeDays` (Rotation erzwingen). — `ManagedConfig.swift` — Policy — S — Cloud
+370. ✅ Schlüssel `requireFineGrainedGitHubToken`. — `ManagedConfig.swift` — Least Privilege — S — Cloud
+371. ⏭ Schlüssel `githubHost` (GHES), nur hier. — `ManagedConfig.swift` — Enterprise-Server — S — Cloud — ⏭ Die App spricht nur mit api.github.com (check-hosts.py); GitHub Enterprise Server bräuchte einen vierten, frei wählbaren Host und hebelt die Host-Regel aus.
+372. ✅ Schlüssel `allowDemoMode`. — `ManagedConfig.swift` — Firmengeräte ohne Spielerei — S — Cloud
+373. ✅ Schlüssel `workHours` (Deploys nur werktags 8–18). — `ManagedConfig.swift`, `WorkHours.swift` — Policy — S — Cloud
+374. ✅ Schlüssel `maxBulkDeploy`. — `ManagedConfig.swift` — Schaden begrenzen — S — Cloud
+375. ✅ Schlüssel `undoWindowMinSeconds` (Undo-Fenster erzwingen). — `ManagedConfig.swift` — Schutz vor Fehltipp — S — Cloud
+376. ✅ Schlüssel `jailbreakPolicy` (warn/block). — `ManagedConfig.swift` — Gerätesicherheit — S — Cloud
+377. ✅ Schlüssel `minimumOSVersion` (Warnung/Sperre unter X). — `ManagedConfig.swift` — gepatchte Geräte — S — Cloud
+378. ✅ Reine Logik Versionsvergleich `17.4.1` vs `17.5`. — `ManagedConfig.swift` — testbar — S — Cloud
+379. ✅ Schlüssel `screenshotProtection` (Inhalt bei Aufnahme verbergen). — `ManagedConfig.swift` — Datenabfluss — S — Cloud
+380. ✅ Schlüssel `managedPasteboard` (Kopieren nur in verwaltete Apps; iOS regelt, App respektiert). — `ManagedConfig.swift` — Datenabfluss — S — Mac
+381. ✅ Schlüssel `feedbackDisabled` (kein Feedback-Link). — `ManagedConfig.swift` — Policy — S — Cloud
+382. ✅ Schlüssel `analyticsDisabled` (es gibt keine; Doku sagt es). — Doku — Klarheit — S — Cloud
 383. Verwaltete Werte gewinnen gegen Nutzerwerte; Schalter in Einstellungen ausgegraut mit „Von deiner Organisation festgelegt“. — `SettingsView.swift` — klare UI — M — Mac
-384. Reine Logik: effektiver Wert = MDM ?? Nutzer ?? Standard, plus Quelle. — `ManagedConfig.swift` — eine Stelle — S — Cloud
-385. Test: MDM `requireAppLock=true` überschreibt Nutzer `false`. — Tests — korrekt — S — Cloud
-386. Test: MDM falscher Typ (`"yes"` statt Bool) → ignoriert, Fehlerliste. — Tests — robust — S — Cloud
+384. ✅ Reine Logik: effektiver Wert = MDM ?? Nutzer ?? Standard, plus Quelle. — `ManagedConfig.swift` — eine Stelle — S — Cloud
+385. ✅ Test: MDM `requireAppLock=true` überschreibt Nutzer `false`. — Tests — korrekt — S — Cloud
+386. ✅ Test: MDM falscher Typ (`"yes"` statt Bool) → ignoriert, Fehlerliste. — Tests — robust — S — Cloud
 387. Beobachtung von Änderungen (`UserDefaults.didChangeNotification`) und sofort anwenden. — `ManagedConfig.swift` — live — S — Mac
 388. Seite „Verwaltete Einstellungen“ listet alle aktiven Schlüssel und Werte (geheime ausgeblendet). — neu `ManagedView` — Transparenz für Nutzer — S — Mac
-389. AppConfig-Spezifikation (XML, appconfig.org-Format) im Repo. — neu `ios/Config/managed-app-config.xml` — IT importiert in Intune/Jamf — M — Cloud
-390. Prüfung (Python): Spezifikation und Swift-Schlüssel stimmen überein (Namen, Typen). — neu `ios/Tests/check-managed-config.py` — kein Auseinanderlaufen — S — Cloud
-391. Doku `docs/MDM.md` (en/de): Schlüssel-Tabelle, Beispiele Jamf, Intune, Kandji, Mosyle (allgemein). — Doku — IT richtet ein — M — Cloud
-392. Beispiel-Plist für verwaltete Konfiguration. — `docs/examples` — kopierbar — S — Cloud
-393. Prüfung: Beispiel-Plist parst und nutzt nur bekannte Schlüssel. — `check-managed-config.py` — korrekt — S — Cloud
-394. Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? — ⏭ Geheimnisse gehören nicht in AppConfig (lesbar für MDM-Admins, oft unverschlüsselt); Doku sagt das. — Doku — Sicherheit — S — Cloud
+389. ✅ AppConfig-Spezifikation (XML, appconfig.org-Format) im Repo. — neu `ios/Config/managed-app-config.xml` — IT importiert in Intune/Jamf — M — Cloud
+390. ✅ Prüfung (Python): Spezifikation und Swift-Schlüssel stimmen überein (Namen, Typen). — neu `ios/Tests/check-managed-config.py` — kein Auseinanderlaufen — S — Cloud
+391. ✅ Doku `docs/MDM.md` (en/de): Schlüssel-Tabelle, Beispiele Jamf, Intune, Kandji, Mosyle (allgemein). — Doku — IT richtet ein — M — Cloud
+392. ✅ Beispiel-Plist für verwaltete Konfiguration. — `docs/examples` — kopierbar — S — Cloud
+393. ✅ Prüfung: Beispiel-Plist parst und nutzt nur bekannte Schlüssel. — `check-managed-config.py` — korrekt — S — Cloud
+394. ✅ Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? — ⏭ Geheimnisse gehören nicht in AppConfig (lesbar für MDM-Admins, oft unverschlüsselt); Doku sagt das. — Doku — Sicherheit — S — Cloud
 395. Stattdessen: Einrichtungs-Link `deploycenter://setup?team=…&providers=…` ohne Schlüssel. — `DeployCenterApp.swift` — schnelle Einrichtung — M — Mac
-396. Reine Logik Einrichtungs-Link parsen (nur erlaubte Parameter, keine Schlüssel akzeptieren). — neu `SetupLink.swift` — sicher — S — Cloud
-397. Test: Link mit `token=` wird abgelehnt mit Hinweis. — Tests — Sicherheit — S — Cloud
+396. ✅ Reine Logik Einrichtungs-Link parsen (nur erlaubte Parameter, keine Schlüssel akzeptieren). — neu `SetupLink.swift` — sicher — S — Cloud
+397. ✅ Test: Link mit `token=` wird abgelehnt mit Hinweis. — Tests — Sicherheit — S — Cloud
 398. Managed-Feedback (`com.apple.feedback.managed`): Status an MDM melden (Schlüssel vorhanden ja/nein, Rolle, App-Version). — `ManagedConfig.swift` — IT sieht Compliance — M — Mac
-399. Reine Logik Feedback-Wörterbuch (nur erlaubte, nicht geheime Felder). — `ManagedConfig.swift` — testbar — S — Cloud
-400. Feedback-Feld `keyAgeDaysMax` (ältester Schlüssel). — Feedback — Rotation überwachen — S — Cloud
-401. Feedback-Feld `auditChainOK`. — Feedback — Integrität — S — Cloud
-402. Feedback-Feld `policyViolations` (Liste von Codes). — Feedback — Compliance — S — Cloud
-403. Erkennen, ob Gerät verwaltet ist (verwaltete Konfiguration vorhanden). — `ManagedConfig.swift` — UI-Hinweis — S — Cloud
+399. ✅ Reine Logik Feedback-Wörterbuch (nur erlaubte, nicht geheime Felder). — `ManagedConfig.swift` — testbar — S — Cloud
+400. ✅ Feedback-Feld `keyAgeDaysMax` (ältester Schlüssel). — Feedback — Rotation überwachen — S — Cloud
+401. ✅ Feedback-Feld `auditChainOK`. — Feedback — Integrität — S — Cloud
+402. ✅ Feedback-Feld `policyViolations` (Liste von Codes). — Feedback — Compliance — S — Cloud
+403. ✅ Erkennen, ob Gerät verwaltet ist (verwaltete Konfiguration vorhanden). — `ManagedConfig.swift` — UI-Hinweis — S — Cloud
 404. „Verwaltet von {organizationName}“-Zeile in Einstellungen. — `SettingsView.swift` — Transparenz — S — Mac
 405. Supportlink der IT statt Projekt-Issues, wenn gesetzt. — `SettingsView.swift` — richtiger Ansprechpartner — S — Mac
-406. Unbekannte MDM-Schlüssel in Diagnose nennen (nur Namen). — `Diagnostics.swift` — Tippfehler der IT finden — S — Cloud
+406. ✅ Unbekannte MDM-Schlüssel in Diagnose nennen (nur Namen). — `Diagnostics.swift` — Tippfehler der IT finden — S — Cloud
 407. Policy-Verstoß-Banner (z. B. Schlüssel älter als `keyMaxAgeDays`) mit Handlungsanweisung. — `ProjectList.swift` — Nutzer behebt — S — Mac
-408. Reine Logik: Policy-Prüfung liefert Liste von Verstößen mit Code, Text, Schwere. — neu `PolicyCheck.swift` — testbar — M — Cloud
-409. Verstoß-Schwere „block“ sperrt Deploy-Knöpfe. — `PolicyCheck.swift` — Durchsetzung — S — Cloud
-410. Verstoß-Codes dokumentiert (`DC-P001` …). — `docs/MDM.md` — Support — S — Cloud
-411. Prüfung: Codes in Swift und Doku gleich. — `check-managed-config.py` — Konsistenz — S — Cloud
+408. ✅ Reine Logik: Policy-Prüfung liefert Liste von Verstößen mit Code, Text, Schwere. — neu `PolicyCheck.swift` — testbar — M — Cloud
+409. ✅ Verstoß-Schwere „block“ sperrt Deploy-Knöpfe. — `PolicyCheck.swift` — Durchsetzung — S — Cloud
+410. ✅ Verstoß-Codes dokumentiert (`DC-P001` …). — `docs/MDM.md` — Support — S — Cloud
+411. ✅ Prüfung: Codes in Swift und Doku gleich. — `check-managed-config.py` — Konsistenz — S — Cloud
 412. MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht. — — — — —
-413. Konfiguration `allowedDeployTargets` (nur Preview vom Handy). — `ManagedConfig.swift` — Policy — S — Cloud
-414. Konfiguration `blockedProjects` (Muster, nie deployen vom Handy). — `ManagedConfig.swift` — Kritische Systeme schützen — S — Cloud
-415. Konfiguration `readOnlyProjects` (Muster). — `ManagedConfig.swift` — gleich — S — Cloud
-416. Reine Logik Muster wie Roles (`shop-*`). — `ManagedConfig.swift` — testbar — S — Cloud
-417. Konfiguration `requireApprovals` (Mindestzahl unabhängig von Teamdatei). — `ManagedConfig.swift` — Firmenpolicy — S — Cloud
-418. Konfiguration `freezeCalendar` (feste Freeze-Zeiträume, ISO-Daten). — `ManagedConfig.swift` — Jahresend-Freeze — S — Cloud
-419. Reine Logik Freeze-Zeiträume (Zeitzone, Überlappung, ganztägig). — neu `Freeze.swift` — testbar — S — Cloud
+413. ✅ Konfiguration `allowedDeployTargets` (nur Preview vom Handy). — `ManagedConfig.swift` — Policy — S — Cloud
+414. ✅ Konfiguration `blockedProjects` (Muster, nie deployen vom Handy). — `ManagedConfig.swift` — Kritische Systeme schützen — S — Cloud
+415. ✅ Konfiguration `readOnlyProjects` (Muster). — `ManagedConfig.swift` — gleich — S — Cloud
+416. ✅ Reine Logik Muster wie Roles (`shop-*`). — `ManagedConfig.swift` — testbar — S — Cloud
+417. ✅ Konfiguration `requireApprovals` (Mindestzahl unabhängig von Teamdatei). — `ManagedConfig.swift` — Firmenpolicy — S — Cloud
+418. ✅ Konfiguration `freezeCalendar` (feste Freeze-Zeiträume, ISO-Daten). — `ManagedConfig.swift` — Jahresend-Freeze — S — Cloud
+419. ✅ Reine Logik Freeze-Zeiträume (Zeitzone, Überlappung, ganztägig). — neu `Freeze.swift` — testbar — S — Cloud
 420. Freeze-Banner in der Liste mit Ende. — `ProjectList.swift` — klar — S — Mac
-421. Freeze vom Mac (`deploys freeze`) im Snapshot (`freezeUntil`). — `shared/DeploySnapshot.swift` — ein Freeze für alle — S — Cloud
-422. Freeze-Ausnahme nur Break-Glass. — `Freeze.swift` — Notfall — S — Cloud
+421. ✅ Freeze vom Mac (`deploys freeze`) im Snapshot (`freezeUntil`). — `shared/DeploySnapshot.swift` — ein Freeze für alle — S — Cloud
+422. ✅ Freeze-Ausnahme nur Break-Glass. — `Freeze.swift` — Notfall — S — Cloud
 423. AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen. — — — — Mac
-424. Doku: Empfehlung Per-App-VPN nicht nötig (öffentliche APIs), aber möglich. — `docs/MDM.md` — Klarheit — S — Cloud
-425. Doku: Domains für Firewall-Freigaben (die drei API-Hosts). — `docs/MDM.md` — Netzwerkteam — S — Cloud
-426. Prüfung: Hostliste in Doku = `check-hosts.py` API-Liste. — `check-managed-config.py` — Konsistenz — S — Cloud
-427. Doku: App über Apple Business Manager (Custom App) verteilen. — `docs/MDM.md` — Firmenverteilung — S — Cloud
-428. Doku: Managed Open In (Logs teilen nur in verwaltete Apps). — `docs/MDM.md` — Datenabfluss — S — Cloud
-429. Doku: Was passiert beim Entfernen der App durch MDM (Schlüsselbund-Einträge bleiben bis Gerät gelöscht? → beschreiben, Hinweis „Gerät abgeben“). — `docs/MDM.md` — Offboarding — S — Cloud
-430. Test-Fixture verschiedener MDM-Profile (streng, locker, kaputt). — `ios/Tests/fixtures/managed` — Abdeckung — S — Cloud
+424. ✅ Doku: Empfehlung Per-App-VPN nicht nötig (öffentliche APIs), aber möglich. — `docs/MDM.md` — Klarheit — S — Cloud
+425. ✅ Doku: Domains für Firewall-Freigaben (die drei API-Hosts). — `docs/MDM.md` — Netzwerkteam — S — Cloud
+426. ✅ Prüfung: Hostliste in Doku = `check-hosts.py` API-Liste. — `check-managed-config.py` — Konsistenz — S — Cloud
+427. ✅ Doku: App über Apple Business Manager (Custom App) verteilen. — `docs/MDM.md` — Firmenverteilung — S — Cloud
+428. ✅ Doku: Managed Open In (Logs teilen nur in verwaltete Apps). — `docs/MDM.md` — Datenabfluss — S — Cloud
+429. ✅ Doku: Was passiert beim Entfernen der App durch MDM (Schlüsselbund-Einträge bleiben bis Gerät gelöscht? → beschreiben, Hinweis „Gerät abgeben“). — `docs/MDM.md` — Offboarding — S — Cloud
+430. ✅ Test-Fixture verschiedener MDM-Profile (streng, locker, kaputt). — `ios/Tests/fixtures/managed` — Abdeckung — S — Cloud
 
 ## F. Gerätesicherheit und App-Härtung
 
@@ -813,9 +813,9 @@ diese Lücke zuerst.
 755. Diagnose ohne Logins (vorhanden) – Test. — Tests — Absicherung — S — Cloud
 756. Teilen von Build-Logs: Maskierung von E-Mail-Adressen zusätzlich zu Schlüsseln (Option). — `LogMask.swift` — Datenschutz — S — Cloud
 757. Reine Logik E-Mail-Maskierung (`a***@domain`). — `LogMask.swift` — testbar — S — Cloud
-758. CLI `af_mask` bekommt dieselbe Option (`--emails`), Fixture gemeinsam. — `deploys`, `ios/Tests/fixtures` — Gleichstand — M — Cloud
+758. ✅ CLI `af_mask` bekommt dieselbe Option (`--emails`), Fixture gemeinsam. — `deploys`, `ios/Tests/fixtures` — Gleichstand — M — Cloud — af_mask maskiert E-Mails schon immer; gemeinsame Vorlage ios/Tests/fixtures/pii-in.txt/pii-out.txt (tests/x/mask-pii.sh)
 759. IP-Adressen in Logs maskieren (Option). — `LogMask.swift` + CLI — Datenschutz — S — Cloud
-760. Test-Fixtures für E-Mail/IP-Maskierung (erfundene Werte, RFC 5737/2606-Adressen). — `ios/Tests/fixtures` — Tests — S — Cloud
+760. ✅ Test-Fixtures für E-Mail/IP-Maskierung (erfundene Werte, RFC 5737/2606-Adressen). — `ios/Tests/fixtures` — Tests — S — Cloud — ios/Tests/fixtures/pii-in.txt, pii-out.txt (RFC 5737/3849/2606)
 761. Aufbewahrung des Verlaufs-Caches einstellbar (7/30/90 Tage). — `Retention.swift` — Speicherbegrenzung — S — Cloud
 762. ✅ Datenschutzerklärung der App um Enterprise-Abschnitt ergänzen (MDM-Feedback, Audit-Log lokal). — `site/` Datenschutzseite — Transparenz — S — Cloud — site/privacy.html, site/datenschutz.html
 763. Prüfung: Datenschutzseite erwähnt jede Datenart aus `DataInventory`. — `scripts/check-privacy-page.py` — Konsistenz — M — Cloud
@@ -827,7 +827,7 @@ diese Lücke zuerst.
 769. ✅ Doku-Hinweis Betriebsrat/Mitbestimmung (§ 87 BetrVG) zu Auswertungen je Person. — Doku — DE-Firmen — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 770. Auswertungen je Person nur aggregiert ab 5 Personen (k-Anonymität). — `InsightsLogic.swift` — Datenschutz — S — Cloud
 771. Reine Logik k-Schwelle. — `InsightsLogic.swift` — testbar — S — Cloud
-772. CLI-Berichte (`digest --by-owner`) mit gleicher Schwelle optional. — `lib/digest.sh` — Gleichstand — S — Cloud
+772. ✅ CLI-Berichte (`digest --by-owner`) mit gleicher Schwelle optional. — `lib/digest.sh` — Gleichstand — S — Cloud — `deploys digest --by-owner --min-group 5` bzw. DEPLOYS_MIN_GROUP (owners_kgroup)
 773. Löschung einzelner Mitteilungen im Verlauf. — `NoteInboxView` — Kontrolle — S — Mac
 774. Export der Notizen löscht Formatierungen nicht – Test. — Tests — korrekt — S — Cloud
 775. ✅ Spotlight-Index-Inhalt minimal (Name, Plattform; kein Commit-Text). — `PhoneStore.swift` — Datenschutz — S — Cloud — vorhanden: Name, Plattform, Domain
@@ -842,8 +842,8 @@ diese Lücke zuerst.
 784. Test: Demo-Export enthält keinen echten Namen aus Fixture. — Tests — Absicherung — S — Cloud
 785. Hinweis beim Teilen eines Screenshots im Demo-Modus? ⏭ iOS bietet keinen Haken. — — — — —
 786. ✅ Doku: Rechtsgrundlage typischerweise berechtigtes Interesse (Art. 6 f) beim Firmeneinsatz – Vorlage, keine Rechtsberatung. — Doku — Hilfe — S — Cloud — docs/PRIVACY-ENTERPRISE.md
-787. Aufbewahrung des Team-Journals am Mac (`deploys retention`) auf iPhone-Audit-Imports ausdehnen. — `lib/x-retention.sh` — gleiche Fristen — S — Cloud
-788. CLI `deploys retention` zeigt Audit-Import-Dateien. — `lib/x-retention.sh` — Überblick — S — Cloud
+787. ✅ Aufbewahrung des Team-Journals am Mac (`deploys retention`) auf iPhone-Audit-Imports ausdehnen. — `lib/x-retention.sh` — gleiche Fristen — S — Cloud — `deploys audit retention [--days 365] --prune --yes` (in lib/x-audit.sh; `deploys retention` ist Vercels Aufbewahrung)
+788. ✅ CLI `deploys retention` zeigt Audit-Import-Dateien. — `lib/x-retention.sh` — Überblick — S — Cloud — `deploys audit retention` listet die Importe mit Alter
 789. Löschprotokoll (wann wurde was gelöscht) im Audit-Log. — `AuditLog.swift` — Nachweis der Löschung — S — Cloud
 790. ✅ Doku: Löschkonzept (Fristen je Datenart, Auslöser). — `docs/PRIVACY-ENTERPRISE.md` — DSGVO — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 791. „Privat-Modus“ für Präsentationen: Namen, Autoren, Commit-Texte verborgen per Schnellschalter (Kontrollzentrum). — `widgets/WidgetControls.swift` — Meetings — M — Mac
@@ -884,12 +884,12 @@ diese Lücke zuerst.
 823. ✅ Evidence: Stichprobe „10 zufällige Produktions-Deploys mit Freigabe-Nachweis“. — `lib/x-compliance.sh` — typische Prüferfrage — M — Cloud — vorhanden
 824. ✅ Reine Logik Stichprobe reproduzierbar (Seed im Bericht). — bash `awk srand(seed)` — nachvollziehbar — S — Cloud — vorhanden (LCG mit Seed)
 825. ✅ Evidence: Liste Deploys ohne Freigabe trotz Pflicht (Ausnahmen) mit Begründung (Break-Glass). — `lib/x-compliance.sh` — Ausnahmenbericht — M — Cloud — vorhanden (Kontrollen force und approved-deploys)
-826. Evidence: Zugriffsübersicht (Schlüssel, Alter, letzte Review). — `lib/x-compliance.sh` — CC6.2 — S — Cloud
-827. Evidence: Freeze-Einhaltung (Deploys während Freeze). — `lib/x-compliance.sh` — CC8.1 — S — Cloud
-828. Evidence: Rollback-Liste mit Dauer bis Wiederherstellung. — `lib/x-compliance.sh` — Verfügbarkeit — S — Cloud
-829. Evidence: Branch-Schutz-Status je Repo zum Stichtag. — `lib/x-compliance.sh` — CC8.1 — S — Cloud
-830. Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). — `lib/x-compliance.sh` — Regeländerungen — S — Cloud
-831. Evidence als ZIP? Nur `tar.gz` (vorhanden auf macOS) oder Ordner. — `lib/x-compliance.sh` — Werkzeug-frei — S — Cloud
+826. ✅ Evidence: Zugriffsübersicht (Schlüssel, Alter, letzte Review). — `lib/x-compliance.sh` — CC6.2 — S — Cloud — evidence: access-review.json (`deploys keys review --json`)
+827. ✅ Evidence: Freeze-Einhaltung (Deploys während Freeze). — `lib/x-compliance.sh` — CC8.1 — S — Cloud — evidence: freeze-breaches.json
+828. ✅ Evidence: Rollback-Liste mit Dauer bis Wiederherstellung. — `lib/x-compliance.sh` — Verfügbarkeit — S — Cloud — evidence: rollbacks.json mit minutesOut (change_rollbacks_from)
+829. ⏭ Evidence: Branch-Schutz-Status je Repo zum Stichtag. — `lib/x-compliance.sh` — CC8.1 — S — Cloud — evidence bleibt ohne Netz (Read-only, kein GitHub); Stichtag-Status liefert `deploys branch-protection --json` getrennt
+830. ⏭ Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). — `lib/x-compliance.sh` — Regeländerungen — S — Cloud — evidence fragt GitHub nicht; team-config.json nennt Datei und Commit jeder Quelle, die Commit-Historie zeigt GitHub selbst
+831. ✅ Evidence als ZIP? Nur `tar.gz` (vorhanden auf macOS) oder Ordner. — `lib/x-compliance.sh` — Werkzeug-frei — S — Cloud — `deploys compliance evidence --tar` (tar.gz, kein ZIP)
 832. ✅ Tests für `compliance evidence` mit Fixture-Journal. — `tests/compliance-tests.sh` — Absicherung — M — Cloud — vorhanden: tests/x/compliance.sh
 833. iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. — `AuditLog.swift` — vollständig — S — Cloud
 834. ✅ Kontrollen-Selbsttest `deploys compliance check`: listet erfüllte/fehlende Einstellungen (approvals gesetzt? Freeze? Branch-Schutz? Observer?). — `lib/x-compliance.sh` — Lückenliste — M — Cloud — vorhanden
@@ -906,26 +906,26 @@ diese Lücke zuerst.
 845. ✅ Test ECS-Ausgabe gegen erwartete Fixture. — Tests — korrekt — S — Cloud — vorhanden: tests/x/audit.sh
 846. ✅ Doku: Aufbewahrung 1 Jahr für SOC 2 typisch, wie einstellen. — Doku — Prüfer — S — Cloud — docs/COMPLIANCE.md
 847. ✅ Uhrzeit-Quelle: Hinweis auf NTP am Mac (Zeitstempel-Glaubwürdigkeit). — Doku — Prüfer — S — Cloud — docs/COMPLIANCE.md
-848. Journal-Integrität am Mac: Hash-Kette auch für `team-journal.jsonl` (optional, neue Zeilen). — `lib/team.sh` — Manipulation erkennbar — M — Cloud
-849. `deploys team journal --verify` prüft die Kette. — `lib/team.sh` — Integrität — S — Cloud
-850. Tests der Journal-Kette (bash). — `tests/` — Absicherung — S — Cloud
-851. Vier-Augen-Nachweis im Journal mit Review-IDs (dauerhaft referenzierbar). — `lib/team.sh` — Prüfer klickt nach — S — Cloud
-852. Change-Ticket-Referenz im Journal (`--ticket ABC-123`). — `deploys`, `lib/team.sh` — ITSM-Verknüpfung — S — Cloud
-853. Teamdatei `requireTicket: true` (Deploy ohne Ticketnummer abgelehnt). — Schema, `lib/team.sh` — Change-Prozess — S — Cloud
-854. Reine Logik Ticket-Muster (`ticketPattern` Regex, Standard `[A-Z]+-[0-9]+`). — bash + Swift — testbar — S — Cloud
-855. Ticket aus Commit/PR-Titel automatisch erkennen. — `lib/team.sh`, `PendingInfo.swift` — weniger Tipparbeit — S — Cloud
+848. ✅ Journal-Integrität am Mac: Hash-Kette auch für `team-journal.jsonl` (optional, neue Zeilen). — `lib/team.sh` — Manipulation erkennbar — M — Cloud — lib/x-change.sh change_seal: prevHash in jeder neuen Zeile
+849. ✅ `deploys team journal --verify` prüft die Kette. — `lib/team.sh` — Integrität — S — Cloud — als `deploys change verify` (journal_verify_main auf team-journal.jsonl)
+850. ✅ Tests der Journal-Kette (bash). — `tests/` — Absicherung — S — Cloud — tests/x/change.sh
+851. ✅ Vier-Augen-Nachweis im Journal mit Review-IDs (dauerhaft referenzierbar). — `lib/team.sh` — Prüfer klickt nach — S — Cloud — vorhanden: approvals[] tragen user, via und url des Reviews
+852. ✅ Change-Ticket-Referenz im Journal (`--ticket ABC-123`). — `deploys`, `lib/team.sh` — ITSM-Verknüpfung — S — Cloud — `--ticket OPS-123` / DEPLOYS_TICKET → Feld ticket im Team-Journal
+853. ✅ Teamdatei `requireTicket: true` (Deploy ohne Ticketnummer abgelehnt). — Schema, `lib/team.sh` — Change-Prozess — S — Cloud — change_gate lehnt Produktions-Deploy ohne Ticket ab (--force mit Grund geht vorbei)
+854. ✅ Reine Logik Ticket-Muster (`ticketPattern` Regex, Standard `[A-Z]+-[0-9]+`). — bash + Swift — testbar — S — Cloud — change_ticket_in (bash) wie policy_has_ticket/Policy.hasTicket; festes Muster statt frei wählbarer Regex (ReDoS)
+855. ✅ Ticket aus Commit/PR-Titel automatisch erkennen. — `lib/team.sh`, `PendingInfo.swift` — weniger Tipparbeit — S — Cloud — change_gate liest Ticket aus Commit-Nachricht und --force-Grund
 856. iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. — `Asks.swift` — Prozess auch mobil — S — Mac
 857. Ticket im Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
-858. Evidence-Bericht gruppiert nach Ticket. — `lib/x-compliance.sh` — Prüfer — S — Cloud
+858. ✅ Evidence-Bericht gruppiert nach Ticket. — `lib/x-compliance.sh` — Prüfer — S — Cloud — evidence: tickets.json; `deploys change tickets`
 859. ✅ Doku-Vorlage „Change-Management-Richtlinie“ für kleine Teams (wer darf, Freigaben, Freeze, Notfall). — `docs/COMPLIANCE.md` — Startpunkt — M — Cloud — docs/COMPLIANCE.md
 860. ✅ Doku-Vorlage „Zugriffsrichtlinie“ (Schlüssel je Gerät, Rotation, Review). — Doku — Startpunkt — S — Cloud — docs/COMPLIANCE.md
 861. ✅ Doku-Vorlage „Notfall-Deploy-Richtlinie“ (Break-Glass, Nachbereitung 48 h). — Doku — Startpunkt — S — Cloud — docs/COMPLIANCE.md
 862. Nachbereitung Break-Glass: Erinnerung nach 24 h „Nachbereitung offen“. — `NotePlan.swift`, CLI — Prozess — S — Cloud
-863. CLI `deploys team journal --open-breakglass` (ohne Nachbereitung-Vermerk). — `lib/team.sh` — Prozess — S — Cloud
-864. Vermerk `deploys team ack <id> "Nachbereitung …"`. — `lib/team.sh` — Prozess — S — Cloud
+863. ✅ CLI `deploys team journal --open-breakglass` (ohne Nachbereitung-Vermerk). — `lib/team.sh` — Prozess — S — Cloud — als `deploys change breakglass` (Exit 1 bei überfällig)
+864. ✅ Vermerk `deploys team ack <id> "Nachbereitung …"`. — `lib/team.sh` — Prozess — S — Cloud — als `deploys change ack <id> "…"`
 865. iPhone: Vermerk erfassen. — Views — mobil — S — Mac
-866. Segregation of Duties-Bericht: wer hat eigenen Code deployt (Autor = Deployer) ohne Zweitfreigabe. — `lib/x-compliance.sh` — SoD — M — Cloud
-867. Reine Logik SoD-Prüfung je Deploy (Autoren der Commits vs. by). — bash/jq — testbar — S — Cloud
+866. ✅ Segregation of Duties-Bericht: wer hat eigenen Code deployt (Autor = Deployer) ohne Zweitfreigabe. — `lib/x-compliance.sh` — SoD — M — Cloud — `deploys change sod`
+867. ✅ Reine Logik SoD-Prüfung je Deploy (Autoren der Commits vs. by). — bash/jq — testbar — S — Cloud — change_sod_from (rein, getestet)
 868. iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). — `Asks.swift` — Bewusstsein — S — Mac
 869. Reine Logik Anteil eigener Commits. — `PendingInfo.swift` — testbar — S — Cloud
 870. ✅ Doku: Kontrollen für kleine Teams (Ein-Personen-Team: Self-Review mit Wartezeit statt zweiter Person). — Doku — Realismus — S — Cloud — docs/COMPLIANCE.md
@@ -1005,119 +1005,119 @@ diese Lücke zuerst.
 
 ## M. Kosten, Budgets und Kostenstellen
 
-941. Kosten auf dem iPhone über den Mac-Snapshot: `costs: {days7, days30, currency}` (optional). — `shared/DeploySnapshot.swift` — iPhone kennt Kosten ohne neuen Host — S — Cloud
-942. Kosten je Projekt (Top 5) im Snapshot (`topCosts`). — `shared/DeploySnapshot.swift` — teure Projekte sehen — S — Cloud
-943. Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. — `InsightsView.swift` — Überblick — S — Mac
-944. Reine Logik Trend (Prozent, Pfeil, „neu“ bei 0 → x). — `InsightsLogic.swift` — testbar — S — Cloud
-945. Kostenstellen (vom Mac `cost-centers.json`) im Snapshot je Projekt. — `shared/DeploySnapshot.swift` — Zuordnung mobil — S — Cloud
-946. Filter `center:marketing` in der Suche. — `ListQuery.swift` — Kostenstellen-Blick — S — Cloud
-947. Kosten je Kostenstelle als Liste. — Views — Controller — S — Mac
-948. Budget je Kostenstelle (vom Mac `team-budget`) mit Verbrauch in Prozent. — Snapshot, Views — Steuerung — S — Cloud
-949. Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). — `NotePlan.swift` — Frühwarnung (ersetzt ⏭ 72-D77 über Snapshot) — S — Cloud
-950. Reine Logik Budget-Stufen mit Monatswechsel. — `NotePlan.swift` — testbar — S — Cloud
-951. Prognose Monatsende (linear aus bisherigen Tagen). — `InsightsLogic.swift` — Vorausschau — S — Cloud
-952. CLI `deploys forecast` (vorhanden) – gleiche Formel in Swift mit gemeinsamer Fixture. — Tests — Gleichstand — S — Cloud
-953. Kosten pro Deploy (Durchschnitt) je Projekt. — `InsightsLogic.swift` — Effizienz — S — Cloud
-954. Kosten fehlgeschlagener Builds (`x-fail-cost`) im Snapshot. — Snapshot — Verschwendung sichtbar — S — Cloud
-955. „Teuerster Fehler diese Woche“ in Insights. — `InsightsLogic.swift` — gezielt beheben — S — Cloud
-956. Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. — Views — Nutzen belegen (löst 72-A29) — S — Mac
-957. Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. — `ListExtras.swift` — Überblick — S — Mac
-958. Währung aus Snapshot, Formatierung je Gerätesprache. — Views — korrekt — S — Cloud
-959. Kostenanzeige per Rolle/MDM ausblendbar (`showCosts`). — `ManagedConfig.swift` — nicht jeder soll Kosten sehen — S — Cloud
-960. Kosten im Widget (Mittel: 7-Tage-Kosten). — `widgets/` — Überblick — S — Mac
-961. Kosten im Morgenbericht (gestern). — `MorningSummaryNote.swift` — Routine — S — Cloud
-962. Kosten-Export CSV (Projekt, Kostenstelle, Zeitraum, Betrag). — Logik — Controlling — S — Cloud
-963. Kostenstellen-Bericht monatlich als Text zum Teilen. — Logik — Controlling — S — Cloud
-964. CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud
-965. Kostenumlage: Anteil je Kostenstelle in Prozent. — `lib/x-cost-centers.sh` — Weiterverrechnung — S — Cloud
-966. Kostenumlage nach Deploys statt Kosten (Option, für Render ohne Kostenangabe). — `lib/x-cost-centers.sh` — fair — M — Cloud
-967. Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). — neu `lib/x-render-cost.sh` — Render-Kunden — M — Cloud
-968. Preistabelle mit Stand-Datum und Hinweis „Schätzung“. — Daten — Ehrlichkeit — S — Cloud
-969. Prüfung: Preistabelle älter als 180 Tage → Warnung im Check. — `scripts/check-*.py` — aktuell halten — S — Cloud
-970. Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. — `ClientVercel.swift` — Pausierung verstehen — M — Mac
-971. Reine Logik Spend-Status → Text („pausiert ab $X“). — `ProviderRole.swift`-Muster — testbar — S — Cloud
-972. Build-Minuten-Verbrauch (soweit API) je Konto. — `KeyHealth.swift` — Planung — M — Mac
-973. Kosten durch Doppel-Builds (`x-double-builds`) im Snapshot. — Snapshot — Verschwendung — S — Cloud
-974. Empfehlungen zum Sparen (Auto-Deploy aus, Ignored Build Step) als Karte. — Insights — Handlung — S — Cloud
-975. Kosten-Anomalie: Tag > 3× Median → Mitteilung. — `NotePlan.swift` — Frühwarnung — S — Cloud
-976. Reine Logik Anomalie (Median der letzten 14 Tage, mindestens 3 Werte). — `InsightsLogic.swift` — testbar — S — Cloud
-977. CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. — Tests — Gleichstand — S — Cloud
+941. ✅ Kosten auf dem iPhone über den Mac-Snapshot: `costs: {days7, days30, currency}` (optional). — `shared/DeploySnapshot.swift` — iPhone kennt Kosten ohne neuen Host — S — Cloud (über den Phone-Feed statt Snapshot: `costs` 7 Tage, `days30`, `currency`)
+942. ✅ Kosten je Projekt (Top 5) im Snapshot (`topCosts`). — `shared/DeploySnapshot.swift` — teure Projekte sehen — S — Cloud (Phone-Feed `costs.top` (5))
+943. ⏭ Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. — `InsightsView.swift` — Überblick — S — Mac — SwiftUI-Karte braucht Xcode; Zahlen und Trend liefert CostLogic, FeedWords zeigt sie als Zeile.
+944. ✅ Reine Logik Trend (Prozent, Pfeil, „neu“ bei 0 → x). — `InsightsLogic.swift` — testbar — S — Cloud (CostLogic.trend/week)
+945. ✅ Kostenstellen (vom Mac `cost-centers.json`) im Snapshot je Projekt. — `shared/DeploySnapshot.swift` — Zuordnung mobil — S — Cloud (`costs.top[].center`, `costs.centers` (cost-centers.json))
+946. ✅ Filter `center:marketing` in der Suche. — `ListQuery.swift` — Kostenstellen-Blick — S — Cloud (ListSearch `center:`/`kostenstelle:`)
+947. ⏭ Kosten je Kostenstelle als Liste. — Views — Controller — S — Mac — SwiftUI-Liste braucht Xcode; Daten liefert CostLogic.centers/centerReport.
+948. ✅ Budget je Kostenstelle (vom Mac `team-budget`) mit Verbrauch in Prozent. — Snapshot, Views — Steuerung — S — Cloud (`budget.lines` (Projekt- und Team-Linien mit Prozent))
+949. ✅ Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). — `NotePlan.swift` — Frühwarnung (ersetzt ⏭ 72-D77 über Snapshot) — S — Cloud (FeedNotes über CostLogic.budgetNoteId)
+950. ✅ Reine Logik Budget-Stufen mit Monatswechsel. — `NotePlan.swift` — testbar — S — Cloud (CostLogic.budgetStep/budgetNoteId (50/80/100, je Monat))
+951. ✅ Prognose Monatsende (linear aus bisherigen Tagen). — `InsightsLogic.swift` — Vorausschau — S — Cloud (CostLogic.forecast)
+952. ✅ CLI `deploys forecast` (vorhanden) – gleiche Formel in Swift mit gemeinsamer Fixture. — Tests — Gleichstand — S — Cloud (ios/Tests/fixtures/cost-forecast, tests/x/cost-forecast.sh)
+953. ✅ Kosten pro Deploy (Durchschnitt) je Projekt. — `InsightsLogic.swift` — Effizienz — S — Cloud (CostLogic.perDeploy)
+954. ✅ Kosten fehlgeschlagener Builds (`x-fail-cost`) im Snapshot. — Snapshot — Verschwendung sichtbar — S — Cloud (`costs.failedMinutes/failedUsd`, je Projekt `failedUsd`)
+955. ✅ „Teuerster Fehler diese Woche“ in Insights. — `InsightsLogic.swift` — gezielt beheben — S — Cloud (CostLogic.dearestFailure, FeedWords)
+956. ⏭ Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. — Views — Nutzen belegen (löst 72-A29) — S — Mac — SwiftUI-Ansicht braucht Xcode; die Ersparnis steht schon als Zeile im Feed (FeedWords).
+957. ⏭ Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. — `ListExtras.swift` — Überblick — S — Mac — Kopfzeile ist SwiftUI und braucht Xcode; die Zeile „Builds, 7 Tage“ steht in FeedWords.
+958. ✅ Währung aus Snapshot, Formatierung je Gerätesprache. — Views — korrekt — S — Cloud (CostLogic.money)
+959. ✅ Kostenanzeige per Rolle/MDM ausblendbar (`showCosts`). — `ManagedConfig.swift` — nicht jeder soll Kosten sehen — S — Cloud (ManagedConfig `showCosts`)
+960. ⏭ Kosten im Widget (Mittel: 7-Tage-Kosten). — `widgets/` — Überblick — S — Mac — Widget braucht Xcode; die 7-Tage-Kosten stehen im Feed.
+961. ✅ Kosten im Morgenbericht (gestern). — `MorningSummaryNote.swift` — Routine — S — Cloud (CostLogic.yesterday in MorningSummaryNote)
+962. ✅ Kosten-Export CSV (Projekt, Kostenstelle, Zeitraum, Betrag). — Logik — Controlling — S — Cloud (CostLogic.csv)
+963. ✅ Kostenstellen-Bericht monatlich als Text zum Teilen. — Logik — Controlling — S — Cloud (CostLogic.centerReport)
+964. ⏭ CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud — `deploys costs` liest höchstens 90 Tage und Kosten je Projekt nur der letzten 7 Tage; eine Monatsabrechnung kommt aus der Rechnung des Hosts.
+965. ✅ Kostenumlage: Anteil je Kostenstelle in Prozent. — `lib/x-cost-centers.sh` — Weiterverrechnung — S — Cloud (CostLogic.centers; CLI `share`)
+966. ✅ Kostenumlage nach Deploys statt Kosten (Option, für Render ohne Kostenangabe). — `lib/x-cost-centers.sh` — fair — M — Cloud (`deploys cost-centers --by deploys`)
+967. ⏭ Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). — neu `lib/x-render-cost.sh` — Render-Kunden — M — Cloud — Render rechnet je Instanz und Monat, nicht je Build; eine Preistabelle im öffentlichen Repo wäre eine Schätzung, die schnell veraltet.
+968. ⏭ Preistabelle mit Stand-Datum und Hinweis „Schätzung“. — Daten — Ehrlichkeit — S — Cloud — entfällt mit 967.
+969. ⏭ Prüfung: Preistabelle älter als 180 Tage → Warnung im Check. — `scripts/check-*.py` — aktuell halten — S — Cloud — entfällt mit 967.
+970. ⏭ Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. — `ClientVercel.swift` — Pausierung verstehen — M — Mac — braucht Vercels Billing-API mit Team-Rechten am Mac/iPhone und Xcode; die Textlogik ist da (CostLogic.spendStatus).
+971. ✅ Reine Logik Spend-Status → Text („pausiert ab $X“). — `ProviderRole.swift`-Muster — testbar — S — Cloud (CostLogic.spendStatus)
+972. ⏭ Build-Minuten-Verbrauch (soweit API) je Konto. — `KeyHealth.swift` — Planung — M — Mac — Build-Minuten je Konto gibt es nur über Billing-APIs mit Admin-Rechten; der Feed hat die Minuten aus dem Journal.
+973. ⏭ Kosten durch Doppel-Builds (`x-double-builds`) im Snapshot. — Snapshot — Verschwendung — S — Cloud — `deploys double-builds` zeigt sie am Mac; ohne Preis (Render) wäre im Feed nur eine Zahl ohne Kosten.
+974. ✅ Empfehlungen zum Sparen (Auto-Deploy aus, Ignored Build Step) als Karte. — Insights — Handlung — S — Cloud (CostLogic.tips)
+975. ✅ Kosten-Anomalie: Tag > 3× Median → Mitteilung. — `NotePlan.swift` — Frühwarnung — S — Cloud (FeedNotes `cost-spike`)
+976. ✅ Reine Logik Anomalie (Median der letzten 14 Tage, mindestens 3 Werte). — `InsightsLogic.swift` — testbar — S — Cloud (CostLogic.spike)
+977. ⏭ CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. — Tests — Gleichstand — S — Cloud — `deploys spikes` zählt Builds je Projekt, die App prüft Kosten je Tag; gleicher Faktor 3, aber andere Größe, daher keine gemeinsame Fixture.
 978. Kosten je Team-Mitglied? ⏭ Überwachungsrisiko; nur je Projekt/Kostenstelle. — — — — —
-979. Kosten je PR (`x-cost-per-pr`) im Detail. — Snapshot — Verständnis — S — Cloud
-980. Kosten seit letztem Deploy (wie viel kosteten die Previews). — Snapshot — Verständnis — S — Cloud
-981. Rechnungs-Monatsende-Erinnerung (Admin): „Kosten prüfen“. — `NotePlan.swift` — Routine — S — Cloud
-982. Doku `docs/COSTS-TEAM.md`? ⏭ in `SAVINGS.md` ergänzen (Kostenstellen, Budgets, iPhone). — Doku — Pflege an einer Stelle — S — Cloud
-983. Kosten in Agentur-Rechnungen: Export je Konto/Kunde. — `lib/x-cost-centers.sh` — Agenturen — S — Cloud
-984. Kosten-Schwellwert pro Projekt (`x-project-budget`) auf dem iPhone als Ampel. — Snapshot — Steuerung — S — Cloud
+979. ⏭ Kosten je PR (`x-cost-per-pr`) im Detail. — Snapshot — Verständnis — S — Cloud — Kosten je PR brauchen die PR-Zuordnung je Projekt; der Feed bleibt klein, `deploys cost-per-pr` zeigt es am Mac.
+980. ⏭ Kosten seit letztem Deploy (wie viel kosteten die Previews). — Snapshot — Verständnis — S — Cloud — braucht Previews je Projekt seit dem letzten Live-Deploy; das liest die App nicht, der Feed bleibt klein.
+981. ✅ Rechnungs-Monatsende-Erinnerung (Admin): „Kosten prüfen“. — `NotePlan.swift` — Routine — S — Cloud (FeedNotes `month-end` (nur Admins))
+982. ✅ Doku `docs/COSTS-TEAM.md`? In `SAVINGS.md` ergänzt (Kostenstellen, Budgets, iPhone). — Doku — Pflege an einer Stelle — S — Cloud (SAVINGS.md „Cost centers, budgets and the iPhone“)
+983. ✅ Kosten in Agentur-Rechnungen: Export je Konto/Kunde. — `lib/x-cost-centers.sh` — Agenturen — S — Cloud (über `deploys cost-centers --csv` mit einer Kostenstelle je Kunde)
+984. ✅ Kosten-Schwellwert pro Projekt (`x-project-budget`) auf dem iPhone als Ampel. — Snapshot — Steuerung — S — Cloud (CostLogic.light, FeedWords)
 985. Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. — `Asks.swift` — Bewusstsein — S — Mac
-986. Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. — `Asks.swift` — Bewusstsein — S — Mac
-987. Kosten-Daten-Alter („Stand vom Mac vor 3 h“). — Views — Ehrlichkeit — S — Cloud
-988. Test: Snapshot ohne Kostenfelder decodiert (ältere Macs). — Tests — kompatibel — S — Cloud
-989. Test: negative oder NaN-Kosten werden verworfen. — Tests — robust — S — Cloud
+986. ⏭ Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. — `Asks.swift` — Bewusstsein — S — Mac — Deploy-Dialog braucht Xcode; der Text ist da (CostLogic.budgetHint).
+987. ✅ Kosten-Daten-Alter („Stand vom Mac vor 3 h“). — Views — Ehrlichkeit — S — Cloud (CostLogic.age)
+988. ✅ Test: Snapshot ohne Kostenfelder decodiert (ältere Macs). — Tests — kompatibel — S — Cloud (cost-tests.swift)
+989. ✅ Test: negative oder NaN-Kosten werden verworfen. — Tests — robust — S — Cloud (CostLogic.clean)
 990. CO₂-Schätzung? ⏭ keine belastbaren Daten der Anbieter. — — — — —
 
 ## N. Berichte
 
-991. Wochenbericht auf dem iPhone (Deploys, Fehler, Wiederherstellung, Wartezeit, Kosten) als Text/Markdown teilen. — neu `WeeklyReport.swift` — Team-Update in Sekunden — M — Cloud
-992. Monatsbericht mit Vergleich Vormonat. — `WeeklyReport.swift` — Management — S — Cloud
-993. Quartalsbericht (DORA-Kennzahlen, Trend). — `WeeklyReport.swift` — Management — S — Cloud
-994. Reine Logik DORA aus Verlauf (Häufigkeit, Lead Time, Fehlerquote, MTTR) über alle Projekte. — `InsightsLogic.swift` — vorhanden je Projekt; aggregiert — S — Cloud
-995. DORA-Leistungsklasse (Elite/High/Medium/Low) nach öffentlicher Einteilung, mit Hinweis „Schätzung“. — `InsightsLogic.swift` — Einordnung — S — Cloud
-996. CLI `deploys dora` (vorhanden) – gleiche Schwellen, gemeinsame Fixture. — Tests — Gleichstand — S — Cloud
-997. Bericht je Kostenstelle/Besitzer. — `WeeklyReport.swift` — Verantwortung — S — Cloud
-998. Bericht je Konto/Kunde (Agenturen). — `WeeklyReport.swift` — Kundenbericht — S — Cloud
-999. Bericht-Vorlagen (kurz, Management, technisch). — `WeeklyReport.swift` — passend für Leser — S — Cloud
-1000. Bericht als PDF (iOS `UIGraphicsPDFRenderer`). — Views — anhängbar — M — Mac
-1001. Bericht als CSV-Anhang (Rohdaten). — `WeeklyReport.swift` — weiterrechnen — S — Cloud
-1002. Bericht ohne Projektnamen (Datenschutz-Modus) – Platzhalter „Projekt A“. — `Pseudonym.swift` — weitergeben — S — Cloud
-1003. Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. — `NotePlan.swift` — Routine — S — Cloud
-1004. Berichtszeitraum frei wählbar. — Views — flexibel — S — Mac
-1005. Kennzahl „Wartezeit bis live“ (Merge → Produktion) je Projekt. — `InsightsLogic.swift` — Durchfluss — S — Cloud
-1006. Kennzahl „Zeit im Status wartet“ Summe. — `InsightsLogic.swift` — Stau sichtbar — S — Cloud
-1007. Kennzahl „Anteil Deploys außerhalb Arbeitszeit“. — `InsightsLogic.swift` — Belastung — S — Cloud
-1008. Kennzahl „Freigabe-Wartezeit“ (C197) im Bericht. — `WeeklyReport.swift` — Engpass — S — Cloud
-1009. Kennzahl „Break-Glass-Anzahl“. — `WeeklyReport.swift` — Prozessreife — S — Cloud
-1010. Kennzahl „Rollbacks“ mit Gründen (Fehlerklasse). — `WeeklyReport.swift` — Qualität — S — Cloud
-1011. Kennzahl „Fehlerklassen-Verteilung“ (`error_kind`). — `WeeklyReport.swift` — Ursachen — S — Cloud
-1012. Kennzahl „Build-Dauer p50/p90“ je Projekt. — `InsightsLogic.swift` — Leistung — S — Cloud
-1013. Reine Logik Perzentile (nächster Rang, leere Liste). — `InsightsLogic.swift` — testbar — S — Cloud
-1014. Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik. — Views — lesbar — M — Mac
-1015. Textbericht mit Sparklines aus Blockzeichen (▁▂▃▅▇) für Chat. — `WeeklyReport.swift` — ohne Bild — S — Cloud
-1016. Reine Logik Sparkline-Zeichen. — `WeeklyReport.swift` — testbar — S — Cloud
-1017. CLI `deploys report` (vorhanden) – Wochenformat identisch zur App (Abschnitte, Reihenfolge). — Doku/Tests — Gleichstand — S — Cloud
-1018. Prüfung: Abschnittsüberschriften CLI/App gleich. — `scripts/check-report-sections.py` — Konsistenz — S — Cloud
+991. ✅ Wochenbericht auf dem iPhone (Deploys, Fehler, Wiederherstellung, Wartezeit, Kosten) als Text/Markdown teilen. — neu `WeeklyReport.swift` — Team-Update in Sekunden — M — Cloud (WeeklyReport.text (Logik; Ansicht folgt))
+992. ✅ Monatsbericht mit Vergleich Vormonat. — `WeeklyReport.swift` — Management — S — Cloud (Kind .month, Spanne davor)
+993. ✅ Quartalsbericht (DORA-Kennzahlen, Trend). — `WeeklyReport.swift` — Management — S — Cloud (Kind .quarter mit DORA)
+994. ✅ Reine Logik DORA aus Verlauf (Häufigkeit, Lead Time, Fehlerquote, MTTR) über alle Projekte. — `InsightsLogic.swift` — vorhanden je Projekt; aggregiert — S — Cloud (WeeklyReport.dora)
+995. ✅ DORA-Leistungsklasse (Elite/High/Medium/Low) nach öffentlicher Einteilung, mit Hinweis „Schätzung“. — `InsightsLogic.swift` — Einordnung — S — Cloud (WeeklyReport.bands, „(estimate)“)
+996. ✅ CLI `deploys dora` (vorhanden) – gleiche Schwellen, gemeinsame Fixture. — Tests — Gleichstand — S — Cloud (DORA_BANDS in lib/x-dora.sh, ios/Tests/fixtures/dora-bands, tests/x/dora-bands.sh)
+997. ✅ Bericht je Kostenstelle/Besitzer. — `WeeklyReport.swift` — Verantwortung — S — Cloud (WeeklyReport.groups .owner/.center)
+998. ✅ Bericht je Konto/Kunde (Agenturen). — `WeeklyReport.swift` — Kundenbericht — S — Cloud (WeeklyReport.groups .account)
+999. ✅ Bericht-Vorlagen (kurz, Management, technisch). — `WeeklyReport.swift` — passend für Leser — S — Cloud (WeeklyReport.Template short/management/technical)
+1000. ⏭ Bericht als PDF (iOS `UIGraphicsPDFRenderer`). — Views — anhängbar — M — Mac — PDF-Ansicht braucht Xcode (UIGraphicsPDFRenderer); der Text ist Markdown.
+1001. ✅ Bericht als CSV-Anhang (Rohdaten). — `WeeklyReport.swift` — weiterrechnen — S — Cloud (WeeklyReport.csv)
+1002. ✅ Bericht ohne Projektnamen (Datenschutz-Modus) – Platzhalter „Projekt A“. — `Pseudonym.swift` — weitergeben — S — Cloud (WeeklyReport.pseudonyms)
+1003. ⏭ Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. — `NotePlan.swift` — Routine — S — Cloud — Die Mitteilung braucht einen Schalter in den Einstellungen (Xcode); Zeitpunkt und Text gibt es (ReportExtras.nextReady/readyNote).
+1004. ⏭ Berichtszeitraum frei wählbar. — Views — flexibel — S — Mac — Auswahl-Ansicht braucht Xcode; die Logik nimmt beliebige Tage (Options.days).
+1005. ✅ Kennzahl „Wartezeit bis live“ (Merge → Produktion) je Projekt. — `InsightsLogic.swift` — Durchfluss — S — Cloud (Durchlaufzeit Merge → live in WeeklyReport.dora)
+1006. ✅ Kennzahl „Zeit im Status wartet“ Summe. — `InsightsLogic.swift` — Stau sichtbar — S — Cloud (ReportExtras.waiting)
+1007. ✅ Kennzahl „Anteil Deploys außerhalb Arbeitszeit“. — `InsightsLogic.swift` — Belastung — S — Cloud (Numbers.outsideHours)
+1008. ✅ Kennzahl „Freigabe-Wartezeit“ (C197) im Bericht. — `WeeklyReport.swift` — Engpass — S — Cloud (ReportExtras.approvalWait)
+1009. ✅ Kennzahl „Break-Glass-Anzahl“. — `WeeklyReport.swift` — Prozessreife — S — Cloud (Numbers.forced)
+1010. ✅ Kennzahl „Rollbacks“ mit Gründen (Fehlerklasse). — `WeeklyReport.swift` — Qualität — S — Cloud (Numbers.rollbacks; Ursachen der Fehlschläge unter 1011)
+1011. ✅ Kennzahl „Fehlerklassen-Verteilung“ (`error_kind`). — `WeeklyReport.swift` — Ursachen — S — Cloud (Numbers.errorKinds)
+1012. ✅ Kennzahl „Build-Dauer p50/p90“ je Projekt. — `InsightsLogic.swift` — Leistung — S — Cloud (Numbers.buildP50/buildP90)
+1013. ✅ Reine Logik Perzentile (nächster Rang, leere Liste). — `InsightsLogic.swift` — testbar — S — Cloud (WeeklyReport.percentile)
+1014. ⏭ Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik. — Views — lesbar — M — Mac — SwiftUI Charts am Mac, braucht Xcode.
+1015. ✅ Textbericht mit Sparklines aus Blockzeichen (▁▂▃▅▇) für Chat. — `WeeklyReport.swift` — ohne Bild — S — Cloud (WeeklyReport.sparkline/perDay)
+1016. ✅ Reine Logik Sparkline-Zeichen. — `WeeklyReport.swift` — testbar — S — Cloud (WeeklyReport.sparkline)
+1017. ✅ CLI `deploys report` (vorhanden) – Wochenformat identisch zur App (Abschnitte, Reihenfolge). — Doku/Tests — Gleichstand — S — Cloud (WeeklyReport.sections: erste sieben = deploys report)
+1018. ✅ Prüfung: Abschnittsüberschriften CLI/App gleich. — `scripts/check-report-sections.py` — Konsistenz — S — Cloud (scripts/check-report-sections.py, in precheck)
 1019. Bericht an Statuspage/Changelog? ⏭ eigener Bereich (Integrationen). — — — — —
-1020. SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. — Snapshot — Kundenberichte — S — Cloud
-1021. Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). — Insights — Steuerung — S — Cloud
-1022. Reine Logik Fehlerbudget (Minuten erlaubt/verbraucht). — `InsightsLogic.swift` — testbar — S — Cloud
-1023. Bericht „Was ging diese Woche live“ für Nicht-Techniker (PR-Titel, keine SHAs). — `WeeklyReport.swift` — Produktteam — S — Cloud
-1024. Release-Notes je Woche gesammelt. — `WeeklyReport.swift` — Kommunikation — S — Cloud
-1025. Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server. — Views — einfach — S — Mac
-1026. Empfängerliste per MDM (`reportRecipients`). — `ManagedConfig.swift` — Firmenstandard — S — Cloud
-1027. Bericht trägt „erzeugt auf iPhone, Stand …, Quelle API/Mac“. — `WeeklyReport.swift` — Herkunft — S — Cloud
-1028. Bericht-Vergleich zweier Zeiträume nebeneinander. — `WeeklyReport.swift` — Wirkung von Maßnahmen — S — Cloud
-1029. Jahresbericht (Wrapped für Teams, ohne Personen-Rangliste). — `InsightsLogic.swift` — Rückblick — S — Cloud
-1030. Bericht „Projekte ohne Deploy seit 90 Tagen“ (Aufräumkandidaten). — `WeeklyReport.swift` — Kosten/Angriffsfläche — S — Cloud
-1031. Bericht „Projekte ohne Besitzer“. — `WeeklyReport.swift` — Verantwortung — S — Cloud
-1032. Bericht „Projekte ohne Freigaberegel“ (Produktion ohne approvals). — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud
-1033. Bericht „Projekte ohne Branch-Schutz“. — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud
-1034. Bericht „Schlüssel bald ablaufend“. — `WeeklyReport.swift` — Betrieb — S — Cloud
-1035. Bericht „Previews älter als 30 Tage öffentlich“. — `WeeklyReport.swift` — Datenschutz — S — Cloud
-1036. Hygiene-Bericht als Sammelpunkt (1030–1035) mit Punktzahl. — `WeeklyReport.swift` — ein Blick — S — Cloud
-1037. CLI `deploys hygiene` gleicher Inhalt. — neu `lib/x-hygiene.sh` — Gleichstand — M — Cloud
-1038. Tests für Hygiene-Regeln (bash/Swift). — Tests — Absicherung — S — Cloud
-1039. Bericht-Kennzahlen im Widget (groß): DORA-Vier. — `widgets/` — Team-Bildschirm — S — Mac
-1040. iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor). — Views — Team-Monitor — M — Mac
-1041. Dashboard-Modus sperrt Aktionen (nur Anzeige) und Bildschirmsperre aus (Guided Access empfohlen). — Views — sicher im Flur — S — Mac
-1042. Dashboard ohne Namen (Datenschutz im Flur) per Schalter. — Views — Datenschutz — S — Mac
-1043. Bericht-Zeitzone fest (Teamzeit) statt Gerätezeit. — `WeeklyReport.swift` — gleiche Zahlen für alle — S — Cloud
-1044. Test: Bericht über Monatsgrenze und Sommerzeit. — Tests — korrekt — S — Cloud
-1045. Test: leerer Zeitraum → „keine Deploys“ statt Division durch 0. — Tests — robust — S — Cloud
-1046. Bericht-Kopf mit Filtern (welche Konten, Projekte). — `WeeklyReport.swift` — nachvollziehbar — S — Cloud
-1047. Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. — `Intents.swift` — Integration — S — Mac
-1048. Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). — `Spoken.swift` — bequem — S — Cloud
-1049. Reine Logik gesprochener Wochensatz. — `Spoken.swift` — testbar — S — Cloud
-1050. Doku `docs/REPORTS.md`? In `JOURNAL.md` „Berichte“ erweitern (iPhone-Teil). — Doku — eine Stelle — S — Cloud
+1020. ⏭ SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. — Snapshot — Kundenberichte — S — Cloud — `deploys slo` läuft am Mac; im Phone-Feed fehlt ein SLO-Teil, die Fehlerbudget-Logik ist da (ReportExtras.errorBudget).
+1021. ⏭ Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). — Insights — Steuerung — S — Cloud — Insights-Ansicht braucht Xcode; Logik: ReportExtras.errorBudget/says.
+1022. ✅ Reine Logik Fehlerbudget (Minuten erlaubt/verbraucht). — `InsightsLogic.swift` — testbar — S — Cloud (ReportExtras.errorBudget)
+1023. ✅ Bericht „Was ging diese Woche live“ für Nicht-Techniker (PR-Titel, keine SHAs). — `WeeklyReport.swift` — Produktteam — S — Cloud (WeeklyReport.wentLive/plain)
+1024. ✅ Release-Notes je Woche gesammelt. — `WeeklyReport.swift` — Kommunikation — S — Cloud (WeeklyReport.releaseNotes)
+1025. ⏭ Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server. — Views — einfach — S — Mac — Mail-Entwurf (MFMailCompose) braucht Xcode; Empfänger per MDM gibt es (`reportRecipients`).
+1026. ✅ Empfängerliste per MDM (`reportRecipients`). — `ManagedConfig.swift` — Firmenstandard — S — Cloud (ManagedConfig `reportRecipients`)
+1027. ✅ Bericht trägt „erzeugt auf iPhone, Stand …, Quelle API/Mac“. — `WeeklyReport.swift` — Herkunft — S — Cloud (WeeklyReport.footer)
+1028. ✅ Bericht-Vergleich zweier Zeiträume nebeneinander. — `WeeklyReport.swift` — Wirkung von Maßnahmen — S — Cloud (Spanne davor im Text „(before: …)“)
+1029. ✅ Jahresbericht (Wrapped für Teams, ohne Personen-Rangliste). — `InsightsLogic.swift` — Rückblick — S — Cloud (ReportExtras.year (keine Personen))
+1030. ✅ Bericht „Projekte ohne Deploy seit 90 Tagen“ (Aufräumkandidaten). — `WeeklyReport.swift` — Kosten/Angriffsfläche — S — Cloud (ReportExtras.hygiene .stale)
+1031. ✅ Bericht „Projekte ohne Besitzer“. — `WeeklyReport.swift` — Verantwortung — S — Cloud (.noOwner)
+1032. ✅ Bericht „Projekte ohne Freigaberegel“ (Produktion ohne approvals). — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud (.unguarded)
+1033. ✅ Bericht „Projekte ohne Branch-Schutz“. — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud (.unprotected)
+1034. ✅ Bericht „Schlüssel bald ablaufend“. — `WeeklyReport.swift` — Betrieb — S — Cloud (keysExpiring (14 Tage))
+1035. ✅ Bericht „Previews älter als 30 Tage öffentlich“. — `WeeklyReport.swift` — Datenschutz — S — Cloud (.oldPreviews)
+1036. ✅ Hygiene-Bericht als Sammelpunkt (1030–1035) mit Punktzahl. — `WeeklyReport.swift` — ein Blick — S — Cloud (ReportExtras.hygiene score wie project-hygiene)
+1037. ✅ CLI `deploys hygiene` gleicher Inhalt. — neu `lib/x-hygiene.sh` — Gleichstand — M — Cloud (als `deploys project-hygiene` (gleiche Punktzahl; Branch-Schutz, Previews und Schlüssel nur am iPhone, da sie Host-APIs brauchen))
+1038. ✅ Tests für Hygiene-Regeln (bash/Swift). — Tests — Absicherung — S — Cloud (report-tests.swift, tests/x/project-hygiene.sh)
+1039. ⏭ Bericht-Kennzahlen im Widget (groß): DORA-Vier. — `widgets/` — Team-Bildschirm — S — Mac — Widget braucht Xcode.
+1040. ⏭ iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor). — Views — Team-Monitor — M — Mac — iPad-Ansicht braucht Xcode.
+1041. ⏭ Dashboard-Modus sperrt Aktionen (nur Anzeige) und Bildschirmsperre aus (Guided Access empfohlen). — Views — sicher im Flur — S — Mac — entfällt mit 1040.
+1042. ⏭ Dashboard ohne Namen (Datenschutz im Flur) per Schalter. — Views — Datenschutz — S — Mac — entfällt mit 1040.
+1043. ✅ Bericht-Zeitzone fest (Teamzeit) statt Gerätezeit. — `WeeklyReport.swift` — gleiche Zahlen für alle — S — Cloud (Zeitzone des Teams statt Gerätezeit)
+1044. ✅ Test: Bericht über Monatsgrenze und Sommerzeit. — Tests — korrekt — S — Cloud (report-tests: Sommerzeit und Monatsgrenze in Berlin)
+1045. ✅ Test: leerer Zeitraum → „keine Deploys“ statt Division durch 0. — Tests — robust — S — Cloud (leerer Zeitraum: „No deploys in this time.“, keine Division durch 0)
+1046. ✅ Bericht-Kopf mit Filtern (welche Konten, Projekte). — `WeeklyReport.swift` — nachvollziehbar — S — Cloud (Options.filters im Kopf)
+1047. ⏭ Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. — `Intents.swift` — Integration — S — Mac — Kurzbefehl (App Intent) braucht Xcode; der Text ist WeeklyReport.text.
+1048. ⏭ Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). — `Spoken.swift` — bequem — S — Cloud — Siri-Intent braucht Xcode; der Satz ist ReportExtras.spoken.
+1049. ✅ Reine Logik gesprochener Wochensatz. — `Spoken.swift` — testbar — S — Cloud (ReportExtras.spoken)
+1050. ✅ Doku `docs/REPORTS.md`? In `JOURNAL.md` „Berichte“ erweitern (iPhone-Teil). — Doku — eine Stelle — S — Cloud (JOURNAL.md „Reports on the iPhone“)
 
 ## O. Bereitschaft und Vorfälle (Incident)
 
@@ -1276,26 +1276,26 @@ diese Lücke zuerst.
 
 ## T. Doku und Website für Unternehmen
 
-1191. `docs/ENTERPRISE.md` (en/de): Überblick, was es gibt, was nicht, Links zu MDM, TEAM, AUDIT, COMPLIANCE, KEYS. — Doku — Einstieg — M — Cloud
-1192. In `scripts/build-docs.py` `PAGES` aufnehmen. — Build — auf der Website — S — Cloud
-1193. Website-Seite „Teams“ (site/teams/) mit ehrlichen Aussagen. — `site/` — Vertrieb — M — Cloud
-1194. JSON-LD und Titel für die Seite (check-site). — `site/` — SEO — S — Cloud
-1195. FAQ-Einträge: „Kann ich die App per MDM verteilen?“, „Gibt es SSO?“, „Wo liegen Daten?“, „Gibt es ein zentrales Audit-Log?“. — `docs/FAQ.md` (+de) — Fragen vorweg — S — Cloud
-1196. Glossar: MDM, AppConfig, Break-Glass, Freeze, CAB, SoD. — `docs/GLOSSARY.md` (+de) — Begriffe — S — Cloud
-1197. Sicherheitsfragebogen-Antworten (875) verlinken. — Doku — Einkauf — S — Cloud
-1198. Architektur-Diagramm iPhone ↔ Anbieter ↔ Mac (Text/ASCII). — `docs/ARCHITECTURE.md` — Verständnis — S — Cloud
-1199. Bedrohungsmodell (488) verlinkt aus SECURITY.md. — Doku — Prüfer — S — Cloud
-1200. Rollen-Matrix (644) in ENTERPRISE.md. — Doku — Überblick — S — Cloud
-1201. „Einführung in 30 Minuten“-Anleitung für Team-Admins. — Doku — schneller Start — S — Cloud
-1202. Checkliste vor Produktion (Teamdatei, Branch-Schutz, Freigaben, MDM, Audit-Export). — Doku — vollständig — S — Cloud
-1203. Doku-Seite „Datenfluss“ (661). — Doku — DSFA — S — Cloud
-1204. Prüfung: ENTERPRISE.md verlinkt alle Enterprise-Seiten (Liste im Check). — `check-links.py` — vollständig — S — Cloud
-1205. Changelog-Abschnitt „Für Admins“ (Fragmente mit `Admin:`). — `changes/README.md` — Admin liest gezielt — S — Cloud
-1206. Release-Notes-Seite filtert `Admin:`/`Security:`. — `site/` — gezielt — S — Cloud
-1207. Doku: Unterschiede iPhone vs. Mac bei Teamregeln (Tabelle). — `docs/TEAM.md` — Klarheit — S — Cloud
-1208. Doku: bekannte Grenzen (kein Server, keine zentrale Verwaltung, kein SAML in der App). — `docs/ENTERPRISE.md` — Ehrlichkeit — S — Cloud
-1209. Doku: Roadmap-Verweis auf diese Ideenliste. — Doku — Transparenz — S — Cloud
-1210. Website: Seite in Sitemap (check-site). — `site/` — Auffindbar — S — Cloud
+1191. `docs/ENTERPRISE.md` (en/de): Überblick, was es gibt, was nicht, Links zu MDM, TEAM, AUDIT, COMPLIANCE, KEYS. — Doku — Einstieg — M — Cloud — ✅ `docs/ENTERPRISE.md` und `ENTERPRISE.de.md`
+1192. In `scripts/build-docs.py` `PAGES` aufnehmen. — Build — auf der Website — S — Cloud — ✅ `enterprise` in `PAGES`, Sitemap und llms.txt
+1193. Website-Seite „Teams“ (site/teams/) mit ehrlichen Aussagen. — `site/` — Vertrieb — M — Cloud — ✅ gab es schon (`site/teams/`, en/de); verlinkt jetzt ENTERPRISE
+1194. JSON-LD und Titel für die Seite (check-site). — `site/` — SEO — S — Cloud — ✅ gab es schon (JSON-LD und Titel, check-site)
+1195. FAQ-Einträge: „Kann ich die App per MDM verteilen?“, „Gibt es SSO?“, „Wo liegen Daten?“, „Gibt es ein zentrales Audit-Log?“. — `docs/FAQ.md` (+de) — Fragen vorweg — S — Cloud — ✅ vier Fragen in `FAQ.md` und `FAQ.de.md`
+1196. Glossar: MDM, AppConfig, Break-Glass, Freeze, CAB, SoD. — `docs/GLOSSARY.md` (+de) — Begriffe — S — Cloud — ✅ MDM, AppConfig, Break glass, CAB, SoD in `GLOSSARY.md` (+de); Freeze gab es
+1197. Sicherheitsfragebogen-Antworten (875) verlinken. — Doku — Einkauf — S — Cloud — ✅ aus ENTERPRISE verlinkt (`SECURITY-QUESTIONNAIRE.md`)
+1198. Architektur-Diagramm iPhone ↔ Anbieter ↔ Mac (Text/ASCII). — `docs/ARCHITECTURE.md` — Verständnis — S — Cloud — ✅ Textbild in `ARCHITECTURE.md` (+de)
+1199. Bedrohungsmodell (488) verlinkt aus SECURITY.md. — Doku — Prüfer — S — Cloud — ✅ das Bedrohungsmodell steht in `SECURITY.md#threat-model`; ENTERPRISE verlinkt es, check-links prüft das
+1200. Rollen-Matrix (644) in ENTERPRISE.md. — Doku — Überblick — S — Cloud — ✅ Kurzfassung in ENTERPRISE, die eine Tabelle bleibt in `TEAM.md` (mit der App abgeglichen)
+1201. „Einführung in 30 Minuten“-Anleitung für Team-Admins. — Doku — schneller Start — S — Cloud — ✅ ENTERPRISE „Rolling it out in 30 minutes“
+1202. Checkliste vor Produktion (Teamdatei, Branch-Schutz, Freigaben, MDM, Audit-Export). — Doku — vollständig — S — Cloud — ✅ ENTERPRISE „Before production“
+1203. Doku-Seite „Datenfluss“ (661). — Doku — DSFA — S — Cloud — ✅ gab es schon (`docs/IPHONE-DATA.md`)
+1204. Prüfung: ENTERPRISE.md verlinkt alle Enterprise-Seiten (Liste im Check). — `check-links.py` — vollständig — S — Cloud — ✅ `check-links.py` `enterprise_hub` (`ENTERPRISE_PAGES`)
+1205. Changelog-Abschnitt „Für Admins“ (Fragmente mit `Admin:`). — `changes/README.md` — Admin liest gezielt — S — Cloud — ✅ `changes/README.md`: `Admin:`
+1206. Release-Notes-Seite filtert `Admin:`/`Security:`. — `site/` — gezielt — S — Cloud — ✅ Filter Alle/Admin/Security auf der Changelog-Seite (`scripts/docs-assets/docs.js`)
+1207. Doku: Unterschiede iPhone vs. Mac bei Teamregeln (Tabelle). — `docs/TEAM.md` — Klarheit — S — Cloud — ✅ in Paket S (`TEAM.md` „iPhone and Mac: who reads what“)
+1208. Doku: bekannte Grenzen (kein Server, keine zentrale Verwaltung, kein SAML in der App). — `docs/ENTERPRISE.md` — Ehrlichkeit — S — Cloud — ✅ ENTERPRISE „Known limits“
+1209. Doku: Roadmap-Verweis auf diese Ideenliste. — Doku — Transparenz — S — Cloud — ✅ ENTERPRISE „What comes next“
+1210. Website: Seite in Sitemap (check-site). — `site/` — Auffindbar — S — Cloud — ✅ Sitemap (enterprise, dazu mdm)
 
 ## U. Tests und Qualitätssicherung der Enterprise-Logik
 
@@ -1332,49 +1332,49 @@ diese Lücke zuerst.
 
 ## V. Widgets, Sperrbildschirm und Mitteilungen im Unternehmen
 
-1241. Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. — `widgets/` — Datenschutz — S — Mac
-1242. Reine Logik Widget-Inhalt nach Policy (Namen, Commits, Kosten). — `shared/` neu `WidgetPolicy.swift` — testbar — S — Cloud
-1243. Widget-Snapshot trägt Policy-Flags (`redacted`). — `shared/DeploySnapshot.swift` — Widgets ohne MDM-Zugriff — S — Cloud
-1244. Widget zeigt „Verwaltet“ dezent bei MDM. — `widgets/` — Transparenz — S — Mac
-1245. Mitteilungs-Vorschau-Policy (none/counts/full) zentral (357). — `NotePlan.swift` — Datenschutz — S — Cloud
-1246. Test: `counts` → „1 Fehler“ ohne Projektnamen. — Tests — korrekt — S — Cloud
-1247. Mitteilungs-Kategorien Enterprise: Freigabe, Policy, Schlüssel, Budget, Freeze – einzeln abschaltbar. — `NotePlan.swift` — keine Flut — S — Cloud
-1248. Einstellung je Kategorie im Mitteilungsverlauf-Filter. — `NoteInboxView` — Überblick — S — Mac
-1249. Zusammenfassung der Admin-Mitteilungen einmal täglich statt einzeln (Option). — `NotePlan.swift` — Ruhe — S — Cloud
-1250. Reine Logik Bündelung nach Kategorie und Tag. — `NotePlan.swift` — testbar — S — Cloud
-1251. Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). — `Intents.swift` — schneller Wechsel — S — Mac
-1252. Mitteilung beim Ende der eigenen Bereitschaft mit offenen Vorfällen zur Übergabe. — `NotePlan.swift` — saubere Übergabe — S — Cloud
-1253. StandBy-Ansicht ohne Namen nachts (Teamzimmer). — `widgets/` — Datenschutz — S — Mac
+1241. Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. — `widgets/` — Datenschutz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Logik `DeploySnapshot.lockScreen()` (nur Zahlen) ✅
+1242. Reine Logik Widget-Inhalt nach Policy (Namen, Commits, Kosten). — `shared/` neu `WidgetPolicy.swift` — testbar — S — Cloud — ✅ `shared/DeploySnapshotTeam.swift` (`WidgetPolicy`, `forWidgets`)
+1243. Widget-Snapshot trägt Policy-Flags (`redacted`). — `shared/DeploySnapshot.swift` — Widgets ohne MDM-Zugriff — S — Cloud — ✅ `widgetPolicy` im Snapshot mit `redacted`
+1244. Widget zeigt „Verwaltet“ dezent bei MDM. — `widgets/` — Transparenz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; `WidgetPolicy.managed` steht im Snapshot ✅
+1245. Mitteilungs-Vorschau-Policy (none/counts/full) zentral (357). — `NotePlan.swift` — Datenschutz — S — Cloud — ✅ `NoteEnterprise.text(kind:count:project:mode:)` mit MDM-Vorgabe
+1246. Test: `counts` → „1 Fehler“ ohne Projektnamen. — Tests — korrekt — S — Cloud — ✅ `enterprise-tests.swift`
+1247. Mitteilungs-Kategorien Enterprise: Freigabe, Policy, Schlüssel, Budget, Freeze – einzeln abschaltbar. — `NotePlan.swift` — keine Flut — S — Cloud — ✅ `NoteEnterprise.Category`, je Kategorie abschaltbar (`offKey`)
+1248. Einstellung je Kategorie im Mitteilungsverlauf-Filter. — `NoteInboxView` — Überblick — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Kategorien und `offKey` ✅
+1249. Zusammenfassung der Admin-Mitteilungen einmal täglich statt einzeln (Option). — `NotePlan.swift` — Ruhe — S — Cloud — ✅ `NoteEnterprise.route(daily:off:)` und `digestText`
+1250. Reine Logik Bündelung nach Kategorie und Tag. — `NotePlan.swift` — testbar — S — Cloud — ✅ `NoteEnterprise.bundle(calendar:)`
+1251. Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). — `Intents.swift` — schneller Wechsel — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; App Intent; nur lokal, keine Logik nötig
+1252. Mitteilung beim Ende der eigenen Bereitschaft mit offenen Vorfällen zur Übergabe. — `NotePlan.swift` — saubere Übergabe — S — Cloud — ✅ `NoteEnterprise.handover`
+1253. StandBy-Ansicht ohne Namen nachts (Teamzimmer). — `widgets/` — Datenschutz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; `lockScreen()`/`forWidgets` liefern die namenlose Fassung ✅
 1254. Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht. — — — — —
-1255. Mitteilung „Policy geändert“ beim Wechsel der MDM-Konfiguration (einmal). — `NotePlan.swift` — Transparenz — S — Cloud
-1256. Mitteilungen eines beendeten Kundenkontos verstummen automatisch (R1143). — `NoteRules.swift` — keine Altlasten — S — Cloud
-1257. Badge zählt nur eigene Projekte (Besitzer) – Option. — `PhoneStoreNotes.swift` — Fokus — S — Cloud
-1258. Reine Logik Badge-Zahl nach Besitzer-Filter. — `NoteRules.swift` — testbar — S — Cloud
-1259. Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. — Views — Bereitschaft — S — Mac
-1260. Mitteilungstexte für Enterprise en/de mit check-strings. — Texte — Pflicht — S — Cloud
+1255. Mitteilung „Policy geändert“ beim Wechsel der MDM-Konfiguration (einmal). — `NotePlan.swift` — Transparenz — S — Cloud — ✅ `NoteEnterprise.fingerprint`/`policyChanged` (einmal je Änderung)
+1256. Mitteilungen eines beendeten Kundenkontos verstummen automatisch (R1143). — `NoteRules.swift` — keine Altlasten — S — Cloud — ✅ `NoteEnterprise.silenced`
+1257. Badge zählt nur eigene Projekte (Besitzer) – Option. — `PhoneStoreNotes.swift` — Fokus — S — Cloud — ✅ `NoteEnterprise.badge(me:ownOnly:waiting:)`
+1258. Reine Logik Badge-Zahl nach Besitzer-Filter. — `NoteRules.swift` — testbar — S — Cloud — ✅ `NoteEnterprise.badge`, getestet
+1259. Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. — Views — Bereitschaft — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Ton-Auswahl ist UI
+1260. Mitteilungstexte für Enterprise en/de mit check-strings. — Texte — Pflicht — S — Cloud — ✅ alle Texte `L(…)`, check-strings sauber
 
 ## W. Mac-Brücke für Team-Daten (Snapshot, PhoneLink)
 
-1261. Snapshot-Version 2 mit optionalem Block `team` (Rolle, Freeze, Fenster, Bereitschaft, Budgets), alte Leser ignorieren ihn. — `shared/DeploySnapshot.swift` — ein Weg für Teamdaten — M — Cloud
-1262. Test: Snapshot v2 decodiert in v1-Leser (Widgets älterer Version). — Tests — kompatibel — S — Cloud
-1263. Test: Snapshot v1 decodiert in v2-Leser mit `team == nil`. — Tests — kompatibel — S — Cloud
-1264. Größe des Snapshots begrenzen (z. B. 64 KB), Projekte kappen statt Teamblock. — `shared/DeploySnapshot.swift` — App-Group-Grenzen — S — Cloud
-1265. Snapshot-Alter je Block (`team.at`), damit veraltete Teamregeln erkannt werden. — `shared/DeploySnapshot.swift` — Ehrlichkeit — S — Cloud
-1266. iPhone nutzt Mac-Teamregeln nur, wenn jünger als 1 h, sonst eigene Abfrage oder fail closed. — `Policy.swift` — sicher — S — Cloud
-1267. Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). — Mac `app/` + shared — weniger API-Last am Handy — M — Mac
-1268. Mac schreibt Besitzer und Kostenstelle je Projekt. — Mac + shared — Zuordnung mobil — S — Mac
-1269. Mac schreibt Ersparnis- und Kostenblock (941). — Mac + shared — Kosten mobil — S — Mac
-1270. Mac schreibt Hygiene-Punktzahl (1036). — Mac + shared — Überblick mobil — S — Mac
+1261. Snapshot-Version 2 mit optionalem Block `team` (Rolle, Freeze, Fenster, Bereitschaft, Budgets), alte Leser ignorieren ihn. — `shared/DeploySnapshot.swift` — ein Weg für Teamdaten — M — Cloud — ✅ `DeploySnapshot.version = 2`, `team` und `widgetPolicy` optional
+1262. Test: Snapshot v2 decodiert in v1-Leser (Widgets älterer Version). — Tests — kompatibel — S — Cloud — ✅ `enterprise-tests.swift`
+1263. Test: Snapshot v1 decodiert in v2-Leser mit `team == nil`. — Tests — kompatibel — S — Cloud — ✅ `enterprise-tests.swift`
+1264. Größe des Snapshots begrenzen (z. B. 64 KB), Projekte kappen statt Teamblock. — `shared/DeploySnapshot.swift` — App-Group-Grenzen — S — Cloud — ✅ `DeploySnapshot.capped(maxBytes:)`, 64 KB
+1265. Snapshot-Alter je Block (`team.at`), damit veraltete Teamregeln erkannt werden. — `shared/DeploySnapshot.swift` — Ehrlichkeit — S — Cloud — ✅ `team.at`, `Team.fresh(at:)`
+1266. iPhone nutzt Mac-Teamregeln nur, wenn jünger als 1 h, sonst eigene Abfrage oder fail closed. — `Policy.swift` — sicher — S — Cloud — ✅ `TeamSync.pick` (Mac-Block höchstens 1 h, sonst iPhone oder fail closed)
+1267. Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). — Mac `app/` + shared — weniger API-Last am Handy — M — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.approvals` ✅
+1268. Mac schreibt Besitzer und Kostenstelle je Projekt. — Mac + shared — Zuordnung mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.owners` ✅
+1269. Mac schreibt Ersparnis- und Kostenblock (941). — Mac + shared — Kosten mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Felder `savedMonth`/`spentMonth` ✅
+1270. Mac schreibt Hygiene-Punktzahl (1036). — Mac + shared — Überblick mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.hygiene` ✅
 1271. Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal (Mac-Widgets) – für iPhone: eigener Abruf. — Doku — Entscheidung — S — Cloud
-1272. iPhone-eigener Abruf der Teamdatei als Hauptweg; Mac-Snapshot nur Ergänzung. — `TeamFile.swift` — unabhängig vom Mac — S — Cloud
-1273. Unterschied Mac-Regel vs. iPhone-Regel anzeigen (unterschiedliche Stände). — `Policy.swift` — Klarheit — S — Cloud
-1274. Mac-CLI exportiert Teamregeln als JSON (`deploys policy export --json`) für Tests und Vergleich. — `lib/x-policy.sh` — Gleichstand prüfbar — M — Cloud
-1275. Vergleichstest: Swift-Ergebnis = CLI-Ergebnis für gemeinsame Fixture-Repos. — Tests — Gleichstand — M — Cloud
-1276. Audit-Import am Mac über geteilten Ordner (Dateien-App → iCloud Drive „Deploy Center/Audit“)? Nur Doku-Weg, App schreibt nur auf Wunsch. — Doku — Sammelstelle — S — Cloud
-1277. Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. — `app/` — ein Blick — M — Mac
-1278. CLI `deploys audit import` erkennt Duplikate (gleiche Kette, erneut importiert). — `lib/x-audit.sh` — sauber — S — Cloud
-1279. Import prüft Gerät-Hash und listet Geräte. — `lib/x-audit.sh` — Inventar — S — Cloud
-1280. Doku: Ablauf „Audit vom iPhone zum Mac“ in `docs/AUDIT.md`. — Doku — Anleitung — S — Cloud
+1272. iPhone-eigener Abruf der Teamdatei als Hauptweg; Mac-Snapshot nur Ergänzung. — `TeamFile.swift` — unabhängig vom Mac — S — Cloud — ✅ `TeamSync.pick` bevorzugt den eigenen Abruf; Doku in `IPHONE-DATA.md`
+1273. Unterschied Mac-Regel vs. iPhone-Regel anzeigen (unterschiedliche Stände). — `Policy.swift` — Klarheit — S — Cloud — ✅ `TeamSync.differences`
+1274. Mac-CLI exportiert Teamregeln als JSON (`deploys policy export --json`) für Tests und Vergleich. — `lib/x-policy.sh` — Gleichstand prüfbar — M — Cloud — ✅ `deploys policy export --json` und `deploys policy rules`
+1275. Vergleichstest: Swift-Ergebnis = CLI-Ergebnis für gemeinsame Fixture-Repos. — Tests — Gleichstand — M — Cloud — ✅ `tests/ios-rule-tests.sh` vergleicht `Policy.export` mit `deploys policy rules` (`tests/fixtures/shared/team-file.json`)
+1276. Audit-Import am Mac über geteilten Ordner (Dateien-App → iCloud Drive „Deploy Center/Audit“)? Nur Doku-Weg, App schreibt nur auf Wunsch. — Doku — Sammelstelle — S — Cloud — ✅ Doku-Weg in `docs/COMPLIANCE.md`; die App schreibt nichts von selbst in iCloud
+1277. Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. — `app/` — ein Blick — M — Mac — ⏭ Mac: Ansicht in `app/` braucht Xcode; `deploys audit imports` listet sie ✅
+1278. CLI `deploys audit import` erkennt Duplikate (gleiche Kette, erneut importiert). — `lib/x-audit.sh` — sauber — S — Cloud — ✅ gab es schon (`audit import` überspringt dieselbe Kette, nimmt bei gewachsener nur das Neue)
+1279. Import prüft Gerät-Hash und listet Geräte. — `lib/x-audit.sh` — Inventar — S — Cloud — ✅ `AuditLog.deviceHash`, `deploys audit imports` listet Geräte
+1280. Doku: Ablauf „Audit vom iPhone zum Mac“ in `docs/AUDIT.md`. — Doku — Anleitung — S — Cloud — ✅ in `docs/COMPLIANCE.md` („The iPhone's audit log on the Mac“) statt eigener AUDIT.md
 
 ## X. Lieferkette und Repository-Sicherheit (lesend, mobil sichtbar)
 

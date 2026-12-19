@@ -1,15 +1,14 @@
 # shellcheck shell=bash
-# Team mode for `deploys`, without a server: a shared config in each repo, observers, and the
-# two-person rule. Sourced by `deploys` (it needs CONFIG_DIR, REPOS, die and mtime from there).
-# See docs/TEAM.md. Nothing here starts a build; it only decides whether one may start.
+# Team mode for `deploys`, without a server: a shared config in each repo, observers, and the two-person rule. Sourced by
+# `deploys` (it needs CONFIG_DIR, REPOS, die and mtime from there). See docs/TEAM.md. Nothing here starts a build; it only
+# decides whether one may start.
 #
-# The shared file is deploy-center.json (or .deploy-center.json) at a repo root, on the default
-# branch, read with `gh api .../contents` and kept for ten minutes in $CONFIG_DIR/team-cache.
-# Merge order, lowest first: what the platform says < the repo file's defaults < the repo file's
-# entry for the project < this Mac's files (vercel-repos.json, ignored.json, window.json,
-# overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local
-# number counts only when it is higher) and `observers` (all lists are joined). --force is the
-# way past a missing approval, and it is journaled.
+# The shared file is deploy-center.json (or .deploy-center.json) at a repo root, on the default branch, read with `gh api
+# .../contents` and kept for ten minutes in $CONFIG_DIR/team-cache. Merge order, lowest first: what the platform says <
+# the repo file's defaults < the repo file's entry for the project < this Mac's files (vercel-repos.json, ignored.json,
+# window.json, overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local number counts
+# only when it is higher) and `observers` (all lists are joined). --force is the way past a missing approval, and it is
+# journaled.
 
 TEAM_CACHE="$CONFIG_DIR/team-cache"
 TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
@@ -134,9 +133,8 @@ team_sources() {
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
 team_me() {
   local f="$TEAM_CACHE/me"; team_cache_dir
-  # Per gh login: after `gh auth switch` (which rewrites gh's hosts.yml) or with another GH_TOKEN,
-  # the old name must not count. Without asking gh: a hash of the token variables (never the
-  # token itself), and the age of hosts.yml.
+  # Per gh login: after `gh auth switch` (which rewrites gh's hosts.yml) or with another GH_TOKEN, the old name must not
+  # count. Without asking gh: a hash of the token variables (never the token itself), and the age of hosts.yml.
   # shasum (macOS), else sha256sum, else cksum (minimal Linux images): never one file for all logins.
   local key hosts; key="$(printf '%s' "${GH_TOKEN:-}${GITHUB_TOKEN:-}" \
     | { if command -v shasum >/dev/null 2>&1; then shasum; elif command -v sha256sum >/dev/null 2>&1; then sha256sum; else cksum; fi; } 2>/dev/null \
@@ -201,28 +199,20 @@ def iphone($at): if type != "object" then "\($at): must be an object" else
     (("allowDeploy","allowRollback","biometricsOnly") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at).\($k): true or false"),
     (select(has("maxBulk")) | .maxBulk | int(1; 100; "\($at).maxBulk")), (select(has("breakGlassPerDay")) | .breakGlassPerDay | int(0; 10; "\($at).breakGlassPerDay")),
     (select(has("hours")) | .hours | window("\($at).hours")) end;
-# The policy parts (ios/App/Policy.swift, lib/x-policy.sh, docs/POLICY.md): what previews, rollbacks and many projects at once need.
-def bool($at): if type == "boolean" then empty else "\($at): true or false" end;
-def policy($at; $ok): if type != "object" then "\($at): must be an object" else unknown($ok; "\($at).") ,
-    (select(has("approvals")) | .approvals | int(0; 10; "\($at).approvals")), (select(has("max")) | .max | int(1; 500; "\($at).max")),
-    (select(has("allow")) | .allow | bool("\($at).allow")), (select(has("window")) | .window | bool("\($at).window")) end;
 def common($at):
-    (select(has("previewPolicy")) | .previewPolicy | policy("\($at)previewPolicy"; ["approvals","window"])),
-    (select(has("rollbackPolicy")) | .rollbackPolicy | policy("\($at)rollbackPolicy"; ["allow","approvals"])),
-    (select(has("bulkPolicy")) | .bulkPolicy | policy("\($at)bulkPolicy"; ["max","approvals"])),
-    (select(has("requireTicket")) | .requireTicket | bool("\($at)requireTicket")),
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
     (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
     (select(has("blockOnChangesRequested")) | select(.blockOnChangesRequested | type != "boolean") | "\($at)blockOnChangesRequested: true or false"),
     (select(has("dismissStale")) | select(.dismissStale | type != "boolean") | "\($at)dismissStale: true or false"),
     (select(has("approvalComment")) | select(.approvalComment | type != "boolean") | "\($at)approvalComment: true or false"),
+    (select(has("membersOnly")) | select(.membersOnly | type != "boolean") | "\($at)membersOnly: true or false"),
     (select(has("approvalsValidHours")) | .approvalsValidHours | int(1; 1000000; "\($at)approvalsValidHours")),
     (select(has("requireRollbackPlan")) | .requireRollbackPlan | if type == "boolean" then empty else int(1; 3650; "\($at)requireRollbackPlan") end),
     (select(has("health")) | .health | path("\($at)health")),
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate"]; ""),
   (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
      unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
      (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
@@ -233,7 +223,7 @@ if type != "object" then "the file must be a JSON object" else
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes"]; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -286,12 +276,9 @@ team_invite() {
   echo "  deploys team doctor                                     # checks your GitHub login and the shared file"
 }
 
-# With --json one object: {login, repos:[{repo, path, problems, defaultBranch, protected, codeowners …}]}. Each repo with a file is
-# also asked for its default branch (the file is read from there), its protection and CODEOWNERS (lib/x-policy.sh).
 team_doctor() {
-  local me src r out bad=0 extra
-  me="$(team_me)"
-  if [ "${json:-0}" = 1 ]; then team_doctor_json "$me"; return; fi
+  local me src r out bad=0
+  me="$(team_me)"; if [ "${json:-0}" = 1 ] && declare -F team_doctor_json >/dev/null; then team_doctor_json "$me"; return; fi   # lib/x-policy.sh
   if [ -n "$me" ]; then echo "GitHub: signed in as $me"; else echo "GitHub: gh cannot tell who you are (gh auth login)"; bad=1; fi
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
@@ -299,32 +286,12 @@ team_doctor() {
     if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
       out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
       if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
-      else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi
-      if declare -F policy_doctor_repo >/dev/null; then
-        extra="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")")"
-        jq -r '"\(.repo): read from the default branch \(.defaultBranch)\(if .protected then " (protected)" else "" end)\(if .codeowners then ", CODEOWNERS: " + (.codeowners | join(" ")) else "" end), \(.observers) observer(s)", (.repo as $r | .problems[] | "\($r): note: \(.)")' <<< "$extra"
-      fi
+      else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi; ! declare -F policy_doctor_lines >/dev/null || policy_doctor_lines "$r"   # lib/x-policy.sh
     # A name that is not read (a GitLab path) is no problem of the setup.
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
-}
-team_doctor_json() {
-  local src r rows='[]' o
-  src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
-      o="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null | jq -R -s -c 'split("\n") | map(select(. != ""))')" || o='["the file could not be checked"]'
-      if declare -F policy_doctor_repo >/dev/null; then
-        o="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")" | jq -c --argjson e "$o" '. + {errors:$e, ok:($e == [])}')"
-      else o="$(jq -c --argjson e "$o" '{repo, path, errors:$e, ok:($e == [])}' <<< "$r")"; fi
-    else o="$(jq -c '{repo, path:null, errors:(if .error and ((.error | startswith("not a GitHub owner/name")) | not) then [.error] else [] end), note:(.note // .error // "no deploy-center.json"), ok:true} | .ok = (.errors == [])' <<< "$r")"; fi
-    rows="$(jq -c --argjson o "$o" '. + [$o]' <<< "$rows")"
-  done < <(jq -c '.[]' <<< "$src")
-  jq -nc --arg me "$1" --argjson r "$rows" '{login:(if $me == "" then null else $me end), repos:$r, ok:($me != "" and all($r[]; .ok))}'
-  [ "$(jq -r --arg me "$1" --argjson r "$rows" -n '$me != "" and all($r[]; .ok)')" = true ]
 }
 
 # The merge itself. Every value comes with where it came from: {value, from}.
@@ -337,11 +304,11 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","requireRollbackPlan","freezeExempt"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, requireRollbackPlan}
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan}
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
@@ -350,7 +317,7 @@ def layers($n): fileof($n) as $f | [
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, requireRollbackPlan} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -375,6 +342,9 @@ def resolve($n):
            elif $c == false or $c == null or ($c == true and ($e.value | type) == "number")
              or (($c | type) == "number" and ($e.value | type) == "number" and $e.value < $c)
            then .requireRollbackPlan = {value:$e.value, from:$l.from} else . end)
+      elif $e.key == "membersOnly" and ($l.from | userfile) then
+        # This Mac can only turn it on, never off.
+        (if $e.value == true then .membersOnly = {value:true, from:$l.from} else . end)
       elif $e.key == "approvalComment" and ($l.from | userfile) then
         # This Mac can only turn it on, never off.
         (if $e.value == true then .approvalComment = {value:true, from:$l.from} else . end)
@@ -424,11 +394,10 @@ def resolve($n):
 
 # The effective config as JSON. Arguments: extra "name=owner/repo@branch@platform" entries for
 # projects this Mac knows only from the platform (a Render service), for one deploy.
-# One merge per process: repos_json, team_ignored, team_group and the rest each asked for the
-# whole merge again. Most of them run in $(...), where a variable set inside is lost, so the
-# first plain call (no extra projects) writes it to team-cache/eff.<pid> ($$ is the same in every
-# subshell, a child process has its own), with the environment it was made in as the first line;
-# a call in another environment merges anew. Writing team or readonly config calls
+# One merge per process: repos_json, team_ignored, team_group and the rest each asked for the whole merge again. Most of
+# them run in $(...), where a variable set inside is lost, so the first plain call (no extra projects) writes it to
+# team-cache/eff.<pid> ($$ is the same in every subshell, a child process has its own), with the environment it was made
+# in as the first line; a call in another environment merges anew. Writing team or readonly config calls
 # team_eff_forget; deploys removes the file on exit, and leftovers go after an hour.
 # The pid alone is not enough: a later run may get the same pid and find an old file. The token
 # is made once per process (subshells share it, a child process makes its own).
@@ -499,7 +468,7 @@ team_group() { team_effective | jq -r --arg g "$1" '.groups[$g].value // empty |
 
 team_journal() {  # team_journal <json object>
   mkdir -p "$CONFIG_DIR"
-  jq -c --argjson at "$(date +%s)" '{at:$at} + .' <<< "$1" >> "$TEAM_JOURNAL"
+  if declare -F change_seal >/dev/null; then change_seal "$1"; else jq -c --argjson at "$(date +%s)" '{at:$at} + .' <<< "$1" >> "$TEAM_JOURNAL"; fi   # lib/x-change.sh: prevHash, ticket
 }
 
 # ---------- the two-person rule ----------
@@ -509,102 +478,9 @@ team_journal() {  # team_journal <json object>
 # and a label deploy-approved-by:<user> on that PR, or on an open issue that names the commit
 # (its first 12 characters), added by <user> themself (read from the issue's events: anyone may
 # add a label with someone else's name, and that does not count).
-# Whether <login> may push to <repo> (admin, maintain or write). An approval from a triage or
-# read-only account is no approval; a permission that cannot be read does not count either.
-team_can_write() {
-  local role
-  role="$(gh api "repos/$1/collaborators/$2/permission" --jq '.role_name // .permission // ""' 2>/dev/null | head -n 1)"
-  case "$role" in admin|maintain|write) return 0 ;; esac
-  return 1
-}
-
-# team_label_fresh <repo> <prs json> <number> <labeled at>: for dismissStale. An issue's label stays (the issue names the
-# commit); a pull request's counts only when it was added after the head commit, and both times are known.
-team_label_fresh() {
-  local head hd
-  head="$(jq -r --argjson n "$3" '[.[] | select(.number == $n)][0] | if . == null then "issue" else (.head // "") end' <<< "$2")"
-  [ "$head" != issue ] || return 0
-  [ -n "$head" ] && [ -n "$4" ] || return 1
-  hd="$(gh api "repos/$1/commits/$head" --jq '.commit.committer.date // .commit.author.date // ""' 2>/dev/null | head -n 1)"
-  [ -n "$hd" ] || return 1
-  jq -en --arg a "$4" --arg h "$hd" '($a | fromdateiso8601) >= ($h | fromdateiso8601)' >/dev/null 2>&1
-}
-
-team_approvals() {
-  local repo="$1" sha="$2" me="$3" stale="${4:-false}" why="${5:-false}" prs issues have='[]' n raw e short
-  # GitHub not readable is not "no approvals": the answer says so ({error}), and team_gate stops.
-  e="$(mktemp)"
-  if ! raw="$(gh api "repos/$repo/commits/$sha/pulls" 2>"$e")" || ! prs="$(jq -c '[.[] | {number, url:.html_url, head:(.head.sha // null), labels:[.labels[]?.name]}]' <<< "$raw" 2>/dev/null)"; then
-    jq -nc --arg w "$(grep -v '^[[:space:]]*$' "$e" | tail -n 1 | cut -c1-200)" '{error:(if $w == "" then "no readable answer" else $w end), have:[], prs:[]}'
-    rm -f "$e"; return 0
-  fi
-  rm -f "$e"
-  [ -n "$prs" ] || prs='[]'
-  # Reviews: the newest state of each person who is not the deployer. An approval counts for what
-  # it saw: a review of an older head (pushed to after the approval) does not approve the PR's
-  # final content. (Checked when GitHub names both commits.)
-  # Changes requested: the newest review of a person asks for changes (for blockOnChangesRequested; a dismissed one
-  # reads DISMISSED and no longer counts). It blocks whatever commit it was given on.
-  # dismissStale (4th argument true): a review counts only when GitHub names the commit it saw and that is the head, and a
-  # label on a pull request only when it was added after the head commit (its time, as GitHub has it, is known).
-  # approvalComment (5th argument true): an approval counts only with a written reason, the text of the review or, for a
-  # label, a comment by the same person on that issue or pull request. One without moves to .unexplained.
-  local head rv blocked='[]'
-  for n in $(jq -r '.[].number' <<< "$prs"); do
-    head="$(jq -r --argjson n "$n" '[.[] | select(.number == $n)][0].head // ""' <<< "$prs")"
-    rv="$(gh api --paginate "repos/$repo/pulls/$n/reviews" 2>/dev/null | jq -s -c --arg me "$me" \
-      '[.[][]? | select(.user.login and ((.user.login | ascii_downcase) != ($me | ascii_downcase)) and (.state != "COMMENTED"))]
-       | group_by(.user.login) | map(max_by(.submitted_at // ""))' 2>/dev/null)" || rv='[]'
-    [ -n "$rv" ] || rv='[]'
-    have="$(jq -c --argjson have "$have" --argjson n "$n" --arg head "$head" \
-      --argjson stale "$stale" 'map(select(.state == "APPROVED"))
-       | map(select(if $stale then ($head != "" and .commit_id == $head) else ($head == "" or .commit_id == null or .commit_id == $head) end))
-       | $have + map({user:.user.login, via:"review on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)}
-         + (if ((.body // "") | gsub("\\s"; "")) == "" then {nr:true} else {} end))' <<< "$rv" 2>/dev/null || echo "$have")"
-    blocked="$(jq -c --argjson b "$blocked" --argjson n "$n" \
-      '$b + [.[] | select(.state == "CHANGES_REQUESTED") | {user:.user.login, via:"changes requested on PR #\($n)", url:(.html_url // null), at:(.submitted_at // null)}]' <<< "$rv" 2>/dev/null || echo "$blocked")"
-  done
-  # Labels: on those PRs, and on open issues that name the commit.
-  # An issue names the commit by at least 12 characters (7 collide too easily).
-  short="${sha:0:12}"
-  issues="$(gh api --paginate "repos/$repo/issues?state=open&per_page=100" 2>/dev/null | jq -s -c --arg s "$short" \
-    '[add // [] | .[] | select(((.title // "") + " " + (.body // "")) | contains($s)) | {number, url:.html_url, labels:[.labels[]?.name]}]' 2>/dev/null)" || issues='[]'
-  [ -n "$issues" ] || issues='[]'
-  local item num lbl who by at
-  while IFS=$'\t' read -r num item lbl; do
-    [ -n "$lbl" ] || continue
-    who="${lbl#deploy-approved-by:}"
-    [ "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" != "$(printf '%s' "$me" | tr '[:upper:]' '[:lower:]')" ] || continue
-    by="$(gh api --paginate "repos/$repo/issues/$num/events" 2>/dev/null \
-      | jq -s -r --arg l "$lbl" '[.[][]? | select(.event == "labeled" and .label.name == $l)] | last | "\(.actor.login // "")\t\(.created_at // "")"' 2>/dev/null)"
-    at="${by#*$'\t'}"; by="${by%%$'\t'*}"
-    [ "$(printf '%s' "$by" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$who" | tr '[:upper:]' '[:lower:]')" ] || continue
-    if [ "$stale" = true ] && ! team_label_fresh "$repo" "$prs" "$num" "$at"; then continue; fi
-    local nr=false
-    if [ "$why" = true ]; then
-      [ "$(gh api --paginate "repos/$repo/issues/$num/comments" 2>/dev/null | jq -s -r --arg u "$who" \
-        '[.[][]? | select(((.user.login // "") | ascii_downcase) == ($u | ascii_downcase) and ((.body // "") | gsub("\\s"; "")) != "")] | length > 0' 2>/dev/null)" = true ] || nr=true
-    fi
-    have="$(jq -c --arg u "$who" --arg via "label on #$num" --arg url "$item" --arg at "$at" --argjson nr "$nr" \
-      '. + [{user:$u, via:$via, url:$url, at:(if $at == "" then null else $at end)} + (if $nr then {nr:true} else {} end)]' <<< "$have")"
-  done < <(jq -s -r 'add | unique_by(.number) | .[] | . as $i | .labels[] | select(startswith("deploy-approved-by:")) | "\($i.number)\t\($i.url)\t\(.)"' <(echo "$prs") <(echo "$issues"))
-  # Only people who may push count, reviews and labels alike, and only they can block.
-  local kept='[]' kblocked='[]' u
-  for u in $(jq -r '.[].user' <<< "$have" | sort -u); do
-    team_can_write "$repo" "$u" || continue
-    kept="$(jq -c --arg u "$u" --argjson have "$have" '. + [$have[] | select(.user == $u)]' <<< "$kept")"
-  done
-  for u in $(jq -r '.[].user' <<< "$blocked" | sort -u); do
-    team_can_write "$repo" "$u" || continue
-    kblocked="$(jq -c --arg u "$u" --argjson b "$blocked" '. + [$b[] | select(.user == $u)]' <<< "$kblocked")"
-  done
-  # Without approvalComment a missing reason changes nothing; with it, a person counts once any approval of theirs has one.
-  jq -n -c --argjson have "$kept" --argjson prs "$prs" --argjson blocked "$kblocked" --argjson why "$why" '
-    (if $why then [$have[] | select(.nr | not)] else [$have[] | del(.nr)] end | unique_by(.user | ascii_downcase)) as $ok
-    | {have:$ok, prs:[$prs[] | {number, url}], blocked:($blocked | unique_by(.user | ascii_downcase))}
-    + (if $why then {unexplained:([$have[] | select(.nr) | del(.nr) | select((.user | ascii_downcase) as $u | [$ok[].user | ascii_downcase] | index($u) | not)]
-         | unique_by(.user | ascii_downcase))} else {} end)'
-}
+# Who approved a commit (team_can_write, team_label_fresh, team_approvals): lib/team-approvals.sh.
+# shellcheck source=lib/team-approvals.sh
+. "$(dirname "${BASH_SOURCE[0]}")/team-approvals.sh" || . "$(dirname "${BASH_SOURCE[0]}")/team-approvals.sh" || . "$(dirname "${BASH_SOURCE[0]}")/team-approvals.sh"
 
 # Whether <project> may go live, and with which commit. Prints the commit to deploy (pinned, so
 # what was approved is what goes live), or nothing when no approval is needed; stops with what
@@ -649,7 +525,8 @@ team_ask() {
   sha="$(gh api "repos/$repo/commits/$ref" --jq .sha 2>/dev/null | head -n 1)"
   [ -n "$sha" ] || die "The head of $repo $ref could not be read"
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
-    "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")")"
+    "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
+    "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
   [ -z "$(jq -r '.error // empty' <<< "$a")" ] || die "GitHub could not be read to check the approvals of $p ($(jq -r .error <<< "$a"))"
   a="$(team_expire "$eff" "$p" "$a")" || exit 1
   # blockOnChangesRequested: who asked for changes is named, and the commit is not ready until that is resolved.
@@ -702,7 +579,7 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
-  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits
+  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"; ! declare -F change_gate >/dev/null || change_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits; lib/x-change.sh: requireTicket, cooldownMinutes
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
   local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"
@@ -731,7 +608,8 @@ team_gate() {
     [ -n "$sha" ] || die "$p needs $need approval(s), but the head of $repo ${ref:-main} could not be read"
   fi
   a="$(team_approvals "$repo" "$sha" "$me" "$(jq -r --arg p "$p" '.projects[$p].dismissStale.value == true' <<< "$eff")" \
-    "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")")"
+    "$(jq -r --arg p "$p" '.projects[$p].approvalComment.value == true' <<< "$eff")" \
+    "$(jq -r --arg p "$p" '.projects[$p].membersOnly.value == true' <<< "$eff")")"
   local gherr; gherr="$(jq -r '.error // empty' <<< "$a")"
   if [ -n "$gherr" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
     die "$p needs $need approval(s) ($from), but GitHub could not be read to check them ($gherr). Nothing was started. Try again, or deliberately: --force \"reason\""

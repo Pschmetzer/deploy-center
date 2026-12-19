@@ -1,0 +1,1 @@
+- The same broken commit is no longer built twice by itself: `deploy`, `deploy-changed`, autofix's redeploy and autoship share one memory of the commits whose build failed (`failed-shas.json`) and leave such a commit out; a new commit still goes, and `--force "why"` builds the failed one again.

@@ -93,11 +93,21 @@ deploys audit list --days 1 --ecs >> /var/log/deploycenter/audit.ndjson
 CEF or LEEF are not written: modern SIEMs read JSON lines directly. iPhone audit logs come in with
 `deploys audit import <file>` (the chain must hold).
 
+### The iPhone's audit log on the Mac
+
+1. Get the log file from the iPhone to the Mac: AirDrop, or the Files app into an iCloud Drive folder such as
+   `Deploy Center/Audit`. The app writes nothing to iCloud on its own; the copy is your step.
+2. `deploys audit import <file>` checks the chain and copies the file to `~/.config/deploys/audit`. The same log
+   again is skipped; a log that has grown since adds only its new entries.
+3. `deploys audit imports` lists the imported logs and, per log, the devices. A device is a 12-digit hash of the app's
+   install ID, never a name or a serial number, so two iPhones of one person show as two devices.
+
 ## Retention and time
 
 SOC 2 auditors commonly look at a 12-month period; keep the journal and the team journal at least that long. The journal
 is never pruned on its own; `deploys journal backup --keep 400 --dir <archive>` keeps copies. Imported iPhone logs stay in
-`~/.config/deploys/audit` until removed. Timestamps come from the device clock: keep automatic time on (macOS: System
+`~/.config/deploys/audit` until removed: `deploys audit retention` lists them by age, `--days 400 --prune --yes` deletes
+older ones. Timestamps come from the device clock: keep automatic time on (macOS: System
 Settings → General → Date & Time, which uses NTP; iOS: Set Automatically).
 
 ## Policy templates for small teams
@@ -112,7 +122,12 @@ Copy, shorten, and put your names in. A policy nobody follows is worse than a sh
    on the newest commit, given within `approvalsValidHours`.
 3. No deploys during a freeze (`deploy-center.json` `"freeze"`) or outside the deploy window, except under the emergency
    policy.
-4. The journal is checked monthly with `deploys compliance`; failures are followed up.
+4. Production deploys name their ticket (`--ticket OPS-123`, or the ticket in the commit); `"requireTicket": true` makes
+   it a rule. `deploys change tickets` lists the deploys of each ticket.
+5. Nobody deploys a commit of their own to production without a second person's approval, except under the emergency
+   policy; `deploys change sod` lists the exceptions.
+6. The journal is checked monthly with `deploys compliance`; failures are followed up. The team journal is chained like
+   the journal (`deploys change verify`).
 
 ### Access
 
@@ -126,13 +141,14 @@ Copy, shorten, and put your names in. A policy nobody follows is worse than a sh
 
 1. In an incident, one person may deploy past a missing approval or a freeze with `--force` and a reason.
 2. The reason names the incident or ticket.
-3. Within 48 hours a second person reviews the change and notes it; `deploys compliance` lists every `--force` of the
-   period with its reason.
+3. Within 48 hours a second person reviews the change and notes it with `deploys change ack <id> "what was checked"`;
+   `deploys change breakglass` lists every `--force` deploy still without a note and exits 1 for one older than 48 hours
+   (a scheduled run is the reminder); `deploys compliance` lists every `--force` of the period with its reason.
 
 ### A team of one
 
 Two-person rules need two people. A team of one can still: keep auto-deploy off, wait a fixed time between the last
-commit and a production deploy (time to look at it once more), deploy only with green CI (`--when-green`), keep freezes,
+commit and a production deploy (time to look at it once more: `"cooldownMinutes": 30` in `deploy-center.json`), deploy only with green CI (`--when-green`), keep freezes,
 and keep the journal. Write that down as the control and say so to the auditor; that is honest and usually accepted for
 very small teams.
 

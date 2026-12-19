@@ -9,7 +9,13 @@ import AppKit
     let rows = [f, r]
     expect("21-9 failed only", SearchFilter.count(rows, query: "is:failed", note: { _ in nil }), rows.filter(\.failed).count)
     expect("21-9 platform", SearchFilter.count(rows, query: "host:render", note: { _ in nil }), 1)
-    expect("21-9 waiting", SearchFilter.count(rows, query: "is:waiting", note: { _ in nil }), rows.filter(\.hasNewCommits).count)
+    expect("21-9 waiting", SearchFilter.count(rows, query: "is:waiting", note: { _ in nil }), rows.filter(\.waitsOnYou).count)
+    // One waiting rule (Item.waitsOnYou) for the chip, the filter, the summary bar and the subtitle: a running row does not wait.
+    var busy = item(.vercel, changed: true); busy.state = .running("building")
+    var locked = Item(id: "x", name: "x", detail: "", platform: .vercel, deployable: false, auto: false, note: nil, link: nil); locked.changed = true
+    expect("one rule: running and undeployable rows do not wait",
+           "\(QuickFilter.waiting.count(in: [busy, locked, r])) \(SearchFilter.count([busy, locked, r], query: "is:waiting", note: { _ in nil }))", "1 1")
+    expect("one rule: same words", waitingProjectsText(1), L("1 project waiting", "1 Projekt wartet"))
     expect("21-9 the note is searched", SearchFilter.count(rows, query: "nightly", note: { Store.key($0) == Store.key(r) ? "nightly job" : nil }), 1)
     expect("21-9 nothing matches", SearchFilter.count(rows, query: "zzz-none", note: { _ in nil }), 0)
     expect("21-9 empty search shows all", SearchFilter.count(rows, query: "", note: { _ in nil }), 2)
