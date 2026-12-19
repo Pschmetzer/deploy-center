@@ -1,0 +1,1 @@
+- `deploys autodeploy allow <platform|all> <project>|--all forever` keeps a project on auto-deploy until you revoke it (a standing exception for very cheap projects); `allowed` shows "until revoked", the guard leaves it alone.
