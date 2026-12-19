@@ -37,6 +37,8 @@ enum Policy {
     static let codes: [Code] = [
         Code(code: "device.passcode", stage: "device", source: "device", en: "This iPhone has no passcode.", de: "Dieses iPhone hat keinen Code.",
              todoEn: "Set a passcode in Settings › Face ID & Passcode.", todoDe: "In Einstellungen › Face ID & Code einen Code festlegen."),
+        Code(code: "device.audit", stage: "device", source: "device", en: "The audit log cannot be written on this iPhone.", de: "Das Audit-Log lässt sich auf diesem iPhone nicht schreiben.",
+             todoEn: "Free some storage, then try again; cancelling a build still works.", todoDe: "Etwas Speicher freigeben und erneut versuchen; einen Build abbrechen geht weiterhin."),
         Code(code: "mdm.deploy.off", stage: "mdm", source: "mdm", en: "Your organization does not allow deploys from this iPhone.", de: "Deine Organisation erlaubt keine Deploys von diesem iPhone.",
              todoEn: "Deploy from a Mac, or ask your IT.", todoDe: "Vom Mac deployen oder die IT fragen."),
         Code(code: "mdm.rollback.off", stage: "mdm", source: "mdm", en: "Your organization does not allow rollbacks from this iPhone.", de: "Deine Organisation erlaubt keine Rollbacks von diesem iPhone.",
@@ -91,6 +93,9 @@ enum Policy {
         var kind: Kind = .deploy
         var count = 1
         var passcode: Bool?            // nil: not known (counts as set)
+        /// The audit log could not be written (IDEEN-74 1239): fail closed, as a deploy without its record cannot be shown
+        /// later. Device management cannot lift it: a managed value only tightens. Cancelling stays possible.
+        var auditUnwritable = false
         var mdmViewer = false, mdmDeployOff = false, mdmRollbackOff = false, mdmBlocked = false
         var mdmBulkMax: Int?
         var observer = false, loginUnknown = false
@@ -143,6 +148,7 @@ enum Policy {
             switch stage {
             case "device":
                 if f.passcode == false { add("device.passcode") }
+                if f.auditUnwritable, changes { add("device.audit") }
             case "mdm":
                 if f.mdmDeployOff, k == .deploy || k == .bulk || k == .preview { add("mdm.deploy.off") }
                 if f.mdmRollbackOff, k == .rollback { add("mdm.rollback.off") }
@@ -295,6 +301,8 @@ enum Policy {
         var approvals: TeamRules.ApprovalAnswer?
         var changesRequested: [TeamRules.Approval] = []
         var passcode: Bool?
+        /// The last audit-log write failed (AuditLog), so changes wait until it works again.
+        var auditUnwritable = false
         var ticketText = ""
         var count = 1
         var now = Date()
@@ -306,7 +314,7 @@ enum Policy {
 
     static func facts(_ kind: Kind, project: String, _ c: Context) -> Facts {
         var f = Facts()
-        f.kind = kind; f.count = c.count; f.passcode = c.passcode; f.failed = c.failed
+        f.kind = kind; f.count = c.count; f.passcode = c.passcode; f.auditUnwritable = c.auditUnwritable; f.failed = c.failed
         let m = c.managed
         f.mdmViewer = m.role == .viewer
         f.mdmDeployOff = m.allowDeployFromPhone == false
@@ -356,7 +364,7 @@ enum Policy {
         if f.count != d.count { o["count"] = f.count }
         if let p = f.passcode { o["passcode"] = p }
         let flags: [(String, Bool, Bool)] = [
-            ("mdmViewer", f.mdmViewer, false), ("mdmDeployOff", f.mdmDeployOff, false), ("mdmRollbackOff", f.mdmRollbackOff, false),
+            ("auditUnwritable", f.auditUnwritable, false), ("mdmViewer", f.mdmViewer, false), ("mdmDeployOff", f.mdmDeployOff, false), ("mdmRollbackOff", f.mdmRollbackOff, false),
             ("mdmBlocked", f.mdmBlocked, false), ("observer", f.observer, false), ("loginUnknown", f.loginUnknown, false),
             ("fileProblems", f.fileProblems, false), ("teamStale", f.teamStale, false), ("phoneOff", f.phoneOff, false),
             ("rollbackAllowed", f.rollbackAllowed, true), ("freeze", f.freeze, false), ("windowOpen", f.windowOpen, true),
@@ -375,7 +383,7 @@ enum Policy {
     /// Facts from a JSON object (the decision table, `deploys policy decide`). Unknown keys are refused (nil).
     static func facts(json o: [String: Any]) -> Facts? {
         var f = Facts()
-        let known: Set<String> = ["kind", "count", "passcode", "mdmViewer", "mdmDeployOff", "mdmRollbackOff", "mdmBlocked", "mdmBulkMax",
+        let known: Set<String> = ["kind", "count", "passcode", "auditUnwritable", "mdmViewer", "mdmDeployOff", "mdmRollbackOff", "mdmBlocked", "mdmBulkMax",
                                   "observer", "loginUnknown", "fileProblems", "teamStale", "phoneOff", "rollbackAllowed", "bulkMax", "freeze",
                                   "windowOpen", "hoursOpen", "previewWindow", "need", "previewNeed", "rollbackNeed", "bulkNeed", "have",
                                   "approvalsUnreadable", "approvalsBlocked", "ticketRequired", "ticketPresent", "excepted", "failed"]
@@ -385,6 +393,7 @@ enum Policy {
         func n(_ key: String) -> Int { o[key] as? Int ?? 0 }
         f.count = o["count"] as? Int ?? 1
         f.passcode = o["passcode"] as? Bool
+        f.auditUnwritable = b("auditUnwritable", false)
         f.mdmViewer = b("mdmViewer", false); f.mdmDeployOff = b("mdmDeployOff", false); f.mdmRollbackOff = b("mdmRollbackOff", false)
         f.mdmBlocked = b("mdmBlocked", false); f.mdmBulkMax = o["mdmBulkMax"] as? Int
         f.observer = b("observer", false); f.loginUnknown = b("loginUnknown", false)

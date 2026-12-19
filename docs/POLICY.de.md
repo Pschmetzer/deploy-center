@@ -65,6 +65,7 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 | Code | Stufe | Quelle | Bedeutung | Was tun |
 | --- | --- | --- | --- | --- |
 | `device.passcode` | device | device | Dieses iPhone hat keinen Code. | In Einstellungen › Face ID & Code einen Code festlegen. |
+| `device.audit` | device | device | Das Audit-Log lässt sich auf diesem iPhone nicht schreiben. | Etwas Speicher freigeben und erneut versuchen; einen Build abbrechen geht weiterhin. |
 | `mdm.deploy.off` | mdm | mdm | Deine Organisation erlaubt keine Deploys von diesem iPhone. | Vom Mac deployen oder die IT fragen. |
 | `mdm.rollback.off` | mdm | mdm | Deine Organisation erlaubt keine Rollbacks von diesem iPhone. | Vom Mac zurückrollen oder die IT fragen. |
 | `mdm.project.blocked` | mdm | mdm | Deine Organisation sperrt dieses Projekt auf dem iPhone. | Für dieses Projekt einen Mac nutzen. |
@@ -88,6 +89,11 @@ Die Codes bleiben stabil: Audit-Log, Support und Skripte nutzen sie. `deploys po
 
 Jede Ablehnung auf dem iPhone kommt ins Audit-Log (`policy.refused`), mit ihren Codes und der Regel-Version: den ersten
 12 Hex-Ziffern des SHA-256 der Fakten, auf denen die Entscheidung beruhte.
+
+Lässt sich das Audit-Log nicht schreiben (voller Speicher, kaputte Datei), halten Änderungen mit `device.audit` an: Ein
+Deploy ohne seinen Eintrag ließe sich später nicht belegen, also schließt die App (fail closed). Einen Build abbrechen
+geht weiterhin, denn Anhalten ist immer sicher. Die Geräteverwaltung kann das nicht aufheben, denn ein verwalteter Wert
+verschärft nur.
 
 ## Am Mac
 

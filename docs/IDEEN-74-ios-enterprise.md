@@ -1299,36 +1299,36 @@ diese Lücke zuerst.
 
 ## U. Tests und Qualitätssicherung der Enterprise-Logik
 
-1211. Testdatei `ios/Tests/enterprise-tests.swift` für alle neuen reinen Logiken. — Tests — Ordnung — S — Cloud
-1212. `ios/test.sh` um neue Dateien ergänzen. — Build — läuft am Mac — S — Cloud
-1213. Linux-Lauf der reinen Logik (swiftc auf Linux, ohne Security/UIKit) als `ios/Tests/linux.sh`. — Tests — Cloud kann prüfen — M — Cloud
-1214. Reine Logik frei von `Security`/`UIKit`/`CryptoKit` halten (Prüfung importiert nur Foundation). — `check-gates.py` — Linux-tauglich — S — Cloud
-1215. SHA-256 in reinem Swift (für Audit-Kette, Linux-tauglich) mit Testvektoren (NIST). — neu `SHA256.swift` — keine Abhängigkeit — M — Cloud
-1216. Testvektoren: "", "abc", 448-Bit-Nachricht, 1 Mio. „a“. — Tests — korrekt — S — Cloud
-1217. Mutationstests (vorhanden `mutate.sh`) für Policy- und Freigabe-Logik. — `ios/Tests/mutate.sh` — Tests taugen — M — Cloud
-1218. Property-Tests (zufällige Teamdateien) mit festem Seed. — Tests — Robustheit — M — Cloud
-1219. Fuzzing der Teamdatei-Leselogik (zufällige Bytes → kein Absturz). — Tests — Robustheit — S — Cloud
-1220. Fuzzing der Deep-Link-Logik. — Tests — Robustheit — S — Cloud
-1221. Fuzzing der MDM-Leselogik. — Tests — Robustheit — S — Cloud
-1222. Gemeinsame Fixtures-Ordner `tests/fixtures/shared/` für bash und Swift. — Tests — Gleichstand — S — Cloud
-1223. Prüfung: jede Fixture wird von mindestens einem Test genutzt. — `scripts/check-fixtures.py` — keine toten Dateien — S — Cloud
-1224. Tests laufen ohne Netz (Prüfung: keine URLSession in Tests). — `check-gates.py` — Regel — S — Cloud
-1225. Testabdeckung grob messen (Funktionen mit Test-Aufruf / alle). — Skript — Lücken sehen — M — Cloud
-1226. Snapshot-Tests der Policy-Texte (en/de) gegen Datei. — Tests — Textänderungen bewusst — S — Cloud
-1227. Prüfung: neue Enterprise-Texte haben keine Platzhalter-Übersetzung (Deutsch = Englisch). — `scripts/check-strings.py` — echte Übersetzung — S — Cloud
-1228. Tests für Zeitzonen (UTC, Europe/Berlin, America/Los_Angeles, Asia/Kolkata mit halber Stunde). — Tests — weltweit korrekt — S — Cloud
-1229. Tests für Schaltjahr und 29. Februar in Fristen. — Tests — korrekt — S — Cloud
-1230. Tests mit 500 Projekten (Leistung der Policy-Entscheidung). — Tests — skaliert — S — Cloud
-1231. Demo-Modus „Unternehmen“: MDM-Policy, Rollen, Freeze, Freigaben sichtbar (für Screenshots). — `DemoExtras.swift` — Vorführung — M — Cloud
-1232. Prüfung: Demo-Daten nutzen nur erfundene Namen (Liste verbotener Muster). — `scripts/check-public.sh` vorhanden – Demo-Dateien einschließen — S — Cloud
-1233. UI-Tests (Mac) für gesperrte Knöpfe je Rolle. — Xcode — Absicherung — M — Mac
-1234. Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund). — Views — inklusiv — S — Mac
-1235. Dynamic Type für Audit-Ansicht. — Views — inklusiv — S — Mac
-1236. Fehlerseiten haben „Was tun?“ und „Wen fragen?“ (Support aus MDM). — Texte — Selbsthilfe — S — Cloud
-1237. Prüfung: jede Policy-Ablehnung hat Text en/de und Handlung. — `check-policy-codes.py` — vollständig — S — Cloud
-1238. Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. — `AuditLog.swift` — flüssig — S — Mac
-1239. Absturzsicherheit: Audit-Log-Schreibfehler blockiert nie den Deploy? Entscheidung: blockiert (fail closed) mit Hinweis, per MDM lockerbar. — `AuditLog.swift` — Nachweispflicht — S — Cloud
-1240. Test der Entscheidung 1239. — Tests — korrekt — S — Cloud
+1211. Testdatei `ios/Tests/enterprise-tests.swift` für alle neuen reinen Logiken. — Tests — Ordnung — S — Cloud — ✅ `ios/Tests/enterprise-tests.swift` (Paket V/W), dazu `fuzz-tests.swift`
+1212. `ios/test.sh` um neue Dateien ergänzen. — Build — läuft am Mac — S — Cloud — ✅ `ios/test.sh` listet alle neuen Dateien
+1213. Linux-Lauf der reinen Logik (swiftc auf Linux, ohne Security/UIKit) als `ios/Tests/linux.sh`. — Tests — Cloud kann prüfen — M — Cloud — ✅ das ist `ios/Tests/team-rules.sh` (swiftc auf Linux, nur Foundation); kein zweiter Name nötig
+1214. Reine Logik frei von `Security`/`UIKit`/`CryptoKit` halten (Prüfung importiert nur Foundation). — `check-gates.py` — Linux-tauglich — S — Cloud — ✅ gab es schon: `scripts/check-ios-pure.py` (nur Foundation) und `ios/Tests/check-gates.py`
+1215. SHA-256 in reinem Swift (für Audit-Kette, Linux-tauglich) mit Testvektoren (NIST). — neu `SHA256.swift` — keine Abhängigkeit — M — Cloud — ✅ gab es schon (`ios/App/SHA256.swift`)
+1216. Testvektoren: "", "abc", 448-Bit-Nachricht, 1 Mio. „a“. — Tests — korrekt — S — Cloud — ✅ gab es schon (`audit-tests.swift`: "", abc, 448 Bit, 1 Mio. a)
+1217. Mutationstests (vorhanden `mutate.sh`) für Policy- und Freigabe-Logik. — `ios/Tests/mutate.sh` — Tests taugen — M — Cloud — ✅ `ios/Tests/mutate-policy.sh`: 10 Mutanten von `Policy.swift`, alle getötet
+1218. Property-Tests (zufällige Teamdateien) mit festem Seed. — Tests — Robustheit — M — Cloud — ✅ `fuzz-tests.swift` (SplitMix64, fester Seed): zufällige Teamdateien und Fakten; fand eine Reihenfolge der Probleme, die von Lauf zu Lauf wechselte (behoben)
+1219. Fuzzing der Teamdatei-Leselogik (zufällige Bytes → kein Absturz). — Tests — Robustheit — S — Cloud — ✅ `fuzz-tests.swift`: zufällige Bytes und kaputte Kopien → Problem, kein Absturz
+1220. Fuzzing der Deep-Link-Logik. — Tests — Robustheit — S — Cloud — ✅ `fuzz-tests.swift`: der Einrichtungslink (`deploycenter://setup`); `AppLink` braucht `PhoneProject` und läuft nur am Mac
+1221. Fuzzing der MDM-Leselogik. — Tests — Robustheit — S — Cloud — ✅ `fuzz-tests.swift`: `ManagedConfig.read` mit Werten jeden Typs
+1222. Gemeinsame Fixtures-Ordner `tests/fixtures/shared/` für bash und Swift. — Tests — Gleichstand — S — Cloud — ✅ gab es schon (`tests/fixtures/shared/`)
+1223. Prüfung: jede Fixture wird von mindestens einem Test genutzt. — `scripts/check-fixtures.py` — keine toten Dateien — S — Cloud — ✅ `scripts/check-tests.py` (fand `phonefeed-future.json` ungenutzt, jetzt getestet)
+1224. Tests laufen ohne Netz (Prüfung: keine URLSession in Tests). — `check-gates.py` — Regel — S — Cloud — ✅ `scripts/check-tests.py`: URLSession nur mit Stub (`protocolClasses`), nie `URLSession.shared`
+1225. Testabdeckung grob messen (Funktionen mit Test-Aufruf / alle). — Skript — Lücken sehen — M — Cloud — ✅ `scripts/check-tests.py --coverage [--list]`: 90 % der Funktionen der reinen Dateien werden von einem Test aufgerufen
+1226. Snapshot-Tests der Policy-Texte (en/de) gegen Datei. — Tests — Textänderungen bewusst — S — Cloud — ✅ die Texte stehen in `docs/POLICY(.de).md`, `check-policy-codes.py` vergleicht sie mit `Policy.swift` und dem CLI
+1227. Prüfung: neue Enterprise-Texte haben keine Platzhalter-Übersetzung (Deutsch = Englisch). — `scripts/check-strings.py` — echte Übersetzung — S — Cloud — ✅ gab es schon: `check-strings.py` (mehr als drei Wörter gleich = fehlt Deutsch), dazu `check-policy-codes.py` je Code
+1228. Tests für Zeitzonen (UTC, Europe/Berlin, America/Los_Angeles, Asia/Kolkata mit halber Stunde). — Tests — weltweit korrekt — S — Cloud — ✅ `fuzz-tests.swift`: UTC, Europe/Berlin, America/Los_Angeles (Sommerzeit), Asia/Kolkata (halbe Stunde)
+1229. Tests für Schaltjahr und 29. Februar in Fristen. — Tests — korrekt — S — Cloud — ✅ `fuzz-tests.swift`; fand: 2027-02-29 wurde als 1. März gelesen (Swift und CLI), jetzt kein Tag (fail closed)
+1230. Tests mit 500 Projekten (Leistung der Policy-Entscheidung). — Tests — skaliert — S — Cloud — ✅ `policy-tests.swift` und `fuzz-tests.swift` (500 Entscheidungen)
+1231. Demo-Modus „Unternehmen“: MDM-Policy, Rollen, Freeze, Freigaben sichtbar (für Screenshots). — `DemoExtras.swift` — Vorführung — M — Cloud — ✅ `ios/App/DemoEnterprise.swift` (MDM, Teamdatei, Entscheidungen); anzeigen im Demo-Modus braucht Xcode
+1232. Prüfung: Demo-Daten nutzen nur erfundene Namen (Liste verbotener Muster). — `scripts/check-public.sh` vorhanden – Demo-Dateien einschließen — S — Cloud — ✅ Test: Demo-Firma nur unter example.com, keine E-Mail; `check-public.sh` prüft alle Dateien
+1233. UI-Tests (Mac) für gesperrte Knöpfe je Rolle. — Xcode — Absicherung — M — Mac — ⏭ Mac: UI-Tests brauchen Xcode; die Rollen-Matrix prüft `check-roles.py`
+1234. Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund). — Views — inklusiv — S — Mac — ⏭ Mac: braucht Xcode und die Ansicht; der Grund steht als Text in jeder Entscheidung (`Policy.explain`)
+1235. Dynamic Type für Audit-Ansicht. — Views — inklusiv — S — Mac — ⏭ Mac: braucht Xcode und die Ansicht; Dynamic Type
+1236. Fehlerseiten haben „Was tun?“ und „Wen fragen?“ (Support aus MDM). — Texte — Selbsthilfe — S — Cloud — ✅ jeder Code hat „Was tun“ (en/de); „Wen fragen“ ist `organizationName`/`supportURL` aus dem MDM (docs/MDM.md)
+1237. Prüfung: jede Policy-Ablehnung hat Text en/de und Handlung. — `check-policy-codes.py` — vollständig — S — Cloud — ✅ gab es schon (`check-policy-codes.py`), jetzt 22 Codes
+1238. Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. — `AuditLog.swift` — flüssig — S — Mac — ⏭ Mac: Threads und Messung brauchen Xcode und ein Gerät
+1239. Absturzsicherheit: Audit-Log-Schreibfehler blockiert nie den Deploy? Entscheidung: blockiert (fail closed) mit Hinweis, per MDM lockerbar. — `AuditLog.swift` — Nachweispflicht — S — Cloud — ✅ entschieden: blockiert (`device.audit`), Abbrechen geht; per MDM nicht lockerbar, weil verwaltete Werte nur verschärfen (docs/POLICY.md)
+1240. Test der Entscheidung 1239. — Tests — korrekt — S — Cloud — ✅ vier Fälle in `policy-table.json`, Swift und CLI
 
 ## V. Widgets, Sperrbildschirm und Mitteilungen im Unternehmen
 

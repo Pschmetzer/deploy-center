@@ -45,6 +45,7 @@ step "token permissions in docs/KEYS.md and the iPhone app agree" python3 -I scr
 step "the role matrix in docs/TEAM.md and the iPhone app agree" python3 -I scripts/check-roles.py
 step "Package.swift and build.sh agree" python3 -I scripts/check-build.py
 step "no visible text without an L() pair" python3 -I scripts/export-strings.py --check --strict
+step "policy codes, team schema, fixtures used and tests offline" bash -c 'python3 -I scripts/check-policy-codes.py && python3 -I scripts/check-team-schema.py && python3 -I scripts/check-tests.py'
 step "iPhone data flow and device data documented, no third-party code" bash -c 'python3 -I ios/Tests/check-gates.py && python3 -I ios/Tests/check-deps.py && python3 -I scripts/check-device-data.py --warn'
 report
 if [ "$bad" = 0 ]; then echo "precheck: ok"; else
