@@ -94,4 +94,7 @@ noch nicht.
 | `incident.ended` | `incident` | ja | Ein Incident wurde beendet. |
 | `audit.exported` | `export` | noch nicht | Dieses Audit-Log wurde exportiert (JSON Lines oder CSV). |
 | `data.deleted` | `delete` | noch nicht | Daten, die die App nach ihren Fristen oder auf Wunsch gelöscht hat: was und wie viele. |
+| `deploy.unclear` | `deploy` | noch nicht | Die Verbindung brach ab, während ein Deploy angefragt wurde: Er kann gestartet sein oder nicht. Mit Versuchs-ID. |
+| `deploy.clarified` | `deploy` | noch nicht | Was aus einem unklaren Start wurde, mit derselben Versuchs-ID. |
+| `account.relabeled` | `settings` | noch nicht | Das Etikett eines Kontos wurde geändert: altes und neues Etikett. |
 | `note` | `note` | noch nicht | Jede andere Notiz. |

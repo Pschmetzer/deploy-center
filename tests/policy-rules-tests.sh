@@ -66,6 +66,15 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   team_is_revert 'Revert "feat: x"' && ok "revert: git's title" || fail "revert: git's title" "not seen"
   team_is_revert $'fix: y\n\nThis reverts commit 0123abcd.' && ok "revert: git's body" || fail "revert: git's body" "not seen"
   team_is_revert 'Revert the colours to blue' && fail "revert: a plain word is no revert" "seen" || ok "revert: a plain word is no revert"
+  # The fixture the iPhone app's tests read too (ios/Tests/team-policy-tests.swift): same globs, same reverts.
+  sh_fx=tests/fixtures/shared/team-policy-paths.json
+  for i in $(jq -r '.globs | keys[]' "$sh_fx"); do
+    expect "shared glob $i" "$(team_paths_match "$(jq -c ".globs[$i].globs" "$sh_fx")" "$(jq -c ".globs[$i].paths" "$sh_fx")" | jq -c .)" "$(jq -c ".globs[$i].match | sort" "$sh_fx")"
+  done
+  for i in $(jq -r '.reverts | keys[]' "$sh_fx"); do
+    if team_is_revert "$(jq -r ".reverts[$i].message" "$sh_fx")"; then got=true; else got=false; fi
+    expect "shared revert $i" "$got" "$(jq -r ".reverts[$i].revert" "$sh_fx")"
+  done
 
   # version: a newer file is refused, also with --force (it may hold rules this script cannot check).
   jq -n '{version:99, projects:{web:{platform:"vercel"}}}' > "$FIX/files/acme/shop/deploy-center.json"; rm -rf "$DEPLOYS_CONFIG/team-cache"
