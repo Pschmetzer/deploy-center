@@ -265,6 +265,10 @@ expect "approval: trying again the same commit posts nothing new that day" "$(w 
 add '{"at":"2026-12-11T10:52:00Z","platform":"Vercel","name":"shop-web","result":"skipped","detail":"Waiting for approval: 1 of 2 for abcdef1234567890abcdef1234567890abcdef12 (https://evil.example/pull/1)"}'
 w --now $((t0 + 3300)) >/dev/null
 expect "approval: a new commit is asked for, a link that is no GitHub PR is not taken" "$(posts | wc -l | tr -d ' '):$(posts | grep -c evil)" "1:0"
+: > "$tmp/posts"
+add '{"at":"2026-12-11T10:52:30Z","platform":"Vercel","name":"shop-web","result":"skipped","detail":"Waiting for approval: 2 of 2, from 1 of 2 groups for fedcba1234567890abcdef1234567890abcdef12 (https://github.com/acme/shop/pull/14)"}'
+w --now $((t0 + 3350)) >/dev/null
+expect "approval: one still waiting for another group (approvalsFromGroups) is an approval event too" "$(posts | wc -l | tr -d ' '):$(posts | grep -c 'pull/14')" "1:1"
 printf '%s' '{"routes":[{"to":"APPROVERS_URL","events":["approval"]}]}' > "$tmp/r7.json"; : > "$tmp/posts"
 add '{"at":"2026-12-11T10:53:00Z","platform":"Render","name":"shop-api","result":"skipped","detail":"Waiting for approval: 0 of 1 for 0000000000000000000000000000000000000abc"}' \
     '{"at":"2026-12-11T10:53:01Z","platform":"Render","name":"shop-api","result":"live"}'

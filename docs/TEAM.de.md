@@ -341,7 +341,8 @@ of approverGroups count; found 1 (dev). Still open: ops.“ Eine Freigabe von je
 `approvals`, nicht für eine Gruppe. Logins passen unabhängig von Groß- und Kleinschreibung; ein GitHub-Team
 (`@org/team`) wird hier nicht gelesen. `overrides.json` auf deinem Mac kann `approvalsFromGroups` erhöhen, nie senken,
 und keine eigenen Gruppen mitbringen. Eine Datei, die mehr Gruppen verlangt, als sie nennt, ist nie erfüllbar: das
-Deploy bleibt zu, bis die Datei behoben ist. `--force "Grund"` geht darüber hinweg; das Team-Journal nennt die Gruppen,
+Deploy bleibt zu, bis die Datei behoben ist, und `--force` kommt an einer kaputten Datei nicht vorbei. Sonst geht
+`--force "Grund"` über eine fehlende Gruppe hinweg; das Team-Journal nennt die Gruppen,
 die freigegeben haben. `deploys team ask --json` hat `groups` (`need`, `have`, `missing`), und die iPhone-App lehnt
 dasselbe Deploy ab (`approvals.groups`).
 

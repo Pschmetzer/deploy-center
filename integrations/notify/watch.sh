@@ -144,9 +144,9 @@ found="$(jq -c --argjson old "$old" --argjson now "$now" '
      seen:([$all[] | select(.t > $mark - 600) | .raw] | unique),
      events:[$new[] | select(.t >= $now - 86400)
       # A production deploy refused for missing approvals (lib/team.sh writes it as skipped, with what it needs):
-      # event approval, with the pull request to approve as its link.
+      # event approval, with the pull request to approve as its link (", from g of N groups" with approvalsFromGroups).
       | (if .result == "skipped" then ((.detail // "") | tostring
-          | capture("^Waiting for approval: (?<h>[0-9]+) of (?<n>[0-9]+) for (?<c>[0-9a-f]{7,40})( \\((?<u>[^ ()]*)\\))?$")?) else null end) as $ap
+          | capture("^Waiting for approval: (?<h>[0-9]+) of (?<n>[0-9]+)(, from [0-9]+ of [0-9]+ groups)? for (?<c>[0-9a-f]{7,40})( \\((?<u>[^ ()]*)\\))?$")?) else null end) as $ap
       | (if $ap then "approval" else {live:"live", failed:"failed", rollback:"rolledback", rolledback:"rolledback"}[.result // ""] end) as $s
       # "cli" lines are chores of the CLI (disk, clean), not deploys.
       | select($s != null and (.name | type) == "string" and .platform != "cli")

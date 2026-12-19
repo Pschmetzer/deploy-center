@@ -335,8 +335,8 @@ Four approvals from `dev` are still refused: "Groups (approvalsFromGroups): appr
 approverGroups count; found 1 (dev). Still open: ops." An approval from someone in no group counts towards
 `approvals`, not towards a group. Logins match in any case; a GitHub team (`@org/team`) is not read here.
 `overrides.json` on your Mac can raise `approvalsFromGroups`, never lower it, and cannot bring its own groups. A file
-that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed.
-`--force "reason"` goes past it; the team journal names the groups that approved. `deploys team ask --json` has
+that asks for more groups than it names can never be met: the deploy stays shut until the file is fixed, and
+`--force` does not get past a broken file. Otherwise `--force "reason"` goes past a missing group; the team journal names the groups that approved. `deploys team ask --json` has
 `groups` (`need`, `have`, `missing`), and the iPhone app refuses the same deploy (`approvals.groups`).
 
 ### Changes requested hold a deploy back
