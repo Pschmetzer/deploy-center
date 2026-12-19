@@ -191,6 +191,9 @@ case "\$*" in
 "state list --json") echo '[{"project":"app-web","entries":1,"errors":1}]' ;;
 "state --repo me/app") printf '# app-web\n\n## Rules\n- 2026-12-01 pnpm only\n' ;;
 "state app-web add "*) echo '{"ok":true,"project":"app-web"}' ;;
+"worklog 12 show --repo me/app --json") echo '{"repo":"me/app","pr":12,"branch":"claude/x","entries":1,"typecheckOk":true,"hint":null,"log":[]}' ;;
+"worklog list --json") echo '[]' ;;
+"worklog "*" add "*) echo '{"ok":true}' ;;
 "waiting") echo '# Waiting: app-web, 4 commits' ;;
 "share --offline") echo '**Deploy status** – 2026-12-14 10:00 UTC'; echo; echo '- Red: none' ;;
 "rollback-prs app-web --to 3 --json") echo '{"to":{"n":3,"sha":"aaaaaaa"},"from":{"n":1,"sha":"ccccccc"},"deploys":2,"prs":[{"n":12,"title":"Add login"}],"unknown":0}' ;;

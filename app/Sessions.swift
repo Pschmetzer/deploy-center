@@ -76,6 +76,8 @@ enum SessionsNews {
     @Published private(set) var error: String?
     @Published private(set) var loading = false
     @Published private(set) var checkedAt: Date?
+    /// What sessions checked per pull request (`deploys worklog list --json`): shown next to the pull request, never a gate.
+    @Published private(set) var worklogs: [WorklogSummary] = []
     private var timer: Timer?
     private let seenKey = "sessionsSeen"
 
@@ -119,6 +121,8 @@ enum SessionsNews {
                 let r = try await Tool.json(["sessions", "--json"], as: SessionsReport.self, timeout: 45, background: true)
                 report = r; error = nil; checkedAt = Date()
                 tell(r)
+                // A file on this Mac: no GitHub call. An older CLI without `worklog` leaves the list empty.
+                worklogs = WorklogText.parse(try? await Tool.run(["worklog", "list", "--json"], timeout: 20, background: true))
             } catch {
                 self.error = (error as? ToolError)?.message ?? error.localizedDescription
             }
@@ -205,7 +209,7 @@ struct SessionsView: View {
                             Button(L("Show all", "Alle zeigen")) { filter = nil }
                         }.frame(maxWidth: .infinity, minHeight: 80)
                     } else {
-                        List(rows) { SessionRow(row: $0, multiRepo: r.repos.count > 1) }.listStyle(.inset(alternatesRowBackgrounds: true))
+                        List(rows) { SessionRow(row: $0, multiRepo: r.repos.count > 1, worklog: WorklogText.match(watch.worklogs, repo: $0.repo, pr: $0.pr, branch: $0.branch)) }.listStyle(.inset(alternatesRowBackgrounds: true))
                     }
                 }
                 footer(r)
@@ -299,6 +303,7 @@ struct SessionsView: View {
 struct SessionRow: View {
     let row: SessionsReport.Row
     let multiRepo: Bool
+    var worklog: WorklogSummary? = nil
     @AppStorage("demoMode") private var demoMode = false
 
     var body: some View {
@@ -308,6 +313,10 @@ struct SessionRow: View {
                 Text(Demo.mask(row.title ?? row.branch)).lineLimit(1).id(demoMode)
                 Text((multiRepo ? Demo.mask(row.repo) + " · " : "") + Demo.mask(row.branch) + " · " + stateText + detail)
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                // The worklog of the pull request: what was checked, and a quiet note when no "type check green" entry is there.
+                if row.pr != nil, let w = worklogText {
+                    Text(w).font(.caption2).foregroundStyle(.secondary).lineLimit(1).help(Demo.mask(WorklogText.help(worklog)))
+                }
             }
             Spacer()
             if let s = row.session, let u = URL(string: s) {
@@ -325,6 +334,11 @@ struct SessionRow: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    private var worklogText: String? {
+        let parts = [WorklogText.line(worklog), WorklogText.hint(worklog, state: row.state)].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     static func followUp(_ r: SessionsReport.Row) -> String {

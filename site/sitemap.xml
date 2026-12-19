@@ -358,6 +358,7 @@
   <url><loc>https://deploycenter.app/docs/auto-deploy/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/autofix/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/state/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/worklog/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/docs/tasks/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/scan/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/iphone/</loc><lastmod>2026-12-19</lastmod></url>
@@ -417,8 +418,8 @@
   <url><loc>https://deploycenter.app/docs/integrations/statuspage/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/notify/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/hooks/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/integrations/mcp/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/docs/integrations/claude-code/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/mcp/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/docs/integrations/claude-code/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/digest/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/raycast/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/docs/integrations/vscode/</loc><lastmod>2026-12-18</lastmod></url>
@@ -446,6 +447,7 @@
   <url><loc>https://deploycenter.app/de/docs/auto-deploy/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/autofix/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/state/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/worklog/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/tasks/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/scan/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/iphone/</loc><lastmod>2026-12-19</lastmod></url>
@@ -502,8 +504,8 @@
   <url><loc>https://deploycenter.app/de/docs/integrations/statuspage/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/notify/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/hooks/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/integrations/mcp/</loc><lastmod>2026-12-18</lastmod></url>
-  <url><loc>https://deploycenter.app/de/docs/integrations/claude-code/</loc><lastmod>2026-12-18</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/mcp/</loc><lastmod>2026-12-19</lastmod></url>
+  <url><loc>https://deploycenter.app/de/docs/integrations/claude-code/</loc><lastmod>2026-12-19</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/digest/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/raycast/</loc><lastmod>2026-12-18</lastmod></url>
   <url><loc>https://deploycenter.app/de/docs/integrations/vscode/</loc><lastmod>2026-12-18</lastmod></url>

@@ -63,6 +63,8 @@ PAGES = [
      "deploys autofix hands a failed Vercel or Render build to a Claude Code routine that opens a fix pull request. It never deploys."),
     ("state", "Project memory", "Using it", "docs/STATE.md",
      "deploys state keeps one Markdown file per project on your Mac: decisions, known errors and their fix, rules and a short log; Claude Code sessions get it at the start."),
+    ("worklog", "Worklog of a pull request", "Using it", "docs/WORKLOG.md",
+     "deploys worklog keeps what sessions checked on a pull request: rebased on origin/main, type check, tests, model and time; shown next to the pull request in the app."),
     ("tasks", "Tasks", "Using it", "docs/TASKS.md",
      "deploys tasks sends prompts of your own to a Claude Code routine for the repos you pick, once, hourly, daily or weekly; it opens pull requests and never deploys."),
     ("scan", "Bug scan and security check", "Using it", "docs/SCAN.md",
