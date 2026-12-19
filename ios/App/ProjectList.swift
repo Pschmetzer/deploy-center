@@ -67,6 +67,7 @@ struct ProjectList: View {
                     Button { scope = .all } label: { Label(L("Show all projects", "Alle Projekte zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
                 }
                 PhoneHealthCard(store: store)
+                FeedCard(store: store)
                 GuideCards(store: store, selection: $selection)
                 AutopilotCard(store: store)
                 let ready = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && asks.canDeploy($0, store) }

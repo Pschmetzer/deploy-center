@@ -1,0 +1,57 @@
+// Deploy Center — What the Mac hands the iPhone beside the autopilot state: `deploys phone-feed --json` (lib/x-phone-feed.sh) as a
+// tolerant Swift model. Every field is optional and unknown fields are ignored, so a newer Mac never breaks an older iPhone;
+// a missing part is "unknown", never 0. Only counts, dates, names of projects and domains. Foundation only.
+
+import Foundation
+
+struct PhoneFeed: Codable, Equatable {
+    struct Deploys: Codable, Equatable { var day: String?; var total: Int?; var live: Int?; var failed: Int?; var perDay: [Int]?; var failedPerDay: [Int]? }
+    struct Costs: Codable, Equatable { var builds: Int?; var minutes: Double?; var usd: Double?; var priced: Bool?; var complete: Bool?; var days: Int? }
+    struct Budget: Codable, Equatable { var configured: Bool?; var monthlyUsd: Double?; var spentUsd: Double?; var percent: Double?; var over: Bool?; var asOf: String? }
+    struct Savings: Codable, Equatable { var usd: Double?; var skipped: Int?; var since: String?; var complete: Bool?; var asOf: String? }
+    struct Freeze: Codable, Equatable { var configured: Bool?; var closedNow: Bool?; var reason: String?; var changesAt: String?; var nextReason: String? }
+    struct OnCall: Codable, Equatable { var name: String?; var since: String?; var swap: Bool? }
+    struct Claude: Codable, Equatable { var waiting: Int?; var running: Int?; var open: Int?; var done: Int?; var stopped: Int? }
+    struct Domain: Codable, Equatable { var host: String?; var kind: String?; var daysLeft: Int?; var state: String? }
+    struct Domains: Codable, Equatable { var problems: Int?; var total: Int?; var list: [Domain]? }
+    struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int? }
+
+    var format: String?
+    var version: Int?
+    var at: String?
+    var deploys: Deploys?
+    var costs: Costs?
+    var budget: Budget?
+    var savings: Savings?
+    var freeze: Freeze?
+    var oncall: OnCall?
+    var claude: Claude?
+    var domains: Domains?
+    var secrets: Secrets?
+
+    static let format = "deploy-center-phone-feed"
+
+    /// nil when the data is not a feed of ours (another JSON, damaged); a newer version still reads.
+    static func read(_ data: Data) -> PhoneFeed? {
+        guard let f = try? JSONDecoder().decode(PhoneFeed.self, from: data), f.format == format else { return nil }
+        return f
+    }
+
+    var atDate: Date? { at.flatMap { ISO8601DateFormatter().date(from: $0) } }
+
+    /// Seconds old; nil when the feed has no time.
+    func age(now: Date = Date()) -> TimeInterval? { atDate.map { now.timeIntervalSince($0) } }
+    /// A feed older than a day is not shown as news.
+    static let staleAfter: TimeInterval = 24 * 3600
+    func fresh(now: Date = Date()) -> Bool { (age(now: now) ?? .infinity) < Self.staleAfter }
+
+    /// "3 deploys today, 1 failed" as numbers; nil when the Mac did not say.
+    var today: (total: Int, failed: Int)? {
+        guard let t = deploys?.total else { return nil }
+        return (t, deploys?.failed ?? 0)
+    }
+    /// Domains whose certificate or registration runs out within `days`, soonest first.
+    func expiring(within days: Int = 14) -> [Domain] {
+        (domains?.list ?? []).filter { ($0.daysLeft ?? Int.max) <= days }.sorted { ($0.daysLeft ?? 0) < ($1.daysLeft ?? 0) }
+    }
+}
