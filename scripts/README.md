@@ -30,6 +30,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-privacy-page.py` | The privacy pages name every kind of data the iPhone app keeps (IDEEN-74 J763), and the app's inventory lists every file the code writes (J781). |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
+| `check-report-sections.py` | The weekly report of the iPhone app has the sections of `deploys report`, in the same order (IDEEN-74 N 1017, 1018). |
 | `check-roles.py` | The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift (IDEEN-74 H 645). |
 | `check-schema.py` | Checks JSON files against docs/deploy-center.schema.json with the standard library only (no jsonschema needed). |
 | `check-script-flags.py` | Every scripts/*.sh sets `set -e` or `set -u` (any flag group containing e or u, or -o errexit/nounset), so a typo or a failed step cannot slip through silently. |

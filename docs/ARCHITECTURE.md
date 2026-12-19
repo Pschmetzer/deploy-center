@@ -37,6 +37,25 @@ A build, a deploy or a rollback starts only after a click in the app or a comman
 
 It gets its keys from the Mac (iCloud Keychain, or a QR code) and then talks to the hosts itself. It shows Vercel and Render only. Widgets read the last state the app saved and hold no keys: [IPHONE.md](IPHONE.md), [WIDGETS-IOS.md](WIDGETS-IOS.md).
 
+```text
+ iPhone app                     Hosts                          Mac app and deploys CLI
+ ──────────                     ─────                          ───────────────────────
+ keys in its Keychain  ──HTTPS──▶ Vercel, Render API  ◀──HTTPS── keys in the Keychain
+ audit log (hash chain)          GitHub API          ◀──HTTPS── journal (hash chain)
+ reads deploy-center.json ◀──────  (team file in      ──────▶ reads deploy-center.json
+   itself                           each repo)
+        ▲                                                       │
+        │ MDM: AppConfig (rules that only tighten)              │ snapshot for widgets (App Group,
+        │                                                       │ same Mac only; team block < 1 h)
+   your device management                                       ▼
+                                                           Mac widgets
+ audit log file ── AirDrop or Files ──▶ deploys audit import (on the Mac, by hand)
+```
+
+No Deploy Center server sits in between: every arrow to a host is the app's own request with the person's own key.
+The iPhone and the Mac share keys only through iCloud Keychain or a QR code, never team data. More:
+[ENTERPRISE.md](ENTERPRISE.md), [IPHONE-DATA.md](IPHONE-DATA.md).
+
 ## Agents
 
 The [MCP server](../integrations/mcp/README.md) wraps the CLI for coding agents. It is read-only until you turn deploying on, and a deploy needs your yes: [CLAUDE-CODE.md](CLAUDE-CODE.md).

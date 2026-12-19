@@ -159,6 +159,7 @@ keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-conf
   Settings and not used.
 - `showCosts = false` hides build costs, budgets and savings on the device, for people who should not see what the
   hosts charge.
+- `reportRecipients` (up to 20 e-mail addresses) fills in who a shared deploy report is addressed to.
 
 ## Accounts and teams
 

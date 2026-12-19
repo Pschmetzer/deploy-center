@@ -147,6 +147,24 @@ pd_got="$(jq -c 'map({project, keys:[.changes[].key]})' <<< "$pd" 2>/dev/null)"
 if [ "$pd_got" = "$pd_want" ]; then echo "ok   deploys policy diff names what changes for which project"; else echo "FAIL deploys policy diff: got $pd_got"; fails=$((fails+1)); fi
 pe="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy exceptions --file "$pol_cfg/new.json" --json | jq -c '[.[].state]')"
 if [ "$pe" = '["active","ended","invalid: no reason"]' ]; then echo "ok   deploys policy exceptions: active, ended, and one without a reason"; else echo "FAIL deploys policy exceptions: $pe"; fails=$((fails+1)); fi
+# 1275: the same team file gives the same rules in the iPhone app (TeamRules + Policy.extras) and in deploys.
+if command -v swiftc >/dev/null; then
+  cat > "$pol_cfg/main.swift" <<'SWIFT'
+import Foundation
+func L(_ en: String, _ de: String) -> String { en }
+let d = FileManager.default.contents(atPath: CommandLine.arguments[1]) ?? Data()
+let o = try! JSONSerialization.data(withJSONObject: Policy.export(d), options: [.sortedKeys])
+print(String(data: o, encoding: .utf8)!)
+SWIFT
+  pol_src="$(sed -n 's/^swiftc -swift-version 5 -o "$out\/team-tests" \(.*\) \\$/\1/p' ios/Tests/team-rules.sh)"
+  read -r -a pol_files <<< "$pol_src"   # the file list of ios/Tests/team-rules.sh, word by word
+  if swiftc -swift-version 5 -o "$pol_cfg/rules" "${pol_files[@]}" "$pol_cfg/main.swift" 2>"$pol_cfg/err"; then
+    swift_rules="$("$pol_cfg/rules" tests/fixtures/shared/team-file.json | jq -S .)"
+    cli_rules="$(DEPLOYS_CONFIG="$pol_cfg" bash ./deploys policy rules tests/fixtures/shared/team-file.json | jq -S .)"
+    if [ "$swift_rules" = "$cli_rules" ]; then echo "ok   tests/fixtures/shared/team-file.json gives the same rules in the iPhone app and in deploys policy rules"
+    else echo "FAIL the rules of tests/fixtures/shared/team-file.json differ:"; diff <(echo "$swift_rules") <(echo "$cli_rules") | head -20; fails=$((fails+1)); fi
+  else echo "FAIL the rules check did not compile: $(head -n 5 "$pol_cfg/err")"; fails=$((fails+1)); fi
+else echo "skip the rules of the iPhone app against deploys policy rules (needs swiftc)"; fi
 rm -rf "$pol_cfg"
 
 echo "--- the script's rule"

@@ -49,6 +49,8 @@ struct ManagedConfig: Equatable {
     var allowedEmailDomains: [String]?
     /// false: build costs, budgets and savings are not shown on this device (IDEEN-74 M 959).
     var showCosts: Bool?
+    /// Addresses the shared deploy report is addressed to (IDEEN-74 N 1026): the mail draft fills them in; at most 20.
+    var reportRecipients: [String]?
     var allowShareSheet: Bool?
     var allowWidgetsDetails: Bool?
     var allowLiveActivities: Bool?
@@ -103,6 +105,7 @@ struct ManagedConfig: Equatable {
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
         ("freezeCalendar", "string[]"), ("showCosts", "boolean"),
         ("retentionDays", "integer"), ("requestTimeoutSeconds", "integer"), ("minRefreshMinutes", "integer"), ("maskIPs", "boolean"),
+        ("reportRecipients", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -249,6 +252,12 @@ struct ManagedConfig: Equatable {
             c.freezeCalendar = spans
         }
         c.showCosts = bool("showCosts")
+        if let l = list("reportRecipients") {
+            let bad = l.filter { AccountIdentity.domain(ofEmail: $0) == nil }
+            if !bad.isEmpty { c.problems.append("reportRecipients: \(bad.joined(separator: ", ")) is not an e-mail address") }
+            else if l.count > 20 { c.problems.append("reportRecipients: at most 20 addresses") }
+            else { c.reportRecipients = l.map { $0.lowercased() } }
+        }
         c.problems.sort()
         return c
     }

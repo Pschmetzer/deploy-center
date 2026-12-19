@@ -11,6 +11,8 @@
 - Other external links are not fetched (unless --external). With --external, an address that fails is asked once more,
   and scripts/external-links-allow.txt lists known false alarms (a host that blocks bots), each with a date after
   which it counts again; an expired line is reported.
+- docs/ENTERPRISE.md and its German twin link every page for teams and companies (ENTERPRISE_PAGES), so the hub stays
+  complete when a page is added there.
 Exits 1 and lists each broken link.
 """
 import html.parser
@@ -140,6 +142,30 @@ def check_external(external, asker=None, allow=None, wait=2.0):
     return dead
 
 
+# The pages for teams and companies that docs/ENTERPRISE.md (and .de.md, with the .de.md twins) must link.
+ENTERPRISE_PAGES = ["TEAM", "POLICY", "CHANGE-MANAGEMENT", "MDM", "KEYS", "COMPLIANCE", "PRIVACY-ENTERPRISE", "IPHONE-DATA",
+                    "SECURITY-MODEL", "SECURITY-QUESTIONNAIRE", "ARCHITECTURE"]
+
+
+def enterprise_hub(docs=os.path.join(ROOT, "docs")):
+    errors = []
+    for hub, suffix in (("ENTERPRISE.md", ".md"), ("ENTERPRISE.de.md", ".de.md")):
+        path = os.path.join(docs, hub)
+        if not os.path.isfile(path):
+            errors.append(f"docs/{hub}: missing")
+            continue
+        with open(path, encoding="utf-8") as f:
+            links = set(re.findall(r"\]\(([^)#]+)", f.read()))
+        for name in ENTERPRISE_PAGES:
+            if name + suffix not in links:
+                errors.append(f"docs/{hub}: no link to {name}{suffix}")
+            elif not os.path.isfile(os.path.join(docs, name + suffix)):
+                errors.append(f"docs/{hub}: {name}{suffix} does not exist")
+        if "../SECURITY.md" not in links:
+            errors.append(f"docs/{hub}: no link to the threat model (../SECURITY.md)")
+    return errors
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--external"]
     want_external = "--external" in sys.argv[1:]
@@ -172,6 +198,7 @@ def main():
                 errors.append(f"{rel}:{line}: {url} (not found)")
             elif frag and target.endswith(".html") and unquote(frag) not in parse(target).ids:
                 errors.append(f"{rel}:{line}: {url} (no id \"{frag}\" on {os.path.relpath(target, site)})")
+    errors += enterprise_hub()
     if want_external:
         print(f"check-links: asking {len(external)} external addresses ...", file=sys.stderr)
         errors += check_external(external)

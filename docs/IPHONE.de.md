@@ -168,6 +168,7 @@ ein; die Schlüssel und was sie bewirken stehen in [KEYS.de.md](KEYS.de.md) und 
   Einstellungen genannt und nicht benutzt.
 - `showCosts = false` blendet Build-Kosten, Budgets und Ersparnis am Gerät aus, für Personen, die nicht sehen sollen, was
   die Hosts berechnen.
+- `reportRecipients` (bis zu 20 E-Mail-Adressen) trägt ein, an wen ein geteilter Deploy-Bericht geht.
 
 ## Konten und Teams
 

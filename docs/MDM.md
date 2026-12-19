@@ -81,7 +81,8 @@ Menu names change between versions of the consoles; the key is always the manage
 | `requestTimeoutSeconds` | number | 10 to 120: how long one request waits, for slow company proxies. Empty: 30. |
 | `minRefreshMinutes` | number | 1 to 1440: the shortest automatic refresh when the app comes back, to spare the team's API limit. Pull to refresh still works. |
 | `maskIPs` | true/false | On: shared build logs and error texts hide IPv4 and IPv6 addresses. The person cannot turn it off. |
-
+| `reportRecipients` | list | E-mail addresses the shared deploy report is addressed to (at most 20). |
+>
 Lists can be a real list or one text with commas (some consoles have no list type). Patterns in `blockedProjects` and `readOnlyProjects` work like the roles in deploy-center.json: the exact name in any case, `shop-*` (starts with), `*-prod` (ends with) or `*` (all).
 
 There is no key for an API key or token, on purpose (`githubOAuthClientId` is a public client ID, not a secret): every MDM admin can read every value, and many consoles store them unencrypted. Keys are typed on the phone and stay in its keychain (this device only). There is no `analyticsDisabled` key either: the app has no analytics, telemetry or crash upload to switch off.

@@ -1,0 +1,15 @@
+{
+  "about": "The DORA bands of `deploys dora` (lib/x-dora.sh DORA_BANDS) and the iPhone app (WeeklyReport.bands): the same input, the same bands. Lead time and time to restore in seconds, the change failure rate in percent. Checked by tests/x/dora-bands.sh and ios/Tests/report-tests.swift.",
+  "cases": [
+    {"in": {"deploys": 30, "days": 30, "leadTime": 3600, "changeFailureRate": 5, "timeToRestore": 1800},
+     "bands": {"frequency": "elite", "leadTime": "elite", "changeFailureRate": "elite", "timeToRestore": "elite"}},
+    {"in": {"deploys": 5, "days": 30, "leadTime": 86400, "changeFailureRate": 10, "timeToRestore": 3600},
+     "bands": {"frequency": "high", "leadTime": "high", "changeFailureRate": "high", "timeToRestore": "high"}},
+    {"in": {"deploys": 1, "days": 30, "leadTime": 604800, "changeFailureRate": 15, "timeToRestore": 86400},
+     "bands": {"frequency": "medium", "leadTime": "medium", "changeFailureRate": "medium", "timeToRestore": "medium"}},
+    {"in": {"deploys": 1, "days": 90, "leadTime": 2592000, "changeFailureRate": 15.1, "timeToRestore": 604800},
+     "bands": {"frequency": "low", "leadTime": "low", "changeFailureRate": "low", "timeToRestore": "low"}},
+    {"in": {"deploys": 0, "days": 7, "leadTime": null, "changeFailureRate": null, "timeToRestore": null},
+     "bands": {"frequency": null, "leadTime": null, "changeFailureRate": null, "timeToRestore": null}}
+  ]
+}

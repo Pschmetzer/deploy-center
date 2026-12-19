@@ -65,4 +65,25 @@ The report counts deploys and failures (with the rate), the build minutes (the m
 
 In the Mac app the same report is **View → Report …** (⌥⌘R): a week or a month, exported as CSV (one line per project) or PDF. It reads this Mac's journal and the savings ledger the app already keeps; nothing is sent anywhere.
 
+## Reports on the iPhone
+
+The iPhone app's report logic (`ios/App/WeeklyReport.swift`, `ReportExtras.swift`) builds the same report from what the
+app reads from the hosts (and the Mac's feed), in the team's time zone so everyone gets the same numbers. The screen to
+share it comes in a later version; the logic is tested on its own:
+
+- The week, the month or the quarter, or any number of days, against the same span before. The first sections are
+  those of `deploys report`, in the same order (`scripts/check-report-sections.py` checks it): Deploys, Failures, Build
+  minutes, Rolled back, Saved, Slowest builds, Projects.
+- The four DORA numbers over all projects, with the bands of `deploys dora` (both checked against
+  `ios/Tests/fixtures/dora-bands`): an estimate, not a survey.
+- Three templates: *short* (deploys and failures), *management* (with DORA and what went live, in plain words without
+  commit hashes), *technical* (build time p50/p90 by nearest rank, deploys outside working hours, break glass, error
+  kinds). A sparkline of the days (▁▂▃▅▇) fits in a chat.
+- Per owner, cost center or account; with names replaced by "Project A", "Project B" for sharing outside; as CSV.
+- A hygiene report with a score, the same as `deploys project-hygiene` (the share of projects without a finding):
+  no deploy for 90 days, no owner, production without approval, branch not protected, public previews older than 30
+  days, and keys that run out within 14 days.
+- The header names what the report covers; the footer says it was made on the iPhone, as of when, from which source.
+  The MDM key `reportRecipients` fills in who it is addressed to, and the week also fits in one spoken sentence.
+
 See also [CLI.md](CLI.md) and [TEAM.md](TEAM.md) (`deploys team journal`).

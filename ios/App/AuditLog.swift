@@ -62,7 +62,13 @@ enum AuditLog {
         var by: String = ""    // the host login that acted, when known
         var changeClass: ChangeClass? = nil   // of a deploy: emergency, normal or standard (IDEEN-74 906)
         var ticket: String? = nil             // the change ticket, as `deploys deploy --ticket` writes it (K857)
+        /// This install's device hash (deviceHash), so a Mac that imports logs of several phones can tell them apart (1279).
+        var device: String = ""
     }
+
+    /// A stable, anonymous id of this install: the first 12 hex digits of the SHA-256 of a random id kept on the phone.
+    /// No serial number, no name: the same phone gives the same hash, and the hash names nothing.
+    static func deviceHash(installID: String) -> String { String(SHA256.hex("deploy-center-device:" + installID).prefix(12)) }
 
     static let source = "iphone"
     /// A detail longer than this is cut: the log is for who did what, not for build logs.
@@ -97,6 +103,7 @@ enum AuditLog {
         if !e.by.isEmpty { o["by"] = clean(e.by) ?? "" }
         if let c = e.changeClass { o["changeClass"] = c.rawValue }
         if let t = e.ticket.flatMap({ Ticket.find(in: $0) }) { o["ticket"] = t }
+        if !e.device.isEmpty { o["device"] = String(e.device.prefix(32)) }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
     }

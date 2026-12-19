@@ -1058,66 +1058,66 @@ diese Lücke zuerst.
 
 ## N. Berichte
 
-991. Wochenbericht auf dem iPhone (Deploys, Fehler, Wiederherstellung, Wartezeit, Kosten) als Text/Markdown teilen. — neu `WeeklyReport.swift` — Team-Update in Sekunden — M — Cloud
-992. Monatsbericht mit Vergleich Vormonat. — `WeeklyReport.swift` — Management — S — Cloud
-993. Quartalsbericht (DORA-Kennzahlen, Trend). — `WeeklyReport.swift` — Management — S — Cloud
-994. Reine Logik DORA aus Verlauf (Häufigkeit, Lead Time, Fehlerquote, MTTR) über alle Projekte. — `InsightsLogic.swift` — vorhanden je Projekt; aggregiert — S — Cloud
-995. DORA-Leistungsklasse (Elite/High/Medium/Low) nach öffentlicher Einteilung, mit Hinweis „Schätzung“. — `InsightsLogic.swift` — Einordnung — S — Cloud
-996. CLI `deploys dora` (vorhanden) – gleiche Schwellen, gemeinsame Fixture. — Tests — Gleichstand — S — Cloud
-997. Bericht je Kostenstelle/Besitzer. — `WeeklyReport.swift` — Verantwortung — S — Cloud
-998. Bericht je Konto/Kunde (Agenturen). — `WeeklyReport.swift` — Kundenbericht — S — Cloud
-999. Bericht-Vorlagen (kurz, Management, technisch). — `WeeklyReport.swift` — passend für Leser — S — Cloud
-1000. Bericht als PDF (iOS `UIGraphicsPDFRenderer`). — Views — anhängbar — M — Mac
-1001. Bericht als CSV-Anhang (Rohdaten). — `WeeklyReport.swift` — weiterrechnen — S — Cloud
-1002. Bericht ohne Projektnamen (Datenschutz-Modus) – Platzhalter „Projekt A“. — `Pseudonym.swift` — weitergeben — S — Cloud
-1003. Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. — `NotePlan.swift` — Routine — S — Cloud
-1004. Berichtszeitraum frei wählbar. — Views — flexibel — S — Mac
-1005. Kennzahl „Wartezeit bis live“ (Merge → Produktion) je Projekt. — `InsightsLogic.swift` — Durchfluss — S — Cloud
-1006. Kennzahl „Zeit im Status wartet“ Summe. — `InsightsLogic.swift` — Stau sichtbar — S — Cloud
-1007. Kennzahl „Anteil Deploys außerhalb Arbeitszeit“. — `InsightsLogic.swift` — Belastung — S — Cloud
-1008. Kennzahl „Freigabe-Wartezeit“ (C197) im Bericht. — `WeeklyReport.swift` — Engpass — S — Cloud
-1009. Kennzahl „Break-Glass-Anzahl“. — `WeeklyReport.swift` — Prozessreife — S — Cloud
-1010. Kennzahl „Rollbacks“ mit Gründen (Fehlerklasse). — `WeeklyReport.swift` — Qualität — S — Cloud
-1011. Kennzahl „Fehlerklassen-Verteilung“ (`error_kind`). — `WeeklyReport.swift` — Ursachen — S — Cloud
-1012. Kennzahl „Build-Dauer p50/p90“ je Projekt. — `InsightsLogic.swift` — Leistung — S — Cloud
-1013. Reine Logik Perzentile (nächster Rang, leere Liste). — `InsightsLogic.swift` — testbar — S — Cloud
-1014. Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik. — Views — lesbar — M — Mac
-1015. Textbericht mit Sparklines aus Blockzeichen (▁▂▃▅▇) für Chat. — `WeeklyReport.swift` — ohne Bild — S — Cloud
-1016. Reine Logik Sparkline-Zeichen. — `WeeklyReport.swift` — testbar — S — Cloud
-1017. CLI `deploys report` (vorhanden) – Wochenformat identisch zur App (Abschnitte, Reihenfolge). — Doku/Tests — Gleichstand — S — Cloud
-1018. Prüfung: Abschnittsüberschriften CLI/App gleich. — `scripts/check-report-sections.py` — Konsistenz — S — Cloud
+991. ✅ Wochenbericht auf dem iPhone (Deploys, Fehler, Wiederherstellung, Wartezeit, Kosten) als Text/Markdown teilen. — neu `WeeklyReport.swift` — Team-Update in Sekunden — M — Cloud (WeeklyReport.text (Logik; Ansicht folgt))
+992. ✅ Monatsbericht mit Vergleich Vormonat. — `WeeklyReport.swift` — Management — S — Cloud (Kind .month, Spanne davor)
+993. ✅ Quartalsbericht (DORA-Kennzahlen, Trend). — `WeeklyReport.swift` — Management — S — Cloud (Kind .quarter mit DORA)
+994. ✅ Reine Logik DORA aus Verlauf (Häufigkeit, Lead Time, Fehlerquote, MTTR) über alle Projekte. — `InsightsLogic.swift` — vorhanden je Projekt; aggregiert — S — Cloud (WeeklyReport.dora)
+995. ✅ DORA-Leistungsklasse (Elite/High/Medium/Low) nach öffentlicher Einteilung, mit Hinweis „Schätzung“. — `InsightsLogic.swift` — Einordnung — S — Cloud (WeeklyReport.bands, „(estimate)“)
+996. ✅ CLI `deploys dora` (vorhanden) – gleiche Schwellen, gemeinsame Fixture. — Tests — Gleichstand — S — Cloud (DORA_BANDS in lib/x-dora.sh, ios/Tests/fixtures/dora-bands, tests/x/dora-bands.sh)
+997. ✅ Bericht je Kostenstelle/Besitzer. — `WeeklyReport.swift` — Verantwortung — S — Cloud (WeeklyReport.groups .owner/.center)
+998. ✅ Bericht je Konto/Kunde (Agenturen). — `WeeklyReport.swift` — Kundenbericht — S — Cloud (WeeklyReport.groups .account)
+999. ✅ Bericht-Vorlagen (kurz, Management, technisch). — `WeeklyReport.swift` — passend für Leser — S — Cloud (WeeklyReport.Template short/management/technical)
+1000. ⏭ Bericht als PDF (iOS `UIGraphicsPDFRenderer`). — Views — anhängbar — M — Mac — PDF-Ansicht braucht Xcode (UIGraphicsPDFRenderer); der Text ist Markdown.
+1001. ✅ Bericht als CSV-Anhang (Rohdaten). — `WeeklyReport.swift` — weiterrechnen — S — Cloud (WeeklyReport.csv)
+1002. ✅ Bericht ohne Projektnamen (Datenschutz-Modus) – Platzhalter „Projekt A“. — `Pseudonym.swift` — weitergeben — S — Cloud (WeeklyReport.pseudonyms)
+1003. ⏭ Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. — `NotePlan.swift` — Routine — S — Cloud — Die Mitteilung braucht einen Schalter in den Einstellungen (Xcode); Zeitpunkt und Text gibt es (ReportExtras.nextReady/readyNote).
+1004. ⏭ Berichtszeitraum frei wählbar. — Views — flexibel — S — Mac — Auswahl-Ansicht braucht Xcode; die Logik nimmt beliebige Tage (Options.days).
+1005. ✅ Kennzahl „Wartezeit bis live“ (Merge → Produktion) je Projekt. — `InsightsLogic.swift` — Durchfluss — S — Cloud (Durchlaufzeit Merge → live in WeeklyReport.dora)
+1006. ✅ Kennzahl „Zeit im Status wartet“ Summe. — `InsightsLogic.swift` — Stau sichtbar — S — Cloud (ReportExtras.waiting)
+1007. ✅ Kennzahl „Anteil Deploys außerhalb Arbeitszeit“. — `InsightsLogic.swift` — Belastung — S — Cloud (Numbers.outsideHours)
+1008. ✅ Kennzahl „Freigabe-Wartezeit“ (C197) im Bericht. — `WeeklyReport.swift` — Engpass — S — Cloud (ReportExtras.approvalWait)
+1009. ✅ Kennzahl „Break-Glass-Anzahl“. — `WeeklyReport.swift` — Prozessreife — S — Cloud (Numbers.forced)
+1010. ✅ Kennzahl „Rollbacks“ mit Gründen (Fehlerklasse). — `WeeklyReport.swift` — Qualität — S — Cloud (Numbers.rollbacks; Ursachen der Fehlschläge unter 1011)
+1011. ✅ Kennzahl „Fehlerklassen-Verteilung“ (`error_kind`). — `WeeklyReport.swift` — Ursachen — S — Cloud (Numbers.errorKinds)
+1012. ✅ Kennzahl „Build-Dauer p50/p90“ je Projekt. — `InsightsLogic.swift` — Leistung — S — Cloud (Numbers.buildP50/buildP90)
+1013. ✅ Reine Logik Perzentile (nächster Rang, leere Liste). — `InsightsLogic.swift` — testbar — S — Cloud (WeeklyReport.percentile)
+1014. ⏭ Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik. — Views — lesbar — M — Mac — SwiftUI Charts am Mac, braucht Xcode.
+1015. ✅ Textbericht mit Sparklines aus Blockzeichen (▁▂▃▅▇) für Chat. — `WeeklyReport.swift` — ohne Bild — S — Cloud (WeeklyReport.sparkline/perDay)
+1016. ✅ Reine Logik Sparkline-Zeichen. — `WeeklyReport.swift` — testbar — S — Cloud (WeeklyReport.sparkline)
+1017. ✅ CLI `deploys report` (vorhanden) – Wochenformat identisch zur App (Abschnitte, Reihenfolge). — Doku/Tests — Gleichstand — S — Cloud (WeeklyReport.sections: erste sieben = deploys report)
+1018. ✅ Prüfung: Abschnittsüberschriften CLI/App gleich. — `scripts/check-report-sections.py` — Konsistenz — S — Cloud (scripts/check-report-sections.py, in precheck)
 1019. Bericht an Statuspage/Changelog? ⏭ eigener Bereich (Integrationen). — — — — —
-1020. SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. — Snapshot — Kundenberichte — S — Cloud
-1021. Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). — Insights — Steuerung — S — Cloud
-1022. Reine Logik Fehlerbudget (Minuten erlaubt/verbraucht). — `InsightsLogic.swift` — testbar — S — Cloud
-1023. Bericht „Was ging diese Woche live“ für Nicht-Techniker (PR-Titel, keine SHAs). — `WeeklyReport.swift` — Produktteam — S — Cloud
-1024. Release-Notes je Woche gesammelt. — `WeeklyReport.swift` — Kommunikation — S — Cloud
-1025. Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server. — Views — einfach — S — Mac
-1026. Empfängerliste per MDM (`reportRecipients`). — `ManagedConfig.swift` — Firmenstandard — S — Cloud
-1027. Bericht trägt „erzeugt auf iPhone, Stand …, Quelle API/Mac“. — `WeeklyReport.swift` — Herkunft — S — Cloud
-1028. Bericht-Vergleich zweier Zeiträume nebeneinander. — `WeeklyReport.swift` — Wirkung von Maßnahmen — S — Cloud
-1029. Jahresbericht (Wrapped für Teams, ohne Personen-Rangliste). — `InsightsLogic.swift` — Rückblick — S — Cloud
-1030. Bericht „Projekte ohne Deploy seit 90 Tagen“ (Aufräumkandidaten). — `WeeklyReport.swift` — Kosten/Angriffsfläche — S — Cloud
-1031. Bericht „Projekte ohne Besitzer“. — `WeeklyReport.swift` — Verantwortung — S — Cloud
-1032. Bericht „Projekte ohne Freigaberegel“ (Produktion ohne approvals). — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud
-1033. Bericht „Projekte ohne Branch-Schutz“. — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud
-1034. Bericht „Schlüssel bald ablaufend“. — `WeeklyReport.swift` — Betrieb — S — Cloud
-1035. Bericht „Previews älter als 30 Tage öffentlich“. — `WeeklyReport.swift` — Datenschutz — S — Cloud
-1036. Hygiene-Bericht als Sammelpunkt (1030–1035) mit Punktzahl. — `WeeklyReport.swift` — ein Blick — S — Cloud
-1037. CLI `deploys hygiene` gleicher Inhalt. — neu `lib/x-hygiene.sh` — Gleichstand — M — Cloud
-1038. Tests für Hygiene-Regeln (bash/Swift). — Tests — Absicherung — S — Cloud
-1039. Bericht-Kennzahlen im Widget (groß): DORA-Vier. — `widgets/` — Team-Bildschirm — S — Mac
-1040. iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor). — Views — Team-Monitor — M — Mac
-1041. Dashboard-Modus sperrt Aktionen (nur Anzeige) und Bildschirmsperre aus (Guided Access empfohlen). — Views — sicher im Flur — S — Mac
-1042. Dashboard ohne Namen (Datenschutz im Flur) per Schalter. — Views — Datenschutz — S — Mac
-1043. Bericht-Zeitzone fest (Teamzeit) statt Gerätezeit. — `WeeklyReport.swift` — gleiche Zahlen für alle — S — Cloud
-1044. Test: Bericht über Monatsgrenze und Sommerzeit. — Tests — korrekt — S — Cloud
-1045. Test: leerer Zeitraum → „keine Deploys“ statt Division durch 0. — Tests — robust — S — Cloud
-1046. Bericht-Kopf mit Filtern (welche Konten, Projekte). — `WeeklyReport.swift` — nachvollziehbar — S — Cloud
-1047. Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. — `Intents.swift` — Integration — S — Mac
-1048. Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). — `Spoken.swift` — bequem — S — Cloud
-1049. Reine Logik gesprochener Wochensatz. — `Spoken.swift` — testbar — S — Cloud
-1050. Doku `docs/REPORTS.md`? In `JOURNAL.md` „Berichte“ erweitern (iPhone-Teil). — Doku — eine Stelle — S — Cloud
+1020. ⏭ SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. — Snapshot — Kundenberichte — S — Cloud — `deploys slo` läuft am Mac; im Phone-Feed fehlt ein SLO-Teil, die Fehlerbudget-Logik ist da (ReportExtras.errorBudget).
+1021. ⏭ Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). — Insights — Steuerung — S — Cloud — Insights-Ansicht braucht Xcode; Logik: ReportExtras.errorBudget/says.
+1022. ✅ Reine Logik Fehlerbudget (Minuten erlaubt/verbraucht). — `InsightsLogic.swift` — testbar — S — Cloud (ReportExtras.errorBudget)
+1023. ✅ Bericht „Was ging diese Woche live“ für Nicht-Techniker (PR-Titel, keine SHAs). — `WeeklyReport.swift` — Produktteam — S — Cloud (WeeklyReport.wentLive/plain)
+1024. ✅ Release-Notes je Woche gesammelt. — `WeeklyReport.swift` — Kommunikation — S — Cloud (WeeklyReport.releaseNotes)
+1025. ⏭ Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server. — Views — einfach — S — Mac — Mail-Entwurf (MFMailCompose) braucht Xcode; Empfänger per MDM gibt es (`reportRecipients`).
+1026. ✅ Empfängerliste per MDM (`reportRecipients`). — `ManagedConfig.swift` — Firmenstandard — S — Cloud (ManagedConfig `reportRecipients`)
+1027. ✅ Bericht trägt „erzeugt auf iPhone, Stand …, Quelle API/Mac“. — `WeeklyReport.swift` — Herkunft — S — Cloud (WeeklyReport.footer)
+1028. ✅ Bericht-Vergleich zweier Zeiträume nebeneinander. — `WeeklyReport.swift` — Wirkung von Maßnahmen — S — Cloud (Spanne davor im Text „(before: …)“)
+1029. ✅ Jahresbericht (Wrapped für Teams, ohne Personen-Rangliste). — `InsightsLogic.swift` — Rückblick — S — Cloud (ReportExtras.year (keine Personen))
+1030. ✅ Bericht „Projekte ohne Deploy seit 90 Tagen“ (Aufräumkandidaten). — `WeeklyReport.swift` — Kosten/Angriffsfläche — S — Cloud (ReportExtras.hygiene .stale)
+1031. ✅ Bericht „Projekte ohne Besitzer“. — `WeeklyReport.swift` — Verantwortung — S — Cloud (.noOwner)
+1032. ✅ Bericht „Projekte ohne Freigaberegel“ (Produktion ohne approvals). — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud (.unguarded)
+1033. ✅ Bericht „Projekte ohne Branch-Schutz“. — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud (.unprotected)
+1034. ✅ Bericht „Schlüssel bald ablaufend“. — `WeeklyReport.swift` — Betrieb — S — Cloud (keysExpiring (14 Tage))
+1035. ✅ Bericht „Previews älter als 30 Tage öffentlich“. — `WeeklyReport.swift` — Datenschutz — S — Cloud (.oldPreviews)
+1036. ✅ Hygiene-Bericht als Sammelpunkt (1030–1035) mit Punktzahl. — `WeeklyReport.swift` — ein Blick — S — Cloud (ReportExtras.hygiene score wie project-hygiene)
+1037. ✅ CLI `deploys hygiene` gleicher Inhalt. — neu `lib/x-hygiene.sh` — Gleichstand — M — Cloud (als `deploys project-hygiene` (gleiche Punktzahl; Branch-Schutz, Previews und Schlüssel nur am iPhone, da sie Host-APIs brauchen))
+1038. ✅ Tests für Hygiene-Regeln (bash/Swift). — Tests — Absicherung — S — Cloud (report-tests.swift, tests/x/project-hygiene.sh)
+1039. ⏭ Bericht-Kennzahlen im Widget (groß): DORA-Vier. — `widgets/` — Team-Bildschirm — S — Mac — Widget braucht Xcode.
+1040. ⏭ iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor). — Views — Team-Monitor — M — Mac — iPad-Ansicht braucht Xcode.
+1041. ⏭ Dashboard-Modus sperrt Aktionen (nur Anzeige) und Bildschirmsperre aus (Guided Access empfohlen). — Views — sicher im Flur — S — Mac — entfällt mit 1040.
+1042. ⏭ Dashboard ohne Namen (Datenschutz im Flur) per Schalter. — Views — Datenschutz — S — Mac — entfällt mit 1040.
+1043. ✅ Bericht-Zeitzone fest (Teamzeit) statt Gerätezeit. — `WeeklyReport.swift` — gleiche Zahlen für alle — S — Cloud (Zeitzone des Teams statt Gerätezeit)
+1044. ✅ Test: Bericht über Monatsgrenze und Sommerzeit. — Tests — korrekt — S — Cloud (report-tests: Sommerzeit und Monatsgrenze in Berlin)
+1045. ✅ Test: leerer Zeitraum → „keine Deploys“ statt Division durch 0. — Tests — robust — S — Cloud (leerer Zeitraum: „No deploys in this time.“, keine Division durch 0)
+1046. ✅ Bericht-Kopf mit Filtern (welche Konten, Projekte). — `WeeklyReport.swift` — nachvollziehbar — S — Cloud (Options.filters im Kopf)
+1047. ⏭ Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. — `Intents.swift` — Integration — S — Mac — Kurzbefehl (App Intent) braucht Xcode; der Text ist WeeklyReport.text.
+1048. ⏭ Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). — `Spoken.swift` — bequem — S — Cloud — Siri-Intent braucht Xcode; der Satz ist ReportExtras.spoken.
+1049. ✅ Reine Logik gesprochener Wochensatz. — `Spoken.swift` — testbar — S — Cloud (ReportExtras.spoken)
+1050. ✅ Doku `docs/REPORTS.md`? In `JOURNAL.md` „Berichte“ erweitern (iPhone-Teil). — Doku — eine Stelle — S — Cloud (JOURNAL.md „Reports on the iPhone“)
 
 ## O. Bereitschaft und Vorfälle (Incident)
 
@@ -1276,26 +1276,26 @@ diese Lücke zuerst.
 
 ## T. Doku und Website für Unternehmen
 
-1191. `docs/ENTERPRISE.md` (en/de): Überblick, was es gibt, was nicht, Links zu MDM, TEAM, AUDIT, COMPLIANCE, KEYS. — Doku — Einstieg — M — Cloud
-1192. In `scripts/build-docs.py` `PAGES` aufnehmen. — Build — auf der Website — S — Cloud
-1193. Website-Seite „Teams“ (site/teams/) mit ehrlichen Aussagen. — `site/` — Vertrieb — M — Cloud
-1194. JSON-LD und Titel für die Seite (check-site). — `site/` — SEO — S — Cloud
-1195. FAQ-Einträge: „Kann ich die App per MDM verteilen?“, „Gibt es SSO?“, „Wo liegen Daten?“, „Gibt es ein zentrales Audit-Log?“. — `docs/FAQ.md` (+de) — Fragen vorweg — S — Cloud
-1196. Glossar: MDM, AppConfig, Break-Glass, Freeze, CAB, SoD. — `docs/GLOSSARY.md` (+de) — Begriffe — S — Cloud
-1197. Sicherheitsfragebogen-Antworten (875) verlinken. — Doku — Einkauf — S — Cloud
-1198. Architektur-Diagramm iPhone ↔ Anbieter ↔ Mac (Text/ASCII). — `docs/ARCHITECTURE.md` — Verständnis — S — Cloud
-1199. Bedrohungsmodell (488) verlinkt aus SECURITY.md. — Doku — Prüfer — S — Cloud
-1200. Rollen-Matrix (644) in ENTERPRISE.md. — Doku — Überblick — S — Cloud
-1201. „Einführung in 30 Minuten“-Anleitung für Team-Admins. — Doku — schneller Start — S — Cloud
-1202. Checkliste vor Produktion (Teamdatei, Branch-Schutz, Freigaben, MDM, Audit-Export). — Doku — vollständig — S — Cloud
-1203. Doku-Seite „Datenfluss“ (661). — Doku — DSFA — S — Cloud
-1204. Prüfung: ENTERPRISE.md verlinkt alle Enterprise-Seiten (Liste im Check). — `check-links.py` — vollständig — S — Cloud
-1205. Changelog-Abschnitt „Für Admins“ (Fragmente mit `Admin:`). — `changes/README.md` — Admin liest gezielt — S — Cloud
-1206. Release-Notes-Seite filtert `Admin:`/`Security:`. — `site/` — gezielt — S — Cloud
-1207. Doku: Unterschiede iPhone vs. Mac bei Teamregeln (Tabelle). — `docs/TEAM.md` — Klarheit — S — Cloud
-1208. Doku: bekannte Grenzen (kein Server, keine zentrale Verwaltung, kein SAML in der App). — `docs/ENTERPRISE.md` — Ehrlichkeit — S — Cloud
-1209. Doku: Roadmap-Verweis auf diese Ideenliste. — Doku — Transparenz — S — Cloud
-1210. Website: Seite in Sitemap (check-site). — `site/` — Auffindbar — S — Cloud
+1191. `docs/ENTERPRISE.md` (en/de): Überblick, was es gibt, was nicht, Links zu MDM, TEAM, AUDIT, COMPLIANCE, KEYS. — Doku — Einstieg — M — Cloud — ✅ `docs/ENTERPRISE.md` und `ENTERPRISE.de.md`
+1192. In `scripts/build-docs.py` `PAGES` aufnehmen. — Build — auf der Website — S — Cloud — ✅ `enterprise` in `PAGES`, Sitemap und llms.txt
+1193. Website-Seite „Teams“ (site/teams/) mit ehrlichen Aussagen. — `site/` — Vertrieb — M — Cloud — ✅ gab es schon (`site/teams/`, en/de); verlinkt jetzt ENTERPRISE
+1194. JSON-LD und Titel für die Seite (check-site). — `site/` — SEO — S — Cloud — ✅ gab es schon (JSON-LD und Titel, check-site)
+1195. FAQ-Einträge: „Kann ich die App per MDM verteilen?“, „Gibt es SSO?“, „Wo liegen Daten?“, „Gibt es ein zentrales Audit-Log?“. — `docs/FAQ.md` (+de) — Fragen vorweg — S — Cloud — ✅ vier Fragen in `FAQ.md` und `FAQ.de.md`
+1196. Glossar: MDM, AppConfig, Break-Glass, Freeze, CAB, SoD. — `docs/GLOSSARY.md` (+de) — Begriffe — S — Cloud — ✅ MDM, AppConfig, Break glass, CAB, SoD in `GLOSSARY.md` (+de); Freeze gab es
+1197. Sicherheitsfragebogen-Antworten (875) verlinken. — Doku — Einkauf — S — Cloud — ✅ aus ENTERPRISE verlinkt (`SECURITY-QUESTIONNAIRE.md`)
+1198. Architektur-Diagramm iPhone ↔ Anbieter ↔ Mac (Text/ASCII). — `docs/ARCHITECTURE.md` — Verständnis — S — Cloud — ✅ Textbild in `ARCHITECTURE.md` (+de)
+1199. Bedrohungsmodell (488) verlinkt aus SECURITY.md. — Doku — Prüfer — S — Cloud — ✅ das Bedrohungsmodell steht in `SECURITY.md#threat-model`; ENTERPRISE verlinkt es, check-links prüft das
+1200. Rollen-Matrix (644) in ENTERPRISE.md. — Doku — Überblick — S — Cloud — ✅ Kurzfassung in ENTERPRISE, die eine Tabelle bleibt in `TEAM.md` (mit der App abgeglichen)
+1201. „Einführung in 30 Minuten“-Anleitung für Team-Admins. — Doku — schneller Start — S — Cloud — ✅ ENTERPRISE „Rolling it out in 30 minutes“
+1202. Checkliste vor Produktion (Teamdatei, Branch-Schutz, Freigaben, MDM, Audit-Export). — Doku — vollständig — S — Cloud — ✅ ENTERPRISE „Before production“
+1203. Doku-Seite „Datenfluss“ (661). — Doku — DSFA — S — Cloud — ✅ gab es schon (`docs/IPHONE-DATA.md`)
+1204. Prüfung: ENTERPRISE.md verlinkt alle Enterprise-Seiten (Liste im Check). — `check-links.py` — vollständig — S — Cloud — ✅ `check-links.py` `enterprise_hub` (`ENTERPRISE_PAGES`)
+1205. Changelog-Abschnitt „Für Admins“ (Fragmente mit `Admin:`). — `changes/README.md` — Admin liest gezielt — S — Cloud — ✅ `changes/README.md`: `Admin:`
+1206. Release-Notes-Seite filtert `Admin:`/`Security:`. — `site/` — gezielt — S — Cloud — ✅ Filter Alle/Admin/Security auf der Changelog-Seite (`scripts/docs-assets/docs.js`)
+1207. Doku: Unterschiede iPhone vs. Mac bei Teamregeln (Tabelle). — `docs/TEAM.md` — Klarheit — S — Cloud — ✅ in Paket S (`TEAM.md` „iPhone and Mac: who reads what“)
+1208. Doku: bekannte Grenzen (kein Server, keine zentrale Verwaltung, kein SAML in der App). — `docs/ENTERPRISE.md` — Ehrlichkeit — S — Cloud — ✅ ENTERPRISE „Known limits“
+1209. Doku: Roadmap-Verweis auf diese Ideenliste. — Doku — Transparenz — S — Cloud — ✅ ENTERPRISE „What comes next“
+1210. Website: Seite in Sitemap (check-site). — `site/` — Auffindbar — S — Cloud — ✅ Sitemap (enterprise, dazu mdm)
 
 ## U. Tests und Qualitätssicherung der Enterprise-Logik
 
@@ -1332,49 +1332,49 @@ diese Lücke zuerst.
 
 ## V. Widgets, Sperrbildschirm und Mitteilungen im Unternehmen
 
-1241. Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. — `widgets/` — Datenschutz — S — Mac
-1242. Reine Logik Widget-Inhalt nach Policy (Namen, Commits, Kosten). — `shared/` neu `WidgetPolicy.swift` — testbar — S — Cloud
-1243. Widget-Snapshot trägt Policy-Flags (`redacted`). — `shared/DeploySnapshot.swift` — Widgets ohne MDM-Zugriff — S — Cloud
-1244. Widget zeigt „Verwaltet“ dezent bei MDM. — `widgets/` — Transparenz — S — Mac
-1245. Mitteilungs-Vorschau-Policy (none/counts/full) zentral (357). — `NotePlan.swift` — Datenschutz — S — Cloud
-1246. Test: `counts` → „1 Fehler“ ohne Projektnamen. — Tests — korrekt — S — Cloud
-1247. Mitteilungs-Kategorien Enterprise: Freigabe, Policy, Schlüssel, Budget, Freeze – einzeln abschaltbar. — `NotePlan.swift` — keine Flut — S — Cloud
-1248. Einstellung je Kategorie im Mitteilungsverlauf-Filter. — `NoteInboxView` — Überblick — S — Mac
-1249. Zusammenfassung der Admin-Mitteilungen einmal täglich statt einzeln (Option). — `NotePlan.swift` — Ruhe — S — Cloud
-1250. Reine Logik Bündelung nach Kategorie und Tag. — `NotePlan.swift` — testbar — S — Cloud
-1251. Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). — `Intents.swift` — schneller Wechsel — S — Mac
-1252. Mitteilung beim Ende der eigenen Bereitschaft mit offenen Vorfällen zur Übergabe. — `NotePlan.swift` — saubere Übergabe — S — Cloud
-1253. StandBy-Ansicht ohne Namen nachts (Teamzimmer). — `widgets/` — Datenschutz — S — Mac
+1241. Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. — `widgets/` — Datenschutz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Logik `DeploySnapshot.lockScreen()` (nur Zahlen) ✅
+1242. Reine Logik Widget-Inhalt nach Policy (Namen, Commits, Kosten). — `shared/` neu `WidgetPolicy.swift` — testbar — S — Cloud — ✅ `shared/DeploySnapshotTeam.swift` (`WidgetPolicy`, `forWidgets`)
+1243. Widget-Snapshot trägt Policy-Flags (`redacted`). — `shared/DeploySnapshot.swift` — Widgets ohne MDM-Zugriff — S — Cloud — ✅ `widgetPolicy` im Snapshot mit `redacted`
+1244. Widget zeigt „Verwaltet“ dezent bei MDM. — `widgets/` — Transparenz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; `WidgetPolicy.managed` steht im Snapshot ✅
+1245. Mitteilungs-Vorschau-Policy (none/counts/full) zentral (357). — `NotePlan.swift` — Datenschutz — S — Cloud — ✅ `NoteEnterprise.text(kind:count:project:mode:)` mit MDM-Vorgabe
+1246. Test: `counts` → „1 Fehler“ ohne Projektnamen. — Tests — korrekt — S — Cloud — ✅ `enterprise-tests.swift`
+1247. Mitteilungs-Kategorien Enterprise: Freigabe, Policy, Schlüssel, Budget, Freeze – einzeln abschaltbar. — `NotePlan.swift` — keine Flut — S — Cloud — ✅ `NoteEnterprise.Category`, je Kategorie abschaltbar (`offKey`)
+1248. Einstellung je Kategorie im Mitteilungsverlauf-Filter. — `NoteInboxView` — Überblick — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Kategorien und `offKey` ✅
+1249. Zusammenfassung der Admin-Mitteilungen einmal täglich statt einzeln (Option). — `NotePlan.swift` — Ruhe — S — Cloud — ✅ `NoteEnterprise.route(daily:off:)` und `digestText`
+1250. Reine Logik Bündelung nach Kategorie und Tag. — `NotePlan.swift` — testbar — S — Cloud — ✅ `NoteEnterprise.bundle(calendar:)`
+1251. Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). — `Intents.swift` — schneller Wechsel — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; App Intent; nur lokal, keine Logik nötig
+1252. Mitteilung beim Ende der eigenen Bereitschaft mit offenen Vorfällen zur Übergabe. — `NotePlan.swift` — saubere Übergabe — S — Cloud — ✅ `NoteEnterprise.handover`
+1253. StandBy-Ansicht ohne Namen nachts (Teamzimmer). — `widgets/` — Datenschutz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; `lockScreen()`/`forWidgets` liefern die namenlose Fassung ✅
 1254. Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht. — — — — —
-1255. Mitteilung „Policy geändert“ beim Wechsel der MDM-Konfiguration (einmal). — `NotePlan.swift` — Transparenz — S — Cloud
-1256. Mitteilungen eines beendeten Kundenkontos verstummen automatisch (R1143). — `NoteRules.swift` — keine Altlasten — S — Cloud
-1257. Badge zählt nur eigene Projekte (Besitzer) – Option. — `PhoneStoreNotes.swift` — Fokus — S — Cloud
-1258. Reine Logik Badge-Zahl nach Besitzer-Filter. — `NoteRules.swift` — testbar — S — Cloud
-1259. Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. — Views — Bereitschaft — S — Mac
-1260. Mitteilungstexte für Enterprise en/de mit check-strings. — Texte — Pflicht — S — Cloud
+1255. Mitteilung „Policy geändert“ beim Wechsel der MDM-Konfiguration (einmal). — `NotePlan.swift` — Transparenz — S — Cloud — ✅ `NoteEnterprise.fingerprint`/`policyChanged` (einmal je Änderung)
+1256. Mitteilungen eines beendeten Kundenkontos verstummen automatisch (R1143). — `NoteRules.swift` — keine Altlasten — S — Cloud — ✅ `NoteEnterprise.silenced`
+1257. Badge zählt nur eigene Projekte (Besitzer) – Option. — `PhoneStoreNotes.swift` — Fokus — S — Cloud — ✅ `NoteEnterprise.badge(me:ownOnly:waiting:)`
+1258. Reine Logik Badge-Zahl nach Besitzer-Filter. — `NoteRules.swift` — testbar — S — Cloud — ✅ `NoteEnterprise.badge`, getestet
+1259. Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. — Views — Bereitschaft — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Ton-Auswahl ist UI
+1260. Mitteilungstexte für Enterprise en/de mit check-strings. — Texte — Pflicht — S — Cloud — ✅ alle Texte `L(…)`, check-strings sauber
 
 ## W. Mac-Brücke für Team-Daten (Snapshot, PhoneLink)
 
-1261. Snapshot-Version 2 mit optionalem Block `team` (Rolle, Freeze, Fenster, Bereitschaft, Budgets), alte Leser ignorieren ihn. — `shared/DeploySnapshot.swift` — ein Weg für Teamdaten — M — Cloud
-1262. Test: Snapshot v2 decodiert in v1-Leser (Widgets älterer Version). — Tests — kompatibel — S — Cloud
-1263. Test: Snapshot v1 decodiert in v2-Leser mit `team == nil`. — Tests — kompatibel — S — Cloud
-1264. Größe des Snapshots begrenzen (z. B. 64 KB), Projekte kappen statt Teamblock. — `shared/DeploySnapshot.swift` — App-Group-Grenzen — S — Cloud
-1265. Snapshot-Alter je Block (`team.at`), damit veraltete Teamregeln erkannt werden. — `shared/DeploySnapshot.swift` — Ehrlichkeit — S — Cloud
-1266. iPhone nutzt Mac-Teamregeln nur, wenn jünger als 1 h, sonst eigene Abfrage oder fail closed. — `Policy.swift` — sicher — S — Cloud
-1267. Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). — Mac `app/` + shared — weniger API-Last am Handy — M — Mac
-1268. Mac schreibt Besitzer und Kostenstelle je Projekt. — Mac + shared — Zuordnung mobil — S — Mac
-1269. Mac schreibt Ersparnis- und Kostenblock (941). — Mac + shared — Kosten mobil — S — Mac
-1270. Mac schreibt Hygiene-Punktzahl (1036). — Mac + shared — Überblick mobil — S — Mac
+1261. Snapshot-Version 2 mit optionalem Block `team` (Rolle, Freeze, Fenster, Bereitschaft, Budgets), alte Leser ignorieren ihn. — `shared/DeploySnapshot.swift` — ein Weg für Teamdaten — M — Cloud — ✅ `DeploySnapshot.version = 2`, `team` und `widgetPolicy` optional
+1262. Test: Snapshot v2 decodiert in v1-Leser (Widgets älterer Version). — Tests — kompatibel — S — Cloud — ✅ `enterprise-tests.swift`
+1263. Test: Snapshot v1 decodiert in v2-Leser mit `team == nil`. — Tests — kompatibel — S — Cloud — ✅ `enterprise-tests.swift`
+1264. Größe des Snapshots begrenzen (z. B. 64 KB), Projekte kappen statt Teamblock. — `shared/DeploySnapshot.swift` — App-Group-Grenzen — S — Cloud — ✅ `DeploySnapshot.capped(maxBytes:)`, 64 KB
+1265. Snapshot-Alter je Block (`team.at`), damit veraltete Teamregeln erkannt werden. — `shared/DeploySnapshot.swift` — Ehrlichkeit — S — Cloud — ✅ `team.at`, `Team.fresh(at:)`
+1266. iPhone nutzt Mac-Teamregeln nur, wenn jünger als 1 h, sonst eigene Abfrage oder fail closed. — `Policy.swift` — sicher — S — Cloud — ✅ `TeamSync.pick` (Mac-Block höchstens 1 h, sonst iPhone oder fail closed)
+1267. Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). — Mac `app/` + shared — weniger API-Last am Handy — M — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.approvals` ✅
+1268. Mac schreibt Besitzer und Kostenstelle je Projekt. — Mac + shared — Zuordnung mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.owners` ✅
+1269. Mac schreibt Ersparnis- und Kostenblock (941). — Mac + shared — Kosten mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Felder `savedMonth`/`spentMonth` ✅
+1270. Mac schreibt Hygiene-Punktzahl (1036). — Mac + shared — Überblick mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.hygiene` ✅
 1271. Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal (Mac-Widgets) – für iPhone: eigener Abruf. — Doku — Entscheidung — S — Cloud
-1272. iPhone-eigener Abruf der Teamdatei als Hauptweg; Mac-Snapshot nur Ergänzung. — `TeamFile.swift` — unabhängig vom Mac — S — Cloud
-1273. Unterschied Mac-Regel vs. iPhone-Regel anzeigen (unterschiedliche Stände). — `Policy.swift` — Klarheit — S — Cloud
-1274. Mac-CLI exportiert Teamregeln als JSON (`deploys policy export --json`) für Tests und Vergleich. — `lib/x-policy.sh` — Gleichstand prüfbar — M — Cloud
-1275. Vergleichstest: Swift-Ergebnis = CLI-Ergebnis für gemeinsame Fixture-Repos. — Tests — Gleichstand — M — Cloud
-1276. Audit-Import am Mac über geteilten Ordner (Dateien-App → iCloud Drive „Deploy Center/Audit“)? Nur Doku-Weg, App schreibt nur auf Wunsch. — Doku — Sammelstelle — S — Cloud
-1277. Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. — `app/` — ein Blick — M — Mac
-1278. CLI `deploys audit import` erkennt Duplikate (gleiche Kette, erneut importiert). — `lib/x-audit.sh` — sauber — S — Cloud
-1279. Import prüft Gerät-Hash und listet Geräte. — `lib/x-audit.sh` — Inventar — S — Cloud
-1280. Doku: Ablauf „Audit vom iPhone zum Mac“ in `docs/AUDIT.md`. — Doku — Anleitung — S — Cloud
+1272. iPhone-eigener Abruf der Teamdatei als Hauptweg; Mac-Snapshot nur Ergänzung. — `TeamFile.swift` — unabhängig vom Mac — S — Cloud — ✅ `TeamSync.pick` bevorzugt den eigenen Abruf; Doku in `IPHONE-DATA.md`
+1273. Unterschied Mac-Regel vs. iPhone-Regel anzeigen (unterschiedliche Stände). — `Policy.swift` — Klarheit — S — Cloud — ✅ `TeamSync.differences`
+1274. Mac-CLI exportiert Teamregeln als JSON (`deploys policy export --json`) für Tests und Vergleich. — `lib/x-policy.sh` — Gleichstand prüfbar — M — Cloud — ✅ `deploys policy export --json` und `deploys policy rules`
+1275. Vergleichstest: Swift-Ergebnis = CLI-Ergebnis für gemeinsame Fixture-Repos. — Tests — Gleichstand — M — Cloud — ✅ `tests/ios-rule-tests.sh` vergleicht `Policy.export` mit `deploys policy rules` (`tests/fixtures/shared/team-file.json`)
+1276. Audit-Import am Mac über geteilten Ordner (Dateien-App → iCloud Drive „Deploy Center/Audit“)? Nur Doku-Weg, App schreibt nur auf Wunsch. — Doku — Sammelstelle — S — Cloud — ✅ Doku-Weg in `docs/COMPLIANCE.md`; die App schreibt nichts von selbst in iCloud
+1277. Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. — `app/` — ein Blick — M — Mac — ⏭ Mac: Ansicht in `app/` braucht Xcode; `deploys audit imports` listet sie ✅
+1278. CLI `deploys audit import` erkennt Duplikate (gleiche Kette, erneut importiert). — `lib/x-audit.sh` — sauber — S — Cloud — ✅ gab es schon (`audit import` überspringt dieselbe Kette, nimmt bei gewachsener nur das Neue)
+1279. Import prüft Gerät-Hash und listet Geräte. — `lib/x-audit.sh` — Inventar — S — Cloud — ✅ `AuditLog.deviceHash`, `deploys audit imports` listet Geräte
+1280. Doku: Ablauf „Audit vom iPhone zum Mac“ in `docs/AUDIT.md`. — Doku — Anleitung — S — Cloud — ✅ in `docs/COMPLIANCE.md` („The iPhone's audit log on the Mac“) statt eigener AUDIT.md
 
 ## X. Lieferkette und Repository-Sicherheit (lesend, mobil sichtbar)
 

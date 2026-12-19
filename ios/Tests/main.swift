@@ -1150,6 +1150,7 @@ runAccessReviewTests()
 runKeyPolicyTests()
 runChangeWindowTests()
 runChangeLogTests()
+runReportTests(fixtures: fixture("").path)
 runCostTests(fixtures: fixture("").path)
 runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
@@ -1168,6 +1169,7 @@ runAccountsTests()
 runRolesTests()
 runPrivacyNetTests()
 runPolicyTests(fixtures: fixture("").path)
+runEnterpriseTests(fixtures: fixture("").path)
 do {
 
 do {

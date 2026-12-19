@@ -99,6 +99,8 @@ PAGES = [
      "Class, approve, schedule, roll back and record changes to production with Deploy Center, as ITIL and SOC 2 read it."),
     ("keys", "Keys and tokens", "Using it", "docs/KEYS.md",
      "Which permissions to give the Vercel, Render and GitHub keys, one key per device, end dates, rotation, single sign-on and what a company sets."),
+    ("enterprise", "Deploy Center in a company", "Using it", "docs/ENTERPRISE.md",
+     "For teams and companies: every page in one place, roles, a 30-minute rollout, a checklist before production, known limits."),
     ("policy", "Policy: why a deploy goes ahead", "Using it", "docs/POLICY.md",
      "One decision on the iPhone and the Mac: the order of the checks, the reason codes, exceptions with an end, deploys policy explain."),
     ("claude", "Claude in the app", "Using it", "docs/CLAUDE-IN-APP.md",

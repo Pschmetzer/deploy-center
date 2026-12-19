@@ -474,6 +474,25 @@ enum Policy {
         return out
     }
 
+    /// The rules a team file gives each project, normalized as `deploys policy rules` prints them (1274, 1275): the same
+    /// file gives the same rules on the phone and on the Mac. Project names: the file's projects and its ignored list.
+    static func export(_ data: Data) -> [String: [String: Any]] {
+        let f = TeamRules.parse(data)
+        var out: [String: [String: Any]] = [:]
+        for name in f.projects.keys.sorted() {
+            let r = TeamRules.rules(for: name, in: f), x = extras(data, project: name)
+            out[name] = [
+                "approvals": r.approvals, "approvalsValidHours": r.approvalsValidHours.map { $0 as Any } ?? NSNull(), "freeze": r.freeze.count,
+                "window": r.window?.count ?? 0, "blockOnChangesRequested": r.blockOnChangesRequested, "ignored": r.ignored,
+                "phoneDeploy": r.phoneDeploy, "phoneHours": r.phoneHours?.count ?? 0,
+                "previewApprovals": x.previewApprovals, "previewWindow": x.previewWindow, "rollbackAllow": x.rollbackAllow,
+                "rollbackApprovals": x.rollbackApprovals, "bulkMax": x.bulkMax.map { $0 as Any } ?? NSNull(), "bulkApprovals": x.bulkApprovals,
+                "requireTicket": x.requireTicket, "exceptions": x.exceptions.filter { $0.project == name || $0.project == "*" }.map(\.rule).sorted(),
+            ]
+        }
+        return out
+    }
+
     /// The exceptions for a report (1183): each with its end, ended ones marked.
     static func reportLines(_ list: [Exception], now: Date) -> [String] {
         list.map { e in
