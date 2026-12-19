@@ -97,13 +97,14 @@ side with fake keys and a stand-in for `deploys`.
 
 Done and merged or open as pull requests: packages 1 to 6 (CLI, shared Swift format with test vectors, Mac app mailbox with pairing and class
 switches, iPhone key, pairing, outbox, sessions, troubleshooting verbs with the diagnostic bundle, ops, the live form with pin, the searchable
-list of all commands) and package 8 (class `shell`, terminal).
+list of all commands), package 8 (class `shell`, terminal) and package 7 (the Mac screen).
 
 Open:
 
-- **Package 7, the Mac screen on the iPhone** (see below): not started. It needs a TLS 1.3 listener with a self-made, pinned certificate,
-  ScreenCaptureKit, CGEvent control, a viewer on the iPhone and the host exception in `ios/Tests/check-hosts.py` with its reason. The
-  security model below is the specification.
+- **Package 7, the Mac screen on the iPhone**: built (`shared/ScreenLink.swift`, `app/RemoteScreen.swift`, `ios/App/RemoteScreenView.swift`, the
+  classes `screen` and `control`), see "How the screen works" below. Never run for real: it needs Screen Recording (and for control
+  Accessibility) granted to Deploy Center, a real phone on the same network or Tailscale, and the installed Mac app. Frames are JPEG at
+  5 per second, at most 1280 wide; H.264 is a possible later step.
 - Never looked at in a simulator or on a device: the iPhone screens (Settings → Mac remote). Run `deploys sim ensure`, the clone
   `xcrun simctl clone "Deploy Center iPhone" "Deploy Center iPhone R"` and `ios/build.sh --run`.
 - Never tried over a real iCloud Keychain between a Mac and an iPhone: the first real pairing may show problems in the item sizes,
@@ -126,6 +127,22 @@ Fixed, harmless verbs, no free shell command. Output cut and masked (`err_mask`)
 - One emergency button, "diagnostic bundle": one verb that collects the read items above into one masked answer.
 
 Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verbs fixture together, with a test.
+
+### How the screen works (package 7)
+
+1. Class `screen` (and `control`) are off on the Mac by default. `screen.open` (signed, Face ID on the phone) runs `deploys remote screen grant`,
+   which only writes a request that holds 60 seconds (`remote/screen.json`: device, control yes or no). Nothing listens from the CLI.
+2. The Mac app sees the accepted command, checks the request, and opens an `NWListener` with TLS 1.3 only and a certificate made for this
+   session (one day, key never kept). It writes `screen.info` to the channel: addresses of its own network, port, the certificate's
+   fingerprint, a one-time token, 60 seconds. Addresses outside the own network or Tailscale (100.64.0.0/10) are never offered; a peer outside is
+   dropped on connect.
+3. The phone connects and trusts exactly that fingerprint (no CA). The Mac sends 16 random bytes; the phone signs
+   `token + challenge + fingerprint` with its Secure Enclave key; the Mac checks it against the stored public key. The token works once.
+   No answer in 15 seconds ends it.
+4. Then JPEG frames. A tap, drag, scroll or typed text comes back only when `control` is on and Accessibility is granted; positions are
+   fractions of the screen, text is cut at 200 characters.
+5. The menu bar shows "iPhone is watching" with Disconnect now. A session ends after 30 minutes, when the phone goes or is removed, or on
+   `deploys remote screen revoke`. Every start and end is a journal line (`screen: ...`).
 
 ### Later packages wanted by the user (after 6, one pull request each)
 

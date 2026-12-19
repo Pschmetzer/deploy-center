@@ -8,7 +8,8 @@
 #   deploys remote fingerprint                         a public key (PEM) on stdin → its fingerprint (SHA-256 of the DER, hex, groups of 4)
 #   deploys remote pair <device> --name <name> --fingerprint <fp>   the public key (PEM) on stdin; only with the fingerprint the user confirmed
 #   deploys remote devices [--json] | unpair <device>  the paired phones (key kept on this Mac only), remove one
-#   deploys remote classes [--json] | set <class> on|off   read, session, ops (default on) and live (default off)
+#   deploys remote classes [--json] | set <class> on|off   read, session, ops (default on); live, shell, screen, control (default off)
+#   deploys remote screen grant|revoke|status|note     the Mac screen on the iPhone: a 60 s request (class screen), end it, a journal line
 #   deploys remote journal [--last N] [--json]         what was asked and what happened
 #
 # The command (one JSON object, keys sorted, no spaces, never a secret): {v:1, id, dev, seq, iat, exp, verb, args, pin}.
@@ -23,7 +24,7 @@
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
 # x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
 
-RM_CLASSES="read session ops live shell"
+RM_CLASSES="read session ops live shell screen control"
 RM_MAX_AGE=300
 RM_SKEW=60
 RM_JOBS="prs prs-cloud autofix autofix-persist guard loadguard tasks nightly morning evening"
@@ -49,12 +50,13 @@ rm_verb_info() {
     autofix.dismiss) echo "ops platform,project" ;;
     jobs.set) echo "ops name,state" ;;
     shell.run) echo "shell command" ;;
+    screen.open|screen.close) echo "screen -" ;;
     deploy) echo "live project,sha" ;;
     rollback) echo "live project,id" ;;
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run deploy rollback"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -92,6 +94,8 @@ rm_argv() {
     sim.test) printf '%s\n' sim test --yes ;;
     autofix.dismiss) printf '%s\n' autofix dismiss "$(jq -r '.platform' <<<"$a")" "$p" ;;
     jobs.set) printf '%s\n' jobs "$(jq -r '.name' <<<"$a")" "$(jq -r '.state' <<<"$a")" ;;
+    screen.open) printf '%s\n' remote screen grant ;;
+    screen.close) printf '%s\n' remote screen revoke ;;
     shell.run) printf '%s\n' /bin/bash -c "$(jq -r '.command' <<<"$a")" ;;
     deploy) printf '%s\n' deploy "$p" --sha "$(jq -r '.sha' <<<"$a")" --yes ;;
     rollback) x="$(jq -r '.id' <<<"$a")"; printf '%s\n' rollback "$p" "$x" --yes ;;
@@ -117,7 +121,7 @@ rm_arg_ok() {
 # --- classes, devices, journal -------------------------------------------------------------------------------------
 rm_class_on() {  # rm_class_on <class>
   local v; v="$(jq -r --arg c "$1" '.[$c] | if . == null then empty else tostring end' "$(rm_dir)/classes.json" 2>/dev/null)"
-  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != shell ]; fi
+  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != shell ] && [ "$1" != screen ] && [ "$1" != control ]; fi
 }
 rm_classes_json() {
   local c o="{}"
@@ -276,7 +280,7 @@ x_remote_exec() {
   if [ "$verb" = diagnose ]; then
     out="$(rm_bundle)"; rm_journal "$id" "$dev" "$verb" "done" ""; RM_OUT_MAX=24000 rm_result "$id" "done" "" 0 "$argv" "$out"; return 0
   fi
-  out="$(printf '%s' "$text" | DEPLOYS_CALLER=remote "$(rm_self)" "${av[@]}" 2>&1)" || rc=$?
+  out="$(printf '%s' "$text" | DEPLOYS_CALLER=remote DEPLOYS_REMOTE_DEV="$dev" "$(rm_self)" "${av[@]}" 2>&1)" || rc=$?
   if [ "$rc" = 0 ]; then rm_journal "$id" "$dev" "$verb" "done" ""; rm_result "$id" "done" "" 0 "$argv" "$out"
   else rm_journal "$id" "$dev" "$verb" failed "exit $rc"; rm_result "$id" failed "exit $rc" "$rc" "$argv" "$out"; return 0; fi
 }
@@ -298,8 +302,26 @@ x_remote_devices() {
   if [ "${json:-0}" = 1 ]; then echo "$rows"; else jq -r 'if length == 0 then "No phone is paired." else .[] | "\(.id)  \(.name)  \(.fingerprint)  last seq \(.seq)" end' <<<"$rows"; fi
 }
 
+# The screen: `screen.open` (class screen, off by default) only leaves a request that holds 60 seconds; the Mac app then opens its
+# listener for that phone, with a one-time token. `screen close` and a revoked device end it. Nothing here starts a listener.
+x_remote_screen() {
+  local f now; f="$(rm_dir)/screen.json"; now="$(rm_now)"
+  case "$1" in
+    grant)
+      [ -n "${DEPLOYS_REMOTE_DEV:-}" ] && rm_dev_ok "$DEPLOYS_REMOTE_DEV" || die "The screen is opened from the iPhone (deploys remote exec)."
+      rm_class_on screen || die "Sharing the screen is switched off on this Mac."
+      ( umask 077; mkdir -p "$(rm_dir)" )
+      jq -cn --arg d "$DEPLOYS_REMOTE_DEV" --argjson at "$now" --argjson c "$(rm_class_on control && echo true || echo false)" '{dev: $d, at: $at, exp: ($at + 60), control: $c}' | atomic_write "$f" || die "Cannot write the request."
+      echo "Screen requested for $DEPLOYS_REMOTE_DEV; the Mac app opens it within 60 seconds." ;;
+    revoke) rm -f "$f"; touch "$(rm_dir)/screen.stop" 2>/dev/null; echo "Screen sharing is to end." ;;
+    status) if [ -f "$f" ]; then jq -c . "$f"; else echo '{}'; fi ;;
+    note*) rm_journal "screen-$now" "${DEPLOYS_REMOTE_DEV:-mac}" "screen: $(err_mask "${1#note }" 2>/dev/null | head -c 200)" "done" ""; echo ok ;;
+    *) die_usage "Usage: deploys remote screen grant|revoke|status|note <text>" ;;
+  esac
+}
+
 x_remote_main() {
-  local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|journal [--last N] [--json]"
+  local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|screen grant|revoke|status|journal [--last N] [--json]"
   [ "$#" = 0 ] || shift
   local dry=0 name="" fp="" want="" a="" pem last=20 w yes=0
   while [ "$#" -gt 0 ]; do
@@ -332,6 +354,7 @@ x_remote_main() {
       chmod 600 "$(rm_dir)/devices/$a.pem" "$(rm_dir)/devices/$a.json" 2>/dev/null || true
       echo "Paired $a ($name)." ;;
     devices) x_remote_devices ;;
+    screen) x_remote_screen "$a" ;;
     unpair)
       rm_dev_ok "$a" && [ -f "$(rm_dev_file "$a")" ] || die "No such device: $a"
       rm -f "$(rm_dev_file "$a")" "$(rm_dir)/devices/$a.pem"; echo "Removed $a." ;;
@@ -340,6 +363,7 @@ x_remote_main() {
         read -r -a w <<<"$a"; [ "${#w[@]}" = 3 ] || die_usage "$usage"
         case " $RM_CLASSES " in *" ${w[1]} "*) ;; *) die_usage "The class is one of: $RM_CLASSES" ;; esac
         [ "${w[2]}" = on ] || [ "${w[2]}" = off ] || die_usage "$usage"
+        [ "${w[1]}" != control ] || [ "${w[2]}" = off ] || rm_class_on screen || die "Control needs the screen on first: deploys remote classes set screen on"
         [ "${w[1]}" != shell ] || [ "${w[2]}" = off ] || [ "$yes" = 1 ] || die "Free commands from the iPhone run as you, with your rights. Switch them on with: deploys remote classes set shell on --yes"
         ( umask 077; mkdir -p "$(rm_dir)" )
         rm_classes_json | jq -c --arg c "${w[1]}" --argjson v "$([ "${w[2]}" = on ] && echo true || echo false)" '.[$c] = $v' | atomic_write "$(rm_dir)/classes.json" || die "Cannot write the classes."

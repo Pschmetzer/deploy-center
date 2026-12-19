@@ -1358,6 +1358,36 @@ do {
     check(RemoteRows.filter("one\nTwo\nthree", "TW") == "Two" && RemoteRows.filter("a\nb", " ") == "a\nb", "remote rows: the search keeps the lines that hold the text")
 }
 
+// MARK: Mac screen on the iPhone (shared/ScreenLink.swift)
+do {
+    var buf = Data()
+    buf.append(ScreenMsg.encode(.frame, Data([1, 2, 3]))); buf.append(ScreenMsg.encode(.bye, Data("{}".utf8)))
+    let whole = buf; var cut = Data(whole.prefix(whole.count - 2))
+    let first = ScreenMsg.decode(&cut)
+    check(first?.count == 1 && first?[0].0 == .frame && first?[0].1 == Data([1, 2, 3]) && cut.count == whole.count - 2 - 8, "screen: a message cut in two waits for its rest")
+    cut.append(whole.suffix(2)); let rest = ScreenMsg.decode(&cut)
+    check(rest?.count == 1 && rest?[0].0 == .bye && cut.isEmpty, "screen: the rest completes the next message")
+    var bad = Data([0, 0, 0, 0, 4]); check(ScreenMsg.decode(&bad) == nil, "screen: a length of zero ends the stream")
+    var big = Data([0x7f, 0xff, 0xff, 0xff, 4]); check(ScreenMsg.decode(&big) == nil, "screen: a huge length ends the stream")
+    var unk = Data([0, 0, 0, 2, 77, 0]); check(ScreenMsg.decode(&unk) == nil, "screen: an unknown type ends the stream")
+    check(ScreenNet.allowed(host: "192.168.1.20") && ScreenNet.allowed(host: "10.0.0.5") && ScreenNet.allowed(host: "172.20.1.1") && ScreenNet.allowed(host: "100.101.102.103") && ScreenNet.allowed(host: "fe80::1%en0") && ScreenNet.allowed(host: "169.254.3.4"), "screen: the own network and Tailscale may connect")
+    check(!ScreenNet.allowed(host: "8.8.8.8") && !ScreenNet.allowed(host: "172.32.0.1") && !ScreenNet.allowed(host: "100.128.0.1") && !ScreenNet.allowed(host: "100.63.0.1") && !ScreenNet.allowed(host: "example.com") && !ScreenNet.allowed(host: "2001:db8::1") && !ScreenNet.allowed(host: "1.2.3"), "screen: a public address never connects")
+    let key = P256.Signing.PrivateKey(); let nonce = Data((0..<16).map { UInt8($0) }); let fp = ScreenAuth.fingerprint(certDER: Data("cert".utf8))
+    let msg = ScreenAuth.message(token: "tok", nonce: nonce, certFingerprint: fp)
+    let sig = try! key.signature(for: msg).derRepresentation.base64EncodedString()
+    func ok(_ token: String = "tok", _ n: Data = nonce, _ f: String = fp, _ dev: String = "ph", k: P256.Signing.PublicKey = key.publicKey) -> Bool {
+        ScreenAuth.verify(dev: dev, token: token, sig: sig, nonce: n, certFingerprint: f, expectDev: "ph", expectToken: "tok", key: k)
+    }
+    check(ok(), "screen: the paired phone's answer is accepted")
+    check(!ok("tok2") && !ok("tok", Data(repeating: 9, count: 16)) && !ok("tok", nonce, "other") && !ok("tok", nonce, fp, "xx") && !ok(k: P256.Signing.PrivateKey().publicKey), "screen: another token, challenge, certificate, device or key is refused")
+    check(ScreenAuth.newToken().count == 48 && ScreenAuth.newToken() != ScreenAuth.newToken(), "screen: a token is long and new each time")
+    for i in [ScreenInput.tap(x: 0.5, y: 0.25), .drag(x: 0, y: 0, x2: 1, y2: 1), .scroll(dy: -40), .text("ls")] { check(ScreenInput.parse(i.json) == i, "screen: input \(i) survives the wire") }
+    check(ScreenInput.parse(Data(#"{"k":"tap","x":1.5,"y":0}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"key","t":"x"}"#.utf8)) == nil && ScreenInput.parse(Data(#"{"k":"scroll","dy":99999}"#.utf8)) == nil && ScreenInput.parse(Data("x".utf8)) == nil, "screen: a position outside the screen or an unknown input is dropped")
+    let info = ScreenInfo(dev: "ph", hosts: ["192.168.1.5"], port: 50000, fp: fp, token: "t", exp: 100, control: false)
+    check(info.usable(now: 99) && !info.usable(now: 100) && !ScreenInfo(dev: "ph", hosts: ["8.8.8.8"], port: 50000, fp: fp, token: "t", exp: 100, control: false).usable(now: 1) && !ScreenInfo(dev: "ph", hosts: [], port: 1, fp: fp, token: "t", exp: 100, control: false).usable(now: 1), "screen: the connection data holds 60 s and only own-network addresses")
+    check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
+}
+
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
 runUI74ListChecks(); runUI74DetailChecks(); runUI74SettingsChecks(); runUI74RootChecks()
 
