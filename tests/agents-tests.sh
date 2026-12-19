@@ -67,4 +67,14 @@ has "sync: PR title" "$(cat "$tmp/gh.log")" "agents: match the templates"
 out="$(./deploys agents --json | jq -r 'length')"
 [ "$out" = 1 ] && ok "one row per repo" || fail "dedupe" "$out rows"
 
+# suggest: a Prisma schema and a locales folder call for migration-check and copy-check.
+mkdir -p "$tmp/code/shop/prisma" "$tmp/code/shop/locales"
+echo 'model A { id Int @id }' > "$tmp/code/shop/prisma/schema.prisma"; echo '{}' > "$tmp/code/shop/locales/de.json"
+git -C "$tmp/code/shop" add -A && git -C "$tmp/code/shop" commit -qm stack && git -C "$tmp/code/shop" push -q origin main 2>/dev/null
+out="$(./deploys agents suggest shop)"
+has "suggest: migration-check" "$out" "migration-check (schema and migrations)"
+has "suggest: copy-check" "$out" "copy-check (translation files)"
+case "$out" in *prepush-coach*) fail "suggest: present one" "prepush-coach suggested" ;; *) ok "suggest: not what is there" ;; esac
+case "$out" in *route-check*) fail "suggest: no routes" "route-check suggested" ;; *) ok "suggest: only what the files call for" ;; esac
+
 echo; [ "$fails" = 0 ] && echo "all ok" || { echo "$fails failed"; exit 1; }
