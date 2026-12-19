@@ -1,0 +1,157 @@
+# The iPhone app: data flow, network and what stays on the device
+
+For a data protection officer, an IT department or a security review: what the iPhone and iPad app of Deploy Center sends,
+to whom, what it keeps on the device, how long, and what a company network has to allow. The plain-language model of the
+whole product is [SECURITY-MODEL.md](SECURITY-MODEL.md); a template for the GDPR records is
+[PRIVACY-ENTERPRISE.md](PRIVACY-ENTERPRISE.md).
+
+Short version: the app talks to three API hosts with the keys you typed in, and to nothing else. There is no server of
+ours, no account, no analytics, no crash reporter and no push service. `ios/Tests/check-hosts.py` and
+`ios/Tests/check-gates.py` hold that in the code: a new host or an API call missing from the tables below fails the checks.
+
+## Data flow
+
+| Source | Target | Data | Purpose | Protection |
+|---|---|---|---|---|
+| iPhone app | Vercel API (`api.vercel.com`) | your Vercel key; project, deployment and env-name requests | the list, history, build logs, deploy, cancel, rollback | TLS (App Transport Security, no exceptions), key in the `Authorization` header only |
+| iPhone app | Render API (`api.render.com`) | your Render key; service and deploy requests | the same for Render | as above |
+| iPhone app | GitHub API (`api.github.com`) | your GitHub token; commit, compare, pull request and check requests | what is waiting, CI state | as above |
+| Mac (Deploy Center) | iPhone, through iCloud Keychain or a QR code | the keys you chose to hand over | setting up the phone | iCloud Keychain end-to-end encryption; the QR code is not encrypted ([SECURITY.md](../SECURITY.md#iphone-link)) |
+| Mac | iPhone, through iCloud Keychain (the link item) | a small snapshot: projects, states, team rules | the Mac's view on the phone | as above; only known fields are decoded (`shared/PhoneLink.swift`) |
+| iPhone app | widgets, Live Activities (App Group) | a snapshot of project names and states | Home and Lock Screen | on the device only, `snapshot.json` in the App Group, left out of backups |
+| iPhone app | iOS (local notifications, Spotlight, Siri, Handoff) | project names, states, the project key | notifications, search, shortcuts | on the device; see below |
+| iPhone app | Safari / your browser | a link you tapped (dashboard, domain, status page, help) | opening a page | the app does not fetch these pages itself |
+
+Nothing goes to Deploy Center, to Anthropic or to any other party from the phone.
+
+## API calls
+
+Every call the app makes. `{}` stands for an id, a repo or a commit. Calls that change something (POST, PATCH) run only
+after a tap and Face ID (or the device code); `ios/Tests/check-security.py` checks that every one of them sits behind
+`authenticate(`, and `ios/Tests/check-gates.py` checks that this table and the code agree.
+
+| Method | Host | Path | What | Asks first |
+|---|---|---|---|---|
+| `GET` | api.vercel.com | `/v2/user` | who the key belongs to | - |
+| `GET` | api.vercel.com | `/v2/teams/{}` | the team's name | - |
+| `GET` | api.vercel.com | `/v10/projects` | the projects | - |
+| `GET` | api.vercel.com | `/v9/projects/{}` | the live production deployment | - |
+| `GET` | api.vercel.com | `/v10/projects/{}/env` | names of env variables (`decrypt=false`, never values) | - |
+| `GET` | api.vercel.com | `/v6/deployments` | deployments and history | - |
+| `GET` | api.vercel.com | `/v13/deployments/{}` | one deployment's state | - |
+| `GET` | api.vercel.com | `/v3/deployments/{}/events` | the build log (masked before it is shown or kept) | - |
+| `POST` | api.vercel.com | `/v13/deployments` | start a production deploy | tap, confirmation and Face ID |
+| `PATCH` | api.vercel.com | `/v12/deployments/{}/cancel` | cancel a running build | tap, confirmation and Face ID |
+| `POST` | api.vercel.com | `/v1/projects/{}/rollback/{}` | roll back to an earlier deployment | tap, confirmation and Face ID |
+| `GET` | api.render.com | `/owners` | the workspace names | - |
+| `GET` | api.render.com | `/services` | the services | - |
+| `GET` | api.render.com | `/services/{}` | one service | - |
+| `GET` | api.render.com | `/services/{}/env-vars` | names of env variables (values are not shown or kept) | - |
+| `GET` | api.render.com | `/services/{}/deploys` | deploys and history | - |
+| `GET` | api.render.com | `/services/{}/deploys/{}` | one deploy's state | - |
+| `POST` | api.render.com | `/services/{}/deploys` | start a deploy | tap, confirmation and Face ID |
+| `POST` | api.render.com | `/services/{}/deploys/{}/cancel` | cancel a running deploy | tap, confirmation and Face ID |
+| `POST` | api.render.com | `/services/{}/rollback` | roll back | tap, confirmation and Face ID |
+| `POST` | api.render.com | `/services/{}/{}` | suspend, resume or restart a service | tap, confirmation and Face ID |
+| `PATCH` | api.render.com | `/services/{}` | turn auto-deploy off or on | tap and Face ID |
+| `GET` | api.github.com | `/user` | who the token belongs to | - |
+| `GET` | api.github.com | `/rate_limit` | how much of the hourly limit is left | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}` | the newest commit of the branch | - |
+| `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |
+| `GET` | api.github.com | `/repos/{}/pulls` | open pull requests of the branch | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
+| `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |
+
+So the full answer to "what can the app change": start, cancel and roll back a deploy, suspend, resume and restart a
+Render service, and switch Render's auto-deploy. It cannot create or delete projects, change env variables, domains,
+members or keys, and it never creates a Vercel share link or a protection bypass.
+
+How the app talks to them:
+
+- One `URLSessionConfiguration.ephemeral` session: no cookie store, no URL cache on disk. No background URLSession (that
+  would hand the data to a system daemon); background refresh uses `BGTaskScheduler` and the same session.
+- User-Agent `DeployCenter-iOS/<version>`, no device model, no system version.
+- A read (GET) that fails with a timeout or a lost connection is tried again up to three times; a write is never repeated
+  by the app (it may already have started a build). `Retry-After` and GitHub's `x-ratelimit-reset` are respected.
+- GitHub answers with an ETag are cached in memory only, so a repeated request costs no limit.
+- Requests start only after the first key is saved: without a key the app makes no request at all.
+- No IP literals, so the app works on IPv6-only networks. No certificate pinning: the hosts change certificates
+  without notice, and a pinned app would stop working.
+
+## Data on the iPhone
+
+| What | Where | Protection | Removed |
+|---|---|---|---|
+| Your API keys | Keychain, service `app.deploycenter.ios` | `…ThisDeviceOnly` (not in iCloud, not in a backup); with `strictKeys` only while the device is unlocked | Settings → "Remove all keys from this device", deleting the app |
+| The Mac's link (keys and snapshot handed over) | iCloud Keychain item of the Mac | end-to-end encrypted by Apple | on the Mac (turn the iPhone link off) |
+| Last project list for a start without network | `last-projects.json` (Application Support) | until first unlock, left out of backups | replaced at each refresh; "Remove all keys" |
+| Last failed build log of up to 8 projects, masked | `failed-logs.json` (Application Support) | until first unlock, left out of backups | oldest dropped; "Remove all keys" |
+| Widget snapshot | `snapshot.json` (App Group) | until first unlock, left out of backups | replaced at each refresh |
+| Deploy history (metadata, no log text), up to 40 projects | `historyCache.v1` | app preferences | oldest dropped; "Remove all keys" |
+| Notification inbox, at most 100 entries | `noteInbox` | app preferences | after 30 days; "Remove all keys" |
+| Notes per project and their dates | `projectNotes`, `projectNotesAt` | app preferences | by you; "Remove all keys" |
+| Mac remote control: the outbox and the commands you ran, favourites | `remoteLog`, `remoteShellHistory`, `remoteFavs` | app preferences | deleting the app |
+| Followed builds | `followedRuns` | app preferences | when the build ends |
+| Recent searches | `recentSearches` | app preferences | by you |
+| Lock and privacy settings | `lockGraceMinutes`, `lockOnOpen`, `biometricsOnly`, `strictKeys`, `maskNames`, `noSpotlight`, `undoSeconds` | app preferences | deleting the app |
+| Notification settings | `notify`, `notifyFailuresOnly`, `notifyMutedProjects`, `notesMutedUntil`, `quietOn`, `quietFrom`, `quietTo`, `quietWeekend`, `summaryOn`, `summaryTime`, `eveningOn`, `eveningTime`, `focusFailuresOnlySince`, `liveForForeignBuilds`, `badgeFailed`, `notesAskDeclined` | app preferences | deleting the app |
+| What was already notified (so nothing comes twice) | `failureReminded`, `staleNoted`, `queueNoted`, `feedNoted`, `causeMemo`, `lastChangeAt`, `lastSeenAt` | app preferences | overwritten; "Remove all keys" |
+| List settings | `listSort`, `groupByRepo`, `onlyChanged`, `collapsedRepos`, `rowDensity`, `pinnedProjects`, `snoozedProjects`, `todayCardDark`, `hapticsOff`, `showTips` | app preferences | deleting the app |
+| Key and limit health | `keyHealth.limits`, `keySavedAt.<host>`, `githubLimitUntil`, `keyRefusedNotedOn`, `providerLoadedAt` | app preferences | with the key; "Remove all keys" |
+| Setup and tour state | `setupPending`, `demo`, `demoTourDone`, `demoTourOpened`, `demoTourLog`, `whatsNewSeen`, `ignoreLink`, `ignoreMacLink`, `usedQRCodes` (ids of the last 20 QR codes, no keys) | app preferences | deleting the app |
+| Background and widget timing | `backgroundLastRun`, `widgetReloadAt` | app preferences | overwritten |
+| Settings your company set (MDM) | `com.apple.configuration.managed` (read), `com.apple.feedback.managed` (written: problems with those settings) | app preferences, set by iOS | with the MDM profile |
+
+"Remove all keys" is Settings → "Remove all keys from this device": it also clears the list, the caches, the widget
+snapshot, notifications and the notes. Settings stay until the app is deleted. "App preferences" is the app's own
+UserDefaults file. iOS protects it with the app's default Data Protection class
+(readable after the first unlock since the phone started). `scripts/check-device-data.py` checks that every key and file
+the code uses is a row of this table.
+
+What the App Group holds: only `snapshot.json` (project names, states, the next steps of a few builds) and the widgets'
+filter. Widgets and Live Activities read it; they have no keys and make no requests.
+
+### Backups and a new iPhone
+
+An iCloud or Finder backup holds the app preferences. It holds no key (`ThisDeviceOnly`), no cached list, no build log
+and no widget snapshot (all left out of backups). On a new iPhone from a backup you get your settings, notes and
+notification inbox back, and enter or hand over your keys again (the Mac's iPhone link, a QR code or typing).
+
+## Local features: notifications, Live Activities, Siri, Spotlight, Handoff
+
+- **Notifications** are local: the app schedules them itself after a background refresh. There is no push service and no
+  device token; `registerForRemoteNotifications` is not in the code (`check-gates.py`). With "Unlock on open" or hidden
+  names they carry no project name.
+- **Live Activities** are started with `pushType: nil` and updated by the app; no push token leaves the phone.
+- **Siri and Shortcuts** answer on the device from the app's data. iOS may process what you say to Siri; the app
+  hands it nothing.
+- **Spotlight**: the index lives on the device (not in iCloud) and holds the project name, the platform and the domain,
+  no commit text. Turn it off under Settings → Privacy (`noSpotlight`), or by MDM; hidden names remove it.
+- **Handoff** and notification taps carry the project key only (`userInfo` = `project`), checked by `check-gates.py`.
+
+## For IT: networks, VPN and device management
+
+- **Firewall and proxy**: allow `api.vercel.com`, `api.render.com` and `api.github.com` over HTTPS (443). Links the person
+  taps open in the browser (`vercel.com`, `dashboard.render.com`, `github.com`, status pages, `deploycenter.app`). The Mac
+  side needs more hosts (the CLI, update check, opt-in hosts): see [SECURITY.md](../SECURITY.md); keep the rules apart.
+- **TLS inspection**: a company proxy that re-signs TLS needs its root certificate installed and trusted on the device
+  (by MDM). Without it the app shows a certificate error; it has no exception for it.
+- **Per-app VPN**: the app uses the standard URL loading system, so a per-app VPN or an always-on VPN applies without
+  anything special in the app.
+- **DNS over HTTPS / TLS profiles** set by MDM apply as well; the app does its own DNS nowhere.
+- **Wi-Fi and cellular**: the same requests go over both. The refresh in the background is up to iOS (Background App
+  Refresh, Low Data Mode); a typical refresh of 20 projects is a few dozen requests and a few hundred kilobytes, a day of
+  background refreshes well under 10 MB. Build logs are the large answers (up to a few MB) and load only when opened.
+- **Managed Open In**: sharing uses the standard share sheet, so a "managed open in" restriction of your MDM applies to
+  exported files and shared logs.
+- **iCloud Keychain**: the Mac's iPhone link uses an iCloud Keychain item, end-to-end encrypted by Apple. A company that
+  forbids iCloud Keychain on managed devices can hand keys over by QR code or have them typed in.
+- **Data residency**: the app stores nothing outside the device. Where Vercel, Render and GitHub keep your project data is
+  set in your accounts there; the app changes nothing about it.
+- **Status pages and dashboards** are only opened in the browser when you tap them, never fetched by the app.
+- **Captive portals and offline**: without a network the app shows its last list with its age and one offline banner,
+  not an error per project.
+
+The settings an MDM can set for the app (role, lock, hidden names, what may be done from the phone) are described in
+`ios/Config/managed-app-config.xml`. Network trouble in a company network: [TROUBLESHOOTING.md](TROUBLESHOOTING.md#iphone-in-a-company-network).

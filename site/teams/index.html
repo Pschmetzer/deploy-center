@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For teams and companies · Deploy Center</title>
+<meta name="description" content="Deploy Center for a team or a company: approvals, freezes, a hash-chained journal, an iPhone app without a server, evidence for an audit.">
+<meta name="author" content="Deploy Center">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://deploycenter.app/teams/">
+<link rel="alternate" hreflang="en" href="https://deploycenter.app/teams/">
+<link rel="alternate" hreflang="de" href="https://deploycenter.app/de/teams/">
+<link rel="alternate" hreflang="x-default" href="https://deploycenter.app/teams/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Deploy Center">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="For teams and companies · Deploy Center">
+<meta property="og:description" content="Deploy Center for a team or a company: approvals, freezes, a hash-chained journal, an iPhone app without a server, evidence for an audit.">
+<meta property="og:url" content="https://deploycenter.app/teams/">
+<meta property="og:image" content="https://deploycenter.app/img/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="For teams and companies · Deploy Center">
+<meta name="twitter:description" content="Deploy Center for a team or a company: approvals, freezes, a hash-chained journal, an iPhone app without a server, evidence for an audit.">
+<meta name="twitter:image" content="https://deploycenter.app/img/og.png">
+<meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
+<link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/img/icon-64.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<script>try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+[
+ {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "For teams and companies",
+  "headline": "For teams and companies",
+  "description": "Deploy Center for a team or a company: approvals, freezes, a hash-chained journal, an iPhone app without a server, evidence for an audit.",
+  "url": "https://deploycenter.app/teams/",
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "dateModified": "2026-12-19",
+  "author": {
+   "@type": "Person",
+   "name": "Patrick Schmetzer",
+   "url": "https://github.com/Pschmetzer/deploy-center"
+  },
+  "publisher": {
+   "@type": "Organization",
+   "name": "Deploy Center",
+   "url": "https://deploycenter.app/"
+  }
+ },
+ {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+   {
+    "@type": "ListItem",
+    "position": 1,
+    "name": "Home",
+    "item": "https://deploycenter.app/"
+   },
+   {
+    "@type": "ListItem",
+    "position": 2,
+    "name": "For teams and companies",
+    "item": "https://deploycenter.app/teams/"
+   }
+  ]
+ }
+]
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="top" aria-label="Main"><div class="wrap">
+  <a class="brand" href="/"><img src="/img/icon-64.png" width="24" height="24" alt=""><span>Deploy Center</span></a>
+  <div class="links"><a href="/docs/getting-started/">Docs</a><a href="/guides/">Guides</a><a href="/vercel-build-cost-calculator/">Calculator</a><a class="opt" href="https://github.com/Pschmetzer/deploy-center">GitHub</a><a class="dl" href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download</a></div>
+</div></nav>
+
+<main id="main" class="wrap narrow"><article>
+<p class="crumbs"><a href="/">Home</a></p>
+<h1>For teams and companies</h1>
+<p class="answer">Deploy Center has no server and no account, so a team adds it without a new vendor: a shared rules file in the repo, approvals and freezes, a journal that shows changes, and an iPhone app that deploys only after Face ID. It is a tool, not a certified service.</p>
+<p class="langnote"><a href="/de/teams/" hreflang="de" lang="de">Deutsche Fassung</a></p>
+<h2 id="what-you-get">What a team gets</h2>
+<ul>
+  <li><b>Rules in the repo.</b> A <code>deploy-center.json</code> next to the code says which projects need an approval, when deploys are frozen and who only watches. Every Mac and every iPhone reads the same file. <a href="/docs/team/">Team mode</a></li>
+  <li><b>Two-person rule.</b> A production deploy waits for an approval from a second person with write access, on the newest commit, for a limited time. <code>--force</code> needs a reason and is written down.</li>
+  <li><b>A journal that shows changes.</b> Each start, rollback and cancel is one line, hash-chained, so a removed or edited line shows. <a href="/docs/journal/">The deploy journal</a></li>
+  <li><b>The iPhone app without a server.</b> Keys stay on the device, every deploy and rollback asks for Face ID, the app talks to the three API hosts only, and a company's MDM can set the role, the app lock and hidden names. <a href="/docs/iphone-data/">Data and network of the iPhone app</a></li>
+  <li><b>Evidence in minutes.</b> <code>deploys compliance</code> says which controls hold; <code>deploys compliance evidence</code> writes the journal, the rules that applied and a sample of production deploys with their approvals into one folder with checksums.</li>
+</ul>
+<h2 id="for-security">For security and data protection</h2>
+<ul>
+  <li><a href="/docs/compliance/">Compliance</a>: which SOC 2, ISO 27001, NIS2 and DORA controls the app helps with, policy templates and logs for a SIEM.</li>
+  <li><a href="/docs/privacy-enterprise/">Data protection in a company</a>: GDPR templates (records of processing, a short DPIA, a deletion concept).</li>
+  <li><a href="/docs/security-questionnaire/">Security questionnaire</a>: short answers for a vendor review, and the iPhone app's bill of materials.</li>
+  <li><a href="/docs/security-model/">Security model</a>: what the Mac app and the CLI read, store and send.</li>
+</ul>
+<h2 id="not">What it is not</h2>
+<p>Deploy Center is not certified, and using it does not make a company compliant: standards certify organisations, not tools. It keeps no central log and enforces nothing at the host; someone with a key can still deploy from the host's dashboard, and <code>deploys compliance</code> finds such deploys afterwards. There is no paid plan, no support contract and no service level: it is an open-source project under the MIT license.</p>
+
+</article></main>
+
+<footer class="site"><div class="wrap">
+  <div class="cols">
+    <div><h2>Guides</h2><ul>
+      <li><a href="/guides/disable-vercel-auto-deploy/">Disable Vercel auto-deploy</a></li>
+      <li><a href="/guides/stop-vercel-building-every-push/">Stop Vercel building every push</a></li>
+      <li><a href="/guides/vercel-ignored-build-step/">Vercel Ignored Build Step</a></li>
+      <li><a href="/guides/render-auto-deploy-off/">Turn off Render auto-deploy</a></li>
+      <li><a href="/guides/netlify-stop-builds/">Stop Netlify builds</a></li>
+      <li><a href="/guides/vercel-build-minutes-and-build-queue/">Vercel build minutes and the build queue</a></li>
+      <li><a href="/guides/deploy-to-vercel-from-github-actions/">Deploy to Vercel from GitHub Actions</a></li>
+      <li><a href="/guides/skip-vercel-previews-for-bots-and-agents/">Skip Vercel previews for bots and agents</a></li>
+      <li><a href="/guides/ignored-build-step-or-auto-deploy-off/">Ignored Build Step or auto-deploy off</a></li>
+      <li><a href="/guides/cloudflare-pages-stop-builds/">Stop Cloudflare Pages builds</a></li>
+      <li><a href="/guides/aws-amplify-disable-auto-build/">Disable AWS Amplify auto-build</a></li>
+      <li><a href="/guides/digitalocean-app-platform-deploy-on-push/">Stop DigitalOcean App Platform builds</a></li>
+      <li><a href="/guides/coolify-auto-deploy-off/">Coolify: Auto Deploy off</a></li>
+      <li><a href="/guides/roll-back-vercel-render-deployment/">Roll back a Vercel or Render deploy</a></li>
+      <li><a href="/guides/reduce-vercel-costs/">Reduce Vercel costs</a></li>
+      <li><a href="/guides/auto-fix-failed-vercel-builds-with-claude/">Auto-fix failed builds with Claude</a></li>
+      <li><a href="/guides/deploy-hooks/">Deploy hooks for any host</a></li>
+      <li><a href="/claude-code/">Deploy Center + Claude Code</a></li>
+      <li><a href="/vercel-build-cost-calculator/">Build cost calculator</a></li>
+      <li><a href="/blog/ai-coding-agents-build-bill/">AI coding agents and your build bill</a></li>
+      <li><a href="/guides/">All guides</a></li>
+    </ul></div>
+    <div><h2>Deploy Center</h2><ul>
+      <li><a href="/">Home</a></li>
+      <li><a href="/blog/">Blog</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center/releases/latest">Download for Mac</a></li>
+      <li><a href="https://github.com/Pschmetzer/deploy-center">GitHub</a></li>
+      <li><a href="/docs/changelog/">Changelog</a></li>
+      <li><a href="/llms.txt">llms.txt</a></li>
+    </ul></div>
+    <div><h2>Legal</h2><ul>
+      <li><a href="/impressum.html">Impressum</a></li>
+      <li><a href="/privacy.html">Privacy</a></li>
+    </ul></div>
+  </div>
+  <p class="fine">Deploy Center · free and open source (MIT) · not affiliated with Vercel, Render, Netlify, Cloudflare, AWS, DigitalOcean, Coolify, Fly.io, Railway, Heroku, Google, Koyeb, Northflank, Deno, GitHub, GitLab or Anthropic. Claude is a trademark of Anthropic.</p>
+</div></footer>
+<script src="/js/site.js" defer></script>
+</body>
+</html>

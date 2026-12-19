@@ -16,6 +16,10 @@ python3 -I ios/Tests/check-privacy.py
 python3 -I ios/Tests/check-hosts.py
 # Face ID before every write, links that start nothing, keys on this device only, no names on the lock screen.
 python3 -I ios/Tests/check-security.py
+# Every API call and every place data is kept is documented; no third-party code (docs/IPHONE-DATA.md).
+python3 -I ios/Tests/check-gates.py
+python3 -I ios/Tests/check-deps.py
+python3 -I scripts/check-device-data.py
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 # The screenshot comparison of ios/smoke.sh, on tiny made-up pictures.
