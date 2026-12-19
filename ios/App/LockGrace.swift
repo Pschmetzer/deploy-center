@@ -23,6 +23,31 @@ enum UndoWindow {
     static func steps(_ seconds: Int) -> Int { max(seconds, 0) * 4 }
 }
 
+/// The lock rule of each account (ideas 74 A32): a company account can ask for Face ID every time while a personal one
+/// keeps its grace. With "All" accounts shown, the strictest rule of the accounts on screen wins.
+enum AccountLock {
+    struct Rule: Equatable {
+        var always: Bool = false          // Face ID on every open
+        var graceMinutes: Int = 15
+        var biometricsOnly: Bool = false  // no device passcode
+    }
+
+    static func strictest(_ rules: [Rule]) -> Rule {
+        guard let first = rules.first else { return Rule() }
+        return rules.dropFirst().reduce(first) { a, b in
+            Rule(always: a.always || b.always, graceMinutes: min(a.graceMinutes, b.graceMinutes), biometricsOnly: a.biometricsOnly || b.biometricsOnly)
+        }
+    }
+
+    /// The rule for a company account: always, no grace, unless the MDM says otherwise.
+    static func company(managedGrace: Int?) -> Rule { Rule(always: managedGrace == nil, graceMinutes: managedGrace ?? 0, biometricsOnly: false) }
+
+    /// Whether the app asks again after being away since <since>.
+    static func asks(_ r: Rule, since: Date, now: Date) -> Bool {
+        r.always || LockGrace.expired(since: since, now: now, minutes: r.graceMinutes)
+    }
+}
+
 /// How long a note (not an error: that stays until closed) stays on screen (IDEEN-74 ui 1613, 1614, 1621).
 enum ToastTiming {
     /// 5 s and 1 s more per 20 characters, at most 12 s; with Switch Control 20 s; with VoiceOver 30 s.
