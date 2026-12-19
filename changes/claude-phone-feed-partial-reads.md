@@ -1,0 +1,1 @@
+- `deploys phone-feed --refresh` keeps the older certificate list when a host could not be read (`deploys domains --json` now says `complete`), so an expiring certificate no longer drops out of the iPhone feed; savings are unknown instead of $0 while no saving has a price.
