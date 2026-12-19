@@ -30,8 +30,9 @@ ci
 ci-health
 ci-minutes
 claim
+claude-report
 claude-quality
-claude-usage
+>claude-usage
 clean
 cloud-fit
 cloud-move

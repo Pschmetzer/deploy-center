@@ -1417,6 +1417,24 @@ const tools = [
       ...(a.project !== undefined && a.project !== null ? ["--project", checkProject(a.project)] : []), "--top", String(checkRange(a.top, "top", 10, 999)), "--json"])),
   },
   {
+    name: "deploys_claude_report",
+    description:
+      "One day of Claude Code on this Mac (deploys claude-report --json): tokens and the estimated cost (API list prices) by model, the pull requests the sessions linked " +
+      "and how many are merged (asked with gh unless offline), the builds that failed (the journal), `waitedMin` (how long sessions waited for the user, each pause up to 4 hours) " +
+      "and the top 3 `wasters` with their hints (model does not fit the task, too long, no edit and no pull request). From the local transcripts; no message text. Read-only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        yesterday: { type: "boolean", description: "Yesterday instead of today." },
+        offline: { type: "boolean", description: "Do not ask GitHub whether the pull requests are merged." },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Claude daily report", ...READ, openWorldHint: true },
+    json: true,
+    run: async (a) => JSON.stringify(await jsonOf(["claude-report", ...(a.yesterday === true ? ["--yesterday"] : []), ...(a.offline === true ? ["--offline"] : []), "--json"])),
+  },
+  {
     name: "deploys_long_sessions",
     description:
       "Claude Code sessions on this Mac that grew too long or took on several tasks (deploys long-sessions --json): the context of the last answer, all tokens, answers, prompts, " +

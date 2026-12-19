@@ -38,7 +38,7 @@ ls_judge() {
           (select(($s.prs | length) > $l.prsMax) | "\($s.prs | length) pull requests"),
           (select($gapTasks > 1 and $gapTasks > ($s.branches | length) and $gapTasks > ($s.prs | length))
             | "\($gapTasks - 1) new task\(if $gapTasks > 2 then "s" else "" end) after a pause of \($l.taskGapMin) min or more") ] as $r
-      | ($s | del(.prompt, .file, .gaps, .tools, .models)) + {tasks: $tasks, reasons: $r, long: ($r | length > 0)})
+      | ($s | del(.prompt, .file, .gaps, .waits, .tools, .models)) + {tasks: $tasks, reasons: $r, long: ($r | length > 0)})
     | map(select($all == 1 or .long))
     | {limits: $l, long: map(select(.long)) | length, sessions: sort_by(-(.reasons | length), -.context)}'
 }

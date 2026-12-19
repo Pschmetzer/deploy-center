@@ -38,8 +38,9 @@ mc_rule() {
 # {session, project, file, model, models, answers, outTokens, tokens, toolCalls, tools, files, edits, errors,
 #  started, last, prompt (the first prompt, lower case, first 600 characters: for matching only, never printed),
 #  prompts (prompts typed, not tool results), context (the last answer's input, cache read and write: the context in
-#  use), compactions, branches (git branches it ran on), prs ([{repo, number}] it linked), gaps (seconds of quiet before
-#  each later prompt of 40 characters or more)}. lib/x-long-sessions.sh and lib/x-claude-report.sh read it too.
+#  use), compactions, branches (git branches it ran on), prs ([{repo, number, t}] it linked), gaps (seconds of quiet before
+#  each later prompt of 40 characters or more), waits ([{t, s}]: each later prompt and the seconds it came after the
+#  step before it: how long the session waited for you)}. lib/x-long-sessions.sh and lib/x-claude-report.sh read it too.
 cs_facts() {
   local root days="${1:-1}" since f
   root="$(cu_projects)"; [ -d "$root" ] || return 0
@@ -81,7 +82,9 @@ cs_facts() {
          context: ($ans[-1].message.usage | ((.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0))),
          compactions: ([$l[] | select(.isCompactSummary == true or .type == "summary")] | length),
          branches: ([$l[] | .gitBranch // empty | select(. != "" and . != "HEAD")] | unique),
-         prs: ([$l[] | select(.type == "pr-link") | {repo: (.prRepository // ""), number: (.prNumber // null)}] | unique),
+         prs: ([$l[] | select(.type == "pr-link") | {repo: (.prRepository // ""), number: (.prNumber // null),
+                 t: ((.timestamp // "") | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null))}] | unique_by([.repo, .number])),
+         waits: [$prompts[1:][] | select(.t != null) | .t as $t | {t: $t, s: ($t - ([$times[] | select(. < $t)] | max // $t))}],
          gaps: [$prompts[1:][] | select(.t != null and .n >= 40) | .t as $t | ($t - ([$times[] | select(. < $t)] | max // $t))]}' "$f" 2>/dev/null
   done
 }
@@ -109,7 +112,7 @@ mc_judge() {
          elif $f == "haiku" and ($want | rank) > 1 and ($c.size == "large" or $c.size == "hard") then "hint"
          elif $f == "haiku" then "ok"
          else "info" end) as $v
-      | ($s | del(.prompt, .file)) + $c + {family: $f, verdict: $v, suggest: (if $v == "ok" then null else $want end)})
+      | ($s | del(.prompt, .file, .gaps, .waits)) + $c + {family: $f, verdict: $v, suggest: (if $v == "ok" then null else $want end)})
     | map(select($all == 1 or .verdict != "ok"))
     | {rule: ($r | del(.smallWords, .hardWords)), hints: map(select(.verdict == "hint")) | length,
        sessions: sort_by(if .verdict == "hint" then 0 elif .verdict == "info" then 1 else 2 end, .last) }'

@@ -197,6 +197,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_now()` | `deploys now --json` | Was wartet, was fehlschlägt, Speed-Modus und Festplatte auf einen Blick. |
 | `deploys_whatsnew(version?, since?)` | `deploys whatsnew --json` | Was sich in der installierten Version geändert hat (oder seit einer älteren), aus dem CHANGELOG. |
 | `deploys_prs_usage(days?)` | `deploys prs-usage --days 7 --json` | Claude-Läufe und Tokens der Konflikt-Fixes je Repo. |
+| `deploys_claude_report(yesterday?, offline?)` | `deploys claude-report --json` | Ein Tag Claude Code: Tokens und geschätzte Kosten, verlinkte und gemergte Pull Requests, fehlgeschlagene Builds, Wartezeit auf dich, die 3 größten Verschwender mit Hinweisen. Nur lesend. |
 | `deploys_claude_usage(days?, today?, project?, top?)` | `deploys claude-usage --json` | Tokens und geschätzte Kosten der Claude-Code-Sitzungen auf diesem Mac je Modell, Projekt, Tag und Sitzung, aus den lokalen Verläufen. |
 | `deploys_model_check(days?, all?)` | `deploys model-check --json` | Claude-Code-Sitzungen, deren Modell nach der Regel in model-rule.json nicht zur Aufgabe passt, mit vorgeschlagenem Modell. Nur ein Hinweis. |
 | `deploys_long_sessions(days?, all?)` | `deploys long-sessions --json` | Claude-Code-Sitzungen, die zu lang wurden oder mehrere Aufgaben haben, mit Gründen und dem Hinweis, zu archivieren und neu zu starten. Nur ein Hinweis. |
