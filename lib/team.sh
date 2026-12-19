@@ -1,15 +1,14 @@
 # shellcheck shell=bash
-# Team mode for `deploys`, without a server: a shared config in each repo, observers, and the
-# two-person rule. Sourced by `deploys` (it needs CONFIG_DIR, REPOS, die and mtime from there).
-# See docs/TEAM.md. Nothing here starts a build; it only decides whether one may start.
+# Team mode for `deploys`, without a server: a shared config in each repo, observers, and the two-person rule. Sourced by
+# `deploys` (it needs CONFIG_DIR, REPOS, die and mtime from there). See docs/TEAM.md. Nothing here starts a build; it only
+# decides whether one may start.
 #
-# The shared file is deploy-center.json (or .deploy-center.json) at a repo root, on the default
-# branch, read with `gh api .../contents` and kept for ten minutes in $CONFIG_DIR/team-cache.
-# Merge order, lowest first: what the platform says < the repo file's defaults < the repo file's
-# entry for the project < this Mac's files (vercel-repos.json, ignored.json, window.json,
-# overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local
-# number counts only when it is higher) and `observers` (all lists are joined). --force is the
-# way past a missing approval, and it is journaled.
+# The shared file is deploy-center.json (or .deploy-center.json) at a repo root, on the default branch, read with `gh api
+# .../contents` and kept for ten minutes in $CONFIG_DIR/team-cache. Merge order, lowest first: what the platform says <
+# the repo file's defaults < the repo file's entry for the project < this Mac's files (vercel-repos.json, ignored.json,
+# window.json, overrides.json). Two values this Mac can only tighten, never loosen: `approvals` (a local number counts
+# only when it is higher) and `observers` (all lists are joined). --force is the way past a missing approval, and it is
+# journaled.
 
 TEAM_CACHE="$CONFIG_DIR/team-cache"
 TEAM_TTL="${DEPLOYS_TEAM_TTL:-600}"; case "$TEAM_TTL" in ''|*[!0-9]*) TEAM_TTL=600 ;; esac   # "10m" is not seconds
@@ -134,9 +133,8 @@ team_sources() {
 # The GitHub login of whoever runs this, kept for an hour. Empty when gh cannot tell.
 team_me() {
   local f="$TEAM_CACHE/me"; team_cache_dir
-  # Per gh login: after `gh auth switch` (which rewrites gh's hosts.yml) or with another GH_TOKEN,
-  # the old name must not count. Without asking gh: a hash of the token variables (never the
-  # token itself), and the age of hosts.yml.
+  # Per gh login: after `gh auth switch` (which rewrites gh's hosts.yml) or with another GH_TOKEN, the old name must not
+  # count. Without asking gh: a hash of the token variables (never the token itself), and the age of hosts.yml.
   # shasum (macOS), else sha256sum, else cksum (minimal Linux images): never one file for all logins.
   local key hosts; key="$(printf '%s' "${GH_TOKEN:-}${GITHUB_TOKEN:-}" \
     | { if command -v shasum >/dev/null 2>&1; then shasum; elif command -v sha256sum >/dev/null 2>&1; then sha256sum; else cksum; fi; } 2>/dev/null \
@@ -201,16 +199,7 @@ def iphone($at): if type != "object" then "\($at): must be an object" else
     (("allowDeploy","allowRollback","biometricsOnly") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at).\($k): true or false"),
     (select(has("maxBulk")) | .maxBulk | int(1; 100; "\($at).maxBulk")), (select(has("breakGlassPerDay")) | .breakGlassPerDay | int(0; 10; "\($at).breakGlassPerDay")),
     (select(has("hours")) | .hours | window("\($at).hours")) end;
-# The policy parts (ios/App/Policy.swift, lib/x-policy.sh, docs/POLICY.md): what previews, rollbacks and many projects at once need.
-def bool($at): if type == "boolean" then empty else "\($at): true or false" end;
-def policy($at; $ok): if type != "object" then "\($at): must be an object" else unknown($ok; "\($at).") ,
-    (select(has("approvals")) | .approvals | int(0; 10; "\($at).approvals")), (select(has("max")) | .max | int(1; 500; "\($at).max")),
-    (select(has("allow")) | .allow | bool("\($at).allow")), (select(has("window")) | .window | bool("\($at).window")) end;
 def common($at):
-    (select(has("previewPolicy")) | .previewPolicy | policy("\($at)previewPolicy"; ["approvals","window"])),
-    (select(has("rollbackPolicy")) | .rollbackPolicy | policy("\($at)rollbackPolicy"; ["allow","approvals"])),
-    (select(has("bulkPolicy")) | .bulkPolicy | policy("\($at)bulkPolicy"; ["max","approvals"])),
-    (select(has("requireTicket")) | .requireTicket | bool("\($at)requireTicket")),
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
     (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
     (select(has("blockOnChangesRequested")) | select(.blockOnChangesRequested | type != "boolean") | "\($at)blockOnChangesRequested: true or false"),
@@ -286,12 +275,9 @@ team_invite() {
   echo "  deploys team doctor                                     # checks your GitHub login and the shared file"
 }
 
-# With --json one object: {login, repos:[{repo, path, problems, defaultBranch, protected, codeowners …}]}. Each repo with a file is
-# also asked for its default branch (the file is read from there), its protection and CODEOWNERS (lib/x-policy.sh).
 team_doctor() {
-  local me src r out bad=0 extra
-  me="$(team_me)"
-  if [ "${json:-0}" = 1 ]; then team_doctor_json "$me"; return; fi
+  local me src r out bad=0
+  me="$(team_me)"; if [ "${json:-0}" = 1 ] && declare -F team_doctor_json >/dev/null; then team_doctor_json "$me"; return; fi   # lib/x-policy.sh
   if [ -n "$me" ]; then echo "GitHub: signed in as $me"; else echo "GitHub: gh cannot tell who you are (gh auth login)"; bad=1; fi
   src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
   while IFS= read -r r; do
@@ -299,32 +285,12 @@ team_doctor() {
     if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
       out="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null)" || out="the file could not be checked"
       if [ -z "$out" ]; then jq -r '"\(.repo): \(.path) ok"' <<< "$r"
-      else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi
-      if declare -F policy_doctor_repo >/dev/null; then
-        extra="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")")"
-        jq -r '"\(.repo): read from the default branch \(.defaultBranch)\(if .protected then " (protected)" else "" end)\(if .codeowners then ", CODEOWNERS: " + (.codeowners | join(" ")) else "" end), \(.observers) observer(s)", (.repo as $r | .problems[] | "\($r): note: \(.)")' <<< "$extra"
-      fi
+      else bad=1; printf '%s\n' "$out" | sed "s|^|$(jq -r '"\(.repo): \(.path): "' <<< "$r")|"; fi; ! declare -F policy_doctor_lines >/dev/null || policy_doctor_lines "$r"   # lib/x-policy.sh
     # A name that is not read (a GitLab path) is no problem of the setup.
     elif [ "$(jq -r '(.error // "") | . != "" and (startswith("not a GitHub owner/name") | not)' <<< "$r")" = true ]; then bad=1; jq -r '"\(.repo): \(.error)"' <<< "$r"
     else jq -r '"\(.repo): \(.note // .error // "no deploy-center.json")"' <<< "$r"; fi
   done < <(jq -c '.[]' <<< "$src")
   return "$bad"
-}
-team_doctor_json() {
-  local src r rows='[]' o
-  src="$(DEPLOYS_TEAM_REFRESH=1 team_sources)"
-  while IFS= read -r r; do
-    [ -n "$r" ] || continue
-    if [ "$(jq -r 'has("config")' <<< "$r")" = true ]; then
-      o="$(jq -c .config <<< "$r" | jq -r "$TEAM_VALIDATE" 2>/dev/null | jq -R -s -c 'split("\n") | map(select(. != ""))')" || o='["the file could not be checked"]'
-      if declare -F policy_doctor_repo >/dev/null; then
-        o="$(policy_doctor_repo "$(jq -r .repo <<< "$r")" "$(jq -r .path <<< "$r")" "$(jq -c .config <<< "$r")" | jq -c --argjson e "$o" '. + {errors:$e, ok:($e == [])}')"
-      else o="$(jq -c --argjson e "$o" '{repo, path, errors:$e, ok:($e == [])}' <<< "$r")"; fi
-    else o="$(jq -c '{repo, path:null, errors:(if .error and ((.error | startswith("not a GitHub owner/name")) | not) then [.error] else [] end), note:(.note // .error // "no deploy-center.json"), ok:true} | .ok = (.errors == [])' <<< "$r")"; fi
-    rows="$(jq -c --argjson o "$o" '. + [$o]' <<< "$rows")"
-  done < <(jq -c '.[]' <<< "$src")
-  jq -nc --arg me "$1" --argjson r "$rows" '{login:(if $me == "" then null else $me end), repos:$r, ok:($me != "" and all($r[]; .ok))}'
-  [ "$(jq -r --arg me "$1" --argjson r "$rows" -n '$me != "" and all($r[]; .ok)')" = true ]
 }
 
 # The merge itself. Every value comes with where it came from: {value, from}.
@@ -424,11 +390,10 @@ def resolve($n):
 
 # The effective config as JSON. Arguments: extra "name=owner/repo@branch@platform" entries for
 # projects this Mac knows only from the platform (a Render service), for one deploy.
-# One merge per process: repos_json, team_ignored, team_group and the rest each asked for the
-# whole merge again. Most of them run in $(...), where a variable set inside is lost, so the
-# first plain call (no extra projects) writes it to team-cache/eff.<pid> ($$ is the same in every
-# subshell, a child process has its own), with the environment it was made in as the first line;
-# a call in another environment merges anew. Writing team or readonly config calls
+# One merge per process: repos_json, team_ignored, team_group and the rest each asked for the whole merge again. Most of
+# them run in $(...), where a variable set inside is lost, so the first plain call (no extra projects) writes it to
+# team-cache/eff.<pid> ($$ is the same in every subshell, a child process has its own), with the environment it was made
+# in as the first line; a call in another environment merges anew. Writing team or readonly config calls
 # team_eff_forget; deploys removes the file on exit, and leftovers go after an hour.
 # The pid alone is not enough: a later run may get the same pid and find an old file. The token
 # is made once per process (subshells share it, a child process makes its own).
