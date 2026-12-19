@@ -25,6 +25,18 @@ enum Spoken {
         return failed.isEmpty ? L("Nothing failed.", "Nichts ist fehlgeschlagen.")
             : L("Failed: \(names).", "Fehlgeschlagen: \(names).")
     }
+    /// " Deploys are closed: <reason>. On call: <name>." from the Mac's phone feed (IDEEN-73 146), to follow an answer.
+    /// Empty when there is no feed, it is older than a day, or it says neither; the on-call name stays out when names are hidden.
+    static func feedNotes(_ f: PhoneFeed?, now: Date = Date(), hideNames: Bool = false) -> String {
+        guard let f, f.fresh(now: now) else { return "" }
+        var out = ""
+        if f.freeze?.closedNow == true {
+            let reason = f.freeze?.reason.flatMap { $0.isEmpty ? nil : $0 }
+            out += " " + (reason.map { L("Deploys are closed: \($0).", "Deploys sind gesperrt: \($0).") } ?? L("Deploys are closed.", "Deploys sind gesperrt."))
+        }
+        if !hideNames, let n = f.oncall?.name, !n.isEmpty { out += " " + L("On call: \(n).", "Bereitschaft: \(n).") }
+        return out
+    }
     /// " Likely cause: …" for the first failed project; nothing when none is known or names are hidden.
     static func cause(_ text: String?, hideNames: Bool) -> String {
         guard !hideNames, let t = text, !t.isEmpty else { return "" }

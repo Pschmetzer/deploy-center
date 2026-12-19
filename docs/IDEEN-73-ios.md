@@ -74,7 +74,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 23. [Mac·S] Ersparnis-Zeile „seit … gespart“ aus `cost`. Ort: `ListExtras.swift`. — ✅ FeedWords: Ersparnis-Zeile
 24. [Mac·S] Freeze-Banner über der Liste mit Grund und Ende. Ort: `ProjectList.swift`. — ✅ FeedWords: Sperrzeile mit Grund (nur Text, kein eigenes Banner)
 25. [Mac·S] Chip „Bereitschaft: <Name>“ (maskiert bei Namen verbergen). Ort: `ListExtras.swift`. — ✅ FeedWords: Bereitschaft, bei verborgenen Namen weggelassen
-26. [Cloud·S] Suchbegriff `is:frozen` in der Syntax (Logik). Ort: `ios/App/ListQuery.swift`. Nutzen: wie Mac.
+26. [Cloud·S] ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) Suchbegriff `is:frozen` in der Syntax (Logik). Ort: `ios/App/ListQuery.swift`. Nutzen: wie Mac.
 27. [Mac·M] Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen). Ort: `ProjectRow.swift`, Einstellung.
 28. [Mac·S] Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text. Ort: `ListExtras.swift`.
 29. [Mac·M] „Seit dem letzten Öffnen neu“-Trenner in der Liste. Ort: `ProjectList.swift`, `ListMore.swift`.
@@ -100,7 +100,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 46. [Mac·M] Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen). Ort: `ClientGitHub.swift`. Nutzen: 72-H124.
 47. [Mac·S] „Zuletzt grün“ mit Zeit und Commit oben im Verlauf. Ort: `DeployHistory.swift`. — ✅ „Zuletzt grün“ im Verlauf (HistoryTrend.lastGreen)
 48. [Mac·S] Build-Log: Zeilen falten (Abhängigkeiten installieren). Ort: `DeployHistory.swift` BuildLogView.
-49. [Cloud·S] Logik: Log-Abschnitte erkennen (install, build, deploy) aus Zeilenmustern. Ort: `ios/App/HistoryInsight.swift`.
+49. [Cloud·S] ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build, deploy) aus Zeilenmustern. Ort: `ios/App/HistoryInsight.swift`.
 50. [Mac·S] Fehlerzeile hervorheben mit Erklärung aus `FailureHint`. Ort: `DeployHistory.swift`.
 51. [Mac·M] Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt). Ort: `ProjectDetail.swift`.
 52. [Mac·S] Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt). Ort: `ProjectDetail.swift`.
@@ -109,7 +109,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 55. [Mac·M] PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App). Ort: `PreviewListView`.
 56. [Mac·S] Teilen des Status-Bilds mit Dunkel-Variante. Ort: `StatusCard.swift`.
 57. [Mac·S] Detail zeigt „im Freeze-Fenster deployt“ an Verlaufseinträgen. Ort: `DeployHistory.swift`.
-58. [Cloud·S] Logik: liegt ein Zeitpunkt in einem Freeze-Fenster (aus Feed-Daten). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
+58. [Cloud·S] ✅ (`PhoneFeed.closed(at:)` in `shared/PhoneFeed.swift`: bekannt bis zur nächsten Änderung des Fensters, sonst nil; Tests in `ios/Tests/main.swift`) Logik: liegt ein Zeitpunkt in einem Freeze-Fenster (aus Feed-Daten). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
 59. [Mac·S] Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen. Ort: `HealthViews.swift`.
 60. [Mac·S] Notiz-Vorlage „Post-Mortem“ nach einem Rollback. Ort: `NoteSection`.
 
@@ -117,19 +117,19 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 
 61. [Mac·S] Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“). Ort: `Asks.swift`.
 62. [Mac·M] Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus). Ort: `PhoneStore.deploy`.
-63. [Cloud·S] Feed-Feld `readonly` (Mac im Beobachter-Modus). Ort: phone-feed.
+63. [Cloud·S] ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im Beobachter-Modus). Ort: phone-feed.
 64. [Mac·S] Face ID mit `LAContext.localizedFallbackTitle` leer bei „Nur Biometrie“. Ort: `PhoneStore.authenticate`.
 65. [Mac·S] `LAContext.evaluatedPolicyDomainState` merken: neue Gesichter/Finger → Schlüssel erneut bestätigen. Ort: `PhoneStore.swift`, `Keychain.swift`.
 66. [Mac·M] Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“. Ort: `Keychain.swift`.
 67. [Mac·S] Rollback-Frage zeigt „im Freeze-Fenster“ deutlich rot. Ort: `Asks.swift`.
 68. [Mac·S] Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
 69. [Mac·M] Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server). Ort: `ClientVercel.deployBody` (meta-Feld).
-70. [Cloud·S] CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta). Ort: `lib/x-journal-tail.sh`.
+70. [Cloud·S] ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta). Ort: `lib/x-journal-tail.sh`.
 71. [Mac·S] Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv). Ort: `PhoneStore.swift`.
 72. [Mac·S] Doppel-Bestätigung bei mehr als 5 Projekten auf einmal. Ort: `deployMany`. — ✅ BatchGuard: zweite Face-ID-Frage über 5 Projekte (PhoneStore.deployMany)
 73. [Mac·S] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. Ort: `UndoWait.swift`, `LiveDeploy.swift`.
 74. [Mac·S] Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. Ort: `Clients.swift`. — ⏭ teilweise: ScopeHint (Guards.swift) fertig, APIError kennt den Anbieter nicht; offen
-75. [Cloud·S] Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
+75. [Cloud·S] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 76. [Mac·S] Biometrie-Sperre nach drei Fehlversuchen für 1 min in der App. Ort: `PhoneStore.authenticate`. — ✅ AuthLockout (ios/App/Guards.swift, PhoneStore.authenticate)
 77. [Mac·S] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). Ort: `SetupGuideView.swift`.
 78. [Mac·M] Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID). Ort: `ClientVercel.swift`.
@@ -151,10 +151,10 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 91. [Mac·S] Mitteilung nennt bei „Namen verbergen“ nur die Zahl („2 Projekte fehlgeschlagen“). Ort: `Notes.swift`.
 92. [Mac·S] Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`.
 93. [Mac·S] Inbox durchsuchen. Ort: `NoteInboxView.swift`. — ✅ Suche im Mitteilungsverlauf (NoteInboxView)
-94. [Cloud·S] Inbox-Suche als reine Funktion mit Test. Ort: `ios/App/NoteExtras.swift`.
+94. [Cloud·S] ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test. Ort: `ios/App/NoteExtras.swift`.
 95. [Mac·S] Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
 96. [Mac·S] Morgenbericht nennt Bereitschaft und Freeze des Tages. Ort: `MorningSummaryNote.swift`.
-97. [Cloud·S] Morgenbericht-Text mit Bereitschaft/Freeze (rein, Zahlen und Rollen, keine Projektnamen). Ort: `ios/App/NoteRules.swift`.
+97. [Cloud·S] ✅ (`MorningSummary.text(…, closed:)`: „Deploys gesperrt“, wenn etwas wartet; Bereitschaft bleibt draußen, weil ein Name keine Rolle ist. Anschluss in `MorningSummaryNote` (Mac)) Morgenbericht-Text mit Bereitschaft/Freeze (rein, Zahlen und Rollen, keine Projektnamen). Ort: `ios/App/NoteRules.swift`.
 98. [Mac·S] Stumm für die Dauer eines Fokus „Schlafen“ automatisch. Ort: `FocusFilter.swift`.
 99. [Mac·S] Gruppierung „Zusammenfassung“: drei Fehler in 5 min → eine Mitteilung. Ort: `NotePlan.swift`.
 100. [Cloud·S] Logik für die Bündelung (Fenster, Zähler). Ort: `ios/App/NotePlan.swift`.
@@ -167,15 +167,15 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 104. [Mac·S] Ende-Zustand „live“ bleibt 15 min, „fehlgeschlagen“ 1 h mit Knopf „Log“. Ort: `LiveDeploy.swift`.
 105. [Mac·S] Rollback-Activity in Orange statt Blau. Ort: `LiveActivityWidget.swift`.
 106. [Mac·S] Live Activity zeigt die Zahl der Commits, die live gehen. Ort: `DeployActivity.swift`.
-107. [Mac·S] Stale-Date setzen, damit eine hängende Activity nicht ewig läuft. Ort: `LiveDeploy.swift`.
-108. [Cloud·S] Logik: Stale-Date aus üblicher Bauzeit × 3 (rein). Ort: `ios/App/HistoryInsight.swift`.
+107. [Mac·S] ✅ (schon da: `LiveDeploy.content` setzt `staleDate` 90 s nach jeder Aktualisierung, `DeployActivity.staleAfter`) Stale-Date setzen, damit eine hängende Activity nicht ewig läuft. Ort: `LiveDeploy.swift`.
+108. [Cloud·S] ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr verfolgte Activity länger frisch) Logik: Stale-Date aus üblicher Bauzeit × 3 (rein). Ort: `ios/App/HistoryInsight.swift`.
 109. [Mac·M] Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack). Ort: `LiveDeploy.swift`.
 110. [Mac·S] Smart-Stack-Relevanz der Activity bei Fehler höher. Ort: `LiveDeploy.swift`.
 111. [Mac·S] Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac). Ort: Prüfung im Simulator.
 112. [Mac·S] Activity zeigt bei „Namen verbergen“ keinen Domain-Link (gibt es) und keinen Commit-Titel. Ort: `LiveDeploy.swift`.
 113. [Mac·S] Knopf „Folgen beenden“ in der Activity. Ort: `ios/Common`.
-114. [Mac·S] Gebündelte Activity zeigt „3 von 5 live“. Ort: `PhoneStore` Batch.
-115. [Cloud·S] Text „3 von 5 live“ als reine Funktion mit Test. Ort: `shared/Words.swift`.
+114. [Mac·S] ✅ (schon da: `LiveDeploy.batchWords`, „3 von 7 live“) Gebündelte Activity zeigt „3 von 5 live“. Ort: `PhoneStore` Batch.
+115. [Cloud·S] ✅ (`ActivityWords.batch` in `ios/App/NoteRules.swift`, Test in `ios/Tests/main.swift`) Text „3 von 5 live“ als reine Funktion mit Test. Ort: `shared/Words.swift`.
 
 ## G. Widgets, Steuerelemente, StandBy
 
@@ -210,9 +210,9 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 141. [Mac·M] App-Entity `ProjectEntity` mit `IndexedEntity` für Spotlight und Apple Intelligence. Ort: `Intents.swift`.
 142. [Mac·S] Kurzbefehl-Ausgabe als strukturierte Werte (Anzahl, Namen) für Automationen. Ort: `Intents.swift`.
 143. [Mac·S] Kurzbefehl-Automation „wenn ich ins Büro komme: Was wartet?“ als Vorlage in der Doku. Ort: `docs/IPHONE.md` (Text Cloud).
-144. [Cloud·S] Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag). Ort: `docs/IPHONE.md`.
+144. [Cloud·S] ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag). Ort: `docs/IPHONE.md`.
 145. [Mac·S] Siri-Antworten mit maskierten Namen bei „Namen verbergen“. Ort: `Spoken.swift`.
-146. [Cloud·S] Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein, beide Sprachen). Ort: `ios/App/Spoken.swift`.
+146. [Cloud·S] ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein, beide Sprachen). Ort: `ios/App/Spoken.swift`.
 147. [Mac·S] Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`. Ort: `ios/App/AppShortcuts.xcstrings`.
 148. [Mac·M] Visual Intelligence: Screenshot eines Build-Logs → passende Erklärung (App Intent). ⏭ noch keine stabile API für Drittanbieter-Text.
 149. [Mac·S] Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
@@ -264,7 +264,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 186. [Mac·S] App-Umschalter-Abdeckung auch ohne „Beim Öffnen entsperren“ optional. Ort: `Overlays.swift`.
 187. [Mac·S] Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Log-Ansicht verdecken. Ort: `DeployHistory.swift`.
 188. [Mac·S] QR-Scan: `once`-Kennung merken und doppelte Codes ablehnen (Feld gibt es). Ort: `ConnectMac.swift`.
-189. [Cloud·S] Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln. Ort: `ios/Tests/`.
+189. [Cloud·S] ✅ (`ios/Tests/check-qr-rules.py`, in `tests/ios-rule-tests.sh`) Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln. Ort: `ios/Tests/`.
 190. [Mac·S] Datenschutz-Manifest: Begründung für `UserDefaults` mit App-Group (1C8F.1) prüfen. Ort: `PrivacyInfo.xcprivacy`.
 
 ## L. Qualität und Prüfungen
@@ -276,7 +276,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 195. [Cloud·S] ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests). Ort: ci-local.
 196. [Mac·M] Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments). Ort: Demo.
 197. [Mac·S] Snapshot-Tests der neuen Feed-Ansichten (smoke.sh). Ort: `ios/smoke.sh`.
-198. [Cloud·S] `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe). Ort: scripts.
+198. [Cloud·S] ✅ (`scripts/check-appstore.py` BUILT) `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe). Ort: scripts.
 199. [Mac·S] Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit. Ort: widgets.
 200. [Cloud·S] ✅ (`ios/README*.md` (#2142)) Doku-Abschnitt „Sicherheitsregeln des iPhone-Codes“ für Beitragende. Ort: `ios/README.md` (+ .de).
 
@@ -287,24 +287,24 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 203. [Cloud·S] ✅ (`docs/IPHONE*.md` „Was der Mac beisteuert“) `docs/IPHONE.md`/`.de.md`: Abschnitt „Was der Mac mitgibt“. Ort: docs.
 204. [Cloud·S] ✅ (`docs/CLI*.md`) `docs/CLI.md`/`.de.md`: `deploys phone-feed`. Ort: docs.
 205. [Cloud·S] ✅ (Leitfaden EN/DE, Abschnitt 6) Website-Leitfaden „Deploy from iPhone“: Abschnitt Sicherheit (Face ID, Sperrbildschirm, keine Server). Ort: `site/guides/`.
-206. [Cloud·S] App-Store-Text: Satz zu Freeze, TLS, Bereitschaft vom Mac (erst wenn die iOS-Seite gebaut ist). Ort: `ios/AppStore/en.md`, `de.md`.
+206. [Cloud·S] ✅ (`ios/AppStore/en.md`, `de.md`) App-Store-Text: Satz zu Freeze, TLS, Bereitschaft vom Mac (erst wenn die iOS-Seite gebaut ist). Ort: `ios/AppStore/en.md`, `de.md`.
 207. [Cloud·S] ✅ (`ios/AppStore/*.md`; dabei korrigiert: die Live-Aktivität nennt mit „Beim Öffnen entsperren“ kein Projekt) App-Store-Text: „Keys stay on this device, Face ID before every change“ deutlicher. Ort: `ios/AppStore/*.md`.
 208. [Cloud·S] Vergleichsseite iPhone-Apps (Rev, Vercelios, Netli.fyi, RenDeploy) sachlich, ohne fremde Marken als eigene. Ort: `site/compare/`.
 209. [Cloud·S] ✅ (`docs/FAQ*.md`) FAQ: „Warum keine Push-Live-Activity?“ (kein Server). Ort: `docs/FAQ.md`.
 210. [Cloud·S] ✅ (`docs/FAQ*.md`) FAQ: „Was sieht man auf dem Sperrbildschirm?“. Ort: `docs/FAQ.md`.
 211. [Cloud·S] ✅ (`SECURITY.md` „On the iPhone itself“) `SECURITY.md`: Abschnitt iPhone-App (Schlüssel, Face ID, Mitteilungen). Ort: SECURITY*.md.
 212. [Cloud·S] ✅ (`site/privacy.html`, `site/datenschutz.html` (Sperrbildschirm genauer; Feed folgt mit der Mac-Seite)) Datenschutzseite: Phone-Feed bleibt in iCloud Keychain, kein Server. Ort: `site/privacy.html`, `site/datenschutz.html`.
-213. [Cloud·S] `llms.txt`: iPhone-Seite verlinken. Ort: `site/llms.txt`.
+213. [Cloud·S] ✅ (schon da: `site/llms.txt` verlinkt /docs/iphone/ und den iPhone-Guide) `llms.txt`: iPhone-Seite verlinken. Ort: `site/llms.txt`.
 214. [Cloud·S] ✅ (`docs/GLOSSARY*.md`: „Beim Öffnen entsperren“, „Nur Face ID oder Touch ID“) Glossar: Freeze-Fenster, Phone-Feed, Bereitschaft. Ort: `docs/GLOSSARY*.md`.
 
 ## N. Barrierefreiheit und Sprache
 
 215. [Mac·S] Feed-Zahlen mit `accessibilityLabel` als ganzer Satz. Ort: `ListExtras.swift`.
-216. [Cloud·S] Texte für Feed-Werte in beiden Sprachen als reine Funktionen (Plural, null = „unbekannt“). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
+216. [Cloud·S] ✅ (schon da: `ios/App/FeedWords.swift`, Plural, fehlender Teil gibt keine Zeile; Tests in `ios/Tests/main.swift`) Texte für Feed-Werte in beiden Sprachen als reine Funktionen (Plural, null = „unbekannt“). Ort: `shared/DeploySnapshotPhoneFeed.swift`.
 217. [Mac·S] Kontrast des Freeze-Banners 4,5:1 (Contrast.swift). Ort: `Contrast.swift`.
 218. [Mac·S] Reduzierte Bewegung: keine Sparkline-Animation. Ort: `ListExtras.swift`.
 219. [Mac·S] Sprachsteuerung: Namen der Knöpfe eindeutig („Deploy Projekt A“). Ort: `ProjectRow.swift`.
-220. [Cloud·S] `check-strings.py` deckt `shared/` mit `text(en, de)`-Paaren ab (prüfen, ergänzen). Ort: scripts.
+220. [Cloud·S] ✅ (schon abgedeckt: `shared/` steht in der Standardliste, `w(`/`L(` werden geprüft; `shared/` hat keine eigenen Textpaare) `check-strings.py` deckt `shared/` mit `text(en, de)`-Paaren ab (prüfen, ergänzen). Ort: scripts.
 
 ## Sicherheits- und Datenschutz-Review des iOS-Codes (19.12.2026)
 

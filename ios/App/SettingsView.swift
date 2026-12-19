@@ -48,7 +48,7 @@ struct SettingsView: View {
     /// Typed but not saved: swiping the sheet away must not throw it away silently.
     private var dirty: Bool { Key.allCases.contains { (fields[$0] ?? "") != (saved[$0] ?? "") } }
     /// Scopes that can change repos: more than the phone needs (it only reads GitHub).
-    private var writeScopes: [String] { (githubScopes ?? []).filter { ["repo", "workflow", "write:packages", "delete_repo", "admin:org"].contains($0) } }
+    private var writeScopes: [String] { (githubScopes ?? []).filter { ["repo", "public_repo", "workflow", "write:packages", "delete_repo", "admin:org"].contains($0) } }
 
     private func field(_ k: Key) -> Binding<String> { Binding(get: { fields[k] ?? "" }, set: { fields[k] = $0 }) }
     /// Minutes of the day as the time a DatePicker shows.

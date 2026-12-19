@@ -749,6 +749,10 @@ check(QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeI
 check(QueueAlarm.take("dpl_1", rules) && !QueueAlarm.take("dpl_1", rules), "queue alarm once per deploy")
 rules.removePersistentDomain(forName: "deploycenter-tests-rules")
 check(MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00") == nil && MorningSummary.text(waiting: 3, failed: 1, asOf: "7:00")?.contains("3") == true, "summary: nothing to tell, counts")
+check(MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00", closed: true).map { $0.components(separatedBy: ", ").count == 2 } == true
+      && MorningSummary.text(waiting: 0, failed: 1, asOf: "7:00", closed: true).map { !$0.contains(",") } == true
+      && MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00", closed: true) == nil
+      && MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00", closed: nil) == MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00"), "summary: deploys closed only when something waits")
 check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
 check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
       && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")
@@ -757,6 +761,35 @@ check(causeLine?.hasPrefix("Error: Cannot find module x") == true && causeLine?.
 check(NoteCause.line(lines: ["all fine"], errorAt: nil, german: false) == nil, "failure note: nothing to say")
 check(ActivityWords.usual(nil) == "" && ActivityWords.usual(41).hasSuffix("40 s") && ActivityWords.usual(200).hasSuffix("3 min"), "usual build time")
 check(ActivityWords.rolledBack(to: "abcdef1234").hasSuffix("abcdef1") && !ActivityWords.rolledBack(to: nil).hasSuffix(" "), "rolled back to the commit")
+// Build log parts (IDEEN-73 49): Vercel and Render lines, each part once, up to the next one.
+let vLog = ["Cloning github.com/example/app (branch main)", "Cloning completed: 412ms", "Running \"install\" command: `npm install`...",
+            "added 812 packages", "Running \"npm run build\"", "> next build", "Deploying outputs...", "Done"]
+check(LogSections.sections(vLog) == [.init(kind: .clone, start: 0, end: 2), .init(kind: .install, start: 2, end: 4),
+                                      .init(kind: .build, start: 4, end: 6), .init(kind: .deploy, start: 6, end: 8)], "log parts: Vercel")
+let rLog = ["==> Cloning from https://github.com/example/app", "==> Running build command 'npm ci; npm run build'...", "npm ERR! missing script: build",
+            "==> Running build command 'npm run build'..."]
+check(LogSections.sections(rLog) == [.init(kind: .clone, start: 0, end: 1), .init(kind: .build, start: 1, end: 4)], "log parts: Render, a part named once")
+check(LogSections.sections(["npm ERR! missing script: build", "  error: cloning failed"]).isEmpty && LogSections.sections([]).isEmpty, "log parts: none without their lines")
+check(LogSections.sections(DemoData.log(DemoData.projects()[0])).map(\.kind) == [.clone, .install, .build], "log parts: the demo log")
+check(ActivityWords.batch(live: 3, failed: 0, total: 5).hasPrefix("3 ") && ActivityWords.batch(live: 3, failed: 0, total: 5).hasSuffix("5 live")
+      && !ActivityWords.batch(live: 3, failed: 0, total: 5).contains(","), "deploy all: 3 of 5 live, no failures named")
+check(ActivityWords.batch(live: 3, failed: 2, total: 5).contains("5 live, 2 "), "deploy all: the failures follow the count")
+// Siri: the freeze and who is on call, from the Mac's feed (IDEEN-73 146).
+do {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    var f = PhoneFeed(format: PhoneFeed.format, version: 1, at: ISO8601DateFormatter().string(from: now.addingTimeInterval(-600)))
+    check(Spoken.feedNotes(f, now: now).isEmpty && Spoken.feedNotes(nil, now: now).isEmpty, "spoken feed: nothing to say")
+    f.freeze = PhoneFeed.Freeze(closedNow: true, reason: "Release week"); f.oncall = PhoneFeed.OnCall(name: "Ada")
+    let said = Spoken.feedNotes(f, now: now)
+    check(said.hasPrefix(" ") && said.contains("Release week") && said.hasSuffix("Ada."), "spoken feed: the freeze with its reason, then who is on call")
+    check(!Spoken.feedNotes(f, now: now, hideNames: true).contains("Ada") && Spoken.feedNotes(f, now: now, hideNames: true).contains("Release week"), "spoken feed: no name when names are hidden")
+    f.freeze = PhoneFeed.Freeze(closedNow: true, reason: ""); f.oncall = nil
+    check(!Spoken.feedNotes(f, now: now).contains(":"), "spoken feed: an empty reason is left out")
+    f.freeze = PhoneFeed.Freeze(closedNow: false, reason: "Release week")
+    check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: an open window says nothing")
+    f.freeze = PhoneFeed.Freeze(closedNow: true); f.at = ISO8601DateFormatter().string(from: now.addingTimeInterval(-2 * 86_400))
+    check(Spoken.feedNotes(f, now: now).isEmpty, "spoken feed: a feed two days old says nothing")
+}
 // Siri: "is it live?" and the rows of the card under an answer.
 var up = PhoneProject(provider: .vercel, id: "prj_live", name: "harbor")
 up.deployable = true; up.liveState = "READY"; up.latestState = "READY"; up.liveSha = "a"; up.headSha = "a"; up.liveAt = Date(timeIntervalSince1970: 1)
@@ -1218,6 +1251,14 @@ do {
     check(FeedWords.lines(PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z"), hideNames: false, now: now).isEmpty, "feed: no parts, no lines")
     check(FeedWords.bars(feed!.deploys?.perDay)?.count == 14 && FeedWords.bars([0, 0]) == nil && FeedWords.bars(nil) == nil, "feed: sparkline bars")
     check(feed!.expiring(within: 14).count == 1 && feed!.expiring(within: 200).count == 2, "feed: expiring domains, unknown left out")
+    // The golden file: closed now (15:00), opens again at 18:00 (IDEEN-73 58).
+    let t0 = feed!.atDate!
+    check(feed!.closed(at: t0.addingTimeInterval(3600)) == true && feed!.closed(at: t0.addingTimeInterval(4 * 3600)) == nil
+          && feed!.closed(at: t0.addingTimeInterval(-60)) == nil, "feed: closed until the next change, unknown after it and before the feed")
+    var openFeed = feed!; openFeed.freeze = PhoneFeed.Freeze(configured: false, closedNow: false)
+    check(openFeed.closed(at: t0.addingTimeInterval(86_400)) == false && PhoneFeed(format: PhoneFeed.format).closed(at: t0) == nil, "feed: no window is open; no freeze part is unknown")
+    check(feed?.readonly == PhoneFeed.ReadOnly(on: false, by: nil), "feed: observer mode off in the golden file")
+    check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":1,"readonly":{"on":true,"by":"team"}}"#.utf8))?.readonly?.on == true, "feed: observer mode on reads")
 }
 
 do {
