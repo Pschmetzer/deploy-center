@@ -106,7 +106,7 @@ Durchgesehen: `deploys` (Skript), `app/DeployCenter.swift`, `build.sh`, README.
 77. ★ **Universal-Binary** (Apple Silicon und Intel), heute nur arm64.
 78. ★ **Notarisierung** mit Apple-Entwickler-Konto, dann entfällt „Trotzdem öffnen".
 79. **Homebrew-Cask** (`brew install --cask deploy-center`).
-80. **Automatische Updates** (Sparkle) oder ein Hinweis auf neue Versionen über die GitHub-Releases-API.
+80. ✅ **Automatische Updates** (Sparkle) oder ein Hinweis auf neue Versionen über die GitHub-Releases-API. — Sparkle liest `appcast.xml` (`app/Updater.swift`, `app/SoftwareUpdate.swift`) [dc-task:0911988345]
 81. **GitHub Action**, die beim Versions-Tag baut und den Release anlegt.
 82. **shellcheck** über `deploys` in CI.
 83. **Tests für das Skript** (bats) mit nachgebauten API-Antworten.

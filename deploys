@@ -2216,6 +2216,18 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
         '.fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:"autofix works with GitHub repos only"}]')"
       [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
     fi
+    text="$(mktemp)"
+    trap_fn exit_rm "$text"
+    af_payload "$c" > "$text"
+    # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
+    # for this build, and its commit is not built again by itself (lib/shafail.sh); a later commit is looked at again.
+    local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
+      rm -f "$text"; echo "autofix: $p needs you, code cannot fix it: $human"; [ -z "$dry" ] || continue
+      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg l "${human:0:200}" --argjson t "$now" --arg s "$sha" --arg fx "$(! declare -F error_kind_fix >/dev/null || error_kind_fix database-state)" \
+        '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, sha:$s, at:$t, status:"unsupported", needsHuman:true, errorKind:"database-state", fix:(if $fx == "" then null else $fx end), reason:("needs a person (database): " + $l)}]')"
+      echo "$st" | af_save; ! declare -F shafail_note >/dev/null || shafail_note "$plat" "$p" "$sha"; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
+      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
+    fi
     # One session per project at a time: while the last hand-over of this project still works (no PR, under 90 min), a newer failure waits.
     if [ -z "$again" ] && [ "$(echo "$st" | jq --arg p "$p" --arg pl "$plat" --arg d "$did" --argjson t "$now" --argjson run "$af_run" --arg eng "$eng" '[.fires[] | select(.project == $p and .platform == $pl and .status == "fired" and (.done | not) and .prState == null and .mergedSha == null
         and (if .engine == "local" then (.deployId as $d | $run | index($d)) != null else ((.deployId != $d or $eng == "cloud") and .at > ($t - (if .bisect then 21600 else 5400 end))) end))] | length')" != 0 ]; then echo "autofix: a Claude session still works on the last failure of $p; this one waits."; [ -z "$oname" ] || out="$AF_BUSY"; continue; fi
@@ -2230,19 +2242,7 @@ autofix_run() {  # autofix_run [dry] [<platform> <project> [again]]  (the two: -
       if [ -n "$brake" ]; then echo "autofix: $p waits, the Mac is busy ($brake)."; [ -z "$oname" ] || out=1; break; fi
     fi
     [ "$eng" = local ] || [ -n "$trig" ] || { echo "autofix: no routine set. Run: deploys autofix routine <trig_id>" >&2; rc=1; [ -z "$oname" ] || out="$AF_NO_ROUTINE"; break; }
-    text="$(mktemp)"
-    trap_fn exit_rm "$text"
-    local att; att="$(echo "$st" | af_attempt "$plat" "$p")"
-    af_payload "$c" > "$text"
-    # A failed migration or an unreachable database: a code session cannot fix it (lib/x-error-kind.sh). No cap: said once
-    # for this build, and a later build is looked at again.
-    local human; if declare -F error_kind_needs_human >/dev/null && human="$(error_kind_needs_human < "$text")"; then
-      rm -f "$text"; echo "autofix: $p needs you, code cannot fix it: $human"
-      st="$(echo "$st" | jq --arg d "$did" --arg p "$p" --arg pl "$plat" --arg l "${human:0:200}" --argjson t "$now" \
-        '.fires |= map(select(.deployId != $d)) | .fires += [{deployId:$d, project:$p, platform:$pl, at:$t, status:"unsupported", reason:("needs a person (database): " + $l)}]')"
-      echo "$st" | af_save; af_notify "Autofix: $p needs you: the database step failed (prisma migrate resolve, or check that the database is reachable)."
-      [ -z "$oname" ] || out="$AF_NOT_FAILED"; continue
-    fi; local akind; akind="$(af_kind_of "$text")"; if [ -z "$oname" ] && [ -n "$akind" ] && [ "$(echo "$st" | af_kind_streak "$plat" "$p" "$akind")" -ge 2 ]; then rm -f "$text"; [ -n "$dry" ] || { st="$(echo "$st" | af_kind_pause "$plat" "$p" "$did" "$sha" "$akind" "$now")"; echo "$st" | af_save; af_notify "Autofix: $p failed with the same kind of error ($akind) a third time; paused, it needs you (deploys error-kind $p). deploys autofix --only $plat $p hands it over anyway."; }; echo "autofix: $p: $akind a third time in a row; paused for you, no new Claude run."; continue; fi   # the third same kind: a person (lib/autofixdedup.sh)
+    local att; att="$(echo "$st" | af_attempt "$plat" "$p")"; local akind; akind="$(af_kind_of "$text")"; if [ -z "$oname" ] && [ -n "$akind" ] && [ "$(echo "$st" | af_kind_streak "$plat" "$p" "$akind")" -ge 2 ]; then rm -f "$text"; [ -n "$dry" ] || { st="$(echo "$st" | af_kind_pause "$plat" "$p" "$did" "$sha" "$akind" "$now")"; echo "$st" | af_save; af_notify "Autofix: $p failed with the same kind of error ($akind) a third time; paused, it needs you (deploys error-kind $p). deploys autofix --only $plat $p hands it over anyway."; }; echo "autofix: $p: $akind a third time in a row; paused for you, no new Claude run."; continue; fi   # the third same kind: a person (lib/autofixdedup.sh)
     att="$(af_level "$att" "$text" "$c")"; { printf '%s\n' "$st" | af_escalation "$plat" "$p" "$att" "$sha" >> "$text"; } 2>/dev/null || true
     af_bisect_step "$plat" "$p" "$att" "$sha" "$text" "$c" || { rm -f "$text"; continue; }
     eng="$(af_bisect_engine "$eng" "$plat" "$att")"

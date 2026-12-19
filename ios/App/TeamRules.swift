@@ -37,6 +37,7 @@ enum TeamRules {
 
     struct Entry: Equatable {
         var approvals: Int?
+        var approvalsByDay: ByDay?
         var approvalsValidHours: Int?
         var freeze: [Freeze] = []
         var window: [Window]?
@@ -64,7 +65,16 @@ enum TeamRules {
         var maxBulk: Int?
         /// How often a day the phone may break the glass (deploy through a freeze or a closed window with a reason); 0: never.
         var breakGlassPerDay: Int?
-        static let keys = ["allowDeploy", "hours", "allowRollback", "biometricsOnly", "maxBulk", "breakGlassPerDay"]
+        /// A deploy from the phone needs at least this many approvals (the higher of this and approvals).
+        var approvals: Int?
+        static let keys = ["allowDeploy", "hours", "allowRollback", "biometricsOnly", "maxBulk", "breakGlassPerDay", "approvals"]
+    }
+
+    /// "approvalsByDay": more approvals on some weekdays ({"fri": 2, "tz": "Europe/Berlin"}), the day read in tz (default UTC).
+    struct ByDay: Equatable {
+        var counts: [String: Int] = [:]
+        var tz: String?
+        static let days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
     }
 
     struct File: Equatable {
@@ -80,6 +90,9 @@ enum TeamRules {
     /// The rules for one project: the file's defaults, then its entry for the project.
     struct Rules: Equatable {
         var approvals = 0
+        var approvalsByDay: ByDay?
+        /// iphone.approvals: the phone asks for at least this many.
+        var phoneApprovals: Int?
         var approvalsValidHours: Int?
         var freeze: [Freeze] = []
         var window: [Window]?
@@ -118,7 +131,7 @@ enum TeamRules {
         f.defaults = entry(top, at: "", problems: &f.problems)
         if let p = top["projects"] {
             if let projects = p as? [String: Any] {
-                for (name, value) in projects {
+                for (name, value) in projects.sorted(by: { $0.key < $1.key }) {   // sorted: the problems come in the same order every time
                     guard let o = value as? [String: Any] else { f.problems.append("projects.\(name): must be an object"); continue }
                     f.projects[name] = entry(o, at: "projects.\(name).", problems: &f.problems)
                 }
@@ -165,6 +178,20 @@ enum TeamRules {
         var e = Entry()
         e.approvals = int(o["approvals"], 0...10, at + "approvals", problems: &problems)
         e.approvalsValidHours = int(o["approvalsValidHours"], 1...1_000_000, at + "approvalsValidHours", problems: &problems)
+        if let b = o["approvalsByDay"] {
+            if let d = b as? [String: Any] {
+                var by = ByDay()
+                for k in d.keys.sorted() {
+                    if k == "tz" {
+                        if let z = d[k] as? String, !z.isEmpty, TimeZone(identifier: z) != nil { by.tz = z }
+                        else { problems.append(at + "approvalsByDay.tz: a known time zone such as Europe/Berlin") }
+                    } else if ByDay.days.contains(k) {
+                        if let n = int(d[k], 0...10, at + "approvalsByDay." + k, problems: &problems) { by.counts[k] = n }
+                    } else { problems.append("\(at)approvalsByDay.\(k): unknown key") }
+                }
+                e.approvalsByDay = by
+            } else { problems.append(at + "approvalsByDay: must be an object") }
+        }
         if let z = o["freeze"] {
             if let list = oneOrList(z) {
                 for (i, d) in list.enumerated() {
@@ -218,6 +245,7 @@ enum TeamRules {
                 ph.biometricsOnly = flag("biometricsOnly")
                 ph.maxBulk = int(d["maxBulk"], 1...100, at + "iphone.maxBulk", problems: &problems)
                 ph.breakGlassPerDay = int(d["breakGlassPerDay"], 0...10, at + "iphone.breakGlassPerDay", problems: &problems)
+                ph.approvals = int(d["approvals"], 0...10, at + "iphone.approvals", problems: &problems)
                 if let h = d["hours"] { ph.hours = windows(h, at: at + "iphone.hours", problems: &problems) }
                 e.iphone = ph
             } else { problems.append("\(at)iphone: must be an object") }
@@ -260,6 +288,8 @@ enum TeamRules {
         let p = f.projects[project]
         r.approvals = p?.approvals ?? f.defaults.approvals ?? 0
         r.approvalsValidHours = p?.approvalsValidHours ?? f.defaults.approvalsValidHours
+        r.approvalsByDay = p?.approvalsByDay ?? f.defaults.approvalsByDay
+        r.phoneApprovals = p?.iphone?.approvals ?? f.defaults.iphone?.approvals
         r.freeze = (p?.freezeExempt == true ? [] : f.defaults.freeze) + (p?.freeze ?? [])
         r.window = p?.window ?? f.defaults.window
         r.ignored = p?.ignored ?? false
@@ -286,6 +316,19 @@ enum TeamRules {
         guard r.requireRollbackPlan else { return nil }
         if let t = lastLive, r.rollbackMaxDays.map({ t >= now.addingTimeInterval(-Double($0) * 86400) }) ?? true { return nil }
         return "no successful production deploy in the history to roll back to" + (r.rollbackMaxDays.map { " from the last \($0) days" } ?? "")
+    }
+
+    /// How many approvals a deploy needs at <now> (ideas 74 items 217, 236, 237): approvals, raised by approvalsByDay on
+    /// its day and, from the phone, by iphone.approvals. Never lower than approvals. A zone that cannot be read was
+    /// already a problem of the file (which shuts the deploy); here it reads as UTC.
+    static func approvalsNeeded(_ r: Rules, now: Date, onPhone: Bool) -> Int {
+        var need = r.approvals
+        if let by = r.approvalsByDay {
+            let zone = TimeZone(identifier: by.tz ?? "UTC") ?? TimeZone(identifier: "UTC")!
+            need = max(need, by.counts[parts(now, zone).day] ?? 0)
+        }
+        if onPhone { need = max(need, r.phoneApprovals ?? 0) }
+        return need
     }
 
     // MARK: Clock
@@ -319,7 +362,9 @@ enum TeamRules {
             let s = until.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)
             return f.date(from: s)
         }
-        return f.date(from: until + "T23:59:59Z").map { $0.addingTimeInterval(1) }
+        // Foundation reads 2027-02-29 as 1 March: a day that does not exist is not read at all (nil, which fails closed).
+        guard let d = f.date(from: until + "T23:59:59Z"), f.string(from: d).hasPrefix(until) else { return nil }
+        return d.addingTimeInterval(1)
     }
 
     // MARK: Freeze and window

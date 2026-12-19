@@ -157,4 +157,22 @@ func runTeamRuleTests(fixtures: String) {
     check(TeamRules.rollbackMissing(help, lastLive: nil, now: now) == nil, "requireRollbackPlan: off")
     check(!TeamRules.parse(Data(#"{"requireRollbackPlan": "yes", "projects": {"a": {"freezeExempt": 1}}}"#.utf8)).problems.isEmpty, "requireRollbackPlan, freezeExempt: wrong types are problems")
     check(TeamRules.rules(for: "x", in: TeamRules.parse(Data(#"{"requireRollbackPlan": true}"#.utf8))).requireRollbackPlan, "requireRollbackPlan: true, any age")
+
+    // Ideas 74 items 217, 236, 237: more approvals on a weekday (in the file's zone) and from the phone, never fewer.
+    let byDay = TeamRules.parse(Data(#"{"approvals": 1, "approvalsByDay": {"fri": 2, "sat": 3, "tz": "Europe/Berlin"}, "iphone": {"approvals": 2}, "projects": {"web": {"approvalsByDay": {"mon": 0}}, "api": {"iphone": {"approvals": 0}}}}"#.utf8))
+    check(byDay.problems.isEmpty, "approvalsByDay, iphone.approvals: read without problems (\(byDay.problems))")
+    let shop = TeamRules.rules(for: "shop", in: byDay)
+    let friNoon = at("2026-11-13T11:00:00Z"), friLateUTC = at("2026-11-13T23:30:00Z"), tueNoon = at("2026-11-10T11:00:00Z")
+    check(TeamRules.approvalsNeeded(shop, now: friNoon, onPhone: false) == 2, "approvalsByDay: friday asks for 2")
+    check(TeamRules.approvalsNeeded(shop, now: friLateUTC, onPhone: false) == 3, "approvalsByDay: friday 23:30 UTC is saturday in Berlin")
+    check(TeamRules.approvalsNeeded(shop, now: tueNoon, onPhone: false) == 1, "approvalsByDay: another day keeps approvals")
+    check(TeamRules.approvalsNeeded(shop, now: tueNoon, onPhone: true) == 2, "iphone.approvals: the phone asks for more")
+    check(TeamRules.approvalsNeeded(shop, now: friLateUTC, onPhone: true) == 3, "iphone.approvals: the higher of the two")
+    check(TeamRules.approvalsNeeded(TeamRules.rules(for: "web", in: byDay), now: friNoon, onPhone: false) == 1, "approvalsByDay: a project's entry replaces the top one")
+    check(TeamRules.approvalsNeeded(TeamRules.rules(for: "web", in: byDay), now: at("2026-11-09T11:00:00Z"), onPhone: false) == 1, "approvalsByDay: 0 on a day never lowers approvals")
+    check(TeamRules.approvalsNeeded(TeamRules.rules(for: "api", in: byDay), now: tueNoon, onPhone: true) == 1, "iphone.approvals 0: approvals still count")
+    let badDay = TeamRules.parse(Data(#"{"approvalsByDay": {"friday": 1, "fri": 11, "tz": "Mars/Base"}, "iphone": {"approvals": true}, "projects": {"a": {"approvalsByDay": [2]}}}"#.utf8)).problems
+    check(badDay.contains("approvalsByDay.friday: unknown key") && badDay.contains("approvalsByDay.fri: must be a whole number from 0 to 10")
+          && badDay.contains("approvalsByDay.tz: a known time zone such as Europe/Berlin") && badDay.contains("iphone.approvals: must be a whole number from 0 to 10")
+          && badDay.contains { $0.hasSuffix("approvalsByDay: must be an object") }, "approvalsByDay, iphone.approvals: wrong values are problems (\(badDay))")
 }

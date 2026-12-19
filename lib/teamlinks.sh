@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # The links and the severities of deploy-center.json (docs/TEAM.md, Links and Severities): checked in TEAM_VALIDATE
 # (lib/team.sh, which sources this file) and read by `deploys open <project> runbook|monitoring|...`.
-TEAM_LINK_JQ='
+team_link_jq() { printf '%s' '
 # A link of the team file (runbook, monitoring, dashboard, incident tool, contact): https, no user or password, a host, 500 characters at most.
 def link($at): if type == "string" and length <= 500 and test("^https://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(:[0-9]+)?([/?#][^\\s]*)?$") then empty
     else "\($at): must be an https:// address of at most 500 characters, without a user or password" end;
@@ -10,7 +10,7 @@ def links($at): (("runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","con
 def severities: select(has("severities")) | .severities | if type != "object" then "severities: must be an object" else
     unknown(["sev1","sev2","sev3","sev4"]; "severities."),
     (to_entries[] | select((.value | type == "string" and length > 0 and length <= 200) | not) | "severities.\(.key): a text of 1 to 200 characters") end;
-'
+'; }
 
 # team_link <project> <runbook|monitoring|dashboard|incident|contact>: the project's link of deploy-center.json (its own, else the
 # file's), https only: a team file is written by anyone who may push. Exit 1 with a message when there is none.

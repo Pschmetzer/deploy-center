@@ -18,6 +18,9 @@
       "$ref": "#/$defs/approvals",
       "description": "Default for every project that deploys from this repo."
     },
+    "approvalsByDay": {
+      "$ref": "#/$defs/approvalsByDay"
+    },
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
@@ -487,6 +490,9 @@
         "approvals": {
           "$ref": "#/$defs/approvals"
         },
+        "approvalsByDay": {
+          "$ref": "#/$defs/approvalsByDay"
+        },
         "approvalsValidHours": {
           "$ref": "#/$defs/approvalsValidHours"
         },
@@ -780,6 +786,59 @@
           "minimum": 0,
           "maximum": 10,
           "description": "How often a day the iPhone app may deploy through a freeze or a closed window with a written reason (break glass); 0: never. Not set: never."
+        },
+        "approvals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "A deploy from the iPhone app needs at least this many approvals (the higher of this and approvals). The Mac does not read it."
+        }
+      }
+    },
+    "approvalsByDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "More approvals on some weekdays, e.g. {\"fri\": 2, \"tz\": \"Europe/Berlin\"}: on that day a deploy needs the higher of this and approvals. The day is read in tz (default UTC); an unknown zone keeps the deploy shut. overrides.json can only raise a day.",
+      "properties": {
+        "mon": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "tue": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "wed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "thu": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "fri": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "sat": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "sun": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "tz": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An IANA time zone such as Europe/Berlin."
         }
       }
     },

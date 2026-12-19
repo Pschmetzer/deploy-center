@@ -40,6 +40,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-size.sh` | Keeps the big files from growing without anyone noticing: `deploys` and the Swift files have a line ceiling. |
 | `check-strings.py` | Checks every L("English", "Deutsch") pair in the Swift sources: - neither text is empty - both interpolate the same values: \(n) in one needs \(n) in the other (string literals inside an interpolation, such as n == 1 ? |
 | `check-team-schema.py` | docs/TEAM.md and its German twin keep up with docs/deploy-center.schema.json: every key of the file (top level and a project's entry) is named there in backticks, and every JSON block that is a whole file (it has "$schema",... |
+| `check-tests.py` | The tests of the enterprise logic stay honest (IDEEN-74 U): |
 | `check-token-scopes.py` | The permissions to give a token, in the docs and in the iPhone app, are the same (IDEEN-74 G 518). |
 | `check-workflows.py` | Policy for .github/workflows/*.yml, so the hardening cannot be undone by a later edit: every `uses:` of an outside action is pinned to a 40-character commit SHA, every job has timeout-minutes, every actions/checkout sets... |
 | `ci-local.sh` | The gate before a merge, on your own Mac: CI does not run for every pull request. |
