@@ -239,6 +239,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_limits()` | `deploys limit list --json` | Die Startgrenzen je Stunde oder Tag mit den jetzt gezählten Starts. Nur lesend: keine Grenze wird gesetzt. |
 | `deploys_window_test(when)` | `deploys window test "<when>" --json` | Wäre das Deploy-Fenster um `"fri 16:00"`, `"16:00"` oder `"2026-12-24 16:00"` offen, und welche Regel schließt es. |
 | `deploys_agenda(days?)` | `deploys agenda --days N --json` | Alles, was für die nächsten 1–31 Tage geplant ist (täglicher Deploy, prepare, deploy-at, nächtlich), markiert, wo das Fenster es ablehnen würde. Nur lesend. |
+| `deploys_agents()` | `deploys agents --json` | Die Claude-Code-Subagents (`.claude/agents`) jedes Repos aus `deploys repos`, mit Modell, Tools und Stand, und die, die noch in einem offenen PR warten. Nur lesend; hinzufügen, ändern oder entfernen ist `deploys agents … --yes`. |
 | `deploys_rules_check()` | `deploys rules check --json` | Welche Regel aus `rules.json` auf welches wartende Projekt passt, und was nicht erfüllt ist. |
 | `deploys_locks()` | `deploys lock list --json` | Die mit `deploys lock` gesperrten Projekte, mit Grund, Zeit und wer. Nur lesend: nichts wird gesperrt oder entsperrt. |
 | `deploys_handover(hours?)` | `deploys handover --hours N --json` | Für die nächste Person im Dienst: was noch fehlschlägt, die Notizen, die Zahlen, das Deploy-Fenster und wann es sich das nächste Mal ändert, ein Budget kurz vor dem Ende (1–2160 Stunden, Standard 24). Nur lesend. |
