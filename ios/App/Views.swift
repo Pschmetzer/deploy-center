@@ -63,6 +63,13 @@ struct RootView: View {
                         .accessibilityLabel(L("Recent deploys", "Letzte Deploys"))
                         .accessibilityInputLabels([L("Recent deploys", "Letzte Deploys"), L("Timeline", "Zeitleiste")])
                 }
+                // On the iPad's sidebar there is room: Insights one tap away, not only in Settings (IDEEN-74 ui 1162).
+                if UIDevice.current.userInterfaceIdiom == .pad && store.hasAccount && !store.locked {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { insightsPage = true } label: { Image(systemName: "chart.bar") }
+                            .accessibilityLabel(L("Insights", "Einblicke"))
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { settings = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel(L("Settings", "Einstellungen"))
@@ -175,6 +182,11 @@ struct RootView: View {
             open(name: name, platform: items.first { $0.name == "platform" }?.value)
         }
         .task {
+            // "Show tips again" in Settings: TipKit forgets what was shown only before it starts (IDEEN-74 ui 1171).
+            if UserDefaults.standard.bool(forKey: SettingsView.resetTipsKey) {
+                UserDefaults.standard.removeObject(forKey: SettingsView.resetTipsKey)
+                try? Tips.resetDatastore()
+            }
             try? Tips.configure()
             // The swipe tip waits for the second launch (GuideCards).
             await SwipeTip.opened.donate()

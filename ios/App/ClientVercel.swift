@@ -26,6 +26,15 @@ struct Vercel {
         return (teams.count == 1 ? teams[0].str("id") : nil, teams.count)
     }
 
+    /// The token's teams by name, for the team picker in Settings (IDEEN-74 ui 1092).
+    static func teams(token: String, session: URLSession = HTTP.defaultSession) async throws -> [(id: String, name: String)] {
+        teamList(try await HTTP(base: "https://api.vercel.com", token: token, session: session).get("/v2/teams?limit=100") as? JSON)
+    }
+    static func teamList(_ r: JSON?) -> [(id: String, name: String)] {
+        ((r?["teams"] as? [JSON]) ?? []).compactMap { t in t.str("id").map { ($0, t.str("name") ?? t.str("slug") ?? $0) } }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
     /// The name of the team this client was made for; throws when the id is no team of the token.
     func teamName() async throws -> String {
         let id = team ?? ""
