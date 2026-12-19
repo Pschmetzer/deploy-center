@@ -1,0 +1,1 @@
+- Numbers, dates and times follow the app's language, not the Mac's region: an English app on a German Mac no longer shows "18.784" for eighteen thousand (savings, report minutes, Claude reset times, pull request limits, the iPhone hand-over time, token counts, cost per PR and a few dates).

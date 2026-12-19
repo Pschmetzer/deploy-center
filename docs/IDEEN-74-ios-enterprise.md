@@ -1005,55 +1005,55 @@ diese Lücke zuerst.
 
 ## M. Kosten, Budgets und Kostenstellen
 
-941. Kosten auf dem iPhone über den Mac-Snapshot: `costs: {days7, days30, currency}` (optional). — `shared/DeploySnapshot.swift` — iPhone kennt Kosten ohne neuen Host — S — Cloud
-942. Kosten je Projekt (Top 5) im Snapshot (`topCosts`). — `shared/DeploySnapshot.swift` — teure Projekte sehen — S — Cloud
-943. Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. — `InsightsView.swift` — Überblick — S — Mac
-944. Reine Logik Trend (Prozent, Pfeil, „neu“ bei 0 → x). — `InsightsLogic.swift` — testbar — S — Cloud
-945. Kostenstellen (vom Mac `cost-centers.json`) im Snapshot je Projekt. — `shared/DeploySnapshot.swift` — Zuordnung mobil — S — Cloud
-946. Filter `center:marketing` in der Suche. — `ListQuery.swift` — Kostenstellen-Blick — S — Cloud
-947. Kosten je Kostenstelle als Liste. — Views — Controller — S — Mac
-948. Budget je Kostenstelle (vom Mac `team-budget`) mit Verbrauch in Prozent. — Snapshot, Views — Steuerung — S — Cloud
-949. Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). — `NotePlan.swift` — Frühwarnung (ersetzt ⏭ 72-D77 über Snapshot) — S — Cloud
-950. Reine Logik Budget-Stufen mit Monatswechsel. — `NotePlan.swift` — testbar — S — Cloud
-951. Prognose Monatsende (linear aus bisherigen Tagen). — `InsightsLogic.swift` — Vorausschau — S — Cloud
-952. CLI `deploys forecast` (vorhanden) – gleiche Formel in Swift mit gemeinsamer Fixture. — Tests — Gleichstand — S — Cloud
-953. Kosten pro Deploy (Durchschnitt) je Projekt. — `InsightsLogic.swift` — Effizienz — S — Cloud
-954. Kosten fehlgeschlagener Builds (`x-fail-cost`) im Snapshot. — Snapshot — Verschwendung sichtbar — S — Cloud
-955. „Teuerster Fehler diese Woche“ in Insights. — `InsightsLogic.swift` — gezielt beheben — S — Cloud
-956. Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. — Views — Nutzen belegen (löst 72-A29) — S — Mac
-957. Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. — `ListExtras.swift` — Überblick — S — Mac
-958. Währung aus Snapshot, Formatierung je Gerätesprache. — Views — korrekt — S — Cloud
-959. Kostenanzeige per Rolle/MDM ausblendbar (`showCosts`). — `ManagedConfig.swift` — nicht jeder soll Kosten sehen — S — Cloud
-960. Kosten im Widget (Mittel: 7-Tage-Kosten). — `widgets/` — Überblick — S — Mac
-961. Kosten im Morgenbericht (gestern). — `MorningSummaryNote.swift` — Routine — S — Cloud
-962. Kosten-Export CSV (Projekt, Kostenstelle, Zeitraum, Betrag). — Logik — Controlling — S — Cloud
-963. Kostenstellen-Bericht monatlich als Text zum Teilen. — Logik — Controlling — S — Cloud
-964. CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud
-965. Kostenumlage: Anteil je Kostenstelle in Prozent. — `lib/x-cost-centers.sh` — Weiterverrechnung — S — Cloud
-966. Kostenumlage nach Deploys statt Kosten (Option, für Render ohne Kostenangabe). — `lib/x-cost-centers.sh` — fair — M — Cloud
-967. Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). — neu `lib/x-render-cost.sh` — Render-Kunden — M — Cloud
-968. Preistabelle mit Stand-Datum und Hinweis „Schätzung“. — Daten — Ehrlichkeit — S — Cloud
-969. Prüfung: Preistabelle älter als 180 Tage → Warnung im Check. — `scripts/check-*.py` — aktuell halten — S — Cloud
-970. Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. — `ClientVercel.swift` — Pausierung verstehen — M — Mac
-971. Reine Logik Spend-Status → Text („pausiert ab $X“). — `ProviderRole.swift`-Muster — testbar — S — Cloud
-972. Build-Minuten-Verbrauch (soweit API) je Konto. — `KeyHealth.swift` — Planung — M — Mac
-973. Kosten durch Doppel-Builds (`x-double-builds`) im Snapshot. — Snapshot — Verschwendung — S — Cloud
-974. Empfehlungen zum Sparen (Auto-Deploy aus, Ignored Build Step) als Karte. — Insights — Handlung — S — Cloud
-975. Kosten-Anomalie: Tag > 3× Median → Mitteilung. — `NotePlan.swift` — Frühwarnung — S — Cloud
-976. Reine Logik Anomalie (Median der letzten 14 Tage, mindestens 3 Werte). — `InsightsLogic.swift` — testbar — S — Cloud
-977. CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. — Tests — Gleichstand — S — Cloud
+941. ✅ Kosten auf dem iPhone über den Mac-Snapshot: `costs: {days7, days30, currency}` (optional). — `shared/DeploySnapshot.swift` — iPhone kennt Kosten ohne neuen Host — S — Cloud (über den Phone-Feed statt Snapshot: `costs` 7 Tage, `days30`, `currency`)
+942. ✅ Kosten je Projekt (Top 5) im Snapshot (`topCosts`). — `shared/DeploySnapshot.swift` — teure Projekte sehen — S — Cloud (Phone-Feed `costs.top` (5))
+943. ⏭ Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. — `InsightsView.swift` — Überblick — S — Mac — SwiftUI-Karte braucht Xcode; Zahlen und Trend liefert CostLogic, FeedWords zeigt sie als Zeile.
+944. ✅ Reine Logik Trend (Prozent, Pfeil, „neu“ bei 0 → x). — `InsightsLogic.swift` — testbar — S — Cloud (CostLogic.trend/week)
+945. ✅ Kostenstellen (vom Mac `cost-centers.json`) im Snapshot je Projekt. — `shared/DeploySnapshot.swift` — Zuordnung mobil — S — Cloud (`costs.top[].center`, `costs.centers` (cost-centers.json))
+946. ✅ Filter `center:marketing` in der Suche. — `ListQuery.swift` — Kostenstellen-Blick — S — Cloud (ListSearch `center:`/`kostenstelle:`)
+947. ⏭ Kosten je Kostenstelle als Liste. — Views — Controller — S — Mac — SwiftUI-Liste braucht Xcode; Daten liefert CostLogic.centers/centerReport.
+948. ✅ Budget je Kostenstelle (vom Mac `team-budget`) mit Verbrauch in Prozent. — Snapshot, Views — Steuerung — S — Cloud (`budget.lines` (Projekt- und Team-Linien mit Prozent))
+949. ✅ Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). — `NotePlan.swift` — Frühwarnung (ersetzt ⏭ 72-D77 über Snapshot) — S — Cloud (FeedNotes über CostLogic.budgetNoteId)
+950. ✅ Reine Logik Budget-Stufen mit Monatswechsel. — `NotePlan.swift` — testbar — S — Cloud (CostLogic.budgetStep/budgetNoteId (50/80/100, je Monat))
+951. ✅ Prognose Monatsende (linear aus bisherigen Tagen). — `InsightsLogic.swift` — Vorausschau — S — Cloud (CostLogic.forecast)
+952. ✅ CLI `deploys forecast` (vorhanden) – gleiche Formel in Swift mit gemeinsamer Fixture. — Tests — Gleichstand — S — Cloud (ios/Tests/fixtures/cost-forecast, tests/x/cost-forecast.sh)
+953. ✅ Kosten pro Deploy (Durchschnitt) je Projekt. — `InsightsLogic.swift` — Effizienz — S — Cloud (CostLogic.perDeploy)
+954. ✅ Kosten fehlgeschlagener Builds (`x-fail-cost`) im Snapshot. — Snapshot — Verschwendung sichtbar — S — Cloud (`costs.failedMinutes/failedUsd`, je Projekt `failedUsd`)
+955. ✅ „Teuerster Fehler diese Woche“ in Insights. — `InsightsLogic.swift` — gezielt beheben — S — Cloud (CostLogic.dearestFailure, FeedWords)
+956. ⏭ Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn. — Views — Nutzen belegen (löst 72-A29) — S — Mac — SwiftUI-Ansicht braucht Xcode; die Ersparnis steht schon als Zeile im Feed (FeedWords).
+957. ⏭ Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. — `ListExtras.swift` — Überblick — S — Mac — Kopfzeile ist SwiftUI und braucht Xcode; die Zeile „Builds, 7 Tage“ steht in FeedWords.
+958. ✅ Währung aus Snapshot, Formatierung je Gerätesprache. — Views — korrekt — S — Cloud (CostLogic.money)
+959. ✅ Kostenanzeige per Rolle/MDM ausblendbar (`showCosts`). — `ManagedConfig.swift` — nicht jeder soll Kosten sehen — S — Cloud (ManagedConfig `showCosts`)
+960. ⏭ Kosten im Widget (Mittel: 7-Tage-Kosten). — `widgets/` — Überblick — S — Mac — Widget braucht Xcode; die 7-Tage-Kosten stehen im Feed.
+961. ✅ Kosten im Morgenbericht (gestern). — `MorningSummaryNote.swift` — Routine — S — Cloud (CostLogic.yesterday in MorningSummaryNote)
+962. ✅ Kosten-Export CSV (Projekt, Kostenstelle, Zeitraum, Betrag). — Logik — Controlling — S — Cloud (CostLogic.csv)
+963. ✅ Kostenstellen-Bericht monatlich als Text zum Teilen. — Logik — Controlling — S — Cloud (CostLogic.centerReport)
+964. ⏭ CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). — `lib/x-cost-centers.sh` — Abrechnung — S — Cloud — `deploys costs` liest höchstens 90 Tage und Kosten je Projekt nur der letzten 7 Tage; eine Monatsabrechnung kommt aus der Rechnung des Hosts.
+965. ✅ Kostenumlage: Anteil je Kostenstelle in Prozent. — `lib/x-cost-centers.sh` — Weiterverrechnung — S — Cloud (CostLogic.centers; CLI `share`)
+966. ✅ Kostenumlage nach Deploys statt Kosten (Option, für Render ohne Kostenangabe). — `lib/x-cost-centers.sh` — fair — M — Cloud (`deploys cost-centers --by deploys`)
+967. ⏭ Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). — neu `lib/x-render-cost.sh` — Render-Kunden — M — Cloud — Render rechnet je Instanz und Monat, nicht je Build; eine Preistabelle im öffentlichen Repo wäre eine Schätzung, die schnell veraltet.
+968. ⏭ Preistabelle mit Stand-Datum und Hinweis „Schätzung“. — Daten — Ehrlichkeit — S — Cloud — entfällt mit 967.
+969. ⏭ Prüfung: Preistabelle älter als 180 Tage → Warnung im Check. — `scripts/check-*.py` — aktuell halten — S — Cloud — entfällt mit 967.
+970. ⏭ Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. — `ClientVercel.swift` — Pausierung verstehen — M — Mac — braucht Vercels Billing-API mit Team-Rechten am Mac/iPhone und Xcode; die Textlogik ist da (CostLogic.spendStatus).
+971. ✅ Reine Logik Spend-Status → Text („pausiert ab $X“). — `ProviderRole.swift`-Muster — testbar — S — Cloud (CostLogic.spendStatus)
+972. ⏭ Build-Minuten-Verbrauch (soweit API) je Konto. — `KeyHealth.swift` — Planung — M — Mac — Build-Minuten je Konto gibt es nur über Billing-APIs mit Admin-Rechten; der Feed hat die Minuten aus dem Journal.
+973. ⏭ Kosten durch Doppel-Builds (`x-double-builds`) im Snapshot. — Snapshot — Verschwendung — S — Cloud — `deploys double-builds` zeigt sie am Mac; ohne Preis (Render) wäre im Feed nur eine Zahl ohne Kosten.
+974. ✅ Empfehlungen zum Sparen (Auto-Deploy aus, Ignored Build Step) als Karte. — Insights — Handlung — S — Cloud (CostLogic.tips)
+975. ✅ Kosten-Anomalie: Tag > 3× Median → Mitteilung. — `NotePlan.swift` — Frühwarnung — S — Cloud (FeedNotes `cost-spike`)
+976. ✅ Reine Logik Anomalie (Median der letzten 14 Tage, mindestens 3 Werte). — `InsightsLogic.swift` — testbar — S — Cloud (CostLogic.spike)
+977. ⏭ CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen. — Tests — Gleichstand — S — Cloud — `deploys spikes` zählt Builds je Projekt, die App prüft Kosten je Tag; gleicher Faktor 3, aber andere Größe, daher keine gemeinsame Fixture.
 978. Kosten je Team-Mitglied? ⏭ Überwachungsrisiko; nur je Projekt/Kostenstelle. — — — — —
-979. Kosten je PR (`x-cost-per-pr`) im Detail. — Snapshot — Verständnis — S — Cloud
-980. Kosten seit letztem Deploy (wie viel kosteten die Previews). — Snapshot — Verständnis — S — Cloud
-981. Rechnungs-Monatsende-Erinnerung (Admin): „Kosten prüfen“. — `NotePlan.swift` — Routine — S — Cloud
-982. Doku `docs/COSTS-TEAM.md`? ⏭ in `SAVINGS.md` ergänzen (Kostenstellen, Budgets, iPhone). — Doku — Pflege an einer Stelle — S — Cloud
-983. Kosten in Agentur-Rechnungen: Export je Konto/Kunde. — `lib/x-cost-centers.sh` — Agenturen — S — Cloud
-984. Kosten-Schwellwert pro Projekt (`x-project-budget`) auf dem iPhone als Ampel. — Snapshot — Steuerung — S — Cloud
+979. ⏭ Kosten je PR (`x-cost-per-pr`) im Detail. — Snapshot — Verständnis — S — Cloud — Kosten je PR brauchen die PR-Zuordnung je Projekt; der Feed bleibt klein, `deploys cost-per-pr` zeigt es am Mac.
+980. ⏭ Kosten seit letztem Deploy (wie viel kosteten die Previews). — Snapshot — Verständnis — S — Cloud — braucht Previews je Projekt seit dem letzten Live-Deploy; das liest die App nicht, der Feed bleibt klein.
+981. ✅ Rechnungs-Monatsende-Erinnerung (Admin): „Kosten prüfen“. — `NotePlan.swift` — Routine — S — Cloud (FeedNotes `month-end` (nur Admins))
+982. ✅ Doku `docs/COSTS-TEAM.md`? In `SAVINGS.md` ergänzt (Kostenstellen, Budgets, iPhone). — Doku — Pflege an einer Stelle — S — Cloud (SAVINGS.md „Cost centers, budgets and the iPhone“)
+983. ✅ Kosten in Agentur-Rechnungen: Export je Konto/Kunde. — `lib/x-cost-centers.sh` — Agenturen — S — Cloud (über `deploys cost-centers --csv` mit einer Kostenstelle je Kunde)
+984. ✅ Kosten-Schwellwert pro Projekt (`x-project-budget`) auf dem iPhone als Ampel. — Snapshot — Steuerung — S — Cloud (CostLogic.light, FeedWords)
 985. Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. — `Asks.swift` — Bewusstsein — S — Mac
-986. Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. — `Asks.swift` — Bewusstsein — S — Mac
-987. Kosten-Daten-Alter („Stand vom Mac vor 3 h“). — Views — Ehrlichkeit — S — Cloud
-988. Test: Snapshot ohne Kostenfelder decodiert (ältere Macs). — Tests — kompatibel — S — Cloud
-989. Test: negative oder NaN-Kosten werden verworfen. — Tests — robust — S — Cloud
+986. ⏭ Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. — `Asks.swift` — Bewusstsein — S — Mac — Deploy-Dialog braucht Xcode; der Text ist da (CostLogic.budgetHint).
+987. ✅ Kosten-Daten-Alter („Stand vom Mac vor 3 h“). — Views — Ehrlichkeit — S — Cloud (CostLogic.age)
+988. ✅ Test: Snapshot ohne Kostenfelder decodiert (ältere Macs). — Tests — kompatibel — S — Cloud (cost-tests.swift)
+989. ✅ Test: negative oder NaN-Kosten werden verworfen. — Tests — robust — S — Cloud (CostLogic.clean)
 990. CO₂-Schätzung? ⏭ keine belastbaren Daten der Anbieter. — — — — —
 
 ## N. Berichte
@@ -1332,49 +1332,49 @@ diese Lücke zuerst.
 
 ## V. Widgets, Sperrbildschirm und Mitteilungen im Unternehmen
 
-1241. Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. — `widgets/` — Datenschutz — S — Mac
-1242. Reine Logik Widget-Inhalt nach Policy (Namen, Commits, Kosten). — `shared/` neu `WidgetPolicy.swift` — testbar — S — Cloud
-1243. Widget-Snapshot trägt Policy-Flags (`redacted`). — `shared/DeploySnapshot.swift` — Widgets ohne MDM-Zugriff — S — Cloud
-1244. Widget zeigt „Verwaltet“ dezent bei MDM. — `widgets/` — Transparenz — S — Mac
-1245. Mitteilungs-Vorschau-Policy (none/counts/full) zentral (357). — `NotePlan.swift` — Datenschutz — S — Cloud
-1246. Test: `counts` → „1 Fehler“ ohne Projektnamen. — Tests — korrekt — S — Cloud
-1247. Mitteilungs-Kategorien Enterprise: Freigabe, Policy, Schlüssel, Budget, Freeze – einzeln abschaltbar. — `NotePlan.swift` — keine Flut — S — Cloud
-1248. Einstellung je Kategorie im Mitteilungsverlauf-Filter. — `NoteInboxView` — Überblick — S — Mac
-1249. Zusammenfassung der Admin-Mitteilungen einmal täglich statt einzeln (Option). — `NotePlan.swift` — Ruhe — S — Cloud
-1250. Reine Logik Bündelung nach Kategorie und Tag. — `NotePlan.swift` — testbar — S — Cloud
-1251. Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). — `Intents.swift` — schneller Wechsel — S — Mac
-1252. Mitteilung beim Ende der eigenen Bereitschaft mit offenen Vorfällen zur Übergabe. — `NotePlan.swift` — saubere Übergabe — S — Cloud
-1253. StandBy-Ansicht ohne Namen nachts (Teamzimmer). — `widgets/` — Datenschutz — S — Mac
+1241. Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. — `widgets/` — Datenschutz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Logik `DeploySnapshot.lockScreen()` (nur Zahlen) ✅
+1242. Reine Logik Widget-Inhalt nach Policy (Namen, Commits, Kosten). — `shared/` neu `WidgetPolicy.swift` — testbar — S — Cloud — ✅ `shared/DeploySnapshotTeam.swift` (`WidgetPolicy`, `forWidgets`)
+1243. Widget-Snapshot trägt Policy-Flags (`redacted`). — `shared/DeploySnapshot.swift` — Widgets ohne MDM-Zugriff — S — Cloud — ✅ `widgetPolicy` im Snapshot mit `redacted`
+1244. Widget zeigt „Verwaltet“ dezent bei MDM. — `widgets/` — Transparenz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; `WidgetPolicy.managed` steht im Snapshot ✅
+1245. Mitteilungs-Vorschau-Policy (none/counts/full) zentral (357). — `NotePlan.swift` — Datenschutz — S — Cloud — ✅ `NoteEnterprise.text(kind:count:project:mode:)` mit MDM-Vorgabe
+1246. Test: `counts` → „1 Fehler“ ohne Projektnamen. — Tests — korrekt — S — Cloud — ✅ `enterprise-tests.swift`
+1247. Mitteilungs-Kategorien Enterprise: Freigabe, Policy, Schlüssel, Budget, Freeze – einzeln abschaltbar. — `NotePlan.swift` — keine Flut — S — Cloud — ✅ `NoteEnterprise.Category`, je Kategorie abschaltbar (`offKey`)
+1248. Einstellung je Kategorie im Mitteilungsverlauf-Filter. — `NoteInboxView` — Überblick — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Kategorien und `offKey` ✅
+1249. Zusammenfassung der Admin-Mitteilungen einmal täglich statt einzeln (Option). — `NotePlan.swift` — Ruhe — S — Cloud — ✅ `NoteEnterprise.route(daily:off:)` und `digestText`
+1250. Reine Logik Bündelung nach Kategorie und Tag. — `NotePlan.swift` — testbar — S — Cloud — ✅ `NoteEnterprise.bundle(calendar:)`
+1251. Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). — `Intents.swift` — schneller Wechsel — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; App Intent; nur lokal, keine Logik nötig
+1252. Mitteilung beim Ende der eigenen Bereitschaft mit offenen Vorfällen zur Übergabe. — `NotePlan.swift` — saubere Übergabe — S — Cloud — ✅ `NoteEnterprise.handover`
+1253. StandBy-Ansicht ohne Namen nachts (Teamzimmer). — `widgets/` — Datenschutz — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; `lockScreen()`/`forWidgets` liefern die namenlose Fassung ✅
 1254. Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht. — — — — —
-1255. Mitteilung „Policy geändert“ beim Wechsel der MDM-Konfiguration (einmal). — `NotePlan.swift` — Transparenz — S — Cloud
-1256. Mitteilungen eines beendeten Kundenkontos verstummen automatisch (R1143). — `NoteRules.swift` — keine Altlasten — S — Cloud
-1257. Badge zählt nur eigene Projekte (Besitzer) – Option. — `PhoneStoreNotes.swift` — Fokus — S — Cloud
-1258. Reine Logik Badge-Zahl nach Besitzer-Filter. — `NoteRules.swift` — testbar — S — Cloud
-1259. Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. — Views — Bereitschaft — S — Mac
-1260. Mitteilungstexte für Enterprise en/de mit check-strings. — Texte — Pflicht — S — Cloud
+1255. Mitteilung „Policy geändert“ beim Wechsel der MDM-Konfiguration (einmal). — `NotePlan.swift` — Transparenz — S — Cloud — ✅ `NoteEnterprise.fingerprint`/`policyChanged` (einmal je Änderung)
+1256. Mitteilungen eines beendeten Kundenkontos verstummen automatisch (R1143). — `NoteRules.swift` — keine Altlasten — S — Cloud — ✅ `NoteEnterprise.silenced`
+1257. Badge zählt nur eigene Projekte (Besitzer) – Option. — `PhoneStoreNotes.swift` — Fokus — S — Cloud — ✅ `NoteEnterprise.badge(me:ownOnly:waiting:)`
+1258. Reine Logik Badge-Zahl nach Besitzer-Filter. — `NoteRules.swift` — testbar — S — Cloud — ✅ `NoteEnterprise.badge`, getestet
+1259. Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac. — Views — Bereitschaft — S — Mac — ⏭ Mac: braucht Xcode und ein Gerät; Ton-Auswahl ist UI
+1260. Mitteilungstexte für Enterprise en/de mit check-strings. — Texte — Pflicht — S — Cloud — ✅ alle Texte `L(…)`, check-strings sauber
 
 ## W. Mac-Brücke für Team-Daten (Snapshot, PhoneLink)
 
-1261. Snapshot-Version 2 mit optionalem Block `team` (Rolle, Freeze, Fenster, Bereitschaft, Budgets), alte Leser ignorieren ihn. — `shared/DeploySnapshot.swift` — ein Weg für Teamdaten — M — Cloud
-1262. Test: Snapshot v2 decodiert in v1-Leser (Widgets älterer Version). — Tests — kompatibel — S — Cloud
-1263. Test: Snapshot v1 decodiert in v2-Leser mit `team == nil`. — Tests — kompatibel — S — Cloud
-1264. Größe des Snapshots begrenzen (z. B. 64 KB), Projekte kappen statt Teamblock. — `shared/DeploySnapshot.swift` — App-Group-Grenzen — S — Cloud
-1265. Snapshot-Alter je Block (`team.at`), damit veraltete Teamregeln erkannt werden. — `shared/DeploySnapshot.swift` — Ehrlichkeit — S — Cloud
-1266. iPhone nutzt Mac-Teamregeln nur, wenn jünger als 1 h, sonst eigene Abfrage oder fail closed. — `Policy.swift` — sicher — S — Cloud
-1267. Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). — Mac `app/` + shared — weniger API-Last am Handy — M — Mac
-1268. Mac schreibt Besitzer und Kostenstelle je Projekt. — Mac + shared — Zuordnung mobil — S — Mac
-1269. Mac schreibt Ersparnis- und Kostenblock (941). — Mac + shared — Kosten mobil — S — Mac
-1270. Mac schreibt Hygiene-Punktzahl (1036). — Mac + shared — Überblick mobil — S — Mac
+1261. Snapshot-Version 2 mit optionalem Block `team` (Rolle, Freeze, Fenster, Bereitschaft, Budgets), alte Leser ignorieren ihn. — `shared/DeploySnapshot.swift` — ein Weg für Teamdaten — M — Cloud — ✅ `DeploySnapshot.version = 2`, `team` und `widgetPolicy` optional
+1262. Test: Snapshot v2 decodiert in v1-Leser (Widgets älterer Version). — Tests — kompatibel — S — Cloud — ✅ `enterprise-tests.swift`
+1263. Test: Snapshot v1 decodiert in v2-Leser mit `team == nil`. — Tests — kompatibel — S — Cloud — ✅ `enterprise-tests.swift`
+1264. Größe des Snapshots begrenzen (z. B. 64 KB), Projekte kappen statt Teamblock. — `shared/DeploySnapshot.swift` — App-Group-Grenzen — S — Cloud — ✅ `DeploySnapshot.capped(maxBytes:)`, 64 KB
+1265. Snapshot-Alter je Block (`team.at`), damit veraltete Teamregeln erkannt werden. — `shared/DeploySnapshot.swift` — Ehrlichkeit — S — Cloud — ✅ `team.at`, `Team.fresh(at:)`
+1266. iPhone nutzt Mac-Teamregeln nur, wenn jünger als 1 h, sonst eigene Abfrage oder fail closed. — `Policy.swift` — sicher — S — Cloud — ✅ `TeamSync.pick` (Mac-Block höchstens 1 h, sonst iPhone oder fail closed)
+1267. Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). — Mac `app/` + shared — weniger API-Last am Handy — M — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.approvals` ✅
+1268. Mac schreibt Besitzer und Kostenstelle je Projekt. — Mac + shared — Zuordnung mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.owners` ✅
+1269. Mac schreibt Ersparnis- und Kostenblock (941). — Mac + shared — Kosten mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Felder `savedMonth`/`spentMonth` ✅
+1270. Mac schreibt Hygiene-Punktzahl (1036). — Mac + shared — Überblick mobil — S — Mac — ⏭ Mac: Schreiber in `app/` braucht Xcode; Feld `team.hygiene` ✅
 1271. Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal (Mac-Widgets) – für iPhone: eigener Abruf. — Doku — Entscheidung — S — Cloud
-1272. iPhone-eigener Abruf der Teamdatei als Hauptweg; Mac-Snapshot nur Ergänzung. — `TeamFile.swift` — unabhängig vom Mac — S — Cloud
-1273. Unterschied Mac-Regel vs. iPhone-Regel anzeigen (unterschiedliche Stände). — `Policy.swift` — Klarheit — S — Cloud
-1274. Mac-CLI exportiert Teamregeln als JSON (`deploys policy export --json`) für Tests und Vergleich. — `lib/x-policy.sh` — Gleichstand prüfbar — M — Cloud
-1275. Vergleichstest: Swift-Ergebnis = CLI-Ergebnis für gemeinsame Fixture-Repos. — Tests — Gleichstand — M — Cloud
-1276. Audit-Import am Mac über geteilten Ordner (Dateien-App → iCloud Drive „Deploy Center/Audit“)? Nur Doku-Weg, App schreibt nur auf Wunsch. — Doku — Sammelstelle — S — Cloud
-1277. Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. — `app/` — ein Blick — M — Mac
-1278. CLI `deploys audit import` erkennt Duplikate (gleiche Kette, erneut importiert). — `lib/x-audit.sh` — sauber — S — Cloud
-1279. Import prüft Gerät-Hash und listet Geräte. — `lib/x-audit.sh` — Inventar — S — Cloud
-1280. Doku: Ablauf „Audit vom iPhone zum Mac“ in `docs/AUDIT.md`. — Doku — Anleitung — S — Cloud
+1272. iPhone-eigener Abruf der Teamdatei als Hauptweg; Mac-Snapshot nur Ergänzung. — `TeamFile.swift` — unabhängig vom Mac — S — Cloud — ✅ `TeamSync.pick` bevorzugt den eigenen Abruf; Doku in `IPHONE-DATA.md`
+1273. Unterschied Mac-Regel vs. iPhone-Regel anzeigen (unterschiedliche Stände). — `Policy.swift` — Klarheit — S — Cloud — ✅ `TeamSync.differences`
+1274. Mac-CLI exportiert Teamregeln als JSON (`deploys policy export --json`) für Tests und Vergleich. — `lib/x-policy.sh` — Gleichstand prüfbar — M — Cloud — ✅ `deploys policy export --json` und `deploys policy rules`
+1275. Vergleichstest: Swift-Ergebnis = CLI-Ergebnis für gemeinsame Fixture-Repos. — Tests — Gleichstand — M — Cloud — ✅ `tests/ios-rule-tests.sh` vergleicht `Policy.export` mit `deploys policy rules` (`tests/fixtures/shared/team-file.json`)
+1276. Audit-Import am Mac über geteilten Ordner (Dateien-App → iCloud Drive „Deploy Center/Audit“)? Nur Doku-Weg, App schreibt nur auf Wunsch. — Doku — Sammelstelle — S — Cloud — ✅ Doku-Weg in `docs/COMPLIANCE.md`; die App schreibt nichts von selbst in iCloud
+1277. Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. — `app/` — ein Blick — M — Mac — ⏭ Mac: Ansicht in `app/` braucht Xcode; `deploys audit imports` listet sie ✅
+1278. CLI `deploys audit import` erkennt Duplikate (gleiche Kette, erneut importiert). — `lib/x-audit.sh` — sauber — S — Cloud — ✅ gab es schon (`audit import` überspringt dieselbe Kette, nimmt bei gewachsener nur das Neue)
+1279. Import prüft Gerät-Hash und listet Geräte. — `lib/x-audit.sh` — Inventar — S — Cloud — ✅ `AuditLog.deviceHash`, `deploys audit imports` listet Geräte
+1280. Doku: Ablauf „Audit vom iPhone zum Mac“ in `docs/AUDIT.md`. — Doku — Anleitung — S — Cloud — ✅ in `docs/COMPLIANCE.md` („The iPhone's audit log on the Mac“) statt eigener AUDIT.md
 
 ## X. Lieferkette und Repository-Sicherheit (lesend, mobil sichtbar)
 

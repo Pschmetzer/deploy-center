@@ -402,7 +402,7 @@ struct ReportBody: View {
 
     /// Measured build minutes: whole minutes, one decimal below ten.
     nonisolated static func mins(_ v: Double) -> String {
-        v < 10 ? v.formatted(.number.precision(.fractionLength(0...1))) : Int(v.rounded()).formatted()
+        v < 10 ? uiNumber(v, digits: 0...1) : uiInt(Int(v.rounded()))
     }
 
     nonisolated static func duration(_ s: Double) -> String {

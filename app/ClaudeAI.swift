@@ -222,8 +222,8 @@ struct ClaudeAISettings: View {
                     VStack(alignment: .leading, spacing: 4) {
                         ProgressView(value: Double(min(s.used, s.cap)), total: Double(max(s.cap, 1)))
                             .tint(s.used >= s.cap ? .red : s.used * 5 >= s.cap * 4 ? .orange : .accentColor)
-                        Text(L("\(s.used.formatted()) of \(s.cap.formatted()) tokens this month (counted on this Mac)",
-                               "\(s.used.formatted()) von \(s.cap.formatted()) Tokens diesen Monat (auf diesem Mac gezählt)"))
+                        Text(L("\(uiInt(s.used)) of \(uiInt(s.cap)) tokens this month (counted on this Mac)",
+                               "\(uiInt(s.used)) von \(uiInt(s.cap)) Tokens diesen Monat (auf diesem Mac gezählt)"))
                             .font(.caption).foregroundStyle(.secondary)
                         // From 80 % on, before the red bar at 100 %: the person can raise the cap or wait for the next month.
                         if s.cap > 0, s.used * 5 >= s.cap * 4, s.used < s.cap {
@@ -442,8 +442,8 @@ struct ClaudeAnswerSheet: View {
             }
             .frame(minHeight: 120, maxHeight: .infinity, alignment: .topLeading)
             if let answer {
-                Text(L("\(ClaudeAI.modelName(answer.model)) · \(answer.tokens.formatted()) tokens · \(answer.used.formatted()) of \(answer.cap.formatted()) this month",
-                       "\(ClaudeAI.modelName(answer.model)) · \(answer.tokens.formatted()) Tokens · \(answer.used.formatted()) von \(answer.cap.formatted()) diesen Monat"))
+                Text(L("\(ClaudeAI.modelName(answer.model)) · \(uiInt(answer.tokens)) tokens · \(uiInt(answer.used)) of \(uiInt(answer.cap)) this month",
+                       "\(ClaudeAI.modelName(answer.model)) · \(uiInt(answer.tokens)) Tokens · \(uiInt(answer.used)) von \(uiInt(answer.cap)) diesen Monat"))
                     .font(.caption).foregroundStyle(.secondary)
             }
             HStack {

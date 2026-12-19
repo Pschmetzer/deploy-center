@@ -47,6 +47,8 @@ struct ManagedConfig: Equatable {
     var allowKeyEdit: Bool?
     /// Only accounts whose e-mail address is in one of these domains (IDEEN-74 H 583): a private account is refused.
     var allowedEmailDomains: [String]?
+    /// false: build costs, budgets and savings are not shown on this device (IDEEN-74 M 959).
+    var showCosts: Bool?
     /// Addresses the shared deploy report is addressed to (IDEEN-74 N 1026): the mail draft fills them in; at most 20.
     var reportRecipients: [String]?
     var allowShareSheet: Bool?
@@ -95,7 +97,7 @@ struct ManagedConfig: Equatable {
         ("supportEmail", "string"), ("workHours", "string"), ("timeZone", "string"),
         ("jailbreakPolicy", "string"), ("minimumOSVersion", "string"), ("screenshotProtection", "boolean"), ("managedPasteboard", "boolean"),
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
-        ("freezeCalendar", "string[]"), ("reportRecipients", "string[]"),
+        ("freezeCalendar", "string[]"), ("showCosts", "boolean"), ("reportRecipients", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -237,6 +239,7 @@ struct ManagedConfig: Equatable {
             }
             c.freezeCalendar = spans
         }
+        c.showCosts = bool("showCosts")
         if let l = list("reportRecipients") {
             let bad = l.filter { AccountIdentity.domain(ofEmail: $0) == nil }
             if !bad.isEmpty { c.problems.append("reportRecipients: \(bad.joined(separator: ", ")) is not an e-mail address") }
@@ -294,6 +297,8 @@ struct ManagedConfig: Equatable {
     func biometrics(user: Bool) -> Bool { user || biometricsOnly == true }
     func strictKeys(user: Bool) -> Bool { user || strictKeyProtection == true }
     func hideNames(user: Bool) -> Bool { user || hideProjectNames == true }
+    /// Costs are shown when the person wants them and the MDM does not hide them.
+    func costs(user: Bool) -> Bool { user && showCosts != false }
     func spotlight(user: Bool) -> Bool { user && allowSpotlight != false }
     func undoSeconds(user: Int) -> Int { max(user, undoWindowMinSeconds ?? 0) }
     /// The notification preview: the stricter of the person's choice and the MDM's.

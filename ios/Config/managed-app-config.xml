@@ -56,6 +56,7 @@
     <stringArray keyName="readOnlyProjects"/>
     <integer keyName="requireApprovals"/>
     <stringArray keyName="freezeCalendar"/>
+    <boolean keyName="showCosts"/>
     <stringArray keyName="reportRecipients"/>
   </dict>
   <presentation defaultLocale="en-US">
@@ -552,6 +553,16 @@
         <description>
           <language value="en-US">Spans like 2026-12-20/2027-01-02 or 2026-12-20T18:00/2027-01-02T08:00: no production deploys then.</language>
           <language value="de-DE">Zeiträume wie 2026-12-20/2027-01-02 oder 2026-12-20T18:00/2027-01-02T08:00: dann keine Produktions-Deploys.</language>
+        </description>
+      </field>
+      <field keyName="showCosts" type="checkbox">
+        <label>
+          <language value="en-US">Show costs</language>
+          <language value="de-DE">Kosten zeigen</language>
+        </label>
+        <description>
+          <language value="en-US">false: build costs, budgets and savings are not shown on the device.</language>
+          <language value="de-DE">false: Build-Kosten, Budgets und Ersparnis werden am Gerät nicht gezeigt.</language>
         </description>
       </field>
       <field keyName="reportRecipients" type="input">

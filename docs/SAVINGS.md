@@ -117,3 +117,21 @@ ledger (`since`, `days` since the first project was turned off, at the top):
 - **"?" is not 0.** Without a known average build (no finished build among the last 100) or without a price (Render without `DEPLOYS_RENDER_USD_PER_MIN`), the number is unknown and shows "?". The total then has `usdComplete: false`.
 
 The other way round: only the last 100 deployments of a project are read. On a busy project an older push that was built can look unbuilt, and then counts as saved.
+
+## Cost centers, budgets and the iPhone
+
+- `deploys cost-centers set 'shop-*' marketing` puts projects into a cost center (a team, a client). `deploys cost-centers`
+  splits Vercel's build charges by center, with each center's share in percent (`--csv` for a spreadsheet; one center per
+  client serves as an agency's per-client export). `--by deploys` splits by the deploys in the journal instead, for
+  Render or anywhere without a price.
+- `deploys budget`, `deploys project-budget` and `deploys team-budget` set monthly lines; `deploys forecast` projects the
+  month's end. The iPhone app uses the same formula, checked against the same cases
+  (`ios/Tests/fixtures/cost-forecast`).
+- The iPhone gets the costs through the Mac's phone feed (`deploys phone-feed`): 7 and 30 days of build minutes and their
+  price, a price per day for 14 days, the failed builds' share, the five dearest projects with their cost center, and the
+  project and team lines near or over their budget. On the phone this becomes the week's cost with its trend against
+  the week before, the dearest failure, `center:` in the search, a note at 50, 80 and 100 % of the budget (each once a
+  month), a note on a day that costs three times the median of the days before, and yesterday's cost in the morning
+  note. Admins get a reminder to check the bills on the last day of the month.
+- Everything is an estimate from build minutes and the price per minute you set (`deploys price`). A sum over a platform
+  without a price is unknown, never $0. A company can hide all of it on its phones with the MDM key `showCosts = false`.
