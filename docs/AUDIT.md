@@ -14,6 +14,10 @@ The iPhone app writes down what was done on the phone: one JSON line per action,
 format of the line (1). `v` changes only when a field changes its meaning; a reader keeps the fields it does not know.
 Every detail passes through the app's masking first; a detail it cannot mask is not stored. A key or token never goes in.
 
+The commit of a deploy or rollback goes in as its SHA (`sha`). Its title goes in (`commitTitle`) only when the setting
+"Log commit titles" is on; it is off by default, because a commit title can name a customer or a plan. While the setting
+is off, a detail that quotes the title has it replaced with `[commit title not logged]`.
+
 ## Where and how long
 
 One file, `audit.jsonl`, in the app's own folder on the phone. It is not in a backup and not in the settings file. The

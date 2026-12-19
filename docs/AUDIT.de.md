@@ -16,6 +16,11 @@ bekannt), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Has
 nicht kennt. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
 gespeichert. Ein Schlüssel oder Token kommt nie hinein.
 
+Der Commit eines Deploys oder Rollbacks kommt als SHA hinein (`sha`). Sein Titel kommt nur hinein (`commitTitle`), wenn
+die Einstellung „Commit-Titel protokollieren“ an ist; sie ist anfangs aus, weil ein Commit-Titel einen Kunden oder einen
+Plan nennen kann. Solange sie aus ist, wird der Titel in einem Detail, das ihn zitiert, durch `[commit title not logged]`
+ersetzt.
+
 ## Wo und wie lange
 
 Eine Datei, `audit.jsonl`, im eigenen Ordner der App auf dem Handy. Sie ist in keinem Backup und nicht in der

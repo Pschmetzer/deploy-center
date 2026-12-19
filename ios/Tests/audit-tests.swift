@@ -128,3 +128,28 @@ func runAuditChainTests(fixtures: String) {
     }
 }
 
+
+/// IDEEN-74 308: the SHA of a commit is written, its title only with the setting on.
+func runAuditPrivacyTests() {
+    let at = Date(timeIntervalSince1970: 1_800_000_000)
+    let e = AuditLog.Entry(at: at, event: .deployStarted, platform: "Vercel", name: "shop",
+                           detail: "Started: Price change for Acme Corp", sha: "3F2A9C1D", commitTitle: "Price change for Acme Corp\nmore text")
+    func obj(_ l: String?) -> [String: Any] {
+        (l.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) } as? [String: Any]) ?? [:]
+    }
+    let off = obj(AuditLog.line(e, prevLine: nil))
+    check(off["sha"] as? String == "3f2a9c1d", "audit 308: the SHA is written, lower case")
+    check(off["commitTitle"] == nil, "audit 308: no title by default")
+    check(off["detail"] as? String == "Started: [commit title not logged]", "audit 308: a detail quoting the title has it replaced")
+    let on = obj(AuditLog.line(e, prevLine: nil, titles: true))
+    check(on["commitTitle"] as? String == "Price change for Acme Corp", "audit 308: with the setting, the first line of the title")
+    check(on["detail"] as? String == "Started: Price change for Acme Corp", "audit 308: with the setting, the detail as it is")
+    var bad = e; bad.sha = "not a sha"
+    check(obj(AuditLog.line(bad, prevLine: nil))["sha"] == nil, "audit 308: a word that is no SHA is not written")
+    check(AuditLog.commitSHA("abc12") == nil && AuditLog.commitSHA(String(repeating: "a", count: 41)) == nil, "audit 308: 7 to 40 digits")
+    var short = e; short.commitTitle = "x"; short.detail = "x marks"
+    check(obj(AuditLog.line(short, prevLine: nil))["detail"] as? String == "x marks", "audit 308: a title under 3 characters is not hunted for")
+    let l1 = AuditLog.line(e, prevLine: nil)!, l2 = AuditLog.line(e, prevLine: l1)!
+    check(AuditLog.verify(l1 + "\n" + l2 + "\n").ok, "audit 308: lines with a SHA keep their chain")
+    check(AuditLog.titlesKey == "auditLogCommitTitles", "audit 308: the setting's key")
+}

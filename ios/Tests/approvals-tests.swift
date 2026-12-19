@@ -121,6 +121,35 @@ func runApprovalLockTests() {
     check(Approvals.ago(30) == "just now" && Approvals.ago(150) == "2 min ago" && Approvals.ago(86400) == "1 day ago" && Approvals.ago(3 * 86400) == "3 days ago", "source 213: ages")
 }
 
+/// Items 302, 303: where a deploy came from, and the ones started past Deploy Center.
+func runDeploySourceTests() {
+    check(DeploySource.vercel("git") == .git && DeploySource.vercel("CLI") == .cli && DeploySource.vercel("redeploy") == .redeploy,
+          "source 303: Vercel's words")
+    check(DeploySource.vercel("import/repo") == .importing && DeploySource.vercel("clone/repo") == .importing, "source 303: an import")
+    check(DeploySource.vercel("api-trigger-git-deploy") == .api && DeploySource.vercel("deploy-hook") == .api, "source 303: the API and a hook")
+    check(DeploySource.vercel(nil) == .unknown && DeploySource.vercel("v0-web") == .unknown, "source 303: unknown stays unknown")
+    check(DeploySource.render("new_commit") == .git && DeploySource.render("manual") == .redeploy && DeploySource.render("deploy_hook") == .api
+          && DeploySource.render("rollback") == .rollback && DeploySource.render("other") == .unknown, "source 303: Render's triggers")
+    check(!DeploySource.git.startedByHand && DeploySource.unknown.startedByHand && DeploySource.cli.startedByHand, "source 303: by hand")
+    check(Set(DeploySource.allCases.map(\.label)).count == DeploySource.allCases.count, "source 303: a label each")
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func ago(_ s: TimeInterval) -> Date { now.addingTimeInterval(-s) }
+    let deploys = [
+        DeploySource.HostDeploy(id: "d1", project: "shop", at: ago(3600), source: .api),        // started here 1 min before
+        DeploySource.HostDeploy(id: "d2", project: "shop", at: ago(3000), source: .git),        // a push
+        DeploySource.HostDeploy(id: "d3", project: "shop", at: ago(2400), source: .redeploy),   // dashboard, no start
+        DeploySource.HostDeploy(id: "d4", project: "shop", at: ago(1200), source: .cli),        // a start 30 min before: too long ago
+        DeploySource.HostDeploy(id: "d5", project: "blog", at: ago(600), source: .api, production: false),
+        DeploySource.HostDeploy(id: "d6", project: "shop", at: ago(300), source: .api),         // the start came 1 min later
+        DeploySource.HostDeploy(id: "d7", project: "shop", at: ago(250), source: .api),         // the same start cannot explain two
+    ]
+    let starts = [DeploySource.Start(project: "shop", at: ago(3660)), DeploySource.Start(project: "shop", at: ago(3100)),
+                  DeploySource.Start(project: "shop", at: ago(240)), DeploySource.Start(project: "blog", at: ago(2400))]
+    check(DeploySource.shadow(deploys, starts: starts).map(\.id) == ["d3", "d4", "d7"], "source 302: not started in Deploy Center")
+    check(DeploySource.shadow([], starts: starts).isEmpty, "source 302: nothing to check")
+    check(DeploySource.shadowText(deploys[2]) == "Not started in Deploy Center: Dashboard (redeploy)", "source 302: the badge")
+}
+
 /// Item 304: deploys outside the rule, the same cases as tests/x/audit-gaps.sh.
 func runApprovalGapsTests() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
