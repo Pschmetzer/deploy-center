@@ -227,6 +227,14 @@ lifts it, a comment does not. Your own request does not hold you back. `override
 never off. `--force "reason"` goes past it; the team journal names who asked for changes. The iPhone app refuses the
 same way.
 
+### Approvals only for the newest commit
+
+`"dismissStale": true` (at the top or per project) counts an approval only for the newest commit of its pull request.
+A review counts only when GitHub names the commit it saw and that is the head (without the switch, a review that names
+no commit still counts). A `deploy-approved-by:` label on a pull request counts only when it was added after the head
+commit was made, so pushing after an approval needs a new one. A label on an issue that names the commit stays, as it
+names that commit. `overrides.json` on your Mac can turn it on, never off. The iPhone app does not read it yet.
+
 ### Asking for an approval from the chat
 
 `deploys team ask shop-web` says what a production deploy of `shop-web` still needs: the commit at its branch head,

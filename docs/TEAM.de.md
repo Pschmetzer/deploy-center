@@ -231,6 +231,15 @@ Person: eine spätere Freigabe oder ein Verwerfen hebt es auf, ein Kommentar nic
 nicht auf. `overrides.json` auf deinem Mac kann es einschalten, nie aus. `--force "Grund"` geht darüber hinweg; das
 Team-Journal nennt, wer Änderungen angefordert hat. Die iPhone-App verweigert genauso.
 
+### Freigaben nur für den neuesten Commit
+
+`"dismissStale": true` (oben oder pro Projekt) zählt eine Freigabe nur für den neuesten Commit ihres Pull Requests.
+Ein Review zählt nur, wenn GitHub den Commit nennt, den es gesehen hat, und das die Spitze ist (ohne den Schalter zählt
+ein Review ohne Commit weiter). Ein Label `deploy-approved-by:` an einem Pull Request zählt nur, wenn es nach dem
+Commit an der Spitze gesetzt wurde: Wer nach einer Freigabe pusht, braucht eine neue. Ein Label an einem Issue, das den
+Commit nennt, bleibt, denn es nennt genau diesen Commit. `overrides.json` auf deinem Mac kann es einschalten, nie aus.
+Die iPhone-App liest es noch nicht.
+
 ### Eine Freigabe aus dem Chat anfragen
 
 `deploys team ask shop-web` sagt, was ein Produktions-Deploy von `shop-web` noch braucht: den Commit an der Spitze
