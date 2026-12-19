@@ -186,6 +186,16 @@
     ]
   },
   {
+    "verb": "screen.open",
+    "class": "screen",
+    "args": []
+  },
+  {
+    "verb": "screen.close",
+    "class": "screen",
+    "args": []
+  },
+  {
     "verb": "deploy",
     "class": "live",
     "args": [

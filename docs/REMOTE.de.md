@@ -76,11 +76,15 @@ mit Fake-Schlüsseln und einem Ersatz für `deploys` ab.
 
 ## Stand und Übergabe (für die nächste Session)
 
-Fertig: Paket 1 (`lib/x-remote.sh`, `tests/x/remote.sh`, diese Seite) und Paket 2 (`shared/RemoteCommand.swift`, Fixtures
-`ios/Tests/fixtures/remote-v1.json` und `remote-verbs-v1.json`, Prüfungen in `ios/Tests/main.swift`).
+Fertig: Pakete 1 bis 6 und 8 (CLI, Swift-Format mit Testvektoren, Mac-App-Postfach mit Kopplung und Schaltern, iPhone-Schlüssel, Kopplung,
+Ausgang, Fehlersuche, `ops`, `live` mit Pin, Befehlsliste, Klasse `shell` mit Terminal) und Paket 7 (Mac-Bildschirm am iPhone).
 
-Offen, in dieser Reihenfolge, je ein Pull Request: 3. Mac-App (Postfach alle 5 s, `deploys remote exec --json`, `ack.<uuid>`,
-Kopplungsdialog mit Fingerabdruck, Schalter je Klasse, Geräteliste mit Entfernen, danach `./build.sh --install`), 4. iPhone
-(Secure-Enclave-Schlüssel, Kopplung, Ausgang, Status; zuerst `read` und `session`), 5. `ops`, dann `live` mit Pin und Face ID,
-6. Steuer-Oberfläche. Details stehen auf der englischen Seite. Bleibt: kein Verb für `speed set deploy on`, `autoship on` oder
-freie Befehle; `live` standardmäßig aus; der öffentliche Schlüssel verlässt den Mac nie; kein Geheimnis in Befehl oder Antwort.
+Paket 7: Die Klassen `screen` und `control` sind am Mac aus. `screen.open` (signiert, Face ID) schreibt nur eine Anfrage, die 60 Sekunden gilt;
+die Mac-App öffnet dann einen TLS-1.3-Listener mit einem Zertifikat nur für diese Sitzung und schreibt Adresse, Port, Fingerabdruck und ein
+Einmal-Token in den Kanal. Das iPhone vertraut genau diesem Fingerabdruck und signiert Token, Challenge und Fingerabdruck mit seinem Schlüssel.
+Nur Adressen des eigenen Netzes oder von Tailscale (100.64.0.0/10) werden angeboten und angenommen. Danach JPEG-Bilder (5 pro Sekunde, höchstens
+1280 breit). Maus und Tasten nur mit `control` und Bedienungshilfen. Menüleiste „iPhone sieht zu“ mit Trennen, höchstens 30 Minuten, Journalzeile
+je Start und Ende. Nie echt ausprobiert: braucht Bildschirmaufnahme für Deploy Center, ein echtes iPhone im gleichen Netz oder Tailscale und die
+installierte Mac-App. Offen außerdem: iPhone-Oberfläche nie im Simulator gesehen, echte iCloud-Übergabe nie getestet. Bleibt: kein Verb für
+`speed set deploy on` oder `autoship on`; `live`, `shell`, `screen` und `control` standardmäßig aus; der öffentliche Schlüssel verlässt den Mac nie;
+kein Geheimnis in Befehl oder Antwort. Details stehen auf der englischen Seite.

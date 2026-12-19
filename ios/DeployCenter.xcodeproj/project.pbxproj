@@ -222,6 +222,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSCameraUsageDescription = "The camera scans the code that the Mac app shows, to connect to it.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID confirms each deploy, cancel and rollback.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The Mac screen is shown over your own network or Tailscale; nothing leaves it.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsMultipleScenes = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -251,6 +252,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSCameraUsageDescription = "The camera scans the code that the Mac app shows, to connect to it.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Face ID confirms each deploy, cancel and rollback.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The Mac screen is shown over your own network or Tailscale; nothing leaves it.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsMultipleScenes = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

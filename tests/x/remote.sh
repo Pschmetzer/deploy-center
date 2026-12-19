@@ -28,7 +28,7 @@ expect "nothing paired yet" "$(cli remote devices --json)" "[]"
 cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
 expect "paired" "$(cli remote devices --json | jq -c '[.[] | [.id, .name, .seq]]')" '[["phone-a","Test phone",0]]'
 # --- classes: read, session, ops on; live off ---
-expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false}'
+expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false,"screen":false,"control":false}'
 # mk <id> <seq> <verb> <args> [pin] [iat] [exp] [dev]: the envelope, signed with the phone's key
 mk() {
   local c sg key="$k/priv.pem"
@@ -156,3 +156,23 @@ cli remote unpair phone-a >/dev/null
 missing=""; for v in $(cli remote verbs --json | jq -r '.[].verb'); do grep -q "\"$v\":" ios/App/RemoteCommandsView.swift || missing="$missing $v"; done
 expect "every verb has its words in the phone's list" "$missing" ""
 exit "$fails"
+
+# --- class screen (package 7): off by default; the verb only leaves a 60-second request, nothing listens from here ---
+expect "screen is off by default" "$(mk id-000301 $((now+30)) screen.open '{}' | run | st)" "rejected:the class screen is switched off on this Mac"
+o="$(cli remote classes set control on 2>&1)"; has "control needs the screen on first" "$o" "screen on first"
+cli remote classes set screen on >/dev/null
+o="$(mk id-000302 $((now+31)) screen.open '{}' | run)"
+expect "screen.open is accepted" "$(st <<<"$o")" "done:"
+expect "screen.open becomes the fixed grant" "$(jq -c .argv <<<"$o")" '["remote","screen","grant"]'
+expect "the request names the phone, 60 s, no control" "$(cli remote screen status | jq -c '[.dev, .exp - .at, .control]')" '["phone-a",60,false]'
+cli remote classes set control on >/dev/null
+mk id-000303 $((now+32)) screen.open '{}' | run >/dev/null
+expect "control is part of the request when switched on" "$(cli remote screen status | jq -r .control)" "true"
+o="$(DEPLOYS_REMOTE_DEV=phone-a cli remote screen note "opened for phone-a" 2>&1)"; has "the Mac app can write a journal line" "$o" "ok"
+has "the journal holds the screen line" "$(cli remote journal --last 50)" "screen: opened for phone-a"
+mk id-000304 $((now+33)) screen.close '{}' | run >/dev/null
+expect "screen.close removes the request" "$(cli remote screen status)" "{}"
+cli remote classes set screen off >/dev/null
+expect "screen off again: refused" "$(mk id-000305 $((now+34)) screen.open '{}' | run | st)" "rejected:the class screen is switched off on this Mac"
+o="$(cli remote screen grant 2>&1)"; has "grant outside a command is refused" "$o" "opened from the iPhone"
+cli remote classes set control off >/dev/null

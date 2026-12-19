@@ -1,0 +1,1 @@
+- iPhone: Mac screen on the phone (Settings → Mac remote → Mac screen). Off on the Mac until the class "screen" is switched on; Face ID, TLS 1.3 with a pinned one-session certificate, a one-time token signed by the phone, own network or Tailscale only, 30 minutes at most, a menu bar notice with Disconnect. Mouse and keys need "control". Not tested on a real phone.

@@ -22,6 +22,7 @@ enum RemoteCatalog {
         "control.abort": ("End a hung test of a session", "Hängenden Test einer Session beenden"), "autofix.dismiss": ("Stop autofix for a project", "Autofix für ein Projekt beenden"),
         "jobs.set": ("Switch a background job", "Einen Hintergrund-Job schalten"), "deploy": ("Deploy a commit (live)", "Einen Commit deployen (live)"),
         "shell.run": ("Run a command on the Mac", "Einen Befehl am Mac ausführen"),
+        "screen.open": ("Open the Mac screen (see Mac screen)", "Mac-Bildschirm öffnen (siehe Mac-Bildschirm)"), "screen.close": ("Close the Mac screen", "Mac-Bildschirm schließen"),
         "rollback": ("Roll back (live)", "Zurückrollen (live)"),
     ]
     static func title(_ v: RemoteVerb) -> String { words[v.name].map { L($0.0, $0.1) } ?? v.name }
@@ -82,6 +83,8 @@ struct RemoteCommandsView: View {
         case .ops: return L("Operations", "Betrieb")
         case .live: return L("Live (off on the Mac unless switched on)", "Live (am Mac aus, bis eingeschaltet)")
         case .shell: return L("Free commands (off on the Mac unless switched on)", "Freie Befehle (am Mac aus, bis eingeschaltet)")
+        case .screen: return L("Mac screen (off on the Mac unless switched on)", "Mac-Bildschirm (am Mac aus, bis eingeschaltet)")
+        case .control: return L("Screen control (off on the Mac unless switched on)", "Bildschirm steuern (am Mac aus, bis eingeschaltet)")
         }
     }
 
