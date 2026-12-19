@@ -16,6 +16,7 @@ sind mit *(englisch)* markiert.
 | [SECURITY-MODEL.de.md](SECURITY-MODEL.de.md) | Was die App liest, speichert und sendet, in einfacher Sprache |
 | [ENTERPRISE.de.md](ENTERPRISE.de.md) | Im Unternehmen: alle Seiten für Teams, Rollen, Einführung in 30 Minuten, Checkliste vor der Produktion, bekannte Grenzen |
 | [COMPLIANCE.de.md](COMPLIANCE.de.md) | SOC 2, ISO 27001, NIS2, DORA: bei welchen Kontrollen die App hilft, Richtlinien-Vorlagen, Logs für ein SIEM |
+| [AUDIT.de.md](AUDIT.de.md) | Das Audit-Log des iPhones: was eine Zeile enthält, wo es liegt, wie du es prüfst, alle Ereignisse |
 | [SECURITY-QUESTIONNAIRE.de.md](SECURITY-QUESTIONNAIRE.de.md) | Kurze Antworten für eine Lieferantenprüfung, die Software-Stückliste der iPhone-App |
 | [MDM.de.md](MDM.de.md) | Verwaltete iPhones: verwaltete App-Konfiguration (jeder Schlüssel), Policy-Codes, Firewall-Hosts und Offboarding |
 | [SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md) | Deploys, die sich bündeln lassen: grüne CI, Health-Check mit Rollback, Deploy-Fenster, Risiko-Ampel |

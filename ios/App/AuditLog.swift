@@ -135,12 +135,15 @@ enum AuditLog {
         var lines = 0, linked = 0, unlinked = 0
         var broken: [Int] = []      // line numbers (from 1) whose link to the line before does not match
         var unreadable: [Int] = []  // lines that are no JSON object
+        /// Lines whose time is earlier than the line before (IDEEN-74 282): the phone's clock went back. The chain still
+        /// holds, so ok stays true; the times of those lines are not to be trusted.
+        var backwards: [Int] = []
         var ok: Bool { broken.isEmpty }
     }
 
     /// The same check as `deploys journal verify`: the first line is not checked.
     static func verify(_ text: String) -> Check {
-        var c = Check(), prev: String?
+        var c = Check(), prev: String?, prevAt: Date?
         if text.isEmpty { return c }
         for (i, sub) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
             let l = String(sub)
@@ -154,6 +157,11 @@ enum AuditLog {
                 } else { c.unlinked += 1 }
             }
             prev = l
+            // Whole seconds in UTC as stamp writes them; a line without a readable time leaves the last one as it was.
+            if let s = obj?["at"] as? String, let at = ISO8601DateFormatter().date(from: s) {
+                if let p = prevAt, at < p { c.backwards.append(c.lines) }
+                prevAt = at
+            }
         }
         return c
     }
@@ -186,9 +194,12 @@ enum AuditLog {
     /// The sentence for the screen: how the chain stands.
     static func summary(_ c: Check) -> String {
         if c.lines == 0 { return L("No entries yet.", "Noch keine Einträge.") }
+        let back = c.backwards.map(String.init).joined(separator: ", ")
+        let clock = c.backwards.isEmpty ? "" : " " + L("The time goes back at line \(back): the phone's clock was set back, so those times are not certain.",
+                                                       "In Zeile \(back) geht die Zeit zurück: Die Uhr des Handys wurde zurückgestellt, diese Zeiten sind nicht sicher.")
         if c.ok {
             return L("\(c.lines) entries, \(c.linked) linked to the one before. No broken link.",
-                     "\(c.lines) Einträge, \(c.linked) mit dem vorigen verkettet. Keine Lücke.")
+                     "\(c.lines) Einträge, \(c.linked) mit dem vorigen verkettet. Keine Lücke.") + clock
         }
         let at = c.broken.map(String.init).joined(separator: ", ")
         return L("The link before line \(at) does not match: an entry there was changed or removed.",

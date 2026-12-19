@@ -43,6 +43,7 @@ step "workflows pinned, scripts set -e or -u" bash -c 'python3 -I scripts/check-
 step "App Store texts fit, What's New matches the iPhone version" python3 -I scripts/check-appstore.py
 step "token permissions in docs/KEYS.md and the iPhone app agree" python3 -I scripts/check-token-scopes.py
 step "the role matrix in docs/TEAM.md and the iPhone app agree" python3 -I scripts/check-roles.py
+step "audit events in the iPhone app, docs/AUDIT.md and deploys audit agree" python3 -I scripts/check-audit-events.py
 step "Package.swift and build.sh agree" python3 -I scripts/check-build.py
 step "no visible text without an L() pair" python3 -I scripts/export-strings.py --check --strict
 step "policy codes, team schema, fixtures used and tests offline" bash -c 'python3 -I scripts/check-policy-codes.py && python3 -I scripts/check-team-schema.py && python3 -I scripts/check-tests.py'

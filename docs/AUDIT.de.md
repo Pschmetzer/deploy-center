@@ -1,0 +1,76 @@
+# Das Audit-Log der iPhone-App
+
+[English](AUDIT.md)
+
+Die iPhone-App schreibt auf, was auf dem Handy getan wurde: eine JSON-Zeile je Aktion, im Format des Journals auf dem Mac
+(`deploys journal`), sodass dieselben Werkzeuge sie lesen. Diese Seite sagt, was aufgezeichnet wird, wo, wie lange und
+wie du es prüfst.
+
+## Was eine Zeile enthält
+
+`at` (UTC, auf die Sekunde), `event` (aus der Tabelle unten), `result` (das Wort des Journals: `other`, `rollback`,
+`cancelled`, `skipped`, `forced` oder `note`), `platform`, `name` (das Projekt), `by` (der Login beim Anbieter, wenn
+bekannt), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Hash dieser Installation, nie ihr Name) und
+`prevHash`. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
+gespeichert. Ein Schlüssel oder Token kommt nie hinein.
+
+## Wo und wie lange
+
+Eine Datei, `audit.jsonl`, im eigenen Ordner der App auf dem Handy. Sie ist in keinem Backup und nicht in der
+Einstellungsdatei. Die App behält die letzten 5.000 Zeilen. Eine verwaltete Konfiguration kann eine Aufbewahrungsfrist
+verlangen (`auditRetentionDays`) und das Löschen des Logs verbieten (`auditLogLocked`), siehe [MDM.de.md](MDM.de.md).
+
+## Prüfen
+
+Jede Zeile trägt den SHA-256 der Zeile davor (`prevHash`), sodass eine geänderte oder entfernte Zeile die Kette an dieser
+Stelle bricht. Diese Version der App hat noch keinen Bildschirm, der das Log zeigt oder exportiert. Eine Datei, die auf
+einen Mac kommt, prüfst du mit:
+
+```bash
+deploys audit verify audit.jsonl
+```
+
+Die Prüfung der App nennt außerdem eine Zeile, deren Zeit vor der Zeile davor liegt: Die Uhr des Handys wurde
+zurückgestellt, diese Zeiten sind also nicht sicher, auch wenn die Kette hält.
+
+`deploys audit import <datei>` legt ein geprüftes Log auf dem Mac ab, und `deploys audit list` zeigt es zusammen mit dem
+Journal und dem Team-Journal (`--csv` für eine Tabelle; eine Zelle, die mit `=`, `+`, `-` oder `@` beginnt, wird
+markiert, damit keine Formel läuft).
+
+## Ereignisse
+
+Die Namen bleiben gleich: Filter, Exporte und Berichte verwenden sie. `scripts/check-audit-events.py` prüft, dass diese
+Tabelle, die englische, die App (`ios/App/AuditLog.swift`) und `deploys audit` (`lib/x-audit.sh`) dieselben Ereignisse
+nennen und dass „Schon geschrieben“ sagt, welche diese Version der App aufzeichnet (`AuditTrail.record`). Die übrigen
+kennen das Log, seine Prüfungen und `deploys audit`, und die App baut ihre Zeilen, aber ihre Bildschirme schreiben sie
+noch nicht.
+
+| Ereignis | Aktion in `deploys audit` | Schon geschrieben | Wann |
+| --- | --- | --- | --- |
+| `deploy.started` | `deploy` | noch nicht | Ein Deploy in Production oder Preview wurde vom Handy gestartet, nach dem Tippen und Face ID. |
+| `rollback.started` | `rollback` | noch nicht | Ein Rollback wurde vom Handy gestartet. |
+| `deploy.cancelled` | `cancel` | noch nicht | Ein laufender Build wurde vom Handy abgebrochen. |
+| `deploy.verified` | `verify` | noch nicht | Die Prüfung nach dem Live-Gang wurde bestätigt (`requireVerify`). |
+| `policy.refused` | `refused` | noch nicht | Ein Deploy oder Rollback wurde abgelehnt: Freigabe fehlt, Freeze, geschlossenes Fenster, Rolle. Mit Grund. |
+| `deploy.breakglass` | `force` | noch nicht | Ein Production-Deploy durch einen Freeze oder ein geschlossenes Fenster, mit schriftlichem Grund (Break Glass). |
+| `deploy.followup` | `followup` | noch nicht | Die Nachbereitung eines Break-Glass-Deploys (wie `deploys change ack`). |
+| `key.added` | `key` | noch nicht | Ein Schlüssel wurde hinzugefügt: Anbieter und Fingerabdruck, nie der Schlüssel. |
+| `key.removed` | `key` | noch nicht | Ein Schlüssel wurde entfernt. |
+| `key.checked` | `key` | noch nicht | Ein Schlüssel wurde beim Anbieter geprüft (geht, Rechte, Ablauf). |
+| `key.replaced` | `key` | noch nicht | Eine Rotation: der alte Fingerabdruck durch den neuen ersetzt. |
+| `key.rewritten` | `key` | noch nicht | Der strenge Schutz wurde umgeschaltet: Alle Schlüssel wurden neu geschrieben. |
+| `key.suspected` | `key` | noch nicht | „Dieser Schlüssel ist vielleicht bekannt“: Er wurde gelöscht und die Seite zum Widerrufen geöffnet. |
+| `access.reviewed` | `review` | noch nicht | Die Liste der Schlüssel wurde angesehen und bestätigt (Zugriffsprüfung). |
+| `identity.changed` | `key` | noch nicht | Ein Anbieter nennt einen anderen Login als beim letzten Mal. |
+| `access.lost` | `key` | noch nicht | Ein Anbieter lehnte einen Schlüssel ab, der vorher ging; sein Cache wurde geleert. |
+| `settings.imported` | `settings` | noch nicht | Eine Einstellungsdatei wurde importiert. |
+| `settings.exported` | `settings` | noch nicht | Die Einstellungen wurden exportiert (ohne Schlüssel). |
+| `managed.changed` | `settings` | noch nicht | Die verwaltete Konfiguration (MDM) hat sich geändert. |
+| `lock.changed` | `settings` | noch nicht | Die App-Sperre oder der strenge Schutz wurde ein- oder ausgeschaltet. |
+| `unlock.failed` | `unlock` | noch nicht | Face ID oder der Code schlug vor einer Aktion fehl (eine Anzahl, nie biometrische Daten). |
+| `role.changed` | `settings` | noch nicht | Die Rolle auf diesem Handy hat sich geändert. |
+| `incident.started` | `incident` | ja | Ein Incident wurde vom Handy begonnen. |
+| `incident.ended` | `incident` | ja | Ein Incident wurde beendet. |
+| `audit.exported` | `export` | noch nicht | Dieses Audit-Log wurde exportiert (JSON Lines oder CSV). |
+| `data.deleted` | `delete` | noch nicht | Daten, die die App nach ihren Fristen oder auf Wunsch gelöscht hat: was und wie viele. |
+| `note` | `note` | noch nicht | Jede andere Notiz. |

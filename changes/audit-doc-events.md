@@ -1,0 +1,1 @@
+- Docs: docs/AUDIT.md (and German) describes the iPhone audit log: what a line holds, where it is kept, how to check it, and every event with its `deploys audit` action and whether this version already writes it; `scripts/check-audit-events.py` keeps them in step. The log check names a line whose time went back.
