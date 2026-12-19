@@ -114,10 +114,11 @@ for kind in ${SMOKE_DEVICES:-iPhone iPhone-small iPad iPad-large}; do
   within 60 xcrun simctl ui "$udid" appearance light || true
   # The app's links (Views.swift): each only shows or reads something. deploy?key= opens the question and stops
   # there: a tap and Face ID would still be needed, and the demo has no account.
-  for link in "deploycenter://select?project=${name:-demo}&platform=Vercel" deploycenter://settings deploycenter://reload "deploycenter://deploy?key=${name:-demo}"; do
+  for link in "deploycenter://select?project=${name:-demo}&platform=Vercel" deploycenter://settings deploycenter://insights deploycenter://history deploycenter://reload "deploycenter://deploy?key=${name:-demo}"; do
     within 60 xcrun simctl openurl "$udid" "$link" || echo "     $kind: could not open $link"
     sleep 3
     alive "${link%%\?*}"
+    case "$link" in deploycenter://insights|deploycenter://history|deploycenter://settings) shot "${link#deploycenter://}" ;; esac
   done
   shot links
   if [ -n "$record$compare" ]; then within 60 xcrun simctl status_bar "$udid" clear 2>/dev/null || true; fi
