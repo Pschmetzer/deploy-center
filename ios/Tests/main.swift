@@ -1123,6 +1123,7 @@ do {
 
 runListTests()
 runTeamRuleTests(fixtures: fixture("").path)
+runTeamTimeTests(fixtures: fixture("").path)
 runManagedConfigTests()
 runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
