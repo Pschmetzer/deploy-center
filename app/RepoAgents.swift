@@ -20,22 +20,34 @@ struct RepoAgentsReport: Equatable {
         let source: String
         let model: String?
     }
+    struct Suggestion: Decodable, Equatable {
+        struct Item: Decodable, Equatable { let name: String; let why: String }
+        let repo: String
+        let suggest: [Item]
+    }
     let repos: [Repo]
     let templates: [Template]
+    var suggestions: [Suggestion] = []
 
     /// `deploys agents --json` and `deploys agents templates --json`; nil when either is not that. Pure.
-    static func parse(_ repos: Data?, _ templates: Data?) -> RepoAgentsReport? {
+    /// `deploys agents suggest --json` is optional: without it there are no suggestions.
+    static func parse(_ repos: Data?, _ templates: Data?, _ suggest: Data? = nil) -> RepoAgentsReport? {
         guard let repos, let templates,
               let r = try? JSONDecoder().decode([Repo].self, from: repos),
               let t = try? JSONDecoder().decode([Template].self, from: templates) else { return nil }
-        return RepoAgentsReport(repos: r, templates: t)
+        let s = suggest.flatMap { try? JSONDecoder().decode([Suggestion].self, from: $0) } ?? []
+        return RepoAgentsReport(repos: r, templates: t, suggestions: s)
     }
+
+    /// What `suggest` found for this repo. Pure.
+    func suggested(_ r: Repo) -> [Suggestion.Item] { suggestions.first { $0.repo == r.repo }?.suggest ?? [] }
 
     /// The pull requests a repo could get: "install <name>" for a template it lacks, "update <name>" for one that
     /// differs from its template. Pure.
     func actions(_ r: Repo) -> [(verb: String, name: String)] {
         let have = Set(r.agents.map(\.name))
-        let add = templates.map(\.name).filter { !have.contains($0) }.map { (verb: "install", name: $0) }
+        let first = suggested(r).map(\.name)
+        let add = (first + templates.map(\.name).filter { !first.contains($0) }).filter { !have.contains($0) }.map { (verb: "install", name: $0) }
         let upd = r.agents.filter { $0.state == "changed" }.map { (verb: "update", name: $0.name) }
         return add + upd
     }
@@ -106,6 +118,11 @@ struct RepoAgentsCard: View {
                         Text(Demo.mask(r.repo)).font(.callout)
                         Text(r.agents.isEmpty ? L("no agents", "keine Agenten") : r.agents.map(RepoAgentsReport.line).joined(separator: ", "))
                             .font(.caption).foregroundStyle(.secondary)
+                        let sug = report?.suggested(r) ?? []
+                        if !sug.isEmpty {
+                            Text(L("Suggested: ", "Vorschlag: ") + sug.map { "\($0.name) (\($0.why))" }.joined(separator: ", "))
+                                .font(.caption2).foregroundStyle(Color.accentColor)
+                        }
                         if !r.missing.isEmpty {
                             Text(L("PR open, not merged yet: ", "PR offen, noch nicht gemergt: ") + r.missing.joined(separator: ", "))
                                 .font(.caption2).foregroundStyle(Color.warningText)
@@ -146,7 +163,8 @@ struct RepoAgentsCard: View {
         checking = true; failed = false
         async let r = try? Tool.run(["agents", "--json"], timeout: 120)
         async let t = try? Tool.run(["agents", "templates", "--json"], timeout: 30)
-        let rep = RepoAgentsReport.parse(await r, await t)
+        async let sg = try? Tool.run(["agents", "suggest", "--json"], timeout: 120)
+        let rep = RepoAgentsReport.parse(await r, await t, await sg)
         report = rep; failed = rep == nil; checking = false
     }
 

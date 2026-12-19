@@ -9,6 +9,7 @@
 #   deploys agents templates [--json]                    the templates and where each comes from
 #   deploys agents health [--json]                       per repo: agents that differ from their template, recorded ones missing
 #   deploys agents sync [--yes]                          one PR per repo that brings them all back to the templates
+#   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
 #
 # An agent is the standard Claude Code file .claude/agents/<name>.md in the repo, so every session uses it without
 # Deploy Center. Templates: agents/<name>.md in the config folder (your own) before lib/agent-templates/<name>.md (shipped).
@@ -23,7 +24,7 @@
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 
-agents_usage="Usage: deploys agents [--json] | health | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -214,6 +215,39 @@ agents_sync() {  # one PR per repo that brings every changed agent back to its t
   return "$rc"
 }
 
+# What a repo's files say about which templates help it: <template> <extended regex on the file list> <why>.
+AGENTS_SUGGEST_RULES='migration-check	(^|/)(prisma/schema\.prisma|drizzle\.config\.[a-z]+|migrations/[^/]+\.sql|supabase/migrations/|db/migrate/|alembic/)	schema and migrations
+copy-check	(^|/)(locales?|i18n|messages|translations|lang)/[^/]+\.(json|ya?ml|po|ts|js)$	translation files
+route-check	(^|/)(next\.config\.[a-z]+|svelte\.config\.[a-z]+|astro\.config\.[a-z]+|remix\.config\.[a-z]+|app/(.*/)?page\.(t|j)sx?|pages/[^/]+\.(t|j)sx?|src/routes/)	a web app with routes
+prepush-coach	(^|/)(tsconfig\.json|Package\.swift|go\.mod|Cargo\.toml|pyproject\.toml)$	a type check that parallel merges break
+build-learner	(^|/)(package\.json|Package\.swift|go\.mod|Cargo\.toml|pyproject\.toml|Gemfile|Dockerfile)$	builds whose failures repeat'
+
+agents_suggest_one() {  # agents_suggest_one <slug> <dir>: {repo, suggest: [{name, why}]} for templates the repo lacks
+  local slug="$1" d="$2" ref files have out="[]" name re why
+  ref="origin/$(repos_default "$d")"
+  files="$(git -C "$d" ls-tree -r --name-only "$ref" 2>/dev/null | grep -v -E '(^|/)(node_modules|vendor|\.git)/')"
+  have=" $(git -C "$d" ls-tree --name-only "$ref" .claude/agents/ 2>/dev/null | sed 's|.*/||; s|\.md$||' | tr '\n' ' ') "
+  while IFS=$'\t' read -r name re why; do
+    case "$have" in *" $name "*) continue ;; esac
+    agents_tpl "$name" >/dev/null || continue
+    grep -q -E "$re" <<<"$files" || continue
+    out="$(jq -c --arg n "$name" --arg w "$why" '. + [{name: $n, why: $w}]' <<<"$out")"
+  done <<<"$AGENTS_SUGGEST_RULES"
+  jq -nc --arg r "$slug" --argjson s "$out" '{repo: $r, suggest: $s}'
+}
+
+agents_suggest() {  # agents_suggest [<repo>]
+  local slug d out="[]" targets
+  if [ -n "${1:-}" ]; then targets="$(agents_find "$1")" || return 1; else targets="$(agents_repos)"; fi
+  while IFS=$'\t' read -r slug d; do
+    [ -n "$slug" ] || continue
+    out="$(jq -c --argjson r "$(agents_suggest_one "$slug" "$d")" '. + [$r]' <<<"$out")"
+  done <<<"$targets"
+  if [ "${json:-0}" = 1 ]; then echo "$out"; return; fi
+  jq -r '.[] | select(.suggest | length > 0) | "\(.repo): " + (.suggest | map("\(.name) (\(.why))") | join(", "))' <<<"$out"
+  jq -r 'if any(.[]; .suggest | length > 0) then "Add one: deploys agents install <repo> <name> --yes" else "Nothing to suggest: every repo has the templates its files call for." end' <<<"$out"
+}
+
 x_agents_main() {
   case "${1:-}" in
     ""|list) agents_list ;;
@@ -228,6 +262,7 @@ x_agents_main() {
         <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
     health) agents_health ;;
+    suggest) agents_suggest "${2:-}" ;;
     sync) shift; agents_sync "$@" ;;
     -h|--help|help) echo "$agents_usage" ;;
     *) die_usage "$agents_usage" ;;
