@@ -2091,8 +2091,8 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       echo "autofix: $p is no longer failed."; continue
     fi
     prs="$(af_prs "$repo" "$p" closed 2>/dev/null)" || { echo "autofix: could not ask GitHub about $p" >&2; rc=1; continue; }
-    # The exact branch; a PR found by its title on a branch of its own counts too.
-    prs="$(echo "$prs" | jq -c --arg b "$fb" 'map(select($b == "" or .ref == $b or ((.ref | startswith("claude/autofix-")) | not)))')"
+    # Only the fire's own PR: its branch, or the PR recorded for it (af_own_prs, lib/autofixcfg.sh); the newest merge of those.
+    prs="$(echo "$prs" | af_own_prs "$fb" "$p" "$(echo "$f" | jq -r '.prNumber // ""')")" || { echo "autofix: the PRs of $p could not be read" >&2; rc=1; continue; }
     m="$(echo "$prs" | jq -c --argjson at "$(echo "$f" | jq .at)" '[.[] | select(.merged_at != null and ((.merged_at | fromdateiso8601) > $at))][0] // empty')"
     if [ -z "$m" ]; then
       # Not merged: closed without a merge, or still open.
@@ -2102,7 +2102,7 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
         st="$(echo "$st" | jq --arg d "$did" --argjson c "$c" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$c.number, prState:"closed", prUrl:($c.url // null)}')"
         continue
       fi
-      o="$(af_prs "$repo" "$p" open 2>/dev/null | jq -c --arg b "$fb" '[.[] | select($b == "" or .ref == $b or ((.ref | startswith("claude/autofix-")) | not))][0] // empty' 2>/dev/null)" || o=""
+      o="$(af_prs "$repo" "$p" open 2>/dev/null | af_own_prs "$fb" "$p" "$(echo "$f" | jq -r '.prNumber // ""')" | jq -c '.[0] // empty' 2>/dev/null)" || o=""
       [ -z "$o" ] || st="$(echo "$st" | jq --arg d "$did" --argjson o "$o" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$o.number, prState:"open", prUrl:($o.url // null)}')"
       continue
     fi

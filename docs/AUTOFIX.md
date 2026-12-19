@@ -26,7 +26,7 @@ you merge ──> deploys autofix: notifies you; you deploy with a click
 - **Dismiss stops it.** "Dismiss" in the app (`deploys autofix dismiss <platform> <project>`) ends the automatic hand-overs of that project until its build is green again.
 - **The real error line.** The hand-over carries an `error line:` above the log: the line that names the cause (`error TS6133 …`, `ESLint found too many warnings`, `✖ …`, `Error: …`), not the first `npm warn ERESOLVE` and not the closing `Command "npm run build" exited with 1`. The same line is the reason the app shows next to the kind of failure.
 - **The earlier fix.** When the same error came before in the project (its memory, a merged autofix PR or the journal, see [STATE.md](STATE.md#has-this-error-come-before)), the hand-over carries a `known earlier fix:` block under the error line with the fix, its PR and commit, framed as data. Nothing else changes; `deploys recurring <project>` shows the same.
-- **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It deploys only a merged fix for a build that is still failed, once, at the fix commit; otherwise the merge is only announced.
+- **It never merges.** A person merges, or the repo's own GitHub auto-merge does. It deploys only a merged fix for a build that is still failed, once, at the fix commit; otherwise the merge is only announced. Only the fire's own PR counts: the one on its branch (`claude/autofix-<project>-<sha7>`) or the one recorded for it; a PR on another branch that only names the project in its title neither ends the fire nor deploys.
 - **Retries.** A 429 from the routines API is tried again on the next run. Any other error is recorded and not retried.
 
 ## Where the fix runs: this Mac or the cloud
