@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-14">
+<meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Die Vercel-CLI nicht mehr ständig neu anmelden · Deploy Center">
 <meta property="og:description" content="Ein kleines vercel vor der echten CLI gibt ihr das Token aus dem macOS-Schlüsselbund, damit ein einfaches vercel nach Stunden nicht wieder Authorize Device öffnet.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/vercel-cli-nicht-mehr-staendig-neu-anmelden/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-14",
+  "dateModified": "2026-12-18",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -168,7 +168,7 @@
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Die Vercel-CLI nicht mehr ständig neu anmelden</h1>
 <p class="answer">Die eigene Anmeldung der Vercel-CLI läuft ab, und dann öffnet ein einfaches <code>vercel</code> wieder die Seite „Authorize Device“. Der Shim in <code>integrations/vercel-shim</code> ist ein kleines <code>vercel</code>, das in deinem <code>PATH</code> vor dem echten steht: Er liest das Token, das Deploy Center im macOS-Schlüsselbund hält, und gibt es jedem Aufruf mit, über die Umgebung, nie auf der Kommandozeile. Er führt genau den Befehl aus, den du getippt hast, und deployt von selbst nichts.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-14">14. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/stop-the-vercel-cli-asking-you-to-log-in-again/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="install">1. Ein Token speichern und den Shim installieren</h2>
