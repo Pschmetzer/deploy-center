@@ -190,6 +190,81 @@
           "description": "The projects that ride along (default: every project of the file that is not ignored)."
         }
       }
+    },
+    "identities": {
+      "description": "Who is who across the hosts, by GitHub login: the Vercel user name, the e-mail domain at Render and a name to show (docs/TEAM.md, deploys identity).",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "vercel": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "renderDomain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      }
+    },
+    "roles": {
+      "description": "Roles from GitHub teams (\"@org/team\") or logins: viewer, deployer or admin. The highest that matches counts; whoever matches nothing is a viewer.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(@[A-Za-z0-9-]+/[A-Za-z0-9_-]+|[A-Za-z0-9][A-Za-z0-9-]{0,38})$"
+      },
+      "additionalProperties": {
+        "enum": [
+          "viewer",
+          "deployer",
+          "admin"
+        ]
+      }
+    },
+    "phoneUsers": {
+      "description": "Only these GitHub logins deploy from the iPhone app; everyone else looks.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}$"
+      },
+      "uniqueItems": true
+    },
+    "breakGlassTeams": {
+      "description": "Only an admin or a member of these teams may force past a freeze or missing approvals (--force, the iPhone's break glass).",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^@[A-Za-z0-9-]+/[A-Za-z0-9_-]+$"
+      },
+      "uniqueItems": true
+    },
+    "requireSignedCommits": {
+      "description": "A production deploy waits while commits that are not signed (verified on GitHub) wait to go live.",
+      "type": "boolean"
+    },
+    "allowedWebhookHosts": {
+      "description": "Webhooks of the repos may send to these hosts (and hosts below them); others are named by deploys repo-access.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"
+      },
+      "uniqueItems": true
     }
   },
   "$defs": {

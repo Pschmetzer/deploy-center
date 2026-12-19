@@ -149,6 +149,24 @@ vorher nach Face ID oder dem Code.
   Check-Run kann dann fehlen. Die Einstellungen warnen, wenn ein klassisches Token einen schreibenden Scope hat (`repo`,
   `public_repo`, `workflow` und ähnliche).
 
+## Firmen-iPhones (MDM, verwaltete Apple-Accounts, BYOD)
+
+Eine Firma richtet die App mit ihrer Geräteverwaltung (Intune, Jamf, Kandji …) über die verwaltete App-Konfiguration
+ein; die Schlüssel und was sie bewirken stehen in [KEYS.de.md](KEYS.de.md) und `ios/Config/managed-app-config.xml`.
+
+- **Verwaltete Apple-Accounts** haben oft keinen iCloud-Schlüsselbund, die Verbindung zum Mac über iCloud bringt also
+  nichts. Stattdessen den QR-Code des Macs nehmen (er geht ohne iCloud) oder einen eigenen Schlüssel für das iPhone, was
+  ohnehin besser ist: ein Schlüssel je Gerät.
+- **Benutzerregistrierung (BYOD)**: ein privates iPhone hält Firmen-Apps und ihre Daten in einem eigenen Volume, das die
+  Firma löschen kann, ohne die Daten der Person anzufassen. Die Schlüssel der App liegen in ihrem Schlüsselbund, „nur
+  dieses Gerät“, bleiben also bei der verwalteten App und gehen mit ihr, wenn die Firma sie entfernt. Sie sind nie in
+  einem Backup.
+- Auf einem privaten iPhone mischt eine Verbindung zu einem privaten Mac private und Firmen-Schlüssel. Für verwaltete
+  Geräte ausschalten: `allowMacLink = false` (und `allowLinkedKeys = false`, damit ein Schlüssel aus einer früheren
+  Verbindung nicht benutzt wird).
+- `allowedEmailDomains` lässt nur Konten mit Firmenadresse zu; ein privates Vercel- oder Render-Konto wird in den
+  Einstellungen genannt und nicht benutzt.
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

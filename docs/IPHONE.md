@@ -142,6 +142,22 @@ code first.
   failing check run can be missed. The settings warn when a classic token has a scope that writes (`repo`,
   `public_repo`, `workflow` and the like).
 
+## Company phones (MDM, Managed Apple Accounts, BYOD)
+
+A company sets the app up with its device management (Intune, Jamf, Kandji …) through managed app configuration; the
+keys and what they do are in [KEYS.md](KEYS.md) and `ios/Config/managed-app-config.xml`.
+
+- **Managed Apple Accounts** often have no iCloud Keychain, so the Mac link over iCloud brings nothing. Use the QR code
+  of the Mac instead (it works without iCloud), or a key of the phone's own, which is better anyway: one key per
+  device.
+- **User Enrollment (BYOD)**: a personal phone keeps company apps and their data in a separate volume that the company
+  can erase without touching the person's data. The app's keys are in its keychain, "this device only", so they stay
+  with the managed app and go when the company removes it. They are never in a backup.
+- On a personal phone, a link to a personal Mac mixes private and company keys. Turn it off for managed devices:
+  `allowMacLink = false` (and `allowLinkedKeys = false` so a key from an earlier link is not used).
+- `allowedEmailDomains` lets only accounts with a company address in; a private Vercel or Render account is named in
+  Settings and not used.
+
 ## What the iPhone app does not do
 
 | Not there | Why |
