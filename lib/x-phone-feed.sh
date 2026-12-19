@@ -4,7 +4,8 @@
 #
 #   deploys phone-feed [--json]                    from this Mac's files and the parts kept from the last refresh
 #   deploys phone-feed --refresh [--json]          first asks again for the parts that are due (budget, savings, domains, claude, secrets)
-#   deploys phone-feed --refresh-all [--json]      asks again for every part
+#   deploys phone-feed --refresh-all [--json]      asks again for every part (--part <name>: only that one)
+#   deploys phone-feed status [--json]             each kept part: fresh, due, too old, never read; the feed's size
 #
 # Read from local files every time (fast, no network): deploys today and failed (local day), deploys a day for 14 days
 # (a sparkline), build minutes and cost of the last 7 days (the journal, priced with `deploys price`), the deploy window
@@ -19,7 +20,7 @@
 # ios/Tests/fixtures/phonefeed-v1.json (a newer version only adds fields; a change that breaks must raise "version").
 # Sourced by deploys; uses SELF, CONFIG_DIR, WINDOW, window_json, journal_file, load_savings, sv_rate, atomic_write, die_usage, json.
 # Tests (DEPLOYS_TESTING=1 only): DEPLOYS_PHONE_FEED_NOW (epoch), DEPLOYS_PHONE_FEED_SELF (a stand-in for deploys).
-# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, Claude, secrets in waiting changes) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--json]
+# x-command: phone-feed | what the iPhone app cannot read itself (deploys today, costs, window, on call, budget, savings, domains, Claude, secrets in waiting changes) as versioned JSON | deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]
 
 PF_FORMAT="deploy-center-phone-feed"
 PF_VERSION=1
@@ -242,19 +243,53 @@ pf_print() {
     (if [.budget, .savings, .domains, .claude, .secrets] | any(. == null) then "  Unknown parts are read with: deploys phone-feed --refresh" else empty end)'
 }
 
+# pf_status <now>: each kept part with its time, its interval and whether it is fresh, due, too old (shown as unknown),
+# never read or damaged, and the size of the whole feed in bytes. Reads only.
+pf_status() {
+  local p f max rows="[]" at
+  for p in $PF_PARTS; do
+    f="$(pf_dir)/$p.json"; max=$(( $(pf_interval "$p") * 2 )); [ "$max" -ge 3600 ] || max=3600
+    if [ ! -e "$f" ]; then at=never
+    else at="$(jq -r 'if (.at | type) == "number" and (.data | type) == "object" then .at else "damaged" end' "$f" 2>/dev/null)" || at=damaged; fi
+    rows="$(jq -c --arg p "$p" --arg at "${at:-damaged}" --argjson now "$1" --argjson iv "$(pf_interval "$p")" --argjson max "$max" '. + [
+      ($at | tonumber? // null) as $t
+      | {part: $p, intervalMinutes: ($iv / 60), at: (if $t == null then null else ($t | todate) end),
+         ageMinutes: (if $t == null then null else (($now - $t) / 60 | floor) end),
+         state: (if $at == "never" then "never" elif $t == null then "damaged" elif ($now - $t) > $max then "too old"
+                 elif ($now - $t) >= $iv then "due" else "fresh" end)}]' <<<"$rows")"
+  done
+  jq -c --argjson b "$(pf_build "$1" | wc -c | tr -d ' ')" '{bytes: $b, parts: .}' <<<"$rows"
+}
+
+pf_status_print() {
+  jq -r 'def age: if . == null then "" elif . < 120 then "\(.) min ago" elif . < 2880 then "\(. / 60 | floor) h ago" else "\(. / 1440 | floor) d ago" end;
+    def pad($n): . + (" " * ([$n - length, 1] | max));
+    "Parts kept for the iPhone (deploys phone-feed --refresh reads the due ones):",
+    (.parts[] | "  \(.part | pad(9))\(.state | pad(9))\(.ageMinutes | age | pad(12))every \(if .intervalMinutes < 60 then "\(.intervalMinutes) min" else "\(.intervalMinutes / 60) h" end)"),
+    "The whole feed: \(.bytes) bytes."'
+}
+
 x_phone_feed_main() {
-  local refresh="" now usage="Usage: deploys phone-feed [--refresh|--refresh-all] [--json]"
+  local refresh="" now only="" usage="Usage: deploys phone-feed [--refresh|--refresh-all] [--part <name>] [--json] | status [--json]"
+  if [ "${1:-}" = status ]; then
+    shift; [ "$#" = 0 ] || [ "$*" = --json ] || die_usage "Usage: deploys phone-feed status [--json]"
+    [ "$#" = 0 ] || json=1
+    if [ "${json:-0}" = 1 ]; then pf_status "$(pf_now)"; else pf_status "$(pf_now)" | pf_status_print; fi
+    return 0
+  fi
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --refresh) refresh="${refresh:-0}" ;;
       --refresh-all) refresh=1 ;;
+      --part) case " $PF_PARTS " in *" ${2:-} "*) [ -n "${2:-}" ] ;; *) false ;; esac || die_usage "--part takes one of: $PF_PARTS"; only="$2"; shift ;;
       --json) json=1 ;;
       -h|--help) echo "$usage"; return 0 ;;
       *) die_usage "Unknown option $1. $usage" ;;
     esac
     shift
   done
+  [ -z "$only" ] || [ -n "$refresh" ] || die_usage "--part goes with --refresh or --refresh-all. $usage"
   now="$(pf_now)"
-  [ -z "$refresh" ] || pf_refresh "$now" "$refresh"
+  [ -z "$refresh" ] || PF_PARTS="${only:-$PF_PARTS}" pf_refresh "$now" "$refresh"
   if [ "${json:-0}" = 1 ]; then pf_build "$now"; else pf_build "$now" | pf_print; fi
 }

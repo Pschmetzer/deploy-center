@@ -143,4 +143,19 @@ expect "no budget set" "$(jq -c '.budget | del(.asOf)' <<<"$o")" '{"configured":
 o="$(VERCEL_TOKEN=vc_NOTAREALKEY RENDER_API_KEY=rnd_NOTAREALKEY cli phone-feed --json)"
 case "$o" in *NOTAREALKEY*) fail "no key in the feed" "$o" ;; *) ok "no key in the feed" ;; esac
 cli phone-feed --bogus >/dev/null 2>&1; expect "an unknown option: exit 2" "$?" "2"
+
+# --- status: each part fresh, due, too old, never read or damaged; --part refreshes one part ---
+rm -rf "$DEPLOYS_CONFIG/phone-feed"
+DEPLOYS_PHONE_FEED_SELF="$fake" cli phone-feed --refresh-all --part budget --json >/dev/null
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 7 * 3600)) cli phone-feed status --json)"
+expect "status: --part read only that part; due after its interval" "$(jq -c '[.parts[] | "\(.part):\(.state):\(.ageMinutes)"]' <<<"$o")" '["budget:due:420","savings:never:null","domains:never:null","claude:never:null","secrets:never:null"]'
+o="$(DEPLOYS_PHONE_FEED_NOW=$((now + 13 * 3600)) cli phone-feed status --json)"
+expect "status: too old" "$(jq -r '.parts[0].state' <<<"$o")" "too old"
+expect "status: the feed's size" "$(jq '.bytes > 300 and .bytes < 4000' <<<"$o")" "true"
+printf 'not json' > "$DEPLOYS_CONFIG/phone-feed/claude.json"
+expect "status: damaged" "$(cli phone-feed status --json | jq -r '.parts[3].state')" "damaged"
+has "status: text" "$(cli phone-feed status)" "budget   fresh"
+cli phone-feed --part claude >/dev/null 2>&1; expect "--part without a refresh: exit 2" "$?" "2"
+cli phone-feed --refresh --part nope >/dev/null 2>&1; expect "--part of no part: exit 2" "$?" "2"
+cli phone-feed status extra >/dev/null 2>&1; expect "status with an extra word: exit 2" "$?" "2"
 exit "$fails"
