@@ -11,6 +11,14 @@ enum Diagnostics {
         var vercelKey: Bool, renderKey: Bool, githubKey: Bool
         var errors: [String]
         var cacheBytes: Int
+        /// The switches support asks about first, as yes/no and numbers only (IDEEN-74 ui 1297). Nil: not known.
+        var lockOn: Bool? = nil
+        var lockGraceMinutes = 0
+        var strictKeys = false
+        var notify = false
+        var backgroundMinutesAgo: Int? = nil
+        var lowPower = false
+        var device = ""
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -24,6 +32,11 @@ enum Diagnostics {
             "Keys set: Vercel \(yes(f.vercelKey)), Render \(yes(f.renderKey)), GitHub \(yes(f.githubKey))",
             "Cache: \(size(f.cacheBytes, locale: Locale(identifier: "en_US_POSIX"))) · \(f.histories) deploy histories · \(f.pins) pinned · \(f.hidden) hidden",
         ]
+        if let lock = f.lockOn {
+            lines.append("Settings: lock \(yes(lock))" + (lock ? " (after \(f.lockGraceMinutes) min)" : "") + ", strict keys \(yes(f.strictKeys))"
+                         + ", notifications \(yes(f.notify)), background check " + (f.backgroundMinutesAgo.map { "\($0) min ago" } ?? "never")
+                         + ", Low Power Mode \(yes(f.lowPower))" + (f.device.isEmpty ? "" : ", \(f.device)"))
+        }
         // Error texts can quote a name: only their number is shared, and the first words of each without digits or paths.
         if !f.errors.isEmpty {
             let hosts = errorsByHost(f.errors).map { "\($0.host) \($0.count)" }

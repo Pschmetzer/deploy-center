@@ -92,3 +92,53 @@ func runUI74SettingsC1Checks() {
           "ui74 c1: settings search")
     check(Set(SettingsSection.allCases.map(\.title)).count == SettingsSection.allCases.count, "ui74 c1: every part has its own title")
 }
+
+/// "Data of this app" (IDEEN-74 ui 1253–1309): AppDataLogic.swift, the diagnostics switches, undoing an import.
+func runUI74AppDataC1Checks() {
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    let day = cal.date(from: DateComponents(year: 2026, month: 3, day: 9, hour: 23))!
+    check(AppDataLogic.exportName(day, calendar: cal) == "deploy-center-settings-2026-03-09", "ui74 c1 data: file name with the date")
+    check(AppDataLogic.isStale(day, now: day.addingTimeInterval(25 * 3600)) && !AppDataLogic.isStale(day, now: day.addingTimeInterval(3600)), "ui74 c1 data: older than a day")
+    check(AppDataLogic.clearedText(freed: 1_500_000, locale: Locale(identifier: "en_US_POSIX")).contains("1.4 MB"), "ui74 c1 data: freed size")
+    check(AppDataLogic.clock(7 * 60) == "07:00" && AppDataLogic.clock(1439) == "23:59", "ui74 c1 data: clock")
+
+    var f = SettingsFile(); f.pins = ["vercel:shop-web"]; f.quietOn = true; f.quietFrom = 22 * 60; f.quietTo = 7 * 60
+    let t = AppDataLogic.importText(f)
+    check(t.hasPrefix(f.summary.text) && t.contains("22:00–07:00"), "ui74 c1 data: import question names the quiet hours")
+    f.quietOn = false
+    check(AppDataLogic.importText(f) == f.summary.text, "ui74 c1 data: no quiet hours when they are off")
+
+    check(AppDataLogic.nothingSaved(listSaved: false, histories: 0, recent: 0, pins: 0, hidden: 0, muted: 0, notes: 0, logs: 0)
+          && !AppDataLogic.nothingSaved(listSaved: true, histories: 0, recent: 0, pins: 0, hidden: 0, muted: 0, notes: 0, logs: 0)
+          && !AppDataLogic.nothingSaved(listSaved: false, histories: 0, recent: 0, pins: 0, hidden: 0, muted: 0, notes: 1, logs: 0), "ui74 c1 data: nothing saved")
+
+    // Reset: settings back to default, keys and protection stay.
+    let suite = "ios-tests-ui74-c1-data-\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: suite)!
+    defer { d.removePersistentDomain(forName: suite) }
+    d.set(true, forKey: QuietHours.onKey); d.set(true, forKey: MorningSummary.onKey); d.set("name", forKey: ListSort.defaultsKey)
+    d.set(true, forKey: "lockOnOpen"); d.set(true, forKey: "maskNames"); d.set(["vercel:shop-web"], forKey: Pins.defaultsKey)
+    AppDataLogic.reset(d)
+    check(d.object(forKey: QuietHours.onKey) == nil && d.object(forKey: MorningSummary.onKey) == nil && d.object(forKey: ListSort.defaultsKey) == nil,
+          "ui74 c1 data: reset clears the settings")
+    check(d.bool(forKey: "lockOnOpen") && d.bool(forKey: "maskNames") && Pins.all(d) == ["vercel:shop-web"], "ui74 c1 data: reset keeps protection and pins")
+    check(!AppDataLogic.resetKeys.contains { $0.lowercased().contains("token") || ["lockOnOpen", "maskNames", "biometricsOnly"].contains($0) },
+          "ui74 c1 data: reset never names a key or a protecting switch")
+
+    // Undo of an import: exactly the state before, also fields that were not set.
+    d.set(["render:api-core"], forKey: Pins.defaultsKey); d.removeObject(forKey: QuietHours.onKey); d.set(5, forKey: UndoWindow.key)
+    let before = SettingsFile.current(d)
+    var file = SettingsFile(); file.pins = ["vercel:shop-web"]; file.quietOn = true; file.undoSeconds = 10
+    file.apply(d)
+    check(Pins.all(d) == ["vercel:shop-web"] && d.bool(forKey: QuietHours.onKey) && d.integer(forKey: UndoWindow.key) == 10, "ui74 c1 data: import applied")
+    before.restore(d)
+    check(Pins.all(d) == ["render:api-core"] && d.object(forKey: QuietHours.onKey) == nil && d.integer(forKey: UndoWindow.key) == 5, "ui74 c1 data: undo puts back the state before")
+
+    // Diagnostics: the switches as yes/no and numbers, nothing when not given.
+    var facts = Diagnostics.Facts(version: "1.0", build: "1", system: "iOS 27", language: "en", projects: 0, failed: 0, waiting: 0, histories: 0, pins: 0,
+                                  hidden: 0, listAt: nil, offline: false, demo: false, vercelKey: false, renderKey: false, githubKey: false, errors: [], cacheBytes: 0)
+    check(!Diagnostics.report(facts).contains("Settings:"), "ui74 c1 data: no settings line without the facts")
+    facts.lockOn = true; facts.lockGraceMinutes = 5; facts.notify = true; facts.backgroundMinutesAgo = 12; facts.device = "iPhone"
+    let r = Diagnostics.report(facts)
+    check(r.contains("Settings: lock yes (after 5 min), strict keys no, notifications yes, background check 12 min ago, Low Power Mode no, iPhone"), "ui74 c1 data: settings line")
+}
