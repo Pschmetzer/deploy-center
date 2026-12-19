@@ -75,6 +75,12 @@ struct ManagedConfig: Equatable {
     var requireApprovals: Int?
     /// Fixed freezes: "2026-12-20/2027-01-02" (whole days) or "2026-12-20T18:00/2027-01-02T08:00", in timeZone (UTC without).
     var freezeCalendar: [TeamRules.Freeze]?
+    /// Network and privacy (IDEEN-74 I674, I701, J724, J759): days the history cache is kept, the timeout of one call for
+    /// slow company proxies, the shortest automatic refresh in the foreground, and IP addresses masked in shared logs.
+    var retentionDays: Int?
+    var requestTimeoutSeconds: Int?
+    var minRefreshMinutes: Int?
+    var maskIPs: Bool?
     /// Keys that were set but could not be used, with why (for the settings page and the MDM feedback).
     var problems: [String] = []
     /// Keys this version does not know (a newer profile, or a typo).
@@ -97,7 +103,9 @@ struct ManagedConfig: Equatable {
         ("supportEmail", "string"), ("workHours", "string"), ("timeZone", "string"),
         ("jailbreakPolicy", "string"), ("minimumOSVersion", "string"), ("screenshotProtection", "boolean"), ("managedPasteboard", "boolean"),
         ("feedbackDisabled", "boolean"), ("allowedDeployTargets", "string[]"), ("readOnlyProjects", "string[]"), ("requireApprovals", "integer"),
-        ("freezeCalendar", "string[]"), ("showCosts", "boolean"), ("reportRecipients", "string[]"),
+        ("freezeCalendar", "string[]"), ("showCosts", "boolean"),
+        ("retentionDays", "integer"), ("requestTimeoutSeconds", "integer"), ("minRefreshMinutes", "integer"), ("maskIPs", "boolean"),
+        ("reportRecipients", "string[]"),
     ]
     static let providers = ["vercel", "render", "github"]
     static let previews = ["none", "counts", "full"]
@@ -179,6 +187,10 @@ struct ManagedConfig: Equatable {
         c.keyMaxAgeDays = int("keyMaxAgeDays", 1...3650)
         c.maxBulkDeploy = int("maxBulkDeploy", 1...500)
         c.undoWindowMinSeconds = int("undoWindowMinSeconds", 0...30)
+        c.retentionDays = int("retentionDays", 1...365)
+        c.requestTimeoutSeconds = int("requestTimeoutSeconds", 10...120)
+        c.minRefreshMinutes = int("minRefreshMinutes", 1...1440)
+        c.maskIPs = bool("maskIPs")
         if let v = text("minimumAppVersion", max: 20) {
             if version(v) != nil { c.minimumAppVersion = v } else { c.problems.append("minimumAppVersion: must look like 1.2 or 1.2.3") }
         }

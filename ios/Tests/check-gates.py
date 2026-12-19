@@ -135,6 +135,15 @@ def main():
                         bad.append(f"{where}: a file written without isExcludedFromBackup")
             if ("vercel-status.com" in text or "status.render.com" in text) and re.search(r"URLSession|\.data\(from:|HTTP\(base:", text):
                 bad.append(f"{rel}: names a status page and makes a request; status pages are only opened")
+    # The widgets read only the snapshot, and never one over its size limit (IDEEN-74 I713); the API answers have theirs (I704).
+    snap = (root / "shared/DeploySnapshot.swift").read_text(encoding="utf-8")
+    if not re.search(r"static let maxBytes\s*=", snap) or "size > maxBytes" not in snap:
+        bad.append("shared/DeploySnapshot.swift: the widget's read has no size limit (maxBytes)")
+    clients = (root / "ios/App/Clients.swift").read_text(encoding="utf-8")
+    for need, why in (("NetGuard.tooLarge(", "no size limit on an answer"), ("RedirectGuard", "redirects are not checked"),
+                      ("NetGuard.mayRetry(method:", "retries are not limited to reads")):
+        if need not in clients:
+            bad.append(f"ios/App/Clients.swift: {why} ({need})")
     for problem in bad:
         print("FAIL", problem)
     if not bad:

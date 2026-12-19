@@ -354,7 +354,10 @@ struct AppDataView: View {
             lockOn: lockOn, lockGraceMinutes: d.integer(forKey: LockGrace.key), strictKeys: d.bool(forKey: Keychain.strictKey),
             notify: d.bool(forKey: "notify"), backgroundMinutesAgo: Background.lastRun.map { max(0, Int(Date().timeIntervalSince($0) / 60)) },
             lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled, device: isPad ? "iPad" : "iPhone",
-            managed: m.isManaged, managedProblems: m.problems.count, managedUnknown: m.unknown))
+            managed: m.isManaged, managedProblems: m.problems.count, managedUnknown: m.unknown,
+            // The last calls, normalized, and which privacy switches are on (IDEEN-74 I668, J796).
+            network: NetLog.report(NetLog.shared.calls),
+            privacy: PrivacyMode(maskNames: d.bool(forKey: "maskNames"), maskIPs: LogMask.maskIPs, noSpotlight: d.bool(forKey: "noSpotlight")).diagnosisLine))
     }
 
     private func read() {

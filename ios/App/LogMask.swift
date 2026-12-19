@@ -38,7 +38,18 @@ enum LogMask {
         // user:password@ in a URL (database URLs).
         (#"(://[^/\s:@]+):[^/\s]+@(?=[^@/\s]+)"#, "$1:[masked]@"),
         // An email address, but not git@host (the user of an SSH clone URL: the error needs it).
-        (#"\b(?!git@)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#, "[email]"),
+        // GitHub's no-reply addresses stay, as in af_mask: they name an account, not a mailbox.
+        (#"\b(?!git@)(?![A-Za-z0-9._%+-]*@users\.noreply\.github\.com)[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"#, "[email]"),
+    ]
+
+    /// IP addresses as well (IDEEN-74 J759), as `DEPLOYS_MASK_IPS=1` makes af_mask do: IPv4 with four parts of 0–255 (not
+    /// a version like 1.2.3), IPv6 with a letter or "::" in it (not a time like 10:00:00). Off unless the person or the
+    /// company turns it on (Settings → Privacy, MDM `maskIPs`).
+    static let ipsKey = "maskIPs"
+    nonisolated(unsafe) static var maskIPs = UserDefaults.standard.bool(forKey: ipsKey)
+    static let ipRules: [String] = [
+        #"(?<![\w.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\w|\.\d)"#,
+        #"(?<![\w:])(?=[0-9A-Fa-f:]*(?:[A-Fa-f]|::))(?:[0-9A-Fa-f]{1,4}:|:){2,7}(?:[0-9A-Fa-f]{1,4}|:)(?![\w:])"#,
     ]
 
     /// af_mask's two rules that only run on a line with a certain word: (word, pattern, template).
@@ -55,7 +66,8 @@ enum LogMask {
 
     private struct Compiled { let oneLine: NSRegularExpression; let begin: NSRegularExpression; let end: NSRegularExpression; let body: NSRegularExpression
                               let rules: [(NSRegularExpression, String)]
-                              let lineRules: [(NSRegularExpression, NSRegularExpression, String)] }
+                              let lineRules: [(NSRegularExpression, NSRegularExpression, String)]
+                              let ips: [NSRegularExpression] }
     /// nil when a pattern does not compile: then nothing is shown (fail closed, like af_mask without perl).
     private static let compiled: Compiled? = {
         guard let o = re(oneLineKey), let b = re(begin), let e = re(end), let k = re(keyBody) else { return nil }
@@ -63,7 +75,9 @@ enum LogMask {
         for (p, t) in rules { guard let r = re(p) else { return nil }; out.append((r, t)) }
         var cond: [(NSRegularExpression, NSRegularExpression, String)] = []
         for (w, p, t) in lineRules { guard let a = re(w), let r = re(p) else { return nil }; cond.append((a, r, t)) }
-        return Compiled(oneLine: o, begin: b, end: e, body: k, rules: out, lineRules: cond)
+        var ips: [NSRegularExpression] = []
+        for p in ipRules { guard let r = re(p) else { return nil }; ips.append(r) }
+        return Compiled(oneLine: o, begin: b, end: e, body: k, rules: out, lineRules: cond, ips: ips)
     }()
     static var works: Bool { compiled != nil }
 
@@ -93,6 +107,7 @@ enum LogMask {
             }
             for (r, t) in c.rules { l = sub(r, l, t) }
             for (w, r, t) in c.lineRules where has(w, l) { l = sub(r, l, t) }
+            if maskIPs { for r in c.ips { l = sub(r, l, "[ip]") } }
             out.append(l)
         }
         return out

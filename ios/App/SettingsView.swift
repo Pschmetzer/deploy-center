@@ -35,6 +35,8 @@ struct SettingsView: View {
     @AppStorage(Haptics.offKey) var hapticsOff = false
     @AppStorage("biometricsOnly") var biometricsOnly = false
     @AppStorage("noSpotlight") var noSpotlight = false
+    @AppStorage(LogMask.ipsKey) var maskIPs = false
+    @AppStorage(Retention.historyDaysKey) var historyDays = 30
     @AppStorage(Keychain.strictKey) var strictKeys = false
     @AppStorage("showTips") var showTips = true
     @State var guide = false

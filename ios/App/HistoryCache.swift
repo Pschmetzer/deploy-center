@@ -36,6 +36,17 @@ enum HistoryCache {
     static func load(_ project: String) -> [DeployRecord]? { lock.lock(); defer { lock.unlock() }; return all()[project]?.records }
     /// How many projects have a cached history, for "Data of this app".
     static var count: Int { lock.lock(); defer { lock.unlock() }; return all().count }
+    /// The retention period (IDEEN-74 J724–J726, J761): histories not refreshed within it go. Returns how many went.
+    @discardableResult static func prune(days: Int?, now: Date = Date()) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        let a = all()
+        let k = Retention.keep(Array(a), date: { $0.value.at }, days: days, now: now)
+        guard k.removed > 0 else { return 0 }
+        let kept = Dictionary(uniqueKeysWithValues: k.kept.map { ($0.key, $0.value) })
+        memory = kept
+        writer.async { if let d = try? JSONEncoder().encode(kept) { UserDefaults.standard.set(d, forKey: key) } }
+        return k.removed
+    }
     static func clear() {
         lock.lock(); defer { lock.unlock() }
         memory = [:]

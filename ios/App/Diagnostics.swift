@@ -25,6 +25,10 @@ enum Diagnostics {
         var managedProblems = 0
         var managedUnknown: [String] = []
         var policyCodes: [String] = []
+        /// NetLog.report: calls, bytes, calls per refresh, failures by kind, the last calls normalized (IDEEN-74 I668, I732, I739).
+        var network: [String] = []
+        /// PrivacyMode.diagnosisLine (J796).
+        var privacy = ""
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -55,6 +59,8 @@ enum Diagnostics {
             if !f.policyCodes.isEmpty { m += " · policy: " + f.policyCodes.joined(separator: ", ") }
             lines.append(m)
         }
+        if !f.privacy.isEmpty { lines.append(f.privacy) }
+        lines += f.network
         return lines.joined(separator: "\n")
     }
 
