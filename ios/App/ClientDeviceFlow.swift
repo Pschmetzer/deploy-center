@@ -58,8 +58,11 @@ enum ClientDeviceFlow {
                 }
                 await show(flow)
             }
-        } catch {
+        } catch is CancellationError {
             flow.cancel()
+        } catch {
+            flow.fail((error as? APIError)?.message
+                      ?? L("GitHub could not be reached. Try the sign-in again.", "GitHub war nicht erreichbar. Anmeldung neu versuchen."))
         }
         return (nil, flow)
     }
