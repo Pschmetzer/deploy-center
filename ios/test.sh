@@ -14,6 +14,8 @@ echo "ok   FailureHint topics are ErrorHelp's"
 python3 -I ios/Tests/check-privacy.py
 # Keys go to the three API hosts only, and no other host slips in.
 python3 -I ios/Tests/check-hosts.py
+# Face ID before every write, links that start nothing, keys on this device only, no names on the lock screen.
+python3 -I ios/Tests/check-security.py
 out="$(mktemp -d)"
 trap 'rm -rf "$out"' EXIT
 # The screenshot comparison of ios/smoke.sh, on tiny made-up pictures.
