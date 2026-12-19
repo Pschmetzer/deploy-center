@@ -42,6 +42,10 @@ PRIVATE BY DESIGN
 • The camera only reads the QR code of the Mac app, and its picture never leaves the device
 • No analytics, no tracking, no ads
 
+FOR COMPANIES
+• Supports Managed App Configuration: an MDM can set allowed hosts, a minimum app version, no deploys from the phone and more, without any key
+• Volume purchase (Apple Business Manager) works; details in the MDM guide on deploycenter.app
+
 TRY IT WITHOUT AN ACCOUNT
 The demo mode shows made-up projects, so you can see every screen before you add a token.
 

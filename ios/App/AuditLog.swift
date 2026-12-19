@@ -83,6 +83,8 @@ enum AuditLog {
     static func deviceHash(installID: String) -> String { String(SHA256.hex("deploy-center-device:" + installID).prefix(12)) }
 
     static let source = "iphone"
+    /// The format version of a line (`v`). Raised only when a field changes its meaning, not when one is added.
+    static let formatVersion = 1
     /// A detail longer than this is cut: the log is for who did what, not for build logs.
     static let maxDetail = 500
 
@@ -113,6 +115,8 @@ enum AuditLog {
             "prevHash": prevLine.map { hash(ofLine: $0) as Any } ?? NSNull(),
             // IDEEN-74 281: a count that only goes up, next to the time (which the phone's clock can move).
             "seq": seq(of: prevLine).map { $0 + 1 } ?? 1,
+            // IDEEN-74 317: the format of the line. A reader keeps what it does not know (318); a new field is no new version.
+            "v": formatVersion,
         ]
         if !e.by.isEmpty { o["by"] = clean(e.by) ?? "" }
         if let c = e.changeClass { o["changeClass"] = c.rawValue }

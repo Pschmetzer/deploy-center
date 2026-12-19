@@ -16,6 +16,8 @@ import xml.etree.ElementTree as ET
 
 TYPES = {"string": "string", "boolean": "boolean", "integer": "integer", "stringArray": "string[]"}
 SECRET = re.compile(r"token|secret|password|passwd|apikey|api_key|credential", re.I)
+# Values that look like a real key: GitHub, Vercel, Render and AWS prefixes, a private key block, or a long random run.
+VALUE_SECRET = re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|vcp_\w{16,}|rnd_\w{16,}|AKIA[0-9A-Z]{16})|-----BEGIN [A-Z ]*PRIVATE KEY|[A-Za-z0-9+/_-]{40,}")
 # Rules about keys, not keys: their value is true or false.
 NOT_SECRET = {"githubFineGrainedOnly"}
 
@@ -79,6 +81,10 @@ def main():
         if path.name == "broken.plist":
             continue
         for k, v in data.items():
+            # A sample is copied into real MDM consoles: no value that looks like a key or a password (IDEEN-74 1120).
+            for x in (v if isinstance(v, list) else [v]):
+                if isinstance(x, str) and (VALUE_SECRET.search(x) or SECRET.search(x)):
+                    problems.append(f"{rel}: {k} holds what looks like a secret; samples carry no keys")
             if k not in swift_keys:
                 problems.append(f"{rel}: {k} is not a key the app reads")
             elif kind(v) != swift_keys[k] and not (swift_keys[k] == "string[]" and isinstance(v, str)):
