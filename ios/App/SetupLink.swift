@@ -2,7 +2,8 @@
 // &teamRepo=owner%2Fname&label=… fills in which hosts, the Vercel team, GitHub organizations, the repos with a
 // deploy-center.json and a label. It never carries a key: a name that sounds like one (token, key, secret, password,
 // auth) or a value that looks like one (a known key prefix, or 32 and more letters, digits, _ and - in a row) refuses
-// the whole link, as does an unknown name or a value that does not fit. Each person still adds their own keys.
+// the whole link, as does an unknown name or a value that does not fit. Each person still adds their own keys. On a
+// managed phone a link cannot ask for more than the MDM settings allow (refusals(_:managed:)).
 // The same rules as `deploys phone-setup-link` (lib/x-phone-setup-link.sh), which writes these links; both are tested
 // against ios/Tests/fixtures/setup-link/cases.json. Foundation only, so ios/Tests checks it on any machine.
 
@@ -82,6 +83,26 @@ enum SetupLink {
         for r in f.teamRepos { s += "&teamRepo=" + escape(r) }
         if let l = f.label { s += "&label=" + escape(l) }
         return s
+    }
+
+    /// What a link asks for that the company's MDM settings (ManagedConfig) do not allow: a host not in allowedProviders,
+    /// a Vercel team not in vercelTeamIds, a GitHub organization or a team repo outside githubOrgs. A link never widens
+    /// what the MDM allows: with any refusal the setup does not take the link.
+    static func refusals(_ f: Fields, managed c: ManagedConfig) -> [String] {
+        var out: [String] = []
+        for p in f.providers where !c.providerAllowed(p) {
+            out.append(L("\(p) is not one of the hosts your company allows.", "\(p) gehört nicht zu den Anbietern, die deine Firma erlaubt."))
+        }
+        if let t = f.vercelTeam, !c.teamAllowed(t) {
+            out.append(L("The Vercel team \(t) is not one your company allows.", "Das Vercel-Team \(t) ist keines, das deine Firma erlaubt."))
+        }
+        for o in f.githubOrgs where !c.repoAllowed(o + "/x") {
+            out.append(L("The GitHub organization \(o) is not one your company allows.", "Die GitHub-Organisation \(o) ist keine, die deine Firma erlaubt."))
+        }
+        for r in f.teamRepos where !c.repoAllowed(r) {
+            out.append(L("The repo \(r) is outside the GitHub organizations your company allows.", "Das Repo \(r) liegt außerhalb der GitHub-Organisationen, die deine Firma erlaubt."))
+        }
+        return out
     }
 
     static func keyName(_ n: String) -> Bool { matches(n.lowercased(), "token|key|secret|password|passwd|auth") }

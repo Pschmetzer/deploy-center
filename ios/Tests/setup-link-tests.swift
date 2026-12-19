@@ -30,4 +30,14 @@ func runSetupLinkTests(fixtures: String) {
     }
     check(!SetupLink.Refusal.key.says.isEmpty && SetupLink.Refusal.unknown("colour").says.contains("colour"), "setup link: every refusal says why")
     check(SetupLink.escape("a/b c~") == "a%2Fb%20c~", "setup link: escaped as jq's @uri")
+    // On a managed phone a link cannot widen what the MDM allows.
+    let f = SetupLink.Fields(providers: ["vercel", "render"], vercelTeam: "team_other", githubOrgs: ["Acme-Web", "evil-org"],
+                             teamRepos: ["acme-web/shop", "evil-org/shop"], label: "Ops")
+    check(SetupLink.refusals(f, managed: ManagedConfig.read(nil)).isEmpty, "setup link: without MDM settings nothing is refused")
+    let strict = ManagedConfig.read(["allowedProviders": ["vercel", "github"], "vercelTeamIds": ["team_x1y2z3"], "githubOrgs": ["acme-web"]])
+    let r = SetupLink.refusals(f, managed: strict)
+    check(r.count == 4 && r[0].contains("render") && r[1].contains("team_other") && r[2].contains("evil-org") && r[3].contains("evil-org/shop"),
+          "setup link: a host, a Vercel team, an organization and a repo the MDM does not allow are refused (\(r.count))")
+    let fits = SetupLink.Fields(providers: ["vercel"], vercelTeam: "team_x1y2z3", githubOrgs: ["ACME-WEB"], teamRepos: ["Acme-Web/shop"], label: nil)
+    check(SetupLink.refusals(fits, managed: strict).isEmpty, "setup link: what the MDM allows passes, organizations in any case")
 }
