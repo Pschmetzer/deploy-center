@@ -15,7 +15,13 @@ extension AuditLog {
         let list = open.prefix(20).map(String.init).joined(separator: ", ") + (open.count > 20 ? " …" : "")
         return Entry(at: at, event: .chainRestarted, platform: "iPhone", name: "",
                      detail: "The link before line \(list) did not match; the log goes on from line \(c.lines).",
-                     device: device, brokenAt: Array(open.prefix(100)))
+                     device: device, brokenAt: Array(open.prefix(100)), brokenSeq: open.prefix(100).compactMap { seqOfLine($0, in: text) })
+    }
+
+    /// The `seq` of line n (from 1) of the text, nil when it has none.
+    static func seqOfLine(_ n: Int, in text: String) -> Int? {
+        let ls = text.split(separator: "\n", omittingEmptySubsequences: false)
+        return n >= 1 && n <= ls.count ? seq(of: String(ls[n - 1])) : nil
     }
 
     /// Item 325: nil when nothing changed or there was no version before (a new install writes no update).
@@ -25,12 +31,13 @@ extension AuditLog {
     }
 
     /// Item 326: the keys whose value changed, were added or removed, sorted. A secret key (or one whose name sounds like
-    /// one) is named without its values; other values are written short. nil when nothing changed.
+    /// one: token, password, auth, credential, key, cert, dsn, cookie, session …) is named without its values; other values
+    /// are written short. nil when nothing changed.
     static func managedChanged(old: [String: String], new: [String: String], secret: Set<String> = [], at: Date) -> Entry? {
         let keys = Set(old.keys).union(new.keys).filter { old[$0] != new[$0] }.sorted()
         guard !keys.isEmpty else { return nil }
         func hidden(_ k: String) -> Bool {
-            secret.contains(k) || ["token", "secret", "password", "key", "pin"].contains { k.lowercased().contains($0) }
+            secret.contains(k) || ["token", "secret", "password", "passwd", "pwd", "key", "pin", "auth", "credential", "cert", "dsn", "cookie", "session"].contains { k.lowercased().contains($0) }
         }
         func short(_ v: String?) -> String { v.map { $0.count > 40 ? String($0.prefix(40)) + "…" : $0 } ?? "–" }
         let parts = keys.map { k in hidden(k) ? "\(k) (value not logged)" : "\(k): \(short(old[k])) → \(short(new[k]))" }

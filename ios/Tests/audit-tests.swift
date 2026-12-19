@@ -183,6 +183,25 @@ func runAuditEventTests() {
     var fake = text
     fake = AuditLog.appending(AuditLog.Entry(at: at, event: .chainRestarted, platform: "iPhone", name: "", detail: "", brokenAt: [2]), to: fake)!
     check(AuditLog.verify(fake).noted == [3], "audit 311: a restart naming an intact line notes nothing")
+    check(obj(AuditLog.lastLine(AuditLog.appending(r, to: "")!))["brokenSeq"] as? [Int] == [3], "audit 311: the break is also named by its seq")
+    // Shortened from the front (the 5,000-line limit): the break moves to line 2, the note still finds it by seq.
+    let short = AuditLog.trimmed(text, keep: 5)
+    let cs = AuditLog.verify(short)
+    check(cs.broken == [2] && cs.noted == [2] && AuditLog.restartEntry(for: short, at: at) == nil, "audit 311: a note survives shortening")
+    // A second break after the note: both said.
+    var two = text.split(separator: "\n").map(String.init)
+    two.append(AuditLog.line(AuditLog.Entry(at: at.addingTimeInterval(12), event: .note, platform: "iPhone", name: "", detail: "x"), prevLine: two[5])!)
+    two[5] = two[5].replacingOccurrences(of: "after", with: "later")
+    let c2 = AuditLog.verify(two.joined(separator: "\n") + "\n")
+    check(c2.broken == [3, 7] && c2.noted == [3], "audit 311: one noted, one not")
+    check(AuditLog.summary(c2).contains("noted a break at line 5. Not noted by the app: line 7."), "audit 311: the summary names both")
+    // A restart whose own link fails notes nothing.
+    var bad = text.split(separator: "\n").map(String.init)
+    bad.append(AuditLog.line(AuditLog.Entry(at: at, event: .chainRestarted, platform: "iPhone", name: "", detail: "", brokenAt: [3], brokenSeq: [3]), prevLine: "not the last line")!)
+    var c3 = AuditLog.verify(Array(bad[0..<4]).joined(separator: "\n") + "\n" + bad[6] + "\n")
+    check(c3.noted.isEmpty, "audit 311: a restart that is itself not linked notes nothing")
+    c3 = AuditLog.verify(text)
+    check(c3.noted == [3], "audit 311: the linked one does")
     // 325
     check(AuditLog.appUpdated(from: "1.4.0", to: "1.5.0", at: at)?.detail == "1.4.0 → 1.5.0", "audit 325: old → new")
     check(AuditLog.appUpdated(from: nil, to: "1.5.0", at: at) == nil && AuditLog.appUpdated(from: "1.5.0", to: "1.5.0", at: at) == nil,
@@ -194,6 +213,8 @@ func runAuditEventTests() {
           "audit 326: the keys, values only of the ones that are no secret")
     check(!(m?.detail.contains("tok-") ?? true), "audit 326: a token's value never")
     check(AuditLog.managedChanged(old: ["a": "1"], new: ["a": "1"], at: at) == nil, "audit 326: nothing changed")
+    let cred = AuditLog.managedChanged(old: ["authorization": "old-value"], new: ["authorization": "new-value", "dbDsn": "x", "clientCredential": "y"], at: at)
+    check(cred?.detail == "authorization (value not logged); clientCredential (value not logged); dbDsn (value not logged)", "audit 326: credential names hide both values")
     // 327, 328
     let t = AuditLog.teamLoaded(repo: "acme/platform-config", sha: "ABCDEF1234567890", at: at)
     check(t.detail == "deploy-center.json from acme/platform-config at abcdef123456" && t.teamFile == "abcdef1234567890", "audit 327: repo and commit")

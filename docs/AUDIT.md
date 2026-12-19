@@ -40,7 +40,7 @@ The app's own check also names a line whose time is earlier than the line before
 those times are not certain, even though the chain holds. It also names a line whose `seq` is not the one before plus one:
 a line before it is missing or two lines were swapped.
 
-When the app finds its own chain broken, it writes a `chain.restarted` line that names the broken lines in `brokenAt`
+When the app finds its own chain broken, it writes a `chain.restarted` line that names the broken lines in `brokenAt` (and by their `seq` in `brokenSeq`, which stays right when the log is shortened)
 and links on from the last line, so the log goes on and the break stays visible. Its check then says that the break was
 noted, but it still counts as broken: only the lines before the break and those after the note can be relied on.
 

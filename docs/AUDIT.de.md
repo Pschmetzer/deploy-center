@@ -44,7 +44,7 @@ zurückgestellt, diese Zeiten sind also nicht sicher, auch wenn die Kette hält.
 die der Zeile davor plus eins ist: Eine Zeile davor fehlt, oder zwei Zeilen wurden vertauscht.
 
 Findet die App ihre eigene Kette gebrochen, schreibt sie eine Zeile `chain.restarted`, die die gebrochenen Zeilen in
-`brokenAt` nennt und von der letzten Zeile aus weiter verkettet, sodass das Log weitergeht und der Bruch sichtbar bleibt.
+`brokenAt` nennt (und über ihre `seq` in `brokenSeq`, die auch nach dem Kürzen des Logs stimmt) und von der letzten Zeile aus weiter verkettet, sodass das Log weitergeht und der Bruch sichtbar bleibt.
 Ihre Prüfung sagt dann, dass der Bruch vermerkt wurde, zählt ihn aber weiter als Bruch: Verlassen kann man sich nur auf
 die Zeilen vor dem Bruch und die nach dem Vermerk.
 
