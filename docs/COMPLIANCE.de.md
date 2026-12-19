@@ -44,7 +44,7 @@ keine Zugriffskontrolle.
 | A.5.15 Zugriffssteuerung, A.5.18 Zugriffsrechte | Team-Datei mit Beobachtern und Rollen, Prüfung mit `deploys keys`, MDM-Rolle auf dem iPhone |
 | A.8.2 privilegierte Zugriffsrechte | Deploy, Rollback und Auto-Deploy-Schalter nur nach Face ID; `--force` mit Begründung protokolliert |
 | A.8.15 Protokollierung | das Journal (Hash-Kette, `deploys journal verify`), das Team-Journal, das Audit-Log des iPhones (dieselbe Kette, `deploys audit verify`, seine Ereignisse in [AUDIT.de.md](AUDIT.de.md)) |
-| A.8.16 Überwachung | `deploys compliance` (Deploys an den Regeln vorbei), Mitteilungen, `deploys audit summary` |
+| A.8.16 Überwachung | `deploys compliance` (Deploys an den Regeln vorbei), Mitteilungen, `deploys audit summary`, `deploys audit gaps` |
 | A.8.25–A.8.28 sichere Entwicklung | Branch-Schutz und Pflicht-Reviews (`deploys branch-protection`, `deploys org-hygiene`), Warnungen zu Abhängigkeiten und Code-Scans |
 | A.8.32 Änderungssteuerung | Freigaben, Freezes, Deploy-Fenster, das Journal, `deploys compliance evidence` |
 
@@ -159,6 +159,23 @@ zwischen dem letzten Commit und einem Produktions-Deploy warten (Zeit, es noch e
 `"cooldownMinutes": 30` in `deploy-center.json`), nur mit grüner CI
 deployen (`--when-green`), Freezes halten und das Journal führen. Das als Kontrolle aufschreiben und der Prüferin so
 sagen; das ist ehrlich und wird bei sehr kleinen Teams meist akzeptiert.
+
+## Lieferkette (SLSA)
+
+[SLSA](https://slsa.dev) beschreibt, wie weit man der Herkunft eines Builds trauen kann. Deploy Center baut selbst nichts,
+erreicht also keine SLSA-Stufe; es zeigt, was Host und GitHub ohnehin festhalten:
+
+| Was | Woher | Was Deploy Center zeigt |
+| --- | --- | --- |
+| Herkunft eines Builds | GitHub-Attestations (`actions/attest-build-provenance`) | bescheinigt, nicht bescheinigt oder unbekannt |
+| Gepinnte Actions | `deploys actions-audit` | Actions, die nicht auf einen Commit festgelegt sind |
+| Offene Alerts | Dependabot, Secret Scanning, Code Scanning | Anzahl nach Schwere, nie der Inhalt |
+| Was sich ändert | die wartenden Commits | Lock-Dateien, CI-Workflows, die Teamdatei, CODEOWNERS, `vercel.json`/`render.yaml`, `[skip ci]` |
+| Ein umgeschriebener Zweig | Vergleich des Live-Commits mit dem Zweig | „womöglich per Force-Push überschrieben“ |
+| Stückliste (SBOM) | `sbomUrl` in `deploy-center.json` | der Link, in `deploys changes` |
+
+`blockOnCriticalAlerts` in der Teamdatei hält Produktions-Deploys an, solange ein kritischer Alert offen ist. Eine
+Build-Stufe (SLSA Build L2 oder L3) ist eine Eigenschaft deiner CI und deines Hosts, nicht von Deploy Center.
 
 ## Was man nicht behaupten sollte
 

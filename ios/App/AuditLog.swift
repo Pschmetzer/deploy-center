@@ -40,6 +40,12 @@ enum AuditLog {
         /// Data this app deleted by its retention periods or on request, with what and how many (J726, J789).
         case dataDeleted = "data.deleted"
         case note = "note"
+        /// The connection broke while a deploy was asked for: it may or may not have started (1480).
+        case unclear = "deploy.unclear"
+        /// What became of an unclear start, with the attempt it answers (1481).
+        case clarified = "deploy.clarified"
+        /// An account's label changed (1457).
+        case accountRelabeled = "account.relabeled"
 
         /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,
         /// cancelled, other, note …). A start is "other", as the Mac writes it: the outcome comes from the host.
@@ -70,6 +76,10 @@ enum AuditLog {
         /// setting "Log commit titles" is on (`line(_:prevLine:titles:)`): a title can name a customer or a plan.
         var sha: String? = nil
         var commitTitle: String? = nil
+        /// The account's label (a customer, a team), never a key or a key's id: it stays when the account is removed (1453, 1456).
+        var account: String = ""
+        /// A random id of one deploy attempt, made on the phone (1482): an unclear start and its answer share it.
+        var attempt: String = ""
     }
 
     /// A stable, anonymous id of this install: the first 12 hex digits of the SHA-256 of a random id kept on the phone.
@@ -134,6 +144,8 @@ enum AuditLog {
         if !e.device.isEmpty { o["device"] = String(e.device.prefix(32)) }
         if let h = e.sha.flatMap(commitSHA) { o["sha"] = h }
         if titles, !title.isEmpty { o["commitTitle"] = clean(String(title.prefix(200))) ?? notStored }
+        if !e.attempt.isEmpty { o["attempt"] = String(e.attempt.filter { $0.isLetter || $0.isNumber || $0 == "-" }.prefix(40)) }
+        if !e.account.isEmpty { o["account"] = clean(String(e.account.prefix(80))) ?? "" }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
     }
@@ -207,13 +219,13 @@ enum AuditLog {
         return c
     }
 
-    struct Row: Equatable { var at, event, result, platform, name, by, detail: String }
+    struct Row: Equatable { var at, event, result, platform, name, by, detail: String; var account = "" }
 
     static func rows(_ text: String) -> [Row] {
         text.split(separator: "\n").compactMap { l in
             guard let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any] else { return nil }
             func s(_ k: String) -> String { o[k] as? String ?? "" }
-            return Row(at: s("at"), event: s("event"), result: s("result"), platform: s("platform"), name: s("name"), by: s("by"), detail: s("detail"))
+            return Row(at: s("at"), event: s("event"), result: s("result"), platform: s("platform"), name: s("name"), by: s("by"), detail: s("detail"), account: s("account"))
         }
     }
 
@@ -261,6 +273,30 @@ enum AuditLog {
                                 "chainOK": m.chainOK]
         let d = (try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
         return String(data: d, encoding: .utf8) ?? "{}"
+    }
+
+    /// Only the lines of one account, for its customer (1454): a line without that label is left out, so nothing of
+    /// another account goes along. Lines keep their text (and so their hashes; the first one is not checked anyway).
+    static func only(account: String, in text: String) -> String {
+        let want = account.trimmingCharacters(in: .whitespaces)
+        guard !want.isEmpty else { return "" }
+        let keep = text.split(separator: "\n").filter { l in
+            ((try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any])?["account"] as? String == want
+        }
+        return keep.isEmpty ? "" : keep.joined(separator: "\n") + "\n"
+    }
+
+    /// The entry that answers an unclear start once the host says what happened (1481): same attempt, the outcome.
+    static func clarifying(_ unclear: Entry, outcome: String, at: Date) -> Entry {
+        var e = unclear
+        e.at = at; e.event = .clarified; e.detail = "outcome: \(outcome)"
+        return e
+    }
+
+    /// The entry written when an account's label changes (1457): old and new label in the detail.
+    static func relabeled(from old: String, to new: String, at: Date, platform: String) -> Entry {
+        Entry(at: at, event: .accountRelabeled, platform: platform, name: "",
+              detail: "account label: \(old) → \(new)", account: new)
     }
 
     /// The sentence for the screen: how the chain stands.

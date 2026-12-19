@@ -148,4 +148,44 @@ func runDeploySourceTests() {
     check(DeploySource.shadow(deploys, starts: starts).map(\.id) == ["d3", "d4", "d7"], "source 302: not started in Deploy Center")
     check(DeploySource.shadow([], starts: starts).isEmpty, "source 302: nothing to check")
     check(DeploySource.shadowText(deploys[2]) == "Not started in Deploy Center: Dashboard (redeploy)", "source 302: the badge")
+/// Item 304: deploys outside the rule, the same cases as tests/x/audit-gaps.sh.
+func runApprovalGapsTests() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func ago(_ s: TimeInterval) -> Date { now.addingTimeInterval(-s) }
+    let need = ["shop": 1, "blog": 0]
+    let deploys = [
+        ApprovalGaps.Deploy(at: ago(7200), project: "shop", by: "dev-one", source: "mac"),
+        ApprovalGaps.Deploy(at: ago(5400), project: "shop", by: "dev-one", source: "mac"),
+        ApprovalGaps.Deploy(at: ago(3600), project: "shop", by: "dev-two", source: "mac"),
+        ApprovalGaps.Deploy(at: ago(2400), project: "shop"),
+        ApprovalGaps.Deploy(at: ago(1800), project: "blog"),
+        ApprovalGaps.Deploy(at: ago(1200), project: "shop", production: false),
+        ApprovalGaps.Deploy(at: ago(900), project: "shop", failed: true),
+        ApprovalGaps.Deploy(at: ago(600), project: "admin"),
+        ApprovalGaps.Deploy(at: ago(300), project: "shop"),
+    ]
+    let marks = [
+        ApprovalGaps.Mark(at: ago(7260), project: "shop"),
+        ApprovalGaps.Mark(at: ago(6600), project: "shop"),
+        ApprovalGaps.Mark(at: ago(3720), project: "shop", forced: true, by: "dev-two", reason: "hotfix for the checkout"),
+        ApprovalGaps.Mark(at: ago(60), project: "shop"),
+        ApprovalGaps.Mark(at: ago(2400), project: "blog"),
+    ]
+    let r = ApprovalGaps.report(deploys: deploys, marks: marks, need: need)
+    check(r.checked == 5, "gaps 304: five production deploys of shop checked")
+    check(r.rows.map { $0.deploy.at } == [ago(5400), ago(3600), ago(2400)], "gaps 304: an approval 20 min before is too old, one 4 min after counts")
+    check(r.gaps == 2 && r.forced == 1, "gaps 304: two gaps, one --force")
+    check(r.rows[1].kind == .forced(by: "dev-two", reason: "hotfix for the checkout"), "gaps 304: the --force with who and why")
+    check(r.rows.allSatisfy { $0.need == 1 }, "gaps 304: each row says how many were needed")
+    check(ApprovalGaps.summary(r) == "2 of 5 without an approval, 1 with --force.", "gaps 304: the summary")
+    let late = ApprovalGaps.report(deploys: deploys, marks: marks, need: need, from: ago(3000))
+    check(late.checked == 2 && late.gaps == 1, "gaps 304: from limits the period")
+    let none = ApprovalGaps.report(deploys: deploys, marks: marks, need: ["blog": 0])
+    check(none.checked == 0 && ApprovalGaps.summary(none).hasPrefix("No production deploy"), "gaps 304: no project needs approvals")
+    let all = ApprovalGaps.report(deploys: [deploys[0]], marks: marks, need: need)
+    check(all.rows.isEmpty && ApprovalGaps.summary(all) == "All 1 production deploys had an approval.", "gaps 304: all approved")
+    let both = ApprovalGaps.report(deploys: [ApprovalGaps.Deploy(at: ago(100), project: "shop")],
+                                   marks: [ApprovalGaps.Mark(at: ago(200), project: "shop", forced: true), ApprovalGaps.Mark(at: ago(150), project: "shop")], need: need)
+    check(both.rows.isEmpty, "gaps 304: an approval next to a --force: approved")
+    check(!ApprovalGaps.hint.isEmpty, "gaps 304: a hint")
 }

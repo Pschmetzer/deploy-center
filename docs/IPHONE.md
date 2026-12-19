@@ -107,6 +107,9 @@ rollback question. **I am on call** in Settings lets production failures through
   "Share the summary in a chat". Nothing is posted by the app itself. A ticket key in a commit (`OPS-123`), a ServiceNow
   change (`CHG0012345`) and an issue (`#42`) open from the commit's menu when your MDM sets `ticketBaseUrl` and
   `changeBaseUrl` ([MDM.md](MDM.md)); issues link to the repo on GitHub. No tracker address is built into the app.
+- **Clients.** **Client …** in a project's menu gives it a client (or the Mac's cost center is its client). From two
+  clients on, a row above the list counts each one, with the clients that failed first; a tap or `client:north` shows
+  one client only, and a client can ask for Face ID first. See [Agencies and clients](TEAM.md#agencies-and-clients).
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added.
 
@@ -218,6 +221,17 @@ Render's Viewer and a GitHub token with read access are enough to look.
 
 The host's role is the real limit: the phone hides a deploy button that would only get a 403. A GitHub token that does
 not see an organization leaves its pull requests empty; the app names the organization.
+
+## Policy and security
+
+The rules a deploy goes through, in one place: the device (passcode), your organization's device management, your role,
+the team file (`deploy-center.json`: freeze, window, approvals, and the further rules of [the team page](TEAM.md#more-rules)),
+then the ticket. A refused button stays visible with a lock and the reason, in words, not codes; codes are in the
+diagnostics and the audit log. For companies: [ENTERPRISE.md](ENTERPRISE.md) and [SECURITY-MODEL.md](SECURITY-MODEL.md).
+
+- A notification action, a link or a handoff made for one commit only opens the project when another commit waits now.
+- If the connection breaks while a deploy is asked for, the audit log says "unclear" and adds the outcome later.
+- Low battery is no reason to stop: once the host has the request, the deploy runs on the host, not on the phone.
 
 ## What the iPhone app does not do
 

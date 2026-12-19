@@ -510,6 +510,40 @@ Vor dem Commit: `deploys team validate deploy-center.json`. Ein unbekannter Schl
 `deploys` ignorieren ihn, damit eine neuere Datei eine ältere Kopie nicht aussperrt, während `version` der Schalter für
 eine Regel ist, die nicht ignoriert werden darf.
 
+## Version der Regeln
+
+`"version": 1` oben in `deploy-center.json` sagt, welche Regeln die Datei nutzt. Ein Mac oder iPhone, das eine
+niedrigere Version kennt, verweigert Deploys der Projekte der Datei (auch mit `--force`) und bittet um ein Update: Die
+Datei kann eine Regel enthalten, die es nicht prüfen kann. Erhöhe sie nur, wenn du eine Regel nutzt, die sie braucht;
+die Versionshinweise sagen, mit welcher Version eine Regel kam.
+
+| Version | Was sich änderte | Was zu tun ist |
+| --- | --- | --- |
+| 1 | Die erste Version (alle Regeln dieser Seite). | Nichts; eine Datei ohne `version` ist Version 1. |
+
+## Freigaben: fünf typische Fälle
+
+1. **Eine normale Änderung.** `"approvals": 1`: Jemand im Team gibt den Pull Request frei (oder setzt das Label), dann
+   darf jede Person deployen.
+2. **Eine Migration.** `"sensitivePaths": ["migrations/"]`: Ein Commit, der sie berührt, braucht eine Freigabe mehr.
+3. **Ein Revert während eines Ausfalls.** `"revertsNeedApproval": "incident"`: Solange ein SEV1 offen ist, braucht ein
+   Revert-Commit von git keine Freigabe. Mit `false` nie.
+4. **Ein Rollback.** Ein Plattform-Rollback stellt den vorigen Build wieder her; er braucht `rollbackPolicy.approvals`
+   (ab Werk keine) und während eines SEV1 auf dem iPhone keine.
+5. **Ein Freeze.** Nichts geht raus; nur `--force` mit Grund (Break-Glass), das im Team-Journal steht.
+
+Ein *Rollback* ändert keinen Code: Der Host liefert wieder einen früheren Build aus. Ein *Revert* ist ein neuer Commit;
+er wird gebaut und durchläuft jede Regel wie jeder andere, außer der Freigabe, wenn die Datei das erlaubt.
+
+## Ein Tag mit Deploy Center
+
+- **Morgens:** Die Morgen-Mitteilung sagt, was auf deine Freigabe wartet; der Admin-Überblick zeigt Regeln, Schlüssel
+  und Alerts.
+- **Beim Deployen:** Der Dialog nennt die Umgebung und wer dasselbe Projekt gerade deployt.
+- **Freeze:** `deploys freeze ics` bringt Freezes und ruhige Tage in alle Kalender.
+- **Übergabe:** Die Übergabe-Notiz nennt offene Freigaben, Ausnahmen, den laufenden Freeze und das nächste Fenster.
+- **Abends:** Die Abend-Mitteilung nennt ein Break-Glass des Tages; `deploys team ack` schließt es mit einer Notiz ab.
+
 ## Gruppen
 
 ```bash
@@ -561,6 +595,28 @@ Wer Bereitschaft hat (`deploys oncall`), kommt mit dem Feed des Macs aufs Telefo
 übernimmt. **Ich habe Bereitschaft** in den Einstellungen des iPhones lässt Prod-Fehler durch ein stummes Projekt, „heute
 stumm“, die Ruhezeiten und einen Fokus (als zeitkritische Mitteilung), bis der Plan übergibt. Auch die Gesundheitswerte
 des Macs (`deploys health --no-ci`) kommen mit dem Feed.
+
+## Agenturen und Kunden
+
+Eine Agentur hält mehrere Kunden mit dem auseinander, was schon da ist, und das iPhone gruppiert nach Kunde:
+
+- **Konten.** Ein Vercel-Team oder Render-Workspace je Kunde, jedes mit eigenem Schlüssel und Etikett („Kunde Nord“).
+  Ein Kunde, dessen Vertrag endete, wird als beendet markiert: sein Konto wird nicht mehr abgefragt, seine Audit-Zeilen
+  bleiben. Das Löschen seiner Daten entfernt Schlüssel, Verlauf und Kunden-Etiketten und gibt einen kurzen Bericht,
+  was gelöscht wurde (nie einen Schlüssel).
+- **Zu welchem Kunden ein Projekt gehört.** Die Kostenstelle aus `deploys cost-centers set <projekt> <kunde>` am Mac ist
+  der Kunde; sie kommt mit dem Feed aufs iPhone. Auf dem iPhone setzt **Kunde …** im Menü eines Projekts ein Etikett,
+  das Vorrang hat, für ein Konto mit mehreren Kunden. Das Etikett bleibt auf diesem iPhone.
+- **Die Liste.** Ab zwei Kunden zählt eine Zeile über der Liste Projekte, Fehler und wartende Änderungen je Kunde,
+  „Kunden mit Fehlern“ zuerst. Ein Tipp zeigt nur diesen Kunden (`kunde:nord`, englisch `client:north`; `-kunde:nord`
+  lässt ihn weg). Das ist auch der Bildschirm für einen Kundentermin: nichts von einem anderen Kunden ist zu sehen. Ein
+  Kunde kann Face ID verlangen, bevor seine Projekte erscheinen (seine Zeile gedrückt halten). Die Zeile warnt, wenn
+  derselbe Projektname bei zwei Kunden vorkommt. Solange Namen verborgen sind, ist auch die Zeile verborgen.
+- **Berichte.** Der Bericht für einen Kunden enthält nur dessen Deploys, ohne Projekte, Besitzer, Kostenstellen oder
+  Konten anderer Kunden. `deploys cost-centers` teilt Vercels Build-Kosten nach Kunden (bei Render die Deploys).
+- **Freeze und Freigaben je Kunde.** Das Repo jedes Kunden hat seine eigene `deploy-center.json`: `freeze`, `window` und
+  `approvals` gelten nur für seine Projekte, und Freigaben sind Reviews von Leuten mit Zugriff auf das Repo des Kunden.
+  Der Kontakt des Kunden steht in `contactUrl`.
 
 ## Die Kontrollen für ein Audit prüfen
 

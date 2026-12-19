@@ -9,6 +9,11 @@
 #   deploys audit list [--days 30 | --since <date>] [--until <date>] [--by <login>] [--project <p>] [--action a,b]
 #                      [--source mac|iphone|team|ci|...] [--json|--csv|--ecs]
 #   deploys audit summary [--month YYYY-MM] [--json]   counts per action and source, refusals and --force deploys
+#   deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]
+#                                               production deploys of projects that need approvals (deploy-center.json
+#                                               "approvals") with no approval near them in the team journal: started in
+#                                               the host dashboard, on another Mac or from an iPhone. A --force is listed
+#                                               apart (deliberate, with its reason). Exit 1 when there is a gap.
 #   deploys audit retention [--days 365] [--json] [--prune --yes]
 #                                               the imported logs by the age of their newest entry; --prune --yes deletes
 #                                               the ones older than --days (the same period as the team's journal policy)
@@ -18,8 +23,8 @@
 # field that would start a formula; --ecs writes one JSON line per entry with Elastic Common Schema names, for a SIEM.
 # Imported logs live in <config>/audit (folder 0700, files 0600). Nothing is deployed and the journal is not changed.
 # Sourced by deploys; uses CONFIG_DIR, TEAM_JOURNAL, journal_file, journal_verify_main, af_mask, atomic_write, die,
-# die_usage, json, file_lock, file_unlock.
-# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | retention [--days 365] [--prune --yes]
+# die_usage, json, file_lock, file_unlock, team_effective.
+# x-command: audit | one view of who did what: this Mac's journal, the team journal and imported iPhone audit logs; verify, import, list (filters, CSV, ECS), summary | deploys audit verify <file> | import <file> | imports | list [--days 30] [--since <date>] [--by <login>] [--project <p>] [--action a,b] [--source <s>] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] [--exit-zero] | retention [--days 365] [--prune --yes]
 
 audit_dir() { echo "$CONFIG_DIR/audit"; }
 audit_lines() { grep -c '' "$1" 2>/dev/null || echo 0; }   # also counts a last line without a newline
@@ -35,7 +40,7 @@ AUDIT_NORM_JQ='
                         "managed.changed":"settings","lock.changed":"settings","unlock.failed":"unlock","audit.exported":"export",
                         "role.changed":"settings","deploy.breakglass":"force",
                         "incident.started":"incident","incident.ended":"incident",
-                        "deploy.followup":"followup","data.deleted":"delete"}[$e] // "note")
+                        "deploy.followup":"followup","data.deleted":"delete","deploy.unclear":"deploy","deploy.clarified":"deploy","account.relabeled":"settings"}[$e] // "note")
       else ({"live":"deploy","preview":"deploy","forced":"deploy","failed":"deploy","rollback":"rollback","cancelled":"cancel","skipped":"refused",
              "shed":"refused","locked":"lock","unlocked":"lock","ack":"note","note":"note"}[.result // ""]
             // (if (.result // "") == "other" and ((.detail // "") | tostring | test("^Started")) then "deploy" else "other" end)) end;
@@ -176,8 +181,19 @@ audit_masked() {
   rm -f "$tmp"
 }
 
+# audit_range <days> <since> <until>: "from to" in seconds (--days back from now, or from --since; --until ends the day).
+audit_range() {
+  local days="$1" since="$2" until_="$3" now from to
+  case "$days" in ''|*[!0-9]*) die_usage "--days takes a whole number of days" ;; esac
+  days=$((10#$days))   # 08 is eight days, not a bad octal number
+  now="$(date +%s)"; from=$((now - days * 86400)); to="$now"
+  if [ -n "$since" ]; then from="$(jq -nr --arg d "$since" '($d + "T00:00:00Z") | try fromdateiso8601 catch "bad"')"; [ "$from" != bad ] || die_usage "--since takes a date (YYYY-MM-DD)"; to=4102444800; fi
+  if [ -n "$until_" ]; then to="$(jq -nr --arg d "$until_" '($d + "T23:59:59Z") | try fromdateiso8601 catch "bad"')"; [ "$to" != bad ] || die_usage "--until takes a date (YYYY-MM-DD)"; fi
+  echo "$from $to"
+}
+
 audit_list() {
-  local days=30 since="" until_="" by="" project="" action="" source="" fmt=text now from to
+  local days=30 since="" until_="" by="" project="" action="" source="" fmt=text from to r
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; shift ;;
@@ -193,11 +209,7 @@ audit_list() {
     esac
     shift
   done
-  case "$days" in ''|*[!0-9]*) die_usage "--days takes a whole number of days" ;; esac
-  days=$((10#$days))   # 08 is eight days, not a bad octal number
-  now="$(date +%s)"; from=$((now - days * 86400)); to="$now"
-  if [ -n "$since" ]; then from="$(jq -nr --arg d "$since" '($d + "T00:00:00Z") | try fromdateiso8601 catch "bad"')"; [ "$from" != bad ] || die_usage "--since takes a date (YYYY-MM-DD)"; to=4102444800; fi
-  if [ -n "$until_" ]; then to="$(jq -nr --arg d "$until_" '($d + "T23:59:59Z") | try fromdateiso8601 catch "bad"')"; [ "$to" != bad ] || die_usage "--until takes a date (YYYY-MM-DD)"; fi
+  r="$(audit_range "$days" "$since" "$until_")" || exit 2; read -r from to <<<"$r"
   [ "${json:-0}" != 1 ] || fmt=json
   audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg by "$by" --arg p "$project" --arg a "$action" --arg s "$source" '
     map(select(.t >= $from and .t <= $to)
@@ -247,6 +259,53 @@ audit_summary() {
       "  refused: \(.refused), forced: \(.forced), people: \(.people | length)"'; fi
 }
 
+# The same rule as `deploys compliance` (change.unapproved): an approval or a --force of the project in the team journal
+# from 15 minutes before a deploy to 5 minutes after it counts. iPhone logs count once imported (deploys audit import).
+# The app has the same rule in ios/App/ApprovalGaps.swift.
+audit_gaps() {
+  local days=30 since="" until_="" project="" zero=0 from to r eff need out
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --days) days="${2:-}"; shift ;;
+      --since) since="${2:-}"; shift ;;
+      --until) until_="${2:-}"; shift ;;
+      --project) project="${2:-}"; shift ;;
+      --exit-zero) zero=1 ;;
+      *) die_usage "Usage: deploys audit gaps [--days 30 | --since <date>] [--until <date>] [--project <p>] [--json] [--exit-zero]" ;;
+    esac
+    shift
+  done
+  r="$(audit_range "$days" "$since" "$until_")" || exit 2; read -r from to <<<"$r"
+  eff="$(DEPLOYS_NO_GITHUB=1 team_effective 2>/dev/null)" || eff='{}'; [ -n "$eff" ] || eff='{}'
+  need="$(jq -c '[(.projects // {}) | to_entries[] | select((.value.ignored.value // false) != true)
+                  | {key, value:((.value.approvals.value // 0) | tonumber? // 0)} | select(.value >= 1)] | from_entries' <<<"$eff" 2>/dev/null)" || need='{}'; [ -n "$need" ] || need='{}'
+  out="$(audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg p "$project" --argjson need "$need" '
+    [ .[] | select(.source == "team" and (.action == "approval" or .action == "force")) ] as $marks
+    | [ .[] | select(.t >= $from and .t <= $to and .source != "team" and .action == "deploy"
+                     and ((.outcome | IN("preview", "failed", "cancelled", "skipped")) | not)
+                     and $need[.project] != null and ($p == "" or .project == $p)) ] as $deploys
+    | [ $deploys[] | . as $d
+        | [ $marks[] | select(.project == $d.project and .t >= ($d.t - 900) and .t <= ($d.t + 300)) ] as $near
+        | if any($near[]; .action == "approval") then empty
+          else ([$near[] | select(.action == "force")] | first) as $f
+               | {at, source, by, project, platform, origin, event, need:$need[.project]}
+                 + (if $f then {kind:"forced", detail:$f.detail, forcedBy:$f.by} else {kind:"gap", detail:""} end)
+          end ] as $rows
+    | {from:($from | todate), to:([$to, now | floor] | min | todate), projects:($need | keys), checked:($deploys | length),
+       gaps:($rows | map(select(.kind == "gap")) | length), forced:($rows | map(select(.kind == "forced")) | length), rows:$rows}')" \
+    || die "The audit entries could not be read, so no gaps are listed."
+  out="$(jq -c --argjson r "$(jq -c .rows <<<"$out" | audit_masked)" '.rows = $r' <<<"$out")"
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"
+  else jq -r '
+      if (.projects | length) == 0 then "No project needs approvals (deploy-center.json \"approvals\"), so no deploy can be outside the rule."
+      else "Production deploys of \(.projects | join(", ")) from \(.from[0:10]) to \(.to[0:10]): \(.checked) checked",
+        (.rows[] | "  \(if .kind == "gap" then "NO APPROVAL" else "--force    " end)  \(.at)  \(.project)  \(.source)\(if .by != "" then "  by " + .by else "" end)\(if .kind == "forced" then "  (" + (.detail | .[0:100]) + ")" else "" end)"),
+        "\(.gaps) without an approval, \(.forced) with --force (a reason in the team journal)."
+        + (if .gaps > 0 then " A deploy without one was started past Deploy Center: in the host dashboard, on another Mac or from an iPhone whose log is not imported." else "" end) end' <<<"$out"
+  fi
+  [ "$zero" = 1 ] || [ "$(jq .gaps <<<"$out")" = 0 ] || exit 1
+}
+
 x_audit_main() {
   local sub="${1:-list}"; [ "$#" = 0 ] || shift
   case "$sub" in
@@ -255,8 +314,9 @@ x_audit_main() {
     imports) audit_imports ;;
     list) audit_list "$@" ;;
     summary) audit_summary "$@" ;;
+    gaps) audit_gaps "$@" ;;
     retention) audit_retention "$@" ;;
     -*) audit_list "$sub" "$@" ;;
-    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | retention [--days 365] [--prune --yes]" ;;
+    *) die_usage "Usage: deploys audit verify <file> | import <file> | imports | list [filters] [--json|--csv|--ecs] | summary [--month YYYY-MM] | gaps [--days 30] [--project <p>] | retention [--days 365] [--prune --yes]" ;;
   esac
 }

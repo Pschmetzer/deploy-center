@@ -226,6 +226,24 @@ Alle freiwillig, in **Einstellungen → Deploy**, sofern nicht das Zeilenmenü g
   melden“ (siehe [CLI.de.md](CLI.de.md)). Die App bearbeitet nur die Datei; `deploys deploy-changed
   --by-rules` wendet sie an.
 
+## 6. Gestufte Releases
+
+Erst auf Staging, dort ruhen lassen, dann denselben Commit nach Produktion bringen. In `deploy-center.json`:
+
+```json
+{ "projects": { "shop-web": { "requireStaging": true, "bakeMinutes": 30 } } }
+```
+
+- `requireStaging`: Produktion nur für einen Commit, dessen Deploy auf `Staging` (oder die Umgebung, die du statt
+  `true` nennst) erfolgreich war. Vercel und Render melden ihn GitHub als Deployment; das wird gelesen.
+- `bakeMinutes`: und erst, wenn er so lange dort war. `deploys deploy` sagt, wann es so weit ist; das iPhone zeigt
+  „Seit 2 h auf Staging, ohne Fehler“.
+- Vercel Rolling Releases: Das iPhone zeigt die Stufe („Wird ausgerollt: 25 % (Stufe 2 von 4)“). Weiterschalten oder
+  abbrechen bleibt ein Klick in Vercel.
+- Wenn etwas schiefgeht: Ein Plattform-Rollback (`deploys rollback`) stellt den vorigen Build ohne neuen Code wieder her;
+  ein Revert ist ein neuer Commit, der einen anderen rückgängig macht, und geht wieder über Staging. Siehe
+  [die Team-Seite](TEAM.de.md#freigaben-fünf-typische-fälle).
+
 ## Tests
 
 `tests/script-tests.sh` deckt alle vier ab, mit Attrappen für `gh`, `curl` und `vercel`, sodass kein

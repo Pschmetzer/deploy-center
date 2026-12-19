@@ -225,6 +225,23 @@ All opt-in, in **Settings → Deploy** unless the row menu is named:
   notify" (see [CLI.md](CLI.md#rules)). The app only edits the file; `deploys deploy-changed
   --by-rules` applies it.
 
+## 6. Staged releases
+
+Ship to staging first, let it rest, then promote the same commit to production. In `deploy-center.json`:
+
+```json
+{ "projects": { "shop-web": { "requireStaging": true, "bakeMinutes": 30 } } }
+```
+
+- `requireStaging`: production only for a commit whose deploy to `Staging` (or the environment you name instead of
+  `true`) succeeded. Vercel and Render both report it to GitHub as a deployment, which is what is read.
+- `bakeMinutes`: and only once it has been there that long. `deploys deploy` says when it is ready; the iPhone shows
+  "On Staging for 2 h, without errors".
+- Vercel rolling releases: the iPhone shows the stage ("Rolling out: 25 % (stage 2 of 4)"). Advancing or stopping one
+  stays a click in Vercel.
+- If something goes wrong: a platform rollback (`deploys rollback`) puts the previous build back without new code; a
+  revert is a new commit that undoes one and goes through staging again. See [the team page](TEAM.md#approvals-five-typical-cases).
+
 ## Tests
 
 `tests/script-tests.sh` covers all four with stand-ins for `gh`, `curl` and `vercel`, so no

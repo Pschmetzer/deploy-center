@@ -1,0 +1,158 @@
+// Deploy Center for iPhone — Supply chain at a glance (IDEEN-74 X): open security alerts by severity, what the waiting
+// commits change that deserves a look (lockfiles, CI workflows, the team file, CODEOWNERS, the host's build settings,
+// `[skip ci]`), bot commits, a force-push on the production branch, and whether a build is attested.
+// Pure: the client reads GitHub, this only counts and says. Only numbers of alerts, never their content.
+
+import Foundation
+
+enum SupplyChain {
+    // MARK: Alerts
+
+    struct Alerts: Equatable {
+        var critical = 0, high = 0, medium = 0, low = 0
+        var secrets: Int?       // secret scanning: a number, never a value (1285)
+        var code: Int?          // code scanning (1286)
+        var total: Int { critical + high + medium + low }
+        var vulnerable: Bool { critical + high > 0 || (secrets ?? 0) > 0 }
+    }
+
+    /// Counts Dependabot alerts (`/dependabot/alerts?state=open`) by severity (1282); other states are left out.
+    static func count(dependabot list: [[String: Any]]) -> Alerts {
+        var a = Alerts()
+        for item in list {
+            if let s = item["state"] as? String, s != "open" { continue }
+            let adv = item["security_advisory"] as? [String: Any]
+            let vuln = item["security_vulnerability"] as? [String: Any]
+            switch ((vuln?["severity"] ?? adv?["severity"]) as? String ?? "").lowercased() {
+            case "critical": a.critical += 1
+            case "high": a.high += 1
+            case "medium", "moderate": a.medium += 1
+            case "low": a.low += 1
+            default: break
+            }
+        }
+        return a
+    }
+
+    /// "2 critical, 1 secret open"; nil when nothing is open (1287).
+    static func line(_ a: Alerts) -> String? {
+        var parts: [String] = []
+        if a.critical > 0 { parts.append(L("\(a.critical) critical", "\(a.critical) kritisch")) }
+        if a.high > 0 { parts.append(L("\(a.high) high", "\(a.high) hoch")) }
+        if let s = a.secrets, s > 0 { parts.append(L("\(s) secret(s) exposed", "\(s) Geheimnis(se) offen")) }
+        if let c = a.code, c > 0 { parts.append(L("\(c) code scanning", "\(c) Code-Scanning")) }
+        if parts.isEmpty, a.total > 0 { parts.append(L("\(a.total) low or medium", "\(a.total) niedrig oder mittel")) }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
+    /// `is:vulnerable` in the list search (1288).
+    static func matchesVulnerable(_ a: Alerts?) -> Bool { a?.vulnerable ?? false }
+
+    /// The critical alert numbers not told about yet; each is told once (1289).
+    static func newCritical(_ now: [Int], told: Set<Int>) -> [Int] { now.filter { !told.contains($0) }.sorted() }
+
+    // MARK: What the waiting commits change
+
+    enum PathHint: String, CaseIterable, Equatable {
+        case lockfiles, workflows, teamFile, codeowners, hostConfig, skipCI
+
+        var text: String {
+            switch self {
+            case .lockfiles: return L("Dependencies changed (a lockfile).", "Abhängigkeiten geändert (eine Lock-Datei).")
+            case .workflows: return L("The pipeline changed (CI workflows).", "Die Pipeline wurde geändert (CI-Workflows).")
+            case .teamFile: return L("The team rules changed (deploy-center.json).", "Die Teamregeln wurden geändert (deploy-center.json).")
+            case .codeowners: return L("CODEOWNERS changed.", "CODEOWNERS wurde geändert.")
+            case .hostConfig: return L("The host's build settings changed (vercel.json, render.yaml …).", "Die Build-Einstellungen des Hosts wurden geändert (vercel.json, render.yaml …).")
+            case .skipCI: return L("A commit skips CI ([skip ci]): it was not checked.", "Ein Commit überspringt CI ([skip ci]): Er wurde nicht geprüft.")
+            }
+        }
+    }
+
+    static let lockfiles = ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "Gemfile.lock", "poetry.lock", "go.sum",
+                            "Cargo.lock", "composer.lock", "Pipfile.lock", "uv.lock"]
+    static let hostFiles = ["vercel.json", "render.yaml", "netlify.toml", "fly.toml", "railway.json", "railway.toml", "Procfile"]
+
+    static func base(_ p: String) -> String { p.split(separator: "/").last.map(String.init) ?? p }
+    static func isLockfile(_ p: String) -> Bool { lockfiles.contains(base(p)) }
+    static func isWorkflow(_ p: String) -> Bool {
+        (p.hasPrefix(".github/workflows/") && (p.hasSuffix(".yml") || p.hasSuffix(".yaml"))) || p == ".gitlab-ci.yml" || p.hasPrefix(".circleci/")
+    }
+    static func isTeamFile(_ p: String) -> Bool { TeamRules.fileNames.contains(base(p)) }
+    static func isCodeowners(_ p: String) -> Bool { ["CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"].contains(p) }
+    static func isHostConfig(_ p: String) -> Bool { hostFiles.contains(base(p)) }
+    static func skipsCI(_ message: String) -> Bool {
+        let m = message.lowercased()
+        return ["[skip ci]", "[ci skip]", "[no ci]", "[skip actions]", "[actions skip]", "***no_ci***"].contains { m.contains($0) }
+    }
+
+    /// The hints for the waiting change from its file paths and commit messages (1290–1295, 1304).
+    static func hints(paths: [String], messages: [String]) -> [PathHint] {
+        var out: [PathHint] = []
+        if paths.contains(where: isLockfile) { out.append(.lockfiles) }
+        if paths.contains(where: isWorkflow) { out.append(.workflows) }
+        if paths.contains(where: isTeamFile) { out.append(.teamFile) }
+        if paths.contains(where: isCodeowners) { out.append(.codeowners) }
+        if paths.contains(where: isHostConfig) { out.append(.hostConfig) }
+        if messages.contains(where: skipsCI) { out.append(.skipCI) }
+        return out
+    }
+
+    // MARK: Bots
+
+    static func isBot(_ author: String) -> Bool {
+        let a = author.lowercased()
+        return a.hasSuffix("[bot]") || ["dependabot", "renovate", "renovate-bot", "github-actions"].contains(a)
+    }
+
+    struct Authors: Equatable { var bots = 0, people = 0 }
+
+    /// Bot commits counted apart (1309).
+    static func authors(_ list: [String]) -> Authors {
+        list.reduce(into: Authors()) { if isBot($1) { $0.bots += 1 } else { $0.people += 1 } }
+    }
+
+    /// "Only bot changes": low risk, though lockfiles change (1310). nil when people wrote any of it.
+    static func botsOnlyLine(_ a: Authors, hints: [PathHint]) -> String? {
+        guard a.bots > 0, a.people == 0 else { return nil }
+        return hints.contains(.lockfiles)
+            ? L("Only bot changes (\(a.bots)): low risk, but dependencies change.", "Nur Bot-Änderungen (\(a.bots)): geringes Risiko, aber Abhängigkeiten ändern sich.")
+            : L("Only bot changes (\(a.bots)): low risk.", "Nur Bot-Änderungen (\(a.bots)): geringes Risiko.")
+    }
+
+    // MARK: Force-push
+
+    /// GitHub's compare of the last deployed sha with the branch head: "diverged" or "behind" means the deployed commit
+    /// is no longer below the head — the branch was rewritten (1305, 1306). nil: nothing to say.
+    static func forcePushSuspected(compareStatus: String?, lastDeployed: String?, head: String?) -> Bool? {
+        guard let s = compareStatus, let a = lastDeployed, let b = head, !a.isEmpty, !b.isEmpty else { return nil }
+        if a == b { return false }
+        return s == "diverged" || s == "behind"
+    }
+
+    static var forcePushText: String {
+        L("The live commit is no longer on the branch: it may have been force-pushed. Check before you deploy.",
+          "Der Live-Commit ist nicht mehr auf dem Zweig: Er wurde womöglich per Force-Push überschrieben. Vor dem Deploy prüfen.")
+    }
+
+    // MARK: Attestations
+
+    enum Attested: String, Equatable { case yes, no, unknown }
+
+    /// GitHub `GET /repos/{r}/attestations/{digest}`: a list with entries is attested; an empty list or 404 is not;
+    /// anything else (no access, no answer) is unknown (1302).
+    static func attested(status: Int?, body: Data?) -> Attested {
+        guard let st = status else { return .unknown }
+        if st == 404 { return .no }
+        guard st == 200, let b = body, let o = (try? JSONSerialization.jsonObject(with: b)) as? [String: Any],
+              let list = o["attestations"] as? [Any] else { return .unknown }
+        return list.isEmpty ? .no : .yes
+    }
+
+    static func says(_ a: Attested) -> String {
+        switch a {
+        case .yes: return L("The build is attested (provenance).", "Der Build ist bescheinigt (Herkunftsnachweis).")
+        case .no: return L("No attestation for this build.", "Kein Herkunftsnachweis für diesen Build.")
+        case .unknown: return L("Attestation not known.", "Herkunftsnachweis unbekannt.")
+        }
+    }
+}

@@ -18,6 +18,8 @@ struct ListSearch: Equatable {
     var mine = false                 // owner:me / owner:ich: the owner is this login or one of its teams (B109)
     var centers: [String] = []       // center:marketing / kostenstelle:marketing, the cost center (IDEEN-74 M 946)
     var notCenters: [String] = []    // -center:marketing
+    var clients: [String] = []       // client:nord / kunde:nord, the client (Tenants.swift, IDEEN-74 R 1134)
+    var notClients: [String] = []    // -client:nord
     /// Terms with a known key and an unknown value (`is:faild`): they stay words too, so the empty state can name them.
     var unknownTerms: [String] = []
 
@@ -69,6 +71,10 @@ struct ListSearch: Equatable {
                 if v.isEmpty { continue }
                 if negated { notCenters.append(v) } else { centers.append(v) }
                 continue
+            } else if let v = Self.value(t, "client:") ?? Self.value(t, "kunde:") {
+                if v.isEmpty { continue }
+                if negated { notClients.append(v) } else { clients.append(v) }
+                continue
             } else if let v = Self.value(t, "repo:") {
                 if v.isEmpty { continue }    // "repo:" while typing: the list stays as it is
                 if negated { notRepos.append(v) } else { repos.append(v) }
@@ -84,6 +90,7 @@ struct ListSearch: Equatable {
     var isEmpty: Bool {
         words.isEmpty && states.isEmpty && platforms.isEmpty && repos.isEmpty && notStates.isEmpty && notPlatforms.isEmpty && notRepos.isEmpty
             && owners.isEmpty && notOwners.isEmpty && !mine && centers.isEmpty && notCenters.isEmpty
+            && clients.isEmpty && notClients.isEmpty
     }
     /// The words that remain for the plain text search.
     var text: String { words.joined(separator: " ") }
@@ -115,7 +122,9 @@ struct ListSearch: Equatable {
     /// <approval>: where the project's approvals stand (Approvals.Status), nil when not known.
     /// <center>: the project's cost center (CostLogic.center, from the Mac's cost-centers.json), nil when it has none.
     func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil,
-                 center: String? = nil) -> Bool {
+                 center: String? = nil, client: String? = nil) -> Bool {
+        if !clients.isEmpty && !clients.contains(where: { Tenants.matches(client, $0) }) { return false }
+        if notClients.contains(where: { Tenants.matches(client, $0) }) { return false }
         let c = center?.lowercased()
         if !centers.isEmpty && !centers.contains(where: { $0.lowercased() == c }) { return false }
         if let c, notCenters.contains(where: { $0.lowercased() == c }) { return false }
@@ -146,7 +155,7 @@ struct ListSearch: Equatable {
         guard let last = parts.last, !last.isEmpty else { return [] }
         let low = last.lowercased()
         let used = Set(parts.dropLast().map { $0.lowercased() })
-        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me", "center:"]
+        var all = stateWords.map { "is:" + $0 } + platformWords.map { "platform:" + $0 } + ["repo:", "owner:", "owner:me", "center:", "client:"]
         if low.hasPrefix("repo:") && !masked {
             var seen = Set<String>()
             all = repos.filter { seen.insert($0.lowercased()).inserted }
@@ -169,6 +178,7 @@ struct ListSearch: Equatable {
         let low = term.lowercased()
         if low == "repo:" { return L("part of the repository name", "Teil des Repository-Namens") }
         if low == "center:" { return L("cost center", "Kostenstelle") }
+        if low == "client:" { return L("client", "Kunde") }
         if low.hasPrefix("repo:") { return L("repository ", "Repository ") + term.dropFirst(5) }
         if let v = value(low, "platform:") {
             switch v { case "vercel": return L("Vercel projects", "Vercel-Projekte"); case "render": return L("Render services", "Render-Dienste"); default: return nil }

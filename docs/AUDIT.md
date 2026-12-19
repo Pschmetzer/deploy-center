@@ -46,6 +46,19 @@ the chain held. The lines themselves stay exactly as written, so their chain sti
 and the team journal (`--csv` for a spreadsheet; a cell that starts with `=`, `+`, `-` or `@` is quoted so no formula
 runs).
 
+## Deploys outside the rule
+
+`deploys audit gaps` lists the production deploys of projects that need approvals (`"approvals"` in deploy-center.json)
+with no approval near them in the team journal: from 15 minutes before the deploy to 5 minutes after it, the same rule as
+`deploys compliance`. Such a deploy was started past Deploy Center: in the host dashboard, on another Mac, or from an
+iPhone whose log was not imported. A deploy with `--force` is listed apart, with its reason. Imported iPhone logs count
+like the journal. The command exits 1 when there is a gap (`--exit-zero` for a report only), so a scheduled job can hold
+on it. The app has the same rule (`ApprovalGaps`); its screen is still to come.
+
+```bash
+deploys audit gaps --days 90
+```
+
 ## Events
 
 The names are stable: filters, exports and reports use them. `scripts/check-audit-events.py` checks that this table,
@@ -81,4 +94,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `incident.ended` | `incident` | yes | An incident was ended. |
 | `audit.exported` | `export` | not yet | This audit log was exported (JSON Lines or CSV). |
 | `data.deleted` | `delete` | not yet | Data the app deleted by its retention periods or on request: what and how many. |
+| `deploy.unclear` | `deploy` | not yet | The connection broke while a deploy was asked for: it may or may not have started. With an attempt id. |
+| `deploy.clarified` | `deploy` | not yet | What became of an unclear start, with the same attempt id. |
+| `account.relabeled` | `settings` | not yet | An account's label changed: old and new label. |
 | `note` | `note` | not yet | Any other note. |
