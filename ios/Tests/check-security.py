@@ -21,6 +21,9 @@ A line-by-line reading, not a parser: full-line `//` comments are left out. Each
  9 share    The build log is shared and copied masked (LogMask) and the copy stays on this device and expires;
             the diagnostics text reads no key.
 10 plist    No App Transport Security exceptions; the Face ID purpose text is set; the entitlements are the known ones.
+11 keys     A key is never put into UserDefaults or @AppStorage; widgets read no key (no `Keychain.`, no `SecItem` in
+            widgets/); the app declares no document or imported type, so no file can bring a key in (IDEEN-74 G 520,
+            559, 561, 562: the App Group holds the snapshot only, see shared/DeploySnapshot.swift).
 
     python3 -I ios/Tests/check-security.py [repo root]
 """
@@ -143,6 +146,17 @@ def check(root):
                     if ".privacySensitive()" not in near:
                         bad.append(f"widgets: {name}:{number}: a name or title without .privacySensitive()")
 
+    # 11 keys
+    for path in files:
+        name = rel(path)
+        for number, line in code_lines(path):
+            if re.search(r"(UserDefaults|defaults)\b[^\n]*\.set\(", line) and re.search(r"Keychain\.(get|lookup)\(|\btoken\b|\bapiKey\b|\bsecret\b", line):
+                bad.append(f"keys: {name}:{number}: a key goes into UserDefaults")
+            if re.search(r"@AppStorage\(\"[^\"]*(?i:token|apikey|secret)", line):
+                bad.append(f"keys: {name}:{number}: a key in @AppStorage")
+            if name.startswith("widgets/") and re.search(r"\bKeychain\.|\bSecItem", line):
+                bad.append(f"keys: {name}:{number}: a widget reads the keychain")
+
     # 6 lock
     notes = root / "ios/App/Notes.swift"
     if notes.exists():
@@ -182,6 +196,9 @@ def check(root):
         with open(info, "rb") as handle:
             plist = plistlib.load(handle)
         ats = plist.get("NSAppTransportSecurity") or {}
+        for k in ("CFBundleDocumentTypes", "UTImportedTypeDeclarations", "UTExportedTypeDeclarations", "LSSupportsOpeningDocumentsInPlace"):
+            if plist.get(k):
+                bad.append(f"keys: ios/Config/Info.plist: {k} lets a file come in; keys are typed, linked or signed in, never imported")
         if ats.get("NSAllowsArbitraryLoads") or ats.get("NSExceptionDomains") or ats.get("NSAllowsArbitraryLoadsInWebContent"):
             bad.append("plist: ios/Config/Info.plist: App Transport Security exceptions")
     project = root / "ios/DeployCenter.xcodeproj/project.pbxproj"
@@ -203,7 +220,7 @@ def main():
     for problem in bad:
         print("FAIL", problem)
     if not bad:
-        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist")
+        print("ok   security rules: writes, Face ID, links, intents, keychain, lock screen, widgets, logs, sharing, plist, keys")
     return 1 if bad else 0
 
 
