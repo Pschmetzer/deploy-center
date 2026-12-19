@@ -112,6 +112,32 @@ in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellakt
 enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
 zeigen fragt nach Face ID.
 
+### Wofür jeder Schlüssel gebraucht wird
+
+Das iPhone ruft die APIs der Hosts selbst auf, mit den Schlüsseln aus seinem Schlüsselbund; dazwischen ist kein
+Server. Änderungen laufen nur über `ios/App/Client*.swift` (`ios/Tests/check-security.py` prüft das), und jede fragt
+vorher nach Face ID oder dem Code.
+
+| Aktion auf dem iPhone | Schlüssel | Was sie aufruft |
+| --- | --- | --- |
+| Liste, Status, Verlauf, Build-Log, Vorschauen, Build-Minuten | Vercel | liest Projekte und Deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
+| Deployen, neu deployen | Vercel | `POST /v13/deployments` |
+| Build abbrechen | Vercel | `PATCH /v12/deployments/…/cancel` |
+| Zurückrollen | Vercel | `POST /v1/projects/…/rollback/…` |
+| Liste, Status, Verlauf, Build-Log | Render | liest Dienste, Deploys und Logs (`GET /services`, `/services/…/deploys`, `/logs`) |
+| Deployen, abbrechen, zurückrollen | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
+| Dienst pausieren, fortsetzen, neu starten | Render | `POST /services/…/suspend`, `resume`, `restart` |
+| Auto-Deploy an oder aus | Render | `PATCH /services/…` |
+| Was wartet, offene Pull Requests, ihre Checks | GitHub | nur lesend: Commits, Vergleich, Pull Requests, Check-Runs, Commit-Status |
+
+- **Vercel- und Render-Schlüssel lassen sich nicht aufs Lesen beschränken.** Ein Vercel-Token gilt für das Team, das
+  man beim Anlegen wählt; ein Render-Schlüssel erreicht jeden Workspace seines Kontos. Dem iPhone einen eigenen
+  Schlüssel geben (bei Vercel mit Ablaufdatum), dann lässt er sich widerrufen, ohne den Mac anzufassen.
+- **GitHub braucht nur Lesen.** Ein feingranulares Token mit Lesezugriff auf Contents, Pull requests und Commit
+  statuses, für die Repositorys der Projekte, reicht. Check-Runs, die ein Token nicht lesen kann, fallen weg: der Pull
+  Request zeigt dann keinen Check-Stand statt eines falschen. Die Einstellungen warnen, wenn ein klassisches GitHub-Token
+  schreiben darf.
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

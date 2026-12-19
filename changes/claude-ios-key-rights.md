@@ -1,0 +1,1 @@
+- The iPhone guide lists which key each action uses and what it calls, and which GitHub token rights are enough (reading only).

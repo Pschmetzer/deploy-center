@@ -108,6 +108,31 @@ before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, 
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
 "Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
+### What each key is used for
+
+The phone calls the hosts' own APIs with the keys in its keychain; there is no server in between. Changes go
+through `ios/App/Client*.swift` only (`ios/Tests/check-security.py` checks this), and each asks for Face ID or the
+code first.
+
+| Action on the iPhone | Key | What it calls |
+| --- | --- | --- |
+| List, status, history, build log, previews, build minutes | Vercel | reads projects and deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
+| Deploy, redeploy | Vercel | `POST /v13/deployments` |
+| Cancel a build | Vercel | `PATCH /v12/deployments/…/cancel` |
+| Roll back | Vercel | `POST /v1/projects/…/rollback/…` |
+| List, status, history, build log | Render | reads services, deploys and logs (`GET /services`, `/services/…/deploys`, `/logs`) |
+| Deploy, cancel, roll back | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
+| Pause, resume, restart a service | Render | `POST /services/…/suspend`, `resume`, `restart` |
+| Auto-deploy on or off | Render | `PATCH /services/…` |
+| What waits, open pull requests, their checks | GitHub | reads only: commits, compare, pull requests, check runs, commit status |
+
+- **Vercel and Render keys cannot be limited to reading.** A Vercel token is limited to the team you choose when
+  you create it; a Render key reaches every workspace of its account. Give the phone a key of its own (with an end
+  date on Vercel), so it can be revoked without touching the Mac.
+- **GitHub needs reading only.** A fine-grained token with read access to Contents, Pull requests and Commit
+  statuses, for the repositories of your projects, is enough. Check runs a token cannot read are left out: the pull
+  request then shows no check state rather than a wrong one. The settings warn when a classic GitHub token may write.
+
 ## What the iPhone app does not do
 
 | Not there | Why |
