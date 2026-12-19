@@ -70,7 +70,9 @@ nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
 UTC). Auf oberster Ebene gilt er für jedes Projekt des Repos, unter `projects.<name>` für eines. Freezes addieren sich:
 einer in `overrides.json` auf deinem Mac sperrt mehr, und nichts hebt einen aus der gemeinsamen Datei auf. Während eines
 Freezes lehnen `deploys deploy`, `deploy-changed`, geplante Deploys und die App mit Grund und Ende ab; `--force "warum"`
-geht durch und landet im Journal, wie bei einem geschlossenen Fenster.
+geht durch und landet im Journal, wie bei einem geschlossenen Fenster. `deploys freeze-breaches` zeigt Produktions-Deploys,
+die das Journal während eines Freezes ohne ein solches `--force` zeigt (aus dem Dashboard des Anbieters, per git push oder
+von einem Mac, der die Datei nicht gelesen hat).
 
 ### Ein Release-Zug
 

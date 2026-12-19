@@ -1,0 +1,1 @@
+- `deploys freeze-breaches` lists production deploys the journal shows inside a freeze of deploy-center.json without `--force` (from the host's dashboard, a git push or another Mac), with forced deploys apart as break glass; exit 1 when there is one. The iPhone app's FreezeBreach.swift follows the same rules, tested against the same 14 cases.

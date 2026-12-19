@@ -68,7 +68,8 @@ after a deploy, deploy windows). This file only says what they are.
 At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
 `overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys
 deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
-through and is journaled, like a closed window.
+through and is journaled, like a closed window. `deploys freeze-breaches` lists production deploys the journal shows
+inside a freeze without such a `--force` (from the host's dashboard, a git push or a Mac that did not read the file).
 
 ### A release train
 
