@@ -77,6 +77,14 @@ Regel (`ApprovalGaps`); ihr Bildschirm fehlt noch.
 deploys audit gaps --days 90
 ```
 
+## Zahlen zu Freigaben
+
+`deploys audit approvals` liest das Team-Journal: je Projekt, wie viele Deploys freigegeben wurden und wie lange ein
+Commit wartete, vom ersten „Waiting for approval“ im Journal bis zur Freigabe (eine Freigabe, auf die niemand wartete, hat
+keine Wartezeit), und wie viele Freigaben jede Person gab. Personen werden nummeriert, außer mit `--names`, damit die
+Zahlen geteilt werden können, ohne zur Rangliste von Kollegen zu werden. `--csv` listet jede Freigabe für eine Prüfung.
+Die App hat dieselbe Regel (`ApprovalStats`) für Insights.
+
 ## Ereignisse
 
 Die Namen bleiben gleich: Filter, Exporte und Berichte verwenden sie. `scripts/check-audit-events.py` prüft, dass diese

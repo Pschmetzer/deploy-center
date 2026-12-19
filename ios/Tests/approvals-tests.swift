@@ -191,3 +191,33 @@ func runApprovalGapsTests() {
     check(both.rows.isEmpty, "gaps 304: an approval next to a --force: approved")
     check(!ApprovalGaps.hint.isEmpty, "gaps 304: a hint")
 }
+
+/// Items 197, 198, 229: approval figures, the same cases as tests/x/audit-approvals.sh.
+func runApprovalStatsTests() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func ago(_ s: TimeInterval) -> Date { now.addingTimeInterval(-s) }
+    let asked = [ApprovalStats.Asked(project: "shop", sha: "3f2a9c1", at: ago(7200)), ApprovalStats.Asked(project: "shop", sha: "3f2a9c1", at: ago(6000)),
+                 ApprovalStats.Asked(project: "shop", sha: "9b1d2e4", at: ago(3000)), ApprovalStats.Asked(project: "blog", sha: "1111111", at: ago(1000))]
+    let approved = [ApprovalStats.Approved(project: "shop", sha: "3f2a9c1d4e5b6a7", at: ago(5400), approvers: ["dev-two"]),
+                    ApprovalStats.Approved(project: "shop", sha: "9b1d2e4aaaa", at: ago(2400), approvers: ["dev-two", "dev-three"]),
+                    ApprovalStats.Approved(project: "shop", sha: "7c4e2a1", at: ago(1200), approvers: ["dev-three"]),
+                    ApprovalStats.Approved(project: "blog", sha: "1111111", at: ago(400), approvers: ["dev-two"]),
+                    ApprovalStats.Approved(project: "shop", sha: "0000000", at: ago(86400 * 100), approvers: ["dev-four"])]
+    let r = ApprovalStats.report(asked: asked, approved: approved, from: ago(86400 * 90), to: now)
+    check(r.rows.count == 4, "approval stats 197: four in 90 days")
+    check(r.rows.map(\.waitMinutes) == [30, 10, nil, 10], "approval stats 197: from the first ask; none when nobody waited")
+    check(r.projects == [ApprovalStats.Project(project: "blog", approvals: 1, measured: 1, medianWaitMinutes: 10, maxWaitMinutes: 10),
+                         ApprovalStats.Project(project: "shop", approvals: 3, measured: 2, medianWaitMinutes: 20, maxWaitMinutes: 30)],
+          "approval stats 197: per project, as the CLI")
+    check(r.people == [ApprovalStats.Person(name: "Approver 1", count: 3), ApprovalStats.Person(name: "Approver 2", count: 2)], "approval stats 198: numbered")
+    check(!ApprovalStats.csv(r).contains("dev-"), "approval stats 198: no login in the CSV without names")
+    let n = ApprovalStats.report(asked: asked, approved: approved, from: ago(86400 * 90), to: now, names: true)
+    check(n.people.map(\.name) == ["dev-two", "dev-three"], "approval stats 198: names on request")
+    check(ApprovalStats.line(r.projects[1]) == "shop: 3 approved, median wait 20 min, longest 30 min", "approval stats 197: the line")
+    check(ApprovalStats.line(ApprovalStats.Project(project: "x", approvals: 1, measured: 0, medianWaitMinutes: nil, maxWaitMinutes: nil)) == "x: 1 approved, no wait measured",
+          "approval stats 197: nothing measured")
+    let c = ApprovalStats.csv(n).split(separator: "\n")
+    check(c.first == "at,project,sha,by,need,approvers,wait_minutes" && c.count == 5, "approval stats 229: the CLI's columns, a row each")
+    check(c[2].contains("\"9b1d2e4aaaa\"") && c[2].contains("\"dev-two dev-three\",\"10\""), "approval stats 229: a row")
+    check(ApprovalStats.median([]) == nil && ApprovalStats.median([1, 2, 3, 10]) == 2.5, "approval stats: median")
+}
