@@ -994,6 +994,43 @@ mv "$af/routine.off" "$DEPLOYS_CONFIG/autofix-routine"
 out="$(env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" /bin/bash ./deploys autofix --only hook web 2>&1 </dev/null)"; rc=$?
 expect "autofix --only: a wrong platform is a usage error" "$rc:$(echo "$out" | grep -c 'Usage: deploys autofix --only')" "2:1"
 
+# Autofix by (project, commit), not by build id: the same commit built again is the same failure (lib/autofixdedup.sh).
+af_reset; OPENPRS='[]'; CLOSEDPRS='[]'
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa1111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d2","latestSha":"aaaa1111"}]'
+afrun >/dev/null
+expect "autofix: a second build of the same commit is not handed over again" "$(fired):$(jq -c '[.fires[].deployId]' "$AUTOFIX_STATE")" '0:["d1"]'
+expect "autofix --only: the same commit under a new build id is 3 (already fixing)" "$(afonly vercel web):$(fired)" "3:0"
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa1111",status:"fired",at:$t,prState:"closed"}]}' > "$AUTOFIX_STATE"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d3","latestSha":"bbbb2222"}]'
+: > "$CALLS"; ( af_bisect_step() { return 0; }; afrun >/dev/null )   # the attempt level has its own tests
+expect "autofix: a new commit of the project is handed over" "$(fired):$(jq -c '[.fires[].deployId]' "$AUTOFIX_STATE")" '1:["d1","d3"]'
+expect "af_fire_of: a short sha finds the fire of the full one" "$(jq -nc '{fires:[{deployId:"x1",project:"web",platform:"vercel",sha:"cccc3333dddd",at:1}]}' | af_fire_of vercel web new cccc333)" "x1"
+expect "af_fire_of: another project's commit is not this failure" "$(jq -nc '{fires:[{deployId:"x1",project:"api",platform:"vercel",sha:"cccc3333",at:1}]}' | af_fire_of vercel web new cccc3333)" "new"
+# The third failure of the same kind (deploys error-kind) in a red streak: paused for a person, no Claude run.
+types_log() { printf 'src/a.ts(3,1): error TS2322: x\n'; }
+af_reset
+jq -n --argjson t "$((now - 90000))" '{fires:[{deployId:"k1",project:"web",platform:"vercel",repo:"me/web",sha:"1111aaa",status:"fired",at:$t,prState:"closed",errorKind:"types"},
+  {deployId:"k2",project:"web",platform:"vercel",repo:"me/web",sha:"2222bbb",status:"fired",at:($t+10),prState:"closed",errorKind:"types"}]}' > "$AUTOFIX_STATE"
+ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"k3","latestSha":"3333ccc"}]'
+out="$( af_logs() { types_log; }; afrun )"
+expect "autofix: the same kind a third time is paused, nothing fired" "$(fired):$(echo "$out" | grep -c 'a third time in a row; paused')" "0:1"
+expect "autofix: the pause is written down for the app" "$(jq -c '[.fires[] | select(.deployId == "k3")][0] | [.status, .paused, .needsHuman, .errorKind]' "$AUTOFIX_STATE")" '["unsupported",true,true,"types"]'
+: > "$CALLS"; out="$( af_logs() { types_log; }; afrun )"
+expect "autofix: a paused commit stays paused on the next run" "$(fired)" "0"
+expect "autofix --only: a person hands a paused one over anyway" "$( af_logs() { types_log; }; jq '.fires |= map(select(.deployId != "k3"))' "$AUTOFIX_STATE" > "$AUTOFIX_STATE.t"; mv "$AUTOFIX_STATE.t" "$AUTOFIX_STATE"; af_bisect_step() { return 0; }; afonly vercel web):$(fired)" "0:1"
+expect "autofix: the hand-over notes its kind" "$(jq -r '[.fires[] | select(.deployId == "k3")][0].errorKind' "$AUTOFIX_STATE")" "types"
+af_reset
+jq -n --argjson t "$((now - 90000))" '{fires:[{deployId:"k1",project:"web",platform:"vercel",sha:"1111aaa",status:"fired",at:$t,prState:"closed",errorKind:"types"},
+  {deployId:"k2",project:"web",platform:"vercel",sha:"2222bbb",status:"fired",at:($t+10),prState:"closed",errorKind:"module"}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; ( af_logs() { types_log; }; af_bisect_step() { return 0; }; afrun >/dev/null )
+expect "autofix: two kinds in a row are not the same failure; handed over" "$(fired)" "1"
+af_reset
+jq -n --argjson t "$((now - 90000))" '{fires:[{deployId:"k1",project:"web",platform:"vercel",sha:"1111aaa",status:"fired",at:$t,prState:"closed",errorKind:"types",green:true},
+  {deployId:"k2",project:"web",platform:"vercel",sha:"2222bbb",status:"fired",at:($t+10),prState:"closed",errorKind:"types"}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"; ( af_logs() { types_log; }; af_bisect_step() { return 0; }; afrun >/dev/null )
+expect "autofix: a green build in between ends the streak; handed over" "$(fired)" "1"
+
 # PR state per fire: open, then merged; only the exact fix branch counts.
 af_reset
 jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t,session:"https://claude.ai/code/s1"}]}' > "$AUTOFIX_STATE"
