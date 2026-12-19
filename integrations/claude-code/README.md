@@ -59,6 +59,8 @@ shows what it loaded. More in [docs/CLAUDE-CODE.md](../../docs/CLAUDE-CODE.md).
 | Subagent | `build-doctor` | Read-only, Haiku: every project that fails right now, with the first error, its kind and the fix to make. Points to `/deploy-center:deploys-fix`. |
 | Subagent | `cost-watch` | Read-only, Haiku: the month's build cost and projection, team budgets, Actions minutes, the most expensive projects. Sets no limit. |
 | Subagent | `pr-queue` | Read-only, Haiku: open pull requests and what blocks each, green bot pull requests, previews to review, what waits to go live. Merges nothing. |
+| Subagent | `build-learner` | Read-only, Haiku: the causes that keep breaking builds (failed builds, autofix hand-overs, conflict fixes, flaky and slow builds), turned into a pre-push checklist per project. |
+| Subagent | `prepush-coach` | Read-only, Haiku: before a push, how far the branch is behind origin/main, which files merged pull requests changed too, and the checks to run first. Runs no check itself. |
 | Hook | Session heartbeat (option `session_control`) | Writes one small file per session to `~/.config/deploys/control`, and hands a message from `deploys control send` to the session at its next step. Off by default. [Details](#session-control) |
 | MCP | optional, not loaded | See [MCP server](#mcp-server). |
 
@@ -205,6 +207,8 @@ integrations/claude-code/
 ├── agents/build-doctor.md             the subagent that diagnoses failing builds
 ├── agents/cost-watch.md               the subagent that reads build costs and budgets
 ├── agents/pr-queue.md                 the subagent that reads the pull request queue
+├── agents/build-learner.md            the subagent that learns from failed builds
+├── agents/prepush-coach.md            the subagent that checks a branch before a push
 ├── hooks/hooks.json                   PreToolUse and PostToolUse(Failure), matcher Bash (the scripts find the command); SessionStart
 ├── scripts/after-push.sh              the push hook (--session-start for the session hint)
 ├── scripts/before-deploy.sh           asks before a deploy, with risk and window

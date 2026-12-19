@@ -59,6 +59,8 @@ zeigt, was es geladen hat. Mehr in [docs/CLAUDE-CODE.de.md](../../docs/CLAUDE-CO
 | Subagent | `build-doctor` | Nur lesend, Haiku: jedes Projekt, dessen Build gerade fehlschlägt, mit dem ersten Fehler, seiner Art und dem Fix. Verweist auf `/deploy-center:deploys-fix`. |
 | Subagent | `cost-watch` | Nur lesend, Haiku: Build-Kosten des Monats und Hochrechnung, Team-Budgets, Actions-Minuten, die teuersten Projekte. Setzt kein Limit. |
 | Subagent | `pr-queue` | Nur lesend, Haiku: offene Pull Requests und was jeden blockiert, grüne Bot-Pull-Requests, Previews zum Prüfen, was auf Live wartet. Merged nichts. |
+| Subagent | `build-learner` | Nur lesend, Haiku: die Ursachen, an denen Builds immer wieder scheitern (Fehlschläge, Autofix-Übergaben, Konflikt-Fixes, wackelige und langsame Builds), als Pre-Push-Checkliste je Projekt. |
+| Subagent | `prepush-coach` | Nur lesend, Haiku: vor einem Push, wie weit der Branch hinter origin/main liegt, welche Dateien gemergte Pull Requests auch geändert haben, und welche Checks zuerst laufen sollten. Führt selbst keinen aus. |
 | Hook | Sitzungs-Heartbeat (Option `session_control`) | Schreibt je Sitzung eine kleine Datei nach `~/.config/deploys/control` und gibt eine Nachricht von `deploys control send` beim nächsten Schritt an die Sitzung weiter. Standardmäßig aus. [Details](#sitzungssteuerung) |
 | MCP | optional, nicht geladen | Siehe [MCP-Server](#mcp-server). |
 
@@ -209,6 +211,8 @@ integrations/claude-code/
 ├── agents/build-doctor.md             der Subagent, der fehlschlagende Builds untersucht
 ├── agents/cost-watch.md               der Subagent, der Build-Kosten und Budgets liest
 ├── agents/pr-queue.md                 der Subagent, der die Pull-Request-Warteschlange liest
+├── agents/build-learner.md            der Subagent, der aus fehlgeschlagenen Builds lernt
+├── agents/prepush-coach.md            der Subagent, der einen Branch vor dem Push prüft
 ├── hooks/hooks.json                   PreToolUse und PostToolUse(Failure), Matcher Bash (die Skripte finden den Befehl); SessionStart
 ├── scripts/after-push.sh              der Push-Hook (--session-start für den Sitzungshinweis)
 ├── scripts/before-deploy.sh           fragt vor einem Deploy, mit Risiko und Fenster
