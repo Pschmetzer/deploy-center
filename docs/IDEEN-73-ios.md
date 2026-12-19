@@ -129,7 +129,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 72. [Mac·S] Doppel-Bestätigung bei mehr als 5 Projekten auf einmal. Ort: `deployMany`. — ✅ BatchGuard: zweite Face-ID-Frage über 5 Projekte (PhoneStore.deployMany)
 73. [Mac·S] Rückgängig-Fenster zeigt Countdown in der Dynamic Island. Ort: `UndoWait.swift`, `LiveDeploy.swift`.
 74. [Mac·S] Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. Ort: `Clients.swift`. — ⏭ teilweise: ScopeHint (Guards.swift) fertig, APIError kennt den Anbieter nicht; offen
-75. [Cloud·S] Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
+75. [Cloud·S] ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
 76. [Mac·S] Biometrie-Sperre nach drei Fehlversuchen für 1 min in der App. Ort: `PhoneStore.authenticate`. — ✅ AuthLockout (ios/App/Guards.swift, PhoneStore.authenticate)
 77. [Mac·S] Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp). Ort: `SetupGuideView.swift`.
 78. [Mac·M] Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID). Ort: `ClientVercel.swift`.

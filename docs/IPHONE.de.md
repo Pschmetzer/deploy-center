@@ -112,6 +112,36 @@ in Widgets, Mitteilungen, auf dem Sperrbildschirm, in Siri-Antworten, Schnellakt
 enthält). Ist „Beim Öffnen entsperren“ an, sind die Namen außerhalb der App ebenfalls verborgen. Die Namen wieder
 zeigen fragt nach Face ID.
 
+### Wofür jeder Schlüssel gebraucht wird
+
+Das iPhone ruft die APIs der Hosts selbst auf, mit den Schlüsseln aus seinem Schlüsselbund; dazwischen ist kein
+Server. Änderungen laufen nur über `ios/App/Client*.swift` (`ios/Tests/check-security.py` prüft das), und jede fragt
+vorher nach Face ID oder dem Code.
+
+| Aktion auf dem iPhone | Schlüssel | Was sie aufruft |
+| --- | --- | --- |
+| Liste, Status, Verlauf, Build-Log, Vorschauen, Build-Minuten | Vercel | liest Projekte und Deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
+| Deployen, neu deployen | Vercel | `POST /v13/deployments` |
+| Build abbrechen | Vercel | `PATCH /v12/deployments/…/cancel` |
+| Zurückrollen | Vercel | `POST /v1/projects/…/rollback/…` |
+| Liste, Status, Verlauf, Build-Log | Render | liest Dienste, Deploys und Logs (`GET /services`, `/services/…/deploys`, `/logs`) |
+| Deployen, abbrechen, zurückrollen | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
+| Dienst pausieren, fortsetzen, neu starten | Render | `POST /services/…/suspend`, `resume`, `restart` |
+| Auto-Deploy an oder aus | Render | `PATCH /services/…` |
+| Was wartet, offene Pull Requests, ihre Checks | GitHub | nur lesend: Commits, Vergleich, Pull Requests, Check-Runs, Commit-Status |
+
+- **Vercel-Tokens lassen sich nicht aufs Lesen beschränken.** Ein Vercel-Token gilt für das Team, das man beim
+  Anlegen wählt. Dem iPhone ein eigenes Token mit Ablaufdatum geben, dann lässt es sich widerrufen, ohne den Mac
+  anzufassen.
+- **Render-Schlüssel: so viel, wie das iPhone tut.** Was ein Schlüssel darf und welchen Workspace er erreicht, legen
+  Renders eigene Schlüssel-Einstellungen fest ([API keys](https://render.com/docs/api-keys)). Nur Zusehen braucht Lesen
+  von Diensten, Deploys und Logs; Deployen, Abbrechen, Zurückrollen, Pausieren, Fortsetzen, Neustarten und Auto-Deploy
+  brauchen die Rechte, sie zu ändern. Das iPhone hält einen Render-Schlüssel und listet die Dienste, die er erreicht.
+- **GitHub braucht nur Lesen.** Ein feingranulares Token mit Lesezugriff auf Contents, Pull requests, Commit statuses
+  und Checks, für die Repositorys der Projekte, reicht. Ohne Checks zählen nur die Commit-Status, ein fehlschlagender
+  Check-Run kann dann fehlen. Die Einstellungen warnen, wenn ein klassisches Token einen schreibenden Scope hat (`repo`,
+  `public_repo`, `workflow` und ähnliche).
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

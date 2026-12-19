@@ -108,6 +108,35 @@ before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, 
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
 "Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
+### What each key is used for
+
+The phone calls the hosts' own APIs with the keys in its keychain; there is no server in between. Changes go
+through `ios/App/Client*.swift` only (`ios/Tests/check-security.py` checks this), and each asks for Face ID or the
+code first.
+
+| Action on the iPhone | Key | What it calls |
+| --- | --- | --- |
+| List, status, history, build log, previews, build minutes | Vercel | reads projects and deployments (`GET /v10/projects`, `/v6/deployments`, `/v3/deployments/…/events`) |
+| Deploy, redeploy | Vercel | `POST /v13/deployments` |
+| Cancel a build | Vercel | `PATCH /v12/deployments/…/cancel` |
+| Roll back | Vercel | `POST /v1/projects/…/rollback/…` |
+| List, status, history, build log | Render | reads services, deploys and logs (`GET /services`, `/services/…/deploys`, `/logs`) |
+| Deploy, cancel, roll back | Render | `POST /services/…/deploys`, `…/deploys/…/cancel`, `…/rollback` |
+| Pause, resume, restart a service | Render | `POST /services/…/suspend`, `resume`, `restart` |
+| Auto-deploy on or off | Render | `PATCH /services/…` |
+| What waits, open pull requests, their checks | GitHub | reads only: commits, compare, pull requests, check runs, commit status |
+
+- **Vercel tokens cannot be limited to reading.** A Vercel token is limited to the team you choose when you create
+  it. Give the phone a token of its own with an end date, so it can be revoked without touching the Mac.
+- **Render keys: as much as the phone does.** Render's own key settings ([API keys](https://render.com/docs/api-keys))
+  decide what a key may do and which workspace it reaches. Watching only needs reading services, deploys and logs;
+  deploy, cancel, roll back, pause, resume, restart and auto-deploy need the rights to change them. The phone holds
+  one Render key, so it lists the services that key reaches.
+- **GitHub needs reading only.** A fine-grained token with read access to Contents, Pull requests, Commit statuses
+  and Checks, for the repositories of your projects, is enough. Without Checks only the commit statuses count, so a
+  failing check run can be missed. The settings warn when a classic token has a scope that writes (`repo`,
+  `public_repo`, `workflow` and the like).
+
 ## What the iPhone app does not do
 
 | Not there | Why |
