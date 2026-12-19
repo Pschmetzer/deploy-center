@@ -41,7 +41,7 @@ final class LiveDeploy {
             l.activity = old
             return l
         }
-        // With "Unlock on open" the lock screen must not show the project name: the title is neutral (the link still opens the project).
+        // With "Lock the app" the lock screen must not show the project name: the title is neutral (the link still opens the project).
         let shown = PhoneStore.hideNames ? L("A deploy", "Ein Deploy") : p.name
         let attrs = DeployActivity(project: shown, platform: p.provider.rawValue, started: Date(), rollback: rollback, german: appIsGerman, key: p.key, domain: PhoneStore.hideNames ? nil : p.domain)
         l.activity = request(attrs, PhoneProject.stateWord("queued"))

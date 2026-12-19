@@ -69,7 +69,7 @@ task whose progress the system shows); neither is promised, so the end also come
 
 - **Notifications.** A background refresh says when something new waits or a build failed, per project ("Notifications"
   in the project). The note has "Mute for today" and, for a waiting project, "Deploy with Face ID", which opens the
-  app and asks for Face ID there. "Tell me about" in Settings is "Everything" or "Failures only". A failure arrives with
+  app and asks for Face ID there. "Notify about" in Settings is "Waiting and failures" or "Failures only". A failure arrives with
   sound; news that something waits or went live arrives quietly, without sound or lighting up the screen. Settings also
   shows when iOS last let the background check run, since iOS decides how often it does.
 - **Widgets.** "Deploy Center" (what waits), "Deploy Center, filtered" (one platform, or only failed deploys), "Failed deploys" and "Open outages" on the home screen; on iOS 18 controls for Control Center, the
@@ -79,12 +79,12 @@ task whose progress the system shows); neither is promised, so the end also come
 - **Siri and Shortcuts.** "What waits in Deploy Center", "Failed deploys in Deploy Center" and "Live today in Deploy
   Center" answer from the last saved state, with its age. There is no deploy by voice.
 - **Shortcut ideas.** In the Shortcuts app the actions of Deploy Center are "What waits to deploy", "Failed deploys",
-  "Live today", "Read now and say what waits" and "Prepare a deploy". The first three and "Read now and say what waits" also return a number (waiting pull requests,
+  "Live today", "Check now and say what waits" and "Prepare a deploy". The first three and "Check now and say what waits" also return a number (waiting pull requests,
   failed projects, projects live today) that an "If" can test. They need the phone unlocked and answer from the last
-  saved state; "Read now and say what waits" reads your projects first (10 seconds at most). Five to try:
+  saved state; "Check now and say what waits" reads your projects first (10 seconds at most). Five to try:
   1. *Read the failures when I get home:* Personal Automation "Arrive" at home, then "Failed deploys"; add "If the
      number is greater than 0" before it so the phone stays quiet when nothing failed.
-  2. *Morning list:* Personal Automation "Time of day" 8:00, then "Read now and say what waits".
+  2. *Morning list:* Personal Automation "Time of day" 8:00, then "Check now and say what waits".
   3. *Deploy one project from the Action button:* "Prepare a deploy" with a project chosen. It only opens the question;
      nothing starts until you confirm with Face ID.
   4. *Only failures while I work:* Settings → Focus → a Focus (Work, Sleep …) → Focus filters → "Deploy Center
@@ -97,20 +97,21 @@ task whose progress the system shows); neither is promised, so the end also come
 ## Keys and privacy
 
 The keys stay in the iPhone's keychain. A key typed on the phone wins over the Mac's: the settings suggest a
-fine-grained GitHub token with read-only access when the Mac's gh token can write. "Remove all keys from this iPhone …"
-deletes them on the phone; the Mac keeps its own. The app collects no data ([privacy policy](https://deploycenter.app/privacy.html)).
+fine-grained GitHub token with read-only access when the Mac's gh token can write. "Remove all keys from this device …"
+deletes them on the phone; the Mac keeps its own. Give each key the smallest scope and a short lifetime: a Vercel token
+for one team that expires, a read-only GitHub token. The app collects no data ([privacy policy](https://deploycenter.app/privacy.html)).
 "Report a problem …" in Settings opens a GitHub issue with the version, the system and what is connected, never a key or
 a project name.
 "Test the keys" asks Vercel, Render and GitHub who each key belongs to (for Vercel also the team), so a typo or an
 expired token shows there and not as an empty list. The app follows the iPhone's language; "Language …" opens the
 iOS Settings, where Deploy Center → Language picks another one for this app only.
 
-"Unlock on open" asks for Face ID when the app comes back to the front. "Lock after" sets how long it may be away
+"Lock the app" asks for Face ID when the app comes back to the front. "Lock after" sets how long it may be away
 before it asks again: immediately, 1 or 5 minutes. A longer wait protects less, so changing to it asks for Face ID too.
 
 "Hide project names", for showing the phone to others, puts stand-ins in place of the names everywhere: in the list,
 in widgets, notifications, the lock screen, Siri answers, quick actions and Spotlight (which then holds nothing). With
-"Unlock on open" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
+"Lock the app" on, the names outside the app are hidden too. Showing the names again asks for Face ID.
 
 ### What each key is used for
 

@@ -50,9 +50,11 @@ enum RepoGroups {
 enum SnoozeLength: String, CaseIterable {
     case hour, tomorrow, week, monday
     static var allCases: [SnoozeLength] { [.hour, .tomorrow, .week] }
+    /// "Until tomorrow morning" ends at this hour of the next day.
+    static let morningHour = 7
     var title: String {
         switch self {
-        case .hour: L("1 hour", "1 Stunde"); case .tomorrow: L("Until tomorrow", "Bis morgen"); case .week: L("1 week", "1 Woche")
+        case .hour: L("1 hour", "1 Stunde"); case .tomorrow: L("Until tomorrow morning", "Bis morgen früh"); case .week: L("1 week", "1 Woche")
         case .monday: L("Until Monday", "Bis Montag")
         }
     }
@@ -63,8 +65,11 @@ enum SnoozeLength: String, CaseIterable {
     func end(from now: Date, calendar: Calendar = .current) -> Date {
         switch self {
         case .hour: return now.addingTimeInterval(3600)
-        case .tomorrow: return calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(86400)
-        case .week: return calendar.date(byAdding: .day, value: 7, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(7 * 86400)
+        case .tomorrow:
+            // 7:00 the next day, not midnight: hidden in the evening, it stays quiet through the night (list, widgets, notes).
+            let next = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+            return next.flatMap { calendar.date(bySettingHour: Self.morningHour, minute: 0, second: 0, of: $0) } ?? now.addingTimeInterval(86400)
+        case .week: return calendar.date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 86400)
         case .monday:
             let next = calendar.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0, second: 0, weekday: 2), matchingPolicy: .nextTime)
             return next ?? now.addingTimeInterval(3 * 86400)
@@ -305,7 +310,7 @@ enum ListToast {
     static func hidden(_ name: String, _ length: SnoozeLength = .tomorrow) -> String {
         switch length {
         case .hour: return L("\(name) hidden for 1 hour", "\(name) 1 Stunde ausgeblendet")
-        case .tomorrow: return L("\(name) hidden until tomorrow", "\(name) bis morgen ausgeblendet")
+        case .tomorrow: return L("\(name) hidden until tomorrow morning", "\(name) bis morgen früh ausgeblendet")
         case .week: return L("\(name) hidden for 1 week", "\(name) 1 Woche ausgeblendet")
         case .monday: return L("\(name) hidden until Monday", "\(name) bis Montag ausgeblendet")
         }
@@ -323,7 +328,7 @@ enum SlowLoad: Int, Comparable {
 /// Words for "deploy all" and the selection toasts (IDEEN-74 ui 19, 101).
 extension ListToast {
     static func pinned(_ n: Int) -> String { L("\(n) pinned", "\(n) angeheftet") }
-    static func hiddenCount(_ n: Int) -> String { L("\(n) hidden until tomorrow", "\(n) bis morgen ausgeblendet") }
+    static func hiddenCount(_ n: Int) -> String { L("\(n) hidden until tomorrow morning", "\(n) bis morgen früh ausgeblendet") }
 }
 extension Pins {
     /// Writes the whole set again: the undo of "pin".

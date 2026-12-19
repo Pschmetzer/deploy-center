@@ -187,8 +187,8 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 6) {
                     Text(activeKeys).accessibilityIdentifier("activeKeys")
                         .accessibilityLabel(activeKeys.replacingOccurrences(of: " · ", with: ", "))
-                    Text(L("Keys typed here stay in this device's keychain, never synced. Sent only to api.vercel.com, api.render.com and api.github.com. Use the smallest scope and a short lifetime: a Vercel token for one team that expires, a read-only GitHub token. The GitHub token is needed only for private repos. Team id: Vercel → Team Settings → General, starts with team_.",
-                           "Hier eingetragene Schlüssel bleiben im Schlüsselbund dieses Geräts, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Nimm den kleinsten Bereich und eine kurze Laufzeit: ein Vercel-Token für ein Team, das abläuft, ein Nur-Lese-GitHub-Token. Das GitHub-Token brauchst du nur für private Repos. Team-ID: bei Vercel unter Team-Einstellungen → Allgemein, beginnt mit team_."))
+                    Text(L("Keys typed here stay on this device, never synced. Sent only to api.vercel.com, api.render.com and api.github.com. The GitHub token is needed only for private repos. Team id: Vercel → Team Settings → General, starts with team_.",
+                           "Hier eingetragene Schlüssel bleiben auf diesem Gerät, nie synchronisiert. Gesendet nur an api.vercel.com, api.render.com und api.github.com. Das GitHub-Token brauchst du nur für private Repos. Team-ID: bei Vercel unter Team-Einstellungen → Allgemein, beginnt mit team_."))
                     }
                 }
                 Section {
@@ -200,7 +200,7 @@ struct SettingsView: View {
                             AccessibilityNotification.Announcement(on ? L("Names hidden in the list, widgets and Spotlight", "Namen in Liste, Widgets und Spotlight verborgen")
                                                                       : L("Names shown again", "Namen wieder sichtbar")).post()
                         }
-                    Toggle(L("Unlock on open", "Beim Öffnen entsperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
+                    Toggle(L("Lock the app", "App sperren"), isOn: guarded($lockOnOpen, L("Turn off the lock", "Sperre ausschalten")))
                         .onChange(of: lockOnOpen) { _, _ in
                             Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
                             store.writeSnapshot()               // the widget catalog drops the names at once
@@ -238,8 +238,8 @@ struct SettingsView: View {
                         }
                 } header: { Text(L("Protection", "Schutz")) } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(L("Unlock on open: asks for \(store.unlockName) when Deploy Center opens or comes back after the time under “Lock after”, and hides the list in the app switcher. The demo does not lock.",
-                               "Beim Öffnen entsperren: fragt nach \(store.unlockName), wenn Deploy Center öffnet oder nach der unter „Sperren nach“ gewählten Zeit zurückkommt, und verdeckt die Liste im App-Umschalter. Die Demo sperrt nicht."))
+                        Text(L("Lock the app: asks for \(store.unlockName) when Deploy Center opens or comes back after the time under “Lock after”, and hides the list in the app switcher. The demo does not lock.",
+                               "App sperren: fragt nach \(store.unlockName), wenn Deploy Center öffnet oder nach der unter „Sperren nach“ gewählten Zeit zurückkommt, und verdeckt die Liste im App-Umschalter. Die Demo sperrt nicht."))
                         Text(L("Hide project names: stand-ins everywhere, for screenshots and screen sharing.",
                                "Projektnamen verbergen: Platzhalter überall, für Bildschirmfotos und geteilte Bildschirme."))
                         Text(L("With an undo time a deploy waits after Face ID and can be undone.",
@@ -269,8 +269,8 @@ struct SettingsView: View {
                             }
                         }
                     if notify {
-                        Picker(L("Tell me about", "Melden"), selection: $failuresOnly) {
-                            Text(L("Everything", "Alles")).tag(false)
+                        Picker(L("Notify about", "Mitteilen bei"), selection: $failuresOnly) {
+                            Text(L("Waiting and failures", "Wartendem und Fehlern")).tag(false)
                             Text(L("Failures only", "Nur Fehler")).tag(true)
                         }
                         Picker(L("App icon badge", "Kennzeichen am App-Symbol"), selection: $badgeFailed) {
@@ -338,7 +338,7 @@ struct SettingsView: View {
                                "In den Ruhezeiten meldet die Prüfung im Hintergrund nur fehlgeschlagene Builds. Morgen- und Abendbericht zählen, was bei der letzten Prüfung wartete und fehlschlug."))
                     }
                 }
-                Section { NavigationLink { InsightsView(store: store) } label: { Label(L("Insights", "Rückblick"), systemImage: "chart.bar") } }
+                Section { NavigationLink { InsightsView(store: store) } label: { Label(L("Insights", "Einblicke"), systemImage: "chart.bar") } }
                 Section {
                     if activitiesOn {
                         Toggle(L("Also show builds started by a push", "Auch Builds zeigen, die ein Push gestartet hat"), isOn: $liveForForeign)
@@ -370,17 +370,17 @@ struct SettingsView: View {
                         LabeledContent(L("Language …", "Sprache …"), value: appIsGerman ? "Deutsch" : "English")
                     }.foregroundStyle(.primary)
                 } footer: {
-                    Text(L("The app follows your iPhone's language. To pick another one for this app only: Settings → Deploy Center → Language.",
-                           "Die App folgt der Sprache deines iPhones. Eine andere nur für diese App: Einstellungen → Deploy Center → Sprache."))
+                    Text(L("The app follows your device's language. To pick another one for this app only: Settings → Deploy Center → Language.",
+                           "Die App folgt der Sprache deines Geräts. Eine andere nur für diese App: Einstellungen → Deploy Center → Sprache."))
                 }
                 Section {
-                    Button(L("Remove all keys from this iPhone …", "Alle Schlüssel von diesem iPhone entfernen …"), role: .destructive) {
+                    Button(L("Remove all keys from this device …", "Alle Schlüssel von diesem Gerät entfernen …"), role: .destructive) {
                         confirmRemove = true
                     }
                     .disabled(!Key.allCases.contains { store.ownToken($0) != nil } && store.linked == nil)
                 } footer: {
-                    Text(L("Deletes the keys typed or scanned here and stops using the Mac's keys on this iPhone. The saved list, widgets and delivered notifications are cleared too. The Mac keeps its keys.",
-                           "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem iPhone nicht mehr. Auch die gespeicherte Liste, Widgets und zugestellte Mitteilungen werden geleert. Der Mac behält seine."))
+                    Text(L("Deletes the keys typed or scanned here and stops using the Mac's keys on this device. The saved list, widgets and delivered notifications are cleared too. The Mac keeps its keys.",
+                           "Löscht die hier eingetragenen oder gescannten Schlüssel und nutzt die Schlüssel vom Mac auf diesem Gerät nicht mehr. Auch die gespeicherte Liste, Widgets und zugestellte Mitteilungen werden geleert. Der Mac behält seine."))
                 }
                 Section {
                     // English users get the English translation; the German page is the binding text (IDEAS 135).
@@ -431,13 +431,13 @@ struct SettingsView: View {
                 Text(L("The list shows made-up projects until you switch it off. Your keys stay. Nothing real is deployed in the demo.",
                        "Die Liste zeigt erfundene Projekte, bis du es ausschaltest. Deine Schlüssel bleiben. In der Demo wird nichts Echtes deployt."))
             }
-            .confirmationDialog(L("Remove all keys from this iPhone?", "Alle Schlüssel von diesem iPhone entfernen?"),
+            .confirmationDialog(L("Remove all keys from this device?", "Alle Schlüssel von diesem Gerät entfernen?"),
                                 isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button(L("Remove", "Entfernen"), role: .destructive) {
                     // With the lock or Face ID on, whoever holds an unlocked phone must not strip the protection or the keys (IDEEN-12 C38).
                     Task {
                         var allowed = !(lockOnOpen || biometricsOnly)
-                        if !allowed { allowed = await store.authenticate(L("Remove all keys from this iPhone", "Alle Schlüssel von diesem iPhone entfernen")) }
+                        if !allowed { allowed = await store.authenticate(L("Remove all keys from this device", "Alle Schlüssel von diesem Gerät entfernen")) }
                         if allowed {
                             store.removeAllKeys(); loadFields(); testResults = []
                             Haptics.success()

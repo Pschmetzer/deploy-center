@@ -77,7 +77,7 @@ struct DeployQuestions: ViewModifier {
                                            : L("Deploy \(p?.shownName ?? "")?", "\(p?.shownName ?? "") deployen?"),
                                 isPresented: Binding(get: { asks.deploy != nil }, set: { if !$0 { asks.deploy = nil } }),
                                 titleVisibility: .visible, presenting: p) { p in
-                Button(nothingNew ? L("Build anyway", "Trotzdem bauen") : L("Deploy", "Deployen")) { Task { await store.deploy(p) } }
+                Button(nothingNew ? L("Build anyway with \(store.unlockName)", "Mit \(store.unlockName) trotzdem bauen") : L("Deploy with \(store.unlockName)", "Mit \(store.unlockName) deployen")) { Task { await store.deploy(p) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { p in
                 if nothingNew {
@@ -90,7 +90,7 @@ struct DeployQuestions: ViewModifier {
             .confirmationDialog(L("Deploy \(asks.deployAll?.count ?? 0) projects?", "\(asks.deployAll?.count ?? 0) Projekte deployen?"),
                                 isPresented: Binding(get: { asks.deployAll != nil }, set: { if !$0 { asks.deployAll = nil } }),
                                 titleVisibility: .visible, presenting: asks.deployAll) { all in
-                Button(L("Deploy all", "Alle deployen")) { Task { await store.deployMany(all) } }
+                Button(L("Deploy \(all.count)", "\(all.count) deployen")) { Task { await store.deployMany(all) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { all in
                 Text(PhoneProject.nameList(all.map(\.shownName)) + L(". Each build can cost build minutes. One \(store.unlockName) question for all.",
@@ -100,7 +100,7 @@ struct DeployQuestions: ViewModifier {
             .confirmationDialog(L("Roll back \(asks.rollback?.project.shownName ?? "")?", "\(asks.rollback?.project.shownName ?? "") zurückrollen?"),
                                 isPresented: Binding(get: { asks.rollback != nil }, set: { if !$0 { asks.rollback = nil } }),
                                 titleVisibility: .visible, presenting: asks.rollback) { r in
-                Button(L("Roll back", "Zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }
+                Button(L("Roll back with \(store.unlockName)", "Mit \(store.unlockName) zurückrollen"), role: .destructive) { Task { await store.rollback(r.project, to: r.target) } }
                 Button(L("Cancel", "Abbrechen"), role: .cancel) {}
             } message: { r in
                 Text(Self.describe(r.target))

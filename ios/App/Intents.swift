@@ -55,7 +55,7 @@ struct LiveTodayIntent: AppIntent {
     }
 }
 
-/// A project as Shortcuts and Siri know it: from the last state read. With "Unlock on open" none is offered (the names stay behind the lock).
+/// A project as Shortcuts and Siri know it: from the last state read. With "Lock the app" none is offered (the names stay behind the lock).
 struct ProjectEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Project"
     static let defaultQuery = ProjectQuery()

@@ -158,7 +158,7 @@ The local record of every deploy, failure, rollback, forced start and note on yo
 ## Estimate (≈)
 Every cost and saving Deploy Center shows is an estimate and carries a "≈". The JSON output names how it was made (`method`). See [SAVINGS.md](SAVINGS.md).
 
-## Unlock on open
+## Lock the app
 An iPhone app setting: the app asks for Face ID, Touch ID or the device code every time it opens, and no project name reaches notifications, Siri, Spotlight or the Live Activity ("A deploy"). See [IPHONE.md](IPHONE.md).
 
 ## Face ID or Touch ID only
