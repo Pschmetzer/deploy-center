@@ -140,3 +140,17 @@ enum SetupLink {
     static func matches(_ s: String, _ pattern: String) -> Bool { s.range(of: pattern, options: .regularExpression) != nil }
     static func uniq(_ a: [String]) -> [String] { var seen = Set<String>(); return a.filter { seen.insert($0).inserted } }
 }
+
+extension SetupLink {
+    /// What the app shows before it takes a setup link (IDEEN-74 E395): one line per part, in plain words. Names are
+    /// cleaned of hidden characters; the link holds no key, so nothing here is secret.
+    static func summary(_ f: Fields) -> [String] {
+        func names(_ a: [String]) -> String { a.map(TextSafety.clean).joined(separator: ", ") }
+        var out = [L("Hosts: \(names(f.providers))", "Anbieter: \(names(f.providers))")]
+        if let t = f.vercelTeam { out.append(L("Vercel team: \(TextSafety.clean(t))", "Vercel-Team: \(TextSafety.clean(t))")) }
+        if !f.githubOrgs.isEmpty { out.append(L("GitHub organizations: \(names(f.githubOrgs))", "GitHub-Organisationen: \(names(f.githubOrgs))")) }
+        if !f.teamRepos.isEmpty { out.append(L("Team rules from: \(names(f.teamRepos))", "Team-Regeln aus: \(names(f.teamRepos))")) }
+        if let l = f.label { out.append(L("From: \(TextSafety.clean(l))", "Von: \(TextSafety.clean(l))")) }
+        return out
+    }
+}

@@ -42,7 +42,7 @@ enum SecurityCheck {
         case nil: add("passcode", .yellow, ("Passcode unknown", "Gerätecode unbekannt"), ("The app could not ask iOS.", "Die App konnte iOS nicht fragen."))
         }
         if f.biometryChanged {
-            add("biometrics", .yellow, ("Face ID changed", "Face ID geändert"), ("A face or finger was added. The next deploy asks for the passcode.", "Ein Gesicht oder Finger kam hinzu. Der nächste Deploy fragt nach dem Code."))
+            add("biometrics", .yellow, ("Face ID changed", "Face ID geändert"), ("A face or finger was added. The next confirmation stops once and says so.", "Ein Gesicht oder Finger kam hinzu. Die nächste Bestätigung hält einmal an und sagt es."))
         } else if f.biometrics == true {
             add("biometrics", .green, ("Face ID or Touch ID on", "Face ID oder Touch ID an"), ("Deploys are confirmed with it.", "Deploys werden damit bestätigt."))
         } else {

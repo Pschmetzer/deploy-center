@@ -12,10 +12,12 @@ extension PhoneStore {
     // MARK: Widget snapshot, badge and notifications
 
     func makeSnapshot() -> DeploySnapshot {
+        // The MDM's allowWidgetsDetails off: the lock screen shows counts and stand-ins, no names (IDEEN-74 F460).
+        let details = ManagedConfig.current.widgetDetails(user: true)
         let rows: [DeploySnapshot.Project] = projects.compactMap { p in
             guard let s = p.snapshotStatus else { return nil }
             // Building or failed: since the attempt started, not since what is live. No commit text: no widget shows it.
-            return .init(name: p.shownName, platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
+            return .init(name: details ? p.shownName : NameMask.alias(p.key), platform: p.provider.rawValue, status: s, commits: p.pendingCommits ?? 0,
                          prs: p.pendingPRs ?? 0, since: s == .waiting ? p.oldestPendingAt : (p.latestAt ?? p.liveAt),
                          message: nil, key: p.key)
         }
@@ -31,7 +33,7 @@ extension PhoneStore {
                               building: rows.filter { $0.status == .building }.count,
                               failed: rows.filter { $0.status == .failed }.count, byPlatform: DeploySnapshot.platformCounts(rows), saving: saving, projects: Array(sorted.prefix(10)),
                               language: appLanguage, connected: demo || hasAccount,
-                              catalog: Self.hideNames ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
+                              catalog: Self.hideNames || !details ? nil : projects.map { .init(key: $0.key, name: $0.name, platform: $0.provider.rawValue) },
                               upToDate: projects.filter(\.upToDate).count, liveAt: projects.compactMap(\.liveAt).max())
     }
 

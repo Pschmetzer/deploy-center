@@ -56,16 +56,32 @@ extension SettingsView {
         })
     }
 
+    /// "Set by <organization>" under a switch the MDM holds.
+    func heldNote(_ m: ManagedConfig) -> some View {
+        Label(ManagedRows.note(m), systemImage: "building.2").font(.footnote).foregroundStyle(.secondary)
+    }
+
     /// The most important first: the lock and its wait, Face ID, strict protection, then hidden names (IDEEN-74 ui 1240).
     @ViewBuilder var protectionSection: some View {
+        // What the company's MDM holds stays visible, greyed, with who set it (IDEEN-74 E383).
+        let managed = ManagedConfig.current, held = ManagedRows.held(managed)
         Section {
-            Toggle(L("Lock the app", "App sperren"), isOn: lockBinding)
+            if managed.isManaged {
+                NavigationLink { ManagedView() } label: {
+                    Label(managed.organizationName.map { L("Managed by \($0)", "Verwaltet von \($0)") } ?? L("Managed by your organization", "Von deiner Organisation verwaltet"),
+                          systemImage: "building.2")
+                }
+            }
+            NavigationLink { SecurityCheckView(store: store) } label: { Label(L("Security check", "Sicherheits-Check"), systemImage: "checkmark.shield") }
+            Toggle(L("Lock the app", "App sperren"), isOn: held.contains(.lock) ? .constant(true) : lockBinding)
+                .disabled(held.contains(.lock))
                 .id(SettingsSection.protection)
                 .onChange(of: lockOnOpen) { _, _ in
                     Spotlight.index(store.projects, demo: store.demo); QuickActions.update(store.projects)
                     store.writeSnapshot()               // the widget catalog drops the names at once
                 }
-            if lockOnOpen {
+            if held.contains(.lock) { heldNote(managed) }
+            if lockOnOpen || held.contains(.lock) {
                 // A longer wait protects less: it asks first, like switching the lock off.
                 Picker(L("Lock after", "Sperren nach"), selection: Binding(get: { lockGrace }, set: { new in
                     if new <= lockGrace { lockGrace = new; return }
@@ -94,7 +110,9 @@ extension SettingsView {
             }
             if let bio = biometryName {
                 Toggle(L("\(bio) only (no passcode) to deploy and unlock", "Zum Deployen und Entsperren nur \(bio) (kein Code)"),
-                       isOn: guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
+                       isOn: held.contains(.biometricsOnly) ? .constant(true) : guarded($biometricsOnly, L("Allow the passcode to deploy", "Code zum Deployen erlauben")))
+                    .disabled(held.contains(.biometricsOnly))
+                if held.contains(.biometricsOnly) { heldNote(managed) }
             } else {
                 // No Face ID or Touch ID set up: the switch would do nothing, the code stays the way in (IDEEN-74 ui 1110).
                 Toggle(L("Face ID or Touch ID only (no passcode)", "Nur Face ID oder Touch ID (kein Code)"),
@@ -120,8 +138,10 @@ extension SettingsView {
                     .font(.footnote)
             }
             // For showing the phone to others: stand-ins everywhere. Showing the names again asks first.
-            Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
+            Toggle(L("Hide project names", "Projektnamen verbergen"), isOn: held.contains(.hideNames) ? .constant(true) : guarded($maskNames, L("Show the project names", "Projektnamen zeigen")))
+                .disabled(held.contains(.hideNames))
                 .onChange(of: maskNames) { _, on in NameMaskSwitch.changed(on, store: store) }
+            if held.contains(.hideNames) { heldNote(managed) }
             Picker(L("Undo window before a deploy", "Bedenkzeit vor dem Deploy"), selection: $undoSeconds) {
                 ForEach(UndoWindow.choices, id: \.self) { Text($0 == 0 ? L("Off", "Aus") : L("\($0) s", "\($0) Sek."))
                     .accessibilityLabel($0 == 0 ? L("Off", "Aus") : $0 == 1 ? L("1 second", "1 Sekunde") : L("\($0) seconds", "\($0) Sekunden")).tag($0) }
@@ -515,7 +535,10 @@ extension SettingsView {
             external(L("Open source license (MIT)", "Open-Source-Lizenz (MIT)"), URL(string: "https://github.com/Pschmetzer/deploy-center/blob/main/LICENSE")!)
             LabeledContent(L("Version", "Version"), value: store.versionText).textSelection(.enabled)
             // The report holds the version, the system and what is connected, never a key or a project name (IDEEN-12 C55).
-            if let u = store.reportURL {
+            // A managed phone asks its own IT first, not the project's issues (IDEEN-74 E405).
+            if let it = ManagedConfig.current.supportLink {
+                external(L("Contact your IT …", "IT kontaktieren …"), it)
+            } else if ManagedConfig.current.feedbackDisabled != true, let u = store.reportURL {
                 external(L("Report a problem …", "Fehler melden …"), u)
                 Text(L("Opens a prefilled form without project names or keys.", "Öffnet ein vorausgefülltes Formular ohne Projektnamen und Schlüssel."))    // IDEEN-74 ui 1186
                     .font(.footnote).foregroundStyle(.secondary)

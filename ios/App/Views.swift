@@ -21,6 +21,8 @@ struct RootView: View {
     /// The columns the window showed, kept when iPadOS restarts the app (IDEEN-74 ui 1482, 1488).
     @SceneStorage("columns") private var columnsRaw = ""
     @State private var settings = false
+    /// A setup link waiting for "Use" (IDEEN-74 E395).
+    @State private var setupOffer: SetupLink.Fields?
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var insightsPage = false
     @State private var historyPage = false
@@ -268,6 +270,17 @@ struct RootView: View {
         }
         // deploycenter://select?project=<name>&platform=<Vercel|Render>, from the widget. It only shows the project.
         .onOpenURL { url in
+            // deploycenter://setup?…: shows what it sets and asks; never a key, never without a tap (IDEEN-74 E395).
+            if url.scheme == "deploycenter", url.host?.lowercased() == "setup" {
+                guard !store.locked else { return }
+                switch SetupLink.parse(url.absoluteString) {
+                case .success(let f):
+                    let no = SetupLink.refusals(f, managed: .current)
+                    if no.isEmpty { setupOffer = f } else { store.say(no.joined(separator: " "), error: true) }
+                case .failure: store.say(L("This setup link is not valid. Ask for a new one.", "Dieser Einrichtungs-Link ist ungültig. Bitte um einen neuen."), error: true)
+                }
+                return
+            }
             guard let link = AppLink.parse(url) else { return }
             // deploycenter://settings and deploycenter://reload: harmless. deploycenter://deploy?key=…: only opens the question; a tap and Face ID still start it (IDEEN-12 C34).
             switch link {
@@ -292,6 +305,17 @@ struct RootView: View {
             // A broken shortcut or automation shows up (IDEEN-74 ui 1529).
             case .unsupported: store.say(L("This link is not supported.", "Dieser Link wird nicht unterstützt."), error: true)
             }
+        }
+        .alert(L("Set up from a link?", "Über einen Link einrichten?"), isPresented: Binding(get: { setupOffer != nil }, set: { if !$0 { setupOffer = nil } })) {
+            Button(L("Use", "Übernehmen")) {
+                if let t = setupOffer?.vercelTeam, store.ownToken(.vercelTeam) == nil { _ = store.setOwnToken(.vercelTeam, t) }
+                setupOffer = nil
+                store.settingsSection = nil; settings = true    // the keys are still each person's own
+            }
+            Button(L("Cancel", "Abbrechen"), role: .cancel) { setupOffer = nil }
+        } message: {
+            Text((setupOffer.map(SetupLink.summary) ?? []).joined(separator: "\n") + "\n\n"
+                 + L("The link holds no key: add your own keys next.", "Der Link enthält keinen Schlüssel: Trag als Nächstes deine eigenen ein."))
         }
         // A deploycenter:// link or a domain dragged in from Safari or Notes selects its project (IDEEN-74 ui 1490).
         .onDrop(of: [.url, .plainText], isTargeted: nil) { providers in

@@ -399,6 +399,8 @@ struct PhoneQRSheet: View {
             keys.savingPerMonth = PhoneLinkModel.shared.savingPerMonth
             // One id per code: a phone can refuse one it used before (a photo of the screen).
             keys.once = UUID().uuidString
+            // The iPhone shows where the keys come from (IDEEN-74 F475); only in the code, never stored or logged.
+            keys.from = Host.current().localizedName.map { String($0.prefix(60)) }
             self.keys = keys
             code = PhoneLink.qrText(keys) ?? ""
             image = PhoneQRSheet.make(code)

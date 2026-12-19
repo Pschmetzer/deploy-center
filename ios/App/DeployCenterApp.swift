@@ -11,7 +11,7 @@ struct DeployCenterApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store)).linkGate(delegate.store)
+            RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store)).linkGate(delegate.store).modifier(DeviceWatch(store: delegate.store))
                 // A deploy question handed over from another device: it opens here, a tap and Face ID still start it.
                 // Said first, so the question does not come out of nowhere (IDEEN-74 ui 1577).
                 .onContinueUserActivity(Spotlight.deployActivity) { a in
@@ -59,6 +59,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // "Cancel" on the Live Activity: the same path as the app's button, with its Face ID question.
         CancelBuildIntent.handler = { key in await PhoneStore.shared.cancelFromActivity(key) }
         return true
+    }
+
+    /// Strict key protection on: no keyboard from another app, which could read a key as it is typed (IDEEN-74 F446).
+    func application(_ application: UIApplication, shouldAllowExtensionPointIdentifier id: UIApplication.ExtensionPointIdentifier) -> Bool {
+        id != .keyboard || !UserDefaults.standard.bool(forKey: Keychain.strictKey)
     }
 
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,

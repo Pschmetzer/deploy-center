@@ -89,9 +89,17 @@ There is no key for an API key or token, on purpose (`githubOAuthClientId` is a 
 
 What a person chose stays when it is stricter than the managed value. The settings show a managed switch greyed out with "Set by your organization"; the page "Managed settings" lists every key that is set.
 
+## What the person sees
+
+- Settings › Protection starts with "Managed by <organizationName>", which opens a page with every value you set (keys this version does not know are listed by name, wrong values with why). The same page links your `supportURL` or `supportEmail`, and Settings › About offers "Contact your IT" in place of the project's issue form.
+- A switch you hold (`requireAppLock`, `biometricsOnly`, `hideProjectNames`) is shown on and greyed, with "Set by <organizationName>"; `maxLockGraceMinutes` shortens the wait before the lock.
+- Above the project list: the most urgent policy code as a banner (a `block` code rests deploy and rollback until it is fixed), a freeze from `freezeCalendar` with its end, and signs of a jailbreak.
+- Settings › Security check shows passcode, Face ID, the lock, strict protection, the age of the keys, the iOS version and signs of a jailbreak as a traffic light, and sends the list to you without names.
+- The app reads a new configuration as soon as the MDM sends it: names hide, widgets and Spotlight follow, the banner and the feedback are new.
+
 ## The setup link
 
-Instead of a key in AppConfig, send a link like `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme`. It fills in hosts, the Vercel team, GitHub organizations and the team file repo. A link that carries anything that looks like a key (`token=`, a known key prefix, a long random value) is refused as a whole. On a managed phone a link cannot ask for more than the managed configuration allows. `deploys phone-setup-link` writes such links.
+Instead of a key in AppConfig, send a link like `deploycenter://setup?v=1&providers=vercel,github&vercelTeam=team_acme&githubOrg=acme`. The iPhone shows what it sets and asks first; it takes the Vercel team when none is set and then opens Settings, where each person adds their own keys. A link that carries anything that looks like a key (`token=`, a known key prefix, a long random value) is refused as a whole. On a managed phone a link cannot ask for more than the managed configuration allows. `deploys phone-setup-link` writes such links.
 
 ## Policy codes
 
@@ -114,7 +122,7 @@ The app checks the managed rules against the phone and shows the most urgent fin
 
 ## Feedback to the MDM
 
-The app writes its state to `com.apple.feedback.managed`, which most MDMs show per device. Only state, never names, logins or keys:
+The app writes its state to `com.apple.feedback.managed` each time it comes to the front and when the configuration changes; most MDMs show it per device. Only state, never names, logins or keys:
 
 | Field | Meaning |
 | --- | --- |
