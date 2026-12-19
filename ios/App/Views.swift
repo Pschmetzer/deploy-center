@@ -171,6 +171,8 @@ struct RootView: View {
         }
         .task {
             try? Tips.configure()
+            // The swipe tip waits for the second launch (GuideCards).
+            await SwipeTip.opened.donate()
             Background.schedule()
             await store.reload()
             Task { await store.resumeFollowed() }
