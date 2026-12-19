@@ -210,7 +210,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 141. [Mac·M] App-Entity `ProjectEntity` mit `IndexedEntity` für Spotlight und Apple Intelligence. Ort: `Intents.swift`.
 142. [Mac·S] Kurzbefehl-Ausgabe als strukturierte Werte (Anzahl, Namen) für Automationen. Ort: `Intents.swift`.
 143. [Mac·S] Kurzbefehl-Automation „wenn ich ins Büro komme: Was wartet?“ als Vorlage in der Doku. Ort: `docs/IPHONE.md` (Text Cloud).
-144. [Cloud·S] Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag). Ort: `docs/IPHONE.md`.
+144. [Cloud·S] ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag). Ort: `docs/IPHONE.md`.
 145. [Mac·S] Siri-Antworten mit maskierten Namen bei „Namen verbergen“. Ort: `Spoken.swift`.
 146. [Cloud·S] Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein, beide Sprachen). Ort: `ios/App/Spoken.swift`.
 147. [Mac·S] Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`. Ort: `ios/App/AppShortcuts.xcstrings`.
@@ -304,7 +304,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 217. [Mac·S] Kontrast des Freeze-Banners 4,5:1 (Contrast.swift). Ort: `Contrast.swift`.
 218. [Mac·S] Reduzierte Bewegung: keine Sparkline-Animation. Ort: `ListExtras.swift`.
 219. [Mac·S] Sprachsteuerung: Namen der Knöpfe eindeutig („Deploy Projekt A“). Ort: `ProjectRow.swift`.
-220. [Cloud·S] `check-strings.py` deckt `shared/` mit `text(en, de)`-Paaren ab (prüfen, ergänzen). Ort: scripts.
+220. [Cloud·S] ✅ (schon abgedeckt: `shared/` steht in der Standardliste, `w(`/`L(` werden geprüft; `shared/` hat keine eigenen Textpaare) `check-strings.py` deckt `shared/` mit `text(en, de)`-Paaren ab (prüfen, ergänzen). Ort: scripts.
 
 ## Sicherheits- und Datenschutz-Review des iOS-Codes (19.12.2026)
 
