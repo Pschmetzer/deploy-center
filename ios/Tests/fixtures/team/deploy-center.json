@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "approvals": 1,
+  "approvalsValidHours": 24,
+  "freeze": { "from": "2026-12-24", "to": "2026-12-26", "reason": "Holidays", "tz": "Europe/Berlin" },
+  "projects": {
+    "shop-web": { "platform": "vercel" },
+    "shop-api": { "platform": "render", "approvals": 2, "window": { "days": ["mon", "tue", "wed", "thu"], "from": "09:00", "to": "16:00", "tz": "Europe/Berlin" } },
+    "shop-docs": { "platform": "vercel", "approvals": 0, "freeze": [{ "from": "2027-01-15 15:00", "to": "2027-01-15 23:00", "reason": "Launch" }] },
+    "shop-night": { "platform": "vercel", "window": { "from": "22:00", "to": "02:00", "tz": "UTC" } }
+  },
+  "ignored": ["shop-playground"],
+  "observers": ["dev-three", { "login": "dev-four", "until": "2026-12-31" }]
+}
