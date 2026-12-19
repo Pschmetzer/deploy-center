@@ -15,6 +15,8 @@ struct PhoneFeed: Codable, Equatable {
     struct Domain: Codable, Equatable { var host: String?; var kind: String?; var daysLeft: Int?; var state: String? }
     struct Domains: Codable, Equatable { var problems: Int?; var total: Int?; var list: [Domain]? }
     struct Secrets: Codable, Equatable { var found: Int?; var scanned: Int? }
+    /// Observer mode on the Mac: `by` is "env", "file" or "team"; the iPhone should not deploy either (IDEEN-73 62, 63).
+    struct ReadOnly: Codable, Equatable { var on: Bool?; var by: String? }
 
     var format: String?
     var version: Int?
@@ -28,6 +30,7 @@ struct PhoneFeed: Codable, Equatable {
     var claude: Claude?
     var domains: Domains?
     var secrets: Secrets?
+    var readonly: ReadOnly?
 
     static let format = "deploy-center-phone-feed"
 

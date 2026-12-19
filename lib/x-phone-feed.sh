@@ -9,7 +9,8 @@
 #
 # Read from local files every time (fast, no network): deploys today and failed (local day), deploys a day for 14 days
 # (a sparkline), build minutes and cost of the last 7 days (the journal, priced with `deploys price`), the deploy window
-# (window.json: closed now, why, the rules) and who is on call (`deploys oncall`). Kept between refreshes in
+# (window.json: closed now, why, the rules), who is on call (`deploys oncall`) and observer mode (`readonly`: on, and by env,
+# file or team). Kept between refreshes in
 # <config>/phone-feed/<part>.json, each with its time: the budget (`deploys budget --json`, and the project and team lines of
 # `deploys project-budget` and `deploys team-budget` that are near or over, every 6 h), the savings since
 # auto-deploy went off (`deploys ledger --json`, daily), certificate and registration expiry of the custom domains
@@ -234,6 +235,17 @@ pf_rates() {
   echo "$rates"
 }
 
+# pf_readonly: observer mode as `deploys` enforces it (require_write): {on, by} with by "env" (DEPLOYS_READONLY), "file"
+# (`deploys readonly on`) or "team" (the shared observers list), so the iPhone can say why it should not deploy either.
+# Where it comes from, never the path or the list.
+pf_readonly() {
+  local by="" w
+  w="$(readonly_from)"
+  case "$w" in "") ;; DEPLOYS_READONLY*) by="env" ;; *) by="file" ;; esac
+  if [ -z "$by" ] && team_on && [ -n "$(team_observer_from 2>/dev/null)" ]; then by=team; fi
+  if [ -n "$by" ]; then printf '{"on":true,"by":"%s"}' "$by"; else printf '{"on":false,"by":null}'; fi
+}
+
 # pf_build <now>: the whole feed.
 pf_build() {
   local now="$1" jf local_ parts="{}" p
@@ -242,7 +254,8 @@ pf_build() {
   [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \
-    --argjson parts "$parts" '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc} + $parts' <<<"$local_"
+    --argjson ro "$(pf_readonly)" --argjson parts "$parts" \
+    '{format: $f, version: $v, at: ($now | todate)} + . + {freeze: $fr, oncall: $oc, readonly: $ro} + $parts' <<<"$local_"
 }
 
 pf_print() {
@@ -255,6 +268,7 @@ pf_print() {
     (if .costs then "  Builds, 7 days: \(.costs.minutes) min, \(.costs.usd | money)\(if .costs.complete | not then " (not every platform has a price: deploys price)" else "" end)" else empty end),
     "  Deploy window: \(if .freeze.configured | not then "none" elif .freeze.closedNow then "closed now (\(.freeze.reason))" else "open now, \(.freeze.rules | length) rule(s)" end)",
     "  On call: \(.oncall.name // "nobody")",
+    "  Observer mode: \(if .readonly.on then "on (\(.readonly.by)): the iPhone should not deploy either" else "off" end)",
     "  Budget: \(if .budget == null then "unknown" elif .budget.configured | not then "none" else "\(.budget.spentUsd | money) of \(.budget.monthlyUsd | money)" end)\(if (.budget.lines // []) | length > 0 then ", near or over a line: \(.budget.lines | map(.name) | join(", "))" else "" end)",
     "  Savings: \(if .savings == null then "unknown" else "\(.savings.usd | money), \(.savings.skipped) builds skipped since \(.savings.since // "?")" end)",
     "  Domains: \(if .domains == null then "unknown" else "\(.domains.total) checked, \(.domains.problems) to renew soon" end)",

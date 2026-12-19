@@ -1257,6 +1257,8 @@ do {
           && feed!.closed(at: t0.addingTimeInterval(-60)) == nil, "feed: closed until the next change, unknown after it and before the feed")
     var openFeed = feed!; openFeed.freeze = PhoneFeed.Freeze(configured: false, closedNow: false)
     check(openFeed.closed(at: t0.addingTimeInterval(86_400)) == false && PhoneFeed(format: PhoneFeed.format).closed(at: t0) == nil, "feed: no window is open; no freeze part is unknown")
+    check(feed?.readonly == PhoneFeed.ReadOnly(on: false, by: nil), "feed: observer mode off in the golden file")
+    check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":1,"readonly":{"on":true,"by":"team"}}"#.utf8))?.readonly?.on == true, "feed: observer mode on reads")
 }
 
 do {
