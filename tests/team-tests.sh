@@ -306,6 +306,18 @@ rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "config: membersOnly and where it comes from" "$("${D[@]}" config --json | jq -r '.projects.web.membersOnly | "\(.value) \(.from)"')" "true overrides.json"
 jq -c '. + {membersOnly:false}' "$DEPLOYS_CONFIG/overrides.json" > "$tmp/ov.s" && cp "$tmp/ov.s" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 expect "config: overrides.json cannot turn membersOnly off again" "$("${D[@]}" config --json | jq -r '.projects.web.membersOnly.value')" "true"
+# approvalsByDay (IDEEN-74 236, 237): more approvals on a weekday (DEPLOYS_NOW is a tuesday), only ever more.
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"
+jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {approvalsByDay:{tue:2, wed:3, tz:"Europe/Berlin"}})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
+rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
+j="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "approvalsByDay: tuesday asks for 2, one approval is not enough" "$(jq -c '[.ready, .need, (.have | length)]' <<< "$j")" '[false,2,1]'
+out="$(GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" deploy web 2>&1)"; rc=$?
+expect "approvalsByDay: the gate holds the deploy and says why" "$rc:$(echo "$out" | grep -c 'approvalsByDay.tue (overrides.json)')" "1:1"
+expect "approvalsByDay: the time zone of a user file does not count, the days do" "$("${D[@]}" config --json | jq -c '.projects.web.approvalsByDay.value')" '{"tue":2,"wed":3}'
+j="$(DEPLOYS_NOW="thu 10:00 2026-11-12" GH_HEAD=aaaa111aaaa111aaaa111aaaa111aaaa111aaaa "${D[@]}" team ask web --json 2>/dev/null)"
+expect "approvalsByDay: another day keeps the usual count" "$(jq -c '[.ready, .need]' <<< "$j")" '[true,1]'
+cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 cp "$tmp/overrides.stale" "$DEPLOYS_CONFIG/overrides.json"; rm -rf "$DEPLOYS_CONFIG/team-cache/eff."*
 # approvalComment from overrides.json: dev-two and dev-three approved without a reason.
 jq -c '. + {projects:((.projects // {}) + {web:(((.projects // {}).web // {}) + {approvalComment:true})})}' "$tmp/overrides.stale" > "$DEPLOYS_CONFIG/overrides.json"
@@ -548,6 +560,9 @@ has "validate: names the unknown key" "$out" "aprovals: unknown key"
 has "validate: names the wrong type" "$out" "projects.web.approvals: must be a whole number"
 printf '{"membersOnly":"yes","projects":{"web":{"membersOnly":1}}}' > "$tmp/bad-mo.json"
 expect "validate: membersOnly must be true or false" "$("${D[@]}" team validate "$tmp/bad-mo.json" 2>&1 | grep -c 'membersOnly: true or false')" "2"
+printf '{"approvalsByDay":{"fri":11,"friday":1,"tz":""},"iphone":{"approvals":"two"},"projects":{"web":{"approvalsByDay":[2]}}}' > "$tmp/bad-day.json"
+out="$("${D[@]}" team validate "$tmp/bad-day.json" 2>&1)"
+expect "validate: approvalsByDay and iphone.approvals are checked" "$(grep -c 'approvalsByDay.fri: must be a whole number from 0 to 10' <<< "$out"):$(grep -c 'approvalsByDay.friday' <<< "$out"):$(grep -c 'approvalsByDay.tz: must be a text' <<< "$out"):$(grep -c 'iphone.approvals: must be a whole number' <<< "$out"):$(grep -c 'web.approvalsByDay: must be an object' <<< "$out")" "1:1:1:1:1"
 printf '{"approvalComment":"yes","projects":{"web":{"approvalComment":1}}}' > "$tmp/bad-why.json"
 expect "validate: approvalComment must be true or false" "$("${D[@]}" team validate "$tmp/bad-why.json" 2>&1 | grep -c 'approvalComment: true or false')" "2"
 # Links and severities (IDEEN-74 1069, 1077, 1102): the same fixture the iPhone reads (ios/Tests/fixtures/team-links.json).

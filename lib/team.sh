@@ -178,11 +178,11 @@ journal_source() {
 
 # docs/deploy-center.schema.json, checked here (no schema library): one line per problem.
 # shellcheck source=lib/teamlinks.sh
-. "${BASH_SOURCE[0]%/*}/teamlinks.sh"   # TEAM_LINK_JQ (the links and severities of the file) and team_link
+. "${BASH_SOURCE[0]%/*}/teamlinks.sh"   # team_link_jq (the links and severities of the file) and team_link
 # shellcheck source=lib/teaminvite.sh
 . "${BASH_SOURCE[0]%/*}/teaminvite.sh"  # team_invite (deploys team invite)
 TEAM_VALIDATE='
-def unknown($ok; $at): keys[] | select(. as $k | $ok | index([$k]) | not) | "\($at)\(.): unknown key";'"$TEAM_LINK_JQ"'
+def unknown($ok; $at): keys[] | select(. as $k | $ok | index([$k]) | not) | "\($at)\(.): unknown key";'"$(team_link_jq)"'
 def int($min; $max; $at): if type == "number" and floor == . and . >= $min and . <= $max then empty else "\($at): must be a whole number from \($min) to \($max)" end;
 def path($at): if type == "string" and startswith("/") then empty else "\($at): must be a path that starts with /" end;
 def str($at): if type == "string" and . != "" then empty else "\($at): must be a text" end;
@@ -199,12 +199,16 @@ def freeze($at): one_or_list | if type != "object" then "\($at): must be an obje
       | "\($at).\($k): needed, as YYYY-MM-DD or YYYY-MM-DD HH:MM") end;
 # "iphone": what the iPhone app may do (ios/App/TeamRules.swift); deploys on a Mac do not read it.
 def iphone($at): if type != "object" then "\($at): must be an object" else
-    unknown(["allowDeploy","hours","allowRollback","biometricsOnly","maxBulk","breakGlassPerDay"]; "\($at)."),
+    unknown(["allowDeploy","hours","allowRollback","biometricsOnly","maxBulk","breakGlassPerDay","approvals"]; "\($at)."),
+    (select(has("approvals")) | .approvals | int(0; 10; "\($at).approvals")),
     (("allowDeploy","allowRollback","biometricsOnly") as $k | select(has($k)) | select(.[$k] | type != "boolean") | "\($at).\($k): true or false"),
     (select(has("maxBulk")) | .maxBulk | int(1; 100; "\($at).maxBulk")), (select(has("breakGlassPerDay")) | .breakGlassPerDay | int(0; 10; "\($at).breakGlassPerDay")),
     (select(has("hours")) | .hours | window("\($at).hours")) end;
 def common($at):
     (select(has("approvals")) | .approvals | int(0; 10; "\($at)approvals")),
+    (select(has("approvalsByDay")) | .approvalsByDay | if type != "object" then "\($at)approvalsByDay: must be an object" else
+      unknown(["mon","tue","wed","thu","fri","sat","sun","tz"]; "\($at)approvalsByDay."), (select(has("tz")) | .tz | str("\($at)approvalsByDay.tz")),
+      (to_entries[] | select(.key != "tz") | .key as $k | .value | int(0; 10; "\($at)approvalsByDay.\($k)")) end),
     (select(has("iphone")) | .iphone | iphone("\($at)iphone")),
     (select(has("blockOnChangesRequested")) | select(.blockOnChangesRequested | type != "boolean") | "\($at)blockOnChangesRequested: true or false"),
     (select(has("dismissStale")) | select(.dismissStale | type != "boolean") | "\($at)dismissStale: true or false"),
@@ -217,7 +221,7 @@ def common($at):
     (select(has("freeze")) | .freeze | freeze("\($at)freeze")),
     links($at);
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"]; ""), severities,
+  unknown(["$schema","version","approvals","approvalsByDay","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","exceptions","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl","severities"]; ""), severities,
   (select(has("exceptions")) | .exceptions | list("exceptions"; if type != "object" then "exceptions: each must be {project, rule, until, reason}" else
      unknown(["project","rule","until","reason"]; "exceptions."), (.project | str("exceptions.project")),
      (select((.rule | IN("window","hours","ticket")) | not) | "exceptions.rule: window, hours or ticket (a freeze and approvals cannot be excepted)"),
@@ -228,7 +232,7 @@ if type != "object" then "the file must be a JSON object" else
   common(""),
   (select(has("projects")) | .projects | if type != "object" then "projects: must be an object" else to_entries[] | "projects.\(.key)." as $at | .value
      | if type != "object" then "projects.\($at[9:-1]): must be an object" else
-       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"]; $at),
+       unknown(["platform","repo","branch","health","window","freeze","approvals","approvalsByDay","approvalsValidHours","ignored","checks","iphone","blockOnChangesRequested","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","previewPolicy","rollbackPolicy","bulkPolicy","requireTicket","cooldownMinutes","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"]; $at),
        common($at),
        (select(has("freezeExempt")) | select(.freezeExempt | type != "boolean") | "\($at)freezeExempt: true or false"),
        (select(has("platform")) | select(.platform | IN("vercel","render") | not) | "\($at)platform: vercel or render"),
@@ -296,11 +300,11 @@ def named($n): [cf[] | select(((.config.projects // {})[$n] != null) or ((.confi
 def fileof($n):
   (userrepo($n) // (named($n)[0] | if . then ((.config.projects // {})[$n].repo // .repo) else null end) // ($extra[$n].repo // null)) as $r
   | ([cf[] | select(.repo == $r)][0]) // named($n)[0] // null;
-def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] | index($k)));
+def keep: with_entries(select(.key as $k | ["repo","branch","health","checks","window","approvals","approvalsByDay","ignored","platform","freeze","approvalsValidHours","blockOnChangesRequested","iphone","dismissStale","approvalComment","membersOnly","requireRollbackPlan","freezeExempt","runbookUrl","monitoringUrl","dashboardUrl","incidentUrl","contactUrl"] | index($k)));
 def layers($n): fileof($n) as $f | [
   ($extra[$n] // null | if . then {from:"platform", v:(keep | with_entries(select(.value != null)))} else empty end),
   # freezeExempt: true in the entry of a project lifts the top freeze of the same file for it (others still hold).
-  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl}
+  (if $f then {from:($f | src), v:($f.config | {window, approvals, approvalsByDay, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan, runbookUrl, monitoringUrl, dashboardUrl, incidentUrl, contactUrl}
       | if (($f.config.projects // {})[$n].freezeExempt // false) == true then del(.freeze) else . end
       | with_entries(select(.value != null)))} else empty end),
   (if $f then {from:($f | src), v:(
@@ -309,7 +313,7 @@ def layers($n): fileof($n) as $f | [
   ($repos[$n] | if . != null and .repo then {from:"vercel-repos.json", v:({repo:"\(.org)/\(.repo)"} + (if .ref then {branch:.ref} else {} end))} else empty end),
   (if ($ign | index($n)) then {from:"ignored.json", v:{ignored:true}} else empty end),
   (if $win != null then {from:"window.json", v:{window:$win}} else empty end),
-  ($ov | {window, approvals, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
+  ($ov | {window, approvals, approvalsByDay, approvalsValidHours, health, freeze, blockOnChangesRequested, iphone, dismissStale, approvalComment, membersOnly, requireRollbackPlan} | with_entries(select(.value != null)) | if length > 0 then {from:"overrides.json", v:.} else empty end),
   (($ov.projects // {})[$n] // null | if . then {from:"overrides.json", v:keep} else empty end)];
 def userfile: . as $f | ["vercel-repos.json","ignored.json","window.json","overrides.json"] | index($f);
 def resolve($n):
@@ -347,9 +351,14 @@ def resolve($n):
         # As the iPhone app reads it (ios/App/TeamRules.swift): each key of a project replaces the top one, one by one.
         # This Mac can only tighten: turn phone deploys or rollbacks off, ask for biometrics, never the reverse or the hours.
         (if ($e.value | type) != "object" then .
-         elif ($l.from | userfile) then ($e.value | {allowDeploy:(if .allowDeploy == false then false else null end), allowRollback:(if .allowRollback == false then false else null end), biometricsOnly:(if .biometricsOnly == true then true else null end)} | with_entries(select(.value != null))) as $t | (if ($t | length) > 0 then .iphone = {value:((.iphone.value // {}) + $t), from:$l.from} else . end)
-         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours, allowRollback, biometricsOnly, maxBulk, breakGlassPerDay} | with_entries(select(.value != null)))),
+         elif ($l.from | userfile) then ($e.value | {allowDeploy:(if .allowDeploy == false then false else null end), allowRollback:(if .allowRollback == false then false else null end), biometricsOnly:(if .biometricsOnly == true then true else null end), approvals:(if (.approvals | type) == "number" and .approvals > 0 then .approvals else null end)} | with_entries(select(.value != null))) as $t | (if ($t | length) > 0 then .iphone = {value:((.iphone.value // {}) + $t), from:$l.from} else . end)
+         else .iphone = {value:((.iphone.value // {}) + ($e.value | {allowDeploy, hours, allowRollback, biometricsOnly, maxBulk, breakGlassPerDay, approvals} | with_entries(select(.value != null)))),
                          from:(if .iphone then "\(.iphone.from), \($l.from)" else $l.from end)} end)
+      elif $e.key == "approvalsByDay" and ($l.from | userfile) then
+        # This Mac can only raise a day, never lower one or move the time zone.
+        (.approvalsByDay.value // {}) as $c
+        | ([$e.value | objects | to_entries[] | select(.key != "tz" and (.value | type) == "number" and .value > ($c[.key] // 0))] | from_entries) as $up
+        | (if ($up | length) > 0 then .approvalsByDay = {value:($c + $up), from:$l.from} else . end)
       elif $e.key == "approvals" and ($l.from | userfile) then
         # This Mac can only tighten it: a lower number here does not count (--force is for that).
         (if (($e.value // 0) > .approvals.value) then .approvals = {value:$e.value, from:$l.from} else . end)
@@ -502,9 +511,11 @@ team_ask() {
   ref="$(jq -r --arg p "$p" '.projects[$p].branch.value // "main"' <<< "$eff")"
   need="$(jq -r --arg p "$p" '.projects[$p].approvals.value // 0' <<< "$eff")"
   case "$need" in ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\": it must be a whole number (0, 1, 2 …)" ;; esac
+  local day; day="$(team_day_need "$eff" "$p")" || exit 1
+  [ -z "$day" ] || [ "${day%% *}" -le "$((10#$need))" ] || need="${day%% *}"
   # phone: whether the iPhone app may deploy it to production ("iphone" in deploy-center.json); the app checks it itself.
   local phone; phone="$(jq -c --arg p "$p" '.projects[$p].iphone // null | {allowDeploy:(.value.allowDeploy != false), hours:(.value.hours // null), allowRollback:(.value.allowRollback != false),
-    biometricsOnly:(.value.biometricsOnly == true), maxBulk:(.value.maxBulk // null), breakGlassPerDay:(.value.breakGlassPerDay // null)}
+    biometricsOnly:(.value.biometricsOnly == true), maxBulk:(.value.maxBulk // null), breakGlassPerDay:(.value.breakGlassPerDay // null), approvals:(.value.approvals // null)}
     + (if . then {from} else {} end)' <<< "$eff")"
   if [ "$((10#$need))" -lt 1 ]; then
     if [ -n "$js" ]; then jq -nc --arg p "$p" --argjson ph "$phone" '{project:$p, need:0, ready:true, phone:$ph}'
@@ -545,11 +556,24 @@ team_ask() {
   team_phone_line "$phone"
 }
 
+# team_day_need <effective> <project>: "approvalsByDay": {"fri": 2, "tz": "Europe/Berlin"} raises the approvals on that
+# weekday, read in "tz" (default UTC). Prints "<n> approvalsByDay.<day> (<from>)" when it asks for any, else nothing.
+# An unknown zone would read as UTC without a word: refused (exit 1), so the deploy stays shut until the file is fixed.
+team_day_need() {
+  local o z d; o="$(jq -c --arg p "$2" '.projects[$p].approvalsByDay // empty' <<< "$1")"; [ -n "$o" ] || return 0
+  z="$(jq -r '.value.tz // "UTC"' <<< "$o")"
+  if [ "${DEPLOYS_TESTING:-}" != 1 ] && [ ! -f "/usr/share/zoneinfo/$z" ]; then
+    echo "\"approvalsByDay\" for $2 names an unknown time zone \"$z\" ($(jq -r .from <<< "$o")). Fix the file; until then $2 is not deployed." >&2; return 1
+  fi
+  d="$(now_parts "$z")"; d="${d%% *}"
+  jq -r --arg d "$d" '(.value[$d] // 0) as $n | if ($n | type) == "number" and $n > 0 then "\($n) approvalsByDay.\($d) (\(.from))" else empty end' <<< "$o"
+}
+
 # The lines on the iPhone app when deploy-center.json limits it (nothing when it may do anything at any time).
 team_phone_line() {
   jq -r '. as $o | (if .allowDeploy == false then "  From the iPhone app: no production deploys (\(.from))." elif .hours then "  From the iPhone app: production deploys only in its hours (\(.from))." else empty end),
     (if .allowRollback == false then "  From the iPhone app: no rollbacks (\(.from))." else empty end), ([if .biometricsOnly == true then "Face ID or Touch ID only" else empty end, if .maxBulk then "at most \(.maxBulk) at once" else empty end,
-      if .breakGlassPerDay != null then "break glass \(.breakGlassPerDay) a day" else empty end] | if length > 0 then "  On the iPhone app: \(join(", ")) (\($o.from))." else empty end)' <<< "$1"
+      if .breakGlassPerDay != null then "break glass \(.breakGlassPerDay) a day" else empty end, if (.approvals // 0) > 0 then "\(.approvals) approval(s) at least" else empty end] | if length > 0 then "  On the iPhone app: \(join(", ")) (\($o.from))." else empty end)' <<< "$1"
 }
 
 # team_refused_take: true (once) when team_gate of this run refused a deploy for missing approvals and journaled it
@@ -590,6 +614,8 @@ team_gate() {
   case "$need" in
     ''|*[!0-9]*) die "\"approvals\" for $p is \"$need\" ($from): it must be a whole number (0, 1, 2 …). Fix the file; until then $p is not deployed." ;;
   esac
+  local day; day="$(team_day_need "$eff" "$p")" || exit 1
+  [ -z "$day" ] || [ "${day%% *}" -le "$((10#$need))" ] || { need="${day%% *}"; from="${day#* }"; }
   [ "$((10#$need))" -ge 1 ] || { [ -z "$sha" ] || echo "$sha"; return 0; }
   need="$((10#$need))"
   type -P gh >/dev/null 2>&1 || die "$p needs $need approval(s) ($from), and checking them needs the gh CLI. Install it, or: --force \"reason\""

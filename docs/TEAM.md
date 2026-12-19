@@ -342,6 +342,15 @@ asks `orgs/<owner>/members/<login>`; an answer it cannot read counts as no). An 
 no longer approves. In a repository of a person, not an organization, no label counts with it. `overrides.json` on your Mac
 can turn it on, never off. The iPhone app counts it the same way (`ios/App/TeamRules.swift`).
 
+### More approvals on some days, and from the phone
+
+`"approvalsByDay": {"fri": 2, "sat": 3, "tz": "Europe/Berlin"}` (at the top or per project) asks for more approvals on
+those weekdays: a deploy then needs the higher of this and `approvals`. The day is read in `tz` (default UTC); a zone
+Deploy Center does not know keeps the deploy shut until the file is fixed. A day with 0 or without a number keeps
+`approvals`, it never lowers it. `overrides.json` on your Mac can raise a day, never lower one or change the zone.
+`"iphone": {"approvals": 2}` asks the same of a deploy from the iPhone app: it then needs at least that many. The Mac does
+not read it. `deploys team ask` shows the count of today; the iPhone app works it out the same way (`ios/App/TeamRules.swift`).
+
 ### Approvals with a reason
 
 `"approvalComment": true` (at the top or per project) counts an approval only with a written reason, for the audit. A
