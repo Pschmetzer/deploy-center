@@ -22,3 +22,13 @@ enum UndoWindow {
     /// The polling steps for a wait of `seconds`: a step every quarter second.
     static func steps(_ seconds: Int) -> Int { max(seconds, 0) * 4 }
 }
+
+/// How long a note (not an error: that stays until closed) stays on screen (IDEEN-74 ui 1613, 1614, 1621).
+enum ToastTiming {
+    /// 5 s and 1 s more per 20 characters, at most 12 s; with Switch Control 20 s; with VoiceOver 30 s.
+    static func seconds(characters: Int, slow: Bool = false, voiceOver: Bool = false) -> Double {
+        if voiceOver { return 30 }
+        if slow { return 20 }
+        return Double(min(12, 5 + max(characters, 0) / 20))
+    }
+}

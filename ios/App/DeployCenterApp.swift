@@ -13,7 +13,15 @@ struct DeployCenterApp: App {
         WindowGroup {
             RootView(store: delegate.store).modifier(LogFromNote(store: delegate.store))
                 // A deploy question handed over from another device: it opens here, a tap and Face ID still start it.
-                .onContinueUserActivity(Spotlight.deployActivity) { a in if let k = Spotlight.key(a) { delegate.store.confirmDeployKey = k } }
+                // Said first, so the question does not come out of nowhere (IDEEN-74 ui 1577).
+                .onContinueUserActivity(Spotlight.deployActivity) { a in
+                    if let k = Spotlight.key(a) {
+                        delegate.store.say(L("Handed over from the Mac", "Vom Mac übernommen"))
+                        delegate.store.confirmDeployKey = k
+                    }
+                }
+                // Links and notifications use the window that is there instead of opening a new, empty one (IDEEN-74 ui 1574).
+                .handlesExternalEvents(preferring: Set(["*"]), allowing: Set(["*"]))
         }
             .backgroundTask(.appRefresh(Background.id)) {
                 await Background.run()
@@ -57,11 +65,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        let id = notification.request.identifier
+        // The end of an own deploy: the toast says the same, no banner and no sound on top (IDEEN-74 ui 1580).
+        // Behind the lock no banner with a name over the cover either (IDEEN-74 ui 1597).
+        let locked = await MainActor.run { store.locked }
+        let quiet = locked || id.hasPrefix("deploy-") || id.hasPrefix("failed:")
+        return quiet ? [.list] : [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let key = response.notification.request.content.userInfo["project"] as? String
+        let id = response.notification.request.identifier
+        // Seen: the history's unread count agrees with what was read (IDEEN-74 ui 1581).
+        await MainActor.run { var box = NoteInbox.load(); box.markRead(noteIdentifier: id, project: key); box.save() }
+        if response.actionIdentifier == Notes.settingsAction { await MainActor.run { store.openPage = AppPage.keys }; return }
         if response.actionIdentifier == Notes.muteAction { Notes.muteToday(); return }
         if response.actionIdentifier == Notes.muteHourAction { Notes.muteHour(); return }
         if response.actionIdentifier == Notes.muteProjectAction { if let key { Notes.muteProject(key) }; return }
@@ -73,7 +90,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             await MainActor.run { Task { await store.deployFromNote(key: key) } }
             return
         }
-        await MainActor.run { if let key { store.openKey = key } }
+        // A note about no project leads where it goes on: the key settings, the insights or the history (IDEEN-74 ui 1583).
+        await MainActor.run {
+            if let key { store.openKey = key }
+            else if [UNNotificationDefaultActionIdentifier, Notes.openAction].contains(response.actionIdentifier) { store.openPage = AppPage.forNote(id) }
+        }
     }
 }
 
@@ -90,26 +111,57 @@ final class SceneDelegate: NSObject, UIWindowSceneDelegate {
 @MainActor
 enum QuickActions {
     static let reload = "app.deploycenter.ios.reload", open = "app.deploycenter.ios.open"
+    static let recent = "app.deploycenter.ios.recent", search = "app.deploycenter.ios.search", failedOnes = "app.deploycenter.ios.failed", waitingOnes = "app.deploycenter.ios.waiting"
 
     static func update(_ projects: [PhoneProject]) {
         // Names on the home screen are visible without the app lock: not with "Lock when opened" or "Keep out of Spotlight".
         let hide = PhoneStore.hideNames || UserDefaults.standard.bool(forKey: "noSpotlight")
-        let look = hide ? [] : Array(projects.filter { $0.group != .live }.prefix(3))
-        UIApplication.shared.shortcutItems = look.map { p in
-            UIApplicationShortcutItem(type: open, localizedTitle: p.shownName, localizedSubtitle: p.stateText,
-                                      icon: UIApplicationShortcutIcon(systemImageName: p.failed ? "exclamationmark.triangle" : "clock"),
-                                      userInfo: ["project": p.key as NSString])
-        } + [UIApplicationShortcutItem(type: reload, localizedTitle: L("Reload", "Neu laden"), localizedSubtitle: nil,
-                                       icon: UIApplicationShortcutIcon(systemImageName: "arrow.clockwise"), userInfo: nil)]
+        // Hidden until later on this iPhone: not "needs a look" here either (IDEEN-74 ui 1596).
+        let snoozed = Snooze.active()
+        let needLook = projects.filter { $0.group != .live && snoozed[$0.key] == nil }
+        let look = hide ? [] : Array(needLook.prefix(3))
+        var items: [UIApplicationShortcutItem] = look.map { p in
+            // Two projects of one name: the host tells them apart (IDEEN-74 ui 1586).
+            let twin = projects.filter { $0.name == p.name }.count > 1
+            return UIApplicationShortcutItem(type: Self.open, localizedTitle: p.shownName,
+                                             localizedSubtitle: twin ? p.stateText + " · " + p.provider.rawValue : p.stateText,
+                                             icon: UIApplicationShortcutIcon(systemImageName: p.building ? "hammer" : p.failed ? "exclamationmark.triangle" : "clock"),
+                                             userInfo: ["project": p.key as NSString])
+        }
+        // Names hidden: the counts without a name, opening the list filtered (IDEEN-74 ui 1585).
+        if hide, let line = QuickWords.counts(waiting: needLook.filter { $0.group == .waiting }.count, failed: needLook.filter(\.failed).count) {
+            // The filter is in the type: nothing but a project key goes into an item's userInfo.
+            items.append(UIApplicationShortcutItem(type: needLook.contains(where: \.failed) ? Self.failedOnes : Self.waitingOnes, localizedTitle: line,
+                                                   localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "line.3.horizontal.decrease.circle"),
+                                                   userInfo: nil))
+        }
+        // Free places get the timeline and the search: a long press on the icon is never almost empty (IDEEN-74 ui 1584).
+        if items.count < 3 {
+            items.append(UIApplicationShortcutItem(type: Self.recent, localizedTitle: L("Recent deploys", "Letzte Deploys"), localizedSubtitle: nil,
+                                                   icon: UIApplicationShortcutIcon(systemImageName: "clock.arrow.circlepath"), userInfo: nil))
+        }
+        if items.count < 3 {
+            items.append(UIApplicationShortcutItem(type: Self.search, localizedTitle: L("Search", "Suchen"), localizedSubtitle: nil,
+                                                   icon: UIApplicationShortcutIcon(systemImageName: "magnifyingglass"), userInfo: nil))
+        }
+        UIApplication.shared.shortcutItems = items + [UIApplicationShortcutItem(type: Self.reload, localizedTitle: L("Reload", "Neu laden"), localizedSubtitle: nil,
+                                                                                icon: UIApplicationShortcutIcon(systemImageName: "arrow.clockwise"), userInfo: nil)]
     }
 
     @discardableResult
     static func handle(_ item: UIApplicationShortcutItem, store: PhoneStore) -> Bool {
         switch item.type {
-        case reload: Task { await store.reload() }; return true
+        case reload:
+            // With the app open, the tap shows its effect (IDEEN-74 ui 1595).
+            if UIApplication.shared.applicationState == .active { store.say(L("Reloading …", "Wird neu geladen …")) }
+            Task { await store.reload() }; return true
         case open:
             guard let key = item.userInfo?["project"] as? String else { return false }
             store.openKey = key; return true
+        case recent: store.openPage = AppPage.recent; return true
+        case search: store.searchRequest = ""; return true
+        case failedOnes: store.searchRequest = "is:failed"; return true
+        case waitingOnes: store.searchRequest = "is:waiting"; return true
         default: return false
         }
     }
@@ -133,7 +185,10 @@ enum Background {
         catch let e as BGTaskScheduler.Error where e.code == .unavailable {
             scheduleError = L("Background App Refresh is off for Deploy Center (or Low Power Mode is on). Turn it on in Settings › General › Background App Refresh.",
                               "Hintergrundaktualisierung ist für Deploy Center aus (oder der Stromsparmodus ist an). Einschalten unter Einstellungen › Allgemein › Hintergrundaktualisierung.")
-        } catch { scheduleError = error.localizedDescription }
+        } catch {
+            // The system's words get a context and the app's language around them (IDEEN-74 ui 1590).
+            scheduleError = L("Background check could not be scheduled: ", "Hintergrundprüfung ließ sich nicht planen: ") + error.localizedDescription
+        }
     }
 
     /// iOS gives a refresh about 30 seconds; the load gets this much of it, the notes the rest.
@@ -160,7 +215,9 @@ enum Background {
         }
         guard !Task.isCancelled else { return }
         // An expired or revoked key makes every run fail quietly: say it, once a day.
-        if store.keyRefused { await notifyRefusedKey() }
+        if store.keyRefused { await notifyRefusedKey(by: store.refusedBy) }
+        // The keys work again: a new refusal on the same day is told again (IDEEN-74 ui 1591).
+        else if complete { UserDefaults.standard.removeObject(forKey: refusedKey) }
         guard complete else { return }
         if let before { await store.notifyChanges(from: before) }
         schedule()      // again, now that it is known whether a build runs
@@ -172,12 +229,12 @@ enum Background {
 
     private static let refusedKey = "keyRefusedNotedOn"
     /// One note a day that a provider refused the key; it names no project.
-    @MainActor private static func notifyRefusedKey(now: Date = Date()) async {
+    @MainActor private static func notifyRefusedKey(by hosts: [String], now: Date = Date()) async {
         let day = Calendar.current.startOfDay(for: now)
         if let last = UserDefaults.standard.object(forKey: refusedKey) as? Date, last >= day { return }
         UserDefaults.standard.set(day, forKey: refusedKey)
-        await Notes.post(L("A key was refused. Open Deploy Center and check the keys in Settings.",
-                           "Ein Schlüssel wurde abgelehnt. Öffne Deploy Center und prüfe die Schlüssel in den Einstellungen."), project: nil, id: "key-refused")
+        // Which key to renew: the host is named, no project (IDEEN-74 ui 1592). The note's button opens the key settings (IDEEN-74 ui 1593).
+        await Notes.post(QuickWords.refused(by: hosts), project: nil, id: AppPage.keyNote, category: Notes.keyCategory)
     }
 
     /// In Application Support, not Caches: iOS may empty Caches, and then every waiting project looked new.

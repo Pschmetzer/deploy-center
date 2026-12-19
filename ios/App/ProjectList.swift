@@ -11,16 +11,17 @@ struct ProjectList: View {
     @ObservedObject var asks: Asks
     @Binding var selection: String?
     @Binding var settings: Bool
-    @State private var query = ""
+    /// Per window and kept when iPadOS restarts the app, like the selection (IDEEN-74 ui 1482).
+    @SceneStorage("listQuery") private var query = ""
     /// The search, parsed once per change instead of once per project and pass (IDEEN-74 ui 105).
     @State private var search = ListSearch("")
-    @State private var scope = Scope.all
+    @SceneStorage("listScope") private var scope = Scope.all
     @State private var showAllLive = false
     @FocusState private var searchFocus: Bool
     @Environment(\.openURL) private var openURL
     static let collapseAbove = 15, collapseTo = 10
     /// What the search covers besides the text (the scope bar under the search field).
-    enum Scope: Hashable {
+    enum Scope: String, Hashable {
         case all, waiting, building, failed, vercel, render
         /// One name for the button, the bar and VoiceOver.
         var title: String {
@@ -165,6 +166,8 @@ struct ProjectList: View {
             if !Task.isCancelled { hidden = Snooze.active() }
         }
         .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all(); hidden = Snooze.active(); collapsedRepos = RepoGroups.collapsed() }
+        // deploycenter://search?q=is:failed and "several projects have this name" fill the search (IDEEN-74 ui 1535, 1558).
+        .onChange(of: store.searchRequest, initial: true) { _, q in if let q { query = q; scope = .all; searchFocus = q.isEmpty; store.searchRequest = nil } }
         // On the iPad the field stays in sight: no pull down to find it (ui 67).
         .searchable(text: $query, placement: hSize == .regular ? SearchFieldPlacement.navigationBarDrawer(displayMode: .always) : SearchFieldPlacement.automatic,
                     prompt: L("Name or is:failed", "Name oder is:failed"))
