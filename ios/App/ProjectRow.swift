@@ -115,17 +115,27 @@ struct Row: View {
     var same = false
     /// Handed in by the list (one setting read there, not one per row); the selection sheet is always compact.
     var density = RowDensity.comfortable
+    /// Hidden until then (shown while searching): VoiceOver says so.
+    var hiddenUntil: Date? = nil
+    /// Some projects are on another host: the compact row names the host with a letter.
+    var showHost = false
+    /// The row opens the project (not so in the selection sheet).
+    var opens = true
     @ScaledMetric(relativeTo: .title3) private var iconWidth = 24.0
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.textScale) private var scale
     /// Dark enough for white letters (4.5:1).
     private static let palette: [Color] = [
         Color(red: 0.25, green: 0.28, blue: 0.62), Color(red: 0.0, green: 0.42, blue: 0.45), Color(red: 0.45, green: 0.30, blue: 0.18),
         Color(red: 0.45, green: 0.25, blue: 0.60), Color(red: 0.70, green: 0.15, blue: 0.40), Color(red: 0.0, green: 0.38, blue: 0.60),
         Color(red: 0.12, green: 0.45, blue: 0.25), Color(red: 0.62, green: 0.30, blue: 0.0)]
+    /// iPad, room enough: the age stands right as its own column instead of in the line.
+    private var ageColumn: Bool { sizeClass == .regular && AdaptiveLayout.timeBesideName(scale) }
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             if let r = running {
+                // No time here: the last deploy's time is from before this run started.
                 ProgressView().frame(width: iconWidth).accessibilityLabel(PhoneProject.stateWord(r))
-                    .accessibilityValue(p.latestAt.map { relative($0) } ?? "")
             } else {
                 Image(systemName: p.icon).foregroundStyle(p.tint).font(.title3).frame(width: iconWidth).accessibilityHidden(true)
             }
@@ -136,10 +146,13 @@ struct Row: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(p.shownName).font(.body.weight(.semibold))
-                if density == .comfortable || p.building || p.failed {
+                if density == .comfortable {
                     Text(line).font(.caption).foregroundStyle(.secondary)
+                } else if p.building || p.failed {
+                    // Compact stays compact: the longer line of a failed or building row in two lines at most.
+                    Text(line).font(.caption).foregroundStyle(.secondary).lineLimit(2).help(line)
                 } else {
-                    Text(p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(p.stateText).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(p.stateText)
                 }
                 if density == .comfortable, let d = DomainChip.text(p.shownDomain) {
                     Label(d, systemImage: "link").font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
@@ -148,12 +161,32 @@ struct Row: View {
                     Text(L("Same changes as above", "Gleiche Änderungen wie oben")).font(.caption2).foregroundStyle(.tertiary)
                 }
             }
+            if ageColumn, let t = ageDate {
+                Spacer(minLength: 8)
+                Text(relative(t)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            if density == .compact && showHost {
+                if !ageColumn { Spacer(minLength: 8) }
+                Text(String(p.provider.rawValue.prefix(1))).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    .accessibilityLabel(p.provider.rawValue)
+            }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(hiddenUntil.map { (t: Date) -> String in
+            let time = t.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(appLocale))
+            return L("hidden until \(time)", "ausgeblendet bis \(time)")
+        } ?? "")
+        .accessibilityHint(opens ? L("Opens the project", "Öffnet das Projekt") : "")
+    }
+    /// When the state began: the failed or running build, or the oldest waiting commit.
+    private var ageDate: Date? {
+        guard running == nil else { return nil }
+        if p.building || p.failed { return p.latestAt }
+        return p.changed ? p.oldestPendingAt : nil
     }
     /// How long it has been so: since the failed or running build started, or how old the oldest waiting commit is.
     private var age: String {
-        guard running == nil else { return "" }
+        guard running == nil, !ageColumn else { return "" }
         if p.building || p.failed { return p.latestAt.map { " · " + relative($0) } ?? "" }
         return p.changed ? p.oldestPendingAt.map { " · " + L("oldest change ", "älteste Änderung ") + relative($0) } ?? "" : ""
     }
