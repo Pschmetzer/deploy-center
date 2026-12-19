@@ -197,7 +197,7 @@ clean:--root --days --worktrees --docker --min-free --yes --json
 zones:--zones --days --at --date --json
 agenda:--zones --json
 control:--waiting-min --json
-digest:--by-owner --days --json
+digest:--by-owner --min-group --days --json
 disk:--dry-run --top --include-yellow --min-free --refresh --yes --json
 perf:--stop-finished --pause-checks --clean --docker --shed --yes --json"
     # Flags that take a value, with what to offer after them (the provider names for --platform). A word after such a

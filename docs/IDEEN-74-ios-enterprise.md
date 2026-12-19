@@ -813,9 +813,9 @@ diese Lücke zuerst.
 755. Diagnose ohne Logins (vorhanden) – Test. — Tests — Absicherung — S — Cloud
 756. Teilen von Build-Logs: Maskierung von E-Mail-Adressen zusätzlich zu Schlüsseln (Option). — `LogMask.swift` — Datenschutz — S — Cloud
 757. Reine Logik E-Mail-Maskierung (`a***@domain`). — `LogMask.swift` — testbar — S — Cloud
-758. CLI `af_mask` bekommt dieselbe Option (`--emails`), Fixture gemeinsam. — `deploys`, `ios/Tests/fixtures` — Gleichstand — M — Cloud
+758. ✅ CLI `af_mask` bekommt dieselbe Option (`--emails`), Fixture gemeinsam. — `deploys`, `ios/Tests/fixtures` — Gleichstand — M — Cloud — af_mask maskiert E-Mails schon immer; gemeinsame Vorlage ios/Tests/fixtures/pii-in.txt/pii-out.txt (tests/x/mask-pii.sh)
 759. IP-Adressen in Logs maskieren (Option). — `LogMask.swift` + CLI — Datenschutz — S — Cloud
-760. Test-Fixtures für E-Mail/IP-Maskierung (erfundene Werte, RFC 5737/2606-Adressen). — `ios/Tests/fixtures` — Tests — S — Cloud
+760. ✅ Test-Fixtures für E-Mail/IP-Maskierung (erfundene Werte, RFC 5737/2606-Adressen). — `ios/Tests/fixtures` — Tests — S — Cloud — ios/Tests/fixtures/pii-in.txt, pii-out.txt (RFC 5737/3849/2606)
 761. Aufbewahrung des Verlaufs-Caches einstellbar (7/30/90 Tage). — `Retention.swift` — Speicherbegrenzung — S — Cloud
 762. ✅ Datenschutzerklärung der App um Enterprise-Abschnitt ergänzen (MDM-Feedback, Audit-Log lokal). — `site/` Datenschutzseite — Transparenz — S — Cloud — site/privacy.html, site/datenschutz.html
 763. Prüfung: Datenschutzseite erwähnt jede Datenart aus `DataInventory`. — `scripts/check-privacy-page.py` — Konsistenz — M — Cloud
@@ -827,7 +827,7 @@ diese Lücke zuerst.
 769. ✅ Doku-Hinweis Betriebsrat/Mitbestimmung (§ 87 BetrVG) zu Auswertungen je Person. — Doku — DE-Firmen — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 770. Auswertungen je Person nur aggregiert ab 5 Personen (k-Anonymität). — `InsightsLogic.swift` — Datenschutz — S — Cloud
 771. Reine Logik k-Schwelle. — `InsightsLogic.swift` — testbar — S — Cloud
-772. CLI-Berichte (`digest --by-owner`) mit gleicher Schwelle optional. — `lib/digest.sh` — Gleichstand — S — Cloud
+772. ✅ CLI-Berichte (`digest --by-owner`) mit gleicher Schwelle optional. — `lib/digest.sh` — Gleichstand — S — Cloud — `deploys digest --by-owner --min-group 5` bzw. DEPLOYS_MIN_GROUP (owners_kgroup)
 773. Löschung einzelner Mitteilungen im Verlauf. — `NoteInboxView` — Kontrolle — S — Mac
 774. Export der Notizen löscht Formatierungen nicht – Test. — Tests — korrekt — S — Cloud
 775. ✅ Spotlight-Index-Inhalt minimal (Name, Plattform; kein Commit-Text). — `PhoneStore.swift` — Datenschutz — S — Cloud — vorhanden: Name, Plattform, Domain
@@ -842,8 +842,8 @@ diese Lücke zuerst.
 784. Test: Demo-Export enthält keinen echten Namen aus Fixture. — Tests — Absicherung — S — Cloud
 785. Hinweis beim Teilen eines Screenshots im Demo-Modus? ⏭ iOS bietet keinen Haken. — — — — —
 786. ✅ Doku: Rechtsgrundlage typischerweise berechtigtes Interesse (Art. 6 f) beim Firmeneinsatz – Vorlage, keine Rechtsberatung. — Doku — Hilfe — S — Cloud — docs/PRIVACY-ENTERPRISE.md
-787. Aufbewahrung des Team-Journals am Mac (`deploys retention`) auf iPhone-Audit-Imports ausdehnen. — `lib/x-retention.sh` — gleiche Fristen — S — Cloud
-788. CLI `deploys retention` zeigt Audit-Import-Dateien. — `lib/x-retention.sh` — Überblick — S — Cloud
+787. ✅ Aufbewahrung des Team-Journals am Mac (`deploys retention`) auf iPhone-Audit-Imports ausdehnen. — `lib/x-retention.sh` — gleiche Fristen — S — Cloud — `deploys audit retention [--days 365] --prune --yes` (in lib/x-audit.sh; `deploys retention` ist Vercels Aufbewahrung)
+788. ✅ CLI `deploys retention` zeigt Audit-Import-Dateien. — `lib/x-retention.sh` — Überblick — S — Cloud — `deploys audit retention` listet die Importe mit Alter
 789. Löschprotokoll (wann wurde was gelöscht) im Audit-Log. — `AuditLog.swift` — Nachweis der Löschung — S — Cloud
 790. ✅ Doku: Löschkonzept (Fristen je Datenart, Auslöser). — `docs/PRIVACY-ENTERPRISE.md` — DSGVO — S — Cloud — docs/PRIVACY-ENTERPRISE.md
 791. „Privat-Modus“ für Präsentationen: Namen, Autoren, Commit-Texte verborgen per Schnellschalter (Kontrollzentrum). — `widgets/WidgetControls.swift` — Meetings — M — Mac
@@ -884,12 +884,12 @@ diese Lücke zuerst.
 823. ✅ Evidence: Stichprobe „10 zufällige Produktions-Deploys mit Freigabe-Nachweis“. — `lib/x-compliance.sh` — typische Prüferfrage — M — Cloud — vorhanden
 824. ✅ Reine Logik Stichprobe reproduzierbar (Seed im Bericht). — bash `awk srand(seed)` — nachvollziehbar — S — Cloud — vorhanden (LCG mit Seed)
 825. ✅ Evidence: Liste Deploys ohne Freigabe trotz Pflicht (Ausnahmen) mit Begründung (Break-Glass). — `lib/x-compliance.sh` — Ausnahmenbericht — M — Cloud — vorhanden (Kontrollen force und approved-deploys)
-826. Evidence: Zugriffsübersicht (Schlüssel, Alter, letzte Review). — `lib/x-compliance.sh` — CC6.2 — S — Cloud
-827. Evidence: Freeze-Einhaltung (Deploys während Freeze). — `lib/x-compliance.sh` — CC8.1 — S — Cloud
-828. Evidence: Rollback-Liste mit Dauer bis Wiederherstellung. — `lib/x-compliance.sh` — Verfügbarkeit — S — Cloud
-829. Evidence: Branch-Schutz-Status je Repo zum Stichtag. — `lib/x-compliance.sh` — CC8.1 — S — Cloud
-830. Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). — `lib/x-compliance.sh` — Regeländerungen — S — Cloud
-831. Evidence als ZIP? Nur `tar.gz` (vorhanden auf macOS) oder Ordner. — `lib/x-compliance.sh` — Werkzeug-frei — S — Cloud
+826. ✅ Evidence: Zugriffsübersicht (Schlüssel, Alter, letzte Review). — `lib/x-compliance.sh` — CC6.2 — S — Cloud — evidence: access-review.json (`deploys keys review --json`)
+827. ✅ Evidence: Freeze-Einhaltung (Deploys während Freeze). — `lib/x-compliance.sh` — CC8.1 — S — Cloud — evidence: freeze-breaches.json
+828. ✅ Evidence: Rollback-Liste mit Dauer bis Wiederherstellung. — `lib/x-compliance.sh` — Verfügbarkeit — S — Cloud — evidence: rollbacks.json mit minutesOut (change_rollbacks_from)
+829. ⏭ Evidence: Branch-Schutz-Status je Repo zum Stichtag. — `lib/x-compliance.sh` — CC8.1 — S — Cloud — evidence bleibt ohne Netz (Read-only, kein GitHub); Stichtag-Status liefert `deploys branch-protection --json` getrennt
+830. ⏭ Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). — `lib/x-compliance.sh` — Regeländerungen — S — Cloud — evidence fragt GitHub nicht; team-config.json nennt Datei und Commit jeder Quelle, die Commit-Historie zeigt GitHub selbst
+831. ✅ Evidence als ZIP? Nur `tar.gz` (vorhanden auf macOS) oder Ordner. — `lib/x-compliance.sh` — Werkzeug-frei — S — Cloud — `deploys compliance evidence --tar` (tar.gz, kein ZIP)
 832. ✅ Tests für `compliance evidence` mit Fixture-Journal. — `tests/compliance-tests.sh` — Absicherung — M — Cloud — vorhanden: tests/x/compliance.sh
 833. iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. — `AuditLog.swift` — vollständig — S — Cloud
 834. ✅ Kontrollen-Selbsttest `deploys compliance check`: listet erfüllte/fehlende Einstellungen (approvals gesetzt? Freeze? Branch-Schutz? Observer?). — `lib/x-compliance.sh` — Lückenliste — M — Cloud — vorhanden
@@ -906,26 +906,26 @@ diese Lücke zuerst.
 845. ✅ Test ECS-Ausgabe gegen erwartete Fixture. — Tests — korrekt — S — Cloud — vorhanden: tests/x/audit.sh
 846. ✅ Doku: Aufbewahrung 1 Jahr für SOC 2 typisch, wie einstellen. — Doku — Prüfer — S — Cloud — docs/COMPLIANCE.md
 847. ✅ Uhrzeit-Quelle: Hinweis auf NTP am Mac (Zeitstempel-Glaubwürdigkeit). — Doku — Prüfer — S — Cloud — docs/COMPLIANCE.md
-848. Journal-Integrität am Mac: Hash-Kette auch für `team-journal.jsonl` (optional, neue Zeilen). — `lib/team.sh` — Manipulation erkennbar — M — Cloud
-849. `deploys team journal --verify` prüft die Kette. — `lib/team.sh` — Integrität — S — Cloud
-850. Tests der Journal-Kette (bash). — `tests/` — Absicherung — S — Cloud
-851. Vier-Augen-Nachweis im Journal mit Review-IDs (dauerhaft referenzierbar). — `lib/team.sh` — Prüfer klickt nach — S — Cloud
-852. Change-Ticket-Referenz im Journal (`--ticket ABC-123`). — `deploys`, `lib/team.sh` — ITSM-Verknüpfung — S — Cloud
-853. Teamdatei `requireTicket: true` (Deploy ohne Ticketnummer abgelehnt). — Schema, `lib/team.sh` — Change-Prozess — S — Cloud
-854. Reine Logik Ticket-Muster (`ticketPattern` Regex, Standard `[A-Z]+-[0-9]+`). — bash + Swift — testbar — S — Cloud
-855. Ticket aus Commit/PR-Titel automatisch erkennen. — `lib/team.sh`, `PendingInfo.swift` — weniger Tipparbeit — S — Cloud
+848. ✅ Journal-Integrität am Mac: Hash-Kette auch für `team-journal.jsonl` (optional, neue Zeilen). — `lib/team.sh` — Manipulation erkennbar — M — Cloud — lib/x-change.sh change_seal: prevHash in jeder neuen Zeile
+849. ✅ `deploys team journal --verify` prüft die Kette. — `lib/team.sh` — Integrität — S — Cloud — als `deploys change verify` (journal_verify_main auf team-journal.jsonl)
+850. ✅ Tests der Journal-Kette (bash). — `tests/` — Absicherung — S — Cloud — tests/x/change.sh
+851. ✅ Vier-Augen-Nachweis im Journal mit Review-IDs (dauerhaft referenzierbar). — `lib/team.sh` — Prüfer klickt nach — S — Cloud — vorhanden: approvals[] tragen user, via und url des Reviews
+852. ✅ Change-Ticket-Referenz im Journal (`--ticket ABC-123`). — `deploys`, `lib/team.sh` — ITSM-Verknüpfung — S — Cloud — `--ticket OPS-123` / DEPLOYS_TICKET → Feld ticket im Team-Journal
+853. ✅ Teamdatei `requireTicket: true` (Deploy ohne Ticketnummer abgelehnt). — Schema, `lib/team.sh` — Change-Prozess — S — Cloud — change_gate lehnt Produktions-Deploy ohne Ticket ab (--force mit Grund geht vorbei)
+854. ✅ Reine Logik Ticket-Muster (`ticketPattern` Regex, Standard `[A-Z]+-[0-9]+`). — bash + Swift — testbar — S — Cloud — change_ticket_in (bash) wie policy_has_ticket/Policy.hasTicket; festes Muster statt frei wählbarer Regex (ReDoS)
+855. ✅ Ticket aus Commit/PR-Titel automatisch erkennen. — `lib/team.sh`, `PendingInfo.swift` — weniger Tipparbeit — S — Cloud — change_gate liest Ticket aus Commit-Nachricht und --force-Grund
 856. iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. — `Asks.swift` — Prozess auch mobil — S — Mac
 857. Ticket im Audit-Log. — `AuditLog.swift` — Nachweis — S — Cloud
-858. Evidence-Bericht gruppiert nach Ticket. — `lib/x-compliance.sh` — Prüfer — S — Cloud
+858. ✅ Evidence-Bericht gruppiert nach Ticket. — `lib/x-compliance.sh` — Prüfer — S — Cloud — evidence: tickets.json; `deploys change tickets`
 859. ✅ Doku-Vorlage „Change-Management-Richtlinie“ für kleine Teams (wer darf, Freigaben, Freeze, Notfall). — `docs/COMPLIANCE.md` — Startpunkt — M — Cloud — docs/COMPLIANCE.md
 860. ✅ Doku-Vorlage „Zugriffsrichtlinie“ (Schlüssel je Gerät, Rotation, Review). — Doku — Startpunkt — S — Cloud — docs/COMPLIANCE.md
 861. ✅ Doku-Vorlage „Notfall-Deploy-Richtlinie“ (Break-Glass, Nachbereitung 48 h). — Doku — Startpunkt — S — Cloud — docs/COMPLIANCE.md
 862. Nachbereitung Break-Glass: Erinnerung nach 24 h „Nachbereitung offen“. — `NotePlan.swift`, CLI — Prozess — S — Cloud
-863. CLI `deploys team journal --open-breakglass` (ohne Nachbereitung-Vermerk). — `lib/team.sh` — Prozess — S — Cloud
-864. Vermerk `deploys team ack <id> "Nachbereitung …"`. — `lib/team.sh` — Prozess — S — Cloud
+863. ✅ CLI `deploys team journal --open-breakglass` (ohne Nachbereitung-Vermerk). — `lib/team.sh` — Prozess — S — Cloud — als `deploys change breakglass` (Exit 1 bei überfällig)
+864. ✅ Vermerk `deploys team ack <id> "Nachbereitung …"`. — `lib/team.sh` — Prozess — S — Cloud — als `deploys change ack <id> "…"`
 865. iPhone: Vermerk erfassen. — Views — mobil — S — Mac
-866. Segregation of Duties-Bericht: wer hat eigenen Code deployt (Autor = Deployer) ohne Zweitfreigabe. — `lib/x-compliance.sh` — SoD — M — Cloud
-867. Reine Logik SoD-Prüfung je Deploy (Autoren der Commits vs. by). — bash/jq — testbar — S — Cloud
+866. ✅ Segregation of Duties-Bericht: wer hat eigenen Code deployt (Autor = Deployer) ohne Zweitfreigabe. — `lib/x-compliance.sh` — SoD — M — Cloud — `deploys change sod`
+867. ✅ Reine Logik SoD-Prüfung je Deploy (Autoren der Commits vs. by). — bash/jq — testbar — S — Cloud — change_sod_from (rein, getestet)
 868. iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). — `Asks.swift` — Bewusstsein — S — Mac
 869. Reine Logik Anteil eigener Commits. — `PendingInfo.swift` — testbar — S — Cloud
 870. ✅ Doku: Kontrollen für kleine Teams (Ein-Personen-Team: Self-Review mit Wartezeit statt zweiter Person). — Doku — Realismus — S — Cloud — docs/COMPLIANCE.md

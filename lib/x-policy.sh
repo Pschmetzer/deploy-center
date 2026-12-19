@@ -178,6 +178,7 @@ policy_explain() {
     facts="$(jq -c --arg p "$p" --arg o "$o" --argjson eff "$eff" '.phoneOff = ($eff.projects[$p].iphone.value.allowDeploy == false)
       | if $o == "" then .failed += ["window"] else .hoursOpen = ($o == "true") end' <<< "$facts")"
   fi
+  ticket="${ticket:-${DEPLOYS_TICKET:-}}"   # deploys reads --ticket itself (lib/x-change.sh) and hands it over
   [ -z "$ticket" ] || facts="$(jq -c --argjson t "$(policy_has_ticket "$ticket")" '.ticketPresent = $t' <<< "$facts")"
   # Approvals: asked of GitHub as `deploys team ask` does, unless --offline (then they count as not checked).
   if [ "$(jq -r --arg k "$kind" '{deploy:.need, bulk:([.need, .bulkNeed] | max), preview:.previewNeed, rollback:.rollbackNeed, cancel:0}[$k]' <<< "$facts")" -gt 0 ]; then
