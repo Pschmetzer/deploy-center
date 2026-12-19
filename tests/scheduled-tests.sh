@@ -35,6 +35,7 @@ grep -q '^notify check' "$T/calls" && ok "notify check is called" || bad "no not
 : > "$T/calls"; bash "$S/approvals-watch.sh"; grep -qx 'approvals --notify' "$T/calls" && ok "approvals-watch: approvals --notify, nothing else" || bad "approvals-watch: $(cat "$T/calls")"
 : > "$T/calls"; bash "$S/cleanup-proposal.sh"; grep -q '^notify Cleanup proposal: 1 suggestion' "$T/calls" && ok "cleanup-proposal: a proposal, one notice" || bad "cleanup: $(cat "$T/calls")"
 : > "$T/calls"; bash "$S/daily-report.sh"; grep -q '^evening' "$T/calls" && ls "$T/cfg/reports"/day-*.txt >/dev/null 2>&1 && ok "daily-report: report file" || bad "daily-report"
+: > "$T/calls"; bash "$S/overlap-watch.sh"; grep -qx 'overlap --notify' "$T/calls" && ok "overlap-watch: overlap --notify, nothing else" || bad "overlap-watch: $(cat "$T/calls")"
 # the session-start hook
 H="$ROOT/examples/claude-session-start.sh"
 git init -q "$T/up" && git -C "$T/up" -c user.email=a@users.noreply.github.com -c user.name=a commit -q --allow-empty -m one
