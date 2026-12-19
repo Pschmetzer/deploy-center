@@ -105,3 +105,21 @@ Fixed, harmless verbs, no free shell command. Output cut and masked (`err_mask`)
 - One emergency button, "diagnostic bundle": one verb that collects the read items above into one masked answer.
 
 Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verbs fixture together, with a test.
+
+### Later packages wanted by the user (after 6, one pull request each)
+
+7. **Mac screen on the iPhone.** The Mac app streams the screen (ScreenCaptureKit, H.264 or MJPEG, adaptive) through a small listener
+   (Network.framework). Security model: TLS 1.3 only, with a certificate the Mac makes itself; its fingerprint reaches the paired phone
+   through this channel (pinned, no CA, no plain text). Access only for the paired device: a one-time session token, valid 60 s, bound to
+   the phone's Secure Enclave key (challenge and response), plus Face ID before every open. The listener binds only to LAN or Tailscale
+   interfaces (100.64.0.0/10), never a public address, and only while a session is requested. Away from home: Tailscale (WireGuard),
+   explained in the app; no port forwarding, no relay of ours. Address, port and token come through the channel, not the network.
+   On the Mac: the switch "Share screen" is off by default, a menu bar notice "iPhone is watching" with Disconnect now, a time limit
+   (for example 30 minutes), a journal line per session. Control (tap = click, drag, keyboard, scroll through CGEvent) has its own switch.
+   The person grants Screen Recording and Accessibility on the Mac. iOS may need `NSLocalNetworkUsageDescription` and an exception for
+   private addresses in `ios/Tests/check-hosts.py`, with its reason.
+8. **Class `shell`** (free commands): off by default, switched on deliberately on the Mac, Face ID for every command, run as the user with
+   a time limit, output through LogMask, every command in the journal; a simple terminal with history on the phone. This is the one class
+   without a fixed argv: it needs its own review before it is built.
+
+Whatever is added: `speed set deploy on` and `autoship on` are never remote-controllable (a standing rule of the user).
