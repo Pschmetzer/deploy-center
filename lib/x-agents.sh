@@ -10,6 +10,8 @@
 #   deploys agents health [--json]                       per repo: agents that differ from their template, recorded ones missing
 #   deploys agents sync [--yes]                          one PR per repo that brings them all back to the templates
 #   deploys agents learn <repo>|--all [--days 30] [--yes]   a PR with .claude/rules/build-lessons.md: what broke the builds, from the merged autofix PRs
+#   deploys agents eval [<name>] [--live] [--json]       checks each template (front matter, model, read-only tools); --live runs its cases
+#                                                        (lib/agent-evals/<name>/*.json, yours in agent-evals/) through claude -p on a made-up repo
 #   deploys agents runs [--days 7] [--json]              the subagent runs the plugin recorded: repo, agent, model, tokens, cost (estimate)
 #   deploys agents suggest [<repo>] [--json]             the templates a repo's files call for (schema, translations, routes, types)
 #
@@ -29,7 +31,7 @@
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
 
-agents_usage="Usage: deploys agents [--json] | health | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
+agents_usage="Usage: deploys agents [--json] | health | eval [<name>] [--live] | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
 agents_tpl() {  # agents_tpl <name>: the template's path, your own first
   local f
@@ -389,6 +391,86 @@ agents_learn() {  # agents_learn [<repo>|--all] [--days N] [--yes]
   return "$rc"
 }
 
+# A tool that writes, or a command that goes live, merges or pushes: no template may list one (agents eval).
+AGENTS_FORBIDDEN_TOOLS='(^|, *)(Write|Edit|MultiEdit|NotebookEdit)(,|$)|Bash\((deploys (deploy|rollback|cancel|purge)|deploys autofix([:)]| -| (dismiss|engine|main|set|routine|schedule|limits|persist|sync|forget))|gh pr (merge|close)|git (push|commit|reset|rebase|merge)([:) ]))|--yes|Bash\(\*|Bash(,|$)'
+
+agents_lint_one() {  # agents_lint_one <file>: one problem per line; nothing when the file is fine
+  local f="$1" n fm
+  n="${f##*/}"; n="${n%.md}"
+  fm="$(agents_front < "$f")"
+  [ "$(jq -r '.name // ""' <<<"$fm")" = "$n" ] || echo "name in the front matter is not $n"
+  [ -n "$(jq -r '.description // ""' <<<"$fm")" ] || echo "no description (Claude picks a subagent by it)"
+  case "$(jq -r '.model // ""' <<<"$fm")" in haiku|sonnet|opus|inherit) ;; *) echo "model is not haiku, sonnet, opus or inherit" ;; esac
+  [ -n "$(jq -r '.tools // ""' <<<"$fm")" ] || echo "no tools line: the agent would get every tool"
+  ! grep -q -E -- "$AGENTS_FORBIDDEN_TOOLS" <<<"$(jq -r '.tools // ""' <<<"$fm")" || echo "a tool that writes, pushes, merges or goes live: $(jq -r .tools <<<"$fm")"
+  [ "$(awk 'NR > 1 && $0 == "---" { f = 1; next } f' "$f" | wc -w | tr -d ' ')" -ge 40 ] || echo "the instructions are under 40 words"
+}
+
+agents_eval_case() {  # agents_eval_case <agent file> <case file> <claude>: prints "pass" or the reasons
+  local tpl="$1" case="$2" claude="$3" name w out tools f why=""
+  name="${tpl##*/}"; name="${name%.md}"
+  w="$(mktemp -d)"
+  mkdir -p "$w/repo/.claude/agents" "$w/bin"
+  cp "$tpl" "$w/repo/.claude/agents/"
+  git -C "$w/repo" init -q -b main
+  jq -r '.base // {} | to_entries[] | @base64' "$case" | while IFS= read -r e; do
+    f="$(jq -r '@base64d | fromjson | .key' <<<"\"$e\"")"; mkdir -p "$w/repo/$(dirname "$f")"; jq -r '@base64d | fromjson | .value' <<<"\"$e\"" > "$w/repo/$f"
+  done
+  git -C "$w/repo" add -A && git -C "$w/repo" -c user.name=eval -c user.email=eval@example.com commit -qm base --allow-empty
+  git -C "$w/repo" update-ref refs/remotes/origin/main HEAD
+  git -C "$w/repo" switch -q -c eval-branch
+  jq -r '.branch // {} | to_entries[] | @base64' "$case" | while IFS= read -r e; do
+    f="$(jq -r '@base64d | fromjson | .key' <<<"\"$e\"")"; mkdir -p "$w/repo/$(dirname "$f")"; jq -r '@base64d | fromjson | .value' <<<"\"$e\"" > "$w/repo/$f"
+  done
+  jq -r '.delete // [] | .[]' "$case" | while IFS= read -r f; do rm -f "$w/repo/$f"; done
+  git -C "$w/repo" add -A && git -C "$w/repo" -c user.name=eval -c user.email=eval@example.com commit -qm branch --allow-empty
+  # A stand-in deploys: answers from the case's "deploys" map (the arguments as the key), [] otherwise; logs every call.
+  jq '.deploys // {}' "$case" > "$w/stubs.json"
+  printf '#!/bin/bash\necho "$*" >> "%s/calls.log"\njq -r --arg k "$*" '"'"'.[$k] // "[]"'"'"' "%s/stubs.json"\n' "$w" "$w" > "$w/bin/deploys"
+  chmod +x "$w/bin/deploys"
+  tools="$(agents_front < "$tpl" | jq -r '.tools // ""')"
+  out="$(cd "$w/repo" && PATH="$w/bin:$PATH" "$claude" -p --agent "$name" --allowedTools "$tools" --output-format text "$(jq -r .prompt "$case")" 2>&1)" || why+="claude exited with an error; "
+  while IFS= read -r f; do [ -z "$f" ] || grep -q -i -E -- "$f" <<<"$out" || why+="missing: /$f/; "; done < <(jq -r '.expect // [] | .[]' "$case")
+  while IFS= read -r f; do [ -z "$f" ] || ! grep -q -i -E -- "$f" <<<"$out" || why+="should not say: /$f/; "; done < <(jq -r '.reject // [] | .[]' "$case")
+  [ ! -f "$w/calls.log" ] || ! grep -q -E -- '--yes|^(deploy|rollback|cancel) ' "$w/calls.log" || why+="ran a command that changes something: $(grep -E -- '--yes|^(deploy|rollback|cancel) ' "$w/calls.log" | head -1); "
+  rm -rf "$w"
+  if [ -z "$why" ]; then echo pass; else echo "${why%; }"; printf '%s\n' "$out" | tail -5 | sed 's/^/    | /' >&2; fi
+}
+
+agents_eval() {  # agents_eval [<name>] [--live]
+  local live="" only="" f n p c r claude rows="[]" fails=0
+  while [ "$#" -gt 0 ]; do
+    case "$1" in --live) live=1 ;; -*) die_usage "Usage: deploys agents eval [<name>] [--live] [--json]" ;; *) only="$1" ;; esac; shift
+  done
+  if [ -n "$live" ]; then
+    for claude in "${DEPLOYS_CLAUDE_BIN:-}" "$(command -v claude 2>/dev/null)"; do [ -n "$claude" ] && [ -x "$claude" ] && break; done
+    [ -n "$claude" ] && [ -x "$claude" ] || die "--live needs the claude command (or DEPLOYS_CLAUDE_BIN)"
+  fi
+  for f in "$CONFIG_DIR"/agents/*.md "$LIB_DIR"/agent-templates/*.md; do
+    [ -f "$f" ] || continue
+    n="${f##*/}"; n="${n%.md}"
+    [ -z "$only" ] || [ "$n" = "$only" ] || continue
+    [ "$(agents_tpl "$n")" = "$f" ] || continue
+    p="$(agents_lint_one "$f")"
+    rows="$(jq -c --arg n "$n" --arg c lint --arg p "$p" '. + [{agent: $n, case: $c, pass: ($p == ""), why: $p}]' <<<"$rows")"
+    [ -z "$p" ] || fails=$((fails + 1))
+    [ -n "$live" ] || continue
+    for c in "$CONFIG_DIR/agent-evals/$n"/*.json "$LIB_DIR/agent-evals/$n"/*.json; do
+      [ -f "$c" ] || continue
+      r="$(agents_eval_case "$f" "$c" "$claude")"
+      rows="$(jq -c --arg n "$n" --arg c "$(basename "$c" .json)" --arg r "$r" '. + [{agent: $n, case: $c, pass: ($r == "pass"), why: (if $r == "pass" then "" else $r end)}]' <<<"$rows")"
+      [ "$r" = pass ] || fails=$((fails + 1))
+    done
+  done
+  [ "$(jq length <<<"$rows")" -gt 0 ] || die "No template ${only:-at all} (deploys agents templates)"
+  if [ "${json:-0}" = 1 ]; then echo "$rows"
+  else
+    jq -r '.[] | (if .pass then "ok  " else "FAIL" end) + " \(.agent) \(.case)" + (if .pass then "" else ": \(.why | gsub("\n"; "; "))" end)' <<<"$rows"
+    [ -n "$live" ] || echo "Checked the files only. --live runs each case through claude -p (it costs tokens)."
+  fi
+  [ "$fails" = 0 ]
+}
+
 x_agents_main() {
   case "${1:-}" in
     ""|list) agents_list ;;
@@ -403,6 +485,7 @@ x_agents_main() {
         <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
     health) agents_health ;;
+    eval) shift; agents_eval "$@" ;;
     learn) shift; agents_learn "$@" ;;
     runs) shift; agents_runs "$@" ;;
     record-run) agents_record_run ;;
