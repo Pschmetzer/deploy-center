@@ -52,6 +52,13 @@ Für einen Export baut die App ein kleines JSON-Manifest, das neben die Zeilen k
 Bildschirm zum Exportieren fehlt noch). Sein `kind` ist `deploy-center-audit-export`; es enthält den Geräte-Hash, die App-Version, die erste und letzte Zeit, die Zahl der Zeilen, Hash und `seq` der ersten und letzten Zeile und ob die Kette
 hielt. Die Zeilen selbst bleiben genau so, wie sie geschrieben wurden, damit ihre Kette weiter prüfbar ist.
 
+Ein Export eines einzelnen Projekts enthält dessen Zeilen genau so, wie sie geschrieben wurden, mit einem Manifest der Art
+`deploy-center-audit-export-project`, das ihre Zeilennummern im ganzen Log und den SHA-256 jeder Zeile nennt. Ihre Kette
+hält für sich allein nicht, weil die Zeilen dazwischen fehlen: Prüfe einmal das ganze Log und finde dann jede Zeile des
+Teils über ihren Hash darin.
+
+Die App prüft ihr Log beim Start; das Ergebnis steht als eine Zeile unter „Limits und Schlüssel“ (`AuditLog.startCheck`).
+
 `deploys audit import <datei>` legt ein geprüftes Log auf dem Mac ab, und `deploys audit list` zeigt es zusammen mit dem
 Journal und dem Team-Journal (`--csv` für eine Tabelle; eine Zelle, die mit `=`, `+`, `-` oder `@` beginnt, wird
 markiert, damit keine Formel läuft).

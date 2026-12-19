@@ -1,0 +1,1 @@
+- iPhone app logic: the audit log can be exported for one project (its lines as written, with their line numbers and hashes in the full log), is checked at start for one line under "Limits and keys", counts its events per month for Insights, and has invented entries for the demo. The screens follow.
