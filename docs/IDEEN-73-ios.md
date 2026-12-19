@@ -264,7 +264,7 @@ Zustellprüfung für Mitteilungen, und Aktionen, die nicht aus Versehen auslöse
 186. [Mac·S] App-Umschalter-Abdeckung auch ohne „Beim Öffnen entsperren“ optional. Ort: `Overlays.swift`.
 187. [Mac·S] Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Log-Ansicht verdecken. Ort: `DeployHistory.swift`.
 188. [Mac·S] QR-Scan: `once`-Kennung merken und doppelte Codes ablehnen (Feld gibt es). Ort: `ConnectMac.swift`.
-189. [Cloud·S] Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln. Ort: `ios/Tests/`.
+189. [Cloud·S] ✅ (`ios/Tests/check-qr-rules.py`, in `tests/ios-rule-tests.sh`) Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln. Ort: `ios/Tests/`.
 190. [Mac·S] Datenschutz-Manifest: Begründung für `UserDefaults` mit App-Group (1C8F.1) prüfen. Ort: `PrivacyInfo.xcprivacy`.
 
 ## L. Qualität und Prüfungen
