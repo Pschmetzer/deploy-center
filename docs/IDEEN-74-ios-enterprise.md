@@ -1058,66 +1058,66 @@ diese Lücke zuerst.
 
 ## N. Berichte
 
-991. Wochenbericht auf dem iPhone (Deploys, Fehler, Wiederherstellung, Wartezeit, Kosten) als Text/Markdown teilen. — neu `WeeklyReport.swift` — Team-Update in Sekunden — M — Cloud
-992. Monatsbericht mit Vergleich Vormonat. — `WeeklyReport.swift` — Management — S — Cloud
-993. Quartalsbericht (DORA-Kennzahlen, Trend). — `WeeklyReport.swift` — Management — S — Cloud
-994. Reine Logik DORA aus Verlauf (Häufigkeit, Lead Time, Fehlerquote, MTTR) über alle Projekte. — `InsightsLogic.swift` — vorhanden je Projekt; aggregiert — S — Cloud
-995. DORA-Leistungsklasse (Elite/High/Medium/Low) nach öffentlicher Einteilung, mit Hinweis „Schätzung“. — `InsightsLogic.swift` — Einordnung — S — Cloud
-996. CLI `deploys dora` (vorhanden) – gleiche Schwellen, gemeinsame Fixture. — Tests — Gleichstand — S — Cloud
-997. Bericht je Kostenstelle/Besitzer. — `WeeklyReport.swift` — Verantwortung — S — Cloud
-998. Bericht je Konto/Kunde (Agenturen). — `WeeklyReport.swift` — Kundenbericht — S — Cloud
-999. Bericht-Vorlagen (kurz, Management, technisch). — `WeeklyReport.swift` — passend für Leser — S — Cloud
-1000. Bericht als PDF (iOS `UIGraphicsPDFRenderer`). — Views — anhängbar — M — Mac
-1001. Bericht als CSV-Anhang (Rohdaten). — `WeeklyReport.swift` — weiterrechnen — S — Cloud
-1002. Bericht ohne Projektnamen (Datenschutz-Modus) – Platzhalter „Projekt A“. — `Pseudonym.swift` — weitergeben — S — Cloud
-1003. Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. — `NotePlan.swift` — Routine — S — Cloud
-1004. Berichtszeitraum frei wählbar. — Views — flexibel — S — Mac
-1005. Kennzahl „Wartezeit bis live“ (Merge → Produktion) je Projekt. — `InsightsLogic.swift` — Durchfluss — S — Cloud
-1006. Kennzahl „Zeit im Status wartet“ Summe. — `InsightsLogic.swift` — Stau sichtbar — S — Cloud
-1007. Kennzahl „Anteil Deploys außerhalb Arbeitszeit“. — `InsightsLogic.swift` — Belastung — S — Cloud
-1008. Kennzahl „Freigabe-Wartezeit“ (C197) im Bericht. — `WeeklyReport.swift` — Engpass — S — Cloud
-1009. Kennzahl „Break-Glass-Anzahl“. — `WeeklyReport.swift` — Prozessreife — S — Cloud
-1010. Kennzahl „Rollbacks“ mit Gründen (Fehlerklasse). — `WeeklyReport.swift` — Qualität — S — Cloud
-1011. Kennzahl „Fehlerklassen-Verteilung“ (`error_kind`). — `WeeklyReport.swift` — Ursachen — S — Cloud
-1012. Kennzahl „Build-Dauer p50/p90“ je Projekt. — `InsightsLogic.swift` — Leistung — S — Cloud
-1013. Reine Logik Perzentile (nächster Rang, leere Liste). — `InsightsLogic.swift` — testbar — S — Cloud
-1014. Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik. — Views — lesbar — M — Mac
-1015. Textbericht mit Sparklines aus Blockzeichen (▁▂▃▅▇) für Chat. — `WeeklyReport.swift` — ohne Bild — S — Cloud
-1016. Reine Logik Sparkline-Zeichen. — `WeeklyReport.swift` — testbar — S — Cloud
-1017. CLI `deploys report` (vorhanden) – Wochenformat identisch zur App (Abschnitte, Reihenfolge). — Doku/Tests — Gleichstand — S — Cloud
-1018. Prüfung: Abschnittsüberschriften CLI/App gleich. — `scripts/check-report-sections.py` — Konsistenz — S — Cloud
+991. ✅ Wochenbericht auf dem iPhone (Deploys, Fehler, Wiederherstellung, Wartezeit, Kosten) als Text/Markdown teilen. — neu `WeeklyReport.swift` — Team-Update in Sekunden — M — Cloud (WeeklyReport.text (Logik; Ansicht folgt))
+992. ✅ Monatsbericht mit Vergleich Vormonat. — `WeeklyReport.swift` — Management — S — Cloud (Kind .month, Spanne davor)
+993. ✅ Quartalsbericht (DORA-Kennzahlen, Trend). — `WeeklyReport.swift` — Management — S — Cloud (Kind .quarter mit DORA)
+994. ✅ Reine Logik DORA aus Verlauf (Häufigkeit, Lead Time, Fehlerquote, MTTR) über alle Projekte. — `InsightsLogic.swift` — vorhanden je Projekt; aggregiert — S — Cloud (WeeklyReport.dora)
+995. ✅ DORA-Leistungsklasse (Elite/High/Medium/Low) nach öffentlicher Einteilung, mit Hinweis „Schätzung“. — `InsightsLogic.swift` — Einordnung — S — Cloud (WeeklyReport.bands, „(estimate)“)
+996. ✅ CLI `deploys dora` (vorhanden) – gleiche Schwellen, gemeinsame Fixture. — Tests — Gleichstand — S — Cloud (DORA_BANDS in lib/x-dora.sh, ios/Tests/fixtures/dora-bands, tests/x/dora-bands.sh)
+997. ✅ Bericht je Kostenstelle/Besitzer. — `WeeklyReport.swift` — Verantwortung — S — Cloud (WeeklyReport.groups .owner/.center)
+998. ✅ Bericht je Konto/Kunde (Agenturen). — `WeeklyReport.swift` — Kundenbericht — S — Cloud (WeeklyReport.groups .account)
+999. ✅ Bericht-Vorlagen (kurz, Management, technisch). — `WeeklyReport.swift` — passend für Leser — S — Cloud (WeeklyReport.Template short/management/technical)
+1000. ⏭ Bericht als PDF (iOS `UIGraphicsPDFRenderer`). — Views — anhängbar — M — Mac — PDF-Ansicht braucht Xcode (UIGraphicsPDFRenderer); der Text ist Markdown.
+1001. ✅ Bericht als CSV-Anhang (Rohdaten). — `WeeklyReport.swift` — weiterrechnen — S — Cloud (WeeklyReport.csv)
+1002. ✅ Bericht ohne Projektnamen (Datenschutz-Modus) – Platzhalter „Projekt A“. — `Pseudonym.swift` — weitergeben — S — Cloud (WeeklyReport.pseudonyms)
+1003. ⏭ Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. — `NotePlan.swift` — Routine — S — Cloud — Die Mitteilung braucht einen Schalter in den Einstellungen (Xcode); Zeitpunkt und Text gibt es (ReportExtras.nextReady/readyNote).
+1004. ⏭ Berichtszeitraum frei wählbar. — Views — flexibel — S — Mac — Auswahl-Ansicht braucht Xcode; die Logik nimmt beliebige Tage (Options.days).
+1005. ✅ Kennzahl „Wartezeit bis live“ (Merge → Produktion) je Projekt. — `InsightsLogic.swift` — Durchfluss — S — Cloud (Durchlaufzeit Merge → live in WeeklyReport.dora)
+1006. ✅ Kennzahl „Zeit im Status wartet“ Summe. — `InsightsLogic.swift` — Stau sichtbar — S — Cloud (ReportExtras.waiting)
+1007. ✅ Kennzahl „Anteil Deploys außerhalb Arbeitszeit“. — `InsightsLogic.swift` — Belastung — S — Cloud (Numbers.outsideHours)
+1008. ✅ Kennzahl „Freigabe-Wartezeit“ (C197) im Bericht. — `WeeklyReport.swift` — Engpass — S — Cloud (ReportExtras.approvalWait)
+1009. ✅ Kennzahl „Break-Glass-Anzahl“. — `WeeklyReport.swift` — Prozessreife — S — Cloud (Numbers.forced)
+1010. ✅ Kennzahl „Rollbacks“ mit Gründen (Fehlerklasse). — `WeeklyReport.swift` — Qualität — S — Cloud (Numbers.rollbacks; Ursachen der Fehlschläge unter 1011)
+1011. ✅ Kennzahl „Fehlerklassen-Verteilung“ (`error_kind`). — `WeeklyReport.swift` — Ursachen — S — Cloud (Numbers.errorKinds)
+1012. ✅ Kennzahl „Build-Dauer p50/p90“ je Projekt. — `InsightsLogic.swift` — Leistung — S — Cloud (Numbers.buildP50/buildP90)
+1013. ✅ Reine Logik Perzentile (nächster Rang, leere Liste). — `InsightsLogic.swift` — testbar — S — Cloud (WeeklyReport.percentile)
+1014. ⏭ Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik. — Views — lesbar — M — Mac — SwiftUI Charts am Mac, braucht Xcode.
+1015. ✅ Textbericht mit Sparklines aus Blockzeichen (▁▂▃▅▇) für Chat. — `WeeklyReport.swift` — ohne Bild — S — Cloud (WeeklyReport.sparkline/perDay)
+1016. ✅ Reine Logik Sparkline-Zeichen. — `WeeklyReport.swift` — testbar — S — Cloud (WeeklyReport.sparkline)
+1017. ✅ CLI `deploys report` (vorhanden) – Wochenformat identisch zur App (Abschnitte, Reihenfolge). — Doku/Tests — Gleichstand — S — Cloud (WeeklyReport.sections: erste sieben = deploys report)
+1018. ✅ Prüfung: Abschnittsüberschriften CLI/App gleich. — `scripts/check-report-sections.py` — Konsistenz — S — Cloud (scripts/check-report-sections.py, in precheck)
 1019. Bericht an Statuspage/Changelog? ⏭ eigener Bereich (Integrationen). — — — — —
-1020. SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. — Snapshot — Kundenberichte — S — Cloud
-1021. Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). — Insights — Steuerung — S — Cloud
-1022. Reine Logik Fehlerbudget (Minuten erlaubt/verbraucht). — `InsightsLogic.swift` — testbar — S — Cloud
-1023. Bericht „Was ging diese Woche live“ für Nicht-Techniker (PR-Titel, keine SHAs). — `WeeklyReport.swift` — Produktteam — S — Cloud
-1024. Release-Notes je Woche gesammelt. — `WeeklyReport.swift` — Kommunikation — S — Cloud
-1025. Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server. — Views — einfach — S — Mac
-1026. Empfängerliste per MDM (`reportRecipients`). — `ManagedConfig.swift` — Firmenstandard — S — Cloud
-1027. Bericht trägt „erzeugt auf iPhone, Stand …, Quelle API/Mac“. — `WeeklyReport.swift` — Herkunft — S — Cloud
-1028. Bericht-Vergleich zweier Zeiträume nebeneinander. — `WeeklyReport.swift` — Wirkung von Maßnahmen — S — Cloud
-1029. Jahresbericht (Wrapped für Teams, ohne Personen-Rangliste). — `InsightsLogic.swift` — Rückblick — S — Cloud
-1030. Bericht „Projekte ohne Deploy seit 90 Tagen“ (Aufräumkandidaten). — `WeeklyReport.swift` — Kosten/Angriffsfläche — S — Cloud
-1031. Bericht „Projekte ohne Besitzer“. — `WeeklyReport.swift` — Verantwortung — S — Cloud
-1032. Bericht „Projekte ohne Freigaberegel“ (Produktion ohne approvals). — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud
-1033. Bericht „Projekte ohne Branch-Schutz“. — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud
-1034. Bericht „Schlüssel bald ablaufend“. — `WeeklyReport.swift` — Betrieb — S — Cloud
-1035. Bericht „Previews älter als 30 Tage öffentlich“. — `WeeklyReport.swift` — Datenschutz — S — Cloud
-1036. Hygiene-Bericht als Sammelpunkt (1030–1035) mit Punktzahl. — `WeeklyReport.swift` — ein Blick — S — Cloud
-1037. CLI `deploys hygiene` gleicher Inhalt. — neu `lib/x-hygiene.sh` — Gleichstand — M — Cloud
-1038. Tests für Hygiene-Regeln (bash/Swift). — Tests — Absicherung — S — Cloud
-1039. Bericht-Kennzahlen im Widget (groß): DORA-Vier. — `widgets/` — Team-Bildschirm — S — Mac
-1040. iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor). — Views — Team-Monitor — M — Mac
-1041. Dashboard-Modus sperrt Aktionen (nur Anzeige) und Bildschirmsperre aus (Guided Access empfohlen). — Views — sicher im Flur — S — Mac
-1042. Dashboard ohne Namen (Datenschutz im Flur) per Schalter. — Views — Datenschutz — S — Mac
-1043. Bericht-Zeitzone fest (Teamzeit) statt Gerätezeit. — `WeeklyReport.swift` — gleiche Zahlen für alle — S — Cloud
-1044. Test: Bericht über Monatsgrenze und Sommerzeit. — Tests — korrekt — S — Cloud
-1045. Test: leerer Zeitraum → „keine Deploys“ statt Division durch 0. — Tests — robust — S — Cloud
-1046. Bericht-Kopf mit Filtern (welche Konten, Projekte). — `WeeklyReport.swift` — nachvollziehbar — S — Cloud
-1047. Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. — `Intents.swift` — Integration — S — Mac
-1048. Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). — `Spoken.swift` — bequem — S — Cloud
-1049. Reine Logik gesprochener Wochensatz. — `Spoken.swift` — testbar — S — Cloud
-1050. Doku `docs/REPORTS.md`? In `JOURNAL.md` „Berichte“ erweitern (iPhone-Teil). — Doku — eine Stelle — S — Cloud
+1020. ⏭ SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot. — Snapshot — Kundenberichte — S — Cloud — `deploys slo` läuft am Mac; im Phone-Feed fehlt ein SLO-Teil, die Fehlerbudget-Logik ist da (ReportExtras.errorBudget).
+1021. ⏭ Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %). — Insights — Steuerung — S — Cloud — Insights-Ansicht braucht Xcode; Logik: ReportExtras.errorBudget/says.
+1022. ✅ Reine Logik Fehlerbudget (Minuten erlaubt/verbraucht). — `InsightsLogic.swift` — testbar — S — Cloud (ReportExtras.errorBudget)
+1023. ✅ Bericht „Was ging diese Woche live“ für Nicht-Techniker (PR-Titel, keine SHAs). — `WeeklyReport.swift` — Produktteam — S — Cloud (WeeklyReport.wentLive/plain)
+1024. ✅ Release-Notes je Woche gesammelt. — `WeeklyReport.swift` — Kommunikation — S — Cloud (WeeklyReport.releaseNotes)
+1025. ⏭ Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server. — Views — einfach — S — Mac — Mail-Entwurf (MFMailCompose) braucht Xcode; Empfänger per MDM gibt es (`reportRecipients`).
+1026. ✅ Empfängerliste per MDM (`reportRecipients`). — `ManagedConfig.swift` — Firmenstandard — S — Cloud (ManagedConfig `reportRecipients`)
+1027. ✅ Bericht trägt „erzeugt auf iPhone, Stand …, Quelle API/Mac“. — `WeeklyReport.swift` — Herkunft — S — Cloud (WeeklyReport.footer)
+1028. ✅ Bericht-Vergleich zweier Zeiträume nebeneinander. — `WeeklyReport.swift` — Wirkung von Maßnahmen — S — Cloud (Spanne davor im Text „(before: …)“)
+1029. ✅ Jahresbericht (Wrapped für Teams, ohne Personen-Rangliste). — `InsightsLogic.swift` — Rückblick — S — Cloud (ReportExtras.year (keine Personen))
+1030. ✅ Bericht „Projekte ohne Deploy seit 90 Tagen“ (Aufräumkandidaten). — `WeeklyReport.swift` — Kosten/Angriffsfläche — S — Cloud (ReportExtras.hygiene .stale)
+1031. ✅ Bericht „Projekte ohne Besitzer“. — `WeeklyReport.swift` — Verantwortung — S — Cloud (.noOwner)
+1032. ✅ Bericht „Projekte ohne Freigaberegel“ (Produktion ohne approvals). — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud (.unguarded)
+1033. ✅ Bericht „Projekte ohne Branch-Schutz“. — `WeeklyReport.swift` — Compliance-Lücke — S — Cloud (.unprotected)
+1034. ✅ Bericht „Schlüssel bald ablaufend“. — `WeeklyReport.swift` — Betrieb — S — Cloud (keysExpiring (14 Tage))
+1035. ✅ Bericht „Previews älter als 30 Tage öffentlich“. — `WeeklyReport.swift` — Datenschutz — S — Cloud (.oldPreviews)
+1036. ✅ Hygiene-Bericht als Sammelpunkt (1030–1035) mit Punktzahl. — `WeeklyReport.swift` — ein Blick — S — Cloud (ReportExtras.hygiene score wie project-hygiene)
+1037. ✅ CLI `deploys hygiene` gleicher Inhalt. — neu `lib/x-hygiene.sh` — Gleichstand — M — Cloud (als `deploys project-hygiene` (gleiche Punktzahl; Branch-Schutz, Previews und Schlüssel nur am iPhone, da sie Host-APIs brauchen))
+1038. ✅ Tests für Hygiene-Regeln (bash/Swift). — Tests — Absicherung — S — Cloud (report-tests.swift, tests/x/project-hygiene.sh)
+1039. ⏭ Bericht-Kennzahlen im Widget (groß): DORA-Vier. — `widgets/` — Team-Bildschirm — S — Mac — Widget braucht Xcode.
+1040. ⏭ iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor). — Views — Team-Monitor — M — Mac — iPad-Ansicht braucht Xcode.
+1041. ⏭ Dashboard-Modus sperrt Aktionen (nur Anzeige) und Bildschirmsperre aus (Guided Access empfohlen). — Views — sicher im Flur — S — Mac — entfällt mit 1040.
+1042. ⏭ Dashboard ohne Namen (Datenschutz im Flur) per Schalter. — Views — Datenschutz — S — Mac — entfällt mit 1040.
+1043. ✅ Bericht-Zeitzone fest (Teamzeit) statt Gerätezeit. — `WeeklyReport.swift` — gleiche Zahlen für alle — S — Cloud (Zeitzone des Teams statt Gerätezeit)
+1044. ✅ Test: Bericht über Monatsgrenze und Sommerzeit. — Tests — korrekt — S — Cloud (report-tests: Sommerzeit und Monatsgrenze in Berlin)
+1045. ✅ Test: leerer Zeitraum → „keine Deploys“ statt Division durch 0. — Tests — robust — S — Cloud (leerer Zeitraum: „No deploys in this time.“, keine Division durch 0)
+1046. ✅ Bericht-Kopf mit Filtern (welche Konten, Projekte). — `WeeklyReport.swift` — nachvollziehbar — S — Cloud (Options.filters im Kopf)
+1047. ⏭ Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. — `Intents.swift` — Integration — S — Mac — Kurzbefehl (App Intent) braucht Xcode; der Text ist WeeklyReport.text.
+1048. ⏭ Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). — `Spoken.swift` — bequem — S — Cloud — Siri-Intent braucht Xcode; der Satz ist ReportExtras.spoken.
+1049. ✅ Reine Logik gesprochener Wochensatz. — `Spoken.swift` — testbar — S — Cloud (ReportExtras.spoken)
+1050. ✅ Doku `docs/REPORTS.md`? In `JOURNAL.md` „Berichte“ erweitern (iPhone-Teil). — Doku — eine Stelle — S — Cloud (JOURNAL.md „Reports on the iPhone“)
 
 ## O. Bereitschaft und Vorfälle (Incident)
 

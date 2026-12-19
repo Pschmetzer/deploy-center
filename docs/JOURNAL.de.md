@@ -67,4 +67,25 @@ Der Bericht zählt Deploys und Fehler (mit Quote), die Build-Minuten (die gemess
 
 In der Mac-App ist derselbe Bericht **Darstellung → Bericht …** (⌥⌘R): eine Woche oder ein Monat, als CSV (eine Zeile je Projekt) oder PDF exportiert. Er liest das Journal dieses Macs und das Spar-Ledger, das die App schon hat; nichts wird verschickt.
 
+## Berichte auf dem iPhone
+
+Die Berichtslogik der iPhone-App (`ios/App/WeeklyReport.swift`, `ReportExtras.swift`) baut denselben Bericht aus dem, was
+die App bei den Hosts (und im Feed des Macs) liest, in der Zeitzone des Teams, damit alle dieselben Zahlen bekommen. Die
+Ansicht zum Teilen kommt mit einer späteren Version; die Logik ist für sich getestet:
+
+- Die Woche, der Monat oder das Quartal, oder eine beliebige Zahl von Tagen, gegenüber der gleichen Spanne davor. Die
+  ersten Abschnitte sind die von `deploys report`, in derselben Reihenfolge (`scripts/check-report-sections.py` prüft
+  es): Deploys, Failures, Build minutes, Rolled back, Saved, Slowest builds, Projects.
+- Die vier DORA-Kennzahlen über alle Projekte, mit den Stufen von `deploys dora` (beide gegen
+  `ios/Tests/fixtures/dora-bands` geprüft): eine Schätzung, keine Umfrage.
+- Drei Vorlagen: *kurz* (Deploys und Fehler), *Management* (mit DORA und dem, was live ging, in einfachen Worten ohne
+  Commit-Hashes), *technisch* (Build-Dauer p50/p90 nach nächstem Rang, Deploys außerhalb der Arbeitszeit, Notfall-Freigaben,
+  Fehlerklassen). Eine Sparkline der Tage (▁▂▃▅▇) passt in einen Chat.
+- Je Besitzer, Kostenstelle oder Konto; mit Namen ersetzt durch „Projekt A“, „Projekt B“ zum Weitergeben; als CSV.
+- Ein Hygiene-Bericht mit Punktzahl, wie `deploys project-hygiene` (der Anteil der Projekte ohne Befund): seit 90 Tagen
+  kein Deploy, kein Besitzer, Produktion ohne Freigabe, Branch nicht geschützt, öffentliche Previews älter als 30 Tage,
+  und Schlüssel, die in 14 Tagen ablaufen.
+- Der Kopf nennt, was der Bericht umfasst; der Fuß sagt, dass er auf dem iPhone entstand, mit welchem Stand und aus
+  welcher Quelle. Der MDM-Schlüssel `reportRecipients` trägt ein, an wen er geht, und die Woche passt auch in einen gesprochenen Satz.
+
 Siehe auch [CLI.de.md](CLI.de.md) und [TEAM.de.md](TEAM.de.md) (`deploys team journal`).
