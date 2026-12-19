@@ -749,6 +749,10 @@ check(QueueAlarm.stuck(state: "QUEUED", since: rulesT0, now: rulesT0.addingTimeI
 check(QueueAlarm.take("dpl_1", rules) && !QueueAlarm.take("dpl_1", rules), "queue alarm once per deploy")
 rules.removePersistentDomain(forName: "deploycenter-tests-rules")
 check(MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00") == nil && MorningSummary.text(waiting: 3, failed: 1, asOf: "7:00")?.contains("3") == true, "summary: nothing to tell, counts")
+check(MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00", closed: true).map { $0.components(separatedBy: ", ").count == 2 } == true
+      && MorningSummary.text(waiting: 0, failed: 1, asOf: "7:00", closed: true).map { !$0.contains(",") } == true
+      && MorningSummary.text(waiting: 0, failed: 0, asOf: "7:00", closed: true) == nil
+      && MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00", closed: nil) == MorningSummary.text(waiting: 2, failed: 0, asOf: "7:00"), "summary: deploys closed only when something waits")
 check(MorningSummary.next(after: rulesT0, minute: 8 * 60).map { $0 > rulesT0 && $0.timeIntervalSince(rulesT0) <= 25 * 3600 } == true, "summary: next 8 o'clock")
 check(RefreshPlan.delay(hour: 12, building: true, sinceChange: nil) == nil && RefreshPlan.delay(hour: 12, building: false, sinceChange: 60) == 900
       && RefreshPlan.delay(hour: 12, building: false, sinceChange: 5 * 3600) == 1800 && RefreshPlan.delay(hour: 2, building: false, sinceChange: 0) == 3600, "refresh plan")
@@ -1247,6 +1251,12 @@ do {
     check(FeedWords.lines(PhoneFeed(format: PhoneFeed.format, at: "2026-12-18T15:00:00Z"), hideNames: false, now: now).isEmpty, "feed: no parts, no lines")
     check(FeedWords.bars(feed!.deploys?.perDay)?.count == 14 && FeedWords.bars([0, 0]) == nil && FeedWords.bars(nil) == nil, "feed: sparkline bars")
     check(feed!.expiring(within: 14).count == 1 && feed!.expiring(within: 200).count == 2, "feed: expiring domains, unknown left out")
+    // The golden file: closed now (15:00), opens again at 18:00 (IDEEN-73 58).
+    let t0 = feed!.atDate!
+    check(feed!.closed(at: t0.addingTimeInterval(3600)) == true && feed!.closed(at: t0.addingTimeInterval(4 * 3600)) == nil
+          && feed!.closed(at: t0.addingTimeInterval(-60)) == nil, "feed: closed until the next change, unknown after it and before the feed")
+    var openFeed = feed!; openFeed.freeze = PhoneFeed.Freeze(configured: false, closedNow: false)
+    check(openFeed.closed(at: t0.addingTimeInterval(86_400)) == false && PhoneFeed(format: PhoneFeed.format).closed(at: t0) == nil, "feed: no window is open; no freeze part is unknown")
     check(feed?.readonly == PhoneFeed.ReadOnly(on: false, by: nil), "feed: observer mode off in the golden file")
     check(PhoneFeed.read(Data(#"{"format":"deploy-center-phone-feed","version":1,"readonly":{"on":true,"by":"team"}}"#.utf8))?.readonly?.on == true, "feed: observer mode on reads")
 }

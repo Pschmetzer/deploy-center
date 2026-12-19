@@ -47,6 +47,15 @@ struct PhoneFeed: Codable, Equatable {
     /// A feed older than a day is not shown as news.
     static let staleAfter: TimeInterval = 24 * 3600
     func fresh(now: Date = Date()) -> Bool { (age(now: now) ?? .infinity) < Self.staleAfter }
+    /// Whether deploys are closed (for all projects) at `date` (IDEEN-73 58). Known up to the window's next change
+    /// (`freeze.changesAt`); nil after it, before the feed's own time, or without a freeze part.
+    func closed(at date: Date) -> Bool? {
+        guard let f = freeze, let now = f.closedNow else { return nil }
+        if let t = atDate, date < t { return nil }
+        guard let c = f.changesAt else { return now }
+        guard let change = ISO8601DateFormatter().date(from: c) else { return nil }
+        return date < change ? now : nil
+    }
 
     /// "3 deploys today, 1 failed" as numbers; nil when the Mac did not say.
     var today: (total: Int, failed: Int)? {
