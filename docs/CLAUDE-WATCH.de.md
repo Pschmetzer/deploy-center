@@ -71,3 +71,20 @@ Eingabe; Read, Grep, Glob und die To-do-Werkzeuge zählen nicht). Vorgabe: 3-mal
 (`DEPLOYS_CONTROL_LOOP_MIN`). Die Mac-App zeigt den Hinweis in der Zeile der Sitzung, im Menü und als eine Mitteilung je
 Schleife. Angehalten wird nichts; eine Kurskorrektur schickst du mit `deploys control send`.
 MCP: `deploys_control_loops(n?, min?)` und `loop` in `deploys_control_list`.
+
+## Zu lange Sitzungen
+
+Eine Aufgabe, eine Sitzung, dann archivieren: Eine Sitzung, die immer weiterläuft, trägt einen riesigen Kontext in
+jede Antwort und vermischt Aufgaben. `deploys long-sessions` nennt die, die archiviert und neu gestartet gehören:
+
+```bash
+deploys long-sessions                # Sitzungen der letzten zwei Tage über einer Grenze, mit Gründen
+deploys long-sessions --all --json   # alle Sitzungen mit Kontext, Tokens, Antworten, Nachrichten, Aufgaben, Gründen
+deploys long-sessions limits         # die geltenden Grenzen
+```
+
+Grenzen (Vorgabe): `contextMax` 200000 (Kontext der letzten Antwort), `tokensMax` 40000000, `answersMax` 400,
+`promptsMax` 30 (getippte Nachrichten), `compactionsMax` 1, `branchesMax` 1 und `prsMax` 1 (mehr heißt: mehr als eine
+Aufgabe), `taskGapMin` 45 (eine Nachricht ab 40 Zeichen nach so vielen ruhigen Minuten gilt als neue Aufgabe). Ändern
+in `~/.config/deploys/long-sessions.json`. Der Rat ist immer derselbe: archivieren und mit kurzer Übergabe neu starten.
+Archiviert oder beendet wird hier nichts. MCP: `deploys_long_sessions(days?, all?)`.

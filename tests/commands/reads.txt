@@ -108,6 +108,7 @@ list
 local-sessions
 lock
 logs
+long-sessions
 main-check
 mcp-policy
 mcp-shared

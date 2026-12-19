@@ -96,4 +96,30 @@ session's course, send it a word: `deploys control send <session> "stop and reth
 `control nudge`, which acts only when you ask with `--yes`. MCP: `deploys_control_loops(n?, min?)`, and `loop` in
 `deploys_control_list`.
 
+## Sessions that grew too long
+
+One task, one session, then archive it: a session that goes on and on carries a huge context into every answer and
+mixes tasks. `deploys long-sessions` names the ones to archive and start anew:
+
+```bash
+deploys long-sessions                # sessions of the last two days over a limit, with the reasons
+deploys long-sessions --all --json   # every session, with context, tokens, answers, prompts, tasks and reasons
+deploys long-sessions limits         # the limits in force
+```
+
+| Limit | Default | Counts |
+| --- | --- | --- |
+| `contextMax` | 200000 | the context of the last answer (input, cache read and write) |
+| `tokensMax` | 40000000 | all tokens of the session |
+| `answersMax` | 400 | answers of Claude |
+| `promptsMax` | 30 | prompts you typed (tool results do not count) |
+| `compactionsMax` | 1 | how often it was compacted |
+| `branchesMax` | 1 | git branches it ran on: more is more than one task |
+| `prsMax` | 1 | pull requests it linked |
+| `taskGapMin` | 45 | a prompt of 40 characters or more after this many quiet minutes counts as a new task |
+
+Change any of them in `~/.config/deploys/long-sessions.json` (`{"contextMax": 300000}`). The advice is always the same:
+archive it and start a new session with a short handover. Nothing is archived or ended here.
+MCP: `deploys_long_sessions(days?, all?)`.
+
 Tests use made-up transcripts (`DEPLOYS_CLAUDE_PROJECTS`) and a fixed clock (`DEPLOYS_CLAUDE_USAGE_NOW`, for loops `DEPLOYS_CONTROL_LOOP_NOW`, epoch seconds).
