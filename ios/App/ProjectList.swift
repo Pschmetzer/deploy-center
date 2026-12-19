@@ -2,6 +2,7 @@
 
 import CoreSpotlight
 import SwiftUI
+import TipKit
 import UniformTypeIdentifiers
 import UserNotifications
 
@@ -35,6 +36,8 @@ struct ProjectList: View {
     /// Projects hidden until tomorrow on this iPhone (their keys and the end of the pause).
     @State private var hidden = Snooze.active()
     @State private var pins = Pins.all()
+    /// The swipe tip's "Show me": this row slides aside for a moment.
+    @State private var nudged: String?
     /// "Only changed": hides projects that are up to date.
     @AppStorage(RowDensity.defaultsKey) private var density = RowDensity.comfortable
     @AppStorage("groupByRepo") private var byRepo = false
@@ -112,7 +115,7 @@ struct ProjectList: View {
                 PhoneHealthCard(store: store)
                 FeedCard(store: store)
                 GuideCards(store: store, selection: $selection)
-                AutopilotCard(store: store)
+                AutopilotCard(store: store) { query = "is:pr" }
                 // Only what the list shows now (scope and search), and the host named when one is picked.
                 let waitingShown = store.projects.filter { $0.group == .waiting && hidden[$0.key] == nil && matches($0) }
                 let ready = waitingShown.filter { asks.canDeploy($0, store) }
@@ -231,6 +234,14 @@ struct ProjectList: View {
             AccessibilityNotification.Announcement(off ? L("Offline. Deploying is off.", "Offline. Deployen ist aus.") : L("Back online.", "Wieder online.")).post()
         }
         .onAppear { StartTimer.listShown(); hidden = Snooze.active(); pins = Pins.all() }
+        .onReceive(NotificationCenter.default.publisher(for: .nudgeFirstRow)) { _ in
+            guard !reduceMotion, let key = store.projects.first(where: { hidden[$0.key] == nil })?.key else { return }
+            withAnimation(.spring(duration: 0.35)) { nudged = key }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                withAnimation(.spring(duration: 0.35)) { nudged = nil }
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: SettingsFile.imported)) { _ in pins = Pins.all(); hidden = Snooze.active(); collapsedRepos = RepoGroups.collapsed() }
         .searchable(text: $query, prompt: L("Name or is:failed", "Name oder is:failed"))
         .searchScopes($scope) {
@@ -256,13 +267,15 @@ struct ProjectList: View {
             }
         }
         .onSubmit(of: .search) { if store.projects.contains(where: matches) { RecentSearches.add(query) } }
-        // ⌘1–4 and ⌘P (Shortcuts.swift).
+        // ⌘1–6 and ⇧⌘P (Shortcuts.swift).
         .focusedSceneValue(\.listActions, ListActions(
             filter: { pick($0) }, pin: selected.map { p in { togglePin(p) } },
             search: { searchFocus = true }, toggleChanged: { onlyChanged.toggle() }, toggleGroups: { byRepo.toggle() },
             hide: selected.flatMap { p in p.group == .waiting ? { hide(p) } : nil },
             copy: selected.flatMap { p in p.shownDomain.map { d in { UIPasteboard.general.string = d } } },
-            twoHosts: Set(store.projects.map(\.provider)).count > 1))
+            twoHosts: Set(store.projects.map(\.provider)).count > 1,
+            current: ListShortcut.allCases.first { Self.scope(for: $0) == scope },
+            pinned: selected.map { pins.contains($0.key) } ?? false))
         // Escape in the search: clear it and go back to the list.
         .onKeyPress(.escape) {
             guard searchFocus || !query.isEmpty else { return .ignored }
@@ -349,7 +362,7 @@ struct ProjectList: View {
             case .select:
                 SelectProjectsView(store: store, asks: asks, deploy: { picked = $0 }) { text, undo in toast = (text, undo) }
             case .today: TodayCardView(store: store)
-            case .buildTime: BuildTimeView(store: store)
+            case .buildTime: BuildTimeView(store: store) { selection = $0 }
             case .hidden: HiddenProjectsView(store: store)
             }
         }
@@ -362,15 +375,18 @@ struct ProjectList: View {
 
     private var sameAsAbove: Set<String> { SameChanges.repeated(store.projects.filter { $0.group == .waiting }) }
     private var selected: PhoneProject? { store.projects.first { $0.key == selection } }
-    private func pick(_ s: ListShortcut) {
+    private static func scope(for s: ListShortcut) -> Scope {
         switch s {
-        case .all: scope = .all
-        case .waiting: scope = .waiting
-        case .building: scope = .building
-        case .failed: scope = .failed
-        case .vercel: scope = .vercel
-        case .render: scope = .render
+        case .all: .all
+        case .waiting: .waiting
+        case .building: .building
+        case .failed: .failed
+        case .vercel: .vercel
+        case .render: .render
         }
+    }
+    private func pick(_ s: ListShortcut) {
+        scope = Self.scope(for: s)
         // The scope bar is hidden without a search: say what the key did.
         let n = store.projects.filter(matches).count
         AccessibilityNotification.Announcement(L("Filter: \(scope.title), \(n) projects", "Filter: \(scope.title), \(n) Projekte")).post()
@@ -387,13 +403,14 @@ struct ProjectList: View {
 
     /// One row with its menu, swipes and VoiceOver actions: the same in "Pinned" and in its group.
     private func row(_ p: PhoneProject) -> some View {
-        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key)).tag(p.key)
+        Row(p: p, running: store.running[p.key], same: sameAsAbove.contains(p.key), density: density)
+            .offset(x: nudged == p.key ? -44 : 0).tag(p.key)
             .contextMenu { menu(p) }
             .swipeActions(edge: .leading) {
-                Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+                Button { swipeUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
                     .tint(Color.warningText)
                 if p.group == .waiting {
-                    Button { hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
+                    Button { swipeUsed(); hide(p) } label: { Label(L("Hide", "Ausblenden"), systemImage: "moon.zzz") }
                         .tint(.gray)
                 }
             }
@@ -401,7 +418,7 @@ struct ProjectList: View {
             .modifier(DomainDrag(domain: p.shownDomain))
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if asks.canDeploy(p, store) {
-                    Button { asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
+                    Button { swipeUsed(); asks.deploy = p } label: { Label(L("Deploy", "Deployen"), systemImage: "paperplane") }
                         .tint(.accentColor)
                         // Voice Control: "Tap Deploy Atlas" as well as "Tap Deploy".
                         .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
@@ -428,12 +445,16 @@ struct ProjectList: View {
         AccessibilityNotification.Announcement(pins.contains(p.key) ? L("Pinned", "Angeheftet") : L("Unpinned", "Nicht mehr angeheftet")).post()
     }
 
+    /// The first swipe or menu action retires its tip: no tip about what is already known.
+    private func swipeUsed() { SwipeTip().invalidate(reason: .actionPerformed) }
+    private func menuUsed() { MenuTip().invalidate(reason: .actionPerformed) }
+
     @ViewBuilder private func menu(_ p: PhoneProject) -> some View {
         Section {
-            Button { asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
+            Button { menuUsed(); asks.deploy = p } label: { Label(L("Deploy …", "Deployen …"), systemImage: "paperplane") }
                 .disabled(!asks.canDeploy(p, store))
                 .accessibilityInputLabels([L("Deploy \(p.shownName)", "\(p.shownName) deployen"), L("Deploy", "Deployen")])
-            Button(role: .destructive) { asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
+            Button(role: .destructive) { menuUsed(); asks.askRollback(p, store) } label: { Label(L("Roll back …", "Zurückrollen …"), systemImage: "arrow.uturn.backward") }
                 .disabled(!asks.canRollBack(p, store))
                 .accessibilityInputLabels([L("Roll back", "Zurückrollen")])
             // Greyed out is no answer: say why.
@@ -443,22 +464,22 @@ struct ProjectList: View {
             if !asks.canRollBack(p, store) { Text(store.offline ? L("Offline: rolling back is off.", "Offline: Zurückrollen ist aus.") : L("No earlier deploy known.", "Kein früherer Deploy bekannt.")) }
         }
         if let d = p.shownDomain, let url = URL(string: "https://" + d) {
-            Button { openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
-            Button { UIPasteboard.general.string = d } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
+            Button { menuUsed(); openURL(url) } label: { Label(L("Open domain", "Domain öffnen"), systemImage: "safari") }
+            Button { menuUsed(); UIPasteboard.general.string = d } label: { Label(L("Copy domain", "Domain kopieren"), systemImage: "doc.on.doc") }
         }
-        Button { togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
+        Button { menuUsed(); togglePin(p) } label: { Label(pinTitle(p), systemImage: pins.contains(p.key) ? "pin.slash" : "pin") }
         if p.group == .waiting {
             Menu {
                 ForEach(SnoozeLength.allCases, id: \.self) { l in
-                    Button(l.title) { hide(p, for: l) }
+                    Button(l.title) { menuUsed(); hide(p, for: l) }
                 }
             } label: { Label(L("Hide …", "Ausblenden …"), systemImage: "moon.zzz") }
         }
         if let s = p.liveSha {
-            Button { UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
+            Button { menuUsed(); UIPasteboard.general.string = s } label: { Label(L("Copy live SHA", "Live-SHA kopieren"), systemImage: "doc.on.doc") }
         }
         if let url = p.dashboardURL {
-            Button { openURL(url) } label: { Label(p.provider == .vercel ? L("Open in Vercel", "In Vercel öffnen") : L("Open in Render", "In Render öffnen"), systemImage: "arrow.up.forward.app") }
+            Button { menuUsed(); openURL(url) } label: { Label(p.provider == .vercel ? L("Open in Vercel", "In Vercel öffnen") : L("Open in Render", "In Render öffnen"), systemImage: "arrow.up.forward.app") }
         }
     }
 

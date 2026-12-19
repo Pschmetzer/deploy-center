@@ -1022,6 +1022,18 @@ const tools = [
     run: () => jsonListOf(["start-day", "--json"], null, { timeoutMs: SLOW_TIMEOUT_MS }),
   },
   {
+    name: "deploys_agents",
+    description:
+      "The Claude Code subagents (.claude/agents/<name>.md) of every GitHub repo of `deploys repos`, read on origin's default branch (deploys agents --json): " +
+      "per repo its agents with model, tools and state (same as the template, changed, or own = no template), and `missing`: agents recorded in agents.json " +
+      "that are not on the default branch yet (an open PR). Read-only. Adding, updating or removing one opens a pull request: `deploys agents install|update <repo>|--all <name> --yes`, a human's call. " +
+      "Returns [{repo, path, branch, agents: [{name, model, tools, state}], missing}].",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { title: "Agents per repo", ...READ },
+    json: true,
+    run: () => jsonListOf(["agents", "--json"]),
+  },
+  {
     name: "deploys_stuck_checks",
     description:
       "Test, type-check and browser runs (vitest, jest, tsc, eslint, playwright) of the human's Claude sessions that have run longer than the limit (deploys stuck-checks --json): " +

@@ -20,7 +20,8 @@ struct RootView: View {
     @State private var historyPage = false
     @State private var connect = false
     @State private var recent = false
-    @State private var guide = false
+    /// Kept by the scene: if iOS ends the app while someone adds a widget, the guide opens again (IDEEN-74 ui 1431).
+    @SceneStorage("setupGuideOpen") private var guide = false
     @AppStorage(SetupStep.pendingKey) private var setupPending = false
     @State private var captured = UIScreen.main.isCaptured
     /// A widget link that came before the list was read: name and platform.
@@ -86,8 +87,9 @@ struct RootView: View {
         .onChange(of: guideDue, initial: true) { _, due in if due { setupPending = false; guide = true } }
         .sheet(isPresented: $guide) { SetupGuideView(store: store) }
         .deployQuestions(store: store, asks: asks)
-        // For Siri's suggestions (no donation where names must stay inside the app).
-        .onChange(of: asks.deploy?.key) { _, k in if let p = store.projects.first(where: { $0.key == k }) { Donations.prepared(p) } }
+        // The tap after Face ID comes at once (Siri's suggestion is given after the deploy is confirmed, in PhoneStore.deploy).
+        .onChange(of: asks.deploy?.key) { _, k in if k != nil { Haptics.prepare(.deploy) } }
+        .onChange(of: asks.rollback?.project.key) { _, k in if k != nil { Haptics.prepare(.rollback) } }
         .sheet(isPresented: $settings) { SettingsView(store: store) }
         .sheet(isPresented: $recent) { RecentDeploysView(store: store) }
         .sheet(isPresented: $insightsPage) { NavigationStack { InsightsView(store: store) } }
@@ -171,6 +173,8 @@ struct RootView: View {
         }
         .task {
             try? Tips.configure()
+            // The swipe tip waits for the second launch (GuideCards).
+            await SwipeTip.opened.donate()
             Background.schedule()
             await store.reload()
             Task { await store.resumeFollowed() }
