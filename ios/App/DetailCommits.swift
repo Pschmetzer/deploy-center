@@ -68,6 +68,19 @@ private struct CommitMenu: View {
         if let t = title { Button { Clip.copy(t) } label: { Label(L("Copy title", "Titel kopieren"), systemImage: "doc.on.doc") } }
         if let s = sha { Button { Clip.copy(s) } label: { Label(L("Copy SHA", "SHA kopieren"), systemImage: "number") } }
         if let u = url { Link(destination: u) { Label(L("Open on GitHub", "Auf GitHub öffnen"), systemImage: "arrow.up.right.square") } }
+        // Tickets and changes the title names (IDEEN-74 P 1084-1087); their addresses come from the MDM.
+        ForEach(CommitTickets.refs(title, url).filter { $0.url != nil }, id: \.self) { r in
+            if let u = r.url { Link(destination: u) { Label(TicketLinks.label(r), systemImage: "ticket") } }
+        }
+    }
+}
+
+/// The ticket references of a commit title; the repo for "#123" comes from the commit's GitHub address.
+enum CommitTickets {
+    static func refs(_ title: String?, _ commitURL: URL?) -> [TicketLinks.Ref] {
+        guard let title, !title.isEmpty else { return [] }
+        let c = ManagedConfig.current
+        return TicketLinks.find(title, repo: TicketLinks.repo(fromCommitURL: commitURL), ticketBase: c.ticketBase, changeBase: c.changeBase)
     }
 }
 
@@ -82,6 +95,7 @@ private struct CommitActions: ViewModifier {
             .accessibilityAction(named: L("Copy title", "Titel kopieren")) { if let t = title { Clip.copy(t) } }
             .accessibilityAction(named: L("Copy SHA", "SHA kopieren")) { if let s = sha { Clip.copy(s) } }
             .accessibilityAction(named: L("Open on GitHub", "Auf GitHub öffnen")) { if let u = url { openURL(u) } }
+            .accessibilityAction(named: L("Open the ticket", "Ticket öffnen")) { if let u = CommitTickets.refs(title, url).first(where: { $0.url != nil })?.url { openURL(u) } }
     }
 }
 
@@ -220,6 +234,8 @@ private struct PendingCommitRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 title.font(.callout).lineLimit(open ? nil : 2)
                 Text(PrivacyMode.shownAuthor(commit.author) + (commit.at.map { " · " + relative($0) } ?? "")).font(.caption).foregroundStyle(.secondary)
+                let refs = CommitTickets.refs(commit.title, url)
+                if !refs.isEmpty { Label(refs.map(\.id).joined(separator: " · "), systemImage: "ticket").font(.caption).foregroundStyle(.secondary) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())

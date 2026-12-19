@@ -86,6 +86,9 @@ On a pull request, `dry-run: true` with `comment-on-pr: true` shows the plan as 
 nothing; see `examples/pr-plan-comment.yml`. To answer only when asked, `examples/pr-command.yml` writes
 the same comment when someone with write access comments `/deploy-center plan`.
 
+The two-person rule in the pull request: `examples/team-approval.yml` keeps one comment with what a production deploy of
+the project still needs (`deploys team ask <project> --json`: approvals needed and given). It approves and deploys nothing.
+
 `plan` feeds an approval step: run the action with `deploy: dry-run`, show `steps.<id>.outputs.plan`
 in a job summary or a message, and let a second job with `environment:` (required reviewers) run
 the real `deploy: true`.

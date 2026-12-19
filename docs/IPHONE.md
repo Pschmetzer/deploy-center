@@ -99,6 +99,14 @@ rollback question. **I am on call** in Settings lets production failures through
      notifications" → "Only failures". While that Focus is on, the background check reports failed builds only.
   5. *An NFC tag at the desk:* Personal Automation "NFC" with the tag, then "Is a project live?" for one project; it
      returns yes or no, so "If … is false" can follow with "Open a project". It needs the phone unlocked.
+  6. *The status in the company chat every morning:* Personal Automation "Time of day" 8:30, then "Deploy status as JSON"
+     (the projects, failures and waiting changes as JSON text, [docs/status-export.schema.json](status-export.schema.json),
+     version 1), then "Get dictionary value" `counts.failed` and a "Share" or a "Get contents of URL" to your Teams or Slack
+     webhook. The JSON comes from the last saved state; with hidden names it holds "Project 1", "Project 2" instead of names.
+- **Chats and tickets.** An incident's summary can go to Slack (mrkdwn) or Teams (Markdown) through the share sheet:
+  "Share the summary in a chat". Nothing is posted by the app itself. A ticket key in a commit (`OPS-123`), a ServiceNow
+  change (`CHG0012345`) and an issue (`#42`) open from the commit's menu when your MDM sets `ticketBaseUrl` and
+  `changeBaseUrl` ([MDM.md](MDM.md)); issues link to the repo on GitHub. No tracker address is built into the app.
 - **Spotlight.** Project names are in Spotlight and open the project. "Keep projects out of Spotlight" in Settings
   removes them; demo projects are never added.
 

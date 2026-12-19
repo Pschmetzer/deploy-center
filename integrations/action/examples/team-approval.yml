@@ -1,0 +1,47 @@
+# Example only: copy to .github/workflows/ in your own repo and adjust.
+#
+# The two-person rule, visible in the pull request (IDEEN-74 P 1108): `deploys team ask <project> --json` says what a
+# production deploy of the project still needs (approvals needed and given, who may approve), and this job keeps one
+# comment with it up to date. It approves nothing and deploys nothing; a review on GitHub is how a person approves.
+# Set the repository variable DEPLOYS_PROJECT to the project name of this repo.
+name: deploy approvals
+
+on:
+  pull_request:
+  pull_request_review:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-approvals-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  approvals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # A pull request from a fork gets a read-only token: the comment is skipped there.
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.DEPLOYS_PROJECT != ''
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+        with:
+          deploy: setup
+      - name: what a deploy still needs, as one comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ vars.DEPLOYS_PROJECT }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          ask="$("$DEPLOYS" team ask "$PROJECT" --json)" || true
+          [ -n "$ask" ] || { echo "deploys team ask gave nothing"; exit 0; }
+          body="$(jq -r '"<!-- deploy-center-approvals -->\n**Deploy approvals for \(.project)**: \(.have | length) of \(.need) given" +
+            (if (.have | length) > 0 then "\n\nGiven by: " + ([.have[] | .user // .] | map(tostring) | join(", ")) else "" end) +
+            "\n\nA review on GitHub is how a person approves; nothing here deploys."' <<<"$ask")"
+          id="$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- deploy-center-approvals -->")) | .id' | head -n 1)"
+          if [ -n "$id" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" >/dev/null
+          else gh api "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null; fi

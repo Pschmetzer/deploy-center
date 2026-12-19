@@ -57,6 +57,8 @@ Menu names change between versions of the consoles; the key is always the manage
 | `allowKeyEdit` | true/false | false: after set-up the keys cannot be replaced on the device; deleting them stays possible. |
 | `allowedEmailDomains` | list | Accounts at the hosts must use an address in one of these domains (example.com also allows eu.example.com). |
 | `allowedLinkHosts` | list | The links of deploy-center.json (runbook, monitoring, incident tool, contact) may only point to these hosts (`example.com` or `*.example.com`); others are not shown. |
+| `ticketBaseUrl` | text | A ticket key in a commit message (`OPS-123`) links to this https address with the key appended (Jira: `https://example.atlassian.net/browse/`; Linear works the same way). Without it the key is shown as text. |
+| `changeBaseUrl` | text | A ServiceNow change number in a commit message (`CHG0012345`) links to this https address with the number appended. |
 | `allowShareSheet` | true/false | Off: no share sheet for lists, logs or the review. |
 | `allowWidgetsDetails` | true/false | Off: widgets show numbers only, no project names or commit texts. |
 | `allowLiveActivities` | true/false | Off: no build on the lock screen or in the Dynamic Island. |

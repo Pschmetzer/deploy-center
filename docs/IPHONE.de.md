@@ -103,6 +103,15 @@ lässt Prod-Fehler durch Stummschaltung, Ruhezeiten und Fokus. Siehe [Team-Modus
   5. *Ein NFC-Tag am Schreibtisch:* Persönliche Automation „NFC“ mit dem Tag, dann „Ist ein Projekt live?“ für ein
      Projekt; es gibt Ja oder Nein zurück, also kann „Wenn … falsch ist“ mit „Ein Projekt öffnen“ folgen. Es braucht
      das entsperrte iPhone.
+  6. *Jeden Morgen der Stand im Firmen-Chat:* Persönliche Automation „Tageszeit“ 8:30, dann „Deploy-Stand als JSON“ (Projekte,
+     Fehler und wartende Änderungen als JSON-Text, [docs/status-export.schema.json](status-export.schema.json), Version 1),
+     dann „Wörterbuchwert abrufen“ `counts.failed` und „Teilen“ oder „Inhalte von URL abrufen“ an den Webhook von Teams oder
+     Slack. Das JSON kommt aus dem zuletzt gespeicherten Stand; mit ausgeblendeten Namen stehen „Project 1“, „Project 2“ darin.
+- **Chats und Tickets.** Die Zusammenfassung eines Vorfalls geht über das Teilen-Blatt nach Slack (mrkdwn) oder Teams
+  (Markdown): „Zusammenfassung in einen Chat teilen“. Die App selbst postet nichts. Ein Ticket-Schlüssel im Commit
+  (`OPS-123`), ein ServiceNow-Change (`CHG0012345`) und ein Issue (`#42`) öffnen sich aus dem Menü des Commits, wenn dein
+  MDM `ticketBaseUrl` und `changeBaseUrl` setzt ([MDM.de.md](MDM.de.md)); Issues verlinken auf das Repo bei GitHub. Keine
+  Tracker-Adresse ist in die App eingebaut.
 - **Spotlight.** Projektnamen stehen in Spotlight und öffnen das Projekt. „Projekte nicht in Spotlight zeigen“ in den
   Einstellungen nimmt sie heraus; Demo-Projekte kommen nie hinein.
 

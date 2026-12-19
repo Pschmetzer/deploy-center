@@ -392,6 +392,40 @@
           }
         }
       }
+    },
+    "Deploy status as JSON": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploy-Stand als JSON"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deploy status as JSON"
+          }
+        }
+      }
+    },
+    "The projects, failures and waiting changes as JSON text for an automation, from the state Deploy Center read last.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte, Fehler und wartende Änderungen als JSON-Text für eine Automation, aus dem zuletzt gelesenen Stand von Deploy Center."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The projects, failures and waiting changes as JSON text for an automation, from the state Deploy Center read last."
+          }
+        }
+      }
     }
   }
 }

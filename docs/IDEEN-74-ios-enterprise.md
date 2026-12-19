@@ -1154,24 +1154,24 @@ diese Lücke zuerst.
 
 ## P. Integrationen (Chat, ITSM, Tickets) ohne neuen Server
 
-1081. Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API). — Views — einfach — S — Mac
-1082. Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. — neu `ChatFormat.swift` — schön im Chat — S — Cloud
-1083. Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). — `ChatFormat.swift` — testbar — S — Cloud
-1084. Jira-Ticket-Links aus Commits erkennen und öffnen (Basis-URL per MDM `ticketBaseUrl`). — `PendingInfo.swift` — Kontext — S — Cloud
-1085. Reine Logik Ticket-Link-Bau (nur https, Host aus MDM). — `Template.swift` — sicher — S — Cloud
-1086. ServiceNow-Change-Nummern (`CHG0012345`) erkennen. — `ChangeClass.swift` — ITSM — S — Cloud
-1087. Linear/GitHub-Issue-Verweise (`#123`) zu Links. — `PendingInfo.swift` — Kontext — S — Cloud
-1088. Prüfung check-hosts: Ticket-Hosts nur aus MDM, nie fest im Code. — `check-hosts.py` — Regel — S — Cloud
-1089. Kurzbefehle-Aktionen für Automationen der Firma (Status als JSON-Text). — `Intents.swift` — Integration — S — Mac
-1090. Reine Logik Status-JSON (stabiles Schema, Version). — neu `StatusExport.swift` — Automationen verlassen sich darauf — S — Cloud
-1091. Schema-Datei für Status-JSON im Repo. — `docs/` — dokumentiert — S — Cloud
-1092. Prüfung: Swift-Ausgabe passt zum Schema (Fixture). — Tests — Konsistenz — S — Cloud
-1093. Mac-Integration `integrations/notify` (vorhanden) – iPhone-Ereignisse über Audit-Import zusätzlich posten. — `integrations/notify` — eine Chat-Spur — M — Cloud
+1081. Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API). — Views — einfach — S — Mac ✅ „Zusammenfassung in einen Chat teilen“ im Vorfall (Teilen-Blatt, Slack/Teams)
+1082. Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. — neu `ChatFormat.swift` — schön im Chat — S — Cloud ✅ `ios/App/ChatFormat.swift`
+1083. Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). — `ChatFormat.swift` — testbar — S — Cloud ✅ getestet in `ios/Tests/integration-tests.swift`
+1084. Jira-Ticket-Links aus Commits erkennen und öffnen (Basis-URL per MDM `ticketBaseUrl`). — `PendingInfo.swift` — Kontext — S — Cloud ✅ `ios/App/TicketLinks.swift`, MDM `ticketBaseUrl`, im Commit-Menü
+1085. Reine Logik Ticket-Link-Bau (nur https, Host aus MDM). — `Template.swift` — sicher — S — Cloud ✅ nur https, Host aus MDM (`TicketLinks.base`)
+1086. ServiceNow-Change-Nummern (`CHG0012345`) erkennen. — `ChangeClass.swift` — ITSM — S — Cloud ✅ `CHG0012345` mit MDM `changeBaseUrl`
+1087. Linear/GitHub-Issue-Verweise (`#123`) zu Links. — `PendingInfo.swift` — Kontext — S — Cloud ✅ `#123` → Issue im Repo des Commits
+1088. Prüfung check-hosts: Ticket-Hosts nur aus MDM, nie fest im Code. — `check-hosts.py` — Regel — S — Cloud ✅ `ios/Tests/check-hosts.py`: keine Tracker-Hosts im Code, `TicketLinks.base` nur aus ManagedConfig
+1089. Kurzbefehle-Aktionen für Automationen der Firma (Status als JSON-Text). — `Intents.swift` — Integration — S — Mac ✅ Kurzbefehl „Deploy-Stand als JSON“ (`StatusJSONIntent`)
+1090. Reine Logik Status-JSON (stabiles Schema, Version). — neu `StatusExport.swift` — Automationen verlassen sich darauf — S — Cloud ✅ `ios/App/StatusExport.swift`, Version 1
+1091. Schema-Datei für Status-JSON im Repo. — `docs/` — dokumentiert — S — Cloud ✅ `docs/status-export.schema.json`
+1092. Prüfung: Swift-Ausgabe passt zum Schema (Fixture). — Tests — Konsistenz — S — Cloud ✅ Test prüft die Schlüssel gegen das Schema
+1093. Mac-Integration `integrations/notify` (vorhanden) – iPhone-Ereignisse über Audit-Import zusätzlich posten. — `integrations/notify` — eine Chat-Spur — M — Cloud ⏭ watch.sh folgt dem Journal mit eigener Marke; iPhone-Ereignisse teilt die App selbst über das Teilen-Blatt (1081), ein zweiter Lesezeiger fürs Audit wäre doppelte Buchführung
 1094. Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac. — — — — —
 1095. Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266). — — — — —
-1096. Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch). — Views — Planung — M — Mac
-1097. Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit). — Views — Arbeitsliste — S — Mac
-1098. Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). — `docs/IPHONE.md` — Inspiration — S — Cloud
+1096. Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch). — Views — Planung — M — Mac ⏭ EventKit braucht Kalender-Berechtigung und Gerätetests; Fenster und Freezes gibt es schon als Kalender-Datei (`deploys calendar`, .ics), die jeder Kalender abonniert
+1097. Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit). — Views — Arbeitsliste — S — Mac ⏭ EventKit-Erinnerungen brauchen Berechtigung und Gerätetests; offene Freigaben zeigt die App selbst und die Action im PR (1108)
+1098. Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). — `docs/IPHONE.md` — Inspiration — S — Cloud ✅ `docs/IPHONE.md` Kurzbefehl 6 (Stand jeden Morgen in den Firmen-Chat)
 1099. ✅ Datadog/Sentry-Link je Projekt (Teamdatei `monitoringUrl`). — Schema, Views — schneller Kontext — S — Cloud
 1100. ✅ Grafana-Link je Projekt (`dashboardUrl`). — Schema — Kontext — S — Cloud
 1101. ✅ Runbook-Link je Projekt (`runbookUrl`) im Fehlerfall prominent. — Schema, `FailureHint` — schnelle Hilfe — S — Cloud (im Vorfall-Abschnitt zuerst)
@@ -1179,11 +1179,11 @@ diese Lücke zuerst.
 1103. ✅ Links-Abschnitt im Detail („Runbook, Monitoring, Incident“). — `ProjectDetail.swift` — ein Ort — S — Mac (im Abschnitt „Vorfall“/„Team-Links“)
 1104. ✅ CLI `deploys open <project> runbook` öffnet dieselben Links. — `deploys` — Gleichstand — S — Cloud
 1105. ✅ Doku: Teamdatei-Links. — `docs/TEAM.md` — Konfiguration — S — Cloud
-1106. MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). — `integrations/mcp` — Agenten fragen „wer hat deployt“ — M — Cloud
-1107. MCP-Server: Freigabe-Status-Tool (`approval_status`). — `integrations/mcp` — Agenten bereiten vor — M — Cloud
-1108. GitHub-Action: Freigabe-Prüfung als Job (`deploys team ask --json` → Kommentar). — `integrations/action` — sichtbar im PR — M — Cloud
-1109. Statuspage-Integration (vorhanden) – Wartungsfenster aus Teamdatei ankündigen (Text erzeugen, Mac postet). — `integrations/statuspage` — Kommunikation — M — Cloud
-1110. VS-Code-Erweiterung zeigt Freeze/Freigabe (über CLI JSON). — `integrations/vscode` — Entwickler sehen Regeln — M — Cloud
+1106. MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). — `integrations/mcp` — Agenten fragen „wer hat deployt“ — M — Cloud ✅ MCP `deploys_audit_list`
+1107. MCP-Server: Freigabe-Status-Tool (`approval_status`). — `integrations/mcp` — Agenten bereiten vor — M — Cloud ✅ MCP `deploys_approval_status`
+1108. GitHub-Action: Freigabe-Prüfung als Job (`deploys team ask --json` → Kommentar). — `integrations/action` — sichtbar im PR — M — Cloud ✅ `integrations/action/examples/team-approval.yml`
+1109. Statuspage-Integration (vorhanden) – Wartungsfenster aus Teamdatei ankündigen (Text erzeugen, Mac postet). — `integrations/statuspage` — Kommunikation — M — Cloud ⏭ die Statusseite kündigt Wartungsfenster schon aus `statuspage.json` (`maintenance`) an; die Teamdatei kennt nur Freeze und Fenster, eine zweite Quelle wäre doppelt
+1110. VS-Code-Erweiterung zeigt Freeze/Freigabe (über CLI JSON). — `integrations/vscode` — Entwickler sehen Regeln — M — Cloud ⏭ Freeze zeigt die Erweiterung schon (`deploys status`/`freeze --json`); Freigaben stehen im PR-Kommentar (1108) und über MCP `deploys_approval_status` im Editor-Agenten
 
 ## Q. Verteilung im Unternehmen (Apple Business Manager, Versionen)
 
