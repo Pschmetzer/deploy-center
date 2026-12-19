@@ -238,6 +238,31 @@ yours can set its own (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). W
 `deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
 commit author GitHub names for a push) and Netlify (the committer).
 
+## Checking the controls for an audit
+
+`deploys compliance` says how the deploy controls stand over the last 90 days (`--days`), one line each, with the SOC 2
+and ISO 27001:2022 controls it helps with. It is a help for an audit, not a certification.
+
+| Control | ok when |
+|---|---|
+| Production deploys need an approval | every project has `"approvals": 1` or more |
+| Approvals expire | every project that needs approvals has `approvalsValidHours` |
+| A freeze or a deploy window is set | at least one project has one (otherwise only noted) |
+| The journal hash chain holds | `deploys journal verify` finds no broken link and no cut end |
+| A recent copy of the journal | the newest `deploys journal backup` is at most 14 days old |
+| Every journal line names who ran it | each line of the period has `by` (the app's own lines have none) |
+| Deploys past a missing approval | no `--force` in the period (each is listed with its reason) |
+| Production deploys with a recorded approval | every production deploy of a project that needs approvals has an approval or a `--force` in the team journal near it (15 minutes before to 5 after) |
+
+The last one finds deploys that went around the rule: from a Mac without the team config, from the host's dashboard,
+or from the iPhone app (which does not check approvals yet). It exits `1` when a control fails, so a CI job can hold on
+it; `--exit-zero` reports only. Nothing is asked of GitHub: the team config is read from its cache.
+
+`deploys compliance evidence --dir <new folder>` writes what an auditor asks for into a new folder (0700, files 0600):
+the journal of the period as CSV, the chain check, the team journal (reasons masked), the rules that applied and the file
+and commit they came from, the check as JSON, and a sample of production deploys with their approvals. `--seed` picks the
+same sample again; `README.txt` lists every file with its SHA-256.
+
 ## Files
 
 | File | Where | What |

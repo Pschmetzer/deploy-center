@@ -19,7 +19,7 @@ enum SetupStep: Int, CaseIterable {
 }
 
 /// ⌘1 to ⌘4 pick the list's filters in this order.
-enum ListShortcut: Int, CaseIterable { case all = 1, waiting, building, failed }
+enum ListShortcut: Int, CaseIterable { case all = 1, waiting, building, failed, vercel, render }
 
 /// Which haptic a confirmed action gets. A rollback feels different from a deploy.
 enum HapticEvent { case deploy, rollback }
