@@ -53,6 +53,7 @@ prüft dein Editor die Datei beim Tippen.
 | `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
+| `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check

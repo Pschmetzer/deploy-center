@@ -61,6 +61,8 @@ enum TeamRules {
         var defaults = Entry()
         var projects: [String: Entry] = [:]
         var observers: [Observer] = []
+        /// "changeNoteTemplate": the team's format of a change note (ChangeNote.fill); nil: the default.
+        var changeNoteTemplate: String?
         /// What is wrong in the file. Any problem refuses a production deploy until the file is fixed.
         var problems: [String] = []
     }
@@ -110,6 +112,10 @@ enum TeamRules {
             if let list = i as? [Any], list.allSatisfy({ $0 is String }) {
                 for case let n as String in list { f.projects[n, default: Entry()].ignored = true }
             } else { f.problems.append("ignored: must be a list of names") }
+        }
+        if let t = top["changeNoteTemplate"] {
+            if let s = t as? String, !s.isEmpty, s.utf8.count <= 4096 { f.changeNoteTemplate = s }
+            else { f.problems.append("changeNoteTemplate: a text of at most 4096 bytes") }
         }
         if let o = top["observers"] {
             if let list = o as? [Any] {

@@ -160,6 +160,12 @@
     "iphone": {
       "$ref": "#/$defs/iphone"
     },
+    "changeNoteTemplate": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "description": "The team's format of the change note the iPhone app shares before a deploy. Placeholders in braces: {project}, {sha}, {commits}, {count}, {class}, {risk}, {approvers}, {ticket}, {when}, {by}; an unknown one stays as written. See docs/CHANGE-MANAGEMENT.md."
+    },
     "releaseTrain": {
       "type": "object",
       "additionalProperties": false,
