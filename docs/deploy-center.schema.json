@@ -20,6 +20,10 @@
     "approvalsValidHours": {
       "$ref": "#/$defs/approvalsValidHours"
     },
+    "approvalComment": {
+      "type": "boolean",
+      "description": "true: an approval counts only with a written reason. A review needs a text; a deploy-approved-by label needs a comment by the same person on that issue or pull request. Approvals without one are named, not counted. overrides.json can only turn it on."
+    },
     "dismissStale": {
       "type": "boolean",
       "description": "true: an approval counts only for the newest commit of its pull request. A review counts only when GitHub names the head commit it saw, and a deploy-approved-by label on a pull request only when it was added after that commit. A label on an issue naming the commit stays. overrides.json can only turn it on."
@@ -27,6 +31,19 @@
     "blockOnChangesRequested": {
       "type": "boolean",
       "description": "true: a person who may push and whose newest review on a pull request of the commit asks for changes holds the production deploy back, however many approvals there are (only with approvals of 1 or more; --force goes past it and is journaled). overrides.json can only turn it on."
+    },
+    "requireRollbackPlan": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        }
+      ],
+      "description": "A production deploy needs a way back: a successful production deploy of the same project in the history (journal) to roll back to. A number also asks it to be at most that many days old. Without one the deploy is refused (--force goes past it and is journaled). overrides.json can only tighten it. See docs/CHANGE-MANAGEMENT.md."
     },
     "health": {
       "$ref": "#/$defs/health",
@@ -248,6 +265,27 @@
           "description": "As at the top, for this project."
         },
         "dismissStale": {
+          "type": "boolean",
+          "description": "As at the top, for this project."
+        },
+        "requireRollbackPlan": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            }
+          ],
+          "description": "As at the top, for this project."
+        },
+        "freezeExempt": {
+          "type": "boolean",
+          "description": "true: the freeze at the top of this file does not hold for this project (a docs page that may go live in a freeze). A freeze in its own entry, in another file or on a Mac still holds."
+        },
+        "approvalComment": {
           "type": "boolean",
           "description": "As at the top, for this project."
         },

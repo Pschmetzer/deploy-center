@@ -914,7 +914,7 @@ struct DeployCenterApp: App {
             // drawn into the icon (PerfMonitor.icon) instead of standing next to it.
             Image(nsImage: PerfMonitor.icon(active ? "paperplane.fill" : (failed ? "exclamationmark.triangle.fill" : (overBudget ? "dollarsign.circle.fill" : "paperplane")),
                                             level: perfIndicator ? perf.level : nil, stale: perfIndicator && perf.stale))
-                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start() }
+                .task { appDelegate.attach(store); store.boot(); SpeedWatch.shared.start(); PerfMonitor.shared.start(); LocalSessionsMonitor.shared.start(); SessionControlStore.shared.start(); ClaudeUsageWatch.shared.start() }
                 .modifier(OpensSettingsOnRequest(store: store))
                 .accessibilityLabel("Deploy Center")
                 .accessibilityValue(active ? L("deploying", "deployt gerade")
@@ -937,10 +937,11 @@ struct MenuCounterText: View {
     @ObservedObject private var speed = SpeedWatch.shared
     @ObservedObject private var disk = DiskModel.shared
     @ObservedObject private var awake = KeepAwake.shared
+    @ObservedObject private var claude = ClaudeUsageWatch.shared
     var body: some View {
         // A sun while the Mac is kept awake (KeepAwake.swift), so it shows at a glance.
         let sun = awake.on ? "☀︎" : nil
-        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical)
+        let t = MenuBarSummary.counter(choice, waiting: waiting, failed: failed, backlog: speed.status?.backlog, freeBytes: disk.freeBytes, critical: critical, claudeTokens: claude.today?.total.tokens)
         let line = [t, sun].compactMap({ $0 }).joined(separator: " ")
         if !line.isEmpty { Text(line) }
     }
@@ -960,6 +961,7 @@ struct MenuBarContent: View {
     @AppStorage("perfIndicator") private var perfIndicator = true
     @AppStorage(LocalSessionsMonitor.key) private var localSessionsIndicator = true
     @ObservedObject private var sessions = SessionsWatch.shared
+    @ObservedObject private var claudeUsage = ClaudeUsageWatch.shared
 
     private func openMain() { MainWindowFront.bringUp(openWindow) }
 
@@ -1125,6 +1127,11 @@ struct MenuBarContent: View {
             ForEach(MenuBarSummary.Counter.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
         }
         .pickerStyle(.menu)
+        .onChange(of: menuCounter) { _, _ in Task { await ClaudeUsageWatch.shared.refresh() } }
+        // Today's Claude Code tokens, while the menu bar is set to show them (lib/x-claude-usage.sh).
+        if menuCounter == MenuBarSummary.Counter.claude.rawValue, let u = claudeUsage.today, u.total.tokens > 0 {
+            Text(u.line)
+        }
         Button(store.loading.isEmpty ? L("Reload", "Neu laden") : L("Loading …", "Lädt …")) { Task { await store.autoRefresh() } }
             .disabled(!store.loading.isEmpty)
             .keyboardShortcut("r")

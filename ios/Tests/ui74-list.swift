@@ -241,6 +241,13 @@ func runUI74ListChecks() {
     check(SelectionPlan([proj("same")], canDeploy: { _ in true }).note == L("All selected are up to date.", "Alle gewählten sind aktuell.")
           && SelectionPlan([], canDeploy: { _ in true }).title == L("Select projects", "Projekte auswählen"), "ui74 list: selection notes")
     check(ListToast.hiddenCount(2, .week) == L("2 hidden for 1 week", "2 für 1 Woche ausgeblendet") && ListToast.hiddenCount(2, .tomorrow) == ListToast.hiddenCount(2), "ui74 list: hide toasts per length")
+
+    // MARK: Pull requests (279, 281, 287)
+    let prs = [OpenPull(number: 3, title: "a", author: "sam"), OpenPull(number: 5, title: "b", author: "dependabot[bot]", checks: .failed),
+               OpenPull(number: 4, title: "c", author: "kim", checks: .running)]
+    check(PullOrder.arranged(prs, .newest, hideBots: false).map(\.number) == [5, 4, 3] && PullOrder.arranged(prs, .oldest, hideBots: true).map(\.number) == [3, 4]
+          && PullOrder.arranged(prs, .failedFirst, hideBots: false).map(\.number) == [5, 4, 3], "ui74 list: pull order and bots")
+    check(PullOrder.masked("Fix shop-web header", name: "Shop-Web", alias: "x7q") == "Fix x7q header" && PullOrder.masked("a", name: "", alias: "b") == "a", "ui74 list: pull title masked")
 }
 
 private enum Group74 { static var attentionTitle: String { PhoneProject.Group.attention.title } }

@@ -9,6 +9,7 @@
 - no id twice on a page; a page with its CSS and JS stays under 512 KB (warning over 200 KB); the calculator's
   "Last updated" is under 90 days old (warning)
 - .well-known/security.txt, when there, has Contact and an Expires date still in the future
+- no page claims a certification ("SOC 2 certified", "ISO 27001 zertifiziert") unless it says it is not one
 - every indexable German page under de/ names its English version (hreflang), has as many FAQ questions and HowTo
   steps as it (JSON-LD), and (a warning) no paragraph that reads as English; llms.txt counts the providers right
   and lists every English docs page, guide, comparison and post
@@ -464,6 +465,19 @@ for p, pg in pages.items():
         want = pg.alts.get(lang)
         if want and urlsplit(want).path != urlsplit(href).path and not href.startswith("http"):
             problems.append(f"{rel(p)}: the {lang} link goes to {href}, the hreflang alternate is {urlsplit(want).path}")
+
+# No page claims a certification Deploy Center does not have (IDEEN-74-ios-enterprise K872, K874): "SOC 2 certified",
+# "ISO 27001 compliant", "nach ISO 27001 zertifiziert" … A phrase in quotes (a page telling readers not to write it) or
+# after a "not" / "nicht" / "kein" is fine.
+CLAIM_RE = re.compile(r"(?:SOC\s?2|ISO(?:/IEC)?\s?27001|BSI\s?C5|HIPAA|PCI[\s-]DSS)(?:\s|-|&nbsp;)+(?:Type\s(?:I|II)\s)?"
+                      r"(?:certified|compliant|zertifiziert|konform)|(?:zertifiziert|certified)\s+(?:nach|by|to|under)\s+(?:SOC\s?2|ISO)", re.I)
+for p, pg in pages.items():
+    text = re.sub(r"<[^>]+>", " ", pg.raw)
+    for m in CLAIM_RE.finditer(text):
+        before = text[max(0, m.start() - 40):m.start()]
+        if re.search(r"[\"“„']$|&quot;$|&#34;$", before.rstrip(" ")) or re.search(r"\b(not|never|nicht|kein\w*|nie)\b", before, re.I):
+            continue
+        problems.append(f"{rel(p)}: claims a certification ({m.group(0)!r}); Deploy Center has none (docs/COMPLIANCE.md)")
 
 security = os.path.join(ROOT, ".well-known", "security.txt")
 if os.path.isfile(security):
