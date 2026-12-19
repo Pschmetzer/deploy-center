@@ -97,6 +97,40 @@ Andere Coding-Agenten (Codex, Cursor, Copilot, Windsurf) haben ihre Regeldateien
   und höchstens `DEPLOYS_MCP_MAX_DEPLOYS` (Standard 3) pro Lauf; siehe
   [integrations/mcp](../integrations/mcp/README.md#safety).
 
+## Hook-Statistik und Sitzungen, die auf dich warten
+
+Deine Hooks halten an und blockieren von selbst: `perf-gate` wartet, solange der Mac überlastet ist, ein eigener
+`stale-guard` stoppt den Push eines Branches, der weit hinter `main` liegt. `integrations/hooks/hook-log.sh` gibt ihnen je
+eine Zeile in `~/.config/deploys/hook-events.jsonl` (`{at, hook, decision, session, folder, reason}`: vom Ordner nur der
+letzte Teil, keine Befehlszeile), und `deploys hook-stats` zählt sie:
+
+```bash
+deploys hook-stats                  # letzte 7 Tage: je Hook blockiert, gewartet, gefragt; die häufigsten Gründe; je Tag
+deploys hook-stats --days 30 --hook perf-gate --json
+deploys hook-stats --setup          # die Zeilen für ~/.claude/settings.json und für einen eigenen Hook
+```
+
+In einem eigenen Hook: `. "$HOME/.claude/hooks/hook-log.sh"` und dann `dc_hook_log stale-guard blocked "<Grund>"
+"$input"` (die Entscheidung ist ein Wort wie blocked, held, waited, asked oder passed). `perf-gate.sh` schreibt „blocked“
+und „waited“ (ab 5 s) von selbst, wenn `hook-log.sh` neben ihm liegt. Ab 2 MB bleiben die letzten 5000 Zeilen.
+
+`deploys approvals` nennt die Sitzungen auf diesem Mac, die gerade auf deine Freigabe oder Antwort warten, aus zwei
+Quellen: den Herzschlägen des Plugins (Option `session_control`, `deploys control`) und `hook-log.sh` als
+Notification-Hook (es markiert eine Sitzung, wenn Claude Code deine Erlaubnis braucht oder auf eine Eingabe wartet, und
+nimmt die Marke beim nächsten Prompt oder Werkzeugaufruf weg). `--notify` meldet jedes Warten einmal, sobald es `--min`
+Minuten alt ist (2): die Mac-Mitteilung, `DEPLOYS_NOTIFY_CMD` und der Push-Webhook von `deploys notify`, der Weg aufs
+Telefon. `deploys notify check` meldet sie ebenfalls. Für einen Blick jede Minute schalte `approvals-watch.sh` in
+[examples/scheduled/](../examples/scheduled/README.de.md) ein (ab Werk aus).
+
+```bash
+deploys approvals                   # wer wartet, worauf, wie lange
+deploys approvals --notify --min 5  # ein Push für jedes Warten ab 5 Min., einmal
+```
+
+Beides liest und meldet nur. Nichts wird freigegeben, beantwortet oder an eine Sitzung geschickt; kein Hook wird
+geändert. Die Tests (`tests/x/hook-stats.sh`, `tests/x/approvals.sh`, der perf-gate-Teil von `integrations/tests/r15.sh`)
+laufen mit erfundenen Logs, Herzschlägen und Marken.
+
 ## node_modules in neuen Worktrees ohne Installation
 
 `deploys worktree-deps <worktree>` gibt einem verknüpften Git-Worktree die `node_modules` des Haupt-Checkouts als
@@ -145,6 +179,34 @@ Ein fehlgeschlagener Build wird auf zwei Wegen behoben, und sie konkurrieren nic
 Hat Autofix für den Fehler schon einen PR geöffnet, sagt der Skill Claude, nach dem offenen
 `autofix(<project>)`-PR zu suchen, statt dasselbe zweimal zu beheben. In beiden Fällen ist der letzte Schritt
 derselbe: Du sagst Ja, dann geht es live.
+
+## Wie die Pull Requests der Sitzungen abschneiden: `deploys claude-quality`
+
+Welches Modell wird gemergt, und welche Art von Aufgabe geht danach schief? `deploys claude-quality` sieht sich die Pull
+Requests von Claude-Code-Sitzungen (Branches unter dem Präfix von `deploys sessions`, `claude/`) der letzten 30 Tage in
+den Repos an, die `deploys sessions` beobachtet, und fasst sie nach Modell und nach Art der Aufgabe zusammen:
+
+```bash
+deploys claude-quality                          # nach Modell und nach Art der Aufgabe
+deploys claude-quality --days 7 --repo acme/web # ein anderer Zeitraum, ein anderes Repo (auch ein nicht beobachtetes)
+deploys claude-quality --prs                    # und jeder Pull Request mit seinen Markierungen
+deploys claude-quality --json                   # {days, repos, total, models, tasks, modelTasks, prs, errors}
+```
+
+| Spalte | Woher sie kommt |
+| --- | --- |
+| Modell | die Zeile `Co-Authored-By: Claude <Modell> <noreply@anthropic.com>` seiner Commits („Opus 5.5“); `Claude` ohne Namen, `unknown` ohne solche Zeile |
+| Art der Aufgabe | sein Titel: fix, feature, docs, test, refactor, chore, revert oder other |
+| gemergt | gemergt, ohne Merge geschlossen oder offen; der Anteil zählt nur die entschiedenen |
+| danach rot | die Checks seines Merge-Commits sind fehlgeschlagen (Check-Runs und Commit-Status), oder ein Build im Journal, der ihn live gebracht hat, ist fehlgeschlagen |
+| zurückgedreht | ein Commit auf dem Standard-Branch sagt `This reverts commit <sein Merge-Commit>`, oder ein Pull Request heißt `Revert "<sein Titel>"` oder sagt `Reverts <repo>#<n>` |
+| Autofix | Deploy Centers Autofix bekam einen fehlgeschlagenen Build seines Merge-Commits oder eines Deploys, der ihn live gebracht hat |
+| Nachbesserungen | Commits, die mehr als zwei Minuten nach dem Öffnen des Pull Requests gepusht wurden: Korrekturen nach roten Checks oder einem Review |
+
+Das Modell eines geschlossenen Pull Requests und das Ergebnis beendeter Checks bleiben in `claude-quality-cache.json` im
+Konfigurationsordner, so fragt ein zweiter Lauf GitHub nur nach dem, was sich noch ändern kann. Nur lesend: nichts wird
+gemergt, zurückgedreht oder gestartet. Der Test (`tests/x/claude-quality.sh`) läuft mit erfundenem `gh`, Journal und
+Autofix-Zustand.
 
 ## Der Zustand als Kontext beim Start einer Sitzung
 

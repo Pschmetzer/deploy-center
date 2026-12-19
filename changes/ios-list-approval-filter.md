@@ -1,0 +1,1 @@
+- iPhone app: the list search knows `is:approved` and `is:needs-approval` (German `ist:freigegeben`, `ist:braucht-freigabe`). They match once the app knows where a project's approvals stand; while that is not known, they match nothing.

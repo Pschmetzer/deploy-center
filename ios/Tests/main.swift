@@ -1137,6 +1137,8 @@ runAuditLogTests()
 runChangeClassTests(fixtures: fixture("").path)
 runAccessReviewTests()
 runKeyPolicyTests()
+runChangeWindowTests()
+runRolesTests(fixtures: fixture("").path)
 runHolidayTests(fixtures: fixture("").path)
 runTeamTimeTests(fixtures: fixture("").path)
 runTeamApprovalTests(fixtures: fixture("").path)
@@ -1148,7 +1150,10 @@ runSetupLinkTests(fixtures: fixture("").path)
 runFreezeBreachTests(fixtures: fixture("").path)
 runTeamIphoneTests(fixtures: fixture("").path)
 runApprovalsTests()
+runApprovalShareTests(fixtures: fixture("").path)
 runAccountsTests()
+runRolesTests()
+runPolicyTests(fixtures: fixture("").path)
 do {
 
 do {
@@ -1402,7 +1407,7 @@ do {
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
 runUI74ListChecks(); runUI74DetailChecks(); runUI74DetailB1Checks(); runUI74SettingsChecks(); runUI74ConnectChecks(); runUI74RootChecks(); runUI74FrameChecks(); runUI74ToastChecks(); runUI74AppChecks()
-runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks()
+runUI74CardChecks(); runUI74HealthKeyChecks(); runUI74EnvChecks(); runUI74BuildLogChecks(); runUI74RecentChecks(); runUI74HistoryChecks()
 runUI74ListPartAChecks()
 runUI74SettingsC1Checks()
 

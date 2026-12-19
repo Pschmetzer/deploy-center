@@ -200,6 +200,8 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_jobs()` | `deploys jobs --json` | Every background job, on or off, and whether it can deploy or merge. |
 | `deploys_evening()` | `deploys evening last --json` | The newest saved evening report: the figures of the day. |
 | `deploys_checklist(project?)` | `deploys checklist --json` | Your own points to look at before deploying. |
+| `deploys_checklist_kind(task?, files?)` | `deploys checklist kind --json` | The kind of a task (migration, auth, build-fix, api, ui, docs or small) from its text and files, and the short checklist for it. Help, never a gate. Read-only. |
+| `deploys_dispatch(tasks, repo?, bundles?)` | `deploys dispatch plan --task … --json` | A list of tasks as 1 to 3 bundles, each with a suggested model and a ready session brief (markers, start from origin/main, full type check before each push, a pull request, the checklists). Starts nothing. |
 | `deploys_cookie_check(project?)` | `deploys cookie-check --exit-zero --json` | Secure, HttpOnly and SameSite of the cookies the production sites set. Names only, never a value. |
 | `deploys_mixed_content(project?)` | `deploys mixed-content --exit-zero --json` | http:// scripts, styles, images and frames on the https production sites. |
 | `deploys_page_weight(project?)` | `deploys page-weight --no-save --json` | How many bytes each production home page ships (HTML, JS, CSS) and how much it grew. Never saves. |

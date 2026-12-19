@@ -97,6 +97,8 @@ PAGES = [
      "Class, approve, schedule, roll back and record changes to production with Deploy Center, as ITIL and SOC 2 read it."),
     ("keys", "Keys and tokens", "Using it", "docs/KEYS.md",
      "Which permissions to give the Vercel, Render and GitHub keys, one key per device, end dates, rotation, single sign-on and what a company sets."),
+    ("policy", "Policy: why a deploy goes ahead", "Using it", "docs/POLICY.md",
+     "One decision on the iPhone and the Mac: the order of the checks, the reason codes, exceptions with an end, deploys policy explain."),
     ("claude", "Claude in the app", "Using it", "docs/CLAUDE-IN-APP.md",
      "Ask Claude with your own Anthropic API key why a build failed, for release notes, and whether a deploy is safe to ship."),
     ("claude-code", "Claude Code", "Using it", "docs/CLAUDE-CODE.md",

@@ -41,6 +41,7 @@ step "VERSION, website and appcast agree" python3 -I scripts/check-release.py
 step "workflows pinned, scripts set -e or -u" bash -c 'python3 -I scripts/check-workflows.py && python3 -I scripts/check-script-flags.py'
 step "App Store texts fit, What's New matches the iPhone version" python3 -I scripts/check-appstore.py
 step "token permissions in docs/KEYS.md and the iPhone app agree" python3 -I scripts/check-token-scopes.py
+step "the role matrix in docs/TEAM.md and the iPhone app agree" python3 -I scripts/check-roles.py
 step "Package.swift and build.sh agree" python3 -I scripts/check-build.py
 step "no visible text without an L() pair" python3 -I scripts/export-strings.py --check --strict
 step "iPhone data flow and device data documented, no third-party code" bash -c 'python3 -I ios/Tests/check-gates.py && python3 -I ios/Tests/check-deps.py && python3 -I scripts/check-device-data.py --warn'
