@@ -138,7 +138,7 @@
 #   deploys health [--days 30] [--project <p>] [--no-ci]   0-100 per project from failures, recovery, age of the last deploy, CI
 #   deploys local-sessions [--json] | stop <pid> --yes | set <key> <n>   Claude Code sessions on this Mac; tasks started together, twins (docs/LOCAL-SESSIONS.md)
 #   deploys desktop-sessions [--json|close|nudge on|off|every N|window A B|due|warn on|off|wake on|off|run] [--idle-hours N]  Claude desktop sessions of every account: done but still open; close ends idle ones with --yes; nudge switch; warn: notify once when auto-archive is off in an account; wake on: a "weiter" for stopped sessions once the limit reset (docs/LOCAL-SESSIONS.md)
-#   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck
+#   deploys sessions [--hours 6] [--json] | add <owner/repo>   Claude cloud sessions on GitHub: merged, waiting, stuck, orphaned
 #   deploys prs [--json] | run --yes | schedule on|off   your open PRs in every repo: resolve conflicts, merge (opt-in)
 #   deploys weeks [--days 7] [--project <p>|--by-project] the last days against the same number before: deploys, failure rate, recovery
 #   deploys export [--format csv|json] [--what journal|costs|all] [--days 30] [--out <file>]   journal and costs, fixed columns, secrets masked
@@ -175,7 +175,7 @@
 #   deploys guard status [--json] | schedule on|off   (every 30 minutes; see docs/GUARD.md)
 #
 #   deploys config [--json] [--refresh]       the effective config, and where each value came from
-#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor | whoami | invite [<repo>]   shared repos; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
+#   deploys team add|remove <owner/repo> | list | refresh | journal | ask <project> | validate <file> | doctor [--json] | whoami | init --strict|--template t | invite [<repo>]   shared repos; whoami: your role from your GitHub teams; ask: what a deploy still needs; invite: lines to send a teammate
 #   deploys team init <owner/repo>            print a deploy-center.json for that repo from this Mac's settings (writes nothing)
 #   deploys hooks test <name> [--project P --sha S --target T --yes]  one hooks.d script with a sample environment (shows it; --yes runs it)
 #   deploys hooks install|uninstall|status [<repo>]  the pre-push check (integrations/hooks) in a repo,
@@ -676,7 +676,7 @@ unset _p _ok
 
 is_provider() { local p; for p in "${PROVIDERS[@]}"; do [ "$p" = "${1:-}" ] && return 0; done; return 1; }
 # --json anywhere asks for the machine answer (`<p> list|deploy --json` is `<p> json|deploy-json`); old spellings keep working.
-VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --body --header --method --status-url --match --not-contains"
+VALUE_FLAGS="--question --path --expect --note --reason --timeout --sha --grep --body --header --method --status-url --match --not-contains --task"
 json=0; starred=""   # starred: --starred of changed, plan and deploy-changed (lib/x-star.sh)
 args=()
 forced=0; force_reason=""   # --force "reason" anywhere starts inside a closed deploy window; the reason goes to the journal
@@ -3647,7 +3647,7 @@ case "${1:-} ${2:-}" in
       init)
         # FEA-112: a deploy-center.json for one repo from this Mac's settings (repos, branches,
         # health, window, approvals, ignored, groups), printed only: you commit it yourself.
-        r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team init <owner/repo>  (prints a deploy-center.json; writes nothing)"
+        case "${3:-}" in --strict) policy_template regulated; exit $? ;; --template) policy_template "${4:-}"; exit $? ;; esac; r="${3:-}"; [ -n "$r" ] || die "Usage: deploys team init <owner/repo> | --strict | --template small|regulated|agency  (prints a deploy-center.json; writes nothing)"
         case "$r" in */*/*|*[!A-Za-z0-9._/-]*) die "Give the repo as owner/name";; */*) ;; *) die "Give the repo as owner/name";; esac
         DEPLOYS_NO_GITHUB=1 team_effective | jq --arg r "$r" '
           [.projects | to_entries[] | select(.value.repo.value == $r)] as $mine

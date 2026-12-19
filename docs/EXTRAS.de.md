@@ -229,8 +229,33 @@ Markdown-Datei in `lib/checklists/<art>.md`. Deine eigene `~/.config/deploys/che
 englisch, weil sie in Briefs für Claude-Sitzungen landen; eine eigene Datei darf deutsch sein.
 
 Die Liste kommt ans Ende der Briefs, die Deploy Center schreibt: des Autofix-Prompts (`deploys autofix prompt`, immer die
-Build-Fix-Liste) und der Briefs von [`deploys dispatch`](CLI.de.md). Sie ist Hilfe für die Sitzung, nie eine Sperre: nichts
+Build-Fix-Liste) und der Briefs von `deploys dispatch` (unten). Sie ist Hilfe für die Sitzung, nie eine Sperre: nichts
 prüft, ob ein Punkt abgehakt ist, und nichts wartet darauf.
+
+### dispatch plan: eine Liste von Aufgaben als Session-Briefs
+
+```bash
+deploys dispatch plan aufgaben.md --repo acme/shop            # die Bündel und ihre Briefs
+deploys dispatch plan aufgaben.md --out briefs                # briefs/brief-1.md … eine Datei je Bündel
+deploys dispatch plan --task "Spalte für die Rechnungsnummer anlegen" --task "Tippfehler im Footer" --json
+cat aufgaben.md | deploys dispatch plan - --bundles 2
+```
+
+Eine Aufgabe ist ein `## `-Abschnitt der Datei, sonst ein Listenpunkt (`- `, `1. `, `- [ ] `; eingerückte Zeilen gehören
+dazu), sonst ein Absatz, sonst eine Zeile; erledigte Punkte (`- [x]`, ~~durchgestrichen~~) bleiben weg, höchstens 30. Jede
+Aufgabe bekommt ihre Art (wie `checklist kind` sie nennt) und eine Id, `[dc-task:<id>]`. Verwandte Arten kommen in ein
+Bündel (migration, api und auth; ui und docs; Build-Fixes; Kleinkram), 1 bis 3 Bündel (`--bundles`, Standard 3): bei mehr
+Gruppen geht der Kleinkram ins kleinste Bündel, dann werden die zwei kleinsten Bündel zusammengelegt. Das Modell ist ein
+Vorschlag: `opus`, wenn eine Aufgabe Architektur oder einen schweren Fehler nennt (ein Rennen, ein Deadlock, ein Leck,
+Datenverlust, eine unklare Ursache), `haiku`, wenn jede Aufgabe Kleinkram ist, sonst `sonnet`.
+
+Jeder Brief enthält die Aufgaben mit ihren Markern; die Regeln „auf dem neuesten origin/main aufsetzen", „vor jedem Push
+origin/main wieder hineinmergen und die volle Typprüfung laufen lassen, nur bei Grün pushen", „Branch pushen und einen Pull
+Request mit den Markern öffnen", „nie mergen, deployen oder force-pushen"; und die Checkliste jeder Art im Bündel. Die
+Briefs selbst sind englisch, weil Claude-Sitzungen sie lesen. `dispatch plan` schreibt nur Text: nichts wird gestartet,
+gesendet oder gespeichert. Einen Brief gibst du selbst einer Sitzung (oder eine Claude-Sitzung tut es mit dem MCP-Werkzeug
+`deploys_dispatch`). Die Pull Requests, die daraus entstehen, tragen die Marker: `deploys prs` und `deploys sessions` zeigen
+sie. Backlog-Dateien deiner Repos gehen stattdessen mit `dispatch tick --yes` von selbst hinaus.
 ## whatsnew: was ein Update gebracht hat
 
 ```bash

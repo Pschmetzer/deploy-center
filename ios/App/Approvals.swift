@@ -196,4 +196,37 @@ enum Approvals {
         guard let masked = LogMask.mask(t), masked == t else { return .refused }
         return .text(t, link: l)
     }
+
+    // MARK: The list filters is:approved and is:needs-approval (item 170)
+
+    /// Where a project's production deploy stands with its approvals.
+    enum Status: Equatable {
+        /// approvals 0 (or no team file): nothing to approve.
+        case notNeeded
+        case approved
+        case needed(have: Int, need: Int)
+        /// Enough approvals, but changes requested hold it back (blockOnChangesRequested).
+        case blocked
+        /// GitHub could not be read: neither approved nor waiting.
+        case unknown
+    }
+
+    /// The status from what `deploys team ask --json` (or the phone's own count) found.
+    static func status(need: Int, have: Int, changesRequested: Int = 0, readable: Bool = true) -> Status {
+        if need < 1 { return .notNeeded }
+        if !readable { return .unknown }
+        if have < need { return .needed(have: max(0, have), need: need) }
+        return changesRequested > 0 ? .blocked : .approved
+    }
+
+    /// The `is:` words of the list (ListQuery.swift). Not known (nil) matches neither: the list does not guess.
+    static let filterWords = ["approved", "needs-approval"]
+
+    static func matches(_ word: String, _ s: Status?) -> Bool {
+        switch (word, s) {
+        case ("approved", .approved?): return true
+        case ("needs-approval", .needed?), ("needs-approval", .blocked?): return true
+        default: return false
+        }
+    }
 }
