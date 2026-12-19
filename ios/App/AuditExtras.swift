@@ -1,0 +1,92 @@
+// More of the audit log (ideas 74 items 306, 307, 310, 336): its events per month for Insights, a log of invented entries
+// for the demo, the one line the start check shows under "Limits and keys", and an export of one project's lines. Pure
+// logic (Foundation only, tested by ios/Tests/audit-tests.swift). It reads the log's text; AuditTrail keeps the file.
+
+import Foundation
+
+extension AuditLog {
+    /// Item 306: the entries per month ("YYYY-MM", UTC) and event, oldest month first. A line without a readable time or
+    /// event is left out.
+    struct MonthCount: Equatable {
+        var month: String
+        var total: Int
+        var byEvent: [String: Int]
+    }
+
+    static func perMonth(_ text: String) -> [MonthCount] {
+        var by: [String: [String: Int]] = [:]
+        for l in text.split(separator: "\n") {
+            guard let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any],
+                  let at = o["at"] as? String, at.count >= 7, let ev = o["event"] as? String, !ev.isEmpty else { continue }
+            let m = String(at.prefix(7))
+            guard m.dropFirst(4).first == "-", Int(m.prefix(4)) != nil, Int(m.suffix(2)) != nil else { continue }
+            by[m, default: [:]][ev, default: 0] += 1
+        }
+        return by.keys.sorted().map { MonthCount(month: $0, total: by[$0]!.values.reduce(0, +), byEvent: by[$0]!) }
+    }
+
+    /// Item 307: a short log of invented entries for the demo mode, with a chain that holds. Made-up projects and people.
+    static func demo(now: Date) -> String {
+        let h: TimeInterval = 3600
+        let entries: [Entry] = [
+            Entry(at: now - 30 * h, event: .teamLoaded, platform: "GitHub", name: "", detail: "deploy-center.json from acme/platform-config at 3f2a9c1d4e5b", teamFile: "3f2a9c1d4e5b"),
+            Entry(at: now - 26 * h, event: .deployStarted, platform: "Vercel", name: "shop-web", detail: "Started from the iPhone", by: "dev-one", sha: "9b1d2e4"),
+            Entry(at: now - 20 * h, event: .refused, platform: "Render", name: "shop-api", detail: "Waiting for approval: 0 of 1", by: "dev-two"),
+            Entry(at: now - 8 * h, event: .keyChecked, platform: "Vercel", name: "", detail: "Works, expires in 41 days"),
+            Entry(at: now - 3 * h, event: .incidentStarted, platform: "Render", name: "shop-api", detail: "Checkout errors", by: "dev-one"),
+            Entry(at: now - 2 * h, event: .rollbackStarted, platform: "Render", name: "shop-api", detail: "To 7c4e2a1", by: "dev-one", sha: "7c4e2a1"),
+            Entry(at: now - 1 * h, event: .incidentEnded, platform: "Render", name: "shop-api", detail: "Live again", by: "dev-one"),
+        ]
+        var t = ""
+        for e in entries { if let n = appending(e, to: t) { t = n } }
+        return t
+    }
+
+    /// Item 310: the line the check at start shows under "Limits and keys"; ok is false while a link does not match.
+    static func startCheck(_ text: String) -> (ok: Bool, text: String) {
+        let c = verify(text)
+        if c.lines == 0 { return (true, L("Audit log: no entries yet.", "Audit-Log: noch keine Einträge.")) }
+        if c.ok {
+            return (true, L("Audit log: \(c.lines) entries, the chain holds.", "Audit-Log: \(c.lines) Einträge, die Kette hält."))
+        }
+        let open = c.broken.filter { !c.noted.contains($0) }
+        if open.isEmpty {
+            return (false, L("Audit log: the chain broke before line \(c.broken.map(String.init).joined(separator: ", ")); noted, the log goes on.",
+                             "Audit-Log: Die Kette brach vor Zeile \(c.broken.map(String.init).joined(separator: ", ")); vermerkt, das Log geht weiter."))
+        }
+        return (false, L("Audit log: the chain is broken before line \(open.map(String.init).joined(separator: ", ")). An entry was changed or removed.",
+                         "Audit-Log: Die Kette ist vor Zeile \(open.map(String.init).joined(separator: ", ")) gebrochen. Ein Eintrag wurde geändert oder entfernt."))
+    }
+
+    /// Item 336: one project's lines, exactly as written (so each line's hash is the one in the full log), with their line
+    /// numbers in the full log. Their chain does not hold on its own (the lines between are missing): an auditor checks the
+    /// full log once and then finds each line of this export in it by its hash.
+    struct ProjectExport: Equatable {
+        var text: String
+        var lineNumbers: [Int]
+        var hashes: [String]
+    }
+
+    static func export(project: String, from text: String) -> ProjectExport {
+        var out = ProjectExport(text: "", lineNumbers: [], hashes: [])
+        for (i, l) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() where !l.isEmpty {
+            guard let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any], o["name"] as? String == project else { continue }
+            out.text += l + "\n"
+            out.lineNumbers.append(i + 1)
+            out.hashes.append(hash(ofLine: String(l)))
+        }
+        return out
+    }
+
+    /// The manifest of a project export (kind `deploy-center-audit-export-project`), next to the full log's manifest.
+    static func exportManifestJSON(_ x: ProjectExport, project: String, full: Manifest, exportedAt: Date) -> String {
+        let o: [String: Any] = [
+            "kind": "deploy-center-audit-export-project", "project": project, "exportedAt": stamp(exportedAt),
+            "lines": x.lineNumbers.count, "lineNumbers": x.lineNumbers, "hashes": x.hashes,
+            "fullLog": ["lines": full.lines, "lastHash": full.lastHash.map { $0 as Any } ?? NSNull(), "chainOK": full.chainOK] as [String: Any],
+            "note": "These lines are a part of the full log: their chain does not hold on its own. Each hash is the SHA-256 of a line of the full log.",
+        ]
+        guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]) else { return "{}" }
+        return String(data: d, encoding: .utf8) ?? "{}"
+    }
+}

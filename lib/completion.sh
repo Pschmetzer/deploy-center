@@ -123,6 +123,7 @@ price:set unset
 nightly:on off review status
 budget:set off
 journal:verify export report backup restore
+audit:verify import imports list summary gaps retention --json --csv --ecs --days --since --until --by --project --action --source --month --exit-zero
 idle:--days --json
 local-sessions:stop set config --json --yes
 creds:--max-age --json

@@ -227,3 +227,43 @@ func runAuditEventTests() {
     check(AuditLog.lockChanged("App lock", on: false, at: at).detail == "App lock OFF" && AuditLog.lockChanged("App lock", on: false, at: at).event == .lockChanged,
           "audit 330: switching the lock off is said plainly")
 }
+
+/// IDEEN-74 306, 307, 310, 336: per month, the demo log, the start check, one project's export.
+func runAuditExtrasTests() {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)   // 2027-01-15
+    let demo = AuditLog.demo(now: now)
+    let c = AuditLog.verify(demo)
+    check(c.ok && c.lines == 7 && c.linked == 6, "audit 307: the demo log has 7 entries and a chain that holds")
+    check(!demo.contains("@") && AuditLog.rows(demo).allSatisfy { ["shop-web", "shop-api", ""].contains($0.name) }, "audit 307: invented projects only")
+    // 306
+    var t = demo
+    t = AuditLog.appending(AuditLog.Entry(at: Date(timeIntervalSince1970: 1_798_000_000), event: .note, platform: "iPhone", name: "", detail: "older"), to: t)!
+    let m = AuditLog.perMonth(t + "not json\n")
+    check(m.map(\.month) == ["2026-12", "2027-01"], "audit 306: the months, oldest first")
+    check(m.last?.total == 7 && m.first?.total == 1, "audit 306: totals per month")
+    check(m.last?.byEvent["incident.started"] == 1 && m.first?.byEvent["note"] == 1, "audit 306: per event")
+    check(AuditLog.perMonth("").isEmpty, "audit 306: no entries")
+    // 310
+    check(AuditLog.startCheck("") == (true, "Audit log: no entries yet."), "audit 310: empty")
+    check(AuditLog.startCheck(demo) == (true, "Audit log: 7 entries, the chain holds."), "audit 310: intact")
+    var ls = demo.split(separator: "\n").map(String.init)
+    ls[2] = ls[2].replacingOccurrences(of: "Waiting", with: "waiting")
+    let broken = ls.joined(separator: "\n") + "\n"
+    let b = AuditLog.startCheck(broken)
+    check(!b.ok && b.text.contains("before line 4") && b.text.contains("changed or removed"), "audit 310: broken")
+    let noted = AuditLog.appending(AuditLog.restartEntry(for: broken, at: now)!, to: broken)!
+    let n = AuditLog.startCheck(noted)
+    check(!n.ok && n.text.contains("noted, the log goes on"), "audit 310: broken but noted")
+    // 336
+    let x = AuditLog.export(project: "shop-api", from: demo)
+    check(x.lineNumbers == [3, 5, 6, 7], "audit 336: the project's lines and where they are")
+    check(x.text.split(separator: "\n").count == 4 && x.text.hasSuffix("\n"), "audit 336: the lines, one each")
+    let full = demo.split(separator: "\n").map(String.init)
+    check(zip(x.lineNumbers, x.hashes).allSatisfy { AuditLog.hash(ofLine: full[$0.0 - 1]) == $0.1 }, "audit 336: each hash is the full log's line")
+    check(!AuditLog.verify(x.text).ok, "audit 336: the part's chain does not hold on its own (said in the manifest)")
+    let mj = AuditLog.exportManifestJSON(x, project: "shop-api", full: AuditLog.manifest(demo, device: "abc", appVersion: "1.0"), exportedAt: now)
+    let mo = (try? JSONSerialization.jsonObject(with: Data(mj.utf8))) as? [String: Any]
+    check(mo?["kind"] as? String == "deploy-center-audit-export-project" && mo?["lines"] as? Int == 4
+          && (mo?["fullLog"] as? [String: Any])?["chainOK"] as? Bool == true, "audit 336: the manifest")
+    check(AuditLog.export(project: "nope", from: demo).lineNumbers.isEmpty, "audit 336: an unknown project")
+}

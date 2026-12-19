@@ -48,6 +48,13 @@ For an export the app builds a small JSON manifest to go beside the lines (`Audi
 itself is still to come). Its `kind` is `deploy-center-audit-export`; it holds the device hash, the app version, the first and last time, the number of lines, the hash and `seq` of the first and last line, and whether
 the chain held. The lines themselves stay exactly as written, so their chain still verifies.
 
+An export of one project holds that project's lines exactly as written, with a manifest of kind
+`deploy-center-audit-export-project` that names their line numbers in the full log and the SHA-256 of each. Their chain
+does not hold on its own, because the lines between them are missing: check the full log once, then find each line of
+the part in it by its hash.
+
+The app checks its log when it starts, and the result is one line under "Limits and keys" (`AuditLog.startCheck`).
+
 `deploys audit import <file>` keeps a checked log on the Mac, and `deploys audit list` shows it together with the journal
 and the team journal (`--csv` for a spreadsheet; a cell that starts with `=`, `+`, `-` or `@` is quoted so no formula
 runs).
