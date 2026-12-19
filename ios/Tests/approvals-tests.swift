@@ -148,6 +148,8 @@ func runDeploySourceTests() {
     check(DeploySource.shadow(deploys, starts: starts).map(\.id) == ["d3", "d4", "d7"], "source 302: not started in Deploy Center")
     check(DeploySource.shadow([], starts: starts).isEmpty, "source 302: nothing to check")
     check(DeploySource.shadowText(deploys[2]) == "Not started in Deploy Center: Dashboard (redeploy)", "source 302: the badge")
+}
+
 /// Item 304: deploys outside the rule, the same cases as tests/x/audit-gaps.sh.
 func runApprovalGapsTests() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
