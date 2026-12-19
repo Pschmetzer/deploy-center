@@ -173,7 +173,8 @@ speed_worker() {
   jq -c 'del(.run, .lastRun, .running, .firstRunPending) | .events = []' "$CONFIG_DIR/prs-state.json" 2>/dev/null > "$sf" \
     || echo '{"events":[]}' > "$sf"
   cp "$sf" "$sf.seed"   # what the worker started with: only what differs from it is its own
-  DEPLOYS_PRS_REPO="$repo" DEPLOYS_PRS_SHARD="$shard" DEPLOYS_PRS_STATE_FILE="$sf" DEPLOYS_PRS_SPEED=1 bash "$SELF" prs run --yes 2>&1 | sed "s#^#[$repo${shard:+ $shard}] #"
+  # DEPLOYS_SINGLE=0: the worker must not take the one agent-prs lock, or all but one worker of a round is skipped.
+  DEPLOYS_PRS_REPO="$repo" DEPLOYS_PRS_SHARD="$shard" DEPLOYS_PRS_STATE_FILE="$sf" DEPLOYS_PRS_SPEED=1 DEPLOYS_SINGLE=0 bash "$SELF" prs run --yes 2>&1 | sed "s#^#[$repo${shard:+ $shard}] #"
 }
 
 # Hard limits (a hung job must never stall the round, a hung round never the tick): speed.json jobSeconds / roundSeconds,
@@ -213,14 +214,14 @@ speed_job() {
 # The workers' attempts and events go into the one state file of deploys prs (the app and `deploys prs` read it).
 # Sets SPEED_MERGED, SPEED_RESOLVED, SPEED_FAILED.
 speed_collect() {  # speed_collect <dir of the workers' state files>
-  local d="$1" f st seed main merged=0 resolved=0 failed=0
+  local d="$1" f st n seed main merged=0 resolved=0 failed=0
   main="$CONFIG_DIR/prs-state.json"
   for f in "$d"/*__*.json; do
     [ -f "$f" ] || continue
     st="$(jq -c 'del(.run, .running, .firstRunPending) | .events = (.events // [])' "$f" 2>/dev/null)" || continue
-    merged=$((merged + $(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' <<<"$st")))
-    resolved=$((resolved + $(jq '[.events[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length' <<<"$st")))
-    failed=$((failed + $(jq '[.events[] | select(.result == "failed")] | length' <<<"$st")))
+    n="$(jq '[.events[] | select(.kind == "merge" and .result == "merged")] | length' <<<"$st" 2>/dev/null)"; merged=$((merged + ${n:-0}))
+    n="$(jq '[.events[] | select((.kind == "resolve" or .kind == "update") and .result == "pushed")] | length' <<<"$st" 2>/dev/null)"; resolved=$((resolved + ${n:-0}))
+    n="$(jq '[.events[] | select(.result == "failed")] | length' <<<"$st" 2>/dev/null)"; failed=$((failed + ${n:-0}))
     seed="$(jq -c . "$f.seed" 2>/dev/null)" || seed=""
     [ -n "$seed" ] || seed='{}'
     # Entry by entry against the seed: every worker carries the whole state, so its untouched copies must not
