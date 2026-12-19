@@ -43,6 +43,7 @@ enum TeamRules {
         var ignored = false
         var iphone: Phone?
         var blockOnChangesRequested: Bool?
+        var dismissStale: Bool?
     }
 
     /// "iphone" in deploy-center.json: what this app may do. allowDeploy false: no production deploy from the phone;
@@ -71,6 +72,8 @@ enum TeamRules {
         var problems: [String] = []
         /// blockOnChangesRequested: a person who may push and asks for changes holds the deploy back.
         var blockOnChangesRequested = false
+        /// dismissStale: an approval counts only for the newest commit of its pull request.
+        var dismissStale = false
         /// From "iphone": false refuses a production deploy from this phone; hours limit when it may happen.
         var phoneDeploy = true
         var phoneHours: [Window]?
@@ -147,6 +150,11 @@ enum TeamRules {
             else if let v = b as? Bool { e.blockOnChangesRequested = v }
             else { problems.append(at + "blockOnChangesRequested: true or false") }
         }
+        if let b = o["dismissStale"] {
+            if let n = b as? NSNumber, String(cString: n.objCType) == "c" { e.dismissStale = n.boolValue }
+            else if let v = b as? Bool { e.dismissStale = v }
+            else { problems.append(at + "dismissStale: true or false") }
+        }
         if let w = o["window"] { e.window = windows(w, at: at + "window", problems: &problems) }
         if let i = o["iphone"] {
             if let d = i as? [String: Any] {
@@ -205,6 +213,7 @@ enum TeamRules {
         r.observers = f.observers
         r.problems = f.problems
         r.blockOnChangesRequested = p?.blockOnChangesRequested ?? f.defaults.blockOnChangesRequested ?? false
+        r.dismissStale = p?.dismissStale ?? f.defaults.dismissStale ?? false
         r.phoneDeploy = p?.iphone?.allowDeploy ?? f.defaults.iphone?.allowDeploy ?? true
         r.phoneHours = p?.iphone?.hours ?? f.defaults.iphone?.hours
         return r
@@ -295,6 +304,8 @@ enum TeamRules {
         var head: String?
         var labels: [String] = []
         var reviews: [Review] = []
+        /// When the head commit was made (GitHub's commit.committer.date), for dismissStale.
+        var headDate: String?
     }
 
     struct Issue: Equatable {
@@ -322,7 +333,8 @@ enum TeamRules {
 
     /// Reviews that approve: the newest review of each person who is not <me> (comments do not count), approved, and
     /// of the PR's head when GitHub names both commits (a review of an older head did not see the final content).
-    static func fromReviews(_ pulls: [Pull], me: String) -> [Approval] {
+    /// dismissStale: only a review that names the head commit counts (as lib/team.sh).
+    static func fromReviews(_ pulls: [Pull], me: String, dismissStale: Bool = false) -> [Approval] {
         pulls.flatMap { pr -> [Approval] in
             let byUser = Dictionary(grouping: pr.reviews.filter { !$0.login.isEmpty && $0.login.lowercased() != me.lowercased() && $0.state != "COMMENTED" }) { $0.login }
             return byUser.keys.sorted().compactMap { login in
@@ -331,7 +343,9 @@ enum TeamRules {
                 var newest = list[0]
                 for r in list.dropFirst() where (r.submittedAt ?? "") >= (newest.submittedAt ?? "") { newest = r }
                 guard newest.state == "APPROVED" else { return nil }
-                if let h = pr.head, !h.isEmpty, let c = newest.commitID, c != h { return nil }
+                if dismissStale {
+                    guard let h = pr.head, !h.isEmpty, newest.commitID == h else { return nil }
+                } else if let h = pr.head, !h.isEmpty, let c = newest.commitID, c != h { return nil }
                 return Approval(user: login, via: "review on PR #\(pr.number)", url: newest.url, at: newest.submittedAt)
             }
         }
@@ -360,16 +374,23 @@ enum TeamRules {
     }
 
     /// A label deploy-approved-by:<login> counts only when <login> added it themself (its newest "labeled" event), and
-    /// never for <me>. <events> are each item's events by its number.
-    static func fromLabels(pulls: [Pull], issues: [Issue], events: [Int: [LabelEvent]], me: String) -> [Approval] {
-        var seen = Set<Int>(), items: [(Int, String?, [String])] = []
-        for p in pulls where seen.insert(p.number).inserted { items.append((p.number, p.url, p.labels)) }
+    /// never for <me>. <events> are each item's events by its number. dismissStale: a label on a pull request counts only
+    /// when it was added after the head commit and both times are known; a label on an issue naming the commit stays.
+    static func fromLabels(pulls: [Pull], issues: [Issue], events: [Int: [LabelEvent]], me: String, dismissStale: Bool = false) -> [Approval] {
+        var seen = Set<Int>(), items: [(Int, String?, [String])] = [], heads: [Int: String?] = [:]
+        for p in pulls where seen.insert(p.number).inserted { items.append((p.number, p.url, p.labels)); heads[p.number] = .some(p.headDate) }
         for i in issues where seen.insert(i.number).inserted { items.append((i.number, i.url, i.labels)) }
+        func date(_ s: String?) -> Date? {
+            s.flatMap { ISO8601DateFormatter().date(from: $0.replacingOccurrences(of: #"\.[0-9]+"#, with: "", options: .regularExpression)) }
+        }
         return items.sorted { $0.0 < $1.0 }.flatMap { (num, url, labels) -> [Approval] in
             labels.filter { $0.hasPrefix(labelPrefix) }.compactMap { label in
                 let who = String(label.dropFirst(labelPrefix.count))
                 guard !who.isEmpty, who.lowercased() != me.lowercased() else { return nil }
                 guard let e = events[num]?.last(where: { $0.label == label }), e.actor.lowercased() == who.lowercased() else { return nil }
+                if dismissStale, let head = heads[num] {
+                    guard let h = date(head), let a = date(e.createdAt), a >= h else { return nil }
+                }
                 return Approval(user: who, via: "label on #\(num)", url: url, at: e.createdAt)
             }
         }
