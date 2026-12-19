@@ -4,7 +4,7 @@
 #   deploys sessions [--hours 6] [--repo <owner/name>] [--json]   the sessions of the watched repos
 #   deploys sessions add|remove <owner/name>                      watch a repo (or stop)
 #   deploys sessions repos                                        the watched repos and the settings
-#   deploys sessions set prefix|wait|idle|hours <value>           branch prefix (claude/), minutes, hours
+#   deploys sessions set prefix|wait|idle|hours|orphan <value>    branch prefix (claude/), minutes, hours
 #
 # There is no public interface for the state of a cloud session, so GitHub is the signal: a cloud session pushes a
 # branch (claude/… by default) and opens a pull request, and its commits carry a "Claude-Session: <url>" trailer.
@@ -18,8 +18,13 @@
 #   waiting  a pull request open for `wait` minutes or more: it waits for someone
 #   stuck    no change for `idle` minutes: an open pull request nobody touches, or a branch pushed without one
 #   pushed   a branch without a pull request, pushed less than `idle` minutes ago
+#   orphaned a branch that never had a pull request and has no commit for `orphan` hours (24): a session that ended
+#            without one, or one that died. Listed also when it is older than the window (the newest 50 a repo)
+# Each row also has lastActivity (the newest of its commit, the pull request's change and its end) and local: true when
+# a Claude Code session on this Mac has that branch checked out (`deploys local-sessions`). A row that is not local is a
+# session only in the cloud: summary.cloudOnly counts the running ones (open, waiting, stuck, pushed) of those.
 # Settings in sessions.json in the config folder (never in the repo): {"repos":[…],"prefix":"claude/","wait":3,
-# "idle":20,"hours":6} (wait, idle, hours: at least 1). "bundle" in the answer names repos where more sessions than
+# "idle":20,"hours":6,"orphan":24} (wait, idle, hours, orphan: at least 1). "bundle" in the answer names repos where more sessions than
 # bundleTo (deploys local-sessions) have an open pull request. Read only: nothing here pushes, merges or closes anything.
 
 SESSIONS_FILE="${CONFIG_DIR:-$HOME/.config/deploys}/sessions.json"
@@ -27,8 +32,9 @@ SESSIONS_FILE="${CONFIG_DIR:-$HOME/.config/deploys}/sessions.json"
 sessions_conf() {  # the settings with their defaults
   { cat "$SESSIONS_FILE" 2>/dev/null || echo '{}'; } | jq -c 'def n($d): if type == "number" and . >= 1 then floor else $d end;
     (if type == "object" then . else {} end)
-    | {repos: ([.repos[]? | strings] | unique), prefix: (.prefix // "claude/"), wait: (.wait | n(3)), idle: (.idle | n(20)), hours: (.hours | n(6))}' 2>/dev/null \
-    || echo '{"repos":[],"prefix":"claude/","wait":3,"idle":20,"hours":6}'
+    | {repos: ([.repos[]? | strings] | unique), prefix: (.prefix // "claude/"), wait: (.wait | n(3)), idle: (.idle | n(20)), hours: (.hours | n(6)),
+       orphan: (.orphan | n(24))}' 2>/dev/null \
+    || echo '{"repos":[],"prefix":"claude/","wait":3,"idle":20,"hours":6,"orphan":24}'
 }
 sessions_save() { json_keep "$SESSIONS_FILE"; jq . | atomic_write "$SESSIONS_FILE"; }
 
@@ -38,7 +44,7 @@ query($owner:String!,$name:String!,$refs:String!,$prs:Boolean!,$heads:Boolean!,$
  defaultBranchRef{name}
  pullRequests(first:100,after:$prAfter,orderBy:{field:UPDATED_AT,direction:DESC}) @include(if:$prs){pageInfo{hasNextPage endCursor} nodes{number title url state headRefName createdAt updatedAt mergedAt closedAt
   first:commits(first:1){nodes{commit{authoredDate}}} last:commits(last:1){nodes{commit{committedDate message}}}}}
- refs(refPrefix:$refs,first:100,after:$refAfter,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}) @include(if:$heads){pageInfo{hasNextPage endCursor} nodes{name target{... on Commit{committedDate authoredDate message}}}}}}
+ refs(refPrefix:$refs,first:100,after:$refAfter,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}) @include(if:$heads){pageInfo{hasNextPage endCursor} nodes{name associatedPullRequests{totalCount} target{... on Commit{committedDate authoredDate message}}}}}}
 GRAPHQL
 }
 
@@ -96,15 +102,39 @@ def link: (tostring | [scan("https://claude\\.ai/code/session_[A-Za-z0-9]+")][0]
          began: .first.nodes[0].commit.authoredDate, pushed: .last.nodes[0].commit.committedDate, opened: .createdAt,
          ended: (.mergedAt // .closedAt),
          minutes: (if $began == null then null else ((((.mergedAt // .closedAt) | t) // $now) - $began) / 60 | floor end),
-         idleMinutes: (if $s == "merged" or $s == "closed" then null else (($now - ([(.updatedAt | t), $pushed] | max)) / 60 | floor) end)} ]
+         idleMinutes: (if $s == "merged" or $s == "closed" then null else (($now - ([(.updatedAt | t), $pushed] | max)) / 60 | floor) end),
+         lastActivity: ([(.updatedAt | t), $pushed, ((.mergedAt // .closedAt) | t)] | map(select(. != null)) | max | todate)} ]
   + [ $d.refs.nodes[]? | ($d.refsPrefix + .name) as $b
       | select($b != $main and (($withPr | index($b)) | not))
       | (.target.committedDate | t) as $pushed | select($pushed != null and $pushed >= $from)
       | (($now - $pushed) / 60 | floor) as $idle
-      | {repo: $repo, branch: $b, state: (if $idle >= $c.idle then "stuck" else "pushed" end), title: (.target.message | split("\n")[0]),
+      | ((.associatedPullRequests.totalCount // null) == 0 and $idle >= $c.orphan * 60) as $orphan
+      | {repo: $repo, branch: $b, state: (if $orphan then "orphaned" elif $idle >= $c.idle then "stuck" else "pushed" end), title: (.target.message | split("\n")[0]),
          pr: null, url: null, session: (.target.message | link), began: .target.authoredDate, pushed: .target.committedDate,
-         opened: null, ended: null, minutes: ((($now - ((.target.authoredDate | t) // $pushed)) / 60) | floor), idleMinutes: $idle} ])
+         opened: null, ended: null, minutes: ((($now - ((.target.authoredDate | t) // $pushed)) / 60) | floor), idleMinutes: $idle,
+         lastActivity: ($pushed | todate)} ]
+  # Orphaned before the window: never a pull request (GitHub counts every state), no commit for `orphan` hours.
+  + ([ $d.refs.nodes[]? | ($d.refsPrefix + .name) as $b
+      | select($b != $main and (($withPr | index($b)) | not) and (.associatedPullRequests.totalCount // null) == 0)
+      | (.target.committedDate | t) as $pushed | select($pushed != null and $pushed < $from and ($now - $pushed) >= $c.orphan * 3600)
+      | {repo: $repo, branch: $b, state: "orphaned", title: (.target.message | split("\n")[0]), pr: null, url: null,
+         session: (.target.message | link), began: .target.authoredDate, pushed: .target.committedDate, opened: null, ended: null,
+         minutes: null, idleMinutes: ((($now - $pushed) / 60) | floor), lastActivity: ($pushed | todate)} ]
+     | sort_by(.pushed) | reverse | .[0:50]))
 JQ
+}
+
+# sessions_local: ["owner/name#branch"] (lower-case repo) of the branches Claude Code sessions on this Mac have checked out.
+# Tests (DEPLOYS_TESTING=1): DEPLOYS_SESSIONS_LOCAL is that array as JSON.
+sessions_local() {
+  if [ "${DEPLOYS_TESTING:-}" = 1 ] && [ -n "${DEPLOYS_SESSIONS_LOCAL+x}" ]; then printf '%s\n' "${DEPLOYS_SESSIONS_LOCAL:-[]}"; return; fi
+  declare -F lsess_snapshot >/dev/null || { echo '[]'; return 0; }
+  local cwd repo b
+  { lsess_snapshot 2>/dev/null | jq -r '.sessions[]?.cwd // empty' | sort -u | while IFS= read -r cwd; do
+      repo="$(git -C "$cwd" remote get-url origin 2>/dev/null | sed -E -n 's#^(https://|git@|ssh://git@)github\.com[:/]([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')"
+      b="$(git -C "$cwd" rev-parse --abbrev-ref HEAD 2>/dev/null)" || continue
+      [ -n "$repo" ] && [ "$b" != HEAD ] && printf '%s#%s\n' "$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')" "$b"
+    done; } | jq -Rsc 'split("\n") | map(select(length > 0)) | unique'
 }
 
 sessions_report() {  # sessions_report <hours or ""> <repo or "">: the whole answer as JSON
@@ -133,6 +163,7 @@ sessions_report() {  # sessions_report <hours or ""> <repo or "">: the whole ans
       ".[0] + (.[1] | {repo: \$r, data: ., now: \$now, conf: \$c} | $(sessions_jq))")"
   done
   rm -rf "${t:?}"
+  rows="$(jq -c --argjson l "$(sessions_local)" 'map(. + {local: (((.repo | ascii_downcase) + "#" + .branch) as $k | ($l | index($k)) != null)})' <<<"$rows")"
   printf '%s\n' "$rows" | jq --argjson errors "$errors" --argjson conf "$conf" --argjson now "$now" --argjson bundle "$bundle" '
     (sort_by(.ended // .pushed // .opened // "") | reverse) as $r
     | {at: ($now | todate), settings: ($conf | del(.repos)), repos: $conf.repos, errors: $errors,
@@ -143,22 +174,27 @@ sessions_report() {  # sessions_report <hours or ""> <repo or "">: the whole ans
                  mergedLastHour: ([$r[] | select(.state == "merged" and ((.ended | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) >= $now - 3600))] | length),
                  open: ([$r[] | select(.state == "open" or .state == "pushed")] | length),
                  waiting: ([$r[] | select(.state == "waiting")] | length), stuck: ([$r[] | select(.state == "stuck")] | length),
-                 closed: ([$r[] | select(.state == "closed")] | length)},
+                 closed: ([$r[] | select(.state == "closed")] | length),
+                 orphaned: ([$r[] | select(.state == "orphaned")] | length),
+                 cloudOnly: ([$r[] | select((.local | not) and (.state == "open" or .state == "waiting" or .state == "stuck" or .state == "pushed"))] | length)},
        sessions: $r}'
 }
 
 sessions_print() {  # stdin: the JSON of sessions_report
   jq -r '
     def ago: if . == null then "" else "\(.) min" end;
+    def quiet: if . < 2880 then "\(.) min" else "\(. / 1440 | floor) days" end;
     if (.repos | length) == 0 and (.sessions | length) == 0 then
       "No repo is watched. Add one: deploys sessions add <owner/name>"
     else
       "Cloud sessions of the last \(.settings.hours) h (\(.repos | join(", "))):",
-      "  \(.summary.mergedLastHour) merged in the last hour, \(.summary.waiting) waiting, \(.summary.stuck) stuck, \(.summary.open) open",
+      "  \(.summary.mergedLastHour) merged in the last hour, \(.summary.waiting) waiting, \(.summary.stuck) stuck, \(.summary.open) open"
+        + (if (.summary.cloudOnly // 0) > 0 then ", \(.summary.cloudOnly) running only in the cloud" else "" end)
+        + (if (.summary.orphaned // 0) > 0 then ", \(.summary.orphaned) orphaned (no pull request, no commit for \(.settings.orphan) h)" else "" end),
       (.errors[] | "  \(.repo): not read (\(.error | split("\n")[0]))"),
       (.bundle[]? | "  \(.repo): \(.sessions) sessions have open pull requests; bundle tasks into \(.bundleTo) at most"),
       (if (.sessions | length) == 0 then "  No session branch or pull request in this time." else empty end),
-      (.sessions[] | "  \(.state | ("        " + .)[-7:])  \(.branch)\(if .pr then "  #\(.pr)" else "" end)  \(.minutes | ago)\(if .idleMinutes then ", quiet \(.idleMinutes) min" else "" end)  \(.title // "" | .[0:60])")
+      (.sessions[] | "  \(.state | ("         " + .)[-8:])  \(.branch)\(if .pr then "  #\(.pr)" else "" end)  \(.minutes | ago)\(if .idleMinutes then ", quiet \(.idleMinutes | quiet)" else "" end)\(if .local then "  (on this Mac)" else "" end)  \(.title // "" | .[0:60])")
     end'
 }
 
@@ -198,15 +234,15 @@ sessions_main() {
       echo "Watched repos: $(sessions_conf | jq -r '.repos | if length == 0 then "none" else join(", ") end')"; return ;;
     repos)
       if [ "${json:-0}" = 1 ]; then sessions_conf | jq .; else sessions_conf | jq -r '"Watched repos: \(.repos | if length == 0 then "none" else join(", ") end)",
-        "Branch prefix: \(if .prefix == "" then "(every branch)" else .prefix end), waiting after \(.wait) min, stuck after \(.idle) min, window \(.hours) h"'; fi
+        "Branch prefix: \(if .prefix == "" then "(every branch)" else .prefix end), waiting after \(.wait) min, stuck after \(.idle) min, window \(.hours) h, orphaned after \(.orphan) h"'; fi
       return ;;
     set)
       case "${2:-}" in
         prefix) [[ "${3-}" =~ ^([A-Za-z0-9_.-]+/)*$ ]] || die_usage "deploys sessions set prefix <name/> (empty: every branch)"
                 sessions_conf | jq --arg v "${3-}" '.prefix = $v' | sessions_save ;;
-        wait|idle|hours) [[ "${3:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die_usage "deploys sessions set $2 <number, 1-9999>"
+        wait|idle|hours|orphan) [[ "${3:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die_usage "deploys sessions set $2 <number, 1-9999>"
                 sessions_conf | jq --arg k "$2" --argjson v "$3" '.[$k] = $v' | sessions_save ;;
-        *) die_usage "deploys sessions set prefix|wait|idle|hours <value>" ;;
+        *) die_usage "deploys sessions set prefix|wait|idle|hours|orphan <value>" ;;
       esac
       sessions_main repos; return ;;
   esac

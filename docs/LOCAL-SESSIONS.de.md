@@ -70,6 +70,24 @@ Cloud-Sitzungen, wie GitHub sie sieht (gemergt, wartend, hängend), zeigt `deplo
 die Dateien der Desktop-App sagen es, und GitHub sieht nur beobachtete Repos und nur Sitzungen, die schon gepusht haben.
 Deshalb steht im JSON „unbekannt“ statt einer geratenen Zahl. Details in [LOCAL-SESSIONS.md](LOCAL-SESSIONS.md).
 
+### Cloud-Sitzungen von GitHub aus: nur in der Cloud, verwaist
+
+`deploys sessions` leitet die Cloud-Sitzungen aus den `claude/`-Branches und Pull Requests der beobachteten Repos ab
+und zeigt so auch Sitzungen, die nie auf diesem Mac liefen. Jede Zeile trägt:
+
+- `lastActivity`: das Neueste aus letztem Commit, letzter Änderung des Pull Requests und seinem Merge oder Schließen.
+- `local`: `true`, wenn eine Claude-Code-Sitzung auf diesem Mac (`deploys local-sessions`) den Branch ausgecheckt hat.
+  Die anderen sind Sitzungen nur in der Cloud; `summary.cloudOnly` zählt die laufenden (offen, wartend, hängend,
+  gepusht), und der Text sagt „N running only in the cloud“. Zeilen dieses Macs enden mit „(on this Mac)“.
+- Zustand `orphaned` (verwaist): ein Branch, der nie einen Pull Request hatte (GitHub zählt offene, gemergte und
+  geschlossene) und seit `orphan` Stunden keinen Commit (24; `deploys sessions set orphan <h>`). Meist eine Sitzung, die
+  ohne einen endete oder abbrach. Verwaiste Branches stehen auch dann in der Liste, wenn sie älter als das Zeitfenster
+  sind (die neuesten 50 je Repo), und `summary.orphaned` zählt sie. Das Fenster „Cloud-Sessions“ zeigt sie mit einem
+  lila Zähler, meldet jeden einmal, wenn „Mitteilungen“ an ist, und bietet die Nachfrage zum Kopieren an. Gelöscht wird
+  nichts: den Branch zu entfernen, bleibt dir.
+
+`deploys overlap` und `deploys claude-quality` lesen dieselben Repos.
+
 ## Welche Sitzungen in die Cloud könnten
 
 ```bash
@@ -199,6 +217,9 @@ Kontoordner. Fehlt es, dient die `orgId` aus `claude auth status` als Ersatz.
 `tests/localsessions-tests.sh` läuft auf erfundenen Dateien: `DEPLOYS_LOCAL_SESSIONS_FIXTURE` (ein Ordner mit einer
 `ps`-Ausgabe), `DEPLOYS_LOCAL_SESSIONS_DIR` (die Sitzungsdateien), `DEPLOYS_CLAUDE_PROJECTS` (die Protokolle) und
 `DEPLOYS_LOCAL_SESSIONS_NOW` (die Uhr). Mit gesetztem `DEPLOYS_LOCAL_SESSIONS_FIXTURE` sendet `stop --yes` nichts.
+
+`tests/sessions-tests.sh` antwortet mit einem erfundenen `gh`; `DEPLOYS_SESSIONS_LOCAL` (nur mit `DEPLOYS_TESTING=1`) ist
+die JSON-Liste der `owner/name#branch`, die die Sitzungen auf diesem Mac ausgecheckt haben.
 
 `tests/desktopsessions-tests.sh` läuft auf erfundenen Kontoordnern mit erfundenen UUIDs: `DEPLOYS_DESKTOP_SESSIONS_BASE`
 (der Ordner `claude-code-sessions`), `DEPLOYS_LOCAL_SESSIONS_DIR` (die Live-Dateien), `DEPLOYS_DESKTOP_SESSIONS_FIXTURE`
