@@ -7,6 +7,7 @@ func runUI74ListPartAChecks() {
     runUI74ListPartA1(ud)
     runUI74ListPartA2()
     runUI74ListPartA3()
+    runUI74ListPartA4()
 }
 
 /// IDEEN-74 ui part A, 12–105: the first deploys named apart, pin order, the next snooze end, same changes as shown.
@@ -90,4 +91,40 @@ func runUI74ListPartA3() {
     check(SummaryWords.said(0, .building) == L("none building", "keins baut") && SummaryWords.said(0, .failed) == L("no failures", "keine Fehler")
           && SummaryWords.said(3, .waiting) == L("3 projects waiting", "3 Projekte warten") && SummaryWords.said(1, .prs) == L("1 PR waiting", "1 PR wartet"), "ui74 a3: spoken numbers")
     check(StatNumber.text(5) == "5" && StatNumber.text(12_345).count < "12345".count + 2 && StatNumber.text(12_345) != "12345", "ui74 a3: big numbers are formatted")
+}
+
+/// IDEEN-74 ui part A, 212–236: the deploy question's words, the first line of a message, the cause, the running time.
+func runUI74ListPartA4() {
+    check(RowWords.firstLine("Fix the header\n\nLong body") == "Fix the header", "ui74 a4: first line only")
+    let long = String(repeating: "x", count: 100)
+    check(RowWords.firstLine(long).count == 80 && RowWords.firstLine(long).hasSuffix("…"), "ui74 a4: cut at 80 with an ellipsis")
+    check(RowWords.elapsed(83) == "1:23" && RowWords.elapsed(3723) == "1:02:03" && RowWords.elapsed(-5) == "0:00", "ui74 a4: elapsed time")
+    var p = PhoneProject(provider: .render, id: "api-core", name: "api-core")
+    p.repo = "x/api"; p.branch = "main"; p.deployable = true; p.liveSha = "a"; p.headSha = "b"; p.pendingCommits = 2
+    p.headMsg = "Add the login\nwith a long body"; p.liveState = "live"; p.latestState = "build_failed"; p.latestAt = Date(timeIntervalSinceNow: -3 * 86400)
+    // Tuesday 10:00, no note: no warning lines.
+    var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+    let tuesday = cal.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 10))!
+    let ud = UserDefaults(suiteName: "ios-tests-ui74-a4-\(UUID().uuidString)")!
+    let s = p.deploySummary(now: tuesday, ud)
+    check(s.contains(L("pipeline minutes", "Pipeline-Minuten")) && !s.contains(L("build minutes", "Build-Minuten")), "ui74 a4: Render says pipeline minutes")
+    check(s.contains(L("(failed)", "(fehlgeschlagen)")), "ui74 a4: the last deploy failed, said")
+    check(!s.contains("long body") && s.contains("Add the login"), "ui74 a4: only the first line of the message")
+    ProjectNotes.set("not on Fridays", for: p.key, ud)
+    let n = p.deploySummary(now: tuesday, ud)
+    let lines = n.split(separator: "\n").map(String.init)
+    let noteAt = lines.firstIndex { $0.hasPrefix(L("Your note: ", "Deine Notiz: ")) }, goesAt = lines.firstIndex { $0.contains("api-core") || $0.contains("Render") }
+    check(noteAt != nil && goesAt != nil && noteAt! < goesAt!, "ui74 a4: warnings and the note come first")
+    var v = PhoneProject(provider: .vercel, id: "shop-web", name: "shop-web")
+    v.repo = "x/shop"; v.branch = "main"; v.deployable = true; v.liveSha = "a"; v.headSha = "b"; v.pendingCommits = 1; v.liveState = "READY"; v.latestState = "READY"
+    check(v.deploySummary(now: tuesday, ud).contains(L("build minutes", "Build-Minuten")), "ui74 a4: Vercel says build minutes")
+    check(PhoneProject(provider: .vercel, id: "z", name: "z").stateText.isEmpty == false, "ui74 a4: the state words are here for the tests")
+    // The cause comes from the failure log saved on this iPhone.
+    let logURL = LogCache.url
+    LogCache.url = FileManager.default.temporaryDirectory.appendingPathComponent("dc-ui74-a4-\(UUID().uuidString).json")
+    check(RowWords.cause(p) == nil, "ui74 a4: no saved log, no cause")
+    LogCache.save(BuildLog(lines: ["npm ERR! Cannot find module 'left-pad'"], errorAt: 0), project: p.key, deploy: p.latestId ?? "")
+    let cause = RowWords.cause(p, german: false)
+    check(cause == nil || (cause!.count <= 48 && !cause!.isEmpty), "ui74 a4: the cause is short")
+    LogCache.clear(); LogCache.url = logURL
 }

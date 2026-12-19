@@ -12,6 +12,7 @@ you switch it on**, and none of it deletes, ends or deploys anything: the script
 | Cleanup proposal, Sunday 18:20: the suggestions of `sys-watch` as a file and one notice | [cleanup-proposal.sh](cleanup-proposal.sh) | [app.deploycenter.example.cleanup-proposal.plist](app.deploycenter.example.cleanup-proposal.plist) | [claude-tasks/dc-cleanup-proposal.md](claude-tasks/dc-cleanup-proposal.md) |
 | Waiting sessions, every minute: `approvals --notify`, a push when a Claude Code session waits 2 min or more for your approval or answer, once per wait | [approvals-watch.sh](approvals-watch.sh) | [app.deploycenter.example.approvals-watch.plist](app.deploycenter.example.approvals-watch.plist) | – |
 | Day report, 18:40: `evening` and `sys-watch` in one file | [daily-report.sh](daily-report.sh) | [app.deploycenter.example.daily-report.plist](app.deploycenter.example.daily-report.plist) | [claude-tasks/dc-daily-report.md](claude-tasks/dc-daily-report.md) |
+| Double work, every 30 min: `overlap --notify`, each new pair of pull requests, session branches and local sessions with the same files or a similar title once | [overlap-watch.sh](overlap-watch.sh) | [app.deploycenter.example.overlap-watch.plist](app.deploycenter.example.overlap-watch.plist) | – |
 
 ## Switch one on with launchd
 

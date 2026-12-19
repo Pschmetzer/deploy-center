@@ -45,16 +45,20 @@ prüft dein Editor die Datei beim Tippen.
 
 | Schlüssel | Was er bewirkt |
 |---|---|
+| `$schema`, `version` | Wo der Editor das Schema findet; `version` ist immer 1 |
 | `approvals`, `health`, `window`, `freeze` auf oberster Ebene | Standardwerte für jedes Projekt, das aus diesem Repo deployt |
 | `projects.<name>` | Ein Vercel-Projekt oder ein Render-Dienst: `platform`, `repo` (Standard: dieses Repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Wird bei `deploys changed` und `deploy-changed` ausgelassen |
 | `groups.<name>` | Projekte, die zusammen deployt werden, in Reihenfolge. `deploys deploy shop` startet `shop-web`, sobald `shop-api` live ist |
 | `observers` | GitHub-Logins, die ansehen, aber nicht deployen dürfen |
-| `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours` (unten); Deploys am Mac lesen es nicht |
+| `iphone` | Was die iPhone-App darf: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (unten); Deploys am Mac lesen es nicht |
 | `releaseTrain` | Feste Tage und eine Uhrzeit, zu denen das Team gemeinsam ausliefert; `deploys release-train` zeigt die nächsten (unten) |
 | `requireRollbackPlan` | `true` oder eine Zahl von Tagen: ein Produktions-Deploy braucht einen erfolgreichen davor, zu dem er zurückrollen kann (unten) |
 | `changeNoteTemplate` | Das Format des Teams für die Change-Notiz, die die iPhone-App vor einem Deploy teilt ([Change-Management](CHANGE-MANAGEMENT.de.md)) |
 | `projects.<name>.freezeExempt` | `true`: der Freeze auf oberster Ebene dieser Datei gilt für dieses Projekt nicht (unten) |
+| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | Wie lange eine Freigabe gilt und was eine Bitte um Änderungen bewirkt (Teil 3) |
+| `projects.<name>.checks` | Pfade, die nach einem Deploy abgefragt werden (`deploys verify`) |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | Was Previews, Rollbacks und viele Projekte auf einmal brauchen, ein Ticket in der Änderung und Ausnahmen mit Ende ([POLICY.de.md](POLICY.de.md)) |
 
 `health` und `window` werden hier gespeichert und angezeigt. Die Prüfungen für sicheres Deployen nutzen sie (Health-Check
 nach einem Deploy, Deploy-Fenster). Diese Datei legt nur fest, was sie sind.
@@ -113,10 +117,32 @@ denselben Schlüssel mit denselben Regeln (`ios/App/ReleaseTrain.swift`, gegen d
 ```
 
 `allowDeploy: false` lehnt sie ab; `hours` (ein Fenster oder eine Liste davon) erlaubt sie nur darin. Ein Rollback vom
-iPhone bleibt erlaubt: Damit wird ein schlechter Deploy rückgängig gemacht. `allowDeploy` und `hours` eines Projekts
-ersetzen die der obersten Ebene einzeln. Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema
-prüfen ihn, und `deploys team ask` zeigt ihn. In `overrides.json` kann dieser Mac Deploys vom Handy nur abschalten
-(`allowDeploy: false`), nicht einschalten, und die Zeiten nicht ändern.
+iPhone bleibt erlaubt, weil damit ein schlechter Deploy rückgängig gemacht wird, außer `allowRollback` ist `false`.
+`biometricsOnly: true` verlangt Face ID oder Touch ID statt des Gerätecodes. `maxBulk` begrenzt einen Sammel-Deploy vom
+iPhone (1 bis 100 Projekte), und `breakGlassPerDay` (0 bis 10, nicht gesetzt: nie) erlaubt dem iPhone so oft am Tag einen
+Deploy durch einen Freeze oder ein geschlossenes Fenster, jedes Mal mit einem geschriebenen Grund, der als
+`deploy.breakglass` in sein Audit-Log geht (`deploys audit list --action force` zeigt sie neben den `--force`-Deploys des
+Macs). Break Glass übergeht nie einen Beobachter, eine fehlerhafte Datei, `allowDeploy: false` oder fehlende Freigaben. Die
+Schlüssel eines Projekts ersetzen die der obersten Ebene einzeln. Ein Team mit Bereitschafts-iPhone könnte schreiben
+(erfundene Namen):
+
+```json
+{
+  "approvals": 1,
+  "observers": ["intern-one"],
+  "iphone": { "allowDeploy": false, "allowRollback": true, "biometricsOnly": true },
+  "projects": {
+    "shop-web": { "iphone": { "allowDeploy": true, "maxBulk": 3, "breakGlassPerDay": 1,
+                              "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "08:00", "to": "18:00", "tz": "Europe/Berlin" } } }
+  }
+}
+```
+
+Die iPhone-App entscheidet nach diesen Regeln (`ios/App/TeamRules.swift`, dieselben Testfälle wie die CLI), sobald sie die
+Datei von GitHub liest, was sie noch nicht tut; ihre Rolle und die Grenzen des MDM gelten schon.
+Deploys am Mac lesen den Schlüssel nicht; `deploys team validate` und das Schema prüfen ihn, und `deploys team ask` zeigt
+ihn. In `overrides.json` kann dieser Mac nur verschärfen: Deploys oder Rollbacks vom Handy abschalten und Biometrie
+verlangen, nie umgekehrt, und Zeiten, `maxBulk` oder `breakGlassPerDay` nicht ändern.
 
 ### Welche Repos gelesen werden
 
@@ -168,6 +194,35 @@ Jeder Wert wird als `{"value": …, "from": …}` angezeigt. `from` ist `owner/r
 `vercel-repos.json`, `ignored.json`, `window.json`, `overrides.json`, `platform` oder `default`.
 Das JSON listet außerdem die gefundenen Dateien (`sources`, mit `stale` und `error`), die Gruppen, die
 Beobachter, wer du auf GitHub bist (`me`) und ob dieser Mac ein Beobachter ist (`readonly`).
+
+### Die Datei schützen: CODEOWNERS
+
+Wer `deploy-center.json` ändern kann, ändert die Regeln. Den Default-Branch schützen (die Datei wird nur von dort gelesen,
+nie aus einem anderen Zweig) und die Datei den Team-Admins geben:
+
+```text
+# .github/CODEOWNERS
+/deploy-center.json   @your-org/deploy-admins
+```
+
+Mit „Require review from Code Owners“ im Branch-Schutz ändert sich keine Regel ohne Admin. `deploys team doctor` sagt,
+wenn der Default-Branch nicht geschützt ist oder keine CODEOWNERS-Zeile die Datei abdeckt (`--json` für Skripte), und die
+iPhone-App warnt genauso. Ein Pull Request, der die Datei ändert, lässt sich in CI mit `deploys team validate` prüfen
+([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
+zeigt, was die Änderung für welches Projekt bedeutet.
+
+### iPhone und Mac: wer liest was
+
+| Regel | Mac (`deploys`, App) | iPhone-App |
+| --- | --- | --- |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | ja | ja |
+| `freeze`, `window` | ja | ja |
+| `observers` | ja | ja (braucht einen GitHub-Token für den Login) |
+| `iphone.allowDeploy`, `iphone.hours` | nein | ja |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | ja ([POLICY.de.md](POLICY.de.md)) |
+| `--force "Grund"` an fehlender Freigabe oder Fenster vorbei | ja, im Team-Journal | nein: das iPhone übergeht nie |
+| `health`, `checks`, `groups`, `releaseTrain` | ja | angezeigt, wo die App sie zeigt |
+| MDM-Einstellungen der Firma | nein | ja, und sie verschärfen nur |
 
 ## 2. Beobachter-Modus
 

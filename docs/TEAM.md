@@ -43,16 +43,20 @@ your editor checks the file as you type.
 
 | Key | What it does |
 |---|---|
+| `$schema`, `version` | Where the editor finds the schema; `version` is always 1 |
 | `approvals`, `health`, `window`, `freeze` at the top | Defaults for every project that deploys from this repo |
 | `projects.<name>` | One Vercel project or Render service: `platform`, `repo` (default: this repo), `branch`, `health`, `window`, `freeze`, `approvals`, `ignored` |
 | `ignored` | Left out of `deploys changed` and `deploy-changed` |
 | `groups.<name>` | Projects deployed together, in order. `deploys deploy shop` starts `shop-web` once `shop-api` is live |
 | `observers` | GitHub logins that may look but not deploy |
-| `iphone` | What the iPhone app may do: `allowDeploy`, `hours` (below); deploys on a Mac do not read it |
+| `iphone` | What the iPhone app may do: `allowDeploy`, `hours`, `allowRollback`, `biometricsOnly`, `maxBulk`, `breakGlassPerDay` (below); deploys on a Mac do not read it |
 | `releaseTrain` | Fixed days and a time the team ships together; `deploys release-train` shows the next ones (below) |
 | `requireRollbackPlan` | `true` or a number of days: a production deploy needs a successful one before it to roll back to (below) |
 | `changeNoteTemplate` | The team's format of the change note the iPhone app shares before a deploy ([Change management](CHANGE-MANAGEMENT.md#a-change-note)) |
 | `projects.<name>.freezeExempt` | `true`: the freeze at the top of this file does not hold for that project (below) |
+| `approvalsValidHours`, `blockOnChangesRequested`, `dismissStale` | How long an approval counts, and what a request for changes does (part 3) |
+| `projects.<name>.checks` | Paths asked after a deploy (`deploys verify`) |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | What previews, rollbacks and many projects at once need, a ticket in the change, and exceptions with an end ([POLICY.md](POLICY.md)) |
 
 `health` and `window` are stored and shown here. The safe-deploy checks use them (health check
 after a deploy, deploy windows). This file only says what they are.
@@ -109,9 +113,31 @@ app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested
 ```
 
 `allowDeploy: false` refuses them; `hours` (a window, or a list of them) allows them only inside it. A rollback from the
-phone stays allowed: it is how a bad deploy is undone. A project's `allowDeploy` and `hours` replace the top's one by one.
+phone stays allowed, because it is how a bad deploy is undone, unless `allowRollback` is `false`. `biometricsOnly: true`
+asks for Face ID or Touch ID, not the device passcode. `maxBulk` caps a bulk deploy from the phone (1 to 100 projects), and
+`breakGlassPerDay` (0 to 10, not set: never) lets the phone deploy through a freeze or a closed window that many times a
+day, each time with a written reason that goes into its audit log as `deploy.breakglass` (`deploys audit list --action
+force` lists them with the Mac's `--force` deploys). Break glass never passes an observer, a broken file, `allowDeploy:
+false` or missing approvals. A project's keys replace the top's one by one. A team with an on-call phone might write
+(made-up names):
+
+```json
+{
+  "approvals": 1,
+  "observers": ["intern-one"],
+  "iphone": { "allowDeploy": false, "allowRollback": true, "biometricsOnly": true },
+  "projects": {
+    "shop-web": { "iphone": { "allowDeploy": true, "maxBulk": 3, "breakGlassPerDay": 1,
+                              "hours": { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "08:00", "to": "18:00", "tz": "Europe/Berlin" } } }
+  }
+}
+```
+
+The iPhone app decides with these rules (`ios/App/TeamRules.swift`, the same test cases as the CLI) once it reads the file
+from GitHub, which it does not do yet; its role and the MDM's limits apply already.
 Deploys on a Mac do not read the key; `deploys team validate` and the schema check it, and `deploys team ask` shows it.
-In `overrides.json` this Mac can only turn phone deploys off (`allowDeploy: false`), not on, and cannot change the hours.
+In `overrides.json` this Mac can only tighten it: turn phone deploys or rollbacks off and ask for biometrics, never the
+reverse, and it cannot change the hours, `maxBulk` or `breakGlassPerDay`.
 
 ### Which repos are read
 
@@ -163,6 +189,35 @@ Every value is shown as `{"value": …, "from": …}`. `from` is `owner/repo:dep
 `vercel-repos.json`, `ignored.json`, `window.json`, `overrides.json`, `platform` or `default`.
 The JSON also lists the files found (`sources`, with `stale` and `error`), the groups, the
 observers, who you are on GitHub (`me`) and whether this Mac is an observer (`readonly`).
+
+### Protect the file: CODEOWNERS
+
+Whoever can change `deploy-center.json` can change the rules. Protect the default branch (the file is read from there,
+never from another branch) and let the team admins own the file:
+
+```text
+# .github/CODEOWNERS
+/deploy-center.json   @your-org/deploy-admins
+```
+
+With "Require review from Code Owners" in the branch protection, no rule changes without an admin. `deploys team doctor`
+says when the default branch is not protected or no CODEOWNERS line covers the file (`--json` for scripts), and the
+iPhone app warns the same way. A pull request that changes the file can be checked with `deploys team validate` in CI
+([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
+shows what the change does for which project.
+
+### iPhone and Mac: who reads what
+
+| Rule | Mac (`deploys`, app) | iPhone app |
+| --- | --- | --- |
+| `approvals`, `approvalsValidHours`, `blockOnChangesRequested` | yes | yes |
+| `freeze`, `window` | yes | yes |
+| `observers` | yes | yes (needs a GitHub token to know the login) |
+| `iphone.allowDeploy`, `iphone.hours` | no | yes |
+| `requireTicket`, `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
+| `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
+| `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
+| The company's MDM settings | no | yes, and they only tighten |
 
 ## 2. Observer mode
 

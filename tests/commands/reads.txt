@@ -30,6 +30,7 @@ ci
 ci-health
 ci-minutes
 claim
+claude-quality
 claude-usage
 clean
 cloud-fit
@@ -133,6 +134,7 @@ open
 opus-saver
 outages
 overdue
+overlap
 overview
 owners
 page-weight

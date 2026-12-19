@@ -196,6 +196,19 @@ Anheftungen, Stummschaltungen und Notizen bleiben auf dem Gerät: ein zweites iP
 | Render | Viewer | Developer oder Admin |
 | GitHub | Lesezugriff auf Contents, Pull requests, Commit statuses und Checks | dasselbe (das iPhone pusht nie) |
 
+### Rollen auf dem iPhone
+
+Das iPhone kennt sechs Rollen: Beobachter (schaut nur), Notfall (rollt zurück und bricht ab), Entwickler (Previews),
+Release-Manager (Produktion, ein Projekt nach dem anderen), Deployer (alles außer den Regeln) und Admin. Heute kommt die
+Rolle vom MDM deiner Organisation (`role`: `viewer`, `deployer` oder `admin`); ohne MDM deployt das iPhone wie bisher.
+Jeder Deploy, Rollback, Abbruch und jede Render-Dienstaktion fragt sie vor Face ID, und eine Ablehnung nennt Rolle und
+Herkunft. Sobald das iPhone `deploy-center.json` liest und in den Einstellungen eine Rolle anbietet, gewinnt die strengste
+davon: jede kann nur Rechte wegnehmen.
+
+Die Rolle ist keine Zugriffskontrolle: der Schlüssel kann, was seine Rolle beim Anbieter erlaubt. Ein iPhone, das nur
+schauen soll, bekommt dort einen Schlüssel mit Viewer-Rolle. Vercel hat kein Lese-Token, darum den Schlüssel mit einem
+Team-Mitglied in der Viewer-Rolle erstellen; bei Render reicht Viewer, bei GitHub ein Token mit Lesezugriff.
+
 Die Rolle beim Anbieter ist die echte Grenze: das iPhone blendet einen Deploy-Knopf aus, der nur ein 403 bekäme. Ein
 GitHub-Token, das eine Organisation nicht sieht, lässt deren Pull Requests leer; die App nennt die Organisation.
 
