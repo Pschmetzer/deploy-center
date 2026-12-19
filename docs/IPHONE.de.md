@@ -149,6 +149,38 @@ vorher nach Face ID oder dem Code.
   Check-Run kann dann fehlen. Die Einstellungen warnen, wenn ein klassisches Token einen schreibenden Scope hat (`repo`,
   `public_repo`, `workflow` und ähnliche).
 
+## Konten und Teams
+
+Die App liest einen Schlüssel je Anbieter. Ein Vercel-Schlüssel liest das daneben eingetragene Team (oder das einzige
+Team des Schlüssels); der Mac gibt sein Team mit, und ein Mac, der mehrere Teams liest, kann die Liste mitgeben. Ein
+Projekt wird an der ID des Anbieters erkannt (`Vercel/prj_…`), darum teilen sich zwei Projekte namens `shop` in zwei
+Teams nie eine Anheftung, eine Stummschaltung oder eine Notiz.
+
+Mehrere Konten je Anbieter (ein Etikett wie „Kunde Nord“, eine Farbe, pausieren, entfernen) sind in der Logik der App
+vorbereitet und kommen in einer späteren Version in die Einstellungen. Was dafür schon feststeht:
+
+- höchstens 20 Konten, jedes mit eigenem Etikett; zwei Konten mit gleichem Etikett werden genannt;
+- jeder Kontoschlüssel hat einen eigenen Schlüsselbund-Eintrag, und der Schlüssel einer älteren Version zieht ohne
+  Verlust dorthin um;
+- ein Konto entfernen löscht nur dessen Schlüssel und Cache; „Gerät abgeben“ löscht alle Schlüssel, Einstellungen und Dateien;
+- eine exportierte Einstellungsdatei trägt Etiketten, nie Schlüssel, und kein Etikett eines als Firmenkonto markierten
+  Kontos; ein Import legt Konten pausiert an, damit nichts gelesen wird, bevor du einen Schlüssel eintippst;
+- ein Konto, das 60 Tage nicht benutzt wurde, wird zum Entfernen angeboten, und die Diagnose zählt Konten je Anbieter,
+  ohne Namen.
+
+Anheftungen, Stummschaltungen und Notizen bleiben auf dem Gerät: ein zweites iPhone mit denselben Schlüsseln hat eigene.
+
+### Welche Rolle jeder Anbieter braucht
+
+| Anbieter | Zum Ansehen | Zum Deployen und Zurückrollen |
+|---|---|---|
+| Vercel | jede Team-Rolle, auch Viewer | Member, Developer (nur Previews) oder Owner; Viewer und Billing nicht |
+| Render | Viewer | Developer oder Admin |
+| GitHub | Lesezugriff auf Contents, Pull requests, Commit statuses und Checks | dasselbe (das iPhone pusht nie) |
+
+Die Rolle beim Anbieter ist die echte Grenze: das iPhone blendet einen Deploy-Knopf aus, der nur ein 403 bekäme. Ein
+GitHub-Token, das eine Organisation nicht sieht, lässt deren Pull Requests leer; die App nennt die Organisation.
+
 ## Was die iPhone-App nicht kann
 
 | Fehlt | Warum |

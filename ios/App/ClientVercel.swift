@@ -26,6 +26,33 @@ struct Vercel {
         return (teams.count == 1 ? teams[0].str("id") : nil, teams.count)
     }
 
+    /// A team of the token (ideas 74 A1, A33, A40): its role there and its plan.
+    struct TeamInfo: Equatable {
+        var id: String
+        var name: String
+        var role: String?       // OWNER, MEMBER, DEVELOPER, VIEWER, BILLING …
+        var plan: String?       // hobby, pro, enterprise
+        var mayDeploy: Bool { ProviderRole.vercelMayDeploy(role) }
+        var hobby: Bool { plan?.lowercased() == "hobby" }
+    }
+
+    static func teamInfos(_ r: JSON?) -> [TeamInfo] {
+        ((r?["teams"] as? [JSON]) ?? []).compactMap { t in
+            guard let id = t.str("id") else { return nil }
+            return TeamInfo(id: id, name: t.str("name") ?? t.str("slug") ?? id, role: t.str("membership.role"), plan: t.str("billing.plan"))
+        }
+    }
+
+    /// Every team of the token, so a company's projects in several teams can all be read.
+    static func teams(token: String, session: URLSession = HTTP.defaultSession) async throws -> [TeamInfo] {
+        teamInfos(try await HTTP(base: "https://api.vercel.com", token: token, session: session).get("/v2/teams?limit=100") as? JSON)
+    }
+
+    static func hobbyNote(_ plan: String?) -> String? {
+        plan?.lowercased() == "hobby" ? L("A Hobby account: team features (roles, approvals, audit log) are not there.",
+                                          "Ein Hobby-Konto: Teamfunktionen (Rollen, Freigaben, Audit-Log) gibt es dort nicht.") : nil
+    }
+
     /// The name of the team this client was made for; throws when the id is no team of the token.
     func teamName() async throws -> String {
         let id = team ?? ""

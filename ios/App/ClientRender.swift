@@ -34,6 +34,16 @@ struct Render {
         return L("Workspaces: ", "Workspaces: ") + (owners.isEmpty ? "–" : owners.joined(separator: ", "))
     }
 
+    /// The workspaces of the key (ideas 74 A9), to pick one per account.
+    struct Owner: Equatable { var id: String; var name: String; var type: String? }
+    static func ownerList(_ list: [JSON]?) -> [Owner] {
+        (list ?? []).compactMap { o in
+            guard let id = o.str("owner.id") else { return nil }
+            return Owner(id: id, name: o.str("owner.name") ?? o.str("owner.email") ?? id, type: o.str("owner.type"))
+        }
+    }
+    func owners() async throws -> [Owner] { Self.ownerList(try await http.get("/owners?limit=100") as? [JSON]) }
+
     /// The services, and notes on what could not be read completely.
     func projects() async throws -> (list: [PhoneProject], notes: [String]) {
         var all: [JSON] = [], cursor: String? = nil
