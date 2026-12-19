@@ -1054,67 +1054,67 @@ Barrierefreiheits-Modifier, braucht Simulator oder Gerät; bleibt für die lokal
 ### KeyHealthView (ios/App/KeyHealthView.swift)
 
 951. ✅ `ios/App/KeyHealth.swift:14` — Limits liegen nur im Speicher; nach App-Start steht überall „noch nicht gesehen“. `Limit` ist `Codable`: in UserDefaults spiegeln, mit Test. Nutzen: Seite sofort aussagekräftig. · S · Cloud — erledigt: KeyHealth-Limits in UserDefaults gespiegelt (defaults, dropMemory), Test
-952. `ios/App/KeyHealthView.swift:7` — Hosts-Liste fest; Zeile für GitHub erscheint auch ohne GitHub-Schlüssel mit „noch nicht gesehen“; nur Hosts mit Schlüssel zeigen. Nutzen: kein Rauschen. · S · Mac
+952. ✅ `ios/App/KeyHealthView.swift:7` — Hosts-Liste fest; Zeile für GitHub erscheint auch ohne GitHub-Schlüssel mit „noch nicht gesehen“; nur Hosts mit Schlüssel zeigen. Nutzen: kein Rauschen. · S · Mac — erledigt: nur Hosts mit Schlüssel (KeyHealth.hosts)
 953. ✅ `ios/App/KeyHealthView.swift:11` — Abschnittstitel „Limits seen in the last answers“ → „API calls left“ / „Übrige API-Aufrufe“. Nutzen: sagt, worum es geht. · S · Cloud — erledigt: Abschnittstitel Übrige API-Aufrufe
-954. `ios/App/KeyHealthView.swift:16` — „4.500 of 5.000 left“ ohne Zurücksetz-Zeit; `resetAt` ist da: „· resets 14:05“ / „· neu ab 14:05“. Nutzen: Wann wieder voll. · S · Mac
+954. ✅ `ios/App/KeyHealthView.swift:16` — „4.500 of 5.000 left“ ohne Zurücksetz-Zeit; `resetAt` ist da: „· resets 14:05“ / „· neu ab 14:05“. Nutzen: Wann wieder voll. · S · Mac — erledigt: „· neu ab 14:05“ (KeyHealth.limitLine)
 955. ✅ `ios/App/KeyHealth.swift:38` — Text-Funktion `limitText(_:now:)` („4,500 of 5,000 left, resets in 12 min“) mit Zahlformat und Test. Nutzen: Grundlage, testbar. · S · Cloud — erledigt: KeyHealth.limitText(_:now:) mit Tausendertrennzeichen, Test
-956. `ios/App/KeyHealthView.swift:16` — Zahlen ohne Tausendertrennung („4500 von 5000“); `formatted()` mit `appLocale`. Nutzen: lesbar. · S · Mac
-957. `ios/App/KeyHealthView.swift:17` — Niedriger Stand nur farbig; `ProgressView(value:)` als Balken und Icon `exclamationmark.triangle` bei low. Nutzen: ohne Farbe erkennbar. · S · Mac
-958. `ios/App/KeyHealthView.swift:17` — `seen` (wann gemessen) wird nicht gezeigt; „seen 3 min ago“ / „vor 3 Min. gesehen“. Nutzen: Alter des Werts. · S · Mac
-959. `ios/App/KeyHealthView.swift:19` — `LocalizedStringKey(name)` bei „not seen“, `Text(name)` sonst; einheitlich `Text(verbatim:)`. Nutzen: kein ungewollter Lokalisierungs-Lookup. · S · Mac
+956. ✅ `ios/App/KeyHealthView.swift:16` — Zahlen ohne Tausendertrennung („4500 von 5000“); `formatted()` mit `appLocale`. Nutzen: lesbar. · S · Mac — erledigt: Zahlen mit appLocale gruppiert
+957. ✅ `ios/App/KeyHealthView.swift:17` — Niedriger Stand nur farbig; `ProgressView(value:)` als Balken und Icon `exclamationmark.triangle` bei low. Nutzen: ohne Farbe erkennbar. · S · Mac — erledigt: Balken und Warn-Symbol bei knapp
+958. ✅ `ios/App/KeyHealthView.swift:17` — `seen` (wann gemessen) wird nicht gezeigt; „seen 3 min ago“ / „vor 3 Min. gesehen“. Nutzen: Alter des Werts. · S · Mac — erledigt: „vor 3 Min. gesehen“
+959. ✅ `ios/App/KeyHealthView.swift:19` — `LocalizedStringKey(name)` bei „not seen“, `Text(name)` sonst; einheitlich `Text(verbatim:)`. Nutzen: kein ungewollter Lokalisierungs-Lookup. · S · Mac — erledigt: Text(verbatim:) überall
 960. ✅ `ios/App/KeyHealthView.swift:19` — „not seen yet“ → „no answer read yet“ / „noch keine Antwort gelesen“. Nutzen: erklärt, warum leer. · S · Cloud — erledigt: noch keine Antwort gelesen
 961. ✅ `ios/App/KeyHealthView.swift:25` — `k.rawValue.capitalized` ergibt „Github“ (falsch geschrieben) und „Vercel“; Anzeigenamen „GitHub“, „Vercel“, „Render“ als `displayName` an `TokenKey`. Nutzen: korrekter Markenname. · S · Mac — erledigt: „GitHub“
-962. `ios/App/KeyHealthView.swift:23` — Keine gespeicherten Schlüssel: Abschnitt leer mit nur Fußzeile; Zeile „No keys saved“ / „Keine Schlüssel gespeichert“ mit Link zu Einstellungen. Nutzen: kein leerer Abschnitt. · S · Mac
+962. ✅ `ios/App/KeyHealthView.swift:23` — Keine gespeicherten Schlüssel: Abschnitt leer mit nur Fußzeile; Zeile „No keys saved“ / „Keine Schlüssel gespeichert“ mit Link zu Einstellungen. Nutzen: kein leerer Abschnitt. · S · Mac — erledigt: „Keine Schlüssel gespeichert“ führt zurück zu den Einstellungen
 963. ✅ `ios/App/KeyHealth.swift:48` — Text `ageText(days:)`: 0 → „today“ / „heute“, 1 → „yesterday“ / „gestern“, sonst „\(n) days ago“ mit Test. Nutzen: kein „vor 0 Tagen“/„vor 1 Tagen“. · S · Cloud — erledigt: KeyHealth.ageText(days:), Test
 964. ✅ `ios/App/KeyHealthView.swift:27` — „saved 1 days ago“ / „vor 1 Tagen gespeichert“ Plural falsch; neue `ageText` nutzen. Nutzen: korrekte Grammatik. · S · Mac — erledigt: heute/gestern/vor n Tagen
 965. ✅ `ios/App/KeyHealthView.swift:27` — „saved earlier“ / „früher gespeichert“ für Schlüssel vom Mac ohne Datum; „saved before this was tracked“ / „gespeichert, bevor das Alter gemerkt wurde“. Nutzen: erklärt fehlendes Datum. · S · Cloud — erledigt: fehlendes Datum erklärt
-966. `ios/App/KeyHealthView.swift:28` — Alter über 90 Tage nur in Warnfarbe; Zeile tippbar „Replace key …“ / „Schlüssel ersetzen …“ (öffnet Schlüssel-Formular). Nutzen: direkter Weg. · S · Mac
-967. `ios/App/KeyHealthView.swift:28` — Schlüssel vom Mac (iPhone-Link) und eigene sind nicht unterschieden; Herkunft „from your Mac“ / „vom Mac“ zeigen. Nutzen: wo erneuern. · S · Mac
-968. `ios/App/KeyHealthView.swift:34` — „Das GitHub-Token ist abgelaufen.“ ohne Handlung; Knopf „Create a new token“ / „Neues Token erstellen“ (github.com/settings/tokens). Nutzen: Ausweg. · S · Mac
+966. ✅ `ios/App/KeyHealthView.swift:28` — Alter über 90 Tage nur in Warnfarbe; Zeile tippbar „Replace key …“ / „Schlüssel ersetzen …“ (öffnet Schlüssel-Formular). Nutzen: direkter Weg. · S · Mac — erledigt: alter Schlüssel: Zeile „Schlüssel ersetzen …“ führt zu den Einstellungen
+967. ✅ `ios/App/KeyHealthView.swift:28` — Schlüssel vom Mac (iPhone-Link) und eigene sind nicht unterschieden; Herkunft „from your Mac“ / „vom Mac“ zeigen. Nutzen: wo erneuern. · S · Mac — erledigt: Schlüssel vom Mac als „vom Mac · dort erneuern“
+968. ✅ `ios/App/KeyHealthView.swift:34` — „Das GitHub-Token ist abgelaufen.“ ohne Handlung; Knopf „Create a new token“ / „Neues Token erstellen“ (github.com/settings/tokens). Nutzen: Ausweg. · S · Mac — erledigt: Link „Neues Token erstellen“
 969. ✅ `ios/App/KeyHealth.swift:40` — `.soon(days: 0)` ergibt „endet in 0 Tagen“; Text-Funktion `expiryText` (heute/morgen/in n Tagen) mit Test. Nutzen: korrekter Text. · S · Cloud — erledigt: KeyHealth.expiryText, Test
-970. `ios/App/KeyHealthView.swift:35` — „ends in 1 days“ Plural falsch; `expiryText` nutzen. Nutzen: Grammatik. · S · Mac
-971. `ios/App/KeyHealthView.swift:36` — Ablaufdatum nur als „in 40 Tagen“; zusätzlich Datum „(30 Jan)“. Nutzen: in Kalender übernehmbar. · S · Mac
-972. `ios/App/KeyHealthView.swift:36` — Erinnerung: Knopf „Remind me 7 days before“ / „7 Tage vorher erinnern“ (lokale Mitteilung). Nutzen: Ablauf nicht verpassen. · M · Mac
+970. ✅ `ios/App/KeyHealthView.swift:35` — „ends in 1 days“ Plural falsch; `expiryText` nutzen. Nutzen: Grammatik. · S · Mac — erledigt: expiryText statt eigenem Plural
+971. ✅ `ios/App/KeyHealthView.swift:36` — Ablaufdatum nur als „in 40 Tagen“; zusätzlich Datum „(30 Jan)“. Nutzen: in Kalender übernehmbar. · S · Mac — erledigt: Datum in Klammern (KeyHealth.expiryLine)
+972. ✅ `ios/App/KeyHealthView.swift:36` — Erinnerung: Knopf „Remind me 7 days before“ / „7 Tage vorher erinnern“ (lokale Mitteilung). Nutzen: Ablauf nicht verpassen. · M · Mac — erledigt: lokale Erinnerung 7 Tage vorher (KeyReminder)
 973. ✅ `ios/App/KeyHealthView.swift:39` — Fußzeile „sollte erneuert werden“ → „lohnt sich zu erneuern“ entspricht dem Englischen „is worth replacing“. Nutzen: gleicher Ton. · S · Cloud — erledigt: Fußzeile im Ton angeglichen
-974. `ios/App/KeyHealthView.swift:41` — Kein Pull-to-refresh (liest nichts neu, laut Kopf); Hinweis in der Fußzeile „Updated as the app reads“ / „Aktualisiert sich, während die App liest“. Nutzen: Erwartung klar. · S · Mac
-975. `ios/App/KeyHealthView.swift:41` — Werte ändern sich nicht live, weil `KeyHealth` kein Observable ist; `TimelineView(.periodic(by: 10))` um die Liste. Nutzen: aktuelle Werte. · S · Mac
-976. `ios/App/KeyHealthView.swift:10` — Bei AX5 werden „4500 von 5000 übrig“ und Hostname gequetscht; LabeledContent ab AX als VStack. Nutzen: kein Abschneiden. · S · Mac
-977. `ios/App/KeyHealthView.swift:10` — Rechte des GitHub-Tokens (Scopes aus `x-oauth-scopes`) anzeigen, ohne Token selbst. Nutzen: fehlende Rechte erkennen. · M · Mac
+974. ✅ `ios/App/KeyHealthView.swift:41` — Kein Pull-to-refresh (liest nichts neu, laut Kopf); Hinweis in der Fußzeile „Updated as the app reads“ / „Aktualisiert sich, während die App liest“. Nutzen: Erwartung klar. · S · Mac — erledigt: Fußzeile „Aktualisiert sich, während die App liest“
+975. ✅ `ios/App/KeyHealthView.swift:41` — Werte ändern sich nicht live, weil `KeyHealth` kein Observable ist; `TimelineView(.periodic(by: 10))` um die Liste. Nutzen: aktuelle Werte. · S · Mac — erledigt: TimelineView 10 s
+976. ✅ `ios/App/KeyHealthView.swift:10` — Bei AX5 werden „4500 von 5000 übrig“ und Hostname gequetscht; LabeledContent ab AX als VStack. Nutzen: kein Abschneiden. · S · Mac — erledigt: StackedWhenLarge
+977. ✅ `ios/App/KeyHealthView.swift:10` — Rechte des GitHub-Tokens (Scopes aus `x-oauth-scopes`) anzeigen, ohne Token selbst. Nutzen: fehlende Rechte erkennen. · M · Mac — erledigt: Rechte aus x-oauth-scopes
 978. ✅ `ios/App/KeyHealth.swift:19` — `note` liest zusätzlich `x-oauth-scopes` (nur Namen der Rechte) und speichert sie; Test. Nutzen: Grundlage für den Punkt davor. · S · Cloud — erledigt: KeyHealth.scopes(host:) aus x-oauth-scopes, Test
-979. `ios/App/KeyHealthView.swift:10` — VoiceOver: Low-Zustand per `accessibilityValue(L("low", "knapp"))`. Nutzen: Zustand ohne Farbe. · S · Mac
-980. `ios/App/KeyHealthView.swift:23` — Vercel-Team-Schlüssel ausgeblendet; stattdessen Team-Name/Kennung als eigene Zeile „Vercel team“ / „Vercel-Team“ (nicht geheim). Nutzen: weiß, welches Team gelesen wird. · S · Mac
+979. ✅ `ios/App/KeyHealthView.swift:10` — VoiceOver: Low-Zustand per `accessibilityValue(L("low", "knapp"))`. Nutzen: Zustand ohne Farbe. · S · Mac — erledigt: accessibilityValue „knapp“
+980. ✅ `ios/App/KeyHealthView.swift:23` — Vercel-Team-Schlüssel ausgeblendet; stattdessen Team-Name/Kennung als eigene Zeile „Vercel team“ / „Vercel-Team“ (nicht geheim). Nutzen: weiß, welches Team gelesen wird. · S · Mac — erledigt: Zeile „Vercel-Team“ (verborgen bei Namen verbergen)
 
 ### PhoneHealthCard (ios/App/HealthViews.swift)
 
-981. `ios/App/HealthViews.swift:9` — `outages` und `average` lesen `HistoryCache.load` für alle Projekte je Neuzeichnen von der Platte (zweimal); in `@State` cachen und bei `store.projects`-Änderung neu rechnen. Nutzen: flüssige Liste. · M · Mac
-982. `ios/App/HealthViews.swift:14` — Zeile „Zustand B · 72 von 100 (beobachten) · 5 Projekte gelesen“ zu lang, bei AX5 vierzeilig; zwei Zeilen (Note groß, Rest klein). Nutzen: lesbar. · S · Mac
+981. ✅ `ios/App/HealthViews.swift:9` — `outages` und `average` lesen `HistoryCache.load` für alle Projekte je Neuzeichnen von der Platte (zweimal); in `@State` cachen und bei `store.projects`-Änderung neu rechnen. Nutzen: flüssige Liste. · M · Mac — erledigt: HealthMemo: einmal je Listenstand bzw. Minute, eine Datei-Lesung je Projekt
+982. ✅ `ios/App/HealthViews.swift:14` — Zeile „Zustand B · 72 von 100 (beobachten) · 5 Projekte gelesen“ zu lang, bei AX5 vierzeilig; zwei Zeilen (Note groß, Rest klein). Nutzen: lesbar. · S · Mac — erledigt: zwei Zeilen: Note groß, Rest klein
 983. ⏭ `ios/App/InsightsLogic.swift:7` — Schwellen 80/50 und Wörter „gut/beobachten/schlecht“ stehen in der View; `HealthGrade.word(score)` und `HealthGrade.icon(score)` in die Logik mit Test. Nutzen: eine Quelle, testbar. · S · Cloud — übersprungen: Ohne Umbau der View blieben die Schwellen dort; eine zweite Quelle wäre schlechter als eine.
 984. ✅ `ios/App/HealthViews.swift:15` — „watch“ / „beobachten“ → „fair“ / „mittel“ (Adjektiv wie „gut/schlecht“). Nutzen: gleiche Wortart. · S · Cloud — erledigt: Wortart angeglichen (mittel)
 985. ⏭ `ios/App/HealthViews.swift:14` — „Health“ / „Zustand“: „Zustand“ ist mehrdeutig (Status ist auch Zustand); „Gesundheit“ / „Health“ oder „Deploy-Note“. Nutzen: eindeutig. · S · Cloud — übersprungen: Die Mac-App nennt es ebenfalls „Zustand“ (HealthCard), dazu „Zustandsnote“ in den Einblicken; nur am iPhone ändern wäre uneinheitlich.
-986. `ios/App/HealthViews.swift:17` — Herz-Icons (heart, heart.slash) unterscheiden sich kaum; zusätzlich Note-Buchstabe im Kreis. Nutzen: erkennbar. · S · Mac
+986. ✅ `ios/App/HealthViews.swift:17` — Herz-Icons (heart, heart.slash) unterscheiden sich kaum; zusätzlich Note-Buchstabe im Kreis. Nutzen: erkennbar. · S · Mac — erledigt: Note-Buchstabe im Kreis
 987. ⏭ `ios/App/HealthViews.swift:13` — Note nicht erklärt; Tipp öffnet Popover „How the score is made“ / „So entsteht die Note“ (Formel aus HealthFormula). Nutzen: Vertrauen. · M · Mac — doppelt zu IDEEN-73 59
-988. `ios/App/HealthViews.swift:13` — Note ohne Trend; „↑ 4 since last week“ / „↑ 4 seit letzter Woche“ (Wert gemerkt). Nutzen: Entwicklung sehen. · M · Mac
-989. `ios/App/HealthViews.swift:21` — Viele Ausfälle (20) machen die Karte riesig; max. 3 zeigen und „+17 more“ / „+17 weitere“ (öffnet Filter `is:failed`). Nutzen: Liste bleibt sichtbar. · S · Mac
-990. `ios/App/HealthViews.swift:25` — Rotes Icon `.red` statt `Color.errorText`. Nutzen: Kontrast. · S · Mac
+988. ✅ `ios/App/HealthViews.swift:13` — Note ohne Trend; „↑ 4 since last week“ / „↑ 4 seit letzter Woche“ (Wert gemerkt). Nutzen: Entwicklung sehen. · M · Mac — erledigt: Trend gegen letzte Woche (HealthTrend)
+989. ✅ `ios/App/HealthViews.swift:21` — Viele Ausfälle (20) machen die Karte riesig; max. 3 zeigen und „+17 more“ / „+17 weitere“ (öffnet Filter `is:failed`). Nutzen: Liste bleibt sichtbar. · S · Mac — erledigt: höchstens 3, „+17 weitere“ setzt is:failed
+990. ✅ `ios/App/HealthViews.swift:25` — Rotes Icon `.red` statt `Color.errorText`. Nutzen: Kontrast. · S · Mac — erledigt: Color.errorText
 991. ✅ `ios/App/HealthViews.swift:28` — „seit vor 3 Stunden“ (relative() liefert „vor …“): grammatisch falsch, englisch „since 3 hours ago“ ebenso. Dauer „for 3 h“ / „seit 3 Std.“ nutzen. Nutzen: korrektes Deutsch. · S · Mac — erledigt: „begann vor …“
 992. ✅ `ios/App/PhoneHealth.swift:7` — `sinceText(_:now:)` („for 3 h“ / „seit 3 Std.“, „for 2 days“ / „seit 2 Tagen“) mit Test. Nutzen: Grundlage für die Punkte davor und danach. · S · Cloud — erledigt: PhoneHealth.sinceText(_:now:), Test
 993. ✅ `ios/App/HealthViews.swift:33` — VoiceOver-Label „Ausfall: shop-web, seit vor 3 Stunden“ hat denselben Grammatikfehler; `sinceText` nutzen. Nutzen: korrekt vorgelesen. · S · Mac — erledigt: „begann vor …“
-994. `ios/App/HealthViews.swift:32` — `.buttonStyle(.plain)` ohne Mindesthöhe; `.frame(minHeight: 44).contentShape(Rectangle())`. Nutzen: Tap-Ziel. · S · Mac
-995. `ios/App/HealthViews.swift:33` — `accessibilityHint(L("Opens the project", "Öffnet das Projekt"))`. Nutzen: Tipp-Ergebnis klar. · S · Mac
-996. `ios/App/HealthViews.swift:23` — Ausfall-Zeile ohne Plattform; kleines Icon/„Vercel“. Nutzen: Statusseite zuordnen. · S · Mac
-997. `ios/App/HealthViews.swift:23` — Kontextmenü an der Ausfall-Zeile: „Open log“ / „Log öffnen“, „Mute 1 hour“ / „1 Stunde stumm“. Nutzen: schneller handeln. · M · Mac
-998. `ios/App/HealthViews.swift:26` — Name `lineLimit(1)` bei AX5; zwei Zeilen erlauben (`AdaptiveLayout.titleLines`). Nutzen: Name lesbar. · S · Mac
+994. ✅ `ios/App/HealthViews.swift:32` — `.buttonStyle(.plain)` ohne Mindesthöhe; `.frame(minHeight: 44).contentShape(Rectangle())`. Nutzen: Tap-Ziel. · S · Mac — erledigt: Mindesthöhe 44 und contentShape
+995. ✅ `ios/App/HealthViews.swift:33` — `accessibilityHint(L("Opens the project", "Öffnet das Projekt"))`. Nutzen: Tipp-Ergebnis klar. · S · Mac — erledigt: accessibilityHint
+996. ✅ `ios/App/HealthViews.swift:23` — Ausfall-Zeile ohne Plattform; kleines Icon/„Vercel“. Nutzen: Statusseite zuordnen. · S · Mac — erledigt: Plattform-Symbol in der Zeile
+997. ✅ `ios/App/HealthViews.swift:23` — Kontextmenü an der Ausfall-Zeile: „Open log“ / „Log öffnen“, „Mute 1 hour“ / „1 Stunde stumm“. Nutzen: schneller handeln. · M · Mac — erledigt: Kontextmenü: Projekt öffnen, Log auf dem Host öffnen, 1 Stunde ausblenden
+998. ✅ `ios/App/HealthViews.swift:26` — Name `lineLimit(1)` bei AX5; zwei Zeilen erlauben (`AdaptiveLayout.titleLines`). Nutzen: Name lesbar. · S · Mac — erledigt: AdaptiveLayout.titleLines
 999. ✅ `ios/App/HealthViews.swift:38` — Statusseiten-Link öffnet Safari; Label „Status page of Vercel“ → „Is Vercel down? Status page“ / „Ist Vercel gestört? Statusseite“. Nutzen: Zweck klar. · S · Cloud — erledigt: Statusseiten-Link nennt Zweck
-1000. `ios/App/HealthViews.swift:39` — Link in `.footnote` ist kleiner als 44 pt; Mindesthöhe. Nutzen: Tap-Ziel. · S · Mac
-1001. `ios/App/HealthViews.swift:42` — Fußtext erscheint immer; nur zeigen, wenn Projekte ohne geladenen Verlauf existieren, mit Zahl „3 projects without history yet“ / „3 Projekte noch ohne Verlauf“. Nutzen: weniger Text, konkreter. · S · Mac
+1000. ✅ `ios/App/HealthViews.swift:39` — Link in `.footnote` ist kleiner als 44 pt; Mindesthöhe. Nutzen: Tap-Ziel. · S · Mac — erledigt: Statusseiten-Link 44 pt
+1001. ✅ `ios/App/HealthViews.swift:42` — Fußtext erscheint immer; nur zeigen, wenn Projekte ohne geladenen Verlauf existieren, mit Zahl „3 projects without history yet“ / „3 Projekte noch ohne Verlauf“. Nutzen: weniger Text, konkreter. · S · Mac — erledigt: Fußtext nur mit Zahl der Projekte ohne Verlauf
 1002. ✅ `ios/App/PhoneHealth.swift:46` — `average` gibt Zahl der gelesenen Projekte; zusätzlich Zahl der nicht gelesenen zurückgeben. Nutzen: Grundlage für den Punkt davor, testbar. · S · Cloud — erledigt: PhoneHealth.unread (eigene Funktion, Tupeltyp von average bleibt), Test
-1003. `ios/App/HealthViews.swift:42` — „ein Projekt öffnen, um seinen Verlauf zu lesen“ → Knopf „Read all histories“ / „Alle Verläufe lesen“ (nur lesen, gedrosselt). Nutzen: vollständige Note mit einem Tipp. · M · Mac
-1004. `ios/App/HealthViews.swift:12` — Karte ohne Überschrift-Trait; erste Zeile `accessibilityAddTraits(.isHeader)`. Nutzen: Rotor. · S · Mac
-1005. `ios/App/HealthViews.swift:12` — Alles gesund (100, keine Ausfälle): Karte kompakt einzeilig „All good · A“ / „Alles gut · A“. Nutzen: Platz für Liste. · S · Mac
-1006. `ios/App/HealthViews.swift:12` — Karte einklappbar/ausblendbar (Einstellung „Show health card“ / „Zustandskarte zeigen“). Nutzen: Nutzerwahl. · S · Mac
-1007. `ios/App/HealthViews.swift:12` — Neuer Ausfall seit letztem Öffnen: Zeile kurz hervorheben (ohne Animation bei Reduce Motion). Nutzen: Neues fällt auf. · S · Mac
-1008. `ios/App/HealthViews.swift:19` — Farbe der Note (`successText`) und Herz-Icon gleich gefärbt; im Dunkelmodus prüfen (Contrast-Test um `successText` auf `systemGroupedBackground` ergänzen). Nutzen: 4,5:1. · S · Mac
-1009. `ios/App/HealthViews.swift:9` — Offline: Karte zeigt alte Ausfälle ohne Hinweis; „(saved)“ / „(gespeichert)“ ergänzen. Nutzen: Frische klar. · S · Mac
+1003. ✅ `ios/App/HealthViews.swift:42` — „ein Projekt öffnen, um seinen Verlauf zu lesen“ → Knopf „Read all histories“ / „Alle Verläufe lesen“ (nur lesen, gedrosselt). Nutzen: vollständige Note mit einem Tipp. · M · Mac — erledigt: Knopf „Alle Verläufe lesen“ (nur lesen, gedrosselt, höchstens 20)
+1004. ✅ `ios/App/HealthViews.swift:12` — Karte ohne Überschrift-Trait; erste Zeile `accessibilityAddTraits(.isHeader)`. Nutzen: Rotor. · S · Mac — erledigt: Kopfzeile .isHeader
+1005. ✅ `ios/App/HealthViews.swift:12` — Alles gesund (100, keine Ausfälle): Karte kompakt einzeilig „All good · A“ / „Alles gut · A“. Nutzen: Platz für Liste. · S · Mac — erledigt: „Alles gut“ einzeilig bei Note A ohne Ausfall
+1006. ✅ `ios/App/HealthViews.swift:12` — Karte einklappbar/ausblendbar (Einstellung „Show health card“ / „Zustandskarte zeigen“). Nutzen: Nutzerwahl. · S · Mac — erledigt: Einstellung „Zustandskarte zeigen“ und Kontextmenü „Diese Karte ausblenden“
+1007. ✅ `ios/App/HealthViews.swift:12` — Neuer Ausfall seit letztem Öffnen: Zeile kurz hervorheben (ohne Animation bei Reduce Motion). Nutzen: Neues fällt auf. · S · Mac — erledigt: neue Ausfälle getönt und „neu“, ohne Animation
+1008. ✅ `ios/App/HealthViews.swift:19` — Farbe der Note (`successText`) und Herz-Icon gleich gefärbt; im Dunkelmodus prüfen (Contrast-Test um `successText` auf `systemGroupedBackground` ergänzen). Nutzen: 4,5:1. · S · Mac — erledigt: Kontrast-Test auf systemGroupedBackground
+1009. ✅ `ios/App/HealthViews.swift:9` — Offline: Karte zeigt alte Ausfälle ohne Hinweis; „(saved)“ / „(gespeichert)“ ergänzen. Nutzen: Frische klar. · S · Mac — erledigt: „(gespeichert)“ offline
 
 ### AutopilotCard (ios/App/AutopilotCard.swift)
 

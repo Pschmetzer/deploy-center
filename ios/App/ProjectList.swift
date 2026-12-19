@@ -112,7 +112,9 @@ struct ProjectList: View {
                 if scope != .all {
                     Button { scope = .all } label: { Label(L("Filter: \(scope.title) · Show all", "Filter: \(scope.title) · Alle zeigen"), systemImage: "line.3.horizontal.decrease.circle.fill") }
                 }
-                PhoneHealthCard(store: store)
+                PhoneHealthCard(store: store, showFailed: { query = "is:failed" }) { key in
+                    if let p = store.projects.first(where: { $0.key == key }) { hide(p, for: .hour) }
+                }
                 FeedCard(store: store)
                 GuideCards(store: store, selection: $selection)
                 AutopilotCard(store: store) { query = "is:pr" }

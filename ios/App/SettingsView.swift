@@ -13,6 +13,7 @@ struct SettingsView: View {
     typealias Key = PhoneStore.TokenKey
     @State private var fields: [Key: String] = [:]
     @State private var saved: [Key: String] = [:]
+    @AppStorage("showHealthCard") private var showHealthCard = true
     @AppStorage("notify") private var notify = false
     @AppStorage("lockOnOpen") private var lockOnOpen = false
     @AppStorage("maskNames") private var maskNames = false
@@ -360,6 +361,7 @@ struct SettingsView: View {
                     Toggle(L("Tips in the list", "Tipps in der Liste"), isOn: $showTips)
                         // On again: the demo tour starts over too (GuideCards).
                         .onChange(of: showTips) { _, on in if on { DemoTour.reset() } }
+                    Toggle(L("Show health card", "Zustandskarte zeigen"), isOn: $showHealthCard)
                     Button(L("Setup guide …", "Einrichtungshilfe …")) { guide = true }.disabled(store.demo || !store.hasAccount)
                     // Also on an iPhone with a hardware keyboard: the shortcuts work there too.
                     if UIDevice.current.userInterfaceIdiom == .pad || GCKeyboard.coalesced != nil {
