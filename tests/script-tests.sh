@@ -734,7 +734,7 @@ expect "autofix: nothing new, nothing fired" "$(fired)" "0"
 af_reset; rm -f "$DEPLOYS_CONFIG/failed-shas.json"
 ALL='[{"platform":"vercel","name":"web","repo":"me/web","ref":"main","latestState":"ERROR","latestId":"db1","latestSha":"dbdbdb1"}]'
 out="$( af_logs() { printf 'Error: P3009\nmigrate found failed migrations in the target database\n'; }; afrun )"
-expect "autofix: a failed migration fires nothing and says it needs you" "$(fired):$(echo "$out" | grep -c 'needs you')" "0:1"
+expect "autofix: a failed migration fires nothing and says it needs you" "$(fired):$(echo "$out" | grep -c 'needs you, code cannot fix it')" "0:1"
 expect "autofix: the fire says needsHuman, its kind, commit and fix" "$(jq -c '.fires[0] | [.status, .needsHuman, .errorKind, .sha, (.fix | test("prisma migrate resolve"))]' "$AUTOFIX_STATE")" '["unsupported",true,"database-state","dbdbdb1",true]'
 expect "autofix: the commit is not built again by itself" "$(shafail_hit vercel web dbdbdb1)" "dbdbdb1"
 : > "$CALLS"; ( af_logs() { printf 'Error: P3009\n'; }; afrun >/dev/null )
