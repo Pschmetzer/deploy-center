@@ -20,6 +20,7 @@ cli audit verify "$tmp/changed.jsonl" >/dev/null; expect "verify: a changed line
 expect "verify --json" "$(cli audit verify "$fx" --json | jq -c '[.lines, .linked, .broken]')" '[5,4,[]]'
 # IDEEN-74 315, 316: the same chain files as the iPhone app's tests (ios/Tests/audit-tests.swift), the same answers.
 chain=ios/Tests/fixtures/audit/chain
+expect "verify, shared with the app: cases.json has cases" "$(jq -e 'type == "array" and length > 0' "$chain/cases.json" >/dev/null 2>&1 && echo yes)" "yes"
 while IFS= read -r c; do
   f="$(jq -r .file <<<"$c")"
   expect "verify, shared with the app: $f" "$(cli audit verify "$chain/$f" --json 2>/dev/null | jq -c '{lines, linked, unlinked, broken}')" "$(jq -c .want <<<"$c")"
