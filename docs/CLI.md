@@ -886,6 +886,7 @@ an override never adds a condition. `skip` lists rule names that do not apply to
 
 ## New JSON fields
 
+- `deploys domains --json`: `complete` (false when a host could not be listed: its domains are missing from the list). `deploys phone-feed --refresh` keeps the older domains part then, and its savings are null (not $0) while no saving has a price.
 - the `details` of a project (an internal call `<owner/repo> <live sha> [<branch>]`): `secrets` (`[{file, line, kind}]`, lines
   added in the diff that look like a key or a password assignment; the value is never printed),
   `lockfiles` (`[{file, additions, deletions}]`), `unverified` (commits without a verified
