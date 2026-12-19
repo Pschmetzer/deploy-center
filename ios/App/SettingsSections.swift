@@ -138,6 +138,12 @@ extension SettingsView {
                     Spotlight.index(store.projects, demo: store.demo)
                     AccessibilityNotification.Announcement(off ? L("Spotlight entries removed", "Spotlight-Einträge entfernt") : L("Spotlight entries created again", "Spotlight-Einträge wieder angelegt")).post()
                 }
+            // Commit and pull request authors as initials, for showing the phone to others (IDEEN-74 J744).
+            Toggle(L("Show authors as initials", "Autoren nur als Initialen zeigen"), isOn: $hideAuthors)
+            // The app switcher shows a plain cover, also without the lock (IDEEN-74 J777).
+            if !lockOnOpen {
+                Toggle(L("Always hide in the app switcher", "Im App-Umschalter immer verdecken"), isOn: $alwaysCover)
+            }
             // Shared build logs and error texts hide IP addresses too (IDEEN-74 J759; DEPLOYS_MASK_IPS on the Mac).
             Toggle(L("Mask IP addresses in shared logs", "IP-Adressen in geteilten Logs maskieren"), isOn: $maskIPs)
                 .onChange(of: maskIPs) { _, on in LogMask.maskIPs = on || ManagedConfig.current.maskIPs == true }
@@ -259,6 +265,8 @@ extension SettingsView {
                     Text(e).font(.footnote).foregroundStyle(Color.warningText)
                 }
             }
+            // No background check on cellular or a hotspot, if wanted; Low Data Mode skips it always (IDEEN-74 I670, I737).
+            Toggle(L("Background checks on Wi-Fi only", "Hintergrund-Prüfung nur im WLAN"), isOn: $backgroundWifiOnly)
             // "Mute for today" from a note: visible here, and undone here.
             if let until = mutedUntil, until > Date() {
                 LabeledContent(L("Muted until", "Stumm bis"), value: SettingsLogic.mutedText(until))    // IDEEN-74 ui 1136
@@ -468,7 +476,13 @@ extension SettingsView {
             var allowed = !(lockOnOpen || biometricsOnly)
             if !allowed { allowed = await store.authenticate(L("Remove all keys from this device", "Alle Schlüssel von diesem Gerät entfernen")) }
             if allowed {
+                // What went, said afterwards (Art. 17, IDEEN-74 J750).
+                let d = UserDefaults.standard
+                let counts = ["keys": PhoneStore.TokenKey.allCases.filter { store.ownToken($0) != nil }.count, "history": HistoryCache.count, "logs": LogCache.count,
+                              "notes": ((d.dictionary(forKey: ProjectNotes.defaultsKey) as? [String: String]) ?? [:]).filter { !$0.value.isEmpty }.count,
+                              "inbox": NoteInbox.load().entries.count]
                 store.removeAllKeys(); loadFields(); testResults = []
+                store.say(DataInventory.deletedText(counts: counts, german: appLanguage == "de"))
                 Haptics.success()
                 AccessibilityNotification.Announcement(L("All keys removed", "Alle Schlüssel entfernt")).post()
             } else {

@@ -25,6 +25,12 @@ struct PrivacyMode: Equatable {
 
     /// The author as shown: the name, or its initials when authors are hidden.
     func author(_ name: String) -> String { hideAuthors ? Pseudonym.initials(name) : name }
+    /// "Show authors as initials" in Settings (J744).
+    static let hideAuthorsKey = "hideAuthors"
+    /// The author as the screen shows it now, by the setting.
+    static func shownAuthor(_ name: String, defaults: UserDefaults = .standard) -> String {
+        PrivacyMode(hideAuthors: defaults.bool(forKey: hideAuthorsKey)).author(name)
+    }
     /// The commit text as shown: nil when commit texts are hidden.
     func commitText(_ text: String?) -> String? { hideCommitTexts ? nil : text }
 

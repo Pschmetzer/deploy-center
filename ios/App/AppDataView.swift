@@ -1,6 +1,7 @@
 // Settings → "Data of this app": what lies on this iPhone, and a way to clear the cached part.
 // The logic is in AppDataLogic.swift; the pinned projects page and the helpers are in AppDataParts.swift.
 
+import CFNetwork
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -257,6 +258,15 @@ struct AppDataView: View {
                 Clip.copy(diagnostics, log: true)
                 show(DataOutcome(ok: true, text: L("Diagnostics copied.", "Diagnose kopiert.")))
             } label: { Label(L("Copy diagnostics", "Diagnose kopieren"), systemImage: "doc.on.doc") }
+            // The calls of this session, normalized: hosts and paths without ids, no header, no key (IDEEN-74 I667).
+            NavigationLink {
+                DiagnosticsPreview(item: DiagnosticsText { NetLog.report(NetLog.shared.calls, last: NetLog.capacity).joined(separator: "\n") },
+                                   title: L("Network log", "Netzwerk-Protokoll"))
+            } label: { Label(L("Network log", "Netzwerk-Protokoll"), systemImage: "network") }
+            // "What does the app know about me?" (Art. 15 GDPR, IDEEN-74 J749): every kind of data kept here, with counts.
+            NavigationLink {
+                DiagnosticsPreview(item: DiagnosticsText { inventory }, title: L("What this app keeps", "Was diese App speichert"))
+            } label: { Label(L("What this app keeps", "Was diese App speichert"), systemImage: "person.text.rectangle") }
         } footer: {
             Text(L("Versions, counts and sizes only. No project names, domains, error texts or keys. You can read the text before sending it.",
                    "Nur Versionen, Anzahlen und Größen. Keine Projektnamen, Domains, Fehlertexte oder Schlüssel. Du siehst den Text vor dem Senden."))
@@ -357,7 +367,14 @@ struct AppDataView: View {
             managed: m.isManaged, managedProblems: m.problems.count, managedUnknown: m.unknown,
             // The last calls, normalized, and which privacy switches are on (IDEEN-74 I668, J796).
             network: NetLog.report(NetLog.shared.calls),
-            privacy: PrivacyMode(maskNames: d.bool(forKey: "maskNames"), maskIPs: LogMask.maskIPs, noSpotlight: d.bool(forKey: "noSpotlight")).diagnosisLine))
+            privacy: PrivacyMode(maskNames: d.bool(forKey: "maskNames"), maskIPs: LogMask.maskIPs, noSpotlight: d.bool(forKey: "noSpotlight")).diagnosisLine,
+            proxy: NetGuard.proxyOn(CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any])))
+    }
+
+    private var inventory: String {
+        DataInventory.report(counts: ["projects": projects, "history": histories, "logs": logs, "notes": notes + inbox,
+                                      "keys": PhoneStore.TokenKey.allCases.filter { PhoneStore.shared.token($0) != nil }.count],
+                             german: appLanguage == "de")
     }
 
     private func read() {
@@ -386,17 +403,18 @@ struct AppDataView: View {
 /// The diagnostics as they will be sent, to read before sharing.
 struct DiagnosticsPreview: View {
     let item: DiagnosticsText
+    var title = L("Diagnostics", "Diagnose")
     @State private var text = ""
     var body: some View {
         ScrollView {
             Text(text).font(.footnote.monospaced()).textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding()
         }
-        .navigationTitle(L("Diagnostics", "Diagnose"))
+        .navigationTitle(title)
         .onAppear { text = item.make() }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ShareLink(item: item, preview: SharePreview(L("Deploy Center diagnostics", "Deploy-Center-Diagnose")))
+            ShareLink(item: item, preview: SharePreview(title))
         }
     }
 }

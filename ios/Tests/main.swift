@@ -952,6 +952,11 @@ do {
           && b.bool(forKey: QuietHours.onKey) && b.integer(forKey: QuietHours.fromKey) == 60 && b.string(forKey: ListSort.defaultsKey) == "name",
           "settings file: round trip")
     check(b.bool(forKey: "lockOnOpen") && b.bool(forKey: "noSpotlight"), "settings file: no protection is switched off")
+    // Notes keep their formatting through export and import (J774): line breaks, lists, emphasis, umlauts.
+    let rich = "**Freitag:** nie\n- Schritt 1\n\t- Unterpunkt äöü"
+    ProjectNotes.set(rich, for: "render:demo-api", a)
+    try! SettingsFile.read(SettingsFile.current(a).data()).apply(b)
+    check(ProjectNotes.get("render:demo-api", b) == rich, "settings file: notes keep their formatting")
     func problem(_ json: String) -> SettingsFile.Problem? {
         do { _ = try SettingsFile.read(Data(json.utf8)); return nil } catch { return error as? SettingsFile.Problem }
     }

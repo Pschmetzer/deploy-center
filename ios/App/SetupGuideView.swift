@@ -123,6 +123,9 @@ struct SetupGuideView: View {
         Section {
             Label(L("Nothing is deployed: the test only reads.", "Es wird nichts deployt: der Test liest nur."), systemImage: "checkmark.shield")
                 .font(.subheadline).foregroundStyle(.secondary)
+            // Privacy in one card at the first start (J766); the text is kept in DataInventory.
+            Label(DataInventory.shortInfo, systemImage: "lock.iphone")
+                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button { testRun += 1 } label: {
                 HStack {
                     Text(tested ? L("Test again", "Erneut testen") : L("Test the connection", "Verbindung testen"))

@@ -83,7 +83,7 @@ enum PhoneLink {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
         return try? JSONDecoder().decode(LinkedKeys.self, from: d)
     }
 
@@ -116,7 +116,7 @@ enum PhoneLink {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
         return PhoneFeed.read(d)
     }
 
@@ -144,7 +144,7 @@ enum PhoneLink {
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return nil }
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data, d.count <= maxItemBytes else { return nil }
         return try? DeploySnapshot.decoder.decode(AutopilotState.self, from: d)
     }
 
@@ -194,12 +194,15 @@ enum PhoneLink {
     static let qrMaxAge: TimeInterval = 90
     /// A code made "in the future" by this much is a clock that differs (or a made-up time), not a fresh code.
     static let qrMaxAhead: TimeInterval = 30
+    /// The largest link item or QR payload that is decoded (1 MB; a real one is a few KB, a feed of many projects more). Only known fields are read
+    /// (Codable), and nothing larger is even parsed (IDEEN-74 I719).
+    static let maxItemBytes = 1024 * 1024
 
     static func read(qr: String, now: Date = Date()) -> QRResult {
         let ours = "deploycenter-link:"
         guard qr.hasPrefix(ours) else { return .notOurs }
         guard qr.hasPrefix(qrPrefix) else { return .newerVersion }
-        guard let d = Data(base64Encoded: String(qr.dropFirst(qrPrefix.count))),
+        guard qr.utf8.count <= maxItemBytes * 2, let d = Data(base64Encoded: String(qr.dropFirst(qrPrefix.count))),
               let k = try? JSONDecoder().decode(LinkedKeys.self, from: d) else { return .notOurs }
         // Age and clock difference apart: a code from the future is as wrong as an old one, but allowed a little.
         let age = now.timeIntervalSince(k.updated)

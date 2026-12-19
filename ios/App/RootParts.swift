@@ -72,14 +72,18 @@ struct PrivacyCovers: ViewModifier {
         store.locked || (PhoneStore.lockOnOpen && !store.demo && ((phase != .active && !store.authenticating) || store.graceExpired))
     }
     private var captureShown: Bool { captured && !store.demo && !store.showWhileCaptured }
+    @AppStorage(PrivacyShield.key) private var alwaysCover = false
+    /// "Always hide in the app switcher" without the lock: a plain cover while the app is not active (IDEEN-74 J777).
+    private var shieldShown: Bool { alwaysCover && !store.demo && phase != .active && !store.authenticating }
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(lockShown || captureShown)
+            .accessibilityHidden(lockShown || captureShown || shieldShown)
             .overlay {
                 if lockShown { LockCover(store: store) }
                 // Screen recording or mirroring: the names stay out of it (IDEEN-12 C41).
                 else if captureShown { CapturedCover(store: store) }
+                else if shieldShown { PrivacyShield() }
             }
             .background(WindowProbe { w, c in
                 TouchSeen.install(on: w) { [weak s = store] in s?.lastTouch = Date() }
@@ -101,6 +105,18 @@ struct PrivacyCovers: ViewModifier {
         let d = UserDefaults.standard
         let minutes = d.object(forKey: SessionGuard.idleKey) == nil ? SessionGuard.idleStandard : d.integer(forKey: SessionGuard.idleKey)
         return SessionGuard.idleLocked(lastTouch: store.lastTouch, now: Date(), minutes: minutes, managedMax: ManagedConfig.current.maxLockGraceMinutes)
+    }
+}
+
+/// The plain cover of "Always hide in the app switcher": nothing to tap, the app is not active while it shows.
+struct PrivacyShield: View {
+    static let key = "alwaysCover"
+    var body: some View {
+        ZStack {
+            Rectangle().fill(.background)
+            Image(systemName: "eye.slash").font(.largeTitle).foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .ignoresSafeArea()
     }
 }
 
