@@ -212,7 +212,7 @@ def common($at):
     (select(has("window")) | .window | window("\($at)window")),
     (select(has("freeze")) | .freeze | freeze("\($at)freeze"));
 if type != "object" then "the file must be a JSON object" else
-  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","changeNoteTemplate"]; ""),
+  unknown(["$schema","version","approvals","approvalsValidHours","health","window","freeze","projects","ignored","groups","observers","releaseTrain","iphone","blockOnChangesRequested","dismissStale","approvalComment","requireRollbackPlan","identities","roles","phoneUsers","breakGlassTeams","requireSignedCommits","allowedWebhookHosts","changeNoteTemplate"]; ""),
   (select(has("version") and .version != 1) | "version: only 1 exists"),
   (select(has("changeNoteTemplate")) | .changeNoteTemplate | if type == "string" and length > 0 and (utf8bytelength <= 4096) then empty else "changeNoteTemplate: a text of at most 4096 bytes" end),
   common(""),
@@ -237,6 +237,7 @@ if type != "object" then "the file must be a JSON object" else
   (select(has("observers")) | .observers | list("observers"; if type == "string" then empty
      elif type == "object" and (.login | type) == "string" then unknown(["login","until"]; "observers.")
      else "observers: a GitHub login, or {login, until}" end)),
+  # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)
   (select(has("releaseTrain")) | .releaseTrain | if type != "object" then "releaseTrain: must be an object" else
      unknown(["days","at","tz","projects"]; "releaseTrain."),
      (.days | if type == "array" and length > 0 then .[] | select(IN("mon","tue","wed","thu","fri","sat","sun") | not) | "releaseTrain.days: \(.) is not mon, tue, wed, thu, fri, sat or sun"
@@ -661,6 +662,7 @@ team_gate() {
   if [ "$(jq -r '.readonly.value' <<< "$eff")" = true ]; then
     die "Observer mode ($(jq -r '.readonly.from' <<< "$eff")): $me may look, not deploy. Deploying $p is refused."
   fi
+  ! declare -F identity_gate >/dev/null || identity_gate "$me" "$p" "$repo" "${sha:-${ref:-main}}"   # lib/x-identity.sh: breakGlassTeams, requireSignedCommits
   # The freeze and the window once more, with the name and repo the platform answered: freeze_check
   # saw the name as typed (a Render srv- id finds no project), and a repo known only now was not read.
   local shut; shut="$(TEAM_EFF_CACHE="$eff" team_window_denied "$p")"
