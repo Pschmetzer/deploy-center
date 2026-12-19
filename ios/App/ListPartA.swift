@@ -145,3 +145,78 @@ enum StatNumber {
         n >= 10_000 ? n.formatted(.number.notation(.compactName).locale(appLocale)) : n.formatted(.number.locale(appLocale))
     }
 }
+
+// MARK: ui 212–236: the row's words, testable here (ui 218, 219)
+
+/// "5 minutes ago" in the app's language.
+func relative(_ d: Date) -> String {
+    d.formatted(Date.RelativeFormatStyle(presentation: .named, locale: appLocale))
+}
+
+extension PhoneProject {
+    var stateText: String {
+        if building { return L("building", "baut") }
+        if failed { return latestState.map(Self.stateWord) ?? L("failed", "fehlgeschlagen") }
+        // Before `changed`: after a force push the compare fails and the count is unknown, not 0.
+        if rewritten && changed { return L("history rewritten (force push) · count unknown", "Verlauf neu geschrieben (Force-Push) · Anzahl unbekannt") }
+        if changed {
+            let prs = (pendingPRs ?? 0) > 0 ? plural(pendingPRs!, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast) + " · " : ""
+            guard let n = pendingCommits else { return prs + L("waiting · count unknown", "wartet · Anzahl unbekannt") }
+            return prs + (n == 1 ? L("1 commit waiting", "1 Commit wartet") : L("\(n) commits waiting", "\(n) Commits warten"))
+        }
+        if neverDeployed { return L("never deployed", "noch nie deployt") }
+        if paused { return L("paused", "pausiert") }
+        if rewritten { return L("history rewritten (force push)", "Verlauf neu geschrieben (Force-Push)") }
+        if let h = otherHost { return L("on \(h) · not checked here", "auf \(h) · hier nicht geprüft") }
+        if unknown { return L("state unknown · pull to reload", "Stand unbekannt · zum Neuladen ziehen") }
+        if noGitSource { return L("no Git source · can't deploy here", "keine Git-Quelle · hier nicht deploybar") }
+        if canceled { return L("up to date · last build canceled", "aktuell · letzter Build abgebrochen") }
+        return L("up to date", "aktuell")
+    }
+
+    /// What goes live, for the confirmation: warnings first (the dialog may cut the end, ui 215), then the newest commit
+    /// in one short line (ui 213), how much waits, what it costs on this host (ui 216) and how the last deploy went (ui 217).
+    var deploySummary: String { deploySummary() }
+    func deploySummary(now: Date = Date(), _ d: UserDefaults = .standard) -> String {
+        let sha = headSha.map { " (\($0.prefix(7)))" } ?? ""
+        var s = headMsg.map { RowWords.firstLine($0) }.map { L("\"\($0)\"\(sha) ", "„\($0)“\(sha) ") } ?? ""
+        if let n = pendingCommits, n > 0 {
+            s += L("and \(plural(n, ("commit", "Commit"), ("commits", "Commits"))) in all", "und insgesamt \(plural(n, ("commit", "Commit"), ("commits", "Commits")))")
+            if let k = pendingPRs, k > 0 { s += L(" from \(plural(k, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast))", " aus \(plural(k, ("PR", "PR"), ("PRs", "PRs"), atLeast: prsAtLeast))") }
+            s += " "
+        }
+        let branch = branch ?? L("the connected branch", "dem verbundenen Branch")
+        let what = s.isEmpty ? L("The newest commit of \(branch) ", "Der neueste Commit von \(branch) ") : s
+        let cost = provider == .render ? L("This can use pipeline minutes.", "Das kann Pipeline-Minuten verbrauchen.")
+                                       : L("This can cost build minutes.", "Das kann Build-Minuten kosten.")
+        var out = what + L("goes live on \(provider.rawValue).", "geht auf \(provider.rawValue) live.") + " " + cost
+        if let t = latestAt {
+            out += failed ? L(" Last deploy \(relative(t)) (failed).", " Letzter Deploy \(relative(t)) (fehlgeschlagen).")
+                          : L(" Last deploy \(relative(t)).", " Letzter Deploy \(relative(t)).")
+        }
+        if let u = DeployPlan.usualTime(HistoryCache.load(key)) { out += " " + u }
+        let hints = RiskHint.hints(titles: pendingTitles ?? [], pending: pendingCommits, info: pendingInfo).map(\.text) + [HistoryInsight.timeHint(now: now)].compactMap { $0 }
+        return (DeployWarnings.lines(self, now: now, d) + [out] + hints).joined(separator: "\n")
+    }
+}
+
+enum RowWords {
+    /// The first line of a commit message, at most 80 characters (ui 213).
+    static func firstLine(_ message: String, limit: Int = 80) -> String {
+        let line = message.split(whereSeparator: \.isNewline).first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? ""
+        return line.count > limit ? String(line.prefix(limit - 1)).trimmingCharacters(in: .whitespaces) + "…" : line
+    }
+    /// The first words of the likely cause of a failed build, from the log saved on this iPhone (ui 212); nil without one.
+    static func cause(_ p: PhoneProject, german: Bool = appIsGerman) -> String? {
+        guard p.failed, let log = LogCache.load(p.key, deploy: p.latestId),
+              let hint = FailureHint.hint(lines: log.lines, errorAt: log.errorAt) else { return nil }
+        let sentence = hint.text(german: german).split(separator: ".").first.map(String.init) ?? ""
+        return sentence.isEmpty ? nil : firstLine(sentence, limit: 48)
+    }
+    /// A running build's age as "1:23" or "1:02:03" (ui 236).
+    static func elapsed(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
+        let h = s / 3600, m = (s % 3600) / 60, r = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
+    }
+}

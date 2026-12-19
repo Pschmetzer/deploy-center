@@ -20,12 +20,13 @@ struct ListSearch: Equatable {
     var unknownTerms: [String] = []
 
     static let stateWords = ["failed", "waiting", "building", "live", "changed", "pinned", "risky", "migration", "stale",
-                             "auto", "paused", "never", "pr", "unknown"]
+                             "auto", "paused", "never", "pr", "unknown"] + Approvals.filterWords
     static let platformWords = ["vercel", "render"]
     /// German keys and values, mapped to the English terms ("ist:fehler" is "is:failed").
     static let germanKeys = ["ist:": "is:", "plattform:": "platform:"]
     static let germanStates = ["fehler": "failed", "fehlgeschlagen": "failed", "wartet": "waiting", "baut": "building",
-                               "aktuell": "live", "angeheftet": "pinned", "geändert": "changed", "heikel": "risky", "pausiert": "paused"]
+                               "aktuell": "live", "angeheftet": "pinned", "geändert": "changed", "heikel": "risky", "pausiert": "paused",
+                               "freigegeben": "approved", "braucht-freigabe": "needs-approval"]
 
     /// Splits at any white space (also a non-breaking space or a line break from a chat); "…" or “…” keep a group.
     static func tokens(_ text: String) -> [String] {
@@ -81,9 +82,11 @@ struct ListSearch: Equatable {
     /// The words that remain for the plain text search.
     var text: String { words.joined(separator: " ") }
 
-    /// Whether the project has the state of an `is:` term.
-    static func has(_ s: String, _ p: PhoneProject, pinned: Bool) -> Bool {
+    /// Whether the project has the state of an `is:` term. <approval>: where its approvals stand (Approvals.Status), nil
+    /// when not known: is:approved and is:needs-approval then match nothing.
+    static func has(_ s: String, _ p: PhoneProject, pinned: Bool, approval: Approvals.Status? = nil) -> Bool {
         switch s {
+        case "approved", "needs-approval": return Approvals.matches(s, approval)
         case "failed": return p.failed
         case "building": return p.building
         case "waiting": return p.group == .waiting
@@ -103,13 +106,14 @@ struct ListSearch: Equatable {
     }
 
     /// <owner>: the project's owner (Owners.swift, from the Mac); <me>: this login and its teams, for owner:me.
-    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = []) -> Bool {
+    /// <approval>: where the project's approvals stand (Approvals.Status), nil when not known.
+    func matches(_ p: PhoneProject, pinned: Bool, masked: Bool = NameMask.on, owner: String? = nil, me: Set<String> = [], approval: Approvals.Status? = nil) -> Bool {
         let o = owner?.lowercased()
         if !owners.isEmpty && !owners.contains(where: { $0.lowercased() == o }) { return false }
         if let o, notOwners.contains(where: { $0.lowercased() == o }) { return false }
         if mine && !(o.map { me.map { $0.lowercased() }.contains($0) } ?? false) { return false }
-        if !states.allSatisfy({ Self.has($0, p, pinned: pinned) }) { return false }
-        if notStates.contains(where: { Self.has($0, p, pinned: pinned) }) { return false }
+        if !states.allSatisfy({ Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
+        if notStates.contains(where: { Self.has($0, p, pinned: pinned, approval: approval) }) { return false }
         // Several platforms mean "either".
         let platform = p.provider.rawValue.lowercased()
         if !platforms.isEmpty && !platforms.contains(platform) { return false }
@@ -173,6 +177,8 @@ struct ListSearch: Equatable {
         case "never": return L("never deployed", "noch nie deployt")
         case "pr": return L("pull requests waiting", "wartende Pull Requests")
         case "unknown": return L("state unknown", "Stand unbekannt")
+        case "approved": return L("approved, ready to deploy", "freigegeben, bereit zum Deploy")
+        case "needs-approval": return L("waiting for approval", "wartet auf Freigabe")
         default: return nil
         }
     }

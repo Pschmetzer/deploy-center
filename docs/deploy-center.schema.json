@@ -7,7 +7,8 @@
   "additionalProperties": false,
   "properties": {
     "$schema": {
-      "type": "string"
+      "type": "string",
+      "description": "The address of this schema, so editors show help and check the file."
     },
     "version": {
       "const": 1,
@@ -210,6 +211,58 @@
         }
       }
     },
+    "previewPolicy": {
+      "$ref": "#/$defs/previewPolicy"
+    },
+    "rollbackPolicy": {
+      "$ref": "#/$defs/rollbackPolicy"
+    },
+    "bulkPolicy": {
+      "$ref": "#/$defs/bulkPolicy"
+    },
+    "requireTicket": {
+      "$ref": "#/$defs/requireTicket"
+    },
+    "exceptions": {
+      "type": "array",
+      "description": "Exceptions with an end: lift the window, the iPhone hours or the ticket rule for one project (or \"*\") until a day. A freeze and approvals cannot be lifted. Without a reason an exception does not count.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "project",
+          "rule",
+          "until",
+          "reason"
+        ],
+        "properties": {
+          "project": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The project, or * for every project."
+          },
+          "rule": {
+            "enum": [
+              "window",
+              "hours",
+              "ticket"
+            ],
+            "description": "The rule lifted."
+          },
+          "until": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(T.*)?$",
+            "description": "The last day (counts until it ends, UTC), or an ISO time."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "\\S",
+            "description": "Why; shown in reports and the audit log."
+          }
+        }
+      }
+    },
     "identities": {
       "description": "Who is who across the hosts, by GitHub login: the Vercel user name, the e-mail domain at Render and a name to show (docs/TEAM.md, deploys identity).",
       "type": "object",
@@ -402,6 +455,18 @@
               }
             ]
           }
+        },
+        "previewPolicy": {
+          "$ref": "#/$defs/previewPolicy"
+        },
+        "rollbackPolicy": {
+          "$ref": "#/$defs/rollbackPolicy"
+        },
+        "bulkPolicy": {
+          "$ref": "#/$defs/bulkPolicy"
+        },
+        "requireTicket": {
+          "$ref": "#/$defs/requireTicket"
         }
       }
     },
@@ -552,6 +617,63 @@
           "description": "How often a day the iPhone app may deploy through a freeze or a closed window with a written reason (break glass); 0: never. Not set: never."
         }
       }
+    },
+    "previewPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What a preview deploy needs (ios/App/Policy.swift, deploys policy explain). Default: no approval, any time.",
+      "properties": {
+        "approvals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Approvals a preview needs (default 0)."
+        },
+        "window": {
+          "type": "boolean",
+          "description": "true: previews keep to the shared window too (default false)."
+        }
+      }
+    },
+    "rollbackPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What a rollback needs. A rollback is how a bad deploy is undone: allowed by default, in a freeze and outside the window too.",
+      "properties": {
+        "allow": {
+          "type": "boolean",
+          "description": "false: no rollback from the iPhone app (default true)."
+        },
+        "approvals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Approvals a rollback needs (default 0)."
+        }
+      }
+    },
+    "bulkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What a deploy of many projects at once needs.",
+      "properties": {
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "description": "At most this many projects in one go."
+        },
+        "approvals": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Approvals each project needs then (the higher of this and approvals counts)."
+        }
+      }
+    },
+    "requireTicket": {
+      "type": "boolean",
+      "description": "true: a production deploy needs a ticket (like OPS-123 or #42) in the commit or pull request."
     }
   }
 }

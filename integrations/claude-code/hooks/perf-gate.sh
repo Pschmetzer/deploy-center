@@ -67,10 +67,19 @@ if [ -z "$light" ] && printf '%s' "$match" | grep -Eq "$tgt"'(vitest|jest|playwr
   light="--pool"
 fi
 
+# A line for `deploys hook-stats` when hook-log.sh (integrations/hooks) is next to this hook or in this checkout.
+hl=""
+for c in "$(dirname "$0")/hook-log.sh" "$(dirname "$0")/../../hooks/hook-log.sh"; do [ -n "$hl" ] || { [ -f "$c" ] && hl="$c"; }; done
+log() { [ -z "$hl" ] || ( . "$hl" && dc_hook_log perf-gate "$1" "$2" "$input" ) >/dev/null 2>&1 || true; }
+
 # The wait stops at --max-wait (10 min), below the hook's own timeout (660 s); a hook that times out lets the command run.
+t0="$(date +%s)"
 out="$(/bin/bash "$lib" wait --max-wait "${DEPLOYS_PERF_MAX_WAIT:-10m}" $light 2>&1 1>/dev/null)"; rc=$?
 if [ "$rc" = 75 ]; then
   printf '%s\n' "$out" | tail -n 1 >&2
+  log blocked "the Mac stayed overloaded for the whole wait"
   exit 2
 fi
+w=$(( $(date +%s) - t0 ))
+[ "$w" -lt 5 ] || log waited "held ${w} s until the Mac had room"
 exit 0

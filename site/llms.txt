@@ -221,6 +221,7 @@
 - [Widgets and iPhone app](https://deploycenter.app/docs/widgets-ios/)
 - [Team mode](https://deploycenter.app/docs/team/)
 - [Change management](https://deploycenter.app/docs/change-management/): Class, approve, schedule, roll back and record changes to production with Deploy Center, as ITIL and SOC 2 read it.
+- [Policy: why a deploy goes ahead](https://deploycenter.app/docs/policy/)
 - [Savings](https://deploycenter.app/docs/savings/)
 - [Auto-deploy guard](https://deploycenter.app/docs/guard/)
 - [Pull request upkeep](https://deploycenter.app/docs/prs/)

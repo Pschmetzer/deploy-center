@@ -1,0 +1,33 @@
+# Example only: copy to .github/workflows/ in your own repo and adjust.
+#
+# Checks a change of the shared deploy rules (deploy-center.json) before it is merged: `deploys team validate` names every
+# error in the file, and `deploys policy diff` writes what the change does for which project to the job summary.
+# It reads the file only: no token for a host, nothing is deployed. Protect the file with CODEOWNERS as well (docs/TEAM.md).
+name: team rules
+
+on:
+  pull_request:
+    paths: [deploy-center.json, .deploy-center.json]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: Pschmetzer/deploy-center/integrations/action@v0.17.1   # a release tag (scripts/bump.sh moves it) or a full commit SHA, never @main
+        with:
+          deploy: setup
+      - name: validate and show the change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          f=deploy-center.json; [ -f "$f" ] || f=.deploy-center.json
+          "$DEPLOYS" team validate "$f"
+          if git show "$BASE:$f" > /tmp/old-team.json 2>/dev/null; then
+            { echo "## What changes for which project"; echo '```'; "$DEPLOYS" policy diff /tmp/old-team.json "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi

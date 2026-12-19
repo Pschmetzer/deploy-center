@@ -8,6 +8,13 @@ brauchen, wie man sie wechselt und widerruft, und was eine Firma einrichtet.
 Kurz: **ein Schlüssel je Gerät**, **nur Lesen, wo der Host es erlaubt**, **ein Ablaufdatum**, und **den alten Schlüssel
 widerrufen, sobald der neue geht**.
 
+Auf dem iPhone stehen die Bildschirme unter *Einstellungen → Limits und Schlüssel → Schlüsselpflege*: die Schlüssel mit
+Herkunft und Fingerabdruck, *Inventar kopieren*, *Enddaten teilen*, die Zugriffsprüfung, ein Name für einen neuen
+Schlüssel, der geführte Wechsel, *Schlüssel könnte bekannt sein* und die Checkliste zum Abgeben eines Geräts. Die
+Anmeldung mit einem Code, die Warnungen je Ablaufstufe, der SSO-Link, die Audit-Log-Einträge für Schlüssel und die
+MDM-Schlüssel unten stehen in der Logik der App und ihren Tests (`KeyPolicy.swift`, `DeviceFlow.swift`,
+`GitHubSSO.swift`, `AuditLog.swift`, `ManagedConfig.swift`) und kommen in einer späteren Version auf die Bildschirme.
+
 ## Wo Schlüssel liegen
 
 - **Mac**: im Anmelde-Schlüsselbund (`deploys <host> set-key` liest ihn aus der Zwischenablage oder der Standardeingabe,
@@ -65,11 +72,12 @@ Benenne ein neues Token so, dass du später weißt, welches Gerät es nutzt. Die
 
 ## Ablauf und Warnungen
 
-- GitHub nennt das Ende eines fein granularen Tokens in jeder Antwort, Vercel in `expiresAt`. Die App warnt 14, 7 und
-  1 Tag vorher, je Stufe einmal, und einmal, wenn es abgelaufen ist.
+- GitHub nennt das Ende eines fein granularen Tokens in jeder Antwort, Vercel in `expiresAt`. Unter *Limits und Schlüssel*
+  zeigt die App, wann ein GitHub-Token endet, und kann 7 Tage vorher erinnern; Warnungen 14, 7 und 1 Tag vorher, je
+  Stufe einmal, sind vorbereitet.
 - Render-Schlüssel laufen nicht ab. Die App zählt die Tage seit dem Speichern und empfiehlt nach 90 Tagen einen neuen,
   oder nach `keyMaxAgeDays`, wenn die Firma das gesetzt hat.
-- *Abläufe teilen* erzeugt eine Kalenderdatei (`.ics`) mit einem ganztägigen Termin je ablaufendem Schlüssel und einer
+- *Enddaten teilen* erzeugt eine Kalenderdatei (`.ics`) mit einem ganztägigen Termin je ablaufendem Schlüssel und einer
   Erinnerung eine Woche vorher, für einen Team-Kalender. Sie nennt Host und Art, nie den Schlüssel.
 
 ## Wechsel (Rotation)
@@ -77,17 +85,17 @@ Benenne ein neues Token so, dass du später weißt, welches Gerät es nutzt. Die
 Die App führt Schritt für Schritt hindurch und merkt sich, wo du bist:
 
 1. Den neuen Schlüssel beim Host erstellen (die App öffnet die Token-Seite).
-2. Einfügen. Die App fragt den Host, wem er gehört; nur ein Schlüssel, der das besteht, ersetzt den alten, du sperrst
-   dich also nie aus.
+2. In den Einstellungen einfügen und *Schlüssel testen* tippen. Die Anleitung geht erst weiter, wenn ein neuer Schlüssel
+   gespeichert ist und du bestätigst, dass der Test bestanden ist; du sperrst dich also nie aus.
 3. Den alten Schlüssel beim Host widerrufen.
 
-Das Audit-Log hält fest, dass der alte Fingerabdruck durch den neuen ersetzt wurde. Ein Fingerabdruck sind die ersten
+Die Anleitung merkt sich nur Fingerabdrücke, nie einen Schlüssel, und zeigt den alten durch den neuen ersetzt. Ein Fingerabdruck sind die ersten
 12 Zeichen des SHA-256 des Schlüssels: genug, um Schlüssel zu unterscheiden, nicht genug, um einen zu finden.
 
 ## Wenn ein Schlüssel bekannt sein könnte
 
-Tippe auf *Schlüssel könnte bekannt sein*: die App löscht den Schlüssel, öffnet die Token-Seite des Hosts zum
-Widerrufen und schreibt einen Eintrag ins Audit-Log. Danach einen neuen erstellen.
+Tippe auf *Schlüssel könnte bekannt sein*: die App löscht den Schlüssel auf dem Gerät und öffnet die Token-Seite
+des Hosts zum Widerrufen. Danach einen neuen erstellen.
 
 GitHub durchsucht öffentliche Repositories nach Tokens. Findet es deines, widerruft es das Token und schickt dir eine
 E-Mail: ein neues Token erstellen und nachsehen, wo das alte stand (ein Commit, ein Log, ein Bildschirmfoto). Vercel und
@@ -119,8 +127,8 @@ das Geheimnis der App braucht: auf GitHub unter Settings → Applications widerr
 
 ## Zugriffsprüfung
 
-Alle 90 Tage erinnert die App daran, die Liste der Schlüssel anzusehen (Host, Art, Alter, Ende, Herkunft,
-Fingerabdruck) und zu bestätigen; die Bestätigung kommt ins Audit-Log. Am Mac folgt `deploys keys review` derselben
+Alle 90 Tage bittet die App, die Liste der Schlüssel anzusehen (Host, Art, Alter, Ende, Herkunft, Fingerabdruck)
+und zu bestätigen; die Bestätigung setzt eine Erinnerung für die nächste Prüfung. Am Mac folgt `deploys keys review` derselben
 Regel, und `deploys keys confirm --yes` hält sie fest. *Inventar kopieren* gibt die Liste als Text für die IT. Das ist der
 Nachweis, den Prüfer unter SOC 2 CC6.2 und CC6.3 sowie ISO 27001 A.5.18 verlangen.
 
@@ -135,15 +143,15 @@ eigenen Server und fügt deshalb keine neue Identität hinzu: Benutzer, Rollen u
 | Minimale Rechte | GitHub-Tokens nur lesend; „nur fein granular“ erzwingbar; die App nennt klassische Tokens mit Schreibrechten |
 | Ablauf und Wechsel | Abläufe gelesen und gewarnt; Höchstalter per MDM; geführter Wechsel, vor dem Ersetzen getestet |
 | Widerruf | Ein Schlüssel je Gerät; geliehene Schlüssel verbietbar; *Schlüssel könnte bekannt sein* |
-| Prüfung | Zugriffsprüfung alle 90 Tage, im Audit-Log bestätigt, Inventar für die IT |
+| Prüfung | Zugriffsprüfung alle 90 Tage, auf dem Gerät bestätigt, Inventar für die IT |
 | Nachweis | Audit-Log im Format des Mac-Journals, per SHA-256 verkettet (`deploys audit`) |
 
 ## Wenn jemand geht
 
 1. Aus dem Vercel-Team, dem Render-Workspace und der GitHub-Organisation entfernen. Ihre Tokens gelten dort sofort
    nicht mehr, egal auf welchem Gerät.
-2. Das Firmen-iPhone abgeben lassen: *Einstellungen → Gerät abgeben* löscht Schlüssel und Daten und zeigt eine
-   Checkliste zum Abhaken.
+2. Das Firmen-iPhone abgeben lassen: *Schlüsselpflege → Dieses Gerät abgeben* ist die Checkliste zum Abhaken, und
+   *Alle Schlüssel von diesem Gerät entfernen* in den Einstellungen löscht die Schlüssel.
 3. Tokens widerrufen, die für gemeinsame Rechner (eine CI, ein Mac mini) erstellt wurden und die die Person angelegt hat.
 
 ## Für die IT (MDM-Schlüssel)
