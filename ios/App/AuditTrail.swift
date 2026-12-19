@@ -20,6 +20,8 @@ enum AuditTrail {
         guard let file, let t = AuditLog.appending(e, to: read(file)) else { return false }
         do {
             try AuditLog.trimmed(t, keep: keep).write(to: file, atomically: true, encoding: .utf8)
+            // On this device only, as the rest of the app's data: an export is how it leaves.
+            var f = file, rv = URLResourceValues(); rv.isExcludedFromBackup = true; try? f.setResourceValues(rv)
             #if os(iOS)
             try? (file as NSURL).setResourceValue(URLFileProtection.completeUntilFirstUserAuthentication, forKey: .fileProtectionKey)
             #endif
