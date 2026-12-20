@@ -615,6 +615,8 @@ deploys self-update --check              # is a newer release out? (DEPLOYS_UPDA
 eval "$(deploys completion zsh)"        # tab completion (also: bash; fish: deploys completion fish | source); `deploys completion install [zsh|bash|fish] [--yes]` adds that line to ~/.zshrc or ~/.bashrc (without --yes: only shows it); `deploys completion uninstall [--yes]` takes it out again
 deploys deploy --help                   # the help lines of one command
 ```
+`DEPLOYS_LOGIN_DAYS` (default 14): how many days a sign-in counts as current in `deploys logins`.
+
 
 ## Autoship: who may approve
 

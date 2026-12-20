@@ -257,6 +257,7 @@ Die Beschreibungen, die der Agent sieht, sind englisch. Diese Tabelle sagt auf D
 | `deploys_ci(repo, ref?)` | `deploys ci <owner/repo> [ref] --json` | Das CI-Urteil eines Commits oder Branches: grün, ausstehend, rot oder keins, und warum. Wartet nicht. |
 | `deploys_certs(days?)` | `deploys certs --days <n> --json` | Restlaufzeit der TLS-Zertifikate je Projektadresse in Tagen; welche innerhalb von N Tagen ablaufen (Standard 14). |
 | `deploys_creds(max_age?)` | `deploys creds --max-age <n> --json` | Woher der Schlüssel jedes Hosts kommt, ob er angenommen wird, und sein Alter. Der Schlüssel wird nie gezeigt. |
+| `deploys_logins(check?)` | `deploys logins list\|check --json` | Wo der Nutzer angemeldet ist, je Plattform und App, mit Zustand (angemeldet, abgelaufen, fehlt). Kein Passwort oder Token wird gezeigt; nichts meldet jemanden an. |
 | `deploys_domains(warn?)` | `deploys domains --warn <n> --json` | Eigene Domains mit den Tagen, die ihr TLS-Zertifikat noch hat; Zustand ok, warn, expired oder unknown. Nur lesend. |
 | `deploys_forecast()` | `deploys forecast --json` | Die Build-Kosten dieses Monats bisher und hochgerechnet bis Monatsende (eine Schätzung). Nur lesend. |
 | `deploys_env_diff(project)` | `deploys env-diff <project> --json` | Variablennamen, die nur in Produktion oder nur in Vorschau stehen. Namen, nie Werte. Nur lesend. |

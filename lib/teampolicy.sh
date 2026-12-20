@@ -260,8 +260,9 @@ team_policy_gate() {
     files="$(team_changed_files "$repo" "$sha")"
     hit="$(team_paths_match "$(jq -c '.sensitivePaths' <<< "$r")" "$files")"
     if [ "$hit" != '[]' ]; then
+      TEAM_POLICY_NEED=$((need + 1))
       # shellcheck disable=SC2034  # TEAM_POLICY_WHY is read by lib/team.sh, which sources this file
-      TEAM_POLICY_NEED=$((need + 1)); TEAM_POLICY_WHY=sensitivePaths
+      TEAM_POLICY_WHY=sensitivePaths
       echo "$p: ${sha:0:7} changes sensitive paths ($(jq -r '.[0:3] | join(", ")' <<< "$hit")$([ "$(jq length <<< "$hit")" -le 3 ] || echo " …")): one approval more ($TEAM_POLICY_NEED)." >&2
     fi
   fi
