@@ -1,0 +1,3647 @@
+# Roadmap
+
+Open ideas and known gaps, one line each (mostly German). Check the code before building: an entry may be out of date. Nothing here may start a build, deploy or rollback on its own.
+
+## Mac-App und Widgets
+
+- "Go live" ausgrauen, solange nichts angehakt ist (`MainWindow.swift`).
+- Spar-Banner: Zeitstempel "as of 4 days ago" mit Knopf "Neu berechnen" (`Savings.swift`).
+- "Same changes as above" (`Row.swift`): beide Zeilen gemeinsam anhaken und in fester Reihenfolge deployen.
+- "Cannot be deployed here" (`Row.swift`): Knopf "Repo verknüpfen" direkt in der Zeile (`RepoLink.swift` gibt es schon).
+- `app/AppQuit.swift` — quitting runs `ps` synchronously on the main thread, under memory pressure. (needs a Mac build to check; left open)
+- `app/Report.swift` — the journal is read on the main thread (also HealthScore.swift, WeekGoals.swift, Journal.swift, Today.swift). (needs a Mac build to check; left open)
+- `app/AutoshipSettings.swift` — `@State` initial values read files on every view init (also DeployWindowSettings.swift, RulesSettings.swift, PresetManager.swift …
+- `app/DetailViews.swift` — `LogText.overlap` is quadratic; a long log with many blank lines stalls each reload. (needs a Mac build to check; left open)
+- Zeilen mit offenem Fix-PR bekommen eine eigene Markierung in der Sortierung „Wartende zuerst“.
+- „Zuletzt angesehen“-Liste in der Befehlspalette.
+- Hinweis, wenn die Suche nur durch einen versteckten Anbieter-Tab leer bleibt.
+- Zeile: Tooltip am „fehlgeschlagen“-Text mit dem Fehler in einem Satz.
+- „Alle Gruppen“-Zustand pro Anbieter-Tab getrennt merken.
+- Store.swift – `cancel()` einer wartenden Zeile ruft kein `pump()`: `batch` und `queueBatch` bleiben stehen.
+- Store.swift – "Alle abbrechen" im Start-Toast beendet den Lauf ohne Abschlussmeldung bzw. mit "0 live, 0 fehlgeschlagen" (`summary` zählt `.idle` nirgends); "n …
+- Store.swift – `set()` kehrt früh zurück, wenn die Zeile aus der Liste verschwunden ist (Projekt gelöscht, Plattform in den Einstellungen ausgeschaltet, `loadProviders` …
+- MainWindow.swift – ⌘R und der Neu-laden-Knopf rufen immer `loadExtras()` auf (Kosten für 14 Tage, Trigger, GitHub-Budget; Timeout je 300 s) und umgehen damit …
+- MainWindow.swift – Das Projektbudget wird mit `%.0f` ins Feld geschrieben: 12,50 USD erscheint als "12", erneutes Speichern ändert das Budget still.
+- Store.swift – Der Projektbudget-Alarm hat einen Schlüssel pro Tag für "nahe" und "über": wer morgens "nahe" bekam, hört "über Budget" erst morgen (das Monatsbudget hat …
+- MainWindow.swift – `friendlyError` sucht Teilstrings im Rohtext ("offline", "timeout", "forbidden", " 401 "): ein Projekt oder Repo wie "offline-first" erzeugt "Keine …
+- Store.swift – `checkProviders` meldet jeden `indicator != "none"`, also auch geplante Wartung oder eine kleine Störung einer fremden Komponente (E-Mail, Dashboard) als …
+- Store.swift – Einfache Toasts, die hinter einem Undo-Toast wegfallen (mehr als zwei), sind weg; nur `say()` schreibt in die Meldungen.
+- Store.swift – `noteResponseTime` vergleicht nur mit dem einen Vorgängerwert: ein Kaltstart direkt nach dem Deploy löst "antwortet langsamer" aus.
+- Store.swift – Nach einem Vercel-Rollback (`rollbackNow`, Zweig `p == .vercel`) läuft kein `checkSite`; nur der Render-Zweig kommt über `follow`/`ended` zur Prüfung.
+- Store.swift – Das Verdikt `.odd` (404/410 durch falschen Prüfpfad) endet in `say(..., rollBack: true)`: die Mitteilung bietet "Zurückrollen …" an, obwohl ausdrücklich …
+- Store.swift – Bei mehreren Prüfpfaden bricht die Schleife am ersten fehlerhaften ab (`guard … else { return }`): spätere Pfade, `watch`, Zertifikats- und Texttest laufen …
+- Store.swift – 401/403/429 zählen immer als "fine".
+- Store.swift / 2098 – `probe` nutzt GET: der Watch-Modus (jede Minute, bis 30 Min) und die Prüfung zählen als Seitenaufrufe in Analytics und Zählern.
+- Row.swift – `ago()` mit einem Zeitstempel knapp in der Zukunft (Uhr-Versatz, GitHub-Zeit) liefert "in 3 Minuten".
+- MainWindow.swift vs. 1015-1036 – `DeployConfirmSheet` zeigt die Live-Auswahl (`selectedAll`), `startDeploy` friert sie aber erst nach dem Schließen des Sheets ein.
+- Model.swift vs. Row.swift (prüfen) – `Item.failed` (Widget, Snapshot.swift) nutzt `latestState`, `Row.keyFigure` und damit Gruppenkopf, Untertitel und "Fehler zuerst" …
+- Store.swift – Bei verweigerter Mitteilungsberechtigung bleibt `lastSummary`/`lastWeekly` ungesetzt (`then?(false)`): `summaryIfDue` lädt bei jedem Refresh ab der Stunde …
+- Store.swift – `remindIfDue` feuert mit `>= hour` auch spät abends nach einem Mac-Start ("Zeit für den täglichen Deploy" um 23:50).
+- Notify.swift vs. 32-45 – Zwei Wege für die Berechtigung: `ask()` ruft `requestAuthorization` direkt, `authorized()` bündelt über `authorization`.
+- DetailViews.swift – `LogText.updateNSView` ersetzt bei jedem Poll (5-20 s) den ganzen `textStorage`.
+- Providers.swift – `RepoGroup.id` ist der Schlüssel der ersten Zeile der Gruppe: sortiert sich eine andere Zeile nach oben, wechselt die ID, SwiftUI baut die Gruppe samt …
+- Store.swift – Der 10-s-Rollback-Countdown überlebt keinen Absturz und keinen Neustart (`Followed` wird gespeichert, der Countdown nicht): die "Check …
+- Store.swift – `waitsFor` hält ein Vercel-Frontend für jeden Render-Dienst desselben Repos, auch Cron-Job oder Worker: ein hängender, unabhängiger Dienst blockiert das …
+- Row.swift, DetailViews.swift, MainWindow.swift – rund 20 direkte `NSWorkspace.shared.open` statt `SafeLink.open`.
+- Controls.swift – `SafeLink.ok` lässt `http` zu; alle Plattform- und GitHub-Links sind https.
+- Tool.swift – `Collect.out`/`err` ohne Obergrenze: eine CLI mit Endlosausgabe füllt den Speicher bis zum Timeout (240-300 s).
+- Store.swift – `networkUp()` ruft bei jeder nicht antwortenden Seite drei Drittseiten auf (githubstatus.com, apple.com, 1.1.1.1): fremde Server sehen die IP, obwohl die …
+- Row.swift – Der Fehlertext der Zeile (`reasonLine`, `.help`) wird nur durch `Demo.scrub`, nicht durch `maskSecrets` geschickt; ein Token in einer Plattform-Fehlermeldung …
+- Store.swift – `writeCache` schreibt Projekt-, Repo- und Commit-Texte ohne `PrivateFile` (0600), anders als `messages.json`.
+- MainWindow.swift – Der Notiz-Dialog sagt "Bleibt nur auf diesem Mac", warnt aber nicht, wenn die Notiz wie ein Token aussieht (`LogTools.maskSecrets` kennt die Muster) …
+- Tool.swift – Der PATH wird über `zsh -ilc` gelesen: die interaktive `~/.zshrc` des Nutzers läuft dabei vollständig (Seiteneffekte, Passwort-Abfragen, Agenten).
+- Store.swift – `selected` steckt in `items`: jeder Haken ändert das ganze Dictionary, leert `waitingCache` und lässt jede Zeile neu bewerten.
+- Store.swift – `set()` schreibt rund 12 Felder einzeln über `items[p]![i].x`; jede Zuweisung löst `didSet` (waitingCache) und `objectWillChange` aus.
+- Store.swift – `holdAwake()` (2-3 Aufrufe je `set()`, dazu `pump`) ruft `deploysBusy`, das `allItems` neu zusammenkopiert.
+- Spotlight.swift – Jede Änderung der Namensliste löscht die ganze Domain und indiziert alles neu; beim Start zweimal, weil Store.swift nach jeder Plattform ruft (erst nur …
+- Store.swift – `pageText` iteriert `bytes` byteweise (bis 512 000 asynchrone Schritte).
+- Tool.swift – Pro `run` bleibt ein `asyncAfter`-Block bis zum Timeout im Speicher (60-300 s); bei Status-Polls alle 6 s sind das hunderte.
+- Tool.swift – `Log.append` ruft bei jeder Zeile `attributesOfItem` (stat) auf.
+- Row.swift – `moreText` und `spoken` werden pro Zeile bei jedem Body gebaut (String-Ketten, Formatter, `Demo.scrub`).
+- CommandPalette.swift / 20-40 – Beim Öffnen entstehen bis zu 10 Einträge je Projekt (150 Projekte ≈ 1500), und `fuzzyScore` faltet Text und Query bei jedem Tastendruck …
+- Store.swift – `readCache()` dekodiert beide Listen synchron auf dem Main-Thread im ersten Frame; `Task.detached` und dann zuweisen.
+- Store.swift – Jeder Refresh startet bis zu vier bash-Prozesse (`scan status`, `autofix sync`, `autofix status`, `guard status`), auch wenn Claude/Autofix/Guard nie …
+- Store.swift – `readTeamObserver()` startet beim Start doppelt (`start()` und `loadExtras()`) und bei jedem stündlichen Extras-Lauf einen weiteren bash-Prozess.
+- Store.swift – Nach jedem Sammellauf liest `autoRefresh()` alle Projekte beider Plattformen (GitHub-Aufrufe).
+- MainWindow.swift – `TimelineView(.everyMinute)` um die ganze `List` baut jede Minute alle Zeilen neu; nur die "vor 3 Minuten"-Texte brauchen den Takt.
+- DetailViews.swift – Während ein Build läuft, lädt das Log alle 5-20 s die gesamten 200-2000 Zeilen neu. Inkrementell ab der letzten Zeile (`deploys … logs --since`) und …
+- Model.swift – `AutoDeployAllowance.expiry` erzeugt zwei `ISO8601DateFormatter` je Dekodierung; als statische Formatter anlegen.
+- Snapshot.swift – `nextScheduled` liest bei jedem Snapshot (zwei Mal je Ladevorgang) `schedule.json` und prüft die launchd-Datei auf dem Main-Thread; Datei-Datum cachen.
+- Store.swift – `messages.didSet` schreibt bei jeder neuen Meldung die ganze Datei neu (30 Meldungen je Sammellauf = 30 Schreibvorgänge); entprellen.
+- Store.swift – Pro `refresh`-Zyklus und Plattform läuft `recordHistory()` und `writeSnapshot()` doppelt (je `read`); nach beiden Plattformen einmal.
+- Rund 80 rohe UserDefaults-Schlüssel als String-Literale (`"monthlyBudget"`, `"lastPlatform"`, `"staleDays"`, `"onlyChanged"` …) in Store, MainWindow, App, Notify.
+- Store.swift – `Store.key` ist ein `"cli/id"`-String, an mehreren Stellen per `split("/")` oder `hasPrefix` zerlegt (, App.swift, MainWindow `hiddenName`).
+- Snapshot.swift – `Handoff.key` baut den Schlüssel aus `platform.rawValue` ("Vercel/…"), `Store.key` aus `cli` ("vercel/…"): zwei Schlüsselformate für dasselbe Projekt.
+- Pluralregeln sind kopiert: `n == 1 ? "project waits" : "projects wait"` in Store.swift, Row.swift, MainWindow.swift, Providers.swift.
+- MainWindow.swift – Tastenkürzel als versteckte `Button("")` (Esc für Toast, ⌘A, ⌥⌘F).
+- Store.swift – Toast-Logik (Queue, Haltezeit, Hover, Undo-Vorrang) steckt im `Store` mit `DispatchQueue.main.async` im `didSet`.
+- Store.swift – `nonisolated(unsafe) static var pollNanos/followLimits` als Test-Haken im Produktivcode.
+- Magische Zahlen außerhalb von `Timing`: Toast 5/10 s (Store.swift), Netzprobe 4 s (2124), Prüf-Wiederholung 3 × 6 s (2037), Probe-Timeout 20 s, 512 KB (1941), 30 …
+- `Store.say` (9 Parameter) und `Notify.post` (8 Parameter): ein `Notice`-Struct (Titel, Text, Projekt, Schlüssel, Art, Aktion) macht Aufrufstellen lesbar und Tests …
+- Zustandsstrings ("READY", "build_failed", "canceled", "error") sind an fünf Stellen verteilt (Model.swift, Row.look, DeployState.text, Store.ended).
+- Model.swift – `Item` hat rund 45 Felder, davon 30 optional.
+- Model.swift – `VercelProject` und `RenderService` wiederholen 30 Felder; gemeinsame `Common`-Struktur per `Decodable` und plattformspezifischer Rest.
+- App.swift (856 Zeilen) mischt Settings (16-544), AppDelegate, App-Szene, Menüleiste und ProjektFenster; `SettingsView` in eine eigene Datei, Menüleiste ebenso.
+- Notify.swift – Mitteilungs-IDs sind String-Konventionen (`"again|"`, `"rollback|"`, `"daily-reminder"`, `"day-summary"`); ein `enum NotificationID` mit …
+- Decoding.swift – `Lossy.error` speichert `"\(error)"` (kompletter Dump); für das Log reichen Pfad und Typ (`DecodingError.context.codingPath`).
+- Store.swift – Der `skipped`-Journal-Eintrag trägt (anders als `done`/`failed`) weder `sha` noch `deployId`; die Historie kann übersprungene Builds nicht zuordnen.
+- Queue-Szenarien über `Tool.testRunner`: Abbruch in der Wartezeit, "Alle abbrechen", Backend schlägt fehl, `maxParallel` ändert sich mitten im Lauf (Store.swift) …
+- `Store.read` mit zwei überlappenden Läufen und vertauschter Antwortreihenfolge (Generationen), eine leere Antwort wird einmal ignoriert, zweimal geglaubt, Abschalten der …
+- `checkSite`/`watch`/`countDownToRollback` mit eingespritztem `probe`: 5xx
+- `remindIfDue`, `checkStale`, Montagsregel in `summaryIfDue` (`backToMonday`, Store.swift), Sommerzeitwechsel und `quietTo`-Digest mit `now:`-Parameter (nur …
+- Decoder-Fuzz für `Doctor`, `AutofixReport`, `ScanReport`, `Costs`: fehlende Felder, falsche Typen (`token: "yes"`), Zusatzfelder; Erwartung: kein Wurf, sinnvolle …
+- `Notify.post`-Entscheidung (`windowInFront`, neutral, Ruhezeit, `failed`, `silent`) als reine Funktion `delivery(...)` herauslösen und testen; heute nur `quiet`.
+- Demo-Lecktest: mit `Demo.on` und erfundenen Namen laufen alle Textquellen (`say`, `tell`, `confirmMarks`, Row.spoken, Messages) durch; kein echter Name darf im Ergebnis …
+- `performAccessibilityAudit()` (XCUITest) auf Hauptfenster, Bestätigung, Details, Palette; fängt fehlende Labels und zu kleine Trefferflächen automatisch.
+- Test für `SearchQuery`-Randfälle: "is:failed" in Großschrift, doppelte Operatoren, `repo:` mit Leerzeichen, `platform:` unbekannt (heute 3 Treffer im Test, keine …
+- `DeployConfirm.freshnessNote`/`headNote`/`unchangedNote` mit Demo-Modus und > 12 Projekten (Kürzung "und n weitere").
+- Row.swift – Die Farbmarkierung (`colorTag`) ist `accessibilityHidden` und fehlt in `spoken`; "rot markiert" (Row.tagName liegt vor) ansagen.
+- Row.swift – Die VoiceOver-Aktionen kennen weder Anheften, Ausblenden, Notiz, Vorschau-Deploy, Zurückrollen, "Seite prüfen", "Commit kopieren", "Repo öffnen" noch …
+- Row.swift – `.isSelected` statt nur eines Werts "ausgewählt" (Rotor "Ausgewählte"); aktuell `isButton` plus Wert.
+- Row.swift – `spoken` lässt Kosten ("Builds 7 Tage"), neuesten Commit und ältesten wartenden Commit weg; sie stehen nur im Tooltip (`moreText`) und sind per Tastatur …
+- App.swift – Das Einstellungsfenster ist 560 pt breit mit fester Höhe je Tab (`SettingsTab.height`); bei Bildschirmzoom und den langen deutschen Texten wird abgeschnitten.
+- DeployConfirmSheet.swift – feste Breite 440 und ScrollView ≤ 300 pt; bei Zoom unbedienbar.
+- MainWindow.swift – "3 ausgewählt" ändert sich ohne Ansage.
+- MainWindow.swift – Die `List` hat keinen `accessibilityRotor` für "Fehlgeschlagene" und "Wartende"; VoiceOver-Nutzer müssen alle Zeilen durchlaufen.
+- DetailViews.swift – Das Build-Log ist ein NSTextView mit bis zu 2000 Zeilen; die Fehler-Ranges liegen schon vor (`errorRanges`): ein `accessibilityCustomRotor` springt …
+- DetailViews.swift – Der Risiko-Punkt (rot/orange/grün) hat keine Form bei "Unterschiede ohne Farbe" (Row.swift macht es richtig); Text "Risiko: hoch" steht daneben, der …
+- MainWindow.swift – `Color.good` liest UserDefaults bei jeder Farbauswertung; als Environment-Wert führen, damit der Wechsel "farbenblind-freundlich" ohne Seiteneffekt …
+- Row.swift – Laufende Zeile: die Laufzeit tickt jede Sekunde sichtbar, VoiceOver hört nur `running(s)` (Text bleibt gleich).
+- MainWindow.swift/Store.swift – Fehler-Toasts stehen 5 s (Menüleiste, Sticky nur 2 min im Fenster); für Switch-/Sprachsteuerung zu kurz. Option "Meldungen länger …
+- CommandPalette.swift – Nur ↑/↓/Esc/Return; Home/End, Bild↑/↓ und ⌃N/⌃P (Emacs-Gewohnheit, Raycast/Alfred) fehlen.
+- MainWindow.swift – Alert-Felder (Prüfpfade, Budget, Notiz) bieten kein Feedback zu ungültiger Eingabe; `cleanPath` ändert stumm (`/he alth`
+- DeployConfirmSheet.swift – Einzelne Projekte in der Bestätigung abwählbar (Häkchen je Zeile), Knopf "Deploy 2 live" zählt mit.
+- DeployConfirmSheet – "Nur Vorschau" neben "Deployen" für Plattformen mit `caps.preview` (liegt heute nur im Mehr-Menü, MainWindow.swift).
+- DeployConfirmSheet – Der Kopfkommentar sagt, rotes CI halte nichts zurück, "die Zeile zeigt es"; die Zeile kennt aber nur `risk`, kein CI.
+- MainWindow.swift – Der Rollback-Dialog nennt kein Ziel ("der Stand davor").
+- App.swift – Die Menüleiste listet fehlgeschlagene Projekte nicht (nur das Symbol wechselt) und zeigt laufende Deploys nur mit "Abbrechen".
+- App.swift – `MenuBarExtra` im Menü-Stil: ein `.menuBarExtraStyle(.window)`-Popover mit durchsuchbarer Liste, Statuspunkten und Zeilenaktionen wäre die bessere Heimat der …
+- App.swift – Der Dock-Badge zählt nur Wartende.
+- App.swift – Menüleisten-Titel: bei Sammel-Deploys "2/5" neben dem Symbol (`MenuBarExtra`-Label kann `Text`), nicht nur das Symbol.
+- MainWindow.swift – Suchoperatoren erweitern: `is:pinned`, `is:auto`, `is:running`, `has:note`, `color:rot`, `branch:main`, Negation `-is:failed`, `cost:>5`, `age:>7d` …
+- Header – aktive Suchoperatoren als anklickbare Chips unter dem Suchfeld (Entfernen mit einem Klick) statt Fachsprache im Textfeld.
+- MainWindow.swift – Gespeicherte Suchen umbenennen ("Rote Render"), umsortieren und als Leiste unter dem Header einblendbar machen; im Bookmark-Menü sind sie versteckt.
+- MainWindow.swift – `sortOrder` gilt global; pro Tab merken (Vercel nach Name, Render nach "Fehler zuerst").
+- Store.swift / MainWindow.swift – Ein Lesevorgang darf bis 240 s laufen, zeigt aber nur einen Spinner.
+- MainWindow.swift – Das Fehlerbanner sagt nicht, ob und wann ein neuer Versuch automatisch kommt ("nächster Versuch 14:20"); nur "Nochmal versuchen".
+- App.swift – Testmitteilung: Knopf "Testmitteilung senden" in Einstellungen
+- App.swift – Ruhezeit nur nach Stunden; kein Wochenende/Wochentag. "Nicht stören am Wochenende" und eigene Ruhezeit nur für Erfolgsmeldungen.
+- App.swift – Die tägliche Erinnerung kennt keine Werktage (der tägliche Deploy hat `weekdays` in `schedule.json`); "nur Mo-Fr".
+- Notify.swift – Die Erinnerung und der Tagesabschluss haben keine Aktion ("Anzeigen", "Alles prüfen …"); die Kategorien decken nur Rollback/Fehler/Auto-Deploy ab.
+- Notify.swift – Die Fehler-Mitteilung bietet nur "Log zeigen"; "Nochmal" (`deployOne`) und "Mit Claude beheben" (`fixWithClaude`) wären die zwei natürlichen …
+- Store.swift – Ein einfacher Klick auf "X fehlgeschlagen" öffnet das Fenster auf dem Projekt, nicht den Build-Log (nur über die Aktion).
+- Store.swift – Nur 30 Meldungen: ein Sammellauf mit 30 Projekten verdrängt alles Ältere.
+- MainWindow.swift – "Meldungen leeren" hat Undo, "Auswahl leeren" nicht; bei > 3 Haken Toast mit "Rückgängig".
+- MainWindow.swift – Fußzeile "Deploy 3 live" nennt keine Plattformaufteilung ("2 Vercel, 1 Render") und keine Kostenspanne außerhalb des Tooltips.
+- SoftwareUpdate.swift – Wartet ein Update auf laufende Deploys, sieht der Nutzer nichts.
+- App.swift / Store.swift – Das Projektfenster (`ProjectWindow`) kann bei geschlossenem Deploy-Fenster nur einen Toast zeigen, nicht "Trotzdem deployen mit Grund" wie das …
+- DetailViews.swift – Build-Log: "Folgen"-Schalter (Autoscroll an/aus), Zeilennummern/Zeitstempel optional, "Als Datei sichern …" (`NSSavePanel`) und "Alle Zeilen laden" …
+- DetailViews.swift – Neben "Bis zu diesem Commit deployen" ein "Vorschau dieses Commits" (`deploy-json --preview --sha` existiert, Store.swift).
+- DetailViews.swift – Tastenkürzel im Details-Sheet fehlen: ⌘L Log, ⌘O Seite öffnen, ⌘R neu laden, ⌘⏎ "Deployen …".
+- DetailViews.swift – `DetailsCache` hält 60 s, der Stand ("Stand 14:03") wird nur im Fehlerfall gezeigt; immer klein anzeigen, damit man weiß, wie frisch die PR-Liste ist.
+- Store.swift – Der Einzel-Start-Toast "Startet in 8 s" nennt keine Restzeit und hat (anders als der Mehrfach-Toast) keinen Abbrechen-Knopf direkt im Toast.
+- Row.swift – Das Plattform-Notiz-Kapselchen ("Vercel: deploys on every push") und die eigene Notiz stehen an zwei Stellen; bei 680 pt Fensterbreite rutscht der Status …
+- Adaptiver Refresh: 5 min bei aktivem Fenster, 15 min im Hintergrund, 60 min bei gesperrtem Bildschirm; beim Aktivieren der App sofort, wenn die Liste älter als 3 min ist.
+- Eigene Reihenfolge-Regeln "A vor B" pro Projektpaar (Datenbank-Migration vor API) als Erweiterung von `waitsFor` (Store.swift), das heute fest Vercel-Frontend nach …
+- Statuspage-Komponenten (`components.json`/Incidents) auswerten: Banner "Vercel Builds: eingeschränkt" nur, wenn eine Komponente betroffen ist, die das Projekt nutzt …
+- Prüfung nach dem Deploy mit erwartetem JSON-Pfad (`/health`
+- Geschützte Seiten wirklich prüfen: Vercel-Bypass-Token (`x-vercel-protection-bypass`) oder Basic-Auth aus dem Schlüsselbund je Projekt, weil 401/403 sonst nur "fine" …
+- Mehrere Domains je Projekt prüfen (Alias, `www`); Store.swift nimmt nur `item.link`, das Zertifikat nur die erste Adresse.
+- Antwortzeit je Deploy im Journal (Feld `ms`) und Trend je Projekt; `responseTimes` (Store.swift) gilt nur für den Lauf und hat nach einem Neustart keine Basis.
+- Laufzeit-Alarm: Build läuft länger als das Doppelte der üblichen Zeit (`usualMinutes`, Row.swift färbt nur Text)
+- Build-Dauer-Trend je Projekt aus `durations` (die letzten 5, Store.swift): Hinweis "seit 3 Deploys 40 % langsamer" und Mini-Linie in den Details.
+- Befehlspalette: mehr Verben je Projekt (Mit Claude beheben, Details, Seite prüfen, Zusammenfassung kopieren, Repo öffnen, Vergleich, eigenes Fenster) und Aktionen …
+- Benannte Auswahl-Sets über Repos hinweg ("Shop komplett: web + api + worker"): speichern, in der Palette als "Auswahl: Shop" anhaken, in der Bestätigung als Gruppe …
+- Im Zeilenmenü "Link zu diesem Projekt kopieren" (`deploycenter://select?project=vercel:shop`, Schema steht in App.swift) zum Einfügen in Tickets und Chats.
+- Zeilen per Drag & Drop (`.draggable`) in Notizen/Mail/Chat ziehen: liefert `deploycenter://`-Link plus Klartext aus `DeployConfirm.line`.
+- Staging-vor-Production: Projekte desselben Repos auf anderem Branch (`perRepo`-Schlüssel, Store.swift) zeigen "Staging ist 3 Commits vor Production" und einen Knopf "PR …
+- Zusammenfassung eines Sammellaufs (`Store.summarize`) als Markdown kopieren: live/fehlgeschlagen/übersprungen mit Dauer und Commit-Titeln; Release-Notes gibt es bisher …
+- Vorab-Prüfung vor dem Production-Deploy: eine konfigurierbare HTTP-Adresse (Staging `/health`) muss 200 liefern, sonst fragt die Bestätigung nach; nur HTTP, keine …
+- Warnung "Skript-Fallback aktiv": nutzt die App `~/bin/deploys` statt des gebündelten Skripts (Tool.swift, bisher nur im Log, `scriptVersion` nur für Diagnose), zeigt die …
+- Notizen mehrzeilig mit Markdown-Links und Zeitstempel ("Montag: Kunde wartet auf Release"); der Alert-Dialog (MainWindow.swift) hat ein einzeiliges Feld.
+- Notizen, Pins, Farben, Budgets und Prüfpfade über iCloud (`NSUbiquitousKeyValueStore`) zwischen zwei Macs abgleichen; sie liegen heute nur in UserDefaults (Store.swift).
+- Der Deploy-Verlauf je Projekt in den Details aus dem Journal (die letzten 10: Ergebnis, Dauer, Commit) – die Daten liegen lokal vor (`Journal.load`), nur die Ansicht …
+- Zeilenmenü "Nur dieses Projekt in der Menüleiste zeigen/ausblenden" bzw. "Projekt für die Menüleiste stummschalten": Menüleiste und Dock-Badge zählen alle sichtbaren …
+- Update-Hinweis im Hauptfenster: Sparkle-Dialog ist modal und leicht wegzuklicken; eine Zeile im Notice-Bereich "Version 1.x verfügbar – installiert, wenn kein Deploy …
+- Mitteilung bei Statuswechsel einer fremden Autofix-PR ("Fix-PR #12 gemergt – jetzt deployen?") mit Aktion "Anzeigen"; heute ändert sich nur der Chip (Store.swift).
+- Fortschritt der Claude-Übergabe: Toast nach `fixWithClaude` (Store.swift) zeigt nur die letzte Skriptzeile; Link zur Session/PR als klickbare Toast-Aktion.
+- Kosten-Prognose in der Bestätigung pro Plattform auch für Render (heute nur Vercel `perBuild`, Store.swift) mit "unbekannt"-Hinweis; oder "Budget-Rest" statt nur Warnung …
+- Rückfrage "Freitag 16:40 – wirklich?" lässt sich nur über das Deploy-Fenster hart sperren; ein weicher Hinweis in der Bestätigung (konfigurierbare "heikle Zeiten" …
+- Vorschau der Mitteilungen: in Einstellungen
+- `Store.checkStale` warnt einmal täglich mit den ältesten fünf Namen; ein Klick auf die Mitteilung sollte die Liste "Wartet länger als n Tage" im Fenster filtern …
+- Jedem Projekt eine "Verantwortlich/Kunde"-Beschriftung geben (Etikett, frei wählbar) und danach gruppieren/filtern/Kosten summieren – ergänzt Farbmarken (Store.swift) …
+- Deploy-Warteschlange pausieren, solange der Mac im Akkubetrieb unter 20 % ist oder eine VPN-Verbindung (Firmennetz) fehlt – `holdAwake()` (Store.swift) hält den Mac …
+- Nach einem Rollback (Vercel) die Zeile mit dem Grund beschriften ("zurückgerollt um 14:03, weil Check 503") bis zum nächsten Deploy; `markBehind` (Store.swift) setzt nur …
+- CostsSheet.swift: Die Modifier `.popover(isPresented: $sharing)` und `.help(...)` hängen nicht am Knopf „Ersparnis teilen“, sondern am danach eingefügten Knopf „Bericht …
+- CostsSheet.swift: „Bericht als Datei sichern“ steht innerhalb von `if s.after < s.before`.
+- CostInsights.swift `trend`: Die letzten 7 Tage enthalten den heutigen, unfertigen Tag, die 7 davor sind voll.
+- CostInsights.swift `onceADaySaving`: Rechnet `n - 7` Builds pro Woche als sparbar.
+- Guard.swift: Die Warnung „Vercel-Builds kosteten zuletzt ≈ X pro Stunde“ nimmt die Kosten der letzten 7 Tage.
+- Savings.swift: `.task(id: everOff)` läuft nur einmal pro App-Start.
+- Savings.swift: Der Zeitraum-Picker (7/14/30/60/90 Tage) steht nur in der Startansicht.
+- HealthCard.swift: `TokenAge` zählt erst ab dem ersten Öffnen von Einstellungen
+- TokenAge.swift: Ein einziger Doctor-Lauf mit `loggedIn=false` (kurzer Fehler) löscht den Eintrag und setzt das Alter auf 0 zurück.
+- SiteLog.swift: `keep = 300` pro Projekt, aber eine einzige Beobachtungssitzung (Watch) schreibt viele Antworten.
+- SiteLog.swift `uptime`: Zählt Antworten statt Zeit.
+- QuietDigest.swift: `suffix(50)` kappt die gehaltenen Meldungen, `note` zählt danach nur noch 50. „50 Meldungen“ erscheint, auch wenn es 120 waren.
+- RulesSettings.swift: Eine unbekannte `then`-Aktion (neueres Skript, z. B. „approve“) wird still zu `.notify` und beim Speichern (L112) überschrieben.
+- RulesSettings.swift: `w["minAgeHours"] as? Int` verwirft Dezimalwerte (z. B. 1.5) beim Lesen; beim Speichern verschwindet die Bedingung ohne Hinweis.
+- RulesSettings.swift: Die Picker kennen nur feste Werte (1, 2, 6, 24, 48 h usw.).
+- RulesSettings.swift: Die Beispielregel heißt „Doku geht von selbst raus“, hat aber `then: .notify`.
+- DeployWindowConfig.swift: `Rule` hat kein `extra`-Feld.
+- DeployWindowSettings.swift: `from > to` wird als Text verglichen (`"09:00" > "24:00"`).
+- Team.swift: Nach einem Lesefehler bleibt `message` stehen (nur `message == nil` setzt ihn) und wird bei erfolgreichem Neulesen nicht gelöscht.
+- PhoneLinkMac.swift und 243-255: Liefert `PhoneQRSheet.make` nil (zu viel Inhalt für einen QR-Code, leerer Text), bleibt `image` nil und `empty` false.
+- JournalStats.swift `dora`: Wiederherstellungszeit endet erst beim nächsten guten Deploy.
+- Journal.swift: Die ID besteht aus Zeit (Sekundenauflösung nach ISO8601), Plattform, Name, Ergebnis, Deploy-ID und SHA.
+- WeekGoals.swift gegen Kommentar „„last one“ bei N−1“: Der Code gibt `.last` ab `count >= goal`, also bei N, nicht bei N−1. Entweder Kommentar oder Logik angleichen (der …
+- WeekGoals.swift und Journal.swift: „Seit 90 Tagen kein Deploy“ liest nur das auf 500 Einträge gekappte Journal.
+- Journal.swift / JournalStats: „90 Tage“, Monatsbericht und Trends rechnen auf höchstens 500 Einträgen.
+- ErrorHelp.swift: Standardsprache aus `Locale.preferredLanguages` statt aus `isGerman` (App-Sprache).
+- ClaudeConnect.swift `merge`: Ersetzt den ganzen Eintrag `mcpServers["deploy-center"]`.
+- ClaudeConnect.swift und 332-333: Bei veraltetem Eintrag sagt die Meldung „Neu verbinden“, doch bei Status `.connected` gibt es nur „Trennen“ (L535-537, 571-573).
+- ClaudeConnect.swift: `allowDeploy = true` wird sofort gesetzt, auch wenn `applyAllowDeploy` scheitert (kaputte Konfig, CLI fehlt).
+- ClaudeConnect.swift: `ClaudeNudge.refresh` läuft nur einmal pro Programmlauf.
+- ClaudeAI.swift: `status()` mit `try?` verschluckt jeden Fehler.
+- ClaudeAI.swift: Der Antwort-Cache (30 Min) kennt Modell und Schlüssel nicht.
+- LogSearch.swift: `try?` je Projekt: Schlägt das Laden eines Logs fehl, fehlt das Projekt still in Gruppen und Suche.
+- LogSearch.swift: Der Pfad-Regex `(?:~|\.{0,2})/[\w@.+\-/]+` macht aus „and/or“ „and<path>“ und aus „a/b“-Fehlertexten Pfad-Platzhalter; verschiedene Fehler werden zu …
+- Journal.swift: `rewrite` und `setNoteLocked` schreiben mit `.atomic` (Standardrechte 0644) und setzen 0600 erst danach.
+- JournalView `save()` (Journal.swift) und CostsSheet.swift: Fehler beim Sichern werden nur ins Log geschrieben; der Nutzer sieht nichts.
+- HealthCard.swift: Schlägt der Doctor-Aufruf fehl (`try?`), passiert nichts: Knopf wird wieder aktiv, kein Fehlertext.
+- CertificateProbe.swift: Bei einer Weiterleitung (apex
+- Speech.swift: Mit VoiceOver wird nur eine Ansage gepostet, ohne Priorität oder Wiederholung.
+- Savings.swift: `LedgerView.task` lädt die Bilanz beim Öffnen neu, wenn sie älter als 12 h ist, ohne Fortschrittsanzeige außer dem `loadingLedger`-Footer.
+- ClaudeConnect.swift `find`: Der Fallback `zsh -lc "command -v …"` läuft bei jedem `refresh` neu (node und claude je bis 3 s).
+- Journal.swift (`Pasteboard.copy(Journal.csv(...))`) und L432: Der CSV-Export wird im Demo-Modus nicht maskiert.
+- JournalStats.swift: `markdown` und `postmortem` maskieren nur den Projektnamen, nicht `e.detail`.
+- LogSearch.swift: Die Log-Suche zeigt Rohzeilen ohne `LogTools.maskSecrets`.
+- ClaudeAI.swift: `MarkdownText` macht Links aus Modellantworten anklickbar (`AttributedString(markdown:)`), ohne `SafeLink.ok`.
+- ClaudeAnswerSheet (ClaudeAI.swift): Kein Hinweis „KI-Antwort, bitte prüfen“.
+- ClaudeConnect.swift: Der Schalter „Claude deployen lassen“ gibt Claude Produktionsrechte, ist aber nicht hinter `OwnerCheck.confirm` (Guard.swift nutzt es für kleinere …
+- ClaudeConnect.swift `write`: Backups übernehmen die Rechte des Originals (oft 0644).
+- ClaudeConnect.swift: Die Temp-Datei `.<name>.<uuid>.tmp` enthält die ganze Claude-Konfiguration samt fremder Tokens.
+- LogTools.swift: Es fehlen Muster für gängige Schlüsselformate: Shopify `shpat_`/`shpss_`, Hugging Face `hf_`, Groq `gsk_`, Replicate `r8_`, Telegram-Bot …
+- LogTools.swift `clean`: Entfernt nur CSI-Sequenzen.
+- Guard.swift, Autofix.swift, Team.swift: Die Skriptausgabe wird nur durch `Demo.scrub`, nicht durch `LogTools.maskSecrets` gezogen und im Fenster angezeigt.
+- Autofix.swift: Im Demo-Modus wird der PR-Knopf versteckt, der „Sitzung“-Link (claude.ai/code/…) bleibt.
+- PhoneLinkMac.swift: Die Zwischenablage mit den Schlüsseln wird nur beim normalen Schließen des Sheets geleert.
+- PhoneLinkMac.swift `MacSecret`: Keine `kSecAttrAccessible`-Klasse.
+- PhoneLinkMac.swift und 178-182: Ein Fehler beim Schreiben ins Schlüsselbund (Status ≠ 0) wird nur geloggt; die Oberfläche zeigt „gespeichert“ an, wenn ein altes Token …
+- Logos.swift: `resolvesPublic` prüft die DNS-Antwort, die Anfrage löst den Namen danach erneut auf (DNS-Rebinding, TOCTOU).
+- Logos.swift `file(domain)`: Nur `/` wird ersetzt.
+- CertificateProbe.swift: Anders als `LogoCache` gibt es keinen SSRF-Schutz. Eine Weiterleitung auf eine private Adresse oder `localhost` wird ohne Prüfung angesprochen …
+- PrivateFile.swift: Erstellte Verzeichnisse (`createDirectory`) bekommen Standardrechte 0755. Für `~/.config/deploys` und Application Support 0700 setzen.
+- Autofix.swift: `token`/`routineId` bleiben bei Fehlern im `@State` (Klartext im Speicher) und werden bei Abbruch der Ansicht nicht geleert; in `onDisappear` leeren.
+- ClaudeAI.swift: Gecachte Antworten mit Log-Inhalten bleiben 30 Min im Speicher, auch nach „Schlüssel löschen“ oder Demo-Modus-Einschalten (`get` räumt nur bei Demo auf).
+- Journal.swift `masked`: Der Kommentar (`note`, Journal.swift) wird nicht maskiert.
+- SiteLog.swift: Jeder Check schreibt das gesamte Dictionary aller Projekte als JSON in `UserDefaults`.
+- SiteLog.swift: Read-modify-write ohne Sperre. Zwei gleichzeitige Checks verschiedener Projekte überschreiben sich (letzter gewinnt, der andere Eintrag ist verloren).
+- Journal.swift `reload()` und WeekGoals.swift: `Journal.load` liest und dekodiert die ganze Datei synchron auf dem Main-Thread, bei jedem `didAppend` und beim Öffnen der …
+- Journal.swift: `names` baut bei jeder Zeile im Demo-Modus eine Menge aus allen Einträgen neu (O(n²)).
+- LogSearch.swift: Die Logs der fehlgeschlagenen Projekte werden nacheinander geladen.
+- LogSearch.swift: `LogGroups.search` läuft in `body` bei jedem Tastendruck über alle Logs (`paletteFold` pro Zeile).
+- ClaudeAI.swift: Jede `ClaudeMenu`-Instanz startet `deploys ai status` (Prozess) bei jedem `didBecomeActive`, solange kein Schlüssel da ist.
+- Guard.swift: Nach jeder Guard-Aktion (auch „Widerrufen“) lädt `run` alle Plattformen vollständig neu. Nur die betroffene Plattform neu laden.
+- Savings.swift: Die Projektliste im Simulator ist ein `Grid` mit allen Zeilen ohne Lazy-Verhalten.
+- Logos.swift: `cache: [String: NSImage?]` wächst ohne Grenze; ein 1-MB-Icon bleibt bis zum Beenden als dekodiertes Bitmap.
+- Journal.swift: Fällt der Zeitstempel nicht zusammen (das Skript hängt parallel an), liest `countLines()` bei jedem Eintrag die ganze Datei.
+- Guard.swift (letzte Aktionen) und Autofix.swift (Übergaben): Die Zeilen sind `HStack`s ohne `accessibilityElement(children: .combine)`; VoiceOver liest Plattform …
+- HealthCard.swift: Zeilen nicht zusammengefasst; die Gruppe („Vercel“) steht rechts außen und wird zuletzt gelesen.
+- SetupViews.swift und FirstStart.swift: Überschriften („Render verbinden“, „Sicher ausprobieren“) ohne `.accessibilityAddTraits(.isHeader)`; CostsSheet.swift macht es …
+- FirstStart.swift: „Schritt 1 von 3“ ist ein loser Text.
+- JournalStats.swift: In der Heatmap trennt nur Rot/Blau Fehlschläge; die Anzahl im Feld ist die Gesamtzahl.
+- WeekGoals.swift: Der Zustand („über dem Ziel“, „letzter erlaubter“) wird nur durch Rot/Orange gezeigt.
+- Logos.swift: Weißer Buchstabe auf `.mint`, `.cyan`, `.orange`, `.green` unterschreitet 4,5:1. Palette abdunkeln oder Textfarbe je nach Luminanz.
+- ProjectColor.swift: Die Projektfarbe ist nur Farbe (Gelb auf Weiß kaum sichtbar).
+- CostsSheet.swift: `CostChartDescriptor` hat `summary: nil`.
+- CostsSheet.swift: Die Sparkarte (`SavingCard`) und das `ShareLink`-Bild haben kein Zugänglichkeitslabel; die Zahlen stehen nur im Bild.
+- ClaudeAI.swift `MarkdownText`: Überschriften werden zu normalen Zeilen (L251), Codeblöcke sind nicht als solche gekennzeichnet.
+- PhoneLinkMac.swift: Die Restzeit steht nur im Fließtext.
+- Savings.swift und CostsSheet.swift: Der Standardknopf „Fertig“ (`defaultAction`) wird auch durch Return im Zielfeld (L753) ausgelöst und schließt das Sheet, bevor die …
+- DeployWindowSettings.swift: Der Strich „–“ zwischen den Zeitfeldern wird von VoiceOver als „Gedankenstrich“ gelesen; `accessibilityHidden(true)`.
+- CostInsights.swift `Sparkline`: Verlauf nur als Linie, ohne markierten letzten Punkt.
+- Guard.swift, Autofix.swift, Team.swift: `.task { reload }` einmalig.
+- Guard.swift: Erlaubnis nur für 1, 4 oder 24 Stunden.
+- Guard.swift `left`: Rundet ab. Die letzte Minute zeigt „noch 0 min“, obwohl die Erlaubnis gilt.
+- Guard.swift: Das Ergebnis des Tests („Testen“) erscheint als Rohtext (`caption.monospaced`).
+- ClaudeAI.swift: Der Antwortdialog hat keinen Abbrechen-/Stopp-Knopf, nur Schließen.
+- ClaudeAI.swift: Das Limit steht in Tokens, der Zähler zeigt Tokens.
+- ClaudeAI.swift: Das Feld „Monatslimit“ lehnt „1.000.000“ oder „1 Mio“ still ab (`Int(cap)`).
+- Autofix.swift: Routine-ID und Token werden nicht geprüft (nur Präfix).
+- Autofix.swift: Die Planung lässt sich ohne Rückfrage ausschalten, während der Guard (Guard.swift) nach Owner-Check fragt.
+- Autofix.swift: „Jetzt ausführen“ hat bis zu 300 s Timeout ohne Abbrechen und ohne Fortschritt („2 von 5 Projekten“).
+- CostsSheet.swift: Feste Breite 520 und keine `ScrollView`.
+- CostInsights.swift `ProjectBudgetEditor`: Nach „Sichern“ bleibt das Popover offen (kein `dismiss`), negative Werte werden erst in `set` ignoriert, ohne Rückmeldung.
+- SetupViews.swift: Die Setup-Kommandos lassen sich nur kopieren.
+- RulesSettings.swift: Projekte werden als Freitext (`vercel/name`) getippt.
+- RulesSettings.swift: Es gibt keine Vorschau „Was würde diese Regel jetzt tun?“ gegen die wartenden Commits.
+- RulesSettings.swift: Die Reihenfolge und der Vorrang der Regeln (hold gegen deploy) sind weder erklärt noch einstellbar; keine Duplizieren/Verschieben-Knöpfe.
+- Team.swift: `from`-Angaben (woher stammt jede Einstellung: Datei, Repo, Umgebung) sind dekodiert (`Value.from`, `Approvals.from`), aber nur für „Beobachter“ sichtbar.
+- Team.swift: `TeamConfig.observers` wird dekodiert, aber nirgends angezeigt.
+- FirstStart.swift: Nach „Auto-Deploy für ein Projekt aus“ fehlt der Hinweis auf den Wächter (`guard schedule on`), der das Ausgeschaltete auch wirklich ausgeschaltet hält.
+- FirstStart.swift: Schritt 2 startet die teure Simulation (viele GitHub-Aufrufe) ohne vorherige Erklärung der Dauer und des API-Budgets; „Überspringen“ setzt `done =` …
+- WeekGoals.swift: Es werden nur 8 ruhende Projekte gezeigt, ohne „und N weitere“.
+- Savings.swift: Simulator-Projekte stehen in Skript-Reihenfolge.
+- Savings.swift: Die Bilanz zeigt nur USD. Währungswahl (EUR) und der Monatsvergleich fehlen (IDEEN-6 819 betrifft die Kosten-Ansicht; hier Simulator und Bilanz ebenso …
+- Journal.swift: Die Suche trifft nicht SHA oder Deploy-ID, obwohl beide gespeichert sind (L21-22).
+- Journal.swift: Der Knopf „Ältere Einträge laden“ lädt alles auf einmal (`limit = .max`), nicht in Schritten.
+- Journal.swift `csv`: Komma als Trennzeichen; deutsches Excel erwartet Semikolon, Zahlen sind mit Punkt formatiert.
+- Journal.swift: Die CSV-Datei enthält weder SHA noch Deploy-ID noch Notiz-Quelle.
+- LogSearch.swift: Kein „Mehr“-Hinweis, wenn 20 Treffer je Projekt erreicht sind; die Treffer sind weder klickbar (Projekt öffnen) noch kopierbar als Block.
+- LogSearch.swift: Eine Fehlergruppe hat keine Aktion: „Claude fragen“, „Bei allen betroffenen Projekten Fix starten“, „Als Prompt kopieren“.
+- HealthCard.swift: Der Satz „Ablauf der Schlüssel … meldet das Skript noch nicht“ ist veraltet, seit `TokenAge` Hinweise nach 90 Tagen gibt; Text und Wirklichkeit passen …
+- ClaudeConnect.swift: Der Einstieg nennt „lesend“, listet aber nicht, welche Werkzeuge Claude danach hat.
+- PhoneLinkMac.swift: Das Vercel-Token fürs iPhone wird nicht geprüft („Token testen“ gegen `/v2/user`), und es gibt keine Anzeige, wann es erzeugt wurde; ein falsch …
+- Tips.swift: Zehn feste Tipps, kein Bezug zum Zustand.
+- ErrorHelp.swift: Nur 11 Themen. Häufige Meldungen fehlen: HTTP 401/403, „No Output Directory“, „Module not found“, „out of memory“, „ENOSPC“, „rate limit exceeded“ …
+- Speech.swift: Keine Wahl der Stimme (Premium-/Erweiterte Stimmen), keine Geschwindigkeit, kein Stopp-Kürzel (Esc).
+- QuietDigest.swift: Die Sammelmeldung zählt nur, fasst nicht zusammen („api: 4× live, web: 1× Vorschau“) und kennt keinen „Ruhe verlängern“-Knopf.
+- DeployWindowSettings.swift: Zeiten als Freitext mit Fehlermeldung erst nach dem Tippen.
+- ClaudeConnect.swift: Die Erweiterung (mcpb) installiert sich per `open`, ohne zu zeigen, ob es geklappt hat.
+- Kosten-Erklärer: Knopf „Warum teurer?“ im Kosten-Sheet.
+- CostsSheet.swift: „Gesamt inkl. sonstiger Nutzung“ ist nur eine Summe.
+- Kosten der Fehlbuilds im Kosten-Sheet. `JournalStats.costlyFailures` gibt es nur im Verlauf unter „Zahlen“; im Kosten-Sheet wäre „davon 4,20 $ für Builds, die …
+- Kosten pro Deploy-Auslöser: manuell, Regel, Auto-Deploy, Claude/MCP.
+- Budget-Ampel pro Projekt (`CostInsights.light`) erscheint nur im Kosten-Sheet.
+- Wochenbericht: jeden Montag eine Mitteilung oder Markdown-Datei (`CostInsights.report` plus `JournalStats.monthReport`) ohne Zutun, per Schalter, ohne Namen bei Demo.
+- Plan-Rechner: Vercel Pro enthält Guthaben. „Nach Guthaben: 4,10 $ über dem Inklusivbetrag“ statt der Rohsumme (IDEEN-6 263 nennt den Rechner nur als Vermutung, hier die …
+- Savings: Jahreshochrechnung und Monatsdiagramm der Bilanz („gespart pro Monat“); die Bilanz zeigt heute nur eine Summe seit Beginn (Savings.swift).
+- Simulator-Szenarien: neben „1× am Tag“ auch „nur Merges auf main“, „Sammel-Deploy um 17 Uhr“, „nur Projekte mit Commit in src/“.
+- Savings-Sheet ohne Export: „Als Markdown kopieren / als Datei sichern“ für Simulator und Bilanz (heute nur Kosten und Verlauf).
+- Kosten-Prognosekurve im Diagramm (CostsSheet.swift): gestrichelte Linie bis Monatsende neben der Budgetlinie, damit man das Überschreiten vor dem Tag sieht (IDEEN nennt …
+- Plattform-Kosten über Vercel hinaus: Render-Pipelineminuten und GitHub-Actions-Minuten gegen das Freikontingent in einer Ansicht (CostsSheet.swift sagt „aus Vercels …
+- Teilen: neben dem PNG eine Textfassung für Slack/Mail und die Wahl „Zahlen verbergen, nur Prozent“ (`SavingCard` zeigt immer Dollarbeträge).
+- Guard-Verlauf der letzten 30 Tage („was hat der Wächter wann getan“): `GuardStatus` kennt nur `lastActions` des letzten Laufs (Guard.swift).
+- Einmal-Erlaubnis: „Auto-Deploy für genau einen Build“ (läuft ab, sobald ein Build startete).
+- Guard für Vorschau-Deployments: Vercel baut Preview-Builds jedes Branches/jeder PR.
+- Menüleiste: „Auto-Deploy für <Projekt> 1 Stunde erlauben“ als Schnellbefehl im Kontextmenü der Zeile, ohne Einstellungen zu öffnen; die Erlaubnis-Liste dort mit Restzeit.
+- Guard-Bericht pro Woche: „Der Wächter hat 3-mal eingegriffen, das hat ≈ 12 $ gekostet, weil jemand Auto-Deploy wieder eingeschaltet hatte“ (Verknüpfung mit …
+- Autofix-Statistik: Quote „Fix-PR gemergt“, „wieder grün“, Median bis grün, Kosten je Fix (aus `fires` mit `prState`, `mergedSha`, `redeployedSha`; Autofix.swift).
+- Autofix-Ausnahmen je Projekt (Schalter „nie automatisch übergeben“): Produktionsprojekte mit Kundendaten vs.
+- Autofix bündeln: Schlägt derselbe Fehler (`LogGroups.signature`) in mehreren Projekten fehl, eine einzige Übergabe mit allen Repos statt N Routine-Läufe (spart Limit …
+- „Vorschau, was Claude sieht“: Vor der ersten Übergabe den maskierten Log-Auszug und die Repo-Liste anzeigen (heute nur der Prompt-Text, Autofix.swift).
+- Autofix-Limit pro Tag/Woche (z. B. höchstens 5 Übergaben/Tag) und eine Mitteilung, wenn es erreicht ist; `ratelimited` taucht nur als Status auf (Autofix.swift).
+- Autofix für Laufzeit-Fehler: Schlägt der Check nach dem Livegang fehl (`SiteLog` „broken“), kann derselbe Weg einen Fix-PR anstoßen, nicht nur ein fehlgeschlagener Build.
+- „Mergen, wenn grün“ im Autofix-Verlauf: Ist der Fix-PR grün und ändert nur wenige Zeilen, ein Knopf „Mergen“ (mit Owner-Check), nicht nur Link zum PR.
+- Postmortem mit Claude: `JournalStats.postmortem` (JournalStats.swift) liefert eine leere Vorlage; ein Knopf „Entwurf mit Claude“ füllt „Was passiert / Auswirkung / …
+- Wochen-Rückblick in Klartext: die Zahlen aus `JournalStats.periods` plus Kosten als drei Sätze für Kunden oder Team („Diese Woche 14 Deploys, 2 Fehler, beide am Mittwoch …
+- Modell je Frage: „Fehler erklären“ mit dem kleinen Modell, „Kann das live gehen?“ mit dem großen.
+- Freie Frage zu einem Projekt: Eingabefeld im Antwort-Sheet („Warum war der Build gestern langsamer?“) mit demselben maskierten Kontext; heute drei feste Fragen.
+- Pre-Deploy-Urteil im Bestätigungsdialog (`DeployConfirmSheet`): bei kritischen Projekten optional automatisch „Kann das live gehen?“ mit Ampel, ohne den Dialog zu …
+- Release-Notes mit Ton und Länge (Kunde/intern/kurz), Speichern als GitHub-Release oder CHANGELOG-Eintrag; heute nur EN/DE (ClaudeAI.swift).
+- Tageslimit zusätzlich zum Monatslimit und „teuerste Anfrage“ in der Statistik (ClaudeAI.swift); Antworten verlauflich als Verlauf („Was habe ich gefragt?“) mit Token je …
+- MCP-Selbsttest: Ein Knopf „Verbindung prüfen“ startet `server.mjs` kurz, listet die Werkzeuge und meldet, ob Node, Pfade und `DEPLOYS_BIN` stimmen (heute nur …
+- Backup-Verwaltung: „Letzte Sicherung der Claude-Konfiguration wiederherstellen“ (die drei `.bak-*`-Dateien existieren, ClaudeConnect.swift, sind aber nirgends …
+- Claude-Aktionen im Journal kenntlich machen: Deploys und Rollbacks per MCP bekommen ein Symbol und einen Filter „von Claude gestartet“ (Quelle, IDEEN-6 576, aber …
+- Rechte-Übersicht „Was darf Claude?“ mit Schalter je Werkzeug (nur lesen / Vorschau / Produktion) statt eines einzigen „deployen“-Schalters (ClaudeConnect.swift).
+- Einheitliche Zeitleiste: Deploys, Guard-Eingriffe, Allowances, Autofix-Übergaben, Regel-Treffer, Einstellungsänderungen in einem Strom.
+- „Wackelige Builds“: derselbe Commit scheitert und läuft beim Wiederholen durch (Fehler
+- Wochentag-Hinweis aus der Heatmap: „Freitags scheitern 3× mehr Deploys“ als Satz (die Daten liegen in `JournalStats.grid`, nur die Kacheln werden gezeigt).
+- Aufbewahrung einstellbar (heute fest 500 Einträge, Journal.swift) mit Archivdatei für ältere Monate; monatliche Berichte bleiben dann vollständig.
+- Journal-Export als JSON/NDJSON und Import auf einem zweiten Mac (oder iCloud-Dokument); die Auswertung geräteübergreifend, nicht nur „dieses Macs“ (JournalStats.swift).
+- Notizvorlagen („Hotfix für Ticket …“, „Kundenfreigabe von …“) und Verknüpfung mit PR/Ticket-URL im Journal-Eintrag; heute ein Freitext bis 500 Zeichen.
+- Erfolgsserie („12 saubere Deploys in Folge“) und „Tage seit letztem Fehlschlag“ im Fenstertitel oder Verlauf; leicht aus `outcomes`.
+- Build-Zeit-Verteilung pro Projekt (p50/p95) als kleines Diagramm; `JournalStats.trends` nennt nur „langsamer“.
+- SiteLog erweitern: Antwortzeit und Statuscode je Check speichern (heute nur `t`, `ok`, SiteLog.swift), p95 und Verlauf im Projekt anzeigen; Voraussetzung für eine …
+- Zertifikatsansicht: Aussteller, Ablaufdatum aller Domains eines Projekts als Liste im Detail; heute nur eine Mitteilung ≤ 14 Tage vorher (Store.swift).
+- Release-Notes (LogTools.swift): Abschnitt „Breaking Changes“ für `feat!:`/`BREAKING CHANGE`, Gruppen für `perf`, `docs`, `chore`, Link auf den PR und „Danke an“-Liste …
+- Einrichtungs-Assistent für `deploy-center.json`: aus lokalen Regeln, Fenstern und Gruppen eine Datei erzeugen, validieren (Zeilenfehler) und als PR vorschlagen; die …
+- Freigabe-Warteschlange: Projekte mit Vier-Augen-Regel zeigen „wartet auf Freigabe von …“ mit Link zu PR/Review, ohne die Einstellungen zu öffnen (Team.swift zeigt nur …
+- Team-Hinweis in der Zeile: „Deploy von X vor 12 Minuten“, wenn die Plattform es hergibt; die lokale Historie (Journal) kennt nur eigene Deploys.
+- Prüfbericht für die gemeinsame Konfiguration: welche Repos wurden gelesen, wann zuletzt, Abweichungen zwischen Mac und Team („dein Mac überschreibt: window.json“).
+- HealthCard: Fehlende Prüfpunkte: Anthropic-Schlüssel gültig, Autofix-Token vorhanden/alt, Guard geplant, MCP-Eintrag aktuell, Plattenplatz für Journal …
+- TokenAge aus dem Schlüsselbund: `kSecAttrModificationDate`/`kSecAttrCreationDate` des Render-Eintrags und des iPhone-Vercel-Tokens liefern das echte Alter, statt „seit …
+- Logo-Fallback: Wenn die Seite kein Icon hat, Buchstaben auf stabiler Farbe (vorhanden), zusätzlich das Favicon aus der Projekt-URL im Repo (Repo-Avatar von GitHub) …
+- ErrorHelp: Der Fehlertext könnte lokal passende Lösungen aus gebündelten Hilfetexten zeigen (offline), statt nur auf GitHub zu verlinken (ErrorHelp.swift).
+- Zwischenablage-Hilfe: `Pasteboard.copy` mit automatischem Leeren nach N Sekunden für Schlüssel (`expiresAfter`), nicht nur im QR-Sheet (Pasteboard.swift).
+- Wochenziel-Mitteilung („Du hast dein Limit erreicht“) beim Überschreiten und ein Wochenverlauf als Sparkline (WeekGoals.swift zeigt nur den aktuellen Stand).
+- Tipp des Tages: Tipps aus der Anwendungsstatistik („Du hast 5-mal ⌘K nicht benutzt“), schaltbare Kategorien und „Nie wieder diesen Tipp“ (Tips.swift wählt nur nach Tag).
+- `PrivateFile.write` ohne Test: Modus 0600, Ersetzen einer vorhandenen Datei, Aufräumen der Temp-Datei bei Fehler, Verhalten bei fehlendem Ordner.
+- `Pasteboard.copy(concealed:)` ohne Test: Typ `org.nspasteboard.ConcealedType` gesetzt, ohne `concealed` nicht.
+- `MacSecret.get/set` roundtrip (mit eigenem Test-Servicenamen, im Test aufräumen): Update ändert, leerer Wert löscht, Fehler liefert `false`.
+- `LogoCache.allowed`, `resolvesPublic`, `iconLinks` (0 Treffer in den Tests): IPv4-Bereiche, `::ffff:127.0.0.1`, `100.64/10`, Redirect auf `http`, `<link>`-Reihenfolge …
+- `MarkdownText.blocks` (privat, deshalb ungetestet): ungeschlossene ```-Fences, verschachtelte Backticks, `#`-Überschriften, Listen, Link-Schemata (nach Fix 46: `file:`` …
+- `ClaudeLink.majorVersion` (0 Treffer): „v20.11.1“, „20“, leer, „v18.0“; `ClaudeAI.modelName` mit alten Namen („claude-3-5-sonnet-20241022“) und unbekannten.
+- `ClaudeConfig.merge` mit zusätzlichem `env`-Schlüssel im vorhandenen Eintrag (nach Fix 28): bleibt erhalten; mit `args` mit zwei Elementen.
+- `RulesConfig` Roundtrip mit unbekanntem `then` und Dezimalwerten (Bugs 13/14); `DeployWindowConfig` Roundtrip mit Regel-Schlüsseln, die die App nicht kennt (Bug 17).
+- `JournalStats.postmortem`, `monthReport`, `grid` (Zeitzone, Sommerzeitwechsel, `firstWeekday`) haben keine Tests; `heat` rechnet Blöcke aus Stunden, hier ist ein …
+- `JournalStats.dora` mit Sequenz `failed → rollback → live` (Bug 22) und mit gleichzeitigen Fehlern mehrerer Projekte; `cause()` mit „ES2022“, „node20“, UUIDs.
+- `Journal.withNote` bei doppelten IDs (Bug 23) und bei Zeilen mit unbekannten Schlüsseln (Byte-genaue Erhaltung); `csv` mit Formelzeichen am Anfang, Zeilenumbruch …
+- `Journal.append` Nebenläufigkeit: zwei Prozesse (App und Skript) hängen gleichzeitig an; Sperrordner `.lock` wird nicht gestohlen, Trimmen bei > 550 Zeilen.
+- `CostInsights.trend` mit heutigem Teiltag (Bug 3), `onceADaySaving` mit Builds an wenigen Tagen (Bug 4), `light` bei Grenzwerten 0,8 und 1,0, `report` mit `names: false`.
+- `CostsSheet.axisLabel` (0 Treffer): Monatserster, erste Säule, ungültiger String, UTC-Mitternacht in Zeitzone UTC−8.
+- `Team.ownerRepo` mit GitLab-/Bitbucket-URLs (Bug 19), `git@host:o/r.git`, `…/tree/main`, Unicode-Namen, führendem Bindestrich im Besitzer.
+- `SiteLog` mit mehreren Projekten gleichzeitig (Bug 66), `keep` gegen die 30-Tage-Grenze, `uptime` zeitgewichtet (nach Fix).
+- `TokenAge.update` mit flackerndem `signedIn` (Bug 9); `Health.checks` mit Grenzfall `remaining == limit * 0.1`, `d.perl == nil`, `jobsMissing` leer/gefüllt.
+- `QuietDigest.seconds(until:)` über den Sommerzeitwechsel und bei Ruhezeit über Mitternacht; `adding` mit > 50 Zeilen (Bug 12), `note(neutral:)`.
+- `WeekGoals.thisWeek` an der Wochengrenze (Montag 00:00, Sonntag 23:59), `.last`-Schwelle (Bug 24), `idle` mit leerem Journal und Einträgen ohne `platform`.
+- `GuardStatus.Allowance` Dekodierung mit Sekunden, Millisekunden und ISO-8601 (Kommentar Guard.swift nennt alle drei); fehlerhafte Einträge werden übersprungen (`Lossy`).
+- `SavingsFormat.methodGerman` mit beiden bekannten Texten und einem unbekannten; `SimulateReport.whatIf` mit `days == 0` und Projekten ohne Preis; `LedgerReport.perDay` …
+- `PhoneLinkModel.collect` (Schlüsselquellen: eigenes Token, gh-Token, nichts) und `PhoneQRSheet.make` mit zu langem Text (Bug 21); `clearClipboard` löscht nur den eigenen …
+- `LogTools.maskSecrets`: jedes Muster aus Fund 51, mehrzeiliger Schlüssel, abgeschnittene Zeile in `clean(max:)` (Schlüssel auf der Kürzungsgrenze), Fälle „author: Anna“ …
+- `ErrorHelp.url` mit `german:` und `isGerman` (Bug 27) sowie alle Anker gegen beide Dokumente (vorhanden); `slug` mit Umlauten und Sonderzeichen.
+- UI-Snapshots (`Snapshot.swift` vorhanden) für Guard-Zeilen mit Fehlern, Autofix-Verlauf, Savings-Simulator mit Problemzeilen und CostsSheet im Dark Mode/Hoher Kontrast.
+- Savings.swift und 396-398: Doppelte, verirrte Doc-Kommentare (`"2026-01-20" as a date …` zweimal; der Kommentar „Under the cost bar …“ steht über `counted`, nicht über …
+- Savings.swift: `EstimateFooter.kind` wird nirgends benutzt; entfernen oder nutzen (z. B. für unterschiedliche Texte).
+- CostsSheet.swift: `NSPasteboard.general` direkt statt `Pasteboard.copy`; so fehlt eine zentrale Stelle für Sonderbehandlung (Markierung, spätere Auto-Löschung).
+- DeployWindowSettings.swift: Der Kopfkommentar nennt „DeployWindowConfig in Model.swift“; die Datei heißt `DeployWindowConfig.swift`.
+- Hardcodierte Adressen verstreut: `console.anthropic.com` (ClaudeAI.swift), `claude.ai/code/routines` (Autofix.swift), `dashboard.render.com` (SetupViews.swift) …
+- „USD“ ist an vielen Stellen als Literal (CostInsights, CostsSheet, Savings, Guard).
+- Zwei Tagesformatierer für UTC-Tage (`CostsSheet.dayFormat` und `SavingsFormat.dayParser`) mit denselben Einstellungen; zusammenlegen.
+- Magische Zahlen (90 Tage TokenAge, 1800 s Cache, 20 h Ruhezeit, 300 Checks, 500 Einträge, 12 h Neuladen) verstreut.
+- Journal.swift `private600` doppelt `PrivateFile`: ein Weg für „nur-lesbar-für-Benutzer“ (siehe Fund 36).
+- ClaudeConnect.swift ist 669 Zeilen mit Konfig, Dateien, Umgebung, Prozess, Zustand, Ansicht und Hinweiszeile.
+- Wiederholtes Muster „busy/message/failed/run/reload“ in Guard, Autofix, Team, ClaudeAISettings (je ~25 Zeilen).
+- `TeamConfig.observers` (Team.swift) ist dekodiert, aber ungenutzt; entweder anzeigen oder entfernen.
+- `Speech.say` nutzt `AVSpeechSynthesizer` statisch; ein Test-Ersatz (`protocol Voice`) würde die Logik (VoiceOver/Stimme/Sprache) testbar machen.
+- CostsSheet.swift: „≈ … im Monat bei diesem Tempo“ rechnet immer mit 30 Tagen (`average * 30`), während `budgetLine` die echte Monatslänge nutzt (`daysInMonth`).
+- CostInsights.swift: `monthly(week:)` rechnet ebenfalls fest `/ 7 * 30`; Budgetampel und Monatsbudget-Zeile nutzen unterschiedliche Monatslängen.
+- Guard.swift: Der Bestätigungsdialog nennt die Dauer, aber nicht die Zielprojekte bei „Alle“ in der Titelzeile (nur im Text, `warning`); mit mehr als 8 Projekten …
+- ClaudeAI.swift: Beim Sprachwechsel in den Release-Notes wird erneut gefragt (kostet Tokens), ohne den Hinweis vorher.
+- Journal.swift: Die Dauer „125:03“ (Minuten:Sekunden) ab einer Stunde schwer lesbar; ab 60 Minuten „2 h 05“.
+- PhoneLinkMac.swift: „Übergeben vor …“ nennt nicht, welche Schlüssel (Vercel/Render/GitHub) gesendet wurden; eine Zeile „Vercel ✓ Render ✓ GitHub –“ gibt Klarheit.
+- Team.swift: Das Feld „Weiteres Repo“ prüft nicht, ob das Repo existiert/lesbar ist, bevor „Hinzufügen“ den Aufruf startet; ein Tippfehler zeigt erst den Skriptfehler.
+- Tips.swift: Der Tipp „⇧⌘U liest die Zusammenfassung vor“ erscheint auch, wenn der Nutzer VoiceOver nutzt (dann wird per Ansage gelesen, Speech.swift); Tipps an den …
+- Render-Schlüssel hat volle Rechte, die Mac-UI sagt es nicht.
+- Ein Vercel-Token pro Gerät statt eines geteilten.
+- Vercel-Token auf dem Mac vor dem Sichern prüfen. "Sichern" speichert ungeprüft; einmal `/v2/user` aufrufen und "Angemeldet als …" oder den Fehler zeigen, bevor es aufs …
+- Jeder neue Ersparnis-Wert startet drei Prozesse. [Rest offen]
+- `MacSecret.get` bei jedem Neuaufbau der Einstellungs-View.
+- "Alle Geräte trennen" erzeugt neue Tokens. Ausschalten entfernt nur das iCloud-Element; per QR übernommene Schlüssel bleiben gültig.
+- Mac zeigt nicht, ob das iPhone gelesen hat. Der iCloud-Weg gibt keine Rückmeldung; Mac-Seite sieht nur "Übergeben vor 3 Min." Optional: das iPhone schreibt einen …
+- Live Activity auf der Apple Watch. Mit iOS 18/watchOS 11 erscheint sie im Smart Stack, wenn `supplementalActivityFamilies([.small])` und `@Environment(\.activityFamily)` …
+- Widgetzeilen mit Wartezeit. Die Zeile zeigt Commits und PRs, nicht "wartet seit 2 Tagen" (`since` ist im Snapshot): `Text(date, style: .relative)` ohne …
+- StandBy/Nachtmodus-Variante. In StandBy rendert `systemSmall` auf Schwarz mit rotem Tint; `widgetRenderingMode` prüfen und Akzentfarben durch Symbolformen ersetzen … [Rest offen]
+- Widget-Timeline liest Datei mehrfach. `Provider.getTimeline`, `configurationDisplayName`, `description` und `Words(DeploySnapshot.read())` lesen und dekodieren … [Rest offen]
+- Live-Activity-Status nur per Symbol/Farbe in der Insel (kompakt). [Rest offen: ohne Farbe]
+- Node-Version steht viermal verschieden da. `app/ClaudeConnect.swift` sagt „Node.js 18“, `site/claude-code/index.html` „Node 18+“, `integrations/mcp/README.md` „Node 20“ …
+- „Update now“ in den Einstellungen gibt es nicht mehr.
+- Eine dritte und vierte Sprache gezielt vorbereiten. [Rest offen]
+- FirstStart.swift – „\(autoOn.count) projects“ ohne Einzahl; `plural()` aus Controls.swift nutzen.
+- FirstStart.swift/:43 – nur „Überspringen“/„Fertig“ setzen `done`; Esc/Schließen nicht, Erste Schritte erscheint erneut (prüfen).
+- FirstStart.swift – Schrittwechsel per `AccessibilityNotification.Announcement` ansagen, Titel `.isHeader`.
+- FirstStart.swift – „Ausschalten“ ohne Rückmeldung/Undo; Picker springt still zurück.
+- WeekGoals.swift – `Demo.mask` auf zusammengesetzten Schlüssel „platform/name“, Demo zeigt echte Namen (prüfen).
+- WeekGoals.swift – „Seit 90 Tagen kein Deploy“ nennt gelöschte/umbenannte Projekte; gegen `store.allItems` abgleichen.
+- WeekGoals.swift – `Journal.load(limit: .max)` synchron auf dem Main-Actor; detached laden und cachen.
+- WeekGoals.swift – `Color.red/.orange` für Text statt `Color.warningText`.
+- WeekGoals.swift – 90 Tage fest, nur 8 Zeilen ohne „+N weitere“; Schwelle einstellbar, Zeile anklickbar.
+- HealthCard.swift – `TokenAge.update` nur bei Änderung von `vercelLoggedIn`; später hinzugefügter Render-Key wird nie erfasst (prüfen).
+- HealthCard.swift – „Erneut prüfen“ schluckt Fehler (`try?`); `doctorError` zeigen.
+- HealthCard.swift – pro Zeile vier VoiceOver-Elemente; `.accessibilityElement(children: .combine)`, Ergebnis ansagen.
+- HealthCard.swift – Fix-Befehle nur selektierbar; „Kopieren“ und „Im Terminal öffnen“ (nie automatisch ausführen).
+- HealthCard.swift – Hinweis „brew install perl/curl“ für mitgelieferte Tools irreführend (prüfen).
+- CostInsights.swift – `Currency(code:"USD")` nutzt System-Locale statt App-Sprache; `.locale(uiLocale)`, gleiches in widgets/DeployWidget.swift.
+- CostInsights.swift – `onceADaySaving` nimmt feste 7 Tage an (prüfen).
+- CostInsights.swift – `|` im Projektnamen zerstört die Markdown-Tabelle; maskieren.
+- LogSearch.swift – Logs sequenziell, Fehler `try?` verschluckt; TaskGroup (max. 4) und „n Logs nicht lesbar“.
+- LogSearch.swift – Gruppierung/Suche im `body` je Tastendruck; cachen und entprellen.
+- LogSearch.swift – Suchfeld ohne Fokus, 20-Treffer-Grenze ohne Hinweis, Treffer nicht anklickbar.
+- LogSearch.swift – Fehlergruppe: „Mit Claude beheben“, „Signatur kopieren“, „Nur diese Projekte zeigen“.
+- LogSearch.swift – kein „Neu laden“, kein Lesezeitpunkt.
+- Notify.swift – 30-Min-Wiederholung umgeht die Ruhezeit; gegen `quiet(...)` prüfen.
+- Notify.swift – Hauptschalter blockt auch `failed`/`rollBack`; Option „Live kaputt immer melden“ oder dokumentieren.
+- Notify.swift – bei `.denied` kein Hinweis plus Knopf zu den Systemeinstellungen (prüfen).
+- Notify.swift – `didReceive` bei Kaltstart evtl. vor `onAction`/`onOpen`; letzte Antwort puffern (prüfen).
+- Notify.swift – `threadIdentifier` je Plattform, `summaryArgument` Projektname.
+- QuietDigest.swift – Sammelmeldung ohne Aktion/Kategorie; „Journal zeigen“, Fehlschläge zuerst.
+- QuietDigest.swift – geplante Sammelmeldung nicht neu geplant, wenn `quietTo` geändert wird.
+- Team.swift – fremde deploy-center.json wird ohne Bestätigung übernommen; Diff zeigen, einmal bestätigen.
+- Team.swift – `fromFile` parst Menschentext; strukturiertes Feld `source:"file"` vom Skript verlangen.
+- Team.swift – „Neu lesen“ ohne Zeitpunkt/Ergebnis; Kopie-Hinweis mit Warnsymbol.
+- Team.swift – `⚠︎` als Zeichen; `Label` mit Symbol und `.accessibilityLabel`.
+- Autofix.swift – „Jetzt ausführen“ schickt Build-Logs an eine Cloud-Routine ohne Rückfrage; einmalige Bestätigung mit Projektliste.
+- Autofix.swift – PR-Link im Demo-Modus ausgeblendet, Sitzungs-Link nicht (prüfen).
+- Autofix.swift – Token-Feld erzwingt `sk-ant-` hart; Hinweis statt Sperre (prüfen).
+- Autofix.swift – Übergabenliste unbegrenzt; letzte 10, relative Zeit.
+- Controls.swift – `ErrorText` ohne VoiceOver-Ansage.
+- Controls.swift – `CopyButton`-Timer setzt vorzeitig zurück; Task merken/abbrechen (auch CostsSheet.swift).
+- Controls.swift – `SafeLink.open` bei unzulässigem Link ohne Rückmeldung.
+- Controls.swift – `onChange(windowRequest)` kann zweites Hauptfenster öffnen (prüfen).
+- Confirm.swift – jede Prüfung fragt neu nach Touch ID; `touchIDAuthenticationAllowableReuseDuration` ~30 s.
+- Confirm.swift – `runModal` blockiert Main-Thread; als Sheet, Hinweis welches Wort zu tippen ist.
+- Confirm.swift – Name-Check per Einfügen ohne Hinschauen bestätigbar (Abwägung).
+- CommandPalette.swift – feste `asyncAfter(0.3)` nach Mitteilungsaktion kollidiert mit offenem Alert/Sheet (prüfen).
+- CommandPalette.swift `runChosen` – `guard … return` ohne Rückmeldung (läuft bereits, Beobachtermodus, kein Link).
+- CommandPalette.swift `.showAll` – setzt nur `true`; Umschalter wie die Nachbarn.
+- CommandPalette.swift `.reload` – `autoRefresh()` kann stumm nichts tun (prüfen).
+- mehrfach `NSApp.activate(ignoringOtherApps:)` veraltet (prüfen Deployment-Target).
+- CommandPalette.swift PaletteHotKey – Registrierungsfehler (Kürzel belegt) unsichtbar (prüfen).
+- DetailViews.swift – Log-Poll pollt in 1-s-Schleife bei inaktiver App; `didBecomeActive` abwarten.
+- DetailViews.swift – Fehler-Navigationsknöpfe verdecken letzte Logzeilen; in Leiste unter dem Log.
+- Snapshot.swift – Widget-Snapshot enthält `message` (Commit-Zeile), die kein Layout zeigt; Datensparsamkeit.
+- Snapshot.swift – `reloadAllTimelines()`; `reloadTimelines(ofKind:)`.
+- Spotlight.swift – kein `expirationDate`; `.distantFuture` (prüfen).
+- Spotlight.swift – keine `keywords`, kein Logo; versteckte Projekte nicht indizieren (prüfen).
+- widgets/DeployWidget.swift – Zeilen ohne Hint/Zustand im Label; `.isLink`.
+- widgets/DeployWidget.swift – „+N weitere“ und „Nichts wartet.“ als Link zur App.
+- widgets/DeployWidget.swift – `ControlWidget` liest Sprache beim Aufbau von `body` (prüfen).
+- widgets/DeployWidget.swift – „veraltet“-Hinweis nur auf iOS; App-Heartbeat im Snapshot, auch auf dem Mac nach 3 h markieren.
+- WaitingControl – zweite Control „Fehlgeschlagene zeigen“ (`deploycenter://failed`).
+- SetupViews.swift – nach `didBecomeActive` automatisch neu prüfen.
+- SetupViews.swift – Render-Key aus Zwischenablage anbieten, Feldbreite nicht fest, Speichern ansagen.
+- Tips.swift – nur 10 Tipps, keine zu Guard/Team/Autofix/Claude/Wochenziel; anklickbar, „nicht wieder zeigen“.
+- Notify/QuietDigest – Ruhezeit über Mitternacht, Sommerzeit, `quietFrom==quietTo`; `Team.ownerRepo` mit `.git/`, SSH-Form, Unicode.
+- DetailViews/LogSearch – Rotor „Fehler“, Aktion „Im Log zeigen“.
+- PhoneLinkMac.swift – „Code kopieren“ lässt den Code in der Zwischenablage; nach `qrMaxAge` löschen.
+- PhoneLinkMac.swift – Feld wird auch bei `keychainFailed` geleert; nur bei Erfolg.
+- Views.swift, PhoneStore.swift – Fehler in Einstellungen/Verbinden-Sheet nur für VoiceOver; Inline-Meldung.
+- PhoneStore.swift – `Notes.askOnce()` mitten im ersten Deploy; vorher erklärend fragen.
+- Views.swift – `confirmationDialog` am Wurzel-View, iPad-Popover ohne Anker (prüfen).
+- Views.swift – Offline-Banner mit `wifi.slash`, Deploy/Rollback deaktiviert mit Grund.
+- Clients.swift, Views.swift – Verlauf offline lesbar (Metadaten cachen).
+- Clients.swift – pro Render-Service ein `deploys?limit=10`; nur bei neuem `updatedAt`, Teilergebnisse behalten (prüfen).
+- Clients.swift + DeployCenterApp.swift – ohne GitHub-Token Limit nach 20 min verbraucht; `x-ratelimit-reset` persistieren (prüfen).
+- Clients.swift – Fehlerbody ungefiltert in Toast; `LogMask.mask` (prüfen).
+- DeployCenterApp.swift + Views.swift – `Background.lastRun` in Einstellungen zeigen.
+- PhoneStore.swift – „Build verfolgen“ für per Push gestartete Builds.
+- DeployCenterApp.swift + LiveDeploy.swift – nach Kaltstart Activity wieder anschließen statt beenden.
+- PhoneStore.swift – Übergang „Build lief → live“ melden.
+- PhoneStore.swift + DeployCenterApp.swift – Projektnamen auf Sperrbildschirm; `hiddenPreviewsBodyPlaceholder` bzw. neutral bei lockOnOpen.
+- PhoneStore.swift – `interruptionLevel`/`SetFocusFilterIntent`.
+- widgets/DeployWidget.swift – Timer-Label doppelt (prüfen).
+- LiveDeploy.swift – Stale-Text sachlicher („Stand 14:03“).
+- Intents.swift – `ReturnsValue<Int>`, `ShowsSnippetView`.
+- Intents.swift – `age()`-Zusatz nur wenn älter als ~15 min.
+- widgets/DeployWidget.swift – Control „Jetzt aktualisieren“.
+- widgets/DeployWidget.swift – `AppIntentConfiguration`-Widget (ein Projekt / nur Fehler / nur Vercel).
+- Views.swift – `deploycenter://deploy?key=…` (nur Bestätigung), `settings`, `reload`.
+- Views.swift – Handoff `webpageURL`.
+- Intents.swift – Spotlight `keywords`, `domainIdentifier`.
+- PhoneStore.swift – `saving: nil`; `savingPerMonth` nutzen oder Feld entfernen.
+- Views.swift – lockOnOpen/biometricsOnly/Schlüssel entfernen ohne neue Auth; Face ID vorher.
+- Views.swift – Token nach „Fertig“ aus Zwischenablage löschen, wenn gleich.
+- Keychain.swift – Hinweis auf minimalen Scope/kurze Laufzeit; getrennter Deploy-Token mit `.userPresence` (prüfen).
+- Views.swift – bei `isCaptured` Namen verdecken (prüfen).
+- Views.swift – „Kopiert“ zurücksetzen und ansagen.
+- Views.swift – „Fehler:“-Präfix, Zeilen gruppieren, Sprungaktion.
+- Views.swift – einspaltig ab AX-Größen (prüfen).
+- ConnectMac.swift – Taschenlampe `accessibilityValue`, 44 pt (prüfen).
+- Views.swift – Toast-Dauer bei Switch Control verlängern.
+- Views.swift – „Kein Log“: Erneut versuchen, Pull-to-Refresh, Live-Tail, `ShareLink`.
+- Views.swift – horizontales Scrollen, `.searchable` im Log, „Weiter oberhalb laden“.
+- Views.swift – Abschnitt „Aktuell“ einklappbar bei >15.
+- Views.swift – Suche mit Scopes/Tokens.
+- Views.swift – Mehrfach-Deploy mit einem Face-ID-Dialog.
+- Views.swift – „Über“-Zeile und „Fehler melden“ mit Diagnose (ohne Schlüssel).
+- DeployCenterApp.swift / pbxproj – `UIApplicationSupportsMultipleScenes` prüfen.
+- widgets/DeployWidget.swift – Timeline/Control/`Words.n`; `ImageRenderer`-Snapshots.
+- Store.swift – nachrückender Toast ohne `logged: true`, doppelt in Meldungen.
+- Store.swift (`tell`) – `show` loggt, danach noch `log(m)`: doppelt.
+- Store.swift – `log(m)`/`autofixResult[key]` nicht durch `LogTools.maskSecrets`.
+- Store.swift vs 1204 – „Alle abbrechen“ 10 s sichtbar, `undoSeconds` 8 s: bricht laufende Builds ab; nur `.queued`.
+- MainWindow.swift – `stickyError` hält „Abbrechen“ des Rollback-Countdowns 110 s ohne Wirkung.
+- MainWindow.swift, Store.swift – Zähler für fehlgeschlagene Projekte schließen ausgeblendete ein (prüfen).
+- Store.swift+905 – `decodeLossy` (bis 30 %) lässt Zeilen samt Haken/Build-Zeiten verschwinden.
+- Store.swift – leise Zeile „2 von 40 Projekten nicht lesbar“.
+- Store.swift – `lastExtras` vor dem Lesen gesetzt; bei Fehler kurzer Backoff (prüfen).
+- Store.swift – ein Doctor-Lauf mit `vercelLoggedIn == false` löscht `costs`; erst nach zwei Läufen (prüfen).
+- Store.swift – fehlendes `jq` nur beim Start geprüft (prüfen).
+- Store.swift – Wochenrückblick-Nachholen nutzt `now` statt `thisMonday`.
+- Store.swift – Projektbudget rechnet angefangenen heutigen Tag mit, `monthPace` nicht.
+- Store.swift – `entrySha` bei Fehlschlag/Abbruch falscher SHA (prüfen).
+- Store.swift – Render „canceled“ (überholt) als `.failed` gezählt (prüfen).
+- Store.swift – bei `.unreachable` nie nachgeprüft; Nachprüfung nach Netzrückkehr.
+- Store.swift – fehlender Seitentext bietet „Zurückrollen“ an, widerspricht Kommentar.
+- Store.swift – „Seite jetzt prüfen“ ignoriert Prüfpfade/Seitentext; gleiche Kette (`checkLinks`, `pageHas`).
+- Store.swift – Prüflink mit Token-Query in Mitteilung/messages.json; Query kürzen (prüfen).
+- Store.swift – `cancel()` in `.starting` vormerken.
+- Store.swift – `scanPoll` unbegrenzt; Obergrenze, Pause bei Bildschirmschlaf (prüfen).
+- Store.swift – `busyMessage` Einzel-Slot; Zähler/Token.
+- Store.swift – gehaltener `.done` nimmt alten `lastSha`, „N Commits warten“ kehrt zurück (prüfen).
+- Store.swift – veraltete Kommentare.
+- Store.swift – gemeinsame Meldung bei „baut vielleicht schon“.
+- Store.swift – ab drei Projekten „live“-Mitteilungen `silent`.
+- Store.swift – „keine Checks gefunden, startet“ anzeigen.
+- Store.swift – ein Namensdialog für alle kritischen Projekte.
+- Store.swift – „Diesen zuerst“ in der Warteschlange.
+- Store.swift – `queueText` mit geschätzter Zeit.
+- MainWindow.swift – Deploy-Fenster-Hinweis im Bestätigungsblatt vorab.
+- MainWindow.swift – Einzel-Bestätigung ohne `costNote`.
+- MainWindow.swift – `Trigger.id`/`ignoredTriggers` fragil (prüfen).
+- MainWindow.swift – Tagesüberschriften in Meldungen.
+- MainWindow.swift – „Leeren“+Rückgängig überschreibt neue Zeilen.
+- MainWindow.swift – `LazyVStack`, Scrub nur im Demo-Modus (prüfen).
+- MainWindow.swift – Knopf „Neu verbinden“ im Anmeldefehler-Banner.
+- MainWindow.swift – `visible` je Render mehrfach; cachen.
+- MainWindow.swift – `SearchQuery`/`canFixWithClaude` je Zeile.
+- MainWindow.swift – „Alle Fehlgeschlagenen anhaken“ global.
+- Row.swift – „mindestens 0 PRs“ vermeiden.
+- Row.swift – `keyFigure` verlangt `lastAt != nil`; nur-ERROR-Projekt zeigt „Noch nie deployt“ (prüfen).
+- Row.swift – `lineLimit` für 40-Min-Text.
+- DeployState.swift – `pre_deploy_in_progress` ≠ „geht live“.
+- Store.swift – Median statt Mittelwert, `clearCache`-Builds ausnehmen.
+- Store.swift – `durations` aus Journal auffüllen.
+- Store.swift – erste Fehlerzeile (maskiert) als `detail` im Journal.
+- Store.swift – Rollback-Ziel im Journal.
+- Journal.swift – `rewrite` verliert unlesbare Zeilen (prüfen).
+- Journal.swift – verwaister `journal.jsonl.lock` nie entfernt (prüfen).
+- Journal.swift – Einträge/Verlauf löschen mit Undo.
+- Journal.swift – Verlaufszeilen: Hauptfenster, Build-Log, „nochmal deployen“.
+- JournalStats.swift – SHA, Deploy-ID, Dauer in Markdown/Postmortem.
+- JournalStats.swift – Tagesmeldung nennt bis zu drei fehlgeschlagene Namen.
+- Journal.swift – `shown` cachen.
+- Savings.swift – Backoff nach fehlgeschlagenem Ledger-Lauf.
+- Savings.swift – Abbrechen-Knopf und Laufzeit für Bilanz.
+- Savings.swift – SHA anklickbar (prüfen `repo` je Ledger-Zeile).
+- Model.swift – `Doctor.flag` Dictionary-Reihenfolge (prüfen).
+- Model.swift – `AutoDeployAllowance.expiry` ohne Zeitzone (prüfen).
+- Model.swift – `covers` case-sensitiv.
+- Model.swift – `Costs.perBuild` bei unvollständiger Woche als „≈ (unvollständig)“.
+- Tests für: Toast-Nachrücken/`tell` (je eine Zeile), Journal.rewrite/withNote, merge mit `.done` und `decodeLossy` 25 %, `checkProviders` (injizierbar) …
+- app/HealthCard.swift – `Health`-Regeln ohne Tests.
+- Kundentext-Changelog via app/ClaudeAI.swift, Statusseite.
+- Notify.swift – Snooze-Aktion „In 1 Stunde erinnern“.
+- Zeitleiste im Verlauf – dieselbe Sicht wie `deploys timeline` als Seite im Verlaufsfenster, Filter je Projekt.
+- Erholungszeit-Karte im Wochenbericht („typisch 1 h 20 m, 1 offen“).
+- Shortcuts/Intents „Status teilen“ und „Was wartet?“ (nur lesen; ein Deploy bleibt ein Klick mit Bestätigung).
+- Tastaturkürzel-Blatt (⌘/) mit allen Kürzeln der App, je Fenster.
+- DetailViews.swift (Menü „Kopieren") – Mit gehaltener ⌥-Taste wird das Log mit Tokens kopiert; die Option ist nur im Menütext versteckt und lässt sich unbeabsichtigt …
+- SetupViews.swift – Die Zwischenablage wird bei jedem Neuzeichnen des `body` gelesen (`NSPasteboard.general.string`); ab macOS 15.4 löst das Datenschutz-Hinweise aus und …
+- Store.swift – Fällt eine Statusseite aus, bleibt ihre alte Meldung stehen (`kept`), auch wenn der Ausfall seit Stunden vorbei ist; ohne Zeitstempel kann die Meldung …
+- Store.swift – `follow` meldet nach 80 Fehlversuchen (~20 Min.) „Status nicht abrufbar" als `.failed` mit rotem Zustand, obwohl der Deploy live gehen kann; im Journal … [Rest offen]
+- Store.swift – `readTeamObserver` lässt bei Fehler `teamObserver` auf altem Wert; die UI zeigt den Beobachter-Modus erst nach dem ersten erfolgreichen Lesen (Standard … [Rest offen]
+- DetailViews.swift, Controls.swift, App.swift, Autofix.swift, Guard.swift, Sessions.swift, DetailViews.swift, FirstStart.swift – Texte mit `.red`/`.orange` statt … [Rest offen]
+- MainWindow.swift – Wird ein Repo-Kopf eingeklappt, verschwinden dessen Zeilen, aber angehakte Projekte bleiben ausgewählt und zählen in „N ausgewählt“ und im Lauf; der …
+- HealthScore.swift – Die App-Karte sagt „dieselbe Formel wie `deploys health`“, lässt aber den CI-Anteil aus (`ci` bleibt leer): dasselbe Projekt hat in App und CLI …
+- HealthScore.swift, WeekGoals.swift – `.task { … Journal.load(limit: .max) }` dekodiert das Journal im Hauptakteur beim Öffnen der Tabs; auf einen Hintergrund-Task …
+- Store.swift – Jeder laufende Deploy startet alle 6 s ein eigenes `deploys <host> status` (bash + node); drei Deploys = ein Prozess alle 2 s.
+- Model.swift – `Item` ist ein Struct mit ~40 Feldern in `@Published items: [Platform:[Item]]`; jeder Status-Tick eines Deploys (alle 6 s) invalidiert die gesamte Liste.
+- Team.swift, Store.swift – Nach jedem Lauf wird zusätzlich `autoRefresh` ausgelöst, auch nach vollständig abgebrochenen Läufen (`hadRun` zählt jeden Eintrag in `batch`) … [Rest offen]
+- ShortcutSheet.swift / MainWindow.swift – Schließen-Knöpfe (xmark) tragen verschiedene Beschriftungen („Schließen" für „Banner bis zur Änderung ausblenden"); der Zweck …
+- PerfGuard.swift – Das Menü „Prozesse“ setzt „⚠︎“ als Zeichen vor flaggte Einträge im Text; VoiceOver liest „Warnung“ nur über das Symbol, und die Farb-Punkte …
+- Accounts.swift – „Wechseln" blockiert nicht erneut: zwei Klicks starten zwei `set-key`-Läufe parallel, die Zeile zeigt keinen Fortschritt, bis die Antwort kommt.
+- SetupViews.swift – Der Render-Key-Dialog bietet nur Render an; Netlify, Fly, Railway u. a. (Providers.swift) brauchen ihre Schlüssel in den Einstellungen, ohne geführte …
+- Guard.swift, Nightly.swift, Autofix.swift – `Date.formatted(date:time:)` ohne `.locale(uiLocale)`: Datum folgt der Systemsprache, nicht der gewählten App-Sprache (gleich … [Rest offen: ohne `]
+- Store.swift – Im Beobachtermodus sind Deploy-Knöpfe sichtbar und lösen erst beim Klick eine Meldung aus; besser deaktivieren mit Erklärung.
+- Store.swift – `cleanPaths` schneidet still auf fünf Pfade ab (`prefix(5)`); der Nutzer tippt sechs Pfade und erfährt nicht, dass der sechste nie geprüft wird.
+- Feature – Wiederholungs-Button „Letzten Deploy-Lauf wiederholen" (dieselben Projekte, dieselben Optionen) in Menüleiste und Palette; heute nur „Fehlgeschlagene nochmal" … [Rest offen]
+- Feature (Notify.swift) – Benachrichtigungston je Ereignisart (live, Fehler, Rollback-Countdown) und „Erinnerung beim Fokuswechsel": heute nur ein Schalter `resultSounds` … [Rest offen]
+- Feature (LogSearch.swift) – Log-Suche über die letzten erfolgreichen Builds hinweg (Regression finden: „ab wann taucht die Warnung auf") statt nur fehlgeschlagener. [Rest offen]
+- Feature (Guard.swift) – Wächter-Verlauf als Liste „wer hat Auto-Deploy wieder eingeschaltet" (Quelle: Dashboard, Blueprint, Teammitglied) mit Link auf das Audit-Log des …
+- Feature – Deploy für später einplanen („heute 22:00 deployen“) direkt an der Zeile; das Zeitplan-Fenster kennt nur das tägliche Deploy (`schedule.json`, Snapshot.swift). [Rest offen]
+- Feature (Controls.swift SafeLink) – „Link kopieren“ statt „Öffnen“ für Seiten-, PR- und Session-Links im Kontextmenü (macOS 15 Datenschutz: nicht jeder Link soll im … [Rest offen]
+- Feature (Store.swift) – Menüleisten-Befehl „Aktualisierung pausieren“ (1 h/bis morgen) für Präsentationen und Flüge: stoppt Polling, Seitenwächter und Sessions; heute … [Rest offen]
+- Feature (Journal.swift) – Journal-Eintrag „warum“ beim Rollback und beim erzwungenen Deploy als Pflichtfeld mit Vorlagenliste („Hotfix“, „Kunde wartet“); `force` kennt … [Rest offen]
+- Nightly.swift – Je Repo gibt es „Auslassen/Aufnehmen“, aber kein „Dieses Repo jetzt prüfen“ (`nightly start <repo>`) und keinen eigenen Schalter „Claude behebt“ je Repo … [Rest offen: kein „Dieses Repo jetzt prüfen“ (`nightly start <repo>`]
+- tests/app (PerfGuard.swift) – `PerfStatus`/`CheckRun`-Dekodierung, `PerfText.gb/top` und `PerfMonitor.refresh` (veraltete Datei >180 s) ohne Test.
+- tests/app (Model.swift) – `RowAutofix.of` hat viele Zweige (`done`, `closed`, `merged` mit fremdem Sha); Tabellentest mit allen Kombinationen aus `status` × `prState` × …
+- tests/app (ClaudeAI.swift) – `parseCap` (Grenzfälle „1,5m", „1.000k", Überlauf) und `modelName` ohne Test (nicht auffindbar in `tests/app`).
+- tests/app (QuickFilters.swift) – `SearchQuery.toggled/cycledPlatform` und `FreezeReply.footerText` ohne Test.
+- tests/app (SettingsSupport.swift) – Kein Test, dass `defaultsKeys` keine Sicherheits- oder Datenschutzschalter (`ownerCheck`, `demoMode`) enthält; ein Vertrags-Test …
+- tests/app (Speech.swift) – `Speech.summary` hat keinen Test mit 1/2 Projekten (EN/DE); der Plural-Fehler wäre aufgefallen.
+- tests/app (JournalStats.swift) – `JournalStats.dora` (Rollback nach Fehler, offene Fehler pro Projekt, `days == 0`) und `cause` (Normalisierung von IDs/Hashes) mit … [Rest offen]
+- Tool.swift – Die beiden `readabilityHandler` für stdout und stderr sind bis auf `c.out`/`c.err` identisch; eine gemeinsame Funktion `drain(handle, into:)` verhindert …
+- Store.swift – Persistente Dictionaries (`healthPaths`, `notes`, `autoRollback`, `criticalProjects`, `pinned`, `waitingHistory`) liegen als lose `UserDefaults`-Schlüssel …
+- Row.swift – `Row.relative` (RelativeDateTimeFormatter) setzt die Sprache einmal beim Start; Hinweis im Code fehlt, dass ein Sprachwechsel erst nach Neustart gilt, und …
+- Handover als Fenster („Übergabe"): derselbe Text wie `deploys handover`, kopierbar.
+- Heatmap im Verlauf-Fenster (der CLI-Befehl liefert `--json`).
+- Checkliste vor dem Bestätigen: Punkte aus `checklists.json` als Häkchen im Bestätigungsblatt, ohne dass ein Haken den Deploy sperrt.
+- Einstellungen sichern und zurückspielen im Einstellungsfenster (ruft `backup`/`restore` auf).
+- Onboarding-Assistent für einen neuen Anbieter: Schlüssel, Prüfung (`creds`), erstes Projekt, erste Trockenübung.
+- Spickzettel-Fenster der Tastenkürzel (⌘/).
+- Spalten-Ansicht (Table) mit sortierbaren Spalten: Name, Commits, PRs, letzter Deploy, Kosten.
+- ✗ (die Listen kennen keine Umgebung, nur Production) Farbe nach Umgebung: Production rot umrandet, Staging grün.
+- Dunkel/Hell prüfen, besonders der blaue Balken und die Logos auf Weiß.
+- Gruppen/Etiketten („Kunde A“, „intern“) mit Farbe; Filter und Sammel-Auswahl pro Etikett.
+- Gespeicherte Ansichten („Nur Prod + Änderungen“).
+- Pins per Ziehen sortieren.
+- Spalten-Tabelle (alte #55) mit Sortierung nach Commits, Alter, Kosten, Dauer.
+- Kompakte Zeile (eine Zeile, Details beim Hover) für 50+ Projekte.
+- Tastatur-Navigation komplett: ↑↓, Leertaste anhaken, Return Details, ⌘A, ⌘⏎ deployen (teilweise da).
+- Statusfarben nicht nur durch Farbe (Form/Text zusätzlich; Rot/Grün-Schwäche).
+- Dunkel/Hell prüfen (alte #66): blaue/orange Balken mit `opacity` sehen auf Dunkel anders aus.
+- Dynamic Type/große Schrift testen; Zeilen haben feste `caption2`-Größen.
+- Mehrzeilige Zeilen kürzen: zu viele Abzeichen (Kosten, Commits, ältester, offen)
+- Ladezustand je Zeile (Skeleton) statt Gesamtspinner.
+- Menüleiste: direkt deployen mit Bestätigung im Menü, ohne Fenster.
+- Rechtsklick-Menü der Menüleisten-Einträge (Seite öffnen, Log).
+- Dock-Menü mit „Alles deployen …“ und Liste der Projekte mit Änderungen.
+- Globaler Tastenkürzel für ein kleines Schnellfenster (Spotlight-artig: Projekt tippen
+- Schnellsuche mit Befehlen („deploy perch…“, „log …“).
+- Mehrere Fenster (eins pro Plattform) / Split-View.
+- Fortschrittsbalken mit echter Schätzung aus `usualMinutes` (heute nur Text).
+- Onboarding-Rundgang (Vercel/Render/GitHub verbinden, Ersparnis zeigen).
+- Tooltips auf Deutsch/Englisch prüfen: manche Hilfetexte sind nur ein Satz lang und tragen die ganze Erklärung.
+- Zeilen-Doppelklick öffnet Details.
+- Drag & Drop eines Repo-URL ins Fenster → „Projekt zuordnen“ (Behebt „Repo unbekannt“ ohne Terminal).
+- „Repo unbekannt“ in der App reparieren (Formular statt `deploys vercel map`).
+- `Store.swift` (532 Z.) aufteilen: Queue, Cache, Marks (Pins/Notizen), Updater.
+- `MainWindow.swift` (785 Z.): Banner in eigene Dateien/Views.
+- app/Savings.swift — Bilanz-Leiste kann bis zu 7 Tage alt sein, ohne das zu zeigen
+- app/CostForecast.swift — Prognose je Projekt rechnet Woche/7 × Monatstage, die Kopfzeile darüber „schon ausgegeben + Tempo“ (CostsSheet.swift): zwei verschiedene …
+- app/CostForecast.swift — Nur die 6 teuersten Zeilen: ein kleineres Projekt über seinem Budget fehlt
+- app/CostForecast.swift — USD/EUR-Wahl gilt nur für die Prognosekarte, alles darüber bleibt USD, Kurs (0,92) ist unsichtbar
+- app/CostsSheet.swift — Geldbeträge mal nach Systemsprache, mal nach App-Sprache formatiert (CostForecast.swift)
+- app/CostsSheet.swift — Kostenblatt ohne ScrollView wächst mit Prognose und Rangliste, auf kleinen Bildschirmen abgeschnitten (Verdacht)
+- app/CostsSheet.swift — Projektbudget nur per Rechtsklick erreichbar
+- app/CostsSheet.swift — Budget-Ampel ist nur ein farbiger Punkt mit Tooltip
+- app/Report.swift — „Gespart“ zählt nur die gelisteten übersprungenen Pushes, die Bilanz liefert höchstens 20 je Projekt (lib/savings.sh): Monat/Quartal viel zu niedrig
+- app/Report.swift — Ohne Preis steht unter „Gespart“ eine nackte Anzahl
+- app/Report.swift — PDF wird stumpf in Seitenhöhen geschnitten, Zeilen werden mitten durchtrennt, kein Seitenrand
+- app/Report.swift — report ist eine berechnete Eigenschaft über das ganze Journal und wird je Neuzeichnen mehrfach ausgewertet; Laden auf dem Hauptthread (166)
+- app/WeeklyCompare.swift — „Deploys“ zählt hier nur live/erzwungen, Wochenübersicht und Bericht zählen auch Fehler/Rollbacks: drei Zahlen für dieselbe Woche
+- app/WeeklyCompare.swift — Ohne Deploys in der Woche wird die Fehlerquote „–“ grün als besser gewertet, gleiche Wiederherstellzeit ebenso (40)
+- app/WeeklyCompare.swift — Zeile „Build-Kosten“ zeigt unter „Letzte 7 Tage“ eine Prozentänderung und lässt „davor“ leer
+- app/WeekDigest.swift — Wochentage und Datumsangaben folgen der System- statt der App-Sprache (auch Report.swift)
+- app/WeekGoals.swift — cleanStreak berechnet outcomes über das ganze Journal bis zu 52-mal im View-Body
+- app/WeekGoals.swift — Wochenziele bis 999 nur per Stepper einstellbar
+- app/Shipped.swift — PR-Zeilen („#12 Titel“) sind nicht anklickbar
+- app/EveningReport.swift — Jede Änderung der Uhrzeit ruft sofort „schedule on“ auf und sperrt dabei die Section (73), Tippen wird unterbrochen
+- app/EveningReport.swift — Fehlt die Merge-Zahl, steht „PRs gemergt: 0“ (bei „offen“ korrekt „nicht gelesen“)
+- app/Today.swift — Ein einziger Lesefehler bei einem Owner blendet PR-Zahlen und alle Merge-Konflikte aus der Heute-Ansicht aus
+- app/DesktopSessionsBadge.swift — Schlägt „archive“ fehl (try?), heißt es „Keine gehört zum angemeldeten Konto“
+- app/DesktopSessions.swift — „Fertige Sitzungen beenden“ verschluckt Fehler und meldet nichts
+- app/DesktopSessions.swift — Fertige Sitzungen stehen im Menü als nicht anklickbarer Text und werden still auf 10 gekürzt
+- app/Sessions.swift — „2 wartet“, „3 hängt“
+- app/Sessions.swift — „Nicht mehr beobachten“ nur per Rechtsklick, ohne Rückfrage
+- app/Sessions.swift — Cloud-Session-Liste ohne Filter oder Sortierung
+- app/BackgroundJobs.swift — Schlägt „schedule status“ fehl, zeigt „Änderungen automatisch deployen“ stumm „Aus“, obwohl es laufen kann
+- app/BackgroundJobs.swift — Fehler beim Lesen der Jobs wird verschluckt, „Jobs werden gelesen …“ bleibt für immer
+- app/BackgroundJobs.swift — Beim Schalten eines Jobs (bis 120 s) wird nur alles ausgegraut
+- app/ScheduledTasks.swift — „Auch nach fehlgeschlagenem Deploy“ speichert sofort, auch bei „Abbrechen“, bei neuen Aufgaben unter leerer ID
+- app/ScheduledTasks.swift — Minuten nur im 5er-Raster: eine per CLI gesetzte Zeit wie 02:07 erscheint als leere Auswahl (auch 649) (Verdacht)
+- app/ScheduledTasks.swift — „Einmalig“ lässt ein Datum in der Vergangenheit zu, die Aufgabe geht dann nie raus
+- app/ScheduledTasks.swift — „Sichern“ ist ausgegraut ohne Hinweis, was fehlt (Repo-Format, Baustein, Tag)
+- app/ScheduledTasks.swift — Abbrechen/Esc im Baustein-Editor verwirft lange Texte ohne Nachfrage
+- app/ScheduledTasks.swift — Warten auf den Token läuft bis 5 Minuten ohne „Abbrechen“ und sperrt die anderen „Schlüssel holen“
+- app/ScheduledTasks.swift — Aufgaben lassen sich exportieren, aber nicht importieren
+- app/Autofix.swift — Überschrift „Letzte Übergaben (37)“ zeigt nur 10, bei „Start fehlgeschlagen“ ohne Grund
+- app/SessionControl.swift — „gesehen“ wird vor der Pausen-Prüfung gespeichert: was während der Mitteilungspause hängt, fragt oder endet, wird nie gemeldet (auch 1280 …
+- app/SessionControl.swift — Schlüssel-Warnung erscheint bei „An alle senden“ zweimal (schon 1882)
+- app/SessionControl.swift — Bei „Nur wartende“, Herkunft oder „Nur angeheftete“ ohne Treffer bleibt die Liste kommentarlos leer
+- app/SessionControl.swift — „Abbrechen“ bei „Allen wartenden schreiben“ verwirft den Text (Einzel-Nachricht behält Entwürfe)
+- app/SessionControl.swift — Mehrzeiliges Nachrichtenfeld mit Return als Standardaktion, Absätze senden versehentlich (Verdacht)
+- app/SessionControl.swift — Rückmeldung („Nachricht gesendet“, Fehler) steht ganz unten und bleibt für immer
+- app/SessionControl.swift — Vier reine Symbol-Schalter für Mitteilungen in der Kopfzeile, Zustand schwer erkennbar
+- app/SessionControl.swift — Dauern ab 90 Minuten werden auf volle Stunden abgeschnitten („1 h“ für 1:59) und nie in Tagen
+- app/ClaudeAI.swift — „Schlüssel löschen“ wirkt sofort ohne Rückfrage
+- app/ClaudeConnect.swift — Bis die Prüfung fertig ist, steht „nicht gefunden“ (ebenso Autofix „nicht eingerichtet“ bei Lesefehler, 421)
+- app/Speed.swift — Die Speed-Kapsel ist während eines laufenden Befehls gesperrt, obwohl sie nur das Live-Fenster öffnet
+- app/Speed.swift — Lesefehler von „speed status“ wird verschluckt: Fenster zeigt ewig „Lädt …“ (SpeedLive.swift), Schalter stehen auf „Aus“
+- app/SpeedLive.swift — Alle 2 s wird die ganze Tagesdatei gelesen und bis 1500 Zeilen dekodiert, auf dem Hauptthread
+- app/SpeedLive.swift — Nach Mitternacht bleibt das Live-Fenster auf dem gestrigen Tag stehen
+- app/SpeedLive.swift — Zähler „gemergt · fehlgeschlagen“ rechnet nur über die letzten 1500 Einträge
+- app/PerfGuard.swift — Docker-Stack „in Benutzung“ wird ohne Rückfrage gestoppt (Menü 309)
+- app/PerfGuard.swift — Ist status.json alt und der CLI-Aufruf scheitert, bleibt die letzte Ampel ohne Altersangabe stehen
+- app/PerfGuard.swift — Performance-Popover ohne ScrollView wird mit Entlasten, Charts, Prozessen, Docker und MCP sehr hoch (Verdacht)
+- app/PerfCharts.swift — history.jsonl wird bei jedem neuen Status komplett auf dem Hauptthread gelesen
+- app/Cooling.swift — Bei offenem Popover wird bei jeder Temperaturänderung die komplette thermal.jsonl (bis 12.000 Zeilen) auf dem Hauptthread gelesen und ausgewertet
+- app/ReliefView.swift — Der Entlasten-Verlauf liest history.jsonl im View-Body bei jedem Neuzeichnen
+- app/ReliefView.swift — Knopf „Verlauf (50)“ zeigt nur 10 Einträge
+- app/AppQuit.swift — „Alle übernehmen“ nimmt alle vorgeschlagenen Apps ins automatische Beenden auf, angezeigt werden nur 6
+- app/AppQuit.swift — Ausgewählte, nicht laufende Apps stehen als rohe Bundle-IDs da und lassen sich nicht abwählen
+- app/AppQuit.swift — Ist perf.json unlesbar (Tippfehler), überschreibt das Speichern die Datei nur mit quitApps, andere Einstellungen gehen verloren
+- app/Guard.swift — „Letzter Lauf: … · 3“ erklärt die Zahl nicht
+- app/HealthScore.swift — Gesundheitswert lädt nur neu, wenn sich die Zahl roter PRs ändert; neue Deploys bleiben unberücksichtigt
+- app/HealthScore.swift — Nur die 5 schwächsten Projekte, ohne Aufschlüsselung der Punkte
+- app/Journal.swift — load(limit: .max) liest nur journal.jsonl (nach 500 Einträgen gekürzt, 194); die Archive liest niemand: Quartalsbericht, Wochenserie, 90-Tage-Ruhe …
+- app/Journal.swift — „Zahlen/Woche“ ignorieren Suche und Filter, die darüber weiter bedienbar sind
+- app/Journal.swift — Kommentare, Postmortem und „Erneut deployen“ nur per Rechtsklick auffindbar
+- app/JournalStats.swift — „1 Deploys“ (ebenso „1 Builds“ CostsSheet.swift, „1 helper(s)“ AppQuit.swift)
+- app/JournalStats.swift — Wochentage folgen der Systemsprache, nicht der App-Sprache (auch 152 Monatsname)
+- app/LogSearch.swift — Treffer führen nirgendwohin
+- app/LogTools.swift — Release Notes haben auch in deutscher Oberfläche englische Überschriften („Dependency updates“, „Other“) (Verdacht: Absicht)
+- app/Accounts.swift — „Konto hinzufügen“ bei einem anderen Anbieter behält Name und Schlüssel aus dem vorher offenen Formular; der Schlüssel kann beim falschen Anbieter …
+- app/Accounts.swift — Return speichert im Konto-Formular nicht
+- app/Team.swift — Team-Repos kann man hinzufügen, aber nicht entfernen, obwohl `deploys team remove` existiert
+- app/PullRequests.swift — Meldet ein einziges Repo einen Fehler, gibt es für alle Repos keine Konflikt-/Merge-Meldungen
+- app/PullRequests.swift — Die Fehlermeldung eines gescheiterten Abrufs bleibt nach späteren erfolgreichen Abrufen stehen
+- app/PullRequests.swift — Das API-Token-Feld wird auch nach gescheitertem Speichern geleert
+- app/PullRequests.swift — Entfernen, Verwenden und Hinzufügen von Claude-Konten verschlucken Fehler; es passiert scheinbar nichts
+- app/PhoneLinkMac.swift — Das iPhone-Vercel-Token lässt sich nur überschreiben, nicht entfernen (beim GitHub-Token geht es)
+- app/PhoneLinkMac.swift — Text „Schlüssel passen nicht in den QR-Code“ verweist im Englischen auf „Copy code“ in den Einstellungen, das es dort nicht gibt; Deutsch sagt …
+- app/PullRequests.swift — In Ruhezeiten verwirft Notify.remind die PR-Meldung, sie wird trotzdem als gesehen gespeichert und kommt nie
+- app/MacIntents.swift — Kurzbefehl „Mac entlasten“ meldet „Erledigt: N“ für jeden Versuch, auch wenn das Beenden/Pausieren scheiterte
+- app/Nightly.swift — „3 Prüfungen fehlgeschlagen“, ohne zu sagen welche, obwohl die Namen vorliegen
+- app/Nightly.swift — Nach „Jetzt ausführen“ aktualisiert sich der Stand nicht, solange die Einstellungen offen bleiben
+- app/StatusAlerts.swift — Warnungen über neue Secret-Leaks aus dem Nachtlauf werden in Ruhezeiten oder im Fokus „nur Fehler“ verworfen, aber als gesehen gespeichert
+- app/Stranded.swift — Alle Ordner werden als gesehen gemerkt; wird ein bekannter „untätiger“ Ordner später „archiviert“, kommt nie eine Meldung
+- app/Stranded.swift — Nur 3 neue Funde werden gemeldet, alle gelten danach als gesehen
+- app/Stranded.swift — Scheitert die Suche nach liegengebliebener Arbeit, sieht man nichts; „Jetzt prüfen“ endet stumm
+- app/RulesSettings.swift — Felder für Projekte, Dateimuster und Labels parsen bei jedem Tastendruck und schreiben die Liste zurück; ein getipptes Komma verschwindet, ein …
+- app/RulesSettings.swift — Die erste passende Regel entscheidet, Regeln lassen sich aber nicht umsortieren
+- app/AutoshipSettings.swift — Der Auto-Deploy-Schalter ist bei ungesicherten Änderungen grau, ohne Grund zu nennen
+- app/DeployInsights.swift — Ein Auslöser „bei Fehlschlag“ setzt die 6-h-Pause vor dem Start; scheitert der Start, passiert 6 h nichts
+- app/DeployInsights.swift — Die Speicher-Karte liest und dekodiert die Aufräum-Datei bei jedem Neuzeichnen
+- app/RepoCare.swift — Scheitert das Ein-/Ausschalten des 30-Minuten-Jobs, bleibt der Schalter in der gewünschten Stellung
+- app/RepoCare.swift — Der Zustand eines Checkouts steckt nur in Symbol und Farbe
+- app/DeployWindowSettings.swift — Feiertage (`dates`) werden angezeigt, lassen sich aber nur von Hand in window.json pflegen
+- app/DeployWindowConfig.swift — „9:00“ wird als ungültige Uhrzeit abgelehnt
+- app/RepoCare.swift — „Letzter Lauf“ zeigt den rohen UTC-Zeitstempel (2026-…T…Z)
+- app/AppIntents.swift — Die Siri-/Kurzbefehl-Sätze gibt es nur auf Englisch (keine deutsche AppShortcuts.strings)
+- app/Speed.swift — 3) BESTÄTIGT: „0/h · 21“ = in der letzten Stunde 0 gemergt, 21 PRs im Rückstand; Erklärung nur im Tooltip
+- app/PullRequests.swift — 4) BESTÄTIGT: „Week 0 %“ ist der verbrauchte Anteil des Wochenlimits von Claude (vollstes Fenster), 0 % also gut; Richtung und Bezug fehlen
+- app/PullRequests.swift — 5) BESTÄTIGT: volle E-Mail-Adresse in der Fußzeile; maskiert wird nur im Demo-Modus (app/LogTools.swift)
+- app/Providers.swift — 10) GEWOLLT, aber missverständlich: 17 = wartende Projekte (wie „17 waiting“ im Tab), 56 = alle angezeigten Projekte, 46 = gemergte, noch nicht …
+- app/Store.swift — „Fehlgeschlagene nochmal“ ruft `deployOne(preview: false)` ohne Rückfrage auf, auch wenn der Lauf ein Vorschau-Lauf war: fehlgeschlagene Vorschauen …
+- app/MainWindow.swift — Der Pfeil „Nochmal versuchen“ der Zeile deployt sofort live, auch nach gescheiterter Vorschau oder gescheitertem Rollback und trotz „Vor einem …
+- app/Store.swift — `readCache` setzt Zeilen ohne Haken, `didSet` speichert nach 0,4 s eine leere Auswahl, und `merge` stellt nur bei leerer Liste wieder her: gemerkte …
+- app/App.swift — Ohne offenes Hauptfenster wird `pendingDeployAll`/`pendingShow`/`pendingLog` gesetzt, bevor das neue Fenster beobachtet (`onChange` ohne `initial:`) …
+- app/App.swift — Menüleisten-Einträge rufen immer `openWindow(id: "main")` auf; bei einer `WindowGroup` entsteht jedes Mal ein weiteres Hauptfenster (Dock und Mitteilung …
+- app/FirstStart.swift — Nach `turnOffAutoDeploy` steht immer „Auto-Deploy ist aus“, auch wenn der Befehl scheiterte (Store.swift fängt den Fehler)
+- app/Store.swift — Eine hier als fehlgeschlagen beendete Zeile bleibt rot (samt Menüleisten-Warnung), solange kein neuer Commit kommt, auch wenn derselbe Stand im …
+- app/Store.swift — Der Toast „Alle abbrechen“ kann hinter einem anderen Rückgängig-Toast warten und erst erscheinen, wenn die Builds schon laufen; gleiches gilt für …
+- app/QuickFilters.swift — `FreezeReply.Rule` liest `dates` nicht (lib/freeze.sh liefert es): ein einmaliger Sperrtag steht im Tooltip als „täglich“, und `opensAt` wendet …
+- app/QuickFilters.swift — `opensAt` rechnet in der Zeitzone des Macs und prüft bei Fenstern über Mitternacht den heutigen statt den Starttag (Verdacht); `tz` aus der …
+- app/QuickFilters.swift — Scheitert ein Abruf von `freeze --json`, wird `reply` auf nil gesetzt: Schloss-Hinweis und „gesperrt“-Grund der Zeilen verschwinden bis zum …
+- app/QuickFilters.swift — Der Chip „Fehler“ zählt nach `Row.keyFigure`, `is:failed` filtert nach `Item.failed` (SearchFilter.swift): Zeilen, die in diesem Lauf …
+- app/QuickFilters.swift — Der Chip „Wartend“ zählt nur ruhende deploybare Zeilen, `is:waiting` zeigt auch nicht deploybare und laufende (SearchFilter.swift)
+- app/DeployConfirmSheet.swift — `costNote` und `marks` werden für alle Projekte berechnet und bleiben nach „Entfernen“ unverändert stehen, auch `careful` rechnet mit …
+- app/DetailViews.swift — Das Log ist auf N Zeilen gekappt, die Zeilenzahl bleibt dann gleich: die Nachlade-Logik hält ein wachsendes Log für „ruhig“ und bremst auf 20 s
+- app/DetailViews.swift — Sobald das Log länger als das Zeilenlimit ist, greift „nur anhängen“ nie: jedes Nachladen ersetzt den ganzen Text, Markierung und Fundstelle …
+- app/Model.swift — `Risk.text` kennt die Art `runtime` (lib/risk.sh) nicht, deutsche Oberfläche zeigt englischen Skripttext
+- app/MainWindow.swift — Eine nicht lesbare Budgeteingabe („50 $“) liefert nil und löscht das vorhandene Projektbudget still
+- app/Store.swift — Beim Vercel-Rollback verspricht „Abbrechen“ „wird abgebrochen, sobald gestartet“, aber `cancelIfAsked` läuft nur im Render-Zweig
+- app/Store.swift — Beim Neustart wird ein verfolgter Deploy endgültig vergessen, wenn seine Liste (noch) nicht gelesen werden konnte
+- app/Store.swift — Verfolgte Deploys älter als 2 h werden ohne Journalzeile verworfen (Verfolgung läuft sonst bis 12 h)
+- app/Store.swift — Ist die Zeile beim Ende schon aus der Liste, werden auch Vorschau und Rollback als „… ist live“ gemeldet und eine Vorschau als „rollback“ journaliert
+- app/MainWindow.swift — Jeder spätere Erfolgs-Toast setzt `stickyError` auf nil, ein Fehlerhinweis verschwindet nach Sekunden statt nach Schließen
+- app/Store.swift — Die Namens-/Migrationsfrage läuft je Plattform nacheinander: „Abbrechen“ bei der zweiten lässt die erste schon deployen
+- app/MainWindow.swift — Unter „Nur mit Änderungen“ steht „Alles ist live“, auch wenn eine sichtbare Plattform nicht geladen werden konnte oder noch lädt
+- app/App.swift — `deploycenter://journal` öffnet den Verlauf nicht, ohne `project` passiert außer Aktivieren nichts (laut Kommentar so gebaut)
+- app/App.swift — Die Menüleiste nimmt alle Plattformen mit Zugang, auch abgeschaltete: sie meldet dauerhaft „Noch nicht geladen“ (und `loadedAt.min()` kann ein alter …
+- app/Store.swift — „Mit Claude beheben“ wird im Beobachter-Modus in Zeile, Menü und Details angeboten, das Skript lehnt dann ab
+- app/MainWindow.swift — „Auto-Deploy ausschalten“ ist auch im Beobachter-Modus und während eines laufenden Abschaltens klickbar
+- app/Store.swift — Ein verknüpftes Repo lässt sich nicht mehr ändern oder lösen: „Repo verknüpfen“ erscheint nur ohne Repo, obwohl `linkRepo` leeren Text als Entfernen …
+- app/MainWindow.swift — Tastaturbefehle und `HiddenTicks` arbeiten auf `visible`, das eingeklappte Repo-Gruppen enthält: ⌥⌘↩, ⌥⌘H, Leertaste treffen eine unsichtbare Zeile
+- app/FirstStart.swift — „Zurück“ auf den Verbinden-Schritt sagt VoiceOver „Schritt 0 von 3“ an
+- app/SoftwareUpdate.swift — „Jetzt trotzdem installieren“ verwirft den Install-Handler vor der Rückfrage; bei „Weiterlaufen lassen“ verschwindet das Angebot (Verdacht)
+- app/App.swift — „Erststart-Anleitung wieder zeigen“ setzt nur ein Flag, ohne Hauptfenster passiert nichts und sonst liegt das Blatt hinter den Einstellungen
+- app/Store.swift — Ist die Menüleiste aus und kein Fenster offen, hört niemand auf `windowRequest` (beide Empfänger fehlen): Klick auf eine Mitteilung tut nichts …
+- app/DetailViews.swift — „Log kopieren (⌥: mit Tokens)“ ist wirkungslos, `deploys logs` maskiert immer
+- app/MainWindow.swift — „Details“ am Fehler-Toast öffnet die rohe Logdatei; der Grund steht nicht im Toast
+- app/Store.swift — Nach einem Vercel-Rollback zeigt die Zeile grün „Live“ wie nach einem Deploy
+- app/Store.swift — Bei geschlossenem Fenster aus Palette oder Projektfenster heißt es „Zeile anhaken und unten auf Deploy“; für einen gewählten Commit deployt das aber …
+- app/MainWindow.swift — „Warum jetzt deployen?“ schließt bei leerem Grund und `whyMissing` wird nie true (toter Text)
+- app/MainWindow.swift — „Nicht verwenden“/„abschalten“ verwirft den Fehlertext von `setProvider` (auch Zeile 1548, SetupViews.swift)
+- app/MainWindow.swift — Nach „Neu verbinden“ bleibt der Einrichtungsbildschirm ohne „Abbrechen“, die letzte Liste ist nicht erreichbar
+- app/MainWindow.swift — Ein einzelner `doctor`-Fehler ersetzt das ganze Fenster durch „Etwas fehlt“, obwohl die gespeicherten Listen geladen sind
+- app/MainWindow.swift — Für `gh auth login` und `claude login` gibt es nur „Terminal öffnen“ bzw. Text, für die anderen Befehle „Im Terminal ausführen“
+- app/MainWindow.swift — Die Kopierkürzel für Commits, Fehler, Notiz, Name piepen nur, die übrigen zeigen `keyHint()`
+- app/MainWindow.swift — ⇧⌘C kopiert ohne jede Rückmeldung
+- app/MainWindow.swift — „Seite jetzt prüfen“ zeigt bis zu 20 s nichts, mehrfaches Klicken startet parallele Anfragen
+- app/SavedSearches.swift — Die 13. gespeicherte Suche verdrängt still die älteste
+- app/SearchFilter.swift — Mehrere Suchwörter müssen zusammenhängend vorkommen („shop api“ findet „api-shop“ nicht)
+- app/Row.swift — Im Beobachter-Modus lassen sich Zeilen anhaken, obwohl es keinen Deploy-Knopf gibt
+- app/Row.swift — Laufzeiten über einer Stunde erscheinen als „125:03“
+- app/Row.swift — Projektname und Domain haben keine `lineLimit`, lange Namen brechen im schmalen Fenster um (Verdacht)
+- app/Confirm.swift — „Änderungen ansehen“ öffnet bei mehreren Projekten mit Migrationen nur den Vergleich des ersten
+- app/DeployConfirmSheet.swift — Ab dem 13. Projekt lässt sich nichts mehr aus dem Lauf nehmen oder auch nur sehen
+- app/DeployConfirmSheet.swift — „Stattdessen Vorschau“ lässt Projekte von Plattformen ohne Vorschau still weg
+- app/App.swift — Bei fehlgeschlagenem Update wird der gespeicherte Fehlertext nirgends gezeigt
+- app/App.swift — „Update wartet/fehlgeschlagen“ steht nur im App-Menü; ohne Dock-Symbol gibt es keins
+- app/Notify.swift — Als „Fenster vorn“ zählt jedes Schlüsselfenster (Einstellungen, Bericht, Disk), dort sieht man weder Toast noch Mitteilung
+- app/Store.swift — Die tägliche „wartet seit N Tagen“-Warnung wird nach der ersten geladenen Plattform gesetzt, die zweite fehlt darin
+- app/App.swift — „Alle zeigen“ blendet alle ausgeblendeten Projekte ohne Rückweg ein
+- app/CommandPalette.swift — Mauszeiger über einer Zeile ändert die Auswahl nicht; Return führt eine andere Zeile aus als die, auf die man zeigt
+- app/StoreReminders.swift — Läuft ein Rollback-Countdown im Beobachter-Modus, wird er gezeigt und erst am Ende abgelehnt
+- app/Row.swift — Ablaufende Auto-Deploy-Erlaubnis: Banner und Chip werden erst beim nächsten zufälligen Neuzeichnen entfernt (Verdacht)
+- app/MainWindow.swift — ⇥ im Suchfeld springt in die Liste, die Kopfzeilen-Knöpfe sind per Tab von dort nicht erreichbar
+- app/DetailViews.swift — „Größere Schrift“ liegt nur auf `+`, auf US-Layout braucht das Umschalt (Verdacht)
+- app/MainWindow.swift — Ein Mausklick hakt die Zeile an, setzt aber vermutlich nicht die Tastaturmarkierung; ⌘L/⌥⌘-Kürzel wirken dann auf eine andere Zeile (Verdacht)
+- app/MainWindow.swift — Gespeicherte Suchen zählen bei jedem Neuzeichnen alle Zeilen je Suche (dank `ViewThatFits` doppelt)
+- app/CommandPalette.swift — Für die VoiceOver-Ansage wird die ganze Fuzzy-Sortierung nach `reorder()` ein zweites Mal gerechnet
+- app/Store.swift — `rulesConfig` liest die Regeldatei synchron aus dem Neuzeichnen der Zeilen (alle 30 s)
+- app/Snapshot.swift — Widget-Snapshot samt `Demo.scrub` und zwei Dateilesungen wird im Hauptthread erzeugt und geschrieben, bei jedem Deploy-Zustandswechsel
+- app/StoreSiteCheck.swift — Bis zu fünf Prüfpfade laufen nacheinander mit je bis zu 3 × 20 s; der Fehler im fünften kommt Minuten später
+- app/Store.swift — `guard loading.isEmpty`: eine langsame Plattform (bis 240 s) blockiert den Refresh der anderen und den Agent-Status
+- app/Tool.swift — `exec` sammelt Ausgabe ohne Obergrenze im Speicher (anders als `run` mit `maxOutput`)
+- app/SetupViews.swift — Jede „Im Terminal ausführen“-Aktion lässt eine `.command`-Datei im Temp-Ordner liegen
+- app/Tool.swift — Der Such-PATH wird einmal je Programmlauf bestimmt; nach frisch installierter CLI in neuem Node-Ordner hilft „nochmal prüfen“ erst nach Neustart …
+- app/Store.swift — Doku-Kommentare stehen am falschen Ort (Budget-Alarm über `MARK`, „waiting(for:)“ Zeile 36 über `loading`) und FirstStart.swift nennt „Settings
+- app/DetailViews.swift — Bei wartenden Commits lässt sich der SHA nicht kopieren (bei PRs ist er gar nicht sichtbar)
+- app/DetailViews.swift — Vom Build-Log eines Fehlschlags muss man zurück zur Zeile, um neu zu bauen
+- app/MainWindow.swift — Die Repo-Gruppe hat „Alle anhaken“, aber kein Abhaken der Gruppe
+- app/FirstStart.swift — Der Verbinden-Schritt beschreibt nur „schließe und drücke …“
+- app/StoreReminders.swift — Tages- und Wochenmeldung lesen das ganze Journal auf dem Hauptthread (auch Zeile 46)
+- app/StoreSiteCheck.swift — Die Textprüfung der Seite schlägt nach einem einzigen Abruf Alarm, während die Erreichbarkeit dreimal versucht wird (CDN-Cache)
+- app/DeployConfirmSheet.swift — Bei mehr als 12 Projekten lassen sich die übrigen nicht einzeln abwählen
+- app/StoreSiteCheck.swift — Vor ablaufenden Zertifikaten wird nur direkt nach einem Deploy gewarnt; lange nicht deployte Projekte bekommen nie eine Meldung (Verdacht)
+- app/Tool.swift — 7) GEWOLLT durch Einstellung: Der Mac steht auf Deutsch, für die App ist aber Englisch gesetzt (AppleLanguages = en); app/Localizable enthält nur …
+- app/MainWindow.swift — 9) GEWOLLT: gezählt werden nur anhakbare Projekte der Gruppe (deploybar, mit Änderungen, nicht laufend, noch nicht angehakt; Zeile 1956)
+- app/MainWindow.swift — 11) BESTÄTIGT: Kopf, Hinweise, Zusammenfassung, Schnellfilter, Filterchips und Ersparnis liegen untereinander; das Band ist einklappbar …
+- Package.swift — Nur die App ist als Target da; widgets/ hat in SourceKit keine Vervollständigung
+- widgets/ProblemWidgets.swift — NoSnapshotView setzt im runden Sperrbildschirm-Widget einen langen Satz, der abgeschnitten wird
+- widgets/SystemViews.swift — Sperrbildschirm-Widgets markieren alte Daten nicht
+- widgets/ProblemWidgets.swift — "Nothing failed" mit Haken erscheint auch bei Stunden altem Stand
+- widgets/ProblemWidgets.swift — OutagesView sieht nur die ersten Einträge des Schnappschusses und kann weitere Fehler übergehen (Verdacht)
+- widgets/MacLoadWidget.swift — gelber Text und gelbe große Zahl sind auf hellem Grund kaum lesbar
+- widgets/SystemViews.swift — kleiner Text in System-Grün hat zu wenig Kontrast
+- widgets/ProblemWidgets.swift — VoiceOver liest in der Fehlerliste nur nackte Zahlen neben den Symbolen (WidgetCommon.swift)
+- widgets/NextDeployWidget.swift — Code für accessoryInline ist da, die Familie aber nicht angemeldet
+- widgets/FilteredWidget.swift — Widget filtert nur nach Anbieter, nicht nach Projekten
+- widgets/FilteredWidget.swift — Auswahlnamen der Konfiguration sind womöglich nur englisch (Verdacht)
+- widgets/TodayWidget.swift — Widget-Logik wird nur mitgebaut, getestet ist im Wesentlichen nur das Heute-Widget
+- app/WaitReason.swift — Grund-Zeile kennt Speed-Fälle nicht (Build am selben Commit fehlgeschlagen und deshalb übersprungen; Deploy erst nach nächstem Merge)
+- app/WaitReason.swift — Grund-Zeile ohne Handlung
+- app/Row.swift — „riskant“ nennt den Anlass nicht
+- app/Shipped.swift — „heute N gemergt · M live“ ist keine Sprungmarke zur Differenz → Klick auf die Differenz filtert auf Projekte, deren PRs noch nicht live sind
+- app/Shipped.swift — Wartende PRs stehen nur je Projekt
+- app/MainWindow.swift — „Tick all 2“ sagt nicht, worauf sich die Zahl bezieht
+- app/MainWindow.swift — Gruppenkopf ohne Alter
+- app/MainWindow.swift — Gruppe lässt sich nicht in Reihenfolge deployen, ohne eine Deploy-Gruppe anzulegen
+- app/MainWindow.swift — Drei Kopfzeilen plus Band nehmen Platz
+- app/Savings.swift — Savings-Band ist standardmäßig offen
+- app/QuickFilters.swift — Schnellfilter-Leiste belegt auch ohne Nutzung eine Zeile
+- app/QuickFilters.swift — Kein Chip für Riskantes
+- app/SearchFilter.swift — Suche findet keine PR-Nummer
+- app/SearchFilter.swift — Suche findet keine Datei
+- app/Providers.swift — „46 PRs waiting“ klingt wie offene PRs
+- app/MainWindow.swift — „56 · 17 wartend“ liest sich wie zwei Projektzahlen ohne Einheit
+- app/DetailViews.swift — Commits lassen sich nicht bis zu einem Stand ausliefern
+- app/DetailViews.swift — Risikogrund Migration zeigt nur Dateinamen
+- app/DetailViews.swift — Migrationen werden nicht erklärt
+- app/Row.swift — „seit 91 Tagen“ ohne Bezug
+- app/ListMarkdown.swift — Liste kopieren kennt keine PR-Links
+- app/SelectionMemory.swift — Angehakte Sätze lassen sich nicht benennen
+- app/HiddenTicks.swift — Angehaktes ist nur als Zahl sichtbar
+- app/TickedBuild.swift — Geschätzte Bauzeit nur vor dem Klick
+- app/MainWindow.swift — Fußzeile mischt Auswahl und Kontoinfo
+- app/ListKeys.swift — Kein Blick per Tastatur
+- app/CommandPalette.swift — Palette kann nur anhaken
+- app/CommandPalette.swift — Palette zeigt keine Zahlen
+- app/DiskSpace.swift — Rote Pille ohne Ursache
+- app/DiskSpace.swift — Prognose sagt nicht, was wächst
+- app/DiskSpace.swift — GB-Zahlen mit Punkt neben Euro-Komma
+- app/Tool.swift — Sprache weicht von der Mac-Sprache ab, ohne dass man es merkt
+- app/PullRequests.swift — E-Mail steht dauerhaft in der Fußzeile
+- app/DemoText.swift — Demo-Modus muss man selbst einschalten
+- app/PullRequests.swift — „Week 0 %“ ohne Richtung
+- app/Speed.swift — „0/h · 21“ ist unlesbar
+- app/Speed.swift — 0 Merges je Stunde sieht wie Betrieb aus
+- app/SpeedLive.swift — Live-Fenster ohne Verlauf
+- app/SpeedLive.swift — Keine Restschätzung
+- app/SpeedLive.swift — PRs, die nie durchgehen, verschwinden im Protokoll
+- app/PullRequests.swift — Kontowechsel bei Limit ist Handarbeit
+- app/PullRequests.swift — Nur das vollste Fenster sichtbar
+- app/MenuBarSummary.swift — Menüleiste kann nicht deployen ohne Fenster
+- app/MenuBarSummary.swift — Speed-Zustand fehlt im Mini-Menü
+- app/MenuBarSummary.swift — Nur ein Zähler wählbar
+- app/MenuBarSummary.swift — Letzter Live-Gang unsichtbar
+- app/Tips.swift — Tipps unabhängig vom Zustand
+- app/Notify.swift — Kein „alles live“-Abschluss
+- app/Notify.swift — Mitteilung ohne Seitenlink
+- app/StoreReminders.swift — Erinnerung kommt zur festen Zeit, auch wenn man weg ist
+- app/FocusFilter.swift — Fokus filtert nur Mitteilungen
+- app/StatusAlerts.swift — Ablaufende Logins fallen spät auf
+- app/ClaudeAI.swift — Frage an die Daten nicht möglich
+- app/LogTools.swift — Fehler-Prompt ohne Änderungen
+- app/ErrorPatterns.swift — Unbekannte Fehler bleiben unbekannt
+- app/AutofixProgress.swift — Fix-PR-Verlauf nur als Chip
+- app/AutofixProgress.swift — Wenn Auto-Merge an ist: „wird beim nächsten Lauf gemergt“
+- app/SessionControl.swift — Sitzung und Projekt sind nicht verknüpft
+- app/SessionControl.swift — Fertige Sitzung sagt nicht, ob ihr Ergebnis live ist
+- app/Sessions.swift — Cloud-Sitzungen ohne Antwortweg
+- app/ClaudeConnect.swift — Verbindung zu Claude ohne Probe
+- app/DeployConfirmSheet.swift — Bestätigung ohne PR-Titel
+- app/DeployConfirmSheet.swift — Keine Aktion für später
+- app/DeployConfirmSheet.swift — Migrationen und Deploy getrennt im Kopf
+- app/EnvDiffNote.swift — Fehlende Variable muss man im Dashboard anlegen
+- app/StoreSiteCheck.swift — Nach Live nur Erreichbarkeit
+- app/StoreSiteCheck.swift — Antwortzeit nicht verglichen
+- app/SiteLog.swift — Keine Ausfall-Historie im Fenster
+- app/QueueBlock.swift — Reihenfolge Backend/Frontend fest verdrahtet
+- app/LogSearch.swift — Gleiche Fehlerursache mehrfach
+- app/DetailViews.swift — Log nicht mit letztem grünen vergleichbar
+- app/DeployInsights.swift — Bauzeit-Sprung fällt nicht auf
+- app/Journal.swift — Verlauf ist eine Liste
+- app/Journal.swift — Eintrag ohne PRs → Aufklappen zeigt die PRs, die dieser Deploy mitnahm
+- app/WeekDigest.swift — Woche nur als Zahlen
+- app/Report.swift — Bericht ohne Kunden-/Besitzerschnitt
+- app/Report.swift — Bericht nur auf Abruf
+- app/CostInsights.swift — Teures Projekt ohne Ursache
+- app/CostForecast.swift — Kein Effekt von Speed auf Kosten sichtbar
+- app/CostForecast.swift — Deploys bündeln nicht sichtbar
+- app/SavingsDetail.swift — Ersparnis ohne Rechenweg zum Kopieren
+- app/PerfCharts.swift — Keine Zuordnung von Last zu Ereignis
+- app/Relief.swift — Entlastung nur bei Überlast
+- app/ReliefView.swift — Wirkung einer Entlastung unbekannt
+- app/Cooling.swift — Drosselung nur im Panel
+- app/DiskJunk.swift — Freigeräumtes verpufft
+- app/DiskIdle.swift — Ruhende Repos ohne Projektbezug
+- app/Stranded.swift — Liegengebliebenes nur als Liste
+- app/RepoCare.swift — Lokale Checkouts und Projekte getrennt
+- app/LocalSessions.swift — Sitzungszähler ohne Speicherbezug
+- app/SettingsSupport.swift — Viele Einstellungen ohne Suche
+- app/BackgroundJobs.swift — Automatiken ohne „was tat sie zuletzt“
+- app/FirstStart.swift — Automatiken nach dem Einstieg unentdeckt
+- app/WhatsNew.swift — Neuigkeiten nur als Changelog-Text
+- widgets/TodayWidget.swift — Kein Widget für den Autopiloten
+- widgets/MacLoadWidget.swift — Disk-Prognose fehlt im Widget
+- widgets/WidgetControls.swift — Steuerzentrale ohne Speed
+- widgets/DeployWidget.swift — Widget zeigt nur an
+- widgets/ProblemWidgets.swift — Problem ohne Verantwortliche-Info
+- app/HealthScore.swift — Score ohne Weg nach oben
+- app/RepoLink.swift — Projekt und Repo-Teilordner nicht zugeordnet
+- app/Accounts.swift — Projekte mehrerer Konten nicht unterscheidbar
+- app/DeepLink.swift — Links nur für Projekt und Log
+- app/AppIntents.swift — Kurzbefehle ohne Speed
+- app/Spotlight.swift — Spotlight findet nur Namen
+- app/SampleTour.swift — Demo zeigt keinen Autopiloten
+- app/Logos.swift — Zeilen ohne Seite sehen gleich aus
+- app/Store.swift — Kein Verlauf des Rückstands
+- app/LogSearch.swift — Log-Gruppen ohne Zeitbezug
+- app/DesktopSessionsBadge.swift — Fertige Sitzungen nur zählbar
+- app/LocalSessions.swift — Sitzungszähler ohne Modell-/Verbrauchssicht
+- app/Thermal.swift — Build-Dauer und Temperatur unverbunden
+- app/Stranded.swift — Keine Erinnerung vor dem Wegräumen
+- app/Nightly.swift — Nachtbericht nur als Mitteilung
+- app/EveningReport.swift — Abendbericht bleibt auf dem Mac
+- app/CertificateProbe.swift — Zertifikatsablauf nur je Projekt
+- app/TokenAge.swift — Hinweis „Login alt“ ohne Weg
+- app/SoftwareUpdate.swift — Update kann mitten in Speed-Runde neu starten
+- app/QuietDigest.swift — Sammelhinweis nach Ruhezeit nur Zahl
+- app/Store.swift — „Liegt seit Tagen“ nennt nur Namen
+- app/PollPace.swift — Sparmodus unsichtbar
+- app/Guard.swift — Wächter meldet, zeigt aber nicht den Preis
+- app/Row.swift — Keine Markierung „seit dem letzten Öffnen neu“
+- app/Notify.swift — Fehler-Mitteilung kann nur Log und Zurückrollen
+- app/Store.swift — Wartende Aufträge lassen sich nicht vorziehen
+- app/SavedSearches.swift — Suche kennt nur is: und Plattform
+- app/StoreSiteCheck.swift — Prüfung nach Deploy ohne JSON-Feld
+- app/SiteLog.swift — Site-Checks speichern keine Antwortzeit
+- app/Store.swift — Notizen, Pins und Farben bleiben auf einem Mac
+- app/DetailViews.swift — Staging und Produktion desselben Repos stehen unverbunden
+- app/Store.swift — Mitteilung „liegt schon lange“ führt nirgends hin
+- app/Journal.swift — Von Claude ausgelöste Deploys sind im Verlauf nicht erkennbar
+- app/CostsSheet.swift — Kosten-Sprung bleibt unerklärt
+- app/CostsSheet.swift — Diagramm zeigt Budgetlinie ohne Prognose
+- widgets/LiveActivityWidget.swift — Live Activity nur zum Ansehen
+- widgets/WidgetControls.swift — Kein Steuerelement für Fehlgeschlagene
+- widgets/WidgetControls.swift — Controls nicht konfigurierbar
+- app/CommandPalette.swift — „Zuletzt benutzt“ der Palette nicht löschbar
+- app/WeekGoals.swift — Liste ruhender Projekte ist gekürzt und ohne Aktion
+- app/Row.swift — Deploys von Teamkollegen unsichtbar
+- app/Report.swift — Wochenbericht nur auf Abruf
+- app/Shipped.swift, lib/x-merges.sh — „Heute: N PRs gemergt“ zählt den UTC-Tag, „Heute erledigt“ den Ortstag
+- (Zeilen eines Repos stehen zusammen und sagen „wie oben“; Kopfzeile je Repo fehlt) Drei Projekte desselben Repos wiederholen dieselbe Zeile: „107 Commits · 107 PRs … [Rest offen: fehlt]
+- (bei gleichem Repo entfallen ältester Commit und offene PRs; Dichte-Regler fehlt) Zu viele Abzeichen pro Zeile: Letzter Deploy, Commits, PRs, ältester Commit, offene … [Rest offen: fehlt]
+- Nur ein Wert pro Zeile hervorheben: „wartet seit …“ oder „X PRs“, nicht beides gleich laut.
+- Cron-Jobs stehen in der Deploy-Liste wie Dienste („Zuletzt deployt vor 1 Tag · 107 PRs warten“).
+- Tab „Alle“ ohne Plattform-Kennung am Namen (nur kleiner Kreis-Buchstabe im Logo).
+- Fortschritt „baut · 1:05“ zeigt Zeit, nicht „von etwa“.
+- Banner „252 PRs warten“ ist eine riesige Zahl ohne Bezug.
+- „Auto-Deploy ausschalten“ ohne Vorschau, was passiert.
+- Fenster-Mindestgröße auf das Banner-Layout abstimmen; bei 600 px Breite sind die Zeilen unlesbar.
+- Bei Fehlern in einer Plattform steht nur ein roter Text im Tab.
+- Filterleiste speichert „Nur mit Änderungen“ nicht pro Tab (nur global).
+- Zeilen-Rechtsklickmenü ist lang (Vorschau, Commit wählen, Cache leeren, Notiz, Pin, Ausblenden …).
+- Doppelklick auf eine Zeile öffnet die Details nicht (Idee 106 offen); Leertaste = Quick-Look-Fenster mit Commits, so wie im Finder.
+- Sortierung „Wartezeit“ (älteste zuerst) ergänzen, die Reihenfolge „Änderungen nach Commits“ trifft nicht „was brennt“.
+- Beim Anhaken nach „Deploy“ zeigt der Knopf nur „Deployen“.
+- Dunkelmodus: der orangefarbene Banner „Jeder Push kostet Build-Minuten“ hat im Screenshot gutes Kontrastverhältnis; die graue Zeile „Projekte anhaken, die live gehen …
+- Sprache pro App wählbar, nicht nur vom System.
+- Zeitangaben gemischt: „vor 1 Tag“, „vor 6 Stunden“, „1:05“.
+- (Hinweis und Störungen im Menü, kein Symbol-Punkt) Menüleistensymbol: Zahl der Projekte mit Änderungen, zusätzlich ein Strich/Punkt wenn Auto-Deploy irgendwo noch an ist … [Rest offen: kein Symbol-Punkt]
+- Fenster merkt sich Scroll-Position nach einem Neuladen; heute springt die Liste nach oben, wenn die Reihenfolge sich ändert (Sortierung nach Commits verschiebt Zeilen …
+- Tastatur: ↑/↓ Auswahl, Leertaste anhaken, Return Details (Idee 84 „teilweise“): Fokusring für Zeilen sichtbar machen, VoiceOver-Rotor-Aktionen.
+- Swift-Tests ohne `main.swift`-Trick: ein Swift-Paket mit Testtarget (`swift test`).
+- app/MainWindow.swift — mit `pr:` in der Suche liest `visible` bei jedem Neuzeichnen alle Journal-Archive (`Journal.load(limit: 3000)`), mehrmals pro Durchgang, im …
+- app/MainWindow.swift — `pr:`-Suche liest alle Archive bei jedem Neuzeichnen (IDEEN-41).
+- Das Einstellungsfenster überdeckt das Hauptfenster. [Rest offen]
+- Verbindungsstatus pro Plattform in den Einstellungen. [Rest offen]
+- Hinweis-Punkte an den Tabs. Ein roter Punkt an „Plattformen“, wenn eine nicht verbunden ist, an „Claude“, wenn Autofix halb eingerichtet ist, an „Allgemein“, wenn …
+- Suchfeld in den Einstellungen. Bei sechs Tabs und über 30 Optionen findet man „Budget“ oder „Hotkey“ schneller per Suche, die Tab und Abschnitt hervorhebt. (App.swift)
+- Reihenfolge der Plattform-Tabs per Ziehen. Damit bestimmt man auch ⌘1–⌘4; heute stehen Vercel und Render fest vorn. (App.swift; Providers.swift)
+- Kopieren-Untermenü in der Zeile. Domain, Repo, Projekt-ID, Live-SHA und Vorschau-URL kopieren, praktisch für Tickets und Chat. (MainWindow.swift)
+- Repo-Überschrift mit Aktionen. Ein Klick auf die Überschrift hakt alle Projekte des Repos an, ein Rechtsklick öffnet das Repo oder den Vergleich. (MainWindow.swift)
+- Paletten-Zeilen ohne Hinweis auf die Tastatur.
+- `autofixState` zweimal pro Zeile. Für Zeile und Hintergrund getrennt abgefragt; einmal lesen und weiterreichen. (MainWindow.swift) — (Welle 4: schon erledigt: `row()` …
+- MainWindow.swift ist zu groß (1716 Zeilen). `CostsSheet`/`SavingShare`/`SavingCard`, `Row`/`AgentChips`, `Setup`/`RenderKeySetup` und die Hinweise in eigene Dateien; der … [Rest offen]
+- Die Einrichtung ist fest auf Vercel und Render verdrahtet.
+- `Platform` mit zwei Fällen blockiert neue Provider.
+- Pfade zu den Einstellungen stehen als freier Text. [Rest offen]
+- „Fokus weg“ per `makeFirstResponder(nil)` nach 200 ms.
+- Dateipfade im Log anklickbar. `src/app/page.tsx:42` erkennen und die Datei beim Live-Commit im Repo öffnen. (DetailViews.swift)
+- Log sichern oder im Editor öffnen. „Als Datei sichern …“ bzw. „In Konsole/Editor öffnen“ für lange Logs, die man durchsuchen oder anhängen will. (DetailViews.swift)
+- Offene PRs als „merge-bereit“ markieren. CI grün, freigegeben, kein Entwurf: eine kleine Markierung, damit man vor dem Deploy noch mergen kann. (DetailViews.swift)
+- Einstellungs-Tabs in der Palette. „Einstellungen: Claude“, „Einstellungen: Plattformen“ öffnen direkt den Tab. (CommandPalette.swift)
+- Umschalter in der Palette. „Nur mit Änderungen“, „Demo-Modus“, Tab wechseln, „Anheften/Ausblenden <Projekt>“; alles, was sonst ein Rechtsklick ist. (CommandPalette.swift)
+- Gruppen und Repos als Ziel. „deploy <Gruppe>“ nutzt `deploys deploy <group>` (in Reihenfolge, wartet auf live), „deploy repo X“ alle Projekte eines Repos. …
+- ⇧↩ in der Palette für einen Vorschau-Deploy. Eine zweite Aktion je Eintrag ohne neue Verben; der Fußtext nennt sie. (CommandPalette.swift)
+- Tastenkürzel neben den Aktionen. „Neu laden ⌘R“, „Kosten“, „Journal“ mit ihren Kürzeln, damit man sie nebenbei lernt. (CommandPalette.swift)
+- Eine PR- oder Commit-URL einfügen. Ein eingefügter GitHub-/GitLab-Link (PR oder Commit) findet das Projekt und sagt „wartet“ oder „ist seit 14:02 live“; beantwortet die …
+- Verlauf der Palette löschen. Ein Eintrag „Zuletzt-Liste leeren“, z. B. vor Bildschirmfreigaben. (CommandPalette.swift)
+- Hotkey frei wählbar. ⌥⌘K kollidiert mit anderen Apps; ein Rekorder-Feld im Tab „Erweitert“. (CommandPalette.swift)
+- „Bereit-Ansicht“ beim Öffnen. Kommt man nach Stunden zurück, oben eine Karte „Seit gestern 18 Uhr: 3 live, 1 Fehler, 5 neu wartend“ mit einem Klick zu jeder Gruppe. …
+- Leerer Zustand „Alles ist live“ mit Bilanz. Statt nur Häkchen: „Letzter Deploy vor 2 Std · heute 0 Builds außer deinen · Ersparnis diese Woche …“. (MainWindow.swift)
+- Zeile zeigt, wer wartet. Ein kleines Avatar-Paar der Autoren wartender Commits (mit Demo-Platzhaltern), damit man sieht, wessen Arbeit noch nicht live ist. …
+- „Seit dem letzten Öffnen neu“-Markierung. Ein Punkt an Zeilen, deren wartende Commits seit dem letzten Fensterbesuch dazukamen, wie ungelesen in Mail. (MainWindow.swift)
+- Schnellvorschau beim Drüberfahren über die Zahl.
+- Fortschritt der Sammelauswahl in der Fußzeile.
+- Notiz mit Ablaufdatum direkt im Notiz-Dialog. „Gilt bis …“-Datum im bestehenden Alert, danach verschwindet die Notiz von selbst. (MainWindow.swift)
+- Prüfseite testen. Im Dialog „Seite für die Prüfung nach dem Deploy“ ein Knopf „Jetzt prüfen“, der die Seite einmal abruft und Status und Zeit zeigt. (MainWindow.swift)
+- Teilen-Karte mit Zeitraum und hellem Design. Wahl zwischen dunkler und heller Karte sowie „letzte 30 Tage“, für Posts mit hellem Hintergrund. (MainWindow.swift)
+- QR-Code enthält die Schlüssel im Klartext. Wer den Code 60 s sieht oder fotografiert, hat Render-Key und GitHub-Token.
+- Statusseiten auch für die eingeschalteten Anbieter.
+- Refresh mit `NSBackgroundActivityScheduler`. Die 15-Minuten-Schleife weckt die App punktgenau; der Scheduler bündelt mit anderen Aufgaben, pausiert bei Last und spart …
+- Log- und Journal-Schreiben auf dem Hauptthread. [Rest offen]
+- Nach einem Ladefehler den Doctor neu fragen. Läuft eine Anmeldung ab, die beim Start gültig war, kommt nur „HTTP 401“ in der Zeile; die Einrichtungsansicht erscheint … [Rest offen]
+- Laufende Deploys nach Neustart weiter verfolgen.
+- Journal mit Commit, Deploy-ID und Auslöser. Ein Eintrag sagt nicht, welcher Stand live ging; Felder `sha`, `deployId` und `trigger` (Klick, Menüleiste, Palette …
+- Andere Plattformen über `deploys list --json` laden statt über das `Platform`-Enum.
+- Settings-Bereiche wiederholen `busy/message/failed/run()`.
+- Magische Statuswörter. `"READY"`, `"live"`, `"canceled"`, `"build_failed"` stehen verstreut als Strings; ein Enum pro Plattform (oder das `phase` des Skripts) verhindert …
+- Feste Plattformliste in Guard, Savings und Diagnose. [Rest offen]
+- Eigene Grenze pro Plattform. `maxParallel` gilt für alle zusammen; Vercel-Tarif erlaubt z. B. 1 gleichzeitigen Build, Render mehrere.
+- Live-Check auch für Vorschauen. Nach `ready` einer Vorschau wird nichts geprüft; dieselbe `checkSite`-Prüfung (ohne Rollback) auf die Vorschau-URL. (app/Store.swift)
+- iPhone nach Schlüsselwechsel sofort aktualisieren.
+- Erlaubnis-Ende als Mitteilung. `AutoDeployAllowance.expiresAt` ist bekannt; 10 Minuten vorher „Auto-Deploy für X endet um 14:30 – verlängern?“. (app/Store.swift)
+- Interaktiver Neu-laden-Knopf im Widget. `Button(intent:)` (iOS 17+) holt frische Daten, ohne die App zu öffnen. (widgets/DeployWidget.swift) [Rest offen: ohne die App zu öffnen]
+- MCP-Server mit esbuild in eine Datei bündeln. Statt `node_modules` (Hunderte Dateien) ins App-Bundle zu kopieren: weniger Signier- und Notarisierungsaufwand, kleinerer …
+- Budget pro Projekt oder Kunde. Eigene Monatsgrenzen je Projekt oder Etikett („Kunde A: 15 $“) mit Warnung bei 80 %, damit ein teurer Kunde nicht im Gesamtbudget … [Rest offen]
+- Anbieter-Kostenvergleich. Rechnet die gemessenen Build-Minuten und Builds pro Monat auf die Preise anderer unterstützter Anbieter um („auf Cloudflare Pages ≈ 0 $, auf … [Rest offen]
+- Touch ID für Production-Deploys. Auf dem Mac verlangt ein Production-Deploy (auch über MCP oder URL-Schema ausgelöst) optional Touch ID, damit kein Agent oder Fehlklick … [Rest offen: kein Agent oder Fehlklick allein live schaltet]
+- Fehler-Gedächtnis. Die App merkt sich lokal Fehlermuster und was danach geholfen hat (Fix-Commit, Autofix-PR) und sagt beim nächsten Mal „Dieser Fehler kam am 3. März … [Rest offen]
+- Eskalationskette. Wird ein Ausfall nach dem Deploy nicht binnen 30 Minuten quittiert, geht die Meldung zusätzlich ans iPhone und dann an eine zweite Person. [Rest offen]
+- Ersparnis-Widget für den Sperrbildschirm. Ein kleines Widget mit „≈ 41 $ gespart seit …“, auch auf dem iPhone und nicht nur am Mac. [Rest offen]
+- Erfolge. Kleine Abzeichen wie „erster gesparter Dollar“, „100 Builds gespart“, „ein Monat ohne Fehlschlag“, abschaltbar und nur lokal. [Rest offen: ohne Fehlschlag“, abschaltbar und nur lokal]
+- Übungsprojekt. Ein Knopf legt ein kleines Beispiel-Repo mit Vercel-Projekt an, an dem man Deploy, Rollback und Autofix gefahrlos ausprobiert. [Rest offen]
+- Erste-Woche-Begleiter. In den ersten sieben Tagen täglich ein kurzer Tipp passend zum Stand (heute: Prüfpfad setzen, morgen: Budget). [Rest offen]
+- Projektliste als Markdown. Eine Tabelle aller Projekte mit Plattform, Repo, Prüfpfad und Verantwortlichen zum Einfügen ins Wiki oder README. [Rest offen]
+- Hörbarer Status. Ein kurzer Klang beim Öffnen der Menüleiste sagt den Gesamtstand an (alles live, wartet, rot), für blinde Nutzer und als Spielerei. [Rest offen]
+- `Store.swift` und `MainWindow.swift` weiter aufteilen (Zustände „wartend“, „läuft“, „fertig“ als eigene Typen).
+- Stabile Fehlercodes im Skript, damit `CLIText.swift` nicht per Regex übersetzen muss.
+- Den Hinweis „Claude gefunden“ mit „Nie wieder fragen“.
+- Commits und PRs in einer Zahl, wenn beide gleich sind.
+- Tooltip am roten Punkt („Domain nicht erreichbar“ / „letzter Build fehlgeschlagen“).
+- Sortierung „Zuletzt deployt“ und „Teuerste Builds zuerst“.
+- Abschnitte: „Mit Änderungen" oben, „Pausiert/unbekannt" eingeklappt unten.
+- Tab, Filter und Fenstergröße merken.
+- Leerer Zustand, wenn ein Konto keine Projekte hat.
+- Kompakte Ansicht mit einer Zeile pro Projekt.
+- Projekt-Detailseite: Domains, Repo, Branch, letzte 10 Deploys, Umgebung.
+- Einführung beim ersten Start mit einer Spar-Rechnung („Du pushst X-mal am Tag …").
+- Logos als Fallback über den GitHub-Avatar der Organisation.
+- Hell/Dunkel sauber testen. Die Farben der Abzeichen sind nur auf dunkel geprüft.
+- Weitere Sprachen (Spanisch, Französisch), wenn die Texte in einer Tabelle liegen.
+- Plattform-übergreifende Projekt-ID in der Mac-App, erst nötig wenn ein dritter Anbieter dazukommt (app/)
+- Offline vs. abgemeldet unterscheiden: deploys doctor sagt es (providers/vercel.sh)
+- Freigabe-Handshake für Claude-Deploys braucht neues Protokoll im MCP-Server (integrations/mcp)
+- Logo-Abruf mit DNS-Prüfung über eigene URLSession-Konfiguration absichern (app/)
+- Leitstand-Startseite: vier Kacheln (Sehen, Steuern, Einsammeln, Ausliefern), je eine Zahl und nächste Aktion (app/)
+- Eingang „Wartet auf dich“: Rückfragen, PR-Konflikte, rote Builds, wartende Deploys in einer Liste, Antwort auch vom iPhone (app/, ios/)
+- Einrichtung in fünf Minuten: Assistent findet Claude Code, Repos und Hosts, erst nur lesend (app/)
+- Agent-Setup-Zentrale: CLAUDE.md, Hooks, Skills, MCP, Rechte aller Repos sehen und angleichen (x-mcp-policy, x-mcp-shared)
+- Aufgaben-Verteiler: bündeln, lokal/Cloud und Modell wählen, Überschneidungen prüfen, starten (x-overlap, x-tasks, x-dispatch)
+- Bilanz pro Sitzung: PR gemergt/live/zurückgerollt und Kosten je gelieferter Änderung (claude-quality, x-cost-per-pr)
+- Limit-Planer über alle Claude-Konten: Prognose und Modellwechsel-Vorschläge (x-opus-saver)
+- Info Center v2: App liest Cache-Datei direkt, frischt nach 5 min auf, „nur Dringendes“ = critical/high (app/InfoCenter.swift)
+
+## CLI
+
+- Completion (deploys): Nur das zweite Wort wird ergänzt. [Rest offen]
+- deploys `all_json`: Jeder Provider wird als eigener `$SELF`-Prozess gestartet, der Skript, lib/ und alle providers/*.sh neu parst (rund 12 000 Zeilen) und …
+- lib/team.sh `team_approvals`: `gh api --paginate repos/$repo/issues?state=open` lädt alle offenen Issues und PRs samt Beschreibung bei jedem Approval-Check.
+- lib/team.sh: Die Repo-Datei kann `approvals`, `ignored`, `window` und `observers` ändern; wer Schreibrechte hat, kann sich die Zwei-Personen-Regel selbst abschalten …
+- lib/team.sh: GitLab-Repos können keine Approvals haben ("a GitLab repo cannot have them yet"); die MR-Approvals-API (`merge_requests/:iid/approvals`) und Labels sind …
+- lib/githost.sh `gitlab_mrs_of`: Auch eine leere Antwort wird dauerhaft gecacht (`grep . > file`). [Rest offen: bleibt für immer "ohne MR", die PR-Zahl in `changed` stimmt nie mehr]
+- lib/githost.sh: Je GitLab-Projekt `compare`, `merge_base` und bis zu zwei weitere Aufrufe plus ein Aufruf je MR, ohne ETag/Cache (GitHub nutzt `gh api --cache 5m` …
+- Git-Hosts jenseits GitHub/GitLab: `githost_of` (lib/githost.sh) kennt nur github.com und GitLab-Hosts; Bitbucket Cloud …
+- lib/hooks.sh: `deploys hooks install --global` (setzt `init.templateDir` oder `core.hooksPath` im Home) schützt alle Repos; heute je Repo.
+- lib/rules.sh und deploys: Der Branch (`$ref`) geht unkodiert in `gh api …/compare/$last...$ref` und `…/commits/$ref`. [Rest offen]
+- lib/rules.sh: `paths`-Regeln lösen GitLab-Repos nie auf (`!= gitlab`
+- lib/plan.sh und 119-121: `price set vercel 007` und `budget set 050` passen auf die Zahl-Regex, aber `jq --argjson v 007` scheitert (führende Nullen). [Rest offen: ohne Fehlerweg: Es erscheint trotzdem "One vercel build minute costs $007",]
+- lib/plan.sh und lib/savings.sh: `plan` und `deploy-changed --yes` mit Budget starten `deploys costs` zwei- bis dreimal (`plan_facts` mit 7 Tagen, `budget_spent` mit bis …
+- lib/plan.sh `budget`: Nur ein Monatsbetrag für Vercel-Build-Dollar; Render und die übrigen Anbieter zählen nicht (Kommentar plan.sh).
+- Fünf Kopien desselben HTTP-Clients: Nur cloudflare (4 Aufrufe), coolify (5) und digitalocean (6) nutzen `http_call` (lib/http.sh); render.sh, netlify.sh, amplify.sh … [Rest offen]
+- lib/http.sh: Keine Hilfe für Seiten (`http_paginate`: `page=`, `Link: rel=next`, Cursor) mit den Guards (Zeiger bewegt sich nicht, höchstens 100 Seiten, Seite ist kein …
+- lib/http.sh `http_retry_after`: Nur eine Zahl ist erlaubt; ein HTTP-Datum (`Retry-After: Wed, 21 Oct 2026 07:28:00 GMT`, bei Netlify/CDN üblich) fällt auf 3 bis 5 s … [Rest offen]
+- lib/http.sh und render.sh: Bis zu sechs bis acht parallele Jobs (xargs -P 8, `rules_facts` 6) laufen bei 429 jeder für sich in den Backoff; ohne gemeinsame Sperre …
+- Kein Test für die Tabellenränder der Journal-Kette bei gleichzeitigen Einträgen (deploys), für Retry-After über 60 s und HTTP-Datum (lib/http.sh), für `hook_run` mit … [Rest offen]
+- deploys (4598 Zeilen in einer Datei, `case`-Zweige mit 100 bis 300 Zeilen: `deploy-changed` 160, `doctor`, `details` 60): Die großen Zweige nach lib/commands/<name>.sh … [Rest offen]
+- `lib/post.sh`: Kein Format für Mattermost-Anhänge, Zulip, Feishu/Lark, DingTalk, WeCom, Webex, Gotify, Bark oder LINE; `custom` (`:89`) deckt sie nur mit eigenem … [Rest offen]
+- `marketing/FACTS.md` ist gegen den Stand 0.11 nicht mehr verlässlich.
+- Guide „Auto-Deploy für alle Vercel-Projekte per Shell-Schleife ausschalten“.
+- Versionsmarken in der Doku. Seiten beschreiben die neueste Version; wer 0.9 hat, sucht `deploys certs`/`plan --since` vergeblich.
+- Spickzettel `deploys` als Einzelblatt (Druck/PDF).
+- Selbsttest-Seite „Does it work?“. Fünf Befehle (`deploys doctor`, `deploys check`, `deploys creds`, `deploys certs`, `deploys providers`) mit erwarteter Ausgabe … [Rest offen]
+- Hosts-Seite `/hosts/`. Eine Zeile je Host: was er spart, ob Auto-Deploy abschaltbar ist, Rollback, Previews, Logs, Kosten pro Build (mit Quelle), Link zu Guide und …
+- `deploys init` für Repos. Schreibt `deploy-center.json`, die Agent-Regeldatei (siehe oben) und optional `vercel.json`-`ignoreCommand`, fragt vorher; das ist der Weg von … [Rest offen]
+- Onboarding-Kontrolle „Was wird sich ändern?“ als Vorschau vor dem Abschalten.
+- Demo-Daten zum Ausprobieren: `deploys --demo`.
+- Prüfliste „Bevor ich Auto-Deploy ausschalte“ auf der Startseite. [Rest offen]
+- Exit-Codes bei falschen Werten: `completion elf` (`lib/completion.sh`, "zsh, bash or fish"), `freeze add xyz`, `freeze remove 0`, `export --format xml`, `idle --days x` …
+- `lib/githost.sh`: GitLab-Aufrufe warten fest 2 s und 4 s; ein `Retry-After` wird anders als in `lib/http.sh` nicht gelesen (die `glab`-Variante sieht ihn gar nicht).
+- `lib/http.sh` `http_trace`: "ms" wird als `(Sekunden * 1000)` gerechnet, also immer ein Vielfaches von 1000, und `t0` liegt vor allen Wiederholungen (Wartezeit …
+- `lib/freeze.sh` `freeze_ics_events`: `DTSTART;TZID=Europe/Berlin:...` wird auf `DTSTART` gekürzt, `TZID` verworfen.
+- `lib/risk.sh` `hook_run`: Rechte aus `ls -ld | cut -c1-10` zwischen Prüfung und Ausführung (TOCTOU) und mit ACL-Zeichen in Spalte 11 fehleranfällig.
+- `lib/digest.sh`, `lib/insights.sh`: "Busiest day"/`when --by hour` rechnen in UTC, `freeze`/`window.json` in Ortszeit.
+- `deploys`, `lib/nightly.sh`, `providers/vercel.sh`, `providers/hook.sh`: `strftime` in jq gibt UTC ohne Kennzeichnung aus ("2026-11-26 14:05").
+- `lib/team.sh`: Die geteilte `deploy-center.json` wird vom Default-Branch ohne Commit-Pin gelesen.
+- `lib/risk.sh` `hook_run`: Hooks bekommen die gesamte Umgebung (in #402 notiert); zusätzlich fehlt ein Hash-Pinning: `hooks.d/sha256sums` und Prüfung vor dem Start.
+- `DEPLOYS_RETRIES`, `DEPLOYS_HTTP_TIMEOUT` (heute nur intern `HTTP_MAX_TIME`, `HTTP_DEADLINE` in `lib/http.sh`) als dokumentierte Einstellungen und als Flags …
+- Fehlermeldungen mit Fehlercode (`E-AUTH-401`, `E-RATE-429`) und `deploys explain-error <code>`; heute nur Freitext in `http_call` (`lib/http.sh`).
+- `export --format ndjson` und `--result failed|rollback`, `--platform` (`lib/export.sh` filtert nur nach `--project`).
+- `lib/completion.sh` `subs_table`: Für `rollback --to <id>`, `logs --id <id>`, `watch <p> <id>`, `verify --path` gibt es keine Werte-Completion (Deploy-Ids aus `history` …
+- `lib/completion.sh`: Die Namensliste `names` wird nur von `cache_name`/`names.json` gefüllt (`deploys`) und nie neu geladen; ein neues Projekt erscheint erst nach einem …
+- Sechs Anbieter haben einen eigenen `*_call` mit Retry-Schleife (`render.sh`, `netlify.sh`, `cloudflare.sh`, `heroku.sh`, `digitalocean.sh`, `coolify.sh`), obwohl …
+- `man/`: Seiten je Befehl (`deploys-deploy(1)`, `deploys-freeze(1)`) statt einer Seite mit 24 KB; `deploys <cmd> --help` zeigt heute nur die Kopfzeilen-Zeile.
+- `deploys doctor --fix` kann `fixes.sh` Befehle nennen, führt sie aber nicht aus (`lib/fixes.sh`); `--fix --yes` für die ungefährlichen (`chmod go-w`, `hooks install`).
+- `hooks.d/` für weitere Ereignisse: `on-rollback`, `on-fail`, `on-freeze` (`hook_run` kennt nur `pre-deploy`/`post-deploy`, `lib/risk.sh`).
+- Cloud Sessions (`deploys sessions`, Fenster "Cloud Sessions", Unreleased): Erklärseite oder Guide "Wissen, welche Claude-Code-Cloud-Sessions fertig sind oder hängen" …
+- Guide für `deploys forecast` (Kostenprognose) mit Beispielausgabe; Funktion kommt in keiner HTML-Seite außerhalb der Docs vor.
+- Guide für `deploys env-diff` ("Welche Variablen fehlen in Production gegenüber Preview?", nur Namen); nur in Docs und MCP-Notiz.
+- Guide für `deploys preview` und `deploys domains` (Preview-URL aus der Konsole, Domain-/TLS-Überblick); das bestehende `tls-certificate-expiry-check` deckt `domains` …
+- Guide `deploys streak` und `timeline` für Teams ("Wann zuletzt grün?"): `deploys-in-a-row-without-failure` und `deploy-timeline` existieren, aber ohne Querverweis auf …
+- Blog "Was sechs Agenten pro Tag pushen" (Cursor, Copilot, Devin, Claude Code) mit Messmethode `deploys scan`; ergänzt `ai-coding-agents-build-bill`.
+- Wiederkehrende Rubrik "Zahl der Woche" (aus `deploys digest`, anonymisiert) für X/LinkedIn; `x-thread.md` und `linkedin.md` sind einmalige Texte.
+- Kurzbefehle-Aktion (Apple Shortcuts) „Wartende PRs zählen“ und „Alles deployen“.
+- lib/diskworktrees.sh — Worktree wird per stash geleert und der Stash verworfen, bevor die Prüfung der ignorierten Dateien, das Kopieren oder das Entfernen scheitern …
+- lib/disk.sh — `for d in $pat` zerlegt scratchDirs-Muster mit Leerzeichen, die Teile können auf fremde Ordner passen und werden gelöscht
+- lib/disk.sh — Bei Scratch-Ordnern wird nur das oberste .git geprüft; verschachtelte Klone, Stashes und .env darin werden mit gelöscht
+- lib/stranded.sh — Die Dateinamenliste verfehlt production.env, service-account*.json und *.jks
+- lib/stranded.sh — Die generische Regel erkennt nur großgeschriebene `VAR=`; `apiKey: "..."` rutscht durch
+- lib/diskworktrees.sh — `xargs -0 du -ck | tail -n 1` zählt nur den letzten xargs-Block, die Größenschwelle unterschätzt
+- lib/diskworktrees.sh — Dieselbe Unterschätzung bei der Größe der ignorierten Dateien
+- lib/diskworktrees.sh — `git stash drop stash@{0}` nutzt den gemeinsamen Stash-Stapel; ein paralleler Stash des Nutzers kann verworfen werden
+- lib/diskworktrees.sh — Scheitert lsof, ist die Liste der Arbeitsordner leer und Worktrees gelten als unbenutzt
+- lib/diskworktrees.sh — Eine kaputte Session-JSON bricht jq für den restlichen xargs-Block ab, deren Worktrees gelten als inaktiv
+- lib/diskworktrees.sh — Nur exakte cwd-Übereinstimmung schützt; Sessions in einem Unterordner des Worktrees zählen nicht
+- lib/diskworktrees.sh — Fertige Worktrees ignorieren nicht archivierte Desktop-Sessions und achten nur auf 2 Tage Transkript
+- lib/diskworktrees.sh — „Zuletzt benutzt“ schaut nur auf die oberste Ebene, tiefe Änderungen zählen nicht
+- lib/clean.sh — node_modules und Build-Ordner werden ohne Blick auf laufende Prozesse gelöscht (Dev-Server)
+- lib/clean.sh — Der Probelauf nennt nur GB je Repo, nicht welche Ordner und Worktrees gehen
+- lib/clean.sh — Freier Platz wird am ersten Root gemessen; fehlt er, ergibt das 0 und es wird trotz --min-free geräumt
+- lib/clean.sh — `cut -c4-` scheitert an gequoteten Nicht-ASCII-Pfaden, frische Änderungen bleiben unbemerkt
+- lib/clean.sh — Tippfehler in den Argumenten von `schedule on` werden still ignoriert
+- lib/disk.sh — Abhängigkeiten 14 Tage ruhender Projekte werden ohne Prozessprüfung entfernt
+- lib/disk.sh — Die Läuft-Prüfung für Caches kennt nur Bundle-IDs; nach App-Namen benannte Caches werden bei laufender App gelöscht
+- lib/disk.sh — `git repack -a -d` mit prune-packed verwirft unerreichbare gepackte Objekte, die zur Rettung dienen könnten
+- lib/diskschedule.sh — Sperrordner ohne PID: nach kill -9 oder Neustart bleiben Disk-Befehle und Automatik still blockiert
+- lib/disk.sh — Leere oder kaputte Cache-JSON führt zu einem Arithmetik-Syntaxfehler und heilt nie
+- lib/disk.sh — mktemp -d ohne trap; du-Jobs laufen nach Strg-C weiter, `pkill -P` erreicht keine Enkel (Verdacht)
+- lib/disk.sh — `disk clear pip/bun/...` erstellt zuerst den vollen Disk-Report
+- lib/diskjunk.sh — Alter nur nach mtime: ein frischer Download mit altem Zeitstempel landet im Papierkorb (Verdacht)
+- lib/diskjunk.sh — Die Installer-Suche erfasst eigene Build-Ergebnisse in Projektordnern, auch in der Automatik
+- lib/diskjunk.sh — mdfind-Timeout oder Spotlight aus gilt als „nicht installiert“, Daten installierter Apps werden angeboten
+- lib/diskjunk.sh — Mail-Downloads wirken ohne Zugriffsrecht einfach leer
+- lib/diskjunk.sh — Per mv in den Papierkorb fehlt „Zurücklegen“
+- lib/diskidle.sh — Datumsendungen wie _20250101 zählen als Checkpoints, verschiedene Modelle gelten als verzichtbar
+- lib/diskidle.sh — Verschachtelte Repos tiefer als maxdepth 3 werden nicht auf offene Arbeit geprüft
+- lib/diskidle.sh — Kaputtes Repo oder Fehler von git status zählt als sauber
+- lib/diskidle.sh — APFS-Klone und Hardlinks gelten als Duplikate, deren Löschen nichts freigibt
+- lib/diskidle.sh — Große Gewichtsdateien werden bei jedem Lauf Byte für Byte verglichen
+- lib/diskidle.sh — Lange Suche ohne Fortschritt
+- lib/diskarchive.sh — Vor rm -rf wird nicht erneut geprüft, ob ein Prozess im Ordner arbeitet
+- lib/diskcopies.sh — Zwischen Anzeige und Löschen keine erneute Prüfung auf Aktivität
+- lib/diskarchive.sh — DISK_REBUILD_RE schließt jeden Pfadteil out/build/dist/target vom Backup ignorierter Dateien aus, echte Nutzerdaten darin gehen verloren
+- lib/diskarchive.sh — Tags werden nur nach Namen verglichen; ein lokaler Tag auf anderem Objekt geht verloren
+- lib/diskcopies.sh — Derselbe Namensvergleich für Tags
+- lib/diskcopies.sh — Das Bundle enthält nur refs/heads und deploy-center; Notes und andere Refs gehen verloren
+- lib/diskarchive.sh — Commits, die nur im Reflog stehen, verschwinden mit dem Ordner
+- lib/diskarchive.sh — Backup-Ordner mit .env-Dateien werden nie aufgelistet oder aufgeräumt
+- lib/diskcopies.sh — Uneinheitliche Ablage `backup/` und `backups/`
+- lib/diskarchive.sh — Exit 0, obwohl einzelne Einträge scheiterten
+- lib/diskcopies.sh — Exit 0 trotz fehlgeschlagener Einträge
+- lib/diskcompress.sh — Exit 0 trotz Fehlern
+- lib/diskdedupe.sh — Exit 0 trotz Fehlern
+- lib/diskcompress.sh — Je Datei wird die ganze Liste offener Dateien neu durchsucht (O(n·m))
+- lib/diskcompress.sh — Ohne trap bleiben nach Abbruch .dc-compress.*-Dateien in Projekten
+- lib/diskdedupe.sh — Gleiches beim Deduplizieren
+- lib/diskcompress.sh — Kein Fortschritt und bis 6 h alter Plan ohne erneute Aktivitätsprüfung
+- lib/diskdedupe.sh — Ein shasum-Prozess je Datei
+- lib/diskapps.sh — wt-deps prüft Arbeitsordner nur beim Auflisten
+- lib/diskmap.sh — `head -100` nimmt die ersten 100 Treffer, nicht die größten
+- lib/diskmap.sh — du-Timeout liefert Teildaten ohne Kennzeichen
+- lib/diskmap.sh — Scheitert die erste Messung, läuft jq auf eine fehlende Datei
+- lib/diskdupes.sh — Abgebrochene Messung wird nicht als unvollständig markiert
+- lib/diskdupes.sh — Duplikate werden nur gemeldet
+- lib/diskgitshare.sh — Die Sperre gilt nicht während des Repack, ein paralleler Lauf kann starten
+- lib/diskgitshare.sh — gc im Geber-Repo kann geliehene Objekte entfernen (Verdacht)
+- lib/diskgitshare.sh — freedKB kann negativ werden
+- lib/disklarge.sh — Große Dateien und Apps lassen sich aus der CLI nicht entsorgen
+- lib/stranded.sh — Nur HEAD wird betrachtet; Stashes und andere Branches mit ungepushten Commits fehlen
+- lib/stranded.sh — Repos ohne Remote verbergen ungepushte Commits
+- lib/stranded.sh — Repos werden nacheinander gescannt
+- lib/stranded.sh — Unbekannte Sichtbarkeit wird im manuellen Modus nicht gemeldet
+- lib/stranded.sh — Die Fehlermeldung von git push wird verschluckt
+- lib/stranded.sh — Der Hinweisbefehl gibt den Pfad ungequotet aus
+- lib/stranded.sh — perRun/perDay 0 blockiert alles, anderswo heißt 0 unbegrenzt
+- lib/diskhistory.sh — 1) BESTÄTIGT, Fehlalarm: Der Trend rechnet jeden Sprung nach oben über 2 GB als „Aufräumen“ heraus, Rückgänge bleiben drin.
+- lib/perfclean.sh — Im awk-END wird `a` (letzte Eingabezeile) statt `A[p]` auf --headed/--ui/PWDEBUG geprüft, die Ausnahme für Debug-Browser greift nicht
+- lib/perfclean.sh — CPU-Fortschritt wird nur am obersten Prozess gemessen; arbeitende vitest/tsc-Läufe mit ausgelasteten Workern gelten als hängend und werden beendet
+- lib/perfclean.sh — Erneutes `perf install --yes` ohne Flags schaltet zuvor aktivierte clean/reap/shed/docker/stopFinished ab
+- lib/perfshed.sh — Der 24-h-Schutz für wiedergestartete Server vergleicht den vollen Befehl mit dem auf 200 Zeichen gekürzten; lange Befehle werden erneut gestoppt
+- lib/x-oncall.sh — Ist oncall.json beschädigt, liest der Loader `[]`, und das nächste `oncall set` überschreibt die ganze Rota samt Vertretungen
+- lib/x-owners.sh — Beschädigte owners.json zählt als leer; `owners set` schreibt dann nur den einen neuen Eintrag
+- lib/x-team-budget.sh — Beschädigte team-budgets.json zählt als leer; `set` verwirft still alle anderen Teams
+- lib/x-snooze.sh — Beschädigte snoozed.json zählt als leer und wird beim nächsten Schreiben ersetzt, alle Snoozes sind weg
+- lib/x-settings.sh — SETTINGS_FILES fehlen u. a. slo.json, oncall.json, zones.json, merges.json, prs.json, speed.json und disk.json, ein Umzug verliert sie
+- lib/perfclean.sh — „Nutzloser“ Dev-Server wird über den Session-cwd in den Argumenten statt über den Prozess-cwd bestimmt, Fehlmeldungen trotz offener Session
+- lib/perfclean.sh — Veralteter „rot seit“-Stand nach Neustart oder Agent-Pause meldet sofort Überlast
+- lib/perfclean.sh — Hintergrundmessungen ohne Sperre können sich zu mehreren du-Läufen stapeln
+- lib/perfclean.sh — clean.log wird offenbar nie rotiert (Verdacht)
+- lib/perf.sh — Lange xcodebuild-Läufe zählen als Prüflauf und sind nicht geschützt, Abräumen möglich (Verdacht)
+- lib/perf.sh — Der Hook startet je Abfrage viele jq-Prozesse
+- lib/perfshed.sh — shed-stopped.tsv wächst endlos
+- lib/perfdocker.sh — Compose-Portbereiche wie 5000-5001 werden nicht erkannt, genutzte Stacks wirken untätig
+- lib/perfdocker.sh — Ein fehlender Container lässt den ganzen docker stop/start-Aufruf scheitern
+- lib/perfdocker.sh — docker-Aufrufe ohne Timeout; ein hängender Daemon blockiert den Perf-Tick
+- lib/perffinished.sh — Der Zähler wird in einer `$(...)`-Subshell erhöht und wirkt nie
+- lib/perffinished.sh — Wiederverwendeter Branchname mit altem gemergtem PR: Dev-Server mit neuer Arbeit wird gestoppt
+- lib/perfmcp.sh — Quadratische Suche und vollständiges Neulesen geänderter Transkripte
+- lib/perfmcp.sh — Projekt-.mcp.json wird nicht berücksichtigt
+- lib/perfmcp.sh — `--days` ohne Wert scheitert beim zweiten shift ohne Erklärung
+- lib/loadguard.sh — Mitteilungen sind zweisprachig statt nach Spracheinstellung
+- lib/speedfocus.sh — Scheitert lsess_snapshot, gelten alle Sessions als untätig und werden sofort geschlossen
+- lib/speedfocus.sh — Der Probelauf zeigt nur Anzahlen
+- lib/x-speed.sh — speed_kick beendet einen normalen Lauf womöglich mitten im Merge oder Deploy (Verdacht)
+- lib/x-speed.sh — mktemp -d ohne trap; bei Abbruch bleiben Reste und Versuchszähler gehen verloren
+- lib/x-speed.sh — Deploy-Anzahl wird aus dem Text „N started“ geparst
+- lib/x-waiting.sh — `--out` schreibt nicht atomar, Leser sehen halbe Dateien
+- lib/x-buildtimes.sh — Das ganze Journal wird ohne den billigen Zeitfenster-Vorfilter geparst
+- lib/x-calendar.sh — TZID ohne VTIMEZONE-Block kann von manchen Kalendern falsch gelesen werden (Verdacht)
+- lib/x-deploy-at.sh — Der Plan wird vor dem Deploy entfernt; scheitert er, gibt es weder Wiederholung noch Mitteilung
+- lib/x-deploy-at.sh — Ein übersprungener Termin erzeugt keine Mitteilung
+- lib/x-deploy-at.sh — `cancel <name>` streicht Termine beider Plattformen
+- lib/x-control.sh — control_rows startet je Session-Datei mehrere jq und wird pro Befehl zweimal aufgerufen
+- lib/x-control.sh — Schreiben in die Inbox ist nicht gegen `unsend` gesperrt
+- lib/x-tasks.sh — `tasks save/add/remove/routine` ändern die Datei ohne die Sperre von tick/run, Änderungen können verloren gehen
+- lib/x-tasks.sh — Die Konten-Ausgabe liest je Konto und Modell den Schlüsselbund
+- lib/x-agenda.sh — `--days 08` wird akzeptiert und bricht dann in der Bash-Arithmetik ab (Oktalzahl)
+- lib/x-agenda.sh — `schedule every`, autoship, Abendbericht, PR-Runden und Tasks fehlen in der Übersicht „alles Geplante“
+- lib/x-evening.sh — Mitternacht wird durch Abziehen der Uhrzeit berechnet, an Zeitumstellungstagen eine Stunde daneben
+- lib/x-jobs.sh — Die Liste zeigt nur an/aus, nicht letzten Lauf oder letzten Fehler
+- lib/x-jobs.sh — Je Job mehrere jq-Aufrufe
+- lib/x-worktree-deps.sh — Nur das oberste node_modules wird geklont, Workspace-Unterordner fehlen
+- lib/x-worktree-deps.sh — Nach Abbruch bleibt .node_modules.dc-clone.* liegen
+- lib/x-shipped.sh — Bei Titeln wie `Revert "… (#3)" (#9)` wird die erste Nummer genommen, also der falsche PR
+- lib/x-shipped.sh — Ausgegeben wird platform/name, der Projektfilter akzeptiert aber nur den Namen
+- lib/x-lint.sh — autoship.json, tasks.json, prs.json, speed.json und merges.json werden nicht geprüft
+- lib/x-merges.sh — Ein Suchaufruf je Owner, Repo und Tag mit 2 s Pause dauert bei vielen Repos Minuten
+- lib/x-merges.sh — Parallele Läufe (Abendbericht und Hand) überschreiben sich gegenseitig den Cache
+- lib/x-env-check.sh — Für ein Projekt wird die ganze Plattformliste geladen
+- lib/x-env-check.sh — Exit 0, obwohl Dateien ohne Diff oder jenseits von 300 nicht durchsucht wurden
+- lib/x-env-check.sh — Go, Rust, PHP und Java werden nicht durchsucht (os.Getenv, env::var, getenv)
+- lib/x-compare.sh — Beide Projekte werden nacheinander abgefragt
+- lib/x-failing.sh — Ignorierte oder entfernte Projekte mit letztem Fehler bleiben für immer „failing“ und halten Exit 1
+- lib/x-overdue.sh — Auch bewusst ignorierte oder stillgelegte Projekte erscheinen als überfällig
+- lib/x-oncall.sh — `oncall clear` löscht Rota und Vertretungen sofort und ignoriert Zusatzargumente
+- lib/x-besttime.sh — Der Versatz zur Fenster-Zeitzone gilt für 15 Tage, nach einer Zeitumstellung liegt er eine Stunde daneben
+- lib/x-trend.sh — Ab 21 Projekten wird still abgeschnitten
+- lib/x-after-hours.sh — Kein Projektfilter, anders als bei heatmap, trend und overdue
+- lib/prsfix.sh — Ohne localCheck wird der Konflikt-Merge auch dann gepusht, wenn Claude selbst "RESULT: FAIL" meldet, entgegen Dateikopf und Prompt
+- lib/prsfix.sh — Binärkonflikte haben keine Marker: die Datei wird ungelöst in der "ours"-Fassung gestaged und gepusht
+- lib/repos.sh — Mit nur "repos" (ohne "roots") in repos.json bricht /bin/bash 3.2 an "${roots[@]}" mit unbound variable ab (nachgestellt), repos findet dann nichts
+- lib/repos.sh — "gh pr list --state merged" ohne --base: ein in einen Feature-Branch gemergter PR gilt als in den Default-Branch gemergt, sync/clean wechseln weg und …
+- lib/prs.sh — allow/deny vergleichen owner/name groß-/kleinschreibungsgenau, "deny" mit anderer Schreibweise wirkt nicht und das Repo wird weiter gemergt
+- lib/prsfix.sh — Jeder pageError (eine fehlende Folgeseite, oder "mehr als PRS_PARTS Suchen", lib/prs.sh) bricht den ganzen Lauf ab, bei großem Rückstau dauerhaft
+- lib/prs.sh — Eine kaputte prs.json liefert still die Standardwerte, das nächste "prs set/allow" überschreibt damit localCheck und deny
+- lib/prscheck.sh — Die Basis wird nur vor dem ersten Merge verglichen; bei einem fremden Merge während der Reihe ist der Status "success" der folgenden PRs falsch
+- lib/prscheck.sh — Installiert wird nur bei geändertem Lockfile-Hash; fehlt node_modules, gilt die Basis als rot, die Warteschlange steht und Claude soll die Basis …
+- lib/prscheck.sh — Endet die Prüfung normal, laufen von ihr gestartete Hintergrundprozesse (Dev-Server) weiter und sammeln sich an
+- lib/prscheck.sh — Durch setpgrp erreicht ein Abbruch von deploys die Prüfprozesse vermutlich nicht (Verdacht)
+- lib/prscheck.sh — "--install" als letztes Argument: das zweite shift scheitert und set -e beendet ohne jede Meldung
+- lib/prscheck.sh — Ohne Claude-CLI bleibt ein roter PR ohne Ereignis und ohne Hinweis liegen
+- lib/prscheck.sh — Der Prüf-Klon borgt Objekte vom Scan-Klon; räumt dessen gc Objekte weg, ist er kaputt, geprüft wird nur die Existenz des Ordners (Verdacht)
+- lib/prscheck.sh — Das touch frischt immer die globale Sperre locks/prs auf statt die eigene eines Workers, zählt nur bei Läufen über 24 h und der Kommentar nennt noch …
+- lib/prsfix.sh — "prs set model" gilt nur ohne localCheck, mit localCheck (und bei Basis-Fixes) wird die Einstellung ignoriert
+- lib/prsfix.sh — Antwortet "claude agents" nicht, gilt kein Branch als belegt und Konflikt-Pushes können in laufende Sessions gehen
+- lib/prsfix.sh — .attempts sowie die Schlüssel von .prfix und .basefix werden nie entfernt, jeder prs_put schreibt den wachsenden Zustand neu
+- lib/prs.sh — Der ganze Zustand geht als --argjson in ein Argument, entgegen dem Kommentar darüber; wächst er, scheitert "prs" mit Argument list too long
+- lib/prs.sh — "running" wird aus der Existenz des Lock-Ordners abgeleitet, nach einem getöteten Lauf zeigt die Ausgabe dauerhaft einen PR in Arbeit
+- lib/prs.sh — "schedule on" während eines Laufs setzt firstRunPending, der laufende Lauf überschreibt es mit seinem Speicherstand
+- lib/prs.sh — Die Suche liest je PR nur 100 Dateien, die Risiko-Einstufung zeigt bei größeren PRs keinen Hinweis "unvollständig" und kann Migrationen auslassen
+- lib/prs.sh — files(first:100) für bis zu 100 PRs je Seite macht die GraphQL-Antwort schwer und timeoutanfällig (Verdacht)
+- lib/prs.sh — Jedes "prs --json" startet zusätzlich "claude auth status" (bis 10 s)
+- deploys — Eine kaputte ignored.json wird zu [], deploy-changed deployt dann ignorierte Projekte
+- deploys — Ein vertippter Name bei --only endet in "Nothing to deploy", bei --exclude wird das Projekt trotz Tippfehler deployt (unabhängig von der Schreibweise p:name)
+- deploys — IFS=Tab fasst leere Felder zusammen: ohne repo oder headSha rutschen Werte nach vorn, die Branch-Angabe kann als Commit starten (auch 4289)
+- deploys — Scheitert das erneute Lesen des Heads, ist "now" leer und ein neuerer, ungeprüfter Commit kann mitgehen
+- deploys — "deploys <p> deploy --force" schreibt "forced deployed" ins Journal, bevor gestartet ist, auch wenn der Start scheitert
+- deploys — Scheitert der Vergleich, zeigt details commits:[] und 0 Dateien wie "nichts Neues"; diff, notes und ai bauen darauf
+- deploys — Ein Fehler von "gh pr list" wird zu "keine offenen PRs"
+- deploys — Scheitert render_services, meldet triggers "no triggers"
+- deploys — open_prs_of verschluckt Fehler, openPRs ist null ohne Grund
+- deploys — Von einem gescheiterten Provider-Lesen bleibt nur die letzte stderr-Zeile
+- deploys — "logs --follow" verwirft stderr beim Lesen und dreht bei dauerhaftem Fehler stumm weiter
+- deploys — "ignore --undo" für einen nie ignorierten Namen meldet "counted again"
+- deploys — "team remove" schreibt nach grep mit "|| true" zurück; bei grep-Fehler würde die Repo-Liste geleert (Verdacht)
+- deploys — team add/remove nutzen einen festen .tmp-Namen, parallele Aufrufe überschreiben sich
+- deploys — repos.json-Grundgerüst wird mit ">" angelegt
+- deploys — lock_clear_stale: scheitert das mkdir beim Zurückgeben, beendet set -e den Befehl (Verdacht)
+- deploys — af_lock wird nach 30 min auch einem lebenden Lauf abgenommen
+- deploys — autofix_run entfernt die Sperre selbst und der Trap entfernt sie erneut, das kann die Sperre eines neuen Laufs treffen
+- deploys — sc_lock entfernt nach etwa 10 s jede Sperre unabhängig vom Alter
+- deploys — Scheitert jq in sc_edit, endet set -e mit gehaltener Sperre
+- deploys — sc_repo_lock wird nach 5 min übernommen, ein großer Klon dauert länger
+- deploys — Ein abgebrochener "gh repo clone" hinterlässt einen Cache-Ordner ohne .git, spätere Klone scheitern (Verdacht)
+- deploys — ck_reap prüft nur kill -0, eine wiederverwendete PID hält den Eintrag "running"
+- deploys — Unlesbare allow-Datei wird als {} gelesen und zurückgeschrieben, alle Erlaubnisse sind weg
+- deploys — Ein gescheitertes "autodeploy allow" nimmt auch eine ältere, längere Erlaubnis zurück (Verdacht)
+- deploys — Eine ungültige DEPLOYS_ROUTINE_API bricht schon beim Laden jeden Befehl ab (ebenso DEPLOYS_ANTHROPIC_API, 2707)
+- deploys — workflow_hits liest API-Fehler als "keine Treffer"
+- deploys — secrets ruft "<platform> json" ohne DEPLOYS_ONLY und fragt GitHub für alle Projekte
+- deploys — plan kennt --only, --exclude, --platform, --max nicht und zeigt damit nicht, was der gefilterte deploy-changed starten würde
+- deploys — "scan start" nimmt eine unbekannte vierte Option als Branch (Verdacht)
+- lib/repos.sh — "Every local commit is on a remote" prüft nur Branches, Stashes und Commits auf detached HEAD fehlen
+- lib/repos.sh — Tab-IFS verschiebt bei detached Worktrees die Felder, sie werden still übergangen (in repos_clean_one schon behoben)
+- lib/repos.sh — Die repos-Sperre wird nach 30 min auch laufenden Läufen abgenommen
+- lib/repos.sh — Parallelität in Blöcken: ein langsames Repo hält den ganzen Block auf
+- lib/repos.sh — Ausgabe und Fehler der automatischen Rettung vor "clean" werden verworfen
+- deploys — `rollback <p> <id>` ist dokumentiert, aber vercel/render/netlify/coolify/heroku/railway/firebase `_rollback` ignorieren die ID und rollen woandershin (Journal …
+- lib/http.sh — Jeder 403 heißt "key is wrong or expired", auch GitHubs Rate-Limit (ghpages)
+- deploys — `deploys github-budget` wird nur in Namenslisten erwähnt, nie ausgeführt und geprüft
+- deploys — Der Befehl `deploys ci <owner/repo>` hat keinen direkten Aufruf in den Shell-Tests (Verdacht)
+- deploys — `deploys explain` wird nur über `ai_run explain`, nicht über den Befehl geprüft (Verdacht)
+- deploys — 6) BESTÄTIGT, Zahl ist falsch: „wartet seit“ nimmt das Commit-Datum des ältesten Commits im Vergleich, nicht den Zeitpunkt, seit dem er nach Produktion fehlt.
+- lib/preview.sh — "rules check" endet bei teilweise gelesenen Plattformen mit Fehlercode (lib/rules.sh), pipefail ersetzt das gültige JSON durch [], die hold-Regel …
+- lib/preview.sh — Scheitern notes und risk, lautet das Verdict trotz 0 Commits und Risiko "unknown" auf "ok"
+- lib/locks.sh — Eine beschädigte project-locks.json macht jq stumm leer, alle gesperrten Projekte gelten als offen
+- lib/locks.sh — Bei beschädigter Datei schreibt "lock" nur die neue Sperre und verwirft alle anderen
+- lib/locks.sh — lock/unlock lesen und schreiben ohne file_lock, parallele Aufrufe verlieren eine Sperre
+- lib/rules.sh — paths-Regeln vergleichen last...ref (Branch, 5 min gecacht) statt last...headSha: ein frischer Code-Push kann unter einer "nur docs"-Regel deployt werden
+- lib/sessions.sh — Gleiches Muster: eine kaputte sessions.json wird beim "add" durch eine Liste mit nur dem neuen Repo ersetzt
+- lib/groups.sh — Kaputte groups.json zählt als {}, "group add" verwirft alle anderen Gruppen
+- lib/localsessions.sh — "local-sessions set" und af_cfg_limits (lib/autofixcfg.sh) ersetzen eine unlesbare Einstellungsdatei durch {} plus einen Schlüssel
+- lib/schedule.sh — Kaputte schedule-skip.json ergibt [], der übersprungene Tag wird deployt
+- lib/schedule.sh — "schedule skip <Datum>" wirkt nur auf den Tagesjob; der Hinweis sagt nicht, dass ein laufendes "every" den Skip ignoriert und am Feiertag deployt
+- lib/schedule.sh — Der alte Job wird entfernt, bevor der neue angelegt ist; scheitert job_on, läuft gar keiner (auch Zeile 141)
+- lib/schedule.sh — schedule.json wird direkt mit ">" geschrieben
+- lib/plan.sh — budget.json wird direkt mit ">" geschrieben, ein Abbruch hinterlässt eine leere Datei, die deploy-changed stoppt
+- lib/prepare.sh — Endet "deploy-changed --json" mit Fehlercode oder scheitert ganz, wird rows=[] und die Meldung heißt "Nothing waits"; stderr ist verworfen
+- lib/prepare.sh — Der gespeicherte Startbefehl ist mit ${args[*]} zusammengesetzt, Namen mit Leerzeichen zerfallen beim Kopieren
+- lib/groups.sh — "--force" gilt für die Fensterprüfung der Gruppe, wird aber nicht an "deploy <member>" weitergegeben, das erste Mitglied wird abgelehnt
+- lib/groups.sh — Vorab wird nur das Fenster geprüft, eine Projektsperre stoppt die Gruppe halbfertig
+- lib/preview.sh — Für die Vorschau eines Projekts liest "rules check" alle Plattformen und Projekte, bei autoship je Projekt erneut
+- lib/desktopsessions.sh — "resets Dec 1 at 11am": das Datum wird ignoriert, ein Wochenlimit weckt zu früh und der Stopp-Punkt gilt als erledigt
+- lib/desktopsessions.sh — archive-queue.json baut den Pfad aus DEPLOYS_CONFIG statt aus CONFIG_DIR wie die übrigen (heute gleicher Ordner, deploys)
+- lib/desktopsessions.sh — Die Archiv-Warteschlange wird nie geleert, "status" sucht je Eintrag per find
+- lib/desktopsessions.sh — Kaputte wake-state.json wird durch nur einen Eintrag ersetzt, andere Sessions werden erneut geweckt
+- lib/desktopsessions.sh — "claude agents" und "claude auth status" laufen nacheinander (je bis 10 s)
+- lib/desktopsessions.sh — Je Session-Datei mehrere jq- und Alive-Aufrufe
+- lib/localsessions.sh — Ein jq je Session-Datei
+- lib/localsessions.sh — overlaps fällt nur auf origin/HEAD oder origin/main zurück; mit master ohne origin/HEAD fehlen die committeten Änderungen
+- lib/sessions.sh — Überwachte Repos werden nacheinander über GraphQL gelesen
+- lib/autoship.sh — Ein geändertes intervalMinutes wirkt erst nach erneutem "autoship on", status zeigt trotzdem den neuen Wert
+- lib/team.sh — Ein nicht lesbarer Zeitstempel einer Freigabe zählt als gerade erteilt
+- lib/verify.sh — Fällt Netz oder DNS des Macs während der Prüfung aus, sind alle Antworten 000 und eine gesunde Seite wird zurückgerollt
+- lib/verify.sh — Ctrl-C im Countdown: sleep endet mit 130 und set -e kann vor "Rollback stopped" und Journal aussteigen (Verdacht)
+- lib/claudeprofiles.sh — "accounts" fragt je Konto nacheinander (bis 10 s)
+- lib/completion.sh — subs_table kennt prs, repos, sessions und desktop-sessions nicht
+- lib/completion.sh — Bei schedule fehlen every, skip, skip-next und skip-clear
+- lib/help.sh — Die Kurzübersicht nennt weder prs noch repos, obwohl beide täglich laufen
+- lib/savings.sh — `wait` je 6er-Block, der langsamste bremst alle
+- lib/savings.sh — mktemp -d ohne trap → Aufräumen bei Abbruch.
+- lib/nightly.sh — nightly-*.out-Protokolle werden offenbar nie aufgeräumt (Verdacht)
+- lib/insights.sh — Beim Wiederherstellen wird ein Backup-Fehler ignoriert und das Journal trotzdem ersetzt, heutige Zeilen können verloren gehen
+- lib/health.sh — recovery_from parst das Journal je Projekt neu
+- lib/health.sh — CI-Status wird je Projekt nacheinander geholt
+- lib/forecast.sh — Am Monatsanfang ist die Hochrechnung aus einem Tag sehr sprunghaft
+- lib/domains.sh — Zertifikate werden je Host nacheinander und doppelte Hosts mehrfach geprüft
+- lib/envdiff.sh — envdiff_quick schreibt den Cache ohne Sperre, parallele Läufe verlieren Einträge
+- lib/fixes.sh — Bei jedem Fehler (auch Netzausfall) wird „set-key“ vorgeschlagen
+- lib/claudeprofiles.sh — `prs claude remove` macht Logout und `rm -rf`, ohne einen einzigen Test für add/use/remove
+- lib/claudeprofiles.sh — Wechsel des aktiven Kontos (`use`, `default`) ist ungetestet
+- lib/completion.sh — Kein Eintrag für `desktop-sessions`, `--idle-hours` wird nicht vervollständigt
+- lib/completion.sh — `failing --unacked` und `flaky/pairs --within` fehlen in der Flag-Tabelle
+- lib/completion.sh — `--worktrees`, `--zones`, `--waiting-min`, `--by-owner`, `--include-yellow`, `--min-free` und `--stop-finished` aus CLI.md werden nirgends …
+- lib/risk.sh — 2) TEILWEISE: aktuell 7 von 17 wartenden sind rot, nicht fast alle; 5 davon nur wegen Größe (ab 100 Dateien oder 3000 Zeilen, was bei gebündeltem Rückstand …
+- man/deploys.1:1 — Kopf sagt "deploys 0.17.0" vom 2026-12-12, VERSION ist 0.17.1
+- man/deploys.1:18 — `--idle-hours`, `--include-yellow`, `--min-free`, `--stop-finished` und `--summary` stehen in docs/CLI.md, aber nicht in der Man-Page
+- lib/diskhistory.sh — Nutzer kann eine falsche Prognose nicht zurücksetzen
+- lib/x-speed.sh — Nach Feierabend weiß man nicht, was Speed gemacht hat
+- lib/x-speed.sh — Deploy folgt nur auf Runden mit Merge; Liegengebliebenes bleibt
+- lib/prs.sh — Keine Sicht, wofür das Kontingent draufging
+- deploys — Kein Ein-Blick-Kommando → `deploys` ohne Argument bzw. `deploys now`: wartend, rot, Speed, Disk in 5 Zeilen
+- lib/disk.sh — Freiräumen ohne Trockenvorschau als Zahl im Prompt
+- lib/completion.sh — Vervollständigung ohne Zustand
+- lib/morning.sh — Morgenbericht ohne Handlungsliste
+- lib/digest.sh — Wochenbericht ohne PR-Titel-Highlights
+- lib/nightly.sh — Nachtlauf meldet, repariert aber nichts
+- lib/fixes.sh — Lösungen nicht wiederverwendbar
+- lib/desktopsessions.sh — Archivieren ohne Ergebnisvermerk
+- lib/x-speed.sh — Reihenfolge der Repos in einer Runde ist egal
+- lib/sessions.sh — Cloud-Sitzungen ohne Ergebnisbilanz
+- lib/diskschedule.sh — Geplantes Freiräumen ohne Rückmeldung
+- lib/risk.sh — Monorepos: jeder Commit zählt für jedes Projekt
+- lib/notes.sh — Release Notes nur als eine Form
+- lib/risk.sh — Hooks erfahren nicht, ob Vorschau oder Produktion
+- 9 Aufbewahrung je Projekt ansehen und setzen, Speicher als Kostenposten (Ansehen: `deploys retention`; Setzen blockiert: die öffentliche Vercel-OpenAPI-Spec hat dafür …
+- 11 Vercel-Cron-Jobs listen und abschalten (Listen: `deploys crons`; Abschalten blockiert: kein Endpunkt in der öffentlichen OpenAPI-Spec und kein `vercel crons`-Befehl …
+- `Tool.run` nutzt `readDataToEndOfFile` im Haupt-Hintergrund-Thread pro Aufruf, bei vielen parallelen Aufrufen (Status-Abfragen alle 6 s × N Deploys) entstehen viele …
+- (nur --platform) `deploys changed --since 6h` und `--platform render` als Filter, damit Skripte nicht jq-Gymnastik brauchen. [Rest offen]
+- Selbsttest `deploys doctor --deep`: schreibt nichts, startet nichts, prüft aber einmal Token-Rechte (Vercel `/v2/teams`, Render `/services?limit=1`, GitHub `rate_limit`) …
+- lib/prsfix.sh — das perDay-Fenster liest 300 Ereignisse; mehr würde eine Grenze verschärfen.
+- lib/x-merges.sh, app/Shipped.swift — „heute“ ist der UTC-Tag (IDEEN-37); dokumentiert so, der Cache ist nach UTC-Datum geschlüsselt
+- lib/x-slowbuilds.sh — Sekundenbruchteile in `.at` und künftige Einträge; heutige Schreiber erzeugen keine.
+- lib/x-merges.sh — „heute“ ist der UTC-Tag; lokale Tage brauchen Suchbereiche mit Zone und einen neuen Cache-Schlüssel.
+- deploys — ein Start über `deploys <p> deploy <name>` ohne `--force` (so startet Raycast) schreibt keine Journalzeile.
+- deploys, lib/verify.sh — einige falsche Aufrufe enden mit 1 statt 2 (`journal export --since`, `ci shop`, `status --watch --json`, `autofix --again`); `--force` ohne …
+- CLI-Tarball und Homebrew-Formel liefern `lib/` nicht mit. [Rest offen: ohne lib/ fehlt noch]
+- Fünf Kopien desselben HTTP-Clients. `render_call`, `netlify_call`, `cf_call`, `coolify_call` und `digitalocean_call` wiederholen Retry, Timeout, `-K -` und … [Rest offen]
+- Vervollständigung für Flags und `p:name`. `--preview`, `--sha`, `--wait`, `--json`, `--platform <p>` und Namen mit Plattformpräfix (aus names.json) fehlen; außerdem … [Rest offen]
+- `all_json` startet sich selbst je Provider neu. `"$0" "$p" json` lädt alle Provider und lib/team.sh erneut und bricht bei `bash ./deploys` ohne x-Bit; eine Subshell mit …
+- Das Skript hat 2184 Zeilen. Autofix, ai, guard/allow und Savings in `lib/autofix.sh`, `lib/ai.sh`, `lib/guard.sh` auslagern (wie team/githost), damit Reviews und … [Rest offen]
+- `deploys self-update` für reine CLI-Installationen. [Rest offen]
+- Nur-Doku-Änderungen erkennen. Betreffen alle wartenden Commits nur `*.md`, `docs/` oder Kommentare, kennzeichnet die App das Projekt als „nur Doku“ und schlägt vor, den … [Rest offen]
+- Neue Pakete im Diff. Listet neu hinzugekommene Abhängigkeiten mit Lizenz und Größe und warnt, wenn sich das Lockfile ohne passende `package.json`-Änderung ändert. [Rest offen: ohne passende `package]
+- Team-Einladung. Erzeugt einen Text oder QR-Code mit Installationsbefehl, `deploys team add owner/repo` und dem Hinweis auf die geteilte Konfiguration für neue Kollegen.
+- lib/x-maintenance.sh — `off` und `on` ohne `--url` senden `uri:""`; ob Render damit eine eigene Seite aus dem Dashboard ersetzt, ist ungeprüft.
+- lib/x-notfound-check.sh, lib/x-redirect-check.sh — „keine Antwort“ zählt nicht als Problem (Exit 0); das sagt `dns-check`.
+- lib/clean.sh — `git merge-tree … | head -n 1` mit sehr vielen Konflikten kann SIGPIPE geben; dann gilt der Zweig als nicht prüfbar (harmlos: es wird nichts gelöscht).
+- lib/autofixlocal.sh — ein Projektname mit Leerzeichen (Render erlaubt ihn) wird Teil des Branch-Namens, git lehnt ab.
+- lib/savings.sh — eine kaputte `vercel-repos.json` oder eine gescheiterte Liste zählt als „nothing saved“; ein fehlendes File lässt `--slurpfile` ebenfalls scheitern, die …
+- lib/prepare.sh — ein kaputtes `window.json` gilt beim vorbereiteten Deploy als „nicht gesperrt“; der Deploy selbst prüft das Fenster erneut, nur die Meldung irrt.
+- lib/rules.sh, lib/repos.sh, lib/prepare.sh, lib/savings.sh — weitere „1 commits“/„1 pushes“.
+- deploys — `deploy`, `rollback` und `cancel` ohne `--yes` verweigern, wenn kein Terminal fragt (die App und die Integrationen geben `--yes` nach ihrer eigenen Rückfrage).
+- `deploys` ist ein Skript mit über 4000 Zeilen: Befehle in `lib/*.sh` auslagern (autofix, scan, guard, ai, allow).
+- Info Center v2: stabile Fingerprints (fp) je Fund, Konverter ng_migrate_fp für nightly-state.json im selben PR (lib/nightly.sh)
+- Info Center v2: overview --json v2 (nur neue Schlüssel: schemaVersion, urgency, urgencyReasons, Zähler je Tool, fixes) plus Fund-Detailabfrage (lib/x-overview.sh)
+- Info Center v2: Cache cache/overview.json, overview --cached und refresh in zwei Stufen (lokal, dann PRs) mit Sperre und PR-Index (lib/x-overview.sh)
+- Info Center v2: findings-state.json nur für Nutzerentscheidungen (ignored, falsePositive, accepted) und Fix-Links
+- Info Center v2: Verlauf history/overview/*.jsonl, nur bei Änderung, nach 31 Tagen gzip, nie löschen
+- Info Center v2: Dringlichkeit critical/high/medium/low/none, zweiter gitleaks-Lauf für inHead, OSV-CVSS als severity
+- Info Center v2: Obergrenzen entfernen (OSV/gitleaks/semgrep [0:100], ids[0:5], message[0:300], scan.json [0:50], Prompt [0:30], PR --limit 50) und Fund-Index je Repo
+
+## Anbieter (providers)
+
+- Vertragstest: alle Zustände, die `providers/*.sh` für `status` und `json` ausgeben, müssen in `DeployState.known`/`Row.look`/`Store.ended` vorkommen; sonst endet ein …
+- Approvals (Zwei-Personen-Regel) greifen nur bei Vercel und Render: `team_gate` wird allein in providers/vercel.sh und providers/render.sh aufgerufen.
+- deploys `pending_of`: `xargs -P 4 -I{} gh api …` startet das echte `gh`; die Shell-Funktion `gh()` mit Zeitlimit (deploys) ist für xargs unsichtbar.
+- deploys `hook_run`: Die Hooks aus hooks.d erben die ganze Umgebung (`RENDER_API_KEY`, `GITLAB_TOKEN`, `DEPLOYS_ANTHROPIC_API_KEY`, `*_CMD`).
+- deploys `job_on`: Das launchd-Plist übernimmt nur `DEPLOYS_CONFIG`, `DEPLOYS_NOTIFY_CMD` und `DEPLOYS_DIR` (und PATH).
+- deploys `--when-green --yes`: `ci_of` pro Projekt nacheinander in der Runde (je 2 bis 3 gh-Aufrufe), die Vorschau (`with_ci_preview`, deploys) fragt dagegen vier …
+- deploys `SCAN_TOOLS`: `npm run *`, `npm install*`, `npx …`, `pytest*`, `cargo test*` führen Code aus dem nicht vertrauenswürdigen Repo mit den Rechten des Nutzers aus …
+- deploys `sc_claude`: Das Zeitlimit (`perl alarm` + `exec`) beendet nur den claude-Prozess; was claude gestartet hat (npm, node, pytest) läuft als Waise weiter (nur …
+- deploys `.fires` in autofix.json wächst ohne Grenze (jede Fire-Zeile bleibt; nur 20 werden gezeigt).
+- deploys `verify`: Prüft nur Statuscodes. `--contains "text"`/`--not-contains`, `--header "k: v"` (Vercel-Bypass `x-vercel-protection-bypass`, Basic-Auth für Vorschauen) … [Rest offen]
+- deploys `journal verify`: Pro Zeile ein `jq` und ein `shasum` (zwei Forks je Zeile); bei 50 000 Zeilen dauert das Minuten.
+- deploys `journal_add`: Das Journal wächst ewig (die App kürzt es, die CLI unter Linux nicht); `journal prune --before 2026-01-01`/Archiv mit Anker-Hash (die Kette bleibt …
+- deploys `journal_add`: Scheitert `file_lock "$f" 0` (Lock gehalten, 2 s), schreibt die Funktion trotzdem und berechnet `prevHash` ohne Lock: Zwei gleichzeitige Einträge … [Rest offen: ohne Lock: Zwei gleichzeitige Einträge bekommen denselben `prevHash`, `jour]
+- deploys `journal_add` schreibt immer `seconds:null`: Dauer, Commit und Deploy-ID fehlen (die App-Idee 212 kennt das für die App). [Rest offen]
+- deploys `watch --and`: Das Präfix `[<projekt>]` wird per `perl -pe` gesetzt; ohne perl (Alpine, minimale Container) bricht jeder Strang mit "perl: command not found" ab … [Rest offen: ohne perl (Alpine, minimale Container]
+- `logs` (deploys): Nur "die letzten n Zeilen". `--grep <regex>`, `--since 10m`, `--errors` (der Auszug von `ai_excerpt`, deploys), `--component`-Durchreichung und … [Rest offen]
+- Umgebungsvariablen: `deploys env <p> list|diff|set|rm` (Vercel/Render/Netlify/Coolify/DO) fehlt. "Variable fehlt in Production" ist die häufigste Build-Fehlerursache … [Rest offen: fehlt]
+- `deploys redeploy <p>`: den letzten Stand ohne neuen Commit (und mit `--no-cache`/`--clear-cache`) neu bauen; Render und Vercel haben die Wege, `deploy` nimmt aber immer …
+- `deploys domains <p>`: Domains, Zuordnung, Verifizierungs- und DNS-Zustand (Vercel `/v9/projects/:id/domains` `verified`, Render `custom-domains`, Netlify … [Rest offen]
+- Update-Hinweis in der CLI: `deploys --version` und `doctor` sagen nie, dass es eine neuere Version gibt (Brew/curl-Installationen); einmal am Tag `releases/latest` lesen … [Rest offen]
+- deploys `active_providers`/`provider_on`/`key_of`/`key_of_env`: Jeder Aufruf liest `<p>_meta` mit grep|sed|grep und fragt den Schlüsselbund (`security`, 50 bis 100 ms) …
+- Schlüsselablage ohne macOS-Schlüsselbund: `key_of` (deploys) endet auf Linux mit `security: command not found`; nur hook.sh hat `DEPLOYS_HOOK_STORE=file` (hook.sh). [Rest offen: ohne macOS-Schlüsselbund: `key_of` (deploys]
+- deploys `AI_DEFAULT_MODEL`/`AI_MODELS`: Modell-IDs sind fest im Skript; `ai model <id>` lehnt jede andere ab, neue Modelle brauchen ein CLI-Update.
+- deploys `doctor --text`: Exit-Code ist immer 0, auch bei "FIX". [Rest offen]
+- deploys `doctor`: Die `<p>_doctor`-Aufrufe laufen nacheinander und tun Netzwerk (vercel whoami = Node-Start, aws sts, Token-Prüfungen); bei acht Providern 5 bis 10 s.
+- providers/vercel.sh `vercel_cli_deploy --wait`: `exec "$0" watch …` statt `$SELF`.
+- Kein Test für den Abbruchpfad der Commit-Pins: `coolify_unpin` (providers/coolify.sh) und `cf_toggle_back` (providers/cloudflare.sh) haben 0 Treffer in tests/.
+- providers/netlify.sh `netlify_deploy_json`: Das neue Deploy ist die erste ID, die nicht in den 20 letzten steht, ohne `production=true` und ohne Branch-Filter.
+- Listen-Refresh ist N+1: `render_json` (render.sh, ein Aufruf je Dienst, 8 parallel), `netlify_json` (Deploys je Site, netlify.sh) und `cloudflare`/`vercel` fragen jeden …
+- deploys `costs`: Ein Billing-Aufruf je Tag (bis 90, vier parallel) plus zwei `date`-Forks je Tag.
+- providers/hook.sh `hook_expand`: `--header 'X: $NAME'` löst jede Umgebungsvariable auf, auch `$RENDER_API_KEY` oder `$GITLAB_TOKEN`; wer `hooks.json` ändert (oder einen … [Rest offen]
+- providers/hook.sh: Hooks kennen keinen Status. [Rest offen]
+- Cloudflare Workers (Workers Builds, Git-Integration, `workers/scripts`, `builds` API): Pages ist für neue Projekte durch Workers ersetzt worden; der Provider …
+- AWS App Runner (Auto-Deployment je Dienst `AutoDeploymentsEnabled`, `start-deployment`, `list-operations`): derselbe aws-CLI-Weg wie providers/amplify.sh …
+- Argo CD / Flux (Kubernetes-GitOps): `argocd app list/get/sync`, `automated`-Sync-Policy ist der Auto-Deploy-Schalter (`syncPolicy.automated` entfernen), `rollback` auf …
+- Vercel über die REST-API mit `VERCEL_TOKEN` statt der `vercel`-CLI: providers/vercel.sh braucht Node und startet je Aufruf einen Node-Prozess (1 s, deploys Kommentar) …
+- providers/amplify.sh: Nur eine Region (`AWS_REGION`).
+- `schedule` auf Linux: Ohne launchd druckt `job_on` nur eine Cron-Zeile (deploys) und installiert nichts; ein `systemd --user`-Timer (`deploys-daily.timer` …
+- `ignore` ohne Grund und ohne Ablauf (deploys): `ignore <p> --for 7d "Grund"`/`--until 2026-12-24` und `ignore --list` mit Datum, Grund, Rest; heute bleibt ein Projekt … [Rest offen: ohne Grund und ohne Ablauf (deploys]
+- `deploys deploy` mit Verzögerung: `--at 18:00`/`--in 2h` und `--wait-for-window` (nur `deploy-changed` hat es, deploys). [Rest offen]
+- deploys `changed` (Tabelle): Nur PLATFORM, PROJECT, WAITING, PRS, NEWEST COMMIT, obwohl Alter (`oldestPendingAt`), Risiko (`risk.level`) und `openPRs` im JSON sind. [Rest offen]
+- `--jq '<Filter>'` für Ausgaben (jq ist ohnehin Pflicht): `deploys list --jq '.[].name'`, `changed --jq`; spart `| jq` und die Frage, ob stdout reines JSON ist.
+- `notes` (deploys): Flache Liste. `--format slack|markdown|html`, Gruppierung nach Conventional-Commit-Typ (`feat:`, `fix:`) oder PR-Label, Autor-Namen/PR-Links, `--since` … [Rest offen]
+- deploys `deploy-changed`: Reihenfolge nur nach "Frontend nach Backend im selben Repo" (Vercel ans Ende).
+- `deploys approve <p> [<sha>]` / `deploys approvals <p>`: Die Zwei-Personen-Regel zeigt den Stand erst, wenn `deploy` scheitert (team.sh). [Rest offen: fehlt, welche PRs/Labels zählen]
+- team.sh `team_gate` + deploys `start`: Ein Projekt, dem Approvals fehlen, endet in `deploy-changed --yes` als "failed to start" (Exit 1 für den ganzen Lauf, auch bei … [Rest offen: kein Fehler]
+- `status --watch` (deploys): Fest 10 s, `clear` bei jedem Bild (Flackern), GitHub nur jede zehnte Runde. [Rest offen]
+- `deploys serve` (lokaler Empfänger für Webhooks von GitHub, Vercel, Render, Netlify): Statt jede 6 bis 15 s zu pollen (`watch`, deploys) und alle 15 Minuten die Heads zu …
+- `metrics` (deploys): Reihen für `deploycenter_provider_up{platform}` (Liste lesbar), `deploycenter_last_deploy_timestamp_seconds` (`lastAt`), `deploycenter_open_prs` … [Rest offen: fehlt jede Reihe, an der ein Alarm "Plattform nicht lesbar" hängen könnte (]
+- deploys `certs`: Hosts nacheinander, je `openssl s_client` (bis 10 s Zeitlimit) und doppelt, wenn `domain` und `url` verschieden sind. [Rest offen]
+- `creds` (deploys): Nur Alter eines Schlüsselbundeintrags.
+- `deploys limits`: Die Rate-Limits aller Dienste in einer Tabelle (GitHub `github-budget`, deploys; Netlify/Cloudflare lesen ihre Header nur im `doctor`; Render, Vercel …
+- `deploys check` (deploys): Nur für GitHub-Repos und über `gh repo clone`.
+- `server.mjs`: Die Allowlist `FOR_CLI` ist von Hand gepflegt.
+- `/facts/` plus `facts.json` als zitierbare Faktenquelle.
+- Zahlenabgleich zwischen Texten. „17 Guides“, „sieben Hosts“, „sechs Befehle“, „neun Tabs“ stehen als Zahlen oder Wörter in Prosa; `check-docs.py` prüft nur Tabs. [Rest offen]
+- [V] verifiziert: im Code gelesen und/oder mit dem Skript beziehungsweise `af_mask` ausgeführt (offline, Test-Config in /tmp).
+- [I] Idee: im Code als Lücke erkennbar oder Feature; die Schlüsselwörter haben 0 bis 1 Treffer in IDEEN/CHANGELOG, nicht ausgeführt.
+- [T] Teilweise bereits notiert: der Punkt ist enger oder anders als der genannte IDEEN-Eintrag (Nummer genannt).
+- `deploys` `team add`: Ohne `gh`, offline oder mit `DEPLOYS_NO_GITHUB` wird das Repo gespeichert, aber es erscheint keine Zeile (das `jq` bekommt keine Zeile für das …
+- `deploys` globale Flags: `--json`, `--quiet`, `--debug` und `--force` werden überall in den Argumenten entfernt, auch als Wert einer Option (`ai ask p --question` …
+- `deploys` `with_timeout`: Die Perl-Variante setzt `alarm` und `exec`; SIGALRM trifft nur den Prozess selbst.
+- `deploys`, `:675-680` `key_of`/`key_of_env`/`key_env_names`: Jeder Aufruf startet `<p>_meta | grep | sed | grep` (4 Prozesse), und ein `*_CMD` läuft bei jedem Aufruf neu …
+- `providers/hook.sh` `hook_pin`: Ist `HTTPS_PROXY`/`ALL_PROXY` gesetzt, löst der Proxy den Namen selbst auf; die `resolve =`-Zeile und die Prüfung gegen private Adressen …
+- `deploys` und `:2631-2645`: Die Aufrufe an die Routine-API und Anthropic setzen `--proto`/`--max-redirs` ebenfalls nicht; Aufruf mit `-K -` aber ohne `--proto =https`.
+- `deploys` `journal_add`: Die Hash-Kette (`prevHash`) schützt nur gegen Einzelzeilen-Änderung; wer die Datei neu schreibt, schreibt auch die Kette neu. Das Ende der Kette …
+- `--fields a,b` für `--json` (Spaltenauswahl wie `gh --json`); `--jq '<filter>'` gibt es als Idee (2 Treffer), `--fields` 0.
+- `deploys list --state failed|building|live`, `--sort name|age|state`, `--limit n` (`deploys`; `--state` und `--sort` ohne Treffer, #-Eintrag nur zu Spalten).
+- Ein globales `--no-header`/`--plain` für Tabellen (`table`-Funktion): TSV ohne Kopf, ohne Farben, ohne Spaltenpolsterung; heute nur `list --format tsv`.
+- `COLUMNS`/`tput cols`: Tabellen (`table`) kürzen nie lange Namen; auf schmalen Terminals brechen Zeilen um.
+- Pager: Lange Ausgaben (`history`, `journal search`, `config`) bei Terminal-Ausgabe durch `${PAGER:-less -FRX}` leiten (PAGER: 1 Treffer, nur CLICOLOR).
+- Eigene CA und Proxy dokumentieren und testen: `SSL_CERT_FILE`/`CURL_CA_BUNDLE` (0 Treffer) und `--cacert` für Coolify-Instanzen mit eigener CA (`providers/coolify.sh`).
+- `deploys deploy --at 17:30` (einmalig, per `at`/launchd `StartCalendarInterval` einmalig) statt nur `schedule daily`; `--at` 0 Treffer.
+- `deploys schedule daily` kennt genau einen Eintrag (`schedule.json` `.daily`, `deploys`).
+- `deploy --on-success '<cmd>'`/`--on-failure` direkt am Aufruf (neben `hooks.d`); `on-success` 0 Treffer.
+- `max concurrent` (0 Treffer): globale Obergrenze gleichzeitiger Starts über alle Anbieter (`deploy-changed --max` begrenzt nur die Anzahl, nicht die Parallelität …
+- `deploys cache clear|status`: Die Caches (`names`, `team/`, `locks/`, `.ai-usage`, Ratenlimit) gibt es nur als Dateien; ein Befehl zum Leeren und Anzeigen (0 Treffer für …
+- `DEPLOYS_LANG=de`: Das CLI ist englisch, die App zweisprachig.
+- Eine `--output-file <path>` für alle `--json`-Befehle, atomar mit 0600 geschrieben (nur `export` hat `--out`).
+- `--since <date|duration>`/`--until` für `export`, `digest`, `timeline` statt nur `--days` (`--since` kommt in 8 Treffern für andere Befehle vor, nicht für …
+- `export --format sarif` für `deploys check` (Sicherheits-Funde; SARIF 0 Treffer) zum Hochladen in GitHub Code Scanning.
+- `journal` nach syslog/`logger` spiegeln (`DEPLOYS_JOURNAL_SYSLOG=1`); 0 Treffer für syslog.
+- Unterschiedliche Konten je Anbieter (zwei Vercel-Teams, zwei Render-Konten): `profile` (8 Treffer, meist App) - im CLI: `DEPLOYS_PROFILE=work` wählt …
+- `deploys alias add api vercel:my-long-api-name` für kurze eigene Namen (0 Treffer für "deploys alias"), nützlich mit Completion.
+- `deploys prompt` (Starship/PS1): eine Zeile, aus dem Cache, ohne Netz (`starship` 1 Treffer, kein Befehl).
+- `deploys completion powershell|nushell|elvish` (0 Treffer); und `completion --install` (steht in #35, aber nur für zsh).
+- Completion ohne Beschreibungen: zsh `_describe`, fish `-d` (0 Treffer für "descriptions").
+- `zsh -n`, `bash -n` auf der Completion-Ausgabe läuft (geprüft: beide gültig); `fish --no-execute` fehlt in den Tests (fish nicht installiert, Test mit `command -v fish` …
+- `providers/cloudflare.sh`: `cancel:false`; die Pages-API kennt eine Abbrechen-Anfrage für laufende Deployments (API prüfen). 0 Treffer "Cloudflare" + cancel.
+- `providers/koyeb.sh`: Alle `caps` sind `false`.
+- `providers/northflank.sh`: `cancel`, `rollback`, `logs` `false`; Northflank hat Build-Abbruch und Logs (API prüfen).
+- `providers/fly.sh`: `logs`/`rollback` fehlen; `fly releases` und Machines-API kennen frühere Image-Versionen (API prüfen).
+- `providers/heroku.sh`: `cancel:false`, obwohl Builds sich abbrechen lassen (API prüfen); `sha:false` (Heroku baut aus dem Slug-Quell-URL, daher nur mit GitHub-Quelle …
+- `providers/railway.sh`: `off:false`; Railway kann Auto-Deploy-Trigger über die GraphQL-API ausschalten (API prüfen).
+- `providers/netlify.sh`: `logs:false`, obwohl `netlify.sh` Deploys kennt; der Build-Log eines Deploys ist über die API lesbar (API prüfen).
+- `providers/deno.sh`: nur Lesen/Starten; `logs:false`.
+- Render: Cron-Jobs und Background-Worker als eigene Art von Dienst (`noun`); `deploys render list` zeigt nur Web-Dienste/Static Sites (`render.sh`; prüfen).
+- Statusseite des Anbieters vor dem Deploy prüfen ("Vercel meldet eine Störung", `plan`): `status page` 8 Treffer im CHANGELOG, aber nicht für Provider-Störungen …
+- Test mit Projektnamen, die ein Leerzeichen, `*`, `+`, `=` oder Nicht-ASCII enthalten (`safe_arg` erlaubt sie, `deploys`): Gruppen (`:3074`), Completion-`names`, Journal …
+- Test für `journal_add` bei veraltetem `journal.jsonl.lock` (Datei statt Ordner): jede Zeile wartet 5 s (`file_lock "$f" 0`, `deploys`, übernimmt nie).
+- `deploys self-update --install` mit Prüfsumme (aktuell "only checks, never installs"): lädt das Tarball, prüft SHA-256 und ersetzt per `mv`; für Brew-Installationen …
+- Nix-Flake/`mise`-Plugin/`asdf` für das CLI (nix/mise je 2 Treffer, sonst nichts), `oh-my-zsh`-Plugin (0 Treffer).
+- GitHub-Action `deploy-center/cli` (wrapper, `action.yml` hat 20 Treffer: meist `digest/examples`); eine Composite-Action, die das CLI installiert und `deploys` …
+- `deploys env pull <p>`/`env push` für Variablennamen mit Werten in eine `.env`-Datei 0600 (nur `env-diff` für Namen; "env pull" 0 Treffer).
+- `deploys verify --security-headers` (HSTS, CSP, X-Content-Type-Options; HSTS 1 Treffer) und `--links` (kaputte Links; "broken link" 0 Treffer) als zusätzliche …
+- `deploys prune <p> --older-than 90d --keep 20` für alte Vorschau-Deployments (prune 3 Treffer, aber App); Vercel/Netlify/Cloudflare bieten Löschen (immer `--yes`, nie …
+- `deploys webhook-listen --port 8787` (lokaler Empfänger für Anbieter-Webhooks
+- RSS/Atom-Feed des Journals (`export --format atom`; RSS 0 Treffer) für Chat-Tools ohne Webhook.
+- `watch --notify` (#429 nennt es) und zusätzlich `terminal-notifier`/`notify-send`/`ntfy` als automatische Auswahl (terminal-notifier 0 Treffer, ntfy 2).
+- `deploys bundle-size`-Vergleich im `risk` (Größe des `.next`/`dist` zwischen den Deploys; 0 Treffer "bundle size").
+- GitHub Deployments API: Beim Start `POST /repos/{repo}/deployments` und `statuses` setzen, damit PRs den Stand zeigen (1 Treffer; `commit status` 0 in IDEEN).
+- Git-Tag nach Erfolg (`deploys deploy --tag v1.2.3` oder `release-YYYY-MM-DD`); `git tag` 2 Treffer (nur Release-Skript).
+- Canary/gestaffelt: Anbieter mit Prozent-Traffic (Vercel Rolling Releases) über `deploy --rollout 10,50,100 --every 10m` (canary 2 Treffer, kein Befehl).
+- DORA-Zahlen aus dem Journal: Deploy-Frequenz, Lead Time (Commit bis live), Fehlerrate, MTTR (`recovery` hat MTTR-Teile, DORA 4 Treffer als Idee): `deploys dora [--days` …
+- Flaky-Build-Erkennung: derselbe Commit schlägt fehl und läuft beim zweiten Start durch (`flaky` 2 Treffer, `retry`-Muster im Journal erkennbar).
+- `deploys holidays DE-BY` (Feiertage als `freeze`-Regeln; "Feiertag" 2 Treffer, kein Import außer `.ics`): eingebaute Listen oder `freeze import --holidays <land>`.
+- `deploys redeploy <p>` (gleicher Commit noch einmal, ohne neuen Push; `redeploy` 6 Treffer, aber nur Teil von `rollback`).
+- `deploys promote <p> [<id>]` (Vorschau-Deploy nach Production befördern, Vercel `promote`, Netlify "publish deploy"); `promote` 6 Treffer als Idee, kein Befehl.
+- Token-Ablauf auslesen: GitHub liefert `github-authentication-token-expiration` im Header; `creds` kann so das Datum zeigen (`expiration` 3 Treffer, `creds` kennt nur das …
+- Berechtigungen (Scopes) des Schlüssels prüfen: `creds --scopes` fragt `GET /v2/tokens` bei Vercel, `X-OAuth-Scopes` bei GitHub und warnt bei zu weiten Rechten (scope 9 …
+- Linux-Schlüsselbund: `doctor` meldet `secret-tool` (`deploys`), aber `key_of` (`:640`) liest nur `security`.
+- `doctor` (`deploys`) schreibt "ok secret-tool"/"off secret-tool is missing: the keychain (keys fall back to the environment)", obwohl `secret-tool` nirgends benutzt wird.
+- `deploys changed --since <duration>` und `--watch` (Dauerlauf mit Benachrichtigung bei neuen Änderungen); `status --watch` zeigt nur Builds.
+- `deploys diff <p> --stat|--files` (die Dateien des Vergleichs; `risk` nutzt sie intern, `RISK_DEF`), mit `--only risky`.
+- `deploys who <p>`: wer hat den letzten Deploy gestartet (Journal `cli`/`app`, Anbieter-`creator`); "Wer hat" 0 Treffer.
+- `deploys explain <p>` (MCP hat `deploys_explain`; im CLI nur `ai explain`, benötigt Schlüssel): lokale Regel-Erklärung ("warum ist `changed` gelb") ohne Modell.
+- Healthchecks im `deploy --wait`: `verify` läuft nur bei `--rollback-after` o. ä.
+- `deploys groups --graph`: Reihenfolge und Abhängigkeiten als Text-Diagramm (`group list` zeigt nur die Liste).
+- `deploys secrets --git-history` (Schlüssel in alten Commits der Projekt-Repos; `secrets` prüft Dateien, `gitleaks` läuft in `check`).
+- `deploys cost <p>` für Netlify/Render/Cloudflare (nur Vercel hat `costs`, `deploys`; Render-/Netlify-Build-Minuten aus `price` schätzen: `savings.sh` kennt schon `price` …
+- OpenTelemetry-Export (OTLP/HTTP-JSON) für Deploy-Ereignisse (OpenTelemetry 2 Treffer; Prometheus-Ausgabe gibt es: `deploys`).
+- Alerting an PagerDuty/Opsgenie bei `verify` rot (PagerDuty 1 Treffer); `DEPLOYS_NOTIFY_CMD` genügt für Eigenbau, aber ein `--notify pagerduty:<routing key>` ohne Shell.
+- `deploys report --month` als PDF/HTML-Seite mit Diagrammen (`journal report` ist Markdown): `--format html`.
+- Beim ersten Start ohne Schlüssel: `deploys init` (Assistent: Anbieter wählen, Schlüssel per Pipe, `guard schedule on`).
+- `deploys status --json` und `changed --json` mit einem Feld `stale:true`, wenn Daten aus dem Cache stammen (Offline-Betrieb, `DEPLOYS_NO_GITHUB`).
+- Seite "Alle Hosts" mit Vergleichstabelle (Schalter, Rollback, Logs, Kosten, getestet seit Version) aus `providers/*.sh`; `site/docs/hosts/index.html` ist nur Liste, die …
+- `marketing/FACTS.md` nennt 0.11.0 (Idee 826 kennt das), neu: Zahlen "16 Hosts" und "Performance-Guard" fehlen ebenso in der Tabelle "What the app does" (für 0.7 …
+- Fly.io: `GET /apps?org_slug=` – Seitenlänge der Machines-API prüfen, wenn Fly sie dokumentiert; heute eine Antwort.
+- Zusatzfähigkeit `preview` (`_cli_previews`) für Render, Koyeb, Northflank, Firebase (Kanäle).
+- `_history` für Cloudflare, DigitalOcean, Coolify, Amplify (Deploy-Listen gegen Fixtures prüfen, siehe IDEEN-7).
+- Neue Anbieter: Azure Static Web Apps, Google Cloud Run (nur Redeploy der letzten Revision), Cloudflare Workers, Scalingo, Clever Cloud, Platform.sh.
+- Doctor: `expiresAt` für Anbieter, deren Token ein Ablaufdatum nennt (Koyeb, Northflank), sobald die API es liefert.
+- Mehrere Vercel-Teams in einer Liste (heute eines, `vercel team`).
+- GitLab/Bitbucket für Kopf, Vergleich und PRs. [teils erledigt, GitLab ist da; offen: Bitbucket]
+- Mehrere Vercel-Teams nebeneinander statt `vercel team` umschalten.
+- Mehrere GitHub-Orgs/Konten; Ratenlimit je Konto.
+- GitLab/Bitbucket (alte #64). [teils erledigt, GitLab ist da; offen: Bitbucket]
+- Render-Blueprints/Umgebungsgruppen anzeigen und Auto-Sync gezielt abschalten.
+- providers/cloudflare.sh — Ziel ist der neueste gute Deploy ungleich live, auch ein neuerer; ein zweiter Rollback bringt den kaputten Stand zurück
+- providers/coolify.sh — Nach einem Rollback ist der neueste andere Commit genau der zurückgerollte kaputte
+- providers/amplify.sh — `AMP_RB_PICK` wählt nach einem Rollback-Rebuild wieder den kaputten Commit
+- providers/heroku.sh — Nach einem Rollback (neue Release oben) ist die "nächst ältere" die kaputte Release
+- providers/firebase.sh — Zweiter Rollback wählt die Version, von der gerade zurückgerollt wurde
+- providers/railway.sh — Rollback erzeugt ein neues Deployment, der nächste nimmt dann das kaputte davor (Verdacht)
+- providers/digitalocean.sh — Nach einem Rollback zählt der kaputte SUPERSEDED-Deploy als "älter als live" (Verdacht)
+- providers/render.sh — Erster `deactivated` mit anderem Commit ist nach einem Rollback der kaputte (Verdacht)
+- providers/render.sh — `autodeploy-on` setzt immer `commit`; ein Dienst mit `checksPass` baut danach ohne auf CI zu warten
+- providers/render.sh — `autodeploy-on --all` schaltet auch Dienste ein, die nie durch dieses Tool abgeschaltet wurden (neue Build-Kosten)
+- providers/render.sh — `offAt` bleibt nach `autodeploy-on` stehen; beim nächsten Abschalten zählen Builds der "An"-Zeit als Trigger/Ersparnis
+- providers/vercel.sh — Gleiches für Vercel: `vercel_on_one` lässt `offAt` in den Repos stehen, `remember_repo` behält es
+- providers/netlify.sh — `_has` meldet bei Netz-/Login-Fehler 1 statt 2 (ebenso coolify, digitalocean, cloudflare, render, amplify, heroku, fly u. a.); `lookup` sagt dann …
+- providers/vercel.sh — Wiederholschutz vergleicht Server-`created` mit lokaler Uhr; geht der Mac >5 s vor, gilt der eben gestartete Build als alt und wird doppelt …
+- providers/deno.sh — `limit=20` ohne `order=desc`; liefert die API aufsteigend, ist "neuester" ein alter Deploy und `deploy` hebt ihn in Production (Verdacht)
+- providers/deno.sh — Nutzt `api.deno.com/v1` und `dash.deno.com` (Deploy Classic, angekündigte Abschaltung; Verdacht)
+- providers/render.sh — Scheitert `render_id_of` in der inneren `$(...)`, läuft der Aufruf mit leerer ID weiter (ebenso Zeile 187 und 456)
+- providers/render.sh — Schlägt `RENDER_API_KEY_CMD` fehl oder ist die Variable ungültig, wird still der alte Legacy-Schlüsselbundkey genommen
+- providers/netlify.sh — `key_of … 2>/dev/null` (alle Opt-in-Provider) verschluckt "printed no key … vault locked" und meldet "No token"
+- providers/heroku.sh — Heroku, Fly, Deno, Koyeb, Northflank, Railway, Firebase, Pages lesen den Schlüssel je API-Aufruf neu (Schlüsselbund oder `op`/`gcloud`)
+- providers/netlify.sh — `wait` je Achterblock: ein hängender Eintrag bremst alle folgenden (gleiches Muster in coolify, DO, amplify, heroku, fly u. a.)
+- providers/northflank.sh — Builds (und Services je Projekt) werden einzeln nacheinander gelesen
+- providers/netlify.sh — Parallele Leser räumen ihre Temp-Ordner nur im Erfolgsfall auf
+- providers/heroku.sh — `_has` (ebenso fly, deno, firebase) lädt alle Seiten, um einen Namen zu finden
+- providers/vercel.sh — `vercel map` schreibt die Repos ohne `file_lock` (anders als `remember_repo`) und meldet auch bei jq-Fehler Erfolg
+- providers/render.sh — render-off.json wird ohne Lock geschrieben; Guard und manuelles `off` können sich `offAt` überschreiben
+- providers/coolify.sh — coolify-off.json ohne Lock und Temp in `$TMPDIR` (kein atomarer Rename)
+- providers/netlify.sh — `mktemp` in `$TMPDIR` und `mv` über Volumes ist nicht atomar (auch cloudflare.sh)
+- providers/vercel.sh — Jeder Fehler beim Lesen heißt "project not found", auch Rate-Limit oder Login
+- providers/vercel.sh — Neuer Token behält die gemerkte Team-ID des alten Kontos (Cloudflare löscht seine)
+- providers/vercel.sh — `vercel list` zeigt für GitLab-Projekte "AUTO (/)"
+- providers/render.sh — `cancel`/`rollback` liefern je Provider andere Felder (Render ohne `phase`, Vercel nur `state` bzw. ohne `phase`)
+- providers/vercel.sh — Rollback meldet sofort `READY`, obwohl Vercel ihn asynchron ausführt (Verdacht)
+- providers/ghpages.sh — Lässt sich `prev` nicht lesen, wird 0 genommen und ein alter Lauf als der neue gemeldet
+- providers/ghpages.sh — `set-key` prüft nur `/rate_limit`, das jeder Token darf; fehlende Actions-Rechte fallen erst beim Deploy auf
+- providers/ghpages.sh — `add` prüft weder Workflow noch Branch
+- providers/digitalocean.sh — `set-key` und doctor verlangen `/v2/account`; ein Token nur mit App-Scopes (wie empfohlen) wird evtl. abgelehnt (Verdacht)
+- providers/koyeb.sh — Gleicher Service-Name in zwei Apps: `head -n 1` wählt still einen (auch northflank.sh über Projekte)
+- providers/koyeb.sh — `STASHED` gilt als Fehlschlag, ist vermutlich nur ein archivierter alter Deploy (Verdacht)
+- providers/heroku.sh — Nach dem Neustart steht die Release schon auf `succeeded` und die alten Dynos auf `up`; `watch` meldet sofort fertig (Verdacht)
+- providers/fly.sh — `watch` verfolgt nur die erste Maschine
+- providers/fly.sh — Neustart aller Maschinen ohne auf `started` zu warten, kann kurz alles offline nehmen (Verdacht)
+- providers/fly.sh — Jeder unbekannte oder `stopped`-Zustand nach Absturz gilt als `ready` (Verdacht)
+- providers/railway.sh — Lese-Abfragen werden bei 429/5xx/Timeout nie wiederholt, weil alles POST ist
+- providers/railway.sh — Ohne Umgebung "production" wird still die erste genommen, Deploy/Rollback können Staging treffen
+- providers/railway.sh — `services`, `environments`, `serviceInstances` ohne `pageInfo`; große Projekte werden evtl. abgeschnitten (Verdacht)
+- providers/northflank.sh — `dashboardUrl` setzt die Projekt-ID an die Team-Stelle `/t/…` (Verdacht)
+- providers/deno.sh — `auto:false`, obwohl Git-Integration weiter baut (auch heroku, koyeb, ghpages)
+- providers/northflank.sh — `repo:null` bei Northflank/Koyeb/Heroku, daher nie "wartende Commits"
+- providers/netlify.sh — Netlify hat kein `autodeploy-on` (Build-Hook und netlify.toml-Regel bleiben)
+- providers/coolify.sh — `autodeploy-on` ohne `--all`/`--dry-run` (auch digitalocean, amplify, cloudflare), nur vercel/render haben beides
+- providers/render.sh — doctor prüft den Render-Key nicht gegen die API, andere Provider schon
+- providers/amplify.sh — doctor-Felder heißen je Provider `tokenOk`, `keyOk`, `tokenValid`, `credentialsValid`, `key` vs.
+- providers/cloudflare.sh — Meta hat als einzige `name`/`default` neben `defaultOn`
+- providers/hook.sh — `statusUrl` mappt `queued/pending` auf `building` und `canceled` auf `failed`
+- providers/fly.sh — Der lange jq-Datumsparser `def t` steht in rund einem Dutzend Dateien kopiert
+- providers/netlify.sh — `die`/`mtime`/`file_lock`/`start_lock`-Ersatz ist in mehreren Providern kopiert
+- Mehrere Konten als Profile (siehe 38): Privat/Firma als Reiter oben, je eigener Vercel-Login, Render-Key, GitHub-Konto.
+- GitHub Enterprise Server: `gh` mit Host; Basis-URL einstellbar.
+- Vercel-Teams: Team-Auswahl als Menü in der App statt `vercel team` (Idee 61 alt, hier konkret: `/v2/teams` liefert alles).
+- Rechteprüfung beim Verbinden: nach Eingabe des Render-Keys prüfen, ob er nur lesen oder auch deployen kann, und das sagen („Dieser Key kann nicht deployen“).
+- Anmeldung per OAuth statt CLI: langfristig die `vercel`-CLI-Abhängigkeit loswerden (Node, Login-Zustand, CLI-Änderungen wie `--dangerously-skip-permissions`) und die … [Rest offen: kein Node-Start pro Aufruf, siehe 21]
+- providers/cloudflare.sh — `latest_deployment` kann ein Preview sein; die Zeile zeigte dann dessen Phase und Commit
+- providers/deno.sh — nur die neuesten 20 Deploys: 20 Preview-Deploys verdecken Production
+- providers/northflank.sh — `lastSha` vom neuesten Build, auch einem fehlgeschlagenen; braucht einen zweiten Abruf.
+- providers/ghpages.sh — nur die neuesten 5 Läufe; fünf Fehlschläge in Folge machen den Live-Commit unbekannt
+- providers/northflank.sh — `lastSha` vom neuesten Build, auch einem fehlgeschlagenen; braucht eine größere Build-Seite, und die Fixtures hängen an `per_page=1`.
+- providers/railway.sh — ein Rollback kann einen älteren Deploy desselben Commits wählen (ändert keinen Code, stellt aber dessen Variablen wieder her); vielleicht gewollt.
+- providers/netlify.sh — ein Rollback kann einen fertigen, aber nie veröffentlichten Deploy wählen (gesperrtes Publizieren)
+- `render_last_of` hat kein curl-Timeout. Ein gesperrter Schlüsselbund unter launchd führt zu „Nothing to deploy“ mit Exit 0. (providers/render.sh, deploys) [Rest offen: kein curl-Timeout]
+- Übrige Standalone-Teile in den neuen Providern. [Rest offen]
+- `--json` für `history`, `watch`, `costs`-Tabelle, `logs`. [Rest offen]
+- `*_id_of` liest bei jedem Aufruf die ganze Liste. [Rest offen]
+- Amplify löst Projekte bei jedem Aufruf auf. `amp_resolve` ruft `list-apps` und `list-branches` auf (je ein Start der Python-CLI, etwa 1 s); `watch` zahlt das alle 6 s. [Rest offen]
+- Drei Regeln für „fehlgeschlagener Check“. `CI_RULE` (deploys), `details.checks` (deploys, ohne `action_required`/`startup_failure`) und die … [Rest offen: ohne `action_required`/`startup_failure`]
+- `triggers` für GitLab. Eine `.gitlab-ci.yml` mit Deploy-Jobs hebt das Abschalten genauso auf; dieselbe Suche über die GitLab-API. (deploys)
+- Vercel Custom Environments (z. B. staging). `vercel_start` kennt nur production und preview; `customEnvironmentSlugOrId` in `/v13/deployments` erlauben, `--env staging`. …
+- Render-Preview-Environments und Pull-Request-Previews.
+- Prüfung der ignore-Regel auch für GitLab. `netlify_rule_in_repo` liest nur über `gh`; GitLab-Repos brauchen immer `--rule-added`.
+- Mehrere Coolify-Instanzen. Heute geht nur eine pro Setup (`coolify.json url`); viele betreiben getrennte Server für Staging und Produktion.
+- Ein Hook bleibt nach 2xx für immer „ready“. Für `changed` heißt das, er gilt als live, auch wenn der Build danach scheitert. [Rest offen: bleibt nach 2xx für immer „ready“]
+- Dokploy. Self-hosted wie Coolify, mit eigener API (`application.update autoDeploy`, `application.deploy`); hook.sh erwähnt Dokploy schon.
+- Google Cloud Build/Cloud Run. Trigger lassen sich über `gcloud builds triggers update --disabled` abschalten und mit `triggers run --sha` gezielt starten; Kosten pro …
+- Kinsta/Sevalla Application Hosting. Automatic deployment ist ein App-Schalter; manueller Deploy per API mit Branch/Commit.
+- Globales `--dry-run`. Jeder schreibende Befehl zeigt, welchen API-Aufruf er senden würde (Methode, Pfad, Body ohne Geheimnisse), ohne ihn zu senden; das hilft bei neuen … [Rest offen: ohne Geheimnisse]
+- Linux-Zeitplan für guard und autofix. `job_on` kennt nur launchd; unter Linux eine systemd-User-Timer-Unit oder eine crontab-Zeile schreiben. (deploys) [Rest offen]
+- Linux-Lauf ohne `column`, `security` und mit GNU-xargs. [Rest offen: ohne `column`, `security` und mit GNU-xargs]
+- Verzeichnis für Anbieter-Module. Eine Liste geprüfter Community-Module in `providers/` mit Testergebnis, damit neue Plattformen ohne Release der App dazukommen.
+- providers/ghpages.sh — nach dem empfohlenen Rollback (ein älterer Lauf neu gestartet) bleibt der neuere, kaputte Lauf nach `created_at` vorn …
+- providers/railway.sh — ist der neueste Deploy gescheitert, ist `lastSha` null statt des letzten erfolgreichen.
+- providers/amplify.sh — `state` war die Phase statt des rohen Status (jetzt der Status, PR); eine 7-stellige Job-Nummer außerhalb der 50 gelesenen gilt als Commit.
+- Mehrere Vercel-Teams in der App umschalten (das Skript kann nur eines gleichzeitig).
+- Mehrere Render-Workspaces nach Inhaber getrennt anzeigen.
+- GitLab und Bitbucket als Quelle (bisher nur GitHub). [teils erledigt, GitLab ist da; offen: Bitbucket]
+
+## Integrationen
+
+- deploys `logs`: Ohne perl scheitert `af_mask` mit Fehler und `logs` zeigt gar nichts (auch nicht die Zeilen ohne Geheimnis). [Rest offen: ohne Geheimnis]
+- `server.mjs`: `untrusted()` entschärft nur ein literales `</untrusted-data>`.
+- `server.mjs`: `deploys_cost`, `doctor`, `providers`, `guard_status`, `allowed`, `simulate`, `ledger` laufen über `textOf` ohne `mask` und ohne Rahmen. [Rest offen: ohne `mask` und ohne Rahmen]
+- `server.mjs`: `deploys_changed`, `deploys_plan` und `deploys_status` geben `headMsg`, `lastMsg` und Risiko-Texte als reines JSON zurück (nur maskiert).
+- `server.mjs`: Ein Eintrag ohne Plattform in `DEPLOYS_MCP_ALLOW_PROJECTS` erlaubt `web` auf jeder Plattform; Einträge, die zu keinem Projekt passen (Tippfehler), werden …
+- `server.mjs`: Die Menge `unsure` (Start lief in Timeout, könnte laufen) liegt nur im Speicher.
+- `server.mjs`: Beim Ende von stdin ruft `shutdown` sofort `process.exit` nach SIGTERM an die Kinder.
+- `server.mjs`: `withStartsLock` wartet mit `Atomics.wait` bis 2 s und blockiert dabei die Event-Loop (Abbruch und Ping bleiben liegen).
+- `server.mjs`: Die Rückfrage nennt Commits, aber nicht Risiko (grün/gelb/rot), Deploy-Fenster und CI-Stand.
+- `server.mjs`: Resources ohne `subscribe` und `listChanged`; `deploys://status` mit Abo (Abfrage alle 30 s, nur Änderungen melden) gäbe Agenten Push statt Polling.
+- `mcp.test.mjs`: keine Tests für Tag-Zeichen und U+202E in `scrub`/`oneLine`, für das Entschärfen von `</untrusted-data>`, für `notifications/cancelled` mitten im Aufruf … [Rest offen]
+- `server.mjs`: Drei Muster für Rückgaben (`jsonListOf`, `textOf` ohne Maske, `untrusted(textOf(mask))`) stehen von Hand an jedem Werkzeug. [Rest offen: ohne Maske, `untrusted(textOf(mask]
+- `server.mjs`: `checkProject` und `NAME_RE` prüfen dasselbe wie `projectProp.pattern`, einmal als Regex, einmal als Schema; `checkArgs` ruft `new RegExp(p.pattern)` bei …
+- Werkzeug `deploys_verify` (Seite nach dem Deploy prüfen, `deploys verify`, nur Lesen): schließt die Schleife "starten, warten, prüfen" im Agenten, ohne dass er `curl` … [Rest offen: ohne dass er `curl` braucht]
+- `mcp/deploys.mcp.json`: Der Pfad steht fest auf `/Applications/…`.
+- `hooks/hooks.json`: Kein Hook für `SubagentStop`/`Stop`, der nach einem Lauf mit vielen Pushes eine Sammelzeile "3 Projekte warten" ausgibt statt eine Zeile pro Push.
+- Ein Slash-Befehl `/deploys-cost` (liest `deploys_cost` oder `plan --json`, nur Lesen) fehlt unter den sieben Skills; Kosten sind heute nur im MCP-Server. [Rest offen: fehlt unter den sieben Skills]
+- `integrations/tests/claude-code.sh`: Kein Test, dass `skills/*/SKILL.md` nur `allowed-tools` mit lesenden `deploys`-Befehlen nennt (außer … [Rest offen]
+- `action.yml`: Der Vercel-CLI-Cache (`runner.temp/vercel-cli`) wird wiederhergestellt und danach mit `VERCEL_TOKEN` ausgeführt.
+- `action.yml`: `npm install … vercel@$CLI_VERSION` ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`. [Rest offen: ohne Lockfile, `--ignore-scripts` und ohne `npm audit signatures`]
+- `action.yml`: Projektnamen, `reason` und Risiko-Texte (Commit-Texte, Dateinamen) gehen in `echo`/`jq -r` auf stdout und in `$GITHUB_STEP_SUMMARY`.
+- Die Action kann keine GitHub-Deployment-Einträge schreiben (`gh api repos/…/deployments` und Status `in_progress`/`success`), obwohl `wait` den Endzustand kennt (`:373`).
+- `action.yml`: `wait` kennt kein `wait-for-url`/`verify`; nach "live" könnte ein Aufruf von `deploys verify` die Seite prüfen und bei Fehler den Schritt rot machen …
+- `integrations/action/`: Die Action liegt in einem Unterordner und kann deshalb nicht in den GitHub Marketplace; ein dünner Wrapper `<owner>/deploy-center-action` (nur …
+- `action.yml`: Die Standardversion `65.12.1` der Vercel-CLI steckt in drei Dateien (Action, Dockerfile, Beispiele) und wird vom Test geprüft, aber von nichts angehoben.
+- `integrations/tests/run.sh`: Kein Test für `wait` mit Zeitüberschreitung und zwei gleichnamigen Projekten auf zwei Plattformen (Schlüssel `platform:name`, `action.yml`) … [Rest offen]
+- `approve-deploy.yml`: Die Freigabe hängt an der Repo-Variable `DEPLOYS_APPROVERS`, die jeder mit Admin-Recht im Repo ändert, ohne Prüfung. [Rest offen: ohne Prüfung]
+- `integrations/action/examples/deploy-on-marker.yml`: `environment: production` steht am Job, der immer läuft, auch bei Pushes ohne `[deploy]`.
+- `notify.sh`: `test("fail|error")` ist gleich in `notify.sh`, `badge.sh`, `statuspage.sh` und `examples/telegram-waiting-bot.sh`.
+- `statuspage.sh` (`public_url`): Prüft nur Host-Texte. [Rest offen]
+- `integrations/tests/run.sh`: Kein Test, dass `classify` bei einer Liste mit 0 Autoren, `null` und Autoren mit Sonderzeichen (`[bot]`, `\`) nicht abbricht. [Rest offen]
+- `pre-push`: Kein Hinweis für Zweige, die nur Vorschauen bauen und dabei Kosten auslösen, wenn viele Commits gepusht werden (`n commits = n builds` bei Vercel ohne …
+- `integrations/tests/run.sh`: Der Hook-Test deckt kein Löschen mehrerer Zweige gleichzeitig und keine Tags (`refs/tags/…`, `:20`) ab; ein Push von 200 Zweigen (`git push` …
+- `examples/daily-deploy.yml` und `plan-pr-comment.yml`: `VERCEL_TOKEN` und `RENDER_API_KEY` stehen im `env` des ganzen Jobs.
+- `examples/claude-pr-ship-check.yml`: `steps.projects.outputs.rows` (Projektnamen aus Fremd-Konten) steht direkt im Prompt.
+- `examples/*.yml`: Kein Beispiel nutzt `step-security/harden-runner` oder eine Netzwerk-Allowlist; für Jobs mit Deploy-Token ein kurzer Hinweis, dass ausgehender Verkehr …
+- `examples/telegram-waiting-bot.sh`: Kein Signal-Fang und keine Pause zwischen Antworten.
+- `examples/telegram-waiting-bot.sh`: Der Versatz wird vor der Antwort gespeichert; stirbt der Prozess zwischen `printf … > "$state"` und `sendMessage`, geht die Antwort …
+- Beispiele für Discord- und Slack-Bots (Slash-Befehl `/waiting`, Interaktionen über HTTP) fehlen; das Telegram-Beispiel ist das einzige mit Antwort auf Anfragen.
+- Ein wiederverwendbarer Workflow (`on: workflow_call`) `Pschmetzer/deploy-center/.github/workflows/daily.yml@vX` mit `secrets: inherit`, damit Anwender nicht 70 Zeilen …
+- Beispiele für GitLab CI (`.gitlab-ci.yml` mit dem Docker-Image), Jenkins (Jenkinsfile) und CircleCI; das Image und die Linux-CI-Versprechen (`ci.yml`) nennen sie … [Rest offen]
+- Eine Dev-Container-Funktion (`devcontainer-feature.json`) `ghcr.io/…/deploys`, die `deploys` und `jq` installiert; für Codespaces und Gitpod (Open VSX wird schon …
+- `examples/plan-pr-comment.yml`: Kommentar sagt "GH_READ_TOKEN" und "GITHUB_TOKEN sieht nur dieses Repo"; ein Hinweis auf feingranulare PATs (nur `contents: read` und …
+- `release.sh`: Vor `--publish` laufen nur vier Suiten (`script`, `team`, `savings`, `install`), CI läuft 13 plus Integrationen und App-Tests.
+- `release.sh`: `npm ci --omit=dev` läuft auf dem Mac mit Entwickler-Zertifikat und Notarisierungs-Profil im Schlüsselbund und führt Installationsskripte der …
+- `release.sh`: Nur `--publish-only` entpackt das Zip und prüft `stapler validate`. [Rest offen]
+- `release.sh`: Keine Vorabprüfung vor dem langen Bau: Läuft das Zertifikat bald ab (`security find-identity -v -p codesigning`, Ablaufdatum), antwortet `xcrun notarytool` … [Rest offen]
+- `release.sh`: `ADDON_VERSION_FILES` kennt Raycast und `.claude-plugin/marketplace.json` nicht; `check_addons` sagt für Raycast, das eigene Versionen hat, nie "geändert …
+- `release.sh`: `gh release create` erzeugt ein leichtgewichtiges, unsigniertes Tag.
+- `release.sh`: Die Tap-Änderung wird nur ausgedruckt (Branch, Commit, PR von Hand).
+- `build.sh`: `CFBundleVersion` ist `x.y.z` ohne Build-Nummer.
+- `build.sh`: `YEAR="$(date +%Y)"` und die Zip-Zeitstempel machen zwei Builds desselben Commits unterschiedlich.
+- Kein `THIRD-PARTY-NOTICES.md` und kein Lizenz-Ordner im App-Bundle: Sparkle (MIT mit eingebetteten Fremdlizenzen), `@modelcontextprotocol/sdk` und alle `node_modules` …
+- `ci.yml`: `npm audit --audit-level=high` bricht nur bei hoch/kritisch, das Ergebnis geht nicht in einen Bericht.
+- Ein Homebrew-Core-Antrag (`brew create`, `brew audit --new --formula`) für die Formel `deploys`; heute nur der eigene Tap und `brew trust` (Homebrew 6) als Hürde für …
+- Winget/Scoop/Nix: Die CLI läuft auf Linux/WSL, aber es gibt weder `flake.nix` (`nix run github:…/deploy-center#deploys`), noch einen AUR-Eintrag, noch ein Scoop-Manifest.
+- Es gibt keinen Workflow für Release-Artefakte: `release.sh` läuft nur lokal.
+- `ci.yml`: Kein `merge_group`-Trigger und kein Sammel-Job ("all-green"), der alle Jobs bündelt. [Rest offen: kein Sammel-Job ("all-green"]
+- `ci.yml`: `brew install jq shellcheck actionlint` ohne Versionen; auf dem Linux-Läufer kommt `jq` aus dem Läufer-Image, auf macOS aus Homebrew, mit zwei Versionen von … [Rest offen: ohne Versionen]
+- `ci.yml`: `hadolint/hadolint:v2.12.0` per Tag, nicht per Digest; `--failure-threshold error` lässt Warnungen (DL3008 nicht gepinnte apt-Pakete, DL3016) durch.
+- `ci.yml`: Der Docker-Job baut nur `linux/amd64`; kein `--platform linux/arm64` (QEMU), kein Schwachstellen-Scan (`trivy image --severity HIGH,CRITICAL --exit-code 1`) …
+- `ci.yml`: Kein Format-/Stil-Prüfer für Swift (`swift-format lint` oder SwiftLint mit kleiner Regelmenge) und für Shell (`shfmt -d -i 2`); `shellcheck` allein sieht … [Rest offen]
+- `ci.yml`: `npm ci --no-audit` zweimal (im `test`- und im `integrations`-Job) plus `vscode`- und `raycast`-Jobs; `cache: npm` hilft, aber die Jobs `test` und …
+- `pages.yml`: `cancel-in-progress: true` bricht einen laufenden `deploy-pages` ab, wenn ein neuer Lauf startet; GitHub rät davon ab (halb veröffentlichte Seite).
+- `pages.yml`: Der IndexNow-Schlüssel steht im Workflow (`INDEXNOW_KEY`), ist nach IndexNow-Regeln öffentlich (liegt als Datei auf der Seite), aber `check-public.sh` hat …
+- Kein `dependency-review-action` auf Pull Requests (Idee 59 nennt es nur zusammen mit CodeQL/zizmor und wartet auf SHAs).
+- `ci.yml`: `public-commits` prüft nur Commit-Nachrichten, nicht Titel und Beschreibung des PR (`github.event.pull_request.title/body`), die beim Squash-Merge zur …
+- Kein Geheimnis-Scanner über die Git-Historie (`gitleaks detect` oder `trufflehog git file://.`); `check-public.sh` liest nur den Arbeitsbaum und Commit-Nachrichten eines …
+- `ci.yml` u. a.: Es gibt keinen Check, dass jede Action-Version im Workflow denselben Kommentar `# vX.Y.Z` trägt, den der Hash hat; ein manuell eingefügter SHA mit …
+- Kein Veröffentlichungs-Workflow für Erweiterungen: VS Code (`vsce`, `ovsx`), Raycast (`ray publish`), MCP (`npm`?) laufen laut `PUBLISHING.md` von Hand mit persönlichen …
+- `Dockerfile:9`: Die Basis ist `node`, auch bei `WITH_VERCEL=0` (`:12`).
+- `Dockerfile:36-37`: `HEALTHCHECK` fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "startet"), und `ENTRYPOINT ["deploys"]` mit `CMD ["doctor"]` … [Rest offen: fehlt (`deploys doctor` ist teuer, aber `deploys --version` genügt für "sta]
+- `Dockerfile:18-19`: `npm install -g vercel@…` ohne Lockfile und `--ignore-scripts`; Pakete laufen als root im Build.
+- `integrations/tests/run.sh` (973 Zeilen, ein Skript): Keine Zeitmessung je Abschnitt und keine Parallelisierung; ein Abschnittsfilter (`run.sh --only mcp,action`) …
+- Kein Fuzz-Test für die Maskierer (zufällige Zeilen, lange Wiederholungen von `a.a.a.`, Unicode): Der Fall der quadratischen Laufzeit (`server.mjs`) wurde von Hand …
+- `integrations/vscode/test/fake-vscode.ts`: Der Test läuft gegen eine eigene VS-Code-Attrappe; kein Test mit `@vscode/test-electron` (Aktivierung, Baum, Statusleiste).
+- `integrations/tests/run.sh`: Prüft eine Version der Vercel-CLI an drei Stellen, aber keine Mindestversion von Node für den MCP-Server (`package.json:"engines":">=22"`) …
+- Kein Test, dass `integrations/mcp/package-lock.json` mit `package.json` übereinstimmt (`npm ci --dry-run` meldet es; CI läuft `npm ci`, aber `bump.sh` ändert die …
+- Stream Deck: Plugin (`@elgato/streamdeck`, TypeScript) mit Tasten "Waiting (n)", "Failed (n)" und "Deploy …" (mit Doppeldruck-Bestätigung); ruft `deploys changed --json` …
+- Warp: Eine Warp-Workflow-Datei (`.warp/workflows/deploys-*.yaml`) und eine Warp-Drive-Sammlung für `deploys changed`, `deploys notes`, `deploys deploy-changed`; ohne …
+- Terraform/OpenTofu: Ein Datenquellen-Provider ("deploycenter_projects", nur Lesen) oder ein `external`-Datenquellen-Beispiel; Infrastruktur-Pipelines können Deploys nur …
+- GitHub CLI-Erweiterung `gh deploys`: Ein Repo `gh-deploys` (Bash-Skript, das den Treffer im aktuellen Repo zeigt: "3 Commits warten auf app-web") installiert mit `gh` …
+- Cloudflare-Worker-Vorlage (`integrations/worker/`): empfängt GitHub-`push`-Webhooks, ruft `deploys changed` nicht auf (kein CLI), sondern schreibt "Waiting" in ein KV …
+- OpenTelemetry-Ereignis: `deploys deploy-json` (oder die Action) sendet einen OTLP-HTTP-Span/Event `deployment` mit `deployment.environment`, `vcs.revision` …
+- IFTTT/Zapier/n8n-Auslöser: Ein eigenes Webhook-Format `generic-json` mit festem, dokumentiertem Schema (`{"event":"waiting","projects":[…],"at":…}`) und … [Rest offen]
+- Raycast-AI-Erweiterung / Alfred-Workflow-Datei: Raycast hat `ai`-Werkzeuge für Erweiterungen (`tools` im Manifest); `waiting-deploys` als KI-Werkzeug ("Was wartet auf …
+- Slack-Bot mit "App Home" (nur Lesen) als Cloudflare Worker oder `bolt`-Beispiel unter `examples/`; abgegrenzt von Idee 130 (Slash-Befehl): Der Home-Tab zeigt die Liste …
+- Dependabot-/Renovate-Konfiguration zum Ausliefern: `examples/renovate.json` mit Zeitplan "Wochenende" und Gruppen, damit die Bot-Commits (Idee 832) gar nicht erst …
+- `SECURITY.md` ("Autofix log masking"): "A Vercel token has no fixed prefix" ist (laut neuer Präfixe `vcp_`…) vermutlich überholt; die Liste der maskierten Muster und die …
+- `SECURITY.md`: Kein Abschnitt zur Lieferkette der Erweiterungen (npm-Pakete des MCP-Servers, Abhängigkeiten im `.vsix`, Raycast-Store-Prüfung) und zu "wer kann ein … [Rest offen]
+- `SECURITY.md`: Keine Beschreibung, wie ein Schlüsselverlust des Entwickler-Zertifikats oder ein Widerruf der Notarisierung behandelt wird (Sparkle-Update mit neuem …
+- `integrations/VERIFY.md`: Der Abschnitt zur CLI prüft nur die Prüfsumme; sobald Punkt 87 umgesetzt ist, gehört der `minisign`-/`cosign`-Befehl dazu. Fehlt: wie man … [Rest offen]
+- `CONTRIBUTING.md`: Kein Abschnitt "Neue Integration hinzufügen" (Ordnerstruktur, Pflichtdateien: README, Tests in `integrations/tests/run.sh`, Eintrag in …
+- `integrations/README.md`: Die Tabelle "What is tested, and what is not" nennt nicht, was in CI nur mit `REQUIRE_ALL=1` läuft und was lokal überspringt (z. B. … [Rest offen]
+- `integrations/action/README.md`: Es fehlt ein Absatz zu den benötigten `permissions` je Modus (`contents: read` genügt; `issues: write` nur im Digest) und zu … [Rest offen: fehlt ein Absatz zu den benötigten `permissions` je Modus (`contents: read`]
+- Badge-Generator. `integrations/badge/` erzeugt Badges aus der CLI; eine Seite mit Vorschau und Markdown-/HTML-Schnipsel zum Kopieren für README („3 PRs waiting“, „saved …
+- GitHub-App-freier „Was wartet?“-Webhook für Teams ohne Mac.
+- Statusseite `integrations/statuspage` als Muster-Seite live.
+- alfred – CLI-Suche dreimal kopiert; nach `integrations/lib/`, fertiges `.alfredworkflow`. – integrations/alfred/find-cli.sh (ein fertiges .alfredworkflow bleibt offen) [Rest offen: bleibt offen]
+- Branch-Hotspots im Digest und `plan`. (offen: das Journal kennt keinen Branch) – als „Branches“ im Digest (Journal-Feld ref); in plan nicht [Rest offen: offen: das Journal kennt keinen Branch]
+- Erste-Woche-Bilanz-Mitteilung aus `ledger`.
+- `server.mjs`: `waitingOf` startet pro Deploy `changed --json` (alle Projekte, GitHub-Aufrufe), nur um eines zu lesen.
+- `server.mjs`: Die Rückfrage ist ein einzelnes Häkchen "Yes, do it".
+- `scripts/after-failure.sh`: Der PostToolUse-Zweig sucht `fail|error|refused` im gesamten Output.
+- Plugin: `mcp/deploys.mcp.json` ist nur ein Beispiel (App-Pfad), `plugin.json` hat kein `mcpServers` und kein `.mcp.json` im Plugin-Ordner.
+- Plugin-Feld `monitors` (Hintergrund-Monitor, dessen Zeilen als Benachrichtigung in die Sitzung kommen, prüfen gegen die Plugin-Doku): ein Monitor auf `deploys status` …
+- `scheduler.sh`: `daily 07:30` ist immer UTC (Sommerzeit verschiebt die Wanduhr), während notify und digest `DEPLOYS_TZ` kennen.
+- `scheduler.sh`: Jobs laufen nacheinander; ein `statuspage` mit 480 s Prüfbudget verspätet jeden `every 30m`-Job.
+- `lib/post.sh`: Kein Format für Grafana-Annotationen (`POST /api/annotations`: `text`, `tags`, Zeit).
+- `statuspage.sh`: Standortprüfungen nacheinander, mit 2 s Pause je Wiederholung und 480-s-Budget; bei 30 Adressen werden die letzten still übersprungen.
+- `statuspage.sh`: Kein Zertifikatsablauf auf der Seite, obwohl `deploys certs --json` ihn kennt (`deploys_certs` im MCP).
+- `vscode/src/extension.ts`: `openExternal(vscode.Uri.parse(url))` mit Adressen aus CLI-Ausgabe (`urlIn`, Deploy-JSON) ohne Schemaprüfung; nur `https:` (und …
+- `raycast/src/lib/deploys.ts`: `deployChanged` vergleicht nur Namen und startet dann `deploy-changed --yes` ohne `--sha`; ein Push dazwischen liefert neuere Commits aus.
+- Die Umgebungs-Allowlist `FOR_CLI` steht dreimal (`server.mjs`, `vscode/src/cli.ts`, `raycast/src/lib/text.ts`).
+- CLI: `deploys capabilities --json` (Version, Befehle, Flags, Provider mit `caps`).
+- Ein Vertrags-Test: Die Stand-ins von MCP (`FAKE_*`), Alfred (`alfred/test.sh`), VS Code (`vscode/test/`) und Raycast antworten aus je eigenen Fixtures; weicht die echte …
+- GitHub-Umgebungen: Eine eigene "Deployment protection rule" (GitHub App), die für einen Environment-Deploy `deploys freeze`, `risk` und CI abfragt und freigibt oder …
+- Einbettbarer "Deploy-Ersparnis"-Badge-Generator auf der Website (SVG per URL-Parameter, wie shields.io), damit Nutzer ihre Ersparnis in READMEs zeigen …
+- App Intents / Kurzbefehle: „Wartende PRs zählen“, „Projekt deployen“, „Alles Geänderte deployen“, Siri-fähig.
+- Widget (WidgetKit): Zahl wartender PRs, Mini-Verlauf.
+- `deploys doctor --fix`: bietet an, `jq`/`gh` zu installieren, Version zu aktualisieren.
+- `--quiet`/`--verbose` und konsistentes Protokollformat (JSON Lines) für Skripte.
+- release.sh — `npm ci --omit=dev` räumt die Dev-Pakete im Arbeitsbaum ab
+- examples/telegram-waiting-bot.sh — `/failed` sucht "error|fail" im Rohstatus und übersieht CRASHED, UNHEALTHY, STASHED
+- examples/plan-pr-comment.yml — Download ohne `--retry` (die Nachbarbeispiele haben ihn)
+- integrations/mcp/server.mjs — Rückfrage vor deploys_desktop_archive nennt nur die Anzahl, nicht welche Sitzungen
+- integrations/mcp/server.mjs — Rückfrage vor deploys_control_send nennt nur die Sitzungs-ID
+- integrations/mcp/server.mjs — Rückfallweg der Rollback-Vorschau zählt "deactivated" nicht als live gewesen; bei Render findet er so kein Ziel (Alfred und iOS zählen es …
+- integrations/mcp/server.mjs — deploys_status mit project ignoriert platform, query, only_failed und limit ohne Hinweis
+- integrations/mcp/server.mjs — Archiv-Warteschlange wird ungeprüft mit .map gelesen; eine Datei mit anderer Form bricht das Werkzeug (Verdacht)
+- integrations/mcp/server.mjs — Liste der "untrusted"-Werkzeuge entsteht aus String(t.run).includes("untrusted("); ein Umbau verändert die Anleitung still
+- integrations/vscode/src/model.ts — Beschreibung zeigt die rohe Plattform-ID
+- integrations/vscode/src/insights.ts — Journalzeiten stehen in UTC
+- integrations/vscode/package.json — in der Ansicht "Wartend" fehlen "Seite öffnen" und "Log zeigen" im Kontextmenü (Verdacht)
+- integrations/raycast/src/lib/ui.tsx:208 — Deploy, Rollback und Abbrechen haben keinen Schutz gegen zweites Auslösen während des Laufs (Verdacht)
+- integrations/raycast/src/lib/ui.tsx:188 — nach dem Start gibt es keine Meldung "live" oder "fehlgeschlagen"
+- integrations/raycast/src/lib/ui.tsx:223 — Rückfrage sagt "baut den neuesten Commit", obwohl der Stand festgehalten ist
+- integrations/raycast/src/menu-bar.tsx:69 — Klick auf ein wartendes Projekt öffnet nur die Liste
+- integrations/raycast/src/menu-bar.tsx:17 — Titel der Menüleiste zeigt laufende Builds nicht
+- integrations/raycast/src/deploy-status.tsx:38 — bei fehlgeschlagenen Projekten fehlt "Rollback-Vorschau"
+- integrations/raycast/src/guard-status.tsx:33 — schlägt "guard status" fehl, verschwindet auch der Abschnitt Deploy-Freeze, obwohl er separat gelesen wird
+- integrations/raycast/src/guard-status.tsx:95 — beim Laden und bei Fehler steht nur "Not read" ohne Grund
+- integrations/raycast/src/timeline.tsx:51 — Uhrzeit wird aus dem ISO-Text geschnitten und kann UTC sein (Verdacht)
+- integrations/raycast/src/idle-projects.tsx:40 — nur "Name kopieren" und "Neu laden"
+- integrations/raycast/src/certificates.tsx:85 — bei ablaufendem Zertifikat fehlt der Sprung zum Projekt
+- integrations/raycast/src/lib/changes-view.tsx:22 — aus "Wartende Änderungen" kommt man nicht zum Vergleich im Repo
+- integrations/claude-code/scripts/before-deploy.sh — vor einem Rollback nennt die Rückfrage weder Ziel noch Live-Stand
+- integrations/claude-code/hooks/perf-gate.sh — ein Trenner innerhalb von Anführungszeichen (git commit -m "x; make …") gilt als eigener schwerer Befehl und wird …
+- integrations/docker/scheduler.sh — "daily" und "weekly" merken den letzten Lauf nur im Speicher; ein Neustart nach der Uhrzeit führt den Job erneut aus, notify postet …
+- integrations/notify/watch.sh — Fehlertext zu "events" nennt "approval" nicht, obwohl es gültig ist
+- integrations/notify/watch.sh — Ereignisse älter als 24 h (Mac schlief) verfallen ohne Hinweis
+- integrations/digest/digest.sh — Digest ist nur englisch, notify und watch kennen DEPLOYS_LANG=de
+- integrations/digest/digest.sh — Kommentar sagt "Today" sei der UTC-Tag, der Code nutzt DEPLOYS_TZ
+- integrations/badge/badge.sh — Badges entfernter oder umbenannter Projekte bleiben im Ausgabeordner und zeigen für immer den alten Stand
+- integrations/badge/badge.sh — nie deployte Projekte ergeben "deployed: never · up to date"
+- integrations/badge/badge.sh — Badge-Texte gibt es nur auf Englisch, die Statusseite kann Deutsch
+- integrations/statuspage/page.css — im Verlaufsbalken unterscheidet nur Rot/Grün gute und fehlgeschlagene Tage
+- integrations/action/action.yml — PR-Kommentar nennt nur "Started"; fehlgeschlagene Starts und Build-Ergebnisse aus wait fehlen
+- integrations/alfred/deploys-filter.sh — schlägt changed --json fehl, steht bei jedem Projekt "Up to date"
+- integrations/alfred/deploys-rollback.sh — Projektsuche nutzt list --json ohne --no-github, obwohl nur Namen gebraucht werden (Verdacht)
+- integrations/mcp/README.md — Das Tool `deploys_desktop_archive` aus server.mjs ist in der README nicht beschrieben
+- integrations/alfred/test.sh — Die Suite wird weder von tests/suites.txt noch von integrations/tests aufgerufen
+- integrations/mcp/server.mjs — MCP liefert keine „warum wartet“-Antwort
+- integrations/mcp/server.mjs — Claude sieht Speed nicht
+- integrations/mcp/server.mjs — Claude sieht Plattenstand nicht
+- integrations/claude-code/hooks/hooks.json — Nach `git push` kein Hinweis in der Sitzung
+- integrations/claude-code/agents/ship-reviewer.md — Reviewer liefert Text ohne Ablage
+- integrations/raycast — Raycast ohne Autopilot
+- integrations/vscode — VS Code zeigt Projektzustand nicht kontextbezogen
+- integrations/alfred — Alfred ohne Alter → Untertitel „wartet seit …“ und nach Alter sortiert
+- integrations/digest/classify.sh — Benachrichtigung ohne Ruhe für Wiederholungen
+- integrations/statuspage — Kunden sehen Status, keine Änderungen
+- Alfred: `integrations/alfred/build-workflow.sh` baut ein `.alfredworkflow` (Rest von IDEEN-12 E #8). (offen: ohne Alfred hier nicht prüfbar)
+- MCP-Pfad zeigt aus dem Plugin heraus. `deploys.mcp.json` nennt `/path/to/...`, und `server.mjs` liegt außerhalb von `integrations/claude-code`. [Rest offen]
+- Sammel-Deploy ohne Reihenfolge. Raycast „Deploy All“ und VS Code „Deploy … of this repo“ starten der Reihe nach, ohne „Backend vor Frontend“, ohne Gruppen und ohne … [Rest offen: ohne Reihenfolge]
+- MCP: Zweistufiger Deploy mit Token. `deploys_plan` gibt Commit-SHA und ein Einmal-Token zurück, `deploys_deploy` braucht dieses Token und deployt genau diesen SHA … [Rest offen: kein Einmal-Token zwischen deploys_plan und deploys_deploy, da die Rückfrag]
+- VS Code im Extension-Host. `@vscode/test-electron` mit Stand-in-`deploys`: Aktivierung, Status-Text, Kontextwerte, Untrusted-Workspace bleibt inaktiv. …
+- Ein gemeinsamer Node-Kern für MCP, VS Code und Raycast. [Rest offen: kein gemeinsames Paket, die Raycast-Erweiterung muss für den Store eigenstä]
+- `daily-deploy.yml` nutzt die eigene Action nicht.
+- MCP: Resources und Prompts. `deploys://changed` und `deploys://status` als Ressourcen, die der Client abonnieren kann, und ein Prompt `ship <project>`, der den Ablauf … [Rest offen]
+- Guard und Autofix als GitHub-Actions-Vorlage. Beide laufen nur, „while this Mac is awake“. [Rest offen]
+- Freigabe auf SHA festnageln. Der Digest schreibt pro Projekt den Kopf-SHA in den Marker, und `approve-deploy` deployt mit `--sha`.
+- Raycast: Menüleisten-Befehl. `mode: "menu-bar"` mit der Zahl wartender Projekte und Schnell-Deploy nach Bestätigung, als Alternative für Leute ohne die App im … [Rest offen: ohne die App im Hintergrund]
+- Raycast: AI-Tools. `tools` im Manifest (`get-waiting`, `get-status`, `deploy` mit `confirmation`), damit Raycast AI „was wartet?“ beantworten kann und vor dem Deploy die …
+- VS Code: Language-Model-Tools. `vscode.lm.registerTool` für „waiting“, „status“ und „logs“, damit Copilot-Agent und Cursor ohne extra MCP-Konfiguration Zugriff haben …
+- VS Code: Log als Dokument mit Fehlersprung. Ein virtuelles Dokument `deploycenter-log:` mit Syntax-Hervorhebung und „Go to first error“, gleiche Regel wie … [Rest offen]
+- MCP-Server als npm-Paket. `npx -y deploys-mcp` statt `/path/to/…/server.mjs`; die Einrichtung in Claude Code, Cursor und Desktop wird ein Einzeiler. …
+- Docker-Image auf GHCR, multi-arch. Beim Release `linux/amd64,arm64` bauen und taggen; die Beispiele nutzen dann `container:` statt Downloads. …
+- Release automatisiert auch die Integrationen. VS Code (`vsce publish`, `ovsx publish`) und Raycast als manueller Workflow mit Secrets, ausgelöst durch einen Tag …
+- GitHub App mit Check-Run „Waiting to deploy“. Am Merge-Commit ein neutraler Check „nicht live, 3 Commits warten“, der grün wird, sobald der Stand live ist.
+- Stream-Deck-Plugin. Eine Taste zeigt die Zahl wartender Projekte und den Build-Status (rot/gelb/grün); Lang-Drücken deployt die Gruppe nach Bestätigung auf dem Mac.
+- JetBrains-Plugin. Statusleisten-Widget und Tool-Window wie bei VS Code (dieselben CLI-Aufrufe); IntelliJ, WebStorm und PyCharm decken viele Backend-Teams ab. [Rest offen]
+- Zed-Erweiterung. Zed bindet MCP-Server als „context server“ ein; eine Erweiterung, die den gebündelten MCP-Server startet, bringt Deploy Center in den Zed-Agenten. [Rest offen]
+- Linear/Jira: „deployed“ markieren. Issues, die in den gerade live gegangenen Commits stehen (`ABC-123`, `Fixes #12`), bekommen einen Kommentar bzw. einen Status …
+- Eine Seite „Verify a release“ mit Signatur. Steht der Signaturweg für install.sh, eine Seite zum Kopieren der Prüfbefehle (App: spctl/codesign, CLI: minisign/cosign). … [Rest offen]
+- Ein Raycast-Store-Eintrag. Die Startseite nennt Raycast, ein Eintrag im Raycast Store ist ein eigener Entdeckungskanal mit Link zurück. (Vermutung, dass er noch fehlt) … [Rest offen: fehlt]
+- Kosten nach Urheber (Agent/Mensch). Trennt die Build-Kosten nach Commits mit und ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Agenten an der … [Rest offen: ohne `Co-Authored-By`-Agentenkennung, damit man sieht, welchen Anteil KI-Ag]
+- Wartungsankündigung auf der Statusseite. Ein geplanter Deploy schreibt vorab „Heute 18 Uhr kurze Aktualisierung“ auf die vorhandene öffentliche Statusseite und räumt den … [Rest offen]
+- Zapier, Make und n8n. Ereignisse („live“, „fehlgeschlagen“, „wartet seit 3 Tagen“) als Auslöser für eigene Abläufe in gängigen Automatisierungsdiensten. [Rest offen]
+- JetBrains- und Zed-Erweiterung. Dieselbe Statusanzeige und Bestätigung wie in der VS-Code-Erweiterung auch für IntelliJ, WebStorm und Zed. [Rest offen]
+- Kurzbefehle-Aktion (Apple Shortcuts) „Alles mit Änderungen deployen".
+
+## iPhone/iPad
+
+- Zeitvergleich der "verlorenen Antwort" nutzt die Geräteuhr.
+- Vercel "Auto-Deploy an" bei deaktivierten Git-Deployments. [Rest offen]
+- 404 mit GitHub-Token wird nur als "Nicht gefunden (HTTP 404)" gezeigt.
+- Letzter Hintergrundlauf kann bei vielen Render-Diensten nie fertig werden.
+- Siri/Kurzbefehle umgehen die App-Sperre. `WaitingIntent`/`FailuresIntent` nennen Projektnamen, auch wenn "Beim Öffnen entsperren" an ist (Quick Actions, Handoff … [Rest offen]
+- QR-Einmal-ID gilt nur pro Telefon. `UsedCodes` liegt in den UserDefaults des einlösenden iPhones; ein Foto des Codes funktioniert innerhalb der 90 s auf einem zweiten …
+- Eigene Rückmeldung "Hintergrundlauf" in den Einstellungen. [Rest offen: ohne diese Zeile kann niemand sagen, ob Hinweise je kommen]
+- Erste Fehlerzeile in der Mitteilung "… fehlgeschlagen".
+- Ruhezeiten für Hinweise. Es gibt nur "Heute stumm"; ein Zeitfenster (22–7 Uhr) und Wochenende im Hintergrundlauf unterdrücken. (ios/App/PhoneStore.swift)
+- Fokus-Filter (`SetFocusFilterIntent`). Im Fokus "Arbeit" Hinweise zeigen, im Fokus "Frei" Badge und Mitteilungen aus. (iOS-App; die Mac-Idee IDEEN-4 #106 meint macOS)
+- `interruptionLevel` pro Ereignis. Fehlgeschlagene Produktion `.timeSensitive`, "wartet" `.passive`, zusammengefasste `.passive` plus `relevanceScore`. … [Rest offen]
+- Hinweis nach Stromsparmodus/Hintergrund aus beim App-Start.
+- Hintergrundlauf als `BGProcessingTask` zusätzlich.
+- Offline: Verlauf und Logs zuletzt gesehener Projekte lokal halten. [Rest offen: ohne Backup]
+- "Ich bin wieder online"-Hinweis für Deploys, die wegen Offline nicht liefen.
+- Vor Face ID den Head-Commit neu lesen. Die Bestätigung zeigt einen bis zu 5 Minuten alten Stand; kam inzwischen ein Push, deployt die App den älteren, gepinnten Commit.
+- CI-Status des Head-Commits in der Bestätigung.
+- Bestätigung: Autor und letzte Deploy-Zeit. "Letzter Deploy vor 3 Minuten" (Mac-Idee IDEEN-10 #14 existiert nur für den Mac) und Autoren der wartenden Commits. … [Rest offen]
+- Vercel: Preview-Deploy zur Production befördern (Promote).
+- Verlauf: mehr als 15 Einträge nachladen und Dauer anzeigen.
+- Durchschnittliche Build-Dauer pro Projekt im Detail.
+- Laufzeit-Log eines fehlgeschlagenen Render-Dienstes.
+- Log: Suche, Zeilenumbruch umschalten, "Zur Fehlerzeile springen". [Rest offen]
+- `errorWord`-Treffer sind grob. "error.js", `console.error` oder "0 errors" lösen den Auszug am falschen Ort aus; zuerst Zeilen mit `Error:`/`ERR!`/`exit code 1` suchen …
+- Domain-Erreichbarkeit im Detail. `HEAD https://domain` (nur Statuscode und Dauer) neben dem Live-Stand: "200 · 180 ms" oder "502".
+- PR-Liste statt Zahl. Die offenen/gemergten PRs der wartenden Commits mit Titel und Link; die Zahl kommt aus derselben `compare`-Antwort. (ios/App/Clients.swift) [Rest offen]
+- Mehrere Projekte in einem Rutsch deployen. Auswahlmodus mit einer Face-ID-Abfrage (IDEEN-6 #514 offen); dabei nacheinander mit Zwischenstand "3 von 5 gestartet". … [Rest offen]
+- Zweite Chance bei Face-ID-Abbruch. Nach "Abgebrochen.
+- Der iCloud-Eintrag hat keine Schemaversion. `LinkedKeys` wird ohne `version` geschrieben (der QR-Text hat `:1:`); ein späteres inkompatibles Format kann nur über "neue …
+- Kopplungs-Assistent statt Textblock. Der Dialog erklärt 3 Schritte als Fließtext; ein Schritt-für-Schritt-Bildschirm mit Statuspunkten (Mac an, iCloud-Keychain an …
+- Live Activity auch für laufende Fremd-Builds. `Activity.request` beim Öffnen der App, wenn `building` aus dem Git-Push stammt (siehe 40). (ios/App/LiveDeploy.swift) [Rest offen]
+- Widget-Gruppe "Heute": Verlauf der eigenen Deploys.
+- `AppEntity` für Projekte. Siri/Kurzbefehle kennen nur Fragen ohne Parameter; `ProjectEntity` + `ProjectStatusIntent` ("Wie steht Atlas?") und `OpenProjectIntent` … [Rest offen: ohne Parameter]
+- Intents geben Werte zurück. `ReturnsValue<Int>` (PR-Zahl, Fehlerzahl) und `[ProjectEntity]` machen Automationen möglich ("Wenn Fehler > 0, Licht rot"); heute nur ein … [Rest offen]
+- Intent "Jetzt aktualisieren". Liest die Konten (`openAppWhenRun = false`, `requiresAuthentication`) und antwortet mit dem frischen Stand; heute immer "Stand vor X Std.". …
+- Siri-Snippet statt nur Text. `ShowsSnippetView` mit den ersten drei Zeilen der Liste. (ios/App/Intents.swift)
+- Spotlight: Status in der Beschreibung und `keywords`. [Rest offen]
+- Build-Log: jede Zeile ein VoiceOver-Element. 55 Zeilen = 55 Wischer; als ein Textblock mit `accessibilityLabel` je Abschnitt und Aktion "Fehlerzeile vorlesen". …
+- Zeilen ohne Hinweis auf Wischaktionen. `accessibilityHint("Wischen für Deployen")` und die vorhandenen `accessibilityActions` per Rotor ankündigen; Voice-Control-Namen … [Rest offen: ohne Hinweis auf Wischaktionen]
+- Zustände nur über Farbe in `Stat`. Zahlen tragen Farbe (blau/rot), Label ist grau; bei "Unterschiede ohne Farbe" fehlt nichts (Symbole in der Zeile), in der …
+- Automatischer VoiceOver-Test. `XCUIApplication().performAccessibilityAudit()` (iOS 17) im Demo-Modus schließt IDEEN-6 #461 teilweise ohne Menschen. (ios/Tests …
+- Kürzel für Rollback, Domain öffnen, SHA kopieren.
+- Projekt in neuem Fenster öffnen. Kontextmenü "In neuem Fenster" (`openWindow`/`WindowGroup(for: String.self)`); `@SceneStorage` je Fenster gibt es schon. …
+- Zeigereffekt und Ziehen. Zeilen ohne `.hoverEffect`; Ziehen einer Zeile als Text (Name, Domain, Status) in Notizen/Nachrichten. (ios/App/Views.swift)
+- Seitenleistenbreite und Detail-Standard. `navigationSplitViewColumnWidth` fehlt; auf großen iPads wirkt die Liste 320 pt schmal, Detailansicht zu breit für …
+- Toast auf dem iPad mittig an der Detailspalte statt über der Seitenleiste.
+- Sichtschutz im App-Umschalter auch ohne Face ID.
+- Fehlerblock mit "Details kopieren". Rote Zeilen in der Fußzeile lassen sich nicht kopieren oder per Mail an Support senden; "Diagnose kopieren" (App-Version, iOS … [Rest offen: ohne Namen]
+- Kein `os.Logger`. Hintergrundläufe, Keychain-Fehler und Hintergrundabbrüche laufen ohne Protokoll; mit `Logger` (privacy: .private) und Anzeige der letzten 50 Zeilen in … [Rest offen: ohne Protokoll]
+- `MetricKit`-Abonnent für Abstürze. Ohne Dritt-SDK und ohne Server: `MXMetricManager` liefert Absturz-/Hang-Berichte, die in den Einstellungen "Berichte teilen" kopierbar …
+- Projekte ausblenden/anheften auf dem iPhone selbst. [Rest offen: fehlt, die Liste wächst mit jedem Test-Projekt]
+- Liste: Sortierung wählbar. Feste Reihenfolge Attention
+- Filter "Nur Plattform / nur Auto-Deploy an". Suche trifft Namen/Repo; ein Filter-Menü neben dem Suchfeld fehlt. (ios/App/Views.swift) [Rest offen: fehlt]
+- Welcome: "Token eingeben" führt in die Einstellungen ohne Fokus.
+- Vercel mit mehreren Teams: Auswahlmenü statt Freitextfeld.
+- Mehrere Konten gleichzeitig (zwei Vercel-Token).
+- Zeilen zeigen keine Zeit. "vor 3 Std. live" fehlt; nur `stateText`.
+- Teilen eines Projekts (nicht nur der Liste). Kontextmenü "Status teilen": "Atlas: 2 Commits (1 PR) warten, live seit 3 T., Vercel". (ios/App/Views.swift)
+- `shareText` und `unlockName` werden bei jedem Neuaufbau berechnet.
+- Ein `@Published running` löst Neuaufbau der ganzen Liste aus.
+- Kein Test für `Retry-After`, `rateLimited`, `limitText`.
+- HTTP-Wiederholung mit `URLProtocol`-Stub. GET zweimal bei 5xx/429/Abbruch, nie bei POST, `longestWait`, 304 aus dem ETag-Cache, Hintergrundsitzung. … [Rest offen]
+- `RepoRef.parse` ohne Fall. `git@github.com:o/n.git`, `https://www.github.com/o/n/`, GitLab, Bitbucket, `.git` mitten im Namen (IDEEN-6 #401). (ios/App/Clients.swift) [Rest offen: ohne Fall]
+- `Spoken.waiting/failures/age` ungetestet. Einzahl/Mehrzahl, "und 3 weitere", beide Sprachen; die Datei braucht nur Foundation, wenn man `import AppIntents` abtrennt. … [Rest offen]
+- `notifyChanges` ist nicht testbar. Die Logik "neu fehlgeschlagen/neu wartet, Anbieter ohne Vorzustand, Stale, 3+
+- `UsedCodes`, `Notes.muteToday`, `Background.listAge`.
+- XCUITest-Rauchtest mit `-demo`. Welcome → Demo → Liste → Detail → Deploy-Bestätigung → Einstellungen; erzeugt nebenbei die App-Store-Screenshots (`-open`, `-settings` … [Rest offen]
+- `LogMask` gegen reale Log-Formate. Fixture-Logs von Vercel (Next.js, Vite) und Render (Docker) mit Cookie-/Bearer-/URL-Fällen; Maskierung prüft bisher nur `mask-in.txt` … [Rest offen: kein Absturz, nie länger als `maxLine`]
+- `SWIFT_VERSION = 5.0` ohne strikte Nebenläufigkeit.
+- `L("en","de")` im Code verhindert Übersetzer-Arbeit und weitere Sprachen.
+- `token.hashValue` als ETag-Schlüssel. Pro Prozess zufällig, also nur im Speicher brauchbar (gewollt), aber ein SHA-256-Präfix wäre unmissverständlich und frei von …
+- Stichwörter doppeln den Titel. "deploy" steckt schon im Namen; Apple indexiert Name und Untertitel mit; das 100-Zeichen-Feld besser mit neuen Begriffen füllen … [Rest offen]
+- PhoneLinkMac.swift + shared/PhoneLink.swift – „Um eine Minute verlängern“ setzt nur `left = 60`; `updated` bleibt, iPhone lehnt nach 90 s ab.
+- ios/App/ConnectMac.swift – `UsedCodes.mark` vor `store.adopt`; erst nach Erfolg markieren.
+- ios/App/LiveDeploy.swift – `Activity.update` bei jedem Poll; nur bei Änderung oder ~60 s.
+- ios/App/PhoneStore.swift – `history(p)` im `follow` zeigt roten Toast beim Deploystart; stille Variante.
+- ios/App/Views.swift – EmptyState nur bei `loadedAt != nil`; offline beim ersten Start leere Liste (prüfen).
+- ios/App/Views.swift – `LockCover` an `phase != .active`; Face-ID-Sheet/Kontrollzentrum lösen es aus (prüfen).
+- ios/App/Views.swift – Detail zeigt `stateText`, nicht `running[p.key]`; ProgressView.
+- ios/App/Views.swift – Toast als `.overlay` verdeckt Zeile; `safeAreaInset`, Fehlertoasts schließbar.
+- ios/Common/DeployActivity.swift + widgets/DeployWidget.swift – Fortschritt `ProgressView(timerInterval:)`, Link „Domain öffnen“.
+- ios/App/Intents.swift – `ProjectEntity`/`EntityQuery`, `OpenIntent`, `IndexedEntity`.
+- „Deploy vorbereiten“-`OpenIntent` (nur Bestätigung öffnen, Face ID Pflicht).
+- ios/test.sh – `Spoken.*`, `PhoneStore.sorted`, `notifyChanges`, `Background.listAge`, `QuickActions` testbar machen.
+- Keychain-Migration und `errSecMissingEntitlement`-Rückfall hinter Protokoll testen.
+- ci.yml – Smoke-Test `-demo -open …` iPhone/iPad, Standard und AX5.
+- ios/AppStore/en.md+de.md – Beschreibung nennt Live Activities, Shortcuts, Spotlight, Handoff, Control Center nicht.
+- ios/AppStore/*.md – Schlüsselwörter ohne Dubletten zum Titel.
+- PhoneStore.swift – Festes 20-Minuten-Limit: Docker-Builds auf Render dauern länger, die Meldung "kein Endstand" ist dann falsch.
+- RecentDeploysView.swift – Es werden nur die 8 zuletzt aktiven Projekte gelesen, der Leerzustand sagt aber "Keine Deploys in den letzten 7 Tagen"; Projekte ab Platz 9 …
+- SettingsView.swift – Der Schalter heißt "Melden, wenn etwas wartet oder fehlschlägt", meldet aber auch "ist live"/"wieder live" (PhoneStore.swift) und abgelehnte …
+- PhoneStore.swift – Ohne Gerätecode setzt `unlock()` einfach `locked = false`: "Beim Öffnen entsperren" ist an und schützt nichts, ohne Hinweis.
+- Views.swift – `UIScreen.main.isCaptured` ist seit iOS 16 veraltet und meint bei Stage Manager/externem Display den falschen Bildschirm.
+- Views.swift + pbxproj:226 – `openKey`/`confirmDeployKey` liegen im geteilten Store; bei mehreren Stage-Manager-Fenstern springen alle Fenster auf dasselbe Projekt und …
+- LiveDeploy.swift – `try? Activity.request` verschluckt Fehler.
+- DeploySnapshot.swift + DeployWidget.swift – `filtered(...)` lässt `saving` unverändert: das gefilterte Widget zeigt bei "nur Vercel"/"nur Fehler" die Gesamt-Ersparnis …
+- PhoneStore.swift – Es gibt genau einen Meldungsplatz. Bei "Alle deployen" überschreibt jedes Ergebnis das vorige; nur das letzte Projekt wird gemeldet.
+- PhoneStore.swift – `LogMask.mask` (13 Regex × bis 2000 Zeilen) läuft synchron im `@MainActor`-`buildLog`.
+- PhoneStore.swift – `Background.readLast()`/`writeLast` (JSON aller Projekte, Datei, xattr) laufen bei jedem Laden synchron auf dem MainActor.
+- PhoneStore.swift – `writeSnapshot` (Encode, alte Datei lesen, atomar schreiben, xattr) auf dem Main Thread, auch in `simulate` (:808).
+- PhoneStore.swift – `reload()` wartet auf ein laufendes Laden mit einer 200-ms-Schleife.
+- RecentDeploysView.swift – Die Verläufe der 8 Projekte werden nacheinander gelesen (`await` in `for`).
+- Views.swift + PhoneStore.swift – Bei jedem `.active` leert `forgetKeptTokens()` den Cache; der nächste `body` liest bis zu vier Keychain-Items synchron auf dem Main …
+- PhoneStore.swift – `teamCache = nil` bei jedem `loadVercel`: ein zusätzlicher `/v2/teams`-Aufruf bei jedem Laden, auch im 22-s-Hintergrundbudget.
+- PhoneStore.swift – Jedes Deploy-Ende und jede Render-Aktion liest ALLE Projekte neu (bis ~100 Aufrufe).
+- PhoneStore.swift – `follow` wartet vor dem ersten Poll auf `history(...)` (bei Vercel zwei Aufrufe); mit `async let` parallel starten.
+- Clients.swift – `Vercel.history` ruft `productionId` und die Liste nacheinander; `async let`.
+- PhoneStore.swift – `deployMany` startet alle Builds gleichzeitig als lose `Task`s: Vercel/Render-Parallelitätslimits und 429 treffen die letzten.
+- LiveDeploy.swift – Jedes `update`/`end` ist ein loser `Task`; die Reihenfolge ist nicht garantiert.
+- PhoneStore.swift – Der `NWPath` wird nur auf `satisfied` ausgewertet, `isConstrained` (Datensparmodus) und `isExpensive` nicht.
+- DeployCenterApp.swift – `earliestBeginDate` ist immer +20 min.
+- PhoneStore.swift – Offline während `follow` läuft die Schleife mit Fehlern weiter (alle 6-30 s ein Netzversuch).
+- Clients.swift – Pfadsegmente aus API-Antworten (`repo`, `sha`, Projekt-IDs) gehen unkodiert in URLs.
+- Clients.swift – Kein `URLSessionTaskDelegate`: Weiterleitungen werden ungeprüft gefolgt.
+- Info.plist – Kein `NSAppTransportSecurity`/`NSPinnedDomains`.
+- PhoneStore.swift – `evaluatedPolicyDomainState` wird nie gespeichert.
+- Views.swift – `deploycenter://deploy?key=` öffnet die Bestätigung aus jedem Link (Webseite, Nachricht); die Herkunft wird nicht geprüft.
+- SettingsView.swift + Clients.swift – Fein granulare GitHub-Token senden kein `X-OAuth-Scopes`, es gibt also gar keine Schreib-Warnung.
+- Keychain.swift – Tokens liegen mit `AfterFirstUnlock`, also auch bei gesperrtem Gerät lesbar.
+- LogMask.swift – Neuere Vercel-Präfixe `vcp_`/`vci_`/`vca_`/`vcr_` fehlen in der Regel (und in `af_mask`, mit dem die Fixture verglichen wird); #657 nennt nur den …
+- DeployWidget.swift – Die erweiterte Dynamic Island zeigt keinen Fortschritt (nur der Sperrbildschirm, :784-787).
+- SettingsView.swift – `guarded` lässt den Schalter beim Ausschalten bis zum Face ID unverändert; bei Abbruch springt er ohne Ansage zurück.
+- Assets.xcassets/AccentColor.colorset/Contents.json – Die Akzentfarbe ist leer (System-Blau) ohne Variante für "Kontrast erhöhen"; eine definierte Farbe mit …
+- RecentDeploysView.swift – Die Zeilen der Zeitleiste sind nicht antippbar.
+- RecentDeploysView.swift + DeployTimeline.swift – Zeitraum (7 Tage), Menge (60) und Projekte (8) sind fest; Filter "nur fehlgeschlagen", Plattform und Projekt fehlen.
+- Views.swift (widgets) – Es gibt kein `deploycenter://log?key=`.
+- DeployCenterApp.swift, Notes.swift – Beide Anfragen fordern `.alert/.sound/.badge` hart.
+- SettingsView.swift – Es gibt keine "Testmitteilung senden".
+- PhoneStore.swift – Der Text der Mitteilung ist nur "X wartet": Commits, PRs und Alter ("3 Commits, 2 PRs, seit 2 Tagen") stehen in `projects`, fehlen aber im Text. (#544 …
+- ProjectRow.swift – Die Bestätigung nennt Commits und Kosten, aber nicht die übliche Dauer ("dauert meist 3 Min"), obwohl `BuildTime.typical` (Clients.swift) schon da ist …
+- PhoneStore.swift – Entsperren (:175) und gleich danach Deploy fragen zweimal nach Face ID.
+- Project.swift – `Group` kennt nur Attention/Waiting/Live: pausierte Render-Dienste und GitLab-Projekte ("nicht geprüft") stehen unter "Aktuell" und wirken gesund.
+- Views.swift – Auf breiten iPads öffnen Build-Log und Verlauf per Push in der Detailspalte.
+- ProjectList.swift – Die Suche trifft Name, Repo, Domain, Plattform; Commit-Titel (`headMsg`, `liveMsg`, `pendingTitles`) und SHA nicht. "In welchem Projekt steckt …
+- QuickActions (DeployCenterApp.swift) – Nur "Projekt öffnen" und "Aktualisieren".
+- RecentDeploysView.swift – Die Zeitleiste lässt sich nicht teilen.
+- widgets/DeployWidget.swift – Die Control-Widgets sind nicht konfigurierbar.
+- Clients.swift/PhoneStore.swift – Die App warnt vor Auto-Deploy (ProjectList.swift), kann es aber nicht abschalten. [Rest offen]
+- LiveDeploy.swift – Am Ende nur `end(...)`, keine `AlertConfiguration`.
+- FailureHint.swift – `topics` sind die Meldungen der Mac-App (Vercel-CLI, `gh auth`, Deploy-Fenster, Anthropic-Schlüssel) und kommen in einem Build-Log nie vor.
+- DeployHistory.swift + Clients.swift – `DeployRecord` kennt keinen Auslöser.
+- Clients.swift – "In Vercel öffnen" je Deploy der Historie über `inspectorUrl` und "Deploy-URL kopieren" fehlen.
+- Project.swift + Clients.swift – `dashboardURL` gibt es nur für Render ("Vercels Adresse braucht den Team-Slug"), `resolveTeam` liest die Teams aber schon: `slug` …
+- Clients.swift – Vercel-Preview-Deploys sind unsichtbar (`target=production` überall).
+- ProjectDetail.swift (neuer Abschnitt) – Aus den gecachten Historien (`HistoryCache`) "Diese Woche: 14 Builds ≈ 46 Min." je Projekt, mit Hinweis auf Auto-Deploy.
+- Notes.swift (Kategorie `waiting`) – Eine lokale Erinnerung "Um 18:00 ans Deployen erinnern" (`UNCalendarNotificationTrigger`, Aktion "Mit Face ID deployen") ersetzt den …
+- DeployCenterApp.swift – Die "live"-Mitteilung (PhoneStore.swift) hat keine Aktion "Seite öffnen" (Domain per `.foreground`-Aktion).
+- Intents.swift (neu) – `FailureExplainIntent` "Warum ist X fehlgeschlagen?": liest die erste Fehlerzeile und spricht `FailureHint`.
+- PhoneStore.swift – Die Zustandsmaschine von `follow` (ready, STAGED, deactivated, eigener und fremder Abbruch, 401, 404 in den ersten 15 s) steckt in der UIKit-Klasse …
+- Clients.swift – Keine Fixture für Paginierung (`until`, `cursor`), die 1000er-Grenze samt Hinweis und den `latestDeployments`-Rückfall.
+- Clients.swift – `Vercel.resolveTeam` mit 0, 1 und mehr als 1 Teams; `PhoneStore.vercelTeam` ist daran gekoppelt (#405 ✅ ohne Test).
+- widgets/DeployWidget.swift – Ein Test, der für `spoken(w)` jede im Layout sichtbare Zahl (Ersparnis, Gebaut, Fehler) im gesprochenen Satz verlangt, hätte Punkt 46 …
+- ios/Tests – Eine Kontrast-Prüfung rechnet das WCAG-Verhältnis der Farbkonstanten (`warningText` 0.62/0.30/0 auf Weiß/Schwarz) und hält die behaupteten 4,5:1.
+- DeployCenterApp.swift – Das Hintergrund-Rennen (Budget gegen `reload`) ist nur in `run()` verdrahtet; `withBudget(_:body:)` auslagern und mit künstlich langsamer Sitzung …
+- PhoneStore.swift – Acht `switch p.provider` mit je einem Vercel- und Render-Aufruf.
+- PhoneStore.swift – `running`, `deployIds`, `userCanceled` sind drei Dictionaries nach Projektschlüssel mit verstreuten `defer`-Aufräumzeilen (:514,550,561,602,632).
+- SettingsView.swift, PhoneStore.swift, Notes.swift – Die UserDefaults-Schlüssel ("notify", "lockOnOpen", "biometricsOnly", "noSpotlight", "demo") stehen als Literale an …
+- FailureHint.swift, PhoneStoreInfo.swift – Die GitHub-URL des Repos steht zweimal im Code (Docs-Basis, Issue-Vorlage); ein Umzug lässt Links in ausgelieferten Versionen …
+- PhoneStore.swift (896 Zeilen) – Schlüssel, Sperre, Laden, Deploy-Fluss, Mitteilungen, Snapshot und Badge in einer `@MainActor`-Klasse, die `ios/test.sh` wegen UIKit …
+- ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json – Nur ein 1024-px-Bild: keine Dunkel- und Getönt-Varianten (iOS 18).
+- ios/App/Clients.swift — offene PRs werden ohne Basis-Branch gezählt, auch PRs gegen andere Branches
+- ios/App/Clients.swift — compare liefert höchstens 250 Commits, die ältesten zuerst; suffix(20) zeigt dann nicht die neuesten, obwohl die Ansicht "Newest first" sagt
+- ios/App/Clients.swift — PR-Nummer wird aus dem ersten "(#n)" der ganzen Commit-Nachricht gelesen, auch Issue-Verweise zählen
+- ios/App/Clients.swift — laufende Builds werden nur unter den neuesten 100 Deployments gesucht (Verdacht)
+- ios/App/Clients.swift — "Auto-Deploy an" folgt nur aus der Git-Verbindung; vercel.json oder ein Ignore-Schritt bleiben unbeachtet (Verdacht)
+- ios/App/Views.swift — confirmDeployKey wird gelöscht, bevor feststeht, dass das Projekt geladen ist; der Link "Deploy vorbereiten" geht dann wortlos verloren
+- ios/App/DeployCenterApp.swift — deploycenter://deploy mit unbekanntem Projekt setzt eine leere Auswahl ohne Hinweis
+- ios/App/PhoneStore.swift — Rollback-Läufe werden nicht gemerkt; nach App-Ende fehlt jede Verfolgung und Ergebnis-Mitteilung
+- ios/App/PhoneStore.swift — war die App länger angehalten, läuft die Frist ab und meldet "kein Endzustand" ohne letzte Abfrage
+- ios/App/PhoneStore.swift — beim Vergessen eigener Schlüssel bleibt der Verlaufs-Cache, wenn Mac-Schlüssel bleiben (Verdacht)
+- ios/App/SettingsView.swift — "Testen" prüft die Form der Vercel-Team-ID nicht; Tippfehler zeigen sich erst als leere Liste (Verdacht)
+- ios/App/DeployCenterApp.swift — "Heute stumm" aus der Mitteilung ist in den Einstellungen weder sichtbar noch rückgängig zu machen
+- ios/App/PhoneStore.swift — Mitteilungen lassen sich nicht nach Art (nur Fehler / auch "wartet") oder Projekt einstellen
+- ios/App/ConnectMac.swift — lässt sich die Kameraausgabe nicht hinzufügen, bleibt das Bild schwarz ohne Erklärung
+- ios/App/ProjectList.swift — Suchbereiche haben kein "Wartend"
+- ios/App/Project.swift — "Im Dashboard öffnen" gibt es nur für Render, Vercel-Projekte haben keinen Weg ins Dashboard
+- ios/App/ProjectDetail.swift — Release-Notes der wartenden Commits lassen sich nicht teilen (CLI kann es)
+- ios/App/ProjectList.swift — Projekte lassen sich am iPhone nicht zurückstellen wie mit snooze in CLI, VS Code und Raycast
+- ios/App/Views.swift — Kennzahlen der Übersicht sind nicht antippbar (Verdacht)
+- ios/App/DeployHistory.swift — findet der Log-Filter nichts, bleibt die Fläche leer
+- ios/App/DeployHistory.swift — die Log-Ansicht zeigt nur den Ausschnitt um den Fehler
+- ios/App/RecentDeploysView.swift — System-Rot und -Grün für kleinen Text liegen unter 4,5:1, obwohl Contrast.swift passende Farben hat
+- ios/App/RecentDeploysView.swift — Ladefehler der Verläufe werden verschluckt, die Liste wirkt vollständig
+- ios/App/HealthViews.swift — Ausfallzeilen sind nicht antippbar
+- ios/App/Overlays.swift — die Erfolgsmeldung verschwindet nach 5 s und führt nirgendwohin
+- ios/App/Intents.swift — Siri und Kurzbefehle kennen keine Frage nach Ausfällen oder Fehlschlägen
+- ios/App/ProjectList.swift — iPhone zeigt keinen Speed-/PR-Stand
+- ios/App/ProjectDetail.swift — Risiko nur am Mac
+- ios/App/ProjectDetail.swift — Fehler unterwegs nicht behebbar
+- ios/App/DeployTimeline.swift — Kein Tagesüberblick
+- ios/App/FailureHint.swift — Hinweis nicht weitergebbar
+- ios/App/LiveDeploy.swift — Live Activity nur je Deploy
+- ios/App/Intents.swift — Siri kennt kein „was ging heute live“
+- ios/App/Notes.swift — Idee unterwegs landet nirgends
+- ios/App/SettingsView.swift — Kein Demo-/Maskier-Schalter beim Zeigen
+- shared/DeploySnapshot.swift — Snapshot kennt keinen Autopilot-Zustand
+- ios/App/Views.swift — Log am iPhone ohne Suche
+- ios/App/DeployCenterApp.swift — App-Sperre ohne Karenz
+- ios/App/Project.swift, ios/App/Clients.swift — ein neues Feld nach einem Update verwirft die ganze gespeicherte Liste und Historie (`keyNotFound` bei Feldern mit …
+- widgets — der erste Eintrag der Zeitleiste trägt die Zeit des Schnappschusses, nicht die des Laufs, also rechnet „vor x min“ ab dem falschen Punkt
+- ios/App/Project.swift — ein neues Bool-Feld mit Standardwert verwirft nach einem Update die gespeicherte Liste (`keyNotFound`); braucht ein eigenes `init(from:)` über …
+- QR-Code enthält Schlüssel im Klartext. Base64-JSON ist für jede Kamera lesbar; optional mit einem auf dem Mac angezeigten Kurzcode verschlüsseln (z. B. 6 Ziffern, HKDF + …
+- Codable statt `[String: Any]`. Kleine Decodable-Typen für Vercel/Render/GitHub machen Pfadfehler (`"targets.production.id"`) zu Compile-Fehlern. (ios/App/Clients.swift) …
+- Ausblenden und Anheften vom Mac übernehmen. `hidden`/`pinned` der Mac-App über die bestehende Verknüpfung oder iCloud-KVS mitgeben. (shared/PhoneLink.swift)
+- Swipe-Aktionen. Nach links „Deployen“, nach rechts „Domain öffnen“. (ios/App/Views.swift) [Rest offen]
+- Render-Deploy mit Cache leeren. Option `clearCache: "clear"` im Bestätigungsdialog für hängende Builds. (ios/App/Clients.swift)
+- Apple-Watch-Komplikation. Ein watchOS-Widget mit der PR-Zahl aus demselben Snapshot-Format (shared/). (shared/DeploySnapshot.swift)
+- Gemeinsame Secret-Fixture für alle Maskierer. Eine Datei `tests/fixtures/secrets.txt` mit Erwartung, gegen die Swift (LogTools), TypeScript (vscode/log.ts) und bash … [Rest offen: noch nicht gegen die Fixture, app/ gehört anderen]
+- Seite „iPhone and iPad“ zum Launch vorbereiten. [Rest offen]
+- iPad mit Tastatur und Stage Manager. Tastenkürzel wie am Mac, Liste und Details nebeneinander und mehrere Fenster in Stage Manager. [Rest offen]
+- (Kopfzeile ListHeadline; ⏭ Deploy-Zähler heute: die App liest keine Deploy-Zahlen je Tag) Kopfzeile wie die Mac-App: „15 warten · 1 Fehler · 324 Deploys heute (262 … [Rest offen]
+- (Buchstaben-Avatar mit festen Farben; ⏭ Favicon-Abruf: die App spricht nur mit den drei Anbieter-Hosts, check-hosts.py) Projekt-Icons (Favicon der Domain, gecacht … [Rest offen]
+- (die Render-API nennt keine Build-Schritte) Fortschrittsbalken „2/4“ für laufende Render-Builds.
+- (NavigationSplitView ist schon da; Gruppen-Seitenleiste braucht eine eigene Designrunde) iPad: Seitenleiste mit Gruppen, Dreispalten-Layout.
+- (mehrere Fenster brauchen UISceneSession-Support, riskant für den Deploy-Ablauf) iPad: Mehrere Fenster (Projekt in neuem Fenster öffnen).
+- (Kontextmenü mit Aktionen vorhanden; eine Vorschau-Ansicht fehlt, kleiner Nutzen) Kontextmenü mit Vorschau (Peek) auf eine Zeile.
+- (kein Deploy-Verlauf für alle Projekte auf dem Gerät) Sparkline „Deploys pro Tag“ im Kopf.
+- (Ledger gibt es nur auf dem Mac) „Ersparnis seit …“-Zeile wie Mac (Ledger).
+- (Kosten liegen nur auf dem Mac) Kosten-Zeile „Builds 7 Tage $X“.
+- Domains, TLS-Ablauf, DNS-Status des Projekts.
+- Health-Check der Live-URL (Status, Antwortzeit) mit Verlauf.
+- Freeze-Fenster anzeigen und vor Deploy warnen.
+- Secrets-Scan der wartenden Commits vor Deploy anzeigen.
+- Token-Ablauf/Rechte prüfen und vorwarnen. [Rest offen]
+- Mehrere Konten/Teams je Anbieter, Umschalter.
+- Ruhezeiten / Fokus-Filter je Projektgruppe.
+- Zeitkritische Mitteilung nur bei Prod-Fehler.
+- Hinweis TLS/Domain läuft bald ab.
+- Hinweis Kostenbudget überschritten.
+- Apple-Watch-Komplikation mit Fehlerzahl (eigenes Ziel, später).
+- (braucht iCloud-Berechtigung und Entitlement; die Einstellungsdatei F92 deckt den Umzug ab) iCloud-Sync von Anheften/Stumm/Notizen (optional).
+- (Netlify/Fly/Railway brauchen neue API-Hosts und Prüfregeln; eigener Auftrag) Weitere Anbieter wie Mac: Netlify, Fly, Railway (nur lesen zuerst).
+- (braucht eine Mac-Brücke, die es noch nicht gibt) Claude-Sessions-Übersicht (wie „Claude: 38 done“) lesend über Mac-Brücke.
+- Parallele Abrufe je Anbieter mit TaskGroup und Abbruch.
+- ETag/If-None-Match-Caching wo die APIs es können.
+- Bildcache für Icons mit Größenlimit.
+- Speicher bei 200 Projekten prüfen (Demo mit vielen Projekten).
+- Snapshot-Tests aller Hauptansichten (smoke.sh) in hell/dunkel.
+- Lokalisierung: alle Texte in L(en, de), check-strings grün.
+- Barrierefreiheit-Audit (Kontrast 4,5:1, Tap-Ziele 44 pt) für alle neuen Ansichten.
+- Fehlertexte einheitlich über FailureHint.
+- Absturzsichere JSON-Decodierung (unbekannte Felder/Zustände).
+- App-Store-Texte und Screenshots aktualisieren (AppStore/, check-appstore.py).
+- Bereitschaft (`oncall`) anzeigen.
+- Vergleich zweier Deploys (Commits dazwischen).
+- Modell und Anzeige für Felder, die die CLI schon sendet (`check-phone-feed.py --unread`): `budget.lines`/`linesTotal` (D77: „atlas: Prognose 142 % der Linie“, `warning` …
+- Deploy-Bestätigung warnt im Freeze-Fenster (`PhoneFeed.closed(at:)`, Text aus `freeze.reason`; IDEEN-73 17).
+- A30 „Builds 7 Tage $X“ aus `costs` (bei `complete == false` mit „mind.“; das Modell liest `costs`, die Anzeige fehlt).
+- iOS-Test: `phonefeed-future.json` (Version 2, unbekannte Felder, unbekannte `kind`/`state`) dekodiert ohne Fehler.
+- ✅ (`lib/x-phone-feed.sh`, #2150; #2146 war eine Parallelfassung und kam ohne eigene Änderung auf main) `deploys phone-feed --json`: ein versioniertes JSON mit allem, was …
+- ✅ (phone-feed `deploys.total/live/failed`, Tag `deploys.day`) Deploys heute (live, fehlgeschlagen, gesamt) aus dem Journal, lokaler Tag.
+- ✅ (phone-feed `deploys.perDay`/`failedPerDay`, 14 Tage) Tageszahlen für eine Sparkline.
+- ✅ (phone-feed `costs` (Build-Minuten und Kosten von 7 Tagen) und `savings` (aus `deploys ledger`, mit `--refresh`)) Ersparnis seit dem Abschalten und Build-Kosten.
+- ✅ (phone-feed `freeze`: closedNow, reason, changesAt, nextReason, rules) Feld `freeze`: aktiv ja/nein, Grund, wann es sich ändert.
+- ✅ (phone-feed `domains` (aus `deploys domains` und `domains-expiry`, mit `--refresh`)) Domains mit Zertifikats- und Registrierungsablauf (`list[host, kind, daysLeft,` …
+- ✅ (phone-feed `oncall`: name, since, swap) Feld `oncall`: wer heute dran ist.
+- ✅ (phone-feed `claude` (aus `deploys desktop-sessions --json`, mit `--refresh`)) Feld `claude`: laufend, wartet, fertig, gestoppt, offen.
+- ✅ (`format`/`version`, Golden-Dateien `ios/Tests/fixtures/phonefeed-v1.json` und `phonefeed-future.json`) Ein älteres iPhone liest, was es kennt; ein neues Feld ist …
+- ✅ (null-Regel, Test in `tests/x/phone-feed.sh`) Unbekannt ist `null`, nie 0 (wie `Today`).
+- ✅ (ohne Optionen nur lokal; Netz nur mit `--refresh`) Nur lokale Dateien lesen, keine Anbieter-Abrufe.
+- ⏭ (kein `--mask`: das iPhone verbirgt Namen selbst, „Projektnamen verbergen“ in den Einstellungen) Namen maskieren.
+- ✅ (`scripts/check-phone-feed.py`, in `scripts/precheck.sh`) Prüfung, dass das Swift-Modell nur Felder liest, die die CLI sendet; `--unread` nennt, was das Modell noch …
+- ✅ (`shared/PhoneFeed.swift`, #2162) Swift-Modell `PhoneFeed` (Foundation, alles optional) in `shared/`.
+- iPhone zeigt Zähler, Kosten, Freeze, TLS, Bereitschaft, Claude in der Kopfzeile und in Insights. [Rest offen]
+- Deploy-Frage warnt im Freeze-Fenster (Text aus `freeze.reason`).
+- Mitteilung „Zertifikat läuft in 7 Tagen ab“ aus dem Feed, einmal je Domain und Woche.
+- ✅ (`deploys phone-feed status` nennt `bytes`; Test in `tests/x/phone-feed.sh`: Golden-Feed unter 4000 Bytes) Größenlimit: Feed unter 4 KB (Keychain-Items synchronisieren …
+- ✅ (`docs/CLI.md` „phone-feed“, Liste in IDEEN-72 „Offen für Mac (Brücke)“; Beispiel: die Golden-Datei) Doku des Formats mit Beispiel und Versionsregel.
+- ⏭ (das iPhone kennt den Freeze nur für alle Projekte (`freeze.closedNow`); `rules[].projects` aus dem Feed liest es noch nicht, ein Filter zeigte alle oder keins) …
+- Swipe-Aktionen abschaltbar (Lehre aus PagerDuty: versehentliches Auslösen).
+- Langer Druck auf die Kopfzeile kopiert die Zusammenfassung als Text.
+- „Seit dem letzten Öffnen neu“-Trenner in der Liste.
+- Logik „neu seit“: Vergleich zweier Listen-Schnappschüsse (rein).
+- Leerer Zustand „Alles live“ mit Zeit seit dem letzten Fehler.
+- Filter „nur Produktion mit Domain“. Ort: `ListQuery.swift`, Chips.
+- Zeile zeigt „autofix arbeitet“ (Feld `autofix` gibt es im Snapshot schon).
+- Zeile zeigt Risiko-Punkt aus `autopilot.risks`.
+- Projekt-Notiz als Symbol in der Zeile, wenn eine offen ist.
+- Pull-to-refresh nennt, welcher Anbieter langsam war.
+- Reihenfolge „Fehler, dann Freeze, dann wartend“ als reine Sortierregel mit Test.
+- Schnellfilter per Wischen über die Chips. Ort: `ListExtras.swift`.
+- VoiceOver-Ansage, wenn ein Fehler neu dazukommt (`AccessibilityNotification.Announcement`).
+- Liste merkt Scroll-Position beim Wechsel ins Detail und zurück (iPhone).
+- TLS-Ablauf der Domain im Detail aus dem Feed (72-B42 ⏭ jetzt über den Mac).
+- Freeze-Hinweis im Detail über dem Deploy-Knopf.
+- Incident-Zeitachse: Deploy → Fehler → Rollback → grün.
+- Logik dafür: Zeitachse aus Verlaufseinträgen (rein, testbar).
+- Badge „schon zurückgerollt“ an einem fehlgeschlagenen Deploy.
+- Commits zwischen live und dem gewählten Verlaufseintrag (GitHub compare, nur lesen).
+- Build-Log: Zeilen falten (Abhängigkeiten installieren).
+- ✅ (`LogSections` in `ios/App/HistoryInsight.swift`, Tests in `ios/Tests/main.swift`; das Falten (48) folgt auf dem Mac) Logik: Log-Abschnitte erkennen (install, build …
+- Fehlerzeile hervorheben mit Erklärung aus `FailureHint`.
+- Kosten dieses Projekts im Monat (aus dem Feed, wenn der Mac es kennt).
+- Domain-Liste mit DNS-Status aus dem Feed (Mac prüft, iPhone zeigt).
+- „Wer hat zuletzt deployt“ (Ersteller des Deploys, wenn der Anbieter ihn nennt).
+- PR-Vorschau öffnet die Vorschau-URL im In-App-Browser (SFSafariViewController, keine Cookies der App).
+- Teilen des Status-Bilds mit Dunkel-Variante. Ort: `StatusCard.swift`.
+- Detail zeigt „im Freeze-Fenster deployt“ an Verlaufseinträgen.
+- ✅ (`PhoneFeed.closed(at:)` in `shared/PhoneFeed.swift`: bekannt bis zur nächsten Änderung des Fensters, sonst nil; Tests in `ios/Tests/main.swift`) Logik: liegt ein …
+- Detail-Kopf zeigt die Gesundheitsnote mit Erklärung beim Tippen.
+- Notiz-Vorlage „Post-Mortem“ nach einem Rollback.
+- Deploy-Frage nennt Freeze und Bereitschaft („Bereitschaft heute: A“).
+- Deploy nur, wenn der Mac es erlaubt (Feed-Feld `deployAllowed`, z. B. Beobachter-Modus).
+- ✅ (`pf_readonly` in `lib/x-phone-feed.sh`: `readonly: {on, by}`; `PhoneFeed.ReadOnly`; das Sperren auf dem iPhone ist 62 (Mac)) Feed-Feld `readonly` (Mac im …
+- Face ID mit `LAContext.localizedFallbackTitle` leer bei „Nur Biometrie“.
+- `LAContext.evaluatedPolicyDomainState` merken: neue Gesichter/Finger
+- Schlüssel mit `SecAccessControl(.biometryCurrentSet)` als Option „Schlüssel nur mit Face ID“.
+- Rollback-Frage zeigt „im Freeze-Fenster“ deutlich rot.
+- Abbrechen-Frage nennt die bisherige Bauzeit. Ort: `Asks.swift`.
+- Protokoll „vom iPhone gestartet“ in den Mac-Journal (über Deploy-Metadaten, kein Server).
+- ⏭ (braucht erst 69: das iPhone schreibt noch kein `source` in die Deploy-Metadaten) CLI zeigt in `deploys journal` Deploys mit `source: iphone` (meta).
+- Gesperrte Aktion bei laufendem Anruf (Kein Deploy während CallKit aktiv).
+- Rückgängig-Fenster zeigt Countdown in der Dynamic Island.
+- Fehlertext bei 403 nennt den fehlenden Scope des Schlüssels. [Rest offen]
+- ✅ (`docs/IPHONE.md` „What each key is used for“) Tabelle der nötigen Rechte je Aktion in der Doku. Ort: `docs/IPHONE.md`.
+- Hinweis, wenn das Gerät keinen Code hat (vor dem ersten Deploy, nicht erst beim Tipp).
+- Promote einer fertigen Vercel-Vorschau zu Produktion (Face ID).
+- „Erneut deployen“ für den letzten fehlgeschlagenen Commit (Face ID).
+- Zustell-Selbsttest „Test-Mitteilung senden“ mit Diagnose (Erlaubnis, Fokus, Zusammenfassung).
+- Logik: Diagnose aus `UNNotificationSettings`-Werten als reine Funktion (Aufzählung als Text).
+- Hinweis, wenn Mitteilungen in der geplanten Zusammenfassung landen (`scheduledDeliverySetting`).
+- Freeze-Beginn und -Ende als passive Mitteilung.
+- TLS-Ablauf in 14/7/1 Tagen. Ort: `PhoneStoreNotes.swift` (Feed).
+- Kosten über Budget (aus dem Feed). Ort: `PhoneStoreNotes.swift`.
+- Claude-Session wartet seit 30 min auf dich (aus dem Feed).
+- Mitteilungs-Aktion „Gesehen“ (setzt gelesen in der Inbox, ohne App zu öffnen).
+- Eigene Töne je Art (Fehler/Info), wählbar. Ort: `Notes.swift`.
+- Regel: Fehler einer Produktions-Domain → `.timeSensitive`, nur wenn die Berechtigung da ist (Logik).
+- Mitteilung nennt bei „Namen verbergen“ nur die Zahl („2 Projekte fehlgeschlagen“).
+- Inbox-Eintrag öffnet das Projekt direkt. Ort: `NoteInboxView.swift`.
+- ✅ (schon da: `NoteInbox.searched`, Test in `ios/Tests/main.swift` „inbox: search“) Inbox-Suche als reine Funktion mit Test.
+- Abendbericht nennt Kosten des Tages (Feed). Ort: `MorningSummaryNote.swift`.
+- Morgenbericht nennt Bereitschaft und Freeze des Tages.
+- ✅ (`MorningSummary.text(…, closed:)`: „Deploys gesperrt“, wenn etwas wartet; Bereitschaft bleibt draußen, weil ein Name keine Rolle ist.
+- Stumm für die Dauer eines Fokus „Schlafen“ automatisch.
+- Gruppierung „Zusammenfassung“: drei Fehler in 5 min
+- Logik für die Bündelung (Fenster, Zähler). Ort: `ios/App/NotePlan.swift`.
+- Live Activity per Push starten, wenn der Mac einen Deploy beginnt (push-to-start).
+- Phase als Fortschrittsring (Warteschlange, Build, Deploy) in der kompakten Ansicht.
+- Restzeit aus `HistoryInsight.remaining` in der Live Activity.
+- Ende-Zustand „live“ bleibt 15 min, „fehlgeschlagen“ 1 h mit Knopf „Log“.
+- Rollback-Activity in Orange statt Blau. Ort: `LiveActivityWidget.swift`.
+- Live Activity zeigt die Zahl der Commits, die live gehen.
+- ✅ (schon da: `LiveDeploy.content` setzt `staleDate` 90 s nach jeder Aktualisierung, `DeployActivity.staleAfter`) Stale-Date setzen, damit eine hängende Activity nicht …
+- ⏭ (absichtlich nicht: das Stale-Date heißt „die App verfolgt nicht mehr“ und kommt 90 s nach der letzten Aktualisierung; aus der Bauzeit × 3 bliebe eine nicht mehr …
+- Incident-Activity: ein Fehler in Produktion bleibt als Activity, bis er grün ist (wie Better Stack).
+- Smart-Stack-Relevanz der Activity bei Fehler höher.
+- Activity auf dem iPad und Mac (iOS-App auf Apple-Silicon-Mac).
+- Activity zeigt bei „Namen verbergen“ keinen Domain-Link (gibt es) und keinen Commit-Titel.
+- Knopf „Folgen beenden“ in der Activity. Ort: `ios/Common`.
+- ✅ (schon da: `LiveDeploy.batchWords`, „3 von 7 live“) Gebündelte Activity zeigt „3 von 5 live“.
+- ✅ (`ActivityWords.batch` in `ios/App/NoteRules.swift`, Test in `ios/Tests/main.swift`) Text „3 von 5 live“ als reine Funktion mit Test.
+- Widget „Heute“ auf dem iPhone mit Zählern aus dem Feed.
+- Sperrbildschirm-Widget „Freeze bis 18:00“. Ort: `widgets/ProblemWidgets.swift`.
+- Sperrbildschirm-Widget „TLS: 6 Tage“. Ort: neues Widget.
+- Widget „Bereitschaft“ (wer, bis wann). Ort: neues Widget, Lehre aus PagerDuty/Datadog.
+- Widget „Ersparnis diesen Monat“. Ort: `widgets/SystemViews.swift`.
+- Widget „Claude-Sessions“ für das iPhone aus dem Feed (gibt es auf dem Mac).
+- Steuerelement „Was ist fehlgeschlagen?“ öffnet den ersten Fehler.
+- Steuerelement „Freeze-Status“ (nur Anzeige). Ort: `widgets/MoreControls.swift`.
+- StandBy: große Ampel mit Nachtmodus (rot getönt).
+- Widget-Fehlerzustand nennt den Grund (`ReadProblem`) in einem Wort.
+- Widget zeigt „Stand vor X min“ ausgegraut ab 30 min.
+- Logik: wann eine Zahl als veraltet gilt, je Widget-Art (rein).
+- Widget-Konfiguration „nur Projekte mit Domain“.
+- Interaktiver Knopf „Als gelesen“ im Fehler-Widget.
+- Accessory-Rectangular mit Sparkline der Woche.
+- Widget-Vorschau in der Galerie mit Demo-Daten aus `DeploySnapshotSample`.
+- Beispiel-Snapshot um Feed-Felder ergänzen (Galerie, Tests).
+- Tönung (tinted Home Screen, iOS 18) für alle Widgets prüfen: `widgetAccentable`.
+- Steuerelement-Symbol je Zustand (grün/rot). Ort: `widgets/WidgetControls.swift`.
+- Widget-Links öffnen die richtige Spalte auf dem iPad.
+- Intent „Ist heute Freeze?“ (liest den Feed). Ort: `SiriExtras.swift`.
+- Intent „Wer hat Bereitschaft?“. Ort: `SiriExtras.swift`.
+- Intent „Wie viele Deploys heute?“. Ort: `Intents.swift`.
+- Intent „Was kostet es diesen Monat?“. Ort: `Intents.swift`.
+- Interaktives Snippet (iOS 26 `SnippetIntent`) für „Was ist fehlgeschlagen?“ mit Knopf „Log öffnen“.
+- App-Entity `ProjectEntity` mit `IndexedEntity` für Spotlight und Apple Intelligence.
+- Kurzbefehl-Ausgabe als strukturierte Werte (Anzahl, Namen) für Automationen.
+- Kurzbefehl-Automation „wenn ich ins Büro komme: Was wartet?“ als Vorlage in der Doku. Ort: `docs/IPHONE.md` (Text Cloud).
+- ✅ (`docs/IPHONE.md` „Shortcut ideas“ 1–5) Doku: Kurzbefehl-Rezepte (Morgenroutine, Fokus, NFC-Tag).
+- Siri-Antworten mit maskierten Namen bei „Namen verbergen“.
+- ✅ (`Spoken.feedNotes`, Tests in `ios/Tests/main.swift`; Siri sagt es, sobald `WaitingIntent` es anhängt (Mac)) Gesprochene Sätze für Freeze/Bereitschaft/Zähler (rein …
+- Neue App-Shortcut-Phrasen in `AppShortcuts.xcstrings` + `check-shortcuts.py`.
+- Visual Intelligence: Screenshot eines Build-Logs
+- Spotlight: Projekte mit Status im Untertitel. Ort: `Spotlight.index`.
+- Fokus-Filter „nur Produktion“. Ort: `FocusFilter.swift`.
+- Smart-Stack-Widget auf der Watch über das iPhone-Widget (watchOS 11 relevante Widgets).
+- Mitteilungs-Aktionen funktionieren auf der Watch (Kategorien ohne Foreground für „Gesehen“).
+- iOS-App auf Apple-Silicon-Macs freigeben oder bewusst sperren.
+- visionOS-Kompatibilität (iPad-App im Fenster) prüfen.
+- ✅ (`docs/FAQ*.md` „Gibt es eine Apple-Watch-App?“) Doku: welche Geräte unterstützt werden und warum keine Watch-App.
+- CarPlay: bewusst keine Funktion (Doku). Ort: `docs/IPHONE.md`.
+- Handoff vom iPhone zum iPad mit Scroll-Position.
+- Seitenleiste bleibt (Lehre aus Datadog: entfernte Seitenleiste ist eine Hauptbeschwerde).
+- Drei Spalten: Liste / Detail / Log. Ort: `Views.swift`.
+- Tastaturkürzel ⌘L Log, ⌘⇧D Deploy-Frage (Face ID bleibt).
+- Zeiger-Hover zeigt die Commit-Nachricht. Ort: `ProjectRow.swift`.
+- Drag & Drop eines Projekts in Notizen (Text, maskiert).
+- Wandanzeige (Vollbild) wie Mac (IDEEN-34 #17) für ein iPad an der Wand.
+- Stage Manager: Mindestgröße der Fenster. Ort: `AdaptiveLayout.swift`.
+- Logik der Spaltenwahl nach Breite (rein, mit Test).
+- Externe Tastatur: Pfeile wählen die Zeile. Ort: `ProjectList.swift`.
+- Apple Pencil: nichts (bewusst), Doku. Ort: `docs/IPHONE.md`.
+- Steuerelement-Titel „Projekt wählen“ zeigt einen Namen auf dem Sperrbildschirm; Option „Namen verbergen“ auch dort beachten.
+- Kopierte Live-SHA und Commit-SHA ebenfalls `.localOnly` (heute Universal Clipboard).
+- Regel dafür ergänzen, sobald 183 gebaut ist (Mutant vorbereiten).
+- `ShareLink` der Projektliste als Markdown bei „Namen verbergen“ ausblenden (wie der Domain-Link).
+- App-Umschalter-Abdeckung auch ohne „Beim Öffnen entsperren“ optional.
+- Bildschirmaufnahme erkennen (`UIScreen.isCaptured`) und Log-Ansicht verdecken.
+- QR-Scan: `once`-Kennung merken und doppelte Codes ablehnen (Feld gibt es).
+- ✅ (`ios/Tests/check-qr-rules.py`, in `tests/ios-rule-tests.sh`) Test der QR-Regeln (Alter, Zukunft, Version) als Python-Spiegel der Swift-Regeln.
+- Datenschutz-Manifest: Begründung für `UserDefaults` mit App-Group (1C8F.1) prüfen.
+- ✅ (`tests/x/phone-feed.sh`) `tests/phone-feed.sh`: Fixture-Tests für `deploys phone-feed` (Felder, null statt 0, Größe, Maske).
+- ✅ (`scripts/check-phone-feed.py`) `scripts/check-phone-feed.py`: Swift-Modell ↔ JSON-Schema ↔ CLI-Ausgabe.
+- ✅ (`ios/Tests/fixtures/phone-feed-v1.json`) Fixture `ios/Tests/fixtures/phone-feed-v1.json` für die Swift-Tests auf dem Mac.
+- Swift-Test: ein Feed mit unbekannten Feldern und `version: 9` decodiert.
+- ✅ (über `tests/ios-rule-tests.sh` (in `ci-local.sh` als geänderte Suite)) `check-security.py` in `scripts/ci-local.sh` aufnehmen (über ios-rule-tests).
+- Leistung: Liste mit 500 Projekten unter 16 ms je Bild (Instruments).
+- Snapshot-Tests der neuen Feed-Ansichten (smoke.sh).
+- ✅ (`scripts/check-appstore.py` BUILT) `check-appstore.py`: Feed-Funktionen in den Store-Texten nur nennen, wenn gebaut (Liste der Begriffe).
+- Absturz-Schutz: Feed-Decodierung im Widget mit Zeitlimit.
+- ✅ (`ios/README*.md` (#2142)) Doku-Abschnitt „Sicherheitsregeln des iPhone-Codes“ für Beitragende.
+- ✅ (`ios/README*.md` (#2142)) `ios/README.md`/`.de.md`: neue Prüfungen und wie man sie lokal laufen lässt.
+- ✅ (`docs/WIDGETS-IOS*.md`) `docs/WIDGETS-IOS.md`/`.de.md`: Abschnitt „Der Phone-Feed“ (Format, Version, null-Regel, Größe).
+- ✅ (`docs/IPHONE*.md` „Was der Mac beisteuert“) `docs/IPHONE.md`/`.de.md`: Abschnitt „Was der Mac mitgibt“.
+- ✅ (`docs/CLI*.md`) `docs/CLI.md`/`.de.md`: `deploys phone-feed`.
+- ✅ (Leitfaden EN/DE, Abschnitt 6) Website-Leitfaden „Deploy from iPhone“: Abschnitt Sicherheit (Face ID, Sperrbildschirm, keine Server).
+- ✅ (`ios/AppStore/en.md`, `de.md`) App-Store-Text: Satz zu Freeze, TLS, Bereitschaft vom Mac (erst wenn die iOS-Seite gebaut ist).
+- ✅ (`ios/AppStore/*.md`; dabei korrigiert: die Live-Aktivität nennt mit „Beim Öffnen entsperren“ kein Projekt) App-Store-Text: „Keys stay on this device, Face ID before …
+- Vergleichsseite iPhone-Apps (Rev, Vercelios, Netli.fyi, RenDeploy) sachlich, ohne fremde Marken als eigene.
+- ✅ (`docs/FAQ*.md`) FAQ: „Warum keine Push-Live-Activity?“ (kein Server).
+- ✅ (`docs/FAQ*.md`) FAQ: „Was sieht man auf dem Sperrbildschirm?“.
+- ✅ (`SECURITY.md` „On the iPhone itself“) `SECURITY.md`: Abschnitt iPhone-App (Schlüssel, Face ID, Mitteilungen).
+- ✅ (`site/privacy.html`, `site/datenschutz.html` (Sperrbildschirm genauer; Feed folgt mit der Mac-Seite)) Datenschutzseite: Phone-Feed bleibt in iCloud Keychain, kein …
+- ✅ (schon da: `site/llms.txt` verlinkt /docs/iphone/ und den iPhone-Guide) `llms.txt`: iPhone-Seite verlinken.
+- ✅ (`docs/GLOSSARY*.md`: „Beim Öffnen entsperren“, „Nur Face ID oder Touch ID“) Glossar: Freeze-Fenster, Phone-Feed, Bereitschaft.
+- Feed-Zahlen mit `accessibilityLabel` als ganzer Satz. Ort: `ListExtras.swift`.
+- ✅ (schon da: `ios/App/FeedWords.swift`, Plural, fehlender Teil gibt keine Zeile; Tests in `ios/Tests/main.swift`) Texte für Feed-Werte in beiden Sprachen als reine …
+- Kontrast des Freeze-Banners 4,5:1 (Contrast.swift).
+- Reduzierte Bewegung: keine Sparkline-Animation.
+- Sprachsteuerung: Namen der Knöpfe eindeutig („Deploy Projekt A“).
+- ✅ (schon abgedeckt: `shared/` steht in der Standardliste, `w(`/`L(` werden geprüft; `shared/` hat keine eigenen Textpaare) `check-strings.py` deckt `shared/` mit …
+- Mehrere Vercel-Teams je Schlüssel: Teamliste über `/v2/teams` lesen, alle Teams statt nur `vercelTeam` abfragen. (`ClientVercel.swift`)
+- Kontenumschalter oben in der Liste (Alle / Konto A / Konto B). (`ProjectList.swift`)
+- Konto-Etikett frei wählbar („Kunde Nord“), mit Farbe. (`SettingsView.swift`)
+- Projektzeile zeigt das Konto-Etikett, wenn mehr als ein Konto da ist. (`ProjectRow.swift`)
+- Projekt-ID schließt das Konto ein (`Vercel/<team>/<prj>`), damit Anheften und Stumm je Konto gelten. (`Project.swift`)
+- Render-Owner (Workspace) auswählbar: `/v1/owners` lesen, Filter je Owner. (`ClientRender.swift`)
+- GitHub-Organisationen des Tokens auflisten (`/user/orgs`) und anzeigen, welche das Token sieht. (`ClientGitHub.swift`)
+- Konto pausieren (nicht abfragen, Schlüssel bleibt). (`PhoneStore.swift`)
+- Reihenfolge der Konten (Ziehen), gemerkt. (`SettingsView.swift`)
+- Je Konto eigener Rate-Limit-Zähler in „Limits und Schlüssel“. (`KeyHealthView.swift`)
+- Je Konto eigene Fehleranzeige in der Fußzeile („Konto B: Schlüssel abgelaufen“). (`ListExtras.swift`)
+- Widgets filtern nach Konto (AppIntent-Parameter). (`widgets/FilteredWidget.swift`)
+- QR-Kopplung mit mehreren Konten (Größe prüfen, sonst zwei Codes). (`ConnectMac.swift`)
+- Siri: „Was wartet bei Kunde Nord?“ (Konto als Parameter). (`Intents.swift`)
+- Spotlight-Einträge mit Konto-Etikett.
+- Fokus-Filter je Konto (Arbeit zeigt Firmenkonto, Privat das eigene). (`FocusFilter.swift`)
+- Konto-Wechsel ohne Neuladen aller Konten (Cache je Konto). (`HistoryCache.swift`)
+- Persönliches und Firmen-Konto getrennt sperren (Firmenkonto immer Face ID). (`LockGrace.swift`)
+- Team-Rolle je Vercel-Team anzeigen (OWNER/MEMBER/VIEWER aus `/v2/teams/<id>`). (`ClientVercel.swift`)
+- Render-Rolle je Workspace (Admin/Developer/Viewer aus Owner-Mitgliedern, wenn lesbar). (`ClientRender.swift`)
+- GitHub-Repo-Rechte (`permissions.push`) lesen, für PR-Aktionen. (`ClientGitHub.swift`)
+- Konten-Übersicht „Wer bin ich wo“ (Login, Team, Rolle je Anbieter) als Seite. (`AccountsView`)
+- Warnung, wenn ein persönliches Token für ein Firmenteam genutzt wird (Token-Besitzer ≠ Team-Mitglied mit SSO). (`KeyHealth.swift`)
+- Hobby-Konto erkannt (Vercel `plan`), Hinweis, dass Teamfunktionen fehlen. (`ClientVercel.swift`)
+- Abruf-Reihenfolge: aktives Konto zuerst, andere danach. (`PhoneStore.swift`)
+- Konto-Limit pro Abruflauf (höchstens N parallel), damit Rate-Limits nicht reißen. (`Clients.swift`)
+- Firmen-Konto per MDM vorgegeben (Etikett, Team-ID), Nutzer tippt nur den Schlüssel.
+- Liste „Projekte ohne Konto“ (Snapshot vom Mac, aber kein Schlüssel hier) mit Erklärung. (`PhoneStoreInfo.swift`)
+- Konto-Wechsel per Kurzbefehl (App Intent „Konto anzeigen“). (`Intents.swift`)
+- iPad: Konten als Abschnitte der Seitenleiste. (`ProjectList.swift`)
+- Bildschirmzeit/Arbeitszeit: Firmenkonto außerhalb der Arbeitszeit ausblenden (Einstellung). (`FocusFilter.swift`)
+- Abmelden aller Konten auf einmal („Gerät abgeben“) mit Face ID. (`SettingsView.swift`)
+- GitHub Enterprise Server: eigener API-Host je Konto (nur per MDM freigegeben). (`ClientGitHub.swift`)
+- Gleichzeitige Builds je Konto zählen (Vercel Concurrency) und anzeigen. (`ClientVercel.swift`)
+- Konto-Plan-Limits (Build-Minuten, Concurrency) anzeigen, soweit die API sie nennt. (`KeyHealth.swift`)
+- Zustand „Konto ohne Projekte“ mit Hinweis auf Rechte. (`ProjectList.swift`)
+- Kontoname im App-Umschalter-Schutzbild nicht zeigen. (`LockCover`)
+- Kurzbefehl „Alle Konten prüfen“ (Schlüssel testen). (`Intents.swift`)
+- Abfrage nur der Projekte mit Zugriff (Vercel `projects?teamId`), nicht aller Teams, wenn MDM eingrenzt. (`ClientVercel.swift`)
+- Beobachter-Modus auf dem iPhone: keine Deploy-, Rollback-, Abbruch-Knöpfe. (`SettingsView.swift`)
+- Beobachter-Schalter mit Face ID ausschalten, Einschalten ohne. (`SettingsView.swift`)
+- Fußzeile „Beobachter“ wie auf dem Mac. (`ListExtras.swift`)
+- Teamdatei über `api.github.com/repos/<r>/contents/deploy-center.json` laden (ETag, 10 min Cache). (`ClientGitHub.swift`)
+- Anzeige der geltenden Teamregeln je Projekt im Detail („2 Freigaben nötig, Freeze Fr 14–Mo 8“). (`ProjectDetail.swift`)
+- Besitzer (`owners.json` vom Mac) auf dem iPhone anzeigen.
+- Admin-PIN für Policy-Änderungen am Gerät (zusätzlich zu Face ID), optional per MDM. (`SettingsView.swift`)
+- Geteiltes Gerät (Bereitschafts-iPhone): Modus „Schicht“, Nutzer meldet sich mit eigenem Token an, Abmelden am Schichtende. (`Accounts.swift`)
+- Hinweis „Rolle hier ist keine Zugriffskontrolle; der Schlüssel kann mehr“ wie beim Mac. (`SettingsView.swift`)
+- Erkennen, dass der Schlüssel mehr darf als die Rolle braucht (Deployer-Token bei Beobachter). (`KeyHealth.swift`)
+- Hinweis im Deploy-Dialog, welche Teamregel greift. (`Asks.swift`)
+- Break-Glass: Notfall-Deploy trotz Sperre mit Pflicht-Grund, ins Team-Journal und Audit-Log. (`Asks.swift`)
+- Rolle sichtbar im Kopf der Einstellungen („Rolle: Beobachter · aus MDM“). (`SettingsView.swift`)
+- VoiceOver-Text für Rolle und Sperrgrund.
+- Leerer Zustand „Keine Projekte mit Deploy-Recht“ im Mehrfachauswahl-Modus. (`ListTools.swift`)
+- GitHub-Environments lesen (`/repos/<r>/environments`): Required Reviewers anzeigen. (`ClientGitHub.swift`)
+- Wartende GitHub-Deployments mit „Review pending“ als Zustand. (`ClientGitHub.swift`)
+- Vercel Deployment Protection (Passwort/SSO für Previews) anzeigen. (`ClientVercel.swift`)
+- Teamdatei-Signatur: optional nur Dateien vom Default-Branch mit geschütztem Branch akzeptieren (Branch-Protection lesen). (`TeamFile.swift`)
+- Warnung, wenn Teamdatei kürzlich geändert (letzte 24 h) und von wem. (`ClientGitHub.swift`)
+- Vor jedem Produktions-Deploy vom iPhone dieselbe Freigabeprüfung wie `deploys deploy` (approvals). (`Approvals.swift`)
+- Commit festnageln: geprüfter SHA ist der deployte (Vercel `gitSource.sha`, Render `commitId`). (`LiveDeploy.swift`)
+- Knopf „Freigabe anfragen“ öffnet den PR in GitHub (kein Schreiben aus der App). (`ProjectDetail.swift`)
+- Freigabe-Status je Projekt in der Zeile (Schloss mit 1/2). (`ProjectRow.swift`)
+- Mitteilung „Deine Freigabe wird gebraucht“ (Login ist angefragter Reviewer). (`ClientGitHub.swift`)
+- Liste „Wartet auf meine Freigabe“ als eigene Ansicht. (`ApprovalsView`)
+- Freigeben aus der App: PR-Review „APPROVE“ schreiben (nur mit ausdrücklichem Tipp + Face ID, Token braucht Schreibrecht). (`ClientGitHub.swift`)
+- Freigabe nur mit gesehenem Diff-Überblick (Dateizahl, Risiko) vor dem Knopf. (`Asks.swift`)
+- Ablauf der Freigabe im Detail („gilt noch 5 h“). (`ProjectDetail.swift`)
+- Freigabe durch Team (`@org/team`) zählt über Team-Mitgliedschaft (API `teams/<t>/memberships/<u>`). (`Approvals.swift`) [Rest offen]
+- Freigabe-Fenster: Deploy innerhalb X Minuten nach Freigabe, sonst neu fragen.
+- Freigabe-Status im Widget (Zahl „2 bereit“). (`widgets/`)
+- Live Activity „wartet auf Freigabe“ nach Anfrage. (`ios/Common/DeployActivity.swift`)
+- Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. (`shared/DeploySnapshot.swift`)
+- Hinweis „Freigeber im Urlaub“
+- Zeitstempel der Prüfung im Deploy-Dialog. (`Asks.swift`)
+- Freigabe für „Alle wartenden live stellen“: Liste der gesperrten am Anfang. (`Asks.swift`)
+- Freigabe per Mac-Brücke: Mac prüft, iPhone zeigt Ergebnis (wenn Mac online). (`PhoneLink`)
+- Verweis „Warum gesperrt?“ öffnet Erklärseite mit Regel und Datei. (`ProjectDetail.swift`)
+- Freigabe-Verlauf je Projekt (letzte 10 Deploys mit Freigebern). (`DeployHistory.swift`)
+- Vercel „Promote to Production“ als eigene Aktion mit Freigabeprüfung. (`ClientVercel.swift`)
+- Deploy-Dialog zeigt „freigegeben von A, B“. (`Asks.swift`)
+- Siri „Ist shop freigegeben?“ (`Intents.swift`)
+- Kurzbefehl-Aktion „Freigabe-Status“ für Automationen. (`Intents.swift`)
+- Freigabe-Badge in Spotlight-Eintrag.
+- iPad: Freigabe-Ansicht in zweiter Spalte neben Diff.
+- Freigabe-Ablehnung schreiben (REQUEST_CHANGES) mit Pflichttext. (`ClientGitHub.swift`)
+- Freigabe-Text-Vorlagen („LGTM, Migration geprüft“).
+- Datei-Schutz `completeUnlessOpen`/`complete`. (`AuditLog.swift`)
+- Audit-Log-Ansicht mit Filter (Aktion, Projekt, Zeitraum). (`AuditLogView`)
+- „Gerät abgeben“ fragt, ob Audit-Log vorher exportiert werden soll. (`Wipe.swift`)
+- Anbieter-Audit-Logs lesen: Vercel `/v1/events` (Team-Ereignisse) zeigen. (`ClientVercel.swift`)
+- Render-Audit-Logs (Enterprise-Endpunkt, wenn vorhanden) lesen. (`ClientRender.swift`)
+- GitHub-Org-Audit-Log (`/orgs/<o>/audit-log`, Enterprise) für Deploy-relevante Ereignisse. (`ClientGitHub.swift`)
+- Auto-Deploy wieder eingeschaltet (vom Guard bekannt)
+- Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). (`DeployHistory.swift`)
+- Audit-Eintrag bei Rate-Limit-Sperre? ⏭ kein Sicherheitsbezug.
+- Export nur mit Face ID. (`AuditLogView`)
+- Kurzbefehl „Audit-Log exportieren“ ⏭ (Export ohne Face ID wäre ein Abflussweg).
+- Größe des Audit-Logs in „Daten dieser App“. (`AppDataView.swift`)
+- Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz).
+- Suchfeld im Audit-Log (Projekt, SHA).
+- Kopieren einer Zeile (maskiert).
+- Schlüssel `githubHost` (GHES), nur hier. (`ManagedConfig.swift`)
+- Verwaltete Schlüssel-Übergabe: MDM kann Token als „managed“ Wert setzen? [Rest offen]
+- MDM-Schlüssel für Sprache erzwingen? ⏭ iOS-Sprache je App reicht.
+- AppConfig für iPad-Mehrbenutzer (Shared iPad)? ⏭ Shared iPad nur für Bildung/Unternehmen mit verwalteten IDs; erst prüfen.
+- Logs und Env-Namen in sicherem Feld (Inhalt bei Aufnahme schwarz). (`BuildLogView`)
+- Schlüssel mit `SecAccessControl` `.biometryCurrentSet` (Option „streng+“). (`Keychain.swift`)
+- Zertifikats-Pinning? ⏭ Anbieter wechseln Zertifikate ohne Ankündigung; Risiko des Ausfalls größer als Nutzen; Doku begründet.
+- Hintergrund-Schutzbild auch beim Teilen-Blatt und in Multitasking-Vorschau (vorhanden LockCover) – Prüfung für iPad Stage Manager.
+- Deploy-Bestätigung mit „Halten zum Bestätigen“ statt Tipp (Option). (`Asks.swift`)
+- App-Integrität: App Attest? ⏭ braucht Server.
+- Debugger-Erkennung? ⏭ kaum Nutzen gegen gezielte Angriffe, stört Entwicklung.
+- Fein granulares Token: Repos ohne Zugriff erkennen (404 bei bekanntem Repo vom Mac-Snapshot). (`ClientGitHub.swift`)
+- Vercel-Token-Bereich (Team vs. persönlich) aus `/v5/user/tokens/current` lesen, wenn erlaubt. (`ClientVercel.swift`)
+- Vercel-Token-Ablauf (`expiresAt`) anzeigen und warnen. (`KeyHealth.swift`)
+- Test vor dem Speichern: neuer Schlüssel muss `whoami` bestehen, sonst nicht ersetzen. (`SettingsView.swift`) [Rest offen: kein Aussperren — S — Cloud — KeyPolicy]
+- Schlüssel nur im Arbeitsspeicher, solange nötig (`defer` Nullen von Data-Puffern, soweit Swift erlaubt). (`Keychain.swift`)
+- Einfüge-Erkennung: Zwischenablage nach Einfügen eines Schlüssels leeren (Angebot). (`SettingsView.swift`)
+- Schlüssel-Anzeige nur maskiert mit „Zeigen“ hinter Face ID, 10 s. (`SettingsView.swift`)
+- Hinweis bei gleichem Schlüssel auf vielen Geräten? ⏭ nicht feststellbar ohne Server.
+- GitHub-App-Installation statt Token (kurzlebige Tokens)? ⏭ braucht Server für JWT; Doku begründet. [Rest offen]
+- OAuth-Device-Flow für GitHub (kein Kopieren von Tokens). (`GitHubDeviceFlow.swift`)
+- Token-Widerruf beim Abmelden über API (GitHub OAuth `DELETE /applications/<id>/token` braucht Secret [Rest offen]
+- Vercel-OAuth („Sign in with Vercel“) für Integrationen? ⏭ braucht Integration mit Server-Redirect.
+- Schlüssel-Sperre: falsches Token dreimal (`SettingsView.swift`)
+- Hinweis, wenn Schlüssel kurz nach Mitarbeiter-Wechsel des Owners noch gilt? ⏭ App kennt keine HR-Daten.
+- Token mit SSO-Pflicht ohne Autorisierung erkennen (`X-GitHub-SSO: required; url=…`) und Link zum Autorisieren zeigen. (`ClientGitHub.swift`)
+- Partielle Ergebnisse wegen SSO („2 Orgs ausgeblendet“) in der Fußzeile. (`ListExtras.swift`)
+- Vercel-SSO-Pflicht für Team (`saml.enforced`) erkennen und Hinweis „Token muss nach SSO neu erstellt werden“. (`ClientVercel.swift`)
+- Schlüssel per AirDrop vom Kollegen? ⏭ nie: Schlüssel sind persönlich; Doku sagt es. [Rest offen]
+- Schlüssel-Import aus Datei? ⏭ zu leicht abfließend; nur Tippen, QR vom eigenen Mac, Device-Flow. [Rest offen]
+- Schlüssel in Erinnerungen/Notizen erkannt? ⏭ außerhalb der App.
+- Schlüssel-Test zeigt Antwortzeit je Anbieter (Netzwerkprobleme vs. (`KeyHealth.swift`)
+- Schlüssel-Zustand im Widget (Schloss-Symbol bei abgelaufenem Schlüssel). (`widgets/`)
+- Mitteilung „Schlüssel abgelaufen“ einmal, nicht bei jedem Abruf. (`NotePlan.swift`) [Rest offen: noch nicht verdrahtet]
+- Schlüssel-Felder per MDM sperren (`allowKeyEdit=false`) für vorkonfigurierte Geräte nach Einrichtung. (`ManagedConfig.swift`) [Rest offen: kein Austausch durch Nutzer — S — Cloud — ManagedConfig allowKeyEdit (nur L]
+- Hinweis, wenn Schlüssel ohne Face-ID-Bindung gespeichert (älter als strenger Schutz). (`KeyHealth.swift`) [Rest offen: ohne Face-ID-Bindung gespeichert (älter als strenger Schutz]
+- Schlüssel-Neuschreiben beim Umschalten des strengen Schutzes protokollieren. (`AuditLog.swift`) [Rest offen: noch nicht verdrahtet]
+- „Angemeldet als“ je Anbieter mit Login, E-Mail-Domain (nicht volle Adresse) und Team. (`AccountsView`)
+- GitHub-Teams des Logins lesen (`/user/teams`) für Rollen aus Teamzugehörigkeit. (`ClientGitHub.swift`)
+- Vercel Access Groups lesen (`/v1/access-groups`) und je Projekt anzeigen. (`ClientVercel.swift`)
+- Render-Projekt-Umgebungen mit Schutz („protected environment“) lesen, wenn API es bietet. (`ClientRender.swift`)
+- Mitglieder eines Vercel-Teams mit Rolle (nur Admins sehen, App zeigt nur Zahl je Rolle). (`ClientVercel.swift`)
+- Hinweis „Mitglieder ohne 2FA“ (GitHub Org `filter=2fa_disabled`, nur Admins). (`ClientGitHub.swift`)
+- Org-Einstellung „2FA erforderlich“ lesen und anzeigen. (`ClientGitHub.swift`)
+- Org-Einstellung „Basisrechte der Mitglieder“ (read/write/admin) anzeigen, Warnung bei write/admin. (`ClientGitHub.swift`)
+- Externe Mitarbeiter (outside collaborators) mit Zugriff auf Deploy-Repos zählen. (`ClientGitHub.swift`)
+- Sicherheits-Übersicht „Org-Hygiene“ (2FA, Basisrechte, Owner-Zahl, externe). (`OrgHygieneView`)
+- Deploy-Schlüssel (Deploy Keys) der Repos zählen und Alter zeigen. (`ClientGitHub.swift`)
+- Repo-Webhooks zählen, unbekannte Ziele hervorheben (nur Hostnamen). (`ClientGitHub.swift`)
+- Installierte GitHub-Apps mit Repo-Zugriff zählen. (`ClientGitHub.swift`)
+- Branch-Schutz des Produktionszweigs je Repo anzeigen (Reviews, Status-Checks, Force-Push verboten). (`ClientGitHub.swift`)
+- Rulesets (neue GitHub-Regeln) zusätzlich zu Branch-Schutz lesen. (`ClientGitHub.swift`)
+- Signierte Commits Pflicht? Anzeige, ob wartende Commits verifiziert sind (`verification.verified`). (`PendingInfo.swift`)
+- Hinweis bei Commits von unbekannten Autoren (nicht Org-Mitglied). (`PendingInfo.swift`)
+- Commit-Autor vs. Committer unterschiedlich (Web-Merge ok, sonst Hinweis)? ⏭ zu viele Fehlalarme.
+- Passkeys für App-Sperre? ⏭ Face ID/Gerätecode reichen; Passkeys gehören zu Websites.
+- Erkennen, dass iCloud Keychain nicht verfügbar ist, und QR anbieten. (`ConnectMac.swift`)
+- Org-Avatar? ⏭ Bildabruf von fremden Hosts (avatars.githubusercontent.com) verboten.
+- Rollen-Matrix als JSON (`docs/roles.json`) als gemeinsame Quelle für CLI, App und Doku.
+- Swift-Test liest `docs/roles.json` und vergleicht mit `Roles.swift`. (`ios/Tests`)
+- Bash liest `docs/roles.json` mit jq für `deploys team whoami`. (`lib/team.sh`)
+- Hinweis an Nutzer, wenn Rolle sich ändert („Du bist jetzt Beobachter für shop“). (`NotePlan.swift`)
+- Rollenwechsel bei laufender Bestätigung (Deploy-Dialog offen) (`Asks.swift`) [Rest offen]
+- Reine Logik Rechteprüfung unmittelbar vor dem POST (nicht nur beim Anzeigen). (`Roles.swift`)
+- Test: Rechte entzogen zwischen Anzeige und Bestätigung
+- Doku `SECURITY-MODEL.md`: Rolle ist UI-Schranke, echte Grenze ist der Anbieter.
+- Firmen-Kennzeichnung im App-Icon? ⏭ alternatives Icon für verwaltete Geräte (rotes Band)
+- Verwaltete Geräte: Demo-Modus aus und Hinweis. (`ManagedConfig.swift`)
+- Reine Logik Repo-Filter nach Org (Groß/Klein egal). (`AccountScope.swift`)
+- Teamdatei in privatem Repo zentral (`teamFileRepo`) mit Fallback auf Repo-Datei? (`TeamFile.swift`)
+- CLI-Unterstützung für `DEPLOYS_TEAM_FILE_REPO` (gleiches Prinzip). (`lib/team.sh`)
+- Tests für zentrale + Repo-Datei-Zusammenführung (bash und Swift, gleiche Fixtures).
+- Roaming: Hintergrundabruf aus (Option). (`KeepAlive.swift`)
+- Team-weites API-Kontingent schonen: Hinweis, wenn dieses Gerät > 30 % des Limits nutzt. (`KeyHealth.swift`)
+- Audit-Log im Backup? Policy-Schalter (Standard: ja, damit Nachweis überlebt). (`AuditLog.swift`)
+- Ziel „höchstens N Aufrufe pro Abruf bei M Projekten“ als Test mit Fake-Backend.
+- Option „Commit-Texte nicht speichern“ (nur anzeigen, kein Cache). (`HistoryCache.swift`)
+- Löschung (Art. 17): „Alles löschen“ (vorhanden teilweise) vollständig mit Bericht. (`Wipe.swift`) [Rest offen]
+- Kinder-/Jugendschutz? ⏭ nicht relevant (Entwickler-Werkzeug).
+- Einwilligung für Hintergrundabruf? ⏭ keine Datenübertragung an uns; iOS-Berechtigungen reichen.
+- Anonymisierter Demo-Export für Support (Projektnamen ersetzt). (`DemoExtras.swift`)
+- Test: Demo-Export enthält keinen echten Namen aus Fixture.
+- Hinweis beim Teilen eines Screenshots im Demo-Modus? ⏭ iOS bietet keinen Haken.
+- „Privat-Modus“ für Präsentationen: Namen, Autoren, Commit-Texte verborgen per Schnellschalter (Kontrollzentrum). (`widgets/WidgetControls.swift`)
+- Prüfung: alle Stellen, die Projektnamen zeigen, nutzen `displayName(masked:)`. (`check-gates.py`)
+- Evidence: Branch-Schutz-Status je Repo zum Stichtag. (`lib/x-compliance.sh`)
+- Evidence: Änderungen an der Teamdatei im Zeitraum (Commits). (`lib/x-compliance.sh`)
+- iPhone: Evidence-Teil „vom Gerät“ (Audit-Export) mit gleicher Struktur. (`AuditLog.swift`)
+- iPhone zeigt Kontrollen-Status (vom Mac-Snapshot oder eigene Teile).
+- Ausgabeformat CEF/LEEF? ⏭ JSON reicht für moderne SIEM; Doku zeigt Feldzuordnung.
+- iPhone: Ticketfeld im Deploy-Dialog, wenn `requireTicket`. (`Asks.swift`)
+- iPhone: Vermerk erfassen.
+- iPhone-Hinweis beim Deploy eigener Commits („du bist Autor von 3 der 4 Commits“). (`Asks.swift`)
+- Compliance-Abzeichen auf der Website? ⏭ keine Zertifizierung, kein Abzeichen.
+- Deploy-Knopf im Freeze: gesperrt, Text „Freeze bis Mo 08:00 (Jahresende)“. (`ProjectDetail.swift`)
+- Freeze-Countdown im Widget. (`widgets/`)
+- Teamdatei `freeze: {holidays: "DE-BY"}` Bundesland-Kürzel.
+- Change-Kalender-Ansicht (Monat) mit Freezes, Fenstern, geplanten Deploys.
+- Geplanten Deploy vom Handy abbrechen (Mac führt aus; Handy schreibt Abbruchwunsch über Kopplung?) ⏭ keine Rückleitung zum Mac ohne Server.
+- Teamdatei `changeClasses` mit eigenen Schwellen.
+- Normale Changes brauchen Freigabe, Standard-Changes nicht (`approvalsByClass`). (`Approvals.swift`)
+- Post-Deploy-Prüfung Pflicht (`requireVerify`): nach Deploy „Prüfung bestätigt“-Knopf. (`ProjectDetail.swift`)
+- Kosten-Karte in Insights: 7/30 Tage, Trend gegen Vormonat. (`InsightsView.swift`)
+- Kosten je Kostenstelle als Liste.
+- Mitteilung bei 80 %/100 % Budget (einmal je Monat und Stufe). (`NotePlan.swift`) [Rest offen]
+- Ersparnis (Ledger) auf dem iPhone über Snapshot (`saving` vorhanden) – Monat, Jahr, seit Beginn.
+- Kosten-Zeile in der Kopfzeile optional („Builds 7 Tage $12“) – löst 72-A30 über Snapshot. (`ListExtras.swift`)
+- Kosten im Widget (Mittel: 7-Tage-Kosten). (`widgets/`)
+- CLI `deploys cost-centers --month 2026-11 --csv` (Monat statt Tage). (`lib/x-cost-centers.sh`)
+- Render-Kosten schätzen aus Instanztyp × Laufzeit (Preistabelle im Repo, datiert). (`lib/x-render-cost.sh`)
+- Spend-Management von Vercel (Limit, pausiert?) lesen und anzeigen. (`ClientVercel.swift`)
+- Build-Minuten-Verbrauch (soweit API) je Konto. (`KeyHealth.swift`)
+- CLI `deploys spikes` (vorhanden) mit gleicher Regel – Fixture teilen.
+- Kosten je Team-Mitglied? ⏭ Überwachungsrisiko; nur je Projekt/Kostenstelle.
+- Kosten je PR (`x-cost-per-pr`) im Detail.
+- Kosten seit letztem Deploy (wie viel kosteten die Previews).
+- Budgetüberschreitung sperrt Deploy? ⏭ zu hart; nur Hinweis im Dialog. (`Asks.swift`)
+- Hinweis im Deploy-Dialog „Budget zu 95 % verbraucht“. (`Asks.swift`)
+- CO₂-Schätzung? ⏭ keine belastbaren Daten der Anbieter.
+- Bericht als PDF (iOS `UIGraphicsPDFRenderer`).
+- Geplanter Bericht: Freitag 16 Uhr Mitteilung „Wochenbericht bereit“. (`NotePlan.swift`)
+- Berichtszeitraum frei wählbar.
+- Bericht-Diagramme als SwiftUI Charts (Mac-Teil), Daten aus reiner Logik.
+- Bericht an Statuspage/Changelog? ⏭ eigener Bereich (Integrationen).
+- SLA-Bericht: Verfügbarkeit nach `deploys slo` (vom Mac) im Snapshot.
+- Fehlerbudget-Anzeige (SLO 99,9 %, verbraucht 40 %).
+- Bericht-Versand per Mail-Entwurf (`mailto:`/MFMailCompose) ohne Server.
+- Bericht-Kennzahlen im Widget (groß): DORA-Vier. (`widgets/`)
+- iPad-Dashboard-Modus (Vollbild, automatisch aktualisiert, Wandmonitor).
+- Bericht als Kurzbefehl-Ausgabe (Text) für Automationen. (`Intents.swift`)
+- Siri „Wie lief die Woche?“ (gesprochene Zusammenfassung). (`Spoken.swift`)
+- Live Activity für offenen Vorfall (Dauer läuft). (`DeployActivity.swift`)
+- Health-Check der Live-URL (72-B45 ⏭) bleibt ⏭; stattdessen Mac-Ergebnis `deploys health` im Snapshot. [Rest offen: bleibt ⏭]
+- Teilen an Slack/Teams über das iOS-Teilen-Blatt (Text, keine API).
+- Text-Formate für Slack (mrkdwn) und Teams (Markdown) wählbar. (`ChatFormat.swift`)
+- Reine Logik Formatwandlung (Fett, Links, Listen, Escaping von `<`, `&`). (`ChatFormat.swift`)
+- Jira-Ticket-Links aus Commits erkennen und öffnen (Basis-URL per MDM `ticketBaseUrl`). (`PendingInfo.swift`)
+- Reine Logik Ticket-Link-Bau (nur https, Host aus MDM). (`Template.swift`)
+- ServiceNow-Change-Nummern (`CHG0012345`) erkennen. (`ChangeClass.swift`)
+- Linear/GitHub-Issue-Verweise (`#123`) zu Links. (`PendingInfo.swift`)
+- Prüfung check-hosts: Ticket-Hosts nur aus MDM, nie fest im Code. (`check-hosts.py`)
+- Kurzbefehle-Aktionen für Automationen der Firma (Status als JSON-Text). (`Intents.swift`)
+- Reine Logik Status-JSON (stabiles Schema, Version). (`StatusExport.swift`)
+- Schema-Datei für Status-JSON im Repo. (`docs/`)
+- Prüfung: Swift-Ausgabe passt zum Schema (Fixture).
+- Webhook vom Handy? ⏭ neuer Host je Firma = Schlüsselabfluss-Risiko; nur über Mac.
+- Teilen-Text mit Prüfsumme der Zahlen (Empfänger erkennt Bearbeitung grob)? ⏭ ohne Signatur wertlos; stattdessen Export-Hash im Kopf (266).
+- Kalender-Einträge für geplante Deploys (EventKit, nur auf Wunsch).
+- Erinnerungen-App: „Freigabe geben“ als Erinnerung (EventKit).
+- Shortcuts-Beispiele in Doku (Firmen-Automation: jeden Morgen Bericht in Teams teilen). (`docs/IPHONE.md`)
+- MCP-Server: Audit-Ereignisse lesbar (`audit_list` Tool, nur lesen). (`integrations/mcp`)
+- MCP-Server: Freigabe-Status-Tool (`approval_status`). (`integrations/mcp`)
+- GitHub-Action: Freigabe-Prüfung als Job (`deploys team ask --json` (`integrations/action`)
+- VS-Code-Erweiterung zeigt Freeze/Freigabe (über CLI JSON). (`integrations/vscode`)
+- Konfigurationsprofil-Beispiel (mobileconfig) nur mit AppConfig-Teil (keine Zertifikate). (`docs/examples`)
+- Kunden-Archiv: Konto „beendet“, nur noch Audit, keine Abrufe. (`Accounts.swift`) [Rest offen: fehlt noch]
+- Mandanten-Farben im Widget. (`widgets/`)
+- CLI: `deploys --account <label>` (Mac-Konten) – Gleichstand? ⏭ Mac nutzt CLI-Logins; eigener Umbau.
+- Snapshot je Konto getrennt? ⏭ ein Snapshot mit Kontofeld reicht (A20).
+- (Mac: SwiftUI-Ansicht braucht Xcode; die Logik (`Policy.decide`, `Policy.explain`) steht bereit) Policy-Simulation: „Was wäre, wenn ich jetzt shop deploye?“ ohne Aktion.
+- (Mac: SwiftUI-Ansicht braucht Xcode; `Policy.describe` liefert den Inhalt mit Quellen) Admin-Ansicht „Geltende Policy“ (zusammengeführt, mit Quellen).
+- UI-Tests (Mac) für gesperrte Knöpfe je Rolle.
+- Barrierefreiheit der Policy-Hinweise (VoiceOver liest Grund).
+- Dynamic Type für Audit-Ansicht.
+- Leistung: Audit-Log-Schreiben asynchron, nie im Hauptthread blockierend. (`AuditLog.swift`)
+- Sperrbildschirm-Widgets zeigen bei Policy nur Zahlen. (`widgets/`) [Rest offen]
+- Widget zeigt „Verwaltet“ dezent bei MDM. (`widgets/`)
+- Einstellung je Kategorie im Mitteilungsverlauf-Filter. (`NoteInboxView`)
+- Kurzbefehl „Bereitschaft übernehmen“ setzt den Bereitschafts-Modus für eine Schicht (lokal, ohne Server). (`Intents.swift`)
+- StandBy-Ansicht ohne Namen nachts (Teamzimmer). (`widgets/`)
+- Widget-Konfiguration per MDM vorbelegen? ⏭ iOS erlaubt das nicht.
+- Mitteilungen in Bereitschaftszeiten lauter (Ton-Auswahl) – Mac.
+- Mac schreibt Freigabe-Stand je wartendem Projekt (`approvals: {have, need, pr}`). (`app/`)
+- Mac schreibt Besitzer und Kostenstelle je Projekt.
+- Mac schreibt Ersparnis- und Kostenblock (941).
+- Mac schreibt Hygiene-Punktzahl (1036).
+- Kopplungs-Item (LinkedKeys) trägt keine Teamdaten (nur Schlüssel); Teamdaten über Snapshot-Datei in iCloud? ⏭ braucht iCloud-Container; erst über App Group lokal …
+- Mac-App zeigt importierte iPhone-Audit-Einträge in der Team-Journal-Ansicht. (`app/`)
+- (Netzabruf im Client, nur mit Xcode testbar; Zählung `SupplyChain.count` liegt bereit) Dependabot-/Security-Alerts je Repo zählen … (`ClientGitHub.swift`)
+- (`deploys vulns` fragt GitHub schon nach Schwere gefiltert; gleiche Wörter wie `SupplyChain.count`) CLI `deploys vulns` (vorhanden) – gleiche Zählung, Fixture teilen.
+- (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.secrets` liegt bereit) Secret-Scanning-Alerts zählen (`/secret-scanning/alerts`) – nur Zahl, nie Inhalt. (`ClientGitHub.swift`)
+- (Netzabruf im Client, nur mit Xcode testbar; Feld `Alerts.code` liegt bereit) Code-Scanning-Alerts zählen. (`ClientGitHub.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `SupplyChain.line`) Sicherheits-Zeile im Detail („2 kritisch, 1 Geheimnis offen“). (`ProjectDetail.swift`)
+- (ListQuery nur mit Xcode testbar; Prädikat `SupplyChain.matchesVulnerable`) Filter `is:vulnerable`. (`ListQuery.swift`)
+- (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Actions-Pinning-Status (vorhanden `x-actions-audit`) im Snapshot.
+- (Snapshot-Format: eigene Abstimmung mit dem Mac-Feed (check-phone-feed)) Workflow-Rechte `permissions: write-all` als Warnung (vom Mac-Ergebnis).
+- (Netzabruf im Client, nur mit Xcode testbar; Auswertung `SupplyChain.attested`) Provenance/Attestations (GitHub `attestations`) lesen und anzeigen, ob der Build … (`ClientGitHub.swift`)
+- (`deploys` ist an der Größengrenze, und `status` bräuchte einen GitHub-Abruf je Projekt) CLI gleicher Hinweis in `deploys status`.
+- (Netzabruf im Client, nur mit Xcode testbar) Tags signiert? (`ClientGitHub.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Kacheln `AdminSummary.tiles`) Admin-Tab (nur Rolle admin): Teamregeln, Hygiene, Schlüssel-Inventar, Audit, Org-Hygiene. (`AdminView`)
+- (den Admin-Tab gibt es noch nicht (1311); der MDM-Schlüssel kommt mit ihm) Admin-Tab per MDM ausblendbar. (`ManagedConfig.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) iPad: Admin-Tab mit Drei-Spalten (Kachel
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Tastaturkürzel im Admin-Tab (⌘⇧A). (`Shortcuts.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Tile.asOf` liegt bereit) Admin-Tab Daten-Aktualität je Kachel.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Leerer Admin-Zustand mit Einstiegs-Checkliste (1166).
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.when`) Zeit-Anzeige in Audit/Freigabe immer absolut + relativ („14:02 · vor 5 min“).
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Teamzeit vs.
+- (Spoken.swift nur mit Xcode testbar; Gründe als Text in `TeamPolicy.Refusal`) Policy-Gründe in Siri gesprochen („Freeze bis Montag“).
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Gründe in Kurzbefehl-Fehlern. (`Intents.swift`)
+- (NotePlan nur mit Xcode testbar; Prüfung `TeamDaily.action` liegt bereit) Policy-Grund in Mitteilungsaktion „Erneut deployen“ (vor dem Öffnen prüfen, Aktion ausblenden). (`NotePlan.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Gesperrte Knöpfe nicht verstecken, sondern mit Schloss und Grund (Transparenz), außer Rolle viewer.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Grund-Text maximal 2 Zeilen, Details auf Tipp.
+- (ein Fake-GitHub-Client braucht die Netz-Schicht (Xcode)) Fake-GitHub für Reviews, Events, Teams, Contents in Tests. (`ios/Tests`)
+- (eine Wortliste erkennt echte Namen nicht sicher; der Push-Hook prüft persönliche Daten) Prüfung, dass Fixtures keine echten Logins/Orgs enthalten (Wortliste erlaubter … (`scripts/check-public.sh`)
+- (nichts zu bauen: die Teamdatei ist reines JSON, die Doku erklärt Felder im Text) Policy-Dateien (MDM, Teamdatei) mit Kommentaren?
+- (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDirectory`) Vercel `rootDirectory` als Projektordner nutzen. (`ClientVercel.swift`)
+- (Netzabruf im Client, nur mit Xcode testbar; Suchpfad nimmt `rootDir`) Render `rootDir` als Projektordner nutzen. (`ClientRender.swift`)
+- (die CLI liest die Teamdatei aus der Repo-Wurzel; Unterordner wären ein eigenes Paket in lib/team.sh) CLI gleiches Verhalten (vorhanden? prüfen; sonst ergänzen).
+- (eigene Schema-Erweiterung; `requireStaging`/`lockWhileBuilding` nennen schon die Umgebung) Teamregeln je Umgebung (Preview, Staging, Production) statt nur Prod.
+- (Netzabruf im Client, nur mit Xcode testbar) Vercel Custom Environments (Staging) erkennen und Regeln zuordnen. (`ClientVercel.swift`)
+- (Freigaben hängen am Commit, nicht an der Umgebung; Trennung bräuchte ein neues Freigabe-Format) Freigaben gelten je Umgebung getrennt. (`Approvals.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamPolicy.stagingLine`) Hinweis im Detail „Auf Staging seit 2 h, ohne Fehler“. (`ProjectDetail.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `Result.recheckAt`) Bake-Countdown im Detail.
+- (Netzabruf im Client, nur mit Xcode testbar; Text `TeamDaily.rolling`) Canary-Hinweis: Vercel Rolling Releases (Prozent) anzeigen, wenn aktiv. (`ClientVercel.swift`)
+- (Schreib-Aufruf mit Face ID: Xcode) Rolling-Release vorantreiben/abbrechen nur mit Face ID (Schreib-Aufruf) – Policy greift. (`ClientVercel.swift`)
+- (solange es nur Version 1 gibt, bringt eine Höchstversion per MDM nichts) MDM `policyVersionMax` für kontrollierte Einführung. (`ManagedConfig.swift`)
+- (eigenes Skript (M); Hilfe steht in docs/TEAM.md) Policy-Erklärung je Feld als Hilfe-Text (aus Schema-Beschreibungen erzeugt).
+- (das Schema hat englische Beschreibungen; deutsche Texte stehen in docs/TEAM.de.md) Prüfung: jede Schema-Beschreibung hat en/de. (`check-team-schema.py`)
+- (eigenes Paket für `team lint`) Sicherheits-Hinweise bei riskanten Einstellungen (approvals 0 in Prod, Freeze aus über Jahresende).
+- (vorhanden ähnlich: `team init --strict` und `policy template regulated`) Empfehlungsstufe „regulierte Branche“ prüft strengere Mindestwerte. (`team doctor --profile regulated`)
+- (vorhanden ähnlich: `policy template`) Profil-Definitionen als JSON im Repo. (`docs/`)
+- (Profil-Erfüllung braucht 1423 als Datei) App zeigt Profil-Erfüllung („erfüllt 7 von 9 Punkten von ‚reguliert‘“). (`PolicyCheck.swift`)
+- (Profil-Erfüllung braucht 1423 als Datei) Profil per MDM gesetzt (`complianceProfile`). (`ManagedConfig.swift`)
+- (Profil-Erfüllung braucht 1423 als Datei) Doku der Profile.
+- (Profil-Erfüllung braucht 1423 als Datei) Hinweis: Profile sind Empfehlungen, keine Zertifizierung.
+- (Profil-Erfüllung braucht 1423 als Datei) Bericht „Profil-Erfüllung über Zeit“ (monatlich). (`WeeklyReport.swift`)
+- (vorhanden ähnlich: `deploys policy`) CLI `deploys compliance check --profile`.
+- (Profil-Erfüllung braucht 1423 als Datei) Tests der Profile (bash/Swift).
+- (das Audit-Log wird als Ganzes gekürzt (AuditTrail, keep)) Datenhaltung bei Policy-Ablehnungen begrenzt (letzte 500). (`AuditLog.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Prüfung beim Öffnen des Details vorab (Knopf-Zustand sofort richtig). (`ProjectDetail.swift`)
+- (die Entscheidung ist rein und billig; ein Cache wäre nur eine Fehlerquelle) Policy-Ergebnis gecacht 30 s, invalidiert bei Teamdatei-, MDM-, Zeitfenster-Wechsel. (`Policy.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Timer im Detail, der zum Änderungszeitpunkt neu prüft.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Policy-Debug-Ansicht (Eingaben, Zwischenschritte) hinter Entwickler-Schalter.
+- (hängt an der Debug-Ansicht (1436); `Policy.describe` liegt bereit) Debug-Text teilbar (ohne Namen). (`Policy.swift`)
+- (hängt an der Debug-Ansicht (1436)) Entwickler-Schalter per MDM gesperrt. (`ManagedConfig.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Sortierung `TeamDaily.sorted`) Freigabe-Liste sortiert nach Alter und Risiko. (`ApprovalsView`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste zeigt Change-Klasse.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Liste filtert „nur meine Kunden/Teams“.
+- (PhoneStoreNotes nur mit Xcode testbar) Freigabe-Zähler als Badge (Option statt Fehler-Zähler). (`PhoneStoreNotes.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Freigabe-Widget (klein): Zahl offener Anfragen an mich. (`widgets/`)
+- Freigabe aus Widget? ⏭ Schreib-Aktion nur in der App mit Face ID.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurzbefehl „Meine Freigaben“ (Liste als Text). (`Intents.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht „Heute“ als Standard. (`AuditLogView`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Ansicht gruppiert nach Tag (wie Verlauf).
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag antippen
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Audit-Eintrag mit Policy-Gründen aufklappbar.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Konto-Einrichtung geführt (Anbieter wählen, Rolle prüfen, Testabruf, Etikett) – Assistent. (`SetupGuideView.swift`)
+- (SetupPlan.swift nur mit Xcode testbar) Reine Logik Einrichtungs-Schritte mit Zustand (vorhanden SetupPlan) für weitere Konten erweitern.
+- (SetupPlan.swift nur mit Xcode testbar) Einrichtung prüft Policy (erlaubte Anbieter/Teams) vor dem Speichern.
+- (SetupPlan.swift nur mit Xcode testbar) Test: Vercel-Team nicht in `vercelTeamIds`
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Deploy-Dialog zeigt Ziel-Umgebung groß und farbig (Prod rot). (`Asks.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Vergleich `TeamDaily.confirms`) Prod-Deploy verlangt Eintippen des Projektnamens (Option/MDM `typeToConfirm`). (`Asks.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; `TeamDaily.confirms(count:)`) Massen-Deploy verlangt Eintippen der Anzahl. (`Asks.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Abbruch eines Builds anderer Personen: Hinweis „gestartet von dev-two“. (`Asks.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Text `TeamDaily.someoneElse`) Rollback anderer Personen-Deploys: gleicher Hinweis. (`Asks.swift`)
+- Kein Deploy während Gespräch (CallKit aktiv)? ⏭ geringer Nutzen.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Handoff mit veraltetem Zustand
+- (Schlüsselbund: nur mit Xcode testbar) Schlüsselbund-Zugriff im Hintergrund nur ohne strengen Schutz; mit strengem Schutz Hintergrundabruf aus und erklärt (vorhanden … (`KeepAlive.swift`)
+- (Schlüsselbund: nur mit Xcode testbar) Prüfung: Hintergrund-Code liest keine Schlüssel, wenn `strict` gesetzt.
+- (App-Store-Texte pflegt der Release (scripts/bump.sh)) Sicherheits-Changelog der iPhone-App (Abschnitt in What's New). (`ios/AppStore`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Sicherheitskontakt in der App (SECURITY.md-Weg) für Firmenkunden.
+- („verwaltet“ ist nur auf dem Gerät lesbar: Xcode) „Sicher ab Werk“-Ziel: strenger Schutz für neue Installationen auf verwalteten Geräten automatisch. (`ManagedConfig.swift`)
+- (SecurityCheck-Anzeige: Xcode) Sicherheits-Selbsttest bei jedem App-Update einmal (Hinweis bei Verschlechterung). (`SecurityCheck.swift`)
+- (MDM-Feedback: nur auf dem Gerät) Sicherheits-Selbsttest-Ergebnis im MDM-Feedback. (`ManagedConfig.swift`)
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session) Kurze „Für Admins“-Karte beim ersten Start auf verwalteten Geräten. (`GuideCards.swift`)
+- (hängt an der Karte (1502)) Text dieser Karte en/de. (`GuideCards.swift`)
+- (Diagnostics.swift nur mit Xcode testbar) Audit, Policy und MDM im Diagnose-Paket als je eine Zeile Zusammenfassung.
+- (Diagnostics.swift nur mit Xcode testbar) Diagnose nennt Teamdatei-SHA (gekürzt), nie Inhalt.
+- (SwiftUI/Xcode: bleibt für die lokale iOS-Session; Gruppierung `TeamDaily.byStarter`) „Wer arbeitet gerade woran“: laufende Builds mit Starter (`creator`) in einer Liste. (`RecentDeploysView.swift`)
+- (`deploys new-projects` vergleicht mit seiner eigenen Liste; eine geteilte Fixture brächte wenig) CLI `deploys new-projects` (vorhanden) – gleiche Regel, Fixture teilen.
+- (die CLI kennt Konten nur je Anbieter-Login; `TeamDaily.ambiguous` liegt bereit) Hinweis in `team lint`: Name mehrdeutig über Konten (`lib/team.sh`)
+- (Incident.swift hat schon `escalation`; die Kette aus der Teamdatei bräuchte TeamSync (Xcode)) Vorfall-Vorlage füllt Eskalationskette ein.
+- `ios/App/ProjectList.swift` — Text EN „Show 2 hidden projects“ / DE „2 ausgeblendete Projekte zeigen“. [Rest offen]
+- `ios/App/ProjectList.swift` — Mehrfachauswahl auf dem iPad zusätzlich direkt in der Liste (EditMode, `List(selection: Set)`), mit Zwei-Finger-Wisch und ⇧-Klick.
+- `ios/App/ProjectList.swift` — Zeile per Drag & Drop als URL der Domain ziehbar machen (`.draggable`), z. B. in Notizen/Mail im Split View. [Rest offen]
+- `ios/App/Clients.swift` — `PreviewDeploy` um `state: String?` erweitern und in ClientVercel/ClientRender aus der Antwort füllen; Fixture-Test.
+- `ios/App/ListExtras.swift` — Link „Echte Kosten im Vercel-Dashboard“ führt zum persönlichen Dashboard, nicht zum Team (bei gesetzter Team-ID); Team-URL bauen.
+- `ios/App/ListQuery.swift` — Vorschläge leer, wenn der Text mit Leerzeichen endet; dann alle Begriffe vorschlagen, die noch nicht im Text stehen.
+- `ios/App/ProjectDetail.swift` — „Last own deploy“ zeigt relative Zeit `.abbreviated`, sonst überall `.named` über `relative()`; vereinheitlichen.
+- `ios/App/ProjectDetail.swift` — Fehlerfarbe `Color.red` statt `Color.errorText` (Kontrast 4,5:1 in Hell/Dunkel).
+- `ios/App/ProjectDetail.swift` — „Letzter eigener Deploy“ ist nicht tippbar; als NavigationLink zum Log dieses Deploys.
+- `ios/App/ProjectDetail.swift` — Abschnitt „Deploys“ enthält auch Variablen, PRs und Vorschauen; umbenennen in „More“ / „Mehr“ oder zwei Abschnitte „Deploys“ und …
+- `ios/App/ProjectDetail.swift` — Log-Link „Why it failed (log)“ steht im Deploys-Abschnitt unten; bei `p.failed` als erste Zeile direkt unter Status (rot) zeigen.
+- `ios/App/ProjectDetail.swift` — Link-Text um die wahrscheinliche Ursache ergänzen, wenn `CauseMemo` sie kennt: „Out of memory – open log“ / „Kein Speicher – Log öffnen“.
+- `ios/App/ProjectDetail.swift` — Auch für nicht fehlgeschlagene Projekte einen Link „Build log“ / „Build-Log“ des letzten Deploys anbieten (Warnungen prüfen).
+- `ios/App/ProjectDetail.swift` — „History“-Link ohne Vorschau; letzte drei Zustände als farbige Punkte rechts (`HistoryCache.load`).
+- `ios/App/ProjectDetail.swift` — Variablen-Link ohne Hinweis; wenn `HistoryInsight.recentEnvChanges` Treffer im Cache hat, Badge „changed recently“ / „kürzlich geändert“.
+- `ios/App/ProjectDetail.swift` — Link heißt „Environment variables“, Zielansicht „Variables“; Titel angleichen.
+- `ios/App/ProjectDetail.swift` — PR-Link ohne Zahl; `badge(p.openPRs ?? 0)`.
+- `ios/App/ProjectDetail.swift` — PR-Link fehlt ganz, wenn Branch unbekannt; stattdessen deaktiviert mit Grund „Branch unknown“ / „Branch unbekannt“.
+- `ios/App/ProjectDetail.swift` — „Previews“-Link nur Vercel; bei Render Preview-Environments (PR-Previews) prüfen, sonst Fußnote.
+- `ios/App/ProjectDetail.swift` — `NoteSection` steht zwischen Deploys und Öffnen; Notizen mit Inhalt höher (nach Status), leere unten.
+- `ios/App/ProjectDetail.swift` — Öffnen-Links ohne Symbole; je Link Icon (globe, rectangle.on.rectangle, ladybug, arrow.triangle.branch) und `arrow.up.right` als Hinweis …
+- `ios/App/ProjectDetail.swift` — `ForEach(links, id: \.1)` nutzt die URL als ID; doppelte URLs (Domain = Dashboard) würden kollidieren.
+- `ios/App/ProjectDetail.swift` — Kontextmenü je Link: „Copy link“ / „Link kopieren“ und „Share“ / „Teilen“.
+- `ios/App/ProjectDetail.swift` — Links öffnen Safari außerhalb der App; Dashboard/GitHub in `SFSafariViewController` öffnen (Einstellung).
+- `ios/App/ProjectDetail.swift` — Aktions-Abschnitt (Deploy, Rollback) ganz unten: bei vielen Commits muss man weit scrollen.
+- `ios/App/ProjectDetail.swift` — Deploy-Text „Deploy the newest commit …“ nennt den Commit nicht; Kurz-SHA anhängen „Deploy a1b2c3d …“ / „a1b2c3d deployen …“.
+- `ios/App/ProjectDetail.swift` — Deaktivierter Deploy-Knopf erklärt sich nur in der Fußzeile; `accessibilityHint(p.deployBlocked(…) ?? "")`.
+- `ios/App/ProjectDetail.swift` — Ist nichts zu deployen (`!p.changed`), Deploy-Text „Deploy again (nothing new) …“ / „Erneut deployen (nichts Neues) …“.
+- `ios/App/ProjectDetail.swift` — „Follow the build“ hat keinen Zustand; nach Tipp zu „Following“ / „Wird verfolgt“ mit Häkchen wechseln und deaktivieren.
+- `ios/App/ProjectDetail.swift` — Haptik `.sensoryFeedback(.success)` beim Start des Folgens.
+- `ios/App/ProjectDetail.swift` — Bedingung für „Cancel the build“ in eine Eigenschaft `canCancel` (PhoneStore oder PhoneProject) ziehen und testen.
+- `ios/App/ProjectDetail.swift` — Abbrechen-Knopf ohne Offline-Prüfung; `.disabled(store.offline)` wie die anderen.
+- `ios/App/ProjectDetail.swift` — „Roll back …“ ohne Ziel; das Ziel (Kurz-SHA, Alter) im Knopf zeigen, sobald `rollbackTarget` bekannt ist: „Roll back to a1b2c3d (2 days) …
+- `ios/App/ProjectDetail.swift` — Kreisel beim Suchen des Rollback-Ziels ohne Label; `accessibilityLabel(L("Finding the deploy to go back to", "Suche den Deploy zum` …
+- `ios/App/ProjectDetail.swift` — Rollback deaktiviert ohne Grund am Knopf (Fußzeile nennt nur Deploy-Gründe); Grund in Fußzeile ergänzen: „Roll back is off: …“ / …
+- `ios/App/ProjectDetail.swift` — Render-Knöpfe (Neu starten, Pausieren) deaktiviert ohne Grund; Fußzeile „Service actions are off while a build runs“ / „Dienst-Aktionen …
+- `ios/App/ProjectDetail.swift` — „Pause the service …“ (destruktiv) und „Restart …“ stehen direkt unter Deploy/Rollback; in eigenen Abschnitt „Service“ / „Dienst“ trennen.
+- `ios/App/ProjectDetail.swift` — Auto-Deploy-Schalter als Knopf mit „…“ zwischen Aktionen; besser als `Toggle` in der Status-Zeile 36 (mit gleichem Bestätigungsdialog).
+- `ios/App/ProjectDetail.swift` — Auto-Deploy-Knopf bei Vercel fehlt ganz (nur Fußzeilen-Hinweis); deaktivierten Knopf mit Hinweis „Mac app only“ / „Nur in der Mac-App“ …
+- `ios/App/ProjectDetail.swift` — `store.unlockName` erzeugt bei jedem Neuzeichnen einen `LAContext`; einmal im Store cachen.
+- `ios/App/ProjectDetail.swift` — „fragt nach dem Gerätecode“: Wenn biometrisch nichts eingerichtet ist, Hinweis „Set up Face ID in Settings for faster confirmation“ / …
+- `ios/App/ProjectDetail.swift` — Lange Projektnamen werden im großen Titel abgeschnitten; `.navigationBarTitleDisplayMode(.inline)` bei Namen über 20 Zeichen oder …
+- `ios/App/ProjectDetail.swift` — Untertitel mit Plattform und Zustand (iOS 17 `.toolbarTitleMenu` oder principal-VStack).
+- `ios/App/ProjectDetail.swift` — `toolbarTitleMenu` mit „Copy name“, „Open dashboard“, „Share status“.
+- `ios/App/ProjectDetail.swift` — Pull-to-refresh lädt alle Projekte; im Detail nur dieses Projekt neu lesen (schneller, weniger API-Limit).
+- `ios/App/ProjectDetail.swift` — Nach dem Aktualisieren Haptik `.sensoryFeedback(.success)` und bei Fehler `.error`.
+- `ios/App/ProjectDetail.swift` — iPad mit Tastatur: ⌘R lädt nur das offene Projekt (Asks hat ⌘R für alle).
+- `ios/App/ProjectDetail.swift` — Handoff-Titel `p.shownName` ohne Zustand; `a.title = p.shownName + " – " + p.stateText`.
+- `ios/App/ProjectDetail.swift` — `task(id:)` aktualisiert das Bild nicht bei Änderung von `liveAt`; ID um `p.liveAt` ergänzen.
+- `ios/App/ProjectDetail.swift` — Bestätigung „Restart the service?“ nennt das Projekt nicht; „Restart shop-web?“ / „shop-web neu starten?“.
+- `ios/App/ProjectDetail.swift` — Titel wird per `replacingOccurrences(" …", "?")` gebaut: Sprachabhängige Zeichenkette-Bastelei; eigene `confirmTitle`-Eigenschaft in …
+- `ios/App/ProjectDetail.swift` — Einschalten-Knopf im Auto-Deploy-Dialog nennt die Folge nicht; Knopftext „Turn on (every push builds)“ / „Einschalten (jeder Push baut)“.
+- `ios/App/ProjectDetail.swift` — Nach erfolgreichem Abbruch Ansage „Build canceled“ / „Build abgebrochen“ (Announcement) und Haptik.
+- `ios/App/ProjectDetail.swift` — Domain-Link mit `"https://" + d` ohne Prüfung, ob d schon ein Schema hat; `URL(string:)` mit `URLComponents` bauen.
+- `ios/App/ProjectDetail.swift` — Issue-Link mit vorbefülltem Titel `?title=` (Projektname) und Label `?labels=`; ohne Commit-Text.
+- `ios/App/ProjectDetail.swift` — Link „Live commit on GitHub“ / „Live-Commit auf GitHub“ fehlt (nur Neuester).
+- `ios/App/ProjectDetail.swift` — Link „Actions on GitHub“ / „Actions auf GitHub“ (`/actions?query=branch:…`) ergänzen.
+- `ios/App/ProjectDetail.swift` — Kein leerer/ladender Zustand: Wurde das Projekt gerade entfernt (Liste neu gelesen), zeigt das Detail den alten Stand weiter …
+- `ios/App/ProjectDetail.swift` — `let project` ist eine Momentaufnahme; wie in DeployHistoryView `current` aus `store.projects` lesen, damit Zustand nach Refresh stimmt.
+- `ios/App/ProjectDetail.swift` — Offline: kein Hinweis im Detail selbst; oben Banner „Offline – last state from 14:05“ / „Offline – Stand von 14:05“.
+- `ios/App/ProjectDetail.swift` — iPad Querformat: Liste nutzt nur eine Spalte; ab `horizontalSizeClass == .regular` Status und Commits nebeneinander (`Grid` in zwei …
+- `ios/App/ProjectDetail.swift` — `.listStyle(.insetGrouped)` explizit setzen, damit iPad-Split-View und iPhone gleich aussehen.
+- `ios/App/ProjectDetail.swift` — Rotor für VoiceOver: Abschnitte haben Header, aber kein `accessibilityRotor("Actions")` für die Knöpfe Deploy/Rollback/Abbrechen.
+- `ios/App/ProjectDetail.swift` — Beim Zustandswechsel (Build fertig/fehlgeschlagen) im offenen Detail Ansage per `AccessibilityNotification.Announcement`.
+- `ios/App/ProjectDetail.swift` — Beim Zustandswechsel zu „live“ kurze Hervorhebung der Statuszeile (ohne Animation bei Reduce Motion).
+- `ios/App/ProjectDetail.swift` — Deploy-Knopf auch per Siri/Kurzbefehl-Vorschlag (`.userActivity` „Deploy shop-web“) schlagen, bestätigt weiter in der App mit Face ID.
+- `ios/App/ProjectDetail.swift` — Offene PRs und wartende Commits doppeln sich mit der Liste; Zeile „Waiting commits“ / „Wartende Commits“ mit Zahl im Status-Abschnitt …
+- `ios/App/ProjectDetail.swift` — Bei fehlgeschlagenem Build zusätzlich „Failing for“ / „Fehlerhaft seit“ aus `PhoneHealth.outages` (since).
+- `ios/App/ProjectDetail.swift` — Domain-Zeile bei mehreren Domains nur eine; „+2“ mit Liste im Kontextmenü, wenn Anbieter mehrere nennt.
+- `ios/App/ProjectDetail.swift` — Fehlertext als `.textSelection(.enabled)`, damit er kopiert werden kann.
+- `ios/App/ProjectDetail.swift` — `whyNotLive` und `deployBlocked` (Fußzeile 210) können denselben Grund zweimal sagen (z. B. „Dienst pausiert“); in der Fußzeile nur …
+- `ios/App/ProjectDetail.swift` — Statuszeile nutzt die neue Uhrzeit-Schätzung („fertig gegen 14:12“) statt nur „noch etwa 2 min“, wenn Restzeit > 5 min.
+- `ios/App/ProjectDetail.swift` — Commit-Titel können Kunden- oder Projektnamen enthalten; bei „Namen verbergen“ auch die Titel der Zeilen 94/95 und der wartenden Commits …
+- `ios/App/ProjectDetail.swift` — Autoren-Namen bei „Namen verbergen“ ebenfalls maskieren.
+- `ios/App/ProjectDetail.swift` — `.id(p.key)` an NoteSection: Wechsel des Projekts in Split View verliert ungespeicherte Notiz; vor Wechsel speichern (onDisappear).
+- `ios/App/ProjectDetail.swift` — Ganze Ansicht ist ein langer body (260 Zeilen); in Unteransichten `StatusSection`, `CommitsSection`, `ActionsSection` teilen.
+- `ios/App/ProjectDetail.swift` — Nach Tipp auf „Abbrechen …“ Bestätigungsdialog: Haptik `.warning` beim Öffnen.
+- `ios/App/ProjectDetail.swift` — Nach Umschalten Auto-Deploy Toast/Ansage „Auto-deploy off“ / „Auto-Deploy aus“.
+- `ios/App/ProjectDetail.swift` — Nach Pausieren „Undo“-Angebot (Fortsetzen mit erneuter Face ID) im Toast.
+- `ios/App/ProjectDetail.swift` — Deploy-Knopf zeigt kein Icon für den Zustand „läuft schon“; während `busy` Kreisel statt Flugzeug.
+- `ios/App/ProjectDetail.swift` — Deploy-Knopf in Akzentfarbe/`.borderedProminent` hervorheben; aktuell sieht er aus wie eine normale Zeile.
+- `ios/App/ProjectDetail.swift` — Rollback-Knopf ist rot wie „Abbrechen“; Reihenfolge Deploy, Folgen, Abbrechen, Rollback, Dienst wechselt je Zustand; feste Reihenfolge …
+- `ios/App/ProjectDetail.swift` — Fußzeile wiederholt sich bei jedem Projekt; nur einmal zeigen (gemerkt per `@AppStorage("seenDeployFooter")`) oder als Info-Knopf.
+- `ios/App/ProjectDetail.swift` — Bei „Namen verbergen“ ist Handoff aus; Handoff mit Ersatznamen erlauben (Projekt-Key ist kein Name).
+- `ios/App/ProjectDetail.swift` — ShareLink im Header ohne `.buttonStyle(.borderless)`: in manchen iOS-Versionen löst Tipp auf Header nichts aus.
+- `ios/App/ProjectDetail.swift` — Fallback-Titel-Liste ohne `.textSelection`; Titel kopierbar machen.
+- `ios/App/ProjectDetail.swift` — Repository-Wert bei AX5 ohne `lineLimit`; wird bei sehr langen Repos 4-zeilig.
+- `ios/App/ProjectDetail.swift` — „Plattform“-Zeile und Typ (Web Service, Static Site, Cron Job bei Render: `p.kind`) zusammen zeigen.
+- `ios/App/ProjectDetail.swift` — Querformat iPhone: Liste mit `.contentMargins` begrenzen (lesbare Breite), sonst sehr lange Zeilen.
+- `ios/App/ProjectDetail.swift` — Dunkelmodus: Warnfarben `Color.warningText` auf `secondarySystemGroupedBackground` prüfen (Contrast.swift-Test um diese Hintergrundfarbe …
+- `ios/App/DeployHistory.swift` — Fehlerzustand als einfacher VStack; `ContentUnavailableView` mit Icon `exclamationmark.icloud`, Titel und Knopf „Try again“.
+- `ios/App/DeployHistory.swift` — „The history could not be loaded.“ ohne Grund; `describe(error)` durchreichen (offline, 401, 429).
+- `ios/App/DeployHistory.swift` — „Erneut versuchen“-Knopf ohne Ladezustand; während des Ladens deaktivieren und Kreisel zeigen.
+- `ios/App/DeployHistory.swift` — Leerzustand „No deploys yet.“ als Text; `ContentUnavailableView` mit Knopf „Deploy …“ (öffnet die bestehende Face-ID-Frage).
+- `ios/App/DeployHistory.swift` — „Could not refresh.
+- `ios/App/DeployHistory.swift` — Der Hinweis steht als Listenzeile zwischen Inhalten; als `safeAreaInset(edge: .top)`-Banner.
+- `ios/App/DeployHistory.swift` — Statistik nutzt alle Datensätze, auch wenn Filter „Fehlgeschlagen“ aktiv ist; Kopf „All deploys“ / „Alle Deploys“ oder bei Filter …
+- `ios/App/DeployHistory.swift` — Statistik-Abschnitt auf- und zuklappbar (`DisclosureGroup`, Zustand gemerkt).
+- `ios/App/DeployHistory.swift` — Liefern Filter oder Suche nichts, bleibt die Liste leer; `ContentUnavailableView.search(text: query)` bzw. „No failed deploys“ / „Keine …
+- `ios/App/DeployHistory.swift` — `HistoryInsight.days(search(filter.apply(…)))` läuft bei jedem Neuzeichnen; in `@State` cachen und nur bei records/filter/query neu …
+- `ios/App/DeployHistory.swift` — Tagesüberschrift `.abbreviated` („16. Dez. 2026“); für heute/gestern „Today“/„Yesterday“ wie RecentDeploysView (DeployTimeline-Label …
+- `ios/App/DeployHistory.swift` — Tagesüberschrift mit Anzahl „Wed, 16 Dec · 4 deploys, 1 failed“ / „Mi., 16. Dez. · 4 Deploys, 1 fehlgeschlagen“.
+- `ios/App/DeployHistory.swift` — Jede Zeile öffnet das Log, auch für erfolgreiche Deploys ohne Fehler; Zeile direkt öffnet ein Deploy-Detail (Commit, Dauer, Zustand …
+- `ios/App/DeployHistory.swift` — `swipeActions` mit Standard `allowsFullSwipe: true`: voller Wisch öffnet direkt den Rollback-Dialog.
+- `ios/App/DeployHistory.swift` — Wisch-Knopf ohne Icon; `Label("…", systemImage: "arrow.uturn.backward")` damit bei schmaler Breite das Symbol erscheint.
+- `ios/App/DeployHistory.swift` — Orange Tönung bei weißer Schrift hat Kontrast unter 4,5:1; dunkleres Orange oder `.indigo`.
+- `ios/App/DeployHistory.swift` — Führende Wischaktion „Copy SHA“ / „SHA kopieren“ ergänzen.
+- `ios/App/DeployHistory.swift` — Kontextmenü nur mit „Wieder live“; ergänzen: „Copy commit“, „Open commit on GitHub“, „Share log“, „Open in dashboard“.
+- `ios/App/DeployHistory.swift` — Kontextmenü mit `preview:` (Kurzlog-Ausschnitt) für iPad/Peek.
+- `ios/App/DeployHistory.swift` — Fehlende Leerstelle `{Button` und sehr lange Zeile; formatieren.
+- `ios/App/DeployHistory.swift` — „Asks for Face ID.“ steht mitten im Satz; an den Schluss: „….
+- `ios/App/DeployHistory.swift` — iPad: Verlauf als `Table` mit Spalten Zustand, Dauer, Commit, Zeit, sortierbar, ab `.regular`.
+- `ios/App/DeployHistory.swift` — Tastatur: Pfeiltasten durch Zeilen und Return öffnet Log (`List(selection:)`).
+- `ios/App/DeployHistory.swift` — Kein ⌘C bei markierter Zeile auf iPad; `.onCopyCommand` liefert die SHA.
+- `ios/App/RecentDeploysView.swift` — Ohne Projekte (keine Schlüssel) sagt die Ansicht „Keine Deploys“; stattdessen „No projects yet – add a key in Settings“ / „Noch keine …
+- `ios/App/RecentDeploysView.swift` — `open(p)` schließt das Blatt ohne Animation-Hinweis; auf iPad bleibt der Kontext verloren.
+- `ios/App/KeyHealth.swift` — Limits liegen nur im Speicher; nach App-Start steht überall „noch nicht gesehen“. [Rest offen: noch nicht gesehen“]
+- `ios/App/KeyHealthView.swift` — Hosts-Liste fest; Zeile für GitHub erscheint auch ohne GitHub-Schlüssel mit „noch nicht gesehen“; nur Hosts mit Schlüssel zeigen. [Rest offen: ohne GitHub-Schlüssel mit „noch nicht gesehen“]
+- `ios/App/InsightsLogic.swift` — Schwellen 80/50 und Wörter „gut/beobachten/schlecht“ stehen in der View; `HealthGrade.word(score)` und `HealthGrade.icon(score)` in die …
+- `ios/App/HealthViews.swift` — „Health“ / „Zustand“: „Zustand“ ist mehrdeutig (Status ist auch Zustand); „Gesundheit“ / „Health“ oder „Deploy-Note“.
+- `ios/App/SettingsView.swift` — Liste der Schreibrechte ist unvollständig (fehlen u. a.
+- `ios/App/SettingsView.swift` — Bei geänderten, noch nicht gesicherten Feldern heißt der Knopf „Eingaben testen“ / "Test what you typed", sonst „Schlüssel testen“; er … [Rest offen: noch nicht gesicherten Feldern heißt der Knopf „Eingaben testen“ / "Test what yo]
+- `ios/App/SettingsView.swift` — `activeKeys` liest nur den gesicherten Stand; während des Tippens steht „Vercel: keiner“ neben einem gefüllten Feld. [Rest offen: noch nicht gesichert]
+- `ios/App/SettingsView.swift` — „Im Hintergrund wurde noch nichts geprüft.“ ergänzen: „iOS startet die Prüfung nach einer Weile; öfter, wenn du die App täglich öffnest.“ … [Rest offen: noch nichts geprüft]
+- `ios/App/Project.swift` — GitHub-Feld: Form prüfen (beginnt mit `ghp_`, `github_pat_`, `gho_` oder ist 40 Hex-Zeichen), sonst Hinweis; eigener Fall statt `render: Bool`.
+- `ios/App/SettingsView.swift` — Ursache nennen: „Der Schlüsselbund hat abgelehnt.
+- `ios/App/SettingsView.swift` — Einstellungen sind ~15 Abschnitte lang; Unterseiten „Schlüssel“, „Schutz“, „Mitteilungen“, „Live-Aktivitäten“, „Hilfe und Daten“ als …
+- `ios/App/SettingsView.swift` — iPad im Querformat: Schlüsselabschnitt und Testergebnisse nebeneinander (`ViewThatFits` mit HStack).
+- `ios/App/SettingsView.swift` — Einrichtungshilfe als `.sheet` über dem Einstellungs-Sheet: auf dem iPhone stapeln sich zwei Karten; stattdessen per `NavigationLink` im …
+- `ios/App/AppDataView.swift` — Text ergänzen: „Was die Datei nicht enthält, bleibt.“ / "What the file does not hold stays as it is." (`apply` ersetzt nur genannte Felder). [Rest offen: bleibt]
+- `ios/App/AppDataView.swift` — Eigener Dateityp (`UTType` „app.deploycenter.settings“, Endung `.deploycenter`), damit eine Sicherung in „Dateien“ per Tipp die App öffnet …
+- `ios/App/Views.swift` — Spotlight-Treffer (`CSSearchableItemActionType`, `Spotlight.activity`) über denselben Pfad wie Widget-Links (`pendingOpen`) öffnen, statt … [Rest offen: noch nicht geladenes Projekt zeigt sonst „Wähle ein Projekt“]
+- `ios/App/Views.swift` — Beim Öffnen eines Projekts über `openKey` offene Sheets (Einstellungen, Letzte Deploys) schließen; heute wählt der Tipp im Mitteilungsverlauf das … [Rest offen]
+- `ios/App/Views.swift` — Text „Deploying shop-web …“ / „shop-web wird deployt …“ ist falsch, solange noch nichts gestartet ist; ändern zu „shop-web starts in a moment …“ … [Rest offen: noch nichts gestartet ist]
+- `ios/App/Views.swift` — Namensvergleich für Links ohne Groß-/Kleinschreibung (`DeepLink.sameName`, reine Logik in Project.swift mit Test); „Shop-Web“ aus einer …
+- `ios/App/Overlays.swift` — Neben VoiceOver auch Sprachsteuerung und „Voller Tastaturzugriff“ beachten (länger stehen lassen).
+- `ios/App/Asks.swift` — Plattform im Titel nennen: `L("Deploy \(name) on \(provider)?", "\(name) auf \(provider) deployen?")`.
+- `ios/App/Asks.swift` — Nachtwarnung ergänzen: `DeployWarnings.window()` kennt nur Wochenende und Freitag; Spätabends/nachts (wie `DayLight.night`) in ListTools.swift …
+- `ios/App/Asks.swift` — Projekte im Stapel, die schon aktuell sind (`upToDate`), herausrechnen: reine Funktion `DeployWarnings.upToDate(_:)` in ListTools.swift mit Test.
+- `ios/App/Asks.swift` — Plattform auch im Rollback-Titel nennen („shop-web auf Render zurückrollen?“).
+- `ios/App/Asks.swift` — `describe(_:)` in eine von ios/test.sh kompilierte Datei (HistoryInsight.swift) verschieben und testen (SHA, Titel, Datum, nur ID).
+- `ios/App/Asks.swift` — Deutsche Anführungszeichen: `L(" “\(m)”", " „\(m)“")` statt englischer im deutschen Text.
+- `ios/App/InsightsView.swift` — Tipps als `L(...)`-Aufrufe schreiben statt als Tupel, damit `scripts/check-strings.py` sie prüft.
+- `ios/App/InsightsView.swift` — Auf dem iPad in regulärer Breite Ampel, Kalender und Jahreszahlen nebeneinander (`Grid`/zwei Spalten) statt einer langen Liste.
+- `ios/App/InsightsView.swift` — Ampel um den Grund „große Warteschlange mit Migration“ erweitern (`DayLight.Reason.bigQueue` aus `DeployWarnings.migrationInBigQueue`) …
+- `ios/App/NoteInboxView.swift` — Auf dem iPad mit Tastatur: ausgewählte Zeile mit ⌫ löschen (`.onDeleteCommand`).
+- `ios/App/Shortcuts.swift` — „Waiting“ / „Wartend“ als Filtertitel ist Adjektiv; im Menü „Nur wartende“ / „Only waiting“ – ebenso „Nur laufende“, „Nur fehlgeschlagene“.
+- `ios/App/Shortcuts.swift` — „Failed“ / „Fehler“ hier, „Fehlgeschlagen“ in ListTools.swift; auf einen Begriff festlegen.
+- `ios/App/Shortcuts.swift` — „Zurück zur Liste“ zusätzlich auf Esc legen, wenn kein Textfeld fokussiert ist.
+- `ios/App/Shortcuts.swift` — Liste um fehlende Kürzel ergänzen, sobald sie da sind: Rückgängig (⌘Z/Esc im Rücknahme-Fenster), Letzte Deploys, Log.
+- `ios/App/SiriExtras.swift` — „This project is not in the state read last.“ / „Dieses Projekt ist nicht im zuletzt gelesenen Stand.“ ersetzen durch „Deploy Center doesn't … [Rest offen: noch nicht]
+- `ios/App/UndoWait.swift` — Dasselbe bei zwei schnell nacheinander bestätigten Einzel-Deploys (A, dann B innerhalb von 5 s): A wird still abgebrochen.
+- `ios/App/UndoWait.swift` — Bei laufendem VoiceOver/Schaltersteuerung das Fenster verlängern (z. B. 15 s); reine Funktion `UndoWindow.steps(_:assistive:)` in …
+- `ios/App/UndoWait.swift` — Wahlmöglichkeit 10 s ergänzen (`UndoWindow.choices = [0, 5, 10]`) mit Test.
+- Widget „Nächster geplanter Deploy“. [teils erledigt, offen: Mac-App füllt das Snapshot-Feld noch nicht]
+- Komplikation für die Apple Watch.
+
+## Website und Doku
+
+- Team.swift `ownerRepo`: Eine GitLab- oder Bitbucket-URL (`https://gitlab.com/o/r`) ergibt „gitlab.com/o“ als Repo.
+- Guard.swift: Der Abschnitt hat keinen Knopf „Protokoll öffnen“ (der Guard führt eine Logdatei, laut docs/GUARD.md), und `pathMissing` erklärt nicht, wie man das neue …
+- Prüfintervall des Wächters wählbar (10/15/30/60 Minuten); heute fest 30 Minuten (Guard.swift, docs/GUARD.md).
+- Ein Schema für die JSON-Ausgaben: `changed`, `list`, `history`, `status`, `ci`, `window`, `verify`, `plan`, `metrics` liefern unterschiedlich benannte Felder (camelCase …
+- Optionales Relay für echte Pushs (selbst gehostet).
+- `Dockerfile:15-20`: Der GitHub-CLI-Schlüssel wird per `curl` geladen und nicht gegen einen Fingerabdruck geprüft (STATUS-round-7 nennt es als offen, weil kein Netz; der …
+- Kein `CHANGELOG`-Eintrag und keine Versionsnummer für das Docker-Image und die Action getrennt von der App; `SECURITY.md` verlangt "das neueste Release".
+- `.claude-plugin/marketplace.json`: `owner.name` ist "Deploy Center" statt eine Person oder Organisation und `url` zeigt auf die Website; für Marktplatz-Meldungen …
+- Teilübersetzungen sind nicht als solche markiert. [Rest offen]
+- Der Datenschutz-Absatz „Does the app send data anywhere?“ existiert in vier Varianten.
+- „Related“ auf den Guides ist fest verdrahtet. `site/guides/cloudflare-pages-stop-builds/index.html` verlinkt nur Vercel/Render-Guides (gleiches bei Amplify …
+- Der Footer bringt 17 Guide-Links auf jede Seite.
+- CTA-Kasten „Use Vercel or Render too?“ steht in 10 Guides.
+- Deutscher Rechner rechnet nur in Dollar. `site/js/calculator.js` (`T.de.unit = ' $'`).
+- `check-site.py` meldet bei veraltetem `site/docs/` fünf falsche Sitemap-Fehler. [Rest offen]
+- Hosts-Matrix gibt es nur in `docs/providers/README.md`. [Rest offen: ohne zu sagen welche (laut Matrix: Previews nur Vercel, Cloudflare, Amplify]
+- Markdown-Zwilling jeder Seite für KI-Crawler. `/guides/<slug>/index.md` (Antwortsatz, Schritte, FAQ ohne Chrome) plus `<link rel="alternate" type="text/markdown">` und …
+- `robots.txt` mit Content-Signal. Eine Zeile `Content-Signal: search=yes, ai-input=yes, ai-train=no` (oder bewusst `yes`) macht die Haltung zu KI-Training …
+- OpenSearch-Beschreibung für die Site-Suche. `/opensearch.xml` und `<link rel="search">`, dazu eine Ergebnisseite `/search/?q=`.
+- SVG-Favicon. Nur PNG (`icon-32/64`), unscharf auf Retina-Tabs und ohne Dunkelmodus; `icon.svg` mit `prefers-color-scheme` plus `mask-icon` für Safari-Pins.
+- `site.webmanifest` kann mehr. `categories`, `screenshots`, `shortcuts` (Rechner, Guides, Download) und `display: standalone`, dann lässt sich der Rechner als …
+- Sitemap mit `xhtml:link`-Alternativen. Das Paar Rechner EN/DE hat `hreflang` im HTML (4 Treffer), aber nicht in `sitemap.xml`; dort sollte es für beide URLs stehen.
+- JSON-LD `SoftwareApplication` ist händisch gepflegt. [Rest offen: ohne `check-release]
+- Guide-Titel tragen „· Deploy Center“ (11 Zeichen) fest.
+- Neue Suchintentionen, die kein Guide beantwortet: „Render pull request previews ausschalten“, „Vercel preview deployments pro Branch ausschalten“, „Netlify deploy …
+- Guide „Dependabot und Renovate ohne Build-Rechnung“ fehlt trotz Guide zu Bot-Branches.
+- Interne Verlinkung der Glossar-Begriffe. Beim ersten Vorkommen von „Ignored Build Step“, „Blueprint“, „deploy hook“, „preview deployment“ in jedem Guide ein Link auf … [Rest offen]
+- Bild-Sitemap und `ImageObject` für die Screenshots.
+- Google-Business-ähnlicher Entitätsabgleich: Wikidata-Eintrag, `sameAs` auf Homebrew-Cask-Seite, GitHub, Raycast-Store, VS-Marketplace, Product Hunt.
+- Vergleichstabelle als echtes `<table>` mit Datum und Quellen für Wettbewerber-Aussagen.
+- Suchindex lädt 211 KB für 423 Einträge. `site/docs/search-index.json` enthält den ganzen Text (`t`, 168 000 Zeichen), die Oberfläche zeigt nur 120. Index in …
+- Service Worker für Rechner und Guides. Beide sind reine Lesekost und ohne Server; ein winziger Offline-Cache macht den Rechner im Zug nutzbar und bringt Lighthouse …
+- `og.png` 144 KB, `icon-512.png` 87 KB. Social-Karten dürfen JPEG sein (rund 40 KB bei Qualität 82); Manifest-Icon mit `oxipng` (771) und zusätzlich als `purpose:` …
+- Lighthouse-CI gegen die gebaute Seite. `check-site.py` prüft Titel und Links, nicht Gewicht und Layout-Sprünge.
+- Jeder Codeblock ist ein gleichnamiges Landmark. [Rest offen]
+- Der Kopierknopf liegt im `<pre>`. `site/js/site.js` hängt `<button>` in den Codeblock: Markieren und Kopieren von Hand nimmt „Copy“ mit, Screenreader lesen es am Ende … [Rest offen]
+- Fehlertext-Finder auf der Troubleshooting-Seite.
+- Glossar der Fachwörter EN ↔ DE. `docs/i18n/TERMS.md` („waiting = wartend“, „guard = Wächter“, „ledger = Ersparnis-Konto“ …), damit Beitragende die Begriffe in App …
+- Einstieg nach Rolle statt nach Dokument. `docs/README.md` ist eine 33-Zeilen-Tabelle in der Reihenfolge der Entstehung.
+- Sparkle/Release-Notes als Seite pro Version. `/changelog/0.11.0/` mit „Was neu ist“ (3 bis 5 Zeilen), „Alle Änderungen“ und Download-Link; Sparkle `fullReleaseNotesLink` … [Rest offen]
+- Upgrade-Hinweise zwischen Minor-Versionen. Was ändert sich beim Update von 0.9 auf 0.11 (Einstellungen, LaunchAgents, Journal-Ort, neue Berechtigungen)?
+- Deinstallation und Rückweg als Seite auf der Startseite. [Rest offen]
+- Mitwirkende sichtbar machen. `all-contributors`-Tabelle in README und auf `/about/`; Danke-Zeile pro Release („Danke an …“) im CHANGELOG-Generator.
+- Beitragsweg „Übersetzung“ und „Guide“ getrennt von „Code“. [Rest offen]
+- GOOD-FIRST-ISSUES wächst nicht. Fünf Aufgaben, zwei davon (2 und 5) sind Screenshots. [Rest offen]
+- Beitrags-Zeitplan transparent machen. `ROADMAP.md` oder `/roadmap/` mit „Als Nächstes / Später / Nicht geplant“, abgeleitet aus README-Roadmap und Issue-Labels; „Nicht … [Rest offen]
+- Übersetzungsplattform statt Pull-Request-Übersetzung.
+- `/tools/`: ein Werkzeug-Hub. Rechner, `ignoreCommand`-Generator, Abschalt-Skript-Generator, Badge-Generator an einer Stelle; Werkzeuge sind der linkstärkste Inhaltstyp …
+- `ignoreCommand`-Generator. Formular: Monorepo-Ordner, Bot-Branches ausschließen, nur Produktion, „nur wenn Pfad geändert“
+- Interaktive Demo im Browser. Kein Video, sondern ein HTML-Fenster mit erfundenen Projekten: „Turn off auto-deploy“ klicken, einen Push simulieren, Zähler und Kosten …
+- CSV-Import im Rechner. Vercel-Nutzungsexport per Drag-and-drop, wird nur im Browser gelesen, setzt Kosten pro Build, Builds pro Tag und Projekte. (Die App-Variante steht …
+- Host-Voreinstellungen mit Quelle im Rechner. Auswahl Vercel/Render/Netlify/Cloudflare/Amplify mit Satz pro Build-Minute aus der offiziellen Preisseite, jeweils mit Link … [Rest offen: ohne Datum, weil sie sich ändern (Erweiterung von 777]
+- Rechner-Ergebnis als PNG zum Teilen. Ein `<canvas>` zeichnet Karte (Zahlen, Annahmen, URL ohne Projektnamen) und bietet Download an; heute teilt der Rechner nur Link und …
+- „Für den Chef“-Text. Der Rechner erzeugt drei Absätze (Problem, Zahl, Vorschlag mit Risiken und Rückweg) zum Einfügen in Mail oder Ticket; Teil des Weges, wie solche … [Rest offen]
+- oEmbed-Endpunkt. `/oembed.json?url=…` für Rechner und Guides, damit Notion, Ghost, Substack und Slack die Karte nativ entfalten; der iframe-Code steht schon auf der …
+- Entscheidungshilfe „Welcher Weg passt?“ auf `/guides/`.
+- `/start/`: Wegweiser nach Umgebung. Mac-App, nur CLI (Linux/WSL/CI), Claude-Code-Plugin, GitHub Action, Docker – je mit einem Satz, dem Befehl und dem nächsten Schritt … [Rest offen: ohne die Action und Docker]
+- Vorlagenrepo „deploy-center-starter“. GitHub-Template mit `deploy-center.json`, Workflows (`daily-deploy`, „What this ships“), Renovate-/Dependabot-Gruppierung …
+- Dev-Container-Feature und Codespaces. Ein `devcontainer-feature` installiert `deploys` (install.sh mit Prüfsumme); wer in Codespaces arbeitet, hat das CLI ohne Mac.
+- Hosts-Vergleich ohne Wertung: „Build limits at a glance“. [Rest offen: ohne Wertung: „Build limits at a glance“]
+- Case-Study-Vorlage. `docs/CASE-STUDY.md` mit Pflichtfragen (Anzahl Projekte, Pushes pro Tag, Kosten vorher/nachher, Zeitraum, was nicht geklappt hat) und Einwilligung …
+- Videos mit Kapiteln und Transkript. Fünf Clips von 30 bis 90 Sekunden (Abschalten, Deployen, Autofix, Widgets, CLI) als selbst gehostetes WebM/MP4 mit `<track` …
+- Bezahlter Einrichtungs- und Prüfservice als Dienstleistung statt Produkt.
+- Plugin-/Provider-Wettbewerb („Provider-Wochenende“).
+- Teilen-Schaltflächen ohne X-Pflicht. `vercel-build-cost-calculator/index.html` hat „Share on X“, „Copy link“, „Share …“; Bluesky, Mastodon, LinkedIn und …
+- „Share your saving“-Galerie als reiner PR-Katalog.
+- Einmal im Monat „Build bill report“ als Blog-Serie.
+- Gastbeiträge von Host-Communities. Eigene Seite „Write for us“ mit Themenliste (Netlify-Ignore, Amplify, Coolify-Selbsthosting), Vorlage in `site/guides/_template/` …
+- Homebrew-Core für das CLI. `deploys` liegt im eigenen Tap `pschmetzer/tap`; die Aufnahme in `homebrew-core` (ab einer gewissen Bekanntheit) macht `brew install deploys` …
+- Paketquellen für das CLI. AUR (Arch), Nix-Paket, `.deb` und Docker-Image auf GHCR (657) als Installationsweg neben `curl | sh`; `install.sh` hat `--sha256` und … [Rest offen]
+- Erinnerungs-Mail ohne Server: „Watch releases“-Anleitung.
+- Lokale Communities. Zwei-Zeilen-Talkvorlage „How I stopped paying for builds“ (10 Folien, Rechner live) in `marketing/`; Einreichungen bei Vercel-/Next.js-Meetups und …
+- Hinweis „Not affiliated“ einmal in Standardform.
+- Vertrauensleiste unter dem Download-Knopf. „Signed and notarized · MIT · 0 telemetry“ steht schon; dazu „Quellcode ansehen“, „SBOM“, „Prüfsumme“ und (wenn vorhanden) … [Rest offen]
+- Open-Source-Fördermittel und Programme. Bewerbung für GitHub Secure Open Source Fund, Sovereign Tech Fund-ähnliche Programme, NLnet (für deutsche Einzelentwickler) …
+- `GOVERNANCE.md` und Nachfolgeplan („bus factor“).
+- Beispielausgaben in der Doku aus Fixtures erzeugen.
+- Kostenvorschau im Guide. Jeder Host-Guide bekommt eine Ein-Satz-Rechnung („30 Pushes am Tag × 3 Projekte × Ihr Preis pro Build“) mit Link auf den Rechner mit vorbelegten …
+- Lesbarkeit der Guides messen. Ein Flesch-/Wiener-Sachtext-Wert pro Seite, nur als Zahl im CI-Log; Ziel: kurze Sätze, Antwort im ersten Absatz (der `answer`-Block ist …
+- Bildprüfung: Größe und Alt-Text-Länge. `check-site.py` prüft laut Workflow „image size“; ergänzen: Alt-Texte über 125 Zeichen (README.md und `site/index.html` liegen … [Rest offen]
+- Test für `install.sh` aus der Sicht der Seite. [Rest offen]
+- Veröffentlichungs-Gate für Text ohne Beleg. Sätze mit Zahlen („$99“, „230“, „17 Guides“) im Marketingtext brauchen eine Quelle in `FACTS.md` (Bezeichner `fact:`); ein …
+- Die Startseiten-Navigation hat elf Einträge. Features, Claude & Autofix, Safe deploys, Widgets & iPhone, Integrations, FAQ, Docs, Guides, Calculator, GitHub , Download …
+- Besucher auf dem iPhone können nichts herunterladen.
+- CLI-Installation nennt die Voraussetzungen nicht.
+- `brew trust` wird auf der Startseite nicht erklärt.
+- Schritt „Connect“ verschweigt Node. Die drei Schritte sagen „vercel CLI login“, aber die Vercel-CLI braucht Node (README-Tabelle).
+- Rechner meldet bei „0 gespart“ nichts. `site/js/calculator.js`: `save = max(0, now − after)`; wer so oft deployt, wie er pusht (Regler „Deploys by hand“ ≥ „Pushes“) …
+- Rechner-Zahlenfelder ignorieren Werte außerhalb des Reglerbereichs stumm. [Rest offen]
+- Alle Tabellenhüllen heißen „Table“. `site/index.html` und jede generierte Docs-Seite (z. B. `docs/autofix` dreimal, `docs/gitlab` zweimal, `docs/vercel`, `docs/savings` … [Rest offen]
+- Kein Inhaltsverzeichnis in langen Guides. Guides mit 1.200 bis 1.500 Wörtern und bis zu 7 Codeblöcken (`vercel-ignored-build-step`) haben nur eine Übersichtstabelle am …
+- „Last updated … by <author>, author of Deploy Center“ steht auf jedem Guide direkt unter dem Titel.
+- Suchfeld nur auf Guides, Blog und 404. `site/js/site.jsff.` blendet es dort ein (`data-site-search` in `guides/index.html`, `blog/index.html`, `404.html`); auf …
+- Rechner-Presets ohne Rücksetzen. Nach „Coding agents pushing all day“ gibt es keinen Weg zurück zum Standard außer Neuladen; „Zurücksetzen“-Knopf neben „Link kopieren“ …
+- `docs/SAFE-DEPLOY.md` ist ein Maintainer-Abschnitt auf der Nutzerseite.
+- Öffentliche TestFlight-Beta statt „soon“. `docs/WIDGETS-IOS.md` sagt „In TestFlight“, die Startseite „soon“ (`site/index.html`).
+- Angeheftetes Tracking-Issue „iPhone app“. Als Statusanzeige (Review, TestFlight, Store) und Abo-Weg („Subscribe“), im `soon`-Etikett und in `docs/FAQ.md` verlinkt; heute …
+- Willkommensnachricht für Erstbeiträge. `actions/first-interaction` (auf SHA gepinnt) antwortet auf das erste Issue/PR mit Link auf `CONTRIBUTING.md` …
+- Issue-Vorlage „Platform request“ mit Prüffragen statt Freitext. [Rest offen]
+- Dateinamen mischen Sprachen. `ZAHLEN.md` und `ERSPARNIS.md` sind Deutsch ohne `.de`-Suffix, `NUMBERS.md` und `SAVINGS.md` die englischen Fassungen; alle anderen …
+- Zwei Einstiegsdateien für das CLI. `README-CLI.md` (7 KB) und `docs/CLI.md` (19,5 KB) überschneiden sich in Installation, Variablen und Docker; je nach Link findet ein …
+- Startseite erklärt „What is waiting“ mit einem Satz. `site/index.html` verlinkt nur „How it counts“; Besucher suchen „PRs waiting“ und finden `docs/NUMBERS.md` nicht.
+- FAQ-Fragen aus der Praxis fehlen. „Was passiert mit Vercel-Deploy-Hooks nach dem Trennen?“ (nur im Guide), „Kann ich Production abschalten und Previews lassen?“ (nur im … [Rest offen]
+- README „Alternatives“ ohne Entscheidungshilfe.
+- Stilleitfaden für „Deploy Center“ gegen „deploys“.
+- Teilen-Aufforderung im Rechner nach dem Ergebnis.
+- Zitierkarte „Cite this“. `CITATION.cff` existiert, ist aber in README, Site und Docs nirgends verlinkt (kein Treffer in `README.md`, `CONTRIBUTING.md`, `site/*.html`) …
+- Rechner als zitierbare Antwort für KI-Assistenten.
+- `docs/images/` hält PNG-Originale neben WebP. `app.png` 316 KB, `log-dark.png` 358 KB, `details-dark.png` 285 KB, `main-dark.png` 271 KB, daneben `.webp`; die README … [Rest offen]
+- Alt-Texte der README-Bilder sind 100 bis 190 Zeichen lang. [Rest offen]
+- site/datenschutz.html, ios/AppStore/en.md – englische Datenschutzseite; iOS-Absatz vollständig (Spotlight, Handoff, Live Activities, Kamera).
+- PrivacyInfo.xcprivacy:20-27 vs docs/APP-STORE.md – Manifest-Abgleich beider Targets (prüfen).
+- docs/APP-STORE.md – Rotor-Test in „Before each release“.
+- docs/APP-STORE.md – deutsche Screenshots, Screenshots 4-6.
+- docs/APP-STORE.md – App-Vorschau als Release-Schritt.
+- docs/IDEEN-2..12.md getrackt mit unbehobenen Sicherheitsfunden (Datei:Zeile); in private Ablage/ignorieren oder nach Behebung kürzen (prüfen, ob Repo öffentlich).
+- Alle Befehle mit `--json` als maschinenlesbares Schema veröffentlichen (JSON Schema je Befehl, `docs/schema/*.json`) und `tests/contract-json.sh` dagegen laufen lassen …
+- `docs/CLI.md` hat 37 KB; eine Befehlsübersicht aus dem Kopfblock von `deploys` erzeugen (`scripts/check-cli-docs.py` prüft schon, ob sie übereinstimmt; erzeugen statt …
+- `deploys config --diff` (lokal gegen geteilte Datei, `team_effective`) und `team validate <repo>` (die geteilte `deploy-center.json` gegen …
+- Die Hostliste steht in rund 28 Dateien von Hand (README, FAQ, UNINSTALL, TROUBLESHOOTING, SAVINGS, Skills, Raycast, 404, Rechner, Blog).
+- `CHANGELOG.md` kennt 0.13.0 (2026-11-23), aber `git tag` springt von v0.12.0 auf v0.14.0 und `site/install/` hat keine `0.13.0.sh`; wer die in der Notiz genannte Version …
+- Performance-Guard (0.14-Highlight, `docs/PERF.md` 163 Zeilen): kein Guide wie "Der Mac hängt, weil drei Agenten gleichzeitig bauen"; Startseite und llms.txt erwähnen ihn …
+- Guide für den nächtlichen Sicherheitscheck (OSV-Scanner, gitleaks, Semgrep, 0.13): "Jede Nacht Abhängigkeiten und Geheimnisse in allen Repos prüfen, ohne Server".
+- Guide "Health Score": was die Zahl misst und wie man sie verbessert (0.13); keine Treffer in Ideen oder Site.
+- Guide "Mehrere Konten pro Host" (0.13: Agentur mit zwei Vercel-Teams); fehlt als Suchthema.
+- Guide "Fehlermuster-Hinweise" (0.13 "error-pattern hints"): welche Meldungen die App erkennt und was sie vorschlägt; gute Long-Tail-Seite pro Meldung.
+- Guide "Freeze-Zeiten aus einem ICS-Kalender importieren" (0.13); `deploy-freeze-friday` kennt den Import nicht.
+- Seite zur iPhone-App mit Live Activity, Shortcuts und Dynamic Type (0.12/0.13): Die Startseite hat nur ein Bild, kein Guide beschreibt Live Activity oder …
+- Guide Railway: Auto-Deploy / Watch Paths abschalten, per CLI deployen (Provider seit 0.12, `docs/providers/railway.md` vorhanden, in `site/guides/` nichts).
+- Guide Fly.io: Deploy nur von Hand statt `fly deploy` im Push-Workflow.
+- Guide Heroku: Automatic Deploys aus, Review Apps und Pipelines.
+- Guide Firebase Hosting / App Hosting: Rollout bei Push abschalten.
+- Guide GitHub Pages: Workflow nur per `workflow_dispatch`.
+- Drei kurze Guides für Koyeb, Northflank und Deno Deploy (eigene Provider, keine Anleitung).
+- Vercel-Guide um `github.autoJobCancelation` und `github.silent` in `vercel.json` ergänzen (nur `git.deploymentEnabled` ist abgedeckt, 0 Treffer in Ideen).
+- Guide "Welche Vercel-Build-Maschine kostet wie viel?" (Standard, Enhanced, Turbo); der Rechner nimmt einen Preis pro Build an, die Maschinenstufe fehlt.
+- Guide Vercel "On-Demand Concurrent Builds": wann sie sich lohnen und wann die Warteschlange billiger ist; ergänzt `vercel-build-minutes-and-build-queue`.
+- Guide Rolling Releases und Skew Protection gegenüber dem Rollback-Knopf; Abgrenzung zu `roll-back-vercel-render-deployment`.
+- Guide "Turborepo Remote Cache senkt Build-Minuten, bevor man Builds abschaltet"; ergänzt `monorepo-skip-unchanged-builds`.
+- Guide "Vercel Spend Management: Limit setzen und was dann passiert" als Ergänzung zum Kostenrechner (1 Erwähnung auf der Site, 0 Treffer in Ideen).
+- Guide "Commit-Nachrichten, die Builds überspringen" ([skip ci], [vercel skip], [skip netlify]) als Tabelle pro Host.
+- Guide Netlify Branch Deploys und Deploy Previews getrennt abschalten (`netlify-stop-builds` deckt nur Stop Builds und `ignore` ab).
+- Guide Dokploy/CapRover/Dokku: Auto-Deploy-Webhook (der Hook-Guide nennt sie nicht).
+- Guide Azure Static Web Apps: Workflow-Trigger entfernen.
+- Guide Bitbucket Pipelines: Deploy nur manuell (`trigger: manual`).
+- Vergleich "Deploy Center gegen `vercel`-CLI-Skripte": `site/compare/` hat vier Ansatzvergleiche, aber keinen Produktvergleich.
+- Vergleich "Selbst hosten (Coolify, Dokploy) gegen Managed Hosting: Build-Kosten".
+- Vergleich "Deploy per GitHub Actions gegen Git-Integration des Hosts" (Kosten, Cache, Secrets, Rollback).
+- Vergleich "Kosten begrenzen: Spend Management, Auto-Deploy aus, Ignored Build Step" als Entscheidungstabelle.
+- Blog "Dependabot und Renovate lösen Preview-Builds aus: drei Wege" (Bot-Guide existiert, Zahlenbeitrag fehlt).
+- Blog "Ein Monat ohne Auto-Deploy: Zahlen aus dem Ledger" mit anonymisierten Werten; der Blog hat 4 Beiträge, keinen Erfahrungsbericht.
+- Blog "Warum die CLI Bash 3.2 bleibt" (Entscheidungsbeitrag für Hacker-News-Publikum; AGENTS.md nennt die Regel, die Website erklärt sie nicht).
+- Blog "Keine Telemetrie, kein Server: wie Update-Check und Appcast ohne Tracking laufen" (Datenschutz als Verkaufsargument, Seite fehlt).
+- Blog "Performance-Guard: warum der Mac bei fünf Claude-Code-Sitzungen hängt und wie die Lastbremse es verhindert" (0.14, Alleinstellungsmerkmal, 0 Treffer in Ideen).
+- Blog "Cloud-Sessions im Blick: Claude Code in der Cloud ohne Browser-Tabs verwalten" (Unreleased-Feature als Ankündigung).
+- Blog "Netlify Build-Credits statt Minuten: was ein Preview-Build kostet" (Rechner und Guide sprechen nur Minuten).
+- Autodiscovery: nur `blog/index.html` und `de/blog/index.html` tragen `<link rel="alternate" type="application/atom+xml">`; Startseite, Guides-Übersicht und …
+- `site/blog/feed.xml:1-20`: Einträge haben nur `<summary>`, kein `<content type="html">`; Reader zeigen einen Satz und nichts vom Beitrag.
+- 17 Seiten haben Titel über 65 Zeichen (Spitze 70, u. a.
+- Acht Meta-Beschreibungen sind 166 bis 170 Zeichen lang (u. a.
+- Google zeigt seit 2023 FAQ-Rich-Results nur noch für Behörden und Gesundheitsseiten und hat HowTo-Rich-Results entfernt, die Site liefert aber 76 FAQPage- und 39 …
+- Guides haben kein Inhaltsverzeichnis und keine anklickbaren Überschriften-Anker, obwohl jede `h2` eine `id` trägt (z. B. `disable-vercel-auto-deploy`, 11 `h2`, 931 …
+- Die Guides enthalten außer dem 24-px-Logo kein Bild, keinen SVG-Ablauf und keinen Screenshot der Host-Oberfläche; Konkurrenzseiten haben Screenshots, die Bildersuche und …
+- `inLanguage`, `isPartOf` (Guide gehört zur Guides-Sammlung) und `about` fehlen in den TechArticle-Blöcken; DE-Seiten tragen kein `inLanguage: de`.
+- Kein `speakable`/Kurzantwort-Markup: Die Seiten haben ein `.answer`-Element (z. B. `de/index.html`), das als `speakable` ausgezeichnet Sprachassistenten ein Zitat gibt.
+- Keine sichtbaren Autor-Seiten: Guides nennen "Patrick Schmetzer, author of Deploy Center" als Text; eine `/about/`-Seite mit `Person`-Schema und `sameAs` stärkt E-E-A-T.
+- Alle 87 Seiten nutzen dasselbe `og.png`; seitenspezifische OG-Bilder (Titel plus Hostlogo-freie Grafik, per Skript erzeugt) erhöhen die Klickrate in Social und Slack.
+- Einzelne Fehlermeldungsseiten statt 72 Abschnitten auf `docs/troubleshooting/`: Seiten mit der exakten Meldung als Titel ("Vercel 403 on deploy hook") bedienen Suchen …
+- Programmatische Seiten "Vercel-Kosten bei N Projekten": je Szenario eine statische Seite (3/10/30 Projekte) mit vorberechneten Zahlen aus der Rechnerformel, verlinkt vom …
+- `/de/` hat kein JSON-LD (`de/index.html` liefert `ld+json`: keines) und keine `og:image`-Tags; selbst bei `noindex` fehlen so Vorschaubilder beim Teilen.
+- `site.webmanifest` hat `"lang": "en"` und keine lokalisierten `name`-Varianten; für DE-Besucher ein `/de/site.webmanifest` oder `lang`-Auswahl.
+- Im Sitemap gibt es keine `xhtml:link rel="alternate" hreflang`-Einträge, nur HTML-Header; für 21 Seitenpaare wäre die Sitemap-Variante das robustere Signal, falls ein …
+- Die EN-Startseite hat keinen `hreflang`-Gegenpart (`index.html` ohne `hreflang`, 24 Seiten insgesamt ohne), und 17 EN-Guides haben keinen DE-Zwilling; gerade die …
+- Keine DE-Fassung von `claude-code/index.html` und keine DE-Version des Blogposts `ai-coding-agents-build-bill` (die anderen drei Blogposts sind übersetzt).
+- 404-Seite führt EN-Links (Zeilen 60-70) aber keine Suche für DE und keinen Link auf `/de/`; DE-Besucher mit toter URL landen in der englischen Hilfe.
+- `marketing/` ist komplett deutsch/englisch gemischt ohne Kennzeichnung (Launch-Plan deutsch, Reddit-Texte englisch); eine Spalte "Sprache der Zielcommunity" im …
+- Keine deutschsprachigen Marketingtexte für heise.de-Forum, t3n, Golem, entwickler.de oder Reddit r/de_EDV; `marketing/newsletters.md` nennt keinen deutschen …
+- Theme-, Copy-Button- und Suchlogik existieren doppelt in `home.js` und `site.js` (rund 40 Zeilen identisch); ein gemeinsames `core.js` spart Wartung und ein …
+- `docs/search-index.json` (≈316 KB, 640 Einträge) wird beim ersten Fokus komplett geladen (`site.js`); die Guides-Suche braucht keine Docs-Volltexte.
+- Speculation Rules (`<script type="speculationrules">`) für Guides-Verlinkung fehlen; mit CSP `script-src 'self'` bräuchte es einen externen Regelsatz (`.json` mit …
+- CSS wird nicht minimiert (`home.css` 16 KB, `site.css` 14 KB, `home.js` 7,7 KB); ein Build-Schritt in `build-docs.py` ohne Abhängigkeit (Regex-Minifier) spart 20 bis 30 …
+- Nur Zip, kein `.dmg` mit Programme-Verknüpfung (`release.sh`); Zip entpackt in Downloads, wo Sparkle-Updates scheitern können, wenn die App nicht verschoben wird.
+- Kein dSYM-Archiv pro Release (`release.sh`, 0 Treffer "dSYM"): Absturzberichte von Nutzern lassen sich nach Löschen von `build/` nicht symbolisieren.
+- Release läuft nur lokal; ein `workflow_dispatch`-Release-Workflow auf `macos-26` mit App-Store-Connect-API-Key (statt Schlüsselbund-Profil) und `environment: release` …
+- Kein HTML-Validator (`html-validate`/`vnu.jar`) auf `site/`; doppelte IDs, falsch verschachtelte Elemente oder kaputte `<details>` fängt weder `check-site.py` noch … [Rest offen: bleibt offen]
+- `check-links.py` prüft `#anchor` in Seiten; nicht, ob `id`-Anker nach einer Überschriften-Umbenennung für ausgehende Fremdlinks (README, Marketing-Texte …
+- `marketing/reddit.md` hat r/vercel, r/nextjs, r/macapps, r/SwiftUI, r/SideProject, r/selfhosted; es fehlen r/ClaudeAI und r/ClaudeCode (Autofix und Cloud Sessions passen …
+- `marketing/answer-templates.md` hat 8 Vorlagen, nur zu Vercel und Render.
+- Antwortvorlagen für die offiziellen Foren (Vercel Community, Render Community, Netlify Forums) mit Hinweis auf deren Regeln; 0 Treffer in Ideen.
+- Ein Beitrag im Format "Ask HN/Tell HN" statt nur Show HN (`marketing/show-hn.md`): "Ask HN: Wie begrenzt ihr Build-Kosten bei KI-Agenten?" mit Link nur in Kommentaren.
+- Cross-Post-Vorlagen für dev.to und Hashnode mit `canonical_url` auf den Guide (Backlinks ohne Duplicate-Content-Risiko); kein Eintrag in `backlinks.md`.
+- Listings: AlternativeTo, Slant, StackShare, Console.dev, Changelog.com News; 0 Treffer in Ideen zu AlternativeTo, die `awesome-lists.md` führt nur GitHub-Listen.
+- Kurzvideo-Formate: `video-scripts.md` hat drei Skripte (15-25 s) ohne Hochformat-Spezifikation für Reels, TikTok und YouTube Shorts (0 Treffer in Ideen) …
+- Ein Skript "Cloud Sessions im Blick" und eines "Performance-Guard in 20 Sekunden" für die neuen 0.14-Funktionen; `video-scripts.md` bezieht sich noch auf 0.7.0.
+- `marketing/newsletters.md` "Checked on 2026-11-10": Alle Pitch-Adressen sind über zwei Wochen alt; ein Datumsfeld je Zeile und ein Skript, das Einträge über 30 Tage …
+- Launch-Checkliste je Release ("Release-Tag setzen, Appcast-PR mergen, Brew-Tap-PR, Blogpost, Reddit-Termin") als `marketing/release-checklist.md`; `launch-plan.md` ist …
+- Kooperationen: Gastbeitrag-Anfrage an Anbieter-nahe Blogs (z. B. Turborepo-, Next.js-Newsletter) mit Gegenleistung "Rechner einbetten" (iframe-Snippet existiert auf der …
+- `CONTRIBUTORS`-Wand oder `all-contributors`-Bot, der auch Nicht-Code (Übersetzung, Guide, Foto) würdigt; `docs/GOOD-FIRST-ISSUES.md` führt nur Code-Aufgaben.
+- CONTRIBUTING.md — Umzug des Sparkle-Schlüssels per Datei ohne Hinweis zum Löschen
+- CONTRIBUTING.md — "CI … runs these, and they must pass" und AGENTS.md widersprechen AGENTS.md ("CI does not run")
+- CONTRIBUTING.md — Release-Anleitung sagt nicht, was nach Abbruch zwischen Veröffentlichung und Appcast zu tun ist
+- SECURITY.md — Der Vercel-Token aus `vercel set-key` (Schlüsselbund `deploy-center-vercel`) fehlt bei "Keys and secrets" und in der Sende-Tabelle
+- SECURITY.md — `<NAME>_CMD`-Schlüsselbefehle (per `bash -c` ausgeführt) sind nirgends erwähnt und "nicht geprüft" ist veraltet (key_of prüft)
+- SECURITY.md — `do-specs/*.json` kann Klartext-Env-Werte enthalten, der Text sagt, dort liege kein Schlüssel
+- SECURITY.md — Die Status-Abfrage eines Hooks an `statusUrl` fehlt in "What is sent where"
+- docs/SECURITY-MODEL.md — "Merge anything ... a person merges" stimmt nicht mehr, weil `deploys prs` (autoMerge) und Speed-Modus selbst mergen
+- docs/SECURITY-MODEL.md — "Start a build: only a click or --yes" verschweigt Speed-Modus, Zeitplan, deploy-at und Autoship, die ohne weiteren Klick deployen
+- SECURITY.md — Überschrift "Nothing starts a build by itself" ist mit Speed-Modus (deployt standardmäßig nach jeder Merge-Runde) falsch
+- SECURITY.md — Als LaunchAgents werden nur Autofix und Guard genannt, der Code kennt rund 15 Jobs
+- SECURITY.md — Das Bedrohungsmodell erwähnt automatisches Mergen und Claude-Konfliktlösung in PR-Branches nicht
+- SECURITY.md — "Keys and secrets" nennt die gespeicherten Claude-Konten (`claude-profiles/` im Einstellungsordner) nicht
+- docs/SECURITY-MODEL.md — Die Tabelle "What it sends" hat keine Zeile für die Konfliktlösung von `deploys prs`, bei der Repo-Code an Claude geht
+- docs/SECURITY-MODEL.md — "Nothing else leaves the Mac" steht unter einer unvollständigen Liste (prs, repos rescue mit Draft-PR, tasks fehlen)
+- README.md — "Does it deploy anything by itself?
+- README.de.md — Dieselbe überholte Antwort auf Deutsch
+- docs/FAQ.md — Dieselbe Frage nennt nur Klick, Befehl und Erinnerung, kein Speed-Modus, deploy-at oder Autoship
+- docs/FAQ.de.md — Deutsche FAQ hat dieselbe Lücke
+- README.md — "Does the app send data anywhere?" nennt weder Statusseiten noch Claude bei PR-Konflikten
+- README.md — Die Feature-Liste enthält weder PR-Pflege noch Speed-Modus, Repo-Rettung oder Sitzungs-Übersicht, die die Startseite groß bewirbt
+- README.de.md — Auch die deutsche Feature-Liste endet vor PR-Pflege und Speed-Modus
+- docs/FAQ.md — Keine einzige Frage zu `deploys prs`, Speed-Modus, Claude-Konten oder Sitzungen
+- docs/TROUBLESHOOTING.md — Keine Abschnitte zu Speed-Modus und PR-Pflege, obwohl es dort hängende Läufe und Sperren gibt
+- docs/UNINSTALL.md — "Stop what runs on its own" nennt `deploys prs schedule` und `speed` nicht, die nach dem Löschen der App weiter mergen und deployen könnten
+- docs/UNINSTALL.md — Nur die Jobs autofix, guard und daily stehen da; every, deploy-at, evening, morning, nightly und prepare fehlen (lib/schedule.sh, lib/x-deploy-at.sh …
+- docs/UNINSTALL.md — tasks, autoship, settings-backup und wake (lib/x-tasks.sh, lib/autoship.sh) fehlen ebenfalls
+- docs/UNINSTALL.md — Die Claude-Konten unter `claude-profiles/` samt Anmeldung werden nicht erwähnt
+- docs/UNINSTALL.de.md — Die deutsche Fassung nennt weder `prs schedule` noch speed, deploy-at oder `claude-profiles`
+- README-CLI.md — Die Tabelle "Where each command is described" hat keine Zeile für prs und speed
+- README-CLI.md — Auch perf, disk, repos, local-sessions, desktop-sessions und tasks fehlen in der Tabelle
+- README-CLI.md — Die Provider-Zeile nennt nur netlify, cloudflare, amplify, coolify, hook
+- docs/LOCAL-SESSIONS.md — "Thresholds" fehlt in der deutschen Fassung
+- docs/LOCAL-SESSIONS.md — "Where the figures come from" fehlt auf Deutsch
+- docs/LOCAL-SESSIONS.md — Beenden und Archivieren fertiger Sitzungen (mit Ja) fehlt auf Deutsch, das ist der riskanteste Teil
+- docs/LOCAL-SESSIONS.md — "Stopped sessions" fehlt auf Deutsch
+- docs/PERF.de.md — Claude-Code-Hook, `perf wait`, --max-wait, --fail-open und `perf uninstall` fehlen in der deutschen Lastbremse
+- docs/PERF.md — Der Abschnitt "Settings" fehlt in PERF.de.md
+- docs/REPOS.md — "Automatically" (automatisches Retten) und die DEPLOYS_STRANDED_*-Grenzwerte fehlen auf Deutsch
+- docs/providers/README.de.md — 35 gegen 65 Zeilen, die Seitenvorlage (docs/providers/README.md ff.) fehlt
+- docs/PRS.md — "Merging is all it does" widerspricht dem Speed-Modus weiter unten in derselben Datei, der deployt
+- docs/GLOSSARY.md — Kein Eintrag zu Speed-Modus, Lastbremse, PR-Pflege oder Sitzung
+- docs/AUTO-DEPLOY.md — "Auto-Deploy aus" erklärt nicht, dass Speed-Modus oder Zeitplan wieder automatisch deployen können
+- docs/LOCAL-SESSIONS.md — "For Claude Code" fehlt in der deutschen Fassung
+- docs/PERF.md — Docker-, Simulator- und Cache-Aufräumen ist auf Deutsch nur stark gekürzt (`perf docker`-Unterbefehle fehlen)
+- docs/CLI.de.md — `deploys speed` kommt in der deutschen Referenz gar nicht vor (die allgemeine Lücke zu CLI.md ist bekannt, dies ist die riskante neue Funktion)
+- marketing/FACTS.md — "the app never deploys without a click or `--yes`" ist mit dem Speed-Modus falsch und ist die Quelle aller Werbetexte
+- docs/UNINSTALL.md — Der Perf-Hook (`~/.claude/hooks/perf-gate.sh` plus Eintrag in settings.json, docs/PERF.md) fehlt komplett und zeigt nach der Deinstallation ins Leere
+- docs/CLI.md — `deploys freeze import` (auf der Startseite als neu beworben) steht weder in SAFE-DEPLOY.md noch in den deutschen Seiten
+- docs/LOCAL-SESSIONS.md — `desktop-sessions warn` und `warn-archive` fehlen auf Deutsch
+- docs/PERF.md — Dass `perf` Testbrowser mit `--headed`/`--ui` verschont, steht nicht in PERF.de.md
+- site/datenschutz.html — Unter "Weitere Hosting-Anbieter" fehlen Fly.io, Railway, Heroku, Firebase, GitHub Pages, Koyeb, Northflank und Deno Deploy samt API-Hosts
+- site/datenschutz.html — PR-Pflege, Speed-Modus und Konfliktlösung mit Claude (Quellcode geht an Anthropic) kommen in der Erklärung nicht vor
+- site/datenschutz.html — Gespeicherte Claude-Konten (Name, E-Mail, Anmeldung) fehlen
+- site/datenschutz.html — "Stand: 20. November 2026" liegt vor den Funktionen aus 0.12 bis 0.17
+- site/index.html — FAQ sagt "deploying stays a click", der Speed-Modus auf derselben Seite deployt aber selbst
+- site/index.html — Das FAQPage-JSON-LD wiederholt "deploying stays a click" und geht so an Suchmaschinen
+- site/index.html — "Does my data go anywhere?" nennt die Statusseiten-Abfragen nicht (FAQ.md und Datenschutz tun es) und Claude bei Konfliktlösung auch nicht
+- site/llms.txt — "Claude features ... use your own Anthropic key" stimmt für Autofix, Scan, Tasks und PR-Konflikte nicht (Claude-Konto)
+- site/llms.txt — Markenhinweis nennt nur 10 Marken, die Seiten nennen 17
+- site/llms.txt — PR-Pflege, Speed-Modus und Sitzungs-Übersicht fehlen in llms.txt, die Lastbremse steht nur als Guide-Link da
+- site/llms.txt — Acht Host-Guides (Koyeb, Fly.io, Northflank, Heroku, GitHub Pages, Deno, Railway, Firebase) fehlen in der Guide-Liste
+- site/llms.txt — Drei Vergleiche (GitHub-Actions-Gating, Spend Management, Ignored Build Step) fehlen
+- site/llms.txt — Von 16 Blogposts sind nur 4 gelistet
+- site/llms.txt — "Optional" nennt weder PR-Pflege noch Perf, Local Sessions, Repos oder Tasks
+- site/claude-code/index.html — Die Seite nennt nur "a push hook"; das Plugin hängt inzwischen auch vor Deploys, vor Config-Änderungen, nach Fehlschlägen und als …
+- site/claude-code/index.html — Sitzungssteuerung (`session_control`, `deploys control`) fehlt auf der Claude-Code-Seite
+- site/claude-code/index.html — Drei Codeblöcke heißen alle "Code example" (auch und 194)
+- site/guides/disable-vercel-auto-deploy/index.html — Tabellenköpfe in handgeschriebenen Guides ohne scope
+- site/guides/netlify-stop-builds/index.html — Gleiches Problem, auch in der deutschen Fassung
+- site/guides/ignored-build-step-or-auto-deploy-off/index.html — Vergleichstabelle ohne scope
+- site/de/vergleich/deploy-center-oder-ignored-build-step/index.html — Meta-Description 208 Zeichen, wird abgeschnitten
+- site/de/blog/deploye-nur-was-gruen-ist/index.html — Description 224 Zeichen
+- site/de/blog/deploy-fenster-ueber-den-freitag-hinaus/index.html — Titel 88 Zeichen
+- site/de/vergleich/deploy-center-oder-vercel-spend-management/index.html — Titel 83, Description 195 Zeichen
+- site/de/blog/agenten-pushen-oft-deploye-einmal/index.html — Description 194 Zeichen
+- site/de/blog/claude-code-und-mcp-deploy-ablauf/index.html — Description 195 Zeichen
+- site/de/vergleich/deploy-center-oder-github-actions-gating/index.html — Description 194 Zeichen
+- site/de/index.html — Die deutsche Übersichtsseite verlinkt weder /de/anleitungen/, /de/vergleich/, /de/blog/ noch /de/presse/, die es inzwischen gibt
+- site/de/index.html — "Docs (English)" zeigt auf die englische Doku, obwohl die Navigation derselben Seite schon /de/docs/ hat
+- site/de/index.html — Description verspricht nur "Rechner, README und Anleitung"
+- site/index.html — "Autofix runs as your own routine.
+- site/press/index.html — Pressetext sagt, Claude-Funktionen nutzen den eigenen Anthropic-Key; Autofix, Scan und Konfliktlösung nutzen das Claude-Konto
+- site/de/presse/index.html — Deutsche Pressefassung hat dieselbe verkürzte Angabe (Verdacht, nur Zeile mit "Anthropic" geprüft)
+- site/guides/stop-vercel-building-every-push/index.html — Keine deutschen Fassungen für stop-vercel-building, reduce-vercel-costs, auto-fix-builds, mac-hangs …
+- site/index.html — Meta-Description erwähnt die PR-Pflege nicht, die jetzt Aufgabe 2 der Startseite ist
+- site/index.html — og:description nennt ebenfalls keine PR-Pflege
+- Eingebaute Hilfe mit Beispielen: Kleiner Abschnitt „Warum deployen von Hand?“ mit Rechnung, damit neue Nutzer die App verstehen, ohne das README zu lesen.
+- Beispielkonfigurationen für drei Setups (nur Vercel, nur Render, beides + Monorepo) in `docs/`, jeweils mit erwarteter Ausgabe von `changed`.
+- docs/TROUBLESHOOTING.md — die Überschrift zitiert „(not found: renamed or deleted?)“, der Code sagt „(not found: no <kind> "<id>"; renamed or deleted?)“; die Überschrift …
+- Die Datenschutzerklärung und SECURITY.md sind veraltet. [Rest offen]
+- README und FAQ nennen fertige Funktionen „fehlt noch“ (MCP, Netlify, GitLab, „no undo“), und die Website zeigt Version 0.9.0. (README.md, site/index.html) [Rest offen: fehlt noch“ (MCP, Netlify, GitLab, „no undo“]
+- /trap; Herkunftsprüfung offen, es gibt noch keinen Signaturschlüssel) install.sh prüft nur die Prüfsumme, nicht die Herkunft. [Rest offen: fehlt ein `main(]
+- JSON-Schemas für `changed`, `status`, `list` und `deploy`. docs/deploy-center.schema.json gibt es nur für die Team-Datei; ein `schemaVersion` im JSON und Schemas in …
+- VoiceOver-Durchgang vor der Einreichung. APP-STORE.md sagt „VoiceOver not yet checked“; Accessibility-Inspector-Audit im Simulator und Ergebnis dokumentieren. …
+- Verfügbarkeit auf Apple-Silicon-Macs abschalten. [Rest offen]
+- Deutsche Screenshots. Die deutsche Seite nutzt englische Bilder; mit `-AppleLanguages (de)` und `-demo` erzeugen. (docs/APP-STORE.md) [Rest offen]
+- Accessibility-Angaben in App Store Connect. Die neuen Barrierefreiheits-Labels (VoiceOver, größerer Text, Dunkelmodus …) erst nach geprüftem VoiceOver-Durchgang …
+- Doku nennt nicht geprüfte Pfade. Echte Deploys, Rollback und iCloud-Verknüpfung sind laut Doku nie gelaufen; vor der nächsten Version eine kurze Testliste mit einem … [Rest offen]
+- Die README-Alternativen nennen Status-Apps ohne Namen.
+- APP-STORE.md enthält einen internen Betriebsstand. [Rest offen: bleibt, Verschieben ist Owner-Entscheidung]
+- Die Datenschutzerklärung erwähnt Anthropic nicht. [Rest offen]
+- Die Datenschutzerklärung nennt nur Vercel, Render und GitHub. [Rest offen]
+- Der Klarname steht maschinenlesbar auf etwa 12 Seiten.
+- Die Telefonnummer im Impressum und in der Datenschutzerklärung.
+- Der Markenhinweis im Impressum ist veraltet. Nur „Vercel und Render“, es fehlen GitHub, GitLab, Netlify, Cloudflare, AWS, DigitalOcean, Coolify und Anthropic/Claude. … [Rest offen]
+- Die Datenschutzerklärung erwähnt den Rechner-Link nicht. [Rest offen]
+- im Skript und Abschnitt in SECURITY.md da; echte Prüfung braucht signierte oder attestierte Releases im Release-Workflow) [Security] Die Prüfsumme belegt nur … [Rest offen]
+- Der Pflegeaufwand neuer Guides ist hoch. Die Footer-Liste der Guides steht von Hand auf 12 Seiten, der Related-Block je Guide auch. [Rest offen]
+- Gleiches OG-Bild auf allen Guides. Jede Guide-Seite teilt `og.png` mit dem Startseiten-Alt-Text.
+- Der Rechner-Titel spricht nur Vercel an. Die Seite rechnet auch für Render. [Rest offen]
+- Kanonische URLs der Rechtsseiten. `impressum.html` und `datenschutz.html` sind `noindex`, haben aber `canonical`.
+- Keine `hreflang`-Paare für die deutschen Rechtsseiten. [Rest offen: ohne englische Fassung]
+- Das Manifest-Icon ist 142 KB groß. `icon-512.png` lässt sich verlustfrei (oxipng) oder als WebP stark verkleinern, und ein `maskable`-Icon fehlt. … [Rest offen: fehlt]
+- Den Rechner mit der App verbinden. Ein Knopf „Use my real numbers“ erklärt `deploys simulate --json` und füllt die Regler per Einfügen, ohne Server, nur im Browser. …
+- Seiten pro KI-Agent. Der Blog nennt Cursor, Codex, Lovable und v0. Je eine kurze Seite „Lovable/v0 auf Vercel: Builds pro Änderung stoppen“ greift die Suchen dieser …
+- Seite „Security and privacy“. Aus SECURITY.md eine verständliche Fassung: was wohin geht, Schlüssel, Signaturen. [Rest offen]
+- Ein Glossar mit eigenen URLs pro Begriff. „What is Vercel Ignored Build Step“ oder „Render Blueprint auto-sync“ sind Fragen, die KI-Assistenten zitieren. [Rest offen]
+- Der Download-Knopf zeigt keine Eckdaten. „Download for Mac“ führt zur GitHub-Release-Seite. [Rest offen]
+- Die Download-Zahl als Beleg nutzen. Den Zähler einmal am Tag beim Pages-Build aus der GitHub-API holen und statisch einsetzen, ohne Tracking. (Ergänzt die bekannte Idee …
+- „Last updated“ auf der Startseite. Die Guides zeigen ein Datum, die Startseite nicht. [Rest offen]
+- Good first issues als echte, gelabelte Issues anlegen.
+- Neue Good first issues aus diesem Audit. Kleine, klare Aufgaben aus dieser Liste: Footer-Markenhinweis vereinheitlichen, Netlify-Guide aktualisieren, Tabellen mit `th` … [Rest offen]
+- Eine Beitragsvorlage für Gast-Guides. Eine Vorlage `site/guides/_template/` und eine Anleitung in CONTRIBUTING, z. B. „Turn off auto-deploy on <Host>“ von Nutzern … [Rest offen]
+- Den Claude-Code-Plugin-Marktplatz nennen. Wenn es ein offizielles Plugin-Verzeichnis gibt, dort einreichen und auf der Claude-Code-Seite verlinken. (Vermutung zur …
+- SEO-Wächter nach dem Deploy. Prüft nach dem Deploy `robots.txt`, `noindex`-Meta, Sitemap, Titel und OG-Bild der wichtigsten Seiten und schlägt Alarm, wenn etwa ein … [Rest offen]
+
+## Sonstiges (Tests, CI, Skripte, Produkt)
+
+- "273 deploys today (210 failed)": 77 % Fehler ist ein Alarm, steht aber als graue Nebenzeile.
+- Platten-Pille nur bei wenig freiem Platz zeigen (unter 50 GB).
+- "Awake: Unlimited" nur bei Abweichung vom Standard anzeigen.
+- "Claude: 21 done, ready to archive" braucht den Knopf "Alle 21 archivieren" (mit Rückfrage).
+- Mac-Pille zusätzlich mit Last und RAM-Druck.
+- "Builds, 7 days $7.11" ist abgeschnitten. Betrag fest anzeigen, Text kürzen.
+- Fußzeile (Wochenlimit, Opus-Sparmodus, Anzahl Rückfragen) auf zwei Zeilen verteilen oder in ein Detail-Popover legen.
+- "More · 3 errors": beim Hover die drei Fehler als Liste zeigen.
+- Abstand zwischen "Tick the projects …" und "as of 10:42 PM" fehlt.
+- Stand-Zeit gelb färben, wenn sie älter als 5 Minuten ist.
+- Zwei Spar-Zahlen mit unterschiedlicher Definition untereinander (oben gesamt, unten "seit 9. Nov."): eine Definition, ein Ort.
+- Zahlenformat (Tausenderpunkt) folgt der Oberflächensprache.
+- "build 288 % longer": Tooltip mit Vergleichswert (Median der letzten 10 Builds) und langsamstem Schritt.
+- Bei langsamen Builds die wahrscheinliche Ursache nennen: neue Abhängigkeit, größeres Bundle, Cache-Miss.
+- "migration"-Warnung: Tooltip nennt Datei und Tabelle.
+- Migrations-Reihenfolge erzwingen: erst das Backend mit Migration, dann das Web.
+- Ab etwa 10 wartenden PRs oder 20 Commits Hinweis "in Teilen deployen".
+- "Bis hierher deployen": in der Commit-Liste einen Commit wählen und genau diesen Stand live stellen.
+- Gruppenkopf ohne Warte-Zahl bekommt dieselbe Kopfzeile wie die anderen.
+- "Tick N waiting" in der Gruppe als Knopf mit Rahmen und Tooltip.
+- Zeilen ohne Warteschlange: zusätzlich letzter Status (grün/rot) als Punkt.
+- Verwandte Projekte (Frontend und Backend desselben Produkts) verknüpfen und gemeinsam deployen.
+- Auswahl und Anhaken optisch trennen: Die blaue Auswahlzeile verdeckt das Kästchen.
+- Info-Knopf (i) bei Zeilen mit Warnung orange füllen.
+- "Live" mit Zeit: "Live seit 22:31".
+- Domain in der Zeile: Klick öffnet, Rechtsklick kopiert.
+- Filter-Chips mit Mehrfachauswahl und als Ansicht speicherbar.
+- Chip "Risiko": Migration plus große Warteschlange.
+- Suche mit Autovervollständigung für `is:`, `platform:`, `group:`.
+- Sortierung "Risiko" (Migration, Alter, PR-Zahl) neben "Waiting first".
+- Eigene Gruppen per Drag & Drop statt nur nach GitHub-Organisation.
+- "Speed N open · N merged/h": zeigen, wie viele an Konflikten oder Fehlern hängen.
+- Klick auf "N open" öffnet die PR-Liste mit Alter, Konflikt-Status und "Jetzt mergen".
+- Merge-Rate je Stunde als Sparkline, Warnung unter 3/h.
+- "AI windows" und "Code checks" mit Zähler.
+- Wochenlimit-Prognose: reicht der Verbrauch bis zum Reset?
+- Opus-Sparmodus mit Ausschalter und Anzeige der bisherigen Ersparnis.
+- Erledigte Claude-Sitzungen nach Projekt gruppieren und gruppenweise archivieren.
+- Heutige Fehler nach Ursache gruppieren (Typfehler, Bundle-Budget, fehlende Env, Migration), nach Häufigkeit sortiert.
+- Wiederholte Fehler zu einer Ursache zusammenfassen: eine Fix-Sitzung statt vieler.
+- "Fehler seit Commit X": ersten roten Commit je Projekt benennen.
+- Trockenprüfung vor dem Deploy (Typprüfung in der Cloud), Ergebnis als Ampel in der Zeile.
+- Fehlerrate je Projekt als kleiner Balken in der Zeile.
+- Tagesabschluss-Ansicht: heute live, wartet, gescheitert.
+- Release-Notizen je Projekt aus den wartenden PRs, mit Kopierknopf.
+- Deploy-Fenster je Projekt (z. B. nur 06–09 Uhr) mit Erinnerung.
+- Rollback in einem Klick aus der Zeile "Live", mit Vorschau der Differenz.
+- iPhone-Hinweis, wenn ein Projekt mit Migration und großer Warteschlange wartet.
+- Tastenkürzel: J/K Zeilen, Leertaste anhaken, G live stellen (mit Rückfrage).
+- Kosten je Deploy und was Auto-Deploy gekostet hätte.
+- "Heute nicht": Projekt bis morgen aus der Warteliste ausblenden.
+- A "dry week" report: what would have shipped with auto-deploy on in the last 7 days, built from the journal and GitHub merges, to show the savings.
+- Menu bar: a small "next window opens in 2 h" line when a deploy window is closed.
+- iPhone: a lock-screen widget with only the count of commits waiting.
+- Bestätigung nennt die Zahl der Dateien der wartenden Commits.
+- Bestätigung zeigt, wer den neuesten Commit geschrieben hat (nur Vorname, abschaltbar).
+- Kosten der Auswahl in der Bestätigung mit Bandbreite (min/max der letzten 7 Tage).
+- `friendlyError` (MainWindow.swift) und `parseBudget` (984) haben keinen Test in tests/app-tests.swift; beide haben Grenzfälle ("1.500", "1,5", "offline-first", " 401 ").
+- tests/app-tests.swift: `CertificateProbe` hat keinen Test.
+- deploys `scan_run`: Vor `git commit` und Push wird kein Pfadfilter angewandt; `git add -u` nimmt jede Änderung von Claude mit. [Rest offen: kein Pfadfilter angewandt]
+- CI (.github/workflows/ci.yml): Die Shell-Suiten laufen mit `bash tests/…` auf macos-15 (dort kann `bash` ein Homebrew-5 sein, nicht das /bin/bash 3.2, das die Nutzer …
+- tests/script-tests.sh (1796 Zeilen) bleibt eine Datei mit `expect`-Zeilen ohne Namensräume; ein Fehlschlag nennt nur die Zeilennummer des Falls.
+- `PhoneStore.sorted`, `waitingPRCount`, `stateWord`, `plural` in beiden Sprachen. [Rest offen]
+- `tests/welle10-tests.sh` lässt `tests/fixtures/mask/secrets-new.txt` nur durch `af_mask` laufen. [Rest offen: kein Secret überlebt" (`mcp]
+- `scripts/after-push.sh`: Projektnamen aus `deploys changed` gehen ungefiltert in `additionalContext` für das Modell. [Rest offen]
+- `.claude-plugin/marketplace.json`: Kein `version` am Plugin-Eintrag und kein `metadata`; Claude Code kann Updates des Plugins daher nur über `plugin.json` erkennen.
+- `.github/dependabot.yml`: `github-actions` mit `directory: /` sieht nur `.github/workflows` und eine `action.yml` im Wurzelordner. [Rest offen]
+- `release.sh`, `scripts/package-cli.sh`: `checksums.txt` und `.sha256` liegen im selben Release wie die Dateien und sind nur Integrität.
+- `scripts/appcast.py`: Keine Sparkle-Felder `sparkle:phasedRolloutInterval` (stufenweise Auslieferung, z. B. 24 h), `sparkle:criticalUpdate` …
+- `scripts/appcast.py`: Keine Delta-Updates (`BinaryDelta`); die App ist mit `node_modules` groß, jedes Update lädt das ganze Zip.
+- `ci.yml`: Der unsignierte Build läuft ohne `-warnings-as-errors` (Runde 7 nennt bestehende Warnungen).
+- `scripts/sparkle.sh`: Die Sparkle-Version ist von Hand gepinnt; nichts meldet eine neue Version oder Sicherheitswarnung des Updaters (Sparkle hatte 2025 mit CVE-2025 ein …
+- `scripts/appcast.py`: Das Skript prüft nur das Format der Signatur, nicht, dass sie zur Länge und zum Zip passt.
+- `scripts/homebrew-cask.sh`: `zap` und `uninstall` sind knapp: Es fehlen `~/Library/Application Support/app.deploycenter.mac`, `~/Library/Caches/app.deploycenter.mac` … [Rest offen]
+- `scripts/homebrew-cask.sh`: `livecheck` nutzt `:github_latest`, obwohl der Appcast verfügbar ist; `strategy :sparkle` bildet genau ab, was die App sieht (und fängt einen …
+- `scripts/homebrew-formula.sh`: `depends_on "jq"` aber `gh` und `vercel` nur im Hinweistext; `depends_on "gh" => :recommended` und Shell-Vervollständigung mit …
+- `scripts/package-cli.sh`: Die zwei Pfade (`--ref` und Arbeitsbaum) bauen mit verschiedenen Werkzeugen (`git archive` gegen `tar`); der Test vergleicht die Bytes nicht.
+- `ci.yml`: Die App-Tests sind eine einzige Swift-Datei (`tests/app-tests.swift`, 160 KB) ohne Abdeckung.
+- `.github/dependabot.yml`: Keine `groups` (alle npm-Updates einer Woche in einen PR), kein `cooldown` (neue Versionen erst nach 3 bis 7 Tagen vorschlagen, gegen … [Rest offen: kein `cooldown` (neue Versionen erst nach 3 bis 7 Tagen vorschlagen, gegen]
+- `scripts/check-public.sh`: Die Token-Muster fehlen für Vercel (`vcp_`…), Netlify `nfp_`, DigitalOcean `dop_v1_`, Cloudflare, Hugging Face, Stripe, Google `AIza`, npm … [Rest offen]
+- `check-public.sh`: `is_test_path` nimmt Token-Muster aus Testordnern aus.
+- `.github/CODEOWNERS`: `/build.sh`, `/site/appcast.xml`, `/integrations/mcp/`, `/integrations/claude-code/`, `/SECURITY.md`, `/LICENSE`, `/.claude-plugin/` …
+- Kein Workflow für `stale`-Issues und kein Label-Sync; `.github/ISSUE_TEMPLATE/bug.yml` hat die Auswahl "Where" mit 21 Punkten, aber kein Feld "Version" (die Hinweise im … [Rest offen: kein Label-Sync]
+- `ci.yml`: Der `ios`-Job meldet keine Kennzahlen (Build-Zeit, `.app`-Größe); `scripts/check-size.sh` kennt nur Dateien im Repo.
+- `tests/app-tests.swift`: Keine Snapshot-Tests der englischen und deutschen Texte pro Ansicht (nur `check-strings.py` für Paare); lange deutsche Wörter in Zeilen mit …
+- `tests/install-tests.sh`: Kein Test für einen abgebrochenen Download (kurzer Tarball, `curl --fail` mit 0 Byte) und für eine Umleitung auf `http://` bei `install.sh` … [Rest offen: ohne `--proto '=https'` auf (die SHA-256-Prüfung fängt es ab, aber ein Test]
+- `scripts/appcast.py`: Kein Test mit einem bestehenden Appcast aus echter Sparkle-Ausgabe (CDATA in `description`, `sparkle:channel`, mehrere `enclosure`s …
+- `marketing/` nennt überall Version 0.7.0. `blog-post.md`, `reddit.md`, `newsletters.md`, `show-hn.md`, `video-scripts.md`, `launch-plan.md` (für 0.7.0 geschrieben) …
+- Support-Paket-Knopf in der App/CLI. `deploys support-bundle` schreibt `doctor`, Version, Providerliste, Logtail (maskiert, ohne Projektnamen) in eine Datei zum Anhängen …
+- Sponsoren-Knopf aktivieren oder die Datei entfernen.
+- Schreibweisenprüfung der Marken. „Vercel“, „Render“, „Netlify“, „Cloudflare Pages“, „AWS Amplify“, „DigitalOcean“ (ein Wort, großes O), „GitHub“ (nicht „Github“) …
+- Labels und Auto-Labeler. `.github/labeler.yml` ordnet Pfade zu Labels (`site/`
+- Ein Prüfer für Marken, Zahlen und Fakten bündeln.
+- tests/app-tests.sh – auch `-AppleLocale de_DE` (Dezimalkomma).
+- (Swift, lokale Session) Test-Ziel im Package – die App-Tests als zweites Ziel, damit Xcode sie ausführen kann (braucht eine Bibliothek ohne `@main`).
+- Laufzeiten sichtbar – die Zeit je Suite aus `tests/all.sh` in der Zusammenfassung des Laufs, als Tabelle in `$GITHUB_STEP_SUMMARY`, wenn `tests/all.sh` Suiten ausführt … [Rest offen: fehlt noch]
+- `tests/providers/contract.sh`: Gegen die Tabelle `CONTRACT_VERBS` (`deploys`) prüfen, dass jeder Anbieter mit `caps.logs=true` auch `<p>_logs` definiert und umgekehrt.
+- Neue Anbieter (0 Treffer): Cloud Run (`gcloud run services update-traffic`), Cloudflare Workers (`wrangler`/Workers-API, nicht Pages), Scalingo, Clever Cloud, Zeabur …
+- `shellcheck -S style` läuft in CI auf Warnung; die 21 Treffer von SC2015 (`A && B || C`) und 7 von SC2086 (zum Beispiel `deploys`) einmal durchsehen und in …
+- Ein "Locale-Test": `tests/all.sh` einmal unter `LC_ALL=de_DE.UTF-8` laufen lassen (nur ein Zeilenabschnitt in `tests/script-tests.sh`, `LC_ALL` kommt in keinem Test-Kopf …
+- `bash 3.2`-Test ausführen (`scripts/check-bash32.sh` prüft Syntax per Muster); zusätzlich ein Lauf der Testsuite mit `/bin/bash` (3.2.57) in CI auf `macos-latest` …
+- `scripts/package-cli.sh`: SBOM (`sbom.spdx.json`) und Signatur (`cosign`/`minisign`) für das Tarball; bisher nur `checksums.txt` (`lib/selfupdate.sh`), und die Prüfung …
+- Der Appcast kennt nur `<language>en</language>` (`scripts/appcast.py`); Sparkle zeigt deutschen Nutzern englische Release-Notes.
+- Monatliche "Provider-Gesundheit"-Seite: Welche Hosts hatten API-Änderungen, die Fixtures bedingten (`tests/fixtures/`); hilft Mitwirkenden bei neuen Providern und …
+- ✗ (getestet: Vercel lehnt das Befördern einer Vorschau ab, 422; entfernt) Production-Beförderung: eine fertige Vorschau per Klick live schalten (`promote`), statt neu zu …
+- Render-Kosten (Bandbreite/Build-Minuten über die Render-API, soweit verfügbar) neben Vercel. [teils erledigt, nur als Schätzung da]
+- ✗ (Vercels Abrechnung trennt Vorschau und Live nicht) Kosten auch für Vorschau-Deploys getrennt zeigen.
+- (kompiliert in Swift 6 ohne Fehler; Umstellung erst nach Laufzeit-Test, weil Swift 6 bei falscher Thread-Zuordnung zur Laufzeit abstürzt) Swift-6-Modus, die eine Warnung … [Rest offen: ohne Fehler]
+- `ignore` (CLI) und „Ausblenden“ (App) sind zwei getrennte Listen.
+- `costs` startet pro Tag ein `vercel api` (node). 14 Tage = 14 Node-Starts, danach 5 Seiten sequenziell.
+- Notizen, Pins, Ausgeblendet, Dauer-Statistik liegen unter `platform/name` in UserDefaults.
+- `Row.onTapGesture` + Button für dasselbe Ziel: Doppeltes Auslösen bei Shift-Klick-Bereichen möglich (`tick` über `NSEvent.modifierFlags` statt Ereignis).
+- Canary-Ablauf bei Vercel: erst Vorschau, Smoke-Test, dann „Promote“ per Knopf (Vorschau-ID ist schon gespeichert, `previewId`).
+- Zwei-Personen-Regel für kritische Projekte (Markierung „Prod“, zusätzliche Bestätigung durch Texteingabe des Namens).
+- „Nur Backend“ / „Nur Frontend“-Schnellwahl pro Repo-Paar.
+- Doppelstart-Schutz sichtbar machen: Wenn die 60-s-Sperre greift, Mitteilung erklären statt nur Fehler.
+- Queue pausieren/fortsetzen (z. B. Mittagspause), Reihenfolge per Ziehen ändern.
+- Mitteilungen mit Aktionen (Seite öffnen, Log, Zurückrollen) statt nur Text.
+- CI-Ampel in der Zeile (grün/rot/läuft) für den Kopf-Commit.
+- Autoren-Filter: „nur wenn ich Autor bin“ / „von Kollegen“.
+- Verlauf je Projekt, nicht nur Gesamtzahl: welches Projekt staut sich.
+- PR-Details im Hover direkt in der Liste, ohne Detail-Fenster.
+- Commits seit Live nach Dateipfad filtern (Monorepo: betrifft mich der Ordner `apps/web`?).
+- Tags/Releases: „Deploy dieses Tags“ statt Branch-Kopf.
+- Vergleich Live ↔ Vorschau (Diff-Größe, Dateien) vor dem Promote.
+- Kostenübersicht auch für Render (Dienstpläne, Bandbreite, Build-Minuten soweit die API es liefert).
+- Ignored-Build-Step-Vorschlag direkt anwenden (IDEEN-2 #50 nennt nur den Vorschlag).
+- Kosten je Branch/Vorschau trennen, soweit Vercels Daten es hergeben (heute ✗, evtl. über Deployment-Liste schätzen).
+- Tests für Zustandsmaschine: `follow()` mit gefälschtem `Tool` (Protokoll `ToolRunning` einführen, damit testbar).
+- Tool-Aufruf abstrahieren (`Tool` ist ein `enum` mit statischen Funktionen; schwer zu mocken).
+- Swift 6 / strikte Nebenläufigkeit stufenweise (Kommentar in `build.sh`: Swift 5-Modus).
+- Lokalisierung in Tabelle (`.strings`) statt `L(en, de)` im Code; danach Spanisch/Französisch möglich.
+- Offline-Banner und Wiederholung mit Backoff statt Fehlerseite.
+- release.sh — Scheitert `gh release view --json isDraft`, ist der Wert leer und ein öffentliches Release wird per `--clobber` überschrieben
+- release.sh — Scheitern Sparkle-Signatur, Appcast oder Tap-Clone nach dem Veröffentlichen, bricht ein neuer `--publish-only` mit "published already" ab
+- release.sh — Ohne `DEPLOYS_REQUIRE_INTENTS=1` kann ein Release still ohne Kurzbefehle/Siri-Metadaten erscheinen
+- release.sh — Die Notarisierungs-ID steht nur im Prozess; nach Abbruch wird neu gebaut und neu eingereicht
+- release.sh — `stat -f%z` liefert mit GNU coreutils im PATH Falsches
+- release.sh — Dry-Run nimmt das lexikalisch letzte `vendor/Sparkle-*` (2.9 nach 2.10)
+- scripts/bump.sh — Kommentar verspricht `fileSize` in site/index.html nach `--publish`, release.sh setzt es nie
+- release.sh — Findet check-public im Tap etwas, folgen trotzdem die fertigen Commit-/Push-Befehle
+- build.sh — intents-metadata kompiliert App (und Widgets) bei jedem Build ein zweites Mal komplett, auch mit `--fast`
+- build.sh — `--fast` baut weiter mit `-O`
+- build.sh — App, Widgets und Intents-Kompilate laufen nacheinander
+- build.sh — Module-Cache liegt je Worktree in `build/`; jeder neue Worktree übersetzt alle SDK-Module neu
+- scripts/sparkle.sh — Jeder Worktree lädt Sparkle neu herunter
+- build.sh — `--install` installiert MCP-Pakete nur, wenn sie ganz fehlen; nach Änderung der package.json landen alte in der App
+- build.sh — Kopiert vorhandene `node_modules` samt Dev-Paketen in die installierte App
+- Package.swift — Sparkle-Version doppelt gepflegt (auch scripts/sparkle.sh) und kein Checksum-Pin (Package.resolved ignoriert)
+- scripts/appcast.py — Neuer Eintrag steht immer oben, auch ein Hotfix einer älteren Linie, und `--keep` wirft nach Reihenfolge weg
+- scripts/build-docs.py — Spaltenköpfe in Doku-Tabellen haben kein `scope="col"` (Zeilenköpfe haben `scope="row"`)
+- scripts/build-docs.py — Alle Doku-Tabellen sind Regionen mit demselben Namen "Table"
+- scripts/build-docs.py — Codeblöcke erzeugen gleichnamige Regionen, die Screenreader nicht unterscheiden
+- tests/isolate.sh — Entfernt nur DEPLOYS_*; VERCEL_TOKEN, RENDER_API_KEY, GH_TOKEN, GITLAB_TOKEN und Host-Tokens bleiben aus der Shell erhalten
+- tests/isolate.sh — Setzt kein eigenes HOME, viele Suiten erben das echte
+- tests/all.sh — Die Stubs stehen nur bei all.sh im PATH; eine einzeln gestartete Suite kann die echte vercel-CLI treffen
+- tests/stubs/vercel:1 — Es gibt nur einen vercel-Stub, keinen für `security`, `launchctl` oder `gh`
+- tests/team-tests.sh — Setzt DEPLOYS_CONFIG, aber nie HOME; Keychain- und Claude-Pfade kommen vom echten Konto (Verdacht)
+- tests/suites-map.txt — `widgets/*.swift` passt auf kein Muster, `all.sh --changed` testet bei Widget-Änderungen nichts
+- tests/cli-misc-tests.sh — Der Hilfe-Test prüft 29 fest getippte Befehle von über 110
+- tests/script-tests.sh — `certs` wird nur mit leerer Liste und falschem --days geprüft, nie mit einem Ablaufdatum
+- tests/disk-tests.sh — Wartet höchstens 5 s auf den Hintergrundlauf und schickt dann TERM, auch wenn er nie ankam
+- tests/examples-tests.sh — Zwei `sleep 1`, damit Backups verschiedene Zeitstempel bekommen
+- tests/perf-guard-tests.sh — Fester `sleep 0.3` als Synchronisation kann unter Last kippen (Verdacht)
+- tests/perf-shed-tests.sh — Gleiches Muster
+- tests/perf-finished-tests.sh — Gleiches Muster
+- tests/script-tests.sh — savings-tests und cli12-unit laufen nur versteckt aus script-tests, ihre Zeit und ok-Zahl gehen in dessen Zeile unter
+- deploys — Kein „warum“ in der CLI-Liste → `changed --why` mit Grund-Spalte
+- deploys — Plan nennt keine Übersprungenen mit Abhilfe
+- deploys — Kein Weg, nur Risikofreies auszuliefern
+- deploys — Kein Deploy eines gewählten Branches
+- deploys — Nur ein täglicher Zeitplan → mehrere benannte Zeitpläne.
+- deploys — `watch` endet stumm → `--notify` und `--then <Befehl>`.
+- 19 Android-App
+- scripts/check-secrets.py — `curl --user=…`, `-u"$u:$p"`, `--header=…` rutschen durch.
+- scripts/check-disables.sh — prüft nicht, dass jede Ausnahme einen Grund nennt, wie ihr Kopf sagt.
+- scripts/check-size.sh — `app/MainWindow.swift` (2454 > 2400) und die Zahl der Abschaltungen (98 > 95) lassen `precheck` scheitern; beides kommt aus anderen Sessions, und …
+- Rollback geht an Warteschlange, Sperre und Bestätigung vorbei.
+- Während der Wartezeit zeigt die Zeile „queued“ ohne Zähler.
+- `Task.sleep` in `follow` wirft bei Abbruch, der `catch` in `deploy()` macht daraus „fehlgeschlagen“, obwohl nur die Aufgabe beendet wurde (App-Ende, Fenster zu bei …
+- Dauer-Statistik zählt nur Erfolge (`recordDuration` nur bei `.done`).
+- Die Sperre gilt 60 s, ein Render-Cache-Build dauert Minuten.
+- Zwei Listen für „nicht anzeigen“ mit Namen ohne Plattform (`ignored.json` hat nur `name`).
+- `remindIfDue` kennt Stunde 0 nicht (`reminderHour` 0 = aus).
+- `checkBudget` vergleicht nur Build-Kosten mit dem Budget, nicht die Gesamtrechnung (`days.map(\.build)`).
+- Die Hochrechnung nimmt 7 Tage × 30. Ein Montag nach einem ruhigen Wochenende oder ein Release-Tag verzerren stark.
+- Updateprüfung ohne Prüfung der Datei. `checkForUpdate` liest nur `tag_name`; die App verlinkt zum Download ohne Hash-Anzeige.
+- `Row`: `onTapGesture` auf der ganzen Zeile + Button im Inneren.
+- `render_services` und `vercel_projects` laden bei jedem Befehl neu. `changed`, `status`, `completion` und die App rufen sie je mehrfach pro Minute. …
+- `doctor` schreibt `jq`-freies JSON mit `printf`, aber `github-budget` und `changed` brauchen `jq`.
+- `vercel_deploy_json` bricht mit „no remembered repo“, wenn `auto` noch an ist und kein Eintrag existiert.
+- `triggers` zählt Render-Deploys mit `deploy_hook` als „fremd“, obwohl der Nutzer selbst einen Hook (Siri-Kurzbefehl, Cron) angelegt haben kann.
+- `costs` rechnet Tage in UTC, die App zeigt sie als lokale Tage.
+- `workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert …
+- `DEPLOYS_CONFIG` ist nur eine Umgebungsvariable.
+- Zwischenspeicher für den Live-Check nach dem Deploy: Commit-Kennung prüfen.
+- Pro Projekt eine Standardart wählen: „Vorschau zuerst“, „mit leerem Cache“, „nur freitags nicht“.
+- Deploy mit Kommentar: ein Textfeld „Warum?“ im Bestätigungsdialog, das ins Journal und in die Release-Notes wandert.
+- Wiederholung bei Netzfehler beim Start: `deploy-json` scheitert bei einem Aussetzer sofort und das Journal sagt „failed“. 2 Wiederholungen mit Pause, nur wenn …
+- Live-Vorschau-Vergleich: Vorschau-URL und Production nebeneinander im Fenster (iFrame/Screenshot), bevor man produktiv geht.
+- Geplanter Rollback-Zeitpunkt: „wenn bis 18 Uhr Fehlerquote steigt, zurück“.
+- Notbremse für Sammel-Deploys per Mitteilung: „7 Deploys laufen – Stopp“ als Aktionsknopf in der Mac-Mitteilung (heute nur Text).
+- Gleicher Commit zweimal: wenn `lastSha == headSha`, das Menü „Erneut deployen“ trotzdem anbieten, aber mit Warnung „baut denselben Stand“.
+- Deploys, die Vercel „übersprungen“ hat, als eigene Statistik: wie oft hat der Ignored Build Step gespart?
+- „Danach öffnen“: nach erfolgreichem Deploy die Seite im Browser öffnen (Einstellung pro Projekt), sonst klickt man immer selbst.
+- Deploy aus der Mitteilung: Die tägliche Erinnerung bekommt den Knopf „Jetzt deployen (7 Projekte)“, der die Bestätigung im Fenster öffnet.
+- Kosten je Plattform in einer Zeile („Vercel 6,40 $ · Render 31 $/Monat“): Render-Preise stehen im Dienst (`plan`), die Rechnung nicht, aber Monatspreis × Dienste ist …
+- Kostenkurve mit Markern: Pfeile an den Tagen, an denen Auto-Deploy abgeschaltet oder wieder angeschaltet wurde (`offAt` ist bekannt).
+- Zeitzone der Kosten als Spalte „heute“ (siehe 33).
+- Selbsttest der Preise: `costs` meldet `currency: "USD"` fest; bei Teams mit EUR-Abrechnung anzeigen, was die API liefert.
+- „Ruhiger Modus“: nur Fehler melden, nichts anderes (keine „ist live“-Mitteilung), dazu „nicht stören nach 20 Uhr“.
+- Fokus-Ansichten wie in Mail: „Heute zu deployen“ (Änderungen, CI grün), „Wartet auf jemanden“ (Notiz gesetzt), „Beobachten“ (Pin).
+- Live-Aktivitäten / Dynamic Island auf dem iPhone: der Deploy-Fortschritt als Live Activity (braucht eine iOS-Begleit-App, daher größer; lohnt, wenn man oft unterwegs …
+- iPhone-Widget (und Mac-Widget): Zahl wartender PRs, Knopf „Alle ansehen“.
+- Siri/Kurzbefehle: „Wie viele Deploys warten?“ liest die Zahl vor (App Intents, Idee 110 alt) – hier als Sprachaufgabe formulieren.
+- Fokus-Filter von macOS: im Fokus „Arbeit“ die Menüleiste zeigen, im Fokus „Frei“ nichts melden.
+- Mini-Dashboard-Modus: nur Ampeln pro Projekt (grün/gelb/rot) auf einem zweiten Monitor, ohne Bedienelemente, groß lesbar.
+- Sprachausgabe/Ton bei Fehlern (Systemton, abschaltbar), damit ein roter Deploy im Nebenfenster nicht untergeht.
+- Menüleiste mit Mini-Fortschritt: statt Zahl ein Ring, der sich füllt, solange Deploys laufen.
+- `autodeploy-on` in der App („Wieder verbinden“) für Projekte, die man doch automatisch haben will (alte #44 offen; hier als Knopf in der Zeile, ein Klick, mit Hinweis …
+- Projekt-Vorlagen: Neues Vercel-Projekt in der Liste
+- Einmal-Tour im Fenster („Was ist neu in 0.x“) nach einem Update, mit den 3 wichtigsten Änderungen aus dem CHANGELOG.
+- Befehlspalette ⌘K: „deploy x“, „rollback y“, „öffne Log von z“, „zeige Kosten“, Fuzzy-Suche, Verlauf.
+- Globaler Hotkey für die Befehlspalette (Idee 98 alt, hier mit ⌘K als Ziel).
+- Sicherer Probelauf („Trockenübung“): alles wie echt, nur dass die Start-Aufrufe durch eine Pause ersetzt werden; zum Einüben und für Screenshots (Demo-Modus gibt es …
+- Verwandte Projekte: App erkennt (gleiches Repo, gleiche Domain-Wurzel) „Frontend/Backend/Cron“ und baut Gruppen automatisch; manuell überschreibbar (alte #27 hatte nur …
+- Statusfarbe der Domain: TLS-Ablauf in Tagen, DNS erreichbar? (Idee 129 alt nennt Ablauf; hier als Ampel in der Zeile, einmal am Tag geprüft).
+- Echte Verfügbarkeit: Der Live-Check läuft nicht nur nach dem Deploy, sondern einmal pro Stunde als Mini-Monitor; bei Ausfall eine Mitteilung.
+- Slack/Teams-Befehl: `/deploy status` aus dem Chat (Server nötig; als optionales Beispiel-Skript, nicht Teil der App).
+- Geplante Wartung: Zeitfenster „Dienstag 3 Uhr“, in dem Deploys erlaubt sind, mit Hinweis außerhalb (Idee 25 alt als Sperre; hier als Erlaubnis-Fenster).
+- „Wer hat zuletzt geändert?“: pro Projekt der Autor des Kopf-Commits, damit man bei Unklarheit gezielt nachfragen kann (Daten aus `details` da).
+- Zufriedenheits-Telemetrie lokal: App zählt, wie oft man „Abbrechen“ in der Wartezeit drückt (Fehlklicks) und schlägt eine längere Wartezeit vor.
+- Fixtures für `pending_of`: aufgezeichnete GitHub-Antworten mit Squash-, Merge-, Rebase-Merge, Force-Push, 250+ Commits.
+- Snapshot-Tests der Zeile mit vielen Abzeichen in Hell/Dunkel/große Schrift; fängt Layout-Brüche wie im Screenshot (Umbruch „ältester Commit …“).
+- UI-Test für das Banner-Plural („1 Projekt“): ein Test, der alle `L(…)`-Texte mit `\(n)` auf 0/1/2 durchspielt.
+- Reproduzierbarer Build: `build.sh` schreibt die Compiler-Version und Commit-Hash in `Info.plist` (Über-Dialog und „Diagnose kopieren“ zeigen sie).
+- Barrierefreiheits-Prüfung per `accessibilityAudit` in einem UI-Test (Xcode 15+) für Hauptfenster und Einstellungen.
+- Homebrew-Cask-Tap mit automatischem Update durch die Release-Action.
+- Performance-Messung: Zeit pro Befehl (`changed`, `vercel json`, `render json`) ins Log schreiben, damit „die App ist langsam“ eine Zahl hat und GitHub-Aufrufe pro Reload …
+- Fehlerbudget für GitHub: die App zeigt bei Reload „verbraucht 38 von 5000“, nicht nur „noch 4870“; Verbrauch pro Reload ist die Zahl, an der man Optimierungen misst.
+- Zwei-Stufen-Reload: erst die billige Liste (Plattformen), sofort anzeigen, danach die GitHub-Zahlen nachladen und Zeilen einzeln füllen; passt zu Idee 92 alt (Skeleton) …
+- Zwischenspeicher mit Alter: Zeilen mit GitHub-Zahlen älter als 15 Min grau darstellen („Stand 14:05“), damit man nie veralteten Zahlen traut.
+- Wöchentlicher Selbstcheck als Mitteilung: „Diese Woche kein Auto-Deploy-Build gefunden ✓“ (aus `triggers`), gibt Ruhe statt Alarm.
+- Die neuen Risiko-Arten (`destructive`, `selfdeploy`, `lockonly`, `api`, `revert`) zeigt die App mit dem englischen Text des CLI
+- Destruktives SQL: vor dem Deploy ein Backup vorschlagen (Render-Postgres, Neon, Supabase) mit dem Befehl, nichts von selbst.
+- Mac-App: `share`, `rollback-prs` und `checklist --after` im Bestätigungsblatt und im Zeilenmenü (Swift, lokale Session).
+- headers-check — „ 405“ irgendwo in den Kopfzeilen löst einen zusätzlichen GET aus (harmlos).
+- Tests in beiden Sprachen laufen lassen. `isGerman` wird einmal beim Start festgelegt; `app-tests.sh` testet also nur die Sprache des Macs.
+- `appcast.py` gegen Sparkle prüfen. Das erzeugte XML mit `generate_appcast`/`sign_update --verify` oder einem Sparkle-Schema-Check prüfen, nicht nur mit eigenen Regeln. …
+- `.mcpb` im Repo bauen. Ein `scripts/build-mcpb.sh` mit `manifest.json`, damit build.sh die Datei nicht nur zufällig findet. (build.sh) — (Welle 4: manifest.json ohne den …
+- Ein Werkzeug für alle Versionen. `scripts/bump.sh` setzt auch package.json (mcp, vscode, raycast), plugin.json, marketplace.json und `VERSION` im MCP; ein CI-Check … [Rest offen]
+- Sparkle-Beta-Kanal. `sparkle:channel` für Vorabversionen, damit Neues erst bei Freiwilligen landet. (scripts/appcast.py)
+- Der Autor ist nicht einheitlich ausgezeichnet.
+- Kosten fehlgeschlagener Builds. Zeigt „Fehlgeschlagene Builds kosteten diese Woche ≈ 4 $“ pro Projekt und gesamt, damit man sieht, wo rote Builds echtes Geld verbrennen … [Rest offen]
+- Laufzeitkosten-Sprung nach Deploy. Vergleicht Funktionsaufrufe, Bandbreite und Laufzeit-Dollar der Vercel-Abrechnung in den 24 h vor und nach einem Deploy und meldet …
+- Build-Maschinen-Berater. Rechnet aus gemessenen Build-Dauern vor, ob eine kleinere oder größere Vercel-Build-Maschine pro Projekt billiger wäre (schneller × teurer gegen …
+- Vorschau-Kontingent pro Tag. Eine einstellbare Zahl Vorschau-Deploys pro Projekt und Tag; darüber fragt die App nach, weil Vorschauen bei vielen Agenten-Branches leise …
+- Kosten in Landeswährung. Rechnet die USD-Beträge mit dem Tageskurs der EZB in Euro (oder eine andere Währung) um und kennzeichnet den Kurs, damit Buchhaltung und Budget … [Rest offen]
+- Rechnungsabgleich am Monatsende. Legt man die Vercel-Rechnung (CSV/PDF) in die App, vergleicht sie sie mit den gemessenen Builds und markiert Abweichungen, etwa Builds …
+- Build-Zeit-Aufschlüsselung. Liest aus den Zeitstempeln des Build-Logs, welche Schritte (Install, Build, Upload) wie lange dauern, und zeigt den teuersten Schritt pro … [Rest offen]
+- Dienstgröße passend machen. Liest CPU- und Speicherauslastung von Render-Diensten über die Metriken-API und schlägt einen kleineren Plan vor, wenn ein Dienst dauerhaft …
+- CO₂-Schätzung der gesparten Builds. Rechnet gesparte Build-Minuten grob in Energie und CO₂ um und zeigt es klein neben dem gesparten Geld, mit offengelegter Methode.
+- Deploy-Rhythmus-Berater. Spielt mit den echten Daten der letzten 30 Tage durch, was täglich, alle zwei Tage oder zweimal pro Woche deployen gekostet hätte und wie lange … [Rest offen]
+- Ruhigste Stunde vorschlagen. Liest die Besucherkurve (Vercel Web Analytics) und schlägt für jedes Projekt die verkehrsärmste Stunde als Deploy-Zeit vor.
+- Release-Zug mit Annahmeschluss. Ein fester Wochentermin („Donnerstag 14 Uhr“) mit Annahmeschluss; alles bis dahin Gemergte fährt mit, Späteres steht sichtbar als …
+- Sammelfenster nach dem ersten Merge. Nach dem ersten wartenden Merge wartet die App eine einstellbare Zeit auf weitere Merges und schlägt dann einen gebündelten Deploy … [Rest offen]
+- Kalender-Rücksicht. Liest (mit Erlaubnis) den eigenen Kalender und rät von Deploys kurz vor langen Terminen oder vor dem Urlaub ab, damit niemand ein Problem live stellt …
+- Urlaubsmodus. Für einen Zeitraum schaltet die App auf Beobachten, verschiebt Erinnerungen und zeigt Kollegen per geteilter Konfiguration, wer stattdessen deployt.
+- Wochenendbündel für Bot-Updates. Projekte, in denen nur Dependabot/Renovate-Commits warten, werden gesammelt und einmal pro Woche zu einer festen Zeit zur Bestätigung …
+- PR mit Live-Termin. Ein Label wie `ship:2026-12-01` lässt einen PR bis zu diesem Tag aus der Auswahl heraus und erinnert am Tag selbst, etwa für Kampagnen oder …
+- Countdown bis zum Fensterende. Die Menüleiste zeigt „Deploy-Fenster schließt in 40 Min“, damit man den Sammel-Deploy nicht knapp verpasst. [Rest offen]
+- Lokaler Probe-Build. Vor dem bezahlten Build läuft auf Wunsch `npm run build` (oder der Build-Befehl des Projekts) lokal auf dem wartenden Stand; scheitert er, wird gar …
+- Secret-Scan des wartenden Diffs. Prüft den Diff zwischen Live und Branch-Kopf auf Schlüssel und Tokens (gitleaks-Muster) und blockiert den Deploy mit gelbem Schild … [Rest offen]
+- Branch-Schutz-Falle vor dem Abschalten. Prüft vor „Auto-Deploy ausschalten“, ob der Vercel- oder Render-Check als Pflicht-Status im Branch-Schutz steht, denn nach dem … [Rest offen: kein PR lässt sich mergen]
+- Offene Sicherheitswarnungen zeigen. Liest die Dependabot- und Code-Scanning-Warnungen des Repos und zeigt vor dem Deploy „2 kritische Warnungen offen“ in der Bestätigung. [Rest offen]
+- Datenbank-Sicherung vor Migration. Enthält der Diff Migrationen, bietet die App vor dem Deploy an, ein Backup der Render-Datenbank auszulösen, und wartet, bis es fertig …
+- Laufzeit-Version prüfen. Vergleicht `engines`/`.nvmrc`/`.python-version` im Diff mit der auf der Plattform eingestellten Version und warnt vor einem Build, der an der … [Rest offen]
+- Nur signierte Commits. Pro Projekt einstellbar: Deploy nur, wenn alle wartenden Commits laut GitHub verifiziert signiert sind; sonst nennt die App die unsignierten. [Rest offen]
+- Vorschau-Pflicht bei Rot. Bei roter Risiko-Ampel startet die App zuerst eine Vorschau mit Prüfung und gibt Production erst danach frei.
+- Leistungsbudget auf der Vorschau. Lässt Lighthouse gegen die Vorschau-URL laufen und hält den Production-Deploy an, wenn Performance- oder Barrierefreiheitswert unter …
+- Weiße-Seite-Erkennung. Vergleicht Titel, Textmenge und HTML-Größe der Startseite vor und nach dem Deploy und meldet „Seite antwortet 200, ist aber fast leer“. [Rest offen]
+- JavaScript-Fehler auf der Startseite. Lädt die Seite nach dem Deploy in einem Headless-Browser und meldet neue Konsolenfehler, die ein reiner HTTP-Check nicht sieht.
+- Klickpfad-Test. Ein kurzes Playwright-Skript pro Projekt (Login, Warenkorb, Formular) läuft nach dem Deploy und löst bei Fehler die vorhandene Rollback-Abfrage aus.
+- Web-Vitals vorher und nachher. Zeigt LCP, CLS und INP aus Speed Insights für die Tage vor und nach einem Deploy, damit Leistungsverluste einem Deploy zugeordnet werden.
+- Besucher-Einbruch-Alarm. Fallen Seitenaufrufe oder ein gewähltes Ereignis (Kauf, Anmeldung) nach dem Deploy deutlich unter den gleichen Wochentag, meldet die App den … [Rest offen]
+- Ressourcen-Sprung bei Render. Liest Speicher und CPU eines Render-Dienstes in der Stunde nach dem Deploy und warnt bei Speicherlecks oder Neustart-Schleifen.
+- Schnittstellen-Bruch erkennen. Vergleicht nach einem Backend-Deploy das OpenAPI-Dokument mit dem vorigen und warnt, wenn ein Endpunkt fehlt, den das noch nicht deployte … [Rest offen: fehlt, den das noch nicht deployte Frontend nutzt]
+- Linkprüfer. Läuft nach dem Deploy über die Sitemap und meldet neue 404-Links und kaputte Weiterleitungen. [Rest offen]
+- Sicherheits-Header-Check. Prüft nach dem Deploy CSP, HSTS, `X-Frame-Options` und gemischte Inhalte und meldet, wenn ein Header verschwunden ist. [Rest offen]
+- KI direkt auf dem Gerät. Wahlweise erklärt Apples On-Device-Modell (oder ein lokales Modell über Ollama) Build-Fehler und schreibt Release-Notes, ganz ohne API-Schlüssel …
+- Fragen an das Journal. Ein Eingabefeld für Fragen in eigenen Worten wie „Was ging letzte Woche für Kunde A live?“ oder „Wann ist shop-api zuletzt gescheitert?“ … [Rest offen]
+- Deploy-Plan von Claude. Claude ordnet alle wartenden Projekte in vorgeschlagene Bündel (sicher jetzt, mit Vorschau, lieber morgen) samt Begründung, statt nur ein Projekt … [Rest offen]
+- Rollback oder Vorwärts-Fix. Scheitert die Prüfung nach dem Deploy, schätzt Claude aus Diff und Fehler, ob ein Rollback oder ein kleiner Fix schneller und sicherer ist … [Rest offen]
+- Smoke-Tests aus dem Code ableiten. Claude liest die Routen des Repos und schlägt passende Prüfpfade und erwartete Texte für die Prüfung nach dem Deploy vor.
+- Build-Optimierung als PR. Claude analysiert Build-Log und Konfiguration auf überflüssige Schritte und fehlendes Caching und öffnet einen PR mit den Änderungen, die … [Rest offen]
+- Fix-PR als Vorschau bauen. Ein Klick am Autofix-PR baut eine Vorschau dieses Branches, damit man den Fix vor dem Mergen sieht, ohne dass Autofix je selbst deployt. [Rest offen: ohne dass Autofix je selbst deployt]
+- Release-Titel von Claude. Claude gibt jedem Sammel-Deploy einen kurzen Namen aus den PR-Titeln („Neue Suche und schnellerer Checkout“), der in Journal und Release-Notes …
+- GitHub-Deployments als gemeinsames Journal. Jeder Deploy aus App oder CLI wird als GitHub-Deployment mit Status am Commit eingetragen, sodass das ganze Team im Repo …
+- Team-Deploy-Sperre. „Ich deploye gerade shop“ setzt über GitHub (Deployment-Status oder Label) eine sichtbare Sperre, die bei Kollegen die Deploy-Knöpfe für dieses … [Rest offen]
+- Projekt-Verantwortliche. In `deploy-center.json` je Projekt eine Liste `owners`; nur sie deployen ohne Rückfrage, alle anderen brauchen deren Freigabe. [Rest offen: ohne Rückfrage, alle anderen brauchen deren Freigabe]
+- Deploy-Dienstplan. Eine Wochenrotation in der geteilten Konfiguration legt fest, wer den täglichen Deploy macht; nur diese Person bekommt die Erinnerung. [Rest offen]
+- Übergabe-Notiz. Vor Feierabend oder Urlaub erzeugt die App eine kurze Notiz „was wartet, was rot ist, was offen ist“ als Issue oder Kommentar für die Vertretung. [Rest offen]
+- Freigabe-Erinnerung. Wartet ein Deploy länger als N Stunden auf die Zwei-Personen-Freigabe, erinnert die App die Freigebenden gezielt. [Rest offen]
+- Team-Budget in der geteilten Konfiguration. Ein Feld `budget` in `deploy-center.json` gibt allen Macs dieselbe Grenze und dieselbe Warnschwelle.
+- Live-Abo für Projekte. Teammitglieder abonnieren ein Projekt und bekommen eine Mitteilung, sobald es live geht, ohne selbst zu deployen.
+- Danke-Knopf. Nach einem erfolgreichen Deploy mit Freigabe kann man dem Freigebenden mit einem Klick ein „Danke“ als PR-Reaktion schicken.
+- Mitteilungsregeln pro Projekt. Je Projekt wählbar: alles, nur Fehler oder stumm bis zu einem Datum, statt einer globalen Einstellung für alle.
+- Apple Watch: Zahl und Freigabe. Eine Komplikation zeigt wartende PRs und rote Builds, und eine Freigabe oder ein Rollback geht mit Bestätigung direkt am Handgelenk.
+- Freigabe per Push mit Face ID. Die Zwei-Personen-Freigabe kommt als Mitteilung aufs iPhone und wird nach Face ID als Review oder Label auf GitHub gesetzt.
+- Fix mit Claude vom iPhone. Der Knopf „Fix mit Claude“ an roten Projekten auch in der iOS-App, mit denselben Grenzen wie am Mac.
+- Teilen-Erweiterung „Ist das live?“. Einen PR- oder Commit-Link aus Safari oder GitHub teilen, und die App sagt, ob und seit wann er live ist.
+- Steuerelement im Kontrollzentrum. Ein iOS-Steuerelement zeigt die Zahl wartender Projekte und öffnet mit einem Tipp die Bestätigung „Alles Geänderte deployen“. [Rest offen]
+- Deploy-Wunsch bei schlechtem Netz. Ohne Verbindung wird ein Deploy-Wunsch vorgemerkt und beim nächsten Netz noch einmal zur Bestätigung gezeigt, statt still zu scheitern.
+- Ersparnis in echten Dingen. Die Ersparnis wahlweise als „≈ 14 Kaffee“ oder „eine Jahresdomain“ ausgedrückt.
+- Sparschwein in der Menüleiste. Bei jedem Meilenstein der Ersparnis eine kurze Animation des Menüleisten-Symbols, bei „Bewegung reduzieren“ aus.
+- Team-Sparliga. In Team-Konfigurationen eine freiwillige Rangliste, welche Repos am meisten Builds gespart haben, nicht welche Person.
+- (PR: nach 18 Uhr sagt der leere Stand „Schönen Feierabend“; kein Bild, kein Einmal-Zähler) [Fun] Alles-live-Moment. [Rest offen: kein Bild, kein Einmal-Zähler]
+- Setup-Reifegrad. Eine Punktzahl pro Projekt, wie gut es abgesichert ist (Prüfpfad, Rollback bei Fehler, Fenster, Budget, Freigabe), mit dem nächsten sinnvollen Schritt. [Rest offen]
+- Kunden-Abnahme der Vorschau. Der Kunde bekommt einen Vorschau-Link mit „Freigeben“-Knopf (über GitHub-Label oder signierten Link), und erst danach wird der …
+- Kosten-Weiterberechnung mit Aufschlag. Build- und Laufzeitkosten je Kunde mit frei wählbarem Aufschlag als Rechnungsposten, für Agenturen, die Hosting weiterberechnen.
+- Rechnungsposten exportieren. Die Kosten je Kunde als Position für gängige Rechnungsprogramme (CSV-Formate von Lexoffice, sevDesk, Stripe-Rechnungen).
+- Wartungsnachweis. Ein Monatsbericht pro Kunde mit Deploys, Verfügbarkeit, Fehlern und Reaktionszeit, als Beleg für Wartungsverträge. [Rest offen]
+- Deploy-Kontingent pro Kunde. Im Vertrag enthaltene Deploys pro Monat; die App zählt mit und sagt, wann ein Kunde sein Kontingent überschreitet.
+- Kunden-Mail als Entwurf. Aus den Release-Notes in einfacher Sprache entsteht ein Mail-Entwurf in Mail.app an den hinterlegten Kontakt, den man selbst prüft und sendet.
+- Vorher-Nachher-Bilder im Bericht. Bildschirmfotos der Vorschau und der vorigen Live-Seite neben den Release-Notes, damit Kunden Änderungen sehen statt lesen. [Rest offen]
+- Release-Notes in der Kundensprache. Neben Deutsch und Englisch jede Sprache, die am Kunden-Etikett hinterlegt ist. [Rest offen]
+- Probezeit mit Rückweg. Auto-Deploy wird für sieben Tage ausgeschaltet; danach zeigt die App die Bilanz und schaltet auf Wunsch alles mit `autodeploy-on` zurück, damit …
+- Vorhandene Konfiguration einlesen. Liest `vercel.json`, `render.yaml`, `netlify.toml` und Workflows und übernimmt Branch, Ignored Build Step, Prüfpfad und vorhandene …
+- Einstellungen über iCloud. Notizen, Pins, Prüfpfade und Fenster gleichen sich zwischen eigenen Macs ab, Schlüssel bleiben ausgenommen. [Rest offen]
+- Journal als SQLite. Export des Journals als SQLite- oder JSON-Datei für eigene Auswertungen, etwa mit Datasette oder einer Tabellenkalkulation. [Rest offen]
+- Deploy-Ereignisse als OpenTelemetry. Sendet Start, Ende und Ergebnis jedes Deploys optional an einen eigenen OTel-Collector, damit sie in vorhandenen Dashboards … [Rest offen]
+- Vorschau per Label. Ein Label `preview` an einem PR baut eine Vorschau dieses Branches und kommentiert den Link, als Ersatz für die PR-Vorschauen, die mit der …
+- Archiv-Vorschlag für tote Projekte. Projekte ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden oder Pausieren vor. [Rest offen: ohne Commit und ohne Besucher seit 90 Tagen schlägt die App zum Ausblenden]
+- Namen für Sprachsteuerung. Jeder Knopf und jede Zeile hat einen sprechbaren Namen, sodass „Klick shop-web deployen“ mit der macOS-Sprachsteuerung funktioniert. [Rest offen]
+- Schaltersteuerung. Feste, kurze Fokus-Reihenfolge und große Ziele, damit sich ein Deploy mit Schaltersteuerung in wenigen Schritten bestätigen lässt.
+- Bewegung reduzieren. Fortschrittsbalken, Spinner und Animationen folgen der Systemeinstellung und werden durch Text wie „baut · 1:05 von ≈ 2:30“ ersetzt. [Rest offen]
+- Leichte Sprache. Ein Modus mit kurzen Sätzen ohne Fachwörter („3 Seiten haben neue Änderungen, die noch nicht online sind“).
+- Haptik auf iPhone und Watch. Unterschiedliche Vibrationen für live, Fehler und Rollback, damit man das Ergebnis ohne Hinsehen spürt. [Rest offen: ohne Hinsehen spürt]
+- Ein-Knopf-Modus. Eine reduzierte Ansicht zeigt nur die eine empfohlene nächste Handlung („2 Projekte deployen“ oder „Fehler ansehen“), zur Entlastung bei vielen …
+- Optionaler Cloud-Runner. Gegen Gebühr übernimmt ein gehosteter Dienst geplante Deploys, Prüfungen und Autofix, wenn der Mac schläft; die App bleibt ohne ihn voll nutzbar.
+- Agentur-Lizenz mit Kundenportal. Eigenes Logo und eigene Domain für Berichte, Statusseite und Abnahme-Links, mehrere Kunden-Arbeitsbereiche in einer App.
+- Lange Historie und Auswertungen. Journal, Kosten und Kennzahlen über Jahre statt Wochen, mit Vergleich zum Vorjahr.
+- Gehostete Autofix-Routine. Autofix ohne eigene Routine-Einrichtung: ein Klick, ein Kontingent an Fix-Versuchen pro Monat.
+- Zahle, was du sparst. Freiwilliges Modell: ein kleiner Anteil der gemessenen Ersparnis als Vorschlag für eine Unterstützung, nie mehr als die Ersparnis selbst.
+- Sponsoren zuerst. Neue Funktionen erscheinen für GitHub-Sponsoren einige Wochen früher und danach für alle unter MIT.
+- Team-Lizenz über die GitHub-Organisation. Plätze werden über die Mitgliedschaft in einer GitHub-Organisation vergeben, ohne eigenes Konto.
+- iOS Pro. Mehrere Konten, Watch-Freigabe und Kundenberichte in der iPhone-App als einmaliger Kauf.
+- Einrichtungsservice. Bezahlter Termin, bei dem Konten, Team-Konfiguration, Prüfpfade und Autofix gemeinsam eingerichtet werden.
+- Mobile Builds als Anbieter. Expo EAS, Xcode Cloud und Codemagic als Anbieter, weil gerade Mobil-Builds teuer sind und von Agenten-Pushes genauso ausgelöst werden.
+- Datenbank-Branch zur Vorschau. Bei einer Vorschau legt die App optional einen Neon- oder Supabase-Branch an und räumt ihn danach wieder ab.
+- Deploy-Markierung in Monitoring-Tools. Setzt nach jedem Deploy eine Markierung bzw. einen Release in Sentry, Grafana oder Datadog, damit Kurven den Deploy zeigen. [Rest offen]
+- Changelog nach Notion oder Confluence. Die Release-Notes jedes Deploys landen auf Wunsch als neuer Eintrag in einer gewählten Seite oder Datenbank. [Rest offen]
+- Zeiterfassung. Deploys und Fehlerbehebungen je Kunde als Einträge für Toggl oder Harvest, damit Agenturen den Aufwand abrechnen können.
+- Stream-Deck-Tasten. Tasten mit Live-Zahl wartender Projekte, Ampel pro Projekt und „Deploy“ mit doppeltem Druck zur Bestätigung.
+- Deploy-Tagebuch in Notizen. Jeder Tag mit Deploys schreibt eine kurze Zeile in Obsidian oder Apple Notizen, als persönliches Arbeitsprotokoll.
+- deploys `cert_days_left` — ein Zertifikat, das vor weniger als einem Tag ablief, zeigt „0 days, RENEW SOON“ statt EXPIRED (Division rundet zur Null).
+- deploys `guard_state` — ein kaputtes `guard.json` wird still ersetzt; es ist eine Zustandsdatei, es kostet höchstens `firstRunPending`.
+- `trap`-Aufräumen ohne `eval` (Array von Funktionsnamen). [teils erledigt, offen: Aufräumer in providers/ und Scan noch mit eval]
+- UI-Tests (XCUITest) für Layout, Kontrast und Fokusreihenfolge.
+- Snapshot-Tests für die Zeilen im Hauptfenster (hell/dunkel, de/en).
+- Lokalisierungs-Katalog (`.xcstrings`) statt Texten im Code.
+- Journal und Bilanz in SQLite statt JSON-Dateien.
+- Vor dem Deploy warnen, wenn der Branch hinter `origin/main` liegt.
+- Zwei-Personen-Freigabe auch in der App.
+- Warnung, wenn ein Token älter als 90 Tage ist. [teils erledigt, offen: Skript liefert kein Token-Alter]
+- Offline-Warteschlange für Deploys ohne Netz, mit Rückfrage nachholen.
+- Gesundheitsprüfung pro Projekt in der App bedienbar (`verify` gibt es im CLI).
+- Zähler der wartenden Projekte im Menüleisten-Symbol.
+- Tastenkürzel pro Projekt. [teils erledigt, offen: globale Tasten je Projekt]
+- Link `deploycenter://deploy/<projekt>` zum Teilen (mit Rückfrage).
+- Freigabe per Chat-Nachricht.
+- Canary-Deploy per Klick.
+- Möglicher Hänger in `Tool.run`: Die App liest stdout ganz, bevor sie stderr liest.
+- Kein Zeitlimit für Befehle: Bleibt die `vercel`-CLI hängen (Netz, Login-Abfrage), dreht die App für immer.
+- Zeilen sind für VoiceOver und Tastatur nicht bedienbar: Das Anhaken läuft über `onTapGesture` auf einem Bild.
+- Jeder Status-Abruf startet bash und node (`vercel api`), alle 6 s pro Deploy.
+- Vercel-Projekte sind über den Namen identifiziert.
+- `start()` lädt Vercel und Render nacheinander.
+- Fehlermeldungen des Skripts sind englisch, die Oberfläche deutsch.
+- Logos mit transparentem dunklem Motiv sind auf dem weißen Hintergrund manchmal schlecht zu sehen.
+- `--dangerously-skip-permissions` beim Trennen hängt an einem CLI-Schalter, den Vercel ändern kann.
+- Option „Nicht mehr fragen" für Vorschau-Deploys.
+- Render-Blueprints mit Auto-Sync erkennen und ein Abschalten anbieten.
+- Previews bei Vercel behalten, nur Production abschalten: als zweiter Modus über `git.deploymentEnabled` oder den Ignored Build Step, statt die Verbindung zu trennen.
+- GitHub Action, die beim Versions-Tag baut und den Release anlegt.
+- Swift-Code aufteilen: Swift-Paket mit Dateien für Modell, Ansichten, Logos, Werkzeug.
+- Unit-Tests für `hasNewCommits`, `iconLinks` und das Zustands-Mapping.
+- Swift-6-Modus mit strikter Nebenläufigkeit, sobald der Code aufgeteilt ist.
+- Namen prüfen: Gibt es „Deploy Center" schon als Produkt oder Marke?
+- Launch: Show HN, Product Hunt, Posts in der Vercel- und Render-Community.
+- Später: weitere Agenten (Codex, Gemini CLI u. a.) gleichwertig im Leitstand
+- Später: Team-Leitstand mit gemeinsamen Regeln, baut auf dem Team-Modus auf
+- Später: Rezepte (Hooks, Regeln, Routinen) als Paket exportieren und bei anderen einrichten
+- Später: Linux- und Windows-Oberfläche (CLI läuft dort schon)

@@ -26,7 +26,6 @@ Deutsch: [README.de.md](README.de.md).
 | [FAQ.md](FAQ.md) | Short answers |
 | [GLOSSARY.md](GLOSSARY.md) | Ignored Build Step, preview, Blueprint and other words |
 | [NUMBERS.md](NUMBERS.md) | How commits and PRs waiting are counted |
-| [INFO-CENTER-V2.md](INFO-CENTER-V2.md) | Info Center v2: the data contract between the CLI (`overview`, `findings`) and the app |
 | [SAVINGS.md](SAVINGS.md) | `deploys simulate` and `deploys ledger`: what auto-deploy costs, what turning it off saved (estimates) |
 | [TEAM.md](TEAM.md) | Team mode: a shared `deploy-center.json`, observers, the two-person rule |
 | [CHANGE-MANAGEMENT.md](CHANGE-MANAGEMENT.md) | Change management: class, approve, schedule, roll back and record changes to production |
@@ -45,8 +44,7 @@ Deutsch: [README.de.md](README.de.md).
 | [AUTOFIX.md](AUTOFIX.md) | A failed build handed to a Claude Code routine, the fix deployed after you merge |
 | [STATE.md](STATE.md) | The memory of a project on this Mac: decisions, known errors and their fix, rules; Claude Code sessions get it at the start |
 | [WORKLOG.md](WORKLOG.md) | What sessions checked on a pull request: rebased, type check, tests, model; shown next to the pull request, never a gate |
-| [IDEAS.md](IDEAS.md) | Fixes and ideas found by reading the whole repository, with effort, value and the pull request that did each |
-| [KONZEPT-LEITSTAND.md](KONZEPT-LEITSTAND.md) | Product concept (German): the control room for Claude Code, which features we build in which order, and which we leave out |
+| [ROADMAP.md](ROADMAP.md) | Open ideas and known gaps, one line each, grouped by area (mostly German) |
 | [TASKS.md](TASKS.md) | Tasks: your own prompts sent to a Claude Code routine for chosen repos once, hourly, daily or weekly |
 | [CLAUDE-CODE.md](CLAUDE-CODE.md) | Using Deploy Center with Claude Code: the plugin, a CLAUDE.md block, the safety model |
 | [AGENT-RULES.md](AGENT-RULES.md) | Rule files to copy for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf |

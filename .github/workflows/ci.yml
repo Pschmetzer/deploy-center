@@ -198,7 +198,7 @@ jobs:
         run: /bin/bash tests/cli-r52-tests.sh
       - name: CLI round 45 tests
         run: /bin/bash tests/cli-r45-tests.sh
-      - name: CLI tests for docs/IDEEN-6 and IDEEN-11
+      - name: CLI tests for earlier fixes (rounds 6 and 11)
         run: /bin/bash tests/cli-i6-tests.sh
       - name: CLI sweeps over every extra command
         run: /bin/bash tests/cli-sweep-tests.sh
@@ -210,7 +210,7 @@ jobs:
         run: /bin/bash tests/hardening-tests.sh
       - name: CLI bug fixes (typo hints, locks, error codes, completion)
         run: /bin/bash tests/cli-bugs-tests.sh
-      - name: CLI fixes from docs/IDEAS.md
+      - name: CLI fixes from the repository review
         run: /bin/bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)
         run: /bin/bash tests/cli33-tests.sh
@@ -368,7 +368,7 @@ jobs:
         env:
           DEPLOYS_REQUIRE_INTENTS: "1"
         run: ./build.sh --widgets
-      # The artifact itself (IDEEN-12 E #68): its signature holds over every nested bundle (widgets, helpers), and
+      # The artifact itself: its signature holds over every nested bundle (widgets, helpers), and
       # each Info.plist parses, so a broken zip is found here and not by the person who downloads it.
       - name: Check the built app (codesign --verify --deep, plutil -lint)
         run: |
@@ -581,7 +581,7 @@ jobs:
         run: bash tests/cli-r52-tests.sh
       - name: CLI round 45 tests
         run: bash tests/cli-r45-tests.sh
-      - name: CLI tests for docs/IDEEN-6 and IDEEN-11
+      - name: CLI tests for earlier fixes (rounds 6 and 11)
         run: bash tests/cli-i6-tests.sh
       - name: CLI sweeps over every extra command
         run: bash tests/cli-sweep-tests.sh
@@ -593,7 +593,7 @@ jobs:
         run: bash tests/hardening-tests.sh
       - name: CLI bug fixes (typo hints, locks, error codes, completion)
         run: bash tests/cli-bugs-tests.sh
-      - name: CLI fixes from docs/IDEAS.md
+      - name: CLI fixes from the repository review
         run: bash tests/ideas-cli-tests.sh
       - name: CLI round 15 tests
         run: bash tests/cli-r15-tests.sh
@@ -932,7 +932,7 @@ jobs:
           set -o pipefail
           python3 scripts/check-links.py --external site 2>&1 | tee "$RUNNER_TEMP/links.txt"
       # Dead links go into one open issue "Dead links" (a new comment each week they are still there), so they are
-      # seen without anyone reading the run (IDEEN-12 E #22).
+      # seen without anyone reading the run.
       - name: Open or update the "Dead links" issue
         if: failure() && steps.links.outcome == 'failure'
         env:

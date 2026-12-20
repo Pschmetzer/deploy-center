@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts edited German texts back into the Swift sources: the way back of scripts/export-strings.py (IDEEN-14 #13).
+"""Puts edited German texts back into the Swift sources: the way back of scripts/export-strings.py.
 
     python3 -I scripts/import-strings.py strings.tsv            dry run: lists what would change, writes nothing
     python3 -I scripts/import-strings.py strings.tsv --write    writes the changed files

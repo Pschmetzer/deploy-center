@@ -1584,7 +1584,7 @@ def sync_page_seo():
 
 def sync_blog_feed(sub="blog", title="Deploy Center blog", lang=None):
     """site/blog/feed.xml (Atom) from the posts, and the <link rel="alternate"> in the blog pages. Built, not committed.
-    The German blog (site/de/blog) gets its feed the same way (IDEEN-12 E #31): one generator, no feed kept by hand."""
+    The German blog (site/de/blog) gets its feed the same way: one generator, no feed kept by hand."""
     blog = os.path.join(SITE, *sub.split("/"))
     if not os.path.isdir(blog):
         return
@@ -1635,7 +1635,7 @@ def sync_changelog_feed(limit=20, security=False):
     """site/docs/changelog/feed.xml (Atom): one entry per release of CHANGELOG.md, newest first, with its first lines.
     Watching the repo tells of every commit; this feed tells of releases only. Built, not committed.
     With security=True: site/security.xml, only the releases with a security-relevant line and only those lines, for
-    IT teams that watch security fixes (IDEEN-74 Q). MDM.md links it."""
+    IT teams that watch security fixes. MDM.md links it."""
     src = os.path.join(ROOT, "CHANGELOG.md")
     out_dir = SITE if security else os.path.join(SITE, "docs", "changelog")
     if not os.path.isfile(src) or not os.path.isdir(out_dir):

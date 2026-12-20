@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The privacy pages name every kind of data the iPhone app keeps (IDEEN-74 J763), and the app's inventory lists every
+"""The privacy pages name every kind of data the iPhone app keeps, and the app's inventory lists every
 file the code writes (J781). ios/App/DataInventory.swift is the inventory: each kind has a word that site/privacy.html
 and site/datenschutz.html must contain, and `files` must be the files the code writes (appendingPathComponent("x.json"),
 fileName = "x.json").

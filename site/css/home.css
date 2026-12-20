@@ -393,7 +393,7 @@ section.final{padding:64px 0}
 @media (min-width:1240px){.hero .stage{margin-left:-50px;margin-right:-50px;max-width:none}}
 .list{align-items:start}
 @media print{.grad,.stats b span{color:#000!important;background:none!important}.win{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-/* The sections far down the page are laid out only when they come near the screen (IDEEN-15 D95); the size hint keeps
+/* The sections far down the page are laid out only when they come near the screen; the size hint keeps
    the scrollbar steady. #faq and the footer stay normal: a link to #faq and find-in-page need them laid out. */
 #features,#integrations,#safe,#everywhere{content-visibility:auto;contain-intrinsic-size:auto 900px}
 @media print{#features,#integrations,#safe,#everywhere{content-visibility:visible}}

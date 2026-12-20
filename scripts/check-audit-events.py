@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The events of the iPhone audit log are named the same everywhere (IDEEN-74 items 288-290):
+"""The events of the iPhone audit log are named the same everywhere:
 
 - ios/App/AuditLog.swift (`enum Event`, the raw values),
 - docs/AUDIT.md and docs/AUDIT.de.md (the event tables, one row each),

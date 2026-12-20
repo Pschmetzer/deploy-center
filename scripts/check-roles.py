@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift (IDEEN-74 H 645).
+"""The role matrix (who may do what) is the same in docs/TEAM.md, docs/TEAM.de.md and ios/App/Roles.swift.
 
 docs/TEAM.md has `| Action | Viewer | Deployer | Admin |` with yes/no; TEAM.de.md the same rows in the same order with
 ja/nein; Roles.swift `matrix` the same actions (in English) with true/false. An admin may do everything a deployer may.

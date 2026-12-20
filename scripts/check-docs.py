@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks that the docs agree with each other, without a network:
-- every docs/*.md (not IDEEN*, not maintainer notes) is linked from docs/README.md, and linked once
+- every docs/*.md (not maintainer notes) is linked from docs/README.md, and linked once
 - README.md and README.de.md have the same number of "##" sections and the same docs/ links
 - man/deploys.1 is what scripts/build-man.py writes from the help and docs/CLI.md
 - every providers/<x>.sh is named on the home page, in llms.txt, SECURITY.md, the plugin listing, the skills and (keychain item) UNINSTALL.md
@@ -44,7 +44,7 @@ for ln in rows:
 SKIP = {"README.md"}
 for path in sorted(glob.glob(os.path.join(root, "docs", "*.md"))):
     name = os.path.basename(path)
-    if name in SKIP or name.startswith("IDEEN") or name in ("APP-STORE.md",):
+    if name in SKIP or name in ("APP-STORE.md",):
         continue
     if name not in linked:
         problems.append(f"docs/README.md: does not link docs/{name}")
@@ -83,8 +83,6 @@ if missing:
 # 3. one H1 per markdown page
 for path in sorted(glob.glob(os.path.join(root, "docs", "*.md")) + glob.glob(os.path.join(root, "docs", "providers", "*.md"))):
     name = os.path.relpath(path, root)
-    if os.path.basename(name).startswith("IDEEN"):
-        continue
     h1 = re.findall(r"^# ", strip_code(open(path, encoding="utf-8").read()), flags=re.M)
     if len(h1) > 1:
         problems.append(f"{name}: {len(h1)} top-level headings (one expected)")
@@ -191,7 +189,7 @@ if os.path.exists(mcp):
 # 8. release notes stay readable: they go into the update dialog and the GitHub release as they are
 LONG_ENTRY = 500
 warnings = []
-# One head for every add-on README (IDEEN-12 E #64): a "# " title, and where a German twin exists, each one links the
+# One head for every add-on README: a "# " title, and where a German twin exists, each one links the
 # other within its first lines, so a reader finds the other language without scrolling.
 for readme in sorted(glob.glob(os.path.join(root, "integrations", "*", "README.md"))):
     twin = readme[:-len("README.md")] + "README.de.md"
@@ -242,7 +240,7 @@ for path in sorted(glob.glob(os.path.join(root, "**", "*.de.md"), recursive=True
 for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*.md", "examples/*.md")
                    for p in glob.glob(os.path.join(root, pat), recursive=True)):
     rel = os.path.relpath(path, root)
-    if rel == "CHANGELOG.md" or os.path.basename(rel).startswith("IDEEN"):
+    if rel == "CHANGELOG.md":
         continue
     lines = read(rel).splitlines()
     fence, block, start, table = None, [], 0, False

@@ -82,7 +82,7 @@ Mitteilungen nennen das Projekt und was passiert ist, außer „App sperren“ i
 Aktualisierungen bei geschlossener App brauchen Push-Mitteilungen von einem Server, und Deploy Center hat keinen: Die App spricht mit deinen Schlüsseln direkt mit den Anbietern. Die Live-Aktivität wird aktualisiert, solange die App läuft; nach 90 Sekunden ohne Aktualisierung sagt sie, wie alt sie ist.
 
 ## Gibt es eine Apple-Watch-App?
-Nein. Eine Watch-App ist ein eigenes Ziel mit eigener Signierung; Mitteilungen der iPhone-App kommen wie gewohnt auf der Uhr an. Sie steht auf der Liste in [IDEEN-73-ios.md](IDEEN-73-ios.md).
+Nein. Eine Watch-App ist ein eigenes Ziel mit eigener Signierung; Mitteilungen der iPhone-App kommen wie gewohnt auf der Uhr an. Sie steht auf der Liste in [ROADMAP.md](ROADMAP.md).
 
 ## Gibt es eine iPhone-App?
 Sie ist für den App Store gebaut: was wartet, Deploy und Rollback mit Face ID und Widgets, nur für Vercel und Render. Wie sie funktioniert: [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md).

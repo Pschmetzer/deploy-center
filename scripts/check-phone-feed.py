@@ -6,7 +6,7 @@ model is read as text.
 
 A field of the model the feed never sends is a problem (a typo, or a renamed field: it would always decode as nil, silently).
 A field the feed sends that the model does not read yet is only listed: the model may lag behind the CLI (every field is
-optional), and docs/IDEEN-72-ios.md "Offen für Mac (Brücke)" names what the iPhone still has to read.
+optional), and docs/ROADMAP.md lists what the iPhone still has to read.
 
   python3 -I scripts/check-phone-feed.py            problems; exit 1 if any
   python3 -I scripts/check-phone-feed.py --unread   also list the feed's fields the model does not read

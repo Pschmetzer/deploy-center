@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The weekly report of the iPhone app has the sections of `deploys report`, in the same order (IDEEN-74 N 1017, 1018).
+"""The weekly report of the iPhone app has the sections of `deploys report`, in the same order.
 
 The CLI's sections are the "  <Label>:" lines of report_print in lib/x-report.sh; the app's are WeeklyReport.sections in
 ios/App/WeeklyReport.swift, whose first entries must be the CLI's in its order (the app may add more after them).

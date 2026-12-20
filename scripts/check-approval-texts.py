@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The CLI and the iPhone app say the same things about approvals (IDEEN-74 item 214).
+"""The CLI and the iPhone app say the same things about approvals.
 
 `deploys deploy` refuses with texts from lib/team.sh (team_gate, team_ask_text); the app locks the Deploy button with
 texts from ios/App/ApprovalLock.swift and asks with texts from ios/App/Approvals.swift. Someone who reads both should

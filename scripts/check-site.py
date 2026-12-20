@@ -481,7 +481,7 @@ for p, pg in pages.items():
         if want and urlsplit(want).path != urlsplit(href).path and not href.startswith("http"):
             problems.append(f"{rel(p)}: the {lang} link goes to {href}, the hreflang alternate is {urlsplit(want).path}")
 
-# No page claims a certification Deploy Center does not have (IDEEN-74-ios-enterprise K872, K874): "SOC 2 certified",
+# No page claims a certification Deploy Center does not have: "SOC 2 certified",
 # "ISO 27001 compliant", "nach ISO 27001 zertifiziert" … A phrase in quotes (a page telling readers not to write it) or
 # after a "not" / "nicht" / "kein" is fine.
 CLAIM_RE = re.compile(r"(?:SOC\s?2|ISO(?:/IEC)?\s?27001|BSI\s?C5|HIPAA|PCI[\s-]DSS)(?:\s|-|&nbsp;)+(?:Type\s(?:I|II)\s)?"
