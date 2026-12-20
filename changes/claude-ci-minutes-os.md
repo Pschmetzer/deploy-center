@@ -1,0 +1,1 @@
+- `deploys ci-minutes --price` now applies GitHub's runner factors (Linux 1, Windows 2, macOS 10, self-hosted 0), read from the runner labels of one run per workflow (at most 30 extra calls), and says it is an estimate.
