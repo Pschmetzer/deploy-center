@@ -485,6 +485,76 @@
    ]
   },
   {
+   "case": "approvals from too few groups",
+   "facts": {
+    "kind": "deploy",
+    "need": 2,
+    "have": 2,
+    "groupsNeed": 2,
+    "groupsHave": 1
+   },
+   "want": [
+    "approval.groups"
+   ]
+  },
+  {
+   "case": "approvals from enough groups",
+   "facts": {
+    "kind": "deploy",
+    "need": 2,
+    "have": 2,
+    "groupsNeed": 2,
+    "groupsHave": 2
+   },
+   "want": []
+  },
+  {
+   "case": "groups raise the need",
+   "facts": {
+    "kind": "deploy",
+    "need": 1,
+    "have": 1,
+    "groupsNeed": 2,
+    "groupsHave": 1
+   },
+   "want": [
+    "approval.missing"
+   ]
+  },
+  {
+   "case": "bulk counts the groups too",
+   "facts": {
+    "kind": "bulk",
+    "count": 2,
+    "need": 1,
+    "have": 1,
+    "groupsNeed": 1,
+    "groupsHave": 0
+   },
+   "want": [
+    "approval.groups"
+   ]
+  },
+  {
+   "case": "groups do not hold back a rollback",
+   "facts": {
+    "kind": "rollback",
+    "groupsNeed": 2
+   },
+   "want": []
+  },
+  {
+   "case": "groups unreadable",
+   "facts": {
+    "kind": "deploy",
+    "groupsNeed": 2,
+    "approvalsUnreadable": true
+   },
+   "want": [
+    "approval.unreadable"
+   ]
+  },
+  {
    "case": "approvals not needed, unreadable does not matter",
    "facts": {
     "kind": "deploy",

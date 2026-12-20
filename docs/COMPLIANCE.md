@@ -117,9 +117,13 @@ CC8.1 asks that changes to production are authorized, tested and approved before
 - `deploys compliance` and `deploys audit gaps` list production deploys that had no approval near them, such as one
   started in the host's dashboard.
 
-The iPhone app has the same rules as tested code, but its Deploy button does not apply them yet, and it does not pin the
-approved commit. Where approvals are required, deploy production from the Mac or CI, or switch off deploys from the phone
-with a managed configuration (`allowDeployFromPhone: false`) ([MDM.md](MDM.md)).
+The iPhone app applies the same rules before Face ID (`approvals`, `approvalsValidHours`, `blockOnChangesRequested`,
+`approvalsFromGroups`, `approvalsByDay`, `iphone.approvals`): it reads the reviews and labels of the commit that would go
+live and deploys exactly that commit. GitHub not readable is a refusal, never "approved"; each refusal is in the phone's
+audit log with its code ([POLICY.md](POLICY.md)). It has no `--force`. It does not apply `requireCodeOwner`,
+`hotfixApprovals`, `approvalComment`, `sensitivePaths`, `requireSignedCommits` or `cooldownMinutes` yet: where a team
+relies on those, deploy production from the Mac or CI, or switch off deploys from the phone with a managed configuration
+(`allowDeployFromPhone: false`) ([MDM.md](MDM.md)).
 
 Evidence: the team journal (`approved`, `forced`, `asked`), `deploys audit export`, `deploys compliance evidence`.
 

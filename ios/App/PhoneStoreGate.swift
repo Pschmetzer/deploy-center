@@ -1,0 +1,82 @@
+// Deploy Center for iPhone — The store's side of the deploy gate (DeployGate.swift): before Face ID, every production
+// deploy, bulk deploy, rollback and cancel from the phone asks the team rules of deploy-center.json, the managed
+// configuration and the approvals of the commit on GitHub, as `deploys` does on the Mac. A refusal says why, goes to
+// the audit log with its codes, and nothing is started. Only reads; the demo asks nothing.
+
+import Foundation
+import LocalAuthentication
+
+/// The last reading of each team file and the token's login, so a cancel (which only stops something) asks GitHub nothing.
+enum GateCache {
+    nonisolated(unsafe) static var team: [String: (at: Date, read: DeployGate.TeamRead)] = [:]
+    nonisolated(unsafe) static var login: (token: String, login: String)?
+    /// A cached reading counts this long for a cancel; a deploy or rollback always reads again.
+    static let maxAge: TimeInterval = 3600
+}
+
+extension PhoneStore {
+    /// The gate's input for <p>: the managed configuration, the commit, this device's passcode.
+    private func gateInput(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int, message: String?) -> DeployGate.Input {
+        var i = DeployGate.Input(kind: kind, project: p.name, sha: sha, managed: .current)
+        i.message = message ?? p.headMsg ?? ""
+        i.count = count
+        i.passcode = LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
+        i.macKey = p.key
+        let token = token(.github) ?? ""
+        if let l = GateCache.login, l.token == token, !token.isEmpty { i.login = l.login }
+        return i
+    }
+
+    /// Where the team file is read from: the managed configuration's teamFileRepo, else the project's GitHub repository.
+    private func teamRepo(_ p: PhoneProject) -> String? { ManagedConfig.current.teamFileRepo ?? (p.foreignRepo ? nil : p.repo) }
+
+    /// The decision for <kind> on <p>, reading GitHub (a cancel only with what was read before). Says and records nothing.
+    func gate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil) async -> DeployGate.Outcome {
+        let token = token(.github) ?? ""
+        let gh = GitHub(token: token)
+        let input = gateInput(p, kind, sha: sha, count: count, message: message)
+        let repo = p.foreignRepo ? nil : p.repo
+        let team: DeployGate.TeamRead
+        if let t = teamRepo(p) {
+            if kind == .cancel {
+                team = GateCache.team[t].flatMap { Date().timeIntervalSince($0.at) < GateCache.maxAge ? $0.read : nil } ?? .none
+            } else {
+                team = await ApprovalFetch.teamFile(gh, repo: t)
+                GateCache.team[t] = (Date(), team)
+            }
+        } else { team = .none }
+        var i = input
+        i.team = team
+        // No request for a cancel: the approvals are never asked (Policy needs none), the login only from before.
+        if kind == .cancel { return DeployGate.decide(i) }
+        if i.login == nil, !token.isEmpty, let l = await ApprovalFetch.me(gh).0 {
+            GateCache.login = (token, l); i.login = l
+        }
+        let ready = i
+        return await DeployGate.run(gh, team: team, repo: repo, input: ready)
+    }
+
+    /// The gate before Face ID. Allowed: the outcome (its `sha` is the commit to pin). Refused: says why (unless <quiet>),
+    /// writes the refusal with its codes to the audit log, and returns nil: nothing may start then.
+    func passGate(_ p: PhoneProject, _ kind: Policy.Kind, sha: String?, count: Int = 1, message: String? = nil,
+                  quiet: Bool = false) async -> DeployGate.Outcome? {
+        let o = await gate(p, kind, sha: sha, count: count, message: message)
+        let at = Date(), by = GateCache.login?.login
+        gateLocks[p.key] = o.allowed ? nil : o
+        if o.allowed {
+            if let e = DeployGate.approvalEntry(o, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
+            return o
+        }
+        if let e = DeployGate.auditEntry(o, kind: kind, project: p.shownName, platform: p.provider.rawValue, by: by, at: at) { AuditTrail.record(e) }
+        if !quiet { say(DeployGate.message(o, name: p.shownName, kind: kind), error: true, project: p.key) }
+        return nil
+    }
+
+    /// When the deploy question opens: the same gate, so a deploy that will be refused shows its lock before the tap and
+    /// nobody is asked for Face ID for it. Writes nothing to the audit log; the tap runs the gate again.
+    func precheckDeploy(_ p: PhoneProject) async {
+        guard !demo, !offline, running[p.key] == nil else { return }
+        let o = await gate(p, .deploy, sha: p.foreignRepo ? nil : p.headSha)
+        gateLocks[p.key] = o.allowed ? nil : o
+    }
+}

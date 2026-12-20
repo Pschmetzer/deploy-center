@@ -187,3 +187,49 @@ struct GitHub {
         return nil
     }
 }
+
+// MARK: - Approvals of a commit (ApprovalFetch.swift reads them through these calls)
+
+extension GitHub: ApprovalSource {
+    var hasToken: Bool { !http.token.isEmpty }
+
+    /// One read as an answer: the JSON, a status that is not 2xx, or why there was none. A spent limit is remembered
+    /// (RateGate) and asks nothing until it is free again.
+    private func answer(_ path: () async throws -> Any) async -> GitHubAnswer {
+        if let until = RateGate.until { return .rateLimited(until) }
+        do { return .ok(try await path()) }
+        catch let e as APIError {
+            RateGate.note(e)
+            if e.rateLimited || e.status == 429 { return .rateLimited(e.retryAt) }
+            return e.status == 0 ? .failed(e.message) : .status(e.status)
+        } catch let e as URLError {
+            switch e.code {
+            case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .timedOut, .cannotConnectToHost, .dnsLookupFailed: return .offline
+            default: return .failed(e.localizedDescription)
+            }
+        } catch { return .failed(error.localizedDescription) }
+    }
+
+    func login() async -> GitHubAnswer { await answer { try await http.get("/user") } }
+    func contents(repo: String, name: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/contents/\(name)") } }
+    func commitPulls(repo: String, sha: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/commits/\(sha)/pulls") } }
+    func reviews(repo: String, number: Int, page: Int) async -> GitHubAnswer {
+        await answer { try await http.get("/repos/\(repo)/pulls/\(number)/reviews?per_page=100&page=\(page)") }
+    }
+    func openIssues(repo: String, page: Int) async -> GitHubAnswer {
+        await answer { try await http.get("/repos/\(repo)/issues?state=open&per_page=100&page=\(page)") }
+    }
+    func events(repo: String, number: Int, page: Int) async -> GitHubAnswer {
+        await answer { try await http.get("/repos/\(repo)/issues/\(number)/events?per_page=100&page=\(page)") }
+    }
+    func commit(repo: String, sha: String) async -> GitHubAnswer { await answer { try await http.get("/repos/\(repo)/commits/\(sha)") } }
+    func permission(repo: String, login: String) async -> GitHubAnswer {
+        await answer { try await http.get("/repos/\(repo)/collaborators/\(Self.pathPart(login))/permission") }
+    }
+    func member(org: String, login: String) async -> GitHubAnswer {
+        await answer { try await http.get("/orgs/\(Self.pathPart(org))/members/\(Self.pathPart(login))") }
+    }
+
+    /// A login or organization in a path: GitHub's logins are letters, digits and hyphens; anything else is encoded.
+    static func pathPart(_ s: String) -> String { s.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-"))) ?? s }
+}

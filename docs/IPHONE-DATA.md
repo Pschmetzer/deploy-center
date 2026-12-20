@@ -61,9 +61,14 @@ after a tap and Face ID (or the device code); `ios/Tests/check-security.py` chec
 | `GET` | api.github.com | `/repos/{}/compare/{}...{}` | the commits waiting since the live one | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/pulls` | the pull request of a commit | - |
 | `GET` | api.github.com | `/repos/{}/pulls` | open pull requests of the branch | - |
-| `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json: runbook, monitoring and incident links, severities | - |
+| `GET` | api.github.com | `/repos/{}/contents/{}` | the repo's deploy-center.json: team rules checked before a deploy, runbook, monitoring and incident links, severities | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/check-runs` | CI checks | - |
 | `GET` | api.github.com | `/repos/{}/commits/{}/status` | commit statuses | - |
+| `GET` | api.github.com | `/repos/{}/pulls/{}/reviews` | the reviews of the commit's pull requests, before a production deploy (approvals, changes requested) | - |
+| `GET` | api.github.com | `/repos/{}/issues` | open issues that name the commit, for their deploy-approved-by: labels | - |
+| `GET` | api.github.com | `/repos/{}/issues/{}/events` | who added a deploy-approved-by: label | - |
+| `GET` | api.github.com | `/repos/{}/collaborators/{}/permission` | whether an approver may push (only they count) | - |
+| `GET` | api.github.com | `/orgs/{}/members/{}` | whether a label's approver is a member (only with membersOnly) | - |
 
 So the full answer to "what can the app change": start, cancel and roll back a deploy, suspend, resume and restart a
 Render service, and switch Render's auto-deploy. It cannot create or delete projects, change env variables, domains,
