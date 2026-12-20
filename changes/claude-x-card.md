@@ -1,0 +1,1 @@
+- `deploys card <project>` keeps a profile per project: purpose, contact, importance, goal date and what is left to do.
