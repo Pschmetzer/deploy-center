@@ -18,7 +18,7 @@ tool() { line --arg i "$1" --arg n "$2" --argjson in "$3" '{type:"assistant", ti
 bashc() { tool "$1" Bash "$(jq -nc --arg c "$2" '{command:$c}')"; }
 result() { line --arg i "$1" --arg x "$2" --argjson e "${3:-false}" '{type:"user", timestamp:$t, message:{role:"user", content:[{type:"tool_result", tool_use_id:$i, content:$x, is_error:$e}]}}'; }
 mkdir -p "$HOME/.claude" "$tmp/shop"
-printf '# Rules\n@EXTRA.md\nAlways commit the generated translation files before pushing.\n## Old tool\nRun `frobnicate --all` first.\n' > "$tmp/shop/CLAUDE.md"
+printf '# Rules\n@./EXTRA.md\nAlways commit the generated translation files before pushing.\n## Old tool\nRun `frobnicate --all` first.\n' > "$tmp/shop/CLAUDE.md"
 printf '# Extra\nNever commit the generated translation files before review.\nUse `npm test` for the checks, every single time.\n' > "$tmp/shop/EXTRA.md"
 printf '# Mine\nUse `npm test` for the checks, every single time.\n' > "$HOME/.claude/CLAUDE.md"
 { user "Task"; bashc t "npm test"; } > "$tmp/projects/p/aaa.jsonl"
