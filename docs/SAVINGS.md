@@ -1,6 +1,6 @@
 # Savings: simulate and ledger
 
-German version: [ERSPARNIS.md](ERSPARNIS.md).
+German version: [SAVINGS.de.md](SAVINGS.de.md).
 
 Two commands, two questions:
 

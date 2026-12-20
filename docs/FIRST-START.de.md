@@ -28,7 +28,7 @@ Der Rundgang nutzt deine echten Projekte, keine Demo. Für Screenshots oder eine
 
 ## 2. Ein Trockenlauf
 
-Der zweite Schritt fragt „Was würde Auto-Deploy kosten?“: Er zählt die Pushes auf den Deploy-Branch jedes Projekts bei GitHub und rechnet jeden als einen Build zum Durchschnitt des Projekts. Du kannst 7 bis 90 Tage zurückschauen. Es ist eine Schätzung und ändert nichts. Dieselbe Schätzung ist `deploys simulate` ([ERSPARNIS.md](ERSPARNIS.md)).
+Der zweite Schritt fragt „Was würde Auto-Deploy kosten?“: Er zählt die Pushes auf den Deploy-Branch jedes Projekts bei GitHub und rechnet jeden als einen Build zum Durchschnitt des Projekts. Du kannst 7 bis 90 Tage zurückschauen. Es ist eine Schätzung und ändert nichts. Dieselbe Schätzung ist `deploys simulate` ([SAVINGS.de.md](SAVINGS.de.md)).
 
 ## 3. Erst ein Projekt
 

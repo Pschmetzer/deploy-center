@@ -48,6 +48,10 @@ Options:
   --dry-run          download and check, then say what would be written; write nothing
   --quiet            skip the list of tools deploys can use
   -h, --help         this text
+
+Environment:
+  DEPLOYS_INSTALL_BASE=<url>  download from a mirror instead of the GitHub releases
+  DEPLOYS_REQUIRE_DEPS=1      exit 3 when a tool deploys needs is missing (for CI)
 USAGE
 }
 has() { command -v "$1" >/dev/null 2>&1; }

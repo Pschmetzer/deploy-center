@@ -26,6 +26,7 @@ curl -fsSL https://deploycenter.app/install.sh | sh -s -- --uninstall           
 ```
 
 Das Skript erst lesen: `curl -fsSLO https://deploycenter.app/install.sh`, dann `sh install.sh --help`.
+Zwei Umgebungsvariablen für CI: `DEPLOYS_INSTALL_BASE` lädt von einem Spiegel statt von den GitHub-Releases, `DEPLOYS_REQUIRE_DEPS=1` lässt die Installation bei einem fehlenden Pflichtwerkzeug scheitern (Exit 3).
 In CI hol dir eine Kopie, die an ein Release gebunden ist und standardmäßig dieses Release installiert:
 `curl -fsSL https://deploycenter.app/install/<x.y.z>.sh | sh` (die Kopie eines Releases ist das Skript zum Stand
 seines Tags; `--version latest` fragt weiterhin nach dem neuesten). Mit `--sha256 <hash>` ist auch das Tarball
@@ -103,7 +104,7 @@ Handbuchseite wird mit dem Skript und mit Homebrew installiert (`man deploys`).
 | `guard`, `autodeploy allow\|allowed\|revoke` | [docs/GUARD.de.md](docs/GUARD.de.md) |
 | `autofix`, `ai` | [docs/AUTOFIX.de.md](docs/AUTOFIX.de.md), [docs/CLAUDE-IN-APP.de.md](docs/CLAUDE-IN-APP.de.md) |
 | `scan`, `check` | [docs/SCAN.de.md](docs/SCAN.de.md) |
-| `costs`, `ledger`, `price`, `budget` | [docs/ERSPARNIS.md](docs/ERSPARNIS.md), [docs/CLI.md](docs/CLI.md) |
+| `costs`, `ledger`, `price`, `budget` | [docs/SAVINGS.de.md](docs/SAVINGS.de.md), [docs/CLI.md](docs/CLI.md) |
 | `journal`, `triggers`, `certs`, `metrics`, `creds`, `schedule`, `watch` | [docs/CLI.md](docs/CLI.md), [docs/JOURNAL.de.md](docs/JOURNAL.de.md) |
 | `team`, `config` | [docs/TEAM.de.md](docs/TEAM.de.md) |
 | `providers`, `netlify`, `cloudflare`, `amplify`, `coolify`, `fly`, `railway`, `heroku`, `firebase`, `ghpages`, `koyeb`, `northflank`, `deno`, `hook` | [docs/PROVIDERS.de.md](docs/PROVIDERS.de.md), [docs/providers/](docs/providers/README.de.md) |

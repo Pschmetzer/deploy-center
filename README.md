@@ -61,6 +61,7 @@ Homebrew 6 asks you to trust a third-party tap once (`brew trust`). Without admi
 | Vercel CLI, which needs Node.js | Vercel | `npm i -g vercel`, then `vercel login` |
 | Render API key | Render | dashboard.render.com → Account Settings → API Keys |
 | GitHub CLI `gh` | optional: what is waiting (*New changes*, commits and PRs) | `brew install gh`, then `gh auth login` |
+| GitLab CLI `glab` | optional: the same for repos on GitLab | `brew install glab`, then `glab auth login` |
 
 The app finds `vercel` from nvm, volta or fnm only if your login shell sets them up (`~/.zprofile`, not only `~/.zshrc`).
 See [Troubleshooting](docs/TROUBLESHOOTING.md#vercel-is-installed-nvm-volta-fnm-but-the-app-does-not-find-it).
@@ -84,29 +85,16 @@ Batching many pushes (AI agents)? [Safe deploys](docs/SAFE-DEPLOY.md): green CI 
 
 ## Features
 
-- Turns off auto-deploy for all Vercel projects and Render services at once, and turns it back on with `deploys vercel|render autodeploy-on`. [What changes](docs/AUTO-DEPLOY.md)
-- More hosts, opt-in: Netlify, Cloudflare Pages, AWS Amplify, DigitalOcean App Platform, Coolify, Fly.io, Railway, Heroku, Firebase Hosting, GitHub Pages, Koyeb, Northflank, Deno Deploy and any deploy hook (`deploys providers enable <name>`). [Providers](docs/PROVIDERS.md)
-- Reads what is waiting from GitHub or GitLab (gitlab.com or your own). [GitLab](docs/GITLAB.md)
-- Deploys the newest commit, for one project or many, and follows each deploy until live or failed
-- Shows what is waiting: commits and merged PRs not live yet, per project and in total. [How it counts](docs/NUMBERS.md)
-- Shows your Vercel build costs
-- Estimates what auto-deploy would cost a month, and what turning it off saved since. [How it estimates](docs/SAVINGS.md)
-- Menu bar icon with the number of PRs waiting, a notification when a deploy ends, Mac widgets, a command palette (⌘K, or ⌥⌘K from any app) and projects in Spotlight
-- An iPhone and iPad app: what waits, builds and failed, and deploy or roll back one project after Face ID, with your own keys and no server of ours. Built from `ios/` with Xcode until it is in the App Store. [iPhone app](docs/IPHONE.md)
-- Preview deploys and rollback to the previous live deploy, on the hosts that support them
-- Pull request upkeep (`deploys prs`, off by default): keeps your open PRs free of merge conflicts and merges the green ones when you turn it on; the speed mode works through a backlog in parallel. [PRS](docs/PRS.md)
-- Repo upkeep: keeps checkouts on top of `origin/main` and rescues left-behind work into draft pull requests. [Repos](docs/REPOS.md)
-- Session counter: lists the Claude Code sessions on this Mac, flags tasks that should have been bundled and idle sessions. [Local sessions](docs/LOCAL-SESSIONS.md)
-- A bash CLI, `deploys`, that does all of this without the app, also on Linux and in CI. [CLI reference](docs/CLI.md)
-- Add-ons: a GitHub Action, badges, a daily summary to a webhook, a pre-push hook, a Docker image, an MCP server, a Claude Code plugin, VS Code and Raycast extensions, a Neovim plugin, an Emacs package, External Tools for JetBrains IDEs, tasks for Zed and a Sublime Text build system, an fzf picker, a rofi/dmenu menu, an Alfred workflow, a SwiftBar plugin, a shell prompt segment, a status page, an agent digest, a `vercel` shim. [Integrations](integrations/)
-- Autofix: a failed build goes to a Claude Code routine that opens a fix PR. [Autofix](docs/AUTOFIX.md)
-- Ask Claude, with your own Anthropic key: why a build failed, release notes, is it safe to ship. [Claude in the app](docs/CLAUDE-IN-APP.md)
-- Safe deploys (CLI: only green CI with `--when-green`, health check with rollback, deploy windows), a guard that turns auto-deploy off again, and a team mode without a server. [Safe deploys](docs/SAFE-DEPLOY.md) · [Guard](docs/GUARD.md) · [Team](docs/TEAM.md)
-- Bug scan: Claude Code on your Mac looks through a repo for bugs and opens one fix PR. [Bug scan](docs/SCAN.md)
-- Performance guard: how full the Mac is (green, yellow, red in the menu bar), heavy checks like `tsc` or `next build` wait for room instead of starting all at once, hung check runs are stopped after their time limit, Docker stacks stop and wake with a click, and orphaned dev processes are found. [Performance guard](docs/PERF.md)
-- Security check: OSV-Scanner, gitleaks and Semgrep (free; gitleaks is offline, OSV-Scanner and Semgrep ask `api.osv.dev` and `semgrep.dev`; no code leaves your Mac); findings can go to the bug scan. [Security check](docs/SCAN.md#security-check-osv-scanner-gitleaks-and-semgrep)
-- Site and repo checks: `deploys site-check` checks each production site fifteen ways (DNS, security headers, redirects, TLS, the sitemap, missing pages, images, accessibility …), `deploys repo-check` the GitHub repos (security alerts, branch protection, Actions …). Both only read. [Site checks](https://deploycenter.app/guides/#sites) · [Repo checks](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/)
-- English and German: the Mac's language, or pick one in Settings → General → Language (it takes effect after a restart)
+- Turns off auto-deploy for all Vercel projects and Render services at once, and turns it back on. [What changes](docs/AUTO-DEPLOY.md) · more hosts are opt-in (Netlify, Cloudflare Pages, AWS Amplify, Fly.io, Railway, Heroku and others): [Providers](docs/PROVIDERS.md)
+- Shows what is waiting on GitHub or GitLab (commits and merged PRs not live yet), deploys the newest commit for one project or many and follows each deploy. [How it counts](docs/NUMBERS.md) · [GitLab](docs/GITLAB.md)
+- Preview deploys, rollback, [safe deploys](docs/SAFE-DEPLOY.md) (green CI, health check, deploy windows), a [guard](docs/GUARD.md) that turns auto-deploy off again and a [team mode](docs/TEAM.md) without a server
+- Build costs, and an estimate of what auto-deploy would cost a month and what turning it off saved. [How it estimates](docs/SAVINGS.md)
+- In the Mac app: menu bar icon, notifications, widgets, a command palette and Spotlight; English and German. An [iPhone and iPad app](docs/IPHONE.md) is built from `ios/`
+- A bash CLI, `deploys`, that does this without the app, also on Linux and in CI. [CLI reference](docs/CLI.md)
+- Failed builds: [Autofix](docs/AUTOFIX.md) opens a fix PR, [Ask Claude](docs/CLAUDE-IN-APP.md) explains them
+- Upkeep, off until you turn it on: [pull requests](docs/PRS.md), [repos](docs/REPOS.md), [local sessions](docs/LOCAL-SESSIONS.md), a [bug scan](docs/SCAN.md) and a [performance guard](docs/PERF.md)
+- Checks that only read: [security](docs/SCAN.md#security-check-osv-scanner-gitleaks-and-semgrep), [production sites](https://deploycenter.app/guides/#sites) and [GitHub repos](https://deploycenter.app/guides/github-repo-security-workflows-and-branch-protection/)
+- Add-ons: GitHub Action, MCP server, editor and launcher extensions and more. [Integrations](integrations/)
 
 ## Deploy Center + Claude Code
 
@@ -133,6 +121,22 @@ To turn auto-deploy back on: `deploys vercel autodeploy-on <project>|--all` and 
 Deploy hooks and GitHub workflows that deploy keep working; `deploys triggers` lists them. On Render, a
 Blueprint with auto-sync can turn auto-deploy on again: add `autoDeployTrigger: off` to your services in
 `render.yaml`. Details: [Auto-deploy off and back on](docs/AUTO-DEPLOY.md) · [Uninstall](docs/UNINSTALL.md).
+
+Remove it again:
+
+```bash
+deploys vercel autodeploy-on --all    # only if you want auto-deploy back
+```
+
+```bash
+deploys render autodeploy-on --all
+```
+
+```bash
+brew uninstall --cask deploy-center
+```
+
+Background jobs and settings files: [Uninstall](docs/UNINSTALL.md).
 
 ## Command line
 

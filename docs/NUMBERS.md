@@ -1,6 +1,6 @@
 # How the app counts
 
-English version of [ZAHLEN.md](ZAHLEN.md).
+English version of [NUMBERS.de.md](NUMBERS.de.md).
 
 - **Has changes** (`CHANGED_RULE` in `deploys`): deployable, not suspended, not building, branch head known, and the live commit differs from the branch head (without a commit id: compared by time).
 - **Commits waiting**: `ahead_by` from GitHub's comparison of the live commit with the branch (exact).
