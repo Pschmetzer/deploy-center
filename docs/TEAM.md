@@ -250,11 +250,10 @@ shows what the change does for which project.
 
 ### Approving from the iPhone
 
-The iPhone app's GitHub key only reads. Approving is a review on GitHub: "Ask for an approval" opens the pull request
-there, or shares the text of `deploys team ask` (never with a key in it). To approve from the phone, give it a separate
-fine-grained key with `Pull requests: Read and write` for those repositories only ([KEYS.md](KEYS.md)) and approve in
-GitHub's own app or page; the app never writes a review by itself. A refusal on the phone says the same as on the Mac
-(`scripts/check-approval-texts.py`). Cancelling a running build never needs an approval: it is how a wrong deploy is
+The iPhone app's GitHub key only reads, and the app never writes a review. Approving is a review on GitHub, in GitHub's
+own app or page. `deploys team ask` gives the text to ask with (never with a key in it); the app has no button for it
+yet. `deploys deploy` checks the approvals; the iPhone app's Deploy button does not apply them yet (see
+[COMPLIANCE.md](COMPLIANCE.md)). Cancelling a running build never needs an approval: it is how a wrong deploy is
 stopped. A rollback needs one only when `rollbackPolicy` asks for it.
 
 ## 2. Observer mode

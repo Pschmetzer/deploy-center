@@ -247,6 +247,15 @@ fresh
     "$(team_codeowner_only acme/shop eeee555 '{"have":[{"user":"dev-two"}]}' | jq -c '[(.have | length), (.notOwner | length)]')" '[0,1]'
   expect "186: the last matching CODEOWNERS line wins" \
     "$(printf '*.md @acme/writers\ndocs/ @dev-x\n' | jq -Rsc --argjson files '["docs/a.md","b.md"]' "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ")" '["@acme/writers","@dev-x"]'
+  expect "186: docs/* owns the files in docs, not below it (as GitHub); docs/ owns everything below" \
+    "$(printf 'docs/* @dev-flat\nlib/ @dev-deep\n' | jq -Rsc --argjson files '["docs/a/b.md","lib/x/y.sh"]' "$TEAM_GLOB_JQ$TEAM_CODEOWNERS_JQ")" '["@dev-deep"]'
+  # The first CODEOWNERS file that exists is used, even an empty one (then nobody owns anything).
+  mkdir -p "$FIX/files/acme/empty/.github"; : > "$FIX/files/acme/empty/.github/CODEOWNERS"; printf '* @dev-two\n' > "$FIX/files/acme/empty/CODEOWNERS"
+  printf '[{"number":30}]\n' > "$FIX/api/repos_acme_empty_commits_${S}_pulls.json"
+  cp "$FIX/api/repos_acme_shop_pulls_30_files_per_page_100_page_1.json" "$FIX/api/repos_acme_empty_pulls_30_files_per_page_100_page_1.json"
+  expect "185: an empty .github/CODEOWNERS is the file: nobody owns, nothing counts" \
+    "$(team_codeowner_only acme/empty $S '{"have":[{"user":"dev-two"}]}' | jq -c '[(.have | length), (.notOwner | length)]')" '[0,1]'
+  rm -rf "$FIX/files/acme/empty" "$FIX/api/repos_acme_empty_"*
   # IDEEN-74 235: hotfixApprovals. PR #30 carries the label Hotfix.
   hf='{"version":{"value":1},"projects":{"web":{"approvals":{"value":2},"hotfixApprovals":{"value":1}}}}'
   team_policy_gate vercel web acme/shop main $S "$hf" 2>/dev/null

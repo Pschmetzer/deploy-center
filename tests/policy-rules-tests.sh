@@ -159,12 +159,12 @@ api "repos/acme/shop/commits/$H" '{"sha":"x","commit":{"message":"feat: a change
   # sensitivePaths: one approval more. With approvals 0 a change there needs 1, and the approvals are read.
   rules '{"approvals":0,"sensitivePaths":["migrations/**"]}'
   api "repos/acme/shop/commits/$H/pulls" '[{"number":3,"html_url":"https://example.invalid/pr/3"}]'
-  api "repos/acme/shop/pulls/3/files?per_page=100" '[{"filename":"migrations/001.sql"},{"filename":"src/a.js"}]'
+  api "repos/acme/shop/pulls/3/files?per_page=100&page=1" '[{"filename":"migrations/001.sql"},{"filename":"src/a.js"}]'
   api "repos/acme/shop/pulls/3/reviews?per_page=100" '[]'
   api "repos/acme/shop/issues?state=open&per_page=100" '[]'
   out="$(gate)"; rc=$?
   expect "sensitivePaths: a migration needs an approval it does not have" "$rc:$(echo "$out" | grep -c 'changes sensitive paths (migrations/001.sql)'):$(echo "$out" | grep -c 'needs 1 approval')" "1:1:1"
-  api "repos/acme/shop/pulls/3/files?per_page=100" '[{"filename":"src/a.js"}]'
+  api "repos/acme/shop/pulls/3/files?per_page=100&page=1" '[{"filename":"src/a.js"}]'
   out="$(gate)"; rc=$?
   expect "sensitivePaths: no such path: allowed, pinned" "$rc:$out" "0:$H"
 

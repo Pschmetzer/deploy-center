@@ -20,9 +20,9 @@
 #                                               to its approval), and how many each person gave (numbered unless --names);
 #                                               --csv lists each approval, for an auditor
 #   deploys audit retention [--days 365] [--json] [--prune --yes]
-#   deploys audit export --from <date> --to <date> [--project <p>]   CSV for an auditor, after # lines naming the period
 #                                               the imported logs by the age of their newest entry; --prune --yes deletes
 #                                               the ones older than --days (the same period as the team's journal policy)
+#   deploys audit export --from <date> --to <date> [--project <p>]   CSV for an auditor, after # lines naming the period
 #
 # An entry: {at, source, by, project, platform, action, outcome, detail, origin}. action: deploy, rollback, cancel,
 # refused, approval, force, key, settings, note … (the iPhone's event code says more: `event`). --csv puts a ' before a
@@ -372,14 +372,18 @@ audit_export() {
   local from="" to="" project="" body n
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --from) from="${2:-}"; shift ;;
-      --to) to="${2:-}"; shift ;;
-      --project) project="${2:-}"; shift ;;
+      --from|--to|--project)
+        [ "$#" -ge 2 ] && [ -n "$2" ] || die_usage "$1 needs a value. Usage: deploys audit export --from <YYYY-MM-DD> --to <YYYY-MM-DD> [--project <p>]"
+        case "$1" in --from) from="$2" ;; --to) to="$2" ;; *) project="$2" ;; esac; shift ;;
       *) die_usage "Usage: deploys audit export --from <YYYY-MM-DD> --to <YYYY-MM-DD> [--project <p>]" ;;
     esac
     shift
   done
   [[ "$from" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && [[ "$to" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die_usage "Usage: deploys audit export --from <YYYY-MM-DD> --to <YYYY-MM-DD> [--project <p>]"
+  # A real day: 2026-02-30 would roll over to March and name a period the rows do not cover.
+  local d; for d in "$from" "$to"; do
+    [ "$(jq -nr --arg d "$d" 'try ($d + "T00:00:00Z" | fromdateiso8601 | strftime("%Y-%m-%d")) catch ""')" = "$d" ] || die_usage "$d is no calendar day (YYYY-MM-DD)"
+  done
   [[ ! "$from" > "$to" ]] || die_usage "--from is after --to"
   body="$(json=0 audit_list --since "$from" --until "$to" ${project:+--project "$project"} --csv)" || exit 1
   n=$(( $(printf '%s\n' "$body" | grep -c '') - 1 ))

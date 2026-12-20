@@ -48,6 +48,9 @@ func runApprovalRulesTests(fixtures: String) {
     check(TeamPolicy.owners(of: "app/Main.swift", lines) == ["dev-one", "acme/ios"], "owners: an anchored pattern")
     check(TeamPolicy.owners(of: "app/sub/Main.swift", lines) == ["lead"], "owners: * does not cross a folder")
     check(TeamPolicy.owners(of: "build.log", lines).isEmpty, "owners: a line without owners takes ownership away")
+    let flat = TeamPolicy.codeOwners("docs/* @dev-flat\nlib/ @dev-deep\n")
+    check(TeamPolicy.owners(of: "docs/a.md", flat) == ["dev-flat"] && TeamPolicy.owners(of: "docs/a/b.md", flat).isEmpty
+          && TeamPolicy.owners(of: "lib/x/y.sh", flat) == ["dev-deep"], "owners: docs/* is not recursive, lib/ is (as the CLI)")
     let teams = ["acme/writers": ["dev-two"]]
     let c1 = TeamPolicy.codeOwnerCheck(approvers: ["dev-two", "dev-three"], paths: ["README.md"], codeOwners: co, teams: teams)
     check(c1.owners == ["dev-two"] && c1.notOwner == ["dev-three"], "owners: a team member owns, another approver does not")
