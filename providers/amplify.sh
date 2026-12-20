@@ -315,7 +315,10 @@ AMP_OFF_FILE="$CONFIG_DIR/amplify-off.json"
 amp_off_edit() {
   local tmp lk=""; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || (umask 077; echo '{}' > "$AMP_OFF_FILE")
   tmp="$(mktemp "$AMP_OFF_FILE.XXXXXX")"
-  if declare -F file_lock >/dev/null && file_lock "$AMP_OFF_FILE" 60; then lk=1; fi
+  if declare -F file_lock >/dev/null; then
+    file_lock "$AMP_OFF_FILE" 60 || { rm -f "$tmp"; die "$AMP_OFF_FILE is locked by another run; try again"; }
+    lk=1
+  fi
   if jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE"; then [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"
   else rm -f "$tmp"; [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"; die "Could not write $AMP_OFF_FILE"; fi
 }

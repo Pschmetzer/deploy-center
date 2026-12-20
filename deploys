@@ -697,7 +697,7 @@ while [ $# -gt 0 ]; do
     --one) [ -n "${2:-}" ] && case "$2" in -*) false ;; *) true ;; esac || die_usage "--one takes a project name"; export DEPLOYS_ONLY="$2"; shift ;;
     # --quiet: only the result, no progress. --debug: each platform call (DEPLOYS_HTTP_TRACE) and decision, secrets masked.
     --quiet) export DEPLOYS_QUIET=1 ;;
-    --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1 ;;
+    --debug) export DEPLOYS_DEBUG=1 DEPLOYS_HTTP_TRACE=1; exec 7>&2 ;;
     --force=*) forced=1; force_reason="${1#--force=}" ;; --ticket) [ -n "${2:-}" ] || die_usage "--ticket takes a ticket, like OPS-123"; export DEPLOYS_TICKET="$2"; shift ;;   # lib/x-change.sh
     # Options with a value: that value is never a flag (VALUE_FLAGS, one list for this loop and for args_has).
     *) case " $VALUE_FLAGS " in *" $1 "*) args+=("$1"); [ $# -lt 2 ] || { shift; args+=("$1"); } ;; *) args+=("$1") ;; esac ;;

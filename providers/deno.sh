@@ -84,6 +84,11 @@ DENO_JQ='
   def prod($set): prodbranch($set) as $br | map(select((.relatedCommit.branch // null) == null or .relatedCommit.branch == $br));
 '
 
+# A broken deno.json must not quietly mean "branch main" for a deploy or rollback.
+deno_config_ok() {
+  local f; f="$(deno_config_dir)/deno.json"
+  [ ! -f "$f" ] || jq -e . "$f" >/dev/null 2>&1 || die "$f is not valid JSON: fix it first"
+}
 # The "branches" object of deno.json ({"<project>":"<branch>"}), {} without one.
 deno_branches() {
   local f out=""; f="$(deno_config_dir)/deno.json"
@@ -219,6 +224,7 @@ deno_rollback_target() {
 # with an old deployment). Without an id, the one deno_rollback_target names.
 deno_rollback() {
   local p="${1:-}" id="${2:-}" out
+  deno_config_ok
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
   if [ -z "$id" ]; then id="$(deno_rollback_target "$p" | jq -r .id)" || exit 1
   else
@@ -252,6 +258,7 @@ deno_logs() {
 # deno_deploy_json <project>: redeploy the newest deployment of the production branch as production.
 deno_deploy_json() {
   local p="${1:-}" ds newest lock="" out
+  deno_config_ok
   shift || true
   while [ $# -gt 0 ]; do
     case "$1" in

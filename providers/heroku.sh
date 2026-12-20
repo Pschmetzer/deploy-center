@@ -232,7 +232,8 @@ heroku_line() {  # heroku_line <app> <release json>
   st="$(printf '%s' "$rel" | jq -r '.status')"
   if [ "$ph" = ready ]; then
     dy="$(heroku_call GET "/apps/$1/dynos" 2>/dev/null)" || dy=""
-    if [ -n "$dy" ] && printf '%s' "$dy" | jq -e 'type == "array"' >/dev/null 2>&1; then
+    if ! printf '%s' "$dy" | jq -es '.[0] | type == "array"' >/dev/null 2>&1; then ph=building; st="dynos unknown"   # not read is not "up"
+    else
       if printf '%s' "$dy" | jq -e '[.[] | select(.type != "run")] | any(.[]; .state == "crashed")' >/dev/null 2>&1; then ph=failed; st="crashed"
       elif printf '%s' "$dy" | jq -e '[.[] | select(.type != "run")] | any(.[]; .state == "starting" or .state == "restarting")' >/dev/null 2>&1; then ph=building; st="starting"
       else

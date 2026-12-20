@@ -89,8 +89,11 @@ http_trace() {  # http_trace <method> <url> <code> <curl time_total, seconds wit
   path="/${rest#*/}"; [ "$rest" != "${rest#*/}" ] || path="/"; path="${path%%[?#]*}"
   s="${t%%.*}"; f="${t#*.}000"; [ "$t" != "${t#*.}" ] || f="000"; case "$s$f" in ''|*[!0-9]*) s=0; f=000 ;; esac
   ms=$(( 10#${s:-0} * 1000 + 10#${f:0:3} ))
-  printf 'http: %s %s -> %s (%s ms%s)\n' "$1" "$path" "$3" "$ms" "${5:+, try $5}" >&2
+  # fd 7 is the real stderr (saved below and by --debug): a caller's "2>&1" must not mix the trace into the answer.
+  if { true >&7; } 2>/dev/null; then printf 'http: %s %s -> %s (%s ms%s)\n' "$1" "$path" "$3" "$ms" "${5:+, try $5}" >&7
+  else printf 'http: %s %s -> %s (%s ms%s)\n' "$1" "$path" "$3" "$ms" "${5:+, try $5}" >&2; fi
 }
+[ -z "${DEPLOYS_HTTP_TRACE:-}" ] || exec 7>&2
 
 # 404: what kind of thing was not found, from the path (/services/srv-1 -> service "srv-1").
 http_notfound_hint() {  # http_notfound_hint <path without query>

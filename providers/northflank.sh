@@ -130,15 +130,19 @@ northflank_newest_build() {
 northflank_live_build() {
   local out
   out="$(northflank_call GET "/projects/$(northflank_proj "$1")/services/$(northflank_svc "$1")/builds?per_page=100")" || return 1
-  printf '%s' "$out" | jq -ce '.data.builds | select(type == "array") | first(.[] | select(.status == "SUCCESS")) // null' 2>/dev/null || echo null
+  printf '%s' "$out" | jq -c '.data.builds | if type == "array" then first(.[] | select(.status == "SUCCESS")) // null else error("no build list") end' 2>/dev/null
 }
 
 northflank_has() {
-  local l id
+  local l id e
   case "$1" in ''|*[!A-Za-z0-9._/-]*) return 1 ;; esac
   case "$1" in */*) northflank_valid "$1" || return 1 ;; esac
-  l="$(northflank_services)" || return 2
+  e="$(mktemp)"
+  l="$(northflank_services 2>"$e")" || { cat "$e" >&2; rm -f "$e"; return 2; }
   id="$(printf '%s' "$l" | jq -r --arg n "$1" '.[] | select((.project + "/" + .id) == $n or (($n | contains("/") | not) and (.id == $n or .name == $n))) | (.project + "/" + .id)')"
+  # Not found, but a project was left out: that is "could not look", not "there is none".
+  if [ -z "$id" ] && grep -q 'could not read the services of' "$e"; then cat "$e" >&2; rm -f "$e"; return 2; fi
+  cat "$e" >&2; rm -f "$e"
   [ -n "$id" ] || return 1
   [ "$(printf '%s\n' "$id" | wc -l | tr -d ' ')" = 1 ] \
     || { echo "Several Northflank services are named \"$1\"; use project/service: $(printf '%s' "$id" | tr '\n' ' ')" >&2; return 1; }
