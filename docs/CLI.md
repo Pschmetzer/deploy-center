@@ -228,6 +228,7 @@ deploys copies <folder> <folder>... [--json]   # files copied between projects t
 deploys retire [<project>] [check <step>|uncheck <step>] [--json]   # a checklist for shutting a project down: domain, database, crons, keys, hosting, repo (changes nothing)
 deploys stale-flags [<folder>] [--days 30] [--json]   # feature flags in a repo unchanged for that long: candidates to remove (reads only)
 deploys brief <project> [--offline] [--json]   # back after weeks: card, notes, promises, parked commits, last deploys, commits and open PRs of one project
+deploys on-this-day [MM-DD] [--json]   # what went live on today's date in earlier years, from the journal
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
