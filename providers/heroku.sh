@@ -183,7 +183,12 @@ heroku_json() {
     [ -n "$name" ] || continue
     n=$((n + 1))
     (
-      if rel="$(heroku_releases "$name" 10 2>&1)"; then row="$(jq -nc --arg n "$name" --argjson r "$rel" '{name:$n, rel:$r}')"
+      if rel="$(heroku_releases "$name" 10 2>&1)"; then
+        # Ten releases without one that has code and succeeded (config changes): look further back once.
+        if printf '%s' "$rel" | jq -e 'length >= 10 and all(.[]; .status != "succeeded" or .slug == null)' >/dev/null 2>&1; then
+          more="$(heroku_releases "$name" 200 2>/dev/null)" && rel="$more"
+        fi
+        row="$(jq -nc --arg n "$name" --argjson r "$rel" '{name:$n, rel:$r}')"
       else row="$(jq -nc --arg n "$name" --arg e "$rel" '{name:$n, rel:[], err:$e}')"; fi
       printf '%s\n' "$row" > "$tmpd/$n"
     ) &
@@ -295,6 +300,7 @@ heroku_deploy_json() {
   before="$(heroku_call GET "/apps/$app/dynos" 2>/dev/null | jq -r '[.[].created_at // empty] | max // empty' 2>/dev/null)" || before=""
   heroku_call DELETE "/apps/$app/dynos" >/dev/null || { rm -f "$lock"; die "Heroku: could not restart the dynos of $app"; }
   [ -z "$before" ] || { mkdir -p "$cfg" && printf '%s %s\n' "$id" "$before" > "$cfg/heroku-restart-$app"; } 2>/dev/null || true
+  echo "Heroku: restarting the dynos of $app (same release, no new build)" >&2
   url="$(heroku_web_url "$app" 2>/dev/null)" || url=""
   jq -nc --arg id "$id" --arg u "$url" '{id:$id, url:(if $u == "" then null else $u end), state:"restarting", phase:"building"}'
 }
@@ -342,16 +348,17 @@ heroku_rollback_target() {
 # Back to the release before the one that is live (heroku_rollback_target). Heroku makes it a new release
 # (a new version number).
 heroku_rollback() {
-  local app="$1" target id v out
+  local app="$1" target id v out lock=""
+  if declare -F start_lock >/dev/null; then heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"; lock="$(start_lock "heroku-$app")" || exit 1; fi
   if [ -n "${2:-}" ]; then
     heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
     case "$2" in -*|*[!A-Za-z0-9-]*) die "Not a release id or version: $2" ;; esac
     id="${2#v}"; v="$id"
   else
-    target="$(heroku_rollback_target "$app")" || exit 1
+    target="$(heroku_rollback_target "$app")" || { rm -f "$lock"; exit 1; }
     id="$(printf '%s' "$target" | jq -r .id)"; v="$(printf '%s' "$target" | jq -r '.version // "?"')"
   fi
-  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || die "Heroku: could not roll $app back"
+  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || { rm -f "$lock"; die "Heroku: could not roll $app back"; }
   printf '%s' "$out" | jq -c --arg a "$app" --arg v "$v" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
     message:"Heroku: \($a) is going back to \(if ($v | test("^[0-9]+$")) then "v" else "release " end)\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"
 }

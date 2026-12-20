@@ -429,7 +429,8 @@ amplify_cancel() {
   amp_resolve "$1"
   if [ -z "$id" ]; then
     job="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 5 | jq -c --arg b "$AMP_BRANCH" "$AMP_JQ"'
-      [.[] | amp_job($b) | select(.phase == "queued" or .phase == "building")][0] // empty')" || exit 1
+      [.[] | amp_job($b) | select(.phase == "queued" or .phase == "building")] | if length > 1 then {several:(map(.id) | join(" "))} else .[0] // empty end')" || exit 1
+    case "$job" in *'"several"'*) die "Amplify: several builds of $1 are running ($(echo "$job" | jq -r .several)); name the one to cancel" ;; esac
     if [ -z "$job" ]; then
       local last; last="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1 2>/dev/null | jq -r '.[0] | if . then "the newest, job \(.jobId), is \(.status)" else "there are no builds" end' 2>/dev/null)" || last=""
       die "Amplify: no build of $1 is running${last:+ ($last)}"
@@ -487,7 +488,8 @@ amplify_rollback() {
 # amplify_logs <project> [lines] [<job id>]: every step's log (logUrl, a short-lived S3 link that
 # is never printed), each line prefixed with its step, the last <lines> of them.
 amplify_logs() {
-  local p="$1" n="${2:-60}" id="${3:-}" job step url out
+  local p="$1" n="${2:-200}" id="${3:-}" job step url out
+  case "$n" in ''|*[!0-9]*) die "Amplify: the line count must be a number, not \"$n\"" ;; esac
   amp_resolve "$p"
   [ -n "$id" ] || id="$(amp_jobs "$AMP_APP" "$AMP_BRANCH" 1 | jq -r '.[0].jobId // empty')" || exit 1
   [ -n "$id" ] || die "Amplify: $p has no builds yet"

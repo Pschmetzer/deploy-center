@@ -206,6 +206,7 @@ vercel_projects() {
     # A cursor that does not move, or more than 100 pages (10,000 projects): stop, never loop.
     [ -n "$next" ] && [ "$next" != "$prev" ] && [ "$pages" -lt 100 ] || break
   done
+  [ -z "$next" ] || echo "Vercel: the project list was cut off after $pages pages; some projects are missing" >&2
   echo "$all"
 }
 
@@ -590,7 +591,9 @@ vercel_latest() {
 # no PR is named): [{id, pr, branch, url, state, phase, at}]. Vercel does not say whether the PR is
 # still open; the list is what the newest 50 deployments hold.
 vercel_cli_previews() {
-  vercel_call "/v6/deployments?app=$(vuri "${1:?project}")&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end | [.deployments[]
+  vercel_call "/v6/deployments?app=$(vuri "${1:?project}")&limit=50" | jq "$VERCEL_PHASE$VERCEL_META"'if (.deployments | type) != "array" then error("Vercel: no deployment list in the answer") else . end
+    | (if (.deployments | length) >= 50 then ("Vercel: only the newest 50 deployments were read\n" | stderr) else empty end), .
+    | objects | [.deployments[]
       | select((.target // "preview") != "production")
       | {id:.uid, pr:(.meta.githubPrId // .meta.gitlabMergeRequestId // null), branch:(.meta.githubCommitRef // .meta.gitlabCommitRef // null),
          url:(if .url then "https://\(.url)" else null end), state, phase:(.state | vphase), at:((.created // 0) / 1000 | floor)}]

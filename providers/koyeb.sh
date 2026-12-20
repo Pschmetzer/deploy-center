@@ -137,7 +137,7 @@ koyeb_json() {
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
          lastAt:((($d.created_at) // $s.updated_at // $s.created_at) | t), lastState:(($d.status) // $s.status // null),
-         lastSha:null, lastMsg:null, liveId:($s.active_deployment_id // null),
+         lastSha:($d.metadata.trigger.git.sha // null), lastMsg:($d.metadata.trigger.git.message // null), liveId:($s.active_deployment_id // null),
          fetchError:($x.err // null),
          phase:(if $x.err then null else ((($d.status) // $s.status // null) | phase) end),
          latestId:(($d.id) // $s.latest_deployment_id // null)}]
