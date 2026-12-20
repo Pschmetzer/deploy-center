@@ -12,6 +12,8 @@ for a in "$@"; do
   args+=("$a"); prev="$a"
 done
 echo "aws ${args[*]}" >> "${CALLS:-/dev/null}"
+# AWSFAIL_WRITES=1: start-job fails like a timed-out connection (the job may have started).
+[ -z "${AWSFAIL_WRITES:-}" ] || [ "${args[1]:-}" != start-job ] || { echo "Read timeout on endpoint URL: \"https://amplify.example/\"" >&2; exit 255; }
 svc="${args[0]:-}"; cmd="${args[1]:-}"
 [ "$svc $cmd" = "configure get" ] && exit 1
 for k in "${svc}_${cmd}${app:+_$app}${job:+_$job}" "${svc}_${cmd}${app:+_$app}" "${svc}_${cmd}"; do

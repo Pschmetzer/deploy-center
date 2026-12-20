@@ -181,6 +181,14 @@ for f in providers/*.sh; do
   d="$(lib "$p" "${p}_deploy_json $CONTRACT_ID")"
   expect "$p: _deploy_json prints id, url, state, phase" \
     "$(echo "$d" | jq -c --argjson ph "$PHASES" '[has("id"), has("url"), has("state"), (.phase as $x | $ph | index($x) != null)] | all' 2>&1)" "true"
+  # A start that fails without a clear "no" (HTTP 502, a timed-out connection) may have gone through: its lock stays.
+  # (Vercel has its own suite, Hook starts nothing it can look up, Railway reads through POST too: its reads fail first.)
+  case "$p" in vercel|hook|railway) ;; *)
+    : > "$CALLS"; rm -rf "$tmp/config-$p/locks"
+    CURLFAIL_WRITES=502 AWSFAIL_WRITES=1 lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null 2>&1
+    expect "$p: a start that failed without a clear answer keeps its lock" "$(ls "$tmp/config-$p/locks" 2>/dev/null | grep -c .)" "1"
+    rm -rf "$tmp/config-$p/locks" ;;
+  esac
   expect "$p: _url prints an address" "$(lib "$p" "${p}_url $CONTRACT_ID" | grep -c '^https://')" "1"
   doc="$(lib "$p" "${p}_doctor")"
   expect "$p: _doctor prints a JSON object" "$(echo "$doc" | jq -r type 2>&1)" "object"

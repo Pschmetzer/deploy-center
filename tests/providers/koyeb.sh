@@ -34,6 +34,11 @@ expect "json: id, dashboard and the newest deployment" "$(koyeb_json | jq -r '.[
 expect "json: a service without a state has no phase" "$(koyeb_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
 expect "json: a service without any deployment is not deployable" "$(koyeb_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":true,"delta":false,"gamma":true}'
 expect "json: nothing counts as auto" "$(koyeb_json | jq -c 'map(.auto) | unique')" "[null]"
+# A service with an odd id is not asked about, and its row says so.
+koyeb_services() { echo '{"services":[{"id":"a/b","name":"odd","status":"HEALTHY"}]}'; }
+: > "$CALLS"
+expect "json: an odd service id is a row with an error, nothing is sent" "$(koyeb_json | jq -c '.[0] | [.name, .fetchError, .phase]'):$(grep -c '^curl' "$CALLS")" '["odd","odd service id; not asked",null]:0'
+unset -f koyeb_services; . ./providers/koyeb.sh
 expect "has: prints the id" "$(koyeb_has alpha)" "svc-alpha"
 expect "has: unknown is rc 1" "$(koyeb_has nope >/dev/null; echo $?)" "1"
 expect "has: odd names never reach the API" "$(: > "$CALLS"; koyeb_has 'a/b' >/dev/null; grep -c '^curl' "$CALLS")" "0"

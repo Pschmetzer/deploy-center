@@ -1813,7 +1813,8 @@ rm -f "$e2e/config/window.json"
 # LOG-042, LOG-038, LOG-043: autofix --again, PR state of fires that turned green, PRs by title.
 expect "LOG-042: --again hands a fired build over once more after 90 minutes" "$(
   af_all() { echo "$ALL"; }; af_prs() { [ "$3" = open ] && echo '[]' || echo '[]'; }
-  af_reset; ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
+  af_reset; af_bisect_step() { return 0; }   # a second attempt on Vercel would start a bisect first; this test is about the 90 minutes
+  ALL='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"ERROR","latestId":"d1","latestSha":"aaaa111"}]'
   jq -n --argjson t "$(date +%s)" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",status:"fired",at:($t-6000)}]}' > "$AUTOFIX_STATE"
   echo "$(afonly vercel web):$(fired):$(afonly vercel web 1):$(fired)")" "3:0:0:1"
 # shellcheck disable=SC2034  # read by the sourced script
@@ -1904,7 +1905,7 @@ chmod +x "$rd/bin"/*
 expect "CLI-107: --publish --dry-run prints the plan and exits 0" \
   "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" env -u DEVELOPER_ID -u NOTARY_PROFILE -u RELEASE_REPO -u TAP_DIR ./release.sh --publish --dry-run 2>&1 | grep -c -e '^Dry run' -e 'is new: created' -e 'would upload' -e 'not checked'; echo "rc=${PIPESTATUS[0]}")" $'4\nrc=0'
 expect "CLI-107: only reads were made: no release, tag, build, notarization or upload" \
-  "$(grep -v -e '^gh repo view' -e '^gh api' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
+  "$(grep -v -e '^gh repo view' -e '^gh api' -e '^xcrun --show-sdk-version' "$rd/calls" | wc -l | tr -d ' '; git -C "$rd/repo" tag | wc -l | tr -d ' '; [ -e "$rd/repo/dist" ] && echo dist || echo no-dist)" $'0\n0\nno-dist'
 # A release never takes the Sparkle feed or key from the environment (local update tests only).
 expect "release: SPARKLE_FEED_URL and SPARKLE_PUBLIC_KEY from the environment are ignored" \
   "$(cd "$rd/repo" && PATH="$rd/bin:$PATH" SPARKLE_FEED_URL=https://evil.test/appcast.xml SPARKLE_PUBLIC_KEY=AAAA ./release.sh --publish --dry-run 2>&1 | grep -c -e 'ignoring SPARKLE_FEED_URL' -e 'ignoring SPARKLE_PUBLIC_KEY')" "2"

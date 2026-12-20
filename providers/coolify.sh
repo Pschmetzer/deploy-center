@@ -55,6 +55,12 @@ coolify_pins_file() {
   local d f; d="$(coolify_config_dir)"; f="$d/coolify-pins.json"
   mkdir -p "$d" && chmod 700 "$d" 2>/dev/null
   [ -s "$f" ] || (umask 077; echo '{}' > "$f")
+  # A damaged file is kept next to it, not read as "nothing pinned" and not overwritten by the next edit.
+  if ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then
+    mv -f "$f" "$f.broken.$(date +%s)" 2>/dev/null || rm -f "$f"
+    echo "Warning: $f was not valid JSON; it was moved to $f.broken.* and an empty list started. Pins in it must be undone by hand (Configuration > Source)." >&2
+    (umask 077; echo '{}' > "$f")
+  fi
   echo "$f"
 }
 coolify_pins_edit() {
@@ -411,16 +417,17 @@ coolify_unpin() {  # coolify_unpin <id> <value before> <pinned sha> [<name>]
 # deploys coolify unpin [<application>]: put back the commit of every application a --sha deploy left pinned
 # (the record is written before the pin, so a killed deploy is found here).
 coolify_cli_unpin() {
-  local want="${1:-}" id rec app before sha n=0
+  local want="${1:-}" id rec app before sha n=0 failed=0
   for id in $(jq -r 'keys[]' "$(coolify_pins_file)" 2>/dev/null); do
     case "$id" in *[!A-Za-z0-9_-]*) continue ;; esac
     rec="$(jq -c --arg id "$id" '.[$id]' "$(coolify_pins_file)")"
     app="$(printf '%s' "$rec" | jq -r '.app // empty')"; before="$(printf '%s' "$rec" | jq -r '.before // "HEAD"')"; sha="$(printf '%s' "$rec" | jq -r '.sha // empty')"
     [ -z "$want" ] || [ "$want" = "$app" ] || [ "$want" = "$id" ] || continue
     coolify_unpin "$id" "$before" "$sha" "${app:-$id}"
-    jq -e --arg id "$id" 'has($id) | not' "$(coolify_pins_file)" >/dev/null 2>&1 && { echo "Coolify: ${app:-$id} is back on ${before}."; n=$((n + 1)); }
+    jq -e --arg id "$id" 'has($id) | not' "$(coolify_pins_file)" >/dev/null 2>&1 && { echo "Coolify: ${app:-$id} is back on ${before}."; n=$((n + 1)); } || failed=$((failed + 1))
   done
   [ "$n" -gt 0 ] || [ -n "$(jq -r 'keys[]' "$(coolify_pins_file)" 2>/dev/null)" ] || echo "Coolify: no application is left pinned."
+  [ "$failed" = 0 ] || { echo "Coolify: $failed application(s) are still pinned." >&2; return 1; }
 }
 
 # coolify_deploy_json <app> [preview] [sha]

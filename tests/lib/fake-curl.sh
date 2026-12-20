@@ -3,7 +3,7 @@
 # from $FIXTURES/<p>/<METHOD>_<path>.json, where <p> is the folder whose HOST file names the
 # URL's host and <path> is the URL path and query with every other character as "_".
 # A fixture holds the body, a newline and the HTTP status (what `-w '\n%{http_code}'` prints).
-# No fixture: 404. CURLSTUB=401|403|429|503|empty|html|truncated|down answers every call with that error instead
+# CURLFAIL_WRITES=<status> answers every non-GET call with that status. No fixture: 404. CURLSTUB=401|403|429|503|empty|html|truncated|down answers every call with that error instead
 # (truncated: status 200, a JSON body cut in the middle). ratelimit120: 429 with "Retry-After: 120" (written to the -D / --dump-header
 # file when the caller asked for headers; a fixture ending in 302 does the same with its body as the Location). slow: every call waits CURLSLOW seconds (default 1), then is answered from the fixtures.
 # The key comes on stdin (-K -) and must never be needed here. A provider that puts the URL
@@ -27,6 +27,8 @@ answer() {
   else printf '%s' "$1"; fi
 }
 echo "curl $m $url" >> "${CALLS:-/dev/null}"
+# CURLFAIL_WRITES=502: every call that is not a GET gets that status (a start that fails without a clear "no").
+[ -z "${CURLFAIL_WRITES:-}" ] || [ "$m" = GET ] || { answer "$(printf '%s\n%s' '{"message":"bad gateway"}' "$CURLFAIL_WRITES")"; exit 0; }
 case "${CURLSTUB:-}" in
   401) answer "$(printf '%s\n401' '{"message":"unauthorized"}')"; exit 0 ;;
   503) answer "$(printf '%s\n503' '{"message":"unavailable"}')"; exit 0 ;;

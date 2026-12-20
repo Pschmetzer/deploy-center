@@ -57,7 +57,8 @@ pf_interval() { case "$1" in budget) echo 21600 ;; claude) echo 600 ;; secrets|h
 # Each time gets the offset of its own date (strflocaltime), not that of now: across a change of summer time a deploy
 # just after midnight stays on its day.
 pf_local_from() {
-  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "${3:-{\}}" '
+  local ccs="${3:-}"; [ -n "$ccs" ] || ccs='{}'
+  jq -cRs --argjson now "$1" --argjson rate "$2" --argjson cc "$ccs" '
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def r2: . * 100 | round / 100;
     def ended: .result == "live" or .result == "forced" or .result == "failed" or .result == "cancelled";
@@ -279,7 +280,8 @@ pf_build() {
   jf="$(journal_file)"
   cc="$(jq -c '(.centers // {}) | if type == "object" then with_entries(select((.value | type) == "string" and (.key | length) <= 80) | .value |= .[0:60]) else {} end' \
     "$CONFIG_DIR/cost-centers.json" 2>/dev/null)" || cc=""
-  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)" "${cc:-{\}}")" || local_=""
+  [ -n "$cc" ] || cc='{}'
+  local_="$( { [ ! -s "$jf" ] || cat "$jf"; } | pf_local_from "$now" "$(pf_rates)" "$cc")" || local_=""
   [ -n "$local_" ] || local_='{"deploys":null,"costs":null}'
   for p in $PF_PARTS; do parts="$(jq -c --arg p "$p" --argjson v "$(pf_cached "$p" "$now")" '. + {($p): $v}' <<<"$parts")"; done
   jq -c --arg f "$PF_FORMAT" --argjson v "$PF_VERSION" --argjson now "$now" --argjson fr "$(pf_freeze "$now")" --argjson oc "$(pf_oncall)" \

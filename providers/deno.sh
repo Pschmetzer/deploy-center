@@ -231,6 +231,10 @@ deno_rollback() {
     deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
     out="$(deno_call GET "/deployments/$id")" || die "Deno Deploy: could not read deployment $id"
     [ "$(printf '%s' "$out" | jq -r '.status // empty')" = success ] || die "Deno Deploy: deployment $id did not succeed; it cannot go live"
+    # The id must belong to this project: the project's own deployments name its id.
+    local pid; pid="$(deno_deployments "$p" | jq -r '.[0].projectId // empty')" || pid=""
+    [ -n "$pid" ] || die "Deno Deploy: could not tell which project $p is, so deployment $id was not checked; nothing was started"
+    [ "$(printf '%s' "$out" | jq -r '.projectId // empty')" = "$pid" ] || die "Deno Deploy: deployment $id does not belong to $p"
   fi
   deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
   if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi

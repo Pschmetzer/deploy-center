@@ -214,6 +214,17 @@ has "unpin: says the application is back" "$out" "shop is back on HEAD"
 expect "unpin: the commit is put back with a PATCH" "$(grep -c 'curl PATCH .*applications/app-shop' "$CALLS")" 1
 expect "unpin: the record is gone" "$(jq -c 'length' "$(coolify_pins_file)")" 0
 expect "unpin: nothing left pinned says so" "$(coolify_cli_unpin 2>&1)" "Coolify: no application is left pinned."
+# A failed unpin exits non-zero and keeps the record; a damaged file is moved aside, not read as "nothing pinned".
+echo '{"app-shop":{"app":"shop","before":"HEAD","sha":"abc1234","at":1}}' > "$(coolify_pins_file)"
+reset
+out="$(FAKE_STATUS=500 coolify_cli_unpin 2>&1)"; rc=$?
+expect "unpin: a failed PATCH exits non-zero and keeps the record" "$rc:$(jq -c 'length' "$(coolify_pins_file)")" "1:1"
+has "unpin: a failed PATCH says how many are still pinned" "$out" "1 application(s) are still pinned"
+echo 'not json {' > "$(coolify_pins_file)"
+out="$(coolify_pins_file 2>&1)"
+has "pins: a damaged file is reported" "$out" "was not valid JSON"
+expect "pins: a damaged file is kept aside and an empty list started" "$(ls "$(coolify_config_dir)"/coolify-pins.json.broken.* 2>/dev/null | wc -l | tr -d ' '):$(jq -c . "$(coolify_pins_file)")" "1:{}"
+rm -f "$(coolify_config_dir)"/coolify-pins.json.broken.*
 # The pin's own traps give the caller's back: INT, TERM and HUP are what they were before the call.
 trap 'echo caller-term' TERM; trap 'echo caller-hup' HUP   # not INT: a suite started with & has INT ignored, which cannot be trapped
 coolify_deploy_json shop --sha abc1234 >/dev/null 2>&1 </dev/null

@@ -52,7 +52,8 @@ x_new_errors_main() {
   live="$(jq -Rsr --arg p "$p" "$INSIGHTS_JQ"'[split("\n")[] | fromjson? | select(type == "object" and .name == $p and started) | ts | select(. != null)] | max // 0' "$(journal_file)" 2>/dev/null)" || live=0
   file="$CONFIG_DIR/errors-seen/$(printf '%s' "$PLAT-$p" | tr -c 'A-Za-z0-9._-' '_').json"
   st="$(jq -c . "$file" 2>/dev/null)" || st='{}'
-  res="$(newerr_judge "$shapes" "${st:-{\}}" "$now" "${live:-0}")" || die "Could not compare the errors of $p"
+  [ -n "$st" ] || st='{}'
+  res="$(newerr_judge "$shapes" "$st" "$now" "${live:-0}")" || die "Could not compare the errors of $p"
   mkdir -p "$CONFIG_DIR/errors-seen" && jq -c .store <<<"$res" | atomic_write "$file" || die "Cannot write $file"
   res="$(jq -c --arg p "$p" '{project: $p, firstRun: .first, new: .new}' <<<"$res")"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$res"
