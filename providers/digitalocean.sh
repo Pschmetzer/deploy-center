@@ -569,10 +569,11 @@ digitalocean_logs() {
     fi
     # The end of each log, like the other providers: a build log can be megabytes.
     for u in $urls; do
-      if [ -n "$n" ]; then digitalocean_fetch "$u" | tail -n "$n" || echo "(could not read $c's log: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"
-      else digitalocean_fetch "$u" || echo "(could not read $c's log: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"; fi
+      if [ -n "$n" ]; then digitalocean_fetch "$u" | tail -n "$n" || { echo "(could not read $c's log: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"; failed=1; }
+      else digitalocean_fetch "$u" || { echo "(could not read $c's log: $DIGITALOCEAN_DASHBOARD/$id/deployments/$d)"; failed=1; }; fi
     done
   done
+  [ -z "$only" ] || [ "$got" = 1 ] || [ "$failed" = 1 ] || die "DigitalOcean: $app has no component named $only"
   # One component without this log (a static site has no run log) is a notice; none read at all is an error.
   [ "$got" = 1 ] || [ "$failed" = 0 ]
 }

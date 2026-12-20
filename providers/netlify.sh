@@ -458,7 +458,8 @@ netlify_off_one() {
   # The hook (its URL is a secret) reaches jq through the environment, not as an argument `ps` shows.
   DEPLOYS_NETLIFY_HOOK="$hook" netlify_hooks_edit --arg id "$id" --arg r "$repo" --arg ref "$ref" --arg base "$base" --arg rule "$rule" \
     '(env.DEPLOYS_NETLIFY_HOOK | fromjson) as $hk | .[$id] = ((.[$id] // {}) + {hookId:$hk.id, url:$hk.url, repo:$r, ref:$ref, base:$base, rule:($rule=="yes")}
-      + (if $rule=="yes" then {ruleAt:(now|floor)} else {} end) + {offAt:(.[$id].offAt // (now|floor))})'
+      + (if $rule=="yes" then {ruleAt:(now|floor)} else {} end) + {offAt:(.[$id].offAt // (now|floor))})' \
+    || die "Netlify: could not save the build hook of $site"
 
   if [ "$rule" = yes ]; then
     echo "Netlify: $site no longer deploys on push (the ignore rule is in $repo). Deploy with: deploys netlify deploy $site"
@@ -526,7 +527,7 @@ netlify_deploy_json() {
   # The deploys that exist before the call: the new one is the first id not among them. Ids, not
   # times, so a clock that is off by a minute cannot pick an old deploy.
   before="$(netlify_call GET "/sites/$id/deploys?per_page=20")" || { rm -f "$lock"; die "Netlify: could not read the deploys of $site"; }
-  before="$(echo "$before" | jq -c '[.[].id]')"
+  before="$(echo "$before" | jq -ce '[.[].id]' 2>/dev/null)" || { rm -f "$lock"; die "Netlify: the deploys of $site came back without a list"; }
   hurl="$(echo "$hk" | jq -r '.url')"
   # clear_cache=true: the build hook starts the build without the cached dependencies.
   if [ -n "$nocache" ]; then hurl="$hurl${sep}clear_cache=true"; sep="&"; fi

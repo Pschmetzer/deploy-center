@@ -174,6 +174,8 @@ render_state_edit() {  # render_state_edit <file> <jq args…>
 render_off_one() {  # <id> <name> [<trigger it has now>]
   local mode="${3:-}"
   [ -n "$mode" ] || mode="$(render_call GET "/services/$1" 2>/dev/null | jq -r "$(render_auto)" 2>/dev/null)" || mode=""
+  # Already off (by hand): not ours to turn on again later with --all.
+  [ "$mode" != off ] || { echo "Render: $2 does not deploy on push already"; return 0; }
   render_call PATCH "/services/$1" '{"autoDeployTrigger":"off"}' >/dev/null
   # When it was turned off, so a later push-triggered build can be told apart from earlier ones.
   render_state_edit render-off.json --arg id "$1" '.[$id] = (.[$id] // (now|floor))' \
@@ -478,7 +480,11 @@ render_rollback() {
     prev="$2"
   else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
-  start_post render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
+  # Held until it goes stale: a second click must not roll back one step further.
+  local lock="" out
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "render-$id")" || exit 1; fi
+  out="$(start_post render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}")" || { rm -f "$lock"; exit 1; }
+  printf '%s' "$out" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
 }
 
 # render_logs <service> <lines> [deployId]
