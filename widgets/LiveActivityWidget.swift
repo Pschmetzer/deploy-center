@@ -82,6 +82,8 @@ private func line(_ ctx: ActivityViewContext<DeployActivity>, _ w: Words) -> Str
         what += w(" · usually \(usual)", " · meist \(usual)")
     }
     guard ctx.isStale && ctx.state.phase == .running else { return what }
+    // Nobody updates it any more: the build may be long over, so it does not claim to be running.
+    what = w("Status unknown", "Stand unbekannt") + " · " + ctx.attributes.platform
     let t = ctx.state.updated.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(w.locale))
     // Plain: the time of the last update, not an instruction (IDEEN-12 C27).
     return what + w(" · as of \(t)", " · Stand \(t)")
@@ -126,7 +128,11 @@ struct DeployActivityView: View {
                     .accessibilityHidden(true)
             }
             // Opens the app, which asks for Face ID before it cancels.
-            if ctx.state.phase == .running, !ctx.attributes.rollback, let key = ctx.attributes.key {
+            if ctx.state.phase == .running, ctx.isStale {
+                // The app is not updating it (suspended or closed): closing needs no Face ID and touches no build.
+                Button(intent: DismissActivityIntent(activityID: ctx.activityID)) { Label(w("Close", "Schließen"), systemImage: "xmark.circle") }
+                    .font(.subheadline)
+            } else if ctx.state.phase == .running, !ctx.attributes.rollback, let key = ctx.attributes.key {
                 Button(intent: CancelBuildIntent(key: key)) { Label(w("Cancel the build …", "Build abbrechen …"), systemImage: "xmark.circle") }
                     .font(.subheadline)
             }
