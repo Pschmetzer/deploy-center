@@ -239,6 +239,7 @@ fly_deploy_json() {
     fi
     fly_checks_pass "$app" "$id" "$waitsecs" || { rm -f "$lock"; die "Fly.io: machine $id of $app runs, but its health checks do not pass (restarted: $done_); the others were left running"; }
   done <<< "$ids"
+  echo "Fly.io: ${verb}ed $n machine(s) of $app on the image they have (no new build)" >&2
   local cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
   { mkdir -p "$cfg" && printf '%s\n' "$done_" > "$cfg/fly-restart-$app"; } 2>/dev/null || true
   jq -nc --arg id "$first" --arg u "https://$app.fly.dev" --argjson n "$n" \

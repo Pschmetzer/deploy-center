@@ -188,7 +188,7 @@ firebase_deploy_json() {
   # only a preview channel got (firebase hosting:channel:deploy) is finished too, but never goes live here.
   rels="$(firebase_releases "$site" 50)" || { rm -f "$lock"; die "Firebase: could not read the live release of $site"; }
   live="$(printf '%s' "$rels" | jq -r '.[0].version.name // empty')"
-  vs="$(firebase_call GET "/sites/$site/versions?pageSize=25")" || { rm -f "$lock"; die "Firebase: could not read the versions of $site"; }
+  vs="$(firebase_call GET "/sites/$site/versions?pageSize=100")" || { rm -f "$lock"; die "Firebase: could not read the versions of $site"; }
   # Only a finished version that is newer than the live one and was live before counts: after a rollback, the one that was live before.
   new="$(printf '%s' "$vs" | jq -r --arg l "$live" --argjson rels "$rels" '(.versions // []) as $v | (([$v[] | select(.name == $l) | .createTime][0]) // "") as $lt
       | ([$rels[] | .version.name // empty]) as $was
@@ -282,16 +282,21 @@ firebase_rollback_target() {
 
 # Back to the version that was live before (firebase_rollback_target).
 firebase_rollback() {
-  local site="$1" target ver out
+  local site="$1" target ver out lock=""
   firebase_valid "$site" || die "Not a Firebase site: $site"
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "firebase-$site")" || exit 1; fi
   if [ -n "${2:-}" ]; then
-    case "$2" in -*|*[!A-Za-z0-9_-]*) die "Not a version id: $2" ;; esac
+    case "$2" in -*|*[!A-Za-z0-9_-]*) rm -f "$lock"; die "Not a version id: $2" ;; esac
     ver="sites/$site/versions/$2"
+    # There is no read of one version: it is looked up in the list. One older than the list is left to Firebase.
+    out="$(firebase_call GET "/sites/$site/versions?pageSize=100")" || { rm -f "$lock"; die "Firebase: could not read the versions of $site"; }
+    printf '%s' "$out" | jq -e --arg v "$ver" 'all(.versions[]?; .name != $v or .status == "FINALIZED")' >/dev/null \
+      || { rm -f "$lock"; die "Firebase: version $2 of $site is not finished (FINALIZED), it cannot go live"; }
   else
-    target="$(firebase_rollback_target "$site")" || exit 1
+    target="$(firebase_rollback_target "$site")" || { rm -f "$lock"; exit 1; }
     ver="$(printf '%s' "$target" | jq -r .version)"
   fi
-  out="$(firebase_release "$site" "$ver")" || die "Firebase did not roll $site back"
+  out="$(firebase_release "$site" "$ver")" || { rm -f "$lock"; die "Firebase did not roll $site back"; }
   printf '%s' "$out" | jq -ce --arg t "${ver##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase), message:"Firebase: going back to version \($t)"}' \
     || die "Firebase answered without a release for the rollback"

@@ -1,0 +1,1 @@
+- Providers: Fly and Heroku say a "deploy" is a restart; rollbacks on Heroku, Firebase, Pages and DigitalOcean take the start lock; Firebase checks a named version is finished; more releases and builds are read, and cut-off Vercel lists say so.

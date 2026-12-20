@@ -229,10 +229,12 @@ ghpages_rollback() {
   local name="$1" id="${2:-}" site repo
   site="$(ghpages_site "$name")" || die "GitHub Pages: \"$name\" is not one of your sites"
   repo="$(printf '%s' "$site" | jq -r .repo)"
-  if [ -z "$id" ]; then id="$(ghpages_rollback_target "$name" | jq -r .id)" || exit 1; fi
-  case "$id" in ''|*[!0-9]*) die "GitHub Pages: \"$id\" is not a run id" ;; esac
+  local lock=""
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "ghpages-$repo")" || exit 1; fi
+  if [ -z "$id" ]; then id="$(ghpages_rollback_target "$name" | jq -r .id)" || { rm -f "$lock"; exit 1; }; fi
+  case "$id" in ''|*[!0-9]*) rm -f "$lock"; die "GitHub Pages: \"$id\" is not a run id" ;; esac
   ghpages_call POST "/repos/$repo/actions/runs/$id/rerun" >/dev/null \
-    || die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"
+    || { rm -f "$lock"; die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"; }
   jq -nc --arg d "$id" --arg r "$repo" '{id:$d, state:"queued", phase:"queued", message:"GitHub: run \($d) of \($r) runs again (the Pages artifact of that run is used)"}'
 }
 # ghpages_logs <site> [lines] [<run id>]: the log of each job of the run (the newest run without an id). GitHub answers the

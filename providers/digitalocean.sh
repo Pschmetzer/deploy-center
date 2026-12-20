@@ -472,10 +472,13 @@ digitalocean_cancel() {
 digitalocean_rollback() {
   local app="$1" want="${2:-}" id info live list cands c v target=""
   id="$(digitalocean_id_of "$app")" || die "DigitalOcean app $app not found"
+  # Held until it goes stale, as after a deploy: a second rollback must not pile onto this one.
+  local lock=""
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "digitalocean-$id")" || exit 1; fi
   if [ -n "$want" ]; then cands="$want"; else
-    info="$(digitalocean_app "$id")" || die "DigitalOcean: could not read $app"
+    info="$(digitalocean_app "$id")" || { rm -f "$lock"; die "DigitalOcean: could not read $app"; }
     live="$(echo "$info" | jq -r '.app.active_deployment.id // empty')"
-    list="$(digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=20")" || die "DigitalOcean: could not read the deployments of $app"
+    list="$(digitalocean_call GET "/v2/apps/$id/deployments?page=1&per_page=100")" || { rm -f "$lock"; die "DigitalOcean: could not read the deployments of $app"; }
     # Newest first. Only deployments older than the live one, and only ones that went live.
     # A rollback is a clone of an older deployment: go on behind the one it cloned, not behind the clone.
     cands="$(echo "$list" | jq -r --arg live "$live" '.deployments // [] | . as $all
@@ -495,10 +498,10 @@ digitalocean_rollback() {
       # "This one cannot be rolled back to" (400/404/409/422) is a reason to try the next candidate;
       # a bad token, a rate limit, a 5xx or no answer is not: say so, never "no earlier deployment".
       if grep -qE 'HTTP (400|404|409|422)' "$verr"; then
-        [ -z "$want" ] || { local r; r="$(cat "$verr")"; rm -f "$verr"; die "DigitalOcean: cannot roll $app back to $c: ${r#*-> }"; }
+        [ -z "$want" ] || { local r; r="$(cat "$verr")"; rm -f "$verr"; rm -f "$lock"; die "DigitalOcean: cannot roll $app back to $c: ${r#*-> }"; }
         rm -f "$verr"; continue
       fi
-      local r; r="$(cat "$verr")"; rm -f "$verr"; die "${r:-DigitalOcean: could not validate the rollback of $app}"
+      local r; r="$(cat "$verr")"; rm -f "$verr" "$lock"; die "${r:-DigitalOcean: could not validate the rollback of $app}"
     }
     rm -f "$verr"
     if [ "$(echo "$v" | jq '.valid == true')" = true ]; then
@@ -506,12 +509,12 @@ digitalocean_rollback() {
       echo "$v" | jq -r '.warnings[]? | "DigitalOcean warns: \(.message)"' >&2
       break
     fi
-    [ -n "$want" ] && die "DigitalOcean: cannot roll $app back to $c: $(echo "$v" | jq -r '.error.message // "not valid"')"
+    [ -n "$want" ] && { rm -f "$lock"; die "DigitalOcean: cannot roll $app back to $c: $(echo "$v" | jq -r '.error.message // "not valid"')"; }
   done
-  [ -n "$target" ] || die "DigitalOcean: $app has no earlier deployment that can be rolled back to (looked at the 5 newest candidates among the last 20 deployments; name a deployment id to go further back)"
+  [ -n "$target" ] || { rm -f "$lock"; die "DigitalOcean: $app has no earlier deployment that can be rolled back to (looked at the 5 newest candidates among the last 100 deployments; name a deployment id to go further back)"; }
   local out
   out="$(start_post digitalocean_call POST "/v2/apps/$id/rollback" "$(jq -nc --arg d "$target" '{deployment_id:$d, skip_pin:true}')")" \
-    || die "DigitalOcean: could not roll back to $target"
+    || { rm -f "$lock"; die "DigitalOcean: could not roll back to $target"; }
   # The rollback is a deployment of its own when App Platform names one; else no id (the target is an old,
   # superseded deployment: watching it would report the rollback as canceled).
   printf '%s' "$out" | jq -c --arg t "$target" --arg a "$app" "$DIGITALOCEAN_JQ"'(try .deployment catch null) as $d
