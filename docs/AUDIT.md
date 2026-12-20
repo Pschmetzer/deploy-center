@@ -8,10 +8,10 @@ The iPhone app writes down what was done on the phone: one JSON line per action,
 ## What a line holds
 
 `at` (UTC, to the second), `event` (from the table below), `result` (the journal's word: `other`, `rollback`,
-`cancelled`, `skipped`, `forced` or `note`), `platform`, `name` (the project), `by` (the host's login, when known),
+`cancelled`, `skipped`, `forced` or `note`), `platform`, `name` (the project), `by` (the host's login, when known, else `device`),
 `detail`, the change class and ticket of a deploy, `device` (a hash of this install, never its name), `prevHash` and
 `seq`, a count that goes up by one with each line, next to the time that the phone's clock can move, and `v`, the
-format of the line (1). `v` changes only when a field changes its meaning; a reader keeps the fields it does not know.
+format of the line (1), and `tz`, the phone's offset from UTC when the line was written (`+01:00`). `v` changes only when a field changes its meaning; a reader keeps the fields it does not know.
 Every detail passes through the app's masking first; a detail it cannot mask is not stored. A key or token never goes in.
 
 The commit of a deploy or rollback goes in as its SHA (`sha`). Its title goes in (`commitTitle`) only when the setting
@@ -22,9 +22,13 @@ file when it is read.
 
 ## Where and how long
 
-One file, `audit.jsonl`, in the app's own folder on the phone. It is not in a backup and not in the settings file. The
-app keeps the last 5,000 lines. A managed configuration can ask for a retention period (`auditRetentionDays`) and stop
-the person from clearing the log (`auditLogLocked`), see [MDM.md](MDM.md).
+One file per month (`audit-2026-12.jsonl`, UTC; a second part `audit-2026-12.2.jsonl` past 5 MB) in the app's own
+folder on the phone, not in the folder it shares with the widgets. It is not in a backup and not in the settings file.
+The chain goes on across files: the first line of a month carries the hash of the last line of the month before, so
+the files read one after the other verify as one. A month goes whole once it ended longer ago than the retention period:
+90 or 365 days when the person picks one (without a period nothing goes), and a managed configuration can set or
+lengthen it (`auditRetentionDays`) and stop the person from clearing the log (`auditLogLocked`), see [MDM.md](MDM.md). The newest file never goes. An older single file
+`audit.jsonl` stays the first part and keeps its last 5,000 lines.
 
 ## Checking it
 
@@ -33,7 +37,8 @@ place. This version of the app has no screen yet that shows the log or exports i
 with:
 
 ```bash
-deploys audit verify audit.jsonl
+cat audit.jsonl audit-2026-11.jsonl audit-2026-12.jsonl audit-2026-12.2.jsonl > phone-audit.jsonl   # oldest first: audit.jsonl, then by month, each month before its .2 part
+deploys audit verify phone-audit.jsonl
 ```
 
 The app's own check also names a line whose time is earlier than the line before: the phone's clock was set back, so
@@ -122,4 +127,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `app.updated` | `update` | not yet | The app was updated: the version before and now. |
 | `team.loaded` | `settings` | not yet | The team file was read: its repository and the commit of the file, so it is clear which rules applied. |
 | `observer.changed` | `settings` | not yet | Observer mode was switched on or off, and from where. |
+| `approval.seen` | `approval` | not yet | The approvals a production deploy was checked with: each approver, how (review or label) and when, and the commit. |
+| `mac.paired` | `settings` | not yet | This phone was paired with a Mac (iCloud or QR code); the Mac's hash, never its name. |
+| `diagnostics.exported` | `export` | not yet | The diagnostics were shared: how many lines, never their text. |
 | `note` | `note` | not yet | Any other note. |

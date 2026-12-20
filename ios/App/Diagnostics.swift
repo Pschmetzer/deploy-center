@@ -31,6 +31,8 @@ enum Diagnostics {
         var privacy = ""
         /// Whether a proxy is set on the device (I672); nil: not known.
         var proxy: Bool? = nil
+        /// Approvals.diagnosticsLine per checked project: rules and result, never a name (IDEEN-74 248).
+        var approvals: [String] = []
     }
 
     static func report(_ f: Facts, now: Date = Date()) -> String {
@@ -63,6 +65,7 @@ enum Diagnostics {
         }
         if !f.privacy.isEmpty { lines.append(f.privacy) }
         if let p = f.proxy { lines.append("Proxy on the device: \(yes(p))") }
+        lines += f.approvals.prefix(10)
         lines += f.network
         return lines.joined(separator: "\n")
     }

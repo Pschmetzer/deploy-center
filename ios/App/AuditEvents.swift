@@ -65,4 +65,24 @@ extension AuditLog {
     static func withRules(_ e: Entry, teamFile: String?) -> Entry {
         var x = e; x.teamFile = teamFile.flatMap(commitSHA); return x
     }
+
+    /// Item 196: the approvals a production deploy was checked with: each approver, how (review, label) and when, for
+    /// the commit. by: who deployed. Empty approvals write "none" (the refusal has its own line).
+    static func approvalSeen(project: String, platform: String, sha: String?, approvals: [TeamRules.Approval], need: Int,
+                             by: String, at: Date) -> Entry {
+        let list = approvals.prefix(10).map { a in "\(a.user) (\(a.via)" + (a.at.map { ", \($0)" } ?? "") + ")" }
+        let detail = "approvals \(approvals.count)/\(need): " + (list.isEmpty ? "none" : list.joined(separator: "; "))
+        return Entry(at: at, event: .approvalSeen, platform: platform, name: project, detail: detail, by: by, sha: sha)
+    }
+
+    /// Item 278: how this phone was paired with a Mac ("iCloud" or "QR code"), and the Mac's hash, never its name.
+    static func macPaired(via: String, macHash: String, at: Date) -> Entry {
+        let h = String(macHash.filter { $0.isHexDigit }.prefix(12))
+        return Entry(at: at, event: .macPaired, platform: "iPhone", name: "", detail: "Paired with a Mac via \(via)" + (h.isEmpty ? "" : " (\(h))"))
+    }
+
+    /// Item 279: the diagnostics were shared; how many lines, never their text.
+    static func diagnosticsExported(lines: Int, at: Date) -> Entry {
+        Entry(at: at, event: .diagnosticsExported, platform: "iPhone", name: "", detail: "Diagnostics shared (\(lines) lines)")
+    }
 }
