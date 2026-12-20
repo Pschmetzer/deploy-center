@@ -1,0 +1,1 @@
+- `deploys park <project> <commit>` marks a commit "not yet", and `deploys park check` warns when the next deploy would take it.
