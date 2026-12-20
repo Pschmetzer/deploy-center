@@ -1,0 +1,1 @@
+- `deploys claude-md` shows what your CLAUDE.md rules cost and which never come into play.
