@@ -18,7 +18,7 @@ configio_main() {
     done
     cx="$(jq -c '{kind:"deploys-config", version:1, files:.}' <<<"$cx")"
     if [ -n "${3:-}" ]; then
-      ( umask 077; printf '%s\n' "$cx" | jq . > "$3" ) || die "Cannot write $3"
+      ( umask 077; printf '%s\n' "$cx" | jq . > "$3.tmp.$$" && mv -f "$3.tmp.$$" "$3" ) || { rm -f "$3.tmp.$$"; die "Cannot write $3"; }
       echo "Wrote $(jq '.files | length' <<<"$cx") settings files to $3 (no keys, no journal)."
     else printf '%s\n' "$cx" | jq .; fi
     exit 0

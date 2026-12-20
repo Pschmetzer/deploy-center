@@ -499,8 +499,10 @@ repos_clean_one() {  # repos_clean_one <repo> <apply> <live cwds> <sessions JSON
     case "$keep_br" in *" $b "*) continue ;; esac
     repos_merged "$repo" "$base" "$b" "$h" || continue
     if [ "$apply" = 1 ]; then
+      # The restore line first: a branch deleted with no line left could not be brought back.
+      printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$repo" "$b" "$h" >> "$blog" 2>/dev/null || { echo "Cannot write $blog; no branch is deleted." >&2; return 1; }
       git -C "$repo" branch -D "$b" >/dev/null 2>&1 || continue
-      printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$repo" "$b" "$h" >> "$blog"; nb=$((nb+1))
+      nb=$((nb+1))
     fi
     row branch "" "$b" merged 0 "$h"
   done < <(git -C "$repo" for-each-ref --format='%(refname:short)%09%(objectname)' refs/heads/ 2>/dev/null)
