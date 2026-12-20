@@ -209,6 +209,7 @@ deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wa
 deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim "done" but left files uncommitted, unpushed or without a pull request (exit 1)
 deploys since-incident <"YYYY-MM-DD HH:MM"|HH:MM|3h> [--project <p>] [--hours 48] [--offline] [--json]   # which deploys and commits went live before a bug was reported
 deploys questions [--json] [--answer <id> "text" --yes]   # every open question of your sessions, longest wait first; answer one
+deploys new-errors <project> [--json]               # runtime errors never seen before the live release (exit 1); the first run records
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
