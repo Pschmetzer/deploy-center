@@ -66,7 +66,7 @@ x_scan_alerts_main() {
   all="$(x_all_json)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
   repos="$(jq -c 'def gh: (.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$");
-    [(map(select(gh)) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}),
+    [(map(select(gh)) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}),
      (.[] | select(gh | not) | {repo: "", projects: ["\(.platform):\(.name)"]})]' <<<"$all")"
   if jq -e 'any(.[]; .repo != "")' <<<"$repos" >/dev/null && ! command -v gh >/dev/null 2>&1; then
     die "deploys scan-alerts reads the alerts with gh: install it and run gh auth login"

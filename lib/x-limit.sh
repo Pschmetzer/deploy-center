@@ -18,6 +18,18 @@
 # x-command: limit | at most n production starts of a project per hour or day; over it a start needs --force | deploys limit <project> <n>/h|<n>/d | <project> off | [list] [--json]
 
 limit_file() { echo "$CONFIG_DIR/limits.json"; }
+# limit_write <jq filter> [jq args]: the limits through the filter, under a lock; a damaged file is kept as .bak (as pins.json).
+limit_write() {
+  local f l="" rc=0 flt="$1"; shift; f="$(limit_file)"
+  config_lock "$f"; l=1
+  if [ -s "$f" ] && ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then
+    cp "$f" "$f.bak" || { [ -z "$l" ] || file_unlock "$f"; return 1; }
+    echo "$f was damaged: it is kept as $f.bak, the limits start new." >&2
+  fi
+  { limit_load | jq "$@" "$flt" | atomic_write "$f"; } || rc=1
+  [ -z "$l" ] || file_unlock "$f"
+  return "$rc"
+}
 limit_load() { jq -c 'if type == "object" then with_entries(select((.value.max | type) == "number" and (.value.per == "h" or .value.per == "d"))) else {} end' "$(limit_file)" 2>/dev/null || echo '{}'; }
 
 # limit_count <project> <seconds>: the starts of that project in the journal within the last <seconds>.
@@ -66,12 +78,12 @@ x_limit_main() {
       [ "$p" = "*" ] || p="$(lock_name "$p")"
       if [ "$v" = off ]; then
         limit_load | jq -e --arg p "$p" 'has($p)' >/dev/null || die "$p has no limit (deploys limit)"
-        limit_load | jq --arg p "$p" 'del(.[$p])' | atomic_write "$f" || die "Could not write $f"
+        limit_write 'del(.[$p])' --arg p "$p" || die "Could not write $f"
         echo "$p has no limit any more."; return 0
       fi
       [[ "$v" =~ ^([0-9]+)/([hd])$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -le 1000 ] || die_usage "The limit is a number of starts per hour or day: 3/h or 10/d"
       require_write "limit $p"
-      limit_load | jq --arg p "$p" --argjson m "$((10#${BASH_REMATCH[1]}))" --arg per "${BASH_REMATCH[2]}" '. + {($p): {max:$m, per:$per}}' | atomic_write "$f" || die "Could not write $f"
+      limit_write '. + {($p): {max:$m, per:$per}}' --arg p "$p" --argjson m "$((10#${BASH_REMATCH[1]}))" --arg per "${BASH_REMATCH[2]}" || die "Could not write $f"
       echo "$p: at most $((10#${BASH_REMATCH[1]})) production start(s) per $([ "${BASH_REMATCH[2]}" = h ] && echo hour || echo day); over it a start needs --force \"why\"." ;;
   esac
 }

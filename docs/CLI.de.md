@@ -416,6 +416,7 @@ Was etwas ändert oder löscht, zeigt ohne `--yes` nur, was es tun würde.
 ```bash
 deploys disk [--refresh]                 # wohin der Speicherplatz geht; disk free [--yes] leert Caches, die wiederkommen
 deploys disk large | apps | idle         # die größten Dateien, die Apps, ungenutzte Ordner mit Lösch-Empfehlung
+deploys disk apps trash <app>... [--with-data] [--yes]   # eine App in den Papierkorb; --with-data: auch Einstellungen und Daten
 deploys clean [--worktrees] [--yes]      # Platz in alten Worktrees freigeben (ohne --yes nur ein Bericht)
 deploys repos status | sync [--yes] | unpushed | stranded   # Checkouts auf origin/main, liegen gebliebene Arbeit (REPOS.md)
 deploys perf status|gate|brake|clean     # wie voll der Mac ist; schwere Befehle zurückhalten (PERF.md)

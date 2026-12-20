@@ -14,7 +14,7 @@
 stale_pr_state() {
   [ "$(githost_of "$1" 2>/dev/null || echo github)" = github ] || return 0
   command -v gh >/dev/null 2>&1 || return 0
-  gh api --cache 1h "repos/$1/pulls/$2" --jq 'if .merged then "merged" elif .state == "closed" then "closed" elif .state == "open" then "open" else "" end' 2>/dev/null | head -n 1
+  gh api --cache 1h "repos/$1/pulls/$2" --jq 'if .merged then "merged" elif .state == "closed" then "closed" elif .state == "open" then "open" else "" end' 2>/dev/null | head -n 1 || true   # a 404 or rate limit is "" (no answer)
 }
 
 # stale_from <rows with previews[].prState> <now> <days>: [{project, platform, pr, branch, url, at, why, days}],

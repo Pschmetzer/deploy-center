@@ -80,10 +80,10 @@ cim_from() {
 
 cim_print() {
   jq -r 'def money: if . == null then "" else "  $\(. * 100 | round / 100)" end;
-    if (.repos | length) == 0 then "No GitHub Actions runs in the last \(.days) days."
-    else "GitHub Actions, last \(.days) days: \(.minutes) min in \(.runs) runs\(.usd | money)",
-      (.repos[] | "  \(.repo)  \(if .truncated then "at least " else "" end)\(.minutes) min, \(.runs) runs\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)",
-        (.workflows[0:5][] | "    \(.name)  \(.minutes) min, \(.runs) runs, \(.average) min each\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)"))
+    if (.repos | length) == 0 then "No GitHub Actions runs in the last \(.days) day\(if .days == 1 then "" else "s" end)."
+    else "GitHub Actions, last \(.days) day\(if .days == 1 then "" else "s" end): \(.minutes) min in \(.runs) run\(if .runs == 1 then "" else "s" end)\(.usd | money)",
+      (.repos[] | "  \(.repo)  \(if .truncated then "at least " else "" end)\(.minutes) min, \(.runs) run\(if .runs == 1 then "" else "s" end)\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)",
+        (.workflows[0:5][] | "    \(.name)  \(.minutes) min, \(.runs) run\(if .runs == 1 then "" else "s" end), \(.average) min each\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)"))
     end,
     (if (.unreadable | length) > 0 then "Not readable (Actions off, or no access): \(.unreadable | join(", "))" else empty end),
     (if any(.repos[]; .truncated) then "Not all runs could be read (GitHub lists 1000 per repo): those sums are too small. A shorter --days reads them all." else empty end),
@@ -107,11 +107,11 @@ x_ci_minutes_main() {
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   since="$(jq -rn --argjson t "$((now - days * 86400))" '$t | strftime("%Y-%m-%d")')"
   if [ -n "$repos" ]; then
-    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
+    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo | ascii_downcase)')"
   else
     all="$(x_all_json)" || true
     jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
+    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
   fi
   while IFS=$'\x1f' read -r r ps; do
     [ -n "$r" ] || continue
