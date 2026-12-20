@@ -34,6 +34,6 @@ S=0.008 B=0.72; r="$(run)"
 case "$(sed -n 1p <<<"$r")" in "vercel: CHANGED: billed 0.012 USD a minute, you set 0.008 (+50 %)."*) echo "ok   changed: text";; *) echo "FAIL changed: text: $r"; fails=$((fails+1));; esac
 expect "changed: exit 1" "$(tail -1 <<<"$r")" rc=1
 S=0.008 B=0.72; expect "changed: json" "$(run --json | sed -n 1p | jq -r .status)" changed
-S=null B=0.48; expect "no price: hint" "$(run | sed -n 1p | cut -c1-58)" "vercel: billed 0.008 USD a minute; you have set no price"
+S=null B=0.48; expect "no price: hint" "$(run | sed -n 1p | cut -c1-56)" "vercel: billed 0.008 USD a minute; you have set no price"
 S=0.008 B=0.48; expect "bad option" "$(run --bogus | tail -1)" rc=2
 [ "$fails" = 0 ] && echo "all price-radar tests passed" || { echo "$fails FAIL"; exit 1; }
