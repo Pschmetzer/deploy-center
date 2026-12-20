@@ -540,7 +540,9 @@ plainkeys_doctor() {
   for f in "$HOME/.zshrc" "$HOME/.zprofile" "$HOME/.zshenv" "$HOME/.bashrc" "$HOME/.bash_profile" "$HOME/.profile" "$HOME/.config/fish/config.fish" "$HOME/.env" "$PWD/.env"; do
     [ -f "$f" ] || continue
     n="$(grep -Eo "^[[:space:]]*(export[[:space:]]+|set[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*)?($names)[=[:space:]]+[\"']?[A-Za-z0-9][^\$\`(]*" "$f" 2>/dev/null | sed -E 's/^[[:space:]]*(export[[:space:]]+|set[[:space:]]+(-[a-zA-Z]+[[:space:]]+)*)?//; s/[=[:space:]].*//' | sort -u | paste -sd, -)" || n=""
-    [ -z "$n" ] || hits="$hits${hits:+$'\n'}WARN a key in plain text in $(case "$f" in "$HOME"/*) printf "~%s" "${f#"$HOME"}" ;; *) printf "%s" "$f" ;; esac): $n   -> move it to the keychain (deploys <host> set-key) and delete the line"
+    [ -z "$n" ] && continue
+    shown="$f"; case "$f" in "$HOME"/*) shown="~${f#"$HOME"}" ;; esac  # not inside $( ): bash 3.2 misparses the case ")"
+    hits="$hits${hits:+$'\n'}WARN a key in plain text in $shown: $n   -> move it to the keychain (deploys <host> set-key) and delete the line"
   done
   if [ -n "$hits" ]; then printf '%s\n' "$hits"; else printf 'ok   no key in plain text in the shell profiles or .env\n'; fi
 }
