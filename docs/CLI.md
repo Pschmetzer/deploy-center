@@ -206,6 +206,7 @@ deploys prs drop-check <owner/repo> <branch> <check> --yes   # take a required c
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
 deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
 deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send the rest a "continue"
+deploys done-check [--hours 72] [--json] [--nudge --yes]   # sessions that claim "done" but left files uncommitted, unpushed or without a pull request (exit 1)
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
