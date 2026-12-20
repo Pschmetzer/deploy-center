@@ -1,0 +1,1 @@
+- `deploys compact set <tokens>` sets one auto-compact limit (e.g. 400000) for the CLI folder and every saved Claude account, so long sessions re-send less history. `compact status`, `apply` and `off` too; the perf agent keeps new accounts and models in line. Settings > Claude has a card for it.
