@@ -24,6 +24,7 @@ incident
 jobs
 limit
 login-items
+logins
 maintenance
 night-queue
 nightly
