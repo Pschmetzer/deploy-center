@@ -28,7 +28,7 @@ expect "a word inside a word" "$(claims 'abandoned it')" "no"
 snapfix="$(jq -nc --arg c "$tmp/shop" '{accounts:[{sessions:[{id:"local_1", title:"Cart", cwd:$c, folder:"shop", state:"open", idleMin:5, prs:[], pids:[], cli:["abc"]},
   {id:"local_2", title:"busy", cwd:$c, folder:"shop", state:"running", idleMin:0, prs:[], pids:[], cli:[]}]}]}')"
 mkdir -p "$tmp/projects/p"; printf '%s\n' '{"type":"assistant","message":{"content":[{"type":"text","text":"Done."}]}}' > "$tmp/projects/p/abc.jsonl"
-out="$( DEPLOYS_LIB=1; . ./deploys; dsess_snapshot() { echo "$snapfix"; }; export DEPLOYS_CLAUDE_PROJECTS="$tmp/projects"; rc=0; x_done_check_main --json 2>&1 || rc=$?; echo "rc=$rc" )"
+out="$( DEPLOYS_LIB=1 . ./deploys; dsess_snapshot() { echo "$snapfix"; }; export DEPLOYS_CLAUDE_PROJECTS="$tmp/projects"; rc=0; x_done_check_main --json 2>&1 || rc=$?; echo "rc=$rc" )"
 expect "the resting session is listed with its problems" "$(sed -n 1p <<<"$out" | jq -c '[.claimedNotDone, (.sessions | length), .sessions[0].claimsDone, .sessions[0].problems]')" \
   '[1,1,true,["1 file(s) not committed","1 commit(s) not pushed","commits but no pull request"]]'
 expect "exit 1" "$(sed -n '$p' <<<"$out")" "rc=1"

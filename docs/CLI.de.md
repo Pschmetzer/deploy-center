@@ -499,4 +499,6 @@ Schlüssel aus einem Passwortmanager: `RENDER_API_KEY_CMD='op read op://tresor/r
 
 `--json` liefert die maschinenlesbare Antwort der meisten Befehle (`changed`, `deploy-changed`, `status`, `list`, `providers`, `config`, `plan`, `verify` und weitere, die volle Liste steht in [CLI.md](CLI.md#json)). `watch`, `logs`, `explain` und `diff` sind nur Text. Mit `--json` geht ein Fehler trotzdem als Text nach stderr, mit einem Exit-Code ungleich null; stdout enthält nur, was davor schon getan wurde.
 
+`DEPLOYS_CHROME_DIR` nennt den Chrome-Ordner, aus dem `deploys logins` Namen und Ablaufzeiten der Cookies liest (Standard `~/Library/Application Support/Google/Chrome`).
+
 Die Exit-Codes und alle Umgebungsvariablen (`DEPLOYS_READONLY`, `DEPLOYS_NO_GITHUB`, `DEPLOYS_CONFIG`, …) stehen in [CLI.md](CLI.md). Fehlermeldungen: [TROUBLESHOOTING.de.md](TROUBLESHOOTING.de.md).
