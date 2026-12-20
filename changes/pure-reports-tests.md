@@ -1,0 +1,1 @@
+- Tests: the report builders of `tls-check`, `access-check` and `actions-audit` (the TLS and HTTP/3 reading, the accessibility problems and notes, the workflow audit sorting) now have their own suite, `tests/pure-reports-tests.sh`, with no network.

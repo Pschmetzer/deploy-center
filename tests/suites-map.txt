@@ -469,3 +469,6 @@ tests/scheduled-tests.sh examples/scheduled/*
 tests/scheduled-tests.sh examples/claude-session-start.sh
 tests/scheduled-tests.sh deploys
 tests/scheduled-tests.sh lib/*
+tests/pure-reports-tests.sh lib/x-tls-check.sh
+tests/pure-reports-tests.sh lib/x-access-check.sh
+tests/pure-reports-tests.sh lib/x-actions-audit.sh
