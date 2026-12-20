@@ -65,9 +65,11 @@ Each is switched on or off on the Mac (`deploys remote classes set <class> on|of
 | Class | Default | What |
 | --- | --- | --- |
 | `read` | on | `status`, `list`, `changed`, `prs`, `speed.status`, `freeze.status`, `phone-feed`, `jobs`; troubleshooting: `doctor`, `perf.status`, `failing`, `sim.status`, `local-sessions`, `remote.journal`, `why`, `explain`, `error-kind`, `logs` (50, 100 or 200 lines), and `diagnose`, the bundle of the harmless reads in one masked answer (24000 characters) |
-| `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`. The phone asks for Face ID from here on. |
+| `session` | on | `session.list`, `session.show`, `session.send` (text over stdin), `session.stop`, `session.archive <id>` (the app archives it later). The phone asks for Face ID from here on. |
 | `start` | **off** | `session.new <repo> <place> <model> <text>`: one dictated order becomes a new Claude session, on this Mac (only while the load guard is green and fewer than `localMax` run) or in the cloud (a routine with room). It is `deploys dispatch start <repo> --place local\|cloud --model haiku\|sonnet\|opus --stdin --yes`, the text goes over stdin; the session opens a branch and a pull request and never merges or deploys. The repo is a folder name of `deploys repos`. Face ID on the phone. |
 | `ops` | on | `prs.run`, `speed.on`, `speed.off`, `sim.test`, `feed.refresh` (write the phone feed now), `control.abort` (end a session's hung test), `autofix.dismiss`, `jobs.set` (only prs, prs-cloud, autofix, autofix-persist, guard, loadguard, tasks, nightly, morning, evening) |
+| `dev` | **off** | `git.pull`, `git.switch <branch>`, `git.stash` (each with a pin: the commit `git.status` showed; the Mac refuses when HEAD moved), `docker.start`, `docker.stop` (OrbStack), `dev.start <repo> <port>` (runs the repo's `npm run dev` with `PORT` and `HOST=0.0.0.0`, answers the LAN and Tailscale addresses), `dev.stop`. Face ID. |
+| `build` | **off** | `build.testflight` (`ios/build.sh --archive` then `--upload`) and `build.install-mac` (`./build.sh --install`), started in the background from the Deploy Center checkout, log in the remote folder; only with a pin (the checkout's commit). Face ID. |
 | `live` | **off** | `deploy <project> <sha>`, `rollback <project> <id>` |
 | `shell` | **off** | `shell.run <command>`: any command, as you, in the home folder, 60 seconds at most, no input, output cut at 8000 characters while it is read (so `yes` fills nothing) and masked; at the time limit the whole process group ends, children included; every command is in the journal with its text. Switched on on the Mac only on purpose (`deploys remote classes set shell on --yes`, a warning in the app). The phone asks for Face ID for each one. A command that names autoship or `speed set deploy` is refused, after the line is resolved the way the shell reads it (`auto''ship`, `"auto"ship`, `auto\ship` and `AUTOSHIP` are all autoship). So is a line that builds words while it runs (`eval`, `source`, `xargs`, a decoder such as `base64 -d`, a shell reading a pipe or `-c`, escapes such as `$'\x61'`, brace lists, `${…}` operations, an expansion glued to letters), and a `deploys` command with `$`, a backtick or a wildcard in it. Still a best-effort rule, not a wall: a free command has your rights, and two commands in a row (a script written first, run next) get past any check of one line. |
 
@@ -165,3 +167,18 @@ Each new verb goes into `rm_verb_info`, `rm_argv`, `RemoteVerb.all` and the verb
    without a fixed argv: it needs its own review before it is built.
 
 Whatever is added: `speed set deploy on` and `autoship on` are never remote-controllable (a standing rule of the user).
+
+## Further functions (packages 10 to 20)
+
+Built: `session.counts`, `session.waiting`, `session.today` (what works, waits or hangs; what finished today), `git.*`, `docker.*`, `dev.*`, `pr.show` (checks and the first 150 diff lines, read) and `pr.merge` (class `ops`, squash), `build.*`, `session.archive`. Docker logs are `docker.logs` (the server log of a container).
+
+Not built, with the reason:
+
+- **A notice on the phone when a session has a question** (10): needs a push from the Mac to the phone; the channel only answers commands. The phone shows `session.waiting` when opened.
+- **Answering a session's question** (11): a text question is answered with `session.send`; a permission question is never answered by Deploy Center (see `deploys control`).
+- **Model and effort of a session** (13): only the Claude app can change them; Deploy Center has no way in.
+- **Tokens and cost of the day** (14): the Mac keeps no token count for sessions; `prs-usage` covers only the conflict fixes of `deploys prs`.
+- **A simulator screenshot** (15): `sim.test` runs the checks and the pictures stay in the cache folder of the Mac; an answer holds 4000 characters of text, no image.
+- **The live build log and the console** (17): `logs <project>` shows the end of a build log (masked); a continuous tail needs a streaming answer, which the channel does not have.
+
+Untested on a real Mac: the dev server start (frameworks that ignore `PORT`), `pr.show`, TestFlight and Mac install; the shapes and the pin are tested.

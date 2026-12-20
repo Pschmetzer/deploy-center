@@ -141,6 +141,139 @@
     ]
   },
   {
+    "verb": "session.counts",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "session.waiting",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "session.today",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "session.archive",
+    "class": "session",
+    "args": [
+      "session"
+    ]
+  },
+  {
+    "verb": "git.status",
+    "class": "read",
+    "args": [
+      "project"
+    ]
+  },
+  {
+    "verb": "git.pull",
+    "class": "dev",
+    "args": [
+      "project",
+      "sha"
+    ]
+  },
+  {
+    "verb": "git.switch",
+    "class": "dev",
+    "args": [
+      "project",
+      "sha",
+      "branch"
+    ]
+  },
+  {
+    "verb": "git.stash",
+    "class": "dev",
+    "args": [
+      "project",
+      "sha"
+    ]
+  },
+  {
+    "verb": "docker.ps",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "docker.logs",
+    "class": "read",
+    "args": [
+      "container",
+      "lines"
+    ]
+  },
+  {
+    "verb": "docker.start",
+    "class": "dev",
+    "args": [
+      "container"
+    ]
+  },
+  {
+    "verb": "docker.stop",
+    "class": "dev",
+    "args": [
+      "container"
+    ]
+  },
+  {
+    "verb": "dev.start",
+    "class": "dev",
+    "args": [
+      "project",
+      "port"
+    ]
+  },
+  {
+    "verb": "dev.stop",
+    "class": "dev",
+    "args": [
+      "project"
+    ]
+  },
+  {
+    "verb": "dev.list",
+    "class": "read",
+    "args": []
+  },
+  {
+    "verb": "pr.show",
+    "class": "read",
+    "args": [
+      "slug",
+      "number"
+    ]
+  },
+  {
+    "verb": "pr.merge",
+    "class": "ops",
+    "args": [
+      "slug",
+      "number"
+    ]
+  },
+  {
+    "verb": "build.testflight",
+    "class": "build",
+    "args": [
+      "project",
+      "sha"
+    ]
+  },
+  {
+    "verb": "build.install-mac",
+    "class": "build",
+    "args": [
+      "project",
+      "sha"
+    ]
+  },
+  {
     "verb": "prs.run",
     "class": "ops",
     "args": []

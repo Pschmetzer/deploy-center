@@ -1,0 +1,1 @@
+- Mac remote from the iPhone: sessions at a glance, archive a session, pull request view and merge, git, containers (OrbStack), dev servers with their LAN/Tailscale address, TestFlight upload and Mac app install. The new classes `dev` and `build` are off until you switch them on.

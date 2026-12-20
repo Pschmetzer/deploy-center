@@ -25,6 +25,18 @@ enum RemoteCatalog {
         "shell.run": ("Run a command on the Mac", "Einen Befehl am Mac ausführen"),
         "screen.open": ("Open the Mac screen (see Mac screen)", "Mac-Bildschirm öffnen (siehe Mac-Bildschirm)"), "screen.close": ("Close the Mac screen", "Mac-Bildschirm schließen"),
         "rollback": ("Roll back (live)", "Zurückrollen (live)"),
+        "session.counts": ("Sessions at a glance: working, waiting, stuck", "Sessions auf einen Blick: arbeitet, wartet, hängt"),
+        "session.waiting": ("Sessions that wait for you", "Sessions, die auf dich warten"), "session.today": ("Sessions finished today", "Heute fertige Sessions"),
+        "session.archive": ("Archive a finished session", "Eine fertige Session archivieren"),
+        "git.status": ("Git status of a repo (shows the commit)", "Git-Stand eines Repos (zeigt den Commit)"), "git.pull": ("Git pull (fast-forward only, with pin)", "Git pull (nur Fast-Forward, mit Pin)"),
+        "git.switch": ("Switch branch (with pin)", "Branch wechseln (mit Pin)"), "git.stash": ("Stash changes (with pin)", "Änderungen stashen (mit Pin)"),
+        "docker.ps": ("Containers (OrbStack)", "Container (OrbStack)"), "docker.logs": ("Container log", "Container-Log"),
+        "docker.start": ("Start a container", "Container starten"), "docker.stop": ("Stop a container", "Container stoppen"),
+        "dev.start": ("Start a dev server (shows the LAN and Tailscale address)", "Dev-Server starten (zeigt LAN- und Tailscale-Adresse)"),
+        "dev.stop": ("Stop a dev server", "Dev-Server stoppen"), "dev.list": ("Dev servers and the Mac's addresses", "Dev-Server und Adressen des Macs"),
+        "pr.show": ("A pull request: checks and diff", "Ein Pull Request: Checks und Diff"), "pr.merge": ("Merge a pull request (squash)", "Pull Request mergen (Squash)"),
+        "build.testflight": ("Archive and upload to TestFlight (with pin)", "Archivieren und zu TestFlight hochladen (mit Pin)"),
+        "build.install-mac": ("Build and install the Mac app (with pin)", "Mac-App bauen und installieren (mit Pin)"),
     ]
     static func title(_ v: RemoteVerb) -> String { words[v.name].map { L($0.0, $0.1) } ?? v.name }
     /// Verbs that match the search text in name or title.
@@ -81,6 +93,9 @@ struct RemoteCommandsView: View {
         switch c {
         case .read: return L("Look", "Ansehen")
         case .session: return L("Claude sessions", "Claude-Sessions")
+        case .start: return L("Start sessions (off on the Mac unless switched on)", "Sessions starten (am Mac aus, bis eingeschaltet)")
+        case .dev: return L("Developer tools (off on the Mac unless switched on)", "Entwickler-Werkzeuge (am Mac aus, bis eingeschaltet)")
+        case .build: return L("Builds (off on the Mac unless switched on)", "Builds (am Mac aus, bis eingeschaltet)")
         case .ops: return L("Operations", "Betrieb")
         case .live: return L("Live (off on the Mac unless switched on)", "Live (am Mac aus, bis eingeschaltet)")
         case .shell: return L("Free commands (off on the Mac unless switched on)", "Freie Befehle (am Mac aus, bis eingeschaltet)")
@@ -103,7 +118,7 @@ struct RemoteCommandsView: View {
                 ForEach(v.args, id: \.self) { a in
                     TextField(a, text: Binding(get: { values[a] ?? "" }, set: { values[a] = $0 })).textInputAutocapitalization(.never).autocorrectionDisabled()
                 }
-                if v.cls == .live { Text(L("The Mac checks the pin, the deploy window and the waiting lines again.", "Der Mac prüft Pin, Deploy-Fenster und wartende Zeilen noch einmal.")).font(.caption) }
+                if v.needsPin { Text(L("The Mac checks the pin, the deploy window and the waiting lines again.", "Der Mac prüft Pin, Deploy-Fenster und wartende Zeilen noch einmal.")).font(.caption) }
             }
             .navigationTitle(RemoteCatalog.title(v))
             .toolbar {
@@ -111,7 +126,7 @@ struct RemoteCommandsView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(L("Send", "Senden")) {
                         let a = values; form = nil
-                        if v.cls == .live { confirmLive = (v, a) } else { Task { await box.send(v.name, a, title: RemoteCatalog.title(v) + (a["project"].map { " " + $0 } ?? "")) } }
+                        if v.needsPin { confirmLive = (v, a) } else { Task { await box.send(v.name, a, title: RemoteCatalog.title(v) + (a["project"].map { " " + $0 } ?? "")) } }
                     }.disabled(v.args.contains { !RemoteCommand.shapeOK($0, values[$0] ?? "") })
                 }
             }

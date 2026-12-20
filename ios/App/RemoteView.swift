@@ -14,7 +14,7 @@ struct RemoteView: View {
             Section {
                 if let t = box.macSeen {
                     LabeledContent(L("Mac last seen", "Mac zuletzt gesehen")) { Text(t, style: .relative) }
-                    ForEach(["read", "session", "start", "ops", "live", "shell"], id: \.self) { c in
+                    ForEach(["read", "session", "start", "ops", "dev", "build", "live", "shell"], id: \.self) { c in
                         LabeledContent(c) { Text((box.macClasses[c] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }
                     }
                 } else {

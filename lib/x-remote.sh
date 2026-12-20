@@ -24,7 +24,7 @@
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
 # x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
 
-RM_CLASSES="read session start ops live shell screen control"
+RM_CLASSES="read session start ops dev build live shell screen control"
 RM_MAX_AGE=300
 RM_SKEW=60
 RM_JOBS="prs prs-cloud autofix autofix-persist guard loadguard tasks nightly morning evening"
@@ -46,6 +46,18 @@ rm_verb_info() {
     session.show|session.stop) echo "session session" ;;
     session.send) echo "session session,text" ;;
     session.new) echo "start repo,place,model,text" ;;
+    session.counts|session.waiting|session.today|docker.ps|dev.list) echo "read -" ;;
+    git.status) echo "read project" ;;
+    docker.logs) echo "read container,lines" ;;
+    pr.show) echo "read slug,number" ;;
+    session.archive) echo "session session" ;;
+    pr.merge) echo "ops slug,number" ;;
+    git.pull|git.stash) echo "dev project,sha" ;;
+    git.switch) echo "dev project,sha,branch" ;;
+    docker.start|docker.stop) echo "dev container" ;;
+    dev.start) echo "dev project,port" ;;
+    dev.stop) echo "dev project" ;;
+    build.testflight|build.install-mac) echo "build project,sha" ;;
     prs.run|speed.on|speed.off|sim.test|feed.refresh) echo "ops -" ;;
     control.abort) echo "ops session" ;;
     autofix.dismiss) echo "ops platform,project" ;;
@@ -57,7 +69,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.new session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.new session.stop session.counts session.waiting session.today session.archive git.status git.pull git.switch git.stash docker.ps docker.logs docker.start docker.stop dev.start dev.stop dev.list pr.show pr.merge build.testflight build.install-mac prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -89,6 +101,18 @@ rm_argv() {
     session.show) printf '%s\n' control show "$s" --json ;;
     session.send) printf '%s\n' control send "$s" --stdin ;;
     session.new) printf '%s\n' dispatch start "$(jq -r '.repo' <<<"$a")" --place "$(jq -r '.place' <<<"$a")" --model "$(jq -r '.model' <<<"$a")" --stdin --yes ;;
+    session.counts) printf '%s\n' control count --json ;;
+    session.waiting) printf '%s\n' waiting-sessions --json ;;
+    session.today) printf '%s\n' desktop-sessions today --json ;;
+    session.archive) printf '%s\n' desktop-sessions archive "$s" ;;
+    git.status|git.pull|git.stash|dev.stop) printf '%s\n' remote tool "${1//./-}" "$p" ;;
+    git.switch) printf '%s\n' remote tool git-switch "$p" "$(jq -r '.sha' <<<"$a")" "$(jq -r '.branch' <<<"$a")" ;;
+    docker.ps|dev.list) printf '%s\n' remote tool "${1//./-}" ;;
+    docker.logs) printf '%s\n' remote tool docker-logs "$(jq -r '.container' <<<"$a")" "$(jq -r '.lines' <<<"$a")" ;;
+    docker.start|docker.stop) printf '%s\n' remote tool "${1//./-}" "$(jq -r '.container' <<<"$a")" ;;
+    dev.start) printf '%s\n' remote tool dev-start "$p" "$(jq -r '.port' <<<"$a")" ;;
+    pr.show|pr.merge) printf '%s\n' remote tool "${1//./-}" "$(jq -r '.slug' <<<"$a")" "$(jq -r '.number' <<<"$a")" ;;
+    build.testflight|build.install-mac) printf '%s\n' remote tool "${1//./-}" "$(jq -r '.sha' <<<"$a")" ;;
     session.stop) printf '%s\n' control send "$s" --stop --stdin ;;
     prs.run) printf '%s\n' prs run --yes ;;
     speed.on) printf '%s\n' speed on ;;
@@ -113,6 +137,11 @@ rm_arg_ok() {
     id) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] ;;
     name) case " $RM_JOBS " in *" $2 "*) true ;; *) false ;; esac ;;
     lines) [ "$2" = 50 ] || [ "$2" = 100 ] || [ "$2" = 200 ] ;;
+    branch) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] && [[ "$2" != *..* ]] && [[ "$2" != */ ]] ;;
+    container) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] ;;
+    number) [[ "$2" =~ ^[0-9]{1,6}$ ]] ;;
+    port) [[ "$2" =~ ^[3-5][0-9]{3}$ ]] ;;
+    slug) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,38}/[A-Za-z0-9._-]{1,100}$ ]] ;;
     repo) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] ;;
     place) [ "$2" = local ] || [ "$2" = cloud ] ;;
     model) [ "$2" = haiku ] || [ "$2" = sonnet ] || [ "$2" = opus ] ;;
@@ -126,7 +155,7 @@ rm_arg_ok() {
 # --- classes, devices, journal -------------------------------------------------------------------------------------
 rm_class_on() {  # rm_class_on <class>
   local v; v="$(jq -r --arg c "$1" '.[$c] | if . == null then empty else tostring end' "$(rm_dir)/classes.json" 2>/dev/null)"
-  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != start ] && [ "$1" != shell ] && [ "$1" != screen ] && [ "$1" != control ]; fi
+  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != start ] && [ "$1" != dev ] && [ "$1" != build ] && [ "$1" != shell ] && [ "$1" != screen ] && [ "$1" != control ]; fi
 }
 rm_classes_json() {
   local c o="{}"
@@ -321,10 +350,10 @@ x_remote_exec() {
       rm_arg_ok "$x" "$v" || { rm_rej "argument $x has no valid value"; return 0; }
     done
   fi
-  if [ "$cls" = live ]; then
+  if [ "$cls" = live ] || [[ ",$names," == *,sha,* ]]; then
     [ "$(jq -c --argjson a "$args" '(.project == $a.project) and (.sha == ($a.sha // $a.id))' <<<"$pin" 2>/dev/null)" = true ] \
       || { rm_rej "the pin (project and sha) does not match the command"; return 0; }
-    why="$(rm_live_checks "$verb" "$args")" || { rm_rej "$why"; return 0; }
+    if [ "$cls" = live ]; then why="$(rm_live_checks "$verb" "$args")" || { rm_rej "$why"; return 0; }; fi
   fi
   if [ "$verb" = shell.run ]; then
     why="$(rm_shell_check "$(jq -r '.command' <<<"$args")")" || { rm_rej "$why"; return 0; }
@@ -385,6 +414,57 @@ x_remote_screen() {
   esac
 }
 
+# --- the tools of the classes dev and build: fixed actions, one word and fixed-shape arguments each (argv of rm_argv) -------------
+rm_repo_dir() { local r; while IFS= read -r r; do [ "${r##*/}" = "$1" ] && { echo "$r"; return 0; }; done < <(repos_list); return 1; }
+rm_sha_ok() { local h; h="$(git -C "$1" rev-parse HEAD 2>/dev/null)" || return 1; [ -n "$2" ] && [ "${h#"$2"}" != "$h" ]; }
+rm_ip() { local l t; l="$(ipconfig getifaddr en0 2>/dev/null || true)"; t="$(tailscale ip -4 2>/dev/null | head -1 || true)"; [ -z "$l" ] || echo "LAN $l"; [ -z "$t" ] || echo "Tailscale $t"; }
+x_remote_tool() {
+  local t="${1:-}" d f pid dir log self rc=0
+  [ -n "${DEPLOYS_REMOTE_DEV:-}" ] && rm_dev_ok "$DEPLOYS_REMOTE_DEV" || die "These tools run from the iPhone (deploys remote exec)."
+  shift || true
+  case "$t" in
+    git-status|git-pull|git-switch|git-stash|dev-start|dev-stop)
+      d="$(rm_repo_dir "${1:-}")" || die "No repo of that name in deploys repos." ;;
+  esac
+  case "$t" in
+    git-status) git -C "$d" status -sb | head -40; git -C "$d" log --oneline -5; echo "HEAD $(git -C "$d" rev-parse HEAD)" ;;
+    git-pull) rm_sha_ok "$d" "${2:-}" || die "HEAD is not the commit you saw; read git.status again."; git -C "$d" pull --ff-only 2>&1 | head -20 ;;
+    git-switch) rm_sha_ok "$d" "${2:-}" || die "HEAD is not the commit you saw; read git.status again."
+      [[ "${3:-}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] || die "Not a branch name."; git -C "$d" switch -- "$3" 2>&1 | head -20 ;;
+    git-stash) rm_sha_ok "$d" "${2:-}" || die "HEAD is not the commit you saw; read git.status again."
+      git -C "$d" stash push -u -m "iphone $(rm_now)" 2>&1 | head -5 ;;
+    docker-ps) command -v docker >/dev/null 2>&1 || die "Docker (OrbStack) is not installed."; docker ps -a --format '{{.Names}}  {{.Status}}  {{.Image}}' | head -60 ;;
+    docker-logs) command -v docker >/dev/null 2>&1 || die "Docker (OrbStack) is not installed."; docker logs --tail "${2:-50}" -- "${1:-}" 2>&1 ;;
+    docker-start|docker-stop) command -v docker >/dev/null 2>&1 || die "Docker (OrbStack) is not installed."; docker "${t#docker-}" -- "${1:-}" 2>&1 ;;
+    dev-start)
+      [ -f "$d/package.json" ] && jq -e '.scripts.dev' "$d/package.json" >/dev/null 2>&1 || die "$1 has no npm dev script."
+      dir="$(rm_dir)/dev"; ( umask 077; mkdir -p "$dir" ); f="$dir/$1.pid"; log="$dir/$1.log"
+      if [ -s "$f" ] && kill -0 "$(cat "$f")" 2>/dev/null; then die "The dev server of $1 runs already (deploys remote tool dev-list)."; fi
+      ( cd "$d" && umask 077 && exec env PORT="$2" HOST=0.0.0.0 nohup perl -e 'setpgrp(0,0); exec @ARGV' npm run dev </dev/null >"$log" 2>&1 ) >/dev/null 2>&1 &
+      echo "$!" > "$f"; sleep 1
+      echo "Started $1 on port $2 (PORT and HOST=0.0.0.0 are set; a server that ignores them listens elsewhere: see dev-list)."
+      rm_ip | while read -r n a; do echo "$n: http://$a:$2"; done ;;
+    dev-stop) f="$(rm_dir)/dev/$1.pid"; [ -s "$f" ] || die "No dev server of $1 was started from the iPhone."
+      pid="$(cat "$f")"; [[ "$pid" =~ ^[0-9]+$ ]] && [ "$pid" -gt 1 ] || die "Bad pid file."
+      kill -TERM -- "-$pid" 2>/dev/null || kill -TERM "$pid" 2>/dev/null || true; rm -f "$f"; echo "Stopped the dev server of $1." ;;
+    dev-list) for f in "$(rm_dir)"/dev/*.pid; do [ -s "$f" ] || continue; pid="$(cat "$f")"
+      if kill -0 "$pid" 2>/dev/null; then echo "${f##*/}  running  $pid"; tail -3 "${f%.pid}.log" 2>/dev/null | cut -c1-200; else echo "${f##*/}  ended"; fi; done; rm_ip ;;
+    pr-show) command -v gh >/dev/null 2>&1 || die "gh is not installed."
+      gh pr view "$2" --repo "$1" --json title,state,mergeable,headRefName,additions,deletions,changedFiles,statusCheckRollup --jq '"\(.title)\n\(.state) \(.mergeable) \(.headRefName) +\(.additions) -\(.deletions) in \(.changedFiles) files\nchecks: \([.statusCheckRollup[]? | .conclusion // .state] | group_by(.) | map("\(.[0]) \(length)") | join(", "))"' 2>&1 | head -10
+      gh pr diff "$2" --repo "$1" 2>&1 | head -150 ;;
+    pr-merge) command -v gh >/dev/null 2>&1 || die "gh is not installed."; gh pr merge "$2" --repo "$1" --squash 2>&1 | head -10 ;;
+    testflight|install-mac|build-testflight|build-install-mac)
+      self="$(cd "$(dirname "$SELF")" && git rev-parse --show-toplevel 2>/dev/null)" || die "deploys does not run from a checkout."
+      rm_sha_ok "$self" "${1:-}" || die "The checkout of Deploy Center is not at that commit."
+      mkdir -p "$(rm_dir)/build"; log="$(rm_dir)/build/$t.log"
+      if [ "$t" = build-testflight ]; then ( cd "$self" && exec nohup bash -c 'ios/build.sh --archive && ios/build.sh --upload' </dev/null >"$log" 2>&1 ) >/dev/null 2>&1 &
+      else ( cd "$self" && exec nohup ./build.sh --install </dev/null >"$log" 2>&1 ) >/dev/null 2>&1 &
+      fi
+      echo "Started ($t); the log is $log on the Mac." ;;
+    *) die_usage "deploys remote tool git-status|git-pull|git-switch|git-stash|docker-ps|docker-logs|docker-start|docker-stop|dev-start|dev-stop|dev-list|pr-show|pr-merge|build-testflight|build-install-mac" ;;
+  esac
+}
+
 x_remote_main() {
   local sub="${1:-}" usage="Usage: deploys remote verbs|exec [--dry-run]|fingerprint|pair <device> --name <n> --fingerprint <fp>|devices|unpair <device>|classes [set <class> on|off]|screen grant|revoke|status|journal [--last N] [--json]"
   [ "$#" = 0 ] || shift
@@ -420,6 +500,7 @@ x_remote_main() {
       echo "Paired $a ($name)." ;;
     devices) x_remote_devices ;;
     screen) x_remote_screen "$a" ;;
+    tool) x_remote_tool $a ;;
     unpair)
       rm_dev_ok "$a" && [ -f "$(rm_dev_file "$a")" ] || die "No such device: $a"
       rm -f "$(rm_dev_file "$a")" "$(rm_dir)/devices/$a.pem"; echo "Removed $a." ;;

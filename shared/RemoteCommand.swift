@@ -6,10 +6,10 @@ import CryptoKit
 
 /// A class of verbs; the Mac switches each on or off. `live` is off until the person switches it on.
 public enum RemoteClass: String, CaseIterable, Codable, Sendable {
-    case read, session, start, ops, live, shell, screen, control
+    case read, session, start, ops, dev, build, live, shell, screen, control
     /// From `session` on the phone asks for Face ID before it signs.
     public var needsFaceID: Bool { self != .read }
-    public var onByDefault: Bool { ![.live, .start, .shell, .screen, .control].contains(self) }
+    public var onByDefault: Bool { ![.live, .start, .dev, .build, .shell, .screen, .control].contains(self) }
 }
 
 /// One verb: the class, the arguments by name. The table is the Mac's (`deploys remote verbs --json`, fixture remote-verbs-v1.json).
@@ -25,6 +25,12 @@ public struct RemoteVerb: Equatable, Sendable {
         ("why", .read, ["project"]), ("explain", .read, ["project"]), ("error-kind", .read, ["project"]), ("logs", .read, ["project", "lines"]),
         ("session.list", .session, []), ("session.show", .session, ["session"]), ("session.send", .session, ["session", "text"]),
         ("session.stop", .session, ["session"]), ("session.new", .start, ["repo", "place", "model", "text"]),
+        ("session.counts", .read, []), ("session.waiting", .read, []), ("session.today", .read, []), ("git.status", .read, ["project"]),
+        ("docker.ps", .read, []), ("docker.logs", .read, ["container", "lines"]), ("dev.list", .read, []), ("pr.show", .read, ["slug", "number"]),
+        ("session.archive", .session, ["session"]), ("pr.merge", .ops, ["slug", "number"]),
+        ("git.pull", .dev, ["project", "sha"]), ("git.switch", .dev, ["project", "sha", "branch"]), ("git.stash", .dev, ["project", "sha"]),
+        ("docker.start", .dev, ["container"]), ("docker.stop", .dev, ["container"]), ("dev.start", .dev, ["project", "port"]), ("dev.stop", .dev, ["project"]),
+        ("build.testflight", .build, ["project", "sha"]), ("build.install-mac", .build, ["project", "sha"]),
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),
         ("autofix.dismiss", .ops, ["platform", "project"]), ("jobs.set", .ops, ["name", "state"]),
@@ -32,6 +38,8 @@ public struct RemoteVerb: Equatable, Sendable {
         ("screen.open", .screen, []), ("screen.close", .screen, []),
         ("deploy", .live, ["project", "sha"]), ("rollback", .live, ["project", "id"]),
     ] as [(String, RemoteClass, [String])]).map { RemoteVerb(name: $0.0, cls: $0.1, args: $0.2) }
+    /// A verb that names a commit carries the pin: project and sha must be the same in the command and in the pin.
+    public var needsPin: Bool { cls == .live || args.contains("sha") }
     public static func named(_ n: String) -> RemoteVerb? { all.first { $0.name == n } }
     /// Jobs `jobs.set` may switch: never an auto-deploy job.
     public static let jobs = ["prs", "prs-cloud", "autofix", "autofix-persist", "guard", "loadguard", "tasks", "nightly", "morning", "evening"]
@@ -77,7 +85,7 @@ public struct RemoteCommand: Equatable, Sendable {
         guard let v = RemoteVerb.named(verb) else { throw RemoteError.unknownVerb }
         guard Set(args.keys) == Set(v.args) else { throw RemoteError.badArguments("the arguments do not fit \(verb)") }
         for (k, value) in args where !Self.shapeOK(k, value) { throw RemoteError.badArguments(k) }
-        if v.cls == .live {
+        if v.needsPin {
             guard let p = pin else { throw RemoteError.pinMissing }
             let sha = args["sha"] ?? args["id"] ?? ""
             guard p.project == args["project"], p.sha == sha else { throw RemoteError.pinMismatch }
@@ -88,6 +96,11 @@ public struct RemoteCommand: Equatable, Sendable {
     public static func shapeOK(_ name: String, _ value: String) -> Bool {
         switch name {
         case "session": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+        case "branch": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$") && !value.contains("..") && !value.hasSuffix("/")
+        case "container": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+        case "number": return matches(value, "^[0-9]{1,6}$")
+        case "port": return matches(value, "^[3-5][0-9]{3}$")
+        case "slug": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,38}/[A-Za-z0-9._-]{1,100}$")
         case "repo": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
         case "place": return value == "local" || value == "cloud"
         case "model": return ["haiku", "sonnet", "opus"].contains(value)
