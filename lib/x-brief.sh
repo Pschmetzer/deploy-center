@@ -34,7 +34,9 @@ x_brief_main() {
   j="$(journal_file)"
   [ ! -s "$j" ] || deploys="$(jq -Rnc --arg p "$p" '[inputs | fromjson? | objects | select(.name == $p) | {at, result, detail: (.detail // "" | tostring | .[0:120])}] | .[-5:] | reverse' "$j")" || deploys='[]'
   if [ "$offline" = 0 ]; then
-    repo="$(all_json 2>/dev/null | jq -r --arg p "$p" '[.[] | select(.name == $p) | .repo // empty][0] // empty')" || repo=""
+    if ! repo="$(all_json | jq -r --arg p "$p" '[.[] | select(.name == $p) | .repo // empty][0] // empty')"; then
+      [ -n "$repo" ] || x_partial   # its repository may be on the platform that was not read
+    fi
     if [ -n "$repo" ]; then
       commits="$(gh api "repos/$repo/commits?per_page=5" --jq '[.[] | {sha: .sha[0:7], at: .commit.committer.date, title: (.commit.message | split("\n")[0])}]' </dev/null 2>/dev/null)" || commits='[]'
       prs="$(gh pr list -R "$repo" --limit 20 --json number,title </dev/null 2>/dev/null)" || prs='[]'

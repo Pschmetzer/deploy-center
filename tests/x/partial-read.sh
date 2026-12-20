@@ -27,4 +27,6 @@ done
 out="$(c share --json)"; expect "share: not complete" "$(jq .complete <<<"$out")" "false"
 has "share text: no all live" "$(c share)" "Waiting: could not be read"
 out="$(c hygiene --online --json)"; expect "hygiene: branches not looked at" "$(jq '.sections[] | select(.id == "branches") | .looked' <<<"$out")" "false"
+c brief some-app --json >/dev/null; expect "brief: repo not found, not all read" "$?" "1"
+has "brief: the platform is named" "$(cat "$tmp/err")" "could not read fake"
 exit "$fails"
