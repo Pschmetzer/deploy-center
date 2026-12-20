@@ -75,7 +75,7 @@ Die Seiten schreiben eine Einstellung als *Einstellungen → Tab → Abschnitt*.
 | Plattformen (Platforms) | welche Plattformen an sind; **Zustand**: was `deploys doctor` je Plattform sagt, mit dem, was zu tun ist |
 | Projekte (Projects) | ausgeblendete Projekte; Markierungen |
 | Deploy | gleichzeitige Builds, Wartezeit vor dem Start eines Deploys, Nachfrage vor einem einzelnen Deploy, Warnung bei lange wartenden Commits, rote CI in der Zeile (die CLI hat `--when-green`), Beobachten der Seite nach dem Live-Gang, Haken vor Migrationen, Touch ID vor riskanten Schritten; der Editor für das Deploy-Fenster; der Regel-Editor; der Auto-Deploy-Wächter ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md), [GUARD.de.md](GUARD.de.md)) |
-| Kosten (Costs) | ein monatliches Build-Budget; die Spar-Schätzung ([SAVINGS.md](SAVINGS.md), deutsch: [ERSPARNIS.md](ERSPARNIS.md)) |
+| Kosten (Costs) | ein monatliches Build-Budget; die Spar-Schätzung ([SAVINGS.md](SAVINGS.md), deutsch: [SAVINGS.de.md](SAVINGS.de.md)) |
 | Claude | Claude Desktop und Claude Code; Claude in der App ([CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md)); Autofix ([AUTOFIX.de.md](AUTOFIX.de.md)) |
 | Aufgaben (Tasks) | deine Prompt-Blöcke, nach Zeitplan an eine Claude-Code-Routine für gewählte Repos: Aufgaben, Blöcke, eine Routine und ein Token je Claude-Konto, „Jetzt senden“ ([TASKS.de.md](TASKS.de.md)) |
 | iPhone | die iPhone-Verbindung: iCloud-Schlüsselbund oder ein QR-Code ([IPHONE.de.md](IPHONE.de.md), [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md)) |
@@ -87,7 +87,7 @@ Ein Link in der App, der zu einer Einstellung führt (etwa der Autofix-Hinweis),
 ## Sprache
 
 - Englisch: alles für Nutzer. Das [README](../README.md), die Website (`site/`), die Seiten dieses Ordners, [CHANGELOG.md](../CHANGELOG.md), `examples/` und Code-Kommentare.
-- Deutsch: [README.de.md](../README.de.md), diese Übersicht, die Seiten mit `.de.md` (samt [ZAHLEN.md](ZAHLEN.md) und [ERSPARNIS.md](ERSPARNIS.md)), die deutschen READMEs der Integrationen und die rechtlichen Seiten der Website. Die vollständige Liste und was bei einer Änderung mitzuziehen ist, steht unter „Language“ in [README.md](README.md).
+- Deutsch: [README.de.md](../README.de.md), diese Übersicht, die Seiten mit `.de.md` (samt [NUMBERS.de.md](NUMBERS.de.md) und [SAVINGS.de.md](SAVINGS.de.md)), die deutschen READMEs der Integrationen und die rechtlichen Seiten der Website. Die vollständige Liste und was bei einer Änderung mitzuziehen ist, steht unter „Language“ in [README.md](README.md).
 - Die App selbst spricht Englisch und Deutsch. Sie folgt der Sprache, die der Mac bevorzugt, bis du in den Einstellungen eine wählst (seit 0.9.1).
 
-Eine Änderung an [NUMBERS.md](NUMBERS.md) gehört auch in [ZAHLEN.md](ZAHLEN.md), eine an [SAVINGS.md](SAVINGS.md) auch in [ERSPARNIS.md](ERSPARNIS.md).
+Eine Änderung an [NUMBERS.md](NUMBERS.md) gehört auch in [NUMBERS.de.md](NUMBERS.de.md), eine an [SAVINGS.md](SAVINGS.md) auch in [SAVINGS.de.md](SAVINGS.de.md).
