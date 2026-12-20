@@ -312,5 +312,13 @@ for msg in "Error: deployment dpl_ab503cd not found" "Error: could not bind port
   expect "transient: [$msg] is not" "$(lib 'vercel_transient 1 "'"$tmp"'/emsg" && echo yes || echo no')" "no"
 done
 
+# An error answer is no list of variables; a project name with a slash never reaches the URL.
+out="$(lib 'vercel_call() { echo "{\"error\":{\"code\":\"forbidden\"}}"; }; vercel_env_names prj_a; echo rc=$?; vercel_env_ages prj_a; echo rc=$?')"
+expect "env names/ages: an error answer is a failure, not no variables" "$(echo "$out" | tr '\n' ' ')" "rc=1 rc=1 "
+out="$(lib 'vercel_call() { echo "{\"envs\":[{\"key\":\"A\",\"target\":\"production\"}]}"; }; vercel_env_names prj_a | jq -c ".[0].targets"')"
+expect "env names: a real list still reads" "$out" '["production"]'
+out="$(lib 'vercel_cli_map "x/link" o/r --no-check; echo reached')"
+expect "map: a name with a slash is refused" "$out:$(grep -c 'not a project name' "$tmp/err")" ":1"
+
 : "$root"
 echo; [ "$fails" = 0 ] && echo "All vercel tests passed." || { echo "$fails vercel tests failed."; exit 1; }

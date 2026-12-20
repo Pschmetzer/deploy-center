@@ -16,5 +16,11 @@ for m in "X POST -> HTTP 401" "X POST -> HTTP 429 (rate limit)"; do
   expect "refused: $m" "$(start_post call "$m" 2>&1 | grep -c 'may have started anyway')" 0
 done
 expect "success: output and exit pass through" "$(start_post printf ok)|$?" "ok|0"
+# The lock of a start that may have gone through stays; one that was refused is dropped.
+l1="$(mktemp)"; start_post call "X POST -> HTTP 000 (no answer)" >/dev/null 2>&1 || start_unlock "$l1"
+expect "unsure start: the lock stays" "$([ -e "$l1" ] && echo kept || echo gone)" kept
+l2="$(mktemp)"; start_post call "X POST -> HTTP 401" >/dev/null 2>&1 || start_unlock "$l2"
+expect "refused start: the lock goes" "$([ -e "$l2" ] && echo kept || echo gone)" gone
+rm -f "$l1" "$l2"
 echo
 [ "$fails" = 0 ] && echo "All unsure-start tests passed." || { echo "$fails failed."; exit 1; }

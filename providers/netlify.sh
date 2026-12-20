@@ -533,7 +533,7 @@ netlify_deploy_json() {
   if [ -n "$nocache" ]; then hurl="$hurl${sep}clear_cache=true"; sep="&"; fi
   if [ -n "$enc" ]; then hurl="$hurl${sep}trigger_branch=$enc&trigger_title=deploy-center"; fi
   start_post netlify_call POST "$hurl" '{"source":"deploy-center"}' >/dev/null \
-    || { rm -f "$lock"; die "Netlify: the build hook of $site did not take the deploy"; }
+    || { start_unlock "$lock"; die "Netlify: the build hook of $site did not take the deploy"; }
   polls="${DEPLOYS_NETLIFY_POLLS:-15}"
   for ((i = 0; i < polls; i++)); do
     list="$(netlify_call GET "/sites/$id/deploys?per_page=5" 2>/dev/null)" || list="[]"

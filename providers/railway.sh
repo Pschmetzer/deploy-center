@@ -281,7 +281,7 @@ railway_deploy_json() {
   prev="$(printf '%s' "$d" | jq -r '.[0].id // ""')"
   start_post railway_gql 'mutation($s: String!, $e: String!) { serviceInstanceRedeploy(serviceId: $s, environmentId: $e) }' \
     "$(jq -nc --arg s "$RW_S" --arg e "$RW_E" '{s:$s, e:$e}')" | jq -e '.serviceInstanceRedeploy == true' >/dev/null 2>&1 \
-    || { rm -f "$lock"; die "Railway did not start the redeploy of $id"; }
+    || { start_unlock "$lock"; die "Railway did not start the redeploy of $id"; }
   new="$(railway_newer "$id" "$prev")"
   if [ -z "$new" ]; then
     echo "Railway: the redeploy is accepted but its deployment is not listed yet; see: deploys railway latest $id" >&2
@@ -358,7 +358,7 @@ railway_rollback() {
   prev="$(railway_deploys "$1" 2>/dev/null | jq -r '.[0].id // empty')" || prev=""
   if declare -F start_lock >/dev/null; then lock="$(start_lock "railway-$1")" || exit 1; fi
   start_post railway_gql 'mutation($d: String!) { deploymentRollback(id: $d) }' "$(jq -nc --arg d "$target" '{d:$d}')" \
-    | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || { rm -f "${lock:-}"; die "Railway did not roll $1 back"; }
+    | jq -e '.deploymentRollback == true' >/dev/null 2>&1 || { start_unlock "${lock:-}"; die "Railway did not roll $1 back"; }
   # The rollback is a deployment of its own. Never the target's id: that one stays REMOVED, and watching it
   # would report the rollback as canceled. Without a list from before, a new one cannot be told apart.
   [ -z "$prev" ] || new="$(railway_newer "$1" "$prev")"

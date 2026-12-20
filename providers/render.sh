@@ -335,9 +335,8 @@ render_last_of() {
     [[ "$code" != 2* ]] || body="${raw%$'\n'*}"
   fi
   # A deploy that built but failed at start: the reason Render gives (one events call, only then), for the app's row.
-  local fr="" nid
-  nid="$(printf '%s' "$body" | jq -r '.[0].deploy | select(.status == "update_failed") | .id // empty' 2>/dev/null)" || nid=""
-  [ -z "$nid" ] || fr="$(render_failure_line "$id" "$nid" 2>/dev/null | sed 's/^runtime failure: //' | head -n 1)" || fr=""
+  # (render_json adds failReason afterwards: the events call needs functions this child does not have.)
+  local fr=""
   printf '%s' "$body" \
     | jq -c --arg id "$id" --arg fr "$fr" 'def t: (. // null) | if . then ((try (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<z>Z|[+-][0-9]{2}:?[0-9]{2})?$") | (.d + "Z" | fromdateiso8601) - (if (.z // "Z") == "Z" then 0 else (.z | (if startswith("-") then -1 else 1 end) * ((.[1:3] | tonumber) * 3600 + (.[-2:] | tonumber) * 60)) end)) catch null) // null) else null end;
         [.[].deploy] as $d | ($d[0] // {}) as $new | (($d | map(select(.status=="live")) | .[0]) // {}) as $live
@@ -350,6 +349,17 @@ render_last_of() {
   [ -s "$out/$id.json" ] || last_fail "empty answer"
 }
 par_fn render_last_of
+
+# render_fail_reasons <lasts json>: failReason of every service whose newest deploy is update_failed (one events call each).
+render_fail_reasons() {
+  local out="$1" sid nid fr
+  while IFS=$'\t' read -r sid nid; do
+    [ -n "$sid" ] || continue
+    fr="$(render_failure_line "$sid" "$nid" 2>/dev/null | sed 's/^runtime failure: //' | head -n 1)" || fr=""
+    [ -z "$fr" ] || out="$(jq -c --arg i "$sid" --arg f "$fr" '.[$i].failReason = $f' <<<"$out")"
+  done < <(printf '%s' "$out" | jq -r 'to_entries[] | select(.value.lastState == "update_failed" and .value.latestId) | [.key, .value.latestId] | @tsv' 2>/dev/null)
+  printf '%s' "$out"
+}
 
 render_json() {
   local list tmp kf lasts
@@ -375,6 +385,7 @@ render_json() {
   # Every service then still shows; without its record each one says so in fetchError.
   local lost=false
   if [ -z "$lasts" ] || ! printf '%s' "$lasts" | jq -e 'type == "object"' >/dev/null 2>&1; then lasts='{}'; lost=true; fi
+  lasts="$(render_fail_reasons "$lasts")"
   echo "$list" | jq --argjson l "$lasts" --argjson lost "$lost" "$RENDER_PHASE"'map({lastAt:null, lastState:null, lastSha:null, lastMsg:null, fetchError:null}
     + . + ($l[.id] // (if $lost then {fetchError:"the deploys could not be read"} else {} end)) | . + {phase:(.lastState | rphase)})'
 }
@@ -418,7 +429,7 @@ render_deploy_json() {
   [ -z "$sha" ] || render_sha_on_branch "$svc" "$sha" || exit 1
   lock="$(start_lock "render-$id")" || exit 1
   body="$(jq -nc --arg sha "$sha" --arg cc "$cc" '(if $sha != "" then {commitId:$sha} else {} end) + (if $cc != "" then {clearCache:"clear"} else {} end)')"
-  out="$(start_post render_call POST "/services/$id/deploys" "$body")" || { rm -f "$lock"; exit 1; }
+  out="$(start_post render_call POST "/services/$id/deploys" "$body")" || { start_unlock "$lock"; exit 1; }
   # A 2xx without a deploy id (an empty body, a proxy's page) is not a started deploy: said, not printed as nothing.
   echo "$out" | jq -e '.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Render answered without a deploy id: the deploy of $name may not have started. Check: deploys render latest $name"; }
   echo "$out" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, url:null, state:.status, phase:(.status | rphase)}'
@@ -483,7 +494,7 @@ render_rollback() {
   # Held until it goes stale: a second click must not roll back one step further.
   local lock="" out
   if declare -F start_lock >/dev/null; then lock="$(start_lock "render-$id")" || exit 1; fi
-  out="$(start_post render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}")" || { rm -f "$lock"; exit 1; }
+  out="$(start_post render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}")" || { start_unlock "$lock"; exit 1; }
   printf '%s' "$out" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
 }
 
