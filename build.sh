@@ -326,6 +326,7 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>SUScheduledCheckInterval</key><integer>86400</integer>
   <key>SUAllowsAutomaticUpdates</key><true/>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>app.deploycenter.mac</string><key>CFBundleURLSchemes</key><array><string>deploycenter</string></array></dict></array>
+  <key>NSUserActivityTypes</key><array><string>app.deploycenter.project</string></array>
   ${GROUP_KEY}
 </dict></plist>
 PLIST

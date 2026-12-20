@@ -98,7 +98,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `rollback.started` | `rollback` | not yet | A rollback was started from the phone. |
 | `deploy.cancelled` | `cancel` | not yet | A running build was cancelled from the phone. |
 | `deploy.verified` | `verify` | not yet | The check after going live was confirmed (`requireVerify`). |
-| `policy.refused` | `refused` | not yet | A deploy or rollback was refused: an approval missing, a freeze, a closed window, the role. With the reason. |
+| `policy.refused` | `refused` | yes | A deploy or rollback was refused: an approval missing, a freeze, a closed window, the role. With the reason. |
 | `deploy.breakglass` | `force` | not yet | A production deploy through a freeze or a closed window, with the written reason (break glass). |
 | `deploy.followup` | `followup` | not yet | The follow-up note of a break-glass deploy (as `deploys change ack`). |
 | `key.added` | `key` | not yet | A key was added: the host and the key's fingerprint, never the key. |
@@ -127,7 +127,7 @@ log, its checks and `deploys audit`, and the app builds their lines, but its scr
 | `app.updated` | `update` | not yet | The app was updated: the version before and now. |
 | `team.loaded` | `settings` | not yet | The team file was read: its repository and the commit of the file, so it is clear which rules applied. |
 | `observer.changed` | `settings` | not yet | Observer mode was switched on or off, and from where. |
-| `approval.seen` | `approval` | not yet | The approvals a production deploy was checked with: each approver, how (review or label) and when, and the commit. |
+| `approval.seen` | `approval` | yes | The approvals a production deploy was checked with: each approver, how (review or label) and when, and the commit. |
 | `mac.paired` | `settings` | not yet | This phone was paired with a Mac (iCloud or QR code); the Mac's hash, never its name. |
 | `diagnostics.exported` | `export` | not yet | The diagnostics were shared: how many lines, never their text. |
 | `note` | `note` | not yet | Any other note. |
