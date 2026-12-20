@@ -48,6 +48,13 @@ cli compliance --exit-zero >/dev/null; expect "--exit-zero: exit 0" "$?" "0"
 t="$(cli compliance)"
 has "text: status and title" "$t" "FAIL Production deploys with a recorded approval"
 has "text: not a certification" "$t" "not a certification"
+# The same rule as audit gaps: an approval of another commit does not count for a deploy.
+cp "$DEPLOYS_JOURNAL" "$tmp/journal.keep"
+printf '{"at":"%s","platform":"Vercel","name":"shop","result":"live","sha":"0000aaa111"}\n' "$(iso $((now - 7230)))" > "$DEPLOYS_JOURNAL"
+expect "unapproved: another commit" "$(cli compliance --json | jq -r '.controls[] | select(.id == "change.unapproved") | .status')" "fail"
+sed -i.bak 's/0000aaa111/3f2a9c1def/' "$DEPLOYS_JOURNAL"; rm -f "$DEPLOYS_JOURNAL.bak"
+expect "approved: the same commit, long form" "$(cli compliance --json | jq -r '.controls[] | select(.id == "change.unapproved") | .status')" "ok"
+cp "$tmp/journal.keep" "$DEPLOYS_JOURNAL"
 # Outside the period nothing counts.
 j="$(cli compliance --days 1 --json)"
 expect "--days 1: the forced deploy of 3 days ago is out" "$(st change.forced)" "ok"
