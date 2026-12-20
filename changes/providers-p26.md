@@ -1,0 +1,1 @@
+- `scripts/check-provider-curl.py` fails when a provider starts a curl without a time limit (it runs in lint and CI).

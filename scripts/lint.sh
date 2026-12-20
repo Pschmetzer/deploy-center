@@ -43,6 +43,7 @@ if [ -z "$only" ]; then
   run scripts/check-bash32.sh
   run scripts/check-disables.sh
   run python3 -I scripts/check-secrets.py
+  run python3 -I scripts/check-provider-curl.py
   step plutil
   if have plutil; then run plutil -lint scripts/*.plist.example; fi
 fi
