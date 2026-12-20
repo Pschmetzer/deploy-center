@@ -646,19 +646,21 @@ vercel_rollback_target() {
 }
 
 vercel_rollback() {
-  local p="${1:?project}" t prev pid err
+  local p="${1:?project}" t prev pid err lock=""
   valid_project "$p" || die "Vercel: \"$p\" is not a project name"
+  # The same lock as a deploy: a rollback must not run next to one.
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "vercel-$p")" || exit 1; fi
   if [ -n "${2:-}" ]; then
-    case "$2" in *[!A-Za-z0-9_-]*) die "Not a deployment id: $2" ;; esac
-    prev="$2"; pid="$(vercel_call "/v9/projects/$p" | jq -r '.id // empty')" || die "Could not read the Vercel project $p"
-    [ -n "$pid" ] || die "Could not read the Vercel project $p"   # its name would get a 404 on the rollback endpoint
+    case "$2" in *[!A-Za-z0-9_-]*) rm -f "$lock"; die "Not a deployment id: $2" ;; esac
+    prev="$2"; pid="$(vercel_call "/v9/projects/$p" | jq -r '.id // empty')" || { rm -f "$lock"; die "Could not read the Vercel project $p"; }
+    [ -n "$pid" ] || { rm -f "$lock"; die "Could not read the Vercel project $p"; }   # its name would get a 404 on the rollback endpoint
   else
-    t="$(vercel_rollback_target "$p")" || exit 1
+    t="$(vercel_rollback_target "$p")" || { rm -f "$lock"; exit 1; }
     prev="$(jq -r .id <<<"$t")"
     # The project's id, not its name: Vercel answers 404 to a name on these endpoints.
     pid="$(jq -r '.projectId // empty' <<<"$t")"
   fi
-  err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || die "Vercel: rollback of $p failed${err:+ ($err)}"
+  err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || { rm -f "$lock"; die "Vercel: rollback of $p failed${err:+ ($err)}"; }
   # Vercel moves production over after it has answered: ready only once production points there.
   local i now=""
   for i in 1 2 3 4 5; do

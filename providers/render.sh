@@ -506,6 +506,7 @@ render_logs() {
     [ "$more" = true ] && [ -n "$next" ] && [ "$(jq '.logs // [] | length' <<< "$page")" -gt 0 ] || break
     win="$next"
   done
+  [ "${more:-}" != true ] || [ "$got" -ge "$n" ] || echo "Render: the log was cut after $got lines; there are more" >&2
   jq -r --argjson n "$n" '.[:$n] | reverse | .[].message' <<< "$all" | sed $'s/\x1b\\[[0-9;]*m//g'
 }
 
