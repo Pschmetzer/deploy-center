@@ -44,21 +44,21 @@ cli identity whoami --login "a b" >/dev/null 2>&1; expect "a bad login: exit 2" 
 # --force and breakGlassTeams
 . lib/x-identity.sh
 die() { echo "$*"; return 1; }
-identity_file() { cat "$tmp/deploy-center.json"; }
+identity_file() { cat "$tmp/deploy-center.json"; }; identity_policy_file() { identity_file; }
 identity_teams() { case "$1" in dev-four) echo '["@acme/oncall"]' ;; *) echo '["@acme/release"]' ;; esac; }
 identity_force_ok dev-four >/dev/null; expect "force: a break-glass team" "$?" "0"
 identity_force_ok dev-two >/dev/null; expect "force: an admin" "$?" "0"
 has "force: anyone else is refused" "$(identity_force_ok dev-one)" "--force is only for an admin or a member of @acme/oncall"
-identity_file() { echo '{}'; }
+identity_file() { echo '{}'; }; identity_policy_file() { identity_file; }
 identity_force_ok dev-one >/dev/null; expect "force: without breakGlassTeams as before" "$?" "0"
 # requireSignedCommits (the fixture's file has it)
-identity_file() { cat "$tmp/deploy-center.json"; }
+identity_file() { cat "$tmp/deploy-center.json"; }; identity_policy_file() { identity_file; }
 gh() { case "$*" in *"commits/aaa"*) echo true ;; *"commits/bbb"*) echo false ;; *) return 1 ;; esac; }
 identity_signed_ok shop acme/shop aaa >/dev/null; expect "signed: a verified commit" "$?" "0"
 has "signed: an unsigned commit stops" "$(identity_signed_ok shop acme/shop bbb)" "is not signed"
 has "signed: not readable stops too" "$(identity_signed_ok shop acme/shop ccc)" "could not be read"
 expect "signed: --force goes past it" "$(DEPLOYS_FORCE_REASON=hotfix identity_signed_ok shop acme/shop bbb; echo $?)" "0"
-identity_file() { echo '{}'; }
+identity_file() { echo '{}'; }; identity_policy_file() { identity_file; }
 identity_signed_ok shop acme/shop bbb >/dev/null; expect "signed: without the rule as before" "$?" "0"
 has "listed in more" "$(cli more)" "identity"
 exit "$fails"

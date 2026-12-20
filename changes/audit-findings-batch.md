@@ -1,0 +1,3 @@
+- `--json` now also prints the `{"error":...}` line for a wrong call (exit 2); `DEPLOYS_KEEP_CLAUDE_CONFIG` keeps the environment's folder only for `1`, as documented.
+- Deploy gates (breakGlassTeams, requireSignedCommits, requireTicket, cooldown) read only the shared team files, never `./deploy-center.json` of the current folder.
+- `deploys change breakglass` counts a `deploys team ack` as acknowledged; `env-check` skips the hook platform; `perf reap` never stops launchd jobs as orphans.

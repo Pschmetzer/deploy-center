@@ -63,10 +63,11 @@ expect "sod pure: approved by someone else is not alone" "$(lib 'change_sod_from
 t="$(lib 'json=1; x_change_main tickets')"
 expect "tickets: grouped" "$(jq -c 'keys' <<<"$t")" '["INC-5","OPS-9"]'
 
-# The gate: requireTicket and cooldownMinutes from deploy-center.json in the working folder.
+# The gate: requireTicket and cooldownMinutes from the team file (stubbed with a file in the working folder).
 here="$PWD"
 printf '{"requireTicket":true}' > "$tmp/deploy-center.json"
-gate() { (cd "$tmp" && PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. "$1/deploys" 2>/dev/null; set +e; '"$1" _ "$here") 2>&1; }
+# The gates read the shared files only (identity_policy_file), so this stands in for them.
+gate() { (cd "$tmp" && PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 TMPD="$tmp" bash -c '. "$1/deploys" 2>/dev/null; identity_policy_file() { cat "$TMPD/deploy-center.json" 2>/dev/null || echo "{}"; }; set +e; '"$1" _ "$here") 2>&1; }
 o="$(gate 'change_gate dev-one shop acme/shop aaa111; echo "passed $DEPLOYS_TICKET"' 2>&1)"
 has "gate: no ticket refused" "$o" "needs a ticket"
 o="$(gate 'change_gate dev-two shop acme/shop bbb222; echo "passed $DEPLOYS_TICKET"')"

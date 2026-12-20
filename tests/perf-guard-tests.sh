@@ -206,6 +206,12 @@ expect "reap: 50 min without CPU progress for 20 min hangs" "$(v 313)" "check ha
 expect "reap: an MCP server without its session is an orphan" "$(v 307)" "mcp orphan true"
 expect "reap: a test browser without its run is an orphan" "$(v 312)" "testbrowser orphan true"
 expect "reap: a dev server without a session for 3 h: report only" "$(v 309)" "devserver useless false"
+# a launchd job (launchctl list) is never an orphan
+cp "$fx/launchctl" "$fx/launchctl.bak"; printf '307\t0\tcom.example.mcpjob\n' >> "$fx/launchctl"
+j2="$(DEPLOYS_PERF_NOW=$now perf reap --all --json)"
+expect "reap: an MCP server that is a launchd job is not listed as an orphan" "$(jq -c '[.runs[] | select(.pid == 307)] | length' <<<"$j2")" "0"
+expect "reap: the other orphans stay" "$(jq -r '.runs[] | select(.pid == 312) | .verdict' <<<"$j2")" "orphan"
+mv "$fx/launchctl.bak" "$fx/launchctl"
 expect "reap: a young dev server is fine" "$(v 306)" "devserver ok false"
 expect "reap: tsc -w is a dev server, not a check" "$(v 310)" "devserver useless false"
 expect "reap: a stopped process (debugger) is never listed" "$(v 311)" ""

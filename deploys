@@ -434,7 +434,7 @@ die() {
 # A wrong call (a missing argument, a word that is no command): exit 2, so a script can tell it from an error (1).
 # --debug: what was decided, on stderr, masked like a log (the calls themselves are traced by lib/http.sh).
 dbg() { [ -z "${DEPLOYS_DEBUG:-}" ] || { printf 'debug: %s\n' "$*" | af_mask >&2 2>/dev/null || true; }; }
-die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || die_json "$_dm"; exit 2; }
+die_usage() { local _dm="$*"; ! declare -F err_text >/dev/null || err_text _dm "$*"; echo "${ERED:-}Error:${EPLAIN:-} $_dm" >&2; ! declare -F die_json >/dev/null || DIE_CODE=usage die_json "$_dm"; exit 2; }
 # atomic_write <file>: stdin becomes the whole file or nothing (a temp file next to it, then mv), mode 600.
 atomic_write() {
   local t; mkdir -p "$(dirname "$1")" 2>/dev/null; t="$(mktemp "$1.XXXXXX")" || return 1
