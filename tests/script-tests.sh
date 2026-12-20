@@ -1998,6 +1998,7 @@ expect "FEA-114: deploy-changed --json is unchanged (no price fields)" "$(run "$
 expect "FEA-010: price set is read by plan (a rate, not billing)" \
   "$(run "$O" "$E" price set render 0.5; run "$O" "$E" price --json; jq -c '[.renderUsdPerMinute, .source.render]' "$O")" $'0\n0\n[0.5,"file"]'
 expect "FEA-010: the env variable wins over prices.json" "$(DEPLOYS_RENDER_USD_PER_MIN=0.25 run "$O" "$E" price --json; jq -c '[.renderUsdPerMinute, .source.render]' "$O")" $'0\n[0.25,"env"]'
+expect "price set: leading zeros are dropped (007 is no JSON number)" "$(run "$O" "$E" price set render 007; run "$O" "$E" price --json; jq -c '.renderUsdPerMinute' "$O")" $'0\n0\n7'
 expect "FEA-010: a price that is no number is refused" "$(run "$O" "$E" price set vercel cheap; grep -c 'a number like' "$E")" $'1\n1'
 run "$O" "$E" price unset render >/dev/null
 # FEA-009: costs says which days it could not read, and sums per month.

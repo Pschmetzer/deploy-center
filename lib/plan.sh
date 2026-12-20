@@ -20,6 +20,7 @@ price_main() {  # price_main [set <p> <usd> | unset <p>]
       json_keep "$PRICES"
       if [ "$1" = set ]; then
         [[ "$v" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "The price is dollars per build minute, a number like 0.008."
+        v="$(printf '%s' "$v" | sed -E 's/^0+([0-9])/\1/')"  # 007 is no JSON number
         jq --arg k "${p}UsdPerMinute" --argjson v "$v" '.[$k] = $v' "$PRICES" | atomic_write "$PRICES" || die "Could not write $PRICES."
         echo "One $p build minute costs \$$v here (for plan, simulate and ledger, where no billing says it)."
       else
@@ -129,6 +130,7 @@ budget_main() {  # budget_main [set <usd> [--strict] | off]
   case "${1:-}" in
     set)
       [[ "${2:-}" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "Usage: deploys budget set <dollars a month> [--strict]"
+      set -- "$1" "$(printf '%s' "$2" | sed -E 's/^0+([0-9])/\1/')" "${@:3}"  # 050 is no JSON number
       case "$2" in 0|0.*[!1-9]|0.0*|00*) [[ "$2" =~ [1-9] ]] || die "Usage: deploys budget set <dollars a month> [--strict] (0 would stop every deploy-changed --yes: use deploys budget off to remove the budget)" ;; esac
       local strict=false; [ "${3:-}" != --strict ] || strict=true
       jq -n --argjson v "$2" --argjson s "$strict" '{monthlyUsd:$v, strict:$s}' | atomic_write "$BUDGET" || die "Could not write $BUDGET."

@@ -1,0 +1,1 @@
+- `deploys price set` and `deploys budget set` accept numbers with leading zeros such as `007` or `050` and store them as 7 and 50 instead of failing.
