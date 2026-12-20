@@ -378,6 +378,25 @@ render_json() {
 }
 
 # render_deploy_json <service> [--sha <commit>] [--clear-cache]
+# render_sha_on_branch <service json> <sha>: a commit of a fork or another branch would go live under the
+# service's name. Not checkable (not GitHub, no gh, not reachable): said, and deployed.
+render_sha_on_branch() {
+  local repo ref st e
+  repo="$(printf '%s' "$1" | jq -r '(.repo // "") | (capture("github\\.com[/:](?<r>[^/]+/[^/]+?)(\\.git)?/?$") | .r) // empty')" || repo=""
+  ref="$(printf '%s' "$1" | jq -r '.branch // "main"')"
+  [ -n "$repo" ] && [ "${DEPLOYS_RENDER_ANY_SHA:-}" != 1 ] || return 0
+  type -P gh >/dev/null 2>&1 || { echo "Render: could not check that ${2:0:7} is on $repo $ref (no gh); deploying it" >&2; return 0; }
+  e="$(mktemp)"
+  if ! st="$(gh api "repos/$repo/compare/$ref...$2" --jq .status 2>"$e")" || [ -z "$st" ]; then
+    if grep -qE 'HTTP (404|422)' "$e"; then rm -f "$e"; die "Render: GitHub does not know ${2:0:7} in $repo $ref: a fork's commit or a typo. Deploy without --sha, or set DEPLOYS_RENDER_ANY_SHA=1 if this is meant"; fi
+    rm -f "$e"; echo "Render: could not check that ${2:0:7} is on $repo $ref (GitHub not reachable); deploying it" >&2; return 0
+  fi
+  rm -f "$e"
+  case "$st" in
+    identical|behind) return 0 ;;
+    *) die "Render: ${2:0:7} is not on $repo $ref ($st): a fork or another branch would go live. Deploy without --sha, or set DEPLOYS_RENDER_ANY_SHA=1 if this is meant" ;;
+  esac
+}
 render_deploy_json() {
   local id sha="" cc="" lock body out
   local name="${1:?service}" svc
@@ -394,6 +413,7 @@ render_deploy_json() {
     sha="$(team_gate render "$name" "$(echo "$svc" | jq -r '(.repo // "") | '"$GITHOST_SLUG_JQ"'')" \
       "$(echo "$svc" | jq -r '.branch // "main"')" "$sha")" || exit 1
   fi
+  [ -z "$sha" ] || render_sha_on_branch "$svc" "$sha" || exit 1
   lock="$(start_lock "render-$id")" || exit 1
   body="$(jq -nc --arg sha "$sha" --arg cc "$cc" '(if $sha != "" then {commitId:$sha} else {} end) + (if $cc != "" then {clearCache:"clear"} else {} end)')"
   out="$(start_post render_call POST "/services/$id/deploys" "$body")" || { rm -f "$lock"; exit 1; }

@@ -193,6 +193,13 @@ railway_json() {
   local _RAILWAY_KEY=""; _RAILWAY_KEY="$(railway_key 2>/dev/null)" || _RAILWAY_KEY=""
   local items
   items="$(railway_items)" || die "Could not list Railway services"
+  # The newest deployment failed or still builds: what is live is the last one that succeeded (one more read each).
+  local key live
+  for key in $(printf '%s' "$items" | jq -r '.[] | select(.dep != null and .dep.status != "SUCCESS") | "\(.sid):\(.eid)"'); do
+    live="$(railway_deploys "$key" 2>/dev/null | jq -c 'map(select(.status == "SUCCESS")) | .[0].meta // empty' 2>/dev/null)" || live=""
+    [ -n "$live" ] || continue
+    items="$(printf '%s' "$items" | jq -c --arg k "$key" --argjson m "$live" 'map(if "\(.sid):\(.eid)" == $k then .live = $m else . end)')"
+  done
   printf '%s' "$items" | jq "$RAILWAY_JQ"'
     (map(.sname) | group_by(.) | map({(.[0]): length}) | add // {}) as $c
     | map(. as $i | ($i.dep // {}) as $d | ($d.meta // {}) as $m
@@ -203,8 +210,8 @@ railway_json() {
          domain:host($d), url:(host($d) | if . then "https://" + . else null end),
          dashboardUrl:("https://railway.com/project/" + $i.projectId + "/service/" + $i.sid + "?environmentId=" + $i.eid),
          lastAt:($d.createdAt | t), lastState:($d.status // null),
-         lastSha:(if $ph == "ready" then ($m.commitHash // null) else null end),
-         lastMsg:(if $ph == "ready" then (($m.commitMessage // null) | if . then split("\n")[0] else null end) else null end),
+         lastSha:(if $ph == "ready" then ($m.commitHash // null) else ($i.live.commitHash // null) end),
+         lastMsg:((if $ph == "ready" then $m.commitMessage else $i.live.commitMessage end) | if . then split("\n")[0] else null end),
          # A redeploy needs a deployment to build again: a service without one is shown, not deployable.
          fetchError:null, phase:$ph, latestId:($d.id // null), environment:$i.env})
     | sort_by(.name | ascii_downcase)'
