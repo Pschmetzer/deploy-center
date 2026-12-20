@@ -2074,6 +2074,8 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
     # A local retry pushes to …-r2: the branch the run stored wins.
     [ -z "$sfb" ] || fb="$sfb"
     local cur; cur="$(echo "$all" | jq -c --arg p "$p" --arg pl "$plat" '.[] | select(.name == $p and .platform == $pl)')"
+    # The newest build still runs: neither green nor failed, so the fire waits for its outcome.
+    if [ "$isdone" != true ] && [ -n "$cur" ] && [ "$(echo "$cur" | jq '(.latestState // .lastState // "") | test("^(BUILDING|QUEUED|INITIALIZING|PENDING|created|queued|[a-z_]+_in_progress)$")')" = true ]; then continue; fi
     if [ "$isdone" != true ] && [ "$(echo "$f" | jq -r '.preview // false')" != true ] && [ -n "$cur" ] && [ "$(echo "$cur" | jq "$AUTOFIX_FAILED")" != true ]; then
       st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)).done = true')"
       echo "autofix: $p is no longer failed."; continue
@@ -2114,16 +2116,27 @@ af_sync_fires() {  # af_sync_fires [<platform> <project>]  (the two: only that o
       esac
     fi
     if [ -n "$dry" ]; then echo "autofix (dry run): would $([ -n "$redeploy" ] && echo deploy || echo announce) the merged fix for $p ($msha, PR #$(echo "$m" | jq .number))"; continue; fi
+    # An observer only keeps the PR state: marked as redeployed, nobody else would ever deploy this fix.
+    if [ -n "$redeploy" ] && { [ -n "$(readonly_from)" ] || { team_on && [ -n "$(team_observer_from)" ]; }; }; then
+      st="$(echo "$st" | jq --arg d "$did" --argjson m "$m" '(.fires[] | select(.deployId == $d)) |= . + {prNumber:$m.number, prState:"merged", prUrl:($m.url // null)}')"
+      echo "autofix: the fix for $p is merged; observer mode, not deployed."; continue
+    fi
+    local failed_before; failed_before="$(echo "$f" | jq -r '.redeployFailed // false')"
     # Written down before the deploy starts: a crash after this must not deploy twice (mergedSha ends the sync of this fire).
     st="$(echo "$st" | jq --arg d "$did" --arg s "$msha" --argjson m "$m" --argjson t "$now" --arg r "$redeploy" \
       '(.fires[] | select(.deployId == $d)) |= . + {mergedSha:$s, pr:$m.number, prNumber:$m.number, prState:"merged", prUrl:($m.url // null), mergedSeenAt:$t}
         + (if $r == "" then {} else {redeployedSha:$s, redeployedAt:$t} end)')"
-    ! declare -F state_note_fix >/dev/null || state_note_fix "$p" "$(echo "$f" | jq -r '.classReason // ""')" "$(echo "$m" | jq -r .number)" "$msha"   # the project's memory (lib/x-state.sh)
+    [ "$failed_before" = true ] || ! declare -F state_note_fix >/dev/null || state_note_fix "$p" "$(echo "$f" | jq -r '.classReason // ""')" "$(echo "$m" | jq -r .number)" "$msha"   # the project's memory (lib/x-state.sh)
     if [ -n "$redeploy" ]; then
       echo "$st" | af_save
       if af_deploy "$plat" "$p" "$msha" >/dev/null; then
         af_notify "Autofix: $p was broken; deploying the fix from PR #$(echo "$m" | jq .number) at ${msha:0:7} (nothing merged after it)."
-      else af_notify "Autofix: the deploy of the fix for $p at ${msha:0:7} did not start."; rc=1; fi
+      else
+        # Not started (lock, network, deploy window): unmarked again, the next sync retries it.
+        st="$(echo "$st" | jq --arg d "$did" '(.fires[] | select(.deployId == $d)) |= (del(.mergedSha, .redeployedSha, .redeployedAt) + {redeployFailed:true})')"
+        echo "$st" | af_save
+        [ "$failed_before" = true ] || af_notify "Autofix: the deploy of the fix for $p at ${msha:0:7} did not start. It is tried again."
+        rc=1; fi
     else
       [ "$(af_main_state 2>/dev/null | jq -r --arg p "$p" '.[$p].fixRed // false')" = true ] || \
       af_notify "Autofix: the fix for $p (PR #$(echo "$m" | jq .number)) is merged. Deploy it in Deploy Center when you want it live."
@@ -2408,6 +2421,15 @@ If nothing needed fixing, say so under Fixed.
 PROMPT
 }
 
+# New files that belong to a scan's fix: tests, and what the report names under "Fixed". Never CI or hooks.
+sc_new_files() {  # sc_new_files <worktree> <report>
+  local new; new="$(git -c core.quotePath=false -C "$1" ls-files --others --exclude-standard)"
+  [ -n "$new" ] || return 0
+  { echo "$new" | grep -E '(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z]+$|_test\.(go|py)$|^test_.*\.py$'
+    sed -n '/^## Fixed/,/^## Not/p' "$2" | sed -n 's/^- `\{0,1\}\([^`:]*\)`\{0,1\}:.*/\1/p' | while IFS= read -r nf; do echo "$new" | grep -Fx -- "$nf"; done
+  } | grep -vE '^(\.github|\.circleci|\.husky)/|^\.gitlab-ci\.yml$' | sort -u || true
+}
+
 scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Called by `scan start`, detached.
   local id="$1" repo="$2" br="$3" fid="${4:-}" slug work sha fb report log prompt err
   slug="$(sc_slug "${repo#*/}")"; work="$SCAN_DIR/work/$id"
@@ -2429,7 +2451,7 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
   printf '%s\n' "$report" > "$log"
   if [ -z "$report" ]; then
     sc_update "$id" "$(jq -nc --arg e "Claude gave no answer (logged in? run: claude login). $(tail -c 300 "$SCAN_DIR/logs/$id.err" 2>/dev/null)" '{status:"failed", error:$e}')"
-  elif [ -z "$(git -C "$work" status --porcelain --untracked-files=no)" ] && ! git -C "$work" ls-files -z --others --exclude-standard | grep -zcE '(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z]+$|_test\.(go|py)$|^test_.*\.py$' >/dev/null; then
+  elif [ -z "$(git -C "$work" status --porcelain --untracked-files=no)" ] && [ -z "$(sc_new_files "$work" "$log")" ]; then
     sc_update "$id" '{"status":"clean","step":"done","error":null}'
     af_notify "Bug scan: $repo looks clean, nothing changed."
   else
@@ -2439,11 +2461,10 @@ scan_run() {  # scan_run <id> <owner/repo> <branch>: one scan, start to PR. Call
     # The report goes into a public PR: masked like every log that leaves this Mac (withheld when perl is missing).
     { af_mask < "$log" 2>/dev/null || echo "(The report is withheld: it could not be masked. See the scan log on the Mac.)"
       printf '\n---\nFound and fixed by a local Claude Code bug scan from Deploy Center. Review before merging; it is never merged or deployed by itself.\n'; } > "$body"
-    # Changed files, and new files only when they look like tests: a build or install may have
+    # Changed files, and only the new files sc_new_files picks: a build or install may have
     # left other files behind, and the PR is public.
     git -C "$work" add -u; git -C "$work" reset -q -- .github .gitlab-ci.yml .circleci .husky 2>/dev/null || true   # never CI or hooks
-    git -C "$work" ls-files -z --others --exclude-standard | grep -zE '(^|/)(tests?|__tests__|spec)/|[._-](test|spec)\.[A-Za-z]+$|_test\.(go|py)$|^test_.*\.py$' \
-      | xargs -0 -r git -C "$work" add -- 2>/dev/null || true
+    sc_new_files "$work" "$log" | while IFS= read -r nf; do git --literal-pathspecs -C "$work" add -- "$nf" 2>/dev/null || true; done
     if ! git -C "$work" diff --cached --quiet && git -C "$work" -c core.hooksPath=/dev/null -c user.name="Deploy Center" -c user.email="deploy-center@users.noreply.github.com" commit -q --no-verify -m "Bug scan: $n fix(es) by Claude" \
        && git -C "$work" -c core.hooksPath=/dev/null push -q --no-verify origin "$fb" && url="$(sc_pr "$repo" "$fb" "$br" "Bug scan: $n fix(es) by Claude" "$body")"; then
       url="$(echo "$url" | grep -Eo 'https://[^ ]+' | tail -1)"
@@ -2545,6 +2566,9 @@ ck_gitleaks() {
 ck_semgrep() {
   ck_has semgrep || { echo '{"status":"missing","count":0,"items":[]}'; return; }
   local out rc=0; out="$(cd "$1" && ck_limit semgrep scan --config "$CHECK_SEMGREP_CONFIG" --metrics=off --json --quiet . 2>/dev/null)" || rc=$?
+  # A failed run with no finding is not "clean" (bad config, no network, timeout).
+  if [ "$rc" != 0 ] && [ "$(echo "$out" | jq '.results | length' 2>/dev/null)" -gt 0 ] 2>/dev/null; then rc=0; fi
+  [ "$rc" = 0 ] || { jq -nc --arg e "semgrep exited $rc" '{status:"error", count:0, items:[], error:$e}'; return; }
   # Secret rules apart: they are counted with gitleaks as keys to rotate, never as code to fix.
   echo "$out" | jq -ec --arg re "$CK_SECRET_RE" '[.results[]? | {rule:.check_id, file:.path, line:.start.line, severity:.extra.severity, message:(.extra.message // "" | .[0:300])}]
       | (map(select(.rule | test($re; "i") | not))) as $code | (map(select(.rule | test($re; "i"))) | map({rule, file, line})) as $sec
@@ -3217,6 +3241,8 @@ esac
 
 # Observer mode: what changes something on Vercel, Render or GitHub is refused before it starts.
 # Reading, and this Mac's own settings (ignore, keys, team repos, readonly), stay allowed.
+# provider_cmd reads "autodeploy_on" like "autodeploy-on": one spelling before any guard looks at it.
+if is_provider "${1:-}"; then case "${2:-}" in autodeploy_o*) set -- "$1" "autodeploy-${2#autodeploy_}" "${@:3}" ;; esac; fi
 case "${1:-} ${2:-}" in
   # Opening a closed time again (freeze clear|remove, unlock, limit off) is a change too.
   "freeze clear"|"freeze remove"|"freeze rm"|"unlock "*) require_write "$1${2:+ $2}" ;;

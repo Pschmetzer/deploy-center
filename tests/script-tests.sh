@@ -1088,6 +1088,19 @@ expect "af_own_prs: the PR number recorded for the fire counts on any branch" \
   "$(echo '[{"number":5,"ref":"fix-by-hand"},{"number":6,"ref":"x"}]' | af_own_prs claude/autofix-web-aaaa111 web 5 | jq -c 'map(.number)')" "[5]"
 expect "af_own_prs: without a branch, only this project's autofix branches" \
   "$(echo '[{"number":5,"ref":"claude/autofix-web-app-1"},{"number":6,"ref":"claude/autofix-web-abcdef1"},{"number":7,"ref":"fix"}]' | af_own_prs "" web "" | jq -c 'map(.number)')" "[6]"
+# A newest build that still runs: the fire waits. A deploy that did not start is tried again.
+af_reset
+jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
+: > "$CALLS"
+expect "autofix sync: a running newest build neither ends nor marks the fire" \
+  "$( ( st="$(af_state)"; all='[{"platform":"vercel","name":"web","repo":"me/web","latestState":"BUILDING","latestId":"d2"}]'; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.done, .mergedSha]' ) )" '[null,null]'
+expect "autofix sync: a deploy that did not start is unmarked for the next run" \
+  "$( ( af_deploy() { return 1; }; st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.mergedSha, .redeployedSha, .redeployFailed]' ) )" '[null,null,true]'
+expect "autofix sync: an observer records the PR only, nothing is marked deployed" \
+  "$( ( st="$(af_state)"; all="$ALL"; dry=""; rc=0; DEPLOYS_READONLY=1 DEPLOYS_NOTIFY=0 af_sync_fires >/dev/null; echo "$st" | jq -c '.fires[0] | [.prState, .mergedSha]' ) ):$(redeployed)" '["merged",null]:0'
+obs() { env -u DEPLOYS_LIB PATH="$tmp/bin:/usr/bin:/bin" DEPLOYS_READONLY=1 /bin/bash ./deploys "$@" </dev/null 2>&1 | grep -c 'Observer mode'; }
+expect "observer mode: autodeploy_on and autodeploy_off are refused too" "$(obs vercel autodeploy_on web)$(obs vercel autodeploy_off web)" "11"
+expect "observer mode: prs drop-check is refused" "$(obs prs drop-check me/web main ci --yes)" "1"
 af_reset
 jq -n --argjson t "$((now - 600))" '{fires:[{deployId:"d1",project:"web",platform:"vercel",repo:"me/web",sha:"aaaa111",status:"fired",at:$t}]}' > "$AUTOFIX_STATE"
 expect "autofix --only: syncs that project's PR first (merged, so not handed over again)" \

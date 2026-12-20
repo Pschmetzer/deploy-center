@@ -1,0 +1,1 @@
+- Observer mode now also refuses `autodeploy_on/off` and `prs drop-check`; autofix retries a fix deploy that did not start and waits for a running build; bug scans keep new files their report names; a failed semgrep run is no longer "clean".
