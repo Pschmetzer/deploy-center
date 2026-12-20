@@ -56,6 +56,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `flaky-check.sh` | Finds flaky tests: runs the suites twice (or --runs N times) and reports every test line that came out differently. |
 | `homebrew-cask.sh` | Prints the Homebrew cask for a release, or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Casks/deploy-center.rb). |
 | `homebrew-formula.sh` | Prints the Homebrew formula for the CLI (macOS and Linux), or writes it into a clone of the tap repo (github.com/Pschmetzer/homebrew-tap, file Formula/deploys.rb). |
+| `image-meta.py` | The text an image carries besides its pixels, one item per line (for scripts/check-public.sh). |
 | `import-strings.py` | Puts edited German texts back into the Swift sources: the way back of scripts/export-strings.py (IDEEN-14 #13). |
 | `indexnow-urls.py` | Which URLs to tell IndexNow about: only the pages a push changed, as a JSON array. |
 | `install-hooks.sh` | Turns on the hooks in .githooks/ for this clone and its worktrees (git config core.hooksPath). |

@@ -1,0 +1,1 @@
+- The one-line Homebrew install also works on Homebrew older than 6, which has no `brew trust`.
