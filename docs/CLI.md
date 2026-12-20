@@ -212,6 +212,7 @@ deploys new-errors <project> [--json]               # runtime errors never seen 
 deploys twin-check <web> <api> [--json]             # does the waiting frontend use routes or fields the live backend lacks (exit 1: backend first)
 deploys diff-check <project> [--json]                # debug leftovers, new external hosts, test keys and cron changes in the waiting code (exit 1)
 deploys leak-check <domain> [--json]                # are .env, .git or source maps public, or test keys in the live scripts (exit 1)
+deploys backup-check supabase|render <id> [--max-age <hours>] [--json]   # how old is the newest database backup (green, yellow, red; exit 1 if not green)
 deploys mail-check <domain> [--selector <name>] [--json]   # SPF, DKIM and DMARC of a mail domain (exit 1: missing or weak)
 deploys memo [<project>] ["text"|--clear] [--json]   # a sticky note per project ("do not deploy until the client says so")
 deploys new-deps <project> [--json]                  # new npm packages in the waiting code, with licence and age (exit 1: very new or risky licence)

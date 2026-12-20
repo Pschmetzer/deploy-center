@@ -232,6 +232,7 @@ jobs:
           /bin/bash tests/x-done-check-tests.sh
           /bin/bash tests/x-effort-tests.sh
           /bin/bash tests/x-emergency-tests.sh
+          /bin/bash tests/x-backup-check-tests.sh
           /bin/bash tests/x-leak-check-tests.sh
           /bin/bash tests/x-mail-check-tests.sh
           /bin/bash tests/x-memo-tests.sh

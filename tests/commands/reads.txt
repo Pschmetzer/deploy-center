@@ -11,6 +11,7 @@ approvals
 asof
 audit
 autofix-stale
+backup-check
 badge
 best-account
 besttime

@@ -487,6 +487,7 @@ tests/x-diff-check-tests.sh lib/x-diff-check.sh
 tests/x-done-check-tests.sh lib/x-done-check.sh
 tests/x-effort-tests.sh lib/x-effort.sh
 tests/x-emergency-tests.sh lib/x-emergency.sh
+tests/x-backup-check-tests.sh lib/x-backup-check.sh
 tests/x-leak-check-tests.sh lib/x-leak-check.sh
 tests/x-mail-check-tests.sh lib/x-mail-check.sh
 tests/x-memo-tests.sh lib/x-memo.sh
