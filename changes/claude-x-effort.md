@@ -1,0 +1,1 @@
+- `deploys effort` estimates the hours per project from your sessions and deploys, with the share of a focus project.
