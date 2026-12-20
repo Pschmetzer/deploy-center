@@ -210,6 +210,45 @@ jobs:
         run: /bin/bash tests/hardening-tests.sh
       - name: CLI bug fixes (typo hints, locks, error codes, completion)
         run: /bin/bash tests/cli-bugs-tests.sh
+      - name: Session, report and extra command tests
+        run: |
+          /bin/bash tests/agents-tests.sh
+          /bin/bash tests/pure-reports-tests.sh
+          /bin/bash tests/sessionflow-tests.sh
+          /bin/bash tests/vercel-rest-tests.sh
+          /bin/bash tests/x-brief-tests.sh
+          /bin/bash tests/x-cache-cost-tests.sh
+          /bin/bash tests/x-card-tests.sh
+          /bin/bash tests/x-command-failures-tests.sh
+          /bin/bash tests/x-copies-tests.sh
+          /bin/bash tests/x-decisions-tests.sh
+          /bin/bash tests/x-depmap-tests.sh
+          /bin/bash tests/x-diff-check-tests.sh
+          /bin/bash tests/x-done-check-tests.sh
+          /bin/bash tests/x-effort-tests.sh
+          /bin/bash tests/x-emergency-tests.sh
+          /bin/bash tests/x-leak-check-tests.sh
+          /bin/bash tests/x-mail-check-tests.sh
+          /bin/bash tests/x-memo-tests.sh
+          /bin/bash tests/x-new-deps-tests.sh
+          /bin/bash tests/x-new-errors-tests.sh
+          /bin/bash tests/x-on-this-day-tests.sh
+          /bin/bash tests/x-park-tests.sh
+          /bin/bash tests/x-promise-tests.sh
+          /bin/bash tests/x-questions-tests.sh
+          /bin/bash tests/x-recall-tests.sh
+          /bin/bash tests/x-retire-tests.sh
+          /bin/bash tests/x-revive-tests.sh
+          /bin/bash tests/x-session-actions-tests.sh
+          /bin/bash tests/x-session-budget-tests.sh
+          /bin/bash tests/x-session-proof-tests.sh
+          /bin/bash tests/x-since-incident-tests.sh
+          /bin/bash tests/x-stale-flags-tests.sh
+          /bin/bash tests/x-subs-tests.sh
+          /bin/bash tests/x-task-estimate-tests.sh
+          /bin/bash tests/x-transcript-secrets-tests.sh
+          /bin/bash tests/x-twin-check-tests.sh
+          /bin/bash tests/x-whose-tests.sh
       - name: CLI fixes from the repository review
         run: /bin/bash tests/ideas-cli-tests.sh
       - name: CLI round 33 (locks, previews, damaged files)

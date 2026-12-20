@@ -39,7 +39,7 @@ expect "vercel_rest: method is upper-cased" "$(grep -A1 -x -e '-X' "$tmp/args" |
 expect "vercel_rest: the input file is sent" "$(grep -c "^@$tmp/in.json\$" "$tmp/args")" 1
 
 err="$(FAKE_CODE=403 FAKE_BODY='{"error":{"message":"Not authorized"}}' run /v2/user 2>&1 >/dev/null)"; rc=$?
-expect "vercel_rest: a 403 fails with the API's words" "$rc:$err" "1:vercel: Not authorized"
+expect "vercel_rest: a 403 fails with the API's words" "$rc:$err" "1:vercel: Not authorized (HTTP 403)"
 FAKE_CODE=403 FAKE_BODY='{}' run /v2/user >/dev/null 2>&1; expect "vercel_rest: a 403 exits non-zero" "$?" 1
 
 # vercel_api_raw takes the REST path only when asked for, else the CLI.
