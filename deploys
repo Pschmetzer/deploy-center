@@ -4248,7 +4248,7 @@ case "${1:-} ${2:-}" in
     else echo "${GREEN}Open${PLAIN}: no rule in $WINDOW applies now."; fi
     [ "$(echo "$w" | jq -r .denied)" != true ] ;;
 
-  "compact"|"compact "*)
+  "compact "*)
     declare -F compact_main >/dev/null || die "lib/autocompact.sh is not next to deploys."
     compact_main "${@:2}" ;;
   "freeze "*)
