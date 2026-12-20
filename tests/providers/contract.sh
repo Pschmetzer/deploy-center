@@ -189,6 +189,15 @@ for f in providers/*.sh; do
     expect "$p: a start that failed without a clear answer keeps its lock" "$(ls "$tmp/config-$p/locks" 2>/dev/null | grep -c .)" "1"
     rm -rf "$tmp/config-$p/locks" ;;
   esac
+  # A second start within a minute of a good one is refused, and writes nothing (reads before the lock are fine).
+  case "$p" in hook) ;; *)
+    rm -rf "$tmp/config-$p/locks"
+    lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null 2>&1
+    : > "$CALLS"
+    lib "$p" "${p}_deploy_json $CONTRACT_ID" >/dev/null 2>&1; rc2=$?
+    expect "$p: a second start right after a good one is refused, nothing written" "$([ "$rc2" != 0 ] && echo refused || echo started):$(grep -cE '^curl (POST|PUT|PATCH|DELETE) |start-job' "$CALLS")" "refused:0"
+    rm -rf "$tmp/config-$p/locks" ;;
+  esac
   expect "$p: _url prints an address" "$(lib "$p" "${p}_url $CONTRACT_ID" | grep -c '^https://')" "1"
   doc="$(lib "$p" "${p}_doctor")"
   expect "$p: _doctor prints a JSON object" "$(echo "$doc" | jq -r type 2>&1)" "object"
