@@ -265,7 +265,7 @@ prs_main() {
     drop-check)  # the user's click: a required check that never runs taken out of the branch's protection
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && [ -n "${3:-}" ] && [ -n "${4:-}" ] && [ "${5:-}" = --yes ] \
         || die_usage "deploys prs drop-check <owner/name> <branch> <check> --yes"
-      prs_drop_check "$2" "$3" "$4"; return ;;
+      require_write "prs drop-check"; prs_drop_check "$2" "$3" "$4"; return ;;
     check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"
