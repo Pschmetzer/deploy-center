@@ -1,16 +1,16 @@
 # shellcheck shell=bash
 # lib/x-holidays.sh — `deploys holidays`: the public holidays of a year, computed here (no file from the net, no network):
 # Germany with each Land, Austria, Switzerland (the days most cantons keep) and the United States (federal days, on their
-# own date: an "observed" Friday or Monday is not added). For planning a freeze or the days a daily deploy skips:
+# own date; --observed adds the Friday or Monday of a weekend date). For planning a freeze or the days a daily deploy skips:
 #
-#   deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]
+#   deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--observed] [--json]
 #   deploys schedule skip $(deploys holidays --region BY --upcoming --dates)
 #
 # --region: the German Land (BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH). BY counts Assumption Day (15 August),
 # which Bavaria keeps in most, not all, of its towns. --upcoming: only today and later. --dates: one date a line.
 # The same rules as ios/App/Holidays.swift; both are tested against ios/Tests/fixtures/holidays/cases.json.
 # Sourced by deploys; uses die, die_usage, json.
-# x-command: holidays | the public holidays of a year (DE with each Land, AT, CH, US), computed offline, for freezes and skipped deploy days | deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]
+# x-command: holidays | the public holidays of a year (DE with each Land, AT, CH, US), computed offline, for freezes and skipped deploy days | deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--observed] [--json]
 
 HOLIDAYS_REGIONS="BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH"
 
@@ -72,18 +72,26 @@ HOLIDAYS_JQ='
           ["juneteenth", day($y;6;19)], ["independence-day", day($y;7;4)], ["labor-day-us", nth($y;9;1;1)], ["columbus-day", nth($y;10;1;2)],
           ["veterans-day", day($y;11;11)], ["thanksgiving", nth($y;11;4;4)], ["christmas", day($y;12;25)] ]
       else [] end)
-    | map({date:(.[1] | iso), id:.[0], name:names[.[0]][0], de:names[.[0]][1], weekday:(.[1] | strftime("%a"))}) | sort_by(.date, .id);'
+    | map({date:(.[1] | iso), id:.[0], name:names[.[0]][0], de:names[.[0]][1], weekday:(.[1] | strftime("%a"))}) | sort_by(.date, .id);
+  def observed($y):                              # US: a fixed date on a weekend is observed on Friday or Monday
+    [ (holidays($y; "US"; "")[]), (holidays($y + 1; "US"; "")[] | select(.id == "new-year"))
+      | select(.id as $i | ["new-year","juneteenth","independence-day","veterans-day","christmas"] | index($i))
+      | (.date | strptime("%Y-%m-%d") | mktime + 43200) as $t
+      | (($t | wday) as $w | if $w == 6 then -1 elif $w == 0 then 1 else empty end) as $n
+      | ($t | plus($n)) as $o | select($o | iso | startswith("\($y)-"))
+      | .date = ($o | iso) | .weekday = ($o | strftime("%a")) | .name += " (observed)" | .de += " (Ersatztag)" ];'
 
 x_holidays_main() {
-  local year="" country=DE region="" upcoming="" dates="" r today
+  local year="" country=DE region="" upcoming="" dates="" observed="" r today
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --country) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; country="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"; shift ;;
       --region) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; region="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"; shift ;;
       --upcoming) upcoming=1 ;;
       --dates) dates=1 ;;
+      --observed) observed=1 ;;
       [0-9][0-9][0-9][0-9]) year="$1" ;;
-      *) die_usage "Usage: deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]" ;;
+      *) die_usage "Usage: deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--observed] [--json]" ;;
     esac
     shift
   done
@@ -92,12 +100,14 @@ x_holidays_main() {
     [ "$country" = DE ] || die_usage "--region is a German Land (with --country DE)"
     case " $HOLIDAYS_REGIONS " in *" $region "*) ;; *) die_usage "--region is one of: $HOLIDAYS_REGIONS" ;; esac
   fi
+  [ -z "$observed" ] || [ "$country" = US ] || die_usage "--observed is for --country US"
   today="$(date -u +%Y-%m-%d)"
   [ -n "$year" ] || year="${today%%-*}"
   [ "$year" -ge 1900 ] && [ "$year" -le 2199 ] || die_usage "the year is between 1900 and 2199"
   # --upcoming without a year: the rest of this year and the next, so a list in December is not empty.
-  r="$(jq -nc --argjson y "$year" --arg c "$country" --arg r "$region" --arg t "$today" --arg up "$upcoming" \
+  r="$(jq -nc --argjson y "$year" --arg c "$country" --arg r "$region" --arg t "$today" --arg up "$upcoming" --arg obs "$observed" \
     "$HOLIDAYS_JQ"'(holidays($y; $c; $r) + (if $up == "1" then holidays($y + 1; $c; $r) else [] end))
+      | if $obs == "1" then . + observed($y) + (if $up == "1" then observed($y + 1) else [] end) | sort_by(.date, .id) else . end
       | if $up == "1" then map(select(.date >= $t)) else . end
       | {year:$y, country:$c, region:(if $r == "" then null else $r end), days:.}')" || die "the holidays could not be computed"
   if [ "${json:-0}" = 1 ]; then printf '%s\n' "$r"

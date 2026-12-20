@@ -11,6 +11,7 @@
 
 x_ack_main() {
   local name="${1:-}" text jf now hit
+  case "$name" in -h|--help) echo "Usage: deploys ack <project> \"why\""; return 0 ;; esac
   [ "$#" -ge 2 ] || die_usage "Usage: deploys ack <project> \"why\""
   shift
   case "$name" in -*) die_usage "Usage: deploys ack <project> \"why\"" ;; *[!A-Za-z0-9._:/@-]*|'') die "A project name has letters, digits and . _ : / @ - only" ;; esac

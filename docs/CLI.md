@@ -379,7 +379,7 @@ deploys limit api 3/h                   # at most 3 production starts of api per
 deploys unlock api                      # open it again; `deploys lock` (or `lock list --json`) shows what is locked
 deploys freeze import holidays.ics [--dry-run]   # closed dates from a calendar file (all-day events close their days; repeating events are skipped)
 deploys freeze add 2026-12-24 --reason "holiday"   # one date (or a list), the whole day unless <from> [<to>] is given
-deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--json]   # the public holidays of a year, computed here (no network): Germany (--region: a Land, BW … TH), Austria, Switzerland (the days most cantons keep), the United States (federal days on their own date, no observed day). --upcoming: today and later (into next year); --dates: one date a line. The iPhone app uses the same rules
+deploys holidays [<year>] [--country DE|AT|CH|US] [--region <Land>] [--upcoming] [--dates] [--observed] [--json]   # the public holidays of a year, computed here (no network): Germany (--region: a Land, BW … TH), Austria, Switzerland (the days most cantons keep), the United States (federal days on their own date; --observed adds the Friday or Monday of a weekend date). --upcoming: today and later (into next year); --dates: one date a line. The iPhone app uses the same rules
 deploys freeze add "$(deploys holidays 2027 --region BY --dates | paste -sd, -)" --reason "holiday"   # close the holidays of a year
 deploys schedule skip $(deploys holidays --region BY --upcoming --dates)   # or let the daily deploy skip them
 deploys freeze remove --match "fri 15:00"   # the rule with these days or date and start, so no number can be stale
