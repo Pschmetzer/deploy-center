@@ -59,7 +59,11 @@ prs_conf() {  # the settings with their defaults; a number that is not one falls
     || { [ ! -s "$PRS_FILE" ] || echo "Warning: $PRS_FILE cannot be read; merge and conflict help stay off until it is fixed (deploys prs ...)." >&2
          echo '{"autoResolve":false,"autoMerge":false,"mergeWithoutChecks":false,"perRun":2,"perDay":8,"mergesPerRun":10,"train":true,"cloudTypecheck":true,"allow":[],"deny":[],"localCheck":{}}'; }
 }
-prs_save() { json_keep "$PRS_FILE"; jq . | atomic_write "$PRS_FILE"; }
+# Keys this version does not know (from a newer one) stay: the new settings are laid over the file as it is.
+prs_save() {
+  local new; new="$(cat)"; json_keep "$PRS_FILE"
+  { jq -n --argjson n "$new" --slurpfile o "$PRS_FILE" '(($o[0] | objects) // {}) + $n' 2>/dev/null || printf '%s' "$new"; } | jq . | atomic_write "$PRS_FILE"
+}
 prs_state() { { [ -s "$PRS_STATE" ] && jq -c 'if type == "object" then . else {} end' "$PRS_STATE" 2>/dev/null; } || echo '{}'; }
 prs_state_save() { jq . | atomic_write "$PRS_STATE"; }
 # DEPLOYS_NOW stands in only with DEPLOYS_TESTING=1, as everywhere else.

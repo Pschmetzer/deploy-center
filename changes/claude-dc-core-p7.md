@@ -1,0 +1,1 @@
+- `deploys prs set` keeps settings it does not know (written by a newer version) instead of dropping them.
