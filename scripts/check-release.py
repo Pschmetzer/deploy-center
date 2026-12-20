@@ -17,6 +17,7 @@
 - build.sh writes the Sparkle keys into Info.plist: SUPublicEDKey (32 bytes in base64), an https SUFeedURL
   and SUVerifyUpdateBeforeExtraction true (the signature is checked before the zip is unpacked).
 - Package.swift names the macOS and Sparkle versions of build.sh and scripts/sparkle.sh; CITATION.cff names VERSION.
+- The JSON-LD "downloadUrl" names a tagged release (VERSION's, once it is tagged).
 Exits 1 and lists each mismatch. Standard library only, no network.
 """
 import os
@@ -57,11 +58,23 @@ for v in ld:
     if v != version:
         problems.append(f'site/index.html: "softwareVersion" is {v}, VERSION is {version}')
 
-dl = re.findall(r'"downloadUrl":\s*"([^"]*)"', index)
-for u in dl:
+
+
+def tag_exists(v):
+    return subprocess.run(["git", "-C", root, "rev-parse", "-q", "--verify", f"refs/tags/v{v}"],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+tagged = tag_exists(version)
+# Between the bump and the release the download link keeps naming the release before: it must exist.
+for u in re.findall(r'"downloadUrl":\s*"([^"]*)"', index):
     m = re.search(r"/v(\d+\.\d+\.\d+)/DeployCenter-(\d+\.\d+\.\d+)-universal\.zip", u)
-    if not m or m.group(1) != version or m.group(2) != version:
-        problems.append(f'site/index.html: JSON-LD "downloadUrl" does not name {version}: {u}')
+    if not m or m.group(1) != m.group(2) or vkey(m.group(1)) > vkey(version):
+        problems.append(f'site/index.html: JSON-LD "downloadUrl" names no release up to {version}: {u}')
+    elif not tag_exists(m.group(1)):
+        problems.append(f'site/index.html: JSON-LD "downloadUrl" names v{m.group(1)}, but there is no such tag (git fetch --tags?): {u}')
+    elif tagged and m.group(1) != version:
+        problems.append(f'site/index.html: tag v{version} exists, but "downloadUrl" still names v{m.group(1)}')
 llms = read("site/llms.txt") if os.path.exists(os.path.join(root, "site/llms.txt")) else ""
 lv = re.findall(r"^- Version: (\d+\.\d+\.\d+)", llms, re.M)
 for v in lv:
@@ -184,8 +197,6 @@ fs = re.findall(r'"fileSize":\s*"([\d.]+) MB"', index)
 if fs and version in sizes and abs(float(fs[0]) - sizes[version] / 1e6) > 0.3:
     problems.append(f'site/index.html: JSON-LD "fileSize" {fs[0]} MB, the appcast says {sizes[version] / 1e6:.1f} MB')
 
-tagged = subprocess.run(["git", "-C", root, "rev-parse", "-q", "--verify", f"refs/tags/v{version}"],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 newest = max(items, key=vkey) if items else None
 if newest and vkey(newest) > vkey(version):
     problems.append(f"site/appcast.xml: newest item is {newest}, newer than VERSION {version}")

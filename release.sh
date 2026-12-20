@@ -583,7 +583,9 @@ python3 -I scripts/appcast.py --appcast site/appcast.xml --version "$VERSION" --
   --length "$length" --signature "$sig" --notes "$notes" \
   --release-page "https://github.com/$REPO/releases/tag/$TAG" --short-notes
 rm -f "$notes"
-# The size the home page's JSON-LD names (scripts/check-release.py compares it with the appcast).
+# The download link and size in the home page's JSON-LD. Only here, after the release exists: scripts/bump.sh
+# leaves the link alone, or it would name a release that is not there yet (scripts/check-release.py checks both).
+sed -i.bak -E "s#/download/v[0-9.]+/DeployCenter-[0-9.]+-universal\.zip#/download/$TAG/DeployCenter-$VERSION-universal.zip#g" site/index.html && rm -f site/index.html.bak
 if grep -q '"fileSize": "' site/index.html; then
   mb="$(awk -v n="$length" 'BEGIN { printf "%.1f", n / 1000000 }')"
   sed -i.bak -E "s/(\"fileSize\": \")[0-9.]+ MB\"/\1$mb MB\"/g" site/index.html && rm -f site/index.html.bak
@@ -611,7 +613,7 @@ if [ -n "$open_prs" ]; then
   [ -n "$tap_ok" ] || die "the tap holds personal data (above); no pull request was opened"
   [ -z "$(git status --porcelain -- . ':!site/appcast.xml' ':!site/index.html')" ] || die "--open-prs wants a tree with no other changes than site/appcast.xml and site/index.html"
   git switch -c "appcast-$VERSION" && git add site/appcast.xml site/index.html && git commit -q -m "appcast: $VERSION" site/appcast.xml site/index.html \
-    && git push -u origin "appcast-$VERSION" && gh pr create --repo "$REPO" --base main --head "appcast-$VERSION" --title "appcast: $VERSION" --body "The Sparkle feed and the download size on the home page for $VERSION (written by release.sh)." \
+    && git push -u origin "appcast-$VERSION" && gh pr create --repo "$REPO" --base main --head "appcast-$VERSION" --title "appcast: $VERSION" --body "The Sparkle feed and the download link and size on the home page for $VERSION (written by release.sh)." \
     || die "could not open the appcast pull request; do the steps by hand (docs/RELEASING.md)"
   git switch main >/dev/null 2>&1 || true
   ( cd "$tap" && git switch -c "$branch" && git add Casks/deploy-center.rb Formula/deploys.rb && git commit -q -m "deploy-center $VERSION, deploys $VERSION" \
@@ -622,7 +624,7 @@ if [ -n "$open_prs" ]; then
 fi
 cat <<NEXT
 
-Appcast updated: site/appcast.xml (and the file size in site/index.html). Installed copies see the update once it is on main
+Appcast updated: site/appcast.xml (and the download link and size in site/index.html). Installed copies see the update once it is on main
 (the Website workflow publishes site/ to https://deploycenter.app/appcast.xml):
   git switch -c appcast-$VERSION
   git commit -m "appcast: $VERSION" site/appcast.xml site/index.html

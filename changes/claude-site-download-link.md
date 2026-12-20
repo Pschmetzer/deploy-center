@@ -1,0 +1,2 @@
+- The download link in the home page's structured data names a release that exists again; the release check now requires its tag.
+- The website and docs build no longer fails on a Mac whose Python passes a UTF-8 locale to `deploys --help`.

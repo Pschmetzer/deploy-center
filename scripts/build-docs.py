@@ -731,7 +731,8 @@ def help_commands():
     """The command list of `deploys --help`, as Markdown tables per platform."""
     try:
         out = subprocess.run(["bash", os.path.join(ROOT, "deploys"), "--help"], cwd=ROOT,
-                             capture_output=True, text=True, timeout=30, check=True).stdout
+                             # LC_ALL=C: Python hands children a UTF-8 locale, in which bash 3.2 takes ten times as long.
+                             env={**os.environ, "LC_ALL": "C"}, capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
     except (OSError, subprocess.SubprocessError) as e:
         raise BuildError(f"deploys --help failed: {e}") from e
     m = re.search(r"^Commands:\n(.*?)(?=^\S|\Z)", out, re.S | re.M)
