@@ -564,7 +564,7 @@ struct ClaudeAccountChip: View {
             ClaudeProfilesList()
             Divider()
             HStack {
-                Button(L("Sign in to another account …", "Mit anderem Konto anmelden …")) { open = false; Self.signIn() }
+                Button(L("Sign in to another account …", "Mit anderem Konto anmelden …")) { open = false; Self.signInSaved() }
                     .buttonStyle(.borderedProminent)
                 Button(account.checking ? L("Checking …", "Prüfe …") : L("Check now", "Jetzt prüfen")) {
                     Task { await account.load(probe: true) }
@@ -577,6 +577,19 @@ struct ClaudeAccountChip: View {
         }
         .padding(16)
         .frame(width: 360)
+    }
+
+    /// Always signs in into a NEW saved account folder (account-N), never over the default login, so the account stays saved
+    /// and the one signed in before is not logged out.
+    static func signInSaved() {
+        Task {
+            let known = (try? await Tool.json(["prs", "claude", "accounts", "--json"], as: [ClaudeProfile].self, timeout: 60)) ?? []
+            var n = 1
+            while known.contains(where: { $0.name == "account-\(n)" }) { n += 1 }
+            let out = try? await Tool.run(["prs", "claude", "add", "account-\(n)", "--no-open"], timeout: 20)
+            let folder = out.map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+            await MainActor.run { signIn(folder: folder.isEmpty ? nil : folder) }
+        }
     }
 
     /// Terminal opens a small script that runs `claude auth login` (the browser asks for the account). A .command file
