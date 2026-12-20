@@ -86,7 +86,7 @@ cat > "$tmp/t.jsonl" <<'EOT'
 EOT
 jq -nc --arg t "$tmp/t.jsonl" --arg c "$tmp/code/shop" '{hook_event_name:"SubagentStop", agent_type:"prepush-coach", agent_transcript_path:$t, cwd:$c}' \
   | CLAUDE_PLUGIN_OPTION_AGENT_RUNS=true bash integrations/claude-code/scripts/after-subagent.sh
-for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$tmp/config/agent-runs.jsonl" ] && break; sleep 0.3; done
+for _ in $(seq 1 60); do [ -s "$tmp/config/agent-runs.jsonl" ] && break; sleep 0.5; done   # the hook runs it in the background; a loaded Mac needs seconds
 row="$(tail -1 "$tmp/config/agent-runs.jsonl" 2>/dev/null)"
 has "runs: hook recorded repo and agent" "$row" '"repo":"acme/shop","agent":"prepush-coach"'
 has "runs: one message counted once" "$row" '"in":1000000,"write":0,"hit":1000000,"out":100000'
@@ -95,7 +95,7 @@ has "runs: the answer, spaces folded" "$row" '"result":"Ready to push."'
 out="$(./deploys agents runs)"
 has "runs: summary" "$out" "1 agent runs in 7 days, about \$0.16"
 has "runs: per agent" "$out" "prepush-coach: 1 runs"
-echo '{}' | DEPLOYS_AGENT_RUNS=off bash integrations/claude-code/scripts/after-subagent.sh; sleep 0.5
+echo '{}' | DEPLOYS_AGENT_RUNS=off bash integrations/claude-code/scripts/after-subagent.sh; sleep 2
 [ "$(wc -l < "$tmp/config/agent-runs.jsonl" | tr -d ' ')" = 1 ] && ok "runs: off records nothing" || fail "runs off" "recorded"
 
 # learn: two merged autofix PRs (a type error twice in one file) become .claude/rules/build-lessons.md.
