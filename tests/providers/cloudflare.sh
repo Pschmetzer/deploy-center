@@ -280,7 +280,7 @@ routes "GET /deployments\\?per_page=1&env=production deployments-prod.json" "GET
 expect "latest: newest, mapped" "$(cf latest site | jq -c '[.id, .phase]')" '["d-fail","failed"]'
 expect "latest: production only (a newer preview must not pass for live)" "$(grep -c 'deployments?per_page=1&env=production' "$CALLS")" 1
 expect "status: one deployment" "$(cf status site d-q | jq -c '[.phase, .stage, .sha, .msg]')" '["building","build","cccc333","feat: new"]'
-routes "GET /pages/projects/site$ project-on.json" "GET /deployments\\?env=production deployments-prod.json" "POST /deployments/[^/]+/rollback$ rollback.json"
+routes "GET /pages/projects/site$ project-on.json" "GET /deployments\\?env=production deployments-prod.json" "GET /deployments/d-x$ deployment-good.json" "GET /deployments/d-p$ deployment-preview.json" "GET /deployments/d-q$ deployment-build.json" "POST /deployments/[^/]+/rollback$ rollback.json"
 expect "rollback target: the newest good one before live" "$(cloudflare_rollback_target site | jq -c '[.id, .wasLive, .liveId]')" '["d-old",true,"d-live"]'
 expect "rollback target: reads only" "$(grep -c 'POST' "$CALLS")" 0
 # A good deployment behind more than one page of broken ones is still found (page 2).
@@ -301,6 +301,11 @@ expect "rollback: to the newest good one before live" "$(grep -o 'POST [^ ]*' "$
 expect "rollback: answer" "$(echo "$out" | jq -c '[.id, .state]')" '["d-old2","deploy/active"]'
 : > "$CALLS"; cf rollback site d-x >/dev/null
 expect "rollback: to a given one" "$(grep -c 'deployments/d-x/rollback' "$CALLS")" 1
+for bad in d-p d-q d-none; do
+  : > "$CALLS"; msg="$(cf rollback site $bad 2>&1)"
+  case "$msg" in *"not a good production deployment"*) ok "rollback: $bad is refused" ;; *) fail "rollback: $bad is refused" "$msg" ;; esac
+  expect "rollback: $bad sends no POST" "$(grep -c 'POST' "$CALLS")" 0
+done
 routes "GET /deployments/d-q/history/logs logs.json"
 expect "logs: the last lines" "$(cf logs site 2 d-q | sed 's/.*  //' | tr '\n' '|')" "Building|Success: Assets published!|"
 routes "GET /pages/projects/site$ project-on.json"

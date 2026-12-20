@@ -113,7 +113,14 @@ rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 # cancel and rollback
 : > "$CALLS"
 expect "cancel" "$(railway_cancel "$ID" dep-worker-2 | jq -c '[.id, .phase]')" '["dep-worker-2","canceled"]'
-expect "cancel: the id is a variable" "$(bodies | jq -r '.variables.d')" "dep-worker-2"
+# A deployment that is already done is refused and nothing is sent.
+for fin in dep-live-3 dep-old-1 dep-old-2; do
+  : > "$CALLS"; msg="$( (railway_cancel "$ID" "$fin") 2>&1 )"
+  has "cancel: $fin is finished and refused" "$msg" "not running"
+  expect "cancel: $fin sends no mutation" "$(grep -c '^body .*deploymentCancel' "$CALLS")" "0"
+done
+: > "$CALLS"; railway_cancel "$ID" dep-worker-2 >/dev/null
+expect "cancel: the id is a variable" "$(bodies | jq -r 'select(.query | test("deploymentCancel")) | .variables.d')" "dep-worker-2"
 : > "$CALLS"
 # The live deployment runs a newer commit than the one before it (rollbacks skip older deploys of the live commit).
 f="$tmp/fx/railway/POST_graphql_v2.json"
