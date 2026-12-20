@@ -130,8 +130,10 @@ struct ContentView: View {
     private var providerIssuesClosed: Bool { !closedIssuesRaw.isEmpty && Self.issuesKey(store.providerIssues) == closedIssuesRaw }
     private var activeTriggers: [Trigger] {
         let ignored = Set(ignoredTriggers.split(separator: "\n").map(String.init))
-        return store.triggers.filter { !ignored.contains($0.id) }
+        return store.triggers.filter { !ignored.contains($0.id) && $0.kind != "retry" }
     }
+    /// Nearly every read of the last check failed (network, Mac busy): one grey line, not an alarm.
+    private var triggerRetry: Trigger? { store.triggers.first { $0.kind == "retry" } }
     /// A failed deploy's line stays until it is closed; the store clears every line after 5 s.
     @State private var stickyError: Store.Toast?
     /// Banner ground: stronger with "Increase contrast".
@@ -1030,7 +1032,7 @@ struct ContentView: View {
 
     private var notices: [Notice] {
         var out: [Notice] = []
-        if !activeTriggers.isEmpty { out.append(.trigger) }
+        if !activeTriggers.isEmpty || triggerRetry != nil { out.append(.trigger) }
         // Per platform, so on "All" a Vercel problem does not hide Render's list (and the other way round).
         for p in scopes where store.lastLoadError[p] != nil && !errorFillsWindow(p) { out.append(.loadFailed(p)) }
         if showsAll { for p in scopes where setupNeeded(p) != nil { out.append(.setup(p)) } }
@@ -1050,7 +1052,7 @@ struct ContentView: View {
     /// 2 = an alarm, 1 = a warning, 0 = information.
     private func noticeWeight(_ n: Notice) -> Int {
         switch n {
-        case .trigger: return 2
+        case .trigger: return activeTriggers.isEmpty ? 0 : 2   // only the "can't check now" line: information
         case .loadFailed, .auto, .github, .tools, .provider, .allowance: return 1
         case .setup, .claude: return 0
         }
@@ -1120,7 +1122,8 @@ struct ContentView: View {
                             if !noticesExpanded {
                                 // How urgent the folded ones are, without opening them: a symbol and a colour each.
                                 ForEach(Array(all.dropFirst()), id: \.self) { n in
-                                    Image(systemName: Self.noticeLook(n).symbol).foregroundStyle(Self.noticeLook(n).colour)
+                                    let look = noticeWeight(n) == 0 ? ("info.circle", Color.secondary) : Self.noticeLook(n)
+                                    Image(systemName: look.0).foregroundStyle(look.1)
                                         .accessibilityHidden(true)
                                 }
                             }
@@ -1166,6 +1169,10 @@ struct ContentView: View {
                 Spacer()
             }
             .modifier(BannerStyle(fill: ground(.red, 0.1), spoken: L("Alert", "Alarm"), vertical: 12))
+        } else if let r = triggerRetry {
+            Label(L("Build triggers can't be checked right now (\(r.detail.split(separator: " ").first ?? "") reads failed); next try on the next refresh.",
+                    "Prüfung der Build-Auslöser gerade nicht möglich (\(r.detail.split(separator: " ").first ?? "") Abrufe gescheitert); neuer Versuch beim nächsten Aktualisieren."),
+                  systemImage: "arrow.clockwise.circle").font(.caption).foregroundStyle(.secondary)
         }
     }
 

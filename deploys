@@ -1661,6 +1661,21 @@ workflow_hits() {
 }
 par_fn workflow_hits b64d
 
+# trig_outage <rows> <reads>: three in four reads or more failed (network down, Mac busy), not one repo.
+trig_outage() {
+  jq -e --argjson n "$2" '(map(select(.kind == "unchecked")) | length) as $u | $u >= 3 and $u * 4 >= $n * 3' <<<"$1" >/dev/null
+}
+# trig_shown <rows> <reads> <unchecked keys of the run before>: an outage is one "retry" row instead
+# of a row per repo; a single "unchecked" row only when the same one failed on the run before too.
+trig_shown() {
+  if trig_outage "$1" "$2"; then
+    jq '(map(select(.kind == "unchecked")) | length) as $u
+      | map(select(.kind != "unchecked")) + [{kind:"retry", where:"all", detail:"\($u) reads failed; next try on the next refresh"}]' <<<"$1"
+  else
+    jq --argjson p "$3" 'map(select(.kind != "unchecked" or ((.where + " " + .detail) as $k | $p | any(.[]; . == $k))))' <<<"$1"
+  fi
+}
+
 # ---------- Commands ----------
 
 # Sourced by tests/script-tests.sh: the functions above, no command.
@@ -4142,6 +4157,7 @@ case "${1:-} ${2:-}" in
     if [ -f "$( [ "${DEPLOYS_TESTING:-}" = 1 ] && echo "${DEPLOYS_SAVINGS_LIB:-$LIB_DIR/savings.sh}" || echo "$LIB_DIR/savings.sh")" ] && [ -f "$LIB_DIR/plan.sh" ]; then load_savings; vrate="$(sv_rate vercel)"; rrate="$(sv_rate render)"; fi
     # The builds are read for Vercel and Render only (their own extras, docs/PROVIDERS.md); the
     # workflows of every platform's repos are read.
+    trig_read() { rm -f "$tmp"/*.jsonl "$tmp"/r_*.out
     { if is_enabled vercel; then vercel_call "/v6/deployments?limit=100&since=$since" \
         | trig_vercel_rows "$vrate" || echo '{"kind":"unchecked","where":"vercel","detail":"not checkable: the deployments could not be read"}'; fi
       if provider_on render; then
@@ -4180,7 +4196,15 @@ case "${1:-} ${2:-}" in
         } | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$tmp"
         cat_all "$tmp"/*.jsonl
       fi
-    } | jq -s '.'
+    } | jq -s '.'; }
+    # Nearly every read failed (network down, Mac busy): one more try after a pause.
+    all="$(trig_read)"
+    # The reads: one per repo, plus the Vercel and Render lists.
+    trig_n() { echo $(( $(find "$tmp" -name '*.jsonl' | wc -l) + 2 )); }
+    trig_outage "$all" "$(trig_n)" && { sleep "${DEPLOYS_TRIGGERS_RETRY_S:-20}"; all="$(trig_read)"; }
+    seen="$CONFIG_DIR/triggers-unchecked.json"; prev="$(jq -c 'arrays' "$seen" 2>/dev/null || echo '[]')"
+    echo "$all" | jq -c '[.[] | select(.kind == "unchecked") | .where + " " + .detail]' > "$seen" 2>/dev/null || true
+    trig_shown "$all" "$(trig_n)" "$prev"
     rm -rf "$tmp" ;;
 
   "changed "*)
