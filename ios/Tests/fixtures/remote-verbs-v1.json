@@ -124,6 +124,16 @@
     ]
   },
   {
+    "verb": "session.new",
+    "class": "start",
+    "args": [
+      "repo",
+      "place",
+      "model",
+      "text"
+    ]
+  },
+  {
     "verb": "session.stop",
     "class": "session",
     "args": [

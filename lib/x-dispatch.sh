@@ -37,7 +37,7 @@
 # Settings: dispatch.json; what went out: dispatch-state.json (both in the config folder, only this user can read them).
 # Sourced by deploys; uses tasks_* (lib/x-tasks.sh), cloudfit_repo, repos_list, lg_snapshot, job_on, af_notify,
 # journal_add, atomic_write, require_write, die, die_usage, json.
-# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|status|set|schedule|plan] [--json]
+# x-command: dispatch | backlogs of your repos as one queue; bundled Claude sessions started when the Mac or an account has room; plan: a task list as 1 to 3 session briefs | deploys dispatch [list|tick|status|start|set|schedule|plan] [--json]
 
 # shellcheck source=lib/dispatchplan.sh
 declare -F dispatch_plan_main >/dev/null || ! [ -f "${BASH_SOURCE[0]%/*}/dispatchplan.sh" ] || . "${BASH_SOURCE[0]%/*}/dispatchplan.sh"
@@ -56,7 +56,7 @@ dispatch_conf() {
   { cat "$DISPATCH_FILE" 2>/dev/null || echo '{}'; } | jq -c '(if type == "object" then . else {} end) as $f
     | def n($k; $d; $max): ($f[$k] | if type == "number" and . >= 0 then ([floor, $max] | min) else $d end);
     {perSession: ([n("perSession"; 3; 3), 1] | max), cloudMax: n("cloudMax"; 25; 30), localMax: n("localMax"; 2; 8),
-     ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: ($f.model | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
+     ttlHours: ([n("ttlHours"; 6; 168), 1] | max), model: (($ENV.DISPATCH_MODEL // $f.model) | if type == "string" and test("^(haiku|sonnet|opus)$") then . else "sonnet" end),
      repos: [$f.repos[]? | strings],
      localTools: ([$f.localTools[]? | strings | select(test("^[A-Za-z]+(\\([^()]*\\))?$"))] | if length == 0 then $tools else . end)}' \
      --argjson tools "$DISPATCH_TOOLS" 2>/dev/null || echo '{"perSession":3,"cloudMax":25,"localMax":2,"ttlHours":6,"model":"sonnet","repos":[],"localTools":[]}'
@@ -268,6 +268,30 @@ dispatch_local() {
   printf '%s\n' "$st"
 }
 
+# dispatch_start <repo name> <place> <model> <text>: one dictated order (from the phone) as a session of its own, now.
+# The repo is the folder name of one of dispatch_repos; the load guard and localMax hold for local, an account's room for cloud.
+dispatch_start() {
+  local name="$1" place="$2" model="$3" text="$4" d="" r now st bid it conf run lmax
+  while IFS= read -r r; do [ -n "$r" ] && [ "${r##*/}" = "$name" ] && { d="$r"; break; }; done < <(dispatch_repos)
+  [ -n "$d" ] || die "No repo named $name in deploys repos."
+  now="$(dispatch_now)"; conf="$(dispatch_conf)"; st="$(dispatch_state)"
+  bid="$(printf '%s%s%s' "$now" "$name" "$text" | cksum | awk '{printf "%08x", $1}')"
+  it="$(jq -cn --arg id "ph$bid" --arg t "$text" '[{id: $id, text: $t, file: "the iPhone"}]')"
+  local slug; slug="$(dispatch_slug "$d")"
+  if [ "$place" = local ]; then
+    run="$(dispatch_running "$st" "$now" "$(jq -r .ttlHours <<<"$conf")")"; lmax="$(jq -r .localMax <<<"$conf")"
+    [ "$(jq -r .local <<<"$run")" -lt "$lmax" ] || die "$lmax sessions run on this Mac already."
+    r="$(dispatch_green)" || die "Not started: $r."
+    st="$(DISPATCH_MODEL="$model" dispatch_local "$bid" "$d" "$slug" "$it" "$st")"
+  else
+    [ -n "$slug" ] || die "$name has no GitHub remote; a cloud session needs one."
+    st="$(DISPATCH_MODEL="$model" dispatch_cloud "$bid" "$slug" "$it" "$st")"
+  fi
+  jq -e --arg b "$bid" '(.bundles // []) | any(.id == $b)' <<<"$st" >/dev/null || die "Not started: $(jq -r '.lastWhy // "unknown reason"' <<<"$st")."
+  printf '%s\n' "$(jq -c 'del(.lastWhy)' <<<"$st")" | dispatch_state_save
+  echo "Started a $place session on $name ($model): dc/$bid"
+}
+
 # dispatch_tick <dry>: hands out bundles while there is room. Prints JSON {started: [...], waiting: n, room: {...}}.
 dispatch_tick() {
   local dry="$1" conf st now q run per cmax lmax lfree cfree green gwhy bundles b out='[]' place n=0 lock
@@ -362,6 +386,21 @@ x_dispatch_main() {
         (if (.cooldown | length) > 0 then "Accounts at their limit: \(.cooldown | length)" else empty end),
         (.last | reverse[] | "  \(.at | strflocaltime("%m-%d %H:%M"))  \(.place)  \(.repo)  \(.tasks | length) item(s)\(if .session then "  \(.session)" elif .branch then "  \(.branch)" else "" end)")' <<<"$q"
       ;;
+    start)
+      local place="" model=sonnet text="" fromin=0
+      repo="${1:-}"; [ -n "$repo" ] || die_usage "Usage: deploys dispatch start <repo> --place local|cloud [--model haiku|sonnet|opus] --stdin --yes"; shift
+      while [ "$#" -gt 0 ]; do case "$1" in
+        --place) place="${2:-}"; shift ;; --model) model="${2:-}"; shift ;; --stdin) fromin=1 ;; --yes|-y) yes=1 ;;
+        *) die_usage "Usage: deploys dispatch start <repo> --place local|cloud [--model haiku|sonnet|opus] --stdin --yes" ;; esac; shift; done
+      [[ "$repo" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || die_usage "A repo is named by its folder name."
+      case "$place" in local|cloud) ;; *) die_usage "--place local|cloud" ;; esac
+      case "$model" in haiku|sonnet|opus) ;; *) die_usage "--model haiku|sonnet|opus" ;; esac
+      [ "$yes" = 1 ] || die_usage "deploys dispatch start starts a Claude session: add --yes."
+      [ "$fromin" = 1 ] || die_usage "The order comes on stdin: --stdin."
+      text="$(cat)"; [ -n "$text" ] || die_usage "The order is empty."
+      [ "$(jq -rn --arg t "$text" '$t | length')" -le 2000 ] || die_usage "The order is longer than 2000 characters."
+      require_write "dispatch start"
+      dispatch_start "$repo" "$place" "$model" "$text" ;;
     set) dispatch_set "$@" ;;
     plan) declare -F dispatch_plan_main >/dev/null || die "dispatch plan needs lib/dispatchplan.sh next to deploys."; dispatch_plan_main "$@" ;;
     schedule)
@@ -374,6 +413,6 @@ x_dispatch_main() {
           if [ "${json:-0}" = 1 ]; then jq -n --argjson on "$on" '{scheduled: $on}'; elif [ "$on" = true ]; then echo on; else echo off; fi ;;
         *) die_usage "Usage: deploys dispatch schedule on|off|status [--json]" ;;
       esac ;;
-    *) die_usage "Usage: deploys dispatch [list|tick|status|set|schedule|plan] [--json]" ;;
+    *) die_usage "Usage: deploys dispatch [list|tick|status|start|set|schedule|plan] [--json]" ;;
   esac
 }

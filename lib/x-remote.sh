@@ -24,7 +24,7 @@
 # Sourced by deploys; uses SELF, CONFIG_DIR, die, die_usage, atomic_write, err_mask, file_lock, file_unlock, json.
 # x-command: remote | what the iPhone app may ask this Mac to do: signed commands, fixed verbs, classes you switch on or off | deploys remote verbs|exec [--dry-run]|pair|devices|unpair|classes|journal [--json]
 
-RM_CLASSES="read session ops live shell screen control"
+RM_CLASSES="read session start ops live shell screen control"
 RM_MAX_AGE=300
 RM_SKEW=60
 RM_JOBS="prs prs-cloud autofix autofix-persist guard loadguard tasks nightly morning evening"
@@ -45,6 +45,7 @@ rm_verb_info() {
     session.list) echo "session -" ;;
     session.show|session.stop) echo "session session" ;;
     session.send) echo "session session,text" ;;
+    session.new) echo "start repo,place,model,text" ;;
     prs.run|speed.on|speed.off|sim.test|feed.refresh) echo "ops -" ;;
     control.abort) echo "ops session" ;;
     autofix.dismiss) echo "ops platform,project" ;;
@@ -56,7 +57,7 @@ rm_verb_info() {
     *) return 1 ;;
   esac
 }
-RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback"
+RM_VERBS="status list changed prs speed.status freeze.status phone-feed jobs doctor perf.status failing sim.status local-sessions remote.journal diagnose why explain error-kind logs session.list session.show session.send session.new session.stop prs.run speed.on speed.off sim.test feed.refresh control.abort autofix.dismiss jobs.set shell.run screen.open screen.close deploy rollback"
 
 # rm_argv <verb> <args JSON>: the fixed argv (one word a line, after "deploys"); the text of a message is not in it (stdin).
 rm_argv() {
@@ -87,6 +88,7 @@ rm_argv() {
     session.list) printf '%s\n' control list --json ;;
     session.show) printf '%s\n' control show "$s" --json ;;
     session.send) printf '%s\n' control send "$s" --stdin ;;
+    session.new) printf '%s\n' dispatch start "$(jq -r '.repo' <<<"$a")" --place "$(jq -r '.place' <<<"$a")" --model "$(jq -r '.model' <<<"$a")" --stdin --yes ;;
     session.stop) printf '%s\n' control send "$s" --stop --stdin ;;
     prs.run) printf '%s\n' prs run --yes ;;
     speed.on) printf '%s\n' speed on ;;
@@ -111,6 +113,9 @@ rm_arg_ok() {
     id) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$ ]] ;;
     name) case " $RM_JOBS " in *" $2 "*) true ;; *) false ;; esac ;;
     lines) [ "$2" = 50 ] || [ "$2" = 100 ] || [ "$2" = 200 ] ;;
+    repo) [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] ;;
+    place) [ "$2" = local ] || [ "$2" = cloud ] ;;
+    model) [ "$2" = haiku ] || [ "$2" = sonnet ] || [ "$2" = opus ] ;;
     state) [ "$2" = on ] || [ "$2" = off ] ;;
     command) [ -n "$2" ] && [ "$(jq -rn --arg t "$2" '$t | length')" -le 500 ] ;;
     text) [ -n "$2" ] && [ "$(jq -rn --arg t "$2" '$t | length')" -le 2000 ] ;;
@@ -121,7 +126,7 @@ rm_arg_ok() {
 # --- classes, devices, journal -------------------------------------------------------------------------------------
 rm_class_on() {  # rm_class_on <class>
   local v; v="$(jq -r --arg c "$1" '.[$c] | if . == null then empty else tostring end' "$(rm_dir)/classes.json" 2>/dev/null)"
-  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != shell ] && [ "$1" != screen ] && [ "$1" != control ]; fi
+  if [ -n "$v" ]; then [ "$v" = true ]; else [ "$1" != live ] && [ "$1" != start ] && [ "$1" != shell ] && [ "$1" != screen ] && [ "$1" != control ]; fi
 }
 rm_classes_json() {
   local c o="{}"
@@ -327,7 +332,7 @@ x_remote_exec() {
   argv="$(rm_argv "$verb" "$args" | jq -R . | jq -sc .)"
   [ "$verb" != shell.run ] || argv='["/bin/bash","-c","(the command)"]'
   if [ "$dry" = 1 ]; then rm_result "$id" dry-run "" null "$argv"; return 0; fi
-  case "$verb" in session.send) text="$(jq -r '.text' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
+  case "$verb" in session.send|session.new) text="$(jq -r '.text' <<<"$args")" ;; session.stop) text="Please stop and report." ;; esac
   if [ "$verb" = shell.run ]; then
     out="$(rm_shell_run "$(jq -r '.command' <<<"$args")")" || rc=$?
     # the journal of this class names the command (masked): that is the point of a journal here

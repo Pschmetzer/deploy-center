@@ -14,7 +14,7 @@ struct RemoteView: View {
             Section {
                 if let t = box.macSeen {
                     LabeledContent(L("Mac last seen", "Mac zuletzt gesehen")) { Text(t, style: .relative) }
-                    ForEach(["read", "session", "ops", "live", "shell"], id: \.self) { c in
+                    ForEach(["read", "session", "start", "ops", "live", "shell"], id: \.self) { c in
                         LabeledContent(c) { Text((box.macClasses[c] ?? false) ? L("on", "an") : L("off", "aus")).foregroundStyle(.secondary) }
                     }
                 } else {
@@ -36,6 +36,7 @@ struct RemoteView: View {
             }
             Section(L("Claude sessions", "Claude-Sessions")) {
                 NavigationLink(L("Sessions on the Mac", "Sessions auf dem Mac")) { RemoteSessionsView() }
+                NavigationLink(L("Start a new session", "Neue Session starten")) { RemoteNewSessionView() }
             }
             Section(L("Troubleshooting and more", "Fehlersuche und mehr")) {
                 Button { Task { await box.send("diagnose", title: L("Diagnostic bundle", "Diagnose-Paket")) } } label: {
@@ -125,6 +126,42 @@ struct RemoteSessionsView: View {
         }
         .confirmationDialog(L("Ask this session to stop?", "Diese Session bitten zu stoppen?"), isPresented: Binding(get: { confirmStop != nil }, set: { if !$0 { confirmStop = nil } }), titleVisibility: .visible) {
             Button(L("Stop", "Stoppen"), role: .destructive) { if let t = confirmStop { Task { await box.send("session.stop", ["session": t.id], title: t.title) } }; confirmStop = nil }
+        }
+    }
+}
+
+/// Package 9: a new Claude session on the Mac or in the cloud with a dictated order (the keyboard's microphone fills the field).
+/// The repo is a folder name of `deploys repos`; the class `start` is off on the Mac until the person switches it on.
+struct RemoteNewSessionView: View {
+    @ObservedObject private var box = RemoteOutbox.shared
+    @State private var repo = ""
+    @State private var place = "cloud"
+    @State private var model = "sonnet"
+    @State private var text = ""
+    @State private var confirm = false
+    private var ready: Bool { RemoteCommand.shapeOK("repo", repo) && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.unicodeScalars.count <= 2000 }
+    var body: some View {
+        Form {
+            Section(L("Repo", "Repo")) {
+                TextField(L("Folder name of the repo", "Ordnername des Repos"), text: $repo).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            Section(L("Where and how", "Wo und womit")) {
+                Picker(L("Where", "Wo"), selection: $place) { Text(L("Cloud", "Cloud")).tag("cloud"); Text(L("This Mac", "Dieser Mac")).tag("local") }.pickerStyle(.segmented)
+                Picker(L("Model", "Modell"), selection: $model) { Text("Haiku").tag("haiku"); Text("Sonnet").tag("sonnet"); Text("Opus").tag("opus") }.pickerStyle(.segmented)
+            }
+            Section {
+                TextField(L("The order (tap the microphone on the keyboard to dictate)", "Der Auftrag (zum Diktieren das Mikrofon der Tastatur tippen)"), text: $text, axis: .vertical).lineLimit(4...12)
+            } footer: { Text(L("It opens a branch and a pull request; nothing is merged or deployed. A session on the Mac starts only while the load is green.",
+                               "Es entsteht ein Branch und ein Pull Request; nichts wird gemergt oder deployt. Eine Session am Mac startet nur bei grüner Last.")) }
+            Section { Button(L("Start", "Starten")) { confirm = true }.disabled(!ready) }
+            if let e = box.problem { Section { Text(e).foregroundStyle(.red) } }
+        }
+        .navigationTitle(L("New session", "Neue Session"))
+        .confirmationDialog(L("Start this session?", "Diese Session starten?"), isPresented: $confirm, titleVisibility: .visible) {
+            Button(L("Start", "Starten")) {
+                let args = ["repo": repo, "place": place, "model": model, "text": text]
+                Task { if await box.send("session.new", args, title: L("New session: ", "Neue Session: ") + repo) != nil { text = "" } }
+            }
         }
     }
 }

@@ -12,7 +12,7 @@ fake="$tmp/fake-deploys"; calls="$tmp/calls"
 cat > "$fake" <<'F'
 #!/bin/bash
 printf '%s\n' "$*" >> "$CALLS"
-[ "$1" = control ] && [ "$2" = send ] && { printf 'stdin:' >> "$CALLS"; cat >> "$CALLS"; echo >> "$CALLS"; }
+{ [ "$1" = control ] && [ "$2" = send ]; } || { [ "$1" = dispatch ] && [ "$2" = start ]; } && { printf 'stdin:' >> "$CALLS"; cat >> "$CALLS"; echo >> "$CALLS"; }
 [ "$1" = freeze ] && echo "${FAKE_FREEZE:-{\"closedNow\":false\}}"
 [ "$1" = secrets ] && exit "${FAKE_SECRETS:-0}"
 [ "$1" = boom ] && exit 7
@@ -28,7 +28,7 @@ expect "nothing paired yet" "$(cli remote devices --json)" "[]"
 cli remote pair phone-a --name "Test phone" --fingerprint "$fp" < "$k/pub.pem" >/dev/null
 expect "paired" "$(cli remote devices --json | jq -c '[.[] | [.id, .name, .seq]]')" '[["phone-a","Test phone",0]]'
 # --- classes: read, session, ops on; live off ---
-expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"ops":true,"live":false,"shell":false,"screen":false,"control":false}'
+expect "default classes" "$(cli remote classes --json)" '{"read":true,"session":true,"start":false,"ops":true,"live":false,"shell":false,"screen":false,"control":false}'
 # mk <id> <seq> <verb> <args> [pin] [iat] [exp] [dev]: the envelope, signed with the phone's key
 mk() {
   local c sg key="$k/priv.pem"
@@ -200,6 +200,18 @@ o="$(DEPLOYS_REMOTE_SHELL_TIMEOUT=1 mk "id-sh$i" $((now+i)) shell.run "$(sh_cmd 
 expect "time limit: quick, output kept, said so" "$([ $((SECONDS - start)) -lt 12 ] && echo quick):$(jq -r .output <<<"$o" | head -1):$(jq -r .output <<<"$o" | grep -c 'ended after 1 seconds')" "quick:first:1"
 sleep 0.3; expect "time limit: no child left running" "$(pgrep -f 'sleep 4[78]' >/dev/null && echo left || echo none)" "none"
 cli remote classes set shell off >/dev/null
+# --- session.new: the class start is off until switched on; the order goes over stdin to `dispatch start`
+new_args='{"repo":"demo-app","place":"cloud","model":"haiku","text":"Fix the typo in the README"}'
+expect "start is off by default" "$(mk id-000020 $((now+90001)) session.new "$new_args" | run | st)" "rejected:the class start is switched off on this Mac"
+cli remote classes set start on >/dev/null
+: > "$calls"; o="$(mk id-000021 $((now+90002)) session.new "$new_args" | run)"
+expect "session.new runs" "$(st <<<"$o")" "done:"
+expect "session.new argv is fixed" "$(jq -c .argv <<<"$o")" '["dispatch","start","demo-app","--place","cloud","--model","haiku","--stdin","--yes"]'
+expect "the order goes over stdin" "$(cat "$calls")" "dispatch start demo-app --place cloud --model haiku --stdin --yes
+stdin:Fix the typo in the README"
+expect "a bad place is refused" "$(mk id-000022 $((now+90003)) session.new '{"repo":"demo-app","place":"moon","model":"haiku","text":"x"}' | run | st)" "rejected:argument place has no valid value"
+expect "a bad model is refused" "$(mk id-000023 $((now+90004)) session.new '{"repo":"demo-app","place":"cloud","model":"gpt","text":"x"}' | run | st)" "rejected:argument model has no valid value"
+cli remote classes set start off >/dev/null
 missing=""; for v in $(cli remote verbs --json | jq -r '.[].verb'); do grep -q "\"$v\":" ios/App/RemoteCommandsView.swift || missing="$missing $v"; done
 expect "every verb has its words in the phone's list" "$missing" ""
 exit "$fails"

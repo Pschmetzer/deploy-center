@@ -6,10 +6,10 @@ import CryptoKit
 
 /// A class of verbs; the Mac switches each on or off. `live` is off until the person switches it on.
 public enum RemoteClass: String, CaseIterable, Codable, Sendable {
-    case read, session, ops, live, shell, screen, control
+    case read, session, start, ops, live, shell, screen, control
     /// From `session` on the phone asks for Face ID before it signs.
     public var needsFaceID: Bool { self != .read }
-    public var onByDefault: Bool { ![.live, .shell, .screen, .control].contains(self) }
+    public var onByDefault: Bool { ![.live, .start, .shell, .screen, .control].contains(self) }
 }
 
 /// One verb: the class, the arguments by name. The table is the Mac's (`deploys remote verbs --json`, fixture remote-verbs-v1.json).
@@ -24,7 +24,7 @@ public struct RemoteVerb: Equatable, Sendable {
         ("remote.journal", .read, []), ("diagnose", .read, []),
         ("why", .read, ["project"]), ("explain", .read, ["project"]), ("error-kind", .read, ["project"]), ("logs", .read, ["project", "lines"]),
         ("session.list", .session, []), ("session.show", .session, ["session"]), ("session.send", .session, ["session", "text"]),
-        ("session.stop", .session, ["session"]),
+        ("session.stop", .session, ["session"]), ("session.new", .start, ["repo", "place", "model", "text"]),
         ("prs.run", .ops, []), ("speed.on", .ops, []), ("speed.off", .ops, []), ("sim.test", .ops, []), ("feed.refresh", .ops, []),
         ("control.abort", .ops, ["session"]),
         ("autofix.dismiss", .ops, ["platform", "project"]), ("jobs.set", .ops, ["name", "state"]),
@@ -88,6 +88,9 @@ public struct RemoteCommand: Equatable, Sendable {
     public static func shapeOK(_ name: String, _ value: String) -> Bool {
         switch name {
         case "session": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+        case "repo": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+        case "place": return value == "local" || value == "cloud"
+        case "model": return ["haiku", "sonnet", "opus"].contains(value)
         case "project", "platform": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$")
         case "sha": return matches(value, "^[0-9a-f]{7,40}$")
         case "id": return matches(value, "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")

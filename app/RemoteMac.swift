@@ -133,7 +133,7 @@ final class RemoteModel: ObservableObject {
 
 struct RemoteSettings: View {
     @ObservedObject private var m = RemoteModel.shared
-    private let order = ["read", "session", "ops", "live", "shell", "screen", "control"]
+    private let order = ["read", "session", "start", "ops", "live", "shell", "screen", "control"]
     @State private var askShell = false
 
     var body: some View {
@@ -162,7 +162,7 @@ struct RemoteSettings: View {
                 }
                 Text(L("What the iPhone may do", "Was das iPhone darf")).font(.subheadline.bold())
                 ForEach(order, id: \.self) { c in
-                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "shell", "screen", "control"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
+                    Toggle(isOn: Binding(get: { m.classes[c] ?? !["live", "start", "shell", "screen", "control"].contains(c) }, set: { v in if c == "shell" && v { askShell = true } else { Task { await m.setClass(c, on: v) } } })) {
                         VStack(alignment: .leading) { Text(Self.title(c)); Text(Self.detail(c)).font(.caption).foregroundStyle(.secondary) }
                     }
                 }
@@ -179,6 +179,7 @@ struct RemoteSettings: View {
         switch c {
         case "read": return L("Look (status, lists)", "Ansehen (Status, Listen)")
         case "session": return L("Claude sessions (read, message, stop)", "Claude-Sessions (ansehen, Nachricht, stoppen)")
+        case "start": return L("Start Claude sessions (new work on this Mac or in the cloud)", "Claude-Sessions starten (neue Arbeit am Mac oder in der Cloud)")
         case "ops": return L("Operations (merge PRs, speed mode, autofix)", "Betrieb (PRs mergen, Speed-Modus, Autofix)")
         case "shell": return L("Free commands (a terminal on the iPhone)", "Freie Befehle (ein Terminal am iPhone)")
         case "screen": return L("Share the screen (the iPhone watches this Mac)", "Bildschirm teilen (das iPhone sieht diesen Mac)")
@@ -193,6 +194,8 @@ struct RemoteSettings: View {
                            "Aus, bis du es einschaltest, und nur mit eingeschaltetem Bildschirm. Braucht Bedienungshilfen für Deploy Center in den Systemeinstellungen.")
         : c == "shell" ? L("Off unless you switch it on. Runs as you, with a time limit; every command is in the journal. Face ID on the phone for each.",
                          "Aus, bis du es einschaltest. Läuft als du, mit Zeitlimit; jeder Befehl steht im Journal. Face ID am iPhone für jeden.")
+        : c == "start" ? L("Off unless you switch it on. A dictated order becomes a session that opens a pull request; it never merges or deploys. Face ID on the phone for each.",
+                         "Aus, bis du es einschaltest. Ein diktierter Auftrag wird eine Session, die einen Pull Request öffnet; sie mergt und deployt nie. Face ID am iPhone für jeden.")
         : c == "live" ? L("Off unless you switch it on. Needs a pin, an open deploy window and no secret in the waiting lines.",
                         "Aus, bis du es einschaltest. Braucht eine Pin, ein offenes Deploy-Fenster und kein Geheimnis in den wartenden Zeilen.")
                     : L("The iPhone asks for Face ID from sessions on.", "Das iPhone verlangt ab Sessions Face ID.")

@@ -1,0 +1,1 @@
+- The iPhone can start a new Claude session on the Mac or in the cloud with a dictated order (Settings → Mac remote → Start a new session). New class `start`, off until you switch it on on the Mac; the CLI is `deploys dispatch start`.

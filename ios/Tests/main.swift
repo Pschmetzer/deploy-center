@@ -1482,6 +1482,9 @@ do {
     check(gate([], raw: Data([0, 0, 0, 0, 2])) == .close && gate([], raw: Data("GET / HTTP/1.1\r\n\r\n".utf8)) == .close, "screen gate: bytes that are no message close the connection")
     check(gate([(.auth, Data(repeating: 65, count: ScreenGate.maxBytes))]) == .close, "screen gate: a big sign-in closes the connection")
     check(RemoteVerb.named("screen.open")?.cls == .screen && RemoteClass.screen.needsFaceID && !RemoteClass.screen.onByDefault && !RemoteClass.control.onByDefault, "screen: opening needs Face ID and is off by default")
+    check(RemoteVerb.named("session.new")?.cls == .start && !RemoteClass.start.onByDefault && RemoteClass.start.needsFaceID, "start: session.new is off by default, with Face ID")
+    check((try? RemoteCommand.make(dev: "d", seq: 1, now: 1000, verb: "session.new", args: ["repo": "demo-app", "place": "cloud", "model": "haiku", "text": "Fix the README"])) != nil
+          && (try? RemoteCommand.make(dev: "d", seq: 1, now: 1000, verb: "session.new", args: ["repo": "demo-app", "place": "moon", "model": "haiku", "text": "x"])) == nil, "start: the place must be local or cloud")
 }
 
 // IDEEN-74 (iPhone UI): the logic behind the view points, one file per part.
