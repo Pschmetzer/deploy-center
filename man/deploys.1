@@ -465,7 +465,7 @@ seconds a scan or fix waits for the lock of a repo clone that a running process 
 fixes one scan may hand over (default 5)
 .TP
 .B DEPLOYS_SCAN_MODEL
-the model of a scan (default Haiku); runs that repair code (autofix, conflicts, red checks) default to Sonnet. Per kind: models.json in the config folder, {"scan":…,"autofix":…,"conflicts":…,"checkfix":…}
+the model of a scan (default Haiku); runs that repair code (autofix, conflicts, red checks) default to Sonnet, or to this variable when it is set. Per kind: models.json in the config folder, {"scan":…,"autofix":…,"conflicts":…,"checkfix":…}
 .TP
 .B DEPLOYS_SCAN_DIR
 where scan results are kept (default scan/ in the config folder)
@@ -496,6 +496,9 @@ the Railway environment a service stands for (default production, else the proje
 .TP
 .B DEPLOYS_RENDER_NAME_TTL
 seconds the Render name list is kept (default 60)
+.TP
+.B DEPLOYS_RENDER_ANY_SHA
+set to 1: render deploy \-\-sha also takes a commit that is not on the service's branch (default: refused)
 .TP
 .B DEPLOYS_NETLIFY_RULE_TTL
 seconds between two reads of a Netlify site's build rule (default 600)

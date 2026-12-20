@@ -71,6 +71,15 @@ identity_file() {
   else echo '{}'; fi
 }
 
+# identity_policy_file: the team file for the deploy gates (breakGlassTeams, requireSignedCommits, requireTicket, cooldown):
+# only the shared files of the remembered repos, never ./deploy-center.json of the current folder, which a checkout of
+# the code to deploy could carry. Empty object when none.
+identity_policy_file() {
+  if declare -F team_sources >/dev/null 2>&1; then
+    team_sources 2>/dev/null | jq -c 'reduce (.[] | .config // empty | select(type == "object")) as $c ({}; . * $c)' 2>/dev/null || echo '{}'
+  else echo '{}'; fi
+}
+
 # identity_teams <login>: the login's teams as a JSON list of "@org/slug", kept an hour; null when gh cannot read them.
 identity_teams() {
   local login="$1" f t
@@ -134,7 +143,7 @@ identity_gate() {
 # file has breakGlassTeams and the login is no admin and in none of them.
 identity_force_ok() {
   local f teams ok
-  f="$(identity_file "")"
+  f="$(identity_policy_file)"
   [ "$(jq '(.breakGlassTeams // []) | length' <<<"$f" 2>/dev/null || echo 0)" -gt 0 ] || return 0
   teams="$(identity_teams "$1")"
   ok="$(jq -n --argjson file "$f" --arg login "$1" --argjson teams "$teams" "$IDENTITY_ROLE_JQ"'break_glass($file; role_of($file; $login; $teams).role; $teams)')"
@@ -145,7 +154,7 @@ identity_force_ok() {
 # identity_signed_ok <project> <owner/repo> <sha or branch>: with "requireSignedCommits", the commit to deploy must be
 # verified on GitHub; called by team_gate. Not readable is not "signed": the deploy stops (--force goes past it).
 identity_signed_ok() {
-  [ "$(identity_file "" 2>/dev/null | jq -r '.requireSignedCommits // false' 2>/dev/null)" = true ] || return 0
+  [ "$(identity_policy_file 2>/dev/null | jq -r '.requireSignedCommits // false' 2>/dev/null)" = true ] || return 0
   [ -z "${DEPLOYS_FORCE_REASON:-}" ] || return 0
   [ -n "$2" ] || die "$1: deploy-center.json requires signed commits, but no GitHub repo is known for it"
   local v; v="$(gh api "repos/$2/commits/${3:-main}" --jq '.commit.verification.verified' 2>/dev/null | head -n 1)"

@@ -3,7 +3,7 @@
 #
 #   deploys actions-audit [--repo <owner/repo>]... [--exit-zero] [--json]
 #
-# For each project's GitHub repo (or each --repo), the files in .github/workflows (at most 30) are read with gh and
+# For each project's GitHub repo (or each --repo), every .yml/.yaml file in .github/workflows (no limit) is read with gh and
 # searched line by line. Problems: `permissions: write-all`; `pull_request_target` together with a checkout of the pull
 # request's own code (the "pwn request": untrusted code runs with the repo's secrets); and untrusted text from an
 # event (an issue or pull request title or body, a branch name, a commit message) put straight into a `run:` script,

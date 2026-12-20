@@ -69,7 +69,7 @@ change_rules_from() {
 change_gate() {
   local p="$2" repo="$3" ref="${4:-main}" rules need cool t c msg at now
   CHANGE_PROJECT="$p"; CHANGE_REPO="$repo"   # change_seal names the repo on this deploy's journal lines (for sod)
-  if ! rules="$(change_rules_from "$(identity_file "" 2>/dev/null || echo '{}')" "$p" 2>/dev/null)"; then
+  if ! rules="$(change_rules_from "$(identity_policy_file 2>/dev/null || echo '{}')" "$p" 2>/dev/null)"; then
     [ -n "${DEPLOYS_FORCE_REASON:-}" ] && return 0
     die "$p: the rules in deploy-center.json could not be read (requireTicket, cooldownMinutes). Fix the file (deploys policy rules), or deliberately: --force \"reason\". Nothing was started."
   fi
@@ -101,13 +101,13 @@ change_gate() {
 change_entries() { if [ -s "$TEAM_JOURNAL" ]; then jq -cRs '[split("\n")[] | fromjson? | select(type == "object")]' < "$TEAM_JOURNAL"; else echo '[]'; fi; }
 
 # change_breakglass_from <entries> <now> <hours>: [{id, at, project, by, reason, ticket, ageHours, overdue, notes:[…]}] of
-# the --force entries; a followup entry with ref = the id is its note. The id is the line's time and project. Pure.
+# the --force entries; a followup entry with ref = the id (or an ack of `deploys team ack`, ref = its at) is its note. The id is the line's time and project. Pure.
 change_breakglass_from() {
   jq -c --argjson now "$2" --argjson h "$3" '. as $all
-    | [$all[] | select(.kind == "followup")] as $f
+    | [$all[] | select(.kind == "followup" or .kind == "ack")] as $f
     | [$all[] | select(.kind == "forced") | ("\(.at)-\(.project // "")") as $id
        | {id:$id, at, project:(.project // ""), by:(.by // ""), reason:(.reason // ""), ticket:(.ticket // null),
-          ageHours:((($now - .at) / 3600) | floor), notes:[$f[] | select(.ref == $id) | {at, by:(.by // ""), note}]}
+          ageHours:((($now - .at) / 3600) | floor), notes:[. as $e | $f[] | select(.ref == $id or (.kind == "ack" and .ref == $e.at and (.project // "") == ($e.project // ""))) | {at, by:(.by // ""), note}]}
        | . + {open:((.notes | length) == 0)} | . + {overdue:(.open and .ageHours >= $h)}]' <<< "$1"
 }
 

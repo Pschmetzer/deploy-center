@@ -51,7 +51,7 @@ x_env_check_main() {
   done
   [ -n "$p" ] || die_usage "Usage: deploys env-check <project> [--json]"
   safe_name "$p"; resolve "$p"; p="$PNAME"
-  if ! declare -F "${PLAT}_env_names" >/dev/null; then
+  if [ "$PLAT" = hook ] || ! declare -F "${PLAT}_env_names" >/dev/null; then
     if [ "${json:-0}" = 1 ]; then jq -nc --arg p "$p" --arg pl "$PLAT" '{project:$p, platform:$pl, exposed:false}'
     else echo "$(meta_str "$PLAT" label) does not list environment variables here: nothing to compare."; fi
     return 0

@@ -141,13 +141,14 @@ perf_clean_main() {
 
 # perf_reap_list <level>: JSON [{pid, class, verdict, auto, reason, ageS, mb, pids, folder, key, args}].
 perf_reap_list() {
-  local lvl="${1:-green}" conf rows roots now cpu fac=1
+  local lvl="${1:-green}" conf rows roots now cpu jobs fac=1
   conf="$(perf_conf)"; now="$(perf_now)"
+  jobs="$(perf_src launchctl launchctl list | awk 'NR > 1 && $1 ~ /^[0-9]+$/ {print $1}' | tr '\n' ' ')"   # a launchd job is never an orphan
   [ "$lvl" = yellow ] && fac=0.6
   [ "$lvl" = red ] && fac=0.35
   cpu="$PERF_DIR/cpu.tsv"; mkdir -p "$PERF_DIR" 2>/dev/null; [ -f "$cpu" ] || : > "$cpu"
   rows="$( { cat "$cpu"; echo "@@"; perf_src psr ps -U "$(id -u)" -o pid=,ppid=,etime=,rss=,stat=,time=,tty=,args=; } \
-    | awk -v prot="$PERF_PROTECT_RE|/deploys( |$)|lib/perf\\.sh" -v now="$now" -v sess="$(perf_session_cwds 2>/dev/null | tr '\n' '\t')" \
+    | awk -v prot="$PERF_PROTECT_RE|/deploys( |$)|lib/perf\\.sh" -v now="$now" -v sess="$(perf_session_cwds 2>/dev/null | tr '\n' '\t')" -v jobs=" $jobs" \
       -v c="$(jq -r '(.reap // {}) as $r | [($r.limitMin // 45), ($r.hardLimitMin // 90), ($r.stallMin // 15), ($r.stallMB // 500), ($r.devserverIdleMin // 120)] | map(tostring) | join(" ")' <<<"$conf")" \
       -v per="$(jq -r '((.reap // {}).perCommand // {}) | to_entries | map("\(.key)=\(.value)") | join(",")' <<<"$conf")" \
       -v f="$fac" -v cpuf="$cpu.new" "$PERF_AWK_FN"'
@@ -170,7 +171,7 @@ perf_reap_list() {
     function tcpu(p,   k, m, i, s) { s = CPU[p]; m = split(kids[p], k, " "); for (i = 1; i <= m; i++) s += tcpu(k[i]); return s }
     function lim(x, floor) { x = x * f; return x < floor ? floor : x }
     END { split(c, L, " "); lim1 = lim(L[1], 15); np = split(per, pc, ","); for (i = 1; i <= np; i++) { split(pc[i], kv, "="); PER[kv[1]] = kv[2] }
-      for (j = 1; j <= n; j++) { p = order[j]; k = C[p]; if (k == "" || A[p] ~ prot || ST[p] ~ /T/) continue
+      for (j = 1; j <= n; j++) { p = order[j]; k = C[p]; if (k == "" || A[p] ~ prot || ST[p] ~ /T/ || index(jobs, " " p " ") > 0) continue
         # the topmost of its class; nothing under an editor, a debugger or a protected process
         up = 0; bad = 0; live = 0; q = P[p]; h = 0
         while (q > 1 && h < 40) { if (C[q] == k) up = 1
