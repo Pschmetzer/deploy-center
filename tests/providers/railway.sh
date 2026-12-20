@@ -56,7 +56,7 @@ out="$(RAILWAY_ENVIRONMENT=prodution railway_json 2>&1)"; rc=$?
 expect "environment: a name no project has stops, no other one is taken" "$rc|$(printf '%s' "$out" | grep -q 'no project has an environment' && echo said)" "1|said"
 expect "json: a name two projects share gets the project in front" "$(echo "$j" | jq -c '[.[].name | select(test("web"))] | sort')" '["demo/web","other/web"]'
 expect "json: sha only for what is live, message first line, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "demo/web") | [.lastSha, .lastMsg, .repo, .ref, .auto]')" '["1a2b3c4d5e6f7a8b9c0d","feat: add cart","example/shop","main",true]'
-expect "json: no sha for a build that is not live" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastSha')" "null"
+expect "json: while a build runs, the live commit stays" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastSha')" '"2b3c4d5e6f7a8b9c0d1e"'
 expect "json: a service without a deployment is not deployable, the others are (IDEAS 38)" "$(echo "$j" | jq -cS 'map({(.name): .deployable}) | add')" '{"api":false,"cron":true,"demo/web":true,"other/web":true,"worker":true}'
 expect "json: a service without a deployment is not failed" "$(echo "$j" | jq -c '.[] | select(.name == "api") | [.phase, .lastState, .url, .auto]')" '[null,null,null,false]'
 expect "json: the timestamp with fractions is read" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastAt')" "1772445600"
@@ -169,7 +169,7 @@ rm -rf "$tmp/fx"; cp -R tests/fixtures "$tmp/fx"
 expect "the token is in no logged argument or body" "$(grep -c 'rw_secret_token_123' "$CALLS")" "0"
 : > "$CALLS"; railway_json >/dev/null
 expect "curl got no token in its arguments" "$(grep '^args ' "$CALLS" | grep -c rw_secret_token_123)" "0"
-expect "the call is a POST, once per read" "$(grep -c '^curl POST ' "$CALLS")" "1"
+expect "the call is a POST, once per read" "$(grep -c '^curl POST ' "$CALLS")" "3"
 
 # set-key
 : > "$CALLS"

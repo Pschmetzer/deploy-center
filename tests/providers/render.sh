@@ -193,6 +193,9 @@ expect "list: a table of the services" "$(head -n 1 <<<"$out" | tr -s ' ')" "NAM
 expect "list: auto-deploy as Render says it" "$(grep '^web ' <<<"$out" | tr -s ' ')" "web web_service off active"
 # forget-key: `security` is a stand-in that only logs; the key in the environment is left alone and named.
 printf '#!/bin/bash\necho "security $*" >> "$CALLS"\n[ "$5" = deploy-center-render ]\n' > "$tmp/bin/security"
+printf '#!/bin/bash\necho "gh $*" >> "$CALLS"\necho diverged\n' > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+out="$(lib '(render_deploy_json srv-a --sha abc1234); echo rc=$?')"
+expect "deploy --sha: a commit that is not on the branch starts nothing" "$(echo "$out" | tail -n 1):$(grep -c 'compare/main...abc1234' "$CALLS"):$(grep -c '^call POST' "$CALLS")" "rc=1:1:0"
 out="$(lib 'render_cli_forget_key')"
 expect "forget-key: both keychain names are asked" "$(grep -c '^security delete-generic-password -a .* -s \(deploy-center-render\|render-api-key\)$' "$CALLS")" 2
 expect "forget-key: says it was removed, and that the variable is still set" "$(echo "$out" | tr '\n' '|')" "Render key removed from the keychain.|RENDER_API_KEY is still set in the environment.|"

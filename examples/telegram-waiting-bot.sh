@@ -99,11 +99,13 @@ offset="$(cat "$state" 2>/dev/null || echo 0)"; case "$offset" in ''|*[!0-9]*) o
 while :; do
   updates="$(api getUpdates "$(jq -nc --argjson o "$offset" '{offset:$o, timeout:50, allowed_updates:["message"]}')")" || { case "$updates" in ''|*[!0-9]*) updates=10 ;; esac; [ "$updates" -le 120 ] || updates=120; sleep "$updates"; continue; }
   while IFS= read -r u; do
-    offset="$(( $(jq -r '.update_id' <<<"$u") + 1 ))"; printf '%s' "$offset" > "$state"
+    offset="$(( $(jq -r '.update_id' <<<"$u") + 1 ))"
     r="$(reply_to "$u")"
     # Telegram refuses more than 4096 characters (HTTP 400): a longer answer is cut, with a note.
     r="$(jq -rn --arg t "$r" '$t | if length > 3900 then .[0:3900] + "\n… (cut, ask deploys changed for the rest)" else . end')"
-    [ -n "$r" ] || continue
+    [ -n "$r" ] || { printf '%s' "$offset" > "$state"; continue; }
     api sendMessage "$(jq -nc --argjson c "$(jq '.message.chat.id' <<<"$u")" --arg t "$r" '{chat_id:$c, text:$t, disable_web_page_preview:true}')" >/dev/null || true
+    # Only now: a crash before the answer was sent gets the command again after the restart.
+    printf '%s' "$offset" > "$state"
   done < <(jq -c '.result[]?' <<<"$updates")
 done

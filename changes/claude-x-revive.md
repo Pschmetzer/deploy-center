@@ -1,0 +1,1 @@
+- `deploys revive` turns a dead or limit-hit session into a handover note for a new one.
