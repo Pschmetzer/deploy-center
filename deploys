@@ -1641,25 +1641,8 @@ par_fn cost_day days_ago test_today
 
 # ---------- Other things that start builds ----------
 
-# A workflow that deploys by itself defeats turning auto-deploy off: WORKFLOW_DEPLOY_RE (lib/risk.sh) lists the commands.
-workflow_hits() {
-  local repo="$1" out="$2" n files f body bad="" errf
-  n="$(cache_name "$repo")"; errf="${out:?}/${n:?}.err"
-  # 404 is "no workflows"; any other failure is "not checkable", never "no hits".
-  if ! files="$(gh api "repos/$repo/contents/.github/workflows" --jq '.[] | select(.type=="file") | .path' 2>"$errf")"; then
-    grep -q 'HTTP 404' "$errf" || bad="the workflow folder could not be read"
-    files=""
-  fi
-  { while IFS= read -r f; do
-      [ -n "$f" ] || continue
-      body="$(gh api "repos/$repo/contents/$f" --jq '.content' 2>/dev/null </dev/null)" || { bad="$f could not be read"; continue; }
-      printf '%s' "$body" | b64d 2>/dev/null | grep -vE '^[[:space:]]*#' | grep -qiE "$WORKFLOW_DEPLOY_RE" \
-        && jq -nc --arg w "$repo" --arg d "$f" '{kind:"workflow", where:$w, detail:$d}'
-    done <<<"$files"
-    [ -z "$bad" ] || jq -nc --arg w "$repo" --arg d "not checkable: $bad" '{kind:"unchecked", where:$w, detail:$d}'
-  } > "$out/$n.jsonl" || true
-}
-par_fn workflow_hits b64d
+# workflow_hits, trig_outage, trig_shown
+if [ -f "$LIB_DIR/triggers.sh" ]; then . "$LIB_DIR/triggers.sh" || . "$LIB_DIR/triggers.sh" || . "$LIB_DIR/triggers.sh"; fi
 
 # ---------- Commands ----------
 
@@ -4142,6 +4125,7 @@ case "${1:-} ${2:-}" in
     if [ -f "$( [ "${DEPLOYS_TESTING:-}" = 1 ] && echo "${DEPLOYS_SAVINGS_LIB:-$LIB_DIR/savings.sh}" || echo "$LIB_DIR/savings.sh")" ] && [ -f "$LIB_DIR/plan.sh" ]; then load_savings; vrate="$(sv_rate vercel)"; rrate="$(sv_rate render)"; fi
     # The builds are read for Vercel and Render only (their own extras, docs/PROVIDERS.md); the
     # workflows of every platform's repos are read.
+    trig_read() { rm -f "$tmp"/*.jsonl "$tmp"/r_*.out
     { if is_enabled vercel; then vercel_call "/v6/deployments?limit=100&since=$since" \
         | trig_vercel_rows "$vrate" || echo '{"kind":"unchecked","where":"vercel","detail":"not checkable: the deployments could not be read"}'; fi
       if provider_on render; then
@@ -4180,7 +4164,15 @@ case "${1:-} ${2:-}" in
         } | sort -u | tr '\n' '\000' | xargs_par -0 -r -P "$(parallel_limit 8)" -n 1 bash -c 'workflow_hits "$1" "$0"' "$tmp"
         cat_all "$tmp"/*.jsonl
       fi
-    } | jq -s '.'
+    } | jq -s '.'; }
+    # Nearly every read failed (network down, Mac busy): one more try after a pause.
+    all="$(trig_read)"
+    # The reads: one per repo, plus the Vercel and Render lists.
+    trig_n() { echo $(( $(find "$tmp" -name '*.jsonl' | wc -l) + 2 )); }
+    trig_outage "$all" "$(trig_n)" && { sleep "${DEPLOYS_TRIGGERS_RETRY_S:-20}"; all="$(trig_read)"; }
+    seen="$CONFIG_DIR/triggers-unchecked.json"; prev="$(jq -c 'arrays' "$seen" 2>/dev/null || echo '[]')"
+    echo "$all" | jq -c '[.[] | select(.kind == "unchecked") | .where + " " + .detail]' > "$seen" 2>/dev/null || true
+    trig_shown "$all" "$(trig_n)" "$prev"
     rm -rf "$tmp" ;;
 
   "changed "*)
