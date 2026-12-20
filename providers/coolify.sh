@@ -388,14 +388,14 @@ coolify_off_one() {
 declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 coolify_on() { on_many coolify "Coolify" coolify_on_one "$(jq -r 'keys[]' "$(coolify_off_file)" 2>/dev/null)" "$@"; }
 coolify_on_one() {
-  local app="$1" id rec body
+  local app="$1" id rec body note=""
   id="$(coolify_id_of "$app")" || die "Coolify application $app not found"
   rec="$(jq -c --arg id "$id" '.[$id] // empty' "$(coolify_off_file)")"
-  [ -n "$rec" ] || rec='{"auto":true,"previews":null}'
+  [ -n "$rec" ] || { rec='{"auto":true,"previews":null}'; note=" (nothing was remembered from an off)"; }
   body="$(echo "$rec" | jq -c '{is_auto_deploy_enabled:.auto} + (if .previews == true then {is_preview_deployments_enabled:true} else {} end)')"
   coolify_call PATCH "/applications/$id" "$body" >/dev/null || die "Coolify: could not change $app"
   coolify_off_edit --arg id "$id" 'del(.[$id])'
-  echo "Coolify: $app is back to auto-deploy $(echo "$rec" | jq -r 'if .auto then "on" else "off" end')."
+  echo "Coolify: $app is back to auto-deploy $(echo "$rec" | jq -r 'if .auto then "on" else "off" end')$note."
 }
 
 # Put an application's git_commit_sha back after a pinned deploy; says so when that fails.

@@ -1,0 +1,1 @@
+- Providers: Fly restarts wait for health checks and stay within the API wait limit; Netlify refuses an ambiguous site name; `on` says when nothing was remembered; Railway rollback takes the start lock; Vercel says when older builds were not read.

@@ -388,12 +388,13 @@ cloudflare_off_one() {
 declare -F on_many >/dev/null || [ ! -f "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh" ] || . "$(dirname "${BASH_SOURCE[0]}")/../lib/onmany.sh"
 cloudflare_on() { on_many cloudflare "Cloudflare" cloudflare_on_one "$(cf_state | jq -r '.off // {} | keys[]' 2>/dev/null)" "$@"; }
 cloudflare_on_one() {
-  local p="$1" prev
+  local p="$1" prev note=""
+  [ -n "$(cf_state | jq -r --arg p "$p" '.off[$p] // empty')" ] || note=" (nothing was remembered from an off, so everything is on)"
   prev="$(cf_state | jq -c --arg p "$p" '.off[$p] // {production_deployments_enabled:true, preview_deployment_setting:"all"}
     | {production_deployments_enabled, preview_deployment_setting}')"
   cf_patch_config "$p" "$prev"
   cf_state_set 'del(.off[$p])' --arg p "$p"
-  echo "Cloudflare: $p deploys on push again ($(echo "$prev" | jq -r '"production \(if .production_deployments_enabled then "on" else "off" end), previews \(.preview_deployment_setting)"'))"
+  echo "Cloudflare: $p deploys on push again ($(echo "$prev" | jq -r '"production \(if .production_deployments_enabled then "on" else "off" end), previews \(.preview_deployment_setting)"'))$note"
 }
 
 
@@ -501,7 +502,7 @@ cloudflare_cli_status() { cloudflare_status_json "$@"; }
 cloudflare_cli_latest() { cloudflare_latest_json "$@"; }
 
 # cloudflare_cli_previews <project>: the newest preview deployment per branch:
-# [{id, branch, url, phase, at}]. A branch with a pull request is a preview of it.
+# [{id, branch, url, phase, at}]. A branch with a pull request is a preview of it (out of the newest 50 preview deployments).
 cloudflare_cli_previews() {
   local out; out="$(cf_call GET "$(cf_proj "${1:?project}")/deployments?env=preview&per_page=50")" || exit 1
   printf '%s' "$out" | jq "$CF_PHASE"'[.[] | select(.environment == "preview") | {id, branch:(.deployment_trigger.metadata.branch // null),
@@ -578,7 +579,7 @@ cloudflare_rollback() {
     id="$(cloudflare_rollback_target "$p" | jq -r .id)" || exit 1
     [ -n "$id" ] || exit 1
   fi
-  case "$id" in *[!A-Za-z0-9_-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
+  case "$id" in *[!A-Za-z0-9-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
   # In a variable: `deploys` calls this behind `||` (no set -e), where a refused name must still end it here.
   proj="$(cf_proj "$p")" || exit 1
   start_post cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'

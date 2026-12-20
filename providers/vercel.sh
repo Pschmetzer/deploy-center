@@ -465,13 +465,14 @@ vercel_json() {
     # 100 attempts of all projects together: a busy project can push the others out, and theirs
     # would then read as "ready" while a build runs. Further pages (`until`), at most five in
     # all, while a project that has deployed to production is still missing.
-    while [ "$page" -lt 5 ]; do
+    while :; do
       next="$(printf '%s' "$raw" | jq -r '.pagination.next // empty' 2>/dev/null)"
       [ -n "$next" ] && [ "$(printf '%s' "$all" | jq 'length')" -ge $((page * 100)) ] || break
       # Through files, not arguments: many projects and 500 deploys passed the argument limit.
       missing="$(jq -n --slurpfile p <(printf '%s' "$projects") --slurpfile d <(printf '%s' "$all") '[$p[0][] | select(.targets.production) | .name] - [$d[0][].name] | length' 2>/dev/null)" \
         || { partial=true; break; }
       [ "${missing:-0}" -gt 0 ] || break
+      [ "$page" -lt 5 ] || { echo "vercel: only the newest 500 builds were read; a build under way in $missing quiet project(s) may not show" >&2; break; }
       # Into a variable of its own: a page that is not a list must not wipe the pages before it.
       local more
       if ! raw="$(vercel_call "/v6/deployments?limit=100&target=production&until=$next")" \

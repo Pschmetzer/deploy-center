@@ -210,7 +210,8 @@ netlify_id_of() {
   local n="$1" id
   # A site id (a UUID) needs no listing of every site; a wrong one fails at the next call.
   if [[ "$n" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then echo "$n"; return 0; fi
-  id="$(netlify_sites | jq -r --arg n "$n" '.[] | select(.id==$n or .site_id==$n or .name==$n or .custom_domain==$n) | .id' | head -n 1)" || return 2
+  id="$(netlify_sites | jq -r --arg n "$n" '.[] | select(.id==$n or .site_id==$n or .name==$n or .custom_domain==$n) | .id')" || return 2
+  case "$id" in *$'\n'*) echo "Netlify: several sites match \"$n\": $(echo "$id" | tr '\n' ' '). Name one by its id." >&2; return 1 ;; esac
   [ -n "$id" ] || { echo "No Netlify site named \"$n\". See: deploys netlify list" >&2; return 1; }
   echo "$id"
 }
