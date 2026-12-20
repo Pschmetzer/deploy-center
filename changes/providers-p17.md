@@ -1,1 +1,2 @@
 - Railway: cancelling a deployment that already finished (live, failed or removed) is now refused and sends nothing, instead of asking Railway to cancel it.
+- Cloudflare Pages: a rollback to a named deployment is refused unless it is a good production deployment, so a failed or preview build can no longer become live.

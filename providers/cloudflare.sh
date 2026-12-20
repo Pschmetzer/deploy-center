@@ -576,6 +576,13 @@ cloudflare_rollback() {
   case "$id" in *[!A-Za-z0-9-]*) die "\"$id\" is not a Cloudflare deployment id";; esac
   # In a variable: `deploys` calls this behind `||` (no set -e), where a refused name must still end it here.
   proj="$(cf_proj "$p")" || exit 1
+  # A named one must be a good production deployment: Cloudflare would otherwise be asked to roll back to a broken or preview build.
+  if [ -n "${2:-}" ]; then
+    case "$(cf_call GET "$proj/deployments/$id" | jq -r "$CF_PHASE"'(if .environment == "production" then cf_phase else "preview" end)')" in
+      ready) ;;
+      *) die "Cloudflare: $id is not a good production deployment of $p; no rollback" ;;
+    esac
+  fi
   start_post cf_call POST "$proj/deployments/$id/rollback" | jq "$CF_PHASE"' cf_dep | {id, url, state:cf_raw, phase}'
 }
 
