@@ -157,3 +157,7 @@ tests/x-transcript-secrets-tests.sh tag:cli
 tests/x-twin-check-tests.sh tag:cli
 tests/x-whose-tests.sh tag:cli
 tests/cli/autocompact.sh tag:cli
+tests/x-answers-tests.sh tag:cli
+tests/x-line-cost-tests.sh tag:cli
+tests/x-prompt-stats-tests.sh tag:cli
+tests/x-sleep-session-tests.sh tag:cli
