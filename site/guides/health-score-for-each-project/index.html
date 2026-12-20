@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wBdtWdXsHnAU2DdByySW4LlXFAScrBvmBgkXtydwJdg='; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A health score from 0 to 100 for each project · Deploy Center</title>
-<meta name="description" content="One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.">
+<meta name="description" content="One number per project from failures, recovery time, deploy age and CI, worst first, and this week against the last: deploys health and deploys weeks.">
 <meta name="author" content="Deploy Center">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
 <meta name="color-scheme" content="dark light">
@@ -22,7 +22,7 @@
 <meta property="article:modified_time" content="2026-12-18">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="A health score from 0 to 100 for each project · Deploy Center">
-<meta property="og:description" content="One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.">
+<meta property="og:description" content="One number per project from failures, recovery time, deploy age and CI, worst first, and this week against the last: deploys health and deploys weeks.">
 <meta property="og:url" content="https://deploycenter.app/guides/health-score-for-each-project/">
 <meta property="og:image" content="https://deploycenter.app/img/og.png">
 <meta property="og:image:type" content="image/png">
@@ -31,7 +31,7 @@
 <meta property="og:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="A health score from 0 to 100 for each project · Deploy Center">
-<meta name="twitter:description" content="One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.">
+<meta name="twitter:description" content="One number per project from failures, recovery time, deploy age and CI, worst first, and this week against the last: deploys health and deploys weeks.">
 <meta name="twitter:image" content="https://deploycenter.app/img/og.png">
 <meta name="twitter:image:alt" content="Deploy Center: stop paying for a build on every push. Free Mac app for Vercel and Render.">
 <link rel="icon" href="/img/icon-32.png" sizes="32x32" type="image/png">
@@ -47,7 +47,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "A health score from 0 to 100 for each project",
-  "description": "One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.",
+  "description": "One number per project from failures, recovery time, deploy age and CI, worst first, and this week against the last: deploys health and deploys weeks.",
   "url": "https://deploycenter.app/guides/health-score-for-each-project/",
   "mainEntityOfPage": "https://deploycenter.app/guides/health-score-for-each-project/",
   "datePublished": "2026-12-13",
@@ -132,7 +132,7 @@
   "@context": "https://schema.org",
   "@type": "HowTo",
   "name": "A health score from 0 to 100 for each project",
-  "description": "One number per project from failures, recovery time, how fresh the last deploy is and CI, worst first, and this week against the last: deploys health and deploys weeks.",
+  "description": "One number per project from failures, recovery time, deploy age and CI, worst first, and this week against the last: deploys health and deploys weeks.",
   "step": [
    {
     "@type": "HowToStep",

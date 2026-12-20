@@ -804,8 +804,7 @@ def build_pages(pages):
             if p.lang == "de":  # the first paragraph is the note that this is the German version
                 paras = [x for x in paras if not x.startswith("Die deutsche Fassung") and not x.startswith("Deutsche Fassung") and not x.startswith("Eine kurze deutsche")] or paras
             p.description = DESC_DE.get(p.slug) or (paras[0] if paras else p.title)
-            if p.lang == "de" and len(p.description) > 160:
-                p.description = p.description[:157].rsplit(" ", 1)[0].rstrip(" ,;:.") + "…"
+        p.description = short(p.description)
         if p.slug == "faq":
             for q, a in re.findall(r'<h[23] id="[^"]*">(.*?)<a class="anchor".*?</h[23]>\s*(.*?)(?=<h[23] |\Z)', p.body, re.S):
                 text = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s))).strip()
@@ -816,6 +815,13 @@ def build_pages(pages):
 
 
 # ---------------------------------------------------------------- html
+def short(s, limit=160):
+    """A description of at most `limit` characters: whole sentences if they fill enough of it, else whole words."""
+    if len(s) <= limit:
+        return s
+    end = max((m.end() for m in re.finditer(r"[.!?](?= )", s[:limit + 1])), default=0)
+    return s[:end] if end >= 70 else s[:limit].rsplit(" ", 1)[0].rstrip(" ,;:.(") + "…"
+
 
 def esc(s):
     return html.escape(s, quote=True)

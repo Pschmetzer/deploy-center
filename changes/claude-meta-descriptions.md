@@ -1,0 +1,1 @@
+- Website: every meta description is at most 160 characters, so search results no longer cut them off; check-site.py now fails on longer ones.
