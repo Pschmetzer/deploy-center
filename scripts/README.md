@@ -31,6 +31,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `check-phone-feed.py` | The phone feed's Swift model (shared/PhoneFeed.swift) reads only fields `deploys phone-feed --json` sends. |
 | `check-policy-codes.py` | The reason codes of the policy (docs/POLICY.md) are the same in the iPhone app (ios/App/Policy.swift, Policy.codes), the CLI (lib/x-policy.sh, POLICY_CODES) and both docs pages: the same codes, stages and sources, the same... |
 | `check-privacy-page.py` | The privacy pages name every kind of data the iPhone app keeps, and the app's inventory lists every file the code writes (J781). |
+| `check-provider-curl.py` | Every curl a provider starts has a time limit, so a host that stops answering cannot hang `deploys` for good. |
 | `check-public.sh` | This repo is public. |
 | `check-release.py` | Release gate: VERSION, the website and the Sparkle appcast name the same release. |
 | `check-report-sections.py` | The weekly report of the iPhone app has the sections of `deploys report`, in the same order. |
