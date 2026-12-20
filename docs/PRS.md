@@ -21,6 +21,7 @@ deploys prs schedule on              # one pass every 5 minutes (launchd); the f
 deploys prs schedule off
 deploys prs allow acme/web           # only these repos (empty: all of them)
 deploys prs deny acme/legacy         # never these
+deploys prs drop-check acme/web main ci/test --yes   # a required check that never runs (GitHub Actions off): out of the branch protection and the repo's rulesets; only by hand, the report names it ("deadChecks")
 deploys prs set perRun 2             # caps: resolves per pass, per day (perDay), merges per pass (mergesPerRun); 0 = no cap
 deploys prs set train off            # the merge train (on by default): several pull requests per base in one pass, main merged into each branch right before its merge (a merge commit, never a rebase or a force push); with ignoreChecks also merged right after a resolve
 deploys prs set cloudResolve on      # what fails here goes to a Claude routine (off by default; see below)

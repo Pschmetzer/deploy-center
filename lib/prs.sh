@@ -212,6 +212,7 @@ prs_report() {  # the whole answer as JSON
                  failedToday: ([$day[] | select(.result == "failed")] | length)},
        conflicts: [$rows[] | select(.state == "conflict")],
        ready: [$rows[] | select(.state == "ready")],
+       deadChecks: [($st.deadChecks // {})[]],
        prs: $rows, lastRun: ($st.lastRun // null), events: ($day | sort_by(-.at) | .[0:30])}' <<<"$rows"
 }
 
@@ -223,6 +224,7 @@ prs_print() {  # stdin: the JSON of prs_report
     "  today: \(.summary.mergedToday) merged, \(.summary.resolvedToday) brought up to date, \(.summary.failedToday) failed",
     "  automatic: resolve \(if .settings.autoResolve then "on" else "off" end), merge \(if .settings.autoMerge then "on" else "off" end), schedule \(if .schedule then "on" else "off" end)\(if .firstRunPending then " (the next pass only reports)" else "" end)",
     (.errors[] | "  not read: \(.error | split("\n")[0])"),
+    (.deadChecks[]? | "  required check never runs, every merge into \(.base) is refused: \(.repo) \(.base): \(.checks | join(", ")) (deploys prs drop-check \(.repo) \(.base) <check> --yes)"),
     (.prs[] | "  \(.state | ("        " + .)[-8:])  \(.repo)#\(.pr)  \(.title // "" | .[0:56])  – \(.why)\(if (.risk.level // "green") != "green" then "  [\(.risk.level): \(.risk.reasons[0])]" else "" end)")'
 }
 
@@ -260,6 +262,10 @@ prs_main() {
         (.limit.unifiedWindows // {} | to_entries[] | "  \(.key): \((.value.utilization // 0) * 100 | floor) % used, resets \(.value.resetsAt // 0 | todate)")'; fi
       return ;;
     cloud) shift; declare -F prs_cloud_main >/dev/null || die "lib/prscloud.sh is not next to deploys."; prs_cloud_main "$@"; return ;;
+    drop-check)  # the user's click: a required check that never runs taken out of the branch's protection
+      [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] && [ -n "${3:-}" ] && [ -n "${4:-}" ] && [ "${5:-}" = --yes ] \
+        || die_usage "deploys prs drop-check <owner/name> <branch> <check> --yes"
+      prs_drop_check "$2" "$3" "$4"; return ;;
     check) shift; declare -F prscheck_set >/dev/null || die "lib/prscheck.sh is not next to deploys."; prscheck_set "$@"; return ;;
     allow|deny|unlist)
       [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "deploys prs $1 <owner/name>"
@@ -291,7 +297,7 @@ prs_main() {
       declare -F prs_run >/dev/null || die "lib/prsfix.sh is not next to deploys."
       prs_run "$dry"; return ;;
     "") ;;
-    *) die_usage "Usage: deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value> | cloud routine|set-token|prompt|status | allow|deny|unlist <owner/name>" ;;
+    *) die_usage "Usage: deploys prs [--json] | run --yes [--dry-run] | schedule on|off | set <key> <value> | cloud routine|set-token|prompt|status | allow|deny|unlist <owner/name> | drop-check <owner/name> <branch> <check> --yes" ;;
   esac
   command -v gh >/dev/null 2>&1 || die "deploys prs needs the GitHub CLI (gh), logged in: gh auth login"
   if [ "${json:-0}" = 1 ]; then prs_report; else prs_report | prs_print; fi

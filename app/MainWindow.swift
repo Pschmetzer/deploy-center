@@ -2336,7 +2336,7 @@ struct ContentView: View {
                     .help(L("Ticked on another tab", "Auf einem anderen Tab angehakt"))
             }
             Spacer()
-            ClaudeAccountChip()
+            PRsDeadCheckLine(); ClaudeAccountChip()
             if scopes.contains(where: { p in (store.items[p] ?? []).contains { $0.state.isActive } }) {
                 Button(L("Stop all deploys (\(allItems.filter { $0.state.isActive }.count)) …", "Alle Deploys stoppen (\(allItems.filter { $0.state.isActive }.count)) …"), role: .destructive) { confirmingStop = true }
                     .controlSize(.small).padding(.trailing, 8)   // apart from the buttons next to it

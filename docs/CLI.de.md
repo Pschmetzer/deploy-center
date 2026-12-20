@@ -201,6 +201,7 @@ deploys prs set autoMerge on|off         # grüne Pull Requests mergen (standard
 deploys prs run --yes                    # ein Durchgang jetzt
 deploys prs schedule on|off              # ein Durchgang alle 5 Minuten (launchd); der erste meldet nur, was er täte
 deploys prs allow|deny <owner/repo>      # nur diese Repos bzw. nie diese
+deploys prs drop-check <owner/repo> <branch> <check> --yes   # einen Pflicht-Check, der nie läuft, aus dem Branch-Schutz nehmen (nur von Hand)
 deploys prs claude accounts|add|use|login|remove <name>   # gespeicherte Claude-Konten für die Konfliktlösung
 ```
 

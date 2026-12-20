@@ -40,6 +40,9 @@ struct PRsReport: Decodable, Equatable {
         let checkedAt: Double?; let limit: Limit?
     }
     let claude: Claude?
+    /// Required checks that never run (GitHub Actions off): every merge into that base is refused until they go.
+    struct DeadCheck: Decodable, Equatable, Identifiable { let repo: String; let base: String; let checks: [String]; var id: String { repo + " " + base } }
+    var deadChecks: [DeadCheck]? = nil
     let settings: Settings?; let schedule: Bool?; let summary: Summary?
     let conflicts: [Row]?; let events: [Event]?; let errors: [Failure]?
 }
@@ -176,6 +179,14 @@ enum PRsNews {
 
     /// Resolving, merging and the two automatic switches change other people's repos: owner check, and the list shown first.
     private func confirmed(_ args: [String]) async -> Bool {
+        if args.first == "drop-check", args.count >= 4 {
+            let a = NSAlert()
+            a.messageText = L("Remove the required check “\(args[3])”?", "Pflicht-Check „\(args[3])“ entfernen?")
+            a.informativeText = L("It never runs (GitHub Actions is off), so GitHub refuses every merge into \(args[2]) of \(Demo.mask(args[1])). This changes the branch protection on GitHub.",
+                                  "Er läuft nie (GitHub Actions ist aus), darum lehnt GitHub jeden Merge in \(args[2]) von \(Demo.mask(args[1])) ab. Das ändert den Branch-Schutz auf GitHub.")
+            a.addButton(withTitle: L("Remove", "Entfernen")); a.addButton(withTitle: L("Cancel", "Abbrechen"))
+            return a.runModal() == .alertFirstButtonReturn
+        }
         let isRun = args.first == "run"
         let switchesOn = args.first == "set" && args.count >= 3 && ["autoMerge", "autoResolve", "mergeWithoutChecks", "ignoreChecks", "readyDrafts", "cloudResolve"].contains(args[1]) && args[2] == "on"
         guard isRun || switchesOn else { return true }
@@ -219,6 +230,25 @@ enum PRsNews {
     }
 
     func stop() { runningPass?.cancel() }
+}
+
+/// One line per repo and base whose merges a required check that never runs blocks, with the button that removes it.
+struct PRsDeadCheckLine: View {
+    @ObservedObject var watch = PRsWatch.shared
+    var body: some View {
+        ForEach(watch.report?.deadChecks ?? []) { d in
+            HStack(spacing: 6) {
+                Label(L("Required check never runs: \(Demo.mask(d.repo)) \(d.base) – \(d.checks.joined(separator: ", "))",
+                        "Pflicht-Check läuft nie: \(Demo.mask(d.repo)) \(d.base) – \(d.checks.joined(separator: ", "))"), systemImage: "exclamationmark.octagon")
+                    .foregroundStyle(.orange).lineLimit(1)
+                ForEach(d.checks, id: \.self) { c in
+                    Button(d.checks.count == 1 ? L("Remove required check", "Pflicht-Check entfernen") : L("Remove \(c)", "\(c) entfernen")) {
+                        Task { await watch.run(["drop-check", d.repo, d.base, c, "--yes"]) }
+                    }.disabled(watch.busy)
+                }
+            }.font(.caption)
+        }
+    }
 }
 
 struct PRsMenuSection: View {

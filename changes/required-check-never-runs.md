@@ -1,0 +1,1 @@
+- Merge queue: when GitHub refuses a merge because of the base branch policy and a required check never runs (GitHub Actions off), the main window shows one line with repo, branch and check, and a "Remove required check" button (`deploys prs drop-check <repo> <branch> <check> --yes`). Nothing is changed without that click, never --admin.
