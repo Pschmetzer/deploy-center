@@ -7,7 +7,11 @@
 # with gh (repos/<repo>/actions/runs, at most 500 per repo). A run's minutes are from its start to its last update,
 # rounded up per run, as GitHub bills: a close estimate, not the bill (public repos and the free minutes of a plan are
 # not charged). Per repo and per workflow: runs, failed runs, minutes, the average run, the most expensive first.
-# --price turns minutes into US dollars (GitHub's Linux runner: 0.008). Reads only: nothing is cancelled or re-run.
+# --price turns minutes into US dollars (GitHub's Linux runner: 0.008) and applies GitHub's factors per runner (Linux 1,
+# Windows 2, macOS 10, self-hosted 0). The run list does not say the OS, so the jobs of ONE run per workflow (the newest
+# successful one, the workflows with the most minutes first, at most 30 calls in all) give its runner labels and are
+# taken for all runs of that workflow: an estimate; a workflow not looked at counts as Linux. Reads only: nothing is
+# cancelled or re-run.
 # Sourced by deploys; uses all_json, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: ci-minutes | how many minutes GitHub Actions ran for your projects' repos, per workflow, the most first | deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]
 
@@ -16,7 +20,7 @@ cim_runs() {
   local page=1 out="[]" got n cut=1
   while [ "$page" -le 10 ]; do   # GitHub lists at most 1000 runs of a filtered search
     got="$(gh api "repos/$1/actions/runs?created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] && break; return 0; }
-    got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), conclusion, started: (.run_started_at // .created_at), updated: .updated_at, event}]' <<<"$got" 2>/dev/null)" || break
+    got="$(jq -c '[.workflow_runs[]? | {id, name: (.name // "?"), conclusion, started: (.run_started_at // .created_at), updated: .updated_at, event}]' <<<"$got" 2>/dev/null)" || break
     out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     n="$(jq length <<<"$got")"
     [ "$n" -eq 100 ] || { cut=0; break; }
@@ -26,25 +30,51 @@ cim_runs() {
   echo "$out"
 }
 
-# cim_from <rows: [{repo, projects, runs:[…]|null}]> <days> <price or ""> : the report. Pure.
+CIM_JQ='def t: (. // "" | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null);
+  def mins: ((.updated | t) as $u | (.started | t) as $s | if $u == null or $s == null or $u < $s then 0 else (($u - $s) / 60 | ceil) end);'
+
+# cim_pick <rows> <cap>: "repo\x1fworkflow\x1frun id" of the run to ask the jobs of, per workflow, most minutes first.
+cim_pick() {
+  jq -r --argjson cap "$2" "$CIM_JQ"'
+    [ .[] | select(.runs != null) | .repo as $r
+      | ([.runs[] | select(.truncated != true and .id != null) | . + {minutes: mins}] | group_by(.name)[]
+         | {r: $r, n: .[0].name, m: ([.[].minutes] | add // 0), id: ((map(select(.conclusion == "success")) | first // first).id)}) ]
+    | sort_by(-.m) | .[0:$cap][] | [.r, .n, (.id | tostring)] | join("\u001f")' <<<"$1"
+}
+
+# cim_factor <owner/repo> <run id>: the price factor of that run's jobs by their runner labels (minutes-weighted), or nothing.
+cim_factor() {
+  gh api "repos/$1/actions/runs/$2/jobs?per_page=100" 2>/dev/null | jq -r "$CIM_JQ"'
+    [.jobs[]? | select(.started_at != null and .completed_at != null)
+      | {l: ((.labels // []) | map(ascii_downcase)), m: ((((.completed_at | t) - (.started_at | t)) / 60) | ceil)}
+      | . + {f: (if (.l | index("self-hosted")) then 0 elif any(.l[]; startswith("macos")) then 10 elif any(.l[]; startswith("windows")) then 2 else 1 end)}]
+    | (map(.m) | add // 0) as $t | if $t <= 0 then empty else ((map(.f * .m) | add) / $t * 100 | round / 100) end' 2>/dev/null
+}
+
+# cim_from <rows: [{repo, projects, runs:[…]|null}]> <days> <price or ""> [<factors: {"repo\x1fworkflow": factor}>]: the report. Pure.
 cim_from() {
-  jq -c --argjson days "$2" --arg price "$3" '
-    def t: (. // "" | sub("\\.[0-9]+"; "") | try fromdateiso8601 catch null);
-    def mins: ((.updated | t) as $u | (.started | t) as $s | if $u == null or $s == null or $u < $s then 0 else (($u - $s) / 60 | ceil) end);
+  local fac="${4:-}"; [ -n "$fac" ] || fac='{}'
+  jq -c --argjson days "$2" --arg price "$3" --argjson fac "$fac" "$CIM_JQ"'
     def usd: if $price == "" then null else (. * ($price | tonumber) * 100 | round / 100) end;
+    def tenth: . * 10 | round / 10;
     [ .[] | select(.runs != null) | . as $r
       | ([.runs[] | select(.truncated != true) | . + {minutes: mins}]) as $runs
       | {repo, projects, runs: ($runs | length), failed: ([$runs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length),
          minutes: ([$runs[].minutes] | add // 0),
          workflows: ($runs | group_by(.name) | map({name: .[0].name, runs: length,
                        failed: ([.[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length),
-                       minutes: ([.[].minutes] | add // 0)} | . + {average: (if .runs > 0 then (.minutes / .runs * 10 | round / 10) else 0 end), usd: (.minutes | usd)})
+                       minutes: ([.[].minutes] | add // 0)}
+                       | . + {factor: ($fac["\($r.repo)\u001f\(.name)"] // null)}
+                       | . + {average: (if .runs > 0 then (.minutes / .runs * 10 | round / 10) else 0 end), billedMinutes: (.minutes * (.factor // 1) | tenth)}
+                       | . + {usd: (.billedMinutes | usd)})
                      | sort_by([-.minutes, .name]))}
-      | . + {usd: (.minutes | usd)} + (if any($r.runs[]; .truncated == true) then {truncated: true} else {} end) ] as $repos
+      | . + {billedMinutes: ([.workflows[].billedMinutes] | add // 0 | tenth)} | . + {usd: (.billedMinutes | usd)} + (if any($r.runs[]; .truncated == true) then {truncated: true} else {} end) ] as $repos
     | {days: $days, pricePerMinute: (if $price == "" then null else ($price | tonumber) end),
        repos: ($repos | sort_by([-.minutes, .repo])),
        minutes: ([$repos[].minutes] | add // 0), runs: ([$repos[].runs] | add // 0),
-       usd: (([$repos[].minutes] | add // 0) | usd),
+       billedMinutes: ([$repos[].billedMinutes] | add // 0 | tenth),
+       usd: (([$repos[].billedMinutes] | add // 0) | usd),
+       osLooked: ([$repos[].workflows[] | select(.factor != null)] | length), osNot: ([$repos[].workflows[] | select(.factor == null)] | length),
        unreadable: [.[] | select(.runs == null) | .repo]}' <<<"$1"
 }
 
@@ -57,12 +87,12 @@ cim_print() {
     end,
     (if (.unreadable | length) > 0 then "Not readable (Actions off, or no access): \(.unreadable | join(", "))" else empty end),
     (if any(.repos[]; .truncated) then "Not all runs could be read (GitHub lists 1000 per repo): those sums are too small. A shorter --days reads them all." else empty end),
-    (if .pricePerMinute != null and (.repos | length) > 0 then "Dollars count every minute as a Linux minute: macOS runners cost about 10 times, Windows 2 times as much (the run list does not say which ran)." else empty end),
+    (if .pricePerMinute != null and (.repos | length) > 0 then "Dollars use GitHub'"'"'s factors (Linux 1, Windows 2, macOS 10, self-hosted 0) from the runner labels of one run per workflow: an estimate.\(if .osNot > 0 then " \(.osNot) workflow(s) could not be looked at and count as Linux." else "" end)" else empty end),
     (if (.repos | length) > 0 then "Minutes from start to end of each run, rounded up: an estimate; public repos and the free minutes of a plan are not billed." else empty end)' <<<"$1"
 }
 
 x_ci_minutes_main() {
-  local days=30 price="" repos="" all rows="[]" r ps since now runs out usage="Usage: deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]"
+  local days=30 price="" repos="" all rows="[]" r ps since now runs out fac="{}" wn wi f usage="Usage: deploys ci-minutes [--days 30] [--repo <owner/repo>]... [--price <usd per minute>] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) days="${2:-}"; [[ "$days" =~ ^[0-9]+$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 400 ] || die_usage "--days takes 1 to 400"; days=$((10#$days)); shift ;;
@@ -88,6 +118,13 @@ x_ci_minutes_main() {
     runs="$(cim_runs "$r" "$since")"; [ -n "$runs" ] || runs="null"
     rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson runs "$runs" '. + [{repo: $r, projects: $ps, runs: $runs}]' <<<"$rows")"
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
-  out="$(cim_from "$rows" "$days" "$price")"
+  if [ -n "$price" ]; then   # the OS of each workflow: at most 30 calls, the most expensive workflows first
+    while IFS=$'\x1f' read -r r wn wi; do
+      [ -n "$r" ] || continue
+      f="$(cim_factor "$r" "$wi")"
+      [ -z "$f" ] || fac="$(jq -c --arg k "$r"$'\x1f'"$wn" --argjson f "$f" '. + {($k): $f}' <<<"$fac")"
+    done < <(cim_pick "$rows" 30)
+  fi
+  out="$(cim_from "$rows" "$days" "$price" "$fac")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else cim_print "$out"; fi
 }
