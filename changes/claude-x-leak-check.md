@@ -1,0 +1,1 @@
+- `deploys leak-check <domain>` checks the live site for a public `.env` or `.git`, reachable source maps and test keys in its scripts.
