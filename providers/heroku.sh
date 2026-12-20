@@ -299,7 +299,7 @@ heroku_deploy_json() {
   [ -n "$id" ] || { rm -f "$lock"; die "Heroku: $app has no release yet; there is nothing to restart"; }
   local before cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"
   before="$(heroku_call GET "/apps/$app/dynos" 2>/dev/null | jq -r '[.[].created_at // empty] | max // empty' 2>/dev/null)" || before=""
-  heroku_call DELETE "/apps/$app/dynos" >/dev/null || { rm -f "$lock"; die "Heroku: could not restart the dynos of $app"; }
+  start_post heroku_call DELETE "/apps/$app/dynos" >/dev/null || { start_unlock "$lock"; die "Heroku: could not restart the dynos of $app"; }
   [ -z "$before" ] || { mkdir -p "$cfg" && printf '%s %s\n' "$id" "$before" > "$cfg/heroku-restart-$app"; } 2>/dev/null || true
   echo "Heroku: restarting the dynos of $app (same release, no new build)" >&2
   url="$(heroku_web_url "$app" 2>/dev/null)" || url=""
@@ -353,13 +353,13 @@ heroku_rollback() {
   if declare -F start_lock >/dev/null; then heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"; lock="$(start_lock "heroku-$app")" || exit 1; fi
   if [ -n "${2:-}" ]; then
     heroku_valid "$app" || die "Heroku: \"$app\" is not an app name"
-    case "$2" in -*|*[!A-Za-z0-9-]*) die "Not a release id or version: $2" ;; esac
+    case "$2" in -*|*[!A-Za-z0-9-]*) rm -f "$lock"; die "Not a release id or version: $2" ;; esac
     id="${2#v}"; v="$id"
   else
     target="$(heroku_rollback_target "$app")" || { rm -f "$lock"; exit 1; }
     id="$(printf '%s' "$target" | jq -r .id)"; v="$(printf '%s' "$target" | jq -r '.version // "?"')"
   fi
-  out="$(heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || { rm -f "$lock"; die "Heroku: could not roll $app back"; }
+  out="$(start_post heroku_call POST "/apps/$app/releases" "$(jq -nc --arg r "$id" '{release:$r}')")" || { start_unlock "$lock"; die "Heroku: could not roll $app back"; }
   printf '%s' "$out" | jq -c --arg a "$app" --arg v "$v" "$HEROKU_JQ"'{id, state:(.status // "pending"), phase:((.status // "pending") | phase), version:.version,
     message:"Heroku: \($a) is going back to \(if ($v | test("^[0-9]+$")) then "v" else "release " end)\($v) (a new release)"}' 2>/dev/null || die "Heroku answered without a release for the rollback"
 }

@@ -196,7 +196,7 @@ firebase_deploy_json() {
       | sort_by(.createTime) | last.name // empty' 2>/dev/null)" \
     || { rm -f "$lock"; die "Firebase answered without a version list for $site"; }
   [ -n "$new" ] || { rm -f "$lock"; die "Firebase: $site has no finished version newer than the live one that was live before; nothing to roll forward to (upload with \`firebase deploy\`; a preview channel's version is not put live)"; }
-  out="$(firebase_release "$site" "$new")" || { rm -f "$lock"; die "Firebase did not release $new for $site"; }
+  out="$(start_post firebase_release "$site" "$new")" || { start_unlock "$lock"; die "Firebase did not release $new for $site"; }
   printf '%s' "$out" | jq -ce --arg u "https://$site.web.app" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, url:$u, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase)}' \
     || { rm -f "$lock"; die "Firebase answered without a release for $site"; }
@@ -296,7 +296,7 @@ firebase_rollback() {
     target="$(firebase_rollback_target "$site")" || { rm -f "$lock"; exit 1; }
     ver="$(printf '%s' "$target" | jq -r .version)"
   fi
-  out="$(firebase_release "$site" "$ver")" || { rm -f "$lock"; die "Firebase did not roll $site back"; }
+  out="$(start_post firebase_release "$site" "$ver")" || { start_unlock "$lock"; die "Firebase did not roll $site back"; }
   printf '%s' "$out" | jq -ce --arg t "${ver##*/}" "$FIREBASE_JQ"'select(type == "object" and (.name // "") != "")
     | {id:rid, state:(.version.status // "CLONING"), phase:((.version.status // "CLONING") | phase), message:"Firebase: going back to version \($t)"}' \
     || die "Firebase answered without a release for the rollback"
