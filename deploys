@@ -4887,12 +4887,16 @@ case "${1:-} ${2:-}" in
     case "${2:-}" in
       enable|disable)
         p="${3:-}"; is_provider "$p" || die "Usage: deploys providers $2 <provider>. Known: ${PROVIDERS[*]}"
+        # Read, change, write under one lock: the app switch and a terminal call must not overwrite each other.
+        local pl="$CONFIG_DIR/locks/providers"; mkdir -p "$CONFIG_DIR/locks"
+        job_lock_wait "$pl" 30 || die "providers.json is locked by a running process; nothing was changed."
         on="$(enabled_providers)"
         if [ "$2" = enable ]; then on="$(printf '%s\n%s\n' "$on" "$p")"; else on="$(grep -vxF "$p" <<<"$on" || true)"; fi
         tmp="$(mktemp "$CONFIG_DIR/providers.XXXXXX")"
         printf '%s\n' "$on" | jq -R -s --arg order "${PROVIDERS[*]}" '($order | split(" ")) as $o
           | split("\n") | map(select(. != "")) | unique | {enabled: sort_by(. as $p | $o | index($p))}' > "$tmp" && mv "$tmp" "$PROVIDERS_FILE" \
-          || { rm -f "$tmp"; die "Could not write $PROVIDERS_FILE; nothing was changed."; }
+          || { rm -f "$tmp"; job_unlock "$pl"; die "Could not write $PROVIDERS_FILE; nothing was changed."; }
+        job_unlock "$pl"
         if [ "$2" = enable ]; then
           echo "$(meta_str "$p" label) is on."
           # Not set up yet: the one step that makes it work (a key, or the provider's own setup).
