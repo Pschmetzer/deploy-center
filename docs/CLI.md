@@ -224,6 +224,7 @@ deploys park [<project> <commit> ["reason"]|remove <project> <commit>|check [<pr
 deploys effort [--days 7] [focus <project>|focus --clear] [--json]   # estimated work blocks and hours per project (session and deploy times), and the share of your focus project
 deploys emergency <project> [--json]   # a printable page for a stand-in: what runs where, how to roll back, whom to call (reads only)
 deploys whose <url> [--json]   # which project is behind an address: live commit, repo, next commands; exit 1 when none
+deploys copies <folder> <folder>... [--json]   # files copied between projects that drifted apart, newest version first (reads only)
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
