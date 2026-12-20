@@ -16,7 +16,8 @@ case "$u" in
      {"name":"feat/done","commit":{"sha":"d1"}},{"name":"feat/old","commit":{"sha":"o1"}},{"name":"feat/new","commit":{"sha":"n1"}},
      {"name":"feat/open","commit":{"sha":"p1"}},{"name":"fix/a b","commit":{"sha":"s1"}},{"name":"gh-readonly-queue/main/pr-7-abc","commit":{"sha":"q1"}}]' ;;
   repos/acme/shop/pulls\?state=closed*) if [ -n "${SQUASHED:-}" ]; then echo '[{"merged_at":"2026-09-02T00:00:00Z","head":{"sha":"o1"}},{"merged_at":null,"head":{"sha":"n1"}}]'; else echo '[]'; fi ;;
-  repos/acme/shop/pulls*) echo feat/open ;;   # one branch name a line, as `--jq .[].head.ref` prints
+  # the head repo and branch a line, as the --jq @tsv prints; a fork's pull request does not hide feat/old
+  repos/acme/shop/pulls*) printf 'acme/shop\tfeat/open\nsomeone/shop\tfeat/old\n' ;;
   repos/acme/shop/compare/main...feat%2Fdone) echo '{"ahead":0,"behind":12,"date":"2026-09-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fold) echo '{"ahead":3,"behind":40,"date":"2026-06-01T10:00:00Z"}' ;;
   repos/acme/shop/compare/main...feat%2Fnew) echo '{"ahead":2,"behind":1,"date":"2026-11-25T10:00:00Z"}' ;;

@@ -20,7 +20,7 @@ has "handover text" "$(handover_from "$now" 24 '{}' <<<"$j" | handover_print)" "
 echo "$j" > "$DEPLOYS_JOURNAL"
 cli ack web >/dev/null 2>&1; expect "cli: no text, usage" "$?" "2"
 cli ack blog "why" >/dev/null 2>&1; expect "cli: a project that does not fail is refused" "$?" "1"
-cli ack 'we b' "why" >/dev/null 2>&1; expect "cli: a bad name is refused" "$?" "1"
+cli ack 'we b' "why" >/dev/null 2>&1; expect "cli: a bad name is refused" "$?" "2"
 cli ack web "token sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" >/dev/null 2>&1; expect "cli: a secret is refused" "$?" "1"
 has "cli: ack web" "$(cli ack web "looking at the lockfile")" "Acknowledged for web: looking at the lockfile"
 expect "cli: the journal line" "$(tail -n 1 "$DEPLOYS_JOURNAL" | jq -c '[.platform, .name, .result, .detail]')" '["Vercel","web","ack","looking at the lockfile"]'

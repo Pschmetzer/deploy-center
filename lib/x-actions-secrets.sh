@@ -35,10 +35,10 @@ asec_from() {
 }
 
 asec_print() {
-  jq -r 'if (.repos | length) == 0 then "No Actions secret unchanged for \(.days) days or more."
-    else (if .old > 0 then "Actions secrets unchanged for \(.days) days or more: \(.old)" else "Actions secrets:" end),
+  jq -r 'if (.repos | length) == 0 then "No Actions secret unchanged for \(.days) day\(if .days == 1 then "" else "s" end) or more."
+    else (if .old > 0 then "Actions secrets unchanged for \(.days) day\(if .days == 1 then "" else "s" end) or more: \(.old)" else "Actions secrets:" end),
       (.repos[] | "  \(.repo)",
-        (.secrets[] | "    \(.name)  \(if .days == null then "date unknown" else "\(.days) days (\(.updatedAt[0:10]))" end)"),
+        (.secrets[] | "    \(.name)  \(if .days == null then "date unknown" else "\(.days) day\(if .days == 1 then "" else "s" end) (\(.updatedAt[0:10]))" end)"),
         "    https://github.com/\(.repo)/settings/secrets/actions")
     end,
     (if (.unreadable | length) > 0 then (.errors // {}) as $e | "Not readable: \(.unreadable | map(. + (if $e[.] then " (" + $e[.] + ")" else "" end)) | join(", "))" else empty end),

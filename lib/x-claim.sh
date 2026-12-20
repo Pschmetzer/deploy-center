@@ -19,9 +19,21 @@ claim_live() {
 }
 claim_hm() { date -r "$1" '+%H:%M' 2>/dev/null || date -d "@$1" '+%H:%M' 2>/dev/null || echo "$1"; }
 
-# claim_annotate: stdin is outages JSON; an open outage of a claimed project gets {claim: {note, until}}.
+# claim_ids: {"<label in lower case>": "<provider id>"} ("cloudflare pages": "cloudflare"), so a claim made as
+# <id>:<name> is found for a journal line that names the host by its label.
+claim_ids() {
+  local p l
+  for p in ${PROVIDERS[@]+"${PROVIDERS[@]}"}; do
+    l=""; ! is_provider "$p" 2>/dev/null || l="$(meta_str "$p" label 2>/dev/null)" || l=""
+    printf '%s\t%s\n' "$(printf '%s' "${l:-$p}" | tr 'A-Z' 'a-z')" "$p"
+  done | jq -Rnc '[inputs | split("\t") | select(length == 2) | {key: .[0], value: .[1]}] | from_entries'
+}
+
+# claim_annotate: stdin is outages JSON; an open outage of a claimed project (by name or <platform>:<name>) gets {claim: {note, until}}.
 claim_annotate() {
-  jq -c --argjson c "$(claim_live)" '.outages |= map(if .open and ($c[.name] != null) then . + {claim: ($c[.name] | {note, until})} else . end)'
+  jq -c --argjson c "$(claim_live)" --argjson ids "$(claim_ids 2>/dev/null || echo '{}')" '
+    def claim: ((.platform // "") | tostring | ascii_downcase) as $l | $c[.name] // $c["\($ids[$l] // $l):\(.name)"];
+    .outages |= map(if .open and (claim != null) then . + {claim: (claim | {note, until})} else . end)'
 }
 
 claim_write() {  # claim_write <jq filter> [args]: the live claims through the filter, under a lock

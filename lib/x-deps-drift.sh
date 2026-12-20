@@ -20,7 +20,7 @@ ddrift_deps() {
 # ddrift_from <rows: [{repo, projects, deps:{dependencies, devDependencies}|null}]> <dev 0|1> <package or "">: the report. Pure.
 ddrift_from() {
   jq -c --arg dev "$2" --arg pkg "$3" '
-    def major: if test("^(workspace:|file:|link:|git|github:|https?:|npm:)") or . == "*" or . == "latest" or . == "" then null
+    def major: if test("^(workspace:|file:|link:|git|github:|gitlab:|bitbucket:|https?:|npm:)") or test("^[^@/:]+/[^/]+") or . == "*" or . == "latest" or . == "" then null
       else ([match("[0-9]+(\\.[0-9]+)?"; "g").string][0] // null)
         | if . == null then null else (split(".")) as $p | if $p[0] == "0" and ($p | length) > 1 then "0.\($p[1])" else $p[0] end end end;
     def num: split(".") | map(tonumber);
@@ -70,7 +70,7 @@ x_deps_drift_main() {
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   all="$(x_all_json)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-  repos="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
+  repos="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
   if [ "$(jq length <<<"$repos")" -gt 0 ] && ! command -v gh >/dev/null 2>&1; then
     die "deploys deps-drift reads package.json with gh: install it and run gh auth login"
   fi

@@ -48,9 +48,9 @@ failing_people() {
   # The stand-in of an owner who is away today (deploys deputies): who to ask instead.
   local d='{}' t=""
   if declare -F deputies_load >/dev/null && [ -n "${DEPUTIES_JQ:-}" ]; then d="$(deputies_load)"; t="$(deputies_today)"; fi
-  jq -c --argjson o "$o" --arg oc "$oc" --argjson c "$c" --argjson d "$d" --arg t "$t" "${OWNERS_JQ:-def owner(\$o): null;}${DEPUTIES_JQ:-def dstate(\$t): \"none\";}"'
+  jq -c --argjson o "$o" --arg oc "$oc" --argjson c "$c" --argjson ids "$(claim_ids 2>/dev/null || echo '{}')" --argjson d "$d" --arg t "$t" "${OWNERS_JQ:-def owner(\$o): null;}${DEPUTIES_JQ:-def dstate(\$t): \"none\";}"'
     .projects |= map(. + {owner: ({platform, name} | owner($o)),
-      claim: (($c[.name] // $c[((.platform // "") | ascii_downcase) + ":" + (.name // "")]) | if . then {note: (.note // ""), until} else null end)}
+      claim: (((.platform // "") | ascii_downcase) as $l | ($c[.name] // $c["\($ids[$l] // $l):\(.name // "")"]) | if . then {note: (.note // ""), until} else null end)}
       | . + {deputy: (if .owner and ($d[.owner] | type) == "object" and ($d[.owner] | dstate($t)) == "now" then $d[.owner].deputy else null end)})
     | . + {onCall: (if $oc == "" then null else $oc end)}' <<<"$1" 2>/dev/null || printf '%s\n' "$1"
 }

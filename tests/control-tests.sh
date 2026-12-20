@@ -210,7 +210,7 @@ expect "--waiting: a permission question counts too" "$("$D" control list --json
 expect "--waiting: none while it works" "$(hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Read"}' >/dev/null; jq '.asking = null' "$hb" > "$hb.t" && mv "$hb.t" "$hb"; "$D" control list --waiting; echo "rc=$?")" "$(printf 'No session waits for you.\nrc=0')"
 jq '.asking = {kind: "permission", since: (now | floor)}' "$hb" > "$hb.t" && mv "$hb.t" "$hb"
 expect "count: a permission question is asking, not waiting" "$("$D" control count --json | jq -c '[.asking, .waiting, .working]')" "[1,0,1]"
-expect "asking: the text list says so" "$("$D" control list | grep -c -e 'waits for your answer to a permission question' -e '1 wait for your answer' -e '^  ? ')" "2"
+expect "asking: the text list says so" "$("$D" control list | grep -c -e 'waits for your answer to a permission question' -e '1 waits for your answer' -e '^  ? ')" "2"
 hook '{"session_id":"'"$sid"'","hook_event_name":"PostToolUse","tool_name":"Bash"}' >/dev/null
 expect "asking: cleared by the next step" "$(jq -r .asking "$hb")" "null"
 hook '{"session_id":"'"$sid"'","hook_event_name":"Notification","message":"Claude is waiting for your input"}'

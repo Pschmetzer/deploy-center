@@ -36,7 +36,8 @@ aa_scan() {
           if (s !~ /\.base\./) print "problem\tuntrusted " s " in a run: script (pass it through env:)"
         }
       }' <<<"$y" | sort -u
-    grep -oE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*["'"'"']?[^"'"'"' #]+' <<<"$y" | sed -E 's/^[^:]*uses:[[:space:]]*["'"'"']?//' | sort -u | while IFS= read -r a; do
+    # A workflow of run: steps only has no uses: line, which is not an error.
+    { grep -oE '^[[:space:]]*(-[[:space:]]+)?uses:[[:space:]]*["'"'"']?[^"'"'"' #]+' <<<"$y" || true; } | sed -E 's/^[^:]*uses:[[:space:]]*["'"'"']?//' | sort -u | while IFS= read -r a; do
       case "$a" in ./*|docker://*|actions/*|github/*) continue ;; esac
       [[ "${a##*@}" =~ ^[0-9a-f]{40}$ ]] && continue
       printf 'warning\t%s is not pinned to a commit\n' "$a"
@@ -79,11 +80,11 @@ x_actions_audit_main() {
   done
   command -v gh >/dev/null 2>&1 || die "deploys actions-audit reads the workflows with gh: install it and run gh auth login"
   if [ -n "$repos" ]; then
-    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
+    all="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo | ascii_downcase)')"
   else
     all="$(x_all_json)" || true
     jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
+    all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo | ascii_downcase)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
   fi
   err="$(mktemp)"
   cf="$CONFIG_DIR/actions-audit-cache.json"
