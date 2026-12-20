@@ -199,6 +199,7 @@ deploys env-diff example-web --json</code></pre>
 <h2 id="script">3. Use it in a check</h2>
 <p>The command exits with 1 when the names differ and 0 when they match, so a script can stop before a deploy:</p>
 <pre tabindex="0" role="region" aria-label="Code example: Use it in a check"><code class="language-bash">deploys env-diff example-web --json >/dev/null || echo "variables differ between production and preview"</code></pre>
+<p>With <code>deploys env-diff warn on</code>, <code>deploys preview</code> and <code>deploys plan</code> (and the app, next to the project) name every project whose names differ before a deploy; never a value and never a stop.</p>
 <h2 id="env-check">4. Before a deploy: what the waiting code reads</h2>
 <p><code>env-diff</code> compares two environments. <code>deploys env-check</code> asks a different question: does the code that is merged but not live yet read a variable that production does not have? It searches the lines added since the live commit for <code>process.env.X</code>, <code>import.meta.env.X</code>, <code>os.environ</code>, <code>os.getenv</code>, <code>Deno.env.get</code> and <code>ENV["X"]</code>, and compares those names with production's names.</p>
 <pre tabindex="0" role="region" aria-label="Code example: Before a deploy: what the waiting code reads"><code class="language-bash">deploys env-check example-web &amp;&amp; deploys deploy example-web</code></pre>

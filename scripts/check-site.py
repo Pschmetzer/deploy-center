@@ -175,6 +175,15 @@ for p, pg in pages.items():
                     for what, val in (("question", q.get("name", "")), ("answer", q.get("acceptedAnswer", {}).get("text", ""))):
                         if re.sub(r"\s+", " ", val).strip() not in shown:
                             problems.append(f"{rel(p)}: FAQPage JSON-LD {what} is not on the page in the same words: {val[:60]!r} (run scripts/build-docs.py)")
+            # HowTo: the same rule for the steps
+            for item in data if isinstance(data, list) else [data]:
+                if item.get("@type") != "HowTo":
+                    continue
+                shown = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<script.*?</script>", "", pg.raw, flags=re.S))))
+                for step in item.get("step", []):
+                    for val in (step.get("name", ""), step.get("text", "")):
+                        if re.sub(r"\s+", " ", val).strip() not in shown:
+                            problems.append(f"{rel(p)}: HowTo JSON-LD step is not on the page in the same words: {val[:60]!r}")
             # A section index (guides, comparisons, posts): every card of its own section is in its ItemList
             for item in data if isinstance(data, list) else [data]:
                 lst = item.get("mainEntity") if item.get("@type") == "CollectionPage" else None

@@ -1,0 +1,1 @@
+- Website: the home page HowTo data matches the visible steps (now checked), and the English rollback, env-diff and Claude Code pages and the German guide index got the text their twin already had.

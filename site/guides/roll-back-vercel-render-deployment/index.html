@@ -169,7 +169,10 @@
 <h2 id="check">Check the site afterwards</h2>
 <p>A rollback that you did not test is a guess. Ask the site, not the dashboard: the home page, a path that touches your database, and your health route.</p>
 <h2>Rollback in Deploy Center</h2>
-<p><a href="/">Deploy Center</a> has a Rollback button in the app, and <code>deploys rollback &lt;project&gt;</code> in the CLI, which goes back to the deploy before the live one on whichever platform the project is; <code>--dry-run</code> first shows which deploy that would be (id, commit, age) and what is live now, and rolls nothing back. <code>deploys verify &lt;project&gt; --path /health</code> asks the site after a deploy and rolls back on a 5xx by itself; <code>--no-rollback</code> only reports. See <a href="/docs/safe-deploy/">safe deploys</a>.</p>
+<p><a href="/">Deploy Center</a> has a Rollback button in the app, and <code>deploys rollback &lt;project&gt;</code> in the CLI, which goes back to the deploy before the live one on whichever platform the project is; <code>--dry-run</code> first shows which deploy that would be (id, commit, age) and what is live now, and rolls nothing back. <code>deploys verify &lt;project&gt; --path /health</code> asks the site after a deploy and rolls back on a 5xx by itself; <code>--no-rollback</code> only reports. See <a href="/docs/safe-deploy/">safe deploys</a> and the <a href="/guides/automatic-rollback-after-deploy/">guide to automatic rollback</a>.</p>
+<pre tabindex="0" role="region" aria-label="Code example: Rollback in Deploy Center"><code class="language-bash">deploys rollback my-project --dry-run   # where it would go back to; starts nothing
+deploys rollback my-project             # asks first (--yes in scripts)
+deploys verify my-project --path /health --no-rollback   # then ask the site</code></pre>
 
 <h2 id="faq">Questions</h2>
   <details><summary>Does a rollback rebuild my app?</summary><p>No. It points production at a deployment that already built, so it is fast.</p></details>
