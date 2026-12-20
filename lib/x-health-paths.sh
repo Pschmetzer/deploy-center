@@ -9,10 +9,13 @@
 # page: a single-page app answers every path with its index.html). For each site the first one found is suggested as
 # the address for `deploys verify` and uptime checks. Reads only; with --save the path found is kept per project in
 # health-paths.json on this Mac, and `deploys verify` asks it when no --path and no shared config name one.
-# Sourced by deploys; uses all_json, die, die_usage, json.
+# Besides, a sample of 3 addresses of the site's own sitemap (found as sitemap-check does) is asked with a GET, no
+# redirects followed: "pages" in the JSON, so a site that answers /health but 404s its pages shows. Not counted as health.
+# Sourced by deploys; uses all_json, die, die_usage, json, sm_load and sm_own (lib/x-sitemap-check.sh).
 # x-command: health-paths | which health endpoints (/health, /healthz, /api/health …) each production site answers | deploys health-paths [<project>...] [--path /x]... [--save] [--json]
 
 HP_PATHS="/health /healthz /api/health /api/healthz /status /_health /ping /up"
+HP_SAMPLE=3   # addresses of the sitemap asked per site
 
 # hp_judge <status> <content type> <bytes> <first 200 bytes of the body>: {ok, why}. Pure.
 hp_judge() {
@@ -29,7 +32,7 @@ hp_probe() {
   local t out body
   t="$(mktemp)"; trap_fn exit_rm "$t"
   # curl's -w knows \n, \r and \t only: the \x1f byte itself is passed.
-  out="$(curl -sS --max-time 10 -A 'deploys-health-paths' -o "$t" -w "%{http_code}"$'\x1f'"%{content_type}"$'\x1f'"%{size_download}" "$1" 2>/dev/null)" || out="000"$'\x1f\x1f0'
+  out="$(curl -sSg --max-time 10 -A 'deploys-health-paths' -o "$t" -w "%{http_code}"$'\x1f'"%{content_type}"$'\x1f'"%{size_download}" "$1" 2>/dev/null)" || out="000"$'\x1f\x1f0'
   body="$(head -c 200 "$t" | tr -d '\000\r\n\037')"; rm -f "$t"
   printf '%s\x1f%s\n' "$out" "$body"
 }
@@ -43,16 +46,28 @@ hp_save() {
   printf '%s\n' "$new" > "$f.tmp" && mv "$f.tmp" "$f" && echo "Saved in $f: deploys verify asks these paths now." >&2
 }
 
-# hp_site <platform\x1fname\x1furl>: one row per path of $HP_ASK (set by x_health_paths_main).
+# hp_site <platform\x1fname\x1furl>: one row per path of $HP_ASK (set by x_health_paths_main), then one per sampled
+# sitemap address (kind "page").
 hp_site() {
-  local pl nm u p st ct n b j
+  # shellcheck disable=SC2034  # reached, named, sm and status are set by sm_load and not read here
+  local pl nm u p st ct n b j origin pu reached named sm status xml parsed t
   IFS=$'\x1f' read -r pl nm u <<<"$1"
   for p in $HP_ASK; do
     IFS=$'\x1f' read -r st ct n b <<<"$(hp_probe "$u$p")"
     j="$(hp_judge "$st" "$ct" "$n" "$b")"
     jq -nc --arg pl "$pl" --arg nm "$nm" --arg u "$u" --arg p "$p" --arg st "$st" --argjson j "$j" \
-      '{platform:$pl, name:$nm, url:$u, path:$p, status:($st | tonumber? // 0), ok:$j.ok, why:$j.why}'
+      '{platform:$pl, name:$nm, url:$u, kind:"health", path:$p, status:($st | tonumber? // 0), ok:$j.ok, why:$j.why}'
   done
+  origin="$(printf '%s' "$u" | grep -oE '^https?://[^/]+')" || return 0
+  t="$(mktemp)"; trap_fn exit_rm "$t"
+  sm_load "$origin" "$t"; rm -f "$t"
+  [ "$xml" = true ] || return 0
+  while IFS= read -r pu; do
+    [ -n "$pu" ] || continue
+    IFS=$'\x1f' read -r st _ <<<"$(hp_probe "$pu")"
+    jq -nc --arg pl "$pl" --arg nm "$nm" --arg u "$u" --arg p "$(sed -E 's#^https?://[^/]+##' <<<"$pu")" --arg st "$st" \
+      '($st | tonumber? // 0) as $s | {platform:$pl, name:$nm, url:$u, kind:"page", path:(if $p == "" then "/" else $p end), status:$s, ok:($s >= 200 and $s < 400), why:""}'
+  done < <(sm_own "$origin" "$HP_SAMPLE" <<<"$parsed")
 }
 
 x_health_paths_main() {
@@ -76,13 +91,15 @@ x_health_paths_main() {
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
   HP_ASK="$paths"
   rows="$(probe_par 6 hp_site <<<"$list" | jq -sc .)"
-  rows="$(jq -c 'group_by([.platform, .name]) | map({platform:.[0].platform, name:.[0].name, url:.[0].url,
-      found:[.[] | select(.ok) | {path, why}], tried:[.[] | {path, status, ok, why}],
-      suggest:(first(.[] | select(.ok) | .url + .path) // null)}) | {sites:., without:([.[] | select(.suggest == null)] | length)}' <<<"$rows")"
+  rows="$(jq -c 'group_by([.platform, .name]) | map(([.[] | select(.kind != "page")]) as $h | {platform:.[0].platform, name:.[0].name, url:.[0].url,
+      found:[$h[] | select(.ok) | {path, why}], tried:[$h[] | {path, status, ok, why}],
+      suggest:(first($h[] | select(.ok) | .url + .path) // null),
+      pages:[.[] | select(.kind == "page") | {path, status, ok}]}) | {sites:., without:([.[] | select(.suggest == null)] | length)}' <<<"$rows")"
   [ "$save" = 0 ] || hp_save "$rows"
   if [ "${json:-0}" = 1 ]; then echo "$rows"; return 0; fi
   if [ "$(jq '.sites | length' <<<"$rows")" = 0 ]; then echo "No production address to check."; return 0; fi
   jq -r '.sites[] | "\(.platform):\(.name)  \(.url)" + (if .suggest then "\n  health: \(.found | map("\(.path) (\(.why))") | join(", "))\n  use: \(.suggest)"
-      else "\n  no health endpoint answers (tried \(.tried | map(.path) | join(" ")))" end)' <<<"$rows"
+      else "\n  no health endpoint answers (tried \(.tried | map(.path) | join(" ")))" end)
+      + (if (.pages | length) > 0 then "\n  sitemap sample: \(.pages | map("\(.path) \(.status)\(if .ok then "" else " (!)" end)") | join(", "))" else "" end)' <<<"$rows"
   [ "$(jq .without <<<"$rows")" = 0 ] || echo "A small /health that answers 200 with {\"ok\":true} lets verify and uptime checks tell a broken deploy from a slow page."
 }
