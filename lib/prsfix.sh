@@ -115,10 +115,56 @@ prs_event() {
     | .run.actions += [{kind: $k, repo: $r.repo, pr: $r.pr, key: $r.key, result: $res, detail: $d}]'
   local res="$3"; [ "$3" != merged ] && [ "$3" != pushed ] || { res="${1}d"; [ "$1" != fix ] || res=fixed; }   # resolved, updated, merged, fixed
   journal_add github "$(jq -r '"\(.repo)#\(.pr)"' <<<"$2")" "$res" "$4" 2>/dev/null || true
+  [ "$1" != merge ] || prs_dead_note "$2" "$3" "$4"
   if [ -n "${DEPLOYS_PRS_SPEED:-}" ] && declare -F speed_jlog >/dev/null; then
     speed_jlog "$1" "$(jq -r '.title // "" | .[0:80]' <<<"$2")${4:+ – $4}" "$(jq -r .repo <<<"$2")" "$(jq -r .pr <<<"$2")" "$(jq -r '.url // ""' <<<"$2")" "$3"
   fi
   echo "  $1 $(jq -r '"\(.repo)#\(.pr)"' <<<"$2"): $3${4:+ – $4}"
+}
+# A required check that never runs (GitHub Actions is off, so it never reports) makes the base's policy refuse every
+# merge. Only found and shown (deadChecks in the report); taking it out is the user's click (`deploys prs drop-check`),
+# never automatic and never --admin.
+prs_dead_checks() {  # <repo> <base> <head sha>: the required checks with no run and no status on the head, one per line
+  local req have
+  req="$( { gh api "repos/$1/branches/$2/protection/required_status_checks" --jq '((.checks // []) | map(.context)) + (.contexts // []) | .[]'
+            gh api "repos/$1/rules/branches/$2" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u)"
+  [ -n "$req" ] || return 0
+  have="$( { gh api "repos/$1/commits/$3/check-runs?per_page=100" --jq '.check_runs[].name'
+             gh api "repos/$1/commits/$3/status" --jq '.statuses[].context'; } 2>/dev/null </dev/null | LC_ALL=C sort -u)"
+  LC_ALL=C comm -23 <(printf '%s\n' "$req") <(printf '%s\n' "$have") | grep -vx 'deploy-center/verify' || true
+}
+prs_dead_note() {  # <row json> <result> <detail>: remembered per repo and base; a merge into that base clears it
+  local repo base names
+  repo="$(jq -r .repo <<<"$1")"; base="$(jq -r .base <<<"$1")"
+  if [ "$2" = merged ]; then prs_put --arg k "$repo $base" '.deadChecks = ((.deadChecks // {}) | del(.[$k]))'; return 0; fi
+  grep -qi 'branch policy prohibits the merge' <<<"$3" || return 0
+  names="$(prs_dead_checks "$repo" "$base" "$(jq -r .headOid <<<"$1")")"
+  [ -n "$names" ] || return 0
+  prs_put --arg r "$repo" --arg b "$base" --arg n "$names" \
+    '.deadChecks = ((.deadChecks // {}) + {"\($r) \($b)": {repo: $r, base: $b, checks: ($n | split("\n") | map(select(. != "")))}})'
+}
+# The user's click: the check out of the branch protection and the repo's rulesets of that branch (an organization's
+# ruleset is named, not changed). Prints what it did.
+prs_drop_check() {  # <owner/name> <branch> <check>
+  local repo="$1" br="$2" c="$3" id n=0
+  if gh api "repos/$repo/branches/$br/protection/required_status_checks" 2>/dev/null </dev/null \
+       | jq -e --arg c "$c" '[((.checks // []) | map(.context)) + (.contexts // []) | .[] | select(. == $c)] | length > 0' >/dev/null; then
+    gh api "repos/$repo/branches/$br/protection/required_status_checks" </dev/null | jq -c --arg c "$c" '{checks: [(.checks // [])[] | select(.context != $c)]}' \
+      | gh api -X PATCH "repos/$repo/branches/$br/protection/required_status_checks" --input - >/dev/null || die "$c could not be taken out of the protection of $repo $br"
+    n=$((n + 1)); echo "$c is no longer required by the branch protection of $repo $br."
+  fi
+  for id in $(gh api "repos/$repo/rules/branches/$br" </dev/null 2>/dev/null | jq -r --arg c "$c" '.[] | select(.type == "required_status_checks"
+      and any(.parameters.required_status_checks[]; .context == $c)) | if .ruleset_source_type == "Repository" then .ruleset_id else "org:\(.ruleset_source)" end' | sort -u); do
+    case "$id" in org:*) echo "$c is required by a ruleset of the organization ${id#org:}: change it there."; continue ;; esac
+    gh api "repos/$repo/rulesets/$id" </dev/null | jq -c --arg c "$c" '{rules: [.rules[] | if .type == "required_status_checks"
+        then .parameters.required_status_checks |= map(select(.context != $c)) else . end
+        | select(.type != "required_status_checks" or (.parameters.required_status_checks | length) > 0)]}' \
+      | gh api -X PUT "repos/$repo/rulesets/$id" --input - >/dev/null || die "$c could not be taken out of ruleset $id of $repo"
+    n=$((n + 1)); echo "$c is no longer required by ruleset $id of $repo."
+  done
+  [ "$n" -gt 0 ] || echo "$c is not required on $repo $br (any more)."
+  journal_add github "$repo" check-removed "$c on $br" 2>/dev/null || true
+  PRS_RUN_STATE="$(prs_state)"; prs_put --arg k "$repo $br" '.deadChecks = ((.deadChecks // {}) | del(.[$k]))'
 }
 prs_skip() { prs_put --argjson r "$1" --arg w "$2" '.run.skips += [{repo: $r.repo, pr: $r.pr, key: $r.key, why: $w}]'; }
 prs_tried() {  # prs_tried <kind> <key> [retry after seconds]: an attempt that counts is there

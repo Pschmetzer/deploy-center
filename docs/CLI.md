@@ -201,6 +201,7 @@ deploys startup off|on <label> [--yes] [--force]    # launchctl disable and back
 deploys updates [--json]                            # Homebrew and App Store updates that wait (nothing is installed)
 deploys prs claude plan [--probe] [--json]          # every account: week used, reset, which is next
 deploys prs claude auto on|off|status               # switch to the Claude account with room whose week resets soonest
+deploys prs drop-check <owner/repo> <branch> <check> --yes   # take a required check that never runs (GitHub Actions off) out of the branch protection; only by hand
 deploys cloud-move [--yes] | on|off                   # ask sessions that need nothing of this Mac to continue in the cloud; the list shows what is still to commit or push
 deploys best-account [--json]                         # the Claude account with the most free 7-day limit: start new sessions there
 deploys waiting-sessions [--json] [--archive|--nudge --yes]   # sessions that wait for you: archive those with a merged or closed PR, send the rest a "continue"

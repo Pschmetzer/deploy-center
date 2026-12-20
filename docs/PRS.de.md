@@ -20,6 +20,7 @@ deploys prs run --yes                # jetzt einen Durchlauf
 deploys prs schedule on              # alle 5 Minuten ein Durchlauf (launchd); der erste zeigt nur, was er täte
 deploys prs schedule off
 deploys prs allow acme/web           # nur diese Repos (leer: alle)
+deploys prs drop-check acme/web main ci/test --yes   # ein Pflicht-Check, der nie läuft (GitHub Actions aus): aus Branch-Schutz und Rulesets des Repos; nur von Hand, der Bericht nennt ihn ("deadChecks")
 deploys prs deny acme/legacy         # diese nie
 deploys prs set train off            # der Merge-Zug (Standard: an): mehrere Pull Requests je Basis in einem Durchlauf, main wird direkt vor jedem Merge in den Branch gemergt (Merge-Commit, nie Rebase oder Force-Push); mit ignoreChecks auch gleich nach einer Konfliktlösung
 deploys prs set perRun 2             # Grenzen: Lösungen je Durchlauf, je Tag (perDay), Merges je Durchlauf (mergesPerRun); 0 = keine Grenze
