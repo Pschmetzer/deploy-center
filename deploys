@@ -1923,7 +1923,7 @@ job_on() {
          fi ;;
     esac
     local envc="" ev
-    for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD; do
+    for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
       [ -z "${!ev:-}" ] || envc="$envc $ev='$(printf '%s' "${!ev}" | sed "s/'/'\\\\''/g")'"
     done
     # cron reads a bare % as a line break: each one is escaped (\%), in the arguments and the paths alike.
@@ -1948,7 +1948,7 @@ job_on() {
   # The DEPLOYS_* settings of whoever turns it on go along: a job that reads the default
   # configuration instead of the DEPLOYS_CONFIG in use would run against other settings.
   local envx="" ev
-  for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD; do
+  for ev in DEPLOYS_CONFIG DEPLOYS_NOTIFY_CMD DEPLOYS_JOURNAL; do
     [ -z "${!ev:-}" ] || envx="$envx<key>$ev</key><string>$(xml_text "${!ev}")</string>"
   done
   [[ "$(declare -p DEPLOYS_DIR 2>/dev/null)" == "declare -x"* ]] && [ -n "${DEPLOYS_DIR:-}" ] && envx="$envx<key>DEPLOYS_DIR</key><string>$(xml_text "$DEPLOYS_DIR")</string>"

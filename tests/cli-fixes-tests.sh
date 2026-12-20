@@ -42,6 +42,8 @@ printf '#!/bin/sh\ncase "$1" in print) exit 1;; esac\nexit 0\n' > "$tmp/bin/laun
 pl="$tmp/la/test.job.plist"
 expect "plist: DEPLOYS_CONFIG is in the job" "$(grep -c "<key>DEPLOYS_CONFIG</key><string>$tmp/config</string>" "$pl")" "1"
 expect "plist: DEPLOYS_NOTIFY_CMD is in the job, escaped" "$(grep -c '<key>DEPLOYS_NOTIFY_CMD</key><string>say &quot;a&amp;b&quot;</string>' "$pl")" "1"
+( PATH="$tmp/bin:$PATH" DEPLOYS_LAUNCH_DIR="$tmp/la" DEPLOYS_JOURNAL="$tmp/j.jsonl" job_on test.jrnl 600 DeployCenter-test autofix >/dev/null 2>&1 )
+expect "plist: DEPLOYS_JOURNAL goes along to the job" "$(grep -c '<key>DEPLOYS_JOURNAL</key><string>'"$tmp"'/j.jsonl</string>' "$tmp/la/test.jrnl.plist")" 1
 expect "plist: log rotation stays on" "$(grep -c '<key>DEPLOYS_LOG_ROTATE</key>' "$pl")" "1"
 if command -v plutil >/dev/null 2>&1; then expect "plist: valid" "$(plutil -lint "$pl" >/dev/null 2>&1 && echo ok)" "ok"; fi
 

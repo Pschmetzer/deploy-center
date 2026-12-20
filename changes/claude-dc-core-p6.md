@@ -1,0 +1,1 @@
+- Scheduled jobs now keep a custom `DEPLOYS_JOURNAL` (launchd and the printed cron line), so they write to the same history.
