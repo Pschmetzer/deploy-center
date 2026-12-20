@@ -131,6 +131,11 @@
     ]
   },
   {
+    "verb": "session.stopall",
+    "class": "session",
+    "args": []
+  },
+  {
     "verb": "prs.run",
     "class": "ops",
     "args": []
@@ -271,26 +276,6 @@
     "args": []
   },
   {
-    "verb": "mac.lock",
-    "class": "power",
-    "args": []
-  },
-  {
-    "verb": "mac.sleep",
-    "class": "power",
-    "args": []
-  },
-  {
-    "verb": "mac.restart",
-    "class": "power",
-    "args": []
-  },
-  {
-    "verb": "mac.shutdown",
-    "class": "power",
-    "args": []
-  },
-  {
     "verb": "clip.get",
     "class": "mac",
     "args": []
@@ -359,8 +344,23 @@
     "args": []
   },
   {
-    "verb": "session.stopall",
-    "class": "session",
+    "verb": "mac.lock",
+    "class": "power",
+    "args": []
+  },
+  {
+    "verb": "mac.sleep",
+    "class": "power",
+    "args": []
+  },
+  {
+    "verb": "mac.restart",
+    "class": "power",
+    "args": []
+  },
+  {
+    "verb": "mac.shutdown",
+    "class": "power",
     "args": []
   }
 ]
