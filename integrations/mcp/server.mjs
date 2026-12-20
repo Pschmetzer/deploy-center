@@ -2918,6 +2918,21 @@ const tools = [
     run: (a) => jsonListOf(["creds", "--max-age", String(checkRange(a.max_age, "max_age", 90, 3650)), "--json"]),
   },
   {
+    name: "deploys_logins",
+    description:
+      "Where the user is signed in, per platform and app (deploys logins list|check --json). Read-only: names, URLs, the test account's role and a state " +
+      "(signed-in, expired or missing); no password or token is ever shown, and nothing here signs in for anyone. `check` asks GitHub, Vercel and Render " +
+      "whether their key is accepted. A session that finds an app expired or missing tells the user to sign in (Deploy Center → Logins, or deploys logins open <id>); it never types credentials.",
+    inputSchema: {
+      type: "object",
+      properties: { check: { type: "boolean", default: false, description: "Ask the platforms live (slower) instead of reading the last known state." } },
+      additionalProperties: false,
+    },
+    annotations: { title: "Where the user is signed in", ...READ },
+    json: true,
+    run: (a) => jsonListOf(["logins", a.check === true ? "check" : "list", "--json"]),
+  },
+  {
     name: "deploys_domains",
     description:
       "Custom domains (not the platform's own addresses) with the days their TLS certificate has left (deploys domains --json). Read-only. " +
