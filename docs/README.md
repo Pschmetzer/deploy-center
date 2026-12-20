@@ -46,6 +46,7 @@ Deutsch: [README.de.md](README.de.md).
 | [STATE.md](STATE.md) | The memory of a project on this Mac: decisions, known errors and their fix, rules; Claude Code sessions get it at the start |
 | [WORKLOG.md](WORKLOG.md) | What sessions checked on a pull request: rebased, type check, tests, model; shown next to the pull request, never a gate |
 | [IDEAS.md](IDEAS.md) | Fixes and ideas found by reading the whole repository, with effort, value and the pull request that did each |
+| [KONZEPT-LEITSTAND.md](KONZEPT-LEITSTAND.md) | Product concept (German): the control room for Claude Code, which features we build in which order, and which we leave out |
 | [TASKS.md](TASKS.md) | Tasks: your own prompts sent to a Claude Code routine for chosen repos once, hourly, daily or weekly |
 | [CLAUDE-CODE.md](CLAUDE-CODE.md) | Using Deploy Center with Claude Code: the plugin, a CLAUDE.md block, the safety model |
 | [AGENT-RULES.md](AGENT-RULES.md) | Rule files to copy for Codex (AGENTS.md), Cursor, GitHub Copilot and Windsurf |
