@@ -1,0 +1,1 @@
+- Backstage: `integrations/backstage/` has a card for the catalog (waiting, last live, risk from `status.json`), with a tested summary function. `docs/LISTED-IN.md` is the place for awesome-list entries once accepted.

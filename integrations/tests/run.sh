@@ -1629,6 +1629,13 @@ else
   skip "mcp: needs node and (cd integrations/mcp && npm ci)"
 fi
 
+# --- the Backstage card: the pure part (needs node) ---
+if command -v node >/dev/null; then
+  node backstage/status.test.mjs >/dev/null && ok "backstage: card summary (waiting, last live, risk)" || fail "backstage: card summary" "node backstage/status.test.mjs failed"
+else
+  skip "backstage: needs node"
+fi
+
 # --- digest: classify (pure) ---
 # shellcheck source=digest/classify.sh
 . digest/classify.sh
