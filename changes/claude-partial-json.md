@@ -1,0 +1,1 @@
+- With `--exit-zero`, the `--json` of a check that could not read a platform now carries `"incomplete": true`, so it no longer looks like a clean result.
