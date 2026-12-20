@@ -625,7 +625,7 @@ fi
 cat <<NEXT
 
 Appcast updated: site/appcast.xml (and the download link and size in site/index.html). Installed copies see the update once it is on main
-(the Website workflow publishes site/ to https://deploycenter.app/appcast.xml):
+(publish site/ with scripts/publish-site.sh, or the Website workflow when Actions is on; docs/RELEASING.md):
   git switch -c appcast-$VERSION
   git commit -m "appcast: $VERSION" site/appcast.xml site/index.html
   git push -u origin appcast-$VERSION

@@ -19,6 +19,7 @@
 
 - [Home](https://deploycenter.app/): What Deploy Center does, Claude and Autofix, safe deploys, widgets and iPhone, teams, integrations, FAQ.
 - [Docs](https://deploycenter.app/docs/getting-started/): Getting started, CLI reference, Autofix, FAQ, troubleshooting.
+- [Watching Claude Code sessions](https://deploycenter.app/docs/claude-watch/): What the Claude Code sessions on this Mac use and which need a look; read-only.
 - [Pull request upkeep](https://deploycenter.app/docs/prs/): keeps open pull requests free of conflicts; merges green ones only when you turn it on.
 - [Speed mode](https://deploycenter.app/docs/prs/): works through a backlog of pull requests in parallel; off by default.
 - [Performance guard](https://deploycenter.app/docs/perf/): waits while the Mac is short of memory or CPU before builds and scans start.
@@ -291,6 +292,7 @@
 - [pre-push hook](https://deploycenter.app/docs/integrations/hooks/): A git pre-push hook that warns how many Vercel and Render builds a push would start.
 - [Claude Code plugin](https://deploycenter.app/docs/integrations/claude-code/): A Claude Code plugin: the MCP server, a skill, commands and a push hook, so Claude knows how deploys work.
 - [Agent digest](https://deploycenter.app/docs/integrations/digest/): Once a day, what coding agents pushed per project, with a one-click approval through a GitHub workflow.
+- [Backstage](https://deploycenter.app/docs/integrations/backstage/): A software catalog card in Backstage that reads status.json.
 - [Raycast extension](https://deploycenter.app/docs/integrations/raycast/): See which projects have commits waiting and deploy them by hand, from Raycast.
 - [VS Code extension](https://deploycenter.app/docs/integrations/vscode/): What is merged but not live, and a deploy by hand, inside VS Code, Cursor and Windsurf.
 - [Neovim plugin](https://deploycenter.app/docs/integrations/neovim/): What failed, builds and waits, why it is not live and the build log, inside Neovim; a deploy only after you confirm.

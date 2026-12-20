@@ -66,6 +66,7 @@ Where to start: `precheck.sh` before a pull request, `ci-local.sh` before a merg
 | `new-provider.sh` | Scaffolds a new host: providers/<host>.sh with every function of the contract (docs/PROVIDERS.md) as a stub that says "not implemented", its own test tests/providers/<host>.sh and the fixture folder the contract test reads... |
 | `package-cli.sh` | Builds the CLI release tarball and its checksums, for GitHub Releases, install.sh and the Homebrew formula. |
 | `precheck.sh` | The checks of CI that need no Mac, no network and no test suite, in a minute or two (the steps run side by side): run it before opening a pull request. |
+| `publish-site.sh` | Publishes the website from this Mac, for when GitHub Actions is off (docs/RELEASING.md). |
 | `record-fixture.py` | Records one read-only answer of a host as a test fixture, with the names, ids and domains made up. |
 | `sparkle.sh` | Fetches Sparkle's prebuilt release into vendor/ (not tracked) and prints the folder. |
 | `stamp-host-checked.py` | Adds "Checked against <host> docs on <date>" under the "Last updated" line of the English host guides. |
