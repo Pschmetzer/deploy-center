@@ -59,6 +59,7 @@ config-check
 conflicts
 control
 cookie-check
+legal-check
 copies
 cost
 cost-centers
