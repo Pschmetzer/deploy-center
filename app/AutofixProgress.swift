@@ -64,7 +64,7 @@ extension AutofixReport.Fire {
         case .starting: return L("Handing over to Claude …", "Übergabe an Claude …")
         case .rateLimited: return L("Waiting for the rate limit", "Wartet auf das Rate-Limit")
         case .startFailed: return L("Claude could not start", "Claude konnte nicht starten")
-        case .unsupported: return L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
+        case .unsupported: return error.map { L("Needs you · \(Self.clipped($0, 120))", "Braucht dich · \(Self.clipped($0, 120))") } ?? L("Autofix: GitHub repos only", "Autofix: nur GitHub-Repos")
         case .working: return L("Claude is working on it for \(a) · no PR yet", "Claude arbeitet seit \(a) · noch kein PR")
         case .noPR: return L("No PR after \(a) · see the session", "Nach \(a) kein PR · Sitzung ansehen")
         case .prOpen(let n): return autoMerge ? L("Fix PR #\(n) open · merged in the next run", "Fix-PR #\(n) offen · wird beim nächsten Lauf gemergt")
