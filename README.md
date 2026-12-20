@@ -32,7 +32,7 @@ Works great with Claude Code: let the agent push, you decide what ships.</p>
 ## Install
 
 ```bash
-brew tap pschmetzer/tap && brew trust pschmetzer/tap && brew install --cask deploy-center
+brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
 Or [download the zip](https://github.com/Pschmetzer/deploy-center/releases/latest), unzip it and drag

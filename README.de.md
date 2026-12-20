@@ -32,7 +32,7 @@ Passt bestens zu Claude Code: Der Agent pusht, du entscheidest, was live geht.</
 ## Installieren
 
 ```bash
-brew tap pschmetzer/tap && brew trust pschmetzer/tap && brew install --cask deploy-center
+brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
 Oder [das Zip herunterladen](https://github.com/Pschmetzer/deploy-center/releases/latest), entpacken und

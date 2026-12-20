@@ -112,8 +112,9 @@
       <button type="button" role="tab" id="t-claude" aria-controls="p-claude" aria-selected="false" tabindex="-1">Claude Code plugin</button>
       <button type="button" role="tab" id="t-zip" aria-controls="p-zip" aria-selected="false" tabindex="-1">Download (zip)</button>
     </div>
-    <div class="code" role="tabpanel" id="p-app" aria-labelledby="t-app"><pre tabindex="0" role="region" aria-label="Install: Mac app (Homebrew)">brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap
-brew install --cask deploy-center</pre><button type="button" data-copy="brew tap pschmetzer/tap &amp;&amp; brew trust pschmetzer/tap &amp;&amp; brew install --cask deploy-center" aria-label="Copy the Homebrew command">Copy</button></div>
+    <div class="code" role="tabpanel" id="p-app" aria-labelledby="t-app"><pre tabindex="0" role="region" aria-label="Install: Mac app (Homebrew)">brew tap pschmetzer/tap
+brew trust pschmetzer/tap   # Homebrew 6+
+brew install --cask deploy-center</pre><button type="button" data-copy="brew tap pschmetzer/tap &amp;&amp; { brew trust pschmetzer/tap 2&gt;/dev/null; brew install --cask deploy-center; }" aria-label="Copy the Homebrew command">Copy</button></div>
     <div class="code" role="tabpanel" id="p-cli" aria-labelledby="t-cli" hidden><pre tabindex="0" role="region" aria-label="Install: CLI (Linux, WSL, CI)"># read the script first: curl -fsSL https://deploycenter.app/install.sh | less
 curl -fsSL https://deploycenter.app/install.sh | sh</pre><button type="button" data-copy="curl -fsSL https://deploycenter.app/install.sh | sh" aria-label="Copy the CLI install command">Copy</button></div>
     <div class="code" role="tabpanel" id="p-claude" aria-labelledby="t-claude" hidden><pre tabindex="0" role="region" aria-label="Install: Claude Code plugin">/plugin marketplace add Pschmetzer/deploy-center

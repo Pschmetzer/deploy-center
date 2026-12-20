@@ -2,6 +2,8 @@
 # This repo is public. Fails when a tracked file holds something personal: a home folder path,
 # an Apple Team ID in a signing identity, Vercel team/project IDs, Render service IDs or keys,
 # a token or private key, an email address, a word from your private list, or a file named *PRIVAT*.
+# Images are checked by their name and their metadata (scripts/image-meta.py: text chunks, EXIF, GPS);
+# what is visible in a screenshot still needs your eyes.
 #   scripts/check-public.sh            checks all tracked files (CI runs this)
 #   git log --format=%B A..B | scripts/check-public.sh --stdin    checks text on stdin
 #   scripts/check-public.sh --commits <git rev-list arguments>    checks these commits: author and committer
@@ -29,6 +31,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 cd "$(dirname "$0")/.."
+image_meta="$PWD/scripts/image-meta.py"   # found before --dir changes the folder
 
 patterns=(
   '/Users/[A-Za-z0-9._-]+'                      # macOS home folders
@@ -47,17 +50,18 @@ allowed='/(Users/(YOURNAME|you|me|name|Shared)|home/(YOURNAME|you|me|name|node|r
 # A placeholder that climbs out again is no placeholder: /Users/me/../someone.
 climb='/(Users|home)/[A-Za-z0-9._-]*/\.\./[A-Za-z0-9._-]'
 
-# Tokens and keys. Tests carry made-up ones on purpose (to check the masking), so test folders are
-# left out of these; everywhere else a token is never right.
+# Tokens and keys. Tests carry made-up ones on purpose (to check the masking): in test folders a token
+# passes when it says so itself (fake_token), and so does the header of a key block. Everywhere else none does.
 tokens=(
   '\b(gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,})'   # GitHub
   '\bsk-ant-[A-Za-z0-9_-]{20,}'                                  # Anthropic
   '\bglpat-[A-Za-z0-9_-]{20,}'                                   # GitLab
   '\bAKIA[0-9A-Z]{16}\b'                                         # AWS access key
   '\bxox[abprs]-[A-Za-z0-9-]{10,}'                               # Slack
-  '-----BEGIN ([A-Z]+ )*PRIVATE KEY-----'                        # a private key block
   '\brnd_[A-Za-z0-9]{20,}'                                       # Render API key
 )
+key_block='-----BEGIN ([A-Z]+ )*PRIVATE KEY-----'
+fake_token='FAKE|EXAMPLE|NOTAREAL|LEAKED|SECRET|ABCDEFG|AAAAAAAA|BBBBBBBB'
 # The masker of `deploys` (af_mask: logs, autofix, ai) knows more prefixes than the list above. Its list is read from
 # deploys itself, so a prefix added there is checked here the same day: one source (tests/cli-r12b-tests.sh runs a
 # sample of every prefix through both). Needs perl, which the masker needs too.
@@ -95,8 +99,12 @@ check() {
     if hits="$(grep -nIE -e "$p" "$file" | sed -E "s#${allowed}#<ok>\\4#g" | grep -E -e "$p")"; then report "$name" "$hits"; fi
   done
   if hits="$(grep -nIE -e "$climb" "$file")"; then report "$name" "$hits"; fi
-  if ! is_test_path "$name"; then
+  if is_test_path "$name"; then
     for p in "${tokens[@]}"; do
+      if hits="$(grep -noIE -e "$p" "$file" | grep -viE "$fake_token")"; then report "$name" "$(cut -d: -f1 <<<"$hits" | sed 's/$/: a token that does not look made up/')"; fi
+    done
+  else
+    for p in "${tokens[@]}" "$key_block"; do
       if hits="$(grep -nIE -e "$p" "$file")"; then report "$name" "$hits"; fi
     done
     if [ -n "$mask_re" ] && command -v perl >/dev/null 2>&1 \
@@ -126,10 +134,13 @@ identity() {  # identity <what> <role> <address>
 
 # What a commit adds: its names and new lines (removed lines and the diff's context lines are left out).
 added() { git show -s --format='%an%n%cn' "$1"; git show --no-color --format= "$1" | grep '^+' || true; }
-# The same without test folders (they carry made-up tokens) and this script.
-added_code() {
-  git show --no-color --format= "$1" -- . ':(exclude)tests' ':(exclude)*/tests/*' ':(exclude)*/Tests/*' \
-    ':(exclude)*/test/*' ':(exclude)scripts/check-public.sh' | grep '^+' || true
+# Is there a token in what these commits add (git show or git log -p arguments)? In test folders
+# a made-up one (fake_token) and a key block's header pass.
+tests_paths=(tests '*/tests/*' '*/Tests/*' '*/test/*')
+adds_token() {
+  git "$@" --no-color --format= -- . ':(exclude)tests' ':(exclude)*/tests/*' ':(exclude)*/Tests/*' \
+      ':(exclude)*/test/*' ':(exclude)scripts/check-public.sh' | grep '^+' | grep -E "${token_args[@]}" -e "$key_block" >/dev/null && return 0
+  git "$@" --no-color --format= -- "${tests_paths[@]}" | grep '^+' | grep -oE "${token_args[@]}" | grep -viE "$fake_token" >/dev/null
 }
 token_args=()
 for p in "${tokens[@]}"; do token_args+=(-e "$p"); done
@@ -140,7 +151,7 @@ check_added() {
   if [ -n "$words" ] && added "$1" | grep -iF -f "$words" >/dev/null; then
     echo "commit $short: a word from your private list in what it adds"; found=1
   fi
-  if added_code "$1" | grep -E "${token_args[@]}" >/dev/null; then echo "commit $short: a token or private key in what it adds"; found=1; fi
+  if adds_token show "$1"; then echo "commit $short: a token or private key in what it adds"; found=1; fi
   while IFS= read -r f; do
     case "${f##*/}" in *PRIVAT*) echo "commit $short: adds $f (its name says PRIVAT)"; found=1 ;; esac
   done < <(git show --format= --name-only --diff-filter=AR "$1")
@@ -185,8 +196,7 @@ case "$mode" in
     # One pass over everything first; commit by commit only when something is in there.
     hit=0
     if [ -n "$words" ] && git log --all --no-color -p --format='%an%n%cn%n%B' | grep -iF -f "$words" >/dev/null; then hit=1; fi
-    if git log --all --no-color -p --format= -- . ':(exclude)tests' ':(exclude)*/tests/*' ':(exclude)*/Tests/*' \
-         ':(exclude)*/test/*' ':(exclude)scripts/check-public.sh' | grep -E "${token_args[@]}" >/dev/null; then hit=1; fi
+    if adds_token log --all -p; then hit=1; fi
     if [ "$hit" = 1 ]; then
       for c in $(git rev-list --all); do
         check_added "$c"
@@ -202,8 +212,17 @@ esac
 while IFS= read -r -d '' file; do
   case "${file##*/}" in *PRIVAT*) echo "$file: a private file is tracked (its name says PRIVAT)"; found=1 ;; esac
   [ "$file" = scripts/check-public.sh ] && continue
-  case "$file" in *.png|*.jpg|*.icns|*.ico|*.gif|*.webp) continue ;; esac
   [ -f "$file" ] || continue
+  case "$file" in
+    *.png|*.jpg|*.jpeg|*.gif|*.webp)
+      t="$(mktemp)"; printf '%s\n' "$file" > "$t"
+      python3 -I "$image_meta" "$file" >> "$t" || { echo "$file: could not read its metadata"; found=1; }
+      check "$file" "$t"
+      if grep -qx 'EXIF GPS position' "$t"; then echo "$file: its EXIF names where the picture was taken (GPS)"; found=1; fi
+      rm -f "$t"; t=""
+      continue ;;
+    *.icns|*.ico) continue ;;
+  esac
   check "$file" "$file"
 done < <(git ls-files -z)
 

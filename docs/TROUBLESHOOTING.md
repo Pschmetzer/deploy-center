@@ -45,7 +45,7 @@ The messages that every host shares come from one place (`lib/http.sh`), so one 
 Homebrew 6 asks once before it installs from a third-party tap. Trust it, then install:
 
 ```bash
-brew tap pschmetzer/tap && brew trust pschmetzer/tap && brew install --cask deploy-center
+brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
 ### No admin rights

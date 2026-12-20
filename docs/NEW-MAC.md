@@ -15,7 +15,7 @@ The file holds rules, window, budget, groups and prices: never keys or webhook U
 ## 2. On the new Mac: install and look
 
 ```bash
-brew tap pschmetzer/tap && brew trust pschmetzer/tap && brew install --cask deploy-center
+brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
 Open the app once; the [first-start tour](FIRST-START.md) can be skipped.

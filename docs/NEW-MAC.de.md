@@ -15,7 +15,7 @@ Die Datei enthält Regeln, Fenster, Budget, Gruppen und Preise: nie Schlüssel o
 ## 2. Am neuen Mac: installieren und ansehen
 
 ```bash
-brew tap pschmetzer/tap && brew trust pschmetzer/tap && brew install --cask deploy-center
+brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
 Öffne die App einmal; die [Tour beim ersten Start](FIRST-START.de.md) kannst du überspringen.

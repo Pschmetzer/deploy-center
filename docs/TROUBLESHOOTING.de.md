@@ -27,7 +27,7 @@ Die App führt das Skript `deploys` aus, das in ihr steckt (`Deploy Center.app/C
 Homebrew 6 fragt einmal, bevor es aus einem Tap von Dritten installiert. Vertraue ihm, dann installiere:
 
 ```bash
-brew tap pschmetzer/tap && brew trust pschmetzer/tap && brew install --cask deploy-center
+brew tap pschmetzer/tap && { brew trust pschmetzer/tap 2>/dev/null; brew install --cask deploy-center; }
 ```
 
 ### Keine Admin-Rechte

@@ -242,7 +242,7 @@ expect "ci.yml: ci-ok waits for every job (not the weekly-only ones)" "$needed" 
 # Made-up identities; the "personal" address is put together so this file holds none.
 bad_mail="someone@mail-provider.$(printf 'net')"
 pub="$tmp/pub"; mkdir -p "$pub/scripts" "$pub/.githooks"
-cp scripts/check-public.sh scripts/install-hooks.sh "$pub/scripts/"; cp .githooks/pre-push "$pub/.githooks/"
+cp scripts/check-public.sh scripts/image-meta.py scripts/install-hooks.sh "$pub/scripts/"; cp .githooks/pre-push "$pub/.githooks/"
 printf 'zebraword\n' > "$tmp/words"
 pg() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$pub" -c user.name=t -c commit.gpgsign=false -c tag.gpgsign=false \
   -c user.email="${MAIL:-1+t@users.noreply.github.com}" "$@"; }
@@ -268,6 +268,16 @@ pg tag -d v1 >/dev/null
 echo x > "$pub/NOTES-PRIVAT.md"; pg add NOTES-PRIVAT.md
 expect "check-public: a tracked *PRIVAT* file fails" "$(rc)" 1
 pg rm -qf NOTES-PRIVAT.md
+# A PNG whose text chunk names a private word, and one without (the chunk checksums are not read).
+png() { printf '\211PNG\r\n\032\n\000\000\000\024tEXtComment\000%s\000\000\000\000' "$1" > "$pub/shot.png"; pg add shot.png; }
+png 'a zebraword!'; expect "check-public: a private word in an image's metadata fails" "$(rc)" 1
+png 'nothing here'; expect "check-public: a clean image passes" "$(rc)" 0
+pg rm -qf shot.png
+mkdir -p "$pub/tests"; echo "ghp_$(printf 'q%.0s' {1..36})" > "$pub/tests/k"; pg add tests/k
+expect "check-public: a real-looking token in a test file fails" "$(rc)" 1
+echo "ghp_FAKE$(printf 'q%.0s' {1..36})" > "$pub/tests/k"; pg add tests/k
+expect "check-public: a made-up one passes" "$(rc)" 0
+pg rm -qf tests/k
 other="$tmp/tap"; mkdir "$other"; git -C "$other" init -q; echo "the zebraword" > "$other/f"; git -C "$other" add f
 expect "check-public: --dir checks another clone" "$(rc --dir "$other")" 1
 
