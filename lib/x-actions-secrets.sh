@@ -63,7 +63,7 @@ x_actions_secrets_main() {
   if [ -n "$repos" ]; then
     list="$(tr ' ' '\n' <<<"$repos" | jq -Rnc '[inputs | select(length > 0) | {repo: ., projects: []}] | unique_by(.repo)')"
   else
-    list="$(all_json 2>/dev/null)" || true
+    list="$(x_all_json)" || true
     jq -e 'type == "array"' <<<"$list" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
     list="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$list")"
   fi

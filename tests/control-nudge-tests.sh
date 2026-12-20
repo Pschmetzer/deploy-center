@@ -25,7 +25,8 @@ S="$DEPLOYS_CONFIG/control/sessions"
 say() { jq -cn --arg t "$1" '{type: "assistant", message: {content: [{type: "text", text: $t}]}}'; }
 call() { jq -cn --arg c "$1" '{type: "assistant", message: {content: [{type: "tool_use", name: "Bash", input: {command: $c}}]}}'; }
 beat() {  # beat <id> <state> <transcript> <lastAt> [extra JSON]
-  jq -cn --arg s "$1" --arg st "$2" --arg tp "$3" --argjson at "$4" --argjson pid "$live" --argjson x "${5:-{\}}" \
+  local x="${5:-}"; [ -n "$x" ] || x="{}"   # bash 3.2 keeps the backslash of ${5:-{\}}
+  jq -cn --arg s "$1" --arg st "$2" --arg tp "$3" --argjson at "$4" --argjson pid "$live" --argjson x "$x" \
     '{session: $s, cwd: "/w/\($s)", transcript: $tp, pid: $pid, startedAt: ($at - 60), lastAt: $at, state: $st, tools: 9} + $x' > "$S/$1.json"
 }
 
@@ -68,7 +69,7 @@ jq -c 'with_entries(.value.at -= 1860)' "$DEPLOYS_CONFIG/control/nudged.json" > 
 jq -c --argjson at "$((now + 1))" '.lastAt = $at' "$S/loop4444.json" > "$tmp/b" && mv "$tmp/b" "$S/loop4444.json"
 j="$("$D" control nudge --yes --json)"
 expect "standstill after the nudge, not for one that moved" "$(jq -r '[.nudges[] | select(.action == "standstill") | .session] | sort | join(" ")' <<<"$j")" "idle1111 ping5555"
-expect "the standstill is in the journal" "$(find "$DEPLOYS_CONFIG" -name '*.jsonl' ! -path '*/control/*' -exec cat {} + 2>/dev/null | jq -s '[.[] | select(.result == "stalled")] | length')" "2"
+expect "the standstill is in the journal" "$(find "$tmp" -name journal.jsonl -exec cat {} + 2>/dev/null | jq -s '[.[] | select(.result == "stalled")] | length')" "2"
 expect "a standstill only once" "$("$D" control nudge --json | jq '[.nudges[] | select(.action == "standstill")] | length')" "0"
 
 expect "--loop below 2 is refused" "$("$D" control nudge --loop 1 >/dev/null 2>&1; echo $?)" "2"

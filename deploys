@@ -5016,7 +5016,12 @@ case "${1:-} ${2:-}" in
 
   *)
     if is_provider "${1:-}"; then provider_cmd "$@"; exit $?; fi
-    case "${1:-}" in ""|*[!a-z0-9-]*) ;; *) _x="x_${1//-/_}_main"; if declare -F "$_x" >/dev/null; then "$_x" "${@:2}"; exit $?; fi ;; esac
+    case "${1:-}" in ""|*[!a-z0-9-]*) ;; *) _x="x_${1//-/_}_main"; if declare -F "$_x" >/dev/null; then
+      _d="$(mktemp -d)"; trap_fn exit_rmrf "$_d"; X_PARTIAL="$_d/partial"   # x_partial (lib/x-probe.sh): not all was read
+      "$_x" "${@:2}"; _rc=$?
+      [ ! -e "$X_PARTIAL" ] || [[ " $* " == *" --exit-zero "* ]] || _rc=1
+      exit "$_rc"
+    fi ;; esac
     # A typo gets one line with the nearest commands (read from the case labels of this script), not the whole help.
     if [ -n "${1:-}" ]; then
       sug="$( { sed -n 's/^  "\([a-z][a-z-]*\)[ "].*/\1/p' "$SELF"; enabled_providers | tr ' ' '\n'; printf '%s\n' help version; declare -F | sed -n 's/^declare -f x_\(.*\)_main$/\1/p' | tr _ -; } | sort -u \

@@ -91,6 +91,7 @@ x_site_check_main() {
   wait
   # A check that gave no answer (not installed, no network, a crash) is said with its last error line: "no problems" must
   # not be what a missing answer looks like.
+  if grep -h '^Error: could not read' "$t"/*.err 2>/dev/null | sort -u | grep . >&2; then x_partial; fi
   local pair
   for pair in d:dns-check s:seo-check h:headers-check r:redirect-check m:mixed-content c:cookie-check k:cache-check z:compress-check \
       g:meta-check v:tls-check n:notfound-check x:security-txt i:image-check p:sitemap-check a:access-check; do

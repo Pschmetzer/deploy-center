@@ -36,7 +36,7 @@ x_repo_access_main() {
     shift
   done
   command -v gh >/dev/null 2>&1 || die "repo-access reads GitHub with the gh CLI: install it and run gh auth login"
-  [ -n "$repos" ] || repos="$(all_json 2>/dev/null | jq -r '.[].repo // empty' 2>/dev/null | sort -u | tr '\n' ' ')"
+  [ -n "$repos" ] || repos="$(x_all_json | jq -r '.[].repo // empty' 2>/dev/null | sort -u | tr '\n' ' ')" || true
   [ -n "${repos// /}" ] || die "No project has a GitHub repo here. Name one: deploys repo-access --repo owner/name"
   allowed="$(identity_file "$file" 2>/dev/null | jq -c '.allowedWebhookHosts // null' 2>/dev/null)" || allowed=null
   [ -n "$allowed" ] || allowed=null

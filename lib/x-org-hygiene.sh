@@ -66,7 +66,7 @@ x_org_hygiene_main() {
   case "$min" in *[!0-9]*) die_usage "--min-score takes a number from 0 to 100" ;; esac
   command -v gh >/dev/null 2>&1 || die "org-hygiene reads GitHub with the gh CLI: install it and run gh auth login"
   if [ -z "$orgs" ]; then
-    orgs="$(all_json 2>/dev/null | jq -r '.[].repo // empty | split("/")[0]' 2>/dev/null | sort -u | tr '\n' ' ')"
+    orgs="$(x_all_json | jq -r '.[].repo // empty | split("/")[0]' 2>/dev/null | sort -u | tr '\n' ' ')" || true
     # A personal account is no organization: only owners GitHub answers as one.
     local keep=""; for o in $orgs; do gh api "orgs/$o" --jq .login >/dev/null 2>&1 && keep="$keep $o"; done; orgs="$keep"
     [ -n "$orgs" ] || die "No GitHub organization owns a project's repo here. Name one: deploys org-hygiene --org <name>"

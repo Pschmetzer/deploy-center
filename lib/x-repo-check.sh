@@ -64,13 +64,13 @@ x_repo_check_main() {
     shift
   done
   t="$(mktemp -d)"
-  "$SELF" vulns --json --exit-zero > "$t/v" 2>/dev/null &
-  "$SELF" scan-alerts --json --exit-zero > "$t/s" 2>/dev/null &
-  "$SELF" branch-protection --json --exit-zero > "$t/b" 2>/dev/null &
-  "$SELF" actions-audit --json --exit-zero > "$t/a" 2>/dev/null &
-  "$SELF" runtimes --json --exit-zero > "$t/r" 2>/dev/null &
-  "$SELF" repo-hygiene --json > "$t/h" 2>/dev/null &
-  "$SELF" bot-prs --json > "$t/p" 2>/dev/null &
+  "$SELF" vulns --json --exit-zero > "$t/v" 2>"$t/v.err" &
+  "$SELF" scan-alerts --json --exit-zero > "$t/s" 2>"$t/s.err" &
+  "$SELF" branch-protection --json --exit-zero > "$t/b" 2>"$t/b.err" &
+  "$SELF" actions-audit --json --exit-zero > "$t/a" 2>"$t/a.err" &
+  "$SELF" runtimes --json --exit-zero > "$t/r" 2>"$t/r.err" &
+  "$SELF" repo-hygiene --json > "$t/h" 2>"$t/h.err" &
+  "$SELF" bot-prs --json > "$t/p" 2>"$t/p.err" &
   wait
   v="$(jq -c 'select(type == "object")' "$t/v" 2>/dev/null)"; [ -n "$v" ] || v=null
   s="$(jq -c 'select(type == "object")' "$t/s" 2>/dev/null)"; [ -n "$s" ] || s=null
@@ -79,6 +79,8 @@ x_repo_check_main() {
   r="$(jq -c 'select(type == "object")' "$t/r" 2>/dev/null)"; [ -n "$r" ] || r=null
   h="$(jq -c 'select(type == "object")' "$t/h" 2>/dev/null)"; [ -n "$h" ] || h=null
   p="$(jq -c 'select(type == "object")' "$t/p" 2>/dev/null)"; [ -n "$p" ] || p=null
+  # A platform one of them could not read: its repos are in none of the answers.
+  if grep -h '^Error: could not read' "$t"/*.err 2>/dev/null | sort -u | grep . >&2; then x_partial; fi
   rm -rf "$t"
   out="$(repo_check_from "$v" "$s" "$b" "$a" "$r" "$h" "$p")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then repo_check_markdown "$out"; else repo_check_print "$out"; fi

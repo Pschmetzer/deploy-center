@@ -1,0 +1,1 @@
+- The extra checks (vulns, seo-check, site-check, repo-check, share, brief and the others that look at every project) no longer report all clear when a platform could not be read: it is named and the command exits 1 (0 with --exit-zero, where the command has it). repo-access and org-hygiene no longer exit without a word.
