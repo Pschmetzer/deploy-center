@@ -10,9 +10,9 @@ wie du es prüfst.
 
 `at` (UTC, auf die Sekunde), `event` (aus der Tabelle unten), `result` (das Wort des Journals: `other`, `rollback`,
 `cancelled`, `skipped`, `forced` oder `note`), `platform`, `name` (das Projekt), `by` (der Login beim Anbieter, wenn
-bekannt), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Hash dieser Installation, nie ihr Name), `prevHash` und
+bekannt, sonst `device`), `detail`, Änderungsklasse und Ticket eines Deploys, `device` (ein Hash dieser Installation, nie ihr Name), `prevHash` und
 `seq`, eine Zählung, die mit jeder Zeile um eins steigt, neben der Zeit, die die Uhr des Handys verstellen kann, und
-`v`, das Format der Zeile (1). `v` ändert sich nur, wenn ein Feld seine Bedeutung ändert; ein Leser behält Felder, die er
+`v`, das Format der Zeile (1), und `tz`, der Abstand des Handys zu UTC beim Schreiben (`+01:00`). `v` ändert sich nur, wenn ein Feld seine Bedeutung ändert; ein Leser behält Felder, die er
 nicht kennt. Jedes Detail läuft zuerst durch die Maskierung der App; ein Detail, das sie nicht maskieren kann, wird nicht
 gespeichert. Ein Schlüssel oder Token kommt nie hinein.
 
@@ -25,9 +25,13 @@ nennt diese Datei, wenn sie gelesen wird.
 
 ## Wo und wie lange
 
-Eine Datei, `audit.jsonl`, im eigenen Ordner der App auf dem Handy. Sie ist in keinem Backup und nicht in der
-Einstellungsdatei. Die App behält die letzten 5.000 Zeilen. Eine verwaltete Konfiguration kann eine Aufbewahrungsfrist
-verlangen (`auditRetentionDays`) und das Löschen des Logs verbieten (`auditLogLocked`), siehe [MDM.de.md](MDM.de.md).
+Eine Datei je Monat (`audit-2026-12.jsonl`, UTC; ab 5 MB ein zweiter Teil `audit-2026-12.2.jsonl`) im eigenen Ordner
+der App auf dem Handy, nicht im Ordner, den sie mit den Widgets teilt. Sie ist in keinem Backup und nicht in der
+Einstellungsdatei. Die Kette läuft über die Dateien weiter: Die erste Zeile eines Monats trägt den Hash der letzten Zeile
+des Monats davor, die Dateien nacheinander gelesen prüfen sich also wie eine. Ein Monat geht ganz, sobald er länger als
+die Aufbewahrungsfrist vorbei ist: 90 oder 365 Tage, wenn die Person eine wählt (ohne Frist geht nichts); eine
+verwaltete Konfiguration kann sie setzen oder verlängern (`auditRetentionDays`) und das Löschen des Logs verbieten (`auditLogLocked`), siehe [MDM.de.md](MDM.de.md). Die neueste
+Datei geht nie. Eine ältere einzelne Datei `audit.jsonl` bleibt der erste Teil und behält ihre letzten 5.000 Zeilen.
 
 ## Prüfen
 
@@ -36,7 +40,8 @@ Stelle bricht. Diese Version der App hat noch keinen Bildschirm, der das Log zei
 einen Mac kommt, prüfst du mit:
 
 ```bash
-deploys audit verify audit.jsonl
+cat audit.jsonl audit-2026-11.jsonl audit-2026-12.jsonl audit-2026-12.2.jsonl > phone-audit.jsonl   # älteste zuerst: audit.jsonl, dann nach Monat, jeder Monat vor seinem Teil .2
+deploys audit verify phone-audit.jsonl
 ```
 
 Die Prüfung der App nennt außerdem eine Zeile, deren Zeit vor der Zeile davor liegt: Die Uhr des Handys wurde
@@ -128,4 +133,7 @@ noch nicht.
 | `app.updated` | `update` | noch nicht | Die App wurde aktualisiert: die Version davor und jetzt. |
 | `team.loaded` | `settings` | noch nicht | Die Teamdatei wurde gelesen: ihr Repository und der Commit der Datei, damit klar ist, welche Regeln galten. |
 | `observer.changed` | `settings` | noch nicht | Der Beobachter-Modus wurde ein- oder ausgeschaltet, und von wo. |
+| `approval.seen` | `approval` | noch nicht | Die Freigaben, mit denen ein Produktions-Deploy geprüft wurde: wer, wie (Review oder Label), wann, und der Commit. |
+| `mac.paired` | `settings` | noch nicht | Dieses iPhone wurde mit einem Mac gekoppelt (iCloud oder QR-Code); der Hash des Macs, nie sein Name. |
+| `diagnostics.exported` | `export` | noch nicht | Die Diagnose wurde geteilt: wie viele Zeilen, nie ihr Text. |
 | `note` | `note` | noch nicht | Jede andere Notiz. |

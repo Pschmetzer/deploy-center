@@ -200,12 +200,12 @@ diese Lücke zuerst.
 163. Reine Logik: Label `deploy-approved-by:<login>` zählt nur, wenn `<login>` es selbst gesetzt hat (Issue-Events). — `Approvals.swift` — fälschungssicher wie CLI — M — Cloud — ✅ `TeamRules.fromLabels` (nur selbst gesetzte Labels)
 164. Reine Logik: `approvalsValidHours` (abgelaufene nennen, nicht zählen). — `Approvals.swift` — gleiche Regel — S — Cloud — ✅ `TeamRules` mit `approvalsValidHours`
 165. Commit festnageln: geprüfter SHA ist der deployte (Vercel `gitSource.sha`, Render `commitId`). — `LiveDeploy.swift` — kein Wettlauf mit neuem Push — M — Mac — ⏭ Mac: der Abgleich des geprüften SHA mit dem gestarteten Deploy gehört in `LiveDeploy`/`PhoneStore` (Xcode, Gerät); die CLI nagelt den SHA schon fest
-166. Gemeinsame Fixtures mit `tests/team-tests.sh` (Reviews, Events, erwartete Zählung). — `ios/Tests/fixtures/approvals` — CLI und iPhone gleich — M — Cloud
-167. Ablehnungs-Text wie CLI: „Gefunden: keine. Eigene zählen nicht. Möglich: Review auf PR #42 …“. — `Approvals.swift` — gleiche Sprache — S — Cloud
+166. Gemeinsame Fixtures mit `tests/team-tests.sh` (Reviews, Events, erwartete Zählung). — `ios/Tests/fixtures/approvals` — CLI und iPhone gleich — M — Cloud — ✅ `TeamRules.reviews(fromGitHub:)` liest dieselben Fixtures wie `tests/team-tests.sh` (`ios/Tests/approval-rules-tests.swift`)
+167. Ablehnungs-Text wie CLI: „Gefunden: keine. Eigene zählen nicht. Möglich: Review auf PR #42 …“. — `Approvals.swift` — gleiche Sprache — S — Cloud — ✅ `ApprovalLock`, gleiche Schlüsselphrasen geprüft von `scripts/check-approval-texts.py`
 168. Knopf „Freigabe anfragen“ öffnet den PR in GitHub (kein Schreiben aus der App). — `ProjectDetail.swift` — schneller Weg — S — Mac — ⏭ Mac: Knopf in SwiftUI; den Text und die Seite liefert `Approvals.AskShare` (✅ Logik)
 169. Freigabe-Status je Projekt in der Zeile (Schloss mit 1/2). — `ProjectRow.swift` — sieht, was bereit ist — S — Mac — ⏭ Mac: SwiftUI-Zeile; Grundlage `ApprovalLock`
 170. Filter `is:approved`, `is:needs-approval`. — `ListQuery.swift` — Freigaben abarbeiten — S — Cloud — ✅ `ListQuery` (`is:approved`, `is:needs-approval`)
-171. Mitteilung „Freigabe erteilt, bereit zum Deploy“ (Hintergrundabruf). — `NotePlan.swift` — kein Nachschauen — S — Cloud
+171. Mitteilung „Freigabe erteilt, bereit zum Deploy“ (Hintergrundabruf). — `NotePlan.swift` — kein Nachschauen — S — Cloud — ✅ Logik `Approvals.becameReady` (einmal, nicht beim ersten Lesen)
 172. Mitteilung „Deine Freigabe wird gebraucht“ (Login ist angefragter Reviewer). — `ClientGitHub.swift` `requested_reviewers` — schnellere Freigaben — M — Mac — ⏭ Mac: Abruf und Mitteilung brauchen das Gerät; die Auswahl ist `Approvals.waitingForMe` (174, ✅)
 173. Liste „Wartet auf meine Freigabe“ als eigene Ansicht. — neu `ApprovalsView` — Freigeber-Arbeitsplatz — M — Mac — ⏭ Mac: eigene SwiftUI-Ansicht; Logik `Approvals.waitingForMe`
 174. Reine Logik: welche PRs warten auf mich (requested_reviewers enthält Login oder Team des Logins). — `Approvals.swift` — testbar — S — Cloud — ✅ `Approvals.waitingForMe` (Login oder Team)
@@ -219,23 +219,23 @@ diese Lücke zuerst.
 182. Freigabe ungültig, wenn nach ihr neue Commits kamen (Teamdatei `dismissStale: true`). — `Approvals.swift` — kein Nachschieben — M — Cloud — ✅ `dismissStale` in `TeamRules`
 183. CLI bekommt dasselbe `dismissStale`. — `lib/team.sh` — Gleichstand — M — Cloud — ✅ `dismissStale` in `lib/team.sh`
 184. Freigabe-Pflicht nach Risiko: Migrationen brauchen 2, sonst 1 (`approvalsByRisk`). — Schema, `Approvals.swift`, `lib/team.sh` — Aufwand angemessen — M — Cloud — ✅ als `sensitivePaths` (Pfad-Muster → mehr Freigaben) in `lib/teampolicy.sh` und `TeamPolicy.swift`
-185. Freigabe von CODEOWNERS: nur Besitzer der geänderten Pfade zählen (`requireCodeOwner`). — `Approvals.swift`, `lib/team.sh` — fachlich richtige Freigabe — L — Cloud — ✅ CLI `requireCodeOwner` (`team_codeowner_only`, Ablehnung nennt Nicht-Besitzer)
-186. Reine Logik CODEOWNERS-Muster-Abgleich (gitignore-artig, letzte Regel gewinnt). — neu `CodeOwners.swift` + bash — testbar — M — Cloud — ✅ CLI: letzte passende CODEOWNERS-Zeile gewinnt (`TEAM_CODEOWNERS_JQ`, Test)
+185. Freigabe von CODEOWNERS: nur Besitzer der geänderten Pfade zählen (`requireCodeOwner`). — `Approvals.swift`, `lib/team.sh` — fachlich richtige Freigabe — L — Cloud — ✅ CLI `requireCodeOwner` (`team_codeowner_only`, Ablehnung nennt Nicht-Besitzer), iPhone `TeamPolicy.codeOwnerCheck`
+186. Reine Logik CODEOWNERS-Muster-Abgleich (gitignore-artig, letzte Regel gewinnt). — neu `CodeOwners.swift` + bash — testbar — M — Cloud — ✅ CLI `TEAM_CODEOWNERS_JQ` und Swift `TeamPolicy.owners`: letzte passende Zeile gewinnt (Tests)
 187. Freigabe durch Team (`@org/team`) zählt über Team-Mitgliedschaft (API `teams/<t>/memberships/<u>`). — `Approvals.swift` — Teams statt Personen — M — Mac — ✅ CLI über `orgs/<o>/teams/<t>/memberships/<u>` (requireCodeOwner, approvalsFromGroups); auf dem iPhone ⏭ Mac: Abruf je Person braucht das Gerät
-188. Freigabe-Fenster: Deploy innerhalb X Minuten nach Freigabe, sonst neu fragen. — Schema — frische Freigabe — S — Cloud
+188. Freigabe-Fenster: Deploy innerhalb X Minuten nach Freigabe, sonst neu fragen. — Schema — frische Freigabe — S — Cloud — ⏭ `approvalsValidHours` deckt das ab (Stunden); ein Minutenfenster schützt nicht mehr, sondern lässt nur Deploys öfter scheitern
 189. Zwei Freigaben aus verschiedenen Teams (`approvalsFromTeams: 2`). — Schema — Trennung Dev/Ops — M — Cloud — ✅ als `approvalsFromGroups` (CLI und `TeamRules`)
 190. Freigabe-Status im Widget (Zahl „2 bereit“). — `widgets/` — Überblick — S — Mac — ⏭ Mac: Widget-Ansicht; Zahl aus dem Snapshot
 191. Live Activity „wartet auf Freigabe“ nach Anfrage. — `ios/Common/DeployActivity.swift` — Fortschritt sichtbar — M — Mac — ⏭ Mac: Live Activity braucht Xcode und Gerät
 192. Freigabe-Anfrage teilen (Text wie `deploys team ask`), ohne Schlüssel. — `Approvals.swift` — Chat-Weg — S — Cloud — ✅ `Approvals.AskShare`
 193. Prüfen, dass der Freigabe-Text keine Geheimnisse enthält (LogMask). — `LogMask.swift` — Sicherheit — S — Cloud — ✅ `Approvals.AskShare` prüft mit `LogMask`
-194. Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. — `shared/DeploySnapshot.swift` — kein doppelter Abruf — S — Cloud
+194. Freigabe vom Mac gespiegelt: Snapshot trägt `approvals: have/need`. — `shared/DeploySnapshot.swift` — kein doppelter Abruf — S — Cloud — ⏭ Mac: den Snapshot schreibt die Mac-App; das iPhone liest die Freigaben selbst (`TeamRules`)
 195. Doku `docs/TEAM.md`: „Freigaben auf dem iPhone“. — Doku — klar — S — Cloud — ✅ `docs/TEAM.md` „Approving from the iPhone“ (en/de)
-196. Freigaben im Audit-Log (wer, wann, welcher SHA, Quelle). — `AuditLog.swift` — Nachweis — S — Cloud
+196. Freigaben im Audit-Log (wer, wann, welcher SHA, Quelle). — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditLog.approvalSeen` (Ereignis `approval.seen`: wer, wie, wann, SHA)
 197. Freigabe-Statistik: mittlere Wartezeit bis Freigabe je Projekt. — `InsightsLogic.swift` — Engpass sehen — S — Cloud — ✅ `ApprovalStats`
 198. Freigabe-Statistik: wer gibt am meisten frei (nur Zahlen, Namen nur auf Wunsch). — `InsightsLogic.swift` — Last verteilen — S — Cloud — ✅ `ApprovalStats` (Namen nur auf Wunsch)
 199. Hinweis „Freigeber im Urlaub“ — nicht machbar ohne Kalender; ⏭ später über Mac. — — — — Mac
-200. Freigabe-Erinnerung nach 4 h ohne Reaktion (lokal). — `NotePlan.swift` — nichts bleibt liegen — S — Cloud
-201. Eskalation: nach 8 h zweiter Freigeber vorgeschlagen (aus CODEOWNERS). — `Approvals.swift` — Fluss — M — Cloud
+200. Freigabe-Erinnerung nach 4 h ohne Reaktion (lokal). — `NotePlan.swift` — nichts bleibt liegen — S — Cloud — ✅ Logik `Approvals.reminder` (nach 4 h, aus Ruhezeiten geschoben)
+201. Eskalation: nach 8 h zweiter Freigeber vorgeschlagen (aus CODEOWNERS). — `Approvals.swift` — Fluss — M — Cloud — ✅ `TeamPolicy.escalation` (nach 8 h, CODEOWNERS, Personen zuerst)
 202. Abgelehnte Reviews (CHANGES_REQUESTED) sperren den Deploy-Knopf mit Hinweis. — `Approvals.swift` — kein Übergehen — S — Cloud — ✅ `ApprovalLock` (CHANGES_REQUESTED)
 203. Gleiche Regel in CLI: CHANGES_REQUESTED eines Besitzers blockiert (optional `blockOnChangesRequested`). — `lib/team.sh` — Gleichstand — M — Cloud — ✅ `blockOnChangesRequested`
 204. Prüfstatus (Checks) grün als Teil der Freigabe (`requireChecks: true`). — `Approvals.swift`, `lib/team.sh` — kein roter Deploy — M — Cloud — ✅ als `requireGreenMain` (CLI und `TeamPolicy.swift`)
@@ -245,11 +245,11 @@ diese Lücke zuerst.
 208. Freigabe-Prüfung offline: „Freigabe nicht prüfbar, offline“ → Deploy gesperrt. — `Approvals.swift` — fail closed — S — Cloud — ✅ `ApprovalLock` (offline → gesperrt)
 209. Zeitstempel der Prüfung im Deploy-Dialog. — `Asks.swift` — frisch — S — Mac — ⏭ Mac: Zeile im SwiftUI-Dialog
 210. Unterschiedliche Regeln Preview/Produktion (Previews frei). — `Approvals.swift` — wie CLI — S — Cloud — ✅ `TeamRules` (Previews frei)
-211. Render: welche Umgebung ist „Produktion“ (Teamdatei `production: true` je Service). — Schema — Render kennt kein Prod-Flag — S — Cloud — ✅ Schema und CLI `production` je Projekt
+211. Render: welche Umgebung ist „Produktion“ (Teamdatei `production: true` je Service). — Schema — Render kennt kein Prod-Flag — S — Cloud — ✅ Schema, CLI und `TeamPolicy.readExtras`: `production` je Projekt
 212. Hinweis, wenn Teamdatei Freigaben fordert, aber kein GitHub-Token da ist. — `Approvals.swift` — klar statt still — S — Cloud — ✅ `ApprovalLock`
 213. Freigabe-Prüfung zeigt Quelle jeder Freigabe (Review/Label, Zeit). — `Approvals.swift` — Nachvollziehbar — S — Cloud — ✅ `ApprovalLock.sourceLine`
 214. Prüfung (Python): Texte der Freigabe-Meldungen in CLI und App gleich (Schlüsselphrasen). — neu `scripts/check-approval-texts.py` — kein Auseinanderlaufen — S — Cloud — ✅ `scripts/check-approval-texts.py`
-215. Freigabe für Gruppen-Deploys je Mitglied. — `LiveDeploy.swift` — wie CLI — S — Cloud
+215. Freigabe für Gruppen-Deploys je Mitglied. — `LiveDeploy.swift` — wie CLI — S — Cloud — ✅ `Approvals.group` (gesperrte zuerst, nichts halb)
 216. Freigabe für „Alle wartenden live stellen“: Liste der gesperrten am Anfang. — `Asks.swift` — keine halben Läufe — S — Mac — ⏭ Mac: SwiftUI-Dialog
 217. Teamdatei-Feld `phoneApprovals` (strenger fürs Handy). — Schema — Handy nur mit mehr Freigaben — S — Cloud — ✅ als `iphone.approvals` (`TeamRules`)
 218. Freigabe per Mac-Brücke: Mac prüft, iPhone zeigt Ergebnis (wenn Mac online). — `PhoneLink` — weniger API-Last — L — Mac — ⏭ Mac: PhoneLink braucht beide Geräte
@@ -257,7 +257,7 @@ diese Lücke zuerst.
 220. Freigabe-Prüfung zählt Bots nicht (`[bot]`-Logins). — `Approvals.swift`, `lib/team.sh` — keine Bot-Freigaben — S — Cloud — ✅ Bots zählen nicht (CLI und `TeamRules`)
 221. Freigaben nur von Org-Mitgliedern (`author_association` MEMBER/OWNER). — `Approvals.swift`, `lib/team.sh` — keine Fremden — S — Cloud — ✅ `membersOnly`
 222. Test: Review eines Externen (CONTRIBUTOR) zählt nicht, wenn `membersOnly`. — Tests — Absicherung — S — Cloud — ✅ Test in `tests/team-tests.sh` und `ios/Tests`
-223. Test: Label von Dritten mit fremdem Namen zählt nicht. — Tests — Fälschung — S — Cloud
+223. Test: Label von Dritten mit fremdem Namen zählt nicht. — Tests — Fälschung — S — Cloud — ✅ Test `cccc333` in `tests/team-tests.sh` (Label für einen anderen zählt nicht)
 224. Test: gleiche Person mit zwei Reviews zählt einmal. — Tests — korrekt — S — Cloud — ✅ Test
 225. Test: APPROVED danach DISMISSED zählt nicht. — Tests — korrekt — S — Cloud — ✅ Test
 226. Test: Freigabe vor `approvalsValidHours` abgelaufen. — Tests — korrekt — S — Cloud — ✅ Test (`approvalsValidHours`, tests/team-tests.sh)
@@ -267,13 +267,13 @@ diese Lücke zuerst.
 230. Doku SOC2 CC8.1: wie die Freigaben die Anforderung abdecken. — `docs/COMPLIANCE.md` (neu) — Audit-Vorbereitung — S — Cloud — ✅ `docs/COMPLIANCE.md` „Approvals and SOC 2 CC8.1“ (en/de)
 231. Freigaben der GitHub-Environments zusätzlich respektieren (wenn Environment `production` Reviewer hat, App sagt „Freigabe in GitHub nötig“). — `EnvProtection.swift` — eine Wahrheit — M — Cloud — ✅ `EnvProtection` (Reviewer der GitHub-Environments, „waiting“)
 232. Vercel „Promote to Production“ als eigene Aktion mit Freigabeprüfung. — `ClientVercel.swift` — Staged-Promote-Flows — M — Mac — ⏭ Mac: Aktion gegen Vercel mit Gerät
-233. Reine Logik: Promote-Ziel = Preview-Deploy des freigegebenen SHA. — `Approvals.swift` — kein falscher Stand — S — Cloud
+233. Reine Logik: Promote-Ziel = Preview-Deploy des freigegebenen SHA. — `Approvals.swift` — kein falscher Stand — S — Cloud — ✅ `Approvals.promoteTarget`
 234. Deploy-Dialog zeigt „freigegeben von A, B“. — `Asks.swift` — Vertrauen — S — Mac — ⏭ Mac: SwiftUI-Dialog; Namen aus `ApprovalLock`
-235. Freigabe bei Hotfix-Label verkürzt (`hotfixApprovals: 1`). — Schema — schnell im Notfall — S — Cloud — ✅ CLI `hotfixApprovals` (Label hotfix/emergency, nur weniger, Journal `hotfix`)
+235. Freigabe bei Hotfix-Label verkürzt (`hotfixApprovals: 1`). — Schema — schnell im Notfall — S — Cloud — ✅ CLI `hotfixApprovals` (Label hotfix/emergency, nur weniger, Journal `hotfix`) und `TeamPolicy.hotfixNeed`
 236. Freigabe-Regel pro Wochentag (Freitag 2). — Schema — Risiko am Wochenende — S — Cloud — ✅ `approvalsByDay`
 237. Reine Logik Regel-Auswahl nach Zeit (Zeitzone der Teamdatei). — `Approvals.swift` — testbar — S — Cloud — ✅ `TeamRules` nach Zeitzone
 238. Zeitzone der Teamdatei (`timeZone`), Standard UTC. — Schema, `lib/team.sh` — weltweite Teams — S — Cloud — ✅ `approvalsByDay.tz`
-239. Freigabe-Prüfung misst ihre API-Kosten (Aufrufe) und cached 2 min. — `Approvals.swift` — Rate-Limit schonen — S — Cloud
+239. Freigabe-Prüfung misst ihre API-Kosten (Aufrufe) und cached 2 min. — `Approvals.swift` — Rate-Limit schonen — S — Cloud — ✅ `Approvals.CheckCache` (2 min, zählt Aufrufe)
 240. Hinweis bei Rate-Limit während Prüfung: gesperrt, nicht freigegeben. — `Approvals.swift` — fail closed — S — Cloud — ✅ `ApprovalLock` (Rate-Limit → gesperrt)
 241. Siri „Ist shop freigegeben?“ — `Intents.swift` — Sprachabfrage — S — Mac — ⏭ Mac: App Intents brauchen Xcode
 242. Kurzbefehl-Aktion „Freigabe-Status“ für Automationen. — `Intents.swift` — Integration — S — Mac — ⏭ Mac: App Intents brauchen Xcode
@@ -282,7 +282,7 @@ diese Lücke zuerst.
 245. Freigabe-Ablehnung schreiben (REQUEST_CHANGES) mit Pflichttext. — `ClientGitHub.swift` — vollständiger Ablauf — M — Mac — ⏭ Mac: Schreiben mit Face ID braucht Gerät
 246. Freigabe-Text-Vorlagen („LGTM, Migration geprüft“). — Settings — schneller — S — Mac — ⏭ Mac: Einstellungs-UI
 247. Freigabe nie über Mitteilungsaktion ohne App-Öffnung (Face ID in App). — `NotePlan.swift` — Sicherheit — S — Cloud — ✅ `ios/Tests/check-security.py`: Mitteilungsaktionen für Deploy/Rollback/Freigabe brauchen `.foreground` und `.authenticationRequired`
-248. Freigabe-Prüfung als Teil der Diagnose (welche Regel, Ergebnis, ohne Namen). — `Diagnostics.swift` — Support — S — Cloud
+248. Freigabe-Prüfung als Teil der Diagnose (welche Regel, Ergebnis, ohne Namen). — `Diagnostics.swift` — Support — S — Cloud — ✅ `Approvals.diagnosticsLine` und `Diagnostics.Facts.approvals` (ohne Namen)
 249. CLI `deploys team ask --json` Feld `phone` (ob Handy deployen darf). — `lib/team.sh` — Gleichstand — S — Cloud — ✅ `deploys team ask --json` Feld `phone`
 250. Doku: Ablaufdiagramm Freigabe → Deploy (Mermaid-frei, Text). — `docs/TEAM.md` — Verständnis — S — Cloud — ✅ `docs/TEAM.md` Ablauf in Text
 
@@ -295,9 +295,9 @@ diese Lücke zuerst.
 255. CLI `deploys audit verify <datei>` prüft dieselbe Kette (bash + `shasum`). — neu `lib/x-audit.sh` — Prüfer am Mac — M — Cloud — ✅ `deploys audit verify`
 256. Geheimnisse nie im Log: jeder Wert läuft durch `LogMask`. — `AuditLog.swift` — Regel — S — Cloud — ✅ `AuditLog` über `LogMask`
 257. Test: Token-förmige Strings werden im Audit-Log maskiert. — Tests — Absicherung — S — Cloud — ✅ Test in `ios/Tests/audit-tests.swift`
-258. Größenbegrenzung (z. B. 5 MB) mit Rotation in Dateien je Monat. — `AuditLog.swift` — Speicher — S — Cloud
-259. Aufbewahrung einstellbar (90/365 Tage), per MDM erzwingbar. — `AuditLog.swift` — Compliance — S — Cloud
-260. Rotation erhält die Kette über Dateigrenzen (erste Zeile verweist auf letzte der Vordatei). — `AuditLog.swift` — lückenlos — S — Cloud
+258. Größenbegrenzung (z. B. 5 MB) mit Rotation in Dateien je Monat. — `AuditLog.swift` — Speicher — S — Cloud — ✅ `AuditRotation`/`AuditTrail`: eine Datei je Monat, ab 5 MB ein neuer Teil
+259. Aufbewahrung einstellbar (90/365 Tage), per MDM erzwingbar. — `AuditLog.swift` — Compliance — S — Cloud — ✅ `AuditRotation.keepDays` (90/365, MDM `auditRetentionDays` nur länger)
+260. Rotation erhält die Kette über Dateigrenzen (erste Zeile verweist auf letzte der Vordatei). — `AuditLog.swift` — lückenlos — S — Cloud — ✅ `AuditRotation.prevLine`: die Kette läuft über Dateigrenzen
 261. Datei-Schutz `completeUnlessOpen`/`complete`. — `AuditLog.swift` — verschlüsselt im Ruhezustand — S — Mac — ⏭ Mac: Datei-Schutz wirkt nur auf dem Gerät
 262. Audit-Log-Ansicht mit Filter (Aktion, Projekt, Zeitraum). — neu `AuditLogView` — Selbstprüfung — M — Mac — ⏭ Mac: SwiftUI-Ansicht
 263. Export als JSONL und CSV (Teilen-Blatt, Face ID). — `AuditLog.swift` — Nachweis an Prüfer — S — Cloud — ✅ `AuditLog` Export JSONL/CSV
@@ -305,23 +305,23 @@ diese Lücke zuerst.
 265. Test CSV-Injection: `=cmd` wird zu `'=cmd`. — Tests — Sicherheit — S — Cloud — ✅ Test
 266. Export trägt Kopf mit Gerät-Hash (nicht Name), App-Version, Zeitraum, Kettenanfang. — `AuditLog.swift` — Herkunft — S — Cloud — ✅ `AuditLog` Export-Kopf
 267. Export signieren? ⏭ ohne Schlüsselverwaltung nicht sinnvoll; Hash-Kette reicht für Manipulationserkennung. — — — — —
-268. Audit-Log in Einstellungsdatei nie enthalten. — `SettingsFile.swift` — Trennung — S — Cloud
+268. Audit-Log in Einstellungsdatei nie enthalten. — `SettingsFile.swift` — Trennung — S — Cloud — ✅ Test in `ios/Tests/main.swift`: die Einstellungsdatei enthält nichts vom Audit-Log
 269. „Gerät abgeben“ fragt, ob Audit-Log vorher exportiert werden soll. — `Wipe.swift` — kein Nachweisverlust — S — Mac — ⏭ Mac: Dialog in `Wipe` braucht Gerät
-270. MDM kann Löschen des Audit-Logs verbieten (`auditLogLocked`). — `ManagedConfig.swift` — Compliance — S — Cloud
+270. MDM kann Löschen des Audit-Logs verbieten (`auditLogLocked`). — `ManagedConfig.swift` — Compliance — S — Cloud — ✅ `auditLogLocked` in `ManagedConfig`, `AuditTrail.clear` verweigert dann
 271. Eintrag für fehlgeschlagene Face-ID beim Deploy (Anzahl, nie biometrische Daten). — `AuditLog.swift` — Missbrauchsversuche — S — Cloud — ✅ `AuditLog`
 272. Eintrag für abgelehnte Deploys (Freigabe fehlt, Rolle, Freeze) mit Grund. — `AuditLog.swift` — Nachweis der Kontrolle — S — Cloud — ✅ `AuditLog`
-273. Eintrag für Break-Glass mit Grund. — `AuditLog.swift` — Nachweis — S — Cloud
+273. Eintrag für Break-Glass mit Grund. — `AuditLog.swift` — Nachweis — S — Cloud — ✅ Ereignis `deploy.breakglass` mit Grund (`BreakGlass`)
 274. Eintrag für Schlüssel hinzugefügt/entfernt (nur Anbieter + Fingerabdruck der letzten 4 Zeichen). — `AuditLog.swift` — Schlüsselverlauf — S — Cloud — ✅ `KeyPolicy.fingerprint`
 275. Reine Logik Schlüssel-Fingerabdruck: SHA-256-Präfix (8 Hex), nie Klartext-Teile. — neu — sicherer als „letzte 4“ — S — Cloud — ✅ `KeyPolicy.fingerprint` (12 Hex)
-276. Eintrag für Einstellungsänderungen sicherheitsrelevanter Schalter (Sperre, strenger Schutz, Beobachter). — `AuditLog.swift` — Nachweis — S — Cloud
+276. Eintrag für Einstellungsänderungen sicherheitsrelevanter Schalter (Sperre, strenger Schutz, Beobachter). — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditLog.lockChanged`/`observerChanged` (Sperre, strenger Schutz, Beobachter)
 277. Eintrag für Import einer Einstellungsdatei. — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditLog`
-278. Eintrag für Kopplung mit dem Mac (iCloud oder QR). — `AuditLog.swift` — Nachweis — S — Cloud
-279. Eintrag für Diagnose-Export. — `AuditLog.swift` — Nachweis — S — Cloud
-280. Zeit in UTC mit Offset der Gerätezeit. — `AuditLog.swift` — eindeutig — S — Cloud
+278. Eintrag für Kopplung mit dem Mac (iCloud oder QR). — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditLog.macPaired` (Hash des Macs, nie der Name)
+279. Eintrag für Diagnose-Export. — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditLog.diagnosticsExported`
+280. Zeit in UTC mit Offset der Gerätezeit. — `AuditLog.swift` — eindeutig — S — Cloud — ✅ Feld `tz` (Abstand zu UTC) in jeder Zeile von `AuditTrail`
 281. Monotone Sequenznummer zusätzlich zur Zeit (Uhrzeit-Verstellung erkennbar). — `AuditLog.swift` — Integrität — S — Cloud — ✅ `AuditLog` (`seq`)
 282. Hinweis, wenn Gerätezeit rückwärts sprang (Eintrag älter als vorheriger). — `AuditLog.verify` — Manipulation — S — Cloud — ✅ `AuditLog.verify`
-283. Akteur `by`: GitHub-Login des Tokens, sonst „device“. — `AuditLog.swift` — wer — S — Cloud
-284. Audit-Log an Mac übergeben (Teilen → Mac legt in `~/.config/deploys/phone-audit/`). — Doku + CLI-Import — eine Sammelstelle — M — Cloud
+283. Akteur `by`: GitHub-Login des Tokens, sonst „device“. — `AuditLog.swift` — wer — S — Cloud — ✅ `AuditLog.actor`: Login, sonst `device`
+284. Audit-Log an Mac übergeben (Teilen → Mac legt in `~/.config/deploys/phone-audit/`). — Doku + CLI-Import — eine Sammelstelle — M — Cloud — ✅ `deploys audit import` legt geprüfte Logs im Konfigurationsordner ab; Doku `docs/AUDIT.md`
 285. CLI `deploys audit import <datei>`: prüft Kette, fügt in Team-Journal-Sicht ein (Quelle iphone). — `lib/x-audit.sh` — vereint — M — Cloud — ✅ `deploys audit import`
 286. CLI `deploys audit list [--since] [--json|--csv]` über Team-Journal + importierte iPhone-Logs. — `lib/x-audit.sh` — ein Bericht — M — Cloud — ✅ `deploys audit list`
 287. CLI `deploys audit export --from --to` für Prüfer (CSV, Kopf mit Zeitraum). — `lib/x-audit.sh` — Auditpaket — S — Cloud — ✅ `deploys audit export --from --to [--project]` (CSV mit Kopf)
@@ -329,15 +329,15 @@ diese Lücke zuerst.
 289. Audit-Ereignis-Katalog als Tabelle (Name, Felder, Auslöser). — `docs/AUDIT.md` — vollständig — S — Cloud — ✅ `docs/AUDIT.md`
 290. Prüfung: Ereignisnamen in Swift und Doku gleich. — neu `scripts/check-audit-events.py` — kein Auseinanderlaufen — S — Cloud — ✅ `scripts/check-audit-events.py`
 291. Anbieter-Audit-Logs lesen: Vercel `/v1/events` (Team-Ereignisse) zeigen. — `ClientVercel.swift` — wer hat in der Web-Oberfläche was geändert — M — Mac — ⏭ Mac: Abruf gegen Vercel mit Gerät
-292. Reine Logik Vercel-Event-Typen → kurzer Text (deployment, env var, domain, member). — neu `ProviderAudit.swift` — lesbar — M — Cloud
+292. Reine Logik Vercel-Event-Typen → kurzer Text (deployment, env var, domain, member). — neu `ProviderAudit.swift` — lesbar — M — Cloud — ✅ `ProviderAudit` (Typen → kurze Zeile, maskiert)
 293. Render-Audit-Logs (Enterprise-Endpunkt, wenn vorhanden) lesen. — `ClientRender.swift` — gleich — M — Mac — ⏭ Mac: Render-Enterprise-Endpunkt nicht ohne Konto prüfbar
 294. GitHub-Org-Audit-Log (`/orgs/<o>/audit-log`, Enterprise) für Deploy-relevante Ereignisse. — `ClientGitHub.swift` — Rechteänderungen sehen — M — Mac — ⏭ Mac: Org-Audit-Log nur mit Enterprise-Konto prüfbar
-295. Filter „sicherheitsrelevant“ in Anbieter-Ereignissen (Mitglied hinzu, Rolle, Token, Env-Variable). — `ProviderAudit.swift` — Wichtiges zuerst — S — Cloud
-296. Mitteilung bei neuer sicherheitsrelevanter Anbieter-Änderung (opt-in). — `NotePlan.swift` — Frühwarnung — S — Cloud
-297. Env-Variable geändert in Produktion → Mitteilung (Name, nicht Wert). — `EnvNames.swift` — Änderungskontrolle — S — Cloud
-298. Domain hinzugefügt/entfernt → Mitteilung. — `ProviderAudit.swift` — Übernahme-Risiko — S — Cloud
-299. Neues Team-Mitglied → Mitteilung für Admins. — `ProviderAudit.swift` — Zugangskontrolle — S — Cloud
-300. Auto-Deploy wieder eingeschaltet (vom Guard bekannt) → Mitteilung. — Snapshot vom Mac — Policy — S — Cloud
+295. Filter „sicherheitsrelevant“ in Anbieter-Ereignissen (Mitglied hinzu, Rolle, Token, Env-Variable). — `ProviderAudit.swift` — Wichtiges zuerst — S — Cloud — ✅ `ProviderAudit.securityRelevant`/`sorted`
+296. Mitteilung bei neuer sicherheitsrelevanter Anbieter-Änderung (opt-in). — `NotePlan.swift` — Frühwarnung — S — Cloud — ✅ Logik `ProviderAudit.fresh`/`note` (opt-in)
+297. Env-Variable geändert in Produktion → Mitteilung (Name, nicht Wert). — `EnvNames.swift` — Änderungskontrolle — S — Cloud — ✅ `ProviderAudit.note`: Produktions-Variable mit Namen, nie Wert
+298. Domain hinzugefügt/entfernt → Mitteilung. — `ProviderAudit.swift` — Übernahme-Risiko — S — Cloud — ✅ `ProviderAudit.note` für Domains
+299. Neues Team-Mitglied → Mitteilung für Admins. — `ProviderAudit.swift` — Zugangskontrolle — S — Cloud — ✅ `ProviderAudit.note` für Mitglieder, nur Admins
+300. Auto-Deploy wieder eingeschaltet (vom Guard bekannt) → Mitteilung. — Snapshot vom Mac — Policy — S — Cloud — ⏭ Mac: der Snapshot kennt den Auto-Deploy-Zustand nicht; ihn zu schreiben ist Mac-App-Code
 301. Audit-Ansicht „Wer hat zuletzt deployt“ je Projekt aus Anbieter-Daten (`creator`). — `DeployHistory.swift` — Verantwortung — S — Mac — ⏭ Mac: SwiftUI-Ansicht; `creator` steht in den Verlaufsdaten
 302. Deploys ohne Deploy Center (direkt im Dashboard) markieren. — `DeployHistory.swift` — Schatten-Deploys sehen — M — Cloud — ✅ `DeploySource`
 303. Reine Logik: Deploy-Quelle erkennen (Vercel `source`: git, cli, api, import, redeploy). — `DeployInsight.swift` — Herkunft — S — Cloud — ✅ `DeploySource`
@@ -351,7 +351,7 @@ diese Lücke zuerst.
 311. Kette bricht → Hinweis und neuer Kettenanfang mit Verweis auf Bruch. — `AuditLog.swift` — Weiterarbeiten möglich — S — Cloud — ✅ `AuditEvents`
 312. Test: eine Zeile verändert → verify nennt Zeile. — Tests — korrekt — S — Cloud — ✅ Test
 313. Test: Zeile gelöscht → verify erkennt. — Tests — korrekt — S — Cloud — ✅ Test
-314. Test: Rotation über drei Dateien bleibt gültig. — Tests — korrekt — S — Cloud
+314. Test: Rotation über drei Dateien bleibt gültig. — Tests — korrekt — S — Cloud — ✅ Test in `ios/Tests/audit-rotation-tests.swift` (drei Monatsdateien, Kette hält, Bruch sichtbar)
 315. Test: CLI `audit verify` und Swift kommen zum selben Ergebnis (gemeinsame Fixture). — `tests/` + `ios/Tests` — Gleichstand — S — Cloud — ✅ gemeinsame Fixture
 316. Fixture-Datei mit gültiger Kette und eine mit Bruch. — `ios/Tests/fixtures/audit` — Tests — S — Cloud — ✅ Fixtures
 317. Audit-Log-Felder versioniert (`v: 1`). — `AuditLog.swift` — vorwärtskompatibel — S — Cloud — ✅ `AuditLog` (`v: 1`)
@@ -368,7 +368,7 @@ diese Lücke zuerst.
 328. Bei jedem Deploy die geltende Regelversion (SHA der Teamdatei) mitschreiben. — `AuditLog.swift` — Beweis der Regel — S — Cloud — ✅ `AuditEvents`
 329. Ereignis „Beobachter-Modus an/aus“. — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditEvents`
 330. Ereignis „Sperre aus“ (App-Sperre ausgeschaltet). — `AuditLog.swift` — Nachweis — S — Cloud — ✅ `AuditEvents`
-331. Audit-Log beim Löschen eines Kontos behalten. — `AuditLog.swift` — Nachweis bleibt — S — Cloud
+331. Audit-Log beim Löschen eines Kontos behalten. — `AuditLog.swift` — Nachweis bleibt — S — Cloud — ✅ Einträge tragen das Konto als Namen (`account`), nicht den Schlüssel: sie bleiben beim Löschen eines Kontos
 332. Größe des Audit-Logs in „Daten dieser App“. — `AppDataView.swift` — Transparenz — S — Mac — ⏭ Mac: SwiftUI-Ansicht
 333. Audit-Log-Ansicht Barrierefreiheit (Zeile als Satz). — Views — VoiceOver — S — Mac — ⏭ Mac: VoiceOver auf Gerät
 334. Suchfeld im Audit-Log (Projekt, SHA). — Views — schnell — S — Mac — ⏭ Mac: SwiftUI

@@ -54,6 +54,12 @@ enum AuditLog {
         case clarified = "deploy.clarified"
         /// An account's label changed (1457).
         case accountRelabeled = "account.relabeled"
+        /// The approvals a production deploy was checked with: who, when, which commit, from where (IDEEN-74 196).
+        case approvalSeen = "approval.seen"
+        /// This phone was paired with a Mac, through iCloud or a QR code (278).
+        case macPaired = "mac.paired"
+        /// The diagnostics were shared (279).
+        case diagnosticsExported = "diagnostics.exported"
 
         /// The word `deploys journal` uses in `result` (its list: live, preview, rollback, forced, failed, skipped,
         /// cancelled, other, note …). A start is "other", as the Mac writes it: the outcome comes from the host.
@@ -94,6 +100,8 @@ enum AuditLog {
         var brokenAt: [Int] = []
         /// The `seq` of those lines: unlike a line number it stays the same when the log is shortened from the front.
         var brokenSeq: [Int] = []
+        /// The phone's offset from UTC in seconds when the line was written (IDEEN-74 280): `at` stays UTC.
+        var utcOffset: Int? = nil
     }
 
     /// A stable, anonymous id of this install: the first 12 hex digits of the SHA-256 of a random id kept on the phone.
@@ -134,6 +142,18 @@ enum AuditLog {
 
     static func hash(ofLine line: String) -> String { SHA256.hex(line + "\n") }
 
+    /// "+01:00", "-05:30", "+00:00" (IDEEN-74 280).
+    static func offsetText(_ seconds: Int) -> String {
+        let m = abs(seconds) / 60
+        return (seconds < 0 ? "-" : "+") + String(format: "%02d:%02d", m / 60, m % 60)
+    }
+
+    /// Who acted (IDEEN-74 283): the GitHub login of the key, else "device" (this phone, nobody named).
+    static func actor(login: String?) -> String {
+        let l = (login ?? "").trimmingCharacters(in: .whitespaces)
+        return l.isEmpty ? "device" : l
+    }
+
     /// One line, without its newline. prevLine: the last line of the file as written (nil for the first line).
     /// titles: the setting "Log commit titles" (`titlesKey`, off by default): without it a commit title is not written,
     /// and a detail that quotes it has the title replaced.
@@ -163,6 +183,7 @@ enum AuditLog {
         if titles, !title.isEmpty { o["commitTitle"] = clean(String(title.prefix(200))) ?? notStored }
         if !e.attempt.isEmpty { o["attempt"] = String(e.attempt.filter { $0.isLetter || $0.isNumber || $0 == "-" }.prefix(40)) }
         if !e.account.isEmpty { o["account"] = clean(String(e.account.prefix(80))) ?? "" }
+        if let off = e.utcOffset, abs(off) <= 14 * 3600 { o["tz"] = offsetText(off) }
         guard let d = try? JSONSerialization.data(withJSONObject: o, options: [.sortedKeys, .withoutEscapingSlashes]) else { return nil }
         return String(data: d, encoding: .utf8)
     }
