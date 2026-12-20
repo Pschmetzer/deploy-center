@@ -5018,8 +5018,17 @@ case "${1:-} ${2:-}" in
     if is_provider "${1:-}"; then provider_cmd "$@"; exit $?; fi
     case "${1:-}" in ""|*[!a-z0-9-]*) ;; *) _x="x_${1//-/_}_main"; if declare -F "$_x" >/dev/null; then
       _d="$(mktemp -d)"; trap_fn exit_rmrf "$_d"; X_PARTIAL="$_d/partial"   # x_partial (lib/x-probe.sh): not all was read
-      "$_x" "${@:2}"; _rc=$?
-      [ ! -e "$X_PARTIAL" ] || [[ " $* " == *" --exit-zero "* ]] || _rc=1
+      if [ "${json:-0}" = 1 ] && [[ " $* " == *" --exit-zero "* ]]; then
+        # --exit-zero hides the exit code, so the JSON says it itself: "incomplete": true in the object. Held back in a
+        # file until the end; the subshell keeps errexit inside the command.
+        set +e; ( set -e; "$_x" "${@:2}" ) >"$_d/out"; _rc=$?; set -e
+        if [ -e "$X_PARTIAL" ] && _o="$(jq -c 'if type == "object" then . + {incomplete: true} else . end' "$_d/out" 2>/dev/null)" && [ -n "$_o" ]; then
+          printf '%s\n' "$_o"
+        else cat "$_d/out"; fi
+      else
+        "$_x" "${@:2}"; _rc=$?
+        [ ! -e "$X_PARTIAL" ] || [[ " $* " == *" --exit-zero "* ]] || _rc=1
+      fi
       exit "$_rc"
     fi ;; esac
     # A typo gets one line with the nearest commands (read from the case labels of this script), not the whole help.

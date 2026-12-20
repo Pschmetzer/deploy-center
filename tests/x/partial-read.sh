@@ -20,6 +20,11 @@ for cmd in bot-prs vulns seo-check access-check site-check repo-check stale-bran
 done
 c vulns --json --exit-zero >/dev/null; expect "--exit-zero: exit 0" "$?" "0"
 has "--exit-zero: still named" "$(cat "$tmp/err")" "could not read fake"
+expect "--exit-zero: the JSON says it" "$(c vulns --json --exit-zero | jq .incomplete)" "true"
+expect "--exit-zero: nested checks too" "$(c site-check --json --exit-zero | jq .incomplete)" "true"
+printf '{"enabled":[]}' > "$DEPLOYS_CONFIG/providers.json"
+expect "all read: no mark" "$(c vulns --json --exit-zero | jq 'has("incomplete")')" "false"
+printf '{"enabled":["fake"]}' > "$DEPLOYS_CONFIG/providers.json"
 for cmd in repo-access org-hygiene; do
   c "$cmd" >/dev/null; expect "$cmd: exit 1" "$?" "1"
   has "$cmd: says why, not silent" "$(cat "$tmp/err")" "could not read fake"
