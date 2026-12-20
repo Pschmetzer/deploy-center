@@ -352,7 +352,8 @@ netlify_json() {
   done < <(echo "$sites" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"} || true
-  out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s '.')" || out="[]"
+  # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "Netlify: could not read the answers"; }
   rm -rf "$tmpd"
   echo "$out" | jq --slurpfile hs "$(netlify_hooks_file)" "$NETLIFY_JQ"'
     ($hs[0] // {}) as $h | [ .[] | ($h[.id] // {}) as $hk | (.build_settings // {}) as $b
@@ -391,7 +392,10 @@ netlify_on_one() {
   [ -n "$rec" ] || { echo "Netlify: $site was not switched off by this tool; nothing to do."; return 0; }
   hook="$(printf '%s' "$rec" | jq -r '.hookId // empty')"
   case "$hook" in *[!A-Za-z0-9_-]*) hook="" ;; esac
-  [ -z "$hook" ] || netlify_call DELETE "/sites/$id/build_hooks/$hook" >/dev/null || die "Netlify: could not remove the build hook of $site"
+  # A hook that is already gone (removed in the dashboard) is what `on` wants: 404 goes on.
+  local err=""
+  [ -z "$hook" ] || err="$(netlify_call DELETE "/sites/$id/build_hooks/$hook" 2>&1 >/dev/null)" \
+    || case "$err" in *"-> HTTP 404"*) ;; *) die "Netlify: could not remove the build hook of $site: $err" ;; esac
   repo="$(printf '%s' "$rec" | jq -r '.repo // "the repo"')"; ref="$(printf '%s' "$rec" | jq -r '.ref // "main"')"; base="$(printf '%s' "$rec" | jq -r '.base // ""')"
   rule="$(printf '%s' "$rec" | jq -r '.rule == true')"
   netlify_hooks_edit --arg id "$id" 'del(.[$id])' || die "Netlify: could not update the hooks file"
@@ -619,7 +623,9 @@ netlify_history() {
 netlify_cancel() {
   local d="${2:-$1}"
   case "$d" in ''|*[!A-Za-z0-9_-]*) die "Netlify: \"$d\" is not a deploy id" ;; esac
-  netlify_call POST "/deploys/$d/cancel" >/dev/null || die "Netlify: could not cancel $d"
+  local out
+  out="$(netlify_call POST "/deploys/$d/cancel")" || die "Netlify: could not cancel $d"
+  [ "$(printf '%s' "$out" | jq -r '.state // ""' 2>/dev/null)" != ready ] || die "Netlify: deploy $d had already finished, nothing was canceled"
   jq -nc --arg d "$d" '{id:$d, state:"canceled", phase:"canceled", message:"Netlify: deploy \($d) canceled"}'
 }
 

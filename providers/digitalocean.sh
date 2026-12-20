@@ -295,7 +295,8 @@ digitalocean_json() {
   done < <(echo "$apps" | jq -c '.[]')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
-  out="$(cat "$tmpd"/*.json 2>/dev/null | jq -s '.')" || out="[]"
+  # (no file at all is an empty list; an answer jq cannot read is an error, not "no deploys")
+  out="$({ cat "$tmpd"/*.json 2>/dev/null || true; } | jq -s '.')" || { rm -rf "$tmpd"; die "DigitalOcean: could not read the answers"; }
   rm -rf "$tmpd"
   echo "$out" | jq "$DIGITALOCEAN_JQ"'
     [ .[] | (.spec // {}) as $s
@@ -352,7 +353,8 @@ digitalocean_off_one() {
     return 0
   fi
   back="$(digitalocean_specs_dir)/$id.json"
-  (umask 077; echo "$spec" | jq . > "$back.tmp") && mv "$back.tmp" "$back" && chmod 600 "$back" \
+  # A saved spec that `on` has not used yet is the original one: a second `off` (after a partial first one) keeps it.
+  [ -s "$back" ] || { (umask 077; echo "$spec" | jq . > "$back.tmp") && mv "$back.tmp" "$back" && chmod 600 "$back"; } \
     || die "DigitalOcean: could not save the spec of $app; nothing was changed"
   new="$(echo "$spec" | jq -c "$DIGITALOCEAN_JQ"'push_off')"
   # update_all_source_versions stays false: the PUT must not pull a newer commit.

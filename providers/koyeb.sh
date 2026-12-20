@@ -155,7 +155,7 @@ koyeb_cancel() {
   st="$(printf '%s' "$cur" | jq -r '.deployment.status // empty')"
   [ -n "$st" ] || die "Koyeb answered without a deployment for $d"
   case "$st" in
-    PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING) ;;
+    PENDING|PROVISIONING|SCHEDULED|ALLOCATING|STARTING|HEALTHY_PENDING|RESUMING) ;;
     *) die "Koyeb: deployment $d is $st; only one that is still being made can be cancelled" ;;
   esac
   koyeb_call POST "/deployments/$d/cancel" '{}' >/dev/null || die "Koyeb: could not cancel deployment $d"

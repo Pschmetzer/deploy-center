@@ -313,7 +313,7 @@ amplify_off() {
 # The branches and the new-branch setting `off --all` turned off, per app id: amplify-off.json.
 AMP_OFF_FILE="$CONFIG_DIR/amplify-off.json"
 amp_off_edit() {
-  local tmp lk=""; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || echo '{}' > "$AMP_OFF_FILE"
+  local tmp lk=""; mkdir -p "$CONFIG_DIR"; [ -s "$AMP_OFF_FILE" ] || (umask 077; echo '{}' > "$AMP_OFF_FILE")
   tmp="$(mktemp "$AMP_OFF_FILE.XXXXXX")"
   if declare -F file_lock >/dev/null && file_lock "$AMP_OFF_FILE" 60; then lk=1; fi
   if jq "$@" "$AMP_OFF_FILE" > "$tmp" && mv "$tmp" "$AMP_OFF_FILE"; then [ -z "$lk" ] || file_unlock "$AMP_OFF_FILE"
