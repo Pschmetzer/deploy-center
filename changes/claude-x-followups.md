@@ -1,0 +1,1 @@
+- Observer mode now also refuses `deploys worklog <pr> post --yes` (it writes a pull request comment).

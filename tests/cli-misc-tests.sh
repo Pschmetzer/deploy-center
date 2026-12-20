@@ -141,7 +141,7 @@ refused=(
   "unlock web" "limit web off" "config import x.json --yes" "scan start" "check start" "nightly run" "autoship on" "autoship run --yes"
   "autofix" "guard" "autodeploy allow web" "autodeploy revoke web" "vercel deploy web" "vercel map web o/r" "vercel autodeploy-off web"
   "render deploy web" "render rollback web" "hook deploy web" "netlify on web" "speed on"
-  "claude cleanup" "claude archive session_x"
+  "claude cleanup" "claude archive session_x" "worklog 1 post --yes"
 )
 for c in "${refused[@]}"; do
   has "observer: \"$c\" is refused" "$(ro $c)" "Observer mode"
