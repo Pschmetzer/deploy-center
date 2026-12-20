@@ -1,0 +1,1 @@
+- `deploys since-incident "2026-12-20 14:30"` lists what went live before a customer reported a bug, with pull requests or commits.
