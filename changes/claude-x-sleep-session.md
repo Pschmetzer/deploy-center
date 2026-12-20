@@ -1,0 +1,1 @@
+- `deploys sleep-session <id> --until 09:00` puts a waiting session aside until then.
