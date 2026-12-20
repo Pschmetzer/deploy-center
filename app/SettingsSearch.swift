@@ -39,6 +39,24 @@ enum SettingsSearch {
         Entry(en: "Scheduled tasks", de: "Geplante Aufgaben", tab: .tasks, words: "tasks aufgaben presets"),
         Entry(en: "iPhone link", de: "iPhone-Kopplung", tab: .iphone, words: "phone handy pair koppeln"),
         Entry(en: "Remote control from the iPhone", de: "Fernsteuerung vom iPhone", tab: .iphone, words: "remote fernsteuern steuern control screen bildschirm terminal phone handy"),
+        Entry(en: "Rollback and undo", de: "Rollback und Rückgängig", tab: .deploy, anchor: "deploy", words: "rollback zurückrollen undo previous version vorherige"),
+        Entry(en: "Preview deploys", de: "Vorschau-Deploys", tab: .deploy, anchor: "deploy", words: "preview vorschau branch"),
+        Entry(en: "Deploy confirmation", de: "Deploy-Bestätigung", tab: .deploy, anchor: "deploy", words: "ask first single frage einzeln"),
+        Entry(en: "Merge pull requests automatically", de: "Pull Requests automatisch mergen", tab: .deploy, anchor: "prs", words: "merge conflicts konflikte ignore checks"),
+        Entry(en: "Speed mode live window", de: "Speed-Modus live", tab: .deploy, anchor: "speed", words: "capsule kapsel collect einsammeln"),
+        Entry(en: "Monthly budget", de: "Monatsbudget", tab: .costs, words: "limit warning warnung vercel billing abrechnung"),
+        Entry(en: "Build minutes", de: "Build-Minuten", tab: .costs, words: "kosten costs minutes preview"),
+        Entry(en: "Failed build fix", de: "Fehlgeschlagene Builds beheben", tab: .claude, anchor: "autofix", words: "autofix error fehler repair reparieren pr"),
+        Entry(en: "Claude sessions and usage", de: "Claude-Sitzungen und Verbrauch", tab: .claude, anchor: "claudeAI", words: "limit cloud local lokal tokens"),
+        Entry(en: "Terminal on the iPhone", de: "Terminal auf dem iPhone", tab: .iphone, words: "remote fernsteuerung shell command befehl"),
+        Entry(en: "Screen sharing to the iPhone", de: "Bildschirm auf dem iPhone", tab: .iphone, words: "remote fernsteuerung screenshot screen"),
+        Entry(en: "Command palette shortcut", de: "Tastenkürzel der Befehlspalette", tab: .general, anchor: "general", words: "hot key palette befehlspalette cmd k"),
+        Entry(en: "Demo mode", de: "Demo-Modus", tab: .general, anchor: "general", words: "mask names namen maskieren screenshots"),
+        Entry(en: "Export and import settings", de: "Einstellungen exportieren und importieren", tab: .general, anchor: "general", words: "backup sicherung transfer move umziehen"),
+        Entry(en: "Startup items", de: "Startdienste", tab: .general, anchor: "general", words: "login autostart launch agents"),
+        Entry(en: "Observer mode", de: "Beobachter-Modus", tab: .team, words: "read only nur lesen viewer"),
+        Entry(en: "Hidden projects", de: "Ausgeblendete Projekte", tab: .projects, words: "hide ausblenden show zeigen archive archiv"),
+        Entry(en: "Account tags", de: "Konto-Markierungen", tab: .platforms, words: "label color farbe account konto"),
         Entry(en: "Team", de: "Team", tab: .team, words: "shared repo gemeinsam"),
         Entry(en: "Help and shortcuts", de: "Hilfe und Kurzbefehle", tab: .help, words: "keyboard tastatur shortcut diagnostics diagnose"),
     ]
@@ -82,25 +100,5 @@ struct SettingsSearchBar: View {
     private func open(_ e: SettingsSearch.Entry) {
         SettingsNav.prepare(e.tab, anchor: e.anchor)
         query = ""
-    }
-}
-
-/// Next to the main window's search: settings whose name fits the words, so "Fernsteuerung" finds the switch
-/// even though no project is called that. Filters (is:, platform:) are for the list, not for settings.
-struct SettingsHits: View {
-    let query: String
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        let hits = query.contains(":") ? [] : Array(SettingsSearch.matches(query).prefix(2))
-        ForEach(hits) { e in
-            Button {
-                SettingsNav.prepare(e.tab, anchor: e.anchor)
-                NSApp.activate(ignoringOtherApps: true)
-                openSettings()
-            } label: { Label(L("Setting: \(e.title)", "Einstellung: \(e.title)"), systemImage: "gearshape") }
-                .buttonStyle(.link).font(.caption).lineLimit(1).fixedSize()
-                .help(L("Opens this in Settings", "Öffnet das in den Einstellungen"))
-        }
     }
 }
