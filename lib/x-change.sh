@@ -44,10 +44,13 @@ change_ticket() {
 change_seal() {
   local prev="" last
   mkdir -p "$CONFIG_DIR"
+  # Read the last line and append under one lock: two deploys at once would otherwise name the same prevHash.
+  file_lock "$TEAM_JOURNAL" || true
   if [ -s "$TEAM_JOURNAL" ]; then last="$(tail -n 1 "$TEAM_JOURNAL")"; prev="$(printf '%s\n' "$last" | change_hasher)"; fi
   jq -c --argjson at "$(date +%s)" --arg h "$prev" --arg t "$(change_ticket)" --arg p "${CHANGE_PROJECT:-}" --arg r "${CHANGE_REPO:-}" \
     '{at:$at} + del(.prevHash) + (if $r != "" and (.repo // "") == "" and .project == $p then {repo:$r} else {} end)
      + (if $t != "" and (.ticket // "") == "" then {ticket:$t} else {} end) + (if $h != "" then {prevHash:$h} else {} end)' <<< "$1" >> "$TEAM_JOURNAL"
+  local rc=$?; file_unlock "$TEAM_JOURNAL"; return "$rc"
 }
 
 # change_rules_from <team file JSON> <project>: {requireTicket, cooldownMinutes, ticketExcepted}; the project's entry
@@ -155,7 +158,7 @@ change_since() {   # change_since <days>: the entries of the last days
 }
 
 change_sod() {
-  local days=90 es repo sha au authors='{}' out
+  local days=90 es repo sha au authors='{}' out unread=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --days) case "${2:-}" in ''|*[!0-9]*|0) die_usage "--days takes a number, 1 or more" ;; esac; days="$2"; shift ;;
@@ -169,14 +172,17 @@ change_sod() {
   while IFS=$'\t' read -r repo sha; do
     [ -n "$repo" ] && [ -n "$sha" ] || continue
     au="$(gh api "repos/$repo/commits/$sha" --jq '[.author.login // empty, .committer.login // empty] | map(select(. != "web-flow")) | unique' 2>/dev/null | head -n 1)"
-    [ -n "$au" ] || continue
+    [ -n "$au" ] || { unread=$((unread + 1)); continue; }
     authors="$(jq -c --arg s "$sha" --argjson a "$au" '.[$s] = $a' <<< "$authors")"
   done < <(jq -r '[.[] | select((.kind == "approved" or .kind == "forced") and (.sha // "") != "" and (.repo // "") != "") | [.repo, .sha]] | unique[] | @tsv' <<< "$es")
   out="$(change_sod_from "$es" "$authors")"
-  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; return 0; fi
+  [ "$unread" = 0 ] || echo "$unread deployed commit(s) could not be read from GitHub (gh) and were not checked." >&2
+  if [ "${json:-0}" = 1 ]; then printf '%s\n' "$out"; [ "$unread" = 0 ]; return; fi
+  if [ "$unread" != 0 ] && [ "$(jq length <<< "$out")" = 0 ]; then return 1; fi
   jq -r 'if length == 0 then "Nobody deployed a commit of their own in the period, or the team journal does not name the repos." else
     (.[] | "\(.at | strftime("%Y-%m-%d %H:%M"))  \(.project)  \(.sha[0:7])  \(.by)\(if .alone then "  ALONE (no second approval\(if .kind == "forced" then ", --force" else "" end))" else "  approved by " + (.approvedBy | join(", ")) end)"),
     "\([.[] | select(.alone)] | length) of \(length) deploy(s) of own commits had no second person." end' <<< "$out"
+  [ "$unread" = 0 ]
 }
 
 # change_tickets_from <entries>: {ticket: [{at, kind, project, by}]}, the lines without a ticket under "(none)". Pure.

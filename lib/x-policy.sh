@@ -143,10 +143,10 @@ policy_explain() {
   local p="" kind=deploy phone="" ticket="" offline="" count=1
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --action) kind="${2:-}"; shift ;;
+      --action) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; kind="$2"; shift ;;
       --phone) phone=1 ;;
-      --ticket) ticket="${2:-}"; shift ;;
-      --count) count="${2:-}"; shift ;;
+      --ticket) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; ticket="$2"; shift ;;
+      --count) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; count="$2"; shift ;;
       --offline) offline=1 ;;
       -*) die_usage "Usage: deploys policy explain <project> [--action deploy|preview|rollback|cancel|bulk] [--phone] [--ticket <text>] [--offline] [--json]" ;;
       *) p="$1" ;;
@@ -269,8 +269,8 @@ policy_exceptions() {
   local file="" days=7 now cfgs
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --file) file="${2:-}"; shift ;;
-      --days) days="${2:-}"; shift ;;
+      --file) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; file="$2"; shift ;;
+      --days) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; days="$2"; shift ;;
       *) die_usage "Usage: deploys policy exceptions [--file <deploy-center.json>] [--days 7] [--json]" ;;
     esac
     shift

@@ -25,13 +25,18 @@ x_ci_rerun_main() {
   require_write "ci-rerun"
   command -v gh >/dev/null 2>&1 || die "deploys ci-rerun needs the gh CLI"
   all="$(all_json 2>/dev/null)" || true
+  jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
   row="$(jq -r --arg n "$p" '[.[]? | select(.name == $n or "\(.platform | ascii_downcase):\(.name)" == $n)][0] | select(.) | "\(.repo // "")\t\(.ref // "")"' <<<"$all")"
   [ -n "$row" ] || die "No project $p. See: deploys list"
   IFS=$'\t' read -r repo ref <<<"$row"
   [[ "$repo" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || die "$p has no GitHub repo"
   # No branch in the list: the repo's default branch (master on older repos), not "main".
   [ -n "$ref" ] || ref="$(default_branch "$repo")"
-  run="$(gh run list --repo "$repo" --branch "$ref" --status failure --limit 1 --json databaseId,displayTitle)" || die "Could not read the runs of $repo"
+  run="$(gh run list --repo "$repo" --branch "$ref" --limit 50 --json databaseId,displayTitle,workflowName,conclusion)" || die "Could not read the runs of $repo"
+  # newest first: only a workflow whose newest finished run failed, not one that is green again
+  run="$(jq -c 'reduce .[] as $r ([]; if ($r.conclusion // "") == "" or $r.conclusion == "cancelled" or $r.conclusion == "skipped"
+      or any(.[]; .workflowName == $r.workflowName) then . else . + [$r] end)
+    | map(select(.conclusion == "failure" or .conclusion == "timed_out"))' <<<"$run")" || die "Could not read the runs of $repo"
   id="$(jq -r '.[0].databaseId // empty' <<<"$run")"
   [ -n "$id" ] || { echo "No failed run of $repo on $ref."; return 0; }
   title="$(jq -r '.[0].displayTitle // ""' <<<"$run")"

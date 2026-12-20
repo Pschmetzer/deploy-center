@@ -78,8 +78,8 @@ x_holidays_main() {
   local year="" country=DE region="" upcoming="" dates="" r today
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --country) country="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"; shift ;;
-      --region) region="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"; shift ;;
+      --country) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; country="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"; shift ;;
+      --region) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; region="$(printf '%s' "${2:-}" | tr '[:lower:]' '[:upper:]')"; shift ;;
       --upcoming) upcoming=1 ;;
       --dates) dates=1 ;;
       [0-9][0-9][0-9][0-9]) year="$1" ;;

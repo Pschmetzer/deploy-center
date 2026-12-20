@@ -20,12 +20,19 @@ besttime_from() {
     def wat($day; $time; $date): '"$WINDOW_RULE"';
     ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"] as $wn
     | lines($now; $days) as $l
-    | [ $l[] | select(started or .result == "failed")
-        | {wd: ((((.t / 86400 | floor) + 3) % 7) + 1), h: ((.t % 86400) / 3600 | floor), f: (.result == "failed")} ] as $ev
+    # a failure within 2 h after a start of the same project is that start failing, not a second deploy
+    | [ [ $l[] | select(started or .result == "failed") ] | group_by([.platform, .name])[]
+        | reduce (sort_by(.t)[]) as $e ({out: [], open: null};
+            if $e.result != "failed" then .open = (.out | length) | .out += [{t: $e.t, f: false}]
+            elif .open != null and $e.t - .out[.open].t <= 7200 then .out[.open].f = true | .open = null
+            else .out += [{t: $e.t, f: true}] end)
+        | .out[] | {wd: ((((.t / 86400 | floor) + 3) % 7) + 1), h: ((.t % 86400) / 3600 | floor), f} ] as $ev
     | ($ev | group_by([.wd, .h]) | map({weekday: .[0].wd, hour: .[0].h, label: ($wn[.[0].wd - 1] + " " + (.[0].h | tostring | if length < 2 then "0" + . else . end) + ":00"),
           deploys: (length), failures: (map(select(.f)) | length)}
           | . + {failureRate: ((.failures * 1000 / .deploys | round) / 10)})
-      | map(select(.deploys >= $min))) as $slots
+      | map(select(.deploys >= $min))
+      # the same slot on this Mac: clock at its next time
+      | map(. + {local: (((($now / 86400 | floor) as $d0 | $d0 + ((.weekday - 1 - (($d0 + 3) % 7) + 7) % 7)) * 86400 + .hour * 3600) | strflocaltime("%a %H:%M"))})) as $slots
     | ($slots | sort_by([.failureRate, -.deploys, .weekday, .hour])) as $sorted
     | ($sorted | map(select(.failures == 0)) | .[0:5]) as $best
     | ($sorted | map(select(.failures > 0)) | sort_by([-.failureRate, -.deploys, .weekday, .hour]) | .[0:3]) as $worst
@@ -41,17 +48,18 @@ besttime_from() {
           | select(((($d + 3) % 7) + 1) == $s.weekday and $at > $now) | {t: $at, label: $s.label} ] | sort_by(.t) as $cand
     | ($cand | map(select(closed(.t) | not))) as $open
     | {days: $days, min: $min, samples: ($ev | length), best: $best, worst: $worst,
-       next: ($open[0] // null | if . == null then null else {at: (.t | todate), label: .label} end),
+       next: ($open[0] // null | if . == null then null else {at: (.t | todate), label: .label, local: (.t | strflocaltime("%a %H:%M"))} end),
        closedSkipped: (if $open[0] == null then ($cand | length) else ($cand | map(select(.t < $open[0].t)) | length) end),
        window: ($win != null)}'
 }
 
 besttime_print() {
   jq -r '
+    def here: if .local != null and .local != .label then " (here \(.local))" else "" end;
     "Best times for a deploy (UTC), from \(.samples) starts and failures in the last \(.days) days; a slot needs \(.min) or more",
-    (if (.best | length) == 0 then "  No slot has enough history without a failure yet." else "  Went best:", (.best[] | "    \(.label)  \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), none failed") end),
-    (if (.worst | length) > 0 then "  Failed most often:", (.worst[] | "    \(.label)  \(.failures) of \(.deploys) failed (\(.failureRate)%)") else empty end),
-    (if .next then "  Next good slot: \(.next.label) (\(.next.at))\(if .closedSkipped > 0 then ", \(.closedSkipped) earlier one(s) closed by the deploy window" else "" end)"
+    (if (.best | length) == 0 then "  No slot has enough history without a failure yet." else "  Went best:", (.best[] | "    \(.label)\(here)  \(.deploys) deploy\(if .deploys == 1 then "" else "s" end), none failed") end),
+    (if (.worst | length) > 0 then "  Failed most often:", (.worst[] | "    \(.label)\(here)  \(.failures) of \(.deploys) failed (\(.failureRate)%)") else empty end),
+    (if .next then "  Next good slot: \(.next.label) (\(.next.at))\(.next | here)\(if .closedSkipped > 0 then ", \(.closedSkipped) earlier one(s) closed by the deploy window" else "" end)"
      elif (.best | length) > 0 and .closedSkipped > 0 then "  Next good slot: none in the next 15 days, the deploy window closes them all"
      else empty end),
     (if .window then "  The deploy window (window.json) is taken into account; deploys lock and the shared window are not."
