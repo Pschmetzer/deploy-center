@@ -230,8 +230,10 @@ for p, pg in pages.items():
     tl, dl = len(pg.title.strip()), len(pg.meta.get("description", ""))
     if tl and not 20 <= tl <= 70:
         warnings.append(f"{rel(p)}: <title> is {tl} characters (20 to 70 reads well in search results)")
-    if dl and not 70 <= dl <= 170:
-        warnings.append(f"{rel(p)}: description is {dl} characters (70 to 170 reads well in search results)")
+    if dl > 160:
+        problems.append(f"{rel(p)}: description is {dl} characters (160 at most: search results cut it)")
+    elif dl and dl < 70:
+        warnings.append(f"{rel(p)}: description is {dl} characters (70 to 160 reads well in search results)")
     if not pg.ld:
         problems.append(f"{rel(p)}: no JSON-LD")
 
