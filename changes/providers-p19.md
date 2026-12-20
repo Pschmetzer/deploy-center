@@ -1,0 +1,1 @@
+- `deploys backup-check supabase|render <id>` shows how old the newest database backup is as a traffic light (green, yellow, red; exit 1 if not green), to read before a migration. Read-only; the key comes from SUPABASE_ACCESS_TOKEN or RENDER_API_KEY.
