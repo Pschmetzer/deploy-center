@@ -205,10 +205,10 @@ koyeb_deploy_json() {
   # Read the service first: a missing id or a rate limit ends here, before anything is sent.
   out="$(koyeb_call GET "/services/$id" 2>&1)" || { rm -f "$lock"; die "Koyeb: could not read service $id: $out"; }
   printf '%s' "$out" | jq -e '.service.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Koyeb answered without a service for $id"; }
-  if ! out="$(koyeb_call POST "/services/$id/redeploy" '{}' 2>&1)"; then
-    rm -f "$lock"; die "Koyeb: redeploying $id failed: $out $(start_note "$out")"
+  if ! out="$(start_post koyeb_call POST "/services/$id/redeploy" '{}' 2>&1)"; then
+    start_unlock "$lock"; die "Koyeb: redeploying $id failed: $out $(start_note "$out")"
   fi
-  printf '%s' "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Koyeb answered without a deployment for the redeploy of $id"; }
+  printf '%s' "$out" | jq -e '.deployment.id' >/dev/null 2>&1 || { die "Koyeb answered without a deployment for the redeploy of $id"; }
   printf '%s' "$out" | jq -c "$KOYEB_JQ"'.deployment | {id:.id, url:null, state:(.status // "PENDING"), phase:((.status // "PENDING") | phase)}'
 }
 

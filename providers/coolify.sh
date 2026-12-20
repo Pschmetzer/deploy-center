@@ -377,7 +377,8 @@ coolify_off_one() {
   # Written down only now, after the read-back: a failed PATCH must not leave a record that makes
   # coolify_on later "put back" a change that never happened.
   coolify_off_edit --arg id "$id" --argjson a "$auto" --argjson p "$prev" \
-    '.[$id] = ({auto:$a, previews:$p, offAt:(now|floor)} + (.[$id] // {}))'
+    '.[$id] = ({auto:$a, previews:$p, offAt:(now|floor)} + (.[$id] // {}))' \
+    || die "Coolify: $app is off, but coolify-off.json could not be written (is it valid JSON?); a later \`on\` will not know the old values"
   if [ "$previews" != --previews ] && [ "$prev" = true ]; then
     echo "Note: PR preview deployments are on for $app and still build on every push to a pull request. To stop them too: deploys coolify autodeploy-off $app --previews"
   fi
@@ -394,7 +395,7 @@ coolify_on_one() {
   [ -n "$rec" ] || { rec='{"auto":true,"previews":null}'; note=" (nothing was remembered from an off)"; }
   body="$(echo "$rec" | jq -c '{is_auto_deploy_enabled:.auto} + (if .previews == true then {is_preview_deployments_enabled:true} else {} end)')"
   coolify_call PATCH "/applications/$id" "$body" >/dev/null || die "Coolify: could not change $app"
-  coolify_off_edit --arg id "$id" 'del(.[$id])'
+  coolify_off_edit --arg id "$id" 'del(.[$id])' || echo "Coolify: coolify-off.json could not be updated" >&2
   echo "Coolify: $app is back to auto-deploy $(echo "$rec" | jq -r 'if .auto then "on" else "off" end')$note."
 }
 
@@ -493,7 +494,7 @@ coolify_deploy_json() {
   fi
   # No definite answer: the job may be queued and reads the commit when it starts, so the pin stays.
   if [ "$rc" != 0 ] && [ -n "$(start_note "$out")" ]; then
-    eval "trap - INT TERM HUP; $saved_traps"; rm -f "$lock"
+    eval "trap - INT TERM HUP; $saved_traps"   # the lock stays until it ages out
     die "Coolify: no clear answer for the deploy of $app: $out. It may have started anyway: look at the list before starting another.${pinned:+ $app stays pinned to $sha until you run: deploys coolify unpin}"
   fi
   if [ -n "$pinned" ]; then
@@ -590,7 +591,7 @@ coolify_rollback_target() {
 }
 
 coolify_rollback() {
-  local id target images local_img="" out
+  local id target images local_img="" out lock=""
   if [ -n "${2:-}" ]; then
     [[ "$2" =~ ^[0-9a-fA-F]{7,40}$ ]] || die "Coolify rolls back to a commit: give its hash, not \"$2\""
     target="$2"
@@ -599,7 +600,9 @@ coolify_rollback() {
   id="$(coolify_id_of "$1")" || die "Coolify application $1 not found"
   images="$(coolify_call GET "/applications/$id/rollback-images" 2>/dev/null)" || images=""
   [ -n "$images" ] && echo "$images" | jq -e --arg t "$target" '.images[]? | select(.tag == $t)' >/dev/null 2>&1 && local_img=1
-  if ! out="$(coolify_call POST "/applications/$id/rollback" "$(jq -nc --arg c "$target" '{commit:$c}')" 2>&1)"; then
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "coolify-$id")" || exit 1; fi
+  if ! out="$(start_post coolify_call POST "/applications/$id/rollback" "$(jq -nc --arg c "$target" '{commit:$c}')" 2>&1)"; then
+    start_unlock "$lock"
     case "$out" in *"HTTP 404"*) die "Coolify: rollback needs Coolify v4.3 or newer ($out)";; esac
     die "Coolify: could not roll $1 back: $out"
   fi

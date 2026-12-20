@@ -192,7 +192,7 @@ unlock() { rm -rf "$DEPLOYS_CONFIG/locks"; }
 
 # --- trigger: failure ---
 unlock; out="$(HOOKSTUB=500 GH_HEAD=bbbb hook_deploy_json site 2>&1)"
-expect "a 500 is a failed trigger" "$?:$(grep -c 'did not start a build: HTTP 500' <<< "$out")" "1:1"
+expect "a 500 is a failed trigger, and says a build may have started" "$?:$(grep -c 'HTTP 500. Whether a build started is unknown' <<< "$out")" "1:1"
 expect "the failure message never has the URL" "$(leaks "$out")" "0"
 j="$(DEPLOYS_NO_GITHUB=1 hook_json | jq -c '.[0]')"
 expect "json after a failure: failed, last good sha kept" "$(echo "$j" | jq -r '"\(.phase)|\(.lastState)|\(.lastSha)|\(.triggeredSha)"')" "failed|trigger failed (HTTP 500)|aaaa|aaaa"

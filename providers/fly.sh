@@ -229,15 +229,15 @@ fly_deploy_json() {
   while IFS= read -r id; do
     [ -n "$id" ] || continue
     case "$id" in *[!A-Za-z0-9]*) rm -f "$lock"; die "Fly.io: odd machine id \"$id\"" ;; esac
-    if ! out="$(fly_call POST "/apps/$app/machines/$id/$verb" 2>&1)"; then
-      rm -f "$lock"; die "Fly.io: ${verb}ing machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
+    if ! out="$(start_post fly_call POST "/apps/$app/machines/$id/$verb" 2>&1)"; then
+      start_unlock "$lock"; die "Fly.io: ${verb}ing machine $id of $app failed${done_:+ (restarted before: $done_)}: $out"
     fi
     done_="${done_:+$done_ }$id"; n=$((n + 1))
     # The next one only when this one runs again: restarting all at once could leave nothing serving.
     if ! out="$(fly_wait_started "$app" "$id" "$waitsecs" 2>&1)"; then
-      rm -f "$lock"; die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
+      die "Fly.io: machine $id of $app did not start again (restarted: $done_); the others were left running: $out"
     fi
-    fly_checks_pass "$app" "$id" "$waitsecs" || { rm -f "$lock"; die "Fly.io: machine $id of $app runs, but its health checks do not pass (restarted: $done_); the others were left running"; }
+    fly_checks_pass "$app" "$id" "$waitsecs" || { die "Fly.io: machine $id of $app runs, but its health checks do not pass (restarted: $done_); the others were left running"; }
   done <<< "$ids"
   echo "Fly.io: ${verb}ed $n machine(s) of $app on the image they have (no new build)" >&2
   local cfg="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}"

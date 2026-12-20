@@ -1,0 +1,1 @@
+- Settings → iPhone now says that turning off the iCloud handover does not revoke keys taken over by QR code; those stay valid until the token itself is replaced.
