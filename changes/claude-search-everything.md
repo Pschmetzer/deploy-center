@@ -1,0 +1,1 @@
+- The main search now also finds settings, actions of the command palette and windows (history, sessions, report …): a short list under the search field, Return or a click opens the first or the chosen one.

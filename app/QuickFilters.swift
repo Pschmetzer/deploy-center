@@ -327,6 +327,7 @@ enum ActiveFilters {
 /// The filters that are on and have no quick chip, each with "×", and "Clear all filters". Scrolls sideways in a
 /// narrow window instead of cutting chips off.
 struct ActiveFilterChips: View {
+    let store: Store
     @Binding var search: String
     @Binding var onlyChanged: Bool
     let platformChip: Bool
@@ -362,7 +363,7 @@ struct ActiveFilterChips: View {
             }
             .padding(.bottom, 4)
         }
-        HStack(spacing: 10) { SettingsHits(query: search) }.padding(.horizontal, 12)
+        FeatureHits(store: store, query: search)
         }
     }
 }

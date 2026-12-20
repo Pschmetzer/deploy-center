@@ -371,6 +371,7 @@ struct CommandPalette: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("Command palette", "Befehlspalette"))
         .onAppear {
+            query = PaletteCenter.shared.prefill; PaletteCenter.shared.prefill = ""
             rebuild()
             focused = true
             let home = self.home
@@ -511,6 +512,8 @@ final class PaletteCenter: ObservableObject {
     @Published var failedToggles = 0
     /// Window-level things the palette asks for ("connect", "shortcuts", "firstStart", "sample"); the counter makes repeats fire.
     @Published var windowRequest: (n: Int, kind: String) = (0, "")
+    /// Text the next palette opens with (a hit of the main search that is an action).
+    var prefill = ""
     func ask(_ kind: String) { windowRequest = (windowRequest.n + 1, kind) }
     /// A saved search the palette asks the window to put into its search box (a counter makes equal texts fire again).
     @Published var searchRequest: (n: Int, text: String) = (0, "")

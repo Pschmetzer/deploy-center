@@ -464,7 +464,7 @@ struct ContentView: View {
                 VStack(spacing: 0) { summaryBar; quickFilters }
             }
             if !allItems.isEmpty {
-                ActiveFilterChips(search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }),
+                ActiveFilterChips(store: store, search: $search, onlyChanged: Binding(get: { onlyChanged }, set: { onlyChanged = $0 }),
                                   platformChip: chipPlatforms.count > 1)
             }
             if !nothingConnected { SavingsEntry(store: store) }
@@ -894,7 +894,7 @@ struct ContentView: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 110)
                 .layoutPriority(1)
-                .focused($searchFocused)
+                .focused($searchFocused).onSubmit { if let h = FeatureHits.first(appliedSearch, store: store) { FeatureSearch.open(h, openSettings: { openSettings() }, openWindow: { openWindow(id: $0) }) } }
                 .onExitCommand { search = ""; searchFocused = false }
                 // ↓ moves into the list: the first row, or the one highlighted before. ⇥ stays ⇥, so the header can be reached.
                 .onKeyPress(.downArrow) { focusList() }
