@@ -282,6 +282,15 @@ printf '{"deployments":[{"uid":"dpl_alpha1"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
 printf '{"error":{"message":"Deployment is not promotable"}}\n400\n' > "$tmp/fx/vercel/POST_v1_projects_prj_alpha_rollback_dpl_o1.json"
 lib 'vercel_rollback alpha' >/dev/null; rc=$?
 expect "rollback: the API's reason is in the message" "$rc:$(grep -c 'not promotable' "$tmp/err")" "1:1"
+# No answer from the rollback POST: it may have gone through, the lock stays; a clear refusal frees it.
+fresh
+printf '{"deployments":[{"uid":"dpl_alpha1"},{"uid":"dpl_o1"}]}\n200\n' > "$RB"
+VFAIL=/rollback/ VFAIL_MSG="Error: HTTP 502" lib 'vercel_rollback alpha' >/dev/null 2>&1
+expect "rollback: an unclear failure keeps the lock" "$(ls "$tmp/config/locks" 2>/dev/null | grep -c .)" 1
+fresh
+lib 'vercel_rollback alpha' >/dev/null 2>&1
+expect "rollback: a clear refusal frees the lock" "$(ls "$tmp/config/locks" 2>/dev/null | grep -c .)" 0
+
 fresh
 printf '{"id":"dpl_x","readyState":"READY"}\n200\n' > "$tmp/fx/vercel/PATCH_v12_deployments_dpl_x_cancel.json"
 lib 'vercel_cancel alpha dpl_x' >/dev/null; rc=$?
