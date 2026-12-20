@@ -274,6 +274,12 @@ audit_summary() {
 # The same rule as `deploys compliance` (change.unapproved): an approval or a --force of the project in the team journal
 # from 15 minutes before a deploy to 5 minutes after it counts (when both name a commit, only for that commit). iPhone logs count once imported (deploys audit import).
 # The app has the same rule in ios/App/ApprovalGaps.swift.
+# Whether a team journal mark (its time and commit) counts for a deploy (its time and commit): 15 minutes before to 5
+# after it, and the same commit when both name one (short or long). Shared with deploys compliance (lib/x-compliance.sh).
+AUDIT_NEAR_JQ='def near($mt; $ms; $dt; $ds): $mt >= ($dt - 900) and $mt <= ($dt + 300)
+  and (($ms // "" | tostring | ascii_downcase) as $m | ($ds // "" | tostring | ascii_downcase) as $d
+       | $m == "" or $d == "" or ($d | startswith($m)) or ($m | startswith($d)));'
+
 audit_gaps() {
   local days=30 since="" until_="" project="" zero=0 from to r eff need out
   while [ "$#" -gt 0 ]; do
@@ -293,16 +299,13 @@ audit_gaps() {
   [ -n "$eff" ] || eff='{}'
   need="$(jq -c '[(.projects // {}) | to_entries[] | select((.value.ignored.value // false) != true)
                   | {key, value:((.value.approvals.value // 0) | tonumber? // 0)} | select(.value >= 1)] | from_entries' <<<"$eff" 2>/dev/null)" && [ -n "$need" ] || die "The team rules could not be read (deploys team show), so no gaps are listed."
-  out="$(audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg p "$project" --argjson need "$need" '
+  out="$(audit_entries | jq -c --argjson from "$from" --argjson to "$to" --arg p "$project" --argjson need "$need" "$AUDIT_NEAR_JQ"'
     [ .[] | select(.source == "team" and (.action == "approval" or .action == "force")) ] as $marks
     | [ .[] | select(.t >= $from and .t <= $to and .source != "team" and .action == "deploy"
                      and ((.outcome | IN("preview", "failed", "cancelled", "skipped")) | not)
                      and $need[.project] != null and ($p == "" or .project == $p)) ] as $deploys
     | [ $deploys[] | . as $d
-        | (($d.sha // "") | ascii_downcase) as $ds
-        | [ $marks[] | select(.project == $d.project and .t >= ($d.t - 900) and .t <= ($d.t + 300))
-            | ((.sha // "") | ascii_downcase) as $ms
-            | select($ds == "" or $ms == "" or ($ds | startswith($ms)) or ($ms | startswith($ds))) ] as $near
+        | [ $marks[] | select(.project == $d.project and near(.t; .sha; $d.t; $d.sha)) ] as $near
         | if any($near[]; .action == "approval") then empty
           else ([$near[] | select(.action == "force")] | first) as $f
                | {at, source, by, project, platform, origin, event, need:$need[.project]}

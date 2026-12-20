@@ -26,7 +26,7 @@
 # compliance_controls_from <now> <days> <effective team config> <team journal JSON array> <verify JSON> <backup age days or ""> :
 # stdin is the journal. Prints {days, since, controls:[{id, title, status, detail, controls:[..], items?:[..]}], counts}.
 compliance_controls_from() {
-  jq -cRs --argjson now "$1" --argjson days "$2" --argjson eff "$3" --argjson tj "$4" --argjson ver "$5" --arg bk "$6" '
+  jq -cRs --argjson now "$1" --argjson days "$2" --argjson eff "$3" --argjson tj "$4" --argjson ver "$5" --arg bk "$6" "$AUDIT_NEAR_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     ($now - $days * 86400) as $since
     | [ split("\n")[] | fromjson? | select(type == "object") | . + {t: ts} | select(.t != null and .t >= $since and .t <= $now) ] as $j
@@ -73,7 +73,7 @@ compliance_controls_from() {
            detail:"\($f | length) deploy(s) with --force in the period\(if ($f | length) > 0 then "; each has its reason in the team journal" else "" end).",
            items:($f | map("\(.at | todate) \(.project // "?") by \(.by // "?"): \(.reason // "")") | .[0:20])} ),
         ( [ $j[] | select((.result == "live" or .result == "forced") and ((.name // "") as $n | $gnames | index($n)))
-            | . as $d | select(any($tjp[]; (.kind == "approved" or .kind == "forced") and .project == $d.name and .at >= ($d.t - 900) and .at <= ($d.t + 300)) | not) ] as $u |
+            | . as $d | select(any($tjp[]; (.kind == "approved" or .kind == "forced") and .project == $d.name and near(.at; .sha; $d.t; $d.sha)) | not) ] as $u |
           {id:"change.unapproved", title:"Production deploys with a recorded approval", status:(if ($gnames | length) == 0 then "info" elif ($u | length) == 0 then "ok" else "fail" end),
            detail:(if ($gnames | length) == 0 then "No project needs approvals." elif ($u | length) == 0 then "Every production deploy of a project that needs approvals has an approval or a --force in the team journal."
                    else "\($u | length) production deploy(s) of projects that need approvals have no approval and no --force near them in the team journal (started on another Mac, in the host dashboard, or from the iPhone app)." end),
@@ -90,7 +90,7 @@ compliance_controls_from() {
 # compliance_sample_from <seed> <size> <team journal JSON array> <names that need approvals JSON>: stdin is the journal of the
 # period as JSON lines. Prints CSV: at,platform,project,by,approved,approvers. The same seed picks the same deploys.
 compliance_sample_from() {
-  jq -sr --argjson seed "$1" --argjson k "$2" --argjson tj "$3" --argjson g "$4" '
+  jq -sr --argjson seed "$1" --argjson k "$2" --argjson tj "$3" --argjson g "$4" "$AUDIT_NEAR_JQ"'
     def ts: (.at // "" | tostring | sub("\\.[0-9]+Z$"; "Z") | try fromdateiso8601 catch null);
     def csv: tostring | if test("^[=+@-]") then "\u0027" + . else . end | "\"" + gsub("\""; "\"\"") + "\"";
     [ .[] | select(type == "object" and (.result == "live" or .result == "forced")) | . + {t: ts} | select(.t != null) ] as $d
@@ -99,7 +99,7 @@ compliance_sample_from() {
        | .r | sort_by(.k) | .[0:$k] | map(.i) | sort) as $pick
     | ["at","platform","project","by","needs_approval","approved","approvers"] | map(csv) | join(","),
       ($pick[] as $i | $d[$i] as $x
-       | ([ $tj[] | select((.kind == "approved" or .kind == "forced") and .project == $x.name and .at >= ($x.t - 900) and .at <= ($x.t + 300)) ][0]) as $a
+       | ([ $tj[] | select((.kind == "approved" or .kind == "forced") and .project == $x.name and near(.at; .sha; $x.t; $x.sha)) ][0]) as $a
        | [$x.at, ($x.platform // ""), $x.name, ($x.by // ""), (if ($g | index($x.name)) then "yes" else "no" end),
           (if $a == null then "no" elif $a.kind == "forced" then "forced" else "yes" end),
           ($a.approvals // [] | map(.user // "") | join(" "))] | map(csv) | join(","))'
