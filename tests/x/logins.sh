@@ -20,4 +20,14 @@ echo "{\"crm\": $(( $(date +%s) - 12*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.
 expect "close to the end is expiring" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.state')" "expiring"
 has "watch warns" "$(cli logins watch 2>&1)" "crm: expiring"
 expect "watch exit 1" "$(cli logins watch >/dev/null 2>&1; echo $?)" "1"
+# Chrome's own cookie file (host, name, expiry in the clear): a fake one.
+if command -v sqlite3 >/dev/null 2>&1; then
+  export DEPLOYS_CHROME_DIR="$tmp/chrome"; mkdir -p "$DEPLOYS_CHROME_DIR/Default/Network"
+  far=$(( (($(date +%s) + 30*86400) + 11644473600) * 1000000 ))
+  sqlite3 "$DEPLOYS_CHROME_DIR/Default/Network/Cookies" "create table cookies(host_key text, name text, expires_utc integer); insert into cookies values('.example.test','session_id',$far),('.example.test','_ga',$far);"
+  echo '[{"id":"crm","url":"https://crm.example.test"},{"id":"other","url":"https://other.test"}]' > "$DEPLOYS_CONFIG/logins.json"
+  out="$(cli logins list --json)"
+  expect "chrome cookie: signed in" "$(jq -r '.[]|select(.id=="crm")|.state+"/"+.source' <<<"$out")" "signed-in/chrome"
+  expect "no cookie: falls back" "$(jq -r '.[]|select(.id=="other")|.source' <<<"$out")" "mark"
+fi
 [ "$fails" = 0 ]
