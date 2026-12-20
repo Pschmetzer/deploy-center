@@ -34,7 +34,7 @@ Der Scan nutzt die eigene Anmeldung der CLI, zum Beispiel ein Claude-Abo. Ein `A
 
 | Variable | Standard | |
 |---|---|---|
-| `DEPLOYS_SCAN_MODEL` | `sonnet` | Modell, das an `claude --model` übergeben wird |
+| `DEPLOYS_SCAN_MODEL` | `claude-haiku-5-5` | Modell, das an `claude --model` übergeben wird |
 | `DEPLOYS_SCAN_MAX_FIXES` | `5` | Fixes pro Scan |
 | `DEPLOYS_SCAN_PER_DAY` | `4` | Scans pro 24 Stunden |
 | `DEPLOYS_SCAN_TIMEOUT` | `5400` | Sekunden, bis ein Scan beendet wird |

@@ -32,7 +32,7 @@ The scan uses the CLI's own login, for example a Claude subscription. An `ANTHRO
 
 | Variable | Default | |
 |---|---|---|
-| `DEPLOYS_SCAN_MODEL` | `sonnet` | model passed to `claude --model` |
+| `DEPLOYS_SCAN_MODEL` | `claude-haiku-5-5` | model passed to `claude --model` |
 | `DEPLOYS_SCAN_MAX_FIXES` | `5` | fixes per scan |
 | `DEPLOYS_SCAN_PER_DAY` | `4` | scans per 24 hours |
 | `DEPLOYS_SCAN_TIMEOUT` | `5400` | seconds before a scan is ended |

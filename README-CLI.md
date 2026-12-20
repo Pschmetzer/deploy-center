@@ -172,7 +172,7 @@ No login, no keychain: keys come from the environment and are never printed.
 | `DEPLOYS_NOTIFY_CMD` | your own notification command (ntfy, Slack through `curl`); the text is in `DEPLOYS_MESSAGE` and on stdin |
 | `DEPLOYS_SCAN_FOREGROUND` | `1`: `scan` and `check` finish before the command returns, so a CI job does not end first |
 | `DEPLOYS_VERCEL_TEAM` | the Vercel team id, if the token sees several teams |
-| `DEPLOYS_CLI_TIMEOUT` | seconds a `gh`, `glab` or `vercel` call may take (default 90; `0` no limit) |
+| `DEPLOYS_CLI_TIMEOUT` | seconds a `gh` or `vercel api` call may take (default 90; `0` no limit). The `vercel` CLI takes `DEPLOYS_VERCEL_TIMEOUT` first (default 60); `glab` follows `DEPLOYS_GITLAB_TIMEOUT` |
 | `DEPLOYS_NO_GITHUB` | `1`: ask no git host (nothing counts as changed then) |
 | `DEPLOYS_CONFIG` | config folder (default `~/.config/deploys`); keep `vercel-repos.json` there between runs |
 

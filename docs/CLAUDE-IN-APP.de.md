@@ -22,7 +22,7 @@ Einstellungen → Claude → **Claude in der App** → *Claude mit meinem eigene
 (es fragt mit dem Key das Modell ab; das kostet nichts). Das Menü *Claude fragen* erscheint nur,
 wenn der Schalter an ist und ein Key gespeichert ist.
 
-- **Modell:** Standard ist Claude Opus 5.5; Claude Sonnet 5.5 und Claude Haiku 5.5 sind billiger.
+- **Modell:** Standard ist Claude Haiku 5.5; Claude Sonnet 5.5 und Claude Opus 5.5 lassen sich wählen und kosten mehr.
 - **Monatslimit:** Standard sind 300.000 Tokens. Es wird vor jeder Anfrage geprüft; ist es erreicht,
   wird nichts mehr gesendet, bis der nächste Monat beginnt oder du es erhöhst. Die Zählung liegt auf diesem Mac
   (`~/.config/deploys/ai-usage.json`); für die Abrechnung bleibt die Anthropic Console maßgeblich.
