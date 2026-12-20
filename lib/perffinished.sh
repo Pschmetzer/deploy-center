@@ -5,7 +5,7 @@
 #
 # Finished: the dev server's folder belongs to a Claude desktop session that is archived or done (lib/desktopsessions.sh,
 # read-only, the most specific folder decides, no open session there), or, without a session, the pull request of the
-# folder's branch is merged or closed (gh, at most 5 look-ups a pass, cached for an hour in perf/branch-pr.tsv).
+# folder's branch is merged or closed (gh, one look-up per folder, no cap per pass, cached for an hour in perf/branch-pr.tsv).
 # The same dev servers as rule S (lib/perfshed.sh): next dev, vite, webpack-dev, nodemon with everything below them,
 # never under an editor or debugger, never a launchd job, never Claude, Chrome or a database. A server has to stay
 # finished for graceMin (10) minutes (perf/finished-seen.tsv) before it gets a TERM (KILL after 10 s), with a
