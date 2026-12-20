@@ -5,6 +5,7 @@
 #   deploys logins list [--json]          every platform and app with its state: signed-in, expired or missing
 #   deploys logins check [<id>] [--json]  asks the platforms that can be asked (GitHub, Vercel, Render: is the key accepted?)
 #   deploys logins open <id>              opens the login page in the browser; YOU sign in there, nobody types it for you
+#   deploys logins watch                  for a schedule: early warning (notification, exit 1) when a login is about to run out
 #   deploys logins mark <id>              you say "I am signed in there" (apps in a browser cannot be asked); starts the clock
 #
 # Entries: GitHub, each platform that is on, one Vercel app per project of names.json (https://<name>.vercel.app), plus
@@ -12,8 +13,9 @@
 # Chrome profile folder name to open it in). A line there with the id of a derived one replaces it. Nothing here holds a
 # secret: passwords and tokens stay in the browser and the keychain; this file set has only names, URLs and dates.
 # State: ${CONFIG_DIR}/logins-state.json {id: epoch of the last time it was seen signed in}; an app counts as signed in for
-# DEPLOYS_LOGIN_DAYS days (default 14). Sourced by deploys; uses CONFIG_DIR, enabled_providers, die, die_usage, atomic_write, table.
-# x-command: logins | where you are signed in (platforms and apps), open a login page; never shows or types a secret | deploys logins list|check|open|mark [<id>] [--json]
+# DEPLOYS_LOGIN_DAYS days (default 14). Sourced by deploys; All logins live in ONE browser profile (${CONFIG_DIR}/login-profile): sign in there once and every session shares it; a new
+# sign-in is only needed when `watch` says one runs out. Uses CONFIG_DIR, enabled_providers, die, die_usage, atomic_write, table.
+# x-command: logins | where you are signed in (platforms and apps), open a login page; never shows or types a secret | deploys logins list|check|open|mark|watch [<id>] [--json]
 
 logins_entries() {  # the entries as a JSON array of {id, label, kind, url, role, profile}
   local base="[]" p extra="[]" names="[]"
@@ -40,12 +42,12 @@ logins_probe() {  # <id>: 0 when the platform accepts its key; the key is never 
   esac
 }
 
-logins_rows() {  # entries + state → rows with .state (signed-in|expired|missing) and .seen (epoch or null)
+logins_rows() {  # entries + state → rows with .state (signed-in|expiring|expired|missing) and .seen (epoch or null)
   local st="{}" days="${DEPLOYS_LOGIN_DAYS:-14}"
   case "$days" in ''|*[!0-9]*) days=14 ;; esac
   [ -s "$CONFIG_DIR/logins-state.json" ] && st="$(jq -c 'if type == "object" then . else {} end' "$CONFIG_DIR/logins-state.json" 2>/dev/null || echo '{}')"
   logins_entries | jq -c --argjson s "$st" --argjson d "$days" --argjson now "$(date +%s)" \
-    '[.[] | .seen = ($s[.id] // null) | .state = (if .seen == null then "missing" elif ($now - .seen) <= ($d * 86400) then "signed-in" else "expired" end)]'
+    '[.[] | .seen = ($s[.id] // null) | .state = (if .seen == null then "missing" elif ($now - .seen) > ($d * 86400) then "expired" elif ($now - .seen) > (($d - 3) * 86400) then "expiring" else "signed-in" end)]'
 }
 
 logins_stamp() {  # <id>: now as the last time it was seen signed in
@@ -62,7 +64,7 @@ logins_print() {  # rows on stdin, json: 0|1
 }
 
 x_logins_main() {
-  local sub="${1:-list}" js=0 id="" a usage="Usage: deploys logins list|check|open|mark [<id>] [--json]" rows e url prof
+  local sub="${1:-list}" js=0 id="" a usage="Usage: deploys logins list|check|open|mark|watch [<id>] [--json]" rows e url prof
   [ "$#" -eq 0 ] || shift
   for a in "$@"; do case "$a" in --json) js=1 ;; -*) die_usage "Unknown option $a. $usage" ;; *) id="$a" ;; esac; done
   [ "${json:-0}" != 1 ] || js=1
@@ -83,8 +85,17 @@ x_logins_main() {
       url="$(jq -r '.url' <<<"$e")"; prof="$(jq -r '.profile // ""' <<<"$e")"
       case "$url" in https://*|http://localhost*) ;; *) die "Only https addresses are opened ($url)." ;; esac
       command -v open >/dev/null 2>&1 || die "deploys logins open needs macOS (open)"
-      if [ -n "$prof" ]; then open -na "Google Chrome" --args "--profile-directory=$prof" "$url"; else open "$url"; fi
+      # One lasting browser profile for everyone (cookies stay in it), unless the entry names a Chrome profile of its own.
+      if [ -n "$prof" ]; then open -na "Google Chrome" --args "--profile-directory=$prof" "$url"
+      else open -na "Google Chrome" --args "--user-data-dir=$CONFIG_DIR/login-profile" "$url"; fi
       echo "Opened $url. Sign in there yourself, then: deploys logins mark $id" ;;
+    watch)   # for a schedule: warns early (notification, exit 1) about anything that was signed in and is about to run out or has
+      for a in $(jq -r '.[] | select(.kind == "platform") | .id' <<<"$rows"); do if logins_probe "$a"; then logins_stamp "$a"; fi; done
+      rows="$(logins_rows)"
+      e="$(jq -r '.[] | select(.seen != null and .state != "signed-in") | "\(.label): \(.state)"' <<<"$rows")"
+      [ -z "$e" ] && return 0
+      echo "$e"; ! declare -F af_notify >/dev/null || af_notify "Sign in again (one place: deploys logins open <id>): $(tr '\n' ' ' <<<"$e")" >/dev/null 2>&1
+      return 1 ;;
     mark)
       [ -n "$id" ] || die_usage "$usage"
       jq -e --arg i "$id" 'any(.[]; .id == $i)' <<<"$rows" >/dev/null || die "No login entry '$id'. See: deploys logins list"

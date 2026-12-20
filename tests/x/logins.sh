@@ -15,4 +15,9 @@ expect "old stamp is expired" "$(cli logins list --json | jq -r '.[]|select(.id=
 expect "unknown id refused" "$(cli logins open nope 2>&1 | head -1)" "Error: No login entry 'nope'. See: deploys logins list"
 echo '[{"id":"x","url":"http://evil.test"}]' > "$DEPLOYS_CONFIG/logins.json"
 has "http page not opened" "$(cli logins open x 2>&1)" "Only https"
+echo '[{"id":"crm","url":"https://crm.example.test"}]' > "$DEPLOYS_CONFIG/logins.json"
+echo "{\"crm\": $(( $(date +%s) - 12*86400 ))}" > "$DEPLOYS_CONFIG/logins-state.json"
+expect "close to the end is expiring" "$(cli logins list --json | jq -r '.[]|select(.id=="crm")|.state')" "expiring"
+has "watch warns" "$(cli logins watch 2>&1)" "crm: expiring"
+expect "watch exit 1" "$(cli logins watch >/dev/null 2>&1; echo $?)" "1"
 [ "$fails" = 0 ]
