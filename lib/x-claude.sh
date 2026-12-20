@@ -68,7 +68,7 @@ x_claude_main() {
   while [ ! -f "$f" ]; do
     i=$((i + 1))
     if [ "$i" -gt "$wait" ]; then
-      rm -f "$dir/inbox/$id.json"
+      rm -f "$dir/inbox/$id.json"; trap - INT TERM HUP
       echo "Deploy Center did not answer within ${wait}s" >&2; return 1
     fi
     sleep 1

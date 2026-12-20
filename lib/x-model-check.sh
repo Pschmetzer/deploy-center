@@ -98,7 +98,7 @@ cs_facts() {
          gaps: [$prompts[1:][] | select(.t != null and .n >= 40) | .t as $t | ($t - ([$times[] | select(. < $t)] | max // $t))]}' "$f" 2>/dev/null)" || continue
       [ -z "$c" ] || ( umask 077; printf '%s\n%s\n' "$size" "$row" > "$c" ) 2>/dev/null || true
     fi
-    [ -z "$row" ] || jq -c --argjson since "$since" 'select((.last | fromdateiso8601) >= $since)' <<<"$row"
+    [ -z "$row" ] || jq -c --argjson since "$since" 'select((.last | fromdateiso8601) >= $since)' <<<"$row" || true   # a half-written cache line is read anew next time
   done
 }
 
