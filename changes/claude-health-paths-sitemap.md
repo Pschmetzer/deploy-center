@@ -1,0 +1,1 @@
+- `deploys health-paths` now also asks 3 addresses from the site's sitemap and shows their status (`pages` in `--json`), so a site that answers /health but 404s its pages shows.

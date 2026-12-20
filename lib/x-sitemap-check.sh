@@ -29,6 +29,50 @@ sm_unzip() {
   cat "$x" > "$1"; rm -f "$x"
 }
 
+# sm_own <origin> <max>: the first <max> addresses of a parsed sitemap (stdin, sm_parse) that are on the host of <origin>.
+sm_own() {
+  jq -r --arg o "$1" --argjson n "$2" '
+    def host: ascii_downcase | capture("^https?://(www\\.)?(?<h>[^/:?#]+)")? | .h;
+    ($o | host) as $h | [.locs[] | select(host == $h)] | .[0:$n][]'
+}
+
+# sm_load <origin> <temp file>: finds and reads the sitemap of a site (the Sitemap: line of its robots.txt, else
+# /sitemap.xml; a sitemap index: its first sitemap). Sets the caller's reached, named, sm, status, xml (true: it is
+# readable XML) and parsed (sm_parse). Shared with deploys health-paths.
+sm_load() {
+  local code first b="$2"
+  : > "$b"
+  code="$(curl -sSL --max-time 15 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$1/robots.txt" 2>/dev/null)" || code=000
+  reached=true; [ "$code" = 000 ] && reached=false
+  named=false; sm=""
+  if [ "$code" = 200 ]; then
+    sm="$(head -c 200000 "$b" | tr -d '\r' | awk '!f && tolower($0) ~ /^[ \t]*sitemap:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; f = 1 }')"
+    [ -n "$sm" ] && named=true
+  fi
+  # A path is on this site; anything but http(s) (file:, an option) is not fetched.
+  case "$sm" in /*) sm="$1$sm" ;; http://*|https://*) ;; *) sm="" ;; esac
+  [ -n "$sm" ] || sm="$1/sitemap.xml"
+  status=0; xml=false; parsed='{"index":false,"locs":[],"lastmods":[]}'
+  [ "$reached" = true ] || return 0
+  : > "$b"
+  status="$(curl -sSL --compressed --max-time 20 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$sm" 2>/dev/null)" || status=000
+  sm_unzip "$b"
+  parsed="$(sm_parse < "$b")"; [ -n "$parsed" ] || parsed='{"index":false,"locs":[],"lastmods":[]}'
+  # A sitemap index: its first sitemap stands for the rest.
+  if [ "$status" = 200 ] && jq -e '.index and (.locs | length) > 0' <<<"$parsed" >/dev/null; then
+    first="$(jq -r '.locs[0]' <<<"$parsed")"
+    if [[ "$first" =~ ^https?:// ]]; then
+      : > "$b"
+      status="$(curl -sSL --compressed --max-time 20 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$first" 2>/dev/null)" || status=000
+      sm_unzip "$b"
+      parsed="$(sm_parse < "$b")"; [ -n "$parsed" ] || parsed='{"index":false,"locs":[],"lastmods":[]}'
+    fi
+  fi
+  case "$status" in ''|*[!0-9]*) status=0 ;; esac
+  if [ "$status" = 200 ] && head -c 3000 "$b" | grep -qiE '<\?xml|<urlset|<sitemapindex'; then xml=true; fi
+  return 0
+}
+
 # sm_from <rows: [{platform, name, url, reached, named, sitemap, status, xml, count, lastmod, probes: [{url, status}]}]> <now>: the report. Pure.
 sm_from() {
   jq -c --argjson now "$2" '
@@ -59,7 +103,7 @@ sm_print() {
 }
 
 x_sitemap_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u origin b code reached named sm status xml parsed first count lastmod foreign probes pu ps out now usage="Usage: deploys sitemap-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows="[]" pl nm u origin b reached named sm status xml parsed count lastmod foreign probes pu ps out now usage="Usage: deploys sitemap-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -82,50 +126,20 @@ x_sitemap_check_main() {
   while IFS=$'\x1f' read -r pl nm u; do
     [ -n "$u" ] || continue
     origin="$(printf '%s' "$u" | grep -oE '^https?://[^/]+')"
-    : > "$b"
-    code="$(curl -sSL --max-time 15 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$origin/robots.txt" 2>/dev/null)" || code=000
-    reached=true; [ "$code" = 000 ] && reached=false
-    named=false; sm=""
-    if [ "$code" = 200 ]; then
-      sm="$(head -c 200000 "$b" | tr -d '\r' | awk '!f && tolower($0) ~ /^[ \t]*sitemap:/ { sub(/^[^:]*:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; f = 1 }')"
-      [ -n "$sm" ] && named=true
-    fi
-    # A path is on this site; anything but http(s) (file:, an option) is not fetched.
-    case "$sm" in /*) sm="$origin$sm" ;; http://*|https://*) ;; *) sm="" ;; esac
-    [ -n "$sm" ] || sm="$origin/sitemap.xml"
-    status=0; xml=false; count=0; lastmod=null; foreign="[]"; probes="[]"
-    if [ "$reached" = true ]; then
-      : > "$b"
-      status="$(curl -sSL --compressed --max-time 20 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$sm" 2>/dev/null)" || status=000
-      sm_unzip "$b"
-      parsed="$(sm_parse < "$b")"; [ -n "$parsed" ] || parsed='{"index":false,"locs":[],"lastmods":[]}'
-      # A sitemap index: its first sitemap stands for the rest.
-      if [ "$status" = 200 ] && jq -e '.index and (.locs | length) > 0' <<<"$parsed" >/dev/null; then
-        first="$(jq -r '.locs[0]' <<<"$parsed")"
-        if [[ "$first" =~ ^https?:// ]]; then
-          : > "$b"
-          status="$(curl -sSL --compressed --max-time 20 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$first" 2>/dev/null)" || status=000
-          sm_unzip "$b"
-          parsed="$(sm_parse < "$b")"; [ -n "$parsed" ] || parsed='{"index":false,"locs":[],"lastmods":[]}'
-        fi
-      fi
-      case "$status" in ''|*[!0-9]*) status=0 ;; esac
-      if [ "$status" = 200 ] && head -c 3000 "$b" | grep -qiE '<\?xml|<urlset|<sitemapindex'; then
-        xml=true
-        count="$(jq '.locs | length' <<<"$parsed")"
-        lastmod="$(jq -c '.lastmods | max // null' <<<"$parsed")"
-        foreign="$(jq -c --arg o "$origin" '
-            def host: ascii_downcase | capture("^https?://(www\\.)?(?<h>[^/:?#]+)")? | .h;
-            ($o | host) as $h | [.locs[] | select(host != $h)] | .[0:3]' <<<"$parsed")"
-        while IFS= read -r pu; do
-          [ -n "$pu" ] || continue
-          ps="$(curl -sS --max-time 10 -A 'deploys-sitemap-check' -o /dev/null -w '%{http_code}' "$pu" 2>/dev/null)" || ps=000
-          case "$ps" in ''|*[!0-9]*) ps=0 ;; esac
-          probes="$(jq -c --arg u "$pu" --argjson s "$((10#$ps))" '. + [{url: $u, status: $s}]' <<<"$probes")"
-        done < <(jq -r --arg o "$origin" '
-            def host: ascii_downcase | capture("^https?://(www\\.)?(?<h>[^/:?#]+)")? | .h;
-            ($o | host) as $h | [.locs[] | select(host == $h)] | .[0:10][]' <<<"$parsed")
-      fi
+    sm_load "$origin" "$b"
+    count=0; lastmod=null; foreign="[]"; probes="[]"
+    if [ "$xml" = true ]; then
+      count="$(jq '.locs | length' <<<"$parsed")"
+      lastmod="$(jq -c '.lastmods | max // null' <<<"$parsed")"
+      foreign="$(jq -c --arg o "$origin" '
+          def host: ascii_downcase | capture("^https?://(www\\.)?(?<h>[^/:?#]+)")? | .h;
+          ($o | host) as $h | [.locs[] | select(host != $h)] | .[0:3]' <<<"$parsed")"
+      while IFS= read -r pu; do
+        [ -n "$pu" ] || continue
+        ps="$(curl -sS --max-time 10 -A 'deploys-sitemap-check' -o /dev/null -w '%{http_code}' "$pu" 2>/dev/null)" || ps=000
+        case "$ps" in ''|*[!0-9]*) ps=0 ;; esac
+        probes="$(jq -c --arg u "$pu" --argjson s "$((10#$ps))" '. + [{url: $u, status: $s}]' <<<"$probes")"
+      done < <(sm_own "$origin" 10 <<<"$parsed")
     fi
     rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson nd "$named" --arg sm "$sm" --argjson s "$((10#$status))" --argjson x "$xml" \
         --argjson c "$count" --argjson l "$lastmod" --argjson f "$foreign" --argjson pr "$probes" \
