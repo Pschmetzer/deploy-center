@@ -349,7 +349,7 @@ cp "$tmp/faq.md" "$docs/docs/FAQ.md"
 sed -i.bak 's#<loc>https://deploycenter.app/guides/</loc><lastmod>[^<]*#<loc>https://deploycenter.app/guides/</loc><lastmod>1999-01-01#' "$docs/site/sitemap.xml"
 python3 "$docs/scripts/build-docs.py" >/dev/null 2>&1
 expect "build-docs: a static page's lastmod comes from git, not the hand" \
-  "$(grep -c '<lastmod>1999-01-01' "$docs/site/sitemap.xml"):$(grep -c "guides/</loc><lastmod>$(date +%Y-%m-%d)" "$docs/site/sitemap.xml")" "0:1"
+  "$(grep -c '<lastmod>1999-01-01' "$docs/site/sitemap.xml"):$(grep -c "deploycenter.app/guides/</loc><lastmod>$(date +%Y-%m-%d)" "$docs/site/sitemap.xml")" "0:1"
 
 # sparkle.sh with a stand-in curl: a download with the wrong SHA-256 is refused and not kept.
 sp="$tmp/sparkle"; mkdir -p "$sp/scripts" "$sp/bin"
