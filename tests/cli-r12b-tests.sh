@@ -310,4 +310,8 @@ cli config export "$tmp/exp.json" >/dev/null
 expect "config export: no temp file is left next to the target" "$(ls "$tmp" | grep -c 'exp.json.tmp')" 0
 expect "config export: the target is complete JSON" "$(jq -r .kind "$tmp/exp.json")" deploys-config
 
+printf '{"tz":"Nowhere/Land","deny":[]}\n' > "$WINDOW"
+expect "window: an unknown time zone is refused, not read in UTC" "$(cli window 2>&1 | grep -c 'is not known on this machine')" 1
+printf '{"tz":"Europe/Berlin","deny":[]}\n' > "$WINDOW"
+
 [ "$fails" = 0 ] && echo "All tests passed." || { echo "$fails failed."; exit 1; }

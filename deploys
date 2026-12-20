@@ -1388,7 +1388,8 @@ window_json() {  # window_json [<project>]: with a project, the rules that name 
   # No ".." and no leading "/": TZ would point at any file. An unknown name falls back to UTC silently in date: say so.
   case "$tz" in /*|*..*) die "$WINDOW: \"tz\" must be a time zone like Europe/Berlin (no .. and no leading /)" ;; esac
   if [ -n "$tz" ] && [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$tz" ]; then
-    echo "Warning: $WINDOW: the time zone \"$tz\" is not known on this machine; the window would be read in UTC" >&2
+    # Read in UTC, a typo would shut the window at the wrong hours (or open it): refused, not warned.
+    die "$WINDOW: the time zone \"$tz\" is not known on this machine (like Europe/Berlin); fix \"tz\" or the window would be read in UTC"
   fi
   n="$(now_parts "$tz")"
   jq -c --arg proj "${1:-}" --arg day "${n%% *}" --arg time "$(echo "$n" | cut -d' ' -f2)" --arg date "${n##* }" "$WINDOW_RULE" "$WINDOW" 2>/dev/null \
@@ -1443,7 +1444,8 @@ journal_cli() {  # journal_cli <platform> <name> <result> <detail> [<extra JSON>
   # A start in a closed window or over the budget has its "forced" line already (journal_forced).
   [ -z "${budget_over:-}" ] || return 0
   [ -z "${frozen:-}" ] || return 0
-  journal_add "$1" "$2" "$3" "$4" "${5:-}" 2>/dev/null || true
+  # Strict mode ends the command when the history cannot be written: its reason must be seen.
+  if [ -n "${DEPLOYS_JOURNAL_STRICT:-}" ]; then journal_add "$1" "$2" "$3" "$4" "${5:-}"; else journal_add "$1" "$2" "$3" "$4" "${5:-}" 2>/dev/null || true; fi
 }
 
 # The app's journal (Deploy history), so what the terminal did shows there too.
@@ -2699,16 +2701,20 @@ ad_list() { if declare -F "ad_list_$1" >/dev/null; then "ad_list_$1"; else ad_li
 # Whether auto-deploy of <p> can be switched on again from here (Netlify has no such switch).
 # Netlify's _on only takes the build hook away: its ignore rule in netlify.toml still skips every push.
 ad_can_on() { case "$1" in vercel|render) return 0 ;; netlify) return 1 ;; esac; declare -F "${1}_on" >/dev/null; }
+# Read back after every switch: an answer that cannot be read is not "turned off" (it used to count as off).
+ad_verify_off() {  # <platform> <name> <id>
+  local lst; lst="$(ad_list "$1" 2>/dev/null)" || die "$(meta_str "$1" label): could not read back whether auto-deploy of $2 is off"
+  # Read back: a provider that needs one more step by hand (Netlify: a line in netlify.toml)
+  # answers 0 with auto-deploy still on. That is not "turned off".
+  if [ "$(jq -r --arg i "$3" --arg n "$2" '[.[] | select(.id == $i or .name == $n)][0].auto // false' <<<"$lst" 2>/dev/null || echo unreadable)" != false ]; then
+    die "$(meta_str "$1" label): auto-deploy of $2 is still on, or could not be read back (see the step above)"
+  fi
+}
 ad_off() {
   case "$1" in
-    vercel) vercel_off_one "$2" ;;
-    render) render_off_one "$3" "$2" ;;
-    *) "${1}_off" "$3"
-       # Read back: a provider that needs one more step by hand (Netlify: a line in netlify.toml)
-       # answers 0 with auto-deploy still on. That is not "turned off".
-       if [ "$(ad_list_any "$1" 2>/dev/null | jq -r --arg i "$3" --arg n "$2" '[.[] | select(.id == $i or .name == $n)][0].auto // false')" = true ]; then
-         die "$(meta_str "$1" label): auto-deploy of $2 is still on (see the step above)"
-       fi ;;
+    vercel) vercel_off_one "$2"; ad_verify_off "$1" "$2" "$2" ;;
+    render) render_off_one "$3" "$2"; ad_verify_off "$1" "$2" "$3" ;;
+    *) "${1}_off" "$3"; ad_verify_off "$1" "$2" "$3" ;;
   esac
 }
 ad_on() {
@@ -2814,7 +2820,7 @@ guard_main() {
   elif [ -n "$names" ]; then af_notify "Auto-deploy guard: turned auto-deploy off for $names."
   fi
   names="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | "\(.platform)\(if .project then " " + .project else "" end)"] | sort | join(", ")')"
-  local why; why="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | .error // empty][0] // ""' | cut -c1-80 | sed -E 's/(sk|pk|rnd|tok|ghp|glpat)[_-][A-Za-z0-9_-]{8,}/***/g')"
+  local why; why="$(echo "$GUARD_ACTIONS" | jq -r '[.[] | select(.action == "failed" or .action == "error") | .error // empty][0] // ""' | af_mask 2>/dev/null | cut -c1-80)"
   [ -z "$names" ] || [ "$names" = "$before" ] || af_notify "Auto-deploy guard: could not check or switch $names${why:+ ($why)}. See: deploys guard status"
   return "$rc"
 }
@@ -3980,18 +3986,20 @@ case "${1:-} ${2:-}" in
       jq --arg p "$p" '. + [$p] | unique' "$f" > "$tmp" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $f; nothing was changed."; }
       echo "$p is left out of changed and deploy-changed"
     fi
-    mv "$tmp" "$f"; [ -z "$il" ] || file_unlock "$f"; ! declare -F team_eff_forget >/dev/null || team_eff_forget
+    mv "$tmp" "$f"; ! declare -F team_eff_forget >/dev/null || team_eff_forget
     # A shared file may leave it out too: this Mac's word goes into overrides.json, which wins.
     if team_on; then
       o="$TEAM_OVERRIDES"; [ -s "$o" ] || echo '{}' > "$o"
       if [ "${3:-}" = "--undo" ]; then
         if DEPLOYS_NO_GITHUB=1 team_ignored | jq -e --arg p "$p" 'index($p)' >/dev/null; then
-          jq --arg p "$p" '.projects[$p].ignored = false' "$o" > "$tmp" && mv "$tmp" "$o"
+          jq --arg p "$p" '.projects[$p].ignored = false' "$o" > "$tmp" && mv "$tmp" "$o" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $o (is it valid JSON?); the shared file's word still counts."; }
         fi
       else
-        jq --arg p "$p" 'if .projects[$p].ignored == false then del(.projects[$p].ignored) else . end' "$o" > "$tmp" && mv "$tmp" "$o"
+        jq --arg p "$p" 'if .projects[$p].ignored == false then del(.projects[$p].ignored) else . end' "$o" > "$tmp" && mv "$tmp" "$o" || { rm -f "$tmp"; [ -z "$il" ] || file_unlock "$f"; die "Could not write $o (is it valid JSON?)."; }
       fi
-    fi ;;
+    fi
+    # The lock is held until both files are written: two calls at once no longer interleave.
+    [ -z "$il" ] || file_unlock "$f" ;;
 
   "explain "*)
     # One sentence on why a project is, or is not, counted as having changes.

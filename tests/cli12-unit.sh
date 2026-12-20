@@ -372,6 +372,8 @@ ado() {  # ado <ad_off|ad_on> <platform> <name> <id>: the switches are stand-ins
     extra_on() { echo "extra_on $*"; }
     extra_json() { echo "${EXTRA_LIST:-[]}"; }
     meta_str() { echo "Extra"; }
+    ad_list_vercel() { echo '[{"name":"web","id":"web","auto":false}]'; }
+    ad_list_render() { echo '[{"name":"api","id":"srv-1","auto":false}]'; }
     "$@"
   ) 2>&1; echo "rc=$?"
 }

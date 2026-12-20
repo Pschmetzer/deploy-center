@@ -1,0 +1,1 @@
+- Guard: a switch is only "off" when the read-back says so (an unreadable answer is no longer taken as off); a deploy window with an unknown time zone is refused instead of read in UTC; `ignore` keeps its lock until every file is written and reports a damaged `overrides.json`.
