@@ -7,7 +7,7 @@
 # compared with the default branch: "merged" when it has no commit the default branch lacks, "stale" when its last
 # commit is older than --days days (90). The default branch, protected branches and branches with an open pull request
 # are left out, and so are the merge queue's own branches (gh-readonly-queue/…: GitHub removes them; IDEEN-12 E #49).
-# A comparison is kept in stale-branches-cache.json for as long as the branch points at the same commit.
+# A comparison is kept in stale-branches-cache.json for as long as the branch and the default branch point at the same commits.
 # Reads only: nothing is deleted. GitHub's own list to clean up: https://github.com/<repo>/branches/stale.
 # Sourced by deploys; uses all_json, CONFIG_DIR, atomic_write, die, die_usage, json, DEPLOYS_NOW (tests).
 # x-command: stale-branches | branches in your projects' repos that are merged or untouched for --days, oldest first | deploys stale-branches [--days 90] [--repo <owner/repo>]... [--markdown] [--json]
@@ -15,7 +15,7 @@
 # sbr_repo <owner/repo> <cache JSON>: {repo, default, branches:[{name, sha, ahead, behind, date}]} and the cache, as
 # two lines; nothing when the repo cannot be read.
 sbr_repo() {
-  local r="$1" cache="$2" def list open page=1 got name sha c out="[]" e
+  local r="$1" cache="$2" dsha def list open page=1 got name sha c k out="[]" e
   def="$(gh api "repos/$r" --jq .default_branch 2>/dev/null)" || return 0
   [ -n "$def" ] || return 0
   list="[]"
@@ -27,16 +27,18 @@ sbr_repo() {
     page=$((page + 1))
   done
   # Every page: a branch whose PR is on page 2 has an open PR and is not stale.
-  open="$(gh api --paginate "repos/$r/pulls?state=open&per_page=100" --jq '.[].head.ref' 2>/dev/null | jq -Rsc 'split("\n") | map(select(. != ""))')" || open="[]"
-  [ -n "$open" ] || open="[]"
+  # Without the open pull requests a branch with one would look stale: the repo counts as not readable then.
+  open="$(gh api --paginate "repos/$r/pulls?state=open&per_page=100" --jq '.[].head.ref' 2>/dev/null)" || return 0
+  open="$(jq -Rsc 'split("\n") | map(select(. != ""))' <<<"$open")" || return 0
+  dsha="$(jq -r --arg def "$def" '[.[] | select(.name == $def) | .sha][0] // ""' <<<"$list")"
   while IFS=$'\x1f' read -r name sha; do
     [ -n "$name" ] || continue
-    c="$(jq -c --arg k "$r@$sha" '.[$k] // empty' <<<"$cache")"
+    k="$r@$sha@$dsha"; c=""; [ -z "$dsha" ] || c="$(jq -c --arg k "$k" '.[$k] // empty' <<<"$cache")"
     if [ -z "$c" ]; then
       e="$(jq -rn --arg s "$name" '$s | @uri')"
       c="$(gh api "repos/$r/compare/$def...$e" --jq '{ahead: .ahead_by, behind: .behind_by, date: ((.commits | last | .commit.committer.date) // .merge_base_commit.commit.committer.date)}' 2>/dev/null)" || c=""
       [ -n "$c" ] || continue
-      cache="$(jq -c --arg k "$r@$sha" --argjson c "$c" '. + {($k): $c}' <<<"$cache")"
+      [ -z "$dsha" ] || cache="$(jq -c --arg k "$k" --argjson c "$c" '. + {($k): $c}' <<<"$cache")"
     fi
     out="$(jq -c --arg n "$name" --arg s "$sha" --argjson c "$c" '. + [{name: $n, sha: $s} + $c]' <<<"$out")"
   done < <(jq -r --arg def "$def" --argjson open "$open" '.[] | select(.name != $def and (.protected | not) and (.name | startswith("gh-readonly-queue/") | not) and (.name as $n | $open | index($n) | not)) | [.name, .sha] | join("\u001f")' <<<"$list")
@@ -114,7 +116,7 @@ x_stale_branches_main() {
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
   # Only comparisons of commits a branch still points at are kept.
   cache="$(jq -c --argjson rows "$rows" '[$rows[] | select(.unreadable | not) | .repo as $r | .branches[] | "\($r)@\(.sha)"] as $keep
-    | with_entries(select(.key as $k | $keep | index($k)))' <<<"$cache")"
+    | with_entries(select((.key | sub("@[^@]*$"; "")) as $k | $keep | index($k)))' <<<"$cache")"
   mkdir -p "$CONFIG_DIR" 2>/dev/null && printf '%s\n' "$cache" | atomic_write "$cf" 2>/dev/null || true
   out="$(sbr_from "$rows" "$now" "$days")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; elif [ "$md" = 1 ]; then sbr_markdown "$out"; else sbr_print "$out"; fi

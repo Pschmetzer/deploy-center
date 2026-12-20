@@ -18,7 +18,7 @@ case "$u" in
   repos/acme/old/contents/.node-version) printf 'lts/gallium\n' ;;
   repos/acme/odd/contents/.nvmrc) printf 'node\n' ;;
   repos/acme/ml/contents/runtime.txt) printf 'python-3.13.0\n' ;;
-  *) echo '{"message":"Not Found"}'; exit 1 ;;
+  *) echo '{"message":"Not Found"}'; echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;
 esac
 G
 chmod +x "$tmp/bin/gh"
@@ -44,7 +44,7 @@ expect "pins: .tool-versions" "$(pins .tool-versions $'ruby 3.3.0\nnodejs 22.1.0
 expect "pins: runtime.txt" "$(pins runtime.txt 'python-3.9.18')" $'python\t3.9.18'
 j="$(run 1)"; rc=$?
 expect "ended first, then soon, ok, unknown" "$(jq -c '.projects | map([.name, .runtime, .version, .state])' <<<"$j")" \
-  '[["old","node","16","ended"],["shop","node","20","ended"],["shop-staging","node","20","ended"],["api","node","22","ok"],["docs","node","24","ok"],["api","python","3.12","ok"],["ml","python","3.13","ok"],["bare",null,null,"unknown"],["odd","node",null,"unknown"]]'
+  '[["old","node","16","ended"],["shop","node","20","ended"],["shop-staging","node","20","ended"],["api","node","22","ok"],["api","python","3.12","ok"],["docs","node","26","ok"],["ml","python","3.13","ok"],["bare",null,null,"unknown"],["odd","node",null,"unknown"]]'
 expect "the first file wins: .nvmrc over engines" "$(jq -r '.projects[] | select(.name == "shop") | .source' <<<"$j")" ".nvmrc"
 expect "ended: days ago" "$(jq -c '.projects[1] | [.eol, .daysLeft]' <<<"$j")" '["2026-04-30",-214]'
 expect "the project without a repo is counted" "$(jq .noRepo <<<"$j")" "1"
@@ -75,5 +75,14 @@ cat > "$tmp/bin/gh" <<'G'
 #!/bin/bash
 exit 4
 G
-expect "a gh that fails: unknown, not an error" "$(rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"; run 1 --exit-zero | jq -c '[.projects[].state] | unique')" '["unknown"]'
+rm -f "$DEPLOYS_CONFIG/runtimes-cache.json"
+j="$(run 1)"; rc=$?
+expect "a gh that fails: named as not readable, not as unpinned" "$(jq -c '[(.projects | length), (.unreadable | length > 0)]' <<<"$j")" '[0,true]'
+expect "a gh that fails: exit 1" "$rc" "1"
+expect "a gh that fails: nothing is kept" "$(cat "$DEPLOYS_CONFIG/runtimes-cache.json")" "{}"
+# engines ranges: the newest major allowed counts, an open range is not ended.
+r() { DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; . lib/x-runtimes.sh; rt_from "$1" 1796000000 90 | jq -c "[.projects[] | [.version, .state]]"' _ "[{\"platform\":\"v\",\"name\":\"a\",\"repo\":\"o/r\",\"node\":{\"spec\":\"$1\",\"source\":\"package.json\"},\"python\":null}]"; }
+expect ">=18 is open, not ended" "$(r '>=18')" '[["18+","ok"]]'
+expect "^16 || ^24: the newest" "$(r '^16 || ^24')" '[["24","ok"]]'
+expect ">=18 <23: below the bound" "$(r '>=18 <23')" '[["22","ok"]]'
 exit "$fails"

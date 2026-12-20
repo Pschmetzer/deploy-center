@@ -19,7 +19,6 @@ team-cache|team-cache
 completions|completions
 render-names|render-names.json
 actions-audit|actions-audit-cache.json
-build|build-cache.json
 deps|deps-cache.json
 dora|dora-cache.json
 merges|merges-cache.json

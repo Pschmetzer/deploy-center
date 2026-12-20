@@ -23,10 +23,12 @@
 change_hasher() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
 
 # change_ticket_in <text>: the first ticket named in the text (OPS-123 or #42; UTF-8, ISO-8601 and the like are none,
-# as policy_has_ticket and Policy.hasTicket). Pure; prints nothing when there is none.
+# as policy_has_ticket and Policy.hasTicket). The number of the pull request itself, as GitHub puts it in a squash or merge
+# commit ("(#12)" at the end of a line, "Merge pull request #12"), is none. Pure; prints nothing when there is none.
 change_ticket_in() {
   jq -nr --arg t "$1" '
-    ([$t | scan("\\b([A-Z][A-Z0-9]{1,9}-[0-9]+)\\b")[]] | map(select((split("-")[0]) as $p | ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | index($p) | not)) | .[0])
+    ($t | gsub("\\(#[0-9]+\\)[ \\t\\r]*(?=\n|$)|Merge pull request #[0-9]+"; "")) as $t
+    | ([$t | scan("\\b([A-Z][A-Z0-9]{1,9}-[0-9]+)\\b")[]] | map(select((split("-")[0]) as $p | ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | index($p) | not)) | .[0])
     // ([$t | scan("#[0-9]+\\b")] | .[0]) // empty'
 }
 
@@ -64,11 +66,17 @@ change_rules_from() {
 change_gate() {
   local p="$2" repo="$3" ref="${4:-main}" rules need cool t c msg at now
   CHANGE_PROJECT="$p"; CHANGE_REPO="$repo"   # change_seal names the repo on this deploy's journal lines (for sod)
-  rules="$(change_rules_from "$(identity_file "" 2>/dev/null || echo '{}')" "$p" 2>/dev/null)" || return 0
+  if ! rules="$(change_rules_from "$(identity_file "" 2>/dev/null || echo '{}')" "$p" 2>/dev/null)"; then
+    [ -n "${DEPLOYS_FORCE_REASON:-}" ] && return 0
+    die "$p: the rules in deploy-center.json could not be read (requireTicket, cooldownMinutes). Fix the file (deploys policy rules), or deliberately: --force \"reason\". Nothing was started."
+  fi
   need="$(jq -r '.requireTicket == true and .ticketExcepted == false' <<< "$rules")"
   cool="$(jq -r '.cooldownMinutes' <<< "$rules")"
   [ "$need" = true ] || [ "$cool" -gt 0 ] || return 0
   c=""; [ -z "$repo" ] || c="$(gh api "repos/$repo/commits/$ref" --jq '{message:.commit.message, at:(.commit.committer.date // .commit.author.date)}' 2>/dev/null | head -n 1)"
+  if [ "$cool" -gt 0 ] && [ -n "$repo" ] && [ -z "$c" ] && [ -z "${DEPLOYS_FORCE_REASON:-}" ]; then
+    die "$p: the newest commit could not be read (gh), so the $cool min cooldown (cooldownMinutes) cannot be checked. Try again, or deliberately: --force \"reason\". Nothing was started."
+  fi
   if [ "$need" = true ]; then
     t="$(change_ticket)"
     if [ -z "$t" ] && [ -n "$c" ]; then msg="$(jq -r '.message // ""' <<< "$c")"; t="$(change_ticket_in "$msg")"; fi

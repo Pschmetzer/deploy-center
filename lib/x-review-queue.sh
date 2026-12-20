@@ -10,15 +10,16 @@
 # SELF, die_usage, json, githost_of, plinks_projects, plinks_rows, plinks_ago.
 # x-command: review-queue | open pull requests with a ready preview, newest first, each with its preview addresses | deploys review-queue [--all] [--no-drafts] [--project <p>]... [--markdown] [--json]
 
-# rq_open_prs <owner/repo>: [{number, title, author, draft, updatedAt, url}] of its open pull requests; [] when it
-# cannot be asked (not GitHub, no gh, no answer).
+# rq_open_prs <owner/repo>: [{number, title, author, draft, updatedAt, url}] of its open pull requests; [] for
+# a repo that is not on GitHub. Returns 1 (with []) when it cannot be asked (no gh, no answer).
 rq_open_prs() {
   local out
   [ "$(githost_of "$1" 2>/dev/null || echo github)" = github ] || { echo '[]'; return 0; }
-  command -v gh >/dev/null 2>&1 || { echo '[]'; return 0; }
+  command -v gh >/dev/null 2>&1 || { echo '[]'; return 1; }
   # Every page: newest first, so an older pull request with a ready preview is past the first hundred.
-  out="$(gh api --paginate --cache 5m "repos/$1/pulls?state=open&per_page=100" 2>/dev/null | jq -cs 'map(if type == "array" then .[] else empty end)' 2>/dev/null)" || out=""
-  [ -n "$out" ] || { echo '[]'; return 0; }
+  out="$(gh api --paginate --cache 5m "repos/$1/pulls?state=open&per_page=100" 2>/dev/null)" || { echo '[]'; return 1; }
+  out="$(jq -cs 'map(if type == "array" then .[] else empty end)' <<<"$out" 2>/dev/null)" || out=""
+  [ -n "$out" ] || { echo '[]'; return 1; }
   jq -c 'if type == "array" then map({number: (.number | tostring), title: ((.title // "") | gsub("[\\x00-\\x1f]"; " ") | .[0:120]),
       author: (.user.login // null), draft: (.draft == true), updatedAt: (.updated_at // null), url: (.html_url // null)}) else [] end' <<<"$out" 2>/dev/null || echo '[]'
 }
@@ -56,7 +57,7 @@ rq_print() {
 }
 
 x_review_queue_main() {
-  local all=0 drafts=1 md=0 only=() rows i n repo prs cache_r="" cache_p=() k r found list lr
+  local unread="" all=0 drafts=1 md=0 only=() rows i n repo prs cache_r="" cache_p=() k r found list lr
   local usage="Usage: deploys review-queue [--all] [--no-drafts] [--project <p>]... [--markdown] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -79,12 +80,16 @@ x_review_queue_main() {
       lr="$(printf '%s' "$repo" | tr '[:upper:]' '[:lower:]')"   # Acme/Web and acme/web are one repo, asked once
       for r in $cache_r; do [ "$r" = "$lr" ] && { found="${cache_p[$k]}"; break; }; k=$((k + 1)); done
       if [ -n "$found" ]; then prs="$found"
-      else prs="$(rq_open_prs "$repo")"; cache_r="$cache_r $lr"; cache_p+=("$prs"); fi
+      else
+        prs="$(rq_open_prs "$repo")" || unread="$unread$repo "
+        cache_r="$cache_r $lr"; cache_p+=("$prs")
+      fi
       rows="$(jq -c --argjson i "$i" --argjson p "$prs" '.[$i].prs = $p' <<<"$rows")"
     fi
     i=$((i + 1))
   done
   list="$(rq_from "$rows" "$all" "$drafts")"
-  if [ "${json:-0}" = 1 ]; then echo "$list"; return 0; fi
-  rq_print "$list" "$md"
+  if [ "${json:-0}" = 1 ]; then echo "$list"
+  elif [ -z "$unread" ] || [ "$(jq length <<<"$list")" != 0 ]; then rq_print "$list" "$md"; fi
+  [ -z "$unread" ] || { echo "Not readable: ${unread% } (gh did not answer; this is not an empty queue)." >&2; return 1; }
 }

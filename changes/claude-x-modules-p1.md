@@ -1,0 +1,1 @@
+- `cache clear` keeps your build-cache setup; squash-merge "(#12)" no longer counts as a ticket; `runtimes` reads ">=18" as an open range; `scan-alerts`, `review-queue`, `ci-health`, `runtimes` and `stale-branches` no longer report unreadable repos as all clear.
