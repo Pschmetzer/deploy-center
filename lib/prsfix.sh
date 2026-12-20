@@ -38,6 +38,15 @@ prs_brake() {  # the reason when memory or swap is tight, else nothing
   # Only memory and swap count: a busy CPU or other heavy checks slow a pass down but do not freeze the Mac.
   jq -r '[.hold[]? | select(test("swap|pressure|memory|RAM"; "i"))] | if length > 0 then join("; ") else empty end' <<<"$s" 2>/dev/null || true
 }
+# The paths of a list that the branch itself brings in or changes: one that is the same as on the base came in with
+# the base (a big file already on main) and is not checked again.
+prs_own_files() {  # <worktree> <base ref> <paths, one per line>
+  local f
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    git -C "$1" diff --quiet "$2" HEAD -- "$f" 2>/dev/null || printf '%s\n' "$f"
+  done <<<"$3"
+}
 prs_repo_of_url() { printf '%s' "$1" | sed -E 's#\.git/?$##; s#/+$##' | awk -F'[/:]' 'NF >= 2 { print $(NF-1) "/" $NF }'; }
 
 # The branches busy Claude Code sessions on this Mac are on: lines "owner/name<TAB>branch".
@@ -371,7 +380,7 @@ The check that has to pass before the merge: $run (run its parts one at a time, 
       elif dups="$(prs_dups_new "$wt" "$cache" "$base" "$head" "$files")" && [ -n "$dups" ]; then PRS_D="left twice after the merge: $(printf '%s\n' "$dups" | head -3 | paste -sd ';' - | cut -c1-200)"
       elif [ -n "$(git -C "$wt" diff --name-only --diff-filter=U 2>/dev/null)" ]; then PRS_D="files are still unmerged"
       elif ! prs_git ${ident[@]+"${ident[@]}"} -C "$wt" commit -q --no-edit </dev/null >/dev/null 2>&1; then PRS_D="the merge commit failed"
-      elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$files")"; then PRS_D="not pushed: $why"
+      elif [ -n "$cfg" ] && ! why="$(prscheck_verified "$wt" "$cfg" "$(prs_own_files "$wt" "refs/remotes/origin/$base" "$files")")"; then PRS_D="not pushed: $why"
       else how="conflicts in $(prs_nfiles "$files") resolved by Claude"; fi
     fi
     [ "$how" != "clean merge" ] || [ -z "$PRS_D" ] || { prs_cache_lock "$repo"; git -C "$cache" worktree remove --force "$wt" >/dev/null 2>&1; prs_cache_unlock "$repo"; rm -rf "$tmp"; return; }

@@ -1,0 +1,1 @@
+- Merge queue: after a conflict is resolved, the size and secret checks look only at files the branch itself brings in or changes; a big file that is already on the base branch no longer blocks the push ("not pushed: file over 5 MB").
