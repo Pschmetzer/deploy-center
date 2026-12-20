@@ -430,6 +430,9 @@ coolify_deploy_json() {
     [ "$(echo "$info" | jq -r '.build_pack // ""')" != dockerimage ] && [ "$(echo "$info" | jq -r '.git_repository // ""')" != "" ] \
       || { rm -f "$lock"; die "Coolify: $app does not build from git; --sha does not apply"; }
     pinned="$(echo "$info" | jq -r '.git_commit_sha // "HEAD" | if . == "" then "HEAD" else . end')"
+    # A pin left by an earlier run: the value to go back to is the one from before that run.
+    local b0; b0="$(jq -r --arg id "$id" '.[$id].before // empty' "$(coolify_pins_file)" 2>/dev/null)" || b0=""
+    [ -z "$b0" ] || pinned="$b0"
     # Interrupted between pin and unpin: put the commit back before going, or every later push
     # would build the pinned one.
     trap 'coolify_unpin "$id" "$pinned" "$sha" "$app"; rm -f "$lock"; eval "trap - INT TERM HUP; $saved_traps"; exit 130' INT TERM HUP
@@ -454,7 +457,7 @@ coolify_deploy_json() {
   [ "$rc" != 0 ] || did="$(echo "$out" | jq -r '[.deployments[]? | select(.deployment_uuid != null)][0].deployment_uuid // empty' 2>/dev/null)" || did=""
   # The worker reads the application's git_commit_sha when the job STARTS, not when it is queued:
   # unpinning right after the POST could build the newest commit. Keep the pin until the
-  # deployment has left "queued" (COOLIFY_PIN_WAIT seconds at most; the pin is put back anyway).
+  # deployment has left "queued". Still queued after COOLIFY_PIN_WAIT seconds: the pin stays.
   if [ -n "$pinned" ] && [ -n "$did" ]; then
     local waited=0 st=queued
     while [ "$waited" -lt "${COOLIFY_PIN_WAIT:-60}" ]; do
@@ -462,7 +465,15 @@ coolify_deploy_json() {
       [ "${st:-queued}" != queued ] && break
       sleep 2; waited=$((waited + 2))
     done
-    [ "${st:-queued}" != queued ] || echo "Warning: the Coolify deployment of $app was still queued after ${COOLIFY_PIN_WAIT:-60}s; the pin to $sha is put back now." >&2
+    if [ "${st:-queued}" = queued ]; then
+      eval "trap - INT TERM HUP; $saved_traps"; pinned=""
+      echo "Warning: the Coolify deployment of $app is still queued after ${COOLIFY_PIN_WAIT:-60}s, so $app stays pinned to $sha. Once it has started: deploys coolify unpin" >&2
+    fi
+  fi
+  # No definite answer: the job may be queued and reads the commit when it starts, so the pin stays.
+  if [ "$rc" != 0 ] && [ -n "$(start_note "$out")" ]; then
+    eval "trap - INT TERM HUP; $saved_traps"; rm -f "$lock"
+    die "Coolify: no clear answer for the deploy of $app: $out. It may have started anyway: look at the list before starting another.${pinned:+ $app stays pinned to $sha until you run: deploys coolify unpin}"
   fi
   if [ -n "$pinned" ]; then
     eval "trap - INT TERM HUP; $saved_traps"

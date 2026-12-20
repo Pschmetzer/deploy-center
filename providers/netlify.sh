@@ -526,7 +526,7 @@ netlify_deploy_json() {
   # clear_cache=true: the build hook starts the build without the cached dependencies.
   if [ -n "$nocache" ]; then hurl="$hurl${sep}clear_cache=true"; sep="&"; fi
   if [ -n "$enc" ]; then hurl="$hurl${sep}trigger_branch=$enc&trigger_title=deploy-center"; fi
-  netlify_call POST "$hurl" '{"source":"deploy-center"}' >/dev/null \
+  start_post netlify_call POST "$hurl" '{"source":"deploy-center"}' >/dev/null \
     || { rm -f "$lock"; die "Netlify: the build hook of $site did not take the deploy"; }
   polls="${DEPLOYS_NETLIFY_POLLS:-15}"
   for ((i = 0; i < polls; i++)); do

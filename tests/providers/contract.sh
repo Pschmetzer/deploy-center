@@ -286,7 +286,7 @@ for p in netlify:2 coolify:2 digitalocean:2 cloudflare:3 amplify:3; do
   expect "PRV-131: ${p%:*} alone has die and mtime$([ "${p#*:}" = 3 ] && echo " and start_lock")" \
     "$(env -i PATH="$STUBPATH" HOME="$tmp" /bin/bash -c ". providers/${p%:*}.sh >/dev/null 2>&1; declare -F die mtime start_lock | wc -l | tr -d ' '")" "${p#*:}"
 done
-out="$(lib cloudflare 'type die | sed -n 4p')"
+out="$(lib cloudflare 'type die')"
 case "$out" in *RED*) ok "PRV-131: under deploys, deploys' own die is used" ;; *) fail "PRV-131: under deploys, deploys' own die is used" "$out" ;; esac
 
 # --- FEA-078: rate limits read from the headers the platform sends (fixture header files) ---

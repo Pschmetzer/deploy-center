@@ -26,7 +26,7 @@ done
 
 # --- every curl a provider starts itself asks for https only ---
 for p in cloudflare digitalocean heroku netlify railway render; do
-  n="$(grep -c -- '--proto =https --proto-redir =https' providers/$p.sh)"
+  n="$(grep -cE -- '--proto "?=https"? --proto-redir "?=https"?' providers/$p.sh)"
   [ "$n" -ge 1 ] && ok "$p: curl asks for https only" || fail "$p: curl asks for https only" "no --proto =https"
 done
 

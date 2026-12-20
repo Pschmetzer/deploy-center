@@ -214,7 +214,7 @@ northflank_deploy_json() {
   elif [ -n "$branch" ]; then body="$(jq -nc --arg b "$branch" '{branch:$b}')"
   else rm -f "$lock"; die "Northflank: $id has no branch to build"; fi
   if ! out="$(northflank_call POST "/projects/$(northflank_proj "$id")/services/$(northflank_svc "$id")/build" "$body" 2>&1)"; then
-    rm -f "$lock"; die "Northflank: starting a build of $id failed: $out"
+    rm -f "$lock"; die "Northflank: starting a build of $id failed: $out $(start_note "$out")"
   fi
   printf '%s' "$out" | jq -e '.data.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Northflank answered without a build for $id"; }
   b="$(printf '%s' "$out" | jq -c "$NORTHFLANK_JQ"'.data | {id:.id, url:null, state:(.status // "PENDING"), phase:((.status // "PENDING") | phase)}')"

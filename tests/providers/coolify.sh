@@ -179,7 +179,7 @@ expect "deploy shop: dashboard link" "$(echo "$out" | jq -r .dashboardUrl)" \
 expect "deploy shop: one POST, no PATCH" "$(calls 'curl POST .*/deploy?uuid=app-shop')|$(calls 'curl PATCH')" "1|0"
 # With a sha: pin, deploy, put back — in that order.
 reset
-out="$(coolify_deploy_json shop --sha abc1234 2>&1)"; rc=$?
+out="$(SLEEP_STARTS=1 coolify_deploy_json shop --sha abc1234 2>&1)"; rc=$?
 expect "deploy --sha: exit 0" "$rc" 0
 expect "deploy --sha: pin, deploy, restore" "$(grep -oE 'curl (PATCH|POST) [^ ]+|DATA\[[^]]*\]' "$CALLS" | grep -vE 'DATA\[\]' | tr '\n' ' ')" \
   'curl PATCH https://coolify.example.com/api/v1/applications/app-shop DATA[{"git_commit_sha":"abc1234"}] curl POST https://coolify.example.com/api/v1/deploy?uuid=app-shop curl PATCH https://coolify.example.com/api/v1/applications/app-shop DATA[{"git_commit_sha":"HEAD"}] '
@@ -190,8 +190,19 @@ expect "deploy --sha: deployment polled, pin put back after it" "$(grep -oE 'cur
   'curl PATCH applications/app-shop curl POST deploy?uuid=app-shop curl GET deployments/dep-new curl GET deployments/dep-new curl PATCH applications/app-shop curl GET deployments/dep-new '
 reset
 out="$(COOLIFY_PIN_WAIT=4 coolify_deploy_json shop --sha abc1234 2>&1)"; rc=$?
-expect "deploy --sha: still queued after the wait: pin put back anyway" "$rc" 0
-has "deploy --sha: still queued: warns" "$out" "still queued"
+expect "deploy --sha: still queued after the wait: exit 0" "$rc" 0
+has "deploy --sha: still queued: warns how to unpin" "$out" "deploys coolify unpin"
+expect "deploy --sha: still queued: the pin and its record stay" "$(calls 'curl PATCH')|$(jq -r '.["app-shop"].before' "$(coolify_pins_file)")" "1|HEAD"
+rm -f "$(coolify_pins_file)"
+# A POST without an answer may be queued: the pin stays and it says so.
+reset
+curl() { case "$*" in *"/deploy?uuid="*) cat >/dev/null; echo "Operation timed out" >&2; return 28 ;; *) command curl "$@" ;; esac; }
+out="$(coolify_deploy_json shop --sha abc1234 2>&1)"; rc=$?
+unset -f curl
+expect "deploy --sha: POST timed out: exit 1" "$rc" 1
+has "deploy --sha: POST timed out: may have started" "$out" "may have started anyway"
+expect "deploy --sha: POST timed out: not unpinned" "$(calls 'curl PATCH')" 1
+rm -f "$(coolify_pins_file)"
 # The pin is written down before it is made and removed when the commit is back: none is left after a pinned deploy.
 expect "deploy --sha: no pin record is left after the commit is put back" "$(jq -c 'length' "$(coolify_pins_file)")" 0
 # A killed deploy leaves the record: the doctor names the application, `coolify unpin` puts the commit back.

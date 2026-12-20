@@ -52,6 +52,8 @@ expect "meta: one line, the token variable, no push switch" "$(railway_meta | jq
 j="$(railway_json)"
 expect "json: phases" "$(echo "$j" | jq -cS 'map({(.name): .phase}) | add')" '{"api":null,"cron":"failed","demo/web":"ready","other/web":"ready","worker":"building"}'
 expect "json: the production environment is used, not the first one" "$(echo "$j" | jq -r '.[] | select(.name == "worker") | .id')" "$ID"
+out="$(RAILWAY_ENVIRONMENT=prodution railway_json 2>&1)"; rc=$?
+expect "environment: a name no project has stops, no other one is taken" "$rc|$(printf '%s' "$out" | grep -q 'no project has an environment' && echo said)" "1|said"
 expect "json: a name two projects share gets the project in front" "$(echo "$j" | jq -c '[.[].name | select(test("web"))] | sort')" '["demo/web","other/web"]'
 expect "json: sha only for what is live, message first line, repo and ref" "$(echo "$j" | jq -c '.[] | select(.name == "demo/web") | [.lastSha, .lastMsg, .repo, .ref, .auto]')" '["1a2b3c4d5e6f7a8b9c0d","feat: add cart","example/shop","main",true]'
 expect "json: no sha for a build that is not live" "$(echo "$j" | jq -c '.[] | select(.name == "worker") | .lastSha')" "null"
@@ -150,12 +152,11 @@ expect "history: n goes into the query" "$(bodies | jq -r 'select(.query | test(
 ( railway_history "$ID" 0 ) >/dev/null 2>&1; expect "history: 0 is refused" "$?" 1
 expect "history: an odd id never reaches the API" "$(: > "$CALLS"; (railway_history 'x y' 5) >/dev/null 2>&1; echo $?:"$(grep -c '^curl' "$CALLS")")" "1:0"
 
-# More than 20 pages of projects: the read stops there and says so (each page a new cursor).
-out="$( (railway_gql() { local c; c=$(( $(cat "$tmp/pages" 2>/dev/null || echo 0) + 1 )); echo "$c" > "$tmp/pages"
-          printf '{"projects":{"pageInfo":{"hasNextPage":true,"endCursor":"c%s"},"edges":[]}}' "$c"; }
-        railway_items >/dev/null) 2>&1 )"
-expect "list: at most 20 pages are read" "$(cat "$tmp/pages")" "20"
-has "list: the cut is named on stderr" "$out" "the list stops here"
+# Every page of projects is read, there is no page limit: it ends where Railway says no page follows.
+( railway_gql() { local c; c=$(( $(cat "$tmp/pages" 2>/dev/null || echo 0) + 1 )); echo "$c" > "$tmp/pages"
+    printf '{"projects":{"pageInfo":{"hasNextPage":%s,"endCursor":"c%s"},"edges":[]}}' "$([ "$c" -lt 25 ] && echo true || echo false)" "$c"; }
+  railway_items >/dev/null 2>&1 )
+expect "list: all pages are read" "$(cat "$tmp/pages")" "25"
 
 # A GraphQL error comes with HTTP 200: it is an error here.
 cp "$tmp/fx/railway/errors.json" "$tmp/fx/railway/POST_graphql_v2.json"

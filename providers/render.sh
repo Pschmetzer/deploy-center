@@ -396,7 +396,7 @@ render_deploy_json() {
   fi
   lock="$(start_lock "render-$id")" || exit 1
   body="$(jq -nc --arg sha "$sha" --arg cc "$cc" '(if $sha != "" then {commitId:$sha} else {} end) + (if $cc != "" then {clearCache:"clear"} else {} end)')"
-  out="$(render_call POST "/services/$id/deploys" "$body")" || { rm -f "$lock"; exit 1; }
+  out="$(start_post render_call POST "/services/$id/deploys" "$body")" || { rm -f "$lock"; exit 1; }
   # A 2xx without a deploy id (an empty body, a proxy's page) is not a started deploy: said, not printed as nothing.
   echo "$out" | jq -e '.id' >/dev/null 2>&1 || { rm -f "$lock"; die "Render answered without a deploy id: the deploy of $name may not have started. Check: deploys render latest $name"; }
   echo "$out" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, url:null, state:.status, phase:(.status | rphase)}'
@@ -458,7 +458,7 @@ render_rollback() {
     prev="$2"
   else prev="$(render_rollback_target "$1" | jq -r .id)" || exit 1; fi
   [ -n "$prev" ] || die "No earlier live deploy to roll back to"
-  render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
+  start_post render_call POST "/services/$id/rollback" "{\"deployId\":\"$prev\"}" | jq --arg s "$id" "$RENDER_PHASE"'{id, serviceId:$s, state:.status, phase:(.status | rphase)}'
 }
 
 # render_logs <service> <lines> [deployId]
