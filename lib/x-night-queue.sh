@@ -56,16 +56,17 @@ nq_add() {
   local name="" dir="" tmo=180 id
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --name) name="${2:-}"; shift 2 ;;
-      --dir) dir="${2:-}"; shift 2 ;;
-      --timeout) tmo="${2:-}"; shift 2 ;;
+      --name) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; name="$2"; shift 2 ;;
+      --dir) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; dir="$2"; shift 2 ;;
+      --timeout) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; tmo="$2"; shift 2 ;;
       --) shift; break ;;
       -*) die "Usage: deploys night-queue add [--name \"…\"] [--dir <folder>] [--timeout <minutes>] -- <command> ..." ;;
       *) break ;;
     esac
   done
   [ "$#" -gt 0 ] || die "Usage: deploys night-queue add [--name \"…\"] [--dir <folder>] [--timeout <minutes>] -- <command> ..."
-  case "$tmo" in ''|*[!0-9]*|0) die_usage "--timeout takes minutes (1 or more)" ;; esac
+  case "$tmo" in ''|*[!0-9]*) die_usage "--timeout takes minutes (1 or more)" ;; esac
+  tmo=$((10#$tmo)); [ "$tmo" -ge 1 ] || die_usage "--timeout takes minutes (1 or more)"
   [ -n "$dir" ] || dir="$PWD"
   [ -d "$dir" ] || die "No folder: $dir"
   dir="$(cd "$dir" && pwd -P)"

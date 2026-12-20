@@ -30,6 +30,7 @@
 # x-command: agents | the Claude Code subagents of every repo (.claude/agents), and PRs that add, update or remove one | deploys agents [diff|install|update|remove|templates] [<repo>|--all] [<name>] [--yes]
 
 declare -F repos_list >/dev/null || . "$LIB_DIR/repos.sh"
+declare -F cu_prices >/dev/null || . "$LIB_DIR/x-claude-usage.sh"
 
 agents_usage="Usage: deploys agents [--json] | health | eval [<name>] [--live] | learn <repo>|--all [--days 30] [--yes] | runs [--days N] | suggest [<repo>] | sync [--yes] | diff <repo> <name> | install|update <repo>|--all <name> [--yes] | remove <repo> <name> [--yes] | templates"
 
@@ -42,7 +43,18 @@ agents_tpl() {  # agents_tpl <name>: the template's path, your own first
 agents_slug() {  # agents_slug <repo dir>: owner/name of a GitHub origin
   local u; u="$(git -C "$1" config --get remote.origin.url)" || return 1
   u="${u%.git}"
-  case "$u" in *github.com[:/]*/*) u="${u#*github.com}"; echo "${u#[:/]}" ;; *) return 1 ;; esac
+  case "$u" in *github.com[:/]*/*) u="${u#*github.com}"; echo "${u#[:/]}"; return 0 ;; esac
+  # An SSH host alias (~/.ssh/config) that stands for github.com. ssh -G only reads the config.
+  local h p
+  case "$u" in
+    ssh://*) h="${u#ssh://}"; p="${h#*/}"; h="${h%%/*}"; h="${h##*@}"; h="${h%%:*}" ;;
+    *://*) return 1 ;;
+    *:*) h="${u%%:*}"; p="${u#*:}"; h="${h##*@}" ;;
+    *) return 1 ;;
+  esac
+  case "$h" in ''|-*|*/*) return 1 ;; esac
+  ssh -G "$h" 2>/dev/null | grep -qxE 'hostname (ssh\.)?github\.com' || return 1
+  case "$p" in */*) echo "$p" ;; *) return 1 ;; esac
 }
 
 agents_front() {  # stdin: an agent file; out: {name, model, tools, description} of its front matter
@@ -103,6 +115,7 @@ agents_list() {
   jq -r 'if length == 0 then "No GitHub repos found (deploys repos: repos.json)" else .[] |
     "\(.repo): " + (if (.agents | length) == 0 then "no agents" else (.agents | map("\(.name) (\(.model // "-"), \(.state))") | join(", ")) end)
     + (if (.missing | length) > 0 then "; missing: " + (.missing | join(", ")) else "" end) end' <<<"$out"
+  [ "$out" = "[]" ] || echo "(As of each repo's last git fetch.)"
 }
 
 agents_templates() {
@@ -143,8 +156,11 @@ agents_pr() {  # agents_pr <slug> <dir> <branch tag> <title> <op>...: one PR; an
   case "$url" in https://*) return 0 ;; *) return 1 ;; esac
 }
 
-agents_pending() {  # agents_pending <dir> <name>: a branch of an earlier agents PR for <name> is still on origin
-  [ -n "$(repos_remote 30 "$1" ls-remote --heads origin "claude/agents-*-$2-*" 2>/dev/null)" ]
+agents_pending() {  # agents_pending <slug> <file>: 0 = an open agents PR touches <file>, 1 = none, 2 = gh could not say
+  local out
+  out="$(gh pr list --repo "$1" --state open --limit 500 --json headRefName,body 2>/dev/null)" || return 2
+  jq -e 'type == "array"' <<<"$out" >/dev/null 2>&1 || return 2
+  jq -e --arg f "\`$2\`" 'any(.[]; ((.headRefName // "") | startswith("claude/agents-")) and ((.body // "") | contains($f)))' <<<"$out" >/dev/null
 }
 
 agents_change() {  # agents_change install|update|remove <args>
@@ -167,7 +183,10 @@ agents_change() {  # agents_change install|update|remove <args>
   if [ -n "$all" ]; then targets="$(agents_repos)"; else targets="$(agents_find "$repo")"; fi
   while IFS=$'\t' read -r slug d; do
     [ -n "$slug" ] || continue
-    [ -z "$yes" ] || repos_fetch "$d" >/dev/null || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+    if ! repos_fetch "$d" >/dev/null; then
+      [ -z "$yes" ] || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+      echo "$slug: fetch failed, shown as of the last fetch"
+    fi
     c="$(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$name.md" 2>/dev/null)" && have=1 || have=""
     case "$act" in
       install) if [ -n "$have" ]; then echo "$slug: $name is there already (update replaces it)"; continue; fi; set -- add ;;
@@ -176,7 +195,11 @@ agents_change() {  # agents_change install|update|remove <args>
       remove)  if [ -z "$have" ]; then echo "$slug: no $name, nothing to remove"; agents_record "$slug" "$name" del; continue; fi; set -- remove ;;
     esac
     if [ -z "$yes" ]; then echo "$slug: would open a PR that does: $1 .claude/agents/$name.md"; continue; fi
-    if [ "$1" = add ] && agents_pending "$d" "$name"; then echo "$slug: a PR for $name is open already"; continue; fi
+    if [ "$1" = add ]; then
+      local p=0; agents_pending "$slug" ".claude/agents/$name.md" || p=$?
+      [ "$p" != 0 ] || { echo "$slug: a PR for $name is open already"; continue; }
+      [ "$p" = 1 ] || { echo "$slug: could not read the open pull requests (gh auth status), skipped"; rc=1; continue; }
+    fi
     if [ "$1" = remove ]; then set -- remove "rm:.claude/agents/$name.md"; else set -- "$1" "put:.claude/agents/$name.md:$tpl"; fi
     if c="$(agents_pr "$slug" "$d" "$1-$name" "agents: $1 $name" "$2")"; then
       echo "$slug: $c"
@@ -205,17 +228,20 @@ agents_sync() {  # one PR per repo that brings every changed agent back to its t
   case "${1:-}" in --yes) yes=1 ;; "") ;; *) die_usage "Usage: deploys agents sync [--yes]" ;; esac
   [ -z "$yes" ] || require_write "agents sync"
   while IFS=$'\t' read -r slug d; do
-    [ -z "$yes" ] || repos_fetch "$d" >/dev/null || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+    if ! repos_fetch "$d" >/dev/null; then
+      [ -z "$yes" ] || { echo "$slug: fetch failed, skipped"; rc=1; continue; }
+      echo "$slug: fetch failed, shown as of the last fetch"
+    fi
     row="$(agents_one "$slug" "$d")"; ops=()
     while IFS= read -r name; do
       [ -n "$name" ] && tpl="$(agents_tpl "$name")" || continue
+      if [ -n "$yes" ]; then
+        local p=0; agents_pending "$slug" ".claude/agents/$name.md" </dev/null || p=$?
+        [ "$p" != 0 ] || { echo "$slug: a PR for $name is open already"; continue; }
+        [ "$p" = 1 ] || { echo "$slug: could not read the open pull requests (gh auth status), $name skipped"; rc=1; continue; }
+      fi
       ops+=("put:.claude/agents/$name.md:$tpl")
-    done < <(jq -r '.agents[] | select(.state == "changed") | .name' <<<"$row")
-    while IFS= read -r name; do
-      [ -n "$name" ] && tpl="$(agents_tpl "$name")" || continue
-      if [ -n "$yes" ] && agents_pending "$d" "$name"; then continue; fi
-      ops+=("put:.claude/agents/$name.md:$tpl")
-    done < <(jq -r '.missing[]' <<<"$row")
+    done < <(jq -r '(.agents[] | select(.state == "changed") | .name), .missing[]' <<<"$row")
     [ "${#ops[@]}" -gt 0 ] || continue
     if [ -z "$yes" ]; then printf '%s: would open one PR for: %s\n' "$slug" "$(printf '%s\n' "${ops[@]}" | sed 's/^put:\.claude\/agents\/\([^:]*\)\.md:.*/\1/' | paste -sd, - | sed 's/,/, /g')"; continue; fi
     if row="$(agents_pr "$slug" "$d" "sync" "agents: match the templates" "${ops[@]}")"; then echo "$slug: $row"; else echo "$slug: $row"; rc=1; fi
@@ -257,14 +283,11 @@ agents_suggest() {  # agents_suggest [<repo>]
   jq -r 'if any(.[]; .suggest | length > 0) then "Add one: deploys agents install <repo> <name> --yes" else "Nothing to suggest: every repo has the templates its files call for." end' <<<"$out"
 }
 
-# API list prices in USD per million tokens (input, cache write 5m, cache hit, output), from the Anthropic pricing page;
-# a run on a subscription is not billed this way, so the sum is an estimate of what it would cost on the API.
+# The prices of `deploys claude-usage` (CU_PRICES with claude-prices.json on top); a run on a subscription is not billed
+# this way, so the sum is an estimate of what it would cost on the API.
 agents_price() {  # agents_price <model id>: "in write hit out", or nothing for an unknown model
-  case "$1" in
-    *opus*) echo "4 5 0.20 20" ;;
-    *sonnet*) echo "2 2.50 0.10 10" ;;
-    *haiku*) echo "0.10 0.125 0.01 0.50" ;;
-  esac
+  cu_prices | jq -r --arg m "$1" '. as $p | ([keys[] | select(. as $k | $m | startswith($k))] | sort_by(-length) | .[0]) as $k
+    | if $k == null then empty else $p[$k] | "\(.in // 0) \(.cacheWrite // 0) \(.cacheRead // 0) \(.out // 0)" end'
 }
 
 agents_record_run() {  # stdin: the SubagentStop hook JSON; appends one line to agent-runs.jsonl
@@ -292,13 +315,16 @@ agents_record_run() {  # stdin: the SubagentStop hook JSON; appends one line to 
     ($p | split(" ") | map(tonumber? // empty)) as $pr
     | {at: $at, repo: $r, agent: $a, model: $s.model, in: $s.in, write: $s.write, hit: $s.hit, out: $s.out, result: $s.result,
        usd: (if ($pr | length) == 4 and $s.in != null then ((($s.in * $pr[0]) + ($s.write * $pr[1]) + ($s.hit * $pr[2]) + ($s.out * $pr[3])) / 1000000 * 10000 | round / 10000) else null end)}')" || return 0
-  mkdir -p "$CONFIG_DIR" && printf '%s\n' "$row" >> "$CONFIG_DIR/agent-runs.jsonl"
+  local f="$CONFIG_DIR/agent-runs.jsonl"
+  mkdir -p "$CONFIG_DIR" && printf '%s\n' "$row" >> "$f" || return 0
+  # Bounded: past 5000 runs the newest 4000 stay.
+  [ "$(wc -l < "$f")" -le 5000 ] || tail -n 4000 "$f" | atomic_write "$f" || true
 }
 
 agents_runs() {  # agents_runs [--days N]
   local days=7 since f="$CONFIG_DIR/agent-runs.jsonl" out
   while [ "$#" -gt 0 ]; do
-    case "$1" in --days) days="${2:-}"; shift ;; *) die_usage "Usage: deploys agents runs [--days N] [--json]" ;; esac; shift
+    case "$1" in --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;; *) die_usage "Usage: deploys agents runs [--days N] [--json]" ;; esac; shift
   done
   case "$days" in ''|*[!0-9]*) die_usage "--days takes a number" ;; esac
   since="$(date -u -r $(( $(date +%s) - days * 86400 )) +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "@$(( $(date +%s) - days * 86400 ))" +%Y-%m-%dT%H:%M:%SZ)"
@@ -366,7 +392,7 @@ agents_learn() {  # agents_learn [<repo>|--all] [--days N] [--yes]
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --all) all=1 ;; --yes) yes=1 ;;
-      --days) days="${2:-}"; shift ;;
+      --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
       -*) die_usage "Usage: deploys agents learn <repo>|--all [--days 30] [--yes]" ;;
       *) repo="$1" ;;
     esac
@@ -385,7 +411,9 @@ agents_learn() {  # agents_learn [<repo>|--all] [--days N] [--yes]
     cur="$(git -C "$d" show "origin/$(repos_default "$d"):.claude/rules/build-lessons.md" 2>/dev/null)" || cur=""
     if [ "$cur" = "$(cat "$f")" ]; then echo "$slug: the lessons are up to date"; continue; fi
     if [ -z "$yes" ]; then echo "$slug: would open a PR with .claude/rules/build-lessons.md:"; sed 's/^/  /' "$f"; continue; fi
-    if agents_pending "$d" "lessons"; then echo "$slug: a lessons PR is open already"; continue; fi
+    local p=0; agents_pending "$slug" .claude/rules/build-lessons.md </dev/null || p=$?
+    [ "$p" != 0 ] || { echo "$slug: a lessons PR is open already"; continue; }
+    [ "$p" = 1 ] || { echo "$slug: could not read the open pull requests (gh auth status), skipped"; rc=1; continue; }
     if cur="$(agents_pr "$slug" "$d" "learn-lessons" "agents: build lessons from the last $days days" "put:.claude/rules/build-lessons.md:$f")"; then echo "$slug: $cur"; else echo "$slug: $cur"; rc=1; fi
   done <<<"$targets"
   rm -f "$f"
@@ -483,8 +511,10 @@ x_agents_main() {
       local hit d tpl
       hit="$(agents_find "$2")" || return 1; d="${hit#*$'\t'}"
       tpl="$(agents_tpl "$3")" || die "No template $3 (deploys agents templates)"
-      diff -u --label "template/$3.md" --label "${hit%%$'\t'*}/.claude/agents/$3.md" "$tpl" \
-        <(git -C "$d" show "origin/$(repos_default "$d"):.claude/agents/$3.md" 2>/dev/null) && echo "Same as the template." ;;
+      local ref c; ref="origin/$(repos_default "$d")"
+      c="$(git -C "$d" show "$ref:.claude/agents/$3.md" 2>/dev/null)" \
+        || { echo "${hit%%$'\t'*} has no .claude/agents/$3.md on $ref (as of the last fetch). Add it: deploys agents install $2 $3 --yes"; return 1; }
+      diff -u --label "template/$3.md" --label "${hit%%$'\t'*}/.claude/agents/$3.md" "$tpl" - <<<"$c" && echo "Same as the template." ;;
     install|update|remove) agents_change "$@" ;;
     health) agents_health ;;
     eval) shift; agents_eval "$@" ;;

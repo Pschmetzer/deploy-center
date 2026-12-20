@@ -33,7 +33,7 @@ cr_build() {
     | unique_by([.repo, .number]) | sort_by(.t)')" || prs='[]'
   [ -n "$prs" ] || prs='[]'
   if [ "$offline" = 0 ] && command -v gh >/dev/null 2>&1; then
-    merged="$(jq -r '.[0:20][] | "\(.repo) \(.number)"' <<<"$prs" | while read -r r n; do
+    merged="$(jq -r '.[] | "\(.repo) \(.number)"' <<<"$prs" | while read -r r n; do
       # Only owner/name and a number go to gh.
       [[ "$r" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ && "$n" =~ ^[0-9]+$ ]] || continue
       m="$(with_timeout 20 gh api "repos/$r/pulls/$n" --jq '.merged_at // ""' 2>/dev/null </dev/null)" || continue

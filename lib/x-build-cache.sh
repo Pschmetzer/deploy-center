@@ -53,7 +53,7 @@ bc_repo_of() {
 bc_setup() {
   local kind="${1:-}" team="" url=""; [ "$#" -eq 0 ] || shift
   while [ "$#" -gt 0 ]; do
-    case "$1" in --team) team="${2:-}"; shift ;; --url) url="${2:-}"; shift ;; *) die "Usage: deploys build-cache setup vercel --team <slug> | self --url <https://…> [--team <name>]" ;; esac; shift
+    case "$1" in --team) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; team="$2"; shift ;; --url) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; url="$2"; shift ;; *) die "Usage: deploys build-cache setup vercel --team <slug> | self --url <https://…> [--team <name>]" ;; esac; shift
   done
   case "$kind" in
     vercel) [[ "$team" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]] || die "Usage: deploys build-cache setup vercel --team <slug> (the Vercel team, or your own account's slug on Hobby)"
@@ -114,7 +114,7 @@ bc_env() {
 # A repo that is off, or no token: the command runs all the same, without the remote cache (and says so on stderr).
 bc_exec() {
   local repo=""
-  while [ "$#" -gt 0 ]; do case "$1" in --repo) repo="${2:-}"; shift 2 ;; --) shift; break ;; *) break ;; esac; done
+  while [ "$#" -gt 0 ]; do case "$1" in --repo) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; repo="$2"; shift 2 ;; --) shift; break ;; *) break ;; esac; done
   [ "$#" -gt 0 ] || die "Usage: deploys build-cache exec [--repo <owner/repo>] -- <command> ..."
   [ -n "$repo" ] || repo="$(bc_repo_of .)"
   local vars tok; vars="$(bc_vars "$repo")"

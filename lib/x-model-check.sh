@@ -45,8 +45,18 @@ cs_facts() {
   local root days="${1:-1}" since f
   root="$(cu_projects)"; [ -d "$root" ] || return 0
   since="$(cu_since "$days")" || return 0
+  # Each transcript is read once: its line is kept until the file grows or changes (or this file does).
+  local cache c size row
+  cache="${CONFIG_DIR:-${DEPLOYS_CONFIG:-$HOME/.config/deploys}}/cache/model-check/$(cksum < "$LIB_DIR/x-model-check.sh" | tr ' ' -)"
+  ( umask 077; mkdir -p "$cache" ) 2>/dev/null || cache=""
+  [ -z "$cache" ] || find "${cache%/*}" -type f -mtime +40 -delete 2>/dev/null || true
   find "$root" -name '*.jsonl' -type f -mtime "-$((days + 1))" ! -path '*/subagents/*' 2>/dev/null | while IFS= read -r f; do
-    jq -Rsc --arg f "$f" --argjson since "$since" '
+    size=$(($(wc -c < "$f"))); c=""; row=""
+    [ -z "$cache" ] || c="$cache/$(printf '%s' "$f" | cksum | tr ' ' -)"
+    if [ -n "$c" ] && [ -f "$c" ] && [ ! "$f" -nt "$c" ] && [ "$(head -n 1 "$c")" = "$size" ]; then
+      row="$(tail -n +2 "$c")"
+    else
+    row="$(jq -Rsc --arg f "$f" '
       [split("\n")[] | fromjson? | objects] as $l
       | ($l | map(select(.type == "assistant" and ((.message.model // "") != "<synthetic>")))) as $a
       | ($a | group_by(.message.id // .uuid) | map(last)) as $ans
@@ -62,7 +72,7 @@ cs_facts() {
               then ([.[] | objects | select(.type == "text") | .text] | join(" ")) else "" end)
           | select(. != "" and (startswith("<") | not)) | {t: ($pt | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null)), n: length}]) as $prompts
       | ([$l[] | {t: ((.timestamp // "") | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null))} | select(.t != null) | .t]) as $times
-      | select(($ts | length) > 0 and ($ts | max) >= $since and ($ans | length) > 0)
+      | select(($ts | length) > 0 and ($ans | length) > 0)
       | {session: ([$l[] | .sessionId // empty][0] // ($f | split("/") | last | sub("\\.jsonl$"; ""))),
          project: ([$l[] | .cwd // empty] | last // "" | sub("/+$"; "") | split("/") | last // ""),
          file: $f,
@@ -85,7 +95,10 @@ cs_facts() {
          prs: ([$l[] | select(.type == "pr-link") | {repo: (.prRepository // ""), number: (.prNumber // null),
                  t: ((.timestamp // "") | sub("\\.[0-9]+"; "") | (try fromdateiso8601 catch null))}] | unique_by([.repo, .number])),
          waits: [$prompts[1:][] | select(.t != null) | .t as $t | {t: $t, s: ($t - ([$times[] | select(. < $t)] | max // $t))}],
-         gaps: [$prompts[1:][] | select(.t != null and .n >= 40) | .t as $t | ($t - ([$times[] | select(. < $t)] | max // $t))]}' "$f" 2>/dev/null
+         gaps: [$prompts[1:][] | select(.t != null and .n >= 40) | .t as $t | ($t - ([$times[] | select(. < $t)] | max // $t))]}' "$f" 2>/dev/null)" || continue
+      [ -z "$c" ] || ( umask 077; printf '%s\n%s\n' "$size" "$row" > "$c" ) 2>/dev/null || true
+    fi
+    [ -z "$row" ] || jq -c --argjson since "$since" 'select((.last | fromdateiso8601) >= $since)' <<<"$row"
   done
 }
 

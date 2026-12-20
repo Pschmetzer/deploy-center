@@ -14,7 +14,7 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 export DEPLOYS_CONFIG="$tmp/config" HOME="$tmp/home" NO_COLOR=1 DEPLOYS_TESTING=1
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 mkdir -p "$tmp/config" "$tmp/home" "$tmp/code" "$tmp/bin"
-printf '#!/bin/bash\necho "$*" >> "%s/gh.log"; echo https://github.com/acme/shop/pull/7\n' "$tmp" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
+printf '#!/bin/bash\necho "$*" >> "%s/gh.log"; case "$*" in "pr list"*) cat "%s/prs.json" 2>/dev/null || echo "[]" ;; *) echo https://github.com/acme/shop/pull/7 ;; esac\n' "$tmp" "$tmp" > "$tmp/bin/gh"; chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" DEPLOYS="$PWD/deploys"   # the plugin hook runs this checkout's CLI
 echo "{\"roots\":[\"$tmp/code\"]}" > "$tmp/config/repos.json"
 
@@ -61,6 +61,10 @@ has "health: own" "$out" "own (no template): mine"
 out="$(./deploys agents sync)"
 has "sync without --yes: only says" "$out" "acme/shop: would open one PR for: prepush-coach"
 : > "$tmp/gh.log"
+echo '[{"headRefName":"claude/agents-sync-1","body":"- `.claude/agents/prepush-coach.md`"}]' > "$tmp/prs.json"
+out="$(./deploys agents sync --yes)"
+has "sync: an open PR for a changed agent stops a second one" "$out" "a PR for prepush-coach is open already"
+rm "$tmp/prs.json"
 out="$(./deploys agents sync --yes)"
 has "sync --yes: one PR" "$out" "acme/shop: https://github.com/acme/shop/pull/7"
 has "sync: PR title" "$(cat "$tmp/gh.log")" "agents: match the templates"
@@ -103,6 +107,7 @@ cat > "$tmp/bin/gh" <<EOG
 #!/bin/bash
 echo "\$*" >> "$tmp/gh.log"
 case "\$*" in
+  "pr list"*"--state open"*) cat "$tmp/prs.json" 2>/dev/null || echo "[]" ;;
   "pr list"*) echo '[{"number":1,"title":"autofix(web): fix","body":"error TS2322: Type string is not assignable","headRefName":"claude/autofix-web-1","files":[{"path":"src/a.ts"},{"path":"package-lock.json"}]},{"number":2,"title":"autofix(web): again","body":"Type error: Property x does not exist","headRefName":"claude/autofix-web-2","files":[{"path":"src/a.ts"}]},{"number":3,"title":"feat: other","body":"","headRefName":"feat/x","files":[{"path":"src/a.ts"}]}]' ;;
   *) echo https://github.com/acme/shop/pull/9 ;;
 esac
@@ -117,6 +122,7 @@ has "learn: the type check step" "$out" "Run the project's type check after the 
 out="$(./deploys agents learn shop --yes)"
 has "learn --yes: a PR" "$out" "acme/shop: https://github.com/acme/shop/pull/9"
 git -C "$tmp/origin.git" for-each-ref --format='%(refname:short)' 'refs/heads/claude/agents-learn-lessons-*' | grep -q . && ok "learn: branch pushed" || fail "learn branch" "none"
+echo '[{"headRefName":"claude/agents-learn-lessons-1","body":"- `.claude/rules/build-lessons.md`"}]' > "$tmp/prs.json"
 out="$(./deploys agents learn shop --yes)"
 has "learn: an open PR is not opened twice" "$out" "a lessons PR is open already"
 

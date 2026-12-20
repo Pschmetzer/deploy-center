@@ -109,11 +109,12 @@ cq_repo() {
     | grep -Eo 'This reverts commit [0-9a-f]{7,40}' | awk '{print $4}' | jq -Rsc 'split("\n") | map(select(length > 0))')"
   while IFS=$'\t' read -r n sha; do
     [ -n "$n" ] || continue
+    local ok=1 runs stat
     key="$(printf '%s#%s' "$r" "$n" | tr '[:upper:]' '[:lower:]')"
     c="$(jq -c --arg k "$key" '.[$k] // empty' <<<"$cache")"
     if [ -n "$c" ]; then model="$(jq -r .model <<<"$c")"; fixups="$(jq -r .fixups <<<"$c")"; ci="$(jq -r '.ci // ""' <<<"$c")"
     else
-      msgs="$(gh api "repos/$r/pulls/$n/commits?per_page=100" --jq '[.[] | {m: .commit.message, d: .commit.committer.date}]' 2>/dev/null)" || msgs='[]'
+      msgs="$(gh api "repos/$r/pulls/$n/commits?per_page=100" --jq '[.[] | {m: .commit.message, d: .commit.committer.date}]' 2>/dev/null)" || { msgs='[]'; ok=0; }
       [ -n "$msgs" ] || msgs='[]'
       model="$(jq -r "$CQ_JQ"' [.[].m] | cq_model' <<<"$msgs")"
       fixups="$(jq -r --argjson l "$list" --argjson n "$n" '($l[] | select(.number == $n) | .created | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) as $o
@@ -121,8 +122,9 @@ cq_repo() {
       ci=""
     fi
     if [ -z "$ci" ] && [[ "$sha" =~ ^[0-9a-f]{7,40}$ ]]; then
-      ci="$(bp_ci "$(gh api "repos/$r/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | (.conclusion // .status // "pending")' 2>/dev/null
-        gh api "repos/$r/commits/$sha/status" --jq '.statuses[]?.state' 2>/dev/null)")"
+      if runs="$(gh api "repos/$r/commits/$sha/check-runs?per_page=100" --jq '.check_runs[] | (.conclusion // .status // "pending")' 2>/dev/null)" \
+        && stat="$(gh api "repos/$r/commits/$sha/status" --jq '.statuses[]?.state' 2>/dev/null)"; then ci="$(bp_ci "$runs"$'\n'"$stat")"
+      else ok=0; fi
     fi
     rows="$(jq -c --argjson l "$list" --argjson n "$n" --arg model "$model" --argjson fx "${fixups:-0}" --arg ci "$ci" --arg r "$r" \
       --argjson f "$facts" --argjson rv "${reverts:-[]}" "$CQ_JQ"'
@@ -136,8 +138,8 @@ cq_repo() {
              any($l[]; (.title | ascii_downcase) == ("revert \"\($p.title | ascii_downcase)\"") or (.body | test("Reverts [^ ]*" + $r + "#\($n)\\b"; "i"))))),
            autofix: (($f.autofix | index($k)) != null or ((.sha // "") as $s | $s != "" and any($f.autofix[]; startswith("\($r | ascii_downcase)@") and (.[($r | length) + 1:] as $fs | ($s | startswith($fs)) or ($fs | startswith($s)))))),
            fixups: $fx}]' <<<"$rows")"
-    # A closed pull request keeps its commits; a merge commit whose checks ended keeps its result.
-    if jq -e --argjson l "$list" --argjson n "$n" --arg ci "$ci" 'any($l[]; .number == $n and .closedAt != null) and ($ci != "pending")' <<<'{}' >/dev/null; then
+    # A closed pull request keeps its commits; a merge commit whose checks ended keeps its result. A failed read is not kept.
+    if [ "$ok" = 1 ] && jq -e --argjson l "$list" --argjson n "$n" --arg ci "$ci" 'any($l[]; .number == $n and .closedAt != null) and ($ci != "pending")' <<<'{}' >/dev/null; then
       newc="$(jq -c --arg k "$key" --arg m "$model" --argjson fx "${fixups:-0}" --arg ci "$ci" '. + {($k): {model: $m, fixups: $fx, ci: $ci}}' <<<"$newc")"
     fi
   done < <(jq -r --arg pre "$prefix" --argjson s "$since" '.[] | select((.branch // "") | startswith($pre))
@@ -176,7 +178,7 @@ x_claude_quality_main() {
     if jq -e '.error' >/dev/null 2>&1 <<<"$out"; then errors="$(jq -c --argjson o "$out" '. + [$o.error]' <<<"$errors")"; continue; fi
     rows="$(jq -c --argjson o "$out" '. + $o.rows' <<<"$rows")"; newc="$(jq -c --argjson o "$out" '. + $o.cache' <<<"$newc")"
   done <<<"$all"
-  [ "$newc" = '{}' ] || { mkdir -p "$CONFIG_DIR"; jq --argjson n "$newc" '. + $n' <<<"$cache" | atomic_write "$cf" 2>/dev/null || true; }
+  [ "$newc" = '{}' ] || { mkdir -p "$CONFIG_DIR"; jq --argjson n "$newc" '. + $n | to_entries | .[-5000:] | from_entries' <<<"$cache" | atomic_write "$cf" 2>/dev/null || true; }
   out="$(cq_from "$rows" "$days" | jq -c --argjson e "$errors" --arg all "$all" '. + {errors: $e, repos: ($all | split("\n") | map(select(length > 0)))}')" || die "Could not sum up the pull requests."
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   cq_print "$out" "$list"

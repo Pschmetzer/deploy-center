@@ -88,10 +88,10 @@ x_approvals_main() {
   done
   now="$(if [ -n "${DEPLOYS_NOW:-}" ] && [ "${DEPLOYS_TESTING:-}" = 1 ]; then echo "$DEPLOYS_NOW"; else date +%s; fi)"
   rows='[]'
-  if declare -F control_rows >/dev/null; then rows="$(control_rows 2>/dev/null)" || rows='[]'; fi
-  jq -e 'type == "array"' <<<"${rows:-x}" >/dev/null 2>&1 || rows='[]'
+  if declare -F control_rows >/dev/null; then rows="$(control_rows 2>/dev/null)" || die "Could not read the sessions (deploys control list), so it is not known whether one waits."; fi
+  jq -e 'type == "array"' <<<"${rows:-x}" >/dev/null 2>&1 || die "Could not read the sessions (deploys control list), so it is not known whether one waits."
   marks="$(approvals_marks)"
-  out="$(approvals_from "$rows" "$marks" "$now" "$min")" || out='{"waiting":[]}'
+  out="$(approvals_from "$rows" "$marks" "$now" "$min")" || die "Could not work out which sessions wait."
   [ "$notify" = 0 ] || out="$(approvals_tell "$out")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; return 0; fi
   approvals_print "$out"

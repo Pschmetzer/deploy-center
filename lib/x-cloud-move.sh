@@ -69,7 +69,7 @@ cloudmove_list_git() {
 }
 
 cloudmove_run() {  # cloudmove_run <yes 0|1>
-  local rows row sid title n=0 state new now
+  local rows row sid title n=0 state new now rc=0 locked
   rows="$(cloudmove_list)" || return 1
   now="$(date +%s)"
   while IFS= read -r row; do
@@ -81,16 +81,20 @@ cloudmove_run() {  # cloudmove_run <yes 0|1>
       local gs=""; gs="$(cloudmove_gitstate "$(jq -r '.cwd // ""' <<<"$row")" 2>/dev/null | jq -r 'if .dirty == null then "git state unknown" elif .ready then "committed and pushed" else "to commit/push first: \(.dirty) changed files" + (if .noUpstream then ", no remote upstream branch (never pushed?)" else ", \(.unpushed) unpushed commits" end) end')" || gs=""
       echo "  would ask: $title${gs:+ ($gs)}"; continue
     fi
-    control_send "$sid" note "$(cloudmove_text)"
-    state="$(cloudmove_state)"
+    # In a subshell: control_send ends the shell when it fails; only a message that went out counts as asked.
+    (control_send "$sid" note "$(cloudmove_text)") || { echo "  not asked: $title"; n=$((n - 1)); rc=1; continue; }
+    state="$(cloudmove_state)"; locked=""
+    ! declare -F job_lock_wait >/dev/null || { job_lock_wait "$state.lock" 20 && locked=1; }
     new="$(jq -c --arg s "$sid" --argjson t "$now" '(if type == "object" then . else {} end) | with_entries(select(.value >= $t - 1209600)) | .[$s] = $t' "$state" 2>/dev/null)" || new=""
     [ -n "$new" ] || new="$(jq -cn --arg s "$sid" --argjson t "$now" '{($s): $t}')"
-    printf '%s\n' "$new" > "$state"
+    printf '%s\n' "$new" | atomic_write "$state" || rc=1
+    [ -z "$locked" ] || job_unlock "$state.lock"
     journal_add claude "$title" other "Asked to continue in the cloud (it needs nothing of this Mac)" 2>/dev/null || true
     echo "  asked: $title"
   done <<<"$rows"
   [ "$1" != 1 ] || [ "$n" = 0 ] || dsess_notify "$n Claude session(s) asked to continue in the cloud; they get the message at their next step."
-  [ "$n" -gt 0 ] || echo "No session to ask (each one is asked once; a list of those that could run in the cloud: deploys cloud-fit)."
+  [ "$n" -gt 0 ] || [ "$rc" != 0 ] || echo "No session to ask (each one is asked once; a list of those that could run in the cloud: deploys cloud-fit)."
+  return "$rc"
 }
 
 # From perf tick, every 5 minutes, in the background (it reads every session's repo).

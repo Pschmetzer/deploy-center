@@ -14,7 +14,7 @@ x_change_log_main() {
   local project="" days=30 now jf r
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --days) days="${2:-}"; shift ;;
+      --days) [ "$#" -ge 2 ] || die_usage "$1 needs a value"; days="$2"; shift ;;
       -*) die_usage "Usage: deploys change-log [<project>] [--days 30] [--json]" ;;
       *) [ -z "$project" ] || die_usage "Usage: deploys change-log [<project>] [--days 30] [--json]"; project="$1" ;;
     esac
