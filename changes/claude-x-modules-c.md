@@ -1,0 +1,1 @@
+- Site checks: probes run a few at a time, error pages show their status code, redirects are followed for the origin, mixed-content/meta-check take --path and exit 1 on unreached pages, dns-check no longer reports a failed lookup as NO RECORD, sitemap-check reads gzip and CDATA.

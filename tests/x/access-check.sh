@@ -42,6 +42,7 @@ host="${u#https://}"; host="${host%%/*}"
 case "$host" in
   shop.example.com) cat "$PAGES/shop.html" > "$o"; printf '200' ;;
   docs.example.com) cat "$PAGES/docs.html" > "$o"; printf '200' ;;
+  err.example.com) printf '503' ;;
   *) printf '000'; exit 6 ;;
 esac
 C
@@ -80,4 +81,12 @@ has "text: note" "$o" "note     heading levels skip: h2 → h4"
 has "text: down" "$o" "netlify:down  https://down.example.com  no answer"
 has "text: advice" "$o" "Give icon links and buttons an aria-label"
 expect "an unknown option" "$(run 0 --nope 2>&1 >/dev/null; echo $?)" "$(printf 'Error: Unknown option --nope. Usage: deploys access-check [<project>...] [--exit-zero] [--json]\n2')"
+run2() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"err\",\"domain\":\"err.example.com\",\"url\":null}]"; }
+    json="$1"; shift; x_access_check_main "$@"' _ "$@"
+}
+has "text: status code" "$(run2 0 --exit-zero)" "https://err.example.com  answers 503"
+o="$(DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; r="$1"; j="$(a11y_from "$r")"; a11y_print "$j"' _ '[{"platform":"vercel","name":"x","url":"https://x.example.com","reached":true,"status":200,"scan":null}]')"
+has "text: unread page" "$o" "could not be read: not checked"
 exit "$fails"

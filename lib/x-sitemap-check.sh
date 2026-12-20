@@ -14,11 +14,19 @@
 
 # sm_parse: a sitemap on stdin to {index, locs: [..], lastmods: [..]}. Pure but for grep.
 sm_parse() {
-  head -c 5000000 | tr '\n\r\t' '   ' | { grep -oiE '<sitemapindex|<loc>[^<]*</loc>|<lastmod>[^<]*</lastmod>' || true; } | jq -Rnc '
+  head -c 5000000 | tr '\n\r\t' '   ' | sed -e 's/<!\[CDATA\[//g' -e 's/]]>//g' | { grep -oiE '<sitemapindex|<loc>[^<]*</loc>|<lastmod>[^<]*</lastmod>' || true; } | jq -Rnc '
     [inputs] as $t
     | {index: any($t[]; test("^<sitemapindex"; "i")),
        locs: [$t[] | select(test("^<loc>"; "i")) | sub("^<loc>\\s*"; ""; "i") | sub("\\s*</loc>$"; ""; "i") | gsub("&amp;"; "&")],
        lastmods: [$t[] | select(test("^<lastmod>"; "i")) | sub("^<lastmod>\\s*"; ""; "i") | sub("\\s*</lastmod>$"; ""; "i")]}'
+}
+
+# sm_unzip <file>: a gzipped sitemap (.xml.gz sent without Content-Encoding) unpacked in place.
+sm_unzip() {
+  [ "$(head -c 2 "$1" | od -An -tx1 | tr -d ' \n')" = 1f8b ] || return 0
+  local x; x="$(mktemp)"; trap_fn exit_rm "$x"
+  gzip -dc < "$1" 2>/dev/null | head -c 5000000 > "$x"
+  cat "$x" > "$1"; rm -f "$x"
 }
 
 # sm_from <rows: [{platform, name, url, reached, named, sitemap, status, xml, count, lastmod, probes: [{url, status}]}]> <now>: the report. Pure.
@@ -70,7 +78,7 @@ x_sitemap_check_main() {
       | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
       | [.platform, .name, ($u | sub("/+$"; "") | sub("^http://"; "https://"))] | join("\u001f")' <<<"$all")"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  b="$(mktemp)"
+  b="$(mktemp)"; trap_fn exit_rm "$b"
   while IFS=$'\x1f' read -r pl nm u; do
     [ -n "$u" ] || continue
     origin="$(printf '%s' "$u" | grep -oE '^https?://[^/]+')"
@@ -89,6 +97,7 @@ x_sitemap_check_main() {
     if [ "$reached" = true ]; then
       : > "$b"
       status="$(curl -sSL --compressed --max-time 20 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$sm" 2>/dev/null)" || status=000
+      sm_unzip "$b"
       parsed="$(sm_parse < "$b")"; [ -n "$parsed" ] || parsed='{"index":false,"locs":[],"lastmods":[]}'
       # A sitemap index: its first sitemap stands for the rest.
       if [ "$status" = 200 ] && jq -e '.index and (.locs | length) > 0' <<<"$parsed" >/dev/null; then
@@ -96,6 +105,7 @@ x_sitemap_check_main() {
         if [[ "$first" =~ ^https?:// ]]; then
           : > "$b"
           status="$(curl -sSL --compressed --max-time 20 -A 'deploys-sitemap-check' -o "$b" -w '%{http_code}' "$first" 2>/dev/null)" || status=000
+          sm_unzip "$b"
           parsed="$(sm_parse < "$b")"; [ -n "$parsed" ] || parsed='{"index":false,"locs":[],"lastmods":[]}'
         fi
       fi

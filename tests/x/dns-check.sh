@@ -9,6 +9,7 @@ cat > "$tmp/bin/dig" <<'D'
 t=""; n=""; for a; do case "$a" in CNAME|A) t="$a" ;; +*) ;; *) n="$a" ;; esac; done
 echo "$t $n" >> "$DIG_LOG"
 case "$t $n" in
+  "CNAME err.example.com") echo ";; connection timed out; no servers could be reached"; exit 9 ;;
   "CNAME shop.example.com") echo "cname.vercel-dns.com." ;;
   "CNAME docs.example.com") echo "acme-docs.netlify.app." ;;
   "CNAME moved.example.com") echo "acme-moved.netlify.app." ;;
@@ -46,4 +47,13 @@ has "text: unknown" "$o" "proxied.example.com  unknown (A 104.21.1.1, A 172.67.1
 has "text: ok" "$o" "shop.example.com  ok (CNAME cname.vercel-dns.com)"
 has "text: changes nothing" "$o" "nothing was changed here"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+run2() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"err\",\"domain\":\"err.example.com\",\"url\":null}]"; }
+    json="$1"; shift; x_dns_check_main "$@"' _ "$@"
+}
+j="$(run2 1)"; rc=$?
+expect "a failed lookup is not NO RECORD" "$(jq -c '[.domains[0].state, .problems, .unchecked]' <<<"$j")" '["unknown",0,1]'
+expect "and not an all-clear" "$rc" "1"
+has "text: not checked" "$(run2 0 --exit-zero)" "err.example.com  NOT CHECKED"
 exit "$fails"

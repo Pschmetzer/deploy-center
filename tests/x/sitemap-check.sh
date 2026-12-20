@@ -25,6 +25,9 @@ case "$u" in
   https://blog.example.com/missing.xml) w 200 '<!doctype html><html></html>' ;;
   https://bare.example.com/robots.txt) w 200 'User-agent: *' ;;
   https://bare.example.com/sitemap.xml) w 404 'Not found' ;;
+  https://gz.example.com/robots.txt) w 200 'User-agent: *' ;;
+  https://gz.example.com/sitemap.xml) printf '<urlset><url><loc><![CDATA[https://gz.example.com/p]]></loc></url></urlset>' | gzip -c > "$o"; printf 200 ;;
+  https://gz.example.com/p) printf 200 ;;
   *) printf '000'; exit 6 ;;
 esac
 C
@@ -56,4 +59,10 @@ has "text: none" "$o" "vercel:bare  none"
 has "text: advice" "$o" "Regenerate the sitemap"
 run 1 nosuch >/dev/null 2>&1; expect "an unknown project" "$?" "1"
 run 1 --nope >/dev/null 2>&1; expect "an unknown option" "$?" "2"
+run2() {
+  PATH="$tmp/bin:$PATH" DEPLOYS_LIB=1 bash -c '. ./deploys 2>/dev/null; set +e
+    all_json() { echo "[{\"platform\":\"vercel\",\"name\":\"gz\",\"domain\":\"gz.example.com\",\"url\":null}]"; }
+    json="$1"; shift; x_sitemap_check_main "$@"' _ "$@"
+}
+expect "a gzipped sitemap with CDATA" "$(run2 1 | jq -c '.sites[0] | [.state, .count, .problems]')" '["ok",1,[]]'
 exit "$fails"

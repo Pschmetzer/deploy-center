@@ -53,7 +53,7 @@ a11y_scan() {
 a11y_from() {
   jq -c '
     def n($w): "\(.) \($w)\(if . == 1 then "" else "s" end)";
-    [ .[] | {project: "\(.platform):\(.name)", url, reached, scan: (.scan // null)}
+    [ .[] | {project: "\(.platform):\(.name)", url, reached, status: (.status // 0), scan: (.scan // null)}
       | . + {problems: (if (.reached | not) or .scan == null then [] else .scan as $s | [
             ($s.unnamedLinks | if length > 0 then "\(length | n("link")) without text\(if .[0] != "" then " (e.g. \(.[0] | .[0:80]))" else "" end)" else empty end),
             ($s.unnamedButtons | if . > 0 then "\(n("button")) without text" else empty end),
@@ -70,14 +70,25 @@ a11y_from() {
 a11y_print() {
   jq -r 'if (.sites | length) == 0 then "No production address to check." else
     "Accessibility basics of the production home pages, most problems first:",
-    (.sites[] | if .reached | not then "  \(.project)  \(.url)  no answer" else
+    (.sites[] | if .reached | not then "  \(.project)  \(.url)  \(if .status > 0 then "answers \(.status)" else "no answer" end)"
+      elif .scan == null then "  \(.project)  \(.url)  the page could not be read: not checked" else
       "  \(.project)  \(.scan.links) link\(if .scan.links == 1 then "" else "s" end), \(.scan.buttons) button\(if .scan.buttons == 1 then "" else "s" end), \(.scan.fields) form field\(if .scan.fields == 1 then "" else "s" end)",
       (.problems[] | "    PROBLEM  \(.)"), (.notes[] | "    note     \(.)") end),
     (if .problems > 0 then "Give icon links and buttons an aria-label, every form field a <label>, and let people zoom. Only the HTML as served was read. Nothing was changed here." else empty end) end' <<<"$1"
 }
 
+# a11y_site <platform\x1fname\x1furl>: one row for a11y_from.
+a11y_site() (
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  b="$(mktemp)"; trap_fn exit_rm "$b"
+  code="$(curl -sSL --compressed --max-time 20 -A 'deploys-access-check' -o "$b" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
+  reached=false; scan=null
+  case "$code" in 2*) reached=true; scan="$(a11y_scan < "$b" 2>/dev/null)"; [ -n "$scan" ] || scan=null ;; esac
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson c "$((10#$code))" --argjson s "$scan" '{platform: $p, name: $n, url: $u, reached: $r, status: $c, scan: $s}'
+)
+
 x_access_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u b code reached scan out usage="Usage: deploys access-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys access-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -90,22 +101,9 @@ x_access_check_main() {
   command -v curl >/dev/null 2>&1 || die "deploys access-check needs curl"
   all="$(all_json 2>/dev/null)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-  list="$(jq -r --argjson n "$(printf '%s\n' "${names[@]+"${names[@]}"}" | jq -Rnc '[inputs | select(length > 0)]')" '
-      .[] | select(($n | length) == 0 or (.name as $x | .platform as $p | $n | index($x) or index("\($p):\($x)")))
-      | ((.domain // "") | if . != "" then (if test("^https?://") then . else "https://" + . end) else null end) as $d
-      | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
-      | [.platform, .name, ($u | sub("/+$"; "") | sub("^http://"; "https://"))] | join("\u001f")' <<<"$all")"
+  list="$(probe_sites "$all" 1 ${names[@]+"${names[@]}"})"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  b="$(mktemp)"
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    : > "$b"
-    code="$(curl -sSL --compressed --max-time 20 -A 'deploys-access-check' -o "$b" -w '%{http_code}' "$u/" 2>/dev/null)" || code=000
-    reached=false; scan=null
-    case "$code" in 2*) reached=true; scan="$(a11y_scan < "$b" 2>/dev/null)"; [ -n "$scan" ] || scan=null ;; esac
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson r "$reached" --argjson s "$scan" '. + [{platform: $p, name: $n, url: $u, reached: $r, scan: $s}]' <<<"$rows")"
-  done <<<"$list"
-  rm -f "$b"
+  rows="$(probe_par 6 a11y_site <<<"$list" | jq -sc .)"
   out="$(a11y_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else a11y_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .problems <<<"$out")" = 0 ] || return 1

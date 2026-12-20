@@ -66,8 +66,17 @@ hdrc_print() {
   [ "$(jq .weak <<<"$1")" = 0 ] || echo "Add the headers in the host's config (vercel.json headers, netlify.toml, _headers …); nothing was changed here."
 }
 
+# hdrc_site <platform\x1fname\x1furl>: one row for hdrc_from.
+hdrc_site() {
+  local pl nm u h e=null
+  IFS=$'\x1f' read -r pl nm u <<<"$1"
+  h="$(hdrc_fetch "$u")"
+  [ -z "$h" ] || e="$(hdrc_eval "$h")"
+  jq -nc --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson e "$e" '{platform: $p, name: $n, url: $u, eval: $e}'
+}
+
 x_headers_check_main() {
-  local zero=0 names=() all list rows="[]" pl nm u h e out usage="Usage: deploys headers-check [<project>...] [--exit-zero] [--json]"
+  local zero=0 names=() all list rows out usage="Usage: deploys headers-check [<project>...] [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --exit-zero) zero=1 ;;
@@ -80,18 +89,9 @@ x_headers_check_main() {
   command -v curl >/dev/null 2>&1 || die "deploys headers-check needs curl"
   all="$(all_json 2>/dev/null)" || true
   jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
-  list="$(jq -r --argjson n "$(printf '%s\n' "${names[@]+"${names[@]}"}" | jq -Rnc '[inputs | select(length > 0)]')" '
-      .[] | select(($n | length) == 0 or (.name as $x | .platform as $p | $n | index($x) or index("\($p):\($x)")))
-      | ((.domain // "") | if . != "" then (if test("^https?://") then . else "https://" + . end) else null end) as $d
-      | ($d // .url // "") as $u | select($u != "" and ($u | test("^https?://[A-Za-z0-9.-]+")))
-      | [.platform, .name, ($u | sub("/+$"; ""))] | join("\u001f")' <<<"$all")"
+  list="$(probe_sites "$all" 0 ${names[@]+"${names[@]}"})"
   if [ "${#names[@]}" -gt 0 ] && [ -z "$list" ]; then die "No production address for ${names[*]}. The projects: deploys list"; fi
-  while IFS=$'\x1f' read -r pl nm u; do
-    [ -n "$u" ] || continue
-    h="$(hdrc_fetch "$u")"
-    if [ -n "$h" ]; then e="$(hdrc_eval "$h")"; else e="null"; fi
-    rows="$(jq -c --arg p "$pl" --arg n "$nm" --arg u "$u" --argjson e "$e" '. + [{platform: $p, name: $n, url: $u, eval: $e}]' <<<"$rows")"
-  done <<<"$list"
+  rows="$(probe_par 6 hdrc_site <<<"$list" | jq -sc .)"
   out="$(hdrc_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else hdrc_print "$out"; fi
   [ "$zero" = 1 ] || [ "$(jq .weak <<<"$out")" = 0 ] || return 1
