@@ -3257,7 +3257,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - "273 deploys today (210 failed)": 77 % Fehler ist ein Alarm, steht aber als graue Nebenzeile.
 - Platten-Pille nur bei wenig freiem Platz zeigen (unter 50 GB).
 - "Awake: Unlimited" nur bei Abweichung vom Standard anzeigen.
-- "Claude: 21 done, ready to archive" braucht den Knopf "Alle 21 archivieren" (mit Rückfrage).
+- "Claude: 21 done, ready to archive" braucht den Knopf "Alle 21 archivieren" (mit Rückfrage). [erledigt: Knopf "Alle N archivieren" mit Rückfrage, app/DesktopSessionsBadge.swift] [dc-task:4022530581]
 - Mac-Pille zusätzlich mit Last und RAM-Druck.
 - "Builds, 7 days $7.11" ist abgeschnitten. Betrag fest anzeigen, Text kürzen.
 - Fußzeile (Wochenlimit, Opus-Sparmodus, Anzahl Rückfragen) auf zwei Zeilen verteilen oder in ein Detail-Popover legen.
@@ -3294,7 +3294,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - Erledigte Claude-Sitzungen nach Projekt gruppieren und gruppenweise archivieren.
 - Heutige Fehler nach Ursache gruppieren (Typfehler, Bundle-Budget, fehlende Env, Migration), nach Häufigkeit sortiert.
 - Wiederholte Fehler zu einer Ursache zusammenfassen: eine Fix-Sitzung statt vieler.
-- "Fehler seit Commit X": ersten roten Commit je Projekt benennen.
+- "Fehler seit Commit X": ersten roten Commit je Projekt benennen. [erledigt: "rot seit <Commit>" in der Zeile, app/Row.swift] [dc-task:2271106916]
 - Trockenprüfung vor dem Deploy (Typprüfung in der Cloud), Ergebnis als Ampel in der Zeile.
 - Fehlerrate je Projekt als kleiner Balken in der Zeile.
 - Tagesabschluss-Ansicht: heute live, wartet, gescheitert.
@@ -3304,7 +3304,7 @@ Open ideas and known gaps, one line each (mostly German). Check the code before 
 - iPhone-Hinweis, wenn ein Projekt mit Migration und großer Warteschlange wartet.
 - Tastenkürzel: J/K Zeilen, Leertaste anhaken, G live stellen (mit Rückfrage).
 - Kosten je Deploy und was Auto-Deploy gekostet hätte.
-- "Heute nicht": Projekt bis morgen aus der Warteliste ausblenden.
+- "Heute nicht": Projekt bis morgen aus der Warteliste ausblenden. [erledigt: Zeilenmenü "Heute nicht", app/Snooze.swift] [dc-task:2974496034]
 - A "dry week" report: what would have shipped with auto-deploy on in the last 7 days, built from the journal and GitHub merges, to show the savings.
 - Menu bar: a small "next window opens in 2 h" line when a deploy window is closed.
 - iPhone: a lock-screen widget with only the count of commits waiting.
