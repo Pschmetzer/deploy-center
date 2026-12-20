@@ -788,6 +788,7 @@ struct DeployCenterApp: App {
                 .onOpenURL { url in
                     guard url.scheme == "deploycenter" else { return }
                     if let tab = SettingsNav.tab(from: url) { store.openSettings(tab); return }
+                    if let path = DeepLink.videoPath(url) { openWindow(id: "video", value: path); NSApp.activate(ignoringOtherApps: true); return }
                     if let panel = DeepLink.panel(url) {
                         switch panel {
                         case .disk: openWindow(id: "clean")
@@ -846,6 +847,7 @@ struct DeployCenterApp: App {
                 Button(L("Claude Browser", "Claude-Browser")) { ClaudeBrowser.shared.open() }
                 Button(L("Browser with Claude and ChatGPT", "Browser mit Claude und ChatGPT")) { AppBrowser.shared.open() }
                 Button(L("Open failed builds", "Fehlgeschlagene Builds öffnen")) { AppBrowser.shared.open(); Task { await AppBrowser.shared.openFailedBuilds() } }
+                Button(L("Video Editor …", "Video-Editor …")) { if let p = VideoProject.pick() { openWindow(id: "video", value: p) } }
             }
             CommandGroup(after: .appInfo) {
                 if let since = updates.waitingSince {
@@ -874,6 +876,10 @@ struct DeployCenterApp: App {
         // One project in a window of its own (FEA-124), by Store.key; the main window stays as it is.
         WindowGroup(L("Project", "Projekt"), id: "project", for: String.self) { $key in
             ProjectWindow(store: store, key: key ?? "")
+        }
+        // A cut from OpenMontage (edit_decisions.json) to trim, reorder and export (app/VideoEditor.swift).
+        WindowGroup(L("Video Editor", "Video-Editor"), id: "video", for: String.self) { $path in
+            VideoEditorView(path: path ?? "")
         }
         // Claude Code cloud sessions on GitHub: done, waiting, stuck (app/Sessions.swift).
         Window(L("Cloud Sessions", "Cloud-Sessions"), id: "sessions") { SessionsView().panelHelp(.cloudSessions) }

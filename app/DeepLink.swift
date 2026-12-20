@@ -45,6 +45,15 @@ enum DeepLink {
         }
     }
 
+    /// `deploycenter://video?path=/abs/edit_decisions.json`: the cut opens in the video editor, read only until
+    /// Save is clicked. Only an absolute path to an existing `.json` file passes.
+    static func videoPath(_ url: URL) -> String? {
+        guard url.scheme?.lowercased() == "deploycenter", url.host?.lowercased() == "video",
+              let p = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "path" })?.value,
+              p.hasPrefix("/"), p.lowercased().hasSuffix(".json"), FileManager.default.fileExists(atPath: p) else { return nil }
+        return p
+    }
+
     /// The report window's own setting for a span: 7, 30 and 90 are its tabs, anything else the free span.
     static func reportSettings(days: Int) -> (choice: Int, custom: Int) { [7, 30, 90].contains(days) ? (days, 14) : (0, days) }
 }
