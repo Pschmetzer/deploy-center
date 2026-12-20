@@ -219,6 +219,7 @@ deploys new-deps <project> [--json]                  # new npm packages in the w
 deploys subs [add <name> <amount> month|year [--renews <date>]|remove <name>] [--json]   # the services you pay for, per month and by renewal date
 deploys cache-cost [--days 7] [--minutes 60] [--json]   # tokens spent re-reading long sessions after the prompt cache went cold
 deploys card [<project>] [set <field> <value>|todo "text"|drop <n>|remove] [--json]   # a profile per project: purpose, domain, revenue, contact, level (critical|normal|playground), goal date and what is left; critical first
+deploys promise [add <project> <YYYY-MM-DD> "text"|kept <id>] [--json]   # what you promised per project and by when, soonest first, with the days left
 deploys start-day [--json]                            # the first look of the day: sign-ins, failed builds, fix pull requests, account with room (reads only)
 deploys fix-job <platform> <project> [--json]         # a failed build as one job for Claude: log link, error text, project and account (starts nothing)
 deploys opus-saver [--yes] [--json] | on|off|status   # on by default: while the week's usage is over the elapsed share + 10 points (or 70 %), ask idle Opus sessions to use Sonnet, and back afterwards
