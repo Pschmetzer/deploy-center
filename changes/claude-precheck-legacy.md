@@ -1,1 +1,0 @@
-- Internal: the snapshot's "Today" part moved to its own file and a tilde check in the system watcher no longer trips shellcheck.

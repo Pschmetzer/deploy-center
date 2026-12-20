@@ -1,1 +1,0 @@
-- iPhone app logic for change management: when the next deploy window opens (in this phone's time, with the team's time beside it), notes before a freeze starts and when it ends, a calendar file of windows and freezes, and a change note to share before a deploy in the team's format (`changeNoteTemplate` in deploy-center.json).

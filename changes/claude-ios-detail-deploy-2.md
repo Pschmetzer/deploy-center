@@ -1,1 +1,0 @@
-- iPhone: optional 5-second undo window before a deploy really starts (Settings), and a switch for the vibration on deploy and rollback.

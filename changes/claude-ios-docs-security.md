@@ -1,1 +1,0 @@
-- iPhone app docs: what the lock screen shows, why the Live Activity needs the app open, no Watch app yet (FAQ); SECURITY.md "On the iPhone itself"; App Store texts and the privacy pages now say that with "Unlock on open" the Live Activity names no project, and name Face ID before every change.

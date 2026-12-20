@@ -255,6 +255,7 @@ The same tools in each; deploys stay off unless `DEPLOYS_MCP_ALLOW_DEPLOY=1` is 
 | `deploys_ci(repo, ref?)` | `deploys ci <owner/repo> [ref] --json` | The CI verdict of a commit or branch: green, pending, red or none, and why. Does not wait. |
 | `deploys_certs(days?)` | `deploys certs --days <n> --json` | TLS certificate days left per project address; which run out within N days (default 14). |
 | `deploys_creds(max_age?)` | `deploys creds --max-age <n> --json` | Where each host's key comes from, whether it is accepted, and its age. The key is never shown. |
+| `deploys_logins(check?)` | `deploys logins list\|check --json` | Where the user is signed in, per platform and app, with a state (signed-in, expired, missing). No password or token is shown; nothing signs in. |
 | `deploys_domains(warn?)` | `deploys domains --warn <n> --json` | Custom domains with the days their TLS certificate has left; state ok, warn, expired or unknown. Read-only. |
 | `deploys_forecast()` | `deploys forecast --json` | This month's build cost so far and projected to month end (an estimate). Read-only. |
 | `deploys_env_diff(project)` | `deploys env-diff <project> --json` | Variable names only in production or only in preview. Names, never values. Read-only. |

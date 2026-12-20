@@ -1,1 +1,0 @@
-- Autofix: a Vercel build that fails on a Prisma migration recorded as failed (P3009/P3018) is fixed by itself when the migration only failed on objects that already existed (42701, 42710, 42P07) and its file is idempotent: `prisma migrate resolve --rolled-back` and one new deploy of that commit. Once per migration; anything else shows "Needs you" with the reason.

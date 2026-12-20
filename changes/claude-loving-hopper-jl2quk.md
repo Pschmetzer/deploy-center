@@ -1,4 +1,0 @@
-- iPhone: with the undo window on, "Deploy all" starts every project again instead of only the last one; the bar names all deploys still waiting.
-- iPhone: behind the lock screen ⌘, ⌘D and a settings link no longer open the settings or the deploy question; the end-of-deploy vibration follows the vibration switch.
-- iPhone: turning notifications off or importing settings also plans the evening summary again; clearing the cache also removes the saved failed-build logs.
-- iPhone: corrected texts: "began 3 hours ago", "Went live", one commit, one newer deploy, one error line, key saved today or yesterday, "GitHub".

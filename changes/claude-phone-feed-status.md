@@ -1,1 +1,0 @@
-- `deploys phone-feed status [--json]` says how old each part kept for the iPhone is (fresh, due, too old, never read, damaged) and how big the feed is; `--part <name>` with `--refresh` or `--refresh-all` reads just that part again.

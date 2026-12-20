@@ -1,2 +1,0 @@
-- Admin: When the iPhone's audit log cannot be written, deploys, previews and rollbacks stop with the new reason `device.audit`. Cancelling a build still works.
-- Admin: A team-file date that does not exist (2027-02-29) is no longer read as 1 March. An exception with it does not count, and `deploys policy exceptions` marks it invalid.

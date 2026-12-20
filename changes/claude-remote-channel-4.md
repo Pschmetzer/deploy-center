@@ -1,1 +1,0 @@
-- iPhone app: Settings → Mac remote. Pair with the Mac (compare the fingerprint on both screens), look at status, waiting projects, pull requests and jobs, list your Claude sessions on the Mac and send one a message or ask it to stop (Face ID first). Each command shows sent, accepted, done or rejected with the reason, and when the Mac was last seen.

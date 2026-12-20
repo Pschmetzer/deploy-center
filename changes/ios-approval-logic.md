@@ -1,1 +1,0 @@
-- iPhone app (logic, not yet shown): which pull requests wait for your approval (asked by name or through your team), no approving your own pull request, and how long an approval still counts ("Counts 5 h more").

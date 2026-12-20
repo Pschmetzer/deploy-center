@@ -1,1 +1,0 @@
-- iPhone (logic): approvals fail closed. No GitHub token, offline, a GitHub rate limit or an unreadable answer keep the deploy button locked with a hint, never count as approved; changes requested lock it with the names; each approval shows who, how and when.

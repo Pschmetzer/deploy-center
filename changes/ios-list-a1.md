@@ -1,1 +1,0 @@
-- iPhone list: a refused key is a card at the top; pinned and section headers show counts; repo groups are headers for VoiceOver with their state; "Show 30 more" / "Show fewer"; empty states say when everything is hidden and offer "Clear search" and "Search all projects"; recent searches can be cleared and are not shown while names are hidden.

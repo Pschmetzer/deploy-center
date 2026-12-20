@@ -1,1 +1,0 @@
-- The iPhone guide has two more Shortcuts recipes: a Focus filter that reports only failures, and an NFC tag that asks "Is a project live?".

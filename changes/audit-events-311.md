@@ -1,1 +1,0 @@
-- iPhone app logic: the audit log notes a broken chain (`chain.restarted`) and goes on, and knows the events `app.updated`, `team.loaded` (with the team file's commit, also on each deploy as `teamFile`) and `observer.changed`; a changed managed configuration names its keys but never a secret's value. The screens that write them follow.

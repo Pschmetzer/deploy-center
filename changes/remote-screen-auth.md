@@ -1,1 +1,0 @@
-- Security: the Mac screen on the iPhone no longer lets another device on the same network end the session or take its only place. Before the sign-in a connection may send the sign-in and nothing else, each waiting connection has its own challenge and 15 seconds, a wrong one is closed on its own, and a session nobody signs in to ends after 75 seconds.

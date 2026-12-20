@@ -1,1 +1,0 @@
-- Team: `"approverGroups"` names groups of people by login and `"approvalsFromGroups": 2` asks for approvals from that many different groups (say dev and ops). `deploys deploy`, `deploys team ask` and the iPhone app refuse until each group has approved; `overrides.json` can only raise it, `--force` journals the groups.

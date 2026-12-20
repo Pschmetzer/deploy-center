@@ -1,1 +1,0 @@
-- iPhone list: group by repository (collapsible), hide for 1 hour/tomorrow/1 week, letter avatars and a domain chip in rows, recent searches, search terms is:stale, a Markdown copy of the list, and a warning colour when the list is over an hour old.

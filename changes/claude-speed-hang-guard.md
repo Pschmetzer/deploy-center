@@ -1,1 +1,0 @@
-- Speed mode no longer hangs: every worker job has a hard time limit (10 min, `jobSeconds` in speed.json), a round over 15 min (`roundSeconds`) is aborted and shown as "Round hung, aborted", GitHub read errors back off (30 s up to 10 min) with a warning in the app, and the autofix "Broken pipe" is gone.

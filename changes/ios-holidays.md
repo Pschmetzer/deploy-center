@@ -1,1 +1,0 @@
-- `deploys holidays`: the public holidays of a year for Germany (each Land), Austria, Switzerland and the US, computed offline; `--dates` feeds `deploys freeze add` or `deploys schedule skip`. The iPhone app gets the same rules as tested logic.

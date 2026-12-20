@@ -1,1 +1,0 @@
-- iPhone: two new links, deploycenter://insights and deploycenter://history, open the Insights page and the notification history (used by the simulator check).

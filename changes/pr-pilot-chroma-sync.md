@@ -1,1 +1,0 @@
-- `deploys chroma-sync` (and a card in Settings → Deploy) lists the pull requests of a main repo that have neither a companion pull request nor a section for it in their description. The repo pairs are read from chroma-sync.json in the config folder.

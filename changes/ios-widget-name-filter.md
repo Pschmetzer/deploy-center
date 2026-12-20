@@ -1,1 +1,0 @@
-- iPhone and widgets: the configurable widget can filter by part of a project name, and "Failed deploys" in Siri also says the likely cause of the first failure.

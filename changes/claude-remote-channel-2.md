@@ -1,1 +1,0 @@
-- The iPhone and Mac share the format of remote commands (`shared/RemoteCommand.swift`): canonical signed bytes, the key fingerprint, the verb table of `deploys remote verbs`, and the answer of the Mac. Test vectors keep both sides in step. Nothing is sent yet; the apps follow.

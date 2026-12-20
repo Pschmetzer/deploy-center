@@ -1,1 +1,0 @@
-- iPhone: the waiting commits show author and time, the change shows files and added and removed lines, and a large change gets a risk hint.

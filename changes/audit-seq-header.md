@@ -1,1 +1,0 @@
-- iPhone audit log: each line counts up (`seq`), so a missing or swapped line shows even where the time was moved, and an export can carry a manifest (device hash, app version, span, first and last hash, whether the chain held). docs/AUDIT.md says how.

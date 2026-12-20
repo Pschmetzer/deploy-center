@@ -1,1 +1,0 @@
-- iPhone App Store texts: the description and What's New name what the Mac hands the phone (deploy freeze, on call, certificates and domains that run out, monthly budget), and `scripts/check-appstore.py` fails when the texts name such a feature before the iPhone app shows it.

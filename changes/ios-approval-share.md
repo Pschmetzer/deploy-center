@@ -1,1 +1,0 @@
-- iPhone app (logic, not yet shown): the approval request to share is the same text `notify.sh --ask` posts, in English or German, with the pull request or commit as its link. If LogMask would mask anything in it, it is not shared.
