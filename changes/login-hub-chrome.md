@@ -1,0 +1,1 @@
+- Logins hub: the state is read from Chrome itself (cookie names and expiry; nothing is decrypted or copied), `deploys logins schedule on|off|status` runs `logins watch` every few hours, and `open` uses your normal Chrome profile.
