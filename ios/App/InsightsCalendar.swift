@@ -120,7 +120,7 @@ struct InsightsCalendar: View {
         // VoiceOver: the days with deploys in the rotor, no 31 swipes.
         .accessibilityRotor(L("Deploy days", "Deploy-Tage")) {
             ForEach(m.cells.filter { $0.good + $0.failed > 0 }, id: \.day) { c in
-                AccessibilityRotorEntry(label(c), id: c.day, in: days)
+                AccessibilityRotorEntry(Text(label(c)), id: c.day, in: days)
             }
         }
     }

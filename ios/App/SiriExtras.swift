@@ -82,7 +82,11 @@ struct RefreshAndAskIntent: AppIntent {
             store.forgetKeptTokens()
             await store.refreshLink()   // started in the background, the Mac's keys are not read yet
             // Opens the app, where connecting is one step away, instead of only saying no.
-            guard store.hasAccount else { throw needsToContinueInForegroundError(IntentDialog(stringLiteral: L("Nothing is connected yet: open Deploy Center and connect an account.", "Noch nichts verbunden: öffne Deploy Center und verbinde ein Konto."))) }
+            guard store.hasAccount else {
+                let text = L("Nothing is connected yet: open Deploy Center and connect an account.", "Noch nichts verbunden: öffne Deploy Center und verbinde ein Konto.")
+                if #available(iOS 26.0, *) { throw needsToContinueInForegroundError(IntentDialog(stringLiteral: text)) }
+                throw NSError(domain: "DeployCenter", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
+            }
             let before = Background.readLast()
             fresh = await Self.read(store)
             // The read replaces the saved list, so what is new since then is noted here, as in the background check.
