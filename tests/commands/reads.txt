@@ -15,6 +15,7 @@ best-account
 besttime
 bot-prs
 branch-protection
+brief
 budget
 build-cache
 buildtimes
@@ -23,7 +24,9 @@ by-platform
 cab
 cache
 cache-check
+cache-cost
 calendar
+card
 certs
 change
 change-log
@@ -41,6 +44,7 @@ claude-usage
 clean
 cloud-fit
 cloud-move
+command-failures
 comments
 compact
 companion-sync
@@ -52,6 +56,7 @@ config-check
 conflicts
 control
 cookie-check
+copies
 cost
 cost-centers
 cost-per-pr
@@ -59,7 +64,9 @@ costs
 cpuhog
 creds
 crons
+decisions
 deploy-diff
+depmap
 deps-drift
 deputies
 desktop-sessions
@@ -75,6 +82,8 @@ domains-expiry
 done-check
 dora
 double-builds
+effort
+emergency
 env-age
 env-check
 env-diff
@@ -152,6 +161,7 @@ notfound-check
 notify
 notify-test
 now
+on-this-day
 oncall
 open
 opus-saver
@@ -163,6 +173,7 @@ overview
 owners
 page-weight
 pairs
+park
 perf
 pg-idle
 phone-feed
@@ -178,6 +189,7 @@ preview-links
 price
 project-budget
 project-hygiene
+promise
 prompt
 provider-check
 provider-status
@@ -188,6 +200,7 @@ questions
 quiet-days
 quiet-hours
 readonly
+recall
 recovery
 recurring
 redirect-check
@@ -201,7 +214,9 @@ repo-match
 report
 repos
 retention
+retire
 review-queue
+revive
 risk
 rollback-prs
 rules
@@ -213,6 +228,9 @@ secrets
 security-txt
 self-update
 seo-check
+session-actions
+session-budget
+session-proof
 sessions
 settings
 setup
@@ -230,6 +248,7 @@ slowbuilds
 snooze
 spikes
 stale-branches
+stale-flags
 stale-previews
 star
 start-day
@@ -242,6 +261,7 @@ stuck-checks
 subs
 support
 sys-watch
+task-estimate
 tasks
 team
 team-budget
@@ -249,6 +269,7 @@ timeline
 tips
 tls-check
 traffic
+transcript-secrets
 trend
 triggers
 twin-check
@@ -264,6 +285,7 @@ weeks
 whatsnew
 when
 where
+whose
 why
 why-expensive
 window
