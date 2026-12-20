@@ -63,7 +63,31 @@ sind mit *(englisch)* markiert.
 | [../integrations/README.de.md](../integrations/README.de.md) | Die Erweiterungen: Prompt, Raycast, Alfred, SwiftBar, Editoren, Benachrichtigungen und mehr |
 | [IDEAS.md](IDEAS.md) *(englisch)* | Fixes und Ideen aus dem Lesen des ganzen Repos, mit Aufwand, Nutzen und dem Pull Request dazu |
 | [RELEASING.md](RELEASING.md) *(englisch)* | Mac-App und CLI veröffentlichen: Zertifikat, Notarisierung, Sparkle, Homebrew, was tun, wenn ein Schritt scheitert (für Maintainer) |
-| [APP-STORE.md](APP-STORE.md) *(englisch)* | Die iPhone-App veröffentlichen (für Maintainer) |
+| [APP-STORE.de.md](APP-STORE.de.md) | Die iPhone-App veröffentlichen (für Maintainer) |
 
-Welche Seiten es auf Deutsch gibt und was bei einer Änderung mitzuziehen ist, steht unter „Language“ in
-[README.md](README.md).
+## Die Einstellungen der App
+
+Die Seiten schreiben eine Einstellung als *Einstellungen → Tab → Abschnitt*. Das Einstellungsfenster der Mac-App hat zehn Tabs:
+
+| Tab (Englisch) | Was darin ist |
+|---|---|
+| Allgemein (General) | Neuladeintervall, Menüleiste und Dock, Öffnen beim Anmelden, Demo-Modus, Projekte in Spotlight, Tipp des Tages, kompakte Liste, farbenblindfreundliche Farben, Seiten-Logos, Sprache; Mitteilungen (tägliche Erinnerung, Zusammenfassung des Tages, Töne, gesprochenes Ergebnis, Wochenrückblick, Ruhezeiten, zweite Erinnerung bei einem Fehler); Updates; das globale Tastenkürzel für die Befehlspalette (⌥⌘K) |
+| Plattformen (Platforms) | welche Plattformen an sind; **Zustand**: was `deploys doctor` je Plattform sagt, mit dem, was zu tun ist |
+| Projekte (Projects) | ausgeblendete Projekte; Markierungen |
+| Deploy | gleichzeitige Builds, Wartezeit vor dem Start eines Deploys, Nachfrage vor einem einzelnen Deploy, Warnung bei lange wartenden Commits, rote CI in der Zeile (die CLI hat `--when-green`), Beobachten der Seite nach dem Live-Gang, Haken vor Migrationen, Touch ID vor riskanten Schritten; der Editor für das Deploy-Fenster; der Regel-Editor; der Auto-Deploy-Wächter ([SAFE-DEPLOY.de.md](SAFE-DEPLOY.de.md), [GUARD.de.md](GUARD.de.md)) |
+| Kosten (Costs) | ein monatliches Build-Budget; die Spar-Schätzung ([SAVINGS.md](SAVINGS.md), deutsch: [ERSPARNIS.md](ERSPARNIS.md)) |
+| Claude | Claude Desktop und Claude Code; Claude in der App ([CLAUDE-IN-APP.de.md](CLAUDE-IN-APP.de.md)); Autofix ([AUTOFIX.de.md](AUTOFIX.de.md)) |
+| Aufgaben (Tasks) | deine Prompt-Blöcke, nach Zeitplan an eine Claude-Code-Routine für gewählte Repos: Aufgaben, Blöcke, eine Routine und ein Token je Claude-Konto, „Jetzt senden“ ([TASKS.de.md](TASKS.de.md)) |
+| iPhone | die iPhone-Verbindung: iCloud-Schlüsselbund oder ein QR-Code ([IPHONE.de.md](IPHONE.de.md), [WIDGETS-IOS.de.md](WIDGETS-IOS.de.md)) |
+| Team | die gemeinsame `deploy-center.json` ([TEAM.de.md](TEAM.de.md)) |
+| Hilfe (Help) | das Fehlerprotokoll öffnen, Diagnose kopieren, die Anleitung zum ersten Start erneut zeigen; die Tastenkürzel |
+
+Ein Link in der App, der zu einer Einstellung führt (etwa der Autofix-Hinweis), öffnet den richtigen Tab, ebenso `deploycenter://settings/<tab>` (zum Beispiel `deploycenter://settings/claude`).
+
+## Sprache
+
+- Englisch: alles für Nutzer. Das [README](../README.md), die Website (`site/`), die Seiten dieses Ordners, [CHANGELOG.md](../CHANGELOG.md), `examples/` und Code-Kommentare.
+- Deutsch: [README.de.md](../README.de.md), diese Übersicht, die Seiten mit `.de.md` (samt [ZAHLEN.md](ZAHLEN.md) und [ERSPARNIS.md](ERSPARNIS.md)), die deutschen READMEs der Integrationen und die rechtlichen Seiten der Website. Die vollständige Liste und was bei einer Änderung mitzuziehen ist, steht unter „Language“ in [README.md](README.md).
+- Die App selbst spricht Englisch und Deutsch. Sie folgt der Sprache, die der Mac bevorzugt, bis du in den Einstellungen eine wählst (seit 0.9.1).
+
+Eine Änderung an [NUMBERS.md](NUMBERS.md) gehört auch in [ZAHLEN.md](ZAHLEN.md), eine an [SAVINGS.md](SAVINGS.md) auch in [ERSPARNIS.md](ERSPARNIS.md).

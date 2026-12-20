@@ -1,6 +1,6 @@
 # Leistungswächter
 
-> Gekürzte Fassung: Nicht jeder Abschnitt von [PERF.md](PERF.md) ist übersetzt. Vollständig und maßgeblich ist die englische Seite.
+> Gekürzte Fassung: Die Abschnitte folgen [PERF.md](PERF.md), manche sind kürzer. Vollständig und maßgeblich ist die englische Seite.
 
 Viele Claude-Code-Sitzungen auf einem Mac gehen gut, bis ein Dutzend davon gleichzeitig `tsc`, `vitest` oder
 `next build` startet: Der Speicher läuft voll, macOS swappt, und der ganze Mac hängt. Der Leistungswächter zeigt, wie
@@ -21,7 +21,7 @@ In der Menüleiste steht neben dem Deploy-Center-Symbol ein Punkt:
 Das Menü zeigt darunter den Grund, die drei größten Verbraucher (zum Beispiel „Checks and builds (26) – 7,3 GB“),
 wie viele Claude-Code-Sitzungen und schwere Checks laufen und ob ein schwerer Check gerade starten darf.
 
-Im Terminal: `deploys perf status`. Abschalten in den Einstellungen → Allgemein → „Auslastung des Macs zeigen“.
+Im Terminal: `deploys perf status` (mit `--json` für Skripte, die App und das MCP-Werkzeug `deploys_perf`). Abschalten in den Einstellungen → Allgemein → „Auslastung des Macs zeigen“.
 
 ## Die Lastbremse
 
@@ -54,12 +54,21 @@ mit Worker-Pool (`vitest`, `jest`, `playwright`, `next build`) wiegt Worker / 4,
 `tsc` mit 4 GB Heap oder mehr und jeder Lauf über 4 GB Speicher wiegen mindestens 2, alles andere 1. Ein Lauf ist der
 ganze Baum: `npm run test` mit Shell und vitest zählt einmal. `deploys perf status` zeigt die Läufe mit Gewicht.
 
+### Claude-Code-Hook
+
 Der Hook (`integrations/claude-code/hooks/perf-gate.sh`) ist ein `PreToolUse`-Hook für das Bash-Werkzeug und erkennt schwere
 Befehle nur als eigene Befehle, sodass `grep tsc` durchgeht. `deploys perf hook` druckt den Eintrag für
 `~/.claude/settings.json` und ändert nichts: Kopiere das Skript nach `~/.claude/hooks/perf-gate.sh` und trage den Eintrag unter
 `hooks.PreToolUse` ein. Das Hook-Timeout ist 660 s, über den 10 Minuten Wartezeit. `DEPLOYS_PERF_GATE=0` schaltet ihn für
 eine Sitzung aus. `deploys perf uninstall` entfernt nur den Job; den Hook und seinen Eintrag entfernst du von Hand
 ([UNINSTALL.de.md](UNINSTALL.de.md)).
+
+## Aufräumen und Mitteilungen
+
+`deploys perf clean` listet verwaiste Dev-Prozesse (alte Checks ohne Elternprozess, Prozesse in gelöschten
+Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen launchd-Agenten ein, der jede Minute misst,
+bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
+Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
 
 ## Hängende und verwaiste Prozesse
 
@@ -71,6 +80,10 @@ Test-Browser, MCP-Server, `npm exec`-Reste und Dev-Server. `deploys perf reap` z
 gemeldet. Im Menü unter „Prozesse“ stehen zuerst die hängenden, verwaisten und ungenutzten, dann die größten, jeweils
 mit Klasse, Laufzeit, Speicher und „Beenden“. Claude, dein Chrome, Datenbanken, Docker und alles unter einem Editor
 oder Debugger werden nie angefasst.
+
+Playwright-Browser, Chrome for Testing und die Headless-Shell gelten als Testbrowser. Verwaiste werden nach 30 Minuten
+beendet. Ohne CPU-Fortschritt gelten sie nach einer Stunde als liegengeblieben, außer sie wurden mit `--headed` oder `--ui`
+gestartet; diese beiden werden verschont.
 
 ## Docker und andere Verbraucher
 
@@ -156,20 +169,20 @@ ungenutzte Docker-Stacks ohne Datenbank. Jeder Stopp kommt als Mitteilung und in
 Chrome, Datenbanken, launchd-Jobs. Das hilft über Spitzen; ist der Mac den ganzen Tag voll, gehören Sitzungen in die
 Cloud.
 
-## Dev-Server fertiger Arbeit
+### Dev-Server fertiger Arbeit
 
 `deploys perf install --clean --shed --stop-finished --yes` stoppt unabhängig von der Last Dev-Server, deren
 Claude-Sitzung archiviert oder fertig ist oder deren Branch-PR gemergt oder geschlossen ist, nach 10 Minuten Karenz,
 mit Mitteilung und Protokolleintrag. `deploys perf finished` zeigt sie vorher.
 
-## MCP-Server
+### MCP-Server
 
 `deploys perf mcp` zeigt die MCP-Server aller Claude-Code-Sitzungen nach Name: Prozesse, Speicher, in wie vielen
 Sitzungen, und wie oft ihre Tools in den letzten 7 Tagen aufgerufen wurden (aus den Sitzungsverläufen, nur lesend).
 Dazu ein Vorschlag, wo ein Server aus sein könnte. Geändert wird nichts; Abschalten entscheidest du. Die Mac-App zeigt
 dasselbe im Leistungs-Panel.
 
-## Apps beenden
+### Apps beenden
 
 Einstellungen → Allgemein → „Ausgewählte Apps beenden, wenn der Mac überlastet ist“ (Standard: aus) zeigt die
 laufenden Apps mit ihrem Speicher und einen Vorschlag „Nicht benötigt?“ zum Übernehmen mit einem Klick. Deploy Center
@@ -179,12 +192,16 @@ Mit ungesicherten Dokumenten bleibt die App offen. Optional auch ihre fensterlos
 oder launchd-Jobs). Jede App kommt als Mitteilung mit Name und Speicher und ins Protokoll. Nie: Claude, Terminal,
 iTerm, Xcode, Simulator, Finder, Deploy Center. `deploys perf clean` zeigt, was beendet würde.
 
+### Niedrigere Priorität für schwere Prüfungen
+
 `deploys perf gate` startet schwere Befehle bei Gelb oder Rot mit niedriger Priorität (`taskpolicy -b`);
 `"lowPriority": false` in `perf.json` schaltet das ab. Der Agent (`deploys perf install`) stuft auch schon laufende
 Prüfungen herab, auch solche, die ohne Bremse gestartet wurden: bei Gelb oder Rot bekommt jeder Prozess eines Prüflaufs
 (Runner und Worker) jede Minute `taskpolicy -b -p <pid>`; bei Grün gibt `taskpolicy -B -p <pid>` die volle Priorität
 zurück. Wo `taskpolicy` einen laufenden Prozess nicht ändern kann, gilt `renice -n 10` (nur herab). `perf/lowered.tsv`
 merkt sich das, geprüft über die Startzeit; geschützte Prozesse (Claude, Xcode, Datenbanken) bleiben unberührt.
+
+### Prüfläufe anhalten, solange die Last rot ist
 
 Mit `deploys perf install --pause-checks --yes` (oder `"pauseChecks": {"enabled": true, "maxMin": 10}`) hält der Agent
 Prüfläufe an (SIGSTOP für jeden Prozess des Laufs), solange die Last über `redLoadPerCore` (4 je Kern) liegt; der älteste
@@ -194,7 +211,69 @@ Pause und jedes Fortsetzen nach `maxMin` steht im Journal und in `clean.log`. `d
 fort. Eine Pause spart CPU, keinen Speicher, und hält auch die Claude-Code-Sitzung an, die auf den Check wartet: `maxMin`
 unter dem Timeout des Bash-Werkzeugs halten oder es aus lassen.
 
-## Mac entlasten
+## Gemeinsamer Build-Cache (Turborepo Remote Cache)
+
+`deploys build-cache` richtet einen Remote-Cache ein, den dieser Mac, die Claude-Code-Cloud-Sessions und die Nachtläufe teilen: ein Build oder Test, der einmal irgendwo lief, ist überall sonst ein Treffer. Zwei Wege kosten nichts:
+
+- **Vercel Remote Cache**: auf jedem Vercel-Tarif kostenlos, mit Fair Use (Hobby etwa 100 GB Uploads im Monat), auch für Repos, die nicht bei Vercel laufen. `deploys build-cache setup vercel --team <slug>` (bei Hobby der Slug des eigenen Kontos), dann ein Vercel-Zugangstoken: `pbpaste | deploys build-cache set-token`.
+- **Ein eigener Server**, z. B. das quelloffene `ducktors/turborepo-remote-cache` (Docker, lokale Platte oder S3) auf einem Rechner, den du ohnehin hast: `deploys build-cache setup self --url https://cache.example.com [--team <name>]`, dann sein Token genauso.
+
+Je Repo: `deploys build-cache on <owner/repo>` (oder `--all` für die Repos der nächtlichen Prüfung), `off` genauso. `deploys build-cache check [<ordner>]` sagt, ob ein Repo ihn nutzen kann: Turborepo mit einer `turbo.json`, deren Tasks ihre `outputs` nennen; eine reine Next.js-App bekommt eine `turbo.json` zum Einfügen (`next build` hat keinen eigenen Remote-Cache; Turborepo cacht `.next/**` ohne `.next/cache/**`).
+
+- **Auf diesem Mac**: `deploys build-cache exec -- npx turbo run build` (das Repo aus dem `origin` des Ordners, oder `--repo`). Das Token kommt aus dem Schlüsselbund nur in die Umgebung dieses einen Befehls.
+- **In Cloud-Sessions**: `deploys build-cache cloud` listet, was in der Umgebung zu setzen ist: `TURBO_TEAM` (und `TURBO_API`) als Variablen, `TURBO_TOKEN` nur als Platzhalter, und das echte Token als Netzwerk-Secret für den Host des Caches (`api.vercel.com`), das der Proxy in die Anfragen setzt. Die nächtlichen Volltests (`deploys nightly-tests`) nutzen ihn, wenn das gesetzt ist.
+- **Das Token** liegt im Schlüsselbund (Dienst `deploy-center-build-cache`) oder in `DEPLOYS_BUILD_CACHE_TOKEN`; es wird nie ausgegeben, nie ins Repo geschrieben, nie ins Journal. `deploys build-cache env <owner/repo>` gibt die Variablen ohne es aus.
+
+## Einstellungen
+
+`~/.config/deploys/perf.json`, jeder Schlüssel ist optional:
+
+```json
+{
+  "maxLoadPerCore": 1.0, "redLoadPerCore": 4, "maxSwapUsedMB": 3072,
+  "maxSwapoutMBPerMin": 20, "redSwapoutMBPerMin": 50,
+  "minSwapFreeMB": 2048, "redSwapFreeMB": 1536,
+  "maxChecks": 0, "maxWait": "10m", "stagger": 20, "pollEvery": 10, "settle": 2,
+  "clean": false, "lowPriority": "busy", "notifyAfterMin": 5, "notifyEveryMin": 30, "worktreeDeps": true,
+  "reap": { "enabled": false, "limitMin": 45, "hardLimitMin": 90, "stallMin": 15, "stallMB": 500,
+            "devserverIdleMin": 120, "perCommand": { "playwright": 120 } },
+  "shed": { "enabled": false, "idleMin": 30, "maxPerRun": 3 },
+  "stopFinished": { "enabled": false, "graceMin": 10 },
+  "pauseChecks": { "enabled": false, "maxMin": 10 },
+  "quitApps": { "enabled": false, "apps": [], "idleMin": 30, "helpers": false },
+  "docker": { "autoStop": false, "always": [], "idleMin": 120, "idleMinYellow": 60, "idleMinRed": 30 },
+  "maintenance": { "enabled": true, "everyDays": 7, "dockerImageDays": 30, "claudeDays": 30 }
+}
+```
+
+Wichtig: `maxChecks: 0` heißt `max(2, Kerne / 4)`, gemessen als Gewicht, nicht als Zahl der Prozesse. Ein Swap-Verbrauch ab `maxSwapUsedMB`
+macht die Stufe gelb, hält schwere Befehle aber nicht an: macOS hält Swap stundenlang belegt, nachdem der Druck weg ist.
+Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
+
+`worktreeDeps` (an, außer `false`): Wenn sich eine Session-Datei ändert, sonst alle 30 Minuten, schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
+laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node_modules` bekommt die des
+Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
+byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
+
+## Nachtfenster für schwere lokale Läufe
+
+Was die Lastbremse tagsüber zurückhält und nur dieser Mac kann (Xcode-Builds, volle Tests der Mac-Apps), kann auf die Nacht warten: `deploys night-queue add -- xcodebuild -scheme MyApp test` im Ordner des Projekts (oder `--dir`, `--name`, `--timeout <minuten>`, Standard 180) stellt es in eine Warteschlange. `deploys night-queue schedule on` startet sie jede Nacht, wenn das Fenster aufgeht (01:00-06:00, `window` ändert es); `deploys night-queue run --yes` startet sie von Hand (`--now` auch außerhalb des Fensters).
+
+- **Nacheinander, mit dem ganzen Mac**: die Lastbremse ist für diese Läufe aus (`DEPLOYS_PERF_GATE=0`), der Mac bleibt wach (`caffeinate`), und ein Lauf, für dessen Repo der Build-Cache an ist (`deploys build-cache`), nutzt ihn. Ein neuer Lauf startet nur, solange das Fenster offen ist; der Rest wartet auf die nächste Nacht. Ein Lauf endet nach seinem Zeitlimit.
+- **Ergebnisse im Journal**: eine Zeile je Lauf (Plattform `local`, der Name des Laufs, `ok` oder `failed`); die Ausgabe liegt als Log unter `night-queue/logs/` im Konfigurationsordner. `deploys night-queue` listet die Warteschlange und die letzten Ergebnisse. Eine Mitteilung nur, wenn ein Lauf fehlschlug.
+- **Ein Fehler wird zum Fix-Auftrag**: ein Prompt mit dem Befehl und dem Ende seines Logs (Secrets maskiert) unter `night-queue/fixes/`, und für einen Ordner auf GitHub eine einmalige Aufgabe von `deploys tasks`, die der Aufgaben-Job mit dem gerade aktiven Account an Claude schickt. `deploys night-queue autofix off` lässt nur die Datei.
+- Derselbe Befehl im selben Ordner steht nur einmal in der Warteschlange. Die Warteschlange deployt, mergt und pusht nichts.
+
+## Die App
+
+Das Menüleisten-Symbol hat den Punkt von oben; das Menü zeigt Grund, Verbraucher, Sitzungen und je laufendem Docker-Stack und auffälligem Prozess einen Eintrag zum Stoppen. Ohne Klick passiert nichts.
+
+Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den
+Farben der Grenzen des Wächters, die letzten 60 Minuten als kleine Verläufe mit den Grenzen als gestrichelte Linien
+und die größten Verbraucher als Balken. Der Verlauf kommt vom Agenten: eine Zeile pro Minute in
+`perf/history.jsonl`, die letzten 24 Stunden bleiben.
+
+### Mac entlasten
 
 Solange der Mac überlastet ist (Last pro Kern über `maxLoadPerCore`, Speicherdruck oder Auslagern, oder macOS meldet
 die Temperatur „ernst“ oder schlimmer), zeigt das Fenster „Mac entlasten“: eine kurze Liste, sortiert nach dem, was
@@ -216,57 +295,3 @@ der Mac 10 Minuten ruhig ist, spätestens nach 30 Minuten, und alles, wenn Deplo
 Absturz neu startet. Der Agent setzt nach 30 Minuten ebenfalls fort (`perf/relief-paused.json`); `deploys perf resume
 --yes` setzt sofort alles fort. Ein kleiner Verlauf (`perf/relief-history.json`, nur auf diesem Mac) zeigt, was wann
 pausiert oder beendet wurde und wie Last und freier Speicher 3 Minuten danach standen.
-
-## Anzeigen und Verlauf
-
-Das Fenster hinter „Mac: …“ im Hauptfenster zeigt vier Anzeigen (Speicher, Last pro Kern, Swap, freie Platte) in den
-Farben der Grenzen des Wächters, die letzten 60 Minuten als kleine Verläufe mit den Grenzen als gestrichelte Linien
-und die größten Verbraucher als Balken. Der Verlauf kommt vom Agenten: eine Zeile pro Minute in
-`perf/history.jsonl`, die letzten 24 Stunden bleiben.
-
-## Aufräumer
-
-`deploys perf clean` listet verwaiste Dev-Prozesse (alte Checks ohne Elternprozess, Prozesse in gelöschten
-Worktrees), `--yes` beendet sie. `deploys perf install --yes` richtet einen launchd-Agenten ein, der jede Minute misst,
-bei mehr als 5 Minuten Rot eine Mitteilung mit den größten Verbrauchern schickt und alle 10 Minuten aufräumt (nur
-Bericht, mit `--clean` auch beenden). Protokoll: `~/.config/deploys/perf/clean.log`.
-
-## Gemeinsamer Build-Cache (Turborepo Remote Cache)
-
-`deploys build-cache` richtet einen Remote-Cache ein, den dieser Mac, die Claude-Code-Cloud-Sessions und die Nachtläufe teilen: ein Build oder Test, der einmal irgendwo lief, ist überall sonst ein Treffer. Zwei Wege kosten nichts:
-
-- **Vercel Remote Cache**: auf jedem Vercel-Tarif kostenlos, mit Fair Use (Hobby etwa 100 GB Uploads im Monat), auch für Repos, die nicht bei Vercel laufen. `deploys build-cache setup vercel --team <slug>` (bei Hobby der Slug des eigenen Kontos), dann ein Vercel-Zugangstoken: `pbpaste | deploys build-cache set-token`.
-- **Ein eigener Server**, z. B. das quelloffene `ducktors/turborepo-remote-cache` (Docker, lokale Platte oder S3) auf einem Rechner, den du ohnehin hast: `deploys build-cache setup self --url https://cache.example.com [--team <name>]`, dann sein Token genauso.
-
-Je Repo: `deploys build-cache on <owner/repo>` (oder `--all` für die Repos der nächtlichen Prüfung), `off` genauso. `deploys build-cache check [<ordner>]` sagt, ob ein Repo ihn nutzen kann: Turborepo mit einer `turbo.json`, deren Tasks ihre `outputs` nennen; eine reine Next.js-App bekommt eine `turbo.json` zum Einfügen (`next build` hat keinen eigenen Remote-Cache; Turborepo cacht `.next/**` ohne `.next/cache/**`).
-
-- **Auf diesem Mac**: `deploys build-cache exec -- npx turbo run build` (das Repo aus dem `origin` des Ordners, oder `--repo`). Das Token kommt aus dem Schlüsselbund nur in die Umgebung dieses einen Befehls.
-- **In Cloud-Sessions**: `deploys build-cache cloud` listet, was in der Umgebung zu setzen ist: `TURBO_TEAM` (und `TURBO_API`) als Variablen, `TURBO_TOKEN` nur als Platzhalter, und das echte Token als Netzwerk-Secret für den Host des Caches (`api.vercel.com`), das der Proxy in die Anfragen setzt. Die nächtlichen Volltests (`deploys nightly-tests`) nutzen ihn, wenn das gesetzt ist.
-- **Das Token** liegt im Schlüsselbund (Dienst `deploy-center-build-cache`) oder in `DEPLOYS_BUILD_CACHE_TOKEN`; es wird nie ausgegeben, nie ins Repo geschrieben, nie ins Journal. `deploys build-cache env <owner/repo>` gibt die Variablen ohne es aus.
-
-## Einstellungen
-
-`~/.config/deploys/perf.json`, jeder Schlüssel ist optional. Die Werte stehen in der englischen Fassung
-([PERF.md](PERF.md#settings)). Wichtig: `maxChecks: 0` heißt `max(2, Kerne / 4)`, gemessen als Gewicht, nicht als Zahl der Prozesse. Ein Swap-Verbrauch ab `maxSwapUsedMB`
-macht die Stufe gelb, hält schwere Befehle aber nicht an: macOS hält Swap stundenlang belegt, nachdem der Druck weg ist.
-Angehalten wird erst durch die Swap-Ausgabe und den freien Swap.
-
-`worktreeDeps` (an, außer `false`): Wenn sich eine Session-Datei ändert, sonst alle 30 Minuten, schaut der perf-Agent in die Git-Worktrees der Repos, in denen die
-laufenden Claude-Code-Sessions arbeiten. Ein Worktree vom letzten Tag ohne `node_modules` bekommt die des
-Haupt-Checkouts als APFS-Klon (`deploys worktree-deps`): kein eigenes `npm install`, kein zusätzlicher Platz. Nur bei
-byte-gleichen Lockfiles, nur auf macOS, nicht wenn der Mac rot ist, höchstens 5 pro Minute, jeder Worktree einmal.
-
-## Nachtfenster für schwere lokale Läufe
-
-Was die Lastbremse tagsüber zurückhält und nur dieser Mac kann (Xcode-Builds, volle Tests der Mac-Apps), kann auf die Nacht warten: `deploys night-queue add -- xcodebuild -scheme MyApp test` im Ordner des Projekts (oder `--dir`, `--name`, `--timeout <minuten>`, Standard 180) stellt es in eine Warteschlange. `deploys night-queue schedule on` startet sie jede Nacht, wenn das Fenster aufgeht (01:00-06:00, `window` ändert es); `deploys night-queue run --yes` startet sie von Hand (`--now` auch außerhalb des Fensters).
-
-- **Nacheinander, mit dem ganzen Mac**: die Lastbremse ist für diese Läufe aus (`DEPLOYS_PERF_GATE=0`), der Mac bleibt wach (`caffeinate`), und ein Lauf, für dessen Repo der Build-Cache an ist (`deploys build-cache`), nutzt ihn. Ein neuer Lauf startet nur, solange das Fenster offen ist; der Rest wartet auf die nächste Nacht. Ein Lauf endet nach seinem Zeitlimit.
-- **Ergebnisse im Journal**: eine Zeile je Lauf (Plattform `local`, der Name des Laufs, `ok` oder `failed`); die Ausgabe liegt als Log unter `night-queue/logs/` im Konfigurationsordner. `deploys night-queue` listet die Warteschlange und die letzten Ergebnisse. Eine Mitteilung nur, wenn ein Lauf fehlschlug.
-- **Ein Fehler wird zum Fix-Auftrag**: ein Prompt mit dem Befehl und dem Ende seines Logs (Secrets maskiert) unter `night-queue/fixes/`, und für einen Ordner auf GitHub eine einmalige Aufgabe von `deploys tasks`, die der Aufgaben-Job mit dem gerade aktiven Account an Claude schickt. `deploys night-queue autofix off` lässt nur die Datei.
-- Derselbe Befehl im selben Ordner steht nur einmal in der Warteschlange. Die Warteschlange deployt, mergt und pusht nichts.
-
-## Testbrowser
-
-Playwright-Browser, Chrome for Testing und die Headless-Shell gelten als Testbrowser. Verwaiste werden nach 30 Minuten
-beendet. Ohne CPU-Fortschritt gelten sie nach einer Stunde als liegengeblieben, außer sie wurden mit `--headed` oder `--ui`
-gestartet; diese beiden werden verschont.

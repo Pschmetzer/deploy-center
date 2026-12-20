@@ -228,6 +228,16 @@ for path in sorted(glob.glob(os.path.join(root, "docs", "*.de.md"))):
         warnings.append(f"warning: {os.path.relpath(path, root)} is {os.path.getsize(path) * 100 // os.path.getsize(en)} per cent "
                         f"of {os.path.relpath(en, root)}: sections are probably missing in German")
 
+# 8c. a language pair with a different number of headings has a section on one side only (warning only)
+for path in sorted(glob.glob(os.path.join(root, "**", "*.de.md"), recursive=True)):
+    en = path[:-len(".de.md")] + ".md"
+    if os.path.exists(en):
+        n_de, n_en = (len(re.findall(r"^#{1,6} ", re.sub(r"(?ms)^ *(`{3,}|~{3,}).*?^ *\1", "", read(p)), re.M))
+                      for p in (path, en))
+        if n_de != n_en:
+            warnings.append(f"warning: {os.path.relpath(path, root)} has {n_de} headings, "
+                            f"{os.path.relpath(en, root)} has {n_en}")
+
 # 9. every ```bash block parses, and no table row stands without a header (a blank line splits a table in two)
 for path in sorted(p for pat in ("*.md", "docs/**/*.md", "integrations/*/README*.md", "examples/*.md")
                    for p in glob.glob(os.path.join(root, pat), recursive=True)):

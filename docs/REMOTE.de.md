@@ -39,6 +39,21 @@ höchstens eine Minute voraus, `seq` über dem letzten dieses Geräts, eine `id`
 Verb, seine Argumente (feste Form: kein freies Argument, keins beginnt mit `-`) und bei `live` die Pin. Ein Befehl, der Signatur
 und Zeit besteht, verbraucht sein `seq`, was danach auch geschieht.
 
+### Schlüsselbund-Items (je eines, gleicher Dienst und gleiche Gruppe wie die Schlüssel)
+
+| Account | Geschrieben von | Inhalt |
+| --- | --- | --- |
+| `pair.<device>` | iPhone | `{"dev","name","pem"}`: der zu koppelnde öffentliche Schlüssel; den Fingerabdruck berechnet der Mac selbst |
+| `cmd.<uuid>` | iPhone | der Umschlag `{c, s}` |
+| `ack.<uuid>` | Mac | das Ergebnis von `deploys remote exec --json` (zuerst `{"state":"accepted"}`) |
+| `remote.state` | Mac | `{v, at, classes}` alle zwei Minuten: „Mac zuletzt gesehen“ |
+
+`deploys remote exec` endet mit 0, sobald es ein Ergebnis ausgegeben hat; alles Weitere sagt der Zustand im JSON. Items, die älter als ein Tag sind, werden entfernt.
+
+### Auf dem iPhone
+
+Einstellungen → Mac-Fernsteuerung: „Mit dem Mac koppeln“ schreibt `pair.<device>` und zeigt den Fingerabdruck; der Mac zeigt denselben. „Verbindung testen“ sendet `status`. Der Signaturschlüssel entsteht in der Secure Enclave (im Simulator, der keine hat, ein Software-Schlüssel) und verlässt das Gerät nie; Face ID wird in der App verlangt, bevor ein Befehl der Klasse session, ops oder live signiert wird. Jeder Befehl wird als gesendet, angenommen, erledigt, fehlgeschlagen oder abgelehnt (mit Grund) angezeigt; eine Antwort wird auf dem iPhone noch einmal maskiert und lässt sich durchsuchen, kopieren und teilen. „Mac zuletzt gesehen“ kommt aus `remote.state`. Sessions: Liste laden, eine Zeile wischen, um ihr zu schreiben oder sie zu stoppen.
+
 ## Klassen
 
 Jede ist am Mac ein- oder ausschaltbar (`deploys remote classes set <klasse> on|off`, und in den Einstellungen der Mac-App).
@@ -92,14 +107,37 @@ mit Fake-Schlüsseln und einem Ersatz für `deploys` ab.
 Fertig: Pakete 1 bis 6 und 8 (CLI, Swift-Format mit Testvektoren, Mac-App-Postfach mit Kopplung und Schaltern, iPhone-Schlüssel, Kopplung,
 Ausgang, Fehlersuche, `ops`, `live` mit Pin, Befehlsliste, Klasse `shell` mit Terminal) und Paket 7 (Mac-Bildschirm am iPhone).
 
-Paket 7: Die Klassen `screen` und `control` sind am Mac aus. `screen.open` (signiert, Face ID) schreibt nur eine Anfrage, die 60 Sekunden gilt;
-die Mac-App öffnet dann einen TLS-1.3-Listener mit einem Zertifikat nur für diese Sitzung und schreibt Adresse, Port, Fingerabdruck und ein
-Einmal-Token in den Kanal. Das iPhone vertraut genau diesem Fingerabdruck und signiert Token, Challenge und Fingerabdruck mit seinem Schlüssel.
-Nur Adressen des eigenen Netzes oder von Tailscale (100.64.0.0/10) werden angeboten und angenommen. Vor der Anmeldung belegt eine Verbindung
-keinen Platz: jede bekommt eine eigene Challenge und 15 Sekunden, darf nur die Anmeldung senden, und alles andere schließt nur diese Verbindung,
-nie die Sitzung. Meldet sich in 75 Sekunden kein iPhone an, endet die Sitzung. Danach JPEG-Bilder (5 pro Sekunde, höchstens
-1280 breit). Maus und Tasten nur mit `control` und Bedienungshilfen. Menüleiste „iPhone sieht zu“ mit Trennen, höchstens 30 Minuten, Journalzeile
-je Start und Ende. Nie echt ausprobiert: braucht Bildschirmaufnahme für Deploy Center, ein echtes iPhone im gleichen Netz oder Tailscale und die
-installierte Mac-App. Offen außerdem: iPhone-Oberfläche nie im Simulator gesehen, echte iCloud-Übergabe nie getestet. Bleibt: kein Verb für
-`speed set deploy on` oder `autoship on`; `live`, `shell`, `screen` und `control` standardmäßig aus; der öffentliche Schlüssel verlässt den Mac nie;
-kein Geheimnis in Befehl oder Antwort. Details stehen auf der englischen Seite.
+Offen:
+
+- **Paket 7, der Mac-Bildschirm am iPhone**: gebaut (`shared/ScreenLink.swift`, `app/RemoteScreen.swift`, `ios/App/RemoteScreenView.swift`, die Klassen `screen` und `control`), siehe „So funktioniert der Bildschirm“ unten. Nie echt gelaufen: braucht Bildschirmaufnahme (und zum Steuern Bedienungshilfen) für Deploy Center, ein echtes iPhone im gleichen Netz oder Tailscale und die installierte Mac-App. Bilder sind JPEG mit 5 pro Sekunde, höchstens 1280 breit; H.264 ist ein möglicher späterer Schritt.
+- Nie im Simulator oder auf einem Gerät angesehen: die iPhone-Bildschirme (Einstellungen → Mac-Fernsteuerung). `deploys sim ensure` ausführen, den Klon `xcrun simctl clone "Deploy Center iPhone" "Deploy Center iPhone R"` und `ios/build.sh --run`.
+- Nie über einen echten iCloud-Schlüsselbund zwischen Mac und iPhone probiert: Die erste echte Kopplung zeigt vielleicht Probleme bei Item-Größen, Verzögerung oder Zugriffsgruppe; Journal (`deploys remote journal`) und Ausgang des iPhones zeigen, was ankam.
+- Die Deploy-Center-App vom iPhone aus neu zu starten hat noch kein CLI-Verb (die Mac-App müsste es selbst tun).
+- Face ID ist eine Regel des iPhones: Der Mac kann sie nicht prüfen. Der Signaturschlüssel ist nicht an Biometrie gebunden.
+
+Bleibt: kein Verb für `speed set deploy on` oder `autoship on`; `live` und `shell` standardmäßig aus; der öffentliche Schlüssel verlässt den Mac nie; kein Geheimnis in Befehl oder Antwort. Jedes neue Verb gehört zusammen in `rm_verb_info`, `rm_argv`, `RemoteVerb.all`, die Wörter in `ios/App/RemoteCommandsView.swift` und die Verben-Fixture, mit einem Test.
+
+### Vom Nutzer gewünscht: ein Bereich „Fehlersuche“ auf dem iPhone (Pakete 4–6)
+
+Feste, harmlose Verben, kein freier Shell-Befehl. Ausgabe gekürzt und maskiert (`err_mask`), auf dem iPhone durchsuchbar, kopierbar und teilbar (maskiert).
+
+- Klasse `read`: `deploys doctor`, `perf status`, `failing`, `why <project>`, `why-not-live <project>`, `explain` / `error-kind`, `logs <project>` (letzte N Zeilen, N auf wenige Größen festgelegt), `status`, `sim status`, `local-sessions`, `control list`, die letzten Zeilen eines Session-Logs und der Zustand der Mac-App und dieses Kanals (letzte Abfrage, letzter Fehler, das Journal der letzten Befehle).
+- Klasse `ops`: die Deploy-Center-App neu starten, einen hängenden Test beenden (`control abort`), `sim test`, den Phone-Feed jetzt schreiben.
+- Ein Notfallknopf, „Diagnosepaket“: ein Verb, das die Lese-Punkte oben in eine maskierte Antwort sammelt.
+
+Jedes neue Verb gehört zusammen in `rm_verb_info`, `rm_argv`, `RemoteVerb.all` und die Verben-Fixture, mit einem Test.
+
+### So funktioniert der Bildschirm (Paket 7)
+
+1. Die Klassen `screen` (und `control`) sind am Mac standardmäßig aus. `screen.open` (signiert, Face ID am iPhone) führt `deploys remote screen grant` aus, das nur eine Anfrage schreibt, die 60 Sekunden gilt (`remote/screen.json`: Gerät, Steuerung ja oder nein). Die CLI lauscht auf nichts.
+2. Die Mac-App sieht den angenommenen Befehl, prüft die Anfrage und öffnet einen `NWListener` nur mit TLS 1.3 und einem Zertifikat für diese Sitzung (ein Tag, Schlüssel nie aufbewahrt). Sie schreibt `screen.info` in den Kanal: Adressen des eigenen Netzes, Port, Fingerabdruck des Zertifikats, ein Einmal-Token, 60 Sekunden. Adressen außerhalb des eigenen Netzes oder von Tailscale (100.64.0.0/10) werden nie angeboten; eine Gegenstelle von außen wird beim Verbinden abgewiesen.
+3. Das iPhone verbindet sich und vertraut genau diesem Fingerabdruck (keine CA). Der Mac sendet 16 Zufallsbytes; das iPhone signiert `token + challenge + fingerprint` mit seinem Secure-Enclave-Schlüssel; der Mac prüft das gegen den gespeicherten öffentlichen Schlüssel. Das Token gilt einmal. Solange sich eine Verbindung nicht angemeldet hat, belegt sie keinen Platz: Jede bekommt eine eigene Challenge und 15 Sekunden (höchstens 4 warten gleichzeitig), darf eine Anmeldenachricht und sonst nichts senden, und eine falsche Nachricht, eine schlechte Antwort oder Schweigen schließt nur diese Verbindung, nie die Sitzung. Jemand anderes im selben Netz kann weder die Sitzung beenden noch den Platz des iPhones einnehmen. Meldet sich in 75 Sekunden kein iPhone an, endet die Sitzung.
+4. Danach JPEG-Bilder. Tippen, Ziehen, Scrollen oder eingegebener Text kommt nur zurück, wenn `control` an ist und die Bedienungshilfen erlaubt sind; Positionen sind Bruchteile des Bildschirms, Text wird bei 200 Zeichen gekürzt.
+5. Die Menüleiste zeigt „iPhone sieht zu“ mit „Jetzt trennen“. Eine Sitzung endet nach 30 Minuten, wenn das iPhone weg ist oder entfernt wird, oder mit `deploys remote screen revoke`. Jeder Start und jedes Ende ist eine Journalzeile (`screen: ...`).
+
+### Spätere Pakete, vom Nutzer gewünscht (nach 6, je ein Pull Request)
+
+7. **Mac-Bildschirm am iPhone.** Die Mac-App überträgt den Bildschirm (ScreenCaptureKit, H.264 oder MJPEG, adaptiv) über einen kleinen Listener (Network.framework). Sicherheitsmodell: nur TLS 1.3, mit einem Zertifikat, das der Mac selbst erzeugt; sein Fingerabdruck erreicht das gekoppelte iPhone über diesen Kanal (gepinnt, keine CA, kein Klartext). Zugriff nur für das gekoppelte Gerät: ein Einmal-Token je Sitzung, 60 s gültig, an den Secure-Enclave-Schlüssel des iPhones gebunden (Challenge und Response), dazu Face ID vor jedem Öffnen. Der Listener bindet nur an LAN- oder Tailscale-Schnittstellen (100.64.0.0/10), nie an eine öffentliche Adresse, und nur solange eine Sitzung angefordert ist. Unterwegs: Tailscale (WireGuard), in der App erklärt; keine Portweiterleitung, kein eigenes Relay. Adresse, Port und Token kommen über den Kanal, nicht über das Netz. Am Mac: der Schalter „Bildschirm teilen“ ist standardmäßig aus, ein Hinweis „iPhone sieht zu“ in der Menüleiste mit „Jetzt trennen“, ein Zeitlimit (zum Beispiel 30 Minuten), eine Journalzeile je Sitzung. Steuerung (Tippen = Klick, Ziehen, Tastatur, Scrollen über CGEvent) hat einen eigenen Schalter. Die Person erlaubt Bildschirmaufnahme und Bedienungshilfen am Mac. iOS braucht vielleicht `NSLocalNetworkUsageDescription` und eine Ausnahme für private Adressen in `ios/Tests/check-hosts.py`, mit Begründung.
+8. **Klasse `shell`** (freie Befehle): standardmäßig aus, bewusst am Mac eingeschaltet, Face ID für jeden Befehl, als der Benutzer mit Zeitlimit ausgeführt, Ausgabe durch LogMask, jeder Befehl im Journal; ein einfaches Terminal mit Verlauf auf dem iPhone. Das ist die einzige Klasse ohne festen argv: Sie braucht eine eigene Prüfung, bevor sie gebaut wird.
+
+Was auch hinzukommt: `speed set deploy on` und `autoship on` sind nie fernsteuerbar (eine feste Regel des Nutzers).
