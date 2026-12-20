@@ -56,6 +56,7 @@ x_after_hours_main() {
         case "${2:-}" in ''|/*|*..*|*[!A-Za-z0-9_+/-]*) die_usage "--tz takes a time zone like Europe/Berlin" ;; esac
         if [ -d /usr/share/zoneinfo ] && [ ! -f "/usr/share/zoneinfo/$2" ]; then die_usage "--tz: the time zone \"$2\" is not known on this machine"; fi
         tz="$2"; shift ;;
+      -h|--help) echo "Usage: deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]"; return 0 ;;
       *) die_usage "Unknown option $1. Usage: deploys after-hours [--days 30] [--hours 08-18] [--tz <zone>] [--project <p>] [--json]" ;;
     esac
     shift

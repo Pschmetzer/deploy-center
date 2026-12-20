@@ -16,14 +16,20 @@
 # bpr_repo <owner/repo>: {repo, default, private, branchProtected, branchChecks, rules, classic}; nothing when the repo
 # cannot be read.
 bpr_repo() {
-  local r="$1" info def e br rules classic=null
+  local r="$1" info def e br rules classic=null err
   info="$(gh api "repos/$r" --jq '{default: .default_branch, private: (.private // false)}' 2>/dev/null)" || return 0
   def="$(jq -r '.default // empty' <<<"$info" 2>/dev/null)"
   [ -n "$def" ] || return 0
   e="$(jq -rn --arg s "$def" '$s | @uri')"
-  br="$(gh api "repos/$r/branches/$e" --jq '{protected: (.protected // false), checks: ((.protection.required_status_checks.contexts // []) | length)}' 2>/dev/null)" || br=""
-  [ -n "$br" ] || br='{"protected":false,"checks":0}'
-  rules="$(gh api "repos/$r/rules/branches/$e" --jq '[.[]?.type] | unique' 2>/dev/null)" || rules="[]"
+  br="$(gh api "repos/$r/branches/$e" --jq '{protected: (.protected // false), checks: ((.protection.required_status_checks.contexts // []) | length)}' 2>/dev/null)" || return 0   # an API error is not "unprotected"
+  [ -n "$br" ] || return 0
+  err="$(mktemp)"
+  if ! rules="$(gh api "repos/$r/rules/branches/$e" --jq '[.[]?.type] | unique' 2>"$err")"; then
+    # no rulesets on this plan (or none at all) is an answer; anything else leaves an unprotected branch unknown
+    if [ "$(jq -r .protected <<<"$br")" != true ] && ! grep -qE 'Upgrade to|HTTP 404' "$err"; then rm -f "$err"; return 0; fi
+    rules="[]"
+  fi
+  rm -f "$err"
   [ -n "$rules" ] || rules="[]"
   if [ "$(jq -r .protected <<<"$br")" = true ]; then
     classic="$(gh api "repos/$r/branches/$e/protection" --jq '{pullRequest: (.required_pull_request_reviews != null), statusChecks: (.required_status_checks != null), forcePush: (.allow_force_pushes.enabled // false), deletion: (.allow_deletions.enabled // false)}' 2>/dev/null)" || classic=null
@@ -99,5 +105,5 @@ x_branch_protection_main() {
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
   out="$(bpr_from "$rows")"
   if [ "${json:-0}" = 1 ]; then echo "$out"; else bpr_print "$out"; fi
-  [ "$zero" = 1 ] || [ "$(jq .unprotected <<<"$out")" = 0 ] || return 1
+  [ "$zero" = 1 ] || [ "$(jq '.unprotected + (.unreadable | length)' <<<"$out")" = 0 ] || return 1
 }

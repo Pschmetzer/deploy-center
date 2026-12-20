@@ -32,9 +32,9 @@ asof_from() {
 # asof_when <spec> <now>: the epoch a spec names (7d, 36h, 2026-12-01), or nothing.
 asof_when() {
   case "$1" in
-    [0-9]*d) [[ "$1" =~ ^[0-9]{1,4}d$ ]] && echo $(( $2 - ${1%d} * 86400 )) ;;
-    [0-9]*h) [[ "$1" =~ ^[0-9]{1,5}h$ ]] && echo $(( $2 - ${1%h} * 3600 )) ;;
-    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) jq -nr --arg d "$1" '($d + "T23:59:59Z") | fromdateiso8601' 2>/dev/null ;;
+    [0-9]*d) [[ "$1" =~ ^[0-9]{1,4}d$ ]] && echo $(( $2 - 10#${1%d} * 86400 )) ;;
+    [0-9]*h) [[ "$1" =~ ^[0-9]{1,5}h$ ]] && echo $(( $2 - 10#${1%h} * 3600 )) ;;
+    [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) jq -nr --arg d "$1" '($d + "T23:59:59Z") | fromdateiso8601 | if . > $n and . - 86399 <= $n then $n else . end' --argjson n "$2" 2>/dev/null ;;  # today: up to now
   esac
 }
 

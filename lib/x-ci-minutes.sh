@@ -13,15 +13,16 @@
 
 # cim_runs <owner/repo> <since YYYY-MM-DD>: the runs since then, shortened, as one JSON list; nothing when unreadable.
 cim_runs() {
-  local page=1 out="[]" got n
-  while [ "$page" -le 5 ]; do
+  local page=1 out="[]" got n cut=1
+  while [ "$page" -le 10 ]; do   # GitHub lists at most 1000 runs of a filtered search
     got="$(gh api "repos/$1/actions/runs?created=%3E%3D$2&per_page=100&page=$page" 2>/dev/null)" || { [ "$page" -gt 1 ] && break; return 0; }
     got="$(jq -c '[.workflow_runs[]? | {name: (.name // "?"), conclusion, started: (.run_started_at // .created_at), updated: .updated_at, event}]' <<<"$got" 2>/dev/null)" || break
     out="$(jq -c --argjson g "$got" '. + $g' <<<"$out")"
     n="$(jq length <<<"$got")"
-    [ "$n" -eq 100 ] || break
+    [ "$n" -eq 100 ] || { cut=0; break; }
     page=$((page + 1))
   done
+  [ "$cut" = 0 ] || out="$(jq -c '. + [{truncated: true}]' <<<"$out")"
   echo "$out"
 }
 
@@ -32,14 +33,14 @@ cim_from() {
     def mins: ((.updated | t) as $u | (.started | t) as $s | if $u == null or $s == null or $u < $s then 0 else (($u - $s) / 60 | ceil) end);
     def usd: if $price == "" then null else (. * ($price | tonumber) * 100 | round / 100) end;
     [ .[] | select(.runs != null) | . as $r
-      | ([.runs[] | . + {minutes: mins}]) as $runs
+      | ([.runs[] | select(.truncated != true) | . + {minutes: mins}]) as $runs
       | {repo, projects, runs: ($runs | length), failed: ([$runs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length),
          minutes: ([$runs[].minutes] | add // 0),
          workflows: ($runs | group_by(.name) | map({name: .[0].name, runs: length,
                        failed: ([.[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length),
                        minutes: ([.[].minutes] | add // 0)} | . + {average: (if .runs > 0 then (.minutes / .runs * 10 | round / 10) else 0 end), usd: (.minutes | usd)})
                      | sort_by([-.minutes, .name]))}
-      | . + {usd: (.minutes | usd)} ] as $repos
+      | . + {usd: (.minutes | usd)} + (if any($r.runs[]; .truncated == true) then {truncated: true} else {} end) ] as $repos
     | {days: $days, pricePerMinute: (if $price == "" then null else ($price | tonumber) end),
        repos: ($repos | sort_by([-.minutes, .repo])),
        minutes: ([$repos[].minutes] | add // 0), runs: ([$repos[].runs] | add // 0),
@@ -51,10 +52,12 @@ cim_print() {
   jq -r 'def money: if . == null then "" else "  $\(. * 100 | round / 100)" end;
     if (.repos | length) == 0 then "No GitHub Actions runs in the last \(.days) days."
     else "GitHub Actions, last \(.days) days: \(.minutes) min in \(.runs) runs\(.usd | money)",
-      (.repos[] | "  \(.repo)  \(.minutes) min, \(.runs) runs\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)",
+      (.repos[] | "  \(.repo)  \(if .truncated then "at least " else "" end)\(.minutes) min, \(.runs) runs\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)",
         (.workflows[0:5][] | "    \(.name)  \(.minutes) min, \(.runs) runs, \(.average) min each\(if .failed > 0 then ", \(.failed) failed" else "" end)\(.usd | money)"))
     end,
     (if (.unreadable | length) > 0 then "Not readable (Actions off, or no access): \(.unreadable | join(", "))" else empty end),
+    (if any(.repos[]; .truncated) then "Not all runs could be read (GitHub lists 1000 per repo): those sums are too small. A shorter --days reads them all." else empty end),
+    (if .pricePerMinute != null and (.repos | length) > 0 then "Dollars count every minute as a Linux minute: macOS runners cost about 10 times, Windows 2 times as much (the run list does not say which ran)." else empty end),
     (if (.repos | length) > 0 then "Minutes from start to end of each run, rounded up: an estimate; public repos and the free minutes of a plan are not billed." else empty end)' <<<"$1"
 }
 

@@ -61,13 +61,13 @@ aa_print() {
     "GitHub Actions workflows, most problems first: \(.problems) problem\(if .problems == 1 then "" else "s" end), \(.warnings) warning\(if .warnings == 1 then "" else "s" end)",
     (.repos[] | "  \(.repo)  " + (if (.workflows | length) == 0 then "no workflow" else "\(.workflows | length) workflow\(if (.workflows | length) == 1 then "" else "s" end), \(.problems) problem\(if .problems == 1 then "" else "s" end), \(.warnings) warning\(if .warnings == 1 then "" else "s" end)" end),
       (.workflows[] | select((.problems + .warnings | length) > 0) | "    \(.file)",
-        (.problems[] | "      PROBLEM  \(.)"), (.warnings[0:8][] | "      warning  \(.)"))) end,
+        (.problems[] | "      PROBLEM  \(.)"), (.warnings[0:8][] | "      warning  \(.)"), (if (.warnings | length) > 8 then "      and \((.warnings | length) - 8) more warning(s): --json lists all" else empty end))) end,
     (if (.unreadable | length) > 0 then "Not readable: \(.unreadable | join(", "))" else empty end),
     (if .problems > 0 then "Fix them in the workflow files (GitHub'"'"'s guide: security hardening for GitHub Actions). Nothing was changed here." else empty end)' <<<"$1"
 }
 
 x_actions_audit_main() {
-  local zero=0 repos="" all rows="[]" r ps list wf f sha k body found cache cf keep="[]" out usage="Usage: deploys actions-audit [--repo <owner/repo>]... [--exit-zero] [--json]"
+  local zero=0 repos="" all rows="[]" r ps list wf f sha k body found cache cf err keep="[]" out usage="Usage: deploys actions-audit [--repo <owner/repo>]... [--exit-zero] [--json]"
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --repo) [[ "${2:-}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die_usage "--repo takes owner/repo"; repos="$repos$2 "; shift ;;
@@ -85,6 +85,7 @@ x_actions_audit_main() {
     jq -e 'type == "array"' <<<"$all" >/dev/null 2>&1 || die "Could not read the projects (deploys list)"
     all="$(jq -c '[map(select((.repo // "") | test("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))) | group_by(.repo)[] | {repo: .[0].repo, projects: (map("\(.platform):\(.name)") | unique)}]' <<<"$all")"
   fi
+  err="$(mktemp)"
   cf="$CONFIG_DIR/actions-audit-cache.json"
   cache="$(jq -c 'if type == "object" then . else {} end' "$cf" 2>/dev/null)" || cache=""
   [ -n "$cache" ] || cache="{}"
@@ -95,7 +96,11 @@ x_actions_audit_main() {
       continue
     fi
     # A repo without .github/workflows answers 404: no workflow.
-    list="$(gh api "repos/$r/contents/.github/workflows" --jq '[.[]? | select(.type == "file" and (.name | test("\\.ya?ml$"))) | [.name, .sha] | join("\u001f")] | .[0:30] | .[]' 2>/dev/null)" || list=""
+    list="$(gh api "repos/$r/contents/.github/workflows" --jq '[.[]? | select(.type == "file" and (.name | test("\\.ya?ml$"))) | [.name, .sha] | join("\u001f")] | .[]' 2>"$err")" || {
+      list=""
+      # only "not found" means no workflow; any other failure leaves the repo unchecked
+      grep -qE 'Not Found|HTTP 404' "$err" || { rows="$(jq -c --arg r "$r" --argjson ps "$ps" '. + [{repo: $r, projects: $ps, unreadable: true}]' <<<"$rows")"; continue; }
+    }
     wf="[]"
     while IFS=$'\x1f' read -r f sha; do
       [ -n "$f" ] || continue
@@ -103,15 +108,15 @@ x_actions_audit_main() {
       found="$(jq -c --arg k "$k" '.[$k] // empty' <<<"$cache")"
       if [ -z "$found" ]; then
         body="$(gh api "repos/$r/contents/.github/workflows/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || body=""
-        [ -n "$body" ] || continue
-        found="$(aa_scan <<<"$body")"
-        [ -n "$found" ] || continue
-        cache="$(jq -c --arg k "$k" --argjson v "$found" '. + {($k): $v}' <<<"$cache")"
+        found=""; [ -z "$body" ] || found="$(aa_scan <<<"$body")"
+        if [ -n "$found" ]; then cache="$(jq -c --arg k "$k" --argjson v "$found" '. + {($k): $v}' <<<"$cache")"
+        else found='{"problems":[],"warnings":["the file could not be read, so it was not checked"]}'; fi
       fi
       wf="$(jq -c --arg f "$f" --argjson v "$found" '. + [{file: $f} + $v]' <<<"$wf")"
     done <<<"$list"
     rows="$(jq -c --arg r "$r" --argjson ps "$ps" --argjson w "$wf" '. + [{repo: $r, projects: $ps, workflows: $w}]' <<<"$rows")"
   done < <(jq -r '.[] | [.repo, (.projects | tojson)] | join("\u001f")' <<<"$all")
+  rm -f "$err"
   # Of the repos read now, only the findings of files as they are now are kept; other repos keep theirs.
   cache="$(jq -c --argjson keep "$keep" --argjson read "$(jq -c '[.[] | select(.unreadable | not) | .repo]' <<<"$rows")" \
     'with_entries(select(.key as $k | ($keep | index($k)) or ($read | index($k | sub("@[^@]*$"; "")) | not)))' <<<"$cache")"

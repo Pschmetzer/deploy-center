@@ -146,7 +146,7 @@ checklist_kind_main() {
   done
   [ "$fromin" = 0 ] || text="${text:+$text$'\n'}$(head -c 20000)"
   if [ "$git" = 1 ]; then
-    while IFS= read -r f; do files="$(jq -c --arg f "$f" '. + [$f]' <<<"$files")"; done < <(checklist_git_files "$base" | head -n 500)
+    files="$(checklist_git_files "$base" | head -n 500 | jq -Rnc --argjson f "$files" '$f + [inputs]')" || die "Could not list the changed files"
   fi
   [ -n "$text" ] || [ "$files" != '[]' ] || die_usage "Say what the task is (text, --stdin) or which files it changes (--file, --git). $usage"
   out="$(jq -n --arg t "$text" --argjson f "$files" '{text: $t, files: $f}' | checklist_kind_of)" || die "The task could not be read."
@@ -182,25 +182,28 @@ x_checklist_main() {
       declare -F note_text >/dev/null || die "lib/notes.sh is not next to deploys."
       t="$(note_text "$*")" || exit 1
       require_write "checklist add"
+      mkdir -p "$(dirname "$f")"; file_lock "$f" || die "The checklist is being written by another run: try again."
       if [ -s "$f" ]; then cur="$(jq -c 'if type == "object" then . else error("not an object") end' "$f" 2>/dev/null)" || die "$f is not a JSON object; deploys lint says what is wrong"; fi
-      [ "$(jq --arg p "$p" '(.[$p] // []) | length' <<<"$cur")" -lt 30 ] || die "30 points for $p are enough"
-      jq --arg p "$p" --arg t "$t" '.[$p] = ((.[$p] // []) + [$t])' <<<"$cur" | atomic_write "$f" || die "Could not write $f"
+      [ "$(jq --arg p "$p" '(.[$p] // []) | length' <<<"$cur")" -lt 30 ] || { file_unlock "$f"; die "30 points for $p are enough"; }
+      jq --arg p "$p" --arg t "$t" '.[$p] = ((.[$p] // []) + [$t])' <<<"$cur" | atomic_write "$f" || { file_unlock "$f"; die "Could not write $f"; }
+      file_unlock "$f"
       echo "Added to the checklist for $p: $t"; return 0 ;;
     remove)
-      [ "$#" -eq 3 ] || die "Usage: deploys checklist remove <project|*> <n>"
+      [ "$#" -eq 3 ] || die_usage "Usage: deploys checklist remove <project|*> <n>"
       case "$3" in ''|*[!0-9]*|0) die_usage "<n> is a point number, 1 or more" ;; esac
       [ -s "$f" ] || die "There is no checklist yet."
       require_write "checklist remove"
-      [ "$(jq --arg p "$2" --argjson n "$3" '(.[$p] // []) | length >= $n' "$f" 2>/dev/null)" = true ] || die "No point $3 for $2: deploys checklist $2"
-      jq --arg p "$2" --argjson n "$3" '.[$p] |= (to_entries | map(select(.key != ($n - 1)) | .value)) | if (.[$p] | length) == 0 then del(.[$p]) else . end' "$f" | atomic_write "$f" || die "Could not write $f"
-      echo "Removed point $3 of $2."; return 0 ;;
+      file_lock "$f" || die "The checklist is being written by another run: try again."
+      [ "$(jq --arg p "$2" --argjson n "$3" '(.[$p] // []) | length >= $n' "$f" 2>/dev/null)" = true ] || { file_unlock "$f"; die "No point $3 for $2: deploys checklist $2"; }
+      jq --arg p "$2" --argjson n "$3" '.[$p] |= (to_entries | map(select(.key != ($n - 1)) | .value)) | if (.[$p] | length) == 0 then del(.[$p]) else . end' "$f" | atomic_write "$f" || { file_unlock "$f"; die "Could not write $f"; }
+      file_unlock "$f"; echo "Removed point $3 of $2."; return 0 ;;
   esac
   local p="" src=/dev/null out after=0
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --after) after=1 ;;
-      -*) die "Unknown option $1. Usage: deploys checklist [<project>] [--json] | add <project|*> \"text\" | remove <project|*> <n>" ;;
-      *) [ -z "$p" ] || die "Usage: deploys checklist [<project>] [--json]"; p="$1" ;;
+      -*) die_usage "Unknown option $1. Usage: deploys checklist [<project>] [--json] | add <project|*> \"text\" | remove <project|*> <n>" ;;
+      *) [ -z "$p" ] || die_usage "Usage: deploys checklist [<project>] [--json]"; p="$1" ;;
     esac
     shift
   done

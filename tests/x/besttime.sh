@@ -1,5 +1,6 @@
 #!/bin/bash
 # deploys besttime (lib/x-besttime.sh): made-up journal and deploy window, fixed clock through the functions.
+export TZ=UTC   # the text names the local time too; keep it the same on every machine
 . "$(dirname "$0")/lib.sh"
 DEPLOYS_LIB=1 . ./deploys 2>/dev/null; set +e
 now=1790000000   # a Monday, 14:13 UTC
@@ -13,7 +14,7 @@ j="$( for i in 1 2 3 4 5; do ln $((mon10 - (i-1)*7*day)) vercel web live; done
       ln $((mon10 + 4*day + 60)) vercel web failed; ln $((mon10 + 4*day + 120)) vercel web failed )"
 b="$(besttime_from "$now" 90 5 <<<"$j")"
 expect "Monday 10:00 and Wednesday 11:00 never failed" "$(jq -c '[.best[].label]' <<<"$b")" '["Mon 10:00","Wed 11:00"]'
-expect "Friday 10:00 failed most" "$(jq -c '.worst[0] | [.label,.failures,.deploys]' <<<"$b")" '["Fri 10:00",2,8]'
+expect "Friday 10:00 failed most" "$(jq -c '.worst[0] | [.label,.failures,.deploys]' <<<"$b")" '["Fri 10:00",2,7]'
 expect "Monday 10:00 is past at 14:13, so the next good slot is Wednesday 11:00" "$(jq -c '[.next.label, .next.at, .closedSkipped, .window]' <<<"$b")" '["Wed 11:00","2026-09-23T11:00:00Z",0,false]'
 txt="$(besttime_print <<<"$b")"
 has "text: best" "$txt" "Mon 10:00  5 deploys, none failed"

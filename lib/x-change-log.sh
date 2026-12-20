@@ -32,7 +32,7 @@ x_change_log_main() {
         | {at, t:$t, project:.name, platform:(.platform // null), kind:({live:"deploy", failed:"deploy", rollback:"rollback", forced:"forced"}[.result]),
            failed:(.result == "failed"), detail:((.detail // "") | tostring | .[0:200]), by:(.by // null), changeClass:(.changeClass // null)} ]
       | sort_by(-.t) | map(del(.t))
-      | {project:(if $p == "" then null else $p end), days:$days, changes:.[0:500],
+      | {project:(if $p == "" then null else $p end), days:$days, changes:.[0:500], omitted:([length - 500, 0] | max),
          counts:{deploys:([.[] | select(.kind == "deploy")] | length), failed:([.[] | select(.failed)] | length),
                  rollbacks:([.[] | select(.kind == "rollback")] | length), forced:([.[] | select(.kind == "forced")] | length)}}')" \
     || die "the journal could not be read"
@@ -43,5 +43,6 @@ x_change_log_main() {
       + ({deploy:(if .failed then "deploy failed" else "went live" end), rollback:"rolled back", forced:"rule overridden (--force)"}[.kind])
       + (if .changeClass then " [\(.changeClass | safe)]" else "" end)
       + (if .detail != "" then ": \(.detail | safe)" else "" end) + (if .by then " (\(.by | safe))" else "" end)) end),
+    (if .omitted > 0 then "  \(.omitted) older change(s) are not listed (at most 500); the counts include them. A shorter --days or a project lists all." else empty end),
     "Reads only."' <<<"$r"
 }

@@ -114,6 +114,17 @@ x_agenda_main() {
       w="$(sed -n 's|.*<key>Hour</key><integer>\([0-9]*\)</integer><key>Minute</key><integer>\([0-9]*\)</integer>.*|\1 \2|p' "$f" | head -n 1)"
       [ -z "$w" ] || agenda_daily "{\"at\":\"$(printf '%02d:%02d' "${w% *}" "${w#* }")\"}" evening "evening report" false "$days" "$today" "$now"
     fi
+    # the other calendar jobs (StartCalendarInterval): their times are in the plist only
+    for e in "app.deploycenter.morning|morning|morning report" "app.deploycenter.codex|codex|scheduled codex run" \
+             "app.deploycenter.nightqueue|night-queue|night queue" "app.deploycenter.settings-backup|settings-backup|settings backup" \
+             "com.deploycenter.repos-clean|repos-clean|repos clean"; do
+      f="$(job_plist "${e%%|*}")"; [ -f "$f" ] || continue
+      w="$(sed -n 's|.*<key>Hour</key><integer>\([0-9]*\)</integer><key>Minute</key><integer>\([0-9]*\)</integer>.*|\1 \2|p' "$f" | head -n 1)"
+      [ -n "$w" ] || continue
+      k=false; ! grep -q '<key>Weekday</key>' "$f" || k=true
+      e="${e#*|}"
+      agenda_daily "{\"at\":\"$(printf '%02d:%02d' "${w% *}" "${w#* }")\",\"weekdays\":$k}" "${e%%|*}" "${e#*|}" false "$days" "$today" "$now"
+    done
     if [ -s "$CONFIG_DIR/deploy-at.json" ]; then
       # A damaged file is no plan (as deployat_load), not a silent end of the whole agenda.
       jq -r --argjson now "$now" --argjson end "$((now + days * 86400))" 'if type == "array" then .[] else empty end

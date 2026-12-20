@@ -33,7 +33,8 @@ IDENTITY_VALIDATE='
   (select(has("allowedWebhookHosts")) | .allowedWebhookHosts | list("allowedWebhookHosts"; select(type != "string" or (test("^[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$") | not)) | "allowedWebhookHosts: \(.) is no host name")),
 '
 _mark='  # people: identities, roles, phoneUsers, breakGlassTeams, requireSignedCommits, allowedWebhookHosts (lib/x-identity.sh)'
-if [ -n "${TEAM_VALIDATE:-}" ]; then TEAM_VALIDATE="${TEAM_VALIDATE/"$_mark"/"$IDENTITY_VALIDATE"}"; fi
+# Cut and join: bash 3.2 keeps the quotes of a quoted ${v/a/b} replacement as text.
+case "${TEAM_VALIDATE:-}" in *"$_mark"*) TEAM_VALIDATE="${TEAM_VALIDATE%%"$_mark"*}$IDENTITY_VALIDATE${TEAM_VALIDATE#*"$_mark"}" ;; esac
 unset _mark
 
 # The role from a login and its teams ($login, $teams: a list or null when not readable). Shared by the tests.

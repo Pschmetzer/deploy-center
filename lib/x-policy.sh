@@ -102,7 +102,8 @@ policy_decide() {
 
 # A ticket like OPS-123 or #42 (UTF-8, ISO-8601 and the like are no tickets), as Policy.hasTicket.
 policy_has_ticket() {
-  jq -nr --arg t "$1" '($t | test("#[0-9]+\\b")) or ([$t | scan("\\b([A-Z][A-Z0-9]{1,9})-[0-9]+\\b")[]] - ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | length > 0)'
+  jq -nr --arg t "$1" '($t | gsub("\\(#[0-9]+\\)[ \\t\\r]*(?=\n|$)|Merge pull request #[0-9]+"; "")) as $t
+    | ($t | test("#[0-9]+\\b")) or ([$t | scan("\\b([A-Z][A-Z0-9]{1,9})-[0-9]+\\b")[]] - ["UTF","ISO","SHA","RFC","TLS","SSL","HTTP","IPV","MD","ES","WCAG"] | length > 0)'
 }
 
 # The policy parts of one team file for one project: the project's entry replaces the top one (Policy.extras).
@@ -143,10 +144,10 @@ policy_explain() {
   local p="" kind=deploy phone="" ticket="" offline="" count=1
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --action) kind="${2:-}"; shift ;;
+      --action) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; kind="$2"; shift ;;
       --phone) phone=1 ;;
-      --ticket) ticket="${2:-}"; shift ;;
-      --count) count="${2:-}"; shift ;;
+      --ticket) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; ticket="$2"; shift ;;
+      --count) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; count="$2"; shift ;;
       --offline) offline=1 ;;
       -*) die_usage "Usage: deploys policy explain <project> [--action deploy|preview|rollback|cancel|bulk] [--phone] [--ticket <text>] [--offline] [--json]" ;;
       *) p="$1" ;;
@@ -269,8 +270,8 @@ policy_exceptions() {
   local file="" days=7 now cfgs
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --file) file="${2:-}"; shift ;;
-      --days) days="${2:-}"; shift ;;
+      --file) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; file="$2"; shift ;;
+      --days) [ "$#" -gt 1 ] || die_usage "$1 takes a value"; days="$2"; shift ;;
       *) die_usage "Usage: deploys policy exceptions [--file <deploy-center.json>] [--days 7] [--json]" ;;
     esac
     shift
@@ -297,9 +298,10 @@ policy_template() {
   local s='"$schema":"https://raw.githubusercontent.com/Pschmetzer/deploy-center/main/docs/deploy-center.schema.json","version":1'
   case "${1:-}" in
     small) jq -n "{$s, approvals:0, window:{days:[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"], from:\"08:00\", to:\"18:00\"}, rollbackPolicy:{allow:true}}" ;;
-    regulated|strict) jq -n "{$s, approvals:1, approvalsValidHours:24, blockOnChangesRequested:true, dismissStale:true, requireTicket:true,
+    regulated|strict) local y; y="$(date +%Y)"; [ "$(date +%m%d)" -gt 0102 ] || y=$((y - 1))  # the freeze running or coming next
+      jq -n "{$s, approvals:1, approvalsValidHours:24, blockOnChangesRequested:true, dismissStale:true, requireTicket:true,
         window:{days:[\"mon\",\"tue\",\"wed\",\"thu\"], from:\"09:00\", to:\"16:00\", tz:\"Europe/Berlin\"},
-        freeze:[{from:\"2026-12-22\", to:\"2027-01-02\", reason:\"Year-end freeze\"}],
+        freeze:[{from:\"$y-12-22\", to:\"$((y + 1))-01-02\", reason:\"Year-end freeze\"}],
         iphone:{allowDeploy:true, hours:{days:[\"mon\",\"tue\",\"wed\",\"thu\",\"fri\"], from:\"09:00\", to:\"17:00\", tz:\"Europe/Berlin\"}},
         previewPolicy:{approvals:0}, rollbackPolicy:{allow:true, approvals:0}, bulkPolicy:{max:5, approvals:2},
         observers:[\"auditor-login\"], exceptions:[]}" ;;
@@ -315,27 +317,39 @@ policy_template() {
 policy_doctor_repo() {
   local repo="$1" path="$2" cfg="$3" branch prot code owners="" f
   branch="$(gh api "repos/$repo" --jq '.default_branch // empty' 2>/dev/null)"; [ -n "$branch" ] || branch=main
-  if gh api "repos/$repo/branches/$branch/protection" >/dev/null 2>&1; then prot=true; else prot=false; fi
+  local err unknown=false
+  prot=false
+  if err="$(gh api "repos/$repo/branches/$branch/protection" 2>&1 >/dev/null)"; then prot=true
+  # A ruleset protects too, and is readable without admin rights; the classic API then answers 404 or 403.
+  elif gh api "repos/$repo/rules/branches/$branch" --jq 'any(.[]; .type == "pull_request" or .type == "update")' 2>/dev/null | grep -qx true; then prot=true
+  else case "$err" in *"not protected"*) ;; *) unknown=true ;; esac; fi
   for f in .github/CODEOWNERS CODEOWNERS docs/CODEOWNERS; do
     code="$(gh api "repos/$repo/contents/$f" --jq '.content // empty' 2>/dev/null | tr -d '\n' | base64 -d 2>/dev/null)" || code=""
     [ -z "$code" ] || { owners="$(policy_codeowners "$code" "$path")"; break; }
   done
-  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --arg o "$owners" --argjson c "$cfg" '
+  jq -nc --arg r "$repo" --arg p "$path" --arg b "$branch" --argjson prot "$prot" --argjson unk "$unknown" --arg o "$owners" --argjson c "$cfg" '
     {repo:$r, path:$p, defaultBranch:$b, readFrom:$b, protected:$prot, codeowners:(if $o == "" then null else ($o | split(" ")) end),
      approvals:([$c.approvals // 0] + [($c.projects // {})[] | .approvals // 0] | max), observers:(($c.observers // []) | length)}
-    | .problems = [(if .protected | not then "the default branch \($b) is not protected: anyone who can push can change the rules" else empty end),
+    | .problems = [(if .protected then empty elif $unk then "the protection of \($b) could not be read (that needs admin rights on the repo)" else "the default branch \($b) is not protected: anyone who can push can change the rules" end),
                    (if .codeowners == null then "no CODEOWNERS entry covers \($p): add one for the team admins (docs/TEAM.md)" else empty end),
                    (if .approvals == 0 then "no project needs an approval (approvals: 0)" else empty end)]'
 }
 
 # The owners CODEOWNERS gives <path> (the last matching line wins), or nothing. Patterns: a leading / anchors at the root,
-# * and ** match as in .gitignore for a file at the root; a pattern ending in / names a folder (no match for a root file).
+# * and ** match as in .gitignore for a file at the root; a pattern ending in / names a folder.
 policy_codeowners() {
-  local text="$1" path="$2" line pat rest owners=""
+  local text="$1" path="$2" line pat rest dir owners=""
   while IFS= read -r line; do
     line="${line%%#*}"; read -r pat rest <<< "$line" || true
     [ -n "$pat" ] || continue
-    case "$pat" in */) continue ;; esac
+    case "$pat" in
+      */) dir="${pat%/}"   # everything under the folder; a leading / (or a / inside) anchors it at the root
+        case "$dir" in
+          /*|*/*) case "$path" in ${dir#/}/*) owners="$rest" ;; esac ;;
+          *) case "/$path" in */$dir/*) owners="$rest" ;; esac ;;
+        esac
+        continue ;;
+    esac
     pat="${pat#/}"; pat="${pat#\*\*/}"
     # shellcheck disable=SC2254  # a CODEOWNERS pattern: matched as a glob on purpose
     case "$path" in $pat) owners="$rest" ;; esac
@@ -380,9 +394,12 @@ POLICY_VALIDATE_TOP='
      (select(((.reason // "") | type != "string") or ((.reason // "") | gsub("\\s"; "") == "")) | "exceptions.reason: needed (an exception without a reason does not count)") end)),
 '
 if [ -n "${TEAM_VALIDATE:-}" ]; then
-  _m='def common($at):'; TEAM_VALIDATE="${TEAM_VALIDATE/"$_m"/"$POLICY_VALIDATE_DEFS$_m$POLICY_VALIDATE_COMMON"}"
-  _m='  (select(has("version") and .version != 1)'; TEAM_VALIDATE="${TEAM_VALIDATE/"$_m"/"$POLICY_VALIDATE_TOP$_m"}"
-  unset _m
+  _m='def common($at):'; _n='  (select(has("version") and .version != 1)'
+  case "$TEAM_VALIDATE" in *"$_m"*"$_n"*|*"$_n"*"$_m"*) ;; *) TEAM_VALIDATE='"the policy keys cannot be checked: lib/x-policy.sh no longer matches lib/team.sh"' ;; esac
+  # Cut and join: bash 3.2 keeps the quotes of a quoted ${v/a/b} replacement as text.
+  TEAM_VALIDATE="${TEAM_VALIDATE%%"$_m"*}$POLICY_VALIDATE_DEFS$_m$POLICY_VALIDATE_COMMON${TEAM_VALIDATE#*"$_m"}"
+  TEAM_VALIDATE="${TEAM_VALIDATE%%"$_n"*}$POLICY_VALIDATE_TOP$_n${TEAM_VALIDATE#*"$_n"}"
+  unset _m _n
 fi
 
 # team doctor, per repo with a file (lib/team.sh): where the file is read from, its protection and CODEOWNERS.

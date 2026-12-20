@@ -71,6 +71,7 @@ x_apple_main() {
       local key issuer path; key="$(apple_get keyId)"; issuer="$(apple_get issuerId)"; path="$(apple_get keyPath)"
       [ -n "$key" ] && [ -n "$issuer" ] && [ -f "$path" ] || { echo "Not complete: deploys apple status" >&2; return 1; }
       printf '%s\n' -authenticationKeyPath "$path" -authenticationKeyID "$key" -authenticationKeyIssuerID "$issuer" ;;
+    -h|--help|help) echo "Usage: deploys apple [status|set team|key-id|issuer <value>|import-key <file.p8>|flags] [--json]" ;;
     *) die_usage "Usage: deploys apple [status|set team|key-id|issuer <value>|import-key <file.p8>|flags] [--json]" ;;
   esac
 }
