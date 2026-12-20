@@ -2,7 +2,7 @@
 # Round 57 (docs/IDEEN-57.md): schedule, nightly, price, group, lock and texts of the background commands.
 # A stand-in launchctl; no network, nothing is deployed.
 . "$(dirname "$0")/lib.sh"
-mkdir -p "$tmp/lc"; printf '#!/bin/bash\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"; export PATH="$tmp/lc:$PATH"
+mkdir -p "$tmp/lc"; printf '#!/bin/bash\n# print: the job is not loaded (job_off keeps the file of a job that is still loaded)\n[ "$1" != print ] || exit 113\nexit 0\n' > "$tmp/lc/launchctl"; chmod +x "$tmp/lc/launchctl"; export PATH="$tmp/lc:$PATH"
 
 # schedule: a named daily deploy also turns the interval one off (two jobs would both deploy).
 cli schedule every 1h >/dev/null 2>&1

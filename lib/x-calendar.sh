@@ -127,8 +127,9 @@ x_calendar_main() {
     if [ -n "$got" ]; then runs="$got"; else echo "Warning: the planned runs could not be read (deploys agenda); only the closed times are in the calendar." >&2; fi
   fi
   now="$(date +%s)"; off='{}'
+  [ "${DEPLOYS_TESTING:-}" != 1 ] || [ -z "${DEPLOYS_NOW:-}" ] || ! declare -F team_now >/dev/null || now="$(team_now)"   # a fixed clock in tests
   if [ -n "$tz" ]; then
-    off="$(calendar_offsets "$((now - 86400))" "$((days + 2))" "$tz")"
+    off="$(calendar_offsets "$((now - 86400))" "$((days + 3))" "$tz")"
     sw="$(calendar_switches "$tz" "$off")"
   fi
   if [ -n "$out" ]; then
