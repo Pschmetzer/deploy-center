@@ -966,6 +966,8 @@ for t in tests/providers/*.sh; do
   n="${t##*/}"
   ( env -u DEPLOYS_LIB -u DEPLOYS_CONFIG bash "$t" > "$pv/$n.out" 2>&1; echo $? > "$pv/$n.rc" ) &
   pids+=($!)
+  # Not all at once: that many suites together make the Mac slow and the tests flaky.
+  while [ "$(jobs -rp | wc -l)" -ge "${DEPLOYS_PARALLEL:-4}" ]; do sleep 0.2; done
 done
 wait "${pids[@]}"
 for t in tests/providers/*.sh; do

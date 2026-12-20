@@ -3,6 +3,7 @@
 brew "jq"
 brew "gh"
 brew "node"
+brew "python"
 brew "shellcheck"
 brew "actionlint"
 brew "ruff"
