@@ -865,6 +865,7 @@ Examples for scripts: [Use deploys in scripts: exit codes and JSON](https://depl
 | `DEPLOYS_RAILWAY_POLLS` | how often `railway deploy` looks for the new deployment (default 5) |
 | `RAILWAY_ENVIRONMENT` | the Railway environment a service stands for (default `production`, else the project's first) |
 | `DEPLOYS_RENDER_NAME_TTL` | seconds the Render name list is kept (default 60) |
+| `DEPLOYS_RENDER_ANY_SHA` | set to `1`: `render deploy --sha` also takes a commit that is not on the service's branch (default: refused) |
 | `DEPLOYS_NETLIFY_RULE_TTL` | seconds between two reads of a Netlify site's build rule (default 600) |
 | `DEPLOYS_HOOK_STORE` | `keychain` or `file`: where deploy hook URLs are kept (default: keychain on a Mac) |
 | `DEPLOYS_GITLAB_TIMEOUT` | seconds a `glab` call may take before it is asked again (default 60) |
