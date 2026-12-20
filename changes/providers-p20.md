@@ -1,0 +1,1 @@
+- `deploys price-radar` tells you when the host has changed its prices: the price of one Vercel build minute that the billing shows against the one you set (exit 1 if they differ by 5 percent or more). Read-only.

@@ -192,6 +192,7 @@ prepare
 preview
 preview-links
 price
+price-radar
 project-budget
 project-hygiene
 promise

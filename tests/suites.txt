@@ -135,6 +135,7 @@ tests/x-done-check-tests.sh tag:cli
 tests/x-effort-tests.sh tag:cli
 tests/x-emergency-tests.sh tag:cli
 tests/x-backup-check-tests.sh tag:cli
+tests/x-price-radar-tests.sh tag:cli
 tests/x-leak-check-tests.sh tag:cli
 tests/x-mail-check-tests.sh tag:cli
 tests/x-memo-tests.sh tag:cli
