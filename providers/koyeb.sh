@@ -106,13 +106,13 @@ koyeb_has() {
 
 koyeb_json() {
   local _KOYEB_KEY=""; _KOYEB_KEY="$(koyeb_key 2>/dev/null)" || _KOYEB_KEY=""
-  local out id d rows="" tmpd lim=4 n=0 pids=()
+  local out id act d lv rows="" tmpd lim=4 n=0 pids=()
   out="$(koyeb_services)" || die "Could not list Koyeb services"
   # The phase is the newest deployment's, not the service's: a service whose newest redeploy failed stays
   # HEALTHY while the old deployment serves. One call per service, four at a time (DEPLOYS_PARALLEL).
   tmpd="$(mktemp -d)"
   if declare -F parallel_limit >/dev/null; then lim="$(parallel_limit 4)"; fi
-  while IFS= read -r id; do
+  while IFS=$'\t' read -r id act; do
     [ -n "$id" ] || continue
     n=$((n + 1))
     # An odd id is not sent to the API; the row says so instead of looking like a service that was never asked.
@@ -120,12 +120,19 @@ koyeb_json() {
     (
       if d="$(koyeb_call GET "/deployments?service_id=$id&limit=1" 2>&1)" \
         && printf '%s' "$d" | jq -e '.deployments | type == "array"' >/dev/null 2>&1; then
-        printf '%s' "$d" | jq -c --arg i "$id" '{id:$i, dep:(.deployments[0] // null)}'
+        # What is live is the service's active deployment, not the newest one: a failed redeploy is newest while the old one serves.
+        lv=null
+        if [ -n "$act" ] && [ "$act" != "$(printf '%s' "$d" | jq -r '.deployments[0].id // ""')" ]; then
+          if koyeb_valid "$act" && lv="$(koyeb_call GET "/deployments/$act" 2>/dev/null)" && printf '%s' "$lv" | jq -e '.deployment' >/dev/null 2>&1; then
+            lv="$(printf '%s' "$lv" | jq -c '.deployment')"
+          else lv='"unreadable"'; fi
+        fi
+        printf '%s' "$d" | jq -c --arg i "$id" --argjson lv "$lv" '{id:$i, dep:(.deployments[0] // null), live:$lv}'
       else jq -nc --arg i "$id" --arg e "$d" '{id:$i, dep:null, err:$e}'; fi > "$tmpd/$n"
     ) &
     pids+=("$!")
     par_room "$lim"
-  done < <(printf '%s' "$out" | jq -r '.services[].id // empty')
+  done < <(printf '%s' "$out" | jq -r '.services[] | select(.id) | [.id, (.active_deployment_id // "")] | @tsv')
   # ${pids[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   wait ${pids[@]+"${pids[@]}"}
   rows="$(cat "$tmpd"/* 2>/dev/null)" || rows=""; rm -rf "$tmpd"
@@ -139,8 +146,9 @@ koyeb_json() {
          repo:null, ref:null, domain:null, url:null,
          dashboardUrl:("https://app.koyeb.com/services/" + $s.id),
          lastAt:((($d.created_at) // $s.updated_at // $s.created_at) | t), lastState:(($d.status) // $s.status // null),
-         lastSha:($d.metadata.trigger.git.sha // null), lastMsg:($d.metadata.trigger.git.message // null), liveId:($s.active_deployment_id // null),
-         fetchError:($x.err // null),
+         lastSha:(($x.live | if type == "object" then . elif . == "unreadable" then {} else $d end) | .metadata.trigger.git.sha // null),
+         lastMsg:(($x.live | if type == "object" then . elif . == "unreadable" then {} else $d end) | .metadata.trigger.git.message // null), liveId:($s.active_deployment_id // null),
+         fetchError:($x.err // (if $x.live == "unreadable" then "could not read which deployment is live" else null end)),
          phase:(if $x.err then null else ((($d.status) // $s.status // null) | phase) end),
          latestId:(($d.id) // $s.latest_deployment_id // null)}]
     | sort_by(.name | ascii_downcase)'

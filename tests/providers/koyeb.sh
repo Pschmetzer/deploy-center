@@ -33,6 +33,8 @@ expect "json: phases from the newest deployment" "$(koyeb_json | jq -c 'map({(.n
 expect "json: id, dashboard and the newest deployment" "$(koyeb_json | jq -r '.[] | select(.name == "alpha") | "\(.id) \(.dashboardUrl) \(.latestId)"')" "svc-alpha https://app.koyeb.com/services/svc-alpha dep-alpha-3"
 expect "json: a service without a state has no phase" "$(koyeb_json | jq -c '.[] | select(.name == "delta") | [.phase, .fetchError]')" "[null,null]"
 expect "json: a service without any deployment is not deployable" "$(koyeb_json | jq -c 'map({(.name): .deployable}) | add')" '{"alpha":true,"beta":true,"delta":false,"gamma":true}'
+expect "json: lastSha is the active deployment, not a failed newest one" "$(koyeb_json | jq -c '.[] | select(.name == "gamma") | [.lastSha, .lastMsg, .latestId, .liveId, .fetchError]')" '["900d001","good change","dep-gamma-2","dep-gamma-1",null]'
+expect "json: an active deployment that cannot be read is no sha and says so" "$(koyeb_json | jq -c '.[] | select(.name == "alpha") | [.lastSha, .fetchError]')" '[null,"could not read which deployment is live"]'
 expect "json: nothing counts as auto" "$(koyeb_json | jq -c 'map(.auto) | unique')" "[null]"
 # A service with an odd id is not asked about, and its row says so.
 koyeb_services() { echo '{"services":[{"id":"a/b","name":"odd","status":"HEALTHY"}]}'; }
