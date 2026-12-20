@@ -1,0 +1,1 @@
+- Docs: the command line and team pages now match the code (exit codes, speed mode never deploys by default, what a Mac can only tighten, which roles and team features the iPhone app really applies).

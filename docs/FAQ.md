@@ -158,7 +158,7 @@ Not always, and it differs per host. On Netlify and Cloudflare Pages the switch 
 Only if you turn it on. `deploys prs` keeps your open pull requests free of merge conflicts: it merges the base branch into a conflicting branch, with Claude Code when git cannot do it alone, and lets GitHub bring branches that are behind up to date. Merging green pull requests is a separate switch (`deploys prs set autoMerge on`). Both are off until you turn them on. [PRS.md](PRS.md)
 
 ## What is the speed mode?
-`deploys speed on`, or the bolt in the main window, is for a backlog of many pull requests: it runs the PR rounds without the five-minute pause, in parallel. After a round that merged something it deploys the changed projects and lets Autofix work on failed builds; `deploys speed set deploy off` and `deploys speed set autofix off` switch those parts off. It is off by default. [PRS.md](PRS.md)
+`deploys speed on`, or the bolt in the main window, is for a backlog of many pull requests: it runs the PR rounds without the five-minute pause, in parallel. After a round that merged something it lets Autofix work on failed builds (`deploys speed set autofix off` switches that off); it deploys the changed projects only with `deploys speed set deploy on`, which is off by default. It is off by default. [PRS.md](PRS.md)
 
 ## Where are my Claude accounts kept?
 Each account you add for these functions is its own folder under `claude-profiles/` in Deploy Center's settings folder, with mode 700. `deploys prs claude remove <name>` signs it out and deletes the folder. [SECURITY.md](../SECURITY.md#keys-and-secrets)

@@ -77,8 +77,10 @@ after a deploy, deploy windows). This file only says what they are.
 At the top it holds for every project of the repo, under `projects.<name>` for one. Freezes add up: one in
 `overrides.json` on your Mac closes more, and nothing lifts one from the shared file. Inside a freeze, `deploys
 deploy`, `deploy-changed`, scheduled deploys and the app refuse with the reason and the end; `--force "why"` goes
-through and is journaled, like a closed window. `deploys freeze-breaches` lists production deploys the journal shows
-inside a freeze without such a `--force` (from the host's dashboard, a git push or a Mac that did not read the file).
+through and is journaled, like a closed window. `deploys freeze-breaches` (in the repo, or with
+`--file`) lists production deploys and rollbacks the journal shows inside a freeze of that file. One with a `--force` in
+the 6 hours before counts as break-glass and is listed apart; the others came from the host's dashboard, a git push or a
+Mac that did not read the file.
 
 `"freezeExempt": true` under `projects.<name>` lifts the freeze at the top of the same file for that project, for a page
 of docs that may go live in a freeze. A freeze in its own entry, in another file or in `overrides.json` still holds; on
@@ -103,7 +105,8 @@ See [Change management](CHANGE-MANAGEMENT.md) for the whole process.
 `deploys release-train` (in the repo, or with `--file`) lists the next departures; one inside a top-level `freeze` of
 the same file is shown as skipped, with the reason. Without `projects` every project of the file that is not ignored
 rides along. It only shows: nothing deploys on its own, a train leaves when someone runs `deploys deploy`. The iPhone
-app reads the same key with the same rules (`ios/App/ReleaseTrain.swift`, tested against the same cases).
+app's code has the same rules (`ios/App/ReleaseTrain.swift`, tested against the same cases), but no screen of the
+app shows the train yet.
 
 ### What the iPhone app may do
 
@@ -173,7 +176,8 @@ host is not shown.
 - every repo in `~/.config/deploys/vercel-repos.json` (remembered when auto-deploy was turned off),
 - the repo of a Render service, when it is deployed,
 - every repo you add: `deploys team add owner/repo`. A new teammate starts here. The file maps
-  the team's projects to their repos, so they can deploy without disconnecting anything first.
+  the team's projects to their repos, so they can deploy without disconnecting anything first,
+- every repo named in `overrides.json` under `projects.<name>.repo`.
 
 Each file is read with `gh api repos/<repo>/contents/deploy-center.json` and kept for ten minutes
 in `~/.config/deploys/team-cache/`. If GitHub cannot be reached, the saved copy is used and
@@ -193,11 +197,17 @@ Lowest first. A later layer wins:
 4. this Mac: `vercel-repos.json` (repo, branch), `ignored.json`, `window.json`, then
    `overrides.json` (same shape as the repo file, for this Mac only)
 
-Two exceptions. This Mac can only **tighten** these:
+The exceptions: these can only be **tightened** on this Mac, never loosened.
 
-- `approvals`: a local number counts only if it is higher. To get past a missing approval, use
-  `--force "reason"`, which is journaled.
-- `observers`: all lists are joined. A Mac can add names but not remove them.
+- `approvals`, `approvalsByDay`, `approvalsFromGroups`: a local number counts only if it is higher. To get past a
+  missing approval, use `--force "reason"`, which is journaled.
+- `approvalsValidHours`: only shorter. `requireRollbackPlan`: only on, or fewer days.
+- `dismissStale`, `membersOnly`, `approvalComment`, `blockOnChangesRequested` and the `true`/`false` rules under
+  [More rules](#more-rules): only on.
+- `iphone`: only turn phone deploys or rollbacks off, ask for biometrics, or set `approvals`.
+- `observers`, `freeze`, `quietDays`: they add up. A Mac can add to them but not remove.
+
+`freezeExempt`, `hotfixApprovals`, `production` and `approverGroups` in this Mac's files are ignored.
 
 `deploys ignore <p> --undo` on a project the team file ignores writes `"ignored": false` to
 `overrides.json`, so this Mac counts it again.
@@ -228,8 +238,7 @@ never from another branch) and let the team admins own the file:
 ```
 
 With "Require review from Code Owners" in the branch protection, no rule changes without an admin. `deploys team doctor`
-says when the default branch is not protected or no CODEOWNERS line covers the file (`--json` for scripts), and the
-iPhone app warns the same way. A pull request that changes the file can be checked with `deploys team validate` in CI
+says when the default branch is not protected or no CODEOWNERS line covers the file (`--json` for scripts). A pull request that changes the file can be checked with `deploys team validate` in CI
 ([integrations/action/examples/team-lint.yml](../integrations/action/examples/team-lint.yml)); `deploys policy diff`
 shows what the change does for which project.
 
@@ -244,7 +253,8 @@ shows what the change does for which project.
 | `requireTicket`, `cooldownMinutes` | yes, for a production deploy (`--ticket OPS-123`; `deploys change`) | `requireTicket`: yes |
 | `previewPolicy`, `rollbackPolicy`, `bulkPolicy`, `exceptions` | `deploys policy explain` | yes ([POLICY.md](POLICY.md)) |
 | `--force "reason"` past a missing approval or the window | yes, in the team journal | no: the iPhone never overrides |
-| `health`, `checks`, `groups`, `releaseTrain` | yes | shown, where the app shows them |
+| `health`, `checks`, `groups` | yes | shown, where the app shows them |
+| `releaseTrain` | yes | not yet |
 | `hotfixApprovals`, `requireCodeOwner`, `production` | `hotfixApprovals`, `requireCodeOwner`: yes | not yet |
 | The company's MDM settings | no | yes, and they only tighten |
 
@@ -293,7 +303,7 @@ Each of these counts once per person:
 - **An approving PR review** on a pull request the commit belongs to. Only that person's newest
   review counts. An approval later changed to "changes requested" does not count.
 - **The label `deploy-approved-by:<login>`** on that pull request, or on an open issue whose title
-  or body names the commit (its first 7 characters). It counts only if `<login>` added the label
+  or body names the commit (at least its first 12 characters). It counts only if `<login>` added the label
   themself; this is read from the issue's events. Anyone can create a label with someone else's
   name in it, so that alone proves nothing. Use this for commits that came without a PR.
 
@@ -308,7 +318,7 @@ Approvals for shop-web at 3f2a9c1 (acme/shop:deploy-center.json):
   Found none. Your own reviews and labels do not count.
   Any of these counts:
     - an approving review on PR #42 (https://github.com/acme/shop/pull/42)
-    - the label deploy-approved-by:<their login> on that PR, or an open issue in acme/shop that names 3f2a9c1, added by that person
+    - the label deploy-approved-by:<their login> on that PR, or an open issue in acme/shop that names 3f2a9c1d84b7, added by that person
   Or, deliberately: deploys deploy shop-web --force "reason" (written to the team journal)
 Error: shop-web needs 1 approval(s) from someone other than you (a-login) before 3f2a9c1 goes live.
 ```
@@ -478,8 +488,8 @@ rights away, remove them from the team in your directory.
   When the teams cannot be read (a token without `read:org`), only the login's own role counts: fail closed. The
   iPhone app's device management (`role`) can lower the role, never raise it.
 - `phoneUsers`: only these logins deploy from the iPhone app; everyone else can look.
-- `requireSignedCommits`: a production deploy waits while commits that GitHub does not show as verified wait to go
-  live.
+- `requireSignedCommits` (top level): a production deploy is refused when GitHub does not show the commit to be deployed
+  as verified.
 - `allowedWebhookHosts`: the hosts the repos' webhooks may send to; `deploys repo-access` names the others.
 
 `deploys team whoami` (or `deploys identity`) shows your login, your teams, the role they give, and whether you may
@@ -500,6 +510,9 @@ deploy from a phone or force past a rule. Teams are kept an hour.
 A member of a `breakGlassTeams` team may break glass too. Observers are viewers whatever their role.
 `scripts/check-roles.py` checks that this table and the iPhone app's (`ios/App/Roles.swift`) agree.
 
+The iPhone app applies these roles. The Mac (`deploys`) does not refuse a viewer's deploy: it knows observers, and
+`breakGlassTeams` for `--force`. Without `breakGlassTeams`, whoever may deploy may also `--force`.
+
 ### Why each point of `deploys org-hygiene`
 
 | Point | Why |
@@ -517,7 +530,8 @@ Each of these is off until `deploy-center.json` names it, at the top or per proj
 has them all). Each only holds a production deploy back, and each is checked by `deploys deploy` before anything starts
 (`lib/teampolicy.sh`). `--force "why"` goes past every one of them and writes the rule and the reason to the team journal;
 a refusal is in the journal as `skipped`. What a rule cannot read (GitHub down, no access to the alerts) counts as not
-met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` ones on, never off.
+met: it fails closed. This Mac's `overrides.json` can turn the `true`/`false` ones on, never off
+(`production` is ignored there).
 
 | Key | Holds a production deploy back when |
 |---|---|
@@ -585,11 +599,14 @@ through every rule like any other, except the approval when the file allows it.
 
 ## A day with Deploy Center
 
-- **Morning:** the morning note says what waits for your approval; the admin overview shows rules, keys and alerts.
-- **Deploying:** the dialog names the environment and who else is deploying the same project right now.
+- **Morning:** `deploys morning` sums up the night: deployed, failed, merged and what waits to go live.
+- **Deploying:** approvals, freeze and window are checked before anything starts (see
+  [From approval to deploy](#from-approval-to-deploy-step-by-step)).
 - **Freeze:** `deploys freeze ics` puts the freezes and quiet days into everyone's calendar.
-- **Handover:** the handover note lists open approvals, exceptions, the running freeze and the next window.
-- **Evening:** the evening note names any break-glass of the day; `deploys team ack` closes it with a note.
+- **Handover:** `deploys handover` lists failures, notes, counts and the next deploy window; the iPhone's hand-over note
+  (in Insights) lists what failed, waits or is building, and the open incidents.
+- **Evening:** `deploys evening` gives the day's figures; `deploys team ack` adds a note to a forced deploy in this Mac's
+  team journal.
 
 ## Groups
 
@@ -615,7 +632,7 @@ or `standard`, as `deploys cab` sorts them) goes into `class`, `DEPLOYS_TICKET` 
 as `CHG-1234`) into `ticket`.
 
 Where a start came from is in `source`: `DEPLOYS_SOURCE` when it is set, one short word in lower case. The MCP
-server sets `mcp`, the VS Code extension `vscode`, Raycast `raycast` and the GitHub Action `action`; a script of
+server sets `mcp`, the VS Code extension `vscode`, Raycast `raycast`, the GitHub Action `action` and the `gh` extension `gh`; a script of
 yours can set its own (`DEPLOYS_SOURCE=nightly deploys deploy-changed --yes`). Without it, no `source`.
 
 `deploys history <project>` has a BY column where the platform says who started a deploy: Vercel (the user, or the
@@ -623,8 +640,9 @@ commit author GitHub names for a push) and Netlify (the committer).
 
 ## Incidents
 
-On the Mac, `deploys incident start "<what is wrong>" [--rollback <project>] --yes` closes deploys, can roll one project
-back, writes a journal line and a postmortem template; `deploys incident end --yes` opens deploys again.
+On the Mac, `deploys incident start "<what is wrong>" [--rollback <project>] [--project <project>] --yes` closes
+deploys, can roll one project back and writes a postmortem template, and a journal line when a project is named;
+`deploys incident end --yes` opens deploys again.
 
 On the iPhone, a failed project offers **Start an incident** in its details. The incident keeps a timeline on the phone:
 when the failure was noticed, the start (with the last good deploy), rollbacks and deploys started from the app, notes,
@@ -646,9 +664,9 @@ and a Focus (as a time-sensitive notification), until the rota hands over. The M
 
 An agency keeps several clients apart with what is already there, and the iPhone groups by client:
 
-- **Accounts.** One Vercel team or Render workspace per client, each with its own key and label ("Client North"). A
-  client whose contract ended is marked ended: its account is not read any more and its audit lines stay. Deleting its
-  data removes its keys, history and client labels, and gives a short report of what went (never a key).
+- **Accounts.** One Vercel team or Render workspace per client, each with its own key and label ("Client North"). To
+  stop reading a former client, remove its accounts. The app's code already has rules for an ended client
+  (`ios/App/TenantAccounts.swift`), but no screen marks a client ended yet.
 - **Which client a project belongs to.** The cost center of `deploys cost-centers set <project> <client>` on the Mac is
   the client; it comes to the iPhone with the feed. On the iPhone, **Client …** in a project's menu sets a label that
   wins over it, for an account that holds several clients. The label stays on that iPhone.
@@ -657,8 +675,8 @@ An agency keeps several clients apart with what is already there, and the iPhone
   leaves it out). That is also the screen for a meeting with a client: nothing of another client shows. A client can
   ask for Face ID before its projects show (hold its row). The row warns when the same project name is under two
   clients. While names are hidden, the row is hidden too.
-- **Reports.** The report for one client holds only that client's deploys, without other clients' projects, owners,
-  cost centers or accounts. `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys).
+- **Costs and reports.** `deploys cost-centers` splits Vercel's build charges by client (or, for Render, the deploys).
+  The app's code can build a report of one client's deploys alone (`ios/App/Tenants.swift`), but no screen offers it yet.
 - **Freeze and approvals per client.** Each client's repo has its own `deploy-center.json`: its `freeze`, `window` and
   `approvals` hold for its projects only, and approvals are reviews by people with access to that client's repo. The
   client's contact goes into `contactUrl`.
@@ -697,7 +715,7 @@ same sample again; `README.txt` lists every file with its SHA-256.
 | `team-repos` | `~/.config/deploys/` | repos added with `deploys team add` |
 | `readonly` | `~/.config/deploys/` | present: observer mode |
 | `team-cache/` | `~/.config/deploys/` | the shared files, ten minutes; your GitHub login, an hour |
-| `team-journal.jsonl` | `~/.config/deploys/` | approved and forced deploys |
+| `team-journal.jsonl` | `~/.config/deploys/` | approved and forced deploys, asks and follow-up notes |
 
 `lib/team.sh` sits next to the `deploys` script and is bundled with the app. A copy of the
 script without it still deploys, without the shared config and the two-person rule. Observer

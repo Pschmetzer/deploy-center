@@ -160,7 +160,7 @@ Nicht immer, und es hängt vom Anbieter ab. Bei Netlify und Cloudflare Pages sto
 Nur, wenn du es einschaltest. `deploys prs` hält deine offenen Pull Requests frei von Merge-Konflikten: Es führt die Basis-Branch in einen konfliktierenden Branch, mit Claude Code, wenn git es allein nicht schafft, und lässt GitHub Branches, die zurückliegen, auf den neuesten Stand bringen. Grüne Pull Requests zu mergen ist ein eigener Schalter (`deploys prs set autoMerge on`). Beides ist aus, bis du es einschaltest. [PRS.de.md](PRS.de.md)
 
 ## Was ist der Speed-Modus?
-`deploys speed on` oder der Blitz im Hauptfenster ist für einen Rückstau vieler Pull Requests gedacht: Er läuft die PR-Runden ohne die fünfminütige Pause, parallel. Nach einer Runde, die etwas gemergt hat, deployt er die geänderten Projekte und lässt Autofix fehlgeschlagene Builds bearbeiten; `deploys speed set deploy off` und `deploys speed set autofix off` schalten diese Teile aus. Standardmäßig ist er aus. [PRS.de.md](PRS.de.md)
+`deploys speed on` oder der Blitz im Hauptfenster ist für einen Rückstau vieler Pull Requests gedacht: Er läuft die PR-Runden ohne die fünfminütige Pause, parallel. Nach einer Runde, die etwas gemergt hat, lässt er Autofix fehlgeschlagene Builds bearbeiten (`deploys speed set autofix off` schaltet das aus); die geänderten Projekte deployt er nur mit `deploys speed set deploy on`, das standardmäßig aus ist. Standardmäßig ist er aus. [PRS.de.md](PRS.de.md)
 
 ## Wo liegen meine Claude-Konten?
 Jedes Konto, das du für diese Funktionen hinzufügst, ist ein eigener Ordner unter `claude-profiles/` im Einstellungsordner von Deploy Center, Rechte 700. `deploys prs claude remove <name>` meldet es ab und löscht den Ordner. [SECURITY.md](../SECURITY.md#keys-and-secrets)

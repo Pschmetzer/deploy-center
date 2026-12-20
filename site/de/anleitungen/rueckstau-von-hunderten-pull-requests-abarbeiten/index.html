@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="Deploy Center">
 <meta property="og:locale" content="de_DE">
 <meta property="article:author" content="https://deploycenter.app/">
-<meta property="article:modified_time" content="2026-12-18">
+<meta property="article:modified_time" content="2026-12-21">
 <meta property="article:published_time" content="2026-12-13">
 <meta property="og:title" content="Rückstau von Hunderten Pull Requests abarbeiten · Deploy Center">
 <meta property="og:description" content="Der Speed-Modus mergt Pull Requests in parallelen Runden ohne Pause, ein Worker je Repo, und deployt dann einmal. Starten, Mac nutzbar halten, abschalten.">
@@ -51,7 +51,7 @@
   "url": "https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/",
   "mainEntityOfPage": "https://deploycenter.app/de/anleitungen/rueckstau-von-hunderten-pull-requests-abarbeiten/",
   "datePublished": "2026-12-13",
-  "dateModified": "2026-12-18",
+  "dateModified": "2026-12-21",
   "inLanguage": "de",
   "image": "https://deploycenter.app/img/og.png",
   "author": {
@@ -83,7 +83,7 @@
     "name": "Deployt der Speed-Modus?",
     "acceptedAnswer": {
      "@type": "Answer",
-     "text": "Ja, nach einer Runde, die etwas gemergt hat, außer du führst deploys speed set deploy off aus. Er nutzt deploy-changed --yes --skip-failed, ein Projekt mit gescheitertem neuestem Build bleibt also draußen."
+     "text": "Nur wenn du es mit deploys speed set deploy on einschaltest (standardmäßig aus). Dann nutzt er nach einer Runde, die etwas gemergt hat, deploy-changed --yes --skip-failed, ein Projekt mit gescheitertem neuestem Build bleibt also draußen."
     }
    },
    {
@@ -167,8 +167,8 @@
 <main id="main" class="wrap narrow"><article>
 <p class="crumbs"><a href="/de/">Startseite</a> › <a href="/de/anleitungen/">Anleitungen</a></p>
 <h1>Rückstau von Hunderten Pull Requests abarbeiten: der Speed-Modus</h1>
-<p class="answer"><code>deploys speed on</code> (oder der Blitz im Kopf des Hauptfensters) ersetzt den Pull-Request-Durchlauf alle 5 Minuten durch Runden ohne Pause. GitHub wird je Runde einmal gelesen, und jedes Repo mit Arbeit bekommt einen eigenen Worker, so viele gleichzeitig, wie der Mac Kerne hat. Nach einer Runde, die etwas gemergt hat, läuft <code>deploy-changed --yes --skip-failed</code>, außer du setzt <code>speed set deploy off</code>. Standard ist aus, und <code>prs set autoMerge</code> und <code>autoResolve</code> entscheiden weiter, was ein Worker darf.</p>
-<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-18">18. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
+<p class="answer"><code>deploys speed on</code> (oder der Blitz im Kopf des Hauptfensters) ersetzt den Pull-Request-Durchlauf alle 5 Minuten durch Runden ohne Pause. GitHub wird je Runde einmal gelesen, und jedes Repo mit Arbeit bekommt einen eigenen Worker, so viele gleichzeitig, wie der Mac Kerne hat. Nach einer Runde, die etwas gemergt hat, läuft <code>deploy-changed --yes --skip-failed</code> nur, wenn du <code>speed set deploy on</code> setzt. Der Speed-Modus ist standardmäßig aus, und <code>prs set autoMerge</code> und <code>autoResolve</code> entscheiden weiter, was ein Worker darf.</p>
+<p class="meta">Zuletzt aktualisiert am <time datetime="2026-12-21">21. Dezember 2026</time> · von Patrick Schmetzer, Autor von Deploy Center</p>
 <p class="langnote"><a href="/guides/clear-a-backlog-of-hundreds-of-pull-requests/" hreflang="en" lang="en">English version</a></p>
 
 <h2 id="start">1. Starten</h2>
@@ -182,7 +182,7 @@ deploys speed status                 # Merges pro Minute, Deploys, die Last</cod
 deploys speed set loadguard on       # ein Viertel der Worker, solange der Mac überlastet ist
 deploys speed focus on --yes         # Claude und Terminal-Sessions beenden, bis der Rückstau weg ist
 deploys speed focus off              # sie jetzt wieder öffnen</code></pre>
-<p>Eine Runde wartet, solange Speicher oder Swap knapp sind oder die Last über 90 % der Kerne liegt. Mit dem Lastwächter verlassen Konflikte diesen Mac (an die Claude-Routine, wenn sie eingerichtet ist, sonst warten sie), bis <code>deploys perf</code> wieder grün meldet. <code>focus</code> gibt beschäftigten Sessions bis zu 3 Minuten, ihren Zug zu beenden; Transkripte und Dateien bleiben, und <code>claude --resume</code> setzt sie fort.</p>
+<p>Eine Runde wartet, solange Speicher oder Swap knapp sind; eine hohe CPU-Last allein hält das Mergen nie auf. Mit dem Lastwächter verlassen Konflikte diesen Mac (an die Claude-Routine, wenn sie eingerichtet ist, sonst warten sie), bis <code>deploys perf</code> wieder grün meldet. <code>focus</code> gibt beschäftigten Sessions bis zu 3 Minuten, ihren Zug zu beenden; Transkripte und Dateien bleiben, und <code>claude --resume</code> setzt sie fort.</p>
 <h2 id="stop">3. Von selbst ein- und ausschalten lassen</h2>
 <pre tabindex="0" role="region" aria-label="Codebeispiel: Von selbst ein- und ausschalten lassen"><code class="language-bash">deploys speed auto on --threshold 50 # von selbst an ab 50 mergebaren Pull Requests
 deploys speed log --follow           # was jede Runde tut
@@ -190,7 +190,7 @@ deploys speed off                    # zurück zu einem Durchlauf alle 5 Minuten
 <p>Der Automodus schaltet Speed unter der Hälfte der Schwelle wieder aus. <code>speed status --json</code> trägt den Zustand, und die Mac-App zeigt ihn als Blitz. Focus öffnet die Apps wieder, sobald der Rückstau 0 ist. Mehr steht in der <a href="/de/docs/prs/">Pull-Request-Doku</a>.</p>
 
 <h2 id="faq">Fragen</h2>
-  <details><summary>Deployt der Speed-Modus?</summary><p>Ja, nach einer Runde, die etwas gemergt hat, außer du führst <code>deploys speed set deploy off</code> aus. Er nutzt <code>deploy-changed --yes --skip-failed</code>, ein Projekt mit gescheitertem neuestem Build bleibt also draußen.</p></details>
+  <details><summary>Deployt der Speed-Modus?</summary><p>Nur wenn du es mit <code>deploys speed set deploy on</code> einschaltest (standardmäßig aus). Dann nutzt er nach einer Runde, die etwas gemergt hat, <code>deploy-changed --yes --skip-failed</code>, ein Projekt mit gescheitertem neuestem Build bleibt also draußen.</p></details>
   <details><summary>Mergt er Pull Requests, die ich nicht erlaubt habe?</summary><p>Nein. Er tut nur, was <code>prs set autoMerge</code> und <code>autoResolve</code> erlauben, in den Repos, die <code>prs allow</code> und <code>prs deny</code> übrig lassen.</p></details>
   <details><summary>Was passiert mit dem normalen Durchlauf?</summary><p>Die Runde hält die globale Sperre, also wartet der 5-Minuten-Durchlauf. <code>deploys speed off</code> entfernt den launchd-Job, und der normale Durchlauf übernimmt.</p></details>
 
