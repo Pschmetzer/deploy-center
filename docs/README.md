@@ -68,6 +68,7 @@ Deutsch: [README.de.md](README.de.md).
 | [GITHOSTS.md](GITHOSTS.md) | Adding a git host (Bitbucket, Gitea, …): the repo slug, the functions, the tests |
 | [../README-CLI.md](../README-CLI.md) | The CLI on its own: install on Linux, WSL and in CI, keys, Docker |
 | [GOOD-FIRST-ISSUES.md](GOOD-FIRST-ISSUES.md) | Small tasks for a first pull request |
+| [LISTED-IN.md](LISTED-IN.md) | Awesome lists and directories that list Deploy Center |
 | [../examples/](../examples/) | Deploying without a Mac (CI) |
 
 ## The app's Settings

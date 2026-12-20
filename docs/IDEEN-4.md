@@ -50,7 +50,7 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 34. **`workflow_hits` liest Workflows ohne Seitenwechsel und ohne Unterordner** (`contents/.github/workflows` listet bis 1000, ok; aber `grep` auf Kommentarzeilen ignoriert Kommentarzeilen nur mit `#` am Zeilenanfang, nicht am Zeilenende). Vermutung, nicht getestet: kann Treffer in auskommentierten Zeilen melden.
 35. ✅ (`deploys completion install`) **`completion` verlangt `eval` im Profil,** `compadd` ohne Beschreibungen. `deploys completion --install` schreibt die Datei nach `~/.zsh/completions`.
 36. ✅ (Regel in CONTRIBUTING.md) **`die` in `$(…)` beendet nur die Unterschale.** Es klappt heute, weil `set -e` auf der reinen Zuweisung (`id="$(render_id_of …)"`) greift. Sobald jemand `local x="$(…)"` oder `echo "$(…)"` schreibt, schluckt das den Fehler (so ein Muster gibt es im Skript noch nicht, geprüft per grep). Regel in CONTRIBUTING und `shellcheck`-Warnstufe (SC2155) als Schutz.
-37. **Fehlermeldungen sind englisch und kommen roh in die App** (`HTTP 401: {…}` als JSON-Text). Die App kennt keine Fehlernummern. Klartext-Mapping: 401 → „Anmeldung abgelaufen“, 404 → „gibt es nicht mehr“, 429 → „Limit erreicht, gleich nochmal“.
+37. ✅ **Fehlermeldungen sind englisch und kommen roh in die App** (`HTTP 401: {…}` als JSON-Text). Die App kennt keine Fehlernummern. Klartext-Mapping: 401 → „Anmeldung abgelaufen“, 404 → „gibt es nicht mehr“, 429 → „Limit erreicht, gleich nochmal“.
 38. **`DEPLOYS_CONFIG` ist nur eine Umgebungsvariable.** Für Tests praktisch, für zwei Konten (Privat/Firma) wäre `--profile work` bequemer; je Profil eigener Schlüsselbund-Eintrag und eigene Vercel-Team-ID.
 39. ◐ (nur --platform) **`deploys changed --since 6h`** und **`--platform render`** als Filter, damit Skripte nicht jq-Gymnastik brauchen.
 40. **`deploys json` für alles** (ein Aufruf für beide Plattformen, wie die App ihn bräuchte statt zweier getrennter Prozesse mit doppelter GitHub-Last).
@@ -208,6 +208,6 @@ Keine Projektnamen aus dem Screenshot, weil das Repo öffentlich ist.
 1. ✅ **A1, A2, A4:** App in der Menüleiste zeigt sonst veraltete Kosten, Störungen und Stände.
 2. **A3, A12, A13:** Warteschlange und Doppelstart – kostet direkt Geld.
 3. **D59–D62:** Plural-Fehler, Zeilen nach Repo gruppieren, weniger Abzeichen. Sieht man sofort im Screenshot.
-4. **B23, B37:** Rate-Limits und verständliche Fehler.
+4. ✅ **B23, B37:** Rate-Limits und verständliche Fehler.
 5. **E84 (Ersparnis) und F95 (Tagesabschluss):** das Versprechen der App sichtbar machen.
 6. **H148, H149:** Tests für die Zahlen, bevor weiter umgebaut wird.

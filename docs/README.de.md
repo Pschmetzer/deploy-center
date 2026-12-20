@@ -58,6 +58,7 @@ sind mit *(englisch)* markiert.
 | [GITHOSTS.de.md](GITHOSTS.de.md) | Einen Git-Host hinzufügen (Bitbucket, Gitea, …): Repo-Slug, Funktionen, Tests |
 | [../README-CLI.de.md](../README-CLI.de.md) | Die CLI für sich: Installation unter Linux, WSL und in CI, Schlüssel, Docker |
 | [GOOD-FIRST-ISSUES.de.md](GOOD-FIRST-ISSUES.de.md) | Kleine Aufgaben für einen ersten Pull Request |
+| [LISTED-IN.md](LISTED-IN.md) | Awesome-Listen und Verzeichnisse, in denen Deploy Center steht (nur Englisch) |
 | [../examples/README.de.md](../examples/README.de.md) | Deployen ohne Mac (CI) |
 | [../integrations/README.de.md](../integrations/README.de.md) | Die Erweiterungen: Prompt, Raycast, Alfred, SwiftBar, Editoren, Benachrichtigungen und mehr |
 | [IDEAS.md](IDEAS.md) *(englisch)* | Fixes und Ideen aus dem Lesen des ganzen Repos, mit Aufwand, Nutzen und dem Pull Request dazu |
