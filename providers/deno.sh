@@ -223,7 +223,7 @@ deno_rollback_target() {
 # deno_rollback <project> [deployment id]: promote the earlier deployment to production (the same redeploy a start uses,
 # with an old deployment). Without an id, the one deno_rollback_target names.
 deno_rollback() {
-  local p="${1:-}" id="${2:-}" out
+  local p="${1:-}" id="${2:-}" out lock=""
   deno_config_ok
   deno_valid "$p" || die "Deno Deploy: \"$p\" is not a project name"
   if [ -z "$id" ]; then id="$(deno_rollback_target "$p" | jq -r .id)" || exit 1
@@ -233,7 +233,8 @@ deno_rollback() {
     [ "$(printf '%s' "$out" | jq -r '.status // empty')" = success ] || die "Deno Deploy: deployment $id did not succeed; it cannot go live"
   fi
   deno_valid_id "$id" || die "Deno Deploy: odd deployment id \"$id\""
-  out="$(deno_call POST "/deployments/$id/redeploy" '{"production":true}' 2>&1)" || die "Deno Deploy: could not roll $p back: $out"
+  if declare -F start_lock >/dev/null; then lock="$(start_lock "deno-$p")" || exit 1; fi
+  out="$(start_post deno_call POST "/deployments/$id/redeploy" '{"production":true}' 2>&1)" || { start_unlock "$lock"; die "Deno Deploy: could not roll $p back: $out"; }
   printf '%s' "$out" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1 || die "Deno Deploy answered without a deployment for the rollback of $p"
   printf '%s' "$out" | jq -c --arg b "$id" "$DENO_JQ"'{id:.id, state:(.status // "pending"), phase:((.status // "pending") | phase), message:"Deno Deploy: \($b) is going back to production"}'
 }
@@ -282,10 +283,10 @@ deno_deploy_json() {
     die "Deno Deploy: $p has no deployment of its production branch $br, only of other branches. If production is another branch: {\"branches\":{\"$p\":\"<branch>\"}} in $f"
   fi
   deno_valid_id "$newest" || { rm -f "$lock"; die "Deno Deploy: odd deployment id \"$newest\""; }
-  if ! out="$(deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
-    rm -f "$lock"; die "Deno Deploy: redeploying $p failed: $out $(start_note "$out")"
+  if ! out="$(start_post deno_call POST "/deployments/$newest/redeploy" '{"production":true}' 2>&1)"; then
+    start_unlock "$lock"; die "Deno Deploy: redeploying $p failed: $out $(start_note "$out")"
   fi
-  printf '%s' "$out" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1 || { rm -f "$lock"; die "Deno Deploy answered without a deployment for the redeploy of $p"; }
+  printf '%s' "$out" | jq -e 'type == "object" and has("id")' >/dev/null 2>&1 || { die "Deno Deploy answered without a deployment for the redeploy of $p"; }
   printf '%s' "$out" | jq -c --arg u "https://$p.deno.dev" "$DENO_JQ"'{id:.id, url:$u, state:(.status // "pending"), phase:((.status // "pending") | phase)}'
 }
 

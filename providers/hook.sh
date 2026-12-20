@@ -38,7 +38,7 @@ hook_state_file() { echo "$CONFIG_DIR/hook-state.json"; }
 hook_list_raw() { local f; f="$(hook_config)"; if [ -s "$f" ]; then cat "$f"; else echo '[]'; fi; }
 hook_state() { local f; f="$(hook_state_file)"; if [ -s "$f" ]; then cat "$f"; else echo '{}'; fi; }
 # Writes go through a temp file in the same folder, so a crash never leaves half a file.
-hook_write() { local f="$1" t; t="$(mktemp "$f.XXXXXX")" && cat > "$t" && chmod 600 "$t" && mv -f "$t" "$f"; }
+hook_write() { local f="$1" t c; c="$(cat)"; [ -n "$c" ] || return 1; t="$(mktemp "$f.XXXXXX")" && printf '%s\n' "$c" > "$t" && chmod 600 "$t" && mv -f "$t" "$f"; }
 
 hook_valid_name() {
   case "$1" in ''|-*|*[!A-Za-z0-9._-]*) die "A hook name is letters, digits, dot, dash or underscore: \"$1\"";; esac
@@ -434,11 +434,13 @@ hook_deploy_json() {
   said="${said//"$u"/$(hook_mask "$u")}"
   if [ "$rc" != 0 ]; then err="no answer (${err:-curl exit $rc})"; else err="HTTP ${code:-000}${said:+: $said}"; fi
   # A failed trigger keeps the sha of the last good one: what is live has not moved.
-  rec="$(hook_state | jq -c --arg n "$n" --argjson at "$now" --arg e "$err" --arg c "${code:-0}" '(.[$n] // {}) + {ok:false, http:($c|tonumber? // 0), at:$at, error:$e}')"
+  rec="$(hook_state | jq -c --arg n "$n" --argjson at "$now" --arg e "$err" --arg c "${code:-0}" '(.[$n] // {}) + {ok:false, http:($c|tonumber? // 0), at:$at, error:$e}')" \
+    || rec="$(jq -nc --argjson at "$now" --arg e "$err" '{ok:false, http:0, at:$at, error:$e}')"
   hook_record "$n" "$rec"
   # No answer (curl failed, a timeout): the host may have started a build anyway.
   case "$rc" in 6|7) die "Hook $n did not start a build: $err" ;; esac
   [ "$rc" = 0 ] || die "Hook $n: $err. Whether a build started is unknown: look at the host before triggering again"
+  case "$code" in 3[0-9][0-9]|5[0-9][0-9]) die "Hook $n: $err. Whether a build started is unknown: look at the host before triggering again" ;; esac
   die "Hook $n did not start a build: $err"
 }
 
@@ -504,6 +506,7 @@ hook_set_key() {
   local n="${1:-}" u; hook_known "$n" || die "No hook named \"$n\". Add it: deploys hook add $n -"
   IFS= read -r u || true
   [ -n "$u" ] || die "Pipe the hook URL in: pbpaste | deploys hook set-key $n"
+  [ "$(hook_entry "$n" | jq -r '.allowPrivate // false')" != true ] || local HOOK_ALLOW_PRIVATE=1
   hook_check_url "$u"; hook_url_save "$n" "$u"
   echo "URL of hook $n saved ($(hook_mask "$u"))."
 }

@@ -78,7 +78,7 @@ amp_aws() {
   err="$(mktemp)"
   # ${args[@]+...}: an empty array is "unbound" under set -u in macOS bash 3.2.
   # Two attempts and a time limit: a hung connection (proxy, SSO) must not hang the app.
-  out="$(AWS_MAX_ATTEMPTS="${AWS_MAX_ATTEMPTS:-2}" aws "$@" ${args[@]+"${args[@]}"} --cli-connect-timeout 10 --cli-read-timeout 60 --output json 2>"$err")" || rc=$?
+  out="$(AWS_MAX_ATTEMPTS="${AWS_MAX_ATTEMPTS:-$([ "${2:-}" = start-job ] && echo 1 || echo 2)}" aws "$@" ${args[@]+"${args[@]}"} --cli-connect-timeout 10 --cli-read-timeout 60 --output json 2>"$err")" || rc=$?
   if [ "$rc" != 0 ]; then
     local msg hint="" fix="deploys amplify set-key"
     [ -n "${DEPLOYS_AMPLIFY_PROFILE:-}${AWS_PROFILE:-}" ] && fix="check DEPLOYS_AMPLIFY_PROFILE / AWS_PROFILE"
@@ -91,7 +91,7 @@ amp_aws() {
       *AccessDenied*|*UnauthorizedException*|*UnrecognizedClient*|*InvalidClientTokenId*|*SignatureDoesNotMatch*) hint=" (the AWS identity may not use Amplify: it needs amplify:List*, Get*, UpdateBranch, StartJob, StopJob)";;
       *NotFoundException*) hint=" (not found: wrong region, renamed or deleted?)";;
       *LimitExceeded*|*TooManyRequests*|*Throttl*) hint=" (rate limit: try again in a minute)";;
-      *"Could not connect"*|*"timed out"*|*EndpointConnectionError*) hint=" (no answer: network or timeout)";;
+      *"Could not connect"*|*"timed out"*|*EndpointConnectionError*|*"Read timeout"*|*"Connection was closed"*|*InternalFailure*|*InternalServerException*|*ServiceUnavailable*|*"(500)"*|*"(502)"*|*"(503)"*|*"(504)"*) hint=" (no answer: network or timeout)";;
     esac
     die "AWS ${1:-} ${2:-} failed$hint: ${msg:-exit $rc}"
   fi

@@ -663,7 +663,10 @@ vercel_rollback() {
     # The project's id, not its name: Vercel answers 404 to a name on these endpoints.
     pid="$(jq -r '.projectId // empty' <<<"$t")"
   fi
-  err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || { rm -f "$lock"; die "Vercel: rollback of $p failed${err:+ ($err)}"; }
+  err="$(vercel_call "/v1/projects/${pid:-$p}/rollback/$prev" --method POST 2>&1 >/dev/null)" || {
+    # No answer, HTTP 000 or 5xx: it may have gone through, so the lock stays until it ages out.
+    [ -n "$(start_note "$err")" ] || rm -f "$lock"
+    die "Vercel: rollback of $p failed${err:+ ($err)}$(start_note "$err" | sed 's/^/. /')"; }
   # Vercel moves production over after it has answered: ready only once production points there.
   local i now=""
   for i in 1 2 3 4 5; do

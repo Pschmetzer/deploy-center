@@ -233,8 +233,8 @@ ghpages_rollback() {
   if declare -F start_lock >/dev/null; then lock="$(start_lock "ghpages-$repo")" || exit 1; fi
   if [ -z "$id" ]; then id="$(ghpages_rollback_target "$name" | jq -r .id)" || { rm -f "$lock"; exit 1; }; fi
   case "$id" in ''|*[!0-9]*) rm -f "$lock"; die "GitHub Pages: \"$id\" is not a run id" ;; esac
-  ghpages_call POST "/repos/$repo/actions/runs/$id/rerun" >/dev/null \
-    || { rm -f "$lock"; die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"; }
+  start_post ghpages_call POST "/repos/$repo/actions/runs/$id/rerun" >/dev/null \
+    || { start_unlock "$lock"; die "GitHub did not run $id again (its logs or artifacts may have expired, or the token lacks Actions: write)"; }
   jq -nc --arg d "$id" --arg r "$repo" '{id:$d, state:"queued", phase:"queued", message:"GitHub: run \($d) of \($r) runs again (the Pages artifact of that run is used)"}'
 }
 # ghpages_logs <site> [lines] [<run id>]: the log of each job of the run (the newest run without an id). GitHub answers the
@@ -257,7 +257,7 @@ ghpages_logs() {
     echo "== $jname (run $d, job $jid) =="
     hdr="$(mktemp)"
     { printf 'header = "Authorization: Bearer %s"\nheader = "Accept: application/vnd.github+json"\n' "$k"; curl_url_cfg "$GHPAGES_API/repos/$repo/actions/jobs/$jid/logs"; } \
-      | curl -K - -sS -o /dev/null -D "$hdr" --proto =https --connect-timeout 10 --max-time 30 2>/dev/null
+      | curl -K - -sS -o /dev/null -D "$hdr" --proto =https --connect-timeout 10 --max-time 30 2>/dev/null || true
     loc="$(tr -d '\r' < "$hdr" | awk 'tolower($1) == "location:" { print $2 }' | tail -n 1)"; rm -f "$hdr"
     case "$loc" in
       https://*) if [ -n "$n" ]; then curl_url_cfg "$loc" | curl -K - -sSfL --proto "=https" --proto-redir "=https" --max-redirs 2 --connect-timeout 10 --max-time 120 2>/dev/null | tail -n "$n" || echo "(could not read the log of job $jid)"
@@ -291,8 +291,8 @@ ghpages_deploy_json() {
   runs="$(ghpages_runs "$site" 5)" || { rm -f "$lock"; die "GitHub: could not read the runs of $repo"; }
   # Not readable: no earlier run can be told apart from the new one, so no id is reported.
   prev="$(ghpages_runs "$site" 5 workflow_dispatch | jq -r '[.[].id] | max // 0')" || prev=""
-  ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" --argjson i "$inputs" 'if ($i | length) > 0 then {ref:$r, inputs:$i} else {ref:$r} end')" >/dev/null \
-    || { rm -f "$lock"; die "GitHub did not start $wf on $ref for $repo (does the workflow have \`on: workflow_dispatch\`, and may the token run workflows?)"; }
+  start_post ghpages_call POST "/repos/$repo/actions/workflows/$wf/dispatches" "$(jq -nc --arg r "$ref" --argjson i "$inputs" 'if ($i | length) > 0 then {ref:$r, inputs:$i} else {ref:$r} end')" >/dev/null \
+    || { start_unlock "$lock"; die "GitHub did not start $wf on $ref for $repo (does the workflow have \`on: workflow_dispatch\`, and may the token run workflows?)"; }
   while [ -n "$prev" ] && [ "$n" -lt "${DEPLOYS_GHPAGES_POLLS:-6}" ]; do
     new="$(ghpages_runs "$site" 5 workflow_dispatch 2>/dev/null | jq -c --argjson p "$prev" '[.[] | select(.id > $p)] | sort_by(.id) | last // empty')" || new=""
     [ -z "$new" ] || break
@@ -374,7 +374,7 @@ ghpages_url() {
 }
 
 # deploys ghpages add owner/repo [workflow.yml] [branch]  /  remove owner/repo
-ghpages_write() { local f="$1" t; t="$(mktemp "$f.XXXXXX")" && cat > "$t" && chmod 600 "$t" && mv -f "$t" "$f"; }
+ghpages_write() { local f="$1" t c; c="$(cat)"; [ -n "$c" ] || die "Nothing to write to $f (the edit failed); the file was not changed."; t="$(mktemp "$f.XXXXXX")" && printf '%s\n' "$c" > "$t" && chmod 600 "$t" && mv -f "$t" "$f"; }
 ghpages_cli_add() {
   local repo="${1:-}" wf="${2:-pages.yml}" ref="${3:-main}" f cur
   [ -n "$repo" ] || die "Usage: deploys ghpages add owner/repo [workflow.yml] [branch]"
