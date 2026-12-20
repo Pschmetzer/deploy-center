@@ -132,8 +132,7 @@ struct ContentView: View {
         let ignored = Set(ignoredTriggers.split(separator: "\n").map(String.init))
         return store.triggers.filter { !ignored.contains($0.id) && $0.kind != "retry" }
     }
-    /// Nearly every read of the last check failed (network, Mac busy): one grey line, not an alarm.
-    private var triggerRetry: Trigger? { store.triggers.first { $0.kind == "retry" } }
+    private var triggerRetry: Trigger? { store.triggers.first { $0.kind == "retry" } }   // nearly every read failed: grey, no alarm
     /// A failed deploy's line stays until it is closed; the store clears every line after 5 s.
     @State private var stickyError: Store.Toast?
     /// Banner ground: stronger with "Increase contrast".
